@@ -19,7 +19,7 @@ const window = getWindow()
 if (window) {
   // Catch cases where paper.js is loaded after the browser event has
   // already occurred.
-  if (getDocument().readyState === 'complete') {
+  if (getDocument()!.readyState === 'complete') {
     // Handle it asynchronously
     setTimeout(() => PaperScript.load())
   } else {

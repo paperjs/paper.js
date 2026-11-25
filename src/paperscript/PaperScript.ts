@@ -39,7 +39,7 @@ export interface ExecuteOptions extends CompileOptions {
   evaluate?(source: string, url: string): (...args: any[]) => any
   load?(
     specifier: string,
-    url: string,
+    url: string | undefined,
     attributes?: Record<string, string>
   ): any
 }
@@ -48,7 +48,8 @@ export interface Compiled {
   url: string
   source: string
   code: string
-  map: Record<string, any>
+  // Only with source maps:
+  map: Record<string, any> | undefined
   async: boolean
 }
 
@@ -403,7 +404,7 @@ export function compile(code: string, options?: CompileOptions): Compiled {
         // `import * as x from 'm'` its namespace, and
         // `import { a, b as c } from 'm'` reads names from its exports:
         const module = getImport(node)
-        const named = []
+        const named: string[] = []
         const vars = node.specifiers
           .map(specifier => {
             const local = specifier.local.name
@@ -466,7 +467,7 @@ export function compile(code: string, options?: CompileOptions): Compiled {
         if (declaration) {
           // Declare variables, functions and classes as they are,
           // and export the declared names after:
-          const names = []
+          const names: string[] = []
           if (declaration.declarations) {
             for (const { id } of declaration.declarations) {
               collectNames(id, names)
@@ -514,7 +515,7 @@ export function compile(code: string, options?: CompileOptions): Compiled {
   function walkAST(
     node: Node,
     parent: Node,
-    paperFeatures: CompileOptions['paperFeatures']
+    paperFeatures: NonNullable<CompileOptions['paperFeatures']>
   ) {
     if (node) {
       const isFunction = /Function/.test(node.type)
@@ -585,13 +586,13 @@ export function compile(code: string, options?: CompileOptions): Compiled {
   const source = options.source || code
   let offset = options.offset || 0
   const lineBreaks = /\r\n|\n|\r/gm
-  let map: Record<string, any>
+  let map: Record<string, any> | undefined
   if (sourceMaps) {
     const window = getWindow()
     if (window && url && !window.location.href.indexOf(url)) {
       // If the code stems from the actual html page, determine the
       // offset of inlined code.
-      const html = getDocument().documentElement.innerHTML
+      const html = getDocument()!.documentElement.innerHTML
       const index = html.indexOf(code)
       // Count the amount of line breaks in the html before this code
       // to determine the offset, unless the script isn't in the html.
@@ -802,7 +803,7 @@ export function execute(
   // ES modules have their default export as `default`, and their exports
   // as their namespace. CommonJS-style exports are the default export,
   // and also appear in the namespace, as in Node:
-  function getImported(exports: any, as: string): any {
+  function getImported(exports: any, as?: string): any {
     const isModule = exports?.__esModule
     return as === 'default'
       ? isModule
@@ -847,7 +848,8 @@ export function execute(
     for (const key of toolHandlers) {
       const value = obj[key]
       if (value) {
-        tool[key] = value
+        // Tools are created when handlers are found, see toolHandlers:
+        tool![key] = value
       }
     }
     if (view) {
@@ -891,7 +893,7 @@ export function execute(
  * @return the scope produced for the passed `script`, or
  *     `undefined` if multiple scripts are loaded
  */
-export function load(script?: HTMLScriptElement): PaperScope {
+export function load(script?: HTMLScriptElement): PaperScope | undefined {
   return script ? loadScript(script) : loadAll()
 }
 
@@ -904,9 +906,9 @@ function loadAll(): undefined {
 
 // The scripts that wait for the ones before them to load from their `src`,
 // so they execute in the order of the script tags, see loadScript():
-let queue: Promise<void> = null
+let queue: Promise<void> | null = null
 
-function loadScript(script: HTMLScriptElement): PaperScope {
+function loadScript(script: HTMLScriptElement): PaperScope | undefined {
   // Only load this script if it not loaded already.
   // Support both text/paperscript and text/x-paperscript:
   if (
@@ -920,7 +922,9 @@ function loadScript(script: HTMLScriptElement): PaperScope {
     // If a canvas id is provided, pass it on to the PaperScope so a
     // project is created for it now.
     const canvasId = PaperScope.getAttribute(script, 'canvas')
-    const canvas = getDocument().getElementById(canvasId) as HTMLCanvasElement
+    const canvas = getDocument()!.getElementById(
+      canvasId ?? ''
+    ) as HTMLCanvasElement | null
     // To avoid possible duplicate browser requests for PaperScript
     // files, support the data-src attribute as well as src:
     // TODO: Consider switching from data-paper- to data- prefix
@@ -968,6 +972,7 @@ function loadScript(script: HTMLScriptElement): PaperScope {
     script.setAttribute('data-paper-ignore', 'true')
     return scope
   }
+  return undefined
 }
 
 // Point, Size and Color objects support the operators through their math
