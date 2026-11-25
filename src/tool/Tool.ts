@@ -172,7 +172,7 @@ export class Tool extends PaperScopeItem {
 
   // DOCS: document Tool#fixedDistance
   get fixedDistance(): number | null {
-    return this.#minDistance == this.#maxDistance ? this.#minDistance : null
+    return this.#minDistance === this.#maxDistance ? this.#minDistance : null
   }
 
   set fixedDistance(distance: number | null) {

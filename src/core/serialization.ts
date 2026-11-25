@@ -148,10 +148,10 @@ export function deserialize(
     const isDictionary = name === 'dictionary'
     // First see if this is perhaps a dictionary reference, and if so return
     // its definition instead.
-    if (json.length == 1 && /^#/.test(name)) {
+    if (json.length === 1 && /^#/.test(name)) {
       return _data.dictionary[name]
     }
-    if (json.length == 1 && resolve && /^@/.test(name)) {
+    if (json.length === 1 && resolve && /^@/.test(name)) {
       return resolve(name.slice(1))
     }
     const ctor = classes[name]
@@ -193,5 +193,5 @@ export function exportJSON(
   options?: { asString?: boolean; precision?: number }
 ) {
   const json = serialize(obj, options)
-  return options?.asString == false ? json : JSON.stringify(json)
+  return options?.asString === false ? json : JSON.stringify(json)
 }

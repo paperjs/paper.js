@@ -1046,7 +1046,7 @@ export class Project extends PaperScopeItem {
           // If we remove this item, we also need to erase it from all other
           // sets.
           for (const other of Object.values(sets)) {
-            if (other && other != set) {
+            if (other && other !== set) {
               delete other[item.id]
             }
           }

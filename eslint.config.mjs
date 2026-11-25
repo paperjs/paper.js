@@ -66,6 +66,7 @@ export default [
     rules: {
       ...pluginJs.configs.recommended.rules,
       'prettier/prettier': 'error',
+      'eqeqeq': ['error', 'always', { null: 'ignore' }],
       'no-undef': 'off',
       // coords[i++] keeps one shape for every pair in Segment:
       'no-useless-assignment': 'off',

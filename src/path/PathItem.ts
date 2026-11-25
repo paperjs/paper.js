@@ -1389,7 +1389,7 @@ export abstract class PathItem extends Item {
    * @return the resulting path item
    */
   divide(path: PathItem, options?: BooleanOptions): PathItem {
-    return options && (options.trace == false || options.stroke)
+    return options && (options.trace === false || options.stroke)
       ? splitBoolean(this, path, 'divide', options)
       : createResult(
           [this.subtract(path, options), this.intersect(path, options)],

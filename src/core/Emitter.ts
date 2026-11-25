@@ -120,7 +120,7 @@ export class Emitter extends Base {
       event.currentTarget = this
     }
     for (const handler of handlers) {
-      if (handler.call(this, event, ...args) == false) {
+      if (handler.call(this, event, ...args) === false) {
         // If the handler returns false, prevent the default behavior and stop
         // propagation of the event by calling stop()
         event?.stop?.()

@@ -170,7 +170,7 @@ function exportRaster(item: Raster, options: Options): SVGElement {
   const attrs = getTransform(item._matrix, options, true)
   const { size, image } = item
   const href = (
-    options.embedImages == false && image && 'src' in image && image.src ||
+    options.embedImages === false && image && 'src' in image && image.src ||
     item.toDataURL()
   )
   // Take into account that rasters are centered:
@@ -792,7 +792,7 @@ function applyStyle(
           ? !isGroup
           : entry.exportFilter
             ? entry.exportFilter(item, value)
-            : options.reduceAttributes == false ||
+            : options.reduceAttributes === false ||
               !parent ||
               !equals(parentStyle[property], value)
       )

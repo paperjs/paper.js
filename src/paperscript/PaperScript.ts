@@ -95,9 +95,12 @@ function __$__(left: any, operator: string, right: any): any {
       return left / right
     case '%':
       return left % right
+    // PaperScript's == and != compare other values as JavaScript's do:
     case '==':
+      // eslint-disable-next-line eqeqeq
       return left == right
     case '!=':
+      // eslint-disable-next-line eqeqeq
       return left != right
   }
 }
