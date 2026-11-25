@@ -717,7 +717,7 @@ export function getCurveTimesWithTangent(
   if (Math.abs(den) < CURVETIME_EPSILON) {
     const num = cx * ty - cy * tx
     den = bx * ty - by * tx
-    if (den != 0) {
+    if (den !== 0) {
       const t = -num / den
       if (t >= 0 && t <= 1) {
         times.push(t)
@@ -730,7 +730,7 @@ export function getCurveTimesWithTangent(
       (by * by - 4 * ay * cy) * tx * tx
     )
     const k = bx * ty - by * tx
-    if (delta >= 0 && den != 0) {
+    if (delta >= 0 && den !== 0) {
       const d = Math.sqrt(delta)
       const t0 = -(k + d) / den
       const t1 = (-k + d) / den
@@ -784,7 +784,7 @@ export function addCurveBounds(
     v2 > maxPad ||
     v3 > maxPad
   ) {
-    if (v1 < v0 != v1 < v3 && v2 < v0 != v2 < v3) {
+    if (v1 < v0 !== v1 < v3 && v2 < v0 !== v2 < v3) {
       // If the values of a curve are sorted, the extrema are simply
       // the start and end point.
       // Only add strokeWidth to bounds for points which lie within 0

@@ -267,8 +267,8 @@ export class Item extends Emitter {
     // props.insert  or settings.insertItems is false.
     if (
       internal ||
-      hasProps && props.insert == false ||
-      !settings.insertItems && !(hasProps && props.insert == true)
+      hasProps && props.insert === false ||
+      !settings.insertItems && !(hasProps && props.insert === true)
     ) {
       this._setProject(project)
     } else {
@@ -779,7 +779,7 @@ export class Item extends Emitter {
 
   set clipMask(clipMask: boolean) {
     // On-the-fly conversion to boolean:
-    if (this._clipMask != (clipMask = !!clipMask)) {
+    if (this._clipMask !== (clipMask = !!clipMask)) {
       this._clipMask = clipMask
       if (clipMask) {
         this.fillColor = null
@@ -951,7 +951,7 @@ export class Item extends Emitter {
     matrix.translate(center)
     // Scale to new Size, if size changes. A zero dimension can't be
     // scaled, so keep its scaling at 1 to keep the matrix invertible:
-    if (rect.width != bounds.width || rect.height != bounds.height) {
+    if (rect.width !== bounds.width || rect.height !== bounds.height) {
       // If a previous transformation resulted in a non-invertible matrix,
       // Restore to the last revertible matrix stored in _backup, and get
       // the bounds again. That way, we can prevent collapsing to 0-size.
@@ -2934,7 +2934,7 @@ export class Item extends Emitter {
     const list1 = getList(this)
     const list2 = getList(item)
     for (let i = 0, l = Math.min(list1.length, list2.length); i < l; i++) {
-      if (list1[i] != list2[i]) {
+      if (list1[i] !== list2[i]) {
         // Found the position in the parents list where the two start
         // to differ. Look at who's above who.
         return list1[i]._index! < list2[i]._index! ? 1 : -1
@@ -3743,7 +3743,7 @@ export class Item extends Emitter {
           return this[key]
         },
         set [name](value: any) {
-          if (value != this[key]) {
+          if (value !== this[key]) {
             this[key] = value
             this._changed(flags[name] || Change.ATTRIBUTE)
           }

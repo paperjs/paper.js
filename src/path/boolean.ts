@@ -233,7 +233,7 @@ export function traceBoolean(
   // based boolean operations (options.split = true).
   if (
     options &&
-    (options.trace == false || options.stroke) &&
+    (options.trace === false || options.stroke) &&
     /^(subtract|intersect)$/.test(operation)
   ) {
     return splitBoolean(path1, path2, operation, options)

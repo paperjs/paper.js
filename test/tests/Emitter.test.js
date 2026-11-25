@@ -106,4 +106,14 @@ describe('Emitter', () => {
     emitter.emit('custom', 'custom')
     equals(() => called === 'custom', true)
   })
+
+  test('emit() stops only at handlers that return false', () => {
+    const emitter = new Item()
+    const calls = []
+    emitter.on('custom', () => calls.push(1) && 0)
+    emitter.on('custom', () => calls.push(2) && false)
+    emitter.on('custom', () => calls.push(3))
+    emitter.emit('custom')
+    equals(calls, [1, 2])
+  })
 })

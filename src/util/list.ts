@@ -93,7 +93,7 @@ export function removeNamed(list, named, name, item) {
   const index = namedArray?.indexOf(item) ?? -1
   if (index !== -1) {
     // Remove the named reference
-    if (list[name] == item) {
+    if (list[name] === item) {
       delete list[name]
     }
     // Remove this entry

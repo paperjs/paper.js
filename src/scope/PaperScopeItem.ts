@@ -67,7 +67,7 @@ export class PaperScopeItem extends Emitter {
     if (this._index == null) return false
     splice(this._scope[this._list], null, this._index, 1)
     // Clear the active reference if it was pointing to this:
-    if (this._scope[this._reference] == this) {
+    if (this._scope[this._reference] === this) {
       this._scope[this._reference] = null
       this.emit('deactivate')
     }

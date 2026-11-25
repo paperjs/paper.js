@@ -772,7 +772,7 @@ export class Path extends PathItem {
   set closed(closed: boolean) {
     // On-the-fly conversion to boolean:
     const isClosed = !!closed
-    if (this._closed != isClosed) {
+    if (this._closed !== isClosed) {
       // Opening the path lets go of the stops on its closing curve:
       if (!isClosed && this._strokeProfile) {
         const last = this._segments.length - 1
@@ -2208,7 +2208,7 @@ export class Path extends PathItem {
     if (!length1 || !length2) {
       // If one path defines curves and the other doesn't, we can't have
       // matching geometries.
-      return length1 == length2
+      return length1 === length2
     }
     let v1: CurveValues | null = curves1[0].values
     const values2: CurveValues[] = []
@@ -3062,7 +3062,7 @@ function drawHandles(
   function drawHandle(index: number) {
     const hX = coords[index]
     const hY = coords[index + 1]
-    if (handleSize > 0 && (pX != hX || pY != hY)) {
+    if (handleSize > 0 && (pX !== hX || pY !== hY)) {
       ctx.beginPath()
       ctx.moveTo(pX, pY)
       ctx.lineTo(hX, hY)

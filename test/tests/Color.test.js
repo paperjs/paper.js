@@ -24,6 +24,10 @@ import paper, {
 import { comparePixels, equals, test } from '../helpers.js'
 
 describe('Color', () => {
+  test('Gradient stops without an offset are equal, from undefined or null', () => {
+    equals(new GradientStop('red').equals(new GradientStop('red', null)), true)
+  })
+
   test('Set named color', () => {
     const path = new Path()
     path.fillColor = 'red'

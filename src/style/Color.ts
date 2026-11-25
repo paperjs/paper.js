@@ -172,7 +172,7 @@ function fromCSS(string: string): [ColorSpace, number[]] {
     for (let i = 0; i < amount; i++) {
       const value = match[i + 1]
       components[i] = (
-        parseInt(value.length == 1 ? value + value : value, 16) / 255
+        parseInt(value.length === 1 ? value + value : value, 16) / 255
       )
     }
   } else if ((match = string.match(/^(rgb|hsl)a?\((.*)\)$/))) {
@@ -267,9 +267,9 @@ const converters: Record<string, (...components: any[]) => any[]> = {
       delta === 0
         ? 0
         : (
-            max == r
+            max === r
               ? (g - b) / delta + (g < b ? 6 : 0)
-              : max == g
+              : max === g
                 ? (b - r) / delta + 2
                 : (r - g) / delta + 4
           ) *
@@ -302,9 +302,9 @@ const converters: Record<string, (...components: any[]) => any[]> = {
     const h = achromatic
       ? 0
       : (
-          max == r
+          max === r
             ? (g - b) / delta + (g < b ? 6 : 0)
-            : max == g
+            : max === g
               ? (b - r) / delta + 2
               : (r - g) / delta + 4
         ) *

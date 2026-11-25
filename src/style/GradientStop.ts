@@ -208,7 +208,8 @@ export class GradientStop extends Base {
       stop === this || (
         stop instanceof GradientStop &&
         this._color.equals(stop._color) &&
-        this._offset == stop._offset
+        // Both null and undefined mean an automatic offset:
+        (this._offset ?? null) === (stop._offset ?? null)
       )
     )
   }
