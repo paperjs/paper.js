@@ -46,7 +46,8 @@ export function splitGraph(
   // are inside the region: 2 inside, 0 outside, or 1 along it:
   const getSide = ({ edge }: Piece) =>
     [2 * edge, 2 * edge + 1].filter(index =>
-      isFilled(graph, halfEdges[index].face.windings, 1)
+      // The faces of the graph have their windings:
+      isFilled(graph, halfEdges[index].face.windings!, 1)
     ).length
   const result: SplitPiece[] = []
   let index = 0
@@ -78,6 +79,7 @@ export function splitGraph(
     const last = stretches.at(-1)
     if (
       path.closed &&
+      last &&
       stretches.length > 1 &&
       stretches[0].side === last.side
     ) {

@@ -187,7 +187,8 @@ export function addCurve(
   point: Point,
   handle2: Point
 ) {
-  side.at(-1)[2] = [handle1.x, handle1.y]
+  // Sides start with a point, see createSide():
+  side.at(-1)![2] = [handle1.x, handle1.y]
   side.push([[point.x, point.y], [handle2.x, handle2.y], [0, 0]])
 }
 
@@ -268,7 +269,7 @@ export function fitSide(
     const times = [0]
     let total = 0
     let gap = 0
-    let index: number
+    let index = 0
     for (let i = 1; i <= count; i++) {
       const distance = samples[i].point.getDistance(samples[i - 1].point)
       total += distance
@@ -282,10 +283,11 @@ export function fitSide(
       times[i] = total ? times[i] / total : 0
     }
     const length = p0.getDistance(p3)
-    let handle1: Point
-    let handle2: Point
-    let c: number[]
-    let error: number
+    // Set in the first iteration:
+    let handle1!: Point
+    let handle2!: Point
+    let c!: number[]
+    let error!: number
     for (let iteration = 0; iteration < 4; iteration++) {
       // The handles' lengths with the least squares error at the samples,
       // across the side, with a little of the error along it blended in,
@@ -436,8 +438,9 @@ export function getEvolute(
 
   function evaluate(t: number): EvolutePoint {
     let e = getEvoluteAt(c, t)
+    const { radius = NaN } = e
     // Paper.js's normals point against perp(d1):
-    const distance = inner > 0 ? -e.radius : e.radius
+    const distance = inner > 0 ? -radius : radius
     // Also where the radius is undefined, at zero derivatives, and
     // where it lies within the tolerance of the inner offset, so that
     // both meet exactly at the ends of the tight parts:
@@ -777,13 +780,14 @@ function offsetCubic(v: number[], d: number, tolerance: number): Side {
     const base = tangents[j]
     const turn = angles[j] < 0 ? -target : target
     const tangent = base.rotate(turn * 180 / Math.PI)
+    // With `force`, there always is a time:
     return getTimeWithTangent(
       j ? base.normalize() : part.utan0,
       ts[j],
       ts[j + 1],
       tangent,
       true
-    )
+    )!
   }
 
   function subdivide(

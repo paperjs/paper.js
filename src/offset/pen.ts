@@ -328,7 +328,8 @@ export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
     }
     contacts.strips.sort((a, b) => b.distance - a.distance)
     if (count > 1) {
-      roots.sort((a, b) => b.distance - a.distance)
+      // The roots have their distances, see addRoot():
+      roots.sort((a, b) => b.distance! - a.distance!)
       contacts.sides = [roots[0], roots[count - 1]]
     }
   }
@@ -360,7 +361,7 @@ export function getPenSegments(
     angles.push(angles[0] + full)
     const segments = getPenArc(point, pen, angles)
     // The last segment lies on the first one, which takes its handle:
-    const last = segments.pop()
+    const last = segments.pop()!
     if (new Point(segments[0][0]).isClose(last[0], GEOMETRIC_EPSILON)) {
       segments[0][1] = last[1]
     } else {
@@ -394,7 +395,7 @@ export function getPenArc(
     const step = sweep / count
     if (Math.abs(sweep) > GEOMETRIC_EPSILON) {
       for (let j = 1; j <= count; j++) {
-        const last = segments.at(-1)
+        const last = segments.at(-1)!
         const [first, ...arc] = getArcThrough(
           new Point(last[0]),
           getPoint(phi0 + (j - 0.5) * step),

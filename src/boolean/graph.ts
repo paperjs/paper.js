@@ -111,17 +111,18 @@ type Edge = {
   length?: number
 }
 
+// The fields after `to` are set by sortHalfEdges() and collectFaces():
 type HalfEdge = {
   edge: Edge
   values: number[]
   from: number
   to: number
-  directions?: { start: number; width: number }
-  point?: Point
-  angle?: number
-  position?: number
-  next?: number
-  face?: Face
+  directions: { start: number; width: number } | null
+  point: Point
+  angle: number
+  position: number
+  next: number
+  face: Face
 }
 
 type Face = {
@@ -141,8 +142,8 @@ type Component = {
 // A curve of the operands, with its neighbors on its path, where it comes
 // from, and its index among all curves:
 type GraphCurve = {
-  next: GraphCurve
-  previous: GraphCurve
+  next: GraphCurve | null
+  previous: GraphCurve | null
   index: number
   operand: number
   path: number
@@ -198,8 +199,8 @@ export function createGraph(operands: Operand[]): Graph {
     xs: [],
     ys: [],
     isEnds: [],
-    parents: null,
-    vertexIndices: null
+    parents: [],
+    vertexIndices: {}
   }
   const collisions = cutCurves(graph, points)
   mergeVertices(graph, points, collisions)
@@ -228,15 +229,17 @@ export function traceGraph(
   const graph = createGraph(operands)
   const { halfEdges, faces } = graph
   for (const face of faces) {
+    // propagateWindings() gave all faces their windings:
+    const windings = face.windings!
     face.isInside = !!operator(
-      isFilled(graph, face.windings, 0),
-      isFilled(graph, face.windings, 1)
+      isFilled(graph, windings, 0),
+      isFilled(graph, windings, 1)
     )
   }
 
   function isBoundary(index: number): boolean {
     return (
-      halfEdges[index].face.isInside &&
+      !!halfEdges[index].face.isInside &&
       !halfEdges[index ^ 1].face.isInside
     )
   }
@@ -259,7 +262,7 @@ export function traceGraph(
   const isVisited: boolean[] = []
   for (let i = 0, l = halfEdges.length; i < l; i++) {
     if (!isVisited[i] && isBoundary(i)) {
-      const contour = []
+      const contour: number[] = []
       let index = i
       do {
         isVisited[index] = true
@@ -289,7 +292,7 @@ export function traceGraph(
         })
       )
       // The contour ends where it starts:
-      segments[0][1] = segments.pop()[1]
+      segments[0][1] = segments.pop()![1]
       paths.push({
         segments,
         sources: parts.map(({ curve, time1, time2 }) => {
@@ -366,7 +369,7 @@ function readCurves(
   const curves: GraphCurve[] = []
   const values: CurveValues[] = []
   const nonZeros: boolean[] = []
-  let bounds: Rectangle = null
+  let bounds: Rectangle | null = null
   for (let i = 0, l = operands.length; i < l; i++) {
     const operand = operands[i]
     const { paths } = operand
@@ -407,12 +410,11 @@ function readCurves(
   }
   // Points closer than epsilon are one vertex. It is relative to the size
   // of the operands, but not below the resolution of their coordinates:
+  // There is at least one operand:
+  const { left, right, top, bottom, topLeft, bottomRight } = bounds!
   const epsilon = getEpsilon(
-    max(
-      abs(bounds.left), abs(bounds.right),
-      abs(bounds.top), abs(bounds.bottom)
-    ),
-    bounds.topLeft.getDistance(bounds.bottomRight) * GEOMETRIC_EPSILON
+    max(abs(left), abs(right), abs(top), abs(bottom)),
+    topLeft.getDistance(bottomRight) * GEOMETRIC_EPSILON
   )
   return { curves, values, nonZeros, epsilon }
 }
@@ -553,7 +555,7 @@ function mergeVertices(graph: Graph, points: Points, collisions: number[][]) {
     const right = max(v[0], v[2], v[4], v[6]) + 2 * epsilon
     const bottom = max(v[1], v[3], v[5], v[7]) + 2 * epsilon
     const indices = collisions[i]
-    const hotPixels = []
+    const hotPixels: number[] = []
     for (let j = 0, k = indices.length; j < k; j++) {
       const list = cuts[indices[j]]
       for (let m = 0, n = list.length; m < n; m++) {
@@ -654,7 +656,7 @@ function mergeVertices(graph: Graph, points: Points, collisions: number[][]) {
         addPiece(pieces, i, list[j - 1], list[j])
       }
       while (pieces.length) {
-        const piece = pieces.pop()
+        const piece = pieces.pop()!
         for (let j = 0, k = candidates.length; j < k; j++) {
           const index = candidates[j]
           const vertex = graph.vertices[index]
@@ -753,7 +755,7 @@ function createEdges(graph: Graph, points: Points) {
     // of edge2 relative to edge1 if they coincide, or 0:
     const v1 = edge1.values
     const v2 = edge2.values
-    const times = []
+    const times: number[] = []
     for (let i = 1; i <= 3; i++) {
       const point = getCurvePoint(v2, i / 4)
       const time = getNearestCurveTime(v1, point, epsilon)
@@ -839,10 +841,12 @@ function sortHalfEdges(graph: Graph) {
   function getPointAt(halfEdge: HalfEdge, distance: number): Point {
     const v = halfEdge.values
     const { edge } = halfEdge
-    const t = distance / edge.length
+    // The lengths are measured before, see below, and the distance lies
+    // within them:
+    const t = distance / edge.length!
     return edge.isStraight
       ? new Point(v[0] + (v[6] - v[0]) * t, v[1] + (v[7] - v[1]) * t)
-      : getCurvePoint(v, getCurveTimeAt(v, distance))
+      : getCurvePoint(v, getCurveTimeAt(v, distance)!)
   }
 
   // Half-edges that leave a vertex tangentially and can't be told apart
@@ -853,7 +857,7 @@ function sortHalfEdges(graph: Graph) {
   function getOrder(halfEdge1: HalfEdge, halfEdge2: HalfEdge): number {
     const point = getPointAt(
       halfEdge2,
-      min(halfEdge1.edge.length, halfEdge2.edge.length) / 2
+      min(halfEdge1.edge.length!, halfEdge2.edge.length!) / 2
     )
     return -getSide(halfEdge1.values, point, epsilon)
   }
@@ -861,8 +865,10 @@ function sortHalfEdges(graph: Graph) {
   // The range of angles of a half-edge's control polygon, which contains
   // all directions in which it leaves its vertex, or null if the range
   // isn't within a half-plane:
-  function getDirections(v: number[]): { start: number; width: number } {
-    const angles = []
+  function getDirections(
+    v: number[]
+  ): { start: number; width: number } | null {
+    const angles: number[] = []
     for (let i = 0; i < 6; i += 2) {
       const dx = v[i + 2] - v[i]
       const dy = v[i + 3] - v[i + 1]
@@ -909,16 +915,19 @@ function sortHalfEdges(graph: Graph) {
         ) / 2
       )
     }
+    // All of them have their directions now:
     const sorted = outgoing
       .slice()
       .sort(
-        (a, b) => halfEdges[a].directions.start - halfEdges[b].directions.start
+        (a, b) => (
+          halfEdges[a].directions!.start - halfEdges[b].directions!.start
+        )
       )
     let gap = Infinity
     let width = 0
     for (let j = 0, k = sorted.length; j < k; j++) {
-      const directions1 = halfEdges[sorted[j]].directions
-      const directions2 = halfEdges[sorted[(j + 1) % k]].directions
+      const directions1 = halfEdges[sorted[j]].directions!
+      const directions2 = halfEdges[sorted[(j + 1) % k]].directions!
       gap = min(
         gap,
         directions2.start -
@@ -946,9 +955,10 @@ function sortHalfEdges(graph: Graph) {
     const edge = edges[i]
     const v = edge.values
     edge.reversed = [v[6], v[7], v[4], v[5], v[2], v[3], v[0], v[1]]
+    // The other fields come in the steps after, see HalfEdge:
     halfEdges.push(
-      { edge, values: v, from: edge.from, to: edge.to },
-      { edge, values: edge.reversed, from: edge.to, to: edge.from }
+      { edge, values: v, from: edge.from, to: edge.to } as HalfEdge,
+      { edge, values: edge.reversed, from: edge.to, to: edge.from } as HalfEdge
     )
     vertices[edge.from].outgoing.push(2 * i)
     vertices[edge.to].outgoing.push(2 * i + 1)
@@ -1089,7 +1099,8 @@ function propagateWindings(graph: Graph) {
   for (let i = 0, l = edges.length; i < l; i++) {
     const edge = edges[i]
     const v = edge.values
-    const { component } = halfEdges[2 * i].face
+    // All faces belong to components now:
+    const component = halfEdges[2 * i].face.component!
     const b = component.bounds
     component.edges.push(edge)
     b[0] = min(b[0], v[0], v[2], v[4], v[6])
@@ -1108,7 +1119,8 @@ function propagateWindings(graph: Graph) {
         const list = components[indices[j]].edges
         for (let m = 0, n = list.length; m < n; m++) {
           const edge = list[m]
-          const winding = getCurveRayWinding(edge.values, point)
+          // Without a tolerance, there always is a winding:
+          const winding = getCurveRayWinding(edge.values, point)!
           windings[0] += winding * edge.windings[0]
           windings[1] += winding * edge.windings[1]
         }
@@ -1127,9 +1139,11 @@ function propagateWindings(graph: Graph) {
           // winding when the half-edge runs along its edge:
           const edgeWindings = halfEdges[index].edge.windings
           const sign = index & 1 ? -1 : 1
+          // The faces in the queue have their windings:
+          const windings = face.windings!
           other.windings = [
-            face.windings[0] - sign * edgeWindings[0],
-            face.windings[1] - sign * edgeWindings[1]
+            windings[0] - sign * edgeWindings[0],
+            windings[1] - sign * edgeWindings[1]
           ]
           queue.push(other)
         }

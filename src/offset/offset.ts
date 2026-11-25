@@ -76,7 +76,7 @@ export function offsetPath(
   const outline = outlineStroke([path], radius, join, 'butt', miterLimit)
   const lengths = curves.map(v => getCurveLength(v, 0, 1))
   const first = curves[0]
-  const last = curves.at(-1)
+  const last = curves.at(-1)!
   const caps: [Point, Point][] = [
     [new Point(first[0], first[1]), getCurveNormal(first, 0)],
     [new Point(last[6], last[7]), getCurveNormal(last, 1)]
@@ -90,7 +90,7 @@ export function offsetPath(
   const getNearestLocation = (point: Point) => {
     let index = 0
     let time = 0
-    let nearest: Point = null
+    let nearest: Point | null = null
     let minDistance = Infinity
     for (let i = 0, l = curves.length; i < l; i++) {
       const t = getNearestCurveTime(curves[i], point)
@@ -115,7 +115,8 @@ export function offsetPath(
       offset += lengths[i]
     }
     return {
-      point: nearest,
+      // The path has curves, see above:
+      point: nearest!,
       normal: getCurveNormal(v, time),
       offset: offset + getCurveLength(v, 0, time)
     }
@@ -150,7 +151,7 @@ export function offsetPath(
   // Adds the run of curves between the segments, along the path:
   const addRun = (run: SegmentValues[]) => {
     const [start] = run
-    const end = run.at(-1)
+    const end = run.at(-1)!
     const segments: SegmentValues[] = [
       [start[0], [0, 0], start[2]],
       ...run.slice(1, -1),
