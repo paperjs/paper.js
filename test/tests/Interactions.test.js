@@ -784,7 +784,7 @@ describe.skipIf(isNodeContext)('Interactions', () => {
     // There's no public way to observe a surplus of counted handlers, so we
     // check the view's internal counters.
     function getCount() {
-      return paper.view._itemEvents.native.mousedown || 0
+      return paper.view._input.itemEvents.native.mousedown || 0
     }
 
     const item = Path.rectangle({

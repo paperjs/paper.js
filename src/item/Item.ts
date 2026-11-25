@@ -3690,12 +3690,12 @@ export class Item extends Emitter {
     const mouseEvent = {
       install(this: Item, type: string) {
         if (this.isInserted()) {
-          this.view._countItemEvent(type, 1)
+          this.view._input.countItemEvent(type, 1)
         }
       },
       uninstall(this: Item, type: string) {
         if (this.isInserted()) {
-          this.view._countItemEvent(type, -1)
+          this.view._input.countItemEvent(type, -1)
         }
       }
     }
