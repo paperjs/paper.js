@@ -89,7 +89,7 @@ export class RoundSweep extends Sweep {
         parts,
         start: points[1].subtract(points[0]).normalize(),
         end: points
-          .at(-1)
+          .at(-1)!
           .subtract(points[points.length - 2])
           .normalize()
       }

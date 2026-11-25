@@ -162,7 +162,7 @@ export class ProfileSweep extends Sweep<ProfilePart> {
     return {
       parts,
       start: getCurveTangent(parts[0].v, 0),
-      end: getCurveTangent(parts.at(-1).v, 1)
+      end: getCurveTangent(parts.at(-1)!.v, 1)
     }
   }
 
@@ -252,12 +252,13 @@ export class ProfileSweep extends Sweep<ProfilePart> {
       ? 0
       : offset >= start + part.length
         ? 1
-        : getCurveTimeAt(
+        : // The offset lies within the part:
+          getCurveTimeAt(
             part.v,
             (offset - start) *
             part.curveLength /
             part.length
-          )
+          )!
   }
 
   // The span at the offset, or the one before it where they meet. Before
@@ -271,7 +272,7 @@ export class ProfileSweep extends Sweep<ProfilePart> {
       const span = spans[i]
       if (after ? offset < span.end : offset <= span.end) return span
     }
-    return spans.at(-1)
+    return spans.at(-1)!
   }
 
   // Where the pen at the time on the part touches the edge of the area that
@@ -533,7 +534,7 @@ export class ProfileSweep extends Sweep<ProfilePart> {
   addJoin(curve1: CurveParts<ProfilePart>, curve2: CurveParts<ProfilePart>) {
     const { radius, tolerance, join, miterLimit } = this.stroke
     const point = new Point(curve2.curve[0], curve2.curve[1])
-    const part1 = curve1.parts.at(-1)
+    const part1 = curve1.parts.at(-1)!
     const part2 = curve2.parts[0]
     const { offset } = part2
     const tangent1 = curve1.end
@@ -593,7 +594,7 @@ export class ProfileSweep extends Sweep<ProfilePart> {
         // through the point where the pen doesn't change, and from
         // where the slivers left out at the end of the first part
         // start, which the join covers that way:
-        const { slivers } = part1
+        const slivers = part1.slivers ?? []
         const inner1 = getSliverSide(slivers, sides1[1 - k].point)[0]
         const inner2 = sides2[1 - k].point
         const ends1 = getSliverSide(slivers, side1)
@@ -664,7 +665,7 @@ export class ProfileSweep extends Sweep<ProfilePart> {
   addCap(curve: CurveParts<ProfilePart>, atEnd: boolean, tangent: Point) {
     const { cap } = this.stroke
     const { parts } = curve
-    const part = atEnd ? parts.at(-1) : parts[0]
+    const part = atEnd ? parts.at(-1)! : parts[0]
     const t = atEnd ? 1 : 0
     const offset = part.offset + (t ? part.length : 0)
     const span = this.getSpan(offset, !t)
@@ -678,7 +679,7 @@ export class ProfileSweep extends Sweep<ProfilePart> {
     } else if (cap === 'square') {
       const { sides } = this.getContacts(part, t, span)
       // From where the slivers left out at the end of the part start:
-      const slivers = atEnd ? part.slivers : []
+      const slivers = atEnd ? part.slivers ?? [] : []
       if (sides) {
         const axes = getAxes(pen)
         const reach = new Point(
@@ -697,7 +698,7 @@ export class ProfileSweep extends Sweep<ProfilePart> {
       }
     } else if (atEnd) {
       // Nothing covers the slivers left out before a butt cap:
-      this.areas.push(...part.slivers.map(({ strip }) => strip))
+      this.areas.push(...(part.slivers ?? []).map(({ strip }) => strip))
     }
   }
 
@@ -719,7 +720,7 @@ export class ProfileSweep extends Sweep<ProfilePart> {
     const { tolerance } = this.stroke
     const strip = createStrip(side1, side2)
     const sides = [side1, side2].map((side): [Point, Point] => [
-      new Point(side.at(-1)[0]),
+      new Point(side.at(-1)![0]),
       new Point(side[0][0])
     ])
     if (
@@ -756,7 +757,7 @@ function getSplits(
   samples: number[]
 ): Split[] {
   const ta = samples[0]
-  const tb = samples.at(-1)
+  const tb = samples.at(-1)!
   const splits: Split[] = [[ta, ta], [tb, tb]]
   let t0 = ta
   let s0 = getStrips(ta)
@@ -1012,7 +1013,8 @@ function isThin({ paths }: RegionValues, tolerance: number): boolean {
       let winding = 0
       let distance = Infinity
       for (const other of curves) {
-        winding += getCurveRayWinding(other, inside)
+        // Without a tolerance, there always is a winding:
+        winding += getCurveRayWinding(other, inside)!
         distance = Math.min(
           distance,
           inside.getDistance(

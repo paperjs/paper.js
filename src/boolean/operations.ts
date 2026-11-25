@@ -17,7 +17,7 @@ import { Rectangle } from '../basic/Rectangle.ts'
 import { traceGraph } from './graph.ts'
 import type { Operator } from './graph.ts'
 import { getPathArea, getRegionBounds, reduceRegion } from '../values/index.ts'
-import type { RegionValues } from '../values/index.ts'
+import type { PathValues, RegionValues } from '../values/index.ts'
 
 // The boolean operators decide if an area is part of the result, from
 // whether it is inside each of the two operands:
@@ -97,7 +97,7 @@ export function traceRegions(
   if (region2) {
     operands.push(reduceRegion(region2))
   }
-  const paths = []
+  const paths: PathValues[] = []
   for (const { segments } of traceGraph(operands, operator)) {
     const path = { segments, closed: true }
     if (getPathArea(path) !== 0) {
