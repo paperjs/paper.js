@@ -64,14 +64,14 @@ export type ProfileRun = {
 type PathStop = StrokeProfileStop & { _index: number }
 
 export class StrokeProfile {
-  _path: Path
+  #path: Path
   _stops: PathStop[]
 
   constructor(
     path: Path,
     stops: (StrokeProfileStop | StrokeProfileStopProps)[]
   ) {
-    this._path = path
+    this.#path = path
     this._stops = stops.map(value => {
       const stop =
         value instanceof StrokeProfileStop
@@ -93,7 +93,7 @@ export class StrokeProfile {
   // change. Steps have two entries at the same offset. See
   // PathItem#outline():
   getPens(): Entry[] {
-    const path = this._path
+    const path = this.#path
     const entries = getEntries(path)
     const { length, _closed: closed } = path
     const pens: Entry[] = []
@@ -128,7 +128,7 @@ export class StrokeProfile {
   // their first and second derivatives, as { width: [value, d1, d2], aspect,
   // angle }, see PathItem#outline():
   getValues(): (offset: number, after: boolean) => PenValues {
-    const path = this._path
+    const path = this.#path
     const entries = getEntries(path)
     const { length, _closed: closed } = path
     return (offset, after) => {
@@ -148,7 +148,7 @@ export class StrokeProfile {
   // before it plus the fraction of the arc length to the next segment.
   // Offsets wrap around closed paths, and stay within open ones:
   getIndexAt(offset: number): number {
-    const path = this._path
+    const path = this.#path
     const { length } = path
     offset = path._closed
       ? length
@@ -174,7 +174,7 @@ export class StrokeProfile {
   }
 
   getOffsetAt(index: number): number {
-    const { curves } = this._path
+    const { curves } = this.#path
     const i = Math.floor(index)
     let offset = 0
     for (let j = 0, l = Math.min(i, curves.length); j < l; j++) {
@@ -192,7 +192,7 @@ export class StrokeProfile {
   // Keeps the stops that the callback returns true for, and lets go of the
   // others:
   filter(callback: (stop: StrokeProfileStop) => boolean) {
-    const path = this._path
+    const path = this.#path
     const stops = this._stops.filter(callback)
     this.release(stops)
     this._stops = stops
@@ -218,7 +218,7 @@ export class StrokeProfile {
   // ones on the curve that the segments divide at the same fraction of its
   // length, see Path#_add():
   insert(index: number, amount: number) {
-    const path = this._path
+    const path = this.#path
     const count = path._segments.length - amount
     // The curve that the segments divide, if any:
     const divided = path._closed
@@ -246,7 +246,7 @@ export class StrokeProfile {
   // same fraction of the length there, which becomes one curve. The ones
   // beyond the new ends of open paths go. See Path#removeSegments():
   remove(start: number, end: number) {
-    const path = this._path
+    const path = this.#path
     const count = path._segments.length
     const closed = path._closed
     const amount = end - start
@@ -292,7 +292,7 @@ export class StrokeProfile {
 
   // Moves the stops after the segments were reversed, see Path#reverse():
   reverse() {
-    const path = this._path
+    const path = this.#path
     const count = path._segments.length
     for (const stop of this._stops) {
       stop._index = path._closed

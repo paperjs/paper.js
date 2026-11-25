@@ -888,14 +888,13 @@ export interface Rectangle {
  * through setting itself again on the property that produced it.
  *
  * @private
+ * @internal
  */
 export class LinkedRectangle extends Rectangle {
-  // Not private, as the accessors of x, y, width and height are injected by
-  // key:
-  _x: number
-  _y: number
-  _width: number
-  _height: number
+  #x: number
+  #y: number
+  #width: number
+  #height: number
   #owner: any
   #key: string
 
@@ -905,10 +904,10 @@ export class LinkedRectangle extends Rectangle {
     owner: any, key: string
   ) {
     super()
-    this._x = x
-    this._y = y
-    this._width = width
-    this._height = height
+    this.#x = x
+    this.#y = y
+    this.#width = width
+    this.#height = height
     this.#owner = owner
     this.#key = key
   }
@@ -917,13 +916,53 @@ export class LinkedRectangle extends Rectangle {
   _set(x: number, y: number, width: number, height: number): this {
     // Rectangle's constructor calls this before the private fields exist:
     if (#owner in this) {
-      this._x = x
-      this._y = y
-      this._width = width
-      this._height = height
+      this.#x = x
+      this.#y = y
+      this.#width = width
+      this.#height = height
       this.#owner[this.#key] = this
     }
     return this
+  }
+
+  // @ts-expect-error: Rectangle declares x as a field, LinkedRectangle reads #x
+  get x(): number {
+    return this.#x
+  }
+
+  set x(x: number) {
+    this.#x = x
+    this.#owner[this.#key] = this
+  }
+
+  // @ts-expect-error: See x
+  get y(): number {
+    return this.#y
+  }
+
+  set y(y: number) {
+    this.#y = y
+    this.#owner[this.#key] = this
+  }
+
+  // @ts-expect-error: See x
+  get width(): number {
+    return this.#width
+  }
+
+  set width(width: number) {
+    this.#width = width
+    this.#owner[this.#key] = this
+  }
+
+  // @ts-expect-error: See x
+  get height(): number {
+    return this.#height
+  }
+
+  set height(height: number) {
+    this.#height = height
+    this.#owner[this.#key] = this
   }
 
   get selected(): boolean {
@@ -944,18 +983,6 @@ export class LinkedRectangle extends Rectangle {
   }
 
   static {
-    for (const key of ['x', 'y', 'width', 'height']) {
-      const internal = `_${key}`
-      inject(this.prototype, {
-        get [key]() {
-          return this[internal]
-        },
-        set [key](value: number) {
-          this[internal] = value
-          this.#owner[this.#key] = this
-        }
-      })
-    }
     // Have the properties derived from x, y, width and height change a plain
     // copy, so the owner is notified only once per change:
     const keys = [

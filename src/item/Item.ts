@@ -610,7 +610,7 @@ export class Item extends Emitter {
   }
 
   // The styles that the item's style stands for, merged when read and set on
-  // all when written, see Style.merge() and Style._apply().
+  // all when written, see Style.merge() and Style#_set().
   // @overridable
   _getStyles(style?: Style, key?: string, setting?: boolean): Style[] | null {
     // None for plain items: their style is their own.

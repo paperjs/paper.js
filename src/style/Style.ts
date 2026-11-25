@@ -306,12 +306,6 @@ export class Style extends Base {
     return value
   }
 
-  static _apply(styles: Style[], key: string, value: any) {
-    for (const style of styles) {
-      style[key] = value
-    }
-  }
-
   set(style: object): this {
     // If the passed style object is also a Style, clone its cloneable fields
     // rather than simply copying them.
@@ -342,7 +336,9 @@ export class Style extends Base {
     // The styles the owner stands for, as a Group its children's:
     const styles = owner?._getStyles(this, key, true)
     if (styles) {
-      Style._apply(styles, key, value)
+      for (const style of styles) {
+        style[key] = value
+      }
     }
     // Always store selectedColor in item _values to make sure that group
     // selected bounds and position color is coherent whether it has children
