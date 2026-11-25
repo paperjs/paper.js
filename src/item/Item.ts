@@ -791,10 +791,6 @@ export class Item extends Emitter {
     }
   }
 
-  // TODO: get/setIsolated (print specific feature)
-  // TODO: get/setKnockout (print specific feature)
-  // TODO: get/setAlphaIsShape
-
   /**
    * A plain javascript object which can be used to store
    * arbitrary data on the item.
@@ -1122,8 +1118,8 @@ export class Item extends Emitter {
     // _changed() notifications here for changing geometry in children.
     // But cacheName is used in sub-classes such as SymbolItem and Raster.
     const children = this._children
-    // TODO: What to return if nothing is defined, e.g. empty Groups?
-    // Scriptographer behaves weirdly then too.
+    // NOTE: Empty items have empty bounds at 0, 0, which combined
+    // bounds leave out:
     if (!children || !children.length) {
       return new Rectangle()
     }
@@ -1227,8 +1223,8 @@ export class Item extends Emitter {
       const matrix = new Matrix()
       // Create a matrix in which the scaling is applied in the non-
       // rotated state, so it is always applied before the rotation.
-      // TODO: What about skewing? Do we need separately stored values for
-      // these properties, and apply them separately from the matrix?
+      // NOTE: Skewing has no value of its own, and stays in the matrix,
+      // unless a scaling of zero has destroyed it:
       if (isZero(current.x) || isZero(current.y)) {
         // If current scaling is destructive (at least one axis is 0),
         // create a new matrix that applies the desired rotation,
@@ -1734,7 +1730,6 @@ export class Item extends Emitter {
 
   equals(item: Item): boolean {
     // NOTE: We do not compare name and selected state.
-    // TODO: Consider not comparing locked and visible also?
     return (
       item === this || (
         item &&
@@ -2073,10 +2068,7 @@ export class Item extends Emitter {
     return Rectangle.from(rect).contains(this.getBounds())
   }
 
-  // Internal helper function, used at the moment for intersects check only.
-  // TODO: Move #getIntersections() to Item, make it handle all type of items
-  // through _asPathItem(), and support Group items as well, taking nested
-  // matrices into account properly!
+  // The item as a path, its bounds by default, see Shape and PathItem:
   _asPathItem(): PathItem {
     // Creates a temporary rectangular path item with this item's bounds.
     // Keep the matrix unapplied, so getIntersections() can override it:
@@ -2865,10 +2857,7 @@ export class Item extends Emitter {
    *
    * @return {@true when neither the item, nor its parents are
    * locked or hidden}
-   * @ignore
    */
-  // TODO: Item#isEditable is currently ignored in the documentation, as
-  // locking an item currently has no effect
   isEditable(): boolean {
     let item: Item | null = this
     while (item) {
@@ -2879,13 +2868,6 @@ export class Item extends Emitter {
     }
     return true
   }
-
-  /**
-   * Checks whether the item is valid, i.e. it hasn't been removed.
-   *
-   * @return {@true if the item is valid}
-   */
-  // TODO: isValid / checkValid
 
   /**
    * {@grouptitle Style Tests}
@@ -3085,10 +3067,6 @@ export class Item extends Emitter {
    *
    * @param matrix the matrix by which the item shall be transformed
    */
-  // TODO: Implement flags:
-  // @param {String[]} flags array of any of the following: 'objects',
-  //        'children', 'fill-gradients', 'fill-patterns', 'stroke-patterns',
-  //        'lines'. Default: ['objects', 'children']
   transform(
     matrix: Matrix | null,
     _applyRecursively?: boolean,
@@ -3130,8 +3108,6 @@ export class Item extends Emitter {
       // color points. These always need transforming, regardless of
       // #applyMatrix, as they are defined in the parent's coordinate
       // system.
-      // TODO: Introduce options to control whether fills should be
-      // transformed or not.
       const style = this._style
       // Pass true for dontMerge so we don't recursively transform
       // styles on groups' children.
@@ -3428,7 +3404,6 @@ export class Item extends Emitter {
    *     });
    * }
    */
-  // TODO: implement Item#removeOnFrame
   removeOn(options: {
     move?: boolean
     drag?: boolean
@@ -3919,7 +3894,6 @@ export interface Item {
    */
   opacity: number
 
-  // TODO: Implement guides
   /**
    * Specifies whether the item functions as a guide. When set to `true`, the
    * item is drawn as usual, but left out of hit-tests and mouse
@@ -4068,7 +4042,6 @@ export interface Item {
    */
   scale(hor: number, ver: number, center?: PointLike): this
 
-  // TODO: Add test for item shearing, as it might be behaving oddly.
   /**
    * Shears the item by the given value from its center point, or optionally
    * by a supplied point.
@@ -4417,8 +4390,6 @@ export interface Item {
   get shadowOffset(): Point
   set shadowOffset(point: PointLike)
 
-  // TODO: Find a better name than selectedColor. It should also be used for
-  // guides, etc.
   /**
    * {@grouptitle Selection Style}
    *

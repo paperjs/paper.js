@@ -314,7 +314,6 @@ export class Tool extends PaperScopeItem {
     registerClasses({ Tool: this })
     Object.assign(this.prototype, {
       _list: 'tools',
-      // TODO: This should be `activeTool` instead?
       _reference: 'tool'
     })
     defineEvents(this, {

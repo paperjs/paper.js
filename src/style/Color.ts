@@ -364,22 +364,21 @@ const converters: Record<string, (...components: any[]) => any[]> = {
   },
 
   'gray-hsl'(g) {
-    // TODO: Is lightness really the same as brightness for gray?
+    // Grays have equal maximum and minimum, so their lightness is their
+    // brightness:
     return [0, 0, g]
   },
 
+  // Gradients and patterns don't convert to other types, but this lets their
+  // component accessors and operators read the components as undefined:
   'gradient-rgb'(/* gradient */) {
-    // TODO: Implement
     return []
   },
 
   'rgb-gradient'(/* r, g, b */) {
-    // TODO: Implement
     return []
   },
 
-  // Patterns have no colors to convert, but this lets other colors read their
-  // components, as undefined:
   'pattern-rgb'(/* pattern */) {
     return []
   },
@@ -1043,7 +1042,6 @@ export class Color extends Base {
    * @return a CSS string representation of the color
    */
   toCSS(hex?: boolean): string {
-    // TODO: Support HSL / HSLA CSS3 colors directly, without conversion
     const convert = (value: number) =>
       Math.round((value < 0 ? 0 : value > 1 ? 1 : value) * 255)
     const [red, green, blue] = this._convert('rgb').map(convert)

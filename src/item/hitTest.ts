@@ -16,6 +16,7 @@ import {
   Matrix,
   Point,
   Size,
+  corners,
   hyphenate
 } from '../internal.ts'
 import type { PointLike } from '../basic/Point.ts'
@@ -211,13 +212,11 @@ export function hitTestItem(
       null
     )
     if (!res && checkBounds) {
-      // TODO: Move these into a static property on Rectangle?
-      const points = [
-        'topLeft', 'topRight', 'bottomLeft', 'bottomRight',
-        'leftCenter', 'topCenter', 'rightCenter', 'bottomCenter'
-      ]
-      for (let i = 0; i < 8 && !res; i++) {
-        res = checkPoint('bounds', points[i])
+      for (const name in corners) {
+        res = checkPoint('bounds', name)
+        if (res) {
+          break
+        }
       }
     }
     res = filter(res)

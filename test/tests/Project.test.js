@@ -397,4 +397,17 @@ describe('Project', () => {
     equals(changes[0].item === layer, true)
     equals(!!(changes[0].flags & ChangeFlag.INSERTION), true)
   })
+
+  test('Project#selectedItems lists the items in drawing order', () => {
+    const project = new Project()
+    const path1 = Path.circle({ center: [50, 50], radius: 20 })
+    const path2 = Path.circle({ center: [80, 50], radius: 20 })
+    const child = Path.rectangle({ point: [0, 0], size: [10, 10] })
+    const group = new Group([child])
+    path2.selected = true
+    path1.selected = true
+    group.selected = true
+    path1.bringToFront()
+    equals(project.selectedItems, [path2, group, child, path1])
+  })
 })

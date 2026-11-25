@@ -685,8 +685,7 @@ export class Path extends PathItem {
       }
       this._add(readSegments(segments, 0, length))
     }
-    // Preserve fullySelected state.
-    // TODO: Do we still need this?
+    // The new segments start unselected, so select them again:
     if (fullySelected) {
       this.fullySelected = true
     }
@@ -796,10 +795,6 @@ export class Path extends PathItem {
       this._changed(Change.SEGMENTS)
     }
   }
-
-  // TODO: Consider adding getSubPath(a, b), returning a part of the current
-  // path, with the added benefit that b can be < a, and closed looping is
-  // taken into account.
 
   isEmpty(): boolean {
     return !this._segments.length
@@ -1728,7 +1723,6 @@ export class Path extends PathItem {
    */
   reduce(options?: { simplify?: boolean }): this {
     const { curves } = this
-    // TODO: Find a better name, to not confuse with PathItem#simplify()
     const simplify = options?.simplify
     // When not simplifying, only remove curves if their lengths are
     // absolutely 0.
@@ -2029,8 +2023,6 @@ export class Path extends PathItem {
     return { from: start, to: end, loop }
   }
 
-  // TODO: reduceSegments([flatness])
-
   /**
    * Attempts to create a new shape item with same geometry as this path item,
    * and inherits all settings from it, similar to {@link Item#clone()}.
@@ -2293,9 +2285,6 @@ export class Path extends PathItem {
   ): HitResult | HitResult[] | null {
     return hitTestPath(this, point, options, viewMatrix, strokeMatrix)
   }
-
-  // TODO: intersects(item)
-  // TODO: contains(item)
 
   /**
    * {@grouptitle Positions on Paths and Curves}
@@ -2595,7 +2584,6 @@ export class Path extends PathItem {
     return this
   }
 
-  // TODO: Implement version for: (to, radius, rotation, clockwise, large)
   arcBy(point: PointLike, arg?: boolean | PointLike): this {
     const current = getCurrentSegment(this)._point
     const to = current.add(point)

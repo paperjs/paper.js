@@ -99,7 +99,6 @@ export class SymbolItem extends Item {
   }
 
   _equals(item: Item): boolean {
-    // TODO: Compare position too!
     return this._definition === item._definition
   }
 
@@ -156,8 +155,6 @@ export class SymbolItem extends Item {
         viewMatrix
       )
     )
-    // TODO: When the symbol's definition is a path, should hitResult
-    // contain information like HitResult#curve?
     if (res) {
       res.item = this
     }

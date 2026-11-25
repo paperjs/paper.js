@@ -574,8 +574,7 @@ export class Matrix extends Base {
     count?: number
   ): Point | number[] {
     return count === undefined
-      ? // TODO: Check for rectangle and use _tranformBounds?
-        this._transformPoint(Point.from(src, dst as number))
+      ? this._transformPoint(Point.from(src, dst as number))
       : this._transformCoordinates(src as number[], dst as number[], count)
   }
 

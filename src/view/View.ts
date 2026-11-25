@@ -281,8 +281,8 @@ export class View extends Emitter {
       removeEvents(getWindow()!, this.#windowEvents)
     }
     this._element = this._project = null
-    // Remove all onFrame handlers.
-    // TODO: Shouldn't we remove all other event handlers, automatically
+    // Stop the animation, which the frame handlers keep running. The other
+    // handlers receive no more events:
     this.off('frame')
     this.#animate = false
     this.#frameItems = {}
@@ -836,13 +836,6 @@ export class View extends Emitter {
       )
     }
   }
-
-  // TODO: getInvalidBounds
-  // TODO: invalidate(rect)
-  // TODO: style: artwork / preview / raster / opaque / ink
-  // TODO: getShowGrid
-  // TODO: getMousePoint
-  // TODO: projectToView(rect)
 
   /**
    * Converts the passed point from project coordinate space to view

@@ -359,7 +359,6 @@ function importGradient(node: Element, type: string, options: Options): null {
     new Color(gradient, origin, destination, highlight), node,
     options
   )
-  // TODO: Consider adding support for _scaleToBounds to Color instead?
   color._scaleToBounds = scaleToBounds
   // We don't return the gradient, since we only need a reference to it in
   // definitions, which is created in applyAttributes()
@@ -490,9 +489,6 @@ const importers: Record<string, Importer> = {
   'use'(node, type, options) {
     // Note the namespaced xlink:href attribute is just called href
     // as a property on node.
-    // TODO: Support overflow and width, height, in combination with
-    // overflow: hidden. Paper.js currently does not support
-    // SymbolItem clipping, but perhaps it should?
     const id = (getValue(node, 'href', true) || '').substring(1)
     const definition = getDefinitionById(id, options)
     const point = getPoint(node)
@@ -554,14 +550,10 @@ const importers: Record<string, Importer> = {
   },
 
   'text'(node) {
-    // Not supported by Paper.js
-    // x: multiple values for x
-    // y: multiple values for y
-    // dx: multiple values for x
-    // dy: multiple values for y
-    // TODO: Support for these is missing in Paper.js right now
-    // rotate: character rotation
-    // lengthAdjust:
+    // NOTE: Only the text of the lines is read, not the attributes and styles
+    // of their pieces, which the export writes as <tspan> elements, such as
+    // `rotate` for letterRotation. Lists of x, y, dx and dy aren't read
+    // either, nor is lengthAdjust:
     const text = new PointText(getPoint(node).add(getPoint(node, 'dx', 'dy')))
     // Lines are placed in <tspan> elements with their own y, as
     // exported by Paper.js and other editors:
@@ -850,7 +842,6 @@ Object.assign(attributes, {
 
   'viewBox'(item, value, name, node, styles) {
     // https://www.w3.org/TR/SVG/coords.html#ViewBoxAttribute
-    // TODO: implement preserveAspectRatio attribute
     // viewBox will be applied both to the group that's created for the
     // content in SymbolDefinition#item, and the SymbolItem itself.
     const rect = new Rectangle(convertValue(value, 'array'))
