@@ -18,11 +18,14 @@ import {
   PathItem,
   Rectangle,
   TextItem,
+  indentRoom,
   inject,
   isPlainObject,
+  measureLine,
+  placeLine,
   registerClasses
 } from '../internal.ts'
-import type { TextLine } from './TextItem.ts'
+import type { TextLine } from './layout.ts'
 
 // An item that pushes the text aside, with its outline, see #_getTextWraps():
 type TextWrap = { paths: PathItem[]; offset: number; invert: boolean }
@@ -191,7 +194,7 @@ export class AreaText extends TextItem {
     return super._getLayout()
   }
 
-  // The layout of the story's part that fits the area, see #_measure(): its
+  // The layout of the story's part that fits the area, see measureLine(): its
   // lines, broken between words to fit the area's width where each sits,
   // filling the regions of its rows and columns one after the other, each
   // line moving down by its own line height and the space between
@@ -224,7 +227,8 @@ export class AreaText extends TextItem {
       while (regions[region]) {
         const bounds = regions[region]
         // The extent of what comes next, to find room:
-        const next = this._measure(
+        const next = measureLine(
+          this,
           pos,
           Math.min(pos + 1, paragraph.end),
           style.direction
@@ -619,7 +623,7 @@ export class AreaText extends TextItem {
     const content = this._story._content
     const { style } = paragraph
     const { direction } = style
-    const indented = this._indent(style, isFirst, room[0], room[1])
+    const indented = indentRoom(style, isFirst, room[0], room[1])
     const words = /[^\s\u00ad]*\u00ad|\S+\s*|\s+/g
     const text = content.slice(start, paragraph.end)
     const ends: number[] = []
@@ -628,7 +632,8 @@ export class AreaText extends TextItem {
     // The line up to `end` without its trailing spaces, with a hyphen where
     // it ends at a soft hyphen, in the font of the letter before:
     const measure = (end: number) => {
-      const line = this._measure(
+      const line = measureLine(
+        this,
         start,
         start + content.slice(start, end).replace(/\s+$/, '').length,
         direction
@@ -682,7 +687,7 @@ export class AreaText extends TextItem {
       end = ends[0]
     }
     const line = measure(end)
-    this._place(line, style, end === paragraph.end, indented)
+    placeLine(this, line, style, end === paragraph.end, indented)
     line.end = end
     return line
   }

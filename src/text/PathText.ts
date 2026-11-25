@@ -17,11 +17,15 @@ import {
   Rectangle,
   TextItem,
   clamp,
+  getTextBox,
+  getJustificationSide,
   inject,
   isPlainObject,
+  measureLine,
+  mirrorPieces,
   registerClasses
 } from '../internal.ts'
-import type { TextLine, TextPiece } from './TextItem.ts'
+import type { TextLine, TextPiece } from './layout.ts'
 import type { PathItem } from '../path/PathItem.ts'
 import type { Path } from '../path/Path.ts'
 import type { Project } from '../item/Project.ts'
@@ -102,7 +106,7 @@ export class PathText extends TextItem {
   }
 
   // The layout of the story's part that fits along the path, see
-  // #_measure(): one line of letters, each turned to the path where its
+  // measureLine(): one line of letters, each turned to the path where its
   // middle sits, found by flatteners that walk the paths one after the
   // other:
   // @override
@@ -130,8 +134,12 @@ export class PathText extends TextItem {
         : clamp(this._endOffset, from, length)
     const spacing = this._spacing
     const paragraph = story._getParagraph(start).style
-    const measured = this._measure(
-      start, story._content.length, paragraph.direction, true
+    const measured = measureLine(
+      this,
+      start,
+      story._content.length,
+      paragraph.direction,
+      true
     )
     const letters = measured.pieces
     const pieces: TextPiece[] = []
@@ -147,11 +155,14 @@ export class PathText extends TextItem {
     }
     width -= pieces.length ? spacing : 0
     if (paragraph.direction === 'rtl') {
-      this._mirror(pieces, width)
+      mirrorPieces(pieces, width)
     }
     // 2. Placed along the paths by the first paragraph's justification, with
     // the part of the letters that sits on them:
-    const side = this._getSide(paragraph.justification, paragraph.direction)
+    const side = getJustificationSide(
+      paragraph.justification,
+      paragraph.direction
+    )
     const offset =
       side === 'right'
         ? to - width
@@ -202,7 +213,7 @@ export class PathText extends TextItem {
     let bounds: Rectangle | null = null
     for (let i = 0, l = pieces.length; i < l; i++) {
       const piece = pieces[i]
-      let rect = this._getBox(piece, piece.dx ?? 0, 0)
+      let rect = getTextBox(piece, piece.dx ?? 0, 0)
       const local = new Matrix()
         .translate(piece.x, piece.y)
         .rotate(piece.rotation)

@@ -39,6 +39,7 @@ import {
   drawSelection,
   getBoundsCacheKey,
   getClass,
+  getTextSetting,
   getScope,
   getUID,
   importJSON,
@@ -47,7 +48,7 @@ import {
   setMatrix
 } from '../internal.ts'
 import type { Color } from '../style/Color.ts'
-import type { TextLine } from '../text/TextItem.ts'
+import type { TextLine } from '../text/layout.ts'
 import type { BoundsOptions } from '../item/Item.ts'
 import { HostItem } from './HostItem.ts'
 import type { DrawParam } from '../item/draw.ts'
@@ -604,7 +605,7 @@ inject(TextItem.prototype, {
   // The host's layout of the text as the script holds it, also before
   // the host has its changes: the lines with their pieces, which take
   // what drawing needs from the styles of the story's runs, see
-  // #_getPiece(), and their content from the story, see Project#host:
+  // getTextSetting(), and their content from the story, see Project#host:
   _getHostLayout(this: TextItem, host: Host): TextLine[] {
     const story = this._story
     const content = story._content
@@ -622,7 +623,7 @@ inject(TextItem.prototype, {
           placed.start,
           placed.end
         )
-        const piece = Object.assign(this._getPiece(style), placed)
+        const piece = Object.assign(getTextSetting(this, style), placed)
         if (piece.content == null) {
           piece.content = content.slice(piece.start, piece.end)
           if (piece.capitals) {
