@@ -288,7 +288,12 @@ export function handleKey(
     metaFixMap[key] = character
   }
   if (view) {
-    view._handleKeyEvent(down ? 'keydown' : 'keyup', event, key, character)
+    view._input.handleKeyEvent(
+      down ? 'keydown' : 'keyup',
+      event,
+      key,
+      character
+    )
   }
 }
 

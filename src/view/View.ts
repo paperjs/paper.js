@@ -14,8 +14,9 @@ import {
   CanvasView,
   Change,
   Emitter,
+  ViewInput,
+  createEvent,
   Item,
-  Key,
   KeyEvent,
   LinkedPoint,
   LinkedSize,
@@ -33,24 +34,43 @@ import {
   getEventOffset,
   getInsets,
   getOffset,
-  getSize,
   getStyles,
   getWindow,
+  getOffsetPoint,
   handleKey,
+  installEvents,
   inject,
-  installKeyEvents,
   isInView,
   isInserted,
   registerClasses,
   releaseCanvas,
   removeEvents,
   requestFrame,
-  setPrefixed
+  resetFocus,
+  setPrefixed,
+  updateFocus,
+  viewEvents,
+  views,
+  viewsById
 } from '../internal.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { RectangleLike } from '../basic/Rectangle.ts'
 import type { Project } from '../item/Project.ts'
+import type { Key } from '../event/Key.ts'
+
+// The options of #dispatchMouseEvent() and #dispatchKeyEvent():
+export type DispatchOptions = {
+  modifiers?: Partial<typeof Key.modifiers>
+  time?: number
+}
+
+export type PointerOptions = {
+  button?: number
+  buttons?: number
+  pointerType?: string
+  pressure?: number
+}
 
 // The Stats.js library, if the page loads it:
 declare const Stats: any
@@ -103,28 +123,10 @@ export class View extends Emitter {
   _autoUpdate: boolean
   _needsUpdate = false
   _requested = false
-  // Count the installed native and virtual item events,
-  // see #_countItemEvent():
-  _itemEvents = { native: {}, virtual: {} }
   // Whether the view handles the user's input, see installEvents():
   _hasInput = false
-  // The state of the pointer, as #_handleMouseEvent() and the DOM's events
-  // in installEvents() track it: whether a press started on the view, whether
-  // it had its default prevented, see viewEvents.touchstart(), and the last
-  // point:
-  _dragging = false
-  _isPrevented = false
-  _lastPoint: Point | null = null
-  #called = false
-  #prevented = false
-  #wasInView = false
-  #downPoint: Point | null = null
-  #downItem: Item | null = null
-  #overItem: Item | null = null
-  #dragItem: Item | null = null
-  #clickItem: Item | null = null
-  #clickTime: number | null = null
-  #dblClick = false
+  // The state of the pointer and the handling of the input, see input.ts:
+  _input = new ViewInput(this)
   #scope: PaperScope
   #id: string
   #windowEvents: Record<string, Listener> | undefined
@@ -875,26 +877,7 @@ export class View extends Emitter {
    * @return the event point in project coordinates.
    */
   getEventPoint(event: globalThis.MouseEvent): Point {
-    return this.#getOffsetPoint(getEventOffset(event, this._element))
-  }
-
-  // Returns the point in project coordinates at the offset from the top left
-  // of the view's element on screen:
-  #getOffsetPoint(offset: Point): Point {
-    // Only views with elements receive the events of pointers:
-    const element = this._element!
-    const size = getSize(element)
-    // Map the offset on screen, with CSS sizes and transforms applied, to
-    // the content box in view coordinates (#549, #1729). Elements that
-    // aren't rendered have no size to map from:
-    if (!size.isZero()) {
-      const cssSize = new Size(element.offsetWidth, element.offsetHeight)
-      offset = offset
-        .multiply(cssSize.divide(size))
-        .subtract(getInsets(element, true))
-        .multiply(this.viewSize.divide(cssSize.subtract(getInsets(element))))
-    }
-    return this.viewToProject(offset)
+    return getOffsetPoint(this, getEventOffset(event, this._element))
   }
 
   /**
@@ -940,11 +923,11 @@ export class View extends Emitter {
     // Track presses and drags as the DOM events do:
     if (type === 'mousedown') {
       View._focused = this
-      this._dragging = true
+      this._input.dragging = true
     }
-    this._handleMouseEvent(type, event, new Point(point), true)
+    this._input.handleMouseEvent(type, event, new Point(point), true)
     if (type === 'mouseup') {
-      this._dragging = false
+      this._input.dragging = false
     }
     return event.defaultPrevented
   }
@@ -988,395 +971,6 @@ export class View extends Emitter {
     )
   }
 
-  /**
-   * Private method to handle mouse events, and delegate to items and
-   * tools.
-   */
-  _handleMouseEvent(
-    type: string,
-    event: any,
-    point?: Point | null,
-    dispatched?: boolean
-  ) {
-    const itemEvents = this._itemEvents
-    // Look up hitItems, which tells us whether a given native mouse
-    // event requires an item hit-test or not, before changing type
-    // to the virtual value (e.g. mousemove -> mousedrag):
-    const hitItems = itemEvents.native[type]
-    const nativeMove = type === 'mousemove'
-    const { tool } = this.#scope
-
-    const responds = (type: string) => (
-      itemEvents.virtual[type] || this.responds(type) || tool?.responds(type)
-    )
-
-    // Whether the press needs its default prevented for the events
-    // that follow it: the view's or the tool's mouseup, or those of the
-    // hit item and its ancestors. Presses elsewhere are left to the
-    // browser, so touches can scroll the page (#1930):
-    const needsUp = (hitItem: Item) => {
-      if (this.responds('mouseup') || tool?.responds('mouseup')) {
-        return true
-      }
-      for (let item: Item | null = hitItem; item; item = item._parent) {
-        for (const key in itemEventsMap.mouseup) {
-          if (item.responds(key)) {
-            return true
-          }
-        }
-      }
-      return false
-    }
-
-    // DOM events know the state of the modifier keys, also of those
-    // pressed or released while the page didn't have the focus, so no
-    // key event told us about them (#1140):
-    if (event.shiftKey !== undefined) {
-      Object.assign(Key.modifiers, {
-        shift: event.shiftKey,
-        control: event.ctrlKey,
-        alt: event.altKey,
-        meta: event.metaKey
-      })
-    }
-    // If it's a native mousemove event but the mouse is down, and at
-    // least one of the events responds to mousedrag, convert to it.
-    // NOTE: #emitMouseEvent(), as well as Tool#_handleMouseEvent() fall
-    // back to mousemove if the objects don't respond to mousedrag.
-    if (nativeMove && this._dragging && responds('mousedrag')) {
-      type = 'mousedrag'
-    }
-    // A pointer that is locked to the view's element stands still, and
-    // reports how far it would have moved instead. Move its last point by
-    // that, wherever this takes it, as it can't leave the view (#1802):
-    const isLocked = (
-      !dispatched &&
-      !!this._lastPoint &&
-      getDocument()!.pointerLockElement === this._element
-    )
-    point ??= isLocked
-      ? this._lastPoint!.add(
-          this.#getOffsetPoint(
-            new Point(event.movementX, event.movementY)
-          ).subtract(this.#getOffsetPoint(new Point()))
-        )
-      : this.getEventPoint(event)
-
-    // The view only receives the moves of pointers over it and of those
-    // that it captured, which are still dragging outside of it. The last
-    // one as the pointer leaves it is outside too, also where another
-    // element covers the view there, such as a menu (#992):
-    const inView = (
-      dispatched ||
-      isLocked ||
-      event.type !== 'pointerleave' && this.bounds.contains(point)
-    )
-    // Run the hit-test on items first, but only if we're required
-    // to do so for this given mouse event, see hitItems and
-    // #_countItemEvent():
-    const hit = (
-      hitItems &&
-      inView &&
-      // Removed views receive no events:
-      this._project!.hitTest(point, {
-        tolerance: this.#scope.settings.hitTolerance,
-        fill: true,
-        stroke: true
-      })
-    )
-    const hitItem: Item = hit?.item ?? null
-    // Keep track if view event should be handled, so we can use it
-    // to decide if tool._handleMouseEvent() shall be called after.
-    let handle = false
-    // Create a simple lookup object to quickly check for different
-    // mouse event types.
-    const mouse: Record<string, boolean> = { [type.slice(5)]: true }
-
-    // Handle mouseenter / leave between items and views first.
-    if (hitItems && hitItem !== this.#overItem) {
-      if (this.#overItem) {
-        this.#emitMouseEvent(this.#overItem, null, 'mouseleave', event, point)
-      }
-      if (hitItem) {
-        this.#emitMouseEvent(hitItem, null, 'mouseenter', event, point)
-      }
-      this.#overItem = hitItem
-    }
-    // Handle mouseenter / leave on the view.
-    const hasCrossed = this.#wasInView !== inView
-    if (hasCrossed) {
-      this.#emitMouseEvent(
-        this,
-        null,
-        inView ? 'mouseenter' : 'mouseleave',
-        event,
-        point
-      )
-      handle = true // To include the leaving move.
-    }
-    // Now handle the mousemove / mousedrag event.
-    // Always call the view's mouse handlers first, as required by
-    // CanvasView, and then handle the active tool after, if any.
-    // mousedrag is allowed to leave the view and still triggers events,
-    // but do not trigger two subsequent even with the same location.
-    if ((inView || mouse.drag) && !point.equals(this._lastPoint)) {
-      // Handle mousemove even if this is not actually a mousemove
-      // event but the mouse has moved since the last event.
-      this.#emitMouseEvents(
-        hitItem,
-        nativeMove ? type : 'mousemove',
-        event,
-        point,
-        this._lastPoint
-      )
-      handle = true
-    }
-    this.#wasInView = inView
-    // Now handle mousedown / mouseup
-    // We emit mousedown only when in the view, and mouseup regardless,
-    // as long as the mousedown event was inside.
-    if (mouse.down && inView || mouse.up && this.#downPoint) {
-      this.#emitMouseEvents(hitItem, type, event, point, this.#downPoint)
-      if (mouse.down) {
-        // See if we're clicking again on the same item, within the
-        // double-click time and distance, measured from mousedown
-        // to mousedown like native dblclick events, but not for a
-        // third click. Firefox uses 300ms as the max time
-        // difference:
-        const time = Date.now()
-        this.#dblClick = (
-          !this.#dblClick &&
-          hitItem === this.#clickItem &&
-          time - this.#clickTime! < 300 &&
-          point.getDistance(this.#downPoint!) < 3
-        )
-        this.#downItem = this.#clickItem = hitItem
-        this.#clickTime = time
-        // Only start dragging if the mousedown event has not
-        // prevented the default, and if the hitItem or any of its
-        // parents actually respond to mousedrag events.
-        if (!this.#prevented && hitItem) {
-          let item: Item | null = hitItem
-          while (item && !item.responds('mousedrag')) {
-            item = item._parent
-          }
-          if (item) {
-            this.#dragItem = hitItem
-          }
-        }
-        this.#downPoint = point
-      } else if (mouse.up) {
-        // Emulate click / doubleclick, but only on the hit-item,
-        // not the view.
-        if (!this.#prevented && hitItem === this.#downItem) {
-          this.#emitMouseEvents(
-            hitItem,
-            this.#dblClick ? 'doubleclick' : 'click',
-            event,
-            point,
-            this.#downPoint
-          )
-        }
-        this.#downItem = this.#dragItem = null
-      }
-      handle = true
-    }
-    this._lastPoint = point
-    // Now finally call the tool events, but filter mouse move events
-    // to only be fired if we're inside the view or if we just left it.
-    // Prevent default if at least one handler was called, and none of
-    // them enforces default, to prevent scrolling on touch devices.
-    if (handle && tool) {
-      // The tool enters the view before its move there, and leaves it after
-      // the move that left:
-      if (hasCrossed && inView) {
-        tool._handleMouseEvent('mouseenter', event, point, { enter: true })
-      }
-      this.#called = (
-        tool._handleMouseEvent(type, event, point, mouse) ||
-        this.#called
-      )
-      if (hasCrossed && !inView) {
-        tool._handleMouseEvent('mouseleave', event, point, { leave: true })
-      }
-    }
-
-    // Now call `preventDefault()`, if any of these conditions are met:
-    // - If any of the handlers were called, except for mousemove events
-    //   which can call `preventDefault()` explicitly or return `false`.
-    // - If this is a unhandled mousedown event, but what follows needs
-    //   it, see needsUp().
-    //
-    // Some events are not cancelable anyway (like during a scroll
-    // inertia on mobile) so trying to prevent default in those case
-    // would result in no effect and an error.
-    if (
-      event.cancelable !== false &&
-      (this.#called && !mouse.move || mouse.down && needsUp(hitItem))
-    ) {
-      event.preventDefault()
-    }
-  }
-
-  // Emit the event on the object and its parents, and return whether it was
-  // stopped:
-  #emitMouseEvent(
-    obj: View | Item | null,
-    target: View | Item | null,
-    type: string,
-    event: PointerEvent,
-    point: Point,
-    prevPoint?: Point | null,
-    stopItem?: Item | null
-  ): boolean {
-    let stopped = false
-    let mouseEvent: MouseEvent
-
-    // Returns true if the event was stopped, false otherwise.
-    const emit = (obj: View | Item, type: string): boolean => {
-      if (obj.responds(type)) {
-        // Only produce the event object if we really need it, and then
-        // reuse it if we're bubbling.
-        mouseEvent ??= new MouseEvent(
-          type,
-          event,
-          point,
-          (target || obj) as Item,
-          // Calculate delta if prevPoint was passed
-          prevPoint ? point.subtract(prevPoint) : null
-        )
-        if (obj.emit(type, mouseEvent)) {
-          this.#called = true
-          if (mouseEvent.prevented) {
-            this.#prevented = true
-          }
-          // Bail out if propagation is stopped
-          if (mouseEvent.stopped) {
-            return (stopped = true)
-          }
-        }
-      } else {
-        const fallback = fallbacks[type]
-        if (fallback) {
-          return emit(obj, fallback)
-        }
-      }
-      return false
-    }
-
-    // Bubble up the parents and emit this event until we're told to stop.
-    while (obj && obj !== stopItem) {
-      if (emit(obj, type)) {
-        break
-      }
-      obj = (obj as Item)._parent
-    }
-    return stopped
-  }
-
-  // Emit the event on the drag item, the hit item and the view, and return
-  // whether it was stopped:
-  #emitMouseEvents(
-    hitItem: Item | null,
-    type: string,
-    event: PointerEvent,
-    point: Point,
-    prevPoint: Point | null
-  ): boolean {
-    // Before handling events, process removeOn() calls for cleanup.
-    // NOTE: As soon as there is one event handler receiving mousedrag
-    // events, non of the removeOnMove() items will be removed while the
-    // user is dragging.
-    this._project!.removeOn(type)
-    // Set called and prevented to false, so they will reflect if the
-    // following calls to #emitMouseEvent() have called a handler, and if
-    // and of the handlers called event.preventDefault()
-    this.#prevented = this.#called = false
-    // First handle the drag-item and its parents, through bubbling.
-    return (
-      (
-        this.#dragItem &&
-        this.#emitMouseEvent(
-          this.#dragItem,
-          null,
-          type,
-          event,
-          point,
-          prevPoint
-        )
-      ) ||
-      // Next handle the hit-item, if it's different from the drag-item
-      // and not a descendant of it (in which case it would already have
-      // received an event in the call above). Translate mousedrag to
-      // mousemove, since drag is handled above.
-      (
-        hitItem &&
-        hitItem !== this.#dragItem &&
-        !hitItem.isDescendant(this.#dragItem) &&
-        this.#emitMouseEvent(
-          hitItem,
-          null,
-          type === 'mousedrag' ? 'mousemove' : type,
-          event,
-          point,
-          prevPoint,
-          this.#dragItem
-        )
-      ) ||
-      // Lastly handle the mouse events on the view, if we're still here.
-      this.#emitMouseEvent(
-        this,
-        this.#dragItem || hitItem || this,
-        type,
-        event,
-        point,
-        prevPoint
-      )
-    )
-  }
-
-  /**
-   * Private method to handle key events.
-   */
-  _handleKeyEvent(
-    type: string,
-    event: globalThis.Event,
-    key: string,
-    character: string
-  ) {
-    const scope = this.#scope
-    const { tool } = scope
-    let keyEvent: KeyEvent
-
-    const emit = (obj: View | typeof tool) => {
-      if (obj.responds(type)) {
-        // Update global reference to this scope.
-        scope.activate()
-        // Only produce the event object if we really need it.
-        keyEvent ??= new KeyEvent(type, event, key, character)
-        obj.emit(type, keyEvent)
-      }
-    }
-
-    // Call the onKeyDown or onKeyUp handler if present
-    emit(this)
-    if (tool?.responds(type)) {
-      emit(tool)
-    }
-  }
-
-  _countItemEvent(type: string, sign: number) {
-    // If the view requires counting of installed mouse events,
-    // change the event counters now according to itemEventsMap
-    // (defined in the code further below).
-    const { native, virtual } = this._itemEvents
-    for (const key in itemEventsMap) {
-      native[key] = (native[key] || 0) + (itemEventsMap[key][type] || 0) * sign
-    }
-    // Also update the count of virtual events installed.
-    virtual[type] = (virtual[type] || 0) + sign
-  }
-
   static create(
     project: Project,
     element: HTMLCanvasElement | OffscreenCanvas | string | SizeLike | null
@@ -1396,17 +990,19 @@ export class View extends Emitter {
    * Loops through all views and sets the focus on the first
    * active one.
    */
-  static updateFocus = updateFocus
+  static updateFocus() {
+    updateFocus()
+  }
 
   /**
-   * Clear the focus that the views share, as the views keep the rest of the
-   * state of the events. Made for testing purpose, to have a way to start
+   * Clear the focus that the views share, as each view's input keeps the
+   * rest of the state of the events. Made for testing purpose, to have a way to start
    * with a fresh state before each test.
    *
    * @private
    */
   static _resetState() {
-    View._focused = prevFocus = tempFocus = null
+    resetFocus()
   }
 
   static {
@@ -1821,233 +1417,6 @@ export interface View {
   responds(type: string): boolean
 }
 
-type DispatchOptions = {
-  modifiers?: Partial<typeof Key.modifiers>
-  time?: number
-}
-
-type PointerOptions = {
-  button?: number
-  buttons?: number
-  pointerType?: string
-  pressure?: number
-}
-
-// Native event handling, coordinate conversion, focus handling and
-// delegation to view and tool objects. The handling is shared by the DOM
-// events in the browser, and #dispatchMouseEvent() and #dispatchKeyEvent()
-// for hosts without a DOM, such as workers. The views share the focus, and
-// each one keeps the state of the pointer on it.
-
-// Keep track of views internally, and of their ids, to find them from the
-// targets of the DOM's events:
-const views: View[] = []
-const viewsById: Record<string, View> = {}
+// Generates the ids of views, to find them from the targets of the DOM's
+// events, see input.ts:
 let nextId = 0
-// Whether installEvents() has defined the events, and added the DOM's
-// listeners for input, which the views that handle it share:
-let isInstalled = false
-let hasInputEvents = false
-// The DOM's events, which installEvents() sets up, and which install
-// themselves on the elements of views:
-let viewEvents: Record<string, Listener> = {}
-let prevFocus: View | null
-let tempFocus: View | null
-
-// Higher level event handling, hit-testing, and emitting of normal mouse
-// events along with "virtual" events such as mouseenter, mouseleave,
-// mousedrag, click, doubleclick, on both the hit-test item and the view,
-// with support for bubbling (event-propagation).
-
-// Event fallbacks for "virutal" events, e.g. if an item doesn't respond
-// to doubleclick, fall back to click:
-const fallbacks = {
-  doubleclick: 'click',
-  mousedrag: 'mousemove'
-}
-// Lookup defining which native events are required by which item events.
-// Required by code that is counting the amount of required natives events.
-// The mapping is native -> virtual.
-const itemEventsMap: Record<string, Record<string, number>> = {
-  // mouseup too, as the press needs the item for needsUp():
-  mousedown: {
-    mousedown: 1,
-    mouseup: 1,
-    mousedrag: 1,
-    click: 1,
-    doubleclick: 1
-  },
-  mouseup: {
-    mouseup: 1,
-    mousedrag: 1,
-    click: 1,
-    doubleclick: 1
-  },
-  mousemove: {
-    mousedrag: 1,
-    mousemove: 1,
-    mouseenter: 1,
-    mouseleave: 1
-  }
-}
-
-// Declare the item events of views, which come from Item, and the listeners
-// for the DOM's events, once, with the first view. Install the ones that all
-// views share with the first one that handles input:
-function installEvents(hasInput: boolean) {
-  if (!isInstalled) {
-    isInstalled = true
-    defineEvents(
-      View,
-      Object.fromEntries(Item._itemHandlers.map(name => [name, {}]))
-    )
-    // Pointer events cover mice, touches and pens alike. They are installed
-    // on the elements of the views, as defined by viewEvents, and only the
-    // primary pointer is handled: the mouse, a pen, or the first touch.
-    viewEvents = {
-      'pointerdown'(event: PointerEvent) {
-        if (event.isPrimary && !View._focused?._dragging) {
-          // Get the view from the event, and store a reference to the view
-          // that should receive keyboard input.
-          const view = (View._focused = getView(event))
-          view._dragging = true
-          // Capture the pointer, to receive its moves and the end of the
-          // drag outside of the view too. Events that scripts dispatch
-          // have no pointer to capture:
-          if (event.isTrusted) {
-            view._element!.setPointerCapture(event.pointerId)
-          }
-          view._handleMouseEvent('mousedown', event)
-          view._isPrevented = event.defaultPrevented
-        }
-      },
-
-      'pointermove'(event: PointerEvent) {
-        if (event.isPrimary) {
-          const view = getView(event)
-          if (View._focused?._dragging) {
-            View._focused._handleMouseEvent('mousemove', event)
-          } else if (!event.buttons || view === View._focused) {
-            // Presses that started elsewhere don't switch views as they
-            // move over this one.
-            if (view !== View._focused) {
-              // Temporarily focus this view without making it sticky,
-              // so Key events are handled too during the mouse over.
-              prevFocus ??= View._focused
-              View._focused = tempFocus = view
-            }
-            view._handleMouseEvent('mousemove', event)
-          }
-        }
-      },
-
-      'pointerleave'(event: PointerEvent) {
-        if (event.isPrimary && !View._focused?._dragging) {
-          // When the pointer leaves the view, handle one last move, to
-          // give items the chance to receive a mouseleave, etc. Touches
-          // leave by ending, where they were last:
-          const view = getView(event)
-          view._handleMouseEvent(
-            'mousemove',
-            event,
-            event.pointerType === 'touch' ? view._lastPoint : undefined
-          )
-          if (tempFocus === view) {
-            // Clear temporary focus again and switch back to previous
-            // focus but only if it is still valid (still in the DOM).
-            View._focused = prevFocus?.isInserted() ? prevFocus : null
-            prevFocus = null
-            updateFocus()
-          }
-        }
-      },
-
-      'pointerup pointercancel'(event: PointerEvent) {
-        const view = View._focused
-        if (event.isPrimary && view?._dragging) {
-          // Pointers that are cancelled, such as touches that browsers
-          // take over to scroll the page, report no position:
-          view._handleMouseEvent(
-            'mouseup',
-            event,
-            event.type === 'pointercancel' ? view._lastPoint : undefined
-          )
-          view._dragging = false
-        }
-      },
-
-      // Browsers decide whether a touch scrolls the page before they send
-      // its pointer events, unless its touchstart is prevented, which
-      // comes after the pointerdown. Do so where the press was (#1930):
-      'touchstart'(event: TouchEvent) {
-        if (View._focused?._isPrevented && event.cancelable) {
-          event.preventDefault()
-        }
-      }
-    }
-  }
-  if (hasInput && !hasInputEvents) {
-    hasInputEvents = true
-    installKeyEvents()
-    addEvents(getDocument()!, {
-      scroll: updateFocus
-    })
-    addEvents(getWindow()!, {
-      load: updateFocus
-    })
-  }
-}
-
-function getView(event: Event): View {
-  // Get the view from the current event target.
-  const target = event.target as Element
-  // Some node do not have the getAttribute method, e.g. SVG nodes. The
-  // elements of views, where the events are installed, have ids:
-  return target.getAttribute && viewsById[target.getAttribute('id')!]
-}
-
-function updateFocus() {
-  let view = View._focused
-  if (!view || !view.isVisible()) {
-    // Find the first visible view that handles input
-    for (view of views) {
-      if (view._hasInput && view.isVisible()) {
-        View._focused = tempFocus = view
-        break
-      }
-    }
-  }
-}
-
-// Stands in for the DOM event in #dispatchMouseEvent() and
-// #dispatchKeyEvent(), with what the handling reads from it. Hosts can
-// pass the state of the modifier keys, see Key.modifiers:
-function createEvent(
-  type: string,
-  options: DispatchOptions & PointerOptions,
-  view: View
-) {
-  if (options.modifiers) {
-    Object.assign(Key.modifiers, options.modifiers)
-  }
-  // The main button is down from the press to the release, as the DOM's
-  // pointer events report it:
-  const buttons = (
-    options.buttons ??
-    (type === 'mousedown' || type === 'mousemove' && view._dragging ? 1 : 0)
-  )
-  return {
-    type,
-    timeStamp: options.time != null ? options.time * 1000 : Date.now(),
-    button: options.button || 0,
-    buttons,
-    pointerType: options.pointerType || 'mouse',
-    pressure: options.pressure ?? (buttons ? 0.5 : 0),
-    cancelable: true,
-    defaultPrevented: false,
-    preventDefault() {
-      this.defaultPrevented = true
-    },
-    stopPropagation() {}
-  } as unknown as PointerEvent
-}
