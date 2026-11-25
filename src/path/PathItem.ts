@@ -451,7 +451,6 @@ export abstract class PathItem extends Item {
    */
   abstract flatten(flatness?: number): this
 
-  // TODO: Write about negative indices, and add an example for ranges.
   /**
    * Smooths the path item without changing the amount of segments in the path
    * or moving the segments' locations, by smoothing and adjusting the angle

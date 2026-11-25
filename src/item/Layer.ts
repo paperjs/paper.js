@@ -107,8 +107,5 @@ export class Layer extends Group {
   static {
     registerClasses({ Layer: this })
     this.prototype._textWrapVersion = 0
-    // Turn on again for now, since examples depend on it.
-    // TODO: Discus with @puckey and come to a conclusion
-    // this.prototype._selectChildren = false
   }
 }

@@ -63,8 +63,6 @@ export class Raster extends Item {
   _context: CanvasRenderingContext2D | null
   _crossOrigin: string
 
-  // TODO: Implement type, width, height.
-  // TODO: Have SymbolItem & Raster inherit from a shared class?
   /**
    * Creates a new raster item from the passed argument, and places it in the
    * active layer. `source` can either be a DOM Image, a Canvas, or a string
@@ -481,9 +479,7 @@ export class Raster extends Item {
     if (crossOrigin) {
       image.crossOrigin = crossOrigin
     }
-    // Prevent setting image source to `null`, as this isn't supported by
-    // browsers, and it would actually throw exceptions in JSDOM.
-    // TODO: Look into fixing this bug in JSDOM.
+    // Browsers don't support setting the source to `null`:
     if (source) {
       image.src = source
     }

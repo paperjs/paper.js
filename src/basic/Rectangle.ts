@@ -35,7 +35,7 @@ export type RectangleLike =
 
 // Where the corners and the centers of the sides lie between the left and the
 // right side and the top and the bottom, as fractions of the width and height:
-const corners = {
+export const corners = {
   topLeft: [0, 0],
   topRight: [1, 0],
   bottomLeft: [0, 1],

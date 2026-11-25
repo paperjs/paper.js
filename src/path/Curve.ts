@@ -456,8 +456,6 @@ export class Curve extends Base {
     return getCurveLength(this.values, from, to)
   }
 
-  // TODO: adjustThroughPoint
-
   /**
    * Divides the curve into two curves at the given offset or location. The
    * curve itself is modified and becomes the first part, the second part is

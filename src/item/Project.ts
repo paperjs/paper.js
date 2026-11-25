@@ -110,7 +110,6 @@ export class Project extends PaperScopeItem {
    */
   declare static onDeactivate: Handler | null
 
-  // TODO: Add arguments to define pages
   /**
    * Creates a Paper.js project containing one empty {@link Layer}, referenced
    * by {@link Project#activeLayer}.
@@ -315,7 +314,6 @@ export class Project extends PaperScopeItem {
   }
 
   set currentStyle(style: Style | object) {
-    // TODO: Style selected items with the style:
     this._currentStyle.set(style)
   }
 
@@ -334,8 +332,6 @@ export class Project extends PaperScopeItem {
   get layers(): Layer[] {
     return this._children
   }
-
-  // TODO: Define #setLayers()?
 
   /**
    * The layer which is currently active. New items will be created on this
@@ -392,12 +388,10 @@ export class Project extends PaperScopeItem {
   }
 
   /**
-   * The selected items contained within the project.
+   * The selected items contained within the project, in the order they are
+   * drawn in, with groups before their children.
    */
   get selectedItems(): Item[] {
-    // TODO: Return groups if their children are all selected, and filter
-    // out their children from the list.
-    // TODO: The order of these items should be that of their drawing order.
     const items: Item[] = []
     for (const item of Object.values(this._selectionItems)) {
       const selection = item._selection
@@ -407,10 +401,14 @@ export class Project extends PaperScopeItem {
         this._updateSelection(item)
       }
     }
-    return items
+    // Sort them from the registry's order of creation into the drawing order,
+    // with groups before their children:
+    return items.sort(
+      (item1, item2) => (
+        -item1._getOrder(item2) || (item1.isDescendant(item2) ? 1 : -1)
+      )
+    )
   }
-
-  // TODO: Implement setSelectedItems?
 
   _updateSelection(item: Item, remove?: boolean) {
     const { id } = item
@@ -483,7 +481,6 @@ export class Project extends PaperScopeItem {
       if (this._changes) {
         layer._changed(Change.INSERTION)
       }
-      // TODO: this._changed(Change.LAYERS);
       // Also activate this layer if there was none before
       if (!this._activeLayer) {
         this._activeLayer = layer

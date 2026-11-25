@@ -23,7 +23,6 @@ export type GradientStopLike =
   | [ColorLike, number?]
   | { color?: ColorLike; offset?: number }
 
-// TODO: Support midPoint? (initial tests didn't look nice)
 /**
  * The GradientStop object.
  */
@@ -76,7 +75,6 @@ export class GradientStop extends Base {
     this.offset = offset
   }
 
-  // TODO: Do we really need to also clone the color here?
   /**
    * @return a copy of the gradient-stop
    */

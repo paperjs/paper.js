@@ -622,6 +622,17 @@ describe('Item', () => {
     equals(item.isInserted(), false)
   })
 
+  test('Item#isEditable()', () => {
+    const item = new Path()
+    const group = new Group(item)
+    equals(item.isEditable(), true)
+    group.locked = true
+    equals(item.isEditable(), false)
+    group.locked = false
+    group.visible = false
+    equals(item.isEditable(), false)
+  })
+
   test('Item#data', () => {
     let item = new Path()
     const description =

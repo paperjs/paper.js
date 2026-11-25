@@ -221,8 +221,6 @@ export class Segment extends Base {
       if (curves) {
         // Updated the neighboring affected curves, depending on which point
         // is changing.
-        // TODO: Consider exposing these curves too, through #curveIn,
-        // and #curveOut, next to #curve?
         if (
           (!point || point === this._point || point === this._handleIn) &&
           (curve =

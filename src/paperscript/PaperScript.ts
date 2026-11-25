@@ -613,7 +613,6 @@ export function compile(code: string, options?: CompileOptions): Compiled {
       // the lines of the original code, all that is required is a
       // mappings string that increments by one between each line.
       // AACA is the instruction to increment the line by one.
-      // TODO: Add support for column offsets!
       mappings: mappings.join(';AACA'),
       sourceRoot: '',
       sources: [url],
@@ -923,8 +922,6 @@ function loadScript(script: HTMLScriptElement): PaperScope {
     const canvas = getDocument().getElementById(canvasId) as HTMLCanvasElement
     // To avoid possible duplicate browser requests for PaperScript
     // files, support the data-src attribute as well as src:
-    // TODO: Consider switching from data-paper- to data- prefix
-    // in PaperScope.getAttribute() and use it here too:
     const src = script.src || script.getAttribute('data-src')
     const scopeAttribute = 'data-paper-scope'
     if (!canvas) {
