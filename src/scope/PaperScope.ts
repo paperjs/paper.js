@@ -118,7 +118,7 @@ export class PaperScope extends Base {
    */
   tools: Tool[] = []
 
-  _project: Project | null = null
+  #project: Project | null = null
   // Assign a unique id to each scope.
   _id = PaperScope.#nextId++
 
@@ -137,11 +137,11 @@ export class PaperScope extends Base {
    */
   get project(): Project {
     // Typed as set, as the tool above:
-    return this._project!
+    return this.#project!
   }
 
   set project(project: Project) {
-    this._project = project
+    this.#project = project
   }
 
   /**
@@ -149,7 +149,7 @@ export class PaperScope extends Base {
    */
   get view(): View {
     // Typed as set, as the tool above:
-    return this._project?._view as View
+    return this.#project?._view as View
   }
 
   /**
