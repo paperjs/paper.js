@@ -114,7 +114,7 @@ function getValue(
   // Support for dimensions in percentage of the root size. If root-size
   // is not set (e.g. during <defs>), just scale the percentage value to
   // 0..1, as required by gradients with gradientUnits="objectBoundingBox"
-  return /%\s*$/.test(value)
+  return value && /%\s*$/.test(value)
     ? res /
       100 * (
         allowPercent
@@ -124,6 +124,23 @@ function getValue(
     : res
 }
 
+// Only with allowNull, the point or size may be null:
+function getPoint(
+  node: Element,
+  nameX?: string,
+  nameY?: string,
+  allowNull?: false,
+  allowPercent?: boolean,
+  defaultX?: string,
+  defaultY?: string
+): Point
+function getPoint(
+  node: Element,
+  nameX: string,
+  nameY: string,
+  allowNull: boolean,
+  allowPercent?: boolean
+): Point | null
 function getPoint(
   node: Element,
   nameX?: string,
@@ -146,8 +163,21 @@ function getPoint(
 
 function getSize(
   node: Element,
-  nameWidth?: string,
-  nameHeight?: string,
+  nameWidth?: string | null,
+  nameHeight?: string | null,
+  allowNull?: false,
+  allowPercent?: boolean
+): Size
+function getSize(
+  node: Element,
+  nameWidth: string | null,
+  nameHeight: string | null,
+  allowNull: boolean
+): Size | null
+function getSize(
+  node: Element,
+  nameWidth?: string | null,
+  nameHeight?: string | null,
   allowNull?: boolean,
   allowPercent?: boolean
 ): Size | null {
@@ -168,7 +198,7 @@ function getSize(
 function convertValue(
   value: string,
   type: string,
-  lookup?: Record<string, string>,
+  lookup?: Record<string, string> | null,
   options?: Options
 ): any {
   return value === 'none'
@@ -180,9 +210,9 @@ function convertValue(
           ? value.split(/[\s,]+/g).map(parseLength)
           : []
         : type === 'color'
-          ? getDefinition(value, options) || value
+          ? getDefinition(value, options!) || value
           : type === 'lookup'
-            ? lookup[value]
+            ? lookup![value]
             : // Only the order of fill and stroke matters, without markers:
               type === 'order'
               ? /^(markers\s+)?stroke\b/.test(value)
@@ -210,7 +240,7 @@ function importGroup(
   const project = item._project
   const currentStyle = project._currentStyle
   const parentSize = rootSize
-  const children = []
+  const children: Item[] = []
   if (!isClip && !isDefs && !isPattern) {
     item = applyAttributes(item, node, options, isRoot)
     // Style on items needs to be handled differently than all other
@@ -265,7 +295,7 @@ function importGroup(
     // We don't want the defs in the DOM. But we might want to use
     // Symbols for them to save memory?
     item.remove()
-    item = null
+    return null
   }
   return item
 }
@@ -298,10 +328,10 @@ function isClipMask(item: Item, isAlpha: boolean): boolean {
 }
 
 function importPoly(node: Element, type: string): Path {
-  const coords = node.getAttribute('points').match(
+  const coords = node.getAttribute('points')?.match(
     /[+-]?(?:\d*\.\d+|\d+\.?)(?:[eE][+-]?\d+)?/g
-  )
-  const points = []
+  ) ?? []
+  const points: Point[] = []
   for (let i = 0, l = coords.length; i < l; i += 2) {
     points.push(new Point(parseFloat(coords[i]), parseFloat(coords[i + 1])))
   }
@@ -313,7 +343,7 @@ function importPoly(node: Element, type: string): Path {
 }
 
 function importPath(node: Element): PathItem {
-  return PathItem.create(node.getAttribute('d'))
+  return PathItem.create(node.getAttribute('d') ?? '')
 }
 
 function importGradient(node: Element, type: string, options: Options): null {
@@ -331,7 +361,7 @@ function importGradient(node: Element, type: string, options: Options): null {
       gradient._radial = radial
     }
   } else {
-    const stops = []
+    const stops: GradientStop[] = []
     for (const child of node.children) {
       stops.push(applyAttributes(new GradientStop(), child, options))
     }
@@ -339,7 +369,7 @@ function importGradient(node: Element, type: string, options: Options): null {
   }
   let origin: Point
   let destination: Point
-  let highlight: Point
+  let highlight: Point | null = null
   const scaleToBounds = (
     getValue(node, 'gradientUnits', true) !==
     'userSpaceOnUse'
@@ -368,8 +398,9 @@ function importGradient(node: Element, type: string, options: Options): null {
 
 function importPattern(node: Element, type: string, options: Options): null {
   // SVG draws the content of tiles relative to their top left corner, or
-  // maps the viewBox onto them:
-  const item = importGroup(node, type, options)
+  // maps the viewBox onto them. Patterns are no clip paths or definitions,
+  // which have no groups:
+  const item = importGroup(node, type, options)!
   const tile = new Rectangle(getPoint(node), getSize(node))
   const viewBox = getValue(node, 'viewBox', true)
   const matrix = new Matrix().translate(tile.point)
@@ -477,7 +508,8 @@ const importers: Record<string, Importer> = {
     const style = project._currentStyle
     project._currentStyle = new Style(null, null, project)
     try {
-      return new SymbolDefinition(importGroup(node, type, options, isRoot))
+      // Symbols are no clip paths or definitions, which have no groups:
+      return new SymbolDefinition(importGroup(node, type, options, isRoot)!)
     } finally {
       project._currentStyle = style
     }
@@ -496,7 +528,7 @@ const importers: Record<string, Importer> = {
     const id = (getValue(node, 'href', true) || '').substring(1)
     const definition = getDefinitionById(id, options)
     const point = getPoint(node)
-    let item = null
+    let item: Item | null = null
     if (definition instanceof SymbolDefinition) {
       // When placing symbols, we need to take both point and matrix
       // into account. place() does the right thing:
@@ -513,7 +545,8 @@ const importers: Record<string, Importer> = {
         applyAttributes(new Group(), node, options)._style
       )
       try {
-        item = importNode(getElementById(id), options, false).translate(point)
+        // The definition was found by its element:
+        item = importNode(getElementById(id)!, options, false).translate(point)
       } finally {
         project._currentStyle = currentStyle
         delete used[id]
@@ -656,7 +689,7 @@ const shadowPrimitives = 'feOffset,feFlood,feComposite,feComposite'
 
 // Reads a shadow from a <filter> with the primitives that svgExport writes
 // for it, and only these, or returns null for any other filter:
-function getFilterShadow(filter: Element) {
+function getFilterShadow(filter: Element | null) {
   const nodes = Array.from(filter?.children ?? [])
   const names = nodes.map(node => node.nodeName).join()
   const blur = (
@@ -675,10 +708,10 @@ function getFilterShadow(filter: Element) {
   return {
     color,
     // Canvas blurs with a standard deviation of half the shadow blur:
-    blur: blur ? 2 * parseFloat(blur.getAttribute('stdDeviation')) : 0,
+    blur: blur ? 2 * parseFloat(blur.getAttribute('stdDeviation') ?? '') : 0,
     offset: new Point(
-      parseFloat(offset.getAttribute('dx')) || 0,
-      parseFloat(offset.getAttribute('dy')) || 0
+      parseFloat(offset.getAttribute('dx') ?? '') || 0,
+      parseFloat(offset.getAttribute('dy') ?? '') || 0
     )
   }
 }
@@ -691,7 +724,7 @@ function getCssShadow(value: string) {
     /(?:rgba?|hsla?)\([^)]*\)|#[0-9a-f]+|\b[a-z]+\b/i
   )
   const lengths = match?.[1].replace(color?.[0] ?? '', '').match(/-?[\d.]+/g)
-  return lengths?.length >= 2
+  return lengths && lengths.length >= 2
     ? {
         color: new Color(color?.[0] ?? 'black'),
         blur: parseFloat(lengths[2]) || 0,
@@ -777,7 +810,7 @@ Object.assign(attributes, {
       !(item instanceof Group) &&
       'shadowColor' in item && (
         /^url\(/.test(value)
-          ? getFilterShadow(getElementById(getDefinitionId(value)))
+          ? getFilterShadow(getElementById(getDefinitionId(value)!))
           : getCssShadow(value)
       )
     )
@@ -855,8 +888,8 @@ Object.assign(attributes, {
     // content in SymbolDefinition#item, and the SymbolItem itself.
     const rect = new Rectangle(convertValue(value, 'array'))
     const size = getSize(node, null, null, true)
-    let group: Item
-    let matrix: Matrix
+    let group: Item | undefined
+    let matrix: Matrix | undefined
     if (item instanceof Group) {
       // This is either a top-level svg node, or the container for a
       // symbol.
@@ -966,7 +999,7 @@ function getDefinitionById(id: string, options: Options): any {
   return definitions[id]
 }
 
-function getDefinitionId(value: string): string {
+function getDefinitionId(value: string): string | undefined {
   // When url() comes from a style property, '#'' seems to be missing on
   // WebKit. We also get variations of quotes or no quotes, single or
   // double, so handle it all with one regular expression:
@@ -996,7 +1029,7 @@ function getDefinition(value: string, options: Options): any {
 // Returns the element's data: its data-* attributes with camelized names,
 // as in `dataset`, merged with Paper.js's own JSON in data-paper-data:
 function getData(node: Element): Record<string, any> | null {
-  let data = null
+  let data: Record<string, any> | null = null
   const json = node.getAttribute('data-paper-data')
   for (const { name, value } of node.attributes) {
     const match = name.match(/^data-(?!paper-)(.+)$/)
@@ -1052,7 +1085,7 @@ function getSandbox(): HTMLElement {
   // Recreate it if it was removed from the page, as its document is
   // gone then too.
   if (!sandbox?.contentDocument) {
-    const document = getDocument()
+    const document = getDocument()!
     sandbox = document.createElement('iframe')
     // Without 'allow-scripts', no scripts or event handlers can run.
     // 'allow-same-origin' gives us access to the iframe's document.
@@ -1063,16 +1096,16 @@ function getSandbox(): HTMLElement {
       ' width: 0; height: 0; border: 0'
     )
     document.body.appendChild(sandbox)
-    const doc = sandbox.contentDocument
+    const doc = sandbox.contentDocument!
     const meta = doc.createElement('meta')
     meta.httpEquiv = 'Content-Security-Policy'
     meta.content = "default-src 'none'; style-src 'unsafe-inline'"
     doc.head.appendChild(meta)
   }
-  return sandbox.contentDocument.body
+  return sandbox.contentDocument!.body
 }
 
-function getElementById(id: string): Element {
+function getElementById(id: string): Element | null {
   return getSandbox().ownerDocument.getElementById(id)
 }
 
@@ -1080,9 +1113,9 @@ function importNode(node: Element, options: Options, isRoot?: boolean): any {
   // jsdom in Node.js uses uppercase values for nodeName...
   const type = node.nodeName.toLowerCase()
   const isElement = type !== '#document'
-  let container: SVGElement
-  let parent: Node
-  let next: Node
+  let container: SVGElement | undefined
+  let parent: Node | null = null
+  let next: Node | null = null
   if (isRoot && isElement) {
     // Set rootSize to view size, as getSize() may refer to it (#1242).
     rootSize = getScope().view.size
@@ -1111,7 +1144,7 @@ function importNode(node: Element, options: Options, isRoot?: boolean): any {
   const { settings } = getScope()
   const { applyMatrix, insertItems } = settings
   const importer = importers[type]
-  let item = null
+  let item: any = null
   // Restore everything in `finally` blocks, so that a failing import
   // doesn't leave the node in the sandbox or the settings changed:
   try {
@@ -1165,7 +1198,7 @@ function importNode(node: Element, options: Options, isRoot?: boolean): any {
   } finally {
     if (container) {
       //  After import, move things back to how they were:
-      container.parentNode.removeChild(container)
+      container.parentNode!.removeChild(container)
       if (parent) {
         if (next) {
           parent.insertBefore(node, next)
@@ -1190,7 +1223,7 @@ function importNode(node: Element, options: Options, isRoot?: boolean): any {
 // Take the layers out of the group imported for an svg root, with its
 // transformation. Other content goes into a layer of its own, below them:
 function takeLayers(root: Item): Layer[] | null {
-  let layers: Layer[] = null
+  let layers: Layer[] | null = null
   if (isPlainGroup(root)) {
     // The export of a transformed view wraps the layers in a group of its own,
     // whose transformation they take on too:
@@ -1240,14 +1273,14 @@ export function importSVG(
     typeof options === 'function' ? { onLoad: options } : options ?? {}
   // Remember current scope so we can restore it in onLoad.
   const scope = getScope()
-  let item = null
+  let item: any = null
 
   function onLoad(svg: any) {
     try {
       let node =
         typeof svg === 'object'
           ? svg
-          : new (getDocument().defaultView.DOMParser)().parseFromString(
+          : new (getDocument()!.defaultView!.DOMParser)().parseFromString(
               svg.trim(),
               'image/svg+xml'
             )
@@ -1258,7 +1291,7 @@ export function importSVG(
       scope.activate()
       item = importNode(node, importOptions, true)
       // The layers of an SVG become the layers of the project importing it:
-      const layers = owner instanceof Project && takeLayers(item)
+      const layers = owner instanceof Project ? takeLayers(item) : null
       item = layers || item
       if (importOptions.insert !== false) {
         for (const child of layers || [item]) {
@@ -1288,7 +1321,7 @@ export function importSVG(
   if (typeof source === 'string' && !/^[\s\S]*</.test(source)) {
     // First see if we're meant to import an element with the given
     // id.
-    const node = getDocument().getElementById(source)
+    const node = getDocument()!.getElementById(source)
     // Check if the string does not represent SVG data, in which
     // case it must be the URL of a SVG to be loaded.
     if (node) {

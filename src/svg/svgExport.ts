@@ -44,17 +44,19 @@ import type { Path } from '../path/Path.ts'
 import type { CompoundPath } from '../path/CompoundPath.ts'
 import type { TextItem } from '../text/TextItem.ts'
 import type { Color } from '../style/Color.ts'
+import type { Style } from '../style/Style.ts'
 import type { View } from '../view/View.ts'
 
-// The options of an export, with its state, see setOptions():
-type Options = Record<string, any> & {
-  formatter?: Formatter
-  definitions?: {
+// The options of an export as passed, and with its state, see setOptions():
+type ExportOptions = Record<string, any>
+type Options = ExportOptions & {
+  formatter: Formatter
+  definitions: {
     ids: Record<string, number>
     svgs: Record<string, SVGElement>
   }
-  parentStyles?: Record<number, Record<string, any>>
-  elementMatrix?: Matrix | null
+  parentStyles: Record<number, Record<string, any>>
+  elementMatrix: Matrix
 }
 type Attributes = Record<string, any>
 
@@ -65,7 +67,7 @@ function getTransform(
   center?: boolean
 ): Attributes {
   const attrs: Attributes = {}
-  let { translation } = matrix
+  let { translation }: { translation: Point | null } = matrix
   if (coordinates) {
     // If the item supports x- and y- coordinates, we're taking out the
     // translation part of the matrix and move it to x, y attributes, to
@@ -76,7 +78,7 @@ function getTransform(
     let point: Point
     if (matrix.isInvertible()) {
       matrix = matrix._shiftless()
-      point = matrix._inverseTransform(translation)
+      point = matrix._inverseTransform(translation)!
       translation = null
     } else {
       point = new Point()
@@ -89,7 +91,7 @@ function getTransform(
     // simple translate/scale/rotate command sequence.
     const decomposed = matrix.decompose()
     if (decomposed) {
-      const parts = []
+      const parts: string[] = []
       const { rotation: angle, scaling: scale, skewing: skew } = decomposed
       if (translation && !translation.isZero()) {
         parts.push(`translate(${options.formatter.point(translation)})`)
@@ -286,7 +288,7 @@ function exportCompoundPath(item: CompoundPath, options: Options): SVGElement {
 // as JSON, keyed by the index of the segment across all paths of the item:
 function getSegmentsData(item: Path | CompoundPath): string | null {
   const paths = (item._children ?? [item]) as Path[]
-  let entries: Record<number, { name?: string; data?: object }> = null
+  let entries: Record<number, { name?: string; data?: object }> | null = null
   let index = 0
   for (const path of paths) {
     for (const segment of path._segments) {
@@ -338,9 +340,10 @@ function exportSymbolItem(item: SymbolItem, options: Options): SVGElement {
 function exportGradient(color: Color, options: Options): string {
   // Gradients are in the coordinates of the item's parent, but SVG reads
   // them in those of the element, after its transform (#2410):
+  // Items scaled to nothing have no inverse, but draw nothing either:
   if (!options.elementMatrix.isIdentity()) {
     color = color.clone()
-    color.transform(options.elementMatrix.inverted())
+    color.transform(options.elementMatrix.inverted()!)
   }
   // NOTE: As long as the fillTransform attribute is not implemented,
   // we need to create a separate gradient object for each gradient,
@@ -367,7 +370,7 @@ function exportGradient(color: Color, options: Options): string {
           .scale(1, aspect)
         center = new Point()
         if (highlight) {
-          highlight = local._inverseTransform(highlight)
+          highlight = local._inverseTransform(highlight)!
         }
         attrs.gradientTransform = (
           `translate(${options.formatter.point(origin)}) ` +
@@ -426,7 +429,7 @@ function exportPattern(color: Color, options: Options): string {
   const matrix = options.elementMatrix
   if (!matrix.isIdentity()) {
     color = color.clone()
-    color.transform(matrix.inverted())
+    color.transform(matrix.inverted()!)
   }
   let patternNode = getDefinition(color, 'pattern', options)
   if (!patternNode) {
@@ -573,9 +576,9 @@ function exportText(item: TextItem, options: Options): SVGElement {
   // The line's content, in <tspan> elements for runs of mixed styles,
   // or as text, if they share them all:
   function addRuns(parent: SVGElement, line: any) {
-    const runs = []
+    const runs: { content: string; style: Style }[] = []
     for (const piece of line.pieces) {
-      const last = runs[runs.length - 1]
+      const last = runs.at(-1)
       if (last?.style.equals(piece.style)) {
         last.content += piece.content
       } else {
@@ -740,7 +743,7 @@ function setAttributes(
           : type === 'array'
             ? value.join(',')
             : type === 'lookup'
-              ? entry.toSVG[value]
+              ? entry.toSVG![value]
               : // Tracking is in thousandths of an em:
                 type === 'tracking'
                 ? value && `${value / 1000}em`
@@ -755,8 +758,8 @@ function applyStyle(
   isRoot?: boolean
 ): SVGElement {
   const attrs: Attributes = {}
-  const parent = !isRoot && item.parent
-  const parentStyle = parent && (options.parentStyles[parent.id] ??= {})
+  const parent = isRoot ? null : item.parent
+  const parentStyle = parent ? (options.parentStyles[parent.id] ??= {}) : {}
   const isGroup = item instanceof Group
   const style = []
 
@@ -872,7 +875,7 @@ function exportDefinitions(
   }
   // Illustrator ignores filters without line breaks around them:
   return options.asString
-    ? new (getDocument().defaultView.XMLSerializer)()
+    ? new (getDocument()!.defaultView!.XMLSerializer)()
         .serializeToString(svg)
         .replace(/<defs>|<\/filter>|<\/defs>/g, '$&\n')
     : svg
@@ -921,7 +924,7 @@ function exportSVG(item: Item, options: Options, isRoot?: boolean): SVGElement {
 
 // Each export keeps its state in its own copy of the options, so that exports
 // can run inside others, e.g. from processNode():
-function setOptions(options: Options): Options {
+function setOptions(options?: ExportOptions): Options {
   return {
     ...options,
     formatter: new Formatter(options?.precision),
@@ -932,7 +935,7 @@ function setOptions(options: Options): Options {
     parentStyles: {},
     // The matrix of the transform of the element being exported, see
     // getTransform():
-    elementMatrix: null
+    elementMatrix: new Matrix()
   }
 }
 
@@ -981,9 +984,9 @@ function exportRoot(
 
 export function exportItemSVG(
   item: Item,
-  options?: Options
+  exportOptions?: ExportOptions
 ): SVGElement | string {
-  options = setOptions(options)
+  const options = setOptions(exportOptions)
   const { bounds } = options
   return bounds || options.matrix
     ? exportRoot([item], item.view, bounds, options)
@@ -992,9 +995,9 @@ export function exportItemSVG(
 
 export function exportProjectSVG(
   project: Project,
-  options?: Options
+  exportOptions?: ExportOptions
 ): SVGElement | string {
-  options = setOptions(options)
+  const options = setOptions(exportOptions)
   return exportRoot(
     project._children,
     project.view,

@@ -38,6 +38,15 @@ import {
 const { document, window } = paper
 
 describe('SvgImport', () => {
+  test('<polygon> and <polyline> without points import as empty paths', () => {
+    for (const tag of ['polygon', 'polyline']) {
+      const item = paper.project.importSVG(
+        `<svg xmlns="http://www.w3.org/2000/svg"><${tag}/></svg>`
+      )
+      equals(item.firstChild.segments.length, 0, tag)
+    }
+  })
+
   test('Import <use> of a <symbol> with the style of each use (#1329)', () => {
     const svg = (
       '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">' +

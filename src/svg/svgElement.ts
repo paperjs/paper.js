@@ -40,8 +40,8 @@ export function createSvgElement(
   formatter?: Formatter
 ): SVGElement {
   return setSvgAttributes(
-    getDocument().createElementNS(svgNamespace, tag),
-    attributes,
+    getDocument()!.createElementNS(svgNamespace, tag),
+    attributes ?? {},
     formatter
   )
 }
