@@ -30,6 +30,7 @@ import {
   getCombinedBounds,
   getDocument,
   getPathData,
+  getJustificationSide,
   getUID,
   isZero,
   setSvgAttributes,
@@ -601,7 +602,10 @@ function exportText(item: TextItem, options: Options): SVGElement {
     if (lines.length > 1) {
       for (const line of lines) {
         const paragraph = story._getParagraph(line.start).style
-        const side = item._getSide(paragraph.justification, paragraph.direction)
+        const side = getJustificationSide(
+          paragraph.justification,
+          paragraph.direction
+        )
         const span = createSpan(
           null,
           paragraph,

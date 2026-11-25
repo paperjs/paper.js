@@ -16,10 +16,14 @@ import {
   Rectangle,
   TextItem,
   TextRange,
+  getTextBox,
+  indentRoom,
   isPlainObject,
+  measureLine,
+  placeLine,
   registerClasses
 } from '../internal.ts'
-import type { TextLine } from './TextItem.ts'
+import type { TextLine } from './layout.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 
@@ -91,7 +95,7 @@ export class PointText extends TextItem {
     this.translate(Point.from(point).subtract(this._matrix.translation))
   }
 
-  // The lines of the text as canvas lays them out, see #_measure(): one per
+  // The lines of the text as canvas lays them out, see measureLine(): one per
   // paragraph, each moving down by its own line height from the first
   // baseline at 0, and by the space between its paragraph and the one
   // before, aligned by its paragraph's justification and indents:
@@ -106,13 +110,18 @@ export class PointText extends TextItem {
     for (let i = 0, l = paragraphs.length; i < l; i++) {
       const range = paragraphs[i]
       const paragraph = story._getParagraph(range._start).style
-      const line = this._measure(range._start, range._end, paragraph.direction)
+      const line = measureLine(
+        this,
+        range._start,
+        range._end,
+        paragraph.direction
+      )
       if (i > 0) {
         y += line.lineHeight + Math.max(spaceAfter, paragraph.spaceBefore)
       }
       spaceAfter = paragraph.spaceAfter
       line.y = y
-      this._place(line, paragraph, true, this._indent(paragraph, true, 0, 0))
+      placeLine(this, line, paragraph, true, indentRoom(paragraph, true, 0, 0))
       lines.push(line)
     }
     this._visibleEnd = length
@@ -125,7 +134,7 @@ export class PointText extends TextItem {
     let strokeWidth = 0
     for (let i = 0, l = lines.length; i < l; i++) {
       const line = lines[i]
-      const box = this._getBox(line, line.x, line.y)
+      const box = getTextBox(line, line.x, line.y)
       rect = i ? rect.unite(box) : box
       for (let j = 0, m = line.pieces.length; j < m; j++) {
         const { style } = line.pieces[j]
