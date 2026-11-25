@@ -652,7 +652,7 @@ export class Color extends Base {
     gradient: Gradient,
     origin: PointLike,
     destination: PointLike,
-    highlight?: PointLike,
+    highlight?: PointLike | null,
     aspect?: number
   )
   /**

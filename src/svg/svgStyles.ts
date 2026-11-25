@@ -33,7 +33,7 @@ export interface SvgStyle {
 // The entries: [attribute, type, lookup, exportFilter]
 const entries: Record<
   string,
-  [string, string, Record<string, string>?, SvgStyle['exportFilter']?]
+  [string, string, (Record<string, string> | null)?, SvgStyle['exportFilter']?]
 > = {
   // Fill
   fillColor: ['fill', 'color'],
@@ -115,13 +115,12 @@ for (const [property, entry] of Object.entries(entries)) {
     type,
     property,
     attribute,
-    toSVG: lookup,
-    fromSVG: (
-      lookup &&
-      Object.fromEntries(
-        Object.entries(lookup).map(([name, value]) => [value, name])
-      )
-    ),
-    exportFilter
+    toSVG: lookup ?? null,
+    fromSVG: lookup
+      ? Object.fromEntries(
+          Object.entries(lookup).map(([name, value]) => [value, name])
+        )
+      : null,
+    exportFilter: exportFilter ?? null
   }
 }
