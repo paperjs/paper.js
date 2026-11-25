@@ -155,18 +155,18 @@ const boundsFlags = ChangeFlag.GEOMETRY | ChangeFlag.STROKE
 let isLoading = false
 // The copies of definitions that one insertion or copy brings into a
 // project with another host, see copyDefinitions():
-let definitionCopies: Record<number, Definition> = null
+let definitionCopies: Record<number, Definition> | null = null
 
-// Keep the members that the hosted ones replace, to call them:
+// Keep the members that the hosted ones replace, to call them, all accessors:
 const { get: getName, set: setName } = Object.getOwnPropertyDescriptor(
   ItemDefinition.prototype,
   'name'
-)
+) as Required<PropertyDescriptor>
 
 const { get: getData, set: setData } = Object.getOwnPropertyDescriptor(
   Item.prototype,
   'data'
-)
+) as Required<PropertyDescriptor>
 
 // Definitions that the host shares export as references to its keys:
 inject(ItemDefinition.prototype, {
@@ -246,7 +246,7 @@ inject(Item.prototype, {
     setData.call(this, data)
   },
 
-  get key(): number {
+  get key(): number | null {
     return this._key
   },
 
@@ -323,7 +323,7 @@ inject(Item.prototype, {
   // leaves in another project. One from another host is new here:
   insertChildren(this: Item, index: number, items: Item[]): Item[] | null {
     let isEntering = false
-    const reordered = []
+    const reordered: (Item | null)[] = []
     for (const item of items ?? []) {
       if (item instanceof Item) {
         const isOther = isFromOtherHost(item, item._project, this._project)
@@ -362,7 +362,8 @@ inject(Item.prototype, {
     // Hosts that don't send the boxes with the records give them when
     // asked, until they send the record again:
     if (boxes === undefined && this._key != null) {
-      boxes = this._boxes = this._project._host.getBounds(this._key)
+      // Hosts that leave out the boxes give them through getBounds():
+      boxes = this._boxes = this._project._host.getBounds!(this._key)
       i = this._boxIndex = 0
     }
     i += options.handle ? 8 : options.stroke ? 4 : 0
@@ -408,7 +409,8 @@ inject(Item.prototype, {
   // a script created and keyed, which have no shell accessors:
   _loadContent(this: Item) {
     const project = this._project
-    const value = project._host.getItem(this._key)
+    // Only keyed items load content:
+    const value = project._host.getItem(this._key!)
     const json = typeof value === 'string' ? JSON.parse(value) : value
     // Start shells from the class defaults, so loading doesn't recurse
     // when it reads fields that it hasn't filled in yet:
@@ -480,7 +482,8 @@ inject(Raster.prototype, {
       this._load()
     }
     const project = this._project
-    const canvas = project._host.getImage(this._key)
+    // The hosts of rasters give their pixels:
+    const canvas = project._host.getImage!(this._key!)
     whileLoading(project, () => {
       for (const name of pixelFields) {
         defineValue(this, name, null)
@@ -561,7 +564,8 @@ inject(TextItem.prototype, {
       this._story = story
     } else {
       // importJSON() parses and deserializes the story's JSON:
-      this.set(importHostJSON(project, project._host.getStory(this._key)))
+      // The hosts of texts give their stories:
+      this.set(importHostJSON(project, project._host.getStory!(this._key!)))
       for (const item of items) {
         if (item !== this) {
           item._loadContent()
@@ -611,7 +615,8 @@ inject(TextItem.prototype, {
     // Text the script didn't edit since it loaded is the host's
     // own, which it can lay out without the JSON:
     const json = this._key != null && !this._edited ? null : this.exportJSON()
-    const layout = host.layOut(json, this._getStart(), this._key)
+    // Only called for hosts that lay out texts:
+    const layout = host.layOut!(json, this._getStart(), this._key)
     this._visibleEnd = layout.end
     return layout.lines.map(line => {
       line.pieces = line.pieces.map(placed => {
@@ -653,11 +658,11 @@ const { _changed, insertLayer, takeChanges, hasChanges, draw } =
 const { get: getSymbolDefinitions } = Object.getOwnPropertyDescriptor(
   Project.prototype,
   'symbolDefinitions'
-)
+) as Required<PropertyDescriptor>
 const { get: getPatternDefinitions } = Object.getOwnPropertyDescriptor(
   Project.prototype,
   'patternDefinitions'
-)
+) as Required<PropertyDescriptor>
 
 inject(Project.prototype, {
   _currentTextStyle: null,
@@ -865,7 +870,7 @@ inject(Project.prototype, {
     const keys = columns.keys ?? []
     const definitionKeys = columns.definitions ?? []
     const names = columns.names ?? {}
-    const reloads = []
+    const reloads: (() => void)[] = []
     whileLoading(this, () => {
       for (const key of definitionKeys) {
         const definition = definitionsByKey[key]
@@ -877,7 +882,7 @@ inject(Project.prototype, {
         const item = itemsByKey[keys[i]]
         const flags = columns.flags[i]
         if (item) {
-          const reload = flags & recordFlags.content && item._unload()
+          const reload = flags & recordFlags.content ? item._unload() : null
           if (reload) {
             reloads.push(reload)
           }
@@ -908,20 +913,21 @@ inject(Project.prototype, {
 // don't declare themselves:
 declare module '../item/Item.ts' {
   interface Item {
-    _key: number
+    _key: number | null
     /**
      * The key of the host's node that the item represents, in a project
      * backed by a host document, see {@link Project#host}. It can only be
      * set once, on an item created by a script, to register the key that
      * the host gave its new node.
      */
-    get key(): number
+    get key(): number | null
     set key(key: number)
     // The JSON of the data when a script first reached it, see Item#data:
-    _dataJSON: string
+    _dataJSON: string | undefined
     _hasChildren: boolean
     _contentFields: string[]
-    _boxes: ArrayLike<number> | null
+    // undefined until the host gives them, see #_getHostBounds():
+    _boxes: ArrayLike<number> | null | undefined
     _boxIndex: number
     _hostBounds: boolean
     _strokeScaling: boolean
@@ -1156,7 +1162,7 @@ function getShellPrototype(ctor: new (...args: any[]) => Item): Item {
       throw new Error(`Unknown item type: '${name}'.`)
     }
     shell = shellPrototypes[name] = Object.create(proto)
-    const fields = (shell._contentFields = [])
+    const fields: string[] = (shell._contentFields = [])
     for (const [type, names] of contentFields) {
       if (shell instanceof type) {
         fields.push(...names)
@@ -1206,7 +1212,7 @@ function getShellPrototype(ctor: new (...args: any[]) => Item): Item {
       _changed(this: Item, flags: number) {
         if (!isLoading) {
           if (flags & boundsFlags) {
-            for (let item = this; item; item = item._parent) {
+            for (let item: Item | null = this; item; item = item._parent) {
               item._hostBounds = false
             }
           }
@@ -1270,7 +1276,7 @@ function setChildren(
   const names = columns.names ?? {}
   const itemsByKey = project._itemsByKey
   const parent = owner instanceof Item ? owner : null
-  const children = []
+  const children: Item[] = []
   const namedChildren = {}
   for (let i = 0, l = keys.length; i < l; i++) {
     const key = keys[i]
@@ -1358,13 +1364,15 @@ function getDefinition(project: Project, key: string): Definition {
   const definitionsByKey = project._definitionsByKey
   let definition = definitionsByKey[key]
   if (!definition) {
-    // Project#symbolDefinitions loads them outside of items, too:
+    // Project#symbolDefinitions loads them outside of items, too. The host
+    // gives the definitions that its items refer to:
     whileLoading(project, () => {
-      definition = definitionsByKey[key] = importHostJSON(
+      definitionsByKey[key] = importHostJSON(
         project,
-        project._host.getDefinition(key)
+        project._host.getDefinition(key)!
       )
     })
+    definition = definitionsByKey[key]
     definition._key = key
   }
   return definition
@@ -1374,9 +1382,9 @@ function getDefinition(project: Project, key: string): Definition {
 // than by items inserted and removed, which the changes of their items
 // don't tell the host, see Project#takeChanges(). The mark goes with the
 // change, as containers outside the document aren't logged:
-function setReordered(item: Item) {
-  const project = item?._project
-  const change = project?._changes && project._changesById[item.id]
+function setReordered(item: Item | null) {
+  // The changes and their ids are set together, see Project#trackChanges:
+  const change = item?._project._changes && item._project._changesById![item.id]
   if (change) {
     change.reordered = true
   }
@@ -1412,7 +1420,7 @@ function whileEntering<T>(callback: () => T): T {
 // Linked text shares its runs with the other items of its story:
 function getPatternColors(item: Item): Color[] {
   const styles = [item._style]
-  const colors = []
+  const colors: Color[] = []
   if (item instanceof TextItem && !item.isLinked()) {
     for (const run of item._story._runs) {
       styles.push(run.style)
@@ -1436,13 +1444,14 @@ function copyDefinitions(project: Project, item: Item) {
   const copies = definitionCopies ?? {}
 
   function getCopy<T extends Definition>(definition: T): T {
-    let copy = copies[definition._id] as T
+    let copy = copies[definition._id] as T | undefined
     if (!copy) {
       // Cloning creates the copy in the project, without logging
       // it, as the items that use it list it:
       whileLoading(project, () => {
-        copy = copies[definition._id] = definition.clone() as T
+        copies[definition._id] = definition.clone()
       })
+      copy = copies[definition._id] as T
       // The items of the copy don't move, so we copy the
       // definitions that they use here:
       copyItem(copy._item)
@@ -1489,10 +1498,10 @@ function reloadDefinition(project: Project, definition: Definition) {
 // shells use only the host's:
 function getNewDefinitions(project: Project): Definition[] {
   const changes = project._changes ?? []
-  const definitions = []
-  const ids = {}
+  const definitions: Definition[] = []
+  const ids: Record<number, boolean> = {}
 
-  function addDefinition(definition: Definition) {
+  function addDefinition(definition: Definition | null | undefined) {
     if (definition && definition._key == null && !ids[definition._id]) {
       ids[definition._id] = true
       addDefinitions(definition._item)
@@ -1513,9 +1522,10 @@ function getNewDefinitions(project: Project): Definition[] {
     }
   }
 
+  // The changes are of items or of definitions:
   for (const { item, definition } of changes) {
-    if (item ? item.isInserted() : definition._key != null) {
-      addDefinitions(item || definition._item)
+    if (item ? item.isInserted() : definition!._key != null) {
+      addDefinitions(item || definition!._item)
     }
   }
   return definitions
