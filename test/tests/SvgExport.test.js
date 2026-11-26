@@ -1579,7 +1579,7 @@ describe('SvgExport', () => {
       point: [10, 20],
       content: 'Hello world'
     })
-    text.range(6, 11).fontSize = 20
+    text.getRange(6, 11).fontSize = 20
     // Runs of mixed styles in their own <tspan>, the shared ones on <text>:
     let node = text.exportSVG()
     equals(node.getAttribute('font-size'), null, 'not on the text')

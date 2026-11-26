@@ -346,7 +346,7 @@ export class AreaText extends TextItem {
           if (wrap === 'balance') {
             result = balance(count, 0) || result
           } else if (
-            wrap === 'pretty' &&
+            wrap === 'paragraph' &&
             lines[count - 1].width < lines[count - 2].width / 3
           ) {
             // Balance the last four lines, if the last one is short:
@@ -624,7 +624,11 @@ export class AreaText extends TextItem {
     const { style } = paragraph
     const { direction } = style
     const indented = indentRoom(style, isFirst, room[0], room[1])
-    const words = /[^\s\u00ad]*\u00ad|\S+\s*|\s+/g
+    // Soft hyphens are breaks, unless hyphenation is 'none':
+    const words =
+      style.hyphenation === 'none'
+        ? /\S+\s*|\s+/g
+        : /[^\s\u00ad]*\u00ad|\S+\s*|\s+/g
     const text = content.slice(start, paragraph.end)
     const ends: number[] = []
     let match

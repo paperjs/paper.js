@@ -631,7 +631,7 @@ inject(TextItem.prototype, {
         const piece = Object.assign(getTextSetting(this, style), placed)
         if (piece.content == null) {
           piece.content = content.slice(piece.start, piece.end)
-          if (piece.capitals) {
+          if (piece.isUppercase) {
             piece.content = piece.content.toUpperCase()
           }
         }

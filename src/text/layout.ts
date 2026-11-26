@@ -27,7 +27,7 @@ export type TextSetting = {
   y: number
   scale: Point
   rotation: number
-  capitals: boolean
+  isUppercase: boolean
 }
 
 // A setting placed on a line: its content, where it is in the story, and its
@@ -115,7 +115,7 @@ export function measureLine(
     to: number,
     extra: number
   ) {
-    const shown = piece.capitals ? text.toUpperCase() : text
+    const shown = piece.isUppercase ? text.toUpperCase() : text
     const width = advance(piece, shown) + extra
     pieces.push(
       (previous = {
@@ -215,7 +215,7 @@ export function getTextSetting(item: TextItem, style: Style): TextSetting {
     ),
     scale,
     rotation: style.letterRotation,
-    capitals: style.capitals === 'all'
+    isUppercase: style.letterCase === 'uppercase'
   }
 }
 
@@ -246,10 +246,10 @@ export function indentRoom(
 ): [number, number] {
   const isRightToLeft = paragraph.direction === 'rtl'
   const start = (
-    paragraph.startIndent +
-    (isFirst ? paragraph.firstLineIndent : 0)
+    paragraph.indentStart +
+    (isFirst ? paragraph.indentFirstLine : 0)
   )
-  const end = paragraph.endIndent
+  const end = paragraph.indentEnd
   return [
     left + (isRightToLeft ? end : start),
     right - (isRightToLeft ? start : end)
@@ -257,7 +257,7 @@ export function indentRoom(
 }
 
 // Places the line in the room by the paragraph's justification, by its
-// justifyLast on the last line of a justified paragraph:
+// justificationLast on the last line of a justified paragraph:
 export function placeLine(
   item: TextItem,
   line: TextLine,
@@ -265,15 +265,15 @@ export function placeLine(
   isLast: boolean,
   room: [number, number]
 ) {
-  const { justification, justifyLast, direction } = paragraph
+  const { justification, justificationLast, direction } = paragraph
   const side = getJustificationSide(
-    justification === 'justify' && isLast && justifyLast !== 'all'
-      ? justifyLast
+    justification === 'justify' && isLast && justificationLast !== 'justify'
+      ? justificationLast
       : justification,
     direction
   )
   const [left, right] = room
-  if (side === 'justify' || side === 'all') {
+  if (side === 'justify') {
     justifyLine(item, line, right - left, direction)
   }
   if (direction === 'rtl') {

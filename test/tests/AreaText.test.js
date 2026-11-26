@@ -88,7 +88,7 @@ describe('AreaText', () => {
       true,
       'all but the last'
     )
-    equals(last.bounds.left, 0, 'the last, by justifyLast', {
+    equals(last.bounds.left, 0, 'the last, by justificationLast', {
       tolerance: 0.01
     })
     equals(last.bounds.width < 100, true)
@@ -236,8 +236,8 @@ describe('AreaText', () => {
       tolerance: 0.01
     })
     text.justification = 'start'
-    text.startIndent = 10
-    text.paragraphs[0].firstLineIndent = 5
+    text.indentStart = 10
+    text.paragraphs[0].indentFirstLine = 5
     equals(text.lines[0].bounds.left, 15, 'start and first line indents', {
       tolerance: 0.01
     })
@@ -249,7 +249,7 @@ describe('AreaText', () => {
       tolerance: 0.01
     })
     text.justification = 'end'
-    text.endIndent = 20
+    text.indentEnd = 20
     equals(text.lines[1].bounds.left, 20, 'end is left in RTL', {
       tolerance: 0.01
     })
@@ -349,7 +349,7 @@ describe('AreaText', () => {
     equals(lineContents(text).join(' '), words, 'all of it')
   })
 
-  test(`lineWrap: 'pretty' balances the last lines, if the last is short`, () => {
+  test(`lineWrap: 'paragraph' balances the last lines, if the last is short`, () => {
     // Find a width that leaves a short word alone on the last line:
     const content = words + ' Alas.'
 
@@ -362,16 +362,16 @@ describe('AreaText', () => {
     }
     const count = normal.length
     equals(normal[count - 1], 'Alas.', 'a short last line')
-    text.lineWrap = 'pretty'
-    const pretty = lineContents(text)
-    equals(pretty.length, count, 'as many lines')
-    equals(pretty[count - 1] !== 'Alas.', true, 'a longer last line')
+    text.lineWrap = 'paragraph'
+    const wrapped = lineContents(text)
+    equals(wrapped.length, count, 'as many lines')
+    equals(wrapped[count - 1] !== 'Alas.', true, 'a longer last line')
     equals(
-      pretty.slice(0, count - 4).join(),
+      wrapped.slice(0, count - 4).join(),
       normal.slice(0, count - 4).join(),
       'the lines before the last four as they were'
     )
-    equals(pretty.join(' '), content, 'all of it')
+    equals(wrapped.join(' '), content, 'all of it')
   })
 
   test('fitHeight() fits the area to its text', () => {
@@ -567,6 +567,21 @@ describe('AreaText', () => {
       width + 0.5,
       'justified, the hyphen at the end',
       { tolerance: 0.01 }
+    )
+  })
+
+  test(`hyphenation: 'none' doesn't break at soft hyphens`, () => {
+    const font = 'normal 12px ' + testFontFamily,
+      width = paper.view.getTextWidth(font, ['and hy-'], '0em'),
+      text = createAreaText(
+        new Rectangle(0, 0, width + 0.5, 200),
+        'and hy\u00adphen\u00adation'
+      )
+    text.hyphenation = 'none'
+    equals(
+      text.lines.map(line => line.content),
+      ['and ', 'hy\u00adphen\u00adation'],
+      'the word breaks as a whole'
     )
   })
 

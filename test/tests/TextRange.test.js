@@ -26,21 +26,21 @@ describe('TextRange', () => {
 
   test('Styling a range splits the runs', () => {
     const text = createText('Hello world')
-    text.range(6, 11).fontSize = 24
+    text.getRange(6, 11).fontSize = 24
     const { runs } = text
     equals(runs.length, 2, 'two runs')
     equals(runs[0].content, 'Hello ')
     equals(runs[1].content, 'world')
     equals(runs[1].fontSize, 24)
-    equals(text.range(0, 5).fontSize, 12, 'the rest keeps its size')
+    equals(text.getRange(0, 5).fontSize, 12, 'the rest keeps its size')
     equals(text.fontSize, undefined, 'mixed sizes read as undefined')
-    equals(text.range(4, 8).fontSize, undefined, 'a range across both')
+    equals(text.getRange(4, 8).fontSize, undefined, 'a range across both')
     equals(text.fillColor, new Color(0, 0, 0), 'what they share reads')
   })
 
   test('Setting a property on the text sets it throughout', () => {
     const text = createText('Hello world')
-    text.range(6, 11).fontSize = 24
+    text.getRange(6, 11).fontSize = 24
     text.fontSize = 10
     equals(text.fontSize, 10)
     equals(text.runs.length, 1, 'the runs join again')
@@ -54,7 +54,7 @@ describe('TextRange', () => {
       word.fontSize = word.content.length * 4
     })
     equals(text.words.map(word => word.fontSize).join(), '20,16,12,16')
-    equals(text.range(5, 6).fontSize, 12, 'the spaces keep theirs')
+    equals(text.getRange(5, 6).fontSize, 12, 'the spaces keep theirs')
   })
 
   test('Letters are what readers see as one', () => {
@@ -71,17 +71,17 @@ describe('TextRange', () => {
 
   test('Paragraph properties apply to whole paragraphs', () => {
     const text = createText('One\nTwo\nThree')
-    text.range(5, 6).justification = 'center'
+    text.getRange(5, 6).justification = 'center'
     equals(
       text.paragraphs
         .map(
           paragraph => paragraph.content + ':' + paragraph.justification
         )
         .join(),
-      'One:left,Two:center,Three:left'
+      'One:start,Two:center,Three:start'
     )
     equals(text.justification, undefined, 'mixed justifications')
-    text.range(0, 9).justification = 'right'
+    text.getRange(0, 9).justification = 'right'
     equals(
       text.paragraphs.map(paragraph => paragraph.justification).join(),
       'right,right,right',
@@ -100,19 +100,19 @@ describe('TextRange', () => {
 
   test('Replacing content keeps styles', () => {
     const text = createText('Hello world')
-    text.range(6, 11).fontSize = 24
+    text.getRange(6, 11).fontSize = 24
     text.replace('there', 6, 11)
     equals(text.content, 'Hello there')
-    equals(text.range(6, 11).fontSize, 24, `the replaced content's style`)
+    equals(text.getRange(6, 11).fontSize, 24, `the replaced content's style`)
     text.replace('!', 11, 11)
     equals(
-      text.range(11, 12).fontSize,
+      text.getRange(11, 12).fontSize,
       24,
       'inserted content takes the style before it'
     )
     text.replace('Hi', text.words[0])
     equals(text.content, 'Hi there!', 'a range')
-    equals(text.range(0, 2).fontSize, 12)
+    equals(text.getRange(0, 2).fontSize, 12)
   })
 
   test('Replacing line breaks merges and splits paragraphs', () => {
@@ -120,7 +120,7 @@ describe('TextRange', () => {
     text.paragraphs[1].justification = 'center'
     text.replace(' ', 3, 4)
     equals(text.paragraphs.length, 1, 'merged')
-    equals(text.justification, 'left', 'into the first')
+    equals(text.justification, 'start', 'into the first')
     text.replace('\nand\n', 3, 4)
     equals(
       text.paragraphs.map(paragraph => paragraph.content).join('|'),
@@ -131,9 +131,9 @@ describe('TextRange', () => {
 
   test('The style of a range', () => {
     const text = createText('Hello world')
-    text.range(0, 5).style = { fontSize: 30, fillColor: 'red' }
-    equals(text.range(0, 5).style.fontSize, 30)
-    equals(text.range(0, 5).fillColor, new Color('red'))
+    text.getRange(0, 5).style = { fontSize: 30, fillColor: 'red' }
+    equals(text.getRange(0, 5).style.fontSize, 30)
+    equals(text.getRange(0, 5).fillColor, new Color('red'))
     text.words[1].style = { letterTracking: 100 }
     equals(text.words[1].letterTracking, 100)
     equals(
@@ -145,11 +145,11 @@ describe('TextRange', () => {
 
   test('Colors of ranges change their letters', () => {
     const text = createText('Hello world')
-    const range = text.range(0, 5)
+    const range = text.getRange(0, 5)
     range.fillColor = 'red'
     range.fillColor.blue = 1
-    equals(text.range(0, 5).fillColor, new Color(1, 0, 1))
-    equals(text.range(6, 11).fillColor, new Color(0, 0, 0))
+    equals(text.getRange(0, 5).fillColor, new Color(1, 0, 1))
+    equals(text.getRange(6, 11).fillColor, new Color(0, 0, 0))
   })
 
   test('Runs as plain objects', () => {
@@ -159,8 +159,8 @@ describe('TextRange', () => {
       { content: 'small', fontSize: 8, fillColor: 'blue' }
     ]
     equals(text.content, 'Big small')
-    equals(text.range(0, 3).fontSize, 30)
-    equals(text.range(4, 9).fillColor, new Color('blue'))
+    equals(text.getRange(0, 3).fontSize, 30)
+    equals(text.getRange(4, 9).fillColor, new Color('blue'))
     const json = text.runs[1].toJSON()
     equals(json.content, 'small')
     equals(json.fontSize, 8)
@@ -168,23 +168,23 @@ describe('TextRange', () => {
     equals('fontWeight' in json, false, 'only what differs from defaults')
     const copy = createText('')
     copy.runs = text.runs
-    equals(copy.range(4, 9).fontSize, 8, `from another text's runs`)
+    equals(copy.getRange(4, 9).fontSize, 8, `from another text's runs`)
   })
 
   test('Clones and JSON keep the runs and paragraphs', () => {
     const text = createText('Hello\nworld')
-    text.range(6, 11).fontSize = 24
+    text.getRange(6, 11).fontSize = 24
     text.paragraphs[1].justification = 'right'
     const clone = text.clone()
-    equals(clone.range(6, 11).fontSize, 24, 'clone')
+    equals(clone.getRange(6, 11).fontSize, 24, 'clone')
     equals(clone.paragraphs[1].justification, 'right', 'clone')
     equals(clone.equals(text), true, 'equals()')
-    clone.range(0, 1).fontSize = 2
+    clone.getRange(0, 1).fontSize = 2
     equals(clone.equals(text), false, 'equals() after a change')
     const imported = new PointText().importJSON(text.exportJSON())
     equals(imported.content, 'Hello\nworld', 'importJSON()')
-    equals(imported.range(6, 11).fontSize, 24, 'importJSON()')
-    equals(imported.range(0, 5).fontSize, 12, 'importJSON()')
+    equals(imported.getRange(6, 11).fontSize, 24, 'importJSON()')
+    equals(imported.getRange(0, 5).fontSize, 12, 'importJSON()')
     equals(imported.paragraphs[1].justification, 'right', 'importJSON()')
     const plain = createText('Plain')
     equals(
@@ -206,9 +206,9 @@ describe('TextRange', () => {
         origin: [30, 45],
         destination: [40, 45]
       }
-    text.range(0, 2).fillColor = fill
-    text.range(2, 4).strokeColor = stroke
-    text.range(4, 5).fillColor = 'orange'
+    text.getRange(0, 2).fillColor = fill
+    text.getRange(2, 4).strokeColor = stroke
+    text.getRange(4, 5).fillColor = 'orange'
     const imported = new PointText().importJSON(text.exportJSON())
 
     function equalsGradient(color, expected, message) {
@@ -229,14 +229,14 @@ describe('TextRange', () => {
       equals(color.destination, new Point(expected.destination), message)
     }
 
-    equalsGradient(imported.range(0, 2).fillColor, fill, 'gradient fill')
+    equalsGradient(imported.getRange(0, 2).fillColor, fill, 'gradient fill')
     equalsGradient(
-      imported.range(2, 4).strokeColor,
+      imported.getRange(2, 4).strokeColor,
       stroke,
       'gradient stroke'
     )
     equals(
-      imported.range(4, 5).fillColor,
+      imported.getRange(4, 5).fillColor,
       new Color('orange'),
       'plain color'
     )
@@ -244,20 +244,20 @@ describe('TextRange', () => {
 
   test('JSON rounds the style values of runs and paragraphs to the precision', () => {
     const text = createText('One\nTwo')
-    text.range(0, 3).fontSize = 10.12345
-    text.paragraphs[1].startIndent = 4.56789
+    text.getRange(0, 3).fontSize = 10.12345
+    text.paragraphs[1].indentStart = 4.56789
     const json = JSON.parse(text.exportJSON({ precision: 2 }))[1]
     equals(json.runs[0].fontSize, 10.12, 'run')
-    equals(json.paragraphs[1].startIndent, 4.57, 'paragraph')
+    equals(json.paragraphs[1].indentStart, 4.57, 'paragraph')
   })
 
   test('Groups set the styles of the texts in them', () => {
     const text = createText('Hello world')
-    text.range(6, 11).fontSize = 24
+    text.getRange(6, 11).fontSize = 24
     const group = new Group([text])
     equals(group.fontSize, undefined, 'mixed within the text')
     group.fontSize = 16
-    equals(text.range(6, 11).fontSize, 16)
+    equals(text.getRange(6, 11).fontSize, 16)
   })
 
   // A line's box above and below its baseline: as high as its line height, with
@@ -277,7 +277,7 @@ describe('TextRange', () => {
     const text = createText('Hello\nworld'),
       { view } = text,
       { bounds } = text
-    text.range(6, 11).fontSize = 24
+    text.getRange(6, 11).fontSize = 24
     const width = view.getTextWidth(
       'normal 24px ' + testFontFamily,
       ['world'],
@@ -301,7 +301,7 @@ describe('TextRange', () => {
   test('Runs of one font are measured together', () => {
     const text = createText('AVAV'),
       { view } = text
-    text.range(2, 4).fillColor = 'red'
+    text.getRange(2, 4).fillColor = 'red'
     equals(
       text.bounds.width,
       view.getTextWidth('normal 12px ' + testFontFamily, ['AVAV'], '0em'),
@@ -342,7 +342,7 @@ describe('TextRange', () => {
       'italic and bold',
       { tolerance: 0.01 }
     )
-    text.capitals = 'small'
+    text.letterCase = 'small-caps'
     text.baselinePosition = 'superscript'
     equals(
       text.bounds.width,
@@ -399,7 +399,7 @@ describe('TextRange', () => {
       'the larger of the space after and before'
     )
     const { left } = text.bounds
-    text.startIndent = 5
+    text.indentStart = 5
     equals(text.bounds.left, left + 5, 'start indent')
   })
 
@@ -440,7 +440,7 @@ describe('TextRange', () => {
       { tolerance: 0.01 }
     )
     text.lineHeight = 'auto'
-    text.range(4, 7).fontSize = 24
+    text.getRange(4, 7).fontSize = 24
     equals(
       text.bounds.height,
       lineBox(view, 12)[0] +
@@ -460,21 +460,21 @@ describe('TextRange', () => {
       `a paragraph's words`
     )
     equals(
-      text.range(0, 1000).paragraphs.length,
+      text.getRange(0, 1000).paragraphs.length,
       4,
       'all the paragraphs, the empty one too'
     )
     equals(
       text
-        .range(5, 12)
+        .getRange(5, 12)
         .words.map(word => word.content)
         .join(),
       'wo,thre',
       `clipped at the range's ends`
     )
     paragraphs[1].words[0].fontSize = 20
-    equals(text.range(8, 13).fontSize, 20, 'styled through them')
-    equals(text.range(8, 18).runs.length, 2, `a range's runs`)
+    equals(text.getRange(8, 13).fontSize, 20, 'styled through them')
+    equals(text.getRange(8, 18).runs.length, 2, `a range's runs`)
     equals(paragraphs[3].letters.length, 4, `a paragraph's letters`)
   })
 
@@ -489,7 +489,7 @@ describe('TextRange', () => {
 
     paper.project.trackChanges = true
     paper.project.takeChanges()
-    text.range(6, 11).fontSize = 20
+    text.getRange(6, 11).fontSize = 20
     equals(changed(), 'text', 'styling a range')
     text.replace('there', 6, 11)
     equals(changed(), 'text', 'replacing content')
@@ -520,7 +520,7 @@ describe('TextRange', () => {
       word.fontSize = 10 + i * 4
       word.fillColor = i % 2 ? 'red' : 'blue'
     })
-    text.range(0, 3).underline = true
+    text.getRange(0, 3).underline = true
     const keys = text.story._paragraphKeys,
       runs = text.runs.map(run => {
         const json = run.toJSON()
