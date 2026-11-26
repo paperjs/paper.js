@@ -111,8 +111,8 @@ describe('Hosted', () => {
         )
       },
 
-      getItem(key) {
-        host.calls.push(['getItem', key])
+      getContent(key) {
+        host.calls.push(['getContent', key])
         const node = host.getNode(key)
         let json = node.exportJSON({ asString: false })
         // Items refer to the definitions that the host shares by key:
@@ -309,7 +309,7 @@ describe('Hosted', () => {
     const { circle } = res.project.layers[0].children
     res.host.takeCalls()
     equals(circle.segments.length, 4)
-    equals(res.host.takeCalls(), [['getItem', circle.key]])
+    equals(res.host.takeCalls(), [['getContent', circle.key]])
     equals(circle.fillColor, original.fillColor)
     equals(circle.segments, original.segments)
     equals(res.host.takeCalls(), [])
@@ -392,7 +392,7 @@ describe('Hosted', () => {
     const result = res.project.hitTest([50, 50])
     equals(result && result.item === circle, true)
     // The group is rejected by its bounds, without loading its children:
-    equals(res.host.takeCalls(), [['getItem', circle.key]])
+    equals(res.host.takeCalls(), [['getContent', circle.key]])
     equals(group.hasOwnProperty('_children'), false)
   })
 
@@ -783,8 +783,8 @@ describe('Hosted', () => {
   test('A failing host leaves the item a shell, to retry', () => {
     const res = createHostedProject()
     const { circle } = res.project.layers[0].children
-    const { getItem } = res.host
-    res.host.getItem = () => {
+    const { getContent } = res.host
+    res.host.getContent = () => {
       throw new Error('Unavailable')
     }
     let message
@@ -794,7 +794,7 @@ describe('Hosted', () => {
       message = e.message
     }
     equals(message, 'Unavailable')
-    res.host.getItem = getItem
+    res.host.getContent = getContent
     equals(circle.segments.length, 4)
   })
 
@@ -816,7 +816,7 @@ describe('Hosted', () => {
     res.host.takeCalls()
     equals(raster.size, new Size(4, 2))
     equals(raster.bounds, new Rectangle(48, 49, 4, 2))
-    equals(res.host.takeCalls(), [['getItem', raster.key]])
+    equals(res.host.takeCalls(), [['getContent', raster.key]])
     equals(raster.getPixel(0, 0), new Color(1, 0, 0, 1))
     equals(res.host.takeCalls(), [['getImage', raster.key]])
     equals(raster.getPixel(3, 1), new Color(1, 0, 0, 1))
@@ -844,7 +844,7 @@ describe('Hosted', () => {
     const json = raster.exportJSON({ asString: false })
     equals(json[1].source, undefined)
     equals(json[1].size, [4, 2])
-    equals(res.host.takeCalls(), [['getItem', raster.key]])
+    equals(res.host.takeCalls(), [['getContent', raster.key]])
     raster.getPixel(0, 0)
     equals(
       /^data:/.test(raster.exportJSON({ asString: false })[1].source),
@@ -884,7 +884,7 @@ describe('Hosted', () => {
     res.host.takeCalls()
     equals(raster.getPixel(0, 0), new Color(0, 0, 1, 1))
     equals(res.host.takeCalls(), [
-      ['getItem', raster.key],
+      ['getContent', raster.key],
       ['getImage', raster.key]
     ])
   })
@@ -938,9 +938,9 @@ describe('Hosted', () => {
     // Everything loads from the host it came from, before the move:
     equals(from.host.takeCalls().sort(), [
       ['getChildren', key],
-      ['getItem', key],
-      ['getItem', original.children[0].id],
-      ['getItem', original.children[1].id]
+      ['getContent', key],
+      ['getContent', original.children[0].id],
+      ['getContent', original.children[1].id]
     ])
     equals(to.host.takeCalls(), [])
     equals(
@@ -1170,7 +1170,7 @@ describe('Hosted', () => {
     const { point } = children
     equals(point.hasOwnProperty('_story'), false, 'a shell')
     equals(point.content, 'Hello world', 'its content')
-    equals(res.host.takeCalls(), [['getItem', point.key]], 'loaded once')
+    equals(res.host.takeCalls(), [['getContent', point.key]], 'loaded once')
     equals(
       point.runs.map(run => run.fontSize),
       [12, 20],
@@ -1426,7 +1426,7 @@ describe('Hosted', () => {
       )
       const calls = res.host.takeCalls()
       equals(
-        calls.filter(call => call[0] === 'getItem').length,
+        calls.filter(call => call[0] === 'getContent').length,
         3,
         index + ': each loaded once'
       )
@@ -1608,7 +1608,7 @@ describe('Hosted', () => {
   test('Symbol items share the symbol definitions of the host', () => {
     const res = createHostedDefinitions(),
       { star, other } = res.project.layers[0].children
-    equals(res.host.getItem(star.key), [
+    equals(res.host.getContent(star.key), [
       'SymbolItem',
       {
         applyMatrix: false,
@@ -1643,7 +1643,7 @@ describe('Hosted', () => {
     // The host stores the symbol item as exported, and gives it back:
     const { definition } = star,
       json = star.exportJSON()
-    res.host.getItem = () => json
+    res.host.getContent = () => json
     res.host.takeCalls()
     const columns = res.host.getColumns([res.host.getNode(star.key)])
     columns.flags[0] |= 16
@@ -1806,7 +1806,7 @@ describe('Hosted', () => {
     ])
     // Items that the host gives with its key share it, without loading it:
     const { star } = project.layers[0].children
-    res.host.getItem = () => ['SymbolItem', { definition: ['@symbol/New'] }]
+    res.host.getContent = () => ['SymbolItem', { definition: ['@symbol/New'] }]
     res.host.takeCalls()
     const columns = res.host.getColumns([res.host.getNode(star.key)])
     columns.flags[0] |= 16
@@ -1946,7 +1946,7 @@ describe('Hosted', () => {
       fillColor: { pattern: from.pattern },
       parent: from.host.document.layers[0]
     })
-    const json = from.host.getItem(square.id)
+    const json = from.host.getContent(square.id)
     square.remove()
     from.host.getDefinition = key =>
       key === 'symbol/Star'

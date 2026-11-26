@@ -357,12 +357,12 @@ describe('PaperScript', () => {
     equals(logged, ['logged'])
   })
 
-  test('PaperScript.execute(code, scope, { handlers })', () => {
+  test('PaperScript.execute(code, scope, { handlerNames })', () => {
     const exports = PaperScript.execute(
       `function onStop() { return 'stopped'; }\n` +
       'function onStart() {}',
       paper,
-      { handlers: ['onStop'] }
+      { handlerNames: ['onStop'] }
     )
     equals(() => exports.onStop(), 'stopped')
     equals(() => exports.onStart, undefined)
@@ -452,14 +452,14 @@ describe('PaperScript', () => {
       calls = [],
       cache = {}
     // Like a host's loader, run each module once:
-    function load(specifier, url) {
+    function importModule(specifier, url) {
       calls.push(specifier + ' from ' + url)
       return (
         cache[specifier] ||
         (cache[specifier] = PaperScript.execute(
           modules[specifier],
           paper,
-          { url: specifier, load }
+          { url: specifier, importModule }
         ))
       )
     }
@@ -473,7 +473,7 @@ describe('PaperScript', () => {
       '    "default" in all, common.a, commonAll.a,\n' +
       '    commonAll.default === common];',
       paper,
-      { url: 'main.js', load }
+      { url: 'main.js', importModule }
     )
     equals(
       () => exports.result,
@@ -508,7 +508,7 @@ describe('PaperScript', () => {
 
   test('PaperScript import attributes', () => {
     const calls = []
-    function load(specifier, url, attributes) {
+    function importModule(specifier, url, attributes) {
       calls.push([specifier, attributes])
       return { x: 1 }
     }
@@ -520,7 +520,7 @@ describe('PaperScript', () => {
       'export * from "e.js" with { type: "paperscript" };\n' +
       'export * as f from "f.js" with { type: "paperscript" };',
       paper,
-      { load }
+      { importModule }
     )
     equals(calls, [
       ['a.js', { type: 'paperscript' }],
@@ -536,7 +536,7 @@ describe('PaperScript', () => {
     const done = assert.async()
     const calls = [],
       order = []
-    function load(specifier, url, attributes) {
+    function importModule(specifier, url, attributes) {
       calls.push([specifier, attributes])
       return { x: 1 }
     }
@@ -554,7 +554,7 @@ describe('PaperScript', () => {
         '    import("c.js")\n' +
         '];',
         paper,
-        { load }
+        { importModule }
       )
     } finally {
       delete paper.log
@@ -957,7 +957,7 @@ describe('PaperScript', () => {
       )
     }
     // The loader may also return a Promise for dynamic imports:
-    function load(specifier) {
+    function importModule(specifier) {
       return Promise.resolve(modules[specifier])
     }
     const exports = PaperScript.execute(
@@ -965,7 +965,7 @@ describe('PaperScript', () => {
         'module.exports.shapes = import(name + ".js");\n' +
         'module.exports.common = import("common.js");',
         paper,
-        { load }
+        { importModule }
       ),
       failed = PaperScript.execute(
         'module.exports.result = import("shapes.js");',

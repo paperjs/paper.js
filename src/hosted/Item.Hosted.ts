@@ -79,7 +79,7 @@ export type HostColumns = {
 export type Host = {
   getChildren(key: number | null): HostColumns
   getBounds?(key: number): ArrayLike<number> | null
-  getItem(key: number): any[] | string
+  getContent(key: number): any[] | string
   getImage?(key: number): HTMLCanvasElement
   getStory?(key: number): any[] | string
   getAncestorKeys(key: number): number[] | null
@@ -411,7 +411,7 @@ inject(Item.prototype, {
   _loadContent(this: Item) {
     const project = this._project
     // Only keyed items load content:
-    const value = project._host.getItem(this._key!)
+    const value = project._host.getContent(this._key!)
     const json = typeof value === 'string' ? JSON.parse(value) : value
     // Start shells from the class defaults, so loading doesn't recurse
     // when it reads fields that it hasn't filled in yet:
@@ -984,13 +984,13 @@ declare module '../item/Project.ts' {
      *   the node's 12 numbers, or `null` for an empty node. Items ask for
      *   them when their bounds are needed, and again after the host sent
      *   their record again.
-     * - `getItem(key)`, which returns the node's own content in the form
+     * - `getContent(key)`, which returns the node's own content in the form
      *   of {@link Item#importJSON(json)}, without children. Linked text
      *   gives `linked`, the keys of its story's text items in order, and
      *   leaves out its story. Rasters give their `size` without a `source`
      *   and `crossOrigin`.
      * - `getImage(key)`, for rasters, which returns the node's pixels as a
-     *   canvas with a 2D context, of the size that `getItem()` gives.
+     *   canvas with a 2D context, of the size that `getContent()` gives.
      *   Rasters load them on first access to their pixels, and Paper.js
      *   never loads them by itself, except to draw them. Rasters whose
      *   pixels the host fails to give draw nothing.
