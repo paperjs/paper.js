@@ -64,9 +64,9 @@ paper.execute(code)
 - Code is evaluated through `eval` in all browsers, so a content security policy
   has to allow `unsafe-eval`. In Chrome, `unsafe-inline` was needed before.
 - `PaperScript.execute(code, scope, options)` takes the options `url`, `source`,
-  `sourceMaps`, `offset`, `paperFeatures`, `handlers`, `evaluate` and `load`,
-  and returns the script's exports, or a promise of them for code with top-level
-  `await`.
+  `sourceMaps`, `offset`, `paperFeatures`, `handlerNames` (formerly `handlers`),
+  `evaluate` and `importModule` (formerly `load`), and returns the script's
+  exports, or a promise of them for code with top-level `await`.
 
 ## Node.js
 

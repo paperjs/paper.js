@@ -35,9 +35,9 @@ export interface CompileOptions {
 }
 
 export interface ExecuteOptions extends CompileOptions {
-  handlers?: string[]
+  handlerNames?: string[]
   evaluate?(source: string, url: string): (...args: any[]) => any
-  load?(
+  importModule?(
     specifier: string,
     url: string | undefined,
     attributes?: Record<string, string>
@@ -366,7 +366,7 @@ export function compile(code: string, options?: CompileOptions): Compiled {
   let isModule = false
 
   // Static imports are turned into calls of __$import__(), which
-  // execute() binds to the loader in options.load. `as` asks for the
+  // execute() binds to the loader in options.importModule. `as` asks for the
   // module's 'default' export or its 'namespace', see __$import__(), and
   // the import attributes are passed on as an object:
   function getImport(node: Node, as?: string): string {
@@ -684,14 +684,14 @@ export function compile(code: string, options?: CompileOptions): Compiled {
  *     generation
  * @option options.source {String} the source to be used for the source-
  *     mapping, in case the code that's passed in has already been mingled.
- * @option options.handlers {String[]} the names of further global
+ * @option options.handlerNames {String[]} the names of further global
  *     handlers to export next to `onFrame`, `onResize` and the tool's
  *     handlers, for hosts that call them themselves
  * @option options.evaluate {Function} the evaluator for hosts that
  *     evaluate code their own way: called with the source of a function
  *     expression and `options.url`, and returning the function, e.g. by
  *     evaluating the source as a script of that url
- * @option options.load {Function} the loader for static `import`
+ * @option options.importModule {Function} the loader for static `import`
  *     statements, called with the specifier as written, the `options.url`
  *     of the importing script, and the import attributes as an object,
  *     e.g. `{ type: 'paperscript' }` for `import x from 'm' with { type:
@@ -743,7 +743,7 @@ export function execute(
   // exported again at the end of the function.
   const handlers = ['onFrame', 'onResize'].concat(
     toolHandlers,
-    options.handlers || []
+    options.handlerNames || []
   )
   // compile a list of parameter names for all variables that need to
   // appear as globals inside the script. At the same time, also
@@ -778,19 +778,19 @@ export function execute(
   }
   // Static imports call the loader that the host passes, see
   // handleModules():
-  const { load, url } = options
+  const { importModule, url } = options
   function __$import__(
     specifier: string,
     as?: string,
     attributes?: Record<string, string>
   ) {
-    if (!load) {
+    if (!importModule) {
       throw new Error(
         `Unable to import '${specifier}': no ` +
         'loader was passed to PaperScript.execute().'
       )
     }
-    const exports = load(specifier, url, attributes)
+    const exports = importModule(specifier, url, attributes)
     // Dynamic imports may receive a Promise from the loader:
     return as === 'dynamic'
       ? Promise.resolve(exports).then(exports =>
