@@ -621,7 +621,9 @@ export class Item extends Emitter {
    * Specifies whether, and how, the item pushes aside the text of the
    * {@link AreaText} items below it in its layer: `null`, or an object with
    * `offset`, the space kept between them, and `invert`, to let the text
-   * flow inside it instead. `true` sets the defaults.
+   * flow inside it instead. `true` sets the defaults. It is the text wrap of
+   * Illustrator and InDesign; how the lines of a paragraph are evened out,
+   * which CSS calls `text-wrap`, is {@link Style#lineWrap}.
    *
    * @default null
    *
