@@ -1109,7 +1109,7 @@ describe('Hosted', () => {
       gutter: 4,
       name: 'area'
     })
-    point.range(6, 11).fontSize = 20
+    point.getRange(6, 11).fontSize = 20
     const host = createHost(document)
     host.layOut = (json, start, key) => {
       host.calls.push([
@@ -1401,7 +1401,7 @@ describe('Hosted', () => {
       'A story that flows through three linked frames, ' +
       'each one starting where the one before it ends.'
     )
-    frames[0].range(2, 7).fontSize = 16
+    frames[0].getRange(2, 7).fontSize = 16
     frames[0].link(frames[1])
     frames[1].link(frames[2])
     current.activate()

@@ -75,14 +75,15 @@ export type { BlendMode } from './canvas/blendModes.ts'
 export type { ColorSpace, ColorType } from './style/Color.ts'
 export type {
   BaselinePosition,
-  Capitals,
-  Composer,
   Direction,
   FontStyle,
+  Hyphenation,
   Justification,
-  JustifyLast,
+  LetterCase,
   LineWrap,
-  PaintOrder
+  PaintOrder,
+  JustificationRange,
+  TabStop
 } from './style/Style.ts'
 export type { FillRule } from './values/region.ts'
 export type { StrokeCap, StrokeJoin } from './values/path.ts'

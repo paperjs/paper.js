@@ -148,9 +148,9 @@ describe('PathText', () => {
       'the second shows where the first ends'
     )
     equals(second.visibleRange.end, first.content.length, 'the rest')
-    first.range(0, 3).fillColor = 'red'
+    first.getRange(0, 3).fillColor = 'red'
     equals(
-      second.story.range(0, 3).fillColor,
+      second.story.getRange(0, 3).fillColor,
       new Color('red'),
       `styles are the story's`
     )

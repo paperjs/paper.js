@@ -53,7 +53,7 @@ describe('TextDirection', () => {
       fontSize: 12,
       direction
     })
-    text.range(content.indexOf(' ') + 1, content.length).fontWeight = 'bold'
+    text.getRange(content.indexOf(' ') + 1, content.length).fontWeight = 'bold'
     return text
   }
 
@@ -67,6 +67,13 @@ describe('TextDirection', () => {
       direction
     })
   }
+
+  test('Right-to-left text aligns to the right by default', () => {
+    const text = createDirectionText(shalom + ' ' + olam, 'rtl')
+    equals(text.bounds.right, 10, 'ends at its point', { tolerance: 0.01 })
+    text.direction = 'ltr'
+    equals(text.bounds.left, 10, 'left-to-right text starts there')
+  })
 
   test('The pieces of right-to-left lines are placed from the right', () => {
     let text = createDirectionText(shalom + ' ' + olam, 'rtl')
@@ -172,7 +179,7 @@ describe('TextDirection', () => {
     let text = createDirectionText(shalom + ' ' + olam, 'rtl')
     let { bounds } = text
     const { y } = bounds.center
-    text.range(5, 9).fillColor = null
+    text.getRange(5, 9).fillColor = null
     equals(
       text.hitTest([bounds.right - 2, y]) != null,
       true,
@@ -186,7 +193,7 @@ describe('TextDirection', () => {
     text.remove()
     text = createDirectionText('Hello world')
     bounds = text.bounds
-    text.range(6, 11).fillColor = null
+    text.getRange(6, 11).fillColor = null
     equals(
       text.hitTest([bounds.left + 2, y]) != null,
       true,

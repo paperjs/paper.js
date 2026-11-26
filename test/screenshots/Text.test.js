@@ -62,11 +62,11 @@ describe('Point text', () => {
       point: [10, 40],
       content: 'Small, Large, bold, red, italic and underlined.'
     })
-    text.range(7, 12).fontSize = 24
-    text.range(14, 18).fontWeight = 'bold'
-    text.range(20, 23).fillColor = 'red'
-    text.range(25, 31).fontStyle = 'italic'
-    text.range(36, 46).underline = true
+    text.getRange(7, 12).fontSize = 24
+    text.getRange(14, 18).fontWeight = 'bold'
+    text.getRange(20, 23).fillColor = 'red'
+    text.getRange(25, 31).fontStyle = 'italic'
+    text.getRange(36, 46).underline = true
     await expectScene()
   })
 
@@ -76,8 +76,8 @@ describe('Point text', () => {
       ['Tracking of 200', { letterTracking: 200 }],
       ['Letter scaling of 150%', { letterScaling: 1.5 }],
       ['Letter rotation of 20°', { letterRotation: 20 }],
-      ['Small Capitals', { capitals: 'small' }],
-      ['All capitals', { capitals: 'all' }],
+      ['Small Capitals', { letterCase: 'small-caps' }],
+      ['All capitals', { letterCase: 'uppercase' }],
       ['Struck through', { strikethrough: true }],
       ['A stroke and no fill', { fillColor: null, strokeColor: 'blue' }]
     ]
@@ -90,9 +90,9 @@ describe('Point text', () => {
       point: [160, 22],
       content: 'E = mc2, H2O, shifted'
     })
-    text.range(6, 7).baselinePosition = 'superscript'
-    text.range(10, 11).baselinePosition = 'subscript'
-    text.range(14, 21).baselineShift = 5
+    text.getRange(6, 7).baselinePosition = 'superscript'
+    text.getRange(10, 11).baselinePosition = 'subscript'
+    text.getRange(14, 21).baselineShift = 5
     await expectScene()
   })
 
@@ -138,8 +138,8 @@ describe('Area text', () => {
       textPath: Path.rectangle(area),
       content: `${words}\n${words}\n${words}`
     })
-    text.paragraphs[0].firstLineIndent = 20
-    text.paragraphs[1].set({ startIndent: 30, endIndent: 30, spaceBefore: 10 })
+    text.paragraphs[0].indentFirstLine = 20
+    text.paragraphs[1].set({ indentStart: 30, indentEnd: 30, spaceBefore: 10 })
     text.paragraphs[2].set({
       justification: 'right',
       spaceBefore: 10
@@ -201,11 +201,11 @@ describe('Area text', () => {
     await expectScene()
   })
 
-  test('Line wrap: normal, balance and pretty', async () => {
+  test('Line wrap: normal, balance and paragraph', async () => {
     const style = createScene(300, 130)
     const content =
       'The lines of this short paragraph wrap in different ways, or so.'
-    ;['normal', 'balance', 'pretty'].forEach((lineWrap, i) => {
+    ;['normal', 'balance', 'paragraph'].forEach((lineWrap, i) => {
       const area = new Rectangle(10 + i * 95, 10, 90, 110)
       outline(Path.rectangle(area))
       new AreaText({
@@ -266,8 +266,8 @@ describe('Right to left', () => {
       direction: 'rtl',
       fontSize: 16
     })
-    text.range(5, 9).fontWeight = 'bold'
-    text.range(16, 20).fillColor = 'red'
+    text.getRange(5, 9).fontWeight = 'bold'
+    text.getRange(16, 20).fillColor = 'red'
     const arc = Path.arc([20, 150], [150, 90], [280, 150])
     outline(arc)
     new PathText({

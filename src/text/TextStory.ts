@@ -283,7 +283,7 @@ export class TextStory extends Base {
    * @param end the index after its last character
    * @return the range of the text
    */
-  range(start: number, end: number): TextRange {
+  getRange(start: number, end: number): TextRange {
     return new TextRange(this, start, end)
   }
 
@@ -431,17 +431,16 @@ export class TextStory extends Base {
     Object.assign(this.prototype, {
       _paragraphKeys: {
         justification: true,
-        justifyLast: true,
-        justifySpacing: true,
-        startIndent: true,
-        endIndent: true,
-        firstLineIndent: true,
+        justificationLast: true,
+        justificationRanges: true,
+        indentStart: true,
+        indentEnd: true,
+        indentFirstLine: true,
         spaceBefore: true,
         spaceAfter: true,
         hyphenation: true,
-        composer: true,
         lineWrap: true,
-        tabs: true,
+        tabStops: true,
         direction: true
       },
       _itemKeys: {

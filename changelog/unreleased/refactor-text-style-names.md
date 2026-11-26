@@ -1,0 +1,7 @@
+### Changed
+
+- Rename text style properties and values to the names of CSS where it has them, grouped by prefix: `features` becomes `fontFeatures`, keyed by tag (`{ dlig: true, liga: false }`); `capitals` becomes `letterCase` with `'uppercase'` and `'small-caps'`; `justifyLast` becomes `justificationLast`, as CSS's `text-align-last`, with `'justify'` instead of `'all'`; `justifySpacing` becomes `justificationRanges` with `wordSpacing`, `letterSpacing` and `glyphScaling`, each as `{ min, desired, max }`; `startIndent`, `endIndent` and `firstLineIndent` become `indentStart`, `indentEnd` and `indentFirstLine`; `tabs` becomes `tabStops`, with `alignment`; `direction` defaults to `'ltr'`.
+- Default `justification` and `justificationLast` to `'start'`, as CSS does, so right-to-left paragraphs align to the right without being told; left-to-right ones stay as they were.
+- Rename `TextItem#range()` and `TextStory#range()` to `getRange()`, as Paper.js names the methods that return a part.
+- Merge `composer` into `lineWrap`, which takes `'paragraph'` instead of `'pretty'`.
+- Make `hyphenation` `'none'`, `'manual'` (the default, breaking only at soft hyphens) or `'auto'`, as CSS `hyphens`, or an object that hyphenates automatically with its options, as before: `minWordLength`, `minBefore`, `minAfter`, `mixedCase` and `maxLines` instead of `wordsLongerThan`, `afterFirst`, `beforeLast`, `capitalized` and `limit`, as Hyphenopoly names them where it has them. `'none'` doesn't break at soft hyphens.

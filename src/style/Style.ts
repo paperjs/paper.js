@@ -35,7 +35,7 @@ import type { StrokeCap, StrokeJoin } from '../values/path.ts'
 export type PaintOrder = 'fill' | 'stroke'
 export type FontStyle = 'normal' | 'italic' | 'oblique'
 export type BaselinePosition = 'normal' | 'superscript' | 'subscript'
-export type Capitals = 'normal' | 'all' | 'small'
+export type LetterCase = 'normal' | 'uppercase' | 'small-caps'
 export type Justification =
   | 'left'
   | 'right'
@@ -43,10 +43,23 @@ export type Justification =
   | 'start'
   | 'end'
   | 'justify'
-export type JustifyLast = 'left' | 'right' | 'center' | 'start' | 'end' | 'all'
-export type Composer = 'line' | 'paragraph'
-export type LineWrap = 'normal' | 'balance' | 'pretty'
+export type LineWrap = 'normal' | 'balance' | 'paragraph'
+export type Hyphenation = 'none' | 'manual' | 'auto'
 export type Direction = 'ltr' | 'rtl'
+
+// How far justification may change a spacing or scaling, in percent:
+export type JustificationRange = {
+  min?: number
+  desired?: number
+  max?: number
+}
+
+// A tab stop of a paragraph:
+export type TabStop = {
+  position: number
+  alignment?: 'left' | 'center' | 'right' | 'decimal'
+  leader?: string
+}
 
 // Defaults for items without text-styles (PathItem, Shape, Raster, ...):
 const itemDefaults = {
@@ -87,24 +100,23 @@ const groupDefaults = {
   baselinePosition: 'normal',
   letterScaling: 1,
   letterRotation: 0,
-  capitals: 'normal',
+  letterCase: 'normal',
   underline: false,
   strikethrough: false,
-  features: null,
+  fontFeatures: null,
   // Paragraphs
-  justification: 'left',
-  justifyLast: 'left',
-  justifySpacing: null,
-  startIndent: 0,
-  endIndent: 0,
-  firstLineIndent: 0,
+  justification: 'start',
+  justificationLast: 'start',
+  justificationRanges: null,
+  indentStart: 0,
+  indentEnd: 0,
+  indentFirstLine: 0,
   spaceBefore: 0,
   spaceAfter: 0,
-  hyphenation: false,
-  composer: 'paragraph',
+  hyphenation: 'manual',
   lineWrap: 'normal',
-  tabs: null,
-  direction: null
+  tabStops: null,
+  direction: 'ltr'
 }
 
 // Defaults for TextItem (override default fillColor to black):
@@ -511,7 +523,7 @@ export class Style extends Base {
     // `if (size === 0) size = 0;`
     return (
       (fontStyle !== 'normal' ? fontStyle + ' ' : '') +
-      (this.capitals === 'small' ? 'small-caps ' : '') +
+      (this.letterCase === 'small-caps' ? 'small-caps ' : '') +
       this.fontWeight +
       ' ' +
       fontSize +
@@ -922,12 +934,14 @@ export interface StyleProperties {
   letterRotation: number
 
   /**
-   * Whether the letters are set as capitals, or as small capitals.
+   * The case the letters are drawn in: as written, as capitals, or with the
+   * lowercase letters as small capitals, the font's own where it has them
+   * (`fontFeatures: { smcp: true }`). The text itself keeps its case.
    *
-   * @values 'normal', 'all', 'small'
+   * @values 'normal', 'uppercase', 'small-caps'
    * @default 'normal'
    */
-  capitals: Capitals
+  letterCase: LetterCase
 
   /**
    * Whether the letters are underlined.
@@ -944,12 +958,13 @@ export interface StyleProperties {
   strikethrough: boolean
 
   /**
-   * The OpenType features to turn on (`'dlig'`) or off (`'-liga'`). Kept for
-   * hosts that lay text out with its fonts; canvas doesn't draw them.
+   * The font's OpenType features, by their tags: `true` or `false` to turn
+   * one on or off, a number to choose among alternates: `{ dlig: true, liga:
+   * false, salt: 2 }`. Canvas doesn't draw them yet.
    *
    * @default null
    */
-  features: string[]
+  fontFeatures: Record<string, boolean | number> | null
 
   /**
    * {@grouptitle Paragraph Style}
@@ -957,31 +972,31 @@ export interface StyleProperties {
    * The justification of text paragraphs.
    *
    * @values 'left', 'right', 'center', 'start', 'end', 'justify'
-   * @default 'left'
+   * @default 'start'
    */
   justification: Justification
 
   /**
-   * How the last line of a justified paragraph is aligned; `'all'` justifies
-   * it too.
+   * How the last line of a justified paragraph is aligned; `'justify'`
+   * justifies it too.
    *
-   * @values 'left', 'right', 'center', 'start', 'end', 'all'
-   * @default 'left'
+   * @values 'left', 'right', 'center', 'start', 'end', 'justify'
+   * @default 'start'
    */
-  justifyLast: JustifyLast
+  justificationLast: Justification
 
   /**
-   * How far justification may change the spacing, each as `[minimum, desired,
-   * maximum]` in percent: `{ word: [80, 100, 133], letter: [0, 0, 0], glyph:
-   * [100, 100, 100] }`; `null` for those. Kept for hosts: canvas text
+   * How far justification may change the word spacing, the letter spacing
+   * and the scaling of the glyphs, each as `{ min, desired, max }` in
+   * percent: `{ wordSpacing: { min: 80, desired: 100, max: 133 } }`. Canvas
    * justifies by the word spacing alone.
    *
    * @default null
    */
-  justifySpacing: {
-    word?: number[]
-    letter?: number[]
-    glyph?: number[]
+  justificationRanges: {
+    wordSpacing?: JustificationRange
+    letterSpacing?: JustificationRange
+    glyphScaling?: JustificationRange
   } | null
 
   /**
@@ -990,21 +1005,21 @@ export interface StyleProperties {
    *
    * @default 0
    */
-  startIndent: number
+  indentStart: number
 
   /**
    * The indent where the paragraph's lines end.
    *
    * @default 0
    */
-  endIndent: number
+  indentEnd: number
 
   /**
    * The indent of the paragraph's first line, added to its start indent.
    *
    * @default 0
    */
-  firstLineIndent: number
+  indentFirstLine: number
 
   /**
    * The space above the paragraph. Between two paragraphs, the larger of this
@@ -1022,63 +1037,60 @@ export interface StyleProperties {
   spaceAfter: number
 
   /**
-   * Whether words are hyphenated at the ends of lines, and how: `true`, or `{
-   * wordsLongerThan, afterFirst, beforeLast, limit, zone, capitalized }`.
-   * Kept for hosts: canvas text breaks only at soft hyphens.
+   * Whether words are hyphenated at the ends of lines, as CSS `hyphens`:
+   * `'none'` never, `'manual'` only at soft hyphens, `'auto'` wherever the
+   * language allows, which canvas doesn't do yet. An object hyphenates
+   * automatically with its options: the shortest word to hyphenate, the
+   * fewest letters before and after a hyphen, whether words that mix capitals
+   * and lowercase letters are hyphenated, the most hyphenated lines in a row,
+   * and the zone at the end of ragged lines: `{ minWordLength, minBefore,
+   * minAfter, mixedCase, maxLines, zone }`.
    *
-   * @default false
+   * @values 'none', 'manual', 'auto'
+   * @default 'manual'
    */
   hyphenation:
-    | boolean
+    | Hyphenation
     | {
-        wordsLongerThan?: number
-        afterFirst?: number
-        beforeLast?: number
-        limit?: number
+        minWordLength?: number
+        minBefore?: number
+        minAfter?: number
+        mixedCase?: boolean
+        maxLines?: number
         zone?: number
-        capitalized?: boolean
       }
 
   /**
-   * How lines are broken: one line at a time, or all of the paragraph's lines
-   * together, for the most even spacing. Kept for hosts: canvas text breaks
-   * one line at a time.
+   * How the lines of a paragraph in an area are broken: `'normal'` fills
+   * each line as far as it goes, `'balance'` makes them all about as long,
+   * and `'paragraph'` chooses the breaks over the whole paragraph, for the
+   * most even lines. `'balance'` and `'paragraph'` keep the paragraph's
+   * number of lines. Canvas does `'paragraph'` by evening out the last four
+   * lines, when the last one is shorter than a third of the one before.
    *
-   * @values 'line', 'paragraph'
-   * @default 'paragraph'
-   */
-  composer: Composer
-
-  /**
-   * How the lines of a paragraph in an area are evened out: `'normal'`
-   * fills each line as far as it goes, `'balance'` makes them all about as
-   * long, and `'pretty'` balances the last four lines when the last one is
-   * shorter than a third of the one before. Both keep the paragraph's number
-   * of lines.
-   *
-   * @values 'normal', 'balance', 'pretty'
+   * @values 'normal', 'balance', 'paragraph'
    * @default 'normal'
    */
   lineWrap: LineWrap
 
   /**
-   * The paragraph's tab stops: `[{ position, align, leader }]`, with `align`
-   * one of `'left'`, `'center'`, `'right'` and `'decimal'`. Kept for hosts:
-   * canvas text doesn't set tabs yet.
+   * The paragraph's tab stops: `[{ position, alignment, leader }]`, with
+   * `alignment` one of `'left'`, `'center'`, `'right'` and `'decimal'`.
+   * Canvas doesn't set tabs yet.
    *
    * @default null
    */
-  tabs: object[]
+  tabStops: TabStop[] | null
 
   /**
    * The direction the paragraph's lines run in, which `'start'` and `'end'`
-   * follow, and from which side their pieces are placed; `null` for left to
-   * right. Lines that mix directions across styles aren't reordered by the
-   * Unicode bidirectional algorithm: their pieces follow the paragraph's
-   * direction, and canvas orders only the letters within each piece.
+   * follow, and from which side their pieces are placed. Lines that mix
+   * directions across styles aren't reordered by the Unicode bidirectional
+   * algorithm: their pieces follow the paragraph's direction, and canvas
+   * orders only the letters within each piece.
    *
    * @values 'ltr', 'rtl'
-   * @default null
+   * @default 'ltr'
    */
   direction: Direction
 }
