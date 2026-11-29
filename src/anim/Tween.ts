@@ -157,7 +157,9 @@ export class Tween extends Emitter {
   easing: Easing
   duration: number
   running = false
-  #then: ((object: object) => void) | null = null
+  // The functions to call when the tween completes, see then():
+  #callbacks: ((object: object) => void)[] = []
+  #completed = false
   #startTime: number | null = null
   #keys: string[]
   #parsedKeys: Record<string, string[]>
@@ -204,9 +206,14 @@ export class Tween extends Emitter {
   }
 
   /**
-   * Set a function that will be executed when the tween completes.
-   * @param callback the function to execute when the tween
-   *     completes
+   * Calls the function when the tween completes, with the tweened object,
+   * and returns a promise of its result, so tweens can be awaited and
+   * chained. Unlike the callbacks of promises, the function is called right
+   * in the frame that completes the tween, before it is drawn, so that the
+   * next tween can follow without a gap.
+   *
+   * @param [callback] the function to call when the tween completes
+   * @return a promise of the result of the function, or of the object
    *
    * @example {@paperscript}
    * // Tweens chaining:
@@ -223,12 +230,23 @@ export class Tween extends Emitter {
    *     circle.tweenTo({ fillColor: 'blue' }, 2000);
    * });
    */
-  then(callback: (object: object) => void): this {
-    // TODO: This only supports one callback for `then()`. Figure out how
-    // to handle multiple calls to then in an decent way, without relying
-    // on Promises (or should we?).
-    this.#then = callback
-    return this
+  then<T = object>(
+    callback?: ((object: object) => T | PromiseLike<T>) | null
+  ): Promise<T> {
+    return new Promise((resolve, reject) => {
+      const complete = (object: object) => {
+        try {
+          resolve(callback ? callback(object) : (object as T))
+        } catch (error) {
+          reject(error)
+        }
+      }
+      if (this.#completed) {
+        complete(this.object)
+      } else {
+        this.#callbacks.push(complete)
+      }
+    })
   }
 
   /**
@@ -249,6 +267,7 @@ export class Tween extends Emitter {
    */
   start(): this {
     this.#startTime = null
+    this.#completed = false
     this.running = true
     return this
   }
@@ -283,6 +302,7 @@ export class Tween extends Emitter {
         // Always finish the animation.
         progress = 1
         this.running = false
+        this.#completed = true
       }
 
       const factor = this.easing(progress)
@@ -305,9 +325,12 @@ export class Tween extends Emitter {
       if (this.responds('update')) {
         this.emit('update', { progress, factor })
       }
-      if (!this.running && this.#then) {
-        // TODO: Look into what should be returned.
-        this.#then(this.object)
+      if (this.#completed) {
+        const callbacks = this.#callbacks
+        this.#callbacks = []
+        for (const callback of callbacks) {
+          callback(this.object)
+        }
       }
     }
     return this

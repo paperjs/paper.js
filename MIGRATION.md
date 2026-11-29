@@ -262,6 +262,13 @@ gone: use `SymbolDefinition` and `SymbolItem`.
   same as before. SVG import applies the file's transformations the same way,
   and draws scaled strokes at their width in the file.
 
+**Tweens**
+
+- `Tween#then()` returns a promise of what its callback returns, instead of
+  the tween, so tweens can be awaited and chained like promises, and it calls
+  all callbacks passed to it instead of only the last. Call `start()` on the
+  tween itself, rather than on what `then()` returns.
+
 **SVG**
 
 - `Project#importSVG()` of SVG that Paper.js exported makes its layers the
