@@ -26,14 +26,18 @@ const tMax = 1 - tMin
 // The values of the pen, with their defaults where no stop sets them:
 const defaults = { width: 1, aspect: 1, angle: 0 }
 
+type PenKey = keyof typeof defaults
+
+const penKeys = Object.keys(defaults) as PenKey[]
+
 // A stop of the profile by its offset, see getEntries():
 type Entry = {
   offset: number
-  width?: number | null
-  aspect?: number | null
-  angle?: number | null
   smooth?: boolean
-}
+} & { [key in PenKey]?: number | null }
+
+// The values that stand in for those that entries don't set:
+type Fallbacks = { [key in PenKey]?: number }
 
 // A stroke profile taken off a path, see takeStrokeProfile():
 export type ProfilePart = { entries: Entry[]; length: number; closed: boolean }
@@ -97,13 +101,8 @@ export class StrokeProfile {
     const { length, _closed: closed } = path
     const pens: Entry[] = []
 
-    const getPen = (offset: number, after: boolean) => {
-      const values = getValues(entries, offset, length, closed, after)
-      for (const [key, value] of Object.entries(defaults)) {
-        values[key] ??= value
-      }
-      return values
-    }
+    const getPen = (offset: number, after: boolean) =>
+      setFallbacks(getValues(entries, offset, length, closed, after), defaults)
 
     const offsets = [0, ...entries.map(entry => entry.offset), length]
     for (let i = 0, l = offsets.length; i < l; i++) {
@@ -130,14 +129,13 @@ export class StrokeProfile {
     const path = this.#path
     const entries = getEntries(path)
     const { length, _closed: closed } = path
+    // The entries that set each value, as the outline asks for them often:
+    const stops = getStops(entries)
     return (offset, after) => {
       const values = {} as PenValues
-      for (const [key, value] of Object.entries(defaults)) {
-        values[key] = getValue(entries, key, offset, length, closed, after) || [
-          value,
-          0,
-          0
-        ]
+      for (const key of penKeys) {
+        const value = getValue(stops[key], key, offset, length, closed, after)
+        values[key] = value ?? [defaults[key], 0, 0]
       }
       return values
     }
@@ -312,17 +310,12 @@ export function getStrokeProfileAt(
   path: Path,
   offset: number
 ): StrokeProfileStop {
-  const values = getValues(
-    getEntries(path),
-    offset,
-    path.length,
-    path._closed,
-    true
+  return new StrokeProfileStop(
+    setFallbacks(
+      getValues(getEntries(path), offset, path.length, path._closed, true),
+      defaults
+    )
   )
-  for (const [key, value] of Object.entries(defaults)) {
-    values[key] ??= value
-  }
-  return new StrokeProfileStop(values)
 }
 
 /**
@@ -360,8 +353,9 @@ export function interpolateStrokeProfiles(
         const offset = path._strokeProfile?.getOffsetAt(index) ?? 0
         return getValues(entries[j], offset, path.length, path._closed, after)
       })
-      const stop = { index, smooth }
-      for (const [key, value] of Object.entries(defaults)) {
+      const stop: StrokeProfileStopProps = { index, smooth }
+      for (const key of penKeys) {
+        const value = defaults[key]
         const value1 = values1[key]
         const value2 = values2[key]
         stop[key] =
@@ -505,18 +499,36 @@ export function setStrokeProfileRuns(path: Path, runs: ProfileRun[]) {
 // Returns the defaults of the values that any of the runs' profiles sets.
 // Where runs meet, they stand for these values in the ones that don't set
 // them:
-function getFallbacks(runs: ProfileRun[]): Record<string, number> {
-  const fallbacks = {}
+function getFallbacks(runs: ProfileRun[]): Fallbacks {
+  const fallbacks: Fallbacks = {}
   for (const { part } of runs) {
     for (const entry of part?.entries ?? []) {
-      for (const [key, value] of Object.entries(defaults)) {
+      for (const key of penKeys) {
         if (entry[key] != null) {
-          fallbacks[key] = value
+          fallbacks[key] = defaults[key]
         }
       }
     }
   }
   return fallbacks
+}
+
+// Sets the values that the entry doesn't set to the fallbacks, where these
+// have them, and returns it:
+function setFallbacks(entry: Entry, fallbacks: Fallbacks): Entry {
+  for (const key of penKeys) {
+    entry[key] ??= fallbacks[key] ?? null
+  }
+  return entry
+}
+
+// Returns the entries that set each value:
+function getStops(entries: Entry[]): Record<PenKey, Entry[]> {
+  const stops = {} as Record<PenKey, Entry[]>
+  for (const key of penKeys) {
+    stops[key] = entries.filter(entry => entry[key] != null)
+  }
+  return stops
 }
 
 // Returns the stops of the path as { offset, width, aspect, angle, smooth }
@@ -531,17 +543,16 @@ function getEntries(path: Path): Entry[] {
   }))
 }
 
-// Returns the value of the entries that set it at the offset, with its
-// first and second derivatives along the path, as [value, d1, d2], or null
-// if none sets it. Between two entries, it follows the cubic with their
-// values and slopes, see StrokeProfileStop#smooth. It wraps around the end
-// of closed paths, and stays as the nearest entry beyond the ends of open
+// Returns the value of the stops, the entries that set it, at the offset,
+// with its first and second derivatives along the path, as [value, d1, d2],
+// or null if none sets it. Between two stops, it follows the cubic with
+// their values and slopes, see StrokeProfileStop#smooth. It wraps around the
+// end of closed paths, and stays as the nearest stop beyond the ends of open
 // ones. Where a step lies at the offset, `after` picks the side after it:
 function getValue(
-  entries: Entry[], key: string, offset: number, length: number,
+  stops: Entry[], key: PenKey, offset: number, length: number,
   closed: boolean, after: boolean
 ): number[] | null {
-  const stops = entries.filter(entry => entry[key] != null)
   const count = stops.length
   let index = -1
 
@@ -551,7 +562,7 @@ function getValue(
     const stop = stops[index - turns * count]
     return {
       offset: stop.offset + turns * length,
-      value: stop[key],
+      value: stop[key]!,
       smooth: stop.smooth
     }
   }
@@ -601,7 +612,7 @@ function getValue(
         ) / (h * h)
       ]
     }
-    return [stops[index < 0 ? 0 : count - 1][key], 0, 0]
+    return [stops[index < 0 ? 0 : count - 1][key]!, 0, 0]
   }
   return null
 }
@@ -611,9 +622,10 @@ function getValues(
   entries: Entry[], offset: number, length: number,
   closed: boolean, after: boolean
 ): Entry {
-  const values = { offset }
-  for (const key of Object.keys(defaults)) {
-    const value = getValue(entries, key, offset, length, closed, after)
+  const values: Entry = { offset }
+  const stops = getStops(entries)
+  for (const key of penKeys) {
+    const value = getValue(stops[key], key, offset, length, closed, after)
     values[key] = value?.[0] ?? null
   }
   return values
@@ -628,13 +640,13 @@ function getValues(
 function getPart(
   entries: Entry[], from: number, to: number, length: number,
   closed: boolean, hasStart: boolean, hasEnd: boolean,
-  fallbacks: Record<string, number> = {}
+  fallbacks: Fallbacks = {}
 ): Entry[] {
   const getEnd = (offset: number, after = false) => {
-    const values = getValues(entries, offset, length, closed, after)
-    for (const [key, value] of Object.entries(fallbacks)) {
-      values[key] ??= value
-    }
+    const values = setFallbacks(
+      getValues(entries, offset, length, closed, after),
+      fallbacks
+    )
     let stop: Entry | null = null
     for (const entry of entries) {
       if (entry.offset === offset && (after || !stop)) {
