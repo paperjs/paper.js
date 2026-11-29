@@ -10,8 +10,7 @@
  * All rights reserved.
  */
 
-import { Event, registerClasses } from '../internal.ts'
-import type { Point } from '../basic/Point.ts'
+import { Event, Point, registerClasses } from '../internal.ts'
 import type { Item } from '../item/Item.ts'
 import type { Tool } from './Tool.ts'
 
@@ -42,14 +41,16 @@ export class ToolEvent extends Event {
    */
   tool: Tool
 
-  // The values set on the event, which override the ones of the tool:
-  #point: Point
-  #lastPoint: Point
-  #downPoint: Point
-  #middlePoint: Point
-  #delta: Point
+  // The values of the tool when it fired the event, as the tool changes
+  // them with the next one, and the values that scripts set:
+  #point: Point | null
+  #lastPoint: Point | null
+  #downPoint: Point | null
+  #middlePoint: Point | undefined
+  #delta: Point | undefined
   #velocity: Point
   #elapsed: number
+  #count: number
   // Have ToolEvent#item fall back to returning null, not undefined.
   #item: Item | null = null
 
@@ -57,13 +58,14 @@ export class ToolEvent extends Event {
     super(event)
     this.tool = tool
     this.type = type
-  }
-
-  // Convenience method to allow local overrides of point values.
-  // See application below. The tool sets its points before it emits events,
-  // all but the down point, which is null before the first click.
-  #choosePoint(point?: Point, toolPoint?: Point): Point | null {
-    return point ? point : toolPoint ? toolPoint.clone() : null
+    // The tool sets its points before it fires most events, but not
+    // before the first click or the first move into the view:
+    this.#point = tool._point?.clone() ?? null
+    this.#lastPoint = tool._lastPoint?.clone() ?? null
+    this.#downPoint = tool._downPoint?.clone() ?? null
+    this.#velocity = tool._velocity?.clone() ?? new Point()
+    this.#elapsed = tool._elapsed ?? 0
+    this.#count = tool[this.#getCountName()]
   }
 
   /**
@@ -82,7 +84,7 @@ export class ToolEvent extends Event {
    * }
    */
   get point(): Point {
-    return this.#choosePoint(this.#point, this.tool._point)!
+    return this.#point!
   }
 
   set point(point: Point) {
@@ -94,7 +96,7 @@ export class ToolEvent extends Event {
    * event was fired.
    */
   get lastPoint(): Point {
-    return this.#choosePoint(this.#lastPoint, this.tool._lastPoint)!
+    return this.#lastPoint!
   }
 
   set lastPoint(lastPoint: Point) {
@@ -106,7 +108,7 @@ export class ToolEvent extends Event {
    * was last clicked.
    */
   get downPoint(): Point | null {
-    return this.#choosePoint(this.#downPoint, this.tool._downPoint)
+    return this.#downPoint
   }
 
   set downPoint(downPoint: Point) {
@@ -120,12 +122,13 @@ export class ToolEvent extends Event {
    * {@link #delta}.
    */
   get middlePoint(): Point {
-    // For explanations, see delta
-    if (!this.#middlePoint && this.tool._lastPoint) {
-      // (point + lastPoint) / 2
-      return this.tool._point.add(this.tool._lastPoint).divide(2)
-    }
-    return this.#middlePoint
+    // Calculated each time unless set, as delta is, and null before the
+    // tool has a last point:
+    const lastPoint = this.#lastPoint
+    return (
+      this.#middlePoint ??
+      (lastPoint && this.#point!.add(lastPoint).divide(2))!
+    )
   }
 
   set middlePoint(middlePoint: Point) {
@@ -138,14 +141,10 @@ export class ToolEvent extends Event {
    * difference to the mousedown position is returned.
    */
   get delta(): Point {
-    // Do not put the calculated delta into delta, since this only reserved
-    // for overriding event.delta.
-    // Instead, keep calculating the delta each time, so the result can be
-    // directly modified by the script without changing the internal values.
-    // We could cache this and use clone, but this is almost as fast...
-    return !this.#delta && this.tool._lastPoint
-      ? this.tool._point.subtract(this.tool._lastPoint)
-      : this.#delta
+    // Calculated each time unless set, so scripts can change the result
+    // without changing the points:
+    const lastPoint = this.#lastPoint
+    return this.#delta ?? (lastPoint && this.#point!.subtract(lastPoint))!
   }
 
   set delta(delta: Point) {
@@ -162,7 +161,7 @@ export class ToolEvent extends Event {
    * no time passed, it's zero.
    */
   get velocity(): Point {
-    return this.#velocity ?? this.tool._velocity.clone()
+    return this.#velocity
   }
 
   set velocity(velocity: Point) {
@@ -177,7 +176,7 @@ export class ToolEvent extends Event {
    * event.
    */
   get elapsed(): number {
-    return this.#elapsed ?? this.tool._elapsed
+    return this.#elapsed
   }
 
   set elapsed(elapsed: number) {
@@ -188,11 +187,12 @@ export class ToolEvent extends Event {
    * The number of times the mouse event was fired.
    */
   get count(): number {
-    return this.tool[this.#getCountName()]
+    return this.#count
   }
 
+  // Setting the count also sets the tool's, which the next events count on:
   set count(count: number) {
-    this.tool[this.#getCountName()] = count
+    this.#count = this.tool[this.#getCountName()] = count
   }
 
   #getCountName(): '_downCount' | '_moveCount' {

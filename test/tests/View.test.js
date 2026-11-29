@@ -926,7 +926,6 @@ describe('View', () => {
   test('ToolEvent#velocity and #elapsed', () => {
     const tool = new Tool({ maxDistance: 10 }),
       log = []
-    // ToolEvent reads its values from the tool, so record them in the handler:
     tool.onMouseDown =
       tool.onMouseDrag =
       tool.onMouseUp =
@@ -955,6 +954,39 @@ describe('View', () => {
       'mousedrag { x: 0, y: 0 } 0',
       'mouseup { x: 40, y: 0 } 0.25'
     ])
+    tool.remove()
+  })
+
+  test('ToolEvent keeps the values of the tool when it was fired', () => {
+    const tool = new Tool()
+    const events = []
+    tool.onMouseDown =
+      tool.onMouseDrag =
+      tool.onMouseUp =
+        event => {
+          events.push(event)
+        }
+    paper.view.dispatchMouseEvent('mousedown', [10, 10])
+    paper.view.dispatchMouseEvent('mousemove', [20, 10])
+    paper.view.dispatchMouseEvent('mousemove', [40, 10])
+    paper.view.dispatchMouseEvent('mouseup', [40, 10])
+    // Read after all of them were fired:
+    equals(
+      events.map(({ type, point, lastPoint, downPoint, delta, count }) =>
+        [type, point, lastPoint, downPoint, delta, count].join(' ')
+      ),
+      [
+        'mousedown { x: 10, y: 10 } { x: 10, y: 10 } { x: 10, y: 10 } ' +
+        '{ x: 0, y: 0 } 0',
+        'mousedrag { x: 20, y: 10 } { x: 10, y: 10 } { x: 10, y: 10 } ' +
+        '{ x: 10, y: 0 } 0',
+        'mousedrag { x: 40, y: 10 } { x: 20, y: 10 } { x: 10, y: 10 } ' +
+        '{ x: 20, y: 0 } 1',
+        'mouseup { x: 40, y: 10 } { x: 10, y: 10 } { x: 10, y: 10 } ' +
+        '{ x: 30, y: 0 } 0'
+      ]
+    )
+    equals(events[1].middlePoint, new Point(15, 10))
     tool.remove()
   })
 
@@ -1047,7 +1079,6 @@ describe('View', () => {
     const done = assert.async(),
       tool = new Tool({ eventInterval: 10 }),
       drags = []
-    // ToolEvent reads its values from the tool, so record them in the handler:
     tool.onMouseDrag = event => {
       drags.push({
         point: event.point,
