@@ -914,10 +914,10 @@ export function getInflections(v: CurveValues): number[] {
   return count > 0 ? roots.slice(0, count) : []
 }
 
-// Gives handles that are shorter than the dimension that length, towards
-// the next control point, so that the curve's derivative doesn't vanish at
-// its ends, and hooks too short to see don't turn its joins and caps (after
-// kurbo's CubicBez::regularize()):
+// Lengthens handles shorter than the dimension to it, towards the next
+// control point, so that the curve's derivative doesn't vanish at its ends,
+// and hooks too short to see don't turn its joins and caps (after kurbo's
+// CubicBez::regularize()):
 export function regularize(v: CurveValues, dimension: number): CurveValues {
   const p0 = new Point(v[0], v[1])
   let p1 = new Point(v[2], v[3])
