@@ -2427,22 +2427,13 @@ export class Item extends Emitter {
    * of a project again, import the content with
    * {@link Project#importSVG(svg)}.
    *
-   * URLs are fetched as they are, so validate URLs that come from untrusted
-   * sources first, especially on servers, where they could reach internal
-   * addresses.
+   * To load SVG from a URL or a file, see {@link #loadSVG(source)}.
    *
    * @option [options.expandShapes=false] {Boolean} whether imported shape
    *     items should be expanded to path items
    * @option [options.crossOrigin] {String} the {@link Raster#crossOrigin}
    *     value of the rasters created for `<image>` elements, to load their
    *     images with CORS
-   * @option options.onLoad {Function} the callback function to call once the
-   *     SVG content is loaded from the given URL receiving two arguments: the
-   *     converted `item` and the original `svg` data as a string. Only
-   *     required when loading from external resources.
-   * @option options.onError {Function} the callback function to call if an
-   *     error occurs during loading. Only required when loading from external
-   *     resources.
    * @option [options.insert=true] {Boolean} whether the imported items should
    *     be added to the item that `importSVG()` is called on
    * @option [options.applyMatrix={@link PaperScope#settings}.applyMatrix]
@@ -2456,9 +2447,8 @@ export class Item extends Emitter {
    *     it can extend `item.data`. A replacement item doesn't receive them:
    *     copy them over from `item` as needed.
    *
-   * @param svg the SVG content to import, either as a SVG
-   *     DOM node, a string containing SVG content, or a string describing the
-   *     URL of the SVG file to fetch.
+   * @param svg the SVG content to import, either as a SVG DOM node, a string
+   *     containing SVG content, or the id of an SVG element in the document
    * @param [options] the import options
    * @return the newly created Paper.js item containing the converted
    *     SVG content
@@ -2466,26 +2456,32 @@ export class Item extends Emitter {
   importSVG(
     svg: SVGElement | string,
     options?: Record<string, any>
-  ): Item | null
+  ): Item | null {
+    return getFeature('svg').importSVG(svg, options, this) as Item | null
+  }
+
   /**
-   * Imports the provided external SVG file, converts it into Paper.js items
-   * and adds them to this item's children list. Note that the item is not
-   * cleared first. You can call {@link Item#removeChildren()} to do so.
+   * Loads SVG from a URL or a file, and imports it as
+   * {@link #importSVG(svg)} does, with the same options.
    *
-   * @param svg the URL of the SVG file to fetch.
-   * @param onLoad the callback function to call once the SVG
-   *     content is loaded from the given URL receiving two arguments: the
-   *     converted `item` and the original `svg` data as a string. Only
-   *     required when loading from external files.
-   * @return the newly created Paper.js item containing the converted
-   *     SVG content
+   * URLs are fetched as they are, so validate URLs that come from untrusted
+   * sources first, especially on servers, where they could reach internal
+   * addresses.
+   *
+   * @param source the URL of the SVG file to fetch, or a `File` to read,
+   *     e.g. from a file input
+   * @param [options] the import options, see {@link #importSVG(svg)}
+   * @return a promise of the imported item
    */
-  importSVG(
-    svg: SVGElement | string,
-    onLoad: (item: Item, svg: string) => void
-  ): Item | null
-  importSVG(svg: any, options?: any): Item | null {
-    return getFeature('svg').importSVG(svg, options, this) as Item
+  async loadSVG(
+    source: string | File,
+    options?: Record<string, any>
+  ): Promise<Item | null> {
+    return (await getFeature('svg').loadSVG(
+      source,
+      options,
+      this
+    )) as Item | null
   }
 
   /**

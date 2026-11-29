@@ -272,6 +272,10 @@ gone: use `SymbolDefinition` and `SymbolItem`.
 
 **SVG**
 
+- `importSVG()` imports markup, elements and the ids of elements, and no longer
+  loads URLs or files. `loadSVG()` does, and returns a promise of the imported
+  item, so `importSVG(url, { onLoad })` becomes `await loadSVG(url)`, and
+  errors reject the promise instead of calling `onError`.
 - `Project#importSVG()` of SVG that Paper.js exported makes its layers the
   project's layers again, and returns them as an array instead of a group.
 - A `<use>` of an element keeps that element's own styles, and passes on its own

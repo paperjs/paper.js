@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 
-import { describe } from 'vitest'
+import { describe, expect } from 'vitest'
 import paper, {
   Color,
   Matrix,
@@ -31,7 +31,6 @@ import {
   createSVG,
   equals,
   isNodeContext,
-  push,
   test
 } from '../helpers.js'
 
@@ -365,19 +364,16 @@ describe('SvgImport', () => {
   test('Import SVG after an import that failed', () => {
     const svg = content =>
       `<svg xmlns="http://www.w3.org/2000/svg">${content}</svg>`
-    let errors = 0
-    paper.project.importSVG(
-      svg('<g fill="red"><rect width="10" height="10"/></g>'),
-      {
-        processItem() {
-          throw new Error('Stop')
-        },
-        onError() {
-          errors++
+    expect(() =>
+      paper.project.importSVG(
+        svg('<g fill="red"><rect width="10" height="10"/></g>'),
+        {
+          processItem() {
+            throw new Error('Stop')
+          }
         }
-      }
-    )
-    equals(errors, 1)
+      )
+    ).toThrow('Stop')
     // The project's style stays as it was:
     equals(paper.project.currentStyle.fillColor, null)
   })
@@ -528,23 +524,37 @@ describe('SvgImport', () => {
     equals(() => imported.parent === null, true)
   })
 
-  test('Import SVG switch', assert => {
-    const done = assert.async()
+  test('Import SVG switch', () => {
     const svg =
       '<svg xmlns="http://www.w3.org/2000/svg"><switch><line x1="0" x2="10" y1="0" y2="10" fill="none"></line></switch></svg>'
-    paper.project.importSVG(svg, {
-      onLoad(item) {
-        equals(item.className, 'Group')
-        equals(item.children.length, 1)
-        equals(item.firstChild.className, 'Group')
-        equals(item.firstChild.children.length, 1)
-        equals(
-          item.firstChild.firstChild,
-          new Path([new Point(0, 0), new Point(10, 10)])
-        )
-        done()
-      }
-    })
+    const item = paper.project.importSVG(svg)
+    equals(item.className, 'Group')
+    equals(item.children.length, 1)
+    equals(item.firstChild.className, 'Group')
+    equals(item.firstChild.children.length, 1)
+    equals(
+      item.firstChild.firstChild,
+      new Path([new Point(0, 0), new Point(10, 10)])
+    )
+  })
+
+  test('Load SVG from a URL and from a file', async () => {
+    const url = 'assets/arcs.svg'
+    const fromURL = await paper.project.loadSVG(url, { insert: false })
+    const response = await document.defaultView.fetch(url)
+    const svg = await response.text()
+    const fromFile = await paper.project.loadSVG(
+      new File([svg], 'arcs.svg', { type: 'image/svg+xml' }),
+      { insert: false }
+    )
+    const imported = paper.project.importSVG(svg, { insert: false })
+    equals(fromURL.bounds, imported.bounds)
+    equals(fromFile.bounds, imported.bounds)
+    await expect(paper.project.loadSVG('missing.svg')).rejects.toThrow(
+      'missing.svg'
+    )
+    // Strings without markup are the ids of elements, not URLs:
+    expect(() => paper.project.importSVG('drawing.svg')).toThrow('loadSVG()')
   })
 
   test('Import SVG Image through <use>', assert => {
@@ -1319,34 +1329,20 @@ describe('SvgImport', () => {
 
   function importSVG(assert, url, message, options) {
     const done = assert.async()
-    paper.project.importSVG(url, {
-      applyMatrix: false,
-
-      onLoad(item, svg) {
-        if (!message) {
-          message = (
-            'The imported SVG "' +
-            url +
-            '" should visually be ' +
-            'the same as the rasterized original SVG data.'
-          )
-        }
-        compareSVG(done, item, svg, message, options)
-      },
-
-      onError(error) {
-        const ok = !!(options && options.expectError)
-        push(
-          ok,
-          false,
-          !ok,
-          ok && message || (
-            'Loading SVG from a valid URL should not give an error: ' +
-            error
-          )
-        )
-        done()
-      }
+    // The original data, to rasterize and compare with:
+    Promise.all([
+      fetch(url).then(response => response.text()),
+      paper.project.loadSVG(url, { applyMatrix: false })
+    ]).then(([svg, item]) => {
+      compareSVG(
+        done,
+        item,
+        svg,
+        message ||
+        `The imported SVG "${url}" should visually be the same as the ` +
+        'rasterized original SVG data.',
+        options
+      )
     })
   }
 
@@ -1444,15 +1440,6 @@ describe('SvgImport', () => {
         svg,
         null,
         { tolerance: 1e-2 }
-      )
-    })
-
-    test('Import inexistent file', assert => {
-      importSVG(
-        assert,
-        'assets/inexistent.svg',
-        'Load an inexistent SVG file should trigger an error',
-        { expectError: true }
       )
     })
   }

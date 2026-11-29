@@ -12,50 +12,17 @@
 
 import { getWindow } from '../internal.ts'
 
-export interface RequestOptions {
-  url: string
-  method?: string
-  async?: boolean
-  mimeType?: string
-  onLoad?(this: XMLHttpRequest, text: string): void
-  onError?(message: string, status: number): void
-}
-
 /**
- * Loads the text at the URL and passes it to `options.onLoad()`.
+ * Returns a promise of the text at the URL.
  *
  * @private
  */
-export function request(options: RequestOptions) {
-  // Code borrowed from Coffee Script and extended.
-  // On Node.js, XMLHttpRequest comes with the DOM's window:
-  const { XMLHttpRequest } = (getWindow() || globalThis) as typeof globalThis
-  const xhr = new XMLHttpRequest()
-  xhr.open(
-    (options.method || 'get').toUpperCase(),
-    options.url,
-    options.async ?? true
-  )
-  if (options.mimeType) {
-    xhr.overrideMimeType(options.mimeType)
+export async function fetchText(url: string): Promise<string> {
+  // On Node.js, fetch() comes with the DOM's window, which loads files:
+  const { fetch } = (getWindow() || globalThis) as typeof globalThis
+  const response = await fetch(url)
+  if (!response.ok) {
+    throw new Error(`Unable to load '${url}' (status ${response.status}).`)
   }
-  function handleError() {
-    const { status } = xhr
-    const message = `Could not load "${options.url}" (Status: ${status})`
-    if (options.onError) {
-      options.onError(message, status)
-    } else {
-      throw new Error(message)
-    }
-  }
-  xhr.onload = function () {
-    const { status } = xhr
-    if (status === 0 || status === 200) {
-      options.onLoad?.call(xhr, xhr.responseText)
-    } else {
-      handleError()
-    }
-  }
-  xhr.onerror = handleError
-  xhr.send(null)
+  return response.text()
 }

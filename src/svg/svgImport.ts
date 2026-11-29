@@ -36,13 +36,13 @@ import {
   SymbolItem,
   camelize,
   createSvgElement,
+  fetchText,
   getDocument,
   getGeometryHash,
   getScope,
   getStyles,
   getSvgAttribute,
   getWindow,
-  request,
   svgStyles
 } from '../internal.ts'
 
@@ -1283,95 +1283,58 @@ function isPlainGroup(item: Item): boolean {
 }
 
 export function importSVG(
-  source: any,
-  options: ImportOptions | ((item: Item | Layer[], svg: any) => void),
+  source: SVGElement | string,
+  options: ImportOptions | undefined,
   owner: Item | Project
 ): Item | Layer[] | null {
   if (!source) {
     return null
   }
   // Each import keeps its state in its own copy of the options:
-  const importOptions: Options = {
-    ...(typeof options === 'function' ? { onLoad: options } : options),
-    definitions: {},
-    used: {}
-  }
-  // Remember current scope so we can restore it in onLoad.
-  const scope = getScope()
-  let item: any = null
-
-  function onLoad(svg: any) {
-    try {
-      let node =
-        typeof svg === 'object'
-          ? svg
-          : new (getDocument()!.defaultView!.DOMParser)().parseFromString(
-              svg.trim(),
-              'image/svg+xml'
-            )
-      if (!node.nodeName) {
-        node = null
-        throw new Error(`Unsupported SVG source: ${source}`)
-      }
-      scope.activate()
-      item = importNode(node, importOptions, true)
-      // The layers of an SVG become the layers of the project importing it:
-      const layers = owner instanceof Project ? takeLayers(item) : null
-      item = layers || item
-      if (importOptions.insert !== false) {
-        for (const child of layers || [item]) {
-          owner._insertItem(undefined, child)
-        }
-      }
-      importOptions.onLoad?.(item, svg)
-    } catch (e) {
-      onError(e)
+  const importOptions: Options = { ...options, definitions: {}, used: {} }
+  // Markup is parsed, other strings are the id of an element of the document,
+  // using `[\s\S]` to also match the first tag on a later line:
+  let node: any = source
+  if (typeof source === 'string') {
+    node = /^[\s\S]*</.test(source)
+      ? new (getDocument()!.defaultView!.DOMParser)().parseFromString(
+          source.trim(),
+          'image/svg+xml'
+        )
+      : getDocument()!.getElementById(source)
+    if (!node) {
+      throw new Error(
+        `Unable to find the SVG element '${
+          source
+        }', use loadSVG() to load files.`
+      )
     }
   }
-
-  function onError(message: any, status?: number) {
-    const { onError } = importOptions
-    if (onError) {
-      onError(message, status)
-    } else {
-      throw new Error(message)
+  if (!node.nodeName) {
+    throw new Error(`Unsupported SVG source: ${source}`)
+  }
+  let item = importNode(node, importOptions, true)
+  // The layers of an SVG become the layers of the project importing it:
+  const layers = owner instanceof Project ? takeLayers(item) : null
+  item = layers || item
+  if (importOptions.insert !== false) {
+    for (const child of layers || [item]) {
+      owner._insertItem(undefined, child)
     }
   }
-
-  // Have the group not pass on all transformations to its children,
-  // as this is how SVG works too.
-  // See if it's a string but handle markup separately, using `[\s\S]` to
-  // also match the first tag if it only starts on the second line in a
-  // multi-line string.
-  if (typeof source === 'string' && !/^[\s\S]*</.test(source)) {
-    // First see if we're meant to import an element with the given
-    // id.
-    const node = getDocument()!.getElementById(source)
-    // Check if the string does not represent SVG data, in which
-    // case it must be the URL of a SVG to be loaded.
-    if (node) {
-      onLoad(node)
-    } else {
-      request({
-        url: source,
-        async: true,
-        onLoad,
-        onError
-      })
-    }
-  } else if (typeof File !== 'undefined' && source instanceof File) {
-    // Load local file through FileReader
-    const reader = new FileReader()
-    reader.onload = function () {
-      onLoad(reader.result)
-    }
-    reader.onerror = function () {
-      onError(reader.error)
-    }
-    reader.readAsText(source)
-  } else {
-    onLoad(source)
-  }
-
   return item
+}
+
+// NOTE: Documentation is in Project#loadSVG()
+export async function loadSVG(
+  source: string | File,
+  options: ImportOptions | undefined,
+  owner: Item | Project
+): Promise<Item | Layer[] | null> {
+  const scope = getScope()
+  const svg =
+    typeof source === 'string' ? await fetchText(source) : await source.text()
+  // Import in the scope that started loading:
+  scope.activate()
+  return importSVG(svg, options, owner)
 }

@@ -13,7 +13,7 @@
                 var file = files[i];
                 if (file.type.match('svg')) {
                     project.clear();
-                    project.importSVG(file, function(item) {
+                    project.loadSVG(file).then(function(item) {
                         console.log(item);
                     });
                 }
