@@ -270,6 +270,23 @@ describe('PathItem#offset() and #outline()', () => {
     equals(outline.index, line.index + 1)
   })
 
+  test('PathItem#outline() of tight turns, with few curves', () => {
+    // The start of the first curve turns tighter than the stroke's radius
+    // over a length of 0.3. Its evolute ended in a chain of ever shorter
+    // curves where it meets the inner offset:
+    const path = new Path({
+      segments: [
+        [[77.17437, 161.71408], null, [0.10346, 0.51652]],
+        [97.87706, 213.84809],
+        [80.638, 210.00028]
+      ],
+      closed: true,
+      strokeWidth: 75.03,
+      insert: false
+    })
+    equals(path.outline({ insert: false }).segments.length, 6)
+  })
+
   test('PathItem#outline() of dashed strokes', () => {
     // As the canvas draws them: each dash with the caps of the stroke, the
     // pattern shifted by the dash offset:
