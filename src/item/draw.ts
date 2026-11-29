@@ -62,11 +62,12 @@ export function setStyles(
   // items without children, where styles would be merged. Text passes
   // the style of each of its runs.
   const matrix = item._matrix
+  // hasFill() and hasStroke() ensure their colors:
   if (style.hasFill()) {
-    ctx.fillStyle = style.fillColor.toCanvasStyle(ctx, matrix, strokeMatrix)
+    ctx.fillStyle = style.fillColor!.toCanvasStyle(ctx, matrix, strokeMatrix)
   }
   if (style.hasStroke()) {
-    ctx.strokeStyle = style.strokeColor.toCanvasStyle(
+    ctx.strokeStyle = style.strokeColor!.toCanvasStyle(
       ctx, matrix, strokeMatrix
     )
     ctx.lineWidth = style.strokeWidth
@@ -117,7 +118,7 @@ export function paintItem(
     if (hasFill) {
       // Elliptical radial gradients are drawn as circles, through
       // the matrix that stretches them, see Color#toCanvasStyle():
-      const { fillColor } = style
+      const fillColor = style.fillColor!
       const ellipse = fillColor._getEllipseMatrix(item._matrix, strokeMatrix)
       if (ellipse) {
         ctx.save()
@@ -154,7 +155,8 @@ export function setShadow(
   // Transform the blur value as a vector and use its new length:
   const blur = mx.transform(new Point(style.shadowBlur, 0))
   const offset = mx.transform(item.shadowOffset)
-  ctx.shadowColor = style.shadowColor.toCanvasStyle(ctx) as string
+  // Only items with shadows draw them, see hasShadow():
+  ctx.shadowColor = style.shadowColor!.toCanvasStyle(ctx) as string
   ctx.shadowBlur = blur.length
   ctx.shadowOffsetX = offset.x
   ctx.shadowOffsetY = offset.y

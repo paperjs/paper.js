@@ -492,13 +492,13 @@ export class Style extends Base {
   // DOCS: Style#hasFill()
   hasFill(): boolean {
     const color = this.fillColor
-    return color?.alpha > 0
+    return !!color && color.alpha > 0
   }
 
   // DOCS: Style#hasStroke()
   hasStroke(): boolean {
     const color = this.strokeColor
-    return color?.alpha > 0 && this.strokeWidth > 0
+    return !!color && color.alpha > 0 && this.strokeWidth > 0
   }
 
   // DOCS: Style#hasShadow()
@@ -507,7 +507,8 @@ export class Style extends Base {
     // In order to draw a shadow, we need either a shadow blur or an offset, or
     // both.
     return (
-      color?.alpha > 0 &&
+      !!color &&
+      color.alpha > 0 &&
       (this.shadowBlur > 0 || !this.shadowOffset.isZero())
     )
   }
@@ -602,28 +603,30 @@ export class Style extends Base {
 }
 
 /**
- * The style properties, which Style, Item and TextRange have as accessors,
- * see defineStyleAccessors().
+ * The style properties of all items, which Style, Item and TextRange have as
+ * accessors, see defineStyleAccessors().
  */
-export interface StyleProperties {
+export interface ItemStyleProperties {
   /**
    * {@grouptitle Stroke Style}
    *
    * The color of the stroke.
-   *
    *
    * @example {@paperscript}
    * // Setting the stroke color of a path:
    *
    * // Create a circle shaped path at { x: 80, y: 50 }
    * // with a radius of 35:
-   * var circle = Path.circle(new Point(80, 50), 35);
+   * var circle = Path.circle({
+   *     center: [80, 50],
+   *     radius: 35
+   * });
    *
    * // Set its stroke color to RGB red:
    * circle.strokeColor = new Color(1, 0, 0);
    */
-  get strokeColor(): Color
-  set strokeColor(color: ColorLike)
+  get strokeColor(): Color | null
+  set strokeColor(color: ColorLike | null)
 
   /**
    * The width of the stroke.
@@ -635,10 +638,11 @@ export interface StyleProperties {
    *
    * // Create a circle shaped path at { x: 80, y: 50 }
    * // with a radius of 35:
-   * var circle = Path.circle(new Point(80, 50), 35);
-   *
-   * // Set its stroke color to black:
-   * circle.strokeColor = 'black';
+   * var circle = Path.circle({
+   *     center: [80, 50],
+   *     radius: 35,
+   *     strokeColor: 'red'
+   * });
    *
    * // Set its stroke width to 10:
    * circle.strokeWidth = 10;
@@ -655,12 +659,12 @@ export interface StyleProperties {
    * @example {@paperscript height=200}
    * // A look at the different stroke caps:
    *
-   * var line = new Path(new Point(80, 50), new Point(420, 50));
-   * line.strokeColor = 'black';
-   * line.strokeWidth = 20;
-   *
-   * // Select the path, so we can see where the stroke is formed:
-   * line.selected = true;
+   * var line = new Path({
+   *     segments: [[80, 50], [420, 50]],
+   *     strokeColor: 'black',
+   *     strokeWidth: 20,
+   *     selected: true
+   * });
    *
    * // Set the stroke cap of the line to be round:
    * line.strokeCap = 'round';
@@ -686,15 +690,13 @@ export interface StyleProperties {
    *
    * @example {@paperscript height=120}
    * // A look at the different stroke joins:
-   * var path = new Path();
-   * path.add(new Point(80, 100));
-   * path.add(new Point(120, 40));
-   * path.add(new Point(160, 100));
-   * path.strokeColor = 'black';
-   * path.strokeWidth = 20;
-   *
-   * // Select the path, so we can see where the stroke is formed:
-   * path.selected = true;
+   * var path = new Path({
+   *     segments: [[80, 100], [120, 40], [160, 100]],
+   *     strokeColor: 'black',
+   *     strokeWidth: 20,
+   *     // Select the path, in order to see where the stroke is formed:
+   *     selected: true
+   * });
    *
    * var path2 = path.clone();
    * path2.position.x += path2.bounds.width * 1.5;
@@ -705,6 +707,13 @@ export interface StyleProperties {
    * path3.strokeJoin = 'bevel';
    */
   strokeJoin: StrokeJoin
+
+  /**
+   * The dash offset of the stroke.
+   *
+   * @default 0
+   */
+  dashOffset: number
 
   /**
    * Specifies whether the stroke is to be drawn taking the current affine
@@ -718,19 +727,15 @@ export interface StyleProperties {
   strokeScaling: boolean
 
   /**
-   * The dash offset of the stroke.
-   *
-   * @default 0
-   */
-  dashOffset: number
-
-  /**
    * Specifies an array containing the dash and gap lengths of the stroke.
    *
    * @example {@paperscript}
-   * var path = Path.circle(new Point(80, 50), 40);
-   * path.strokeWidth = 2;
-   * path.strokeColor = 'black';
+   * var path = Path.circle({
+   *     center: [80, 50],
+   *     radius: 40,
+   *     strokeWidth: 2,
+   *     strokeColor: 'black'
+   * });
    *
    * // Set the dashed stroke to [10pt dash, 4pt gap]:
    * path.dashArray = [10, 4];
@@ -740,11 +745,12 @@ export interface StyleProperties {
   dashArray: number[]
 
   /**
-   * The miter limit of the stroke. When two line segments meet at a sharp
-   * angle and miter joins have been specified for {@link #strokeJoin}, it is
-   * possible for the miter to extend far beyond the {@link #strokeWidth} of
-   * the path. The miterLimit imposes a limit on the ratio of the miter length
-   * to the {@link #strokeWidth}.
+   * The miter limit of the stroke.
+   * When two line segments meet at a sharp angle and miter joins have been
+   * specified for {@link Item#strokeJoin}, it is possible for the miter to
+   * extend far beyond the {@link Item#strokeWidth} of the path. The
+   * miterLimit imposes a limit on the ratio of the miter length to the
+   * {@link Item#strokeWidth}.
    *
    * @default 10
    */
@@ -758,41 +764,29 @@ export interface StyleProperties {
    *
    * @values 'fill', 'stroke'
    * @default 'fill'
-   *
-   * @example {@paperscript}
-   * var text = new PointText({
-   *     point: [20, 70],
-   *     content: 'Paper',
-   *     fontSize: 50,
-   *     fillColor: 'white',
-   *     strokeColor: 'black',
-   *     strokeWidth: 8,
-   *     strokeJoin: 'round'
-   * });
-   *
-   * // Paint the stroke behind the fill:
-   * text.paintOrder = 'stroke';
    */
   paintOrder: PaintOrder
 
   /**
    * {@grouptitle Fill Style}
    *
-   * The fill color.
-   *
+   * The fill color of the item.
    *
    * @example {@paperscript}
    * // Setting the fill color of a path to red:
    *
    * // Create a circle shaped path at { x: 80, y: 50 }
    * // with a radius of 35:
-   * var circle = Path.circle(new Point(80, 50), 35);
+   * var circle = Path.circle({
+   *     center: [80, 50],
+   *     radius: 35
+   * });
    *
    * // Set the fill color of the circle to RGB red:
    * circle.fillColor = new Color(1, 0, 0);
    */
-  get fillColor(): Color
-  set fillColor(color: ColorLike)
+  get fillColor(): Color | null
+  set fillColor(color: ColorLike | null)
 
   /**
    * The fill-rule with which the shape gets filled. Please note that only
@@ -807,7 +801,6 @@ export interface StyleProperties {
    * {@grouptitle Shadow Style}
    *
    * The shadow color.
-   *
    *
    * @example {@paperscript}
    * // Creating a circle with a black shadow:
@@ -824,8 +817,8 @@ export interface StyleProperties {
    *     shadowOffset: new Point(5, 5)
    * });
    */
-  get shadowColor(): Color
-  set shadowColor(color: ColorLike)
+  get shadowColor(): Color | null
+  set shadowColor(color: ColorLike | null)
 
   /**
    * The shadow's blur radius.
@@ -848,9 +841,15 @@ export interface StyleProperties {
    * The color the item is highlighted with when selected. If the item does
    * not specify its own color, the color defined by its layer is used instead.
    */
-  get selectedColor(): Color
-  set selectedColor(color: ColorLike)
+  get selectedColor(): Color | null
+  set selectedColor(color: ColorLike | null)
+}
 
+/**
+ * The style properties of text, which Style, TextItem, Group and TextRange
+ * have as accessors, see defineStyleAccessors().
+ */
+export interface TextStyleProperties {
   /**
    * {@grouptitle Character Style}
    *
@@ -1117,4 +1116,4 @@ export interface StyleProperties {
 }
 
 // The members defined at runtime rather than in the class body:
-export interface Style extends StyleProperties {}
+export interface Style extends ItemStyleProperties, TextStyleProperties {}

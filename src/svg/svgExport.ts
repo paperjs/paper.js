@@ -484,7 +484,9 @@ function exportShadow(item: Item, options: Options): string | null {
   if (!box.width || !box.height) {
     return null
   }
-  const { shadowColor: color, shadowOffset: offset, shadowBlur } = item._style
+  const { shadowOffset: offset, shadowBlur } = item._style
+  // Only items with shadows export them, see Style#hasShadow():
+  const color = item._style.shadowColor!
   // Canvas blurs with a standard deviation of half the shadow blur:
   const deviation = shadowBlur / 2
   // Cover the item and its shadow in its own coordinates, with the
