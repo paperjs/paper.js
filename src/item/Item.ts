@@ -14,7 +14,6 @@ import {
   Base,
   Change,
   ChangeFlag,
-  Color,
   EPSILON,
   Emitter,
   GEOMETRIC_EPSILON,
@@ -73,15 +72,12 @@ import type { Raster } from './Raster.ts'
 import type { Tween } from '../anim/Tween.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { RectangleLike } from '../basic/Rectangle.ts'
-import type { ColorLike } from '../style/Color.ts'
+import type { ItemStyleProperties } from '../style/Style.ts'
 import type { Project } from './Project.ts'
 import type { SymbolDefinition } from './SymbolDefinition.ts'
 import type { View } from '../view/View.ts'
 import type { PathItem } from '../path/PathItem.ts'
 import type { ItemDefinition } from './ItemDefinition.ts'
-import type { PaintOrder } from '../style/Style.ts'
-import type { FillRule } from '../values/region.ts'
-import type { StrokeCap, StrokeJoin } from '../values/path.ts'
 import type { BlendMode } from '../canvas/blendModes.ts'
 import type { DrawParam } from './draw.ts'
 import type { HitTestOptions } from './HitResult.ts'
@@ -3814,7 +3810,7 @@ export class Item extends Emitter {
 }
 
 // The members defined at runtime rather than in the class body:
-export interface Item {
+export interface Item extends ItemStyleProperties {
   /**
    * Specifies whether the item is locked. When set to `true`, item
    * interactions with the mouse are disabled.
@@ -4204,243 +4200,6 @@ export interface Item {
    * }
    */
   removeOnUp(): this
-
-  // Document all style properties which get injected into Item by Style:
-
-  /**
-   * {@grouptitle Stroke Style}
-   *
-   * The color of the stroke.
-   *
-   * @example {@paperscript}
-   * // Setting the stroke color of a path:
-   *
-   * // Create a circle shaped path at { x: 80, y: 50 }
-   * // with a radius of 35:
-   * var circle = Path.circle({
-   *     center: [80, 50],
-   *     radius: 35
-   * });
-   *
-   * // Set its stroke color to RGB red:
-   * circle.strokeColor = new Color(1, 0, 0);
-   */
-  get strokeColor(): Color | null
-  set strokeColor(color: ColorLike | null)
-
-  /**
-   * The width of the stroke.
-   *
-   * @example {@paperscript}
-   * // Setting an item's stroke width:
-   *
-   * // Create a circle shaped path at { x: 80, y: 50 }
-   * // with a radius of 35:
-   * var circle = Path.circle({
-   *     center: [80, 50],
-   *     radius: 35,
-   *     strokeColor: 'red'
-   * });
-   *
-   * // Set its stroke width to 10:
-   * circle.strokeWidth = 10;
-   */
-  strokeWidth: number
-
-  /**
-   * The shape to be used at the beginning and end of open {@link Path} items,
-   * when they have a stroke.
-   *
-   * @values 'round', 'square', 'butt'
-   * @default 'butt'
-   *
-   * @example {@paperscript height=200}
-   * // A look at the different stroke caps:
-   *
-   * var line = new Path({
-   *     segments: [[80, 50], [420, 50]],
-   *     strokeColor: 'black',
-   *     strokeWidth: 20,
-   *     selected: true
-   * });
-   *
-   * // Set the stroke cap of the line to be round:
-   * line.strokeCap = 'round';
-   *
-   * // Copy the path and set its stroke cap to be square:
-   * var line2 = line.clone();
-   * line2.position.y += 50;
-   * line2.strokeCap = 'square';
-   *
-   * // Make another copy and set its stroke cap to be butt:
-   * var line2 = line.clone();
-   * line2.position.y += 100;
-   * line2.strokeCap = 'butt';
-   */
-  strokeCap: StrokeCap
-
-  /**
-   * The shape to be used at the segments and corners of {@link Path} items
-   * when they have a stroke.
-   *
-   * @values 'miter', 'round', 'bevel'
-   * @default 'miter'
-   *
-   * @example {@paperscript height=120}
-   * // A look at the different stroke joins:
-   * var path = new Path({
-   *     segments: [[80, 100], [120, 40], [160, 100]],
-   *     strokeColor: 'black',
-   *     strokeWidth: 20,
-   *     // Select the path, in order to see where the stroke is formed:
-   *     selected: true
-   * });
-   *
-   * var path2 = path.clone();
-   * path2.position.x += path2.bounds.width * 1.5;
-   * path2.strokeJoin = 'round';
-   *
-   * var path3 = path2.clone();
-   * path3.position.x += path3.bounds.width * 1.5;
-   * path3.strokeJoin = 'bevel';
-   */
-  strokeJoin: StrokeJoin
-
-  /**
-   * The dash offset of the stroke.
-   *
-   * @default 0
-   */
-  dashOffset: number
-
-  /**
-   * Specifies whether the stroke is to be drawn taking the current affine
-   * transformation into account (the default behavior), or whether it should
-   * appear as a non-scaling stroke. On text, non-scaling strokes are exact for
-   * uniform scaling only, as the glyphs are always stroked through the
-   * transformation.
-   *
-   * @default true
-   */
-  strokeScaling: boolean
-
-  /**
-   * Specifies an array containing the dash and gap lengths of the stroke.
-   *
-   * @example {@paperscript}
-   * var path = Path.circle({
-   *     center: [80, 50],
-   *     radius: 40,
-   *     strokeWidth: 2,
-   *     strokeColor: 'black'
-   * });
-   *
-   * // Set the dashed stroke to [10pt dash, 4pt gap]:
-   * path.dashArray = [10, 4];
-   *
-   * @default []
-   */
-  dashArray: number[]
-
-  /**
-   * The miter limit of the stroke.
-   * When two line segments meet at a sharp angle and miter joins have been
-   * specified for {@link Item#strokeJoin}, it is possible for the miter to
-   * extend far beyond the {@link Item#strokeWidth} of the path. The
-   * miterLimit imposes a limit on the ratio of the miter length to the
-   * {@link Item#strokeWidth}.
-   *
-   * @default 10
-   */
-  miterLimit: number
-
-  /**
-   * The order in which the fill and the stroke are painted, as in SVG's
-   * `paint-order`, named after what is painted first: `'fill'` paints the
-   * fill first, `'stroke'` paints the stroke first, so the fill covers its
-   * inner half.
-   *
-   * @values 'fill', 'stroke'
-   * @default 'fill'
-   */
-  paintOrder: PaintOrder
-
-  /**
-   * {@grouptitle Fill Style}
-   *
-   * The fill color of the item.
-   *
-   * @example {@paperscript}
-   * // Setting the fill color of a path to red:
-   *
-   * // Create a circle shaped path at { x: 80, y: 50 }
-   * // with a radius of 35:
-   * var circle = Path.circle({
-   *     center: [80, 50],
-   *     radius: 35
-   * });
-   *
-   * // Set the fill color of the circle to RGB red:
-   * circle.fillColor = new Color(1, 0, 0);
-   */
-  get fillColor(): Color | null
-  set fillColor(color: ColorLike | null)
-
-  /**
-   * The fill-rule with which the shape gets filled. Please note that only
-   * modern browsers support fill-rules other than `'nonzero'`.
-   *
-   * @values 'nonzero', 'evenodd'
-   * @default 'nonzero'
-   */
-  fillRule: FillRule
-
-  /**
-   * {@grouptitle Shadow Style}
-   *
-   * The shadow color.
-   *
-   * @example {@paperscript}
-   * // Creating a circle with a black shadow:
-   *
-   * var circle = Path.circle({
-   *     center: [80, 50],
-   *     radius: 35,
-   *     fillColor: 'white',
-   *     // Set the shadow color of the circle to RGB black:
-   *     shadowColor: new Color(0, 0, 0),
-   *     // Set the shadow blur radius to 12:
-   *     shadowBlur: 12,
-   *     // Offset the shadow by { x: 5, y: 5 }
-   *     shadowOffset: new Point(5, 5)
-   * });
-   */
-  get shadowColor(): Color | null
-  set shadowColor(color: ColorLike | null)
-
-  /**
-   * The shadow's blur radius.
-   *
-   * @default 0
-   */
-  shadowBlur: number
-
-  /**
-   * The shadow's offset.
-   *
-   * @default 0
-   */
-  get shadowOffset(): Point
-  set shadowOffset(point: PointLike)
-
-  /**
-   * {@grouptitle Selection Style}
-   *
-   * The color the item is highlighted with when selected. If the item does
-   * not specify its own color, the color defined by its layer is used instead.
-   */
-  get selectedColor(): Color | null
-  set selectedColor(color: ColorLike | null)
 
   /**
    * {@grouptitle Event Handlers}

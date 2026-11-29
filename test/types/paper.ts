@@ -1,5 +1,14 @@
 // The types of the entries, as apps use them:
-import paper, { Color, Path, Point, Project, Raster, Rectangle } from 'paper'
+import paper, {
+  Color,
+  Group,
+  Path,
+  Point,
+  PointText,
+  Project,
+  Raster,
+  Rectangle
+} from 'paper'
 import type { BlendMode, HitTestOptions, StrokeCap } from 'paper'
 
 new Project(new paper.Size(100, 100))
@@ -26,3 +35,10 @@ const raster = new Raster()
 raster.onLoad = function () {
   console.log(this.size.width)
 }
+// Text ranges and groups have the text style properties of text items:
+const text = new PointText({ content: 'Paper', fontSize: 12 })
+text.words[0].fontSize = 24
+text.getRange(0, 1).fillColor = 'red'
+new Group([text]).letterCase = 'small-caps'
+// @ts-expect-error: not a letter case
+text.letterCase = 'caps'

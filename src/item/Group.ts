@@ -20,7 +20,7 @@ import {
 import type { Point } from '../basic/Point.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 import type { Rectangle } from '../basic/Rectangle.ts'
-import type { Style } from '../style/Style.ts'
+import type { Style, TextStyleProperties } from '../style/Style.ts'
 import type { HitResult } from './HitResult.ts'
 import type { DrawParam } from './draw.ts'
 import type { HitTestOptions } from './HitResult.ts'
@@ -417,3 +417,6 @@ export class Group extends Item {
     })
   }
 }
+
+// The text style properties, which a group passes on to its children:
+export interface Group extends TextStyleProperties {}

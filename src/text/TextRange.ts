@@ -23,6 +23,10 @@ import {
 import type { Line } from '../basic/Line.ts'
 import type { Rectangle } from '../basic/Rectangle.ts'
 import type { TextStory } from './TextStory.ts'
+import type {
+  ItemStyleProperties,
+  TextStyleProperties
+} from '../style/Style.ts'
 
 /**
  * A part of a {@link TextStory}'s content, from its {@link #start} to its
@@ -188,7 +192,8 @@ export class TextRange extends Base {
 }
 
 // The members defined at runtime rather than in the class body:
-export interface TextRange {
+export interface TextRange
+  extends ItemStyleProperties, TextStyleProperties {
   /**
    * The runs of the story within the range, clipped to it.
    */
