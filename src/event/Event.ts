@@ -10,8 +10,7 @@
  * All rights reserved.
  */
 
-import { Base, Key, registerClasses } from '../internal.ts'
-import type { KeyModifiers } from './Key.ts'
+import { Base, Key, KeyModifiers, registerClasses } from '../internal.ts'
 
 /**
  * The Event object is the base class for any of the other event types,
@@ -27,6 +26,8 @@ export class Event extends Base {
   type: string
   prevented = false
   stopped = false
+  // The modifiers when the event happened, as Key.modifiers changes:
+  #modifiers = new KeyModifiers(Key.modifiers)
 
   constructor(event: globalThis.Event) {
     super()
@@ -78,11 +79,11 @@ export class Event extends Base {
   }
 
   /**
-   * The current state of the keyboard modifiers.
+   * The state of the keyboard modifiers when the event happened.
    *
    * @see Key.modifiers
    */
   get modifiers(): KeyModifiers {
-    return Key.modifiers
+    return this.#modifiers
   }
 }

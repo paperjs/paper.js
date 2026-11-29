@@ -534,6 +534,23 @@ describe('View', () => {
     tool.remove()
   })
 
+  test('Events keep the modifiers of when they happened', () => {
+    const tool = new Tool()
+    const events = []
+    tool.onKeyDown = tool.onMouseDown = event => events.push(event)
+    paper.view.dispatchKeyEvent('keydown', 'shift')
+    paper.view.dispatchMouseEvent('mousedown', [10, 10])
+    paper.view.dispatchMouseEvent('mouseup', [10, 10])
+    paper.view.dispatchKeyEvent('keyup', 'shift')
+    paper.view.dispatchKeyEvent('keydown', 'a')
+    paper.view.dispatchKeyEvent('keyup', 'a')
+    equals(
+      events.map(event => event.type + ' ' + event.modifiers.shift),
+      ['keydown true', 'mousedown true', 'keydown false']
+    )
+    tool.remove()
+  })
+
   test('view.dispatchMouseEvent() and dispatchKeyEvent() with null options', () => {
     const tool = new Tool()
     const log = []
