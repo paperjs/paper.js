@@ -15,7 +15,6 @@
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 
-import { Change } from '../constants.ts'
 import { inject } from '../util/object.ts'
 import { Formatter } from '../util/Formatter.ts'
 import { registerClasses, serialize } from '../core/serialization.ts'
@@ -36,6 +35,13 @@ import {
 } from '../values/matrix.ts'
 import type { PointLike } from './Point.ts'
 import type { MatrixValues } from '../values/matrix.ts'
+
+// What a matrix belongs to, an item or a view, which handles its changes and
+// applies it to its content, if it can:
+interface MatrixOwner {
+  _matrixChanged(): void
+  _bakeMatrix?(recursively: boolean, setApplyMatrix?: boolean): boolean
+}
 
 /**
  * An affine transformation matrix performs a linear mapping from 2D
@@ -64,7 +70,7 @@ export class Matrix extends Base {
   // The values a, b, c, d, tx and ty:
   declare _values: MatrixValues
   // The item or view that the matrix belongs to, if any:
-  declare _owner: any
+  declare _owner: MatrixOwner | null | undefined
 
   /**
    * Creates a 2D affine transformation matrix that describes the identity
@@ -162,15 +168,7 @@ export class Matrix extends Base {
   }
 
   #changed() {
-    const owner = this._owner
-    if (owner) {
-      // If owner has #applyMatrix set, directly bake the change in now.
-      if (owner._applyMatrix) {
-        owner._transform(null, { recursively: true, isDirect: true })
-      } else {
-        owner._changed(Change.MATRIX)
-      }
-    }
+    this._owner?._matrixChanged()
   }
 
   /**
@@ -233,13 +231,7 @@ export class Matrix extends Base {
    * @return {@true if the matrix was applied}
    */
   apply(recursively = true, _setApplyMatrix?: boolean): boolean {
-    const owner = this._owner
-    if (owner) {
-      owner._transform(null, { recursively, setApplyMatrix: _setApplyMatrix })
-      // If the matrix was successfully applied, it will be reset now.
-      return this.isIdentity()
-    }
-    return false
+    return !!this._owner?._bakeMatrix?.(recursively, _setApplyMatrix)
   }
 
   /**

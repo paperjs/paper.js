@@ -445,9 +445,12 @@ export class View extends Emitter {
    * Private notifier that is called whenever a change occurs in this view.
    * Used only by Matrix for now.
    */
+  // The view's matrix changed, see Matrix:
+  _matrixChanged() {
+    this._changed()
+  }
+
   _changed() {
-    // The only one calling View._changed() is Matrix, so it can only mean
-    // one thing:
     this._project?._changed(Change.VIEW)
     // Force recalculation of these values next time they are requested.
     this.#bounds = this.#decomposed = undefined

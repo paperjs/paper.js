@@ -11,7 +11,7 @@
  */
 
 import { describe, expect } from 'vitest'
-import { Matrix, Path, Point } from 'paper'
+import paper, { Matrix, Path, Point } from 'paper'
 import { equals, test } from '../helpers.js'
 
 describe('Matrix', () => {
@@ -111,5 +111,14 @@ describe('Matrix', () => {
       getBounds(path => path.matrix.shear(0.5, center)),
       getBounds(path => path.shear(0.5, center))
     )
+  })
+
+  test('apply() on the matrix of a view', () => {
+    // Views can't apply their matrix to content, so it stays as it is:
+    const { matrix } = paper.view
+    matrix.scale(2)
+    equals(matrix.apply(), false)
+    equals(paper.view.zoom, 2)
+    matrix.reset()
   })
 })
