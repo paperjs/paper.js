@@ -354,9 +354,13 @@ export class TextItem extends Item {
     return [this._getStart(), this._visibleEnd]
   }
 
-  // The layout of the text, see #_layOut(), kept until the text changes:
+  // The layout of the text, see #_layOut(), kept until the text changes. A
+  // host that lays out its texts gives it, as its document shows it:
   _getLayout(): TextLine[] {
-    return (this._layout ??= this._layOut())
+    return (this._layout ??= (
+      this._project?._hosting?.layOut(this) ??
+      this._layOut()
+    ))
   }
 
   // The lines of the text, as measureLine() makes them, and where the visible

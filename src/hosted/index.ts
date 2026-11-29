@@ -11,10 +11,11 @@
  */
 
 // The entry of the hosted library: the core library, Project#host and HostItem.
-import { PaperScope, inject } from '../internal.ts'
-import './Item.Hosted.ts'
+import { PaperScope, inject, use } from '../internal.ts'
+import { hosted } from './Hosting.ts'
 import { HostItem } from './HostItem.ts'
 
+use(hosted)
 inject(PaperScope.prototype, { HostItem }, { enumerable: true })
 
 declare module '../scope/PaperScope.ts' {
@@ -26,4 +27,4 @@ declare module '../scope/PaperScope.ts' {
 export * from '../index.ts'
 export { default } from '../index.ts'
 export { HostItem }
-export type { Host, HostColumns } from './Item.Hosted.ts'
+export type { Host, HostColumns } from './Hosting.ts'
