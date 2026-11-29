@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 
-import { describe } from 'vitest'
+import { describe, expect } from 'vitest'
 import { Path, Point, Project, Tween } from 'paper'
 import { equals, test } from '../helpers.js'
 
@@ -162,7 +162,7 @@ describe('Tween', () => {
     equals(path.opacity, 0.7)
   })
 
-  test('Tween#onUpdate, #then() and #stop()', () => {
+  test('Tween#onUpdate, #then() and #stop()', async () => {
     const path = Path.circle({ center: [0, 0], radius: 10 })
     const tween = path.tween(
       { position: [0, 0] },
@@ -170,24 +170,59 @@ describe('Tween', () => {
       { duration: 1000, start: false }
     )
     const updates = []
-    let finished = null
+    const calls = []
     tween.onUpdate = event => updates.push([event.progress, event.factor])
-    equals(tween.then(object => (finished = object)) === tween, true)
+    // Several callbacks, each with a promise of its result:
+    const promise = tween.then(object => {
+      calls.push(object)
+      return 'done'
+    })
+    tween.then(() => calls.push('second'))
     tween.start().update(0.5)
-    equals(finished, null)
-    // Progress beyond the end finishes the tween:
+    equals(calls.length, 0)
+    // Progress beyond the end finishes the tween, and calls the callbacks
+    // right away, in the same update:
     tween.update(1.5)
     equals(tween.running, false)
-    equals(finished === path, true)
+    equals(calls, [path, 'second'])
     equals(updates, [
       [0.5, 0.5],
       [1, 1]
     ])
+    equals(await promise, 'done')
+    // Completed tweens can be awaited, and call later callbacks right away:
+    equals((await tween) === path, true)
+    let later = null
+    tween.then(object => (later = object))
+    equals(later === path, true)
     // Updates of stopped tweens change nothing:
     path.position = [0, 0]
     tween.start().stop().update(0.5)
     equals(path.position, new Point(0, 0))
     equals(updates.length, 2)
+  })
+
+  test('Tween#then() after a tween stopped by its update handler', () => {
+    const path = Path.circle({ center: [0, 0], radius: 10 })
+    const tween = path.tweenTo({ opacity: 0 }, { duration: 1000, start: false })
+    let called = false
+    tween.then(() => (called = true))
+    tween.onUpdate = () => tween.stop()
+    tween.start().update(0.5)
+    equals(tween.running, false)
+    equals(called, false)
+  })
+
+  test('Tween#then() with a callback that throws', async () => {
+    const path = Path.circle({ center: [0, 0], radius: 10 })
+    const tween = path.tweenTo({ opacity: 0 }, { duration: 1000, start: false })
+    const promise = tween.then(() => {
+      throw new Error('Callback')
+    })
+    // The error rejects the promise instead of interrupting the update:
+    tween.start().update(1)
+    equals(path.opacity, 0)
+    await expect(promise).rejects.toThrow('Callback')
   })
 
   test('Item#tween() runs on the frames of the view', () => {
