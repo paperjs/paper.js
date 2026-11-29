@@ -18,7 +18,8 @@ import {
   equals,
   inject,
   registerClasses,
-  serialize
+  serialize,
+  textStyleDefaults
 } from '../internal.ts'
 import type { Line } from '../basic/Line.ts'
 import type { Rectangle } from '../basic/Rectangle.ts'
@@ -114,6 +115,10 @@ export class TextRange extends Base {
 
   set style(style: Style | object) {
     this._style.set(style)
+  }
+
+  _getStyleDefaults(): Record<string, any> {
+    return textStyleDefaults
   }
 
   // The range's style stands for those of the text's runs and paragraphs

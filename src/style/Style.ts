@@ -14,11 +14,7 @@ import {
   Base,
   Change,
   Color,
-  Group,
   Point,
-  TextItem,
-  TextRange,
-  TextStory,
   equals,
   getScope,
   inject,
@@ -64,7 +60,7 @@ export type TabStop = {
 }
 
 // Defaults for items without text-styles (PathItem, Shape, Raster, ...):
-const itemDefaults = {
+export const itemStyleDefaults = {
   // Paths
   fillColor: null,
   fillRule: 'nonzero',
@@ -87,8 +83,8 @@ const itemDefaults = {
 
 // Defaults for Group, Layer and Project (anything item that allows nesting
 // needs to be able to pass down text styles as well):
-const groupDefaults = {
-  ...itemDefaults,
+export const groupStyleDefaults = {
+  ...itemStyleDefaults,
   // Characters
   fontFamily: 'sans-serif',
   fontWeight: 'normal',
@@ -122,8 +118,8 @@ const groupDefaults = {
 }
 
 // Defaults for TextItem (override default fillColor to black):
-const textDefaults = {
-  ...groupDefaults,
+export const textStyleDefaults = {
+  ...groupStyleDefaults,
   fillColor: new Color() // black
 }
 
@@ -138,10 +134,10 @@ const flags = {
   strokeScaling: Change.STROKE | Change.GEOMETRY,
   miterLimit: Change.STROKE
 }
-for (const key in groupDefaults) {
+for (const key in groupStyleDefaults) {
   // All text properties but the decorations change the layout:
   if (
-    !(key in itemDefaults) &&
+    !(key in itemStyleDefaults) &&
     key !== 'underline' &&
     key !== 'strikethrough'
   ) {
@@ -154,6 +150,7 @@ interface StyleOwner {
   _project?: Project
   _changed(flags: number): void
   _getStyles(style: Style, key: string, setting?: boolean): Style[] | null
+  _getStyleDefaults(): Record<string, any>
 }
 
 // Inject style getters and setters into the Item class, which redirect calls
@@ -264,7 +261,7 @@ export class Style extends Base {
    *
    * @private
    */
-  static keys = Object.keys(groupDefaults)
+  static keys = Object.keys(groupStyleDefaults)
 
   declare _scriptSize: number
   declare _scriptShift: number
@@ -290,17 +287,9 @@ export class Style extends Base {
     super()
     this.#owner = _owner
     this.#project = _owner?._project ?? _project ?? getScope().project
-    // Use different defaults based on the owner
-    this._defaults =
-      !_owner || _owner instanceof Group
-        ? groupDefaults
-        : (
-              _owner instanceof TextItem ||
-              _owner instanceof TextStory ||
-              _owner instanceof TextRange
-            )
-          ? textDefaults
-          : itemDefaults
+    // The owner knows its defaults, and styles without one can be applied
+    // to groups, e.g. a project's current style:
+    this._defaults = _owner?._getStyleDefaults() ?? groupStyleDefaults
     if (style) {
       this.set(style)
     }
@@ -587,8 +576,7 @@ export class Style extends Base {
       _scriptSize: 0.583,
       _scriptShift: 0.333
     })
-    // Iterate over groupDefaults to inject getters / setters, to cover all
-    // properties
+    // Iterate over all style properties to inject their getters and setters:
     for (const key of Style.keys) {
       inject(this.prototype, {
         get [key]() {

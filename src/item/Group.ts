@@ -15,6 +15,7 @@ import {
   ChangeFlag,
   Item,
   drawItem,
+  groupStyleDefaults,
   registerClasses
 } from '../internal.ts'
 import type { Point } from '../basic/Point.ts'
@@ -120,6 +121,12 @@ export class Group extends Item {
     if (!this._initialize(arg)) {
       this.addChildren(Array.isArray(arg) ? arg : args)
     }
+  }
+
+  // Groups pass the styles of text on to their children:
+  // @override
+  _getStyleDefaults(): Record<string, any> {
+    return groupStyleDefaults
   }
 
   // Styles set on groups apply to their children, and read as theirs:

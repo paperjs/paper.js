@@ -25,7 +25,8 @@ import {
   inject,
   registerClasses,
   serialize,
-  setStyles
+  setStyles,
+  textStyleDefaults
 } from '../internal.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 import type { Project } from '../item/Project.ts'
@@ -148,6 +149,11 @@ export class TextItem extends Item {
     this._story = source._story._clone([this])
     this._orientation = source._orientation
     this._changed(Change.CONTENT)
+  }
+
+  // @override
+  _getStyleDefaults(): Record<string, any> {
+    return textStyleDefaults
   }
 
   // The text's own style stands for its story's runs' and paragraphs'

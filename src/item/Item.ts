@@ -55,6 +55,7 @@ import {
   intersectsItem,
   isPlainObject,
   isZero,
+  itemStyleDefaults,
   matchItem,
   prependMatrix,
   registerClasses,
@@ -620,6 +621,12 @@ export class Item extends Emitter {
     // Don't access _style directly so the style getter can be overridden for
     // CompoundPaths.
     this.style.set(style)
+  }
+
+  // The defaults of the item's style:
+  // @overridable
+  _getStyleDefaults(): Record<string, any> {
+    return itemStyleDefaults
   }
 
   // The styles that the item's style stands for, merged when read and set on
