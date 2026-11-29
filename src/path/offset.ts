@@ -101,10 +101,14 @@ export function outlinePathItem(
   options?: OutlineOptions | null
 ): PathItem {
   const { width, join, cap, miterLimit } = options ?? {}
+  // Strokes that scale are outlined in the item's own coordinates and
+  // transformed by its matrix, as they are drawn, also where it scales
+  // unevenly. Non-scaling strokes keep their width on the baked geometry:
+  const isScaling = item.strokeScaling
   let result: PathItem
   if (
     !item._children &&
-    item._matrix.isIdentity() &&
+    (isScaling || item._matrix.isIdentity()) &&
     width == null &&
     !join &&
     !cap &&
@@ -114,7 +118,9 @@ export function outlinePathItem(
     // Path#_getStrokeOutline():
     result = (item as Path)._getStrokeOutline().clone({ insert: false })
   } else {
-    const path = prepare(item)
+    const path = isScaling
+      ? item.clone({ insert: false }).reduce()
+      : prepare(item)
     result = outlinePaths(
       getDashes(
         (path._children ?? [path]) as Path[],
@@ -126,6 +132,9 @@ export function outlinePathItem(
       cap || item.strokeCap,
       miterLimit || item.miterLimit
     ).reduce() as PathItem
+  }
+  if (isScaling) {
+    result.transform(item._matrix)
   }
   result = createResult(item, result, options)
   result.fillColor = item.strokeColor
@@ -151,7 +160,12 @@ export function dashPathItem(
   item: PathItem,
   options?: DashOptions | null
 ): Group {
-  const path = prepare(item)
+  // As in outlinePathItem(), dashes that scale are cut in the item's own
+  // coordinates, and the group keeps the item's matrix, as the item does:
+  const isScaling = item.strokeScaling
+  const path = isScaling
+    ? item.clone({ insert: false }).reduce()
+    : prepare(item)
   let result = new Group({
     children: getDashes(
       (path._children ?? [path]) as Path[],
@@ -162,6 +176,9 @@ export function dashPathItem(
   })
   result = createResult(item, result, options)
   result.dashArray = []
+  if (isScaling) {
+    result.transform(item._matrix)
+  }
   return result
 }
 
