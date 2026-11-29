@@ -21,10 +21,7 @@ import {
   HitResult,
   Item,
   ItemSelection,
-  KAPPA,
-  Line,
   Matrix,
-  PathFitter,
   PathFlattener,
   PathItem,
   Point,
@@ -42,9 +39,12 @@ import {
   createLine,
   createRectangle,
   createRegularPolygon,
+  createShape,
   createStar,
   curveEvaluators,
   defineDeprecatedConstructors,
+  drawPath,
+  drawPathSelection,
   equals,
   getArcAround,
   getArcThrough,
@@ -53,7 +53,6 @@ import {
   getCurveOverlaps,
   getCurveValues,
   getEllipticArc,
-  getScope,
   getSegmentBounds,
   getSegmentHandleBounds,
   getSegmentStrokeBounds,
@@ -62,12 +61,12 @@ import {
   hitTestPath,
   inject,
   isPlainObject,
-  isZero,
-  paintItem,
   push,
   registerClasses,
   removeNamed,
   setStrokeProfileRuns,
+  simplifyPath,
+  smoothPath,
   takeStrokeProfile
 } from '../internal.ts'
 import type { PointLike } from '../basic/Point.ts'
@@ -79,7 +78,6 @@ import type { SegmentLike } from './Segment.ts'
 import type { SegmentValues } from '../values/path.ts'
 import type { CurveValues } from '../values/curve.ts'
 import type { ProfilePart, ProfileRun } from './StrokeProfile.ts'
-import type { SegmentPoint } from './SegmentPoint.ts'
 import type { PathProps } from './shapes.ts'
 import type { StrokeProfileStopProps } from './StrokeProfileStop.ts'
 import type { DrawParam } from '../item/draw.ts'
@@ -1787,243 +1785,13 @@ export class Path extends PathItem {
 
   // NOTE: Documentation is in PathItem#simplify()
   simplify(options?: any): boolean {
-    const opts =
-      typeof options === 'number' ? { tolerance: options } : options ?? {}
-    const segments = this._segments
-    const { length } = segments
-    let fitted: Segment[] | null = null
-    if (length > 0) {
-      const { from, to, loop } = this._getRange(opts.from, opts.to)
-      const first = segments[from < 0 ? from + length : from]
-      const last = segments[to]
-      // Join the curves outside of the range tangentially, where
-      // they have handles:
-      const getTangent = (handle: Point, neighbor: Segment | null) =>
-        !loop && neighbor && !handle.isZero() ? handle.negate() : undefined
-      // Fitting at least one segment always gives segments:
-      fitted = new PathFitter(
-        from < 0
-          ? segments.slice(from).concat(segments.slice(0, to + 1))
-          : segments.slice(from, to + 1),
-        loop
-      ).fit(
-        opts.tolerance || 2.5,
-        getTangent(first._handleIn, first.previous),
-        getTangent(last._handleOut, last.next)
-      )!
-      if (loop || !first.previous && !last.next) {
-        this.segments = fitted
-      } else {
-        const { fullySelected } = this
-        fitted[0].handleIn = first._handleIn
-        fitted[fitted.length - 1].handleOut = last._handleOut
-        if (from < 0) {
-          this.removeSegments(from + length)
-          this.removeSegments(0, to + 1)
-          this.addSegments(fitted)
-        } else {
-          this.removeSegments(from, to + 1)
-          this.insertSegments(from, fitted)
-        }
-        if (fullySelected) {
-          this.fullySelected = true
-        }
-      }
-    }
-    return !!fitted
+    return simplifyPath(this, options)
   }
 
   // NOTE: Documentation is in PathItem#smooth()
   smooth(options?: any): this {
-    let i: number
-    let j: number
-    let max: number
-
-    const opts = options ?? {}
-    const type = opts.type || 'asymmetric'
-    const segments = this._segments
-    const { length } = segments
-    const closed = this._closed
-    const { from, to, loop } = this._getRange(opts.from, opts.to)
-
-    if (/^(?:asymmetric|continuous)$/.test(type)) {
-      // Continuous smoothing approach based on work by Lubos Brieda,
-      // Particle In Cell Consulting LLC, but further simplified by
-      // addressing handle symmetry across segments, and the possibility
-      // to process x and y coordinates simultaneously. Also added
-      // handling of closed paths.
-      // https://www.particleincell.com/2012/bezier-splines/
-      //
-      // We use different parameters for the two supported smooth methods
-      // that use this algorithm: continuous and asymmetric. asymmetric
-      // was the only approach available in v0.9.25 & below.
-      const asymmetric = type === 'asymmetric'
-      const { min } = Math
-      const amount = to - from + 1
-      let n = amount - 1
-      // Overlap by up to 4 points on closed paths since a current
-      // segment is affected by its 4 neighbors on both sides (?).
-      const padding = loop ? min(amount, 4) : 1
-      let paddingLeft = padding
-      let paddingRight = padding
-      const knots: SegmentPoint[] = []
-      if (!closed) {
-        // If the path is open and a range is defined, try using a
-        // padding of 1 on either side.
-        paddingLeft = min(1, from)
-        paddingRight = min(1, length - to - 1)
-      }
-      // Set up the knots array now, taking the paddings into account.
-      n += paddingLeft + paddingRight
-      if (n <= 1) return this
-      for (i = 0, j = from - paddingLeft; i <= n; i++, j++) {
-        knots[i] = segments[(j < 0 ? j + length : j) % length]._point
-      }
-
-      // In the algorithm we treat these 3 cases:
-      // - left most segment (L)
-      // - internal segments (I)
-      // - right most segment (R)
-      //
-      // In both the continuous and asymmetric method, c takes these
-      // values and can hence be removed from the loop starting in n - 2:
-      // c = 1 (L), 1 (I), 0 (R)
-      //
-      // continuous:
-      // a = 0 (L), 1 (I), 2 (R)
-      // b = 2 (L), 4 (I), 7 (R)
-      // u = 1 (L), 4 (I), 8 (R)
-      // v = 2 (L), 2 (I), 1 (R)
-      //
-      // asymmetric:
-      // a = 0 (L), 1 (I), 1 (R)
-      // b = 2 (L), 4 (I), 2 (R)
-      // u = 1 (L), 4 (I), 3 (R)
-      // v = 2 (L), 2 (I), 0 (R)
-
-      // (L): u = 1, v = 2
-      let x = knots[0]._x + 2 * knots[1]._x
-      let y = knots[0]._y + 2 * knots[1]._y
-      let f = 2
-      const n_1 = n - 1
-      const rx = [x]
-      const ry = [y]
-      const rf = [f]
-      const px: number[] = []
-      const py: number[] = []
-      // Solve with the Thomas algorithm
-      for (i = 1; i < n; i++) {
-        const internal = i < n_1
-        //  internal--(I)  asymmetric--(R) (R)--continuous
-        const a = internal ? 1 : asymmetric ? 1 : 2
-        const b = internal ? 4 : asymmetric ? 2 : 7
-        const u = internal ? 4 : asymmetric ? 3 : 8
-        const v = internal ? 2 : asymmetric ? 0 : 1
-        const m = a / f
-        f = rf[i] = b - m
-        x = rx[i] = u * knots[i]._x + v * knots[i + 1]._x - m * x
-        y = ry[i] = u * knots[i]._y + v * knots[i + 1]._y - m * y
-      }
-
-      px[n_1] = rx[n_1] / rf[n_1]
-      py[n_1] = ry[n_1] / rf[n_1]
-      for (i = n - 2; i >= 0; i--) {
-        px[i] = (rx[i] - px[i + 1]) / rf[i]
-        py[i] = (ry[i] - py[i + 1]) / rf[i]
-      }
-      px[n] = (3 * knots[n]._x - px[n_1]) / 2
-      py[n] = (3 * knots[n]._y - py[n_1]) / 2
-
-      // Now update the segments
-      for (
-        i = paddingLeft, max = n - paddingRight, j = from;
-        i <= max;
-        i++, j++
-      ) {
-        const segment = segments[j < 0 ? j + length : j]
-        const point = segment._point
-        const hx = px[i] - point._x
-        const hy = py[i] - point._y
-        if (loop || i < max) {
-          segment.handleOut = new Point(hx, hy)
-        }
-        if (loop || i > paddingLeft) {
-          segment.handleIn = new Point(-hx, -hy)
-        }
-      }
-    } else {
-      // All other smoothing methods are handled directly on the segments:
-      for (i = from; i <= to; i++) {
-        segments[i < 0 ? i + length : i].smooth(
-          opts,
-          !loop && i === from,
-          !loop && i === to
-        )
-      }
-    }
+    smoothPath(this, options)
     return this
-  }
-
-  // Resolve the `from` and `to` options of #smooth() and #simplify() to
-  // segment indices. Where a range on a closed path wraps around its end,
-  // `from` is negative.
-  _getRange(
-    from: number | Segment | Curve,
-    to: number | Segment | Curve
-  ): { from: number; to: number; loop: boolean } {
-    const { length } = this._segments
-    const closed = this._closed
-
-    // Helper method to pick the right from / to indices.
-    // Supports numbers and segment objects.
-    // For numbers, the `to` index is exclusive, while for segments and
-    // curves, it is inclusive, handled by the `offset` parameter.
-    const getIndex = (value: any, _default: number) => {
-      // Support both Segment and Curve through #index getter.
-      let index = value?.index
-      if (index != null) {
-        // Make sure the segment / curve is not from a wrong path.
-        const { path } = value
-        if (path && path !== this) {
-          throw new Error(
-            `${value.className} ${index} of ${path} is not part of ${this}`
-          )
-        }
-        // Add offset of 1 to curves to reach their end segment.
-        if (_default && value instanceof Curve) {
-          index++
-        }
-      } else {
-        index = typeof value === 'number' ? value : _default
-      }
-      // Negative values count from the end. Ranges on closed paths are
-      // allowed to wrap around the beginning/end (e.g. start near the
-      // end, end near the beginning), see below, while ranges on open
-      // paths stay within the path's open range.
-      return Math.min(
-        index >= 0
-          ? index
-          : closed
-            ? (index % length + length) % length
-            : index + length,
-        length - 1
-      )
-    }
-
-    const loop = closed && from === undefined && to === undefined
-    let start = getIndex(from, 0)
-    let end = getIndex(to, length - 1)
-
-    if (start > end) {
-      if (closed) {
-        start -= length
-      } else {
-        const tmp = start
-        start = end
-        end = tmp
-      }
-    }
-    return { from: start, to: end, loop }
   }
 
   /**
@@ -2038,151 +1806,7 @@ export class Path extends PathItem {
    * @see Shape#toPath(insert)
    */
   toShape(insert?: boolean): Shape | null {
-    if (!this._closed) return null
-
-    const segments = this._segments
-    let create: ((props: object) => Shape) | undefined
-    let size: Size | undefined
-    let radius: Size | number | undefined
-    // Set along with create:
-    let topCenter!: Point
-
-    // The path is closed, so each segment has a previous and next one:
-    function isCollinear(i: number, j: number) {
-      const seg1 = segments[i]
-      const seg2 = seg1.next!
-      const seg3 = segments[j]
-      const seg4 = seg3.next!
-      return (
-        seg1._handleOut.isZero() &&
-        seg2._handleIn.isZero() &&
-        seg3._handleOut.isZero() &&
-        seg4._handleIn.isZero() &&
-        seg2._point.subtract(seg1._point).isCollinear(
-          seg4._point.subtract(seg3._point)
-        )
-      )
-    }
-
-    function isOrthogonal(i: number) {
-      const seg2 = segments[i]
-      const seg1 = seg2.previous!
-      const seg3 = seg2.next!
-      return (
-        seg1._handleOut.isZero() &&
-        seg2._handleIn.isZero() &&
-        seg2._handleOut.isZero() &&
-        seg3._handleIn.isZero() &&
-        seg2._point.subtract(seg1._point).isOrthogonal(
-          seg3._point.subtract(seg2._point)
-        )
-      )
-    }
-
-    function isArc(i: number) {
-      const seg1 = segments[i]
-      const seg2 = seg1.next!
-      const handle1 = seg1._handleOut
-      const handle2 = seg2._handleIn
-      const kappa = KAPPA
-      // Look at handle length and the distance to the imaginary corner
-      // point and see if it their relation is kappa.
-      if (handle1.isOrthogonal(handle2)) {
-        const pt1 = seg1._point
-        const pt2 = seg2._point
-        // Find the corner point by intersecting the lines described
-        // by both handles:
-        const corner = Line.intersect(
-          pt1.x, pt1.y, handle1.x, handle1.y,
-          pt2.x, pt2.y, handle2.x, handle2.y,
-          true, true, true
-        )
-        return (
-          corner &&
-          isZero(handle1.length / corner.subtract(pt1).length - kappa) &&
-          isZero(handle2.length / corner.subtract(pt2).length - kappa)
-        )
-      }
-      return false
-    }
-
-    function getDistance(i: number, j: number) {
-      return segments[i]._point.getDistance(segments[j]._point)
-    }
-
-    // See if actually have any curves in the path. Differentiate
-    // between straight objects (line, polyline, rect, and polygon) and
-    // objects with curves(circle, ellipse, roundedRectangle).
-    if (
-      !this.hasHandles() &&
-      segments.length === 4 &&
-      isCollinear(0, 2) &&
-      isCollinear(1, 3) &&
-      isOrthogonal(1)
-    ) {
-      // From the top left, as Path.rectangle() creates it:
-      create = Shape.rectangle
-      size = new Size(getDistance(0, 1), getDistance(0, 3))
-      topCenter = segments[0]._point.add(segments[1]._point).divide(2)
-    } else if (
-      segments.length === 8 &&
-      isArc(1) &&
-      isArc(3) &&
-      isArc(5) &&
-      isArc(7) &&
-      isCollinear(0, 4) &&
-      isCollinear(2, 6)
-    ) {
-      // It's a rounded rectangle, from the start of its top side.
-      create = Shape.rectangle
-      size = new Size(getDistance(7, 2), getDistance(0, 5))
-      // Subtract side lengths from total width and divide by 2 to get the
-      // corner radius size.
-      radius = size
-        .subtract(new Size(getDistance(0, 1), getDistance(2, 3)))
-        .divide(2)
-      topCenter = segments[0]._point.add(segments[1]._point).divide(2)
-    } else if (
-      segments.length === 4 &&
-      isArc(0) &&
-      isArc(1) &&
-      isArc(2) &&
-      isArc(3)
-    ) {
-      // If the distance between (point0 and point2) and (point1
-      // and point3) are equal, then it is a circle
-      if (isZero(getDistance(0, 2) - getDistance(1, 3))) {
-        create = Shape.circle
-        radius = getDistance(0, 2) / 2
-      } else {
-        create = Shape.ellipse
-        radius = new Size(getDistance(2, 0) / 2, getDistance(3, 1) / 2)
-      }
-      // From the right, as Path.ellipse() creates it, so the top is the last:
-      topCenter = segments[3]._point
-    }
-
-    if (create) {
-      // In the path's own coordinates, which the shape takes on through the
-      // path's matrix, and not at its pivot:
-      const { center } = this.getBounds({ internal: true })
-      const shape = create({
-        center,
-        size,
-        radius,
-        insert: false
-      })
-      shape.rotate(topCenter.subtract(center).angle + 90, center)
-      shape._matrix.prepend(this._matrix)
-      // Pass `true` to exclude the matrix, which the shape has already. Its
-      // pivot then lands where the path's is:
-      shape.copyAttributes(this, true)
-      if (insert !== undefined ? insert : getScope().settings.insertItems) {
-        shape.insertAbove(this)
-      }
-      return shape
-    }
-    return null
+    return createShape(this, insert)
   }
 
   toPath(options?: any): Path {
@@ -2395,37 +2019,11 @@ export class Path extends PathItem {
     viewMatrix: Matrix,
     strokeMatrix: Matrix | null | undefined
   ) {
-    const dontPaint = param.dontFinish || param.clip
-    if (!param.dontStart) {
-      ctx.beginPath()
-    }
-    if (this.hasFill() || this.hasStroke() || dontPaint) {
-      // Prepare the canvas path if we have any situation that
-      // requires it to be defined.
-      drawSegments(ctx, this, strokeMatrix)
-      if (this._closed) {
-        ctx.closePath()
-      }
-    }
-    if (!dontPaint) {
-      paintItem(this, ctx, param, viewMatrix, strokeMatrix)
-    }
+    drawPath(this, ctx, param, viewMatrix, strokeMatrix)
   }
 
   _drawSelected(ctx: CanvasRenderingContext2D, matrix: Matrix) {
-    ctx.beginPath()
-    drawSegments(ctx, this, matrix)
-    // Now stroke it and draw its handles:
-    ctx.stroke()
-    const { handleSize, segmentSize } = getScope().settings
-    // segmentSize is null by default, which falls back on handleSize:
-    drawHandles(
-      ctx,
-      this._segments,
-      matrix,
-      handleSize,
-      segmentSize != null ? segmentSize : handleSize
-    )
+    drawPathSelection(this, ctx, matrix)
   }
 
   // PostScript-style drawing commands
@@ -3023,145 +2621,6 @@ function readSegments(list: any[], start = 0, end = list.length): Segment[] {
     segments[i - start] = Segment.from(list[i])
   }
   return segments
-}
-
-// Note that in the drawing code below we're often accessing _x and _y on
-// point objects that were read from segments. This is because the
-// SegmentPoint class overrides the plain x / y properties with getter /
-// setters and stores the values in these private properties internally. To
-// avoid calling of getter functions all the time we directly access these
-// private properties here. The distinction between normal Point objects and
-// SegmentPoint objects maybe seem a bit tedious but is worth the benefit in
-// performance.
-
-function drawHandles(
-  ctx: CanvasRenderingContext2D,
-  segments: Segment[],
-  matrix: Matrix,
-  handleSize: number,
-  segmentSize: number
-) {
-  // Only draw the handles and segments whose size is positive.
-  const handleHalf = handleSize / 2
-  const half = segmentSize / 2
-  const miniSize = segmentSize - 2
-  const miniHalf = half - 1
-  const coords = new Array(6)
-  let pX: number
-  let pY: number
-
-  function drawHandle(index: number) {
-    const hX = coords[index]
-    const hY = coords[index + 1]
-    if (handleSize > 0 && (pX !== hX || pY !== hY)) {
-      ctx.beginPath()
-      ctx.moveTo(pX, pY)
-      ctx.lineTo(hX, hY)
-      ctx.stroke()
-      ctx.beginPath()
-      ctx.arc(hX, hY, handleHalf, 0, Math.PI * 2, true)
-      ctx.fill()
-    }
-  }
-
-  for (let i = 0, l = segments.length; i < l; i++) {
-    const segment = segments[i]
-    const selection = segment._selection
-    segment._transformCoordinates(matrix, coords)
-    pX = coords[0]
-    pY = coords[1]
-    if (selection & SegmentSelection.HANDLE_IN) {
-      drawHandle(2)
-    }
-    if (selection & SegmentSelection.HANDLE_OUT) {
-      drawHandle(4)
-    }
-    if (segmentSize > 0) {
-      // Draw a rectangle at segment.point:
-      ctx.fillRect(pX - half, pY - half, segmentSize, segmentSize)
-      // If the point is not selected, draw a white square that is 1px
-      // smaller on all sides, but only draw it if size is big enough.
-      if (miniSize > 0 && !(selection & SegmentSelection.POINT)) {
-        const { fillStyle } = ctx
-        ctx.fillStyle = '#ffffff'
-        ctx.fillRect(pX - miniHalf, pY - miniHalf, miniSize, miniSize)
-        ctx.fillStyle = fillStyle
-      }
-    }
-  }
-}
-
-function drawSegments(
-  ctx: CanvasRenderingContext2D,
-  path: Path,
-  matrix: Matrix | null | undefined
-) {
-  const segments = path._segments
-  const { length } = segments
-  const coords = new Array(6)
-  let first = true
-  let curX: number
-  let curY: number
-  let prevX: number
-  let prevY: number
-  let inX: number
-  let inY: number
-  let outX: number
-  let outY: number
-
-  function drawSegment(segment: Segment) {
-    let handle: SegmentPoint
-
-    // Optimise code when no matrix is provided by accessing segment
-    // points hand handles directly, since this is the default when
-    // drawing paths. Matrix is only used for drawing selections and
-    // when #strokeScaling is false.
-    if (matrix) {
-      segment._transformCoordinates(matrix, coords)
-      curX = coords[0]
-      curY = coords[1]
-    } else {
-      const point = segment._point
-      curX = point._x
-      curY = point._y
-    }
-    if (first) {
-      ctx.moveTo(curX, curY)
-      first = false
-    } else {
-      if (matrix) {
-        inX = coords[2]
-        inY = coords[3]
-      } else {
-        handle = segment._handleIn
-        inX = curX + handle._x
-        inY = curY + handle._y
-      }
-      if (inX === curX && inY === curY && outX === prevX && outY === prevY) {
-        ctx.lineTo(curX, curY)
-      } else {
-        ctx.bezierCurveTo(outX, outY, inX, inY, curX, curY)
-      }
-    }
-    prevX = curX
-    prevY = curY
-    if (matrix) {
-      outX = coords[4]
-      outY = coords[5]
-    } else {
-      handle = segment._handleOut
-      outX = prevX + handle._x
-      outY = prevY + handle._y
-    }
-  }
-
-  for (let i = 0; i < length; i++) {
-    drawSegment(segments[i])
-  }
-  // Close path by drawing first segment again
-  if (path._closed && length > 0) {
-    drawSegment(segments[0])
-  }
 }
 
 /**
