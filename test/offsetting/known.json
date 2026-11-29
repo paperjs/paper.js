@@ -1,8 +1,3 @@
 {
-  "Hook with an inflection / round butt engines": "The round engine cuts across the sweep at the start, up to 1.4 outside it",
-  "Tiny near-smooth join / round butt engines": "The profile engine fills a wedge up to 1.6 outside the sweep",
-  "Hook with an inflection / miter butt engines": "The round engine cuts across the sweep at the start, up to 1.4 outside it",
-  "Tiny near-smooth join / miter butt engines": "The profile engine fills a wedge up to 1.6 outside the sweep",
-  "Hook with an inflection / bevel butt engines": "The round engine cuts across the sweep at the start, up to 1.4 outside it",
-  "Tiny near-smooth join / bevel butt engines": "The profile engine fills a wedge up to 1.6 outside the sweep"
+  "Hook with an inflection / round butt engines": "The profile engine adds a spike to the point after the hook"
 }

@@ -566,7 +566,7 @@ export class ProfileSweep extends Sweep<ProfilePart> {
         // ahead along the second. The sides themselves run
         // against their curves where these bend more tightly
         // than the pen:
-        const widening = Math.sqrt(tolerance / radius)
+        const widening = tolerance / radius
         const widen = (side: Contact, pen: Pen, ahead: Point): number => {
           const axes = getAxes(pen)
           const along = axes[0]

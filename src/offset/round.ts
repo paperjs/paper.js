@@ -182,10 +182,11 @@ export class RoundSweep extends Sweep {
       }
       // Widen the join into the parts on both sides, so that it overlaps
       // them rather than sharing edges that the union can't tell apart at
-      // small angles. Its arc stays within the tolerance of their offsets
-      // there:
+      // small angles. Its arc reaches at most the tolerance beyond their
+      // normals, also where they turn away from it:
       const widening = (
-        Math.sqrt(tolerance / radius) *
+        tolerance /
+        radius *
         180 /
         Math.PI *
         (angle < 0 ? -1 : 1)
