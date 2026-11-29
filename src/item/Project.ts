@@ -18,13 +18,16 @@ import {
   Layer,
   Matrix,
   PaperScopeItem,
+  PatternDefinition,
   Point,
   Style,
+  SymbolDefinition,
   SymbolItem,
   View,
   defineEvents,
   drawItem,
   drawSelection,
+  findFeature,
   getCanvas,
   getFeature,
   getItems,
@@ -37,16 +40,15 @@ import {
   splice
 } from '../internal.ts'
 import type { PointLike } from '../basic/Point.ts'
-import type { PatternDefinition } from '../style/PatternDefinition.ts'
+import type { Hosting } from './hosting.ts'
 import type { Size } from '../basic/Size.ts'
 import type { PaperScope } from '../scope/PaperScope.ts'
-import type { SymbolDefinition } from './SymbolDefinition.ts'
 import type { HitResult } from './HitResult.ts'
 import type { HitTestOptions } from './HitResult.ts'
 
 type Handler = (this: Project, ...args: any[]) => any
 
-type ProjectChange = {
+export type ProjectChange = {
   item?: Item
   definition?: SymbolDefinition | PatternDefinition
   flags: number
@@ -78,6 +80,8 @@ export class Project extends PaperScopeItem {
   _namedChildren: Record<string, Layer[]>
   _activeLayer: Layer | null
   _currentStyle: Style
+  // The project's hosting by a host document, see #host:
+  _hosting: Hosting | null = null
   _view: View | null
   _selectionItems: Record<string, Item>
   _selectionCount: number
@@ -170,9 +174,12 @@ export class Project extends PaperScopeItem {
         }
       }
     }
-    // Log changes of inserted items, see #trackChanges:
-    if (item?.isInserted()) {
-      this._logChange('item', item, flags)
+    if (item) {
+      // Log changes of inserted items, see #trackChanges:
+      if (item.isInserted()) {
+        this._logChange('item', item, flags)
+      }
+      this._hosting?.changed(item)
     }
   }
 
@@ -230,6 +237,13 @@ export class Project extends PaperScopeItem {
    *     objects, or `null` if {@link #trackChanges} is off
    */
   takeChanges(): ProjectChange[] | null {
+    const hosting = this._hosting
+    return hosting
+      ? hosting.takeChanges(() => this.#takeChanges())
+      : this.#takeChanges()
+  }
+
+  #takeChanges(): ProjectChange[] | null {
     let changes = this._changes
     if (changes) {
       this._changes = []
@@ -247,7 +261,7 @@ export class Project extends PaperScopeItem {
    * @return {@true if changes were logged}
    */
   hasChanges(): boolean {
-    return !!this._changes?.length
+    return !!this._changes?.length || !!this._hosting?.hasChanges()
   }
 
   /**
@@ -349,6 +363,10 @@ export class Project extends PaperScopeItem {
    * project.
    */
   get symbolDefinitions(): SymbolDefinition[] {
+    // A host lists its own definitions, followed by the new ones:
+    if (this._hosting) {
+      return this._hosting.getDefinitions(SymbolDefinition)
+    }
     const definitions: SymbolDefinition[] = []
     const ids = {}
     this.getItems({
@@ -371,6 +389,9 @@ export class Project extends PaperScopeItem {
    * the project use.
    */
   get patternDefinitions(): PatternDefinition[] {
+    if (this._hosting) {
+      return this._hosting.getDefinitions(PatternDefinition)
+    }
     const definitions: PatternDefinition[] = []
     const ids = {}
     this.getItems({
@@ -468,6 +489,15 @@ export class Project extends PaperScopeItem {
    * @return the inserted layer, or `null` if inserting was not possible
    */
   insertLayer(index: number | undefined, layer: Layer): Layer | null {
+    // Layers from a project with another host bring copies of its
+    // definitions along, see paper/hosted:
+    const hosted = layer instanceof Layer && findFeature('hosted')
+    return hosted
+      ? hosted.insert(this, [layer], () => this.#insertLayer(index, layer))
+      : this.#insertLayer(index, layer)
+  }
+
+  #insertLayer(index: number | undefined, layer: Layer): Layer | null {
     if (layer instanceof Layer) {
       // Notify parent of change. Don't notify item itself yet, as we're doing
       // so when adding it to the new owner below.
@@ -1060,6 +1090,11 @@ export class Project extends PaperScopeItem {
     pixelRatio: number,
     _view?: View
   ) {
+    // The host draws the items, so hosted projects only call the draw
+    // handlers, see #host:
+    if (this._hosting) {
+      return this._hosting.draw(ctx, matrix, pixelRatio)
+    }
     // Increase the _updateVersion before the draw-loop. After that, items
     // that are visible will have their _updateVersion set to the new value.
     this._updateVersion++

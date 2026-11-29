@@ -26,6 +26,8 @@ import type { Project } from './Project.ts'
 // to its definition through Item#_symbol, which Item#_changed() notifies:
 export class ItemDefinition extends Base {
   declare _name: string | null
+  // The key of the host's definition, see paper/hosted:
+  declare _key: string | null | undefined
   _id: number
   _item: Item
   project: Project
@@ -67,8 +69,23 @@ export class ItemDefinition extends Base {
   }
 
   set name(name: string | null) {
+    if (this._key != null) {
+      throw new Error('Unable to rename a definition of the host.')
+    }
     this._name = name || null
     this._changed(Change.ATTRIBUTE)
+  }
+
+  // Definitions that the host shares export as references to their keys:
+  _serialize(options: any, dictionary: any) {
+    return this._key != null
+      ? ['@' + this._key]
+      : this._serializeDefinition(options, dictionary)
+  }
+
+  // @overridable
+  _serializeDefinition(options: any, dictionary: any): any {
+    // To be overridden in subclasses.
   }
 
   get item(): Item {

@@ -16,6 +16,7 @@ import type { svg } from '../svg/index.ts'
 import type { effects } from '../item/effects.ts'
 import type { raster } from '../item/Raster.ts'
 import type { tween } from '../anim/Tween.ts'
+import type { hosted } from '../hosted/Hosting.ts'
 
 // The optional features of the library, which use() adds, see
 // PORT-DECISIONS 133. The `paper` entry adds them all, `paper/core` none:
@@ -26,6 +27,7 @@ type Features = {
   effects: typeof effects.feature
   tween: typeof tween.feature
   raster: typeof raster.feature
+  hosted: typeof hosted.feature
 }
 
 type Feature = Features[keyof Features]
@@ -37,7 +39,8 @@ const features: Partial<Features> = {}
 const entries: Partial<Record<keyof Features, string>> = {
   effects: 'core',
   tween: 'core',
-  raster: 'core'
+  raster: 'core',
+  hosted: 'hosted'
 }
 
 /**

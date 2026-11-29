@@ -313,8 +313,12 @@ export class Item extends Emitter {
 
   // The style a new item takes: the project's current style, see
   // Project#currentStyle.
-  _getCurrentStyle(project: Project): Style {
-    return project._currentStyle
+  _getCurrentStyle(project: Project): Style | null {
+    // A host gives the style of the content that it loads, see paper/hosted:
+    const hosted = findFeature('hosted')
+    return hosted
+      ? hosted.getCurrentStyle(this, project)
+      : project._currentStyle
   }
 
   _serialize(options: any, dictionary: any): any[] {
@@ -1531,6 +1535,10 @@ export class Item extends Emitter {
   }
 
   _setProject(project: Project, installEvents?: boolean) {
+    // An item that moves to a project with another host is new there, see
+    // paper/hosted:
+    const hosting = this._project?._hosting
+    const isLeaving = !!hosting?.leave(this, project)
     if (this._project !== project) {
       this._project = project
       const children = this._children
@@ -1543,6 +1551,9 @@ export class Item extends Emitter {
     // NOTE: _installEvents handles all children too!
     if (installEvents) {
       this._installEvents(true)
+    }
+    if (isLeaving) {
+      hosting!.arrive(this, project)
     }
   }
 
@@ -1828,6 +1839,13 @@ export class Item extends Emitter {
    * }
    */
   clone(options?: { insert?: boolean; deep?: boolean } | boolean): this {
+    // Copies of a host's items share the copies of its definitions:
+    return this._project?._hosting
+      ? getFeature('hosted').whileEntering(() => this._clone(options))
+      : this._clone(options)
+  }
+
+  _clone(options?: { insert?: boolean; deep?: boolean } | boolean): this {
     const copy = new (this.constructor as any)(Item.NO_INSERT)
     const children = this._children
     // `insert` follows settings.insertItems and `deep` is true by
@@ -1931,6 +1949,9 @@ export class Item extends Emitter {
       this.name = name
     }
     this.effects = effects?.map(instance => instance._getProps()) ?? null
+    // Copies of a host's items in another project use copies of its
+    // definitions, see paper/hosted:
+    source._project?._hosting?.copied(this, this._project)
   }
 
   // Takes on the appearance of the item that this one replaces, combined with
@@ -2535,6 +2556,15 @@ export class Item extends Emitter {
    *     possible
    */
   insertChildren(index: number | undefined, items: Item[]): Item[] | null {
+    // Items of a host reorder the children they leave and join, and items
+    // from another host bring copies of its definitions, see paper/hosted:
+    const hosted = findFeature('hosted')
+    return hosted
+      ? hosted.insert(this, items, () => this._insertChildren(index, items))
+      : this._insertChildren(index, items)
+  }
+
+  _insertChildren(index: number | undefined, items: Item[]): Item[] | null {
     const children = this._children
     if (children && items?.length > 0) {
       // We need to clone items because it may be an Item#children array.
@@ -2858,6 +2888,7 @@ export class Item extends Emitter {
         children[i]._index = i
       }
       this._changed(Change.CHILDREN)
+      this._project?._hosting?.reordered(this)
     }
   }
 

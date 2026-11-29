@@ -86,7 +86,8 @@ export class SymbolDefinition extends ItemDefinition {
     this.set(props)
   }
 
-  _serialize(options: any, dictionary: any) {
+  // @override
+  _serializeDefinition(options: any, dictionary: any) {
     return dictionary.add(this, () => {
       const json: any[] = [this.className, this._item]
       if (this._name) {

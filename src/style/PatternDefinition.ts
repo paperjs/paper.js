@@ -104,7 +104,8 @@ export class PatternDefinition extends ItemDefinition {
     }
   }
 
-  _serialize(options: any, dictionary: any) {
+  // @override
+  _serializeDefinition(options: any, dictionary: any) {
     return dictionary.add(this, () => {
       const json: any[] = [this._item]
       const props: { tile?: Rectangle; spacing?: Size; name?: string } = {}

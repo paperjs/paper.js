@@ -1,0 +1,38 @@
+/*
+ * Paper.js - The Swiss Army Knife of Vector Graphics Scripting.
+ * http://paperjs.org/
+ *
+ * Copyright (c) 2011 - 2026, Jürg Lehni & Jonathan Puckey
+ * http://juerglehni.com/ & https://puckey.studio/
+ *
+ * Distributed under the MIT license. See LICENSE file for details.
+ *
+ * All rights reserved.
+ */
+
+// The hosting of a project by a host document, see Project#host, as core
+// calls it. `paper/hosted` implements it, so core knows only these points:
+import type { Item } from './Item.ts'
+import type { Project, ProjectChange } from './Project.ts'
+import type { Matrix } from '../basic/Matrix.ts'
+import type { TextItem } from '../text/TextItem.ts'
+import type { TextLine } from '../text/layout.ts'
+import type { SymbolDefinition } from './SymbolDefinition.ts'
+import type { PatternDefinition } from '../style/PatternDefinition.ts'
+
+export interface Hosting {
+  // The item moves from this project to another one, before and after:
+  leave(item: Item, project: Project): boolean
+  arrive(item: Item, project: Project): void
+  // The copy of an item of this project was made in another one:
+  copied(copy: Item, project: Project): void
+  changed(item: Item): void
+  reordered(item: Item): void
+  layOut(item: TextItem): TextLine[] | null
+  hasChanges(): boolean
+  takeChanges(take: () => ProjectChange[] | null): ProjectChange[] | null
+  getDefinitions<T extends SymbolDefinition | PatternDefinition>(
+    ctor: new (...args: any[]) => T
+  ): T[]
+  draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number): void
+}

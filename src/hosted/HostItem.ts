@@ -10,12 +10,12 @@
  * All rights reserved.
  */
 
-import { HitResult, Item, registerClasses } from '../internal.ts'
+import { HitResult, Item, Rectangle, registerClasses } from '../internal.ts'
+import type { DocumentHosting } from './Hosting.ts'
 import type { BoundsOptions } from '../item/Item.ts'
 import type { Project } from '../item/Project.ts'
 import type { Point } from '../basic/Point.ts'
 import type { Matrix } from '../basic/Matrix.ts'
-import type { Rectangle } from '../basic/Rectangle.ts'
 import type { HitTestOptions } from '../item/HitResult.ts'
 
 /**
@@ -52,12 +52,12 @@ export class HostItem extends Item {
 
   _getBounds(matrix: Matrix | null, options: BoundsOptions): Rectangle {
     // The host's bounds also cover what it paints beyond the children:
-    const rect = this._getHostBounds(options)
+    const rect = getHostBounds(this, options)
     return matrix ? matrix._transformBounds(rect) : rect
   }
 
   _hitTestSelf(point: Point, options: HitTestOptions): HitResult | null {
-    const bounds = this._getHostBounds({ stroke: true, handle: true })
+    const bounds = getHostBounds(this, { stroke: true, handle: true })
     return options.fill && bounds._containsPoint(point)
       ? new HitResult('fill', this)
       : null
@@ -75,4 +75,10 @@ export class HostItem extends Item {
       _hasChildren: false
     })
   }
+}
+
+// The bounds that the host gives, also of items outside a hosted project:
+function getHostBounds(item: HostItem, options: BoundsOptions): Rectangle {
+  const hosting = item._project?._hosting as DocumentHosting | null
+  return hosting?.getBounds(item, options) ?? new Rectangle()
 }
