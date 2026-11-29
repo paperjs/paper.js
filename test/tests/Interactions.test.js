@@ -832,12 +832,7 @@ describe.skipIf(isNodeContext)('Interactions', () => {
     return events
   }
 
-  test('Key events with control, alt and meta without keypress (#1997, #1871)', () => {
-    const { agent } = paper,
-      { chrome } = agent
-    // Firefox fires no keypress events for these combinations, simulate it
-    // in any browser:
-    agent.chrome = false
+  test('Key events with control, alt and meta (#1997, #1871)', () => {
     for (const name of ['control', 'alt', 'meta']) {
       const modifierKey = name[0].toUpperCase() + name.slice(1),
         modifiers = {}
@@ -858,7 +853,6 @@ describe.skipIf(isNodeContext)('Interactions', () => {
         name
       )
     }
-    agent.chrome = chrome
   })
 
   test('Key events for space released while holding alt on macOS (#1801)', () => {
@@ -866,7 +860,6 @@ describe.skipIf(isNodeContext)('Interactions', () => {
     equals(
       getKeyEvents(() => {
         triggerKeyEvent('keydown', ' ')
-        triggerKeyEvent('keypress', ' ')
         triggerKeyEvent('keydown', 'Alt', { altKey: true })
         triggerKeyEvent('keyup', '\xA0', { altKey: true })
         triggerKeyEvent('keyup', 'Alt')
@@ -886,7 +879,6 @@ describe.skipIf(isNodeContext)('Interactions', () => {
     equals(
       getKeyEvents(() => {
         triggerKeyEvent('keydown', 'a')
-        triggerKeyEvent('keypress', 'a')
         window.dispatchEvent(new window.FocusEvent('blur'))
       }).join(', '),
       'keydown a "a", keyup a "a"'
@@ -911,22 +903,17 @@ describe.skipIf(isNodeContext)('Interactions', () => {
     agent.mac = mac
   })
 
-  test('Key events with keypress', () => {
+  test('Key events take their characters from keydown, without keypress', () => {
     equals(
       getKeyEvents(() => {
         triggerKeyEvent('keydown', 'a')
-        triggerKeyEvent('keypress', 'a')
         triggerKeyEvent('keyup', 'a')
         triggerKeyEvent('keydown', 'Shift', { shiftKey: true })
         triggerKeyEvent('keydown', 'A', { shiftKey: true })
-        triggerKeyEvent('keypress', 'A', { shiftKey: true })
         triggerKeyEvent('keyup', 'A', { shiftKey: true })
         triggerKeyEvent('keyup', 'Shift')
-        // Browsers that do fire keypress for control combinations must not
-        // produce a second keydown event:
         triggerKeyEvent('keydown', 'Control', { ctrlKey: true })
         triggerKeyEvent('keydown', 'a', { ctrlKey: true })
-        triggerKeyEvent('keypress', 'a', { ctrlKey: true })
         triggerKeyEvent('keyup', 'a', { ctrlKey: true })
         triggerKeyEvent('keyup', 'Control')
       }).join(', '),
@@ -974,7 +961,6 @@ describe.skipIf(isNodeContext)('Interactions', () => {
     equals(
       getViewKeyEvents(() => {
         triggerKeyEvent('keydown', 'a')
-        triggerKeyEvent('keypress', 'a')
         triggerKeyEvent('keyup', 'a')
       }),
       'view1 keydown a, view1 keyup a'
@@ -986,7 +972,6 @@ describe.skipIf(isNodeContext)('Interactions', () => {
       getViewKeyEvents(view1 => {
         view1.element.style.display = 'none'
         triggerKeyEvent('keydown', 'a')
-        triggerKeyEvent('keypress', 'a')
         triggerKeyEvent('keyup', 'a')
       }),
       'view2 keydown a, view2 keyup a'

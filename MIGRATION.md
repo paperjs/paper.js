@@ -295,6 +295,17 @@ gone: use `SymbolDefinition` and `SymbolItem`.
 - Items and views receive `mouseleave` when a touch on them ends, and views
   receive `mouseenter` once as the pointer enters, not again after every press
   and release.
+- `event.modifiers` holds the state of the modifier keys when the event
+  happened, rather than their current state. `Key.modifiers` still has the
+  current one.
+
+**Key events**
+
+- Key events take their characters from the DOM's `keydown` events, as
+  `event.key` gives them, instead of from `keypress` events, which browsers
+  deprecated. Keys pressed with control or meta keep the case of their
+  character, e.g. `'A'` for control-shift-a, and dead keys and the keys of
+  input methods have no character.
 
 **Hosted projects**
 
