@@ -288,8 +288,7 @@ export class ProfileSweep extends Sweep<ProfilePart> {
   // Adds the strips that the pen sweeps along the curve from ta to tb within
   // the span, between the paths of its contacts, see getContacts(), split at
   // the times of getSplits(). Strips that fold over sweep beyond their inner
-  // edge, so we split them into two areas at the points that stand still
-  // across them, as RoundSweep#addPart() does at the evolute (Nehab):
+  // edge, see addFold():
   addPiece(part: ProfilePart, span: Span, ta: number, tb: number) {
     const { tolerance } = this.stroke
     const { v } = part
@@ -303,45 +302,7 @@ export class ProfileSweep extends Sweep<ProfilePart> {
     // it and the curve turn, sample them at least every 10°:
     const turn = abs(pen2.angle - pen1.angle) + getTurn(v, ta, tb)
     const count = isStraight ? 1 : Math.max(16, Math.ceil(turn * 18 / Math.PI))
-    const cache = new Map<number, Strip[]>()
-
-    // Fitting asks for the same times for each end of a strip:
-    const getStrips = (t: number): Strip[] => {
-      let strips = cache.get(t)
-      if (!strips) {
-        strips = this.getContacts(part, t, span).strips
-        cache.set(t, strips)
-      }
-      return strips
-    }
-
-    // The curve's point, for the sides where a change between the samples
-    // took their strip away, as it lies within the pen too. The sides
-    // reach it in directions of their own:
-    const getCenter = (t: number): SidePoint => ({
-      point: getCurvePoint(v, t),
-      derivative: new Point()
-    })
-
-    const getEnd = (t: number, j: number, end: 'from' | 'to'): SidePoint => (
-      getStrips(t)[j]?.[end] ?? getCenter(t)
-    )
-
-    // The side along the points that the function returns from t0 to t1:
-    const getSide = (
-      evaluate: (t: number) => SidePoint,
-      t0: number,
-      t1: number
-    ): Side => {
-      if (isStraight) {
-        const zero = new Point()
-        const side = createSide(evaluate(t0).point)
-        addCurve(side, zero, evaluate(t1).point, zero)
-        return side
-      } else {
-        return fitSide(evaluate, t0, t1, tolerance)
-      }
-    }
+    const piece = new Piece(this, part, span, isStraight)
 
     // Sample the strips evenly, and where the curve's curvature
     // peaks or changes sign, as the strips fold over around there:
@@ -359,7 +320,7 @@ export class ProfileSweep extends Sweep<ProfilePart> {
       }
     }
     samples.sort((a, b) => a - b)
-    const splits = getSplits(getStrips, samples)
+    const splits = getSplits(t => piece.getStrips(t), samples)
     // The pens where the strips change lie within the area, and cover the
     // ends of the strips there:
     for (const [t, , strips] of splits) {
@@ -381,14 +342,14 @@ export class ProfileSweep extends Sweep<ProfilePart> {
     for (let i = 1, l = splits.length; i < l; i++) {
       const t0 = splits[i - 1][1]
       const t1 = splits[i][0]
-      const strips = t1 - t0 > GEOMETRIC_EPSILON ? getStrips((t0 + t1) / 2) : []
+      const strips =
+        t1 - t0 > GEOMETRIC_EPSILON ? piece.getStrips((t0 + t1) / 2) : []
       const slivers: Sliver[] = []
       for (let j = 0, m = strips.length; j < m; j++) {
         const motions = getMotions(strips[j])
-        const from = getSide(t => getEnd(t, j, 'from'), t0, t1)
-        const to = getSide(t => getEnd(t, j, 'to'), t0, t1)
-        const start1 = new Point(from[0][0])
-        const start2 = new Point(to[0][0])
+        const from = piece.getSide(t => piece.getEnd(t, j, 'from'), t0, t1)
+        const to = piece.getSide(t => piece.getEnd(t, j, 'to'), t0, t1)
+        const starts = [new Point(from[0][0]), new Point(to[0][0])]
         moveStart(from)
         moveStart(to)
         // Strips whose ends stand still sweep nothing, and the
@@ -397,74 +358,73 @@ export class ProfileSweep extends Sweep<ProfilePart> {
           motions[0] * motions[1] < 0 &&
           (isMoving(from, tolerance) || isMoving(to, tolerance))
         ) {
-          // While the sides still stand at their starts, the point only
-          // moves along the strip, and sweeps nothing. Start it once they
-          // have moved, as it would run back along the strip's start,
-          // at the first halving of the time where they haven't yet:
-          const isMoved = (t: number) => (
-            getEnd(t, j, 'from').point.getDistance(start1) > tolerance / 10 ||
-            getEnd(t, j, 'to').point.getDistance(start2) > tolerance / 10
-          )
-          let ts = isMoved(t1) ? t1 : t0
-          while (ts - t0 > CURVETIME_EPSILON && isMoved(ts)) {
-            ts = (t0 + ts) / 2
-          }
-          const still = fitSide(
-            time => {
-              // At the times of the sides' samples, which the cache holds:
-              const t = Math.max(time, ts)
-              const strip = getStrips(t)[j]
-              if (!strip) return getCenter(t)
-              const motions = getMotions(strip)
-              const { point } = strip.from
-              const vector = strip.to.point.subtract(point)
-              // Within the strip, also where its motions
-              // vary more than the samples tell:
-              const factor = clamp(
-                motions[0] /
-                (motions[0] - motions[1]),
-                0,
-                1
-              )
-              // As it stands still across the strip, it moves along it,
-              // except at the ends, which it leaves in a turn:
-              return {
-                point: point.add(vector.multiply(factor)),
-                derivative:
-                  factor > 0 && factor < 1 && time >= ts ? vector : new Point()
-              }
-            },
-            t0,
-            t1,
-            tolerance
-          )
-          // It starts between the sides as before, also where they moved:
-          const distance = start1.getDistance(start2)
-          const { x, y } = new Point(from[0][0]).add(
-            new Point(to[0][0])
-              .subtract(from[0][0])
-              .multiply(
-                distance
-                  ? start1.getDistance(new Point(still[0][0])) / distance
-                  : 0
-              )
-          )
-          still[0][0] = [x, y]
-          // Both halves of the fold connect the strips before and after it,
-          // also where they are thin. Where only one of them is, the strip
-          // between the sides covers both:
-          const strip1 = createStrip(from, still)
-          const strip2 = createStrip(to, still)
-          if (isThin(strip1, tolerance) === isThin(strip2, tolerance)) {
-            this.areas.push(strip1, strip2)
-          } else {
-            this.addStrip(from, to, slivers)
-          }
+          this.addFold(piece, j, t0, t1, from, to, starts, slivers)
         } else {
           this.addStrip(from, to, slivers)
         }
       }
       this.slivers = slivers
+    }
+  }
+
+  // Adds the strip j of the piece between the sides, from t0 to t1, that
+  // folds over, as its ends move in opposite directions. It sweeps beyond
+  // its inner edge, so we split it into two areas at the points that stand
+  // still across it, as RoundSweep#addPart() does at the evolute (Nehab).
+  // `starts` are the sides' starts before slivers moved them:
+  addFold(
+    piece: Piece,
+    j: number,
+    t0: number,
+    t1: number,
+    from: Side,
+    to: Side,
+    [start1, start2]: Point[],
+    slivers: Sliver[]
+  ) {
+    const { tolerance } = this.stroke
+    // While the sides still stand at their starts, the point only moves
+    // along the strip, and sweeps nothing. Start it once they have moved, as
+    // it would run back along the strip's start, at the first halving of the
+    // time where they haven't yet:
+    const isMoved = (t: number) => (
+      piece.getEnd(t, j, 'from').point.getDistance(start1) > tolerance / 10 ||
+      piece.getEnd(t, j, 'to').point.getDistance(start2) > tolerance / 10
+    )
+    let ts = isMoved(t1) ? t1 : t0
+    while (ts - t0 > CURVETIME_EPSILON && isMoved(ts)) {
+      ts = (t0 + ts) / 2
+    }
+    const still = fitSide(
+      time => {
+        // At the times of the sides' samples, which the cache holds:
+        const t = Math.max(time, ts)
+        const strip = piece.getStrips(t)[j]
+        return strip ? getStillPoint(strip, time >= ts) : piece.getCenter(t)
+      },
+      t0,
+      t1,
+      tolerance
+    )
+    // It starts between the sides as before, also where they moved:
+    const distance = start1.getDistance(start2)
+    const { x, y } = new Point(from[0][0]).add(
+      new Point(to[0][0])
+        .subtract(from[0][0])
+        .multiply(
+          distance ? start1.getDistance(new Point(still[0][0])) / distance : 0
+        )
+    )
+    still[0][0] = [x, y]
+    // Both halves of the fold connect the strips before and after it, also
+    // where they are thin. Where only one of them is, the strip between the
+    // sides covers both:
+    const strip1 = createStrip(from, still)
+    const strip2 = createStrip(to, still)
+    if (isThin(strip1, tolerance) === isThin(strip2, tolerance)) {
+      this.areas.push(strip1, strip2)
+    } else {
+      this.addStrip(from, to, slivers)
     }
   }
 
@@ -597,19 +557,9 @@ export class ProfileSweep extends Sweep<ProfilePart> {
         const ends1 = getSliverSide(slivers, side1)
         if (hasArc) {
           // Around the pen from the first side to the second, away from
-          // where the first one is widened to. Turns of up to 180° come
-          // out a little beyond that by rounding, or below 0°:
-          const full = 2 * Math.PI
+          // where the first one is widened to:
           const direction = phi1 > sides1[k].phi ? -1 : 1
-          const turn = (
-            (
-              (direction * (sides2[k].phi - sides1[k].phi) + Math.PI / 2) %
-              full +
-              full
-            ) %
-            full -
-            Math.PI / 2
-          )
+          const turn = getArcAngle(sides1[k].phi, sides2[k].phi, direction)
           const end = sides1[k].phi + direction * turn
           const arc = getPenArc(point, pen, [
             phi1,
@@ -727,6 +677,60 @@ export class ProfileSweep extends Sweep<ProfilePart> {
       slivers.push({ strip, sides })
     } else {
       this.areas.push(strip)
+    }
+  }
+}
+
+// A stretch of a part within a span, with the strips that the pen sweeps
+// along it, cached for the times that fitting asks for once per end:
+class Piece {
+  sweep: ProfileSweep
+  part: ProfilePart
+  span: Span
+  isStraight: boolean
+  cache = new Map<number, Strip[]>()
+
+  constructor(
+    sweep: ProfileSweep,
+    part: ProfilePart,
+    span: Span,
+    isStraight: boolean
+  ) {
+    this.sweep = sweep
+    this.part = part
+    this.span = span
+    this.isStraight = isStraight
+  }
+
+  getStrips(t: number): Strip[] {
+    let strips = this.cache.get(t)
+    if (!strips) {
+      strips = this.sweep.getContacts(this.part, t, this.span).strips
+      this.cache.set(t, strips)
+    }
+    return strips
+  }
+
+  // The curve's point, for the sides where a change between the samples
+  // took their strip away, as it lies within the pen too. The sides reach
+  // it in directions of their own:
+  getCenter(t: number): SidePoint {
+    return { point: getCurvePoint(this.part.v, t), derivative: new Point() }
+  }
+
+  getEnd(t: number, j: number, end: 'from' | 'to'): SidePoint {
+    return this.getStrips(t)[j]?.[end] ?? this.getCenter(t)
+  }
+
+  // The side along the points that the function returns from t0 to t1:
+  getSide(evaluate: (t: number) => SidePoint, t0: number, t1: number): Side {
+    if (this.isStraight) {
+      const zero = new Point()
+      const side = createSide(evaluate(t0).point)
+      addCurve(side, zero, evaluate(t1).point, zero)
+      return side
+    } else {
+      return fitSide(evaluate, t0, t1, this.sweep.stroke.tolerance)
     }
   }
 }
@@ -1020,4 +1024,28 @@ function isThin({ paths }: RegionValues, tolerance: number): boolean {
       return winding && distance > half * 0.99
     })
   )
+}
+
+// Returns the point that stands still across the strip, where its ends'
+// motions cancel. It moves along the strip once it `hasStarted`, except at
+// the ends, which it leaves in a turn:
+function getStillPoint(strip: Strip, hasStarted: boolean): SidePoint {
+  const motions = getMotions(strip)
+  const { point } = strip.from
+  const vector = strip.to.point.subtract(point)
+  // Within the strip, also where its motions vary more than the samples tell:
+  const factor = clamp(motions[0] / (motions[0] - motions[1]), 0, 1)
+  return {
+    point: point.add(vector.multiply(factor)),
+    derivative: hasStarted && factor > 0 && factor < 1 ? vector : new Point()
+  }
+}
+
+// Returns the angle from phi1 to phi2 in the direction, from -90° to 270°,
+// as turns of up to 180° come out a little beyond that by rounding, or below
+// 0°:
+function getArcAngle(phi1: number, phi2: number, direction: number): number {
+  const full = 2 * Math.PI
+  const angle = direction * (phi2 - phi1) + Math.PI / 2
+  return ((angle % full + full) % full) - Math.PI / 2
 }
