@@ -28,6 +28,7 @@ import {
   checkOutline,
   checkProfileOutline,
   createPath,
+  getTolerance,
   joins
 } from '../offsetting/check.mjs'
 
@@ -1127,6 +1128,38 @@ describe('PathItem offsetting', () => {
           })
           path.strokeProfile = [{ offset: 0, width: 1 }]
           expect(checkOutline(paper, path)).toEqual([])
+        })
+      }
+    }
+  }
+
+  // Both engines give the same outline of uniform strokes. Each lies within
+  // the tolerance of the true outline, so they lie within twice that of each
+  // other, measured both ways:
+  const getDistance = (outline, other) => {
+    let max = 0
+    for (const curve of outline.curves) {
+      for (let i = 0; i <= 16; i++) {
+        const point = curve.getPointAtTime(i / 16)
+        max = Math.max(max, other.getNearestPoint(point).getDistance(point))
+      }
+    }
+    return max
+  }
+  for (const entry of cases) {
+    for (const strokeJoin of joins) {
+      for (const strokeCap of caps) {
+        const key = `${entry.name} / ${strokeJoin} ${strokeCap} engines`
+        ;(key in known ? test.fails : test)(key, () => {
+          const style = { strokeWidth, strokeJoin, strokeCap }
+          const path = createPath(paper, entry, style)
+          const profiled = createPath(paper, entry, style)
+          profiled.strokeProfile = [{ offset: 0, width: 1 }]
+          const outline = path.outline({ insert: false })
+          const other = profiled.outline({ insert: false })
+          const tolerance = 2 * getTolerance(strokeWidth / 2)
+          expect(getDistance(outline, other)).toBeLessThan(tolerance)
+          expect(getDistance(other, outline)).toBeLessThan(tolerance)
         })
       }
     }
