@@ -94,8 +94,8 @@ export class StrokeProfileStop extends Base {
 
   _serialize(options: any, dictionary: any) {
     const props: StrokeProfileStopProps = { index: this._index }
-    for (const key of ['width', 'aspect', 'angle']) {
-      const value = this[`_${key}`]
+    for (const key of ['width', 'aspect', 'angle'] as const) {
+      const value = this[`_${key}` as const]
       if (value != null) {
         props[key] = value
       }
