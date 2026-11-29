@@ -64,12 +64,15 @@ import type {
  * {@link Path} and {@link CompoundPath}.
  */
 export abstract class PathItem extends Item {
-  // Scale the stroke with the matrix that is applied to the content, when
-  // settings.scaleStrokes asks for it:
+  // Scales the stroke and its dashes with the matrix that is applied to the
+  // content, see Item#transform(). Non-scaling strokes keep their width:
   _scaleStroke(matrix: Matrix) {
     const style = this._style
-    if (this._project._scope.settings.scaleStrokes && style.strokeScaling) {
-      style.strokeWidth *= matrix._getMeanScale()
+    if (style.strokeScaling) {
+      const scale = matrix._getMeanScale()
+      style.strokeWidth *= scale
+      style.dashOffset *= scale
+      style.dashArray = style.dashArray.map(length => length * scale)
     }
   }
 

@@ -85,20 +85,13 @@ export class PaperScope extends Base {
    *     with `handleSize: 0` to only draw the segments and not their handles
    * @option [settings.hitTolerance=0] {Number} the default tolerance for hit-
    *     tests, when no value is specified, and for the mouse events of items
-   * @option [settings.scaleStrokes=false] {Boolean} controls whether applying
-   *     a matrix to the content of paths and compound paths also scales their
-   *     {@link Style#strokeWidth}, by the geometric mean of the scale factors
-   *     for non-uniform scaling. Items that keep their matrix, with
-   *     {@link Item#applyMatrix} set to `false`, scale their strokes when
-   *     drawing anyway, unless {@link Style#strokeScaling} is `false`
    */
   settings = {
     applyMatrix: true,
     insertItems: true,
     handleSize: 4,
     segmentSize: null,
-    hitTolerance: 0,
-    scaleStrokes: false
+    hitTolerance: 0
   }
 
   /**

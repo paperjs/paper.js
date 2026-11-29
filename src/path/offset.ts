@@ -262,7 +262,7 @@ function setOffsetProfiles(
 function prepare(item: PathItem): PathItem {
   return item
     .clone({ insert: false })
-    .transform(null, true, true)
+    ._transform(null, { recursively: true, setApplyMatrix: true })
     .reduce() as PathItem
 }
 

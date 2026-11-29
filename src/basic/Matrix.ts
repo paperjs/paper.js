@@ -166,7 +166,7 @@ export class Matrix extends Base {
     if (owner) {
       // If owner has #applyMatrix set, directly bake the change in now.
       if (owner._applyMatrix) {
-        owner.transform(null, true)
+        owner._transform(null, { recursively: true, isDirect: true })
       } else {
         owner._changed(Change.MATRIX)
       }
@@ -235,7 +235,7 @@ export class Matrix extends Base {
   apply(recursively = true, _setApplyMatrix?: boolean): boolean {
     const owner = this._owner
     if (owner) {
-      owner.transform(null, recursively, _setApplyMatrix)
+      owner._transform(null, { recursively, setApplyMatrix: _setApplyMatrix })
       // If the matrix was successfully applied, it will be reset now.
       return this.isIdentity()
     }

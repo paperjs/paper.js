@@ -84,6 +84,7 @@ import type { PathProps } from './shapes.ts'
 import type { StrokeProfileStopProps } from './StrokeProfileStop.ts'
 import type { DrawParam } from '../item/draw.ts'
 import type { HitTestOptions } from '../item/HitResult.ts'
+import type { TransformOptions } from '../item/Item.ts'
 
 /**
  * The path item represents a path in a Paper.js project. Paths are created
@@ -800,13 +801,15 @@ export class Path extends PathItem {
     return !this._segments.length
   }
 
-  _transformContent(matrix: Matrix): boolean {
+  _transformContent(matrix: Matrix, options?: TransformOptions): boolean {
     const segments = this._segments
     const coords = new Array(6)
     for (let i = 0, l = segments.length; i < l; i++) {
       segments[i]._transformCoordinates(matrix, coords, true)
     }
-    this._scaleStroke(matrix)
+    if (options?.strokes) {
+      this._scaleStroke(matrix)
+    }
     return true
   }
 
