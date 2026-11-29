@@ -604,8 +604,9 @@ export class Shape extends Item {
         size: null,
         radius: null
       },
-      // Prioritize `type` over `radius`, which depends on it:
-      _prioritize: ['type']
+      // Set the geometry first, the type before the size and radius that
+      // depend on it, and all of them before properties such as `bounds`:
+      _prioritize: ['type', 'size', 'radius']
     })
   }
 }
@@ -617,14 +618,7 @@ function createShape(
   radius: number | Size,
   props: object
 ): Shape {
-  // Use `Object.create()` to avoid calling the constructor until after the
-  // internal fields are set here, then call `_initialize()` directly:
-  const item: Shape = Object.create(Shape.prototype)
-  item._type = type
-  item._size = size
-  item._radius = radius
-  item._initialize(props, point)
-  return item
+  return new Shape({ ...props, type, size, radius }, point)
 }
 
 // Returns the center of the quarter corner ellipse for rounded rectangle, if
