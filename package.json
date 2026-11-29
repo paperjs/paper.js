@@ -49,6 +49,10 @@
       "types": "./dist/types/offset/index.d.ts",
       "default": "./dist/esm/offset/index.js"
     },
+    "./smoothing": {
+      "types": "./dist/types/smoothing/index.d.ts",
+      "default": "./dist/esm/smoothing/index.js"
+    },
     "./dist/paper-core": {
       "types": "./dist/types/index.d.ts",
       "default": "./dist/esm/index.js"
