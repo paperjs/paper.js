@@ -69,6 +69,44 @@ describe('PathItem#offset() and #outline()', () => {
     return deviation
   }
 
+  test('outline() and dash() of paths that keep a scaled matrix', () => {
+    const path = Path.rectangle({
+      point: [0, 0],
+      size: [20, 20],
+      strokeColor: 'black',
+      strokeWidth: 2,
+      dashArray: [5, 5],
+      applyMatrix: false
+    })
+    path.scale(2, [0, 0])
+    equals(
+      path.outline({ insert: false }).bounds,
+      path.strokeBounds,
+      'the outline is as wide as the drawn stroke',
+      { tolerance: 1e-6 }
+    )
+    const uneven = path.clone()
+    uneven.scale(2, 0.5, [0, 0])
+    equals(
+      uneven.outline({ insert: false }).bounds,
+      uneven.strokeBounds,
+      'also where it scales unevenly',
+      { tolerance: 1e-6 }
+    )
+    const { strokeBounds } = uneven
+    equals(
+      uneven.expand({ strokes: true }).bounds,
+      strokeBounds,
+      'and as expand() outlines it',
+      { tolerance: 1e-6 }
+    )
+    const dash = path.dash({ insert: false })
+    equals(dash.children.length, 8, 'the dashes scale along')
+    equals(dash.strokeBounds, path.strokeBounds, 'drawn as the path is', {
+      tolerance: 1e-6
+    })
+  })
+
   test('PathItem#offset() of closed paths', () => {
     const rect = Path.rectangle({ point: [0, 0], size: [100, 50] })
     equals(rect.offset(10).bounds, new Rectangle(-10, -10, 120, 70))
