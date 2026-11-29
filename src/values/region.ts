@@ -33,6 +33,9 @@ export function createRegion(segments: PathValues['segments']): RegionValues {
 // Whether the area that the curves enclose by the fill rule contains the
 // point, which it also does on the curves. Open paths count with the lines
 // that close them among their curves, as getPathCurves() returns them:
+// Points closer to an outline than this lie on it, and are contained:
+const outlineTolerance = 1e-9
+
 export function containsPoint(
   curves: CurveValues[],
   fillRule: FillRule,
@@ -40,7 +43,7 @@ export function containsPoint(
 ): boolean {
   let total = 0
   for (const v of curves) {
-    const winding = getCurveRayWinding(v, point, 1e-9)
+    const winding = getCurveRayWinding(v, point, outlineTolerance)
     if (winding === null) return true
     total += winding
   }

@@ -1160,7 +1160,7 @@ export function getCurveValues(
   const y1 = p1.y
   const x2 = p2.x
   const y2 = p2.y
-  const values = straight
+  const values: CurveValues = straight
     ? [x1, y1, x1, y1, x2, y2, x2, y2]
     : [
         x1,
