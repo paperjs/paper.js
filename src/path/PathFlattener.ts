@@ -26,10 +26,11 @@ import {
 import type { Matrix } from '../basic/Matrix.ts'
 import type { Path } from './Path.ts'
 import type { Segment } from './Segment.ts'
+import type { CurveValues } from '../values/curve.ts'
 
 interface Part {
   offset: number
-  curve: number[]
+  curve: CurveValues
   index: number
   time: number
   isStraight: boolean
@@ -39,7 +40,7 @@ interface Part {
  * @private
  */
 export class PathFlattener extends Base {
-  #curves: number[][]
+  #curves: CurveValues[]
   parts: Part[]
   length: number
   #index: number
@@ -75,7 +76,7 @@ export class PathFlattener extends Base {
     super()
     // Instead of relying on path.curves, we only use segments here and
     // get the curve values from them.
-    const curves: number[][] = [] // The curve values as Curve#values holds them
+    const curves: CurveValues[] = [] // The curve values as Curve#values holds them
     const parts: Part[] = [] // The calculated, subdivided parts of the path
     let length = 0 // The total length of the path
     // By default, we're not subdividing more than 32 times.
@@ -93,7 +94,7 @@ export class PathFlattener extends Base {
     }
 
     function computeParts(
-      curve: number[], index: number,
+      curve: CurveValues, index: number,
       t1: number, t2: number
     ) {
       // Check if the t-span is big enough for subdivision.

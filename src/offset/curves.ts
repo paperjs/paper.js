@@ -36,7 +36,7 @@ import {
   isStraightCurve,
   refineNearestCurveTime
 } from '../values/index.ts'
-import type { SegmentValues } from '../values/index.ts'
+import type { CurveValues, SegmentValues } from '../values/index.ts'
 
 const { abs } = Math
 
@@ -65,7 +65,7 @@ type CubicPart = {
 
 // Returns the angle in radians by which the tangent of the curve with the
 // values v turns from t1 to t2, in total across its inflections:
-export function getTurn(v: number[], t1: number, t2: number): number {
+export function getTurn(v: CurveValues, t1: number, t2: number): number {
   const times = [t1].concat(
     getInflections(v).filter(t => t > t1 && t < t2),
     t2
@@ -85,7 +85,7 @@ export function getTurn(v: number[], t1: number, t2: number): number {
 // cusp, where its radius of curvature equals the radius. Between the
 // extrema and the inflections of the curvature, its magnitude changes
 // monotonically, so each of these intervals holds at most one:
-export function getCuspTimes(v: number[], radius: number): number[] {
+export function getCuspTimes(v: CurveValues, radius: number): number[] {
   const times = getCurvatureExtrema(v)
     .concat(getInflections(v), 0, 1)
     .sort((a, b) => a - b)
@@ -112,7 +112,7 @@ export function getCuspTimes(v: number[], radius: number): number[] {
 // t, their cross product, the squared speed, and the numerator of the change
 // of its curvature, which is zero where the curvature has its extrema. They
 // are numbers, as finding these extrema evaluates them a lot:
-function getCurvatureChange(v: number[], t: number) {
+function getCurvatureChange(v: CurveValues, t: number) {
   const x0 = v[0]
   const y0 = v[1]
   const cx = 3 * (v[2] - x0)
@@ -143,7 +143,7 @@ function getCurvatureChange(v: number[], t: number) {
 // derivative, and its radius. With the derivatives d1, d2, d3 of the curve,
 // the center lies at p + perp(d1) * |d1|² / (d1 × d2), and moves along
 // perp(d1):
-function getEvoluteAt(v: number[], t: number): EvolutePoint {
+function getEvoluteAt(v: CurveValues, t: number): EvolutePoint {
   const { dx, dy, cross, length2, change } = getCurvatureChange(v, t)
   const perp = new Point(-dy, dx)
   return {
@@ -155,7 +155,7 @@ function getEvoluteAt(v: number[], t: number): EvolutePoint {
 }
 
 // Returns the times where the curvature of the curve has its extrema:
-export function getCurvatureExtrema(v: number[]): number[] {
+export function getCurvatureExtrema(v: CurveValues): number[] {
   const count = 32
   const times: number[] = []
 
@@ -286,7 +286,7 @@ export function fitSide(
     // Set in the first iteration:
     let handle1!: Point
     let handle2!: Point
-    let c!: number[]
+    let c!: CurveValues
     let error!: number
     for (let iteration = 0; iteration < 4; iteration++) {
       // The handles' lengths with the least squares error at the samples,
@@ -426,7 +426,7 @@ export function fitSide(
 // the other side, the inner side doesn't sweep backwards, and the evolute
 // follows the inner offset instead:
 export function getEvolute(
-  v: number[],
+  v: CurveValues,
   inner: number,
   tolerance: number
 ): Side {
@@ -492,7 +492,7 @@ export function getEvolute(
 
 // Returns the segments of the offset of the curve with the values v:
 export function getOffsetSegments(
-  v: number[],
+  v: CurveValues,
   offset: number,
   tolerance: number
 ): Side {
@@ -521,7 +521,7 @@ export function getOffsetSegments(
 // https://github.com/linebender/kurbo/blob/main/kurbo/src/offset.rs
 // Each part is drawn as an arc, refined by least squares, and subdivided
 // while its error exceeds the tolerance, first at the cusps of the offset.
-function offsetCubic(v: number[], d: number, tolerance: number): Side {
+function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
   const c = regularizeCusp(v, tolerance / 4)
   const p0 = new Point(c[0], c[1])
   const p1 = new Point(c[2], c[3])
@@ -894,7 +894,7 @@ function offsetCubic(v: number[], d: number, tolerance: number): Side {
 }
 
 // The times of the inflections of the curve:
-export function getInflections(v: number[]): number[] {
+export function getInflections(v: CurveValues): number[] {
   const p0 = new Point(v[0], v[1])
   const p1 = new Point(v[2], v[3])
   const p2 = new Point(v[4], v[5])
@@ -918,7 +918,7 @@ export function getInflections(v: number[]): number[] {
 // the next control point, so that the curve's derivative doesn't vanish at
 // its ends, and hooks too short to see don't turn its joins and caps (after
 // kurbo's CubicBez::regularize()):
-export function regularize(v: number[], dimension: number): number[] {
+export function regularize(v: CurveValues, dimension: number): CurveValues {
   const p0 = new Point(v[0], v[1])
   let p1 = new Point(v[2], v[3])
   let p2 = new Point(v[4], v[5])
@@ -946,7 +946,10 @@ export function regularize(v: number[], dimension: number): number[] {
 
 // Nudges the handles of a curve with a cusp within it, where its derivative
 // vanishes, so that its curvature stays finite (kurbo's regularize_cusp()):
-export function regularizeCusp(v: number[], dimension: number): number[] {
+export function regularizeCusp(
+  v: CurveValues,
+  dimension: number
+): CurveValues {
   const p0 = new Point(v[0], v[1])
   let p1 = new Point(v[2], v[3])
   let p2 = new Point(v[4], v[5])

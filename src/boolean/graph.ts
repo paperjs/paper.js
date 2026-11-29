@@ -95,11 +95,11 @@ export type Piece = {
   edge: number
   time1: number
   time2: number
-  values: number[]
+  values: CurveValues
 }
 
 type Edge = {
-  values: number[]
+  values: CurveValues
   from: number
   to: number
   isStraight: boolean
@@ -107,14 +107,14 @@ type Edge = {
   curve: number
   time1: number
   time2: number
-  reversed?: number[]
+  reversed?: CurveValues
   length?: number
 }
 
 // The fields after `to` are set by sortHalfEdges() and collectFaces():
 type HalfEdge = {
   edge: Edge
-  values: number[]
+  values: CurveValues
   from: number
   to: number
   directions: { start: number; width: number } | null
@@ -582,8 +582,8 @@ function mergeVertices(graph: Graph, points: Points, collisions: number[][]) {
   // before, where one of its ends moved by more than epsilon, which its
   // bounds then include:
   type MovedPiece = {
-    values: number[]
-    part: number[] | null
+    values: CurveValues
+    part: CurveValues | null
     bounds: number[]
     cut1: Cut
     cut2: Cut
@@ -866,7 +866,7 @@ function sortHalfEdges(graph: Graph) {
   // all directions in which it leaves its vertex, or null if the range
   // isn't within a half-plane:
   function getDirections(
-    v: number[]
+    v: CurveValues
   ): { start: number; width: number } | null {
     const angles: number[] = []
     for (let i = 0; i < 6; i += 2) {
@@ -1223,7 +1223,7 @@ function getPiece(
   i: number,
   cut1: Cut,
   cut2: Cut
-): number[] {
+): CurveValues {
   return getPart(
     graph.values[i],
     graph.curves[i].hasHandles,
@@ -1240,16 +1240,16 @@ function getPiece(
  * curves remain straight.
  */
 function getPart(
-  v: number[],
+  v: CurveValues,
   hasHandles: boolean,
   time1: number,
   time2: number,
   point1: { x: number; y: number },
   point2: { x: number; y: number }
-): number[] {
-  let part: number[]
+): CurveValues {
+  let part: CurveValues
   if (hasHandles) {
-    part = getCurvePart(v, time1, time2).slice()
+    part = [...getCurvePart(v, time1, time2)]
     const dx1 = point1.x - part[0]
     const dy1 = point1.y - part[1]
     const dx2 = point2.x - part[6]
@@ -1279,7 +1279,7 @@ function getPart(
 
 // The side of the curve that the point lies on, as the sign of its distance,
 // or 0 beyond the curve's ends:
-function getSide(v: number[], point: Point, epsilon: number): number {
+function getSide(v: CurveValues, point: Point, epsilon: number): number {
   const t = getNearestCurveTime(v, point, epsilon)
   return t > 0 && t < 1
     ? Math.sign(

@@ -986,15 +986,13 @@ function getCurveLineIntersections(
   const cos = Math.cos(angle)
   // (rlx1, rly1) = (0, 0)
   // Calculate the curve values of the rotated curve.
-  const rv: number[] = []
+  const rv: CurveValues = [0, 0, 0, 0, 0, 0, 0, 0]
   const roots: number[] = []
   for (let i = 0; i < 8; i += 2) {
     const x = v[i] - px
     const y = v[i + 1] - py
-    rv.push(
-      x * cos - y * sin,
-      x * sin + y * cos
-    )
+    rv[i] = x * cos - y * sin
+    rv[i + 1] = x * sin + y * cos
   }
   // Solve it for y = 0. We need to include t = 0, 1 and let addLocation()
   // do the filtering, to catch important edge cases.

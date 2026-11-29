@@ -30,7 +30,16 @@ import { Line } from '../basic/Line.ts'
 
 // [x1, y1, handle1x, handle1y, handle2x, handle2y, x2, y2], with the control
 // points in absolute coordinates:
-export type CurveValues = number[]
+export type CurveValues = [
+  x1: number,
+  y1: number,
+  handle1x: number,
+  handle1y: number,
+  handle2x: number,
+  handle2y: number,
+  x2: number,
+  y2: number
+]
 
 // Whether the curve appears as a straight line, see Curve#isStraight():
 export function isStraightCurve(v: CurveValues): boolean {
