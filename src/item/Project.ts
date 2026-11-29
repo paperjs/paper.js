@@ -949,22 +949,13 @@ export class Project extends PaperScopeItem {
    * them. Layers inside other groups come back as {@link Layer} items inside
    * the imported group.
    *
-   * URLs are fetched as they are, so validate URLs that come from untrusted
-   * sources first, especially on servers, where they could reach internal
-   * addresses.
+   * To load SVG from a URL or a file, see {@link #loadSVG(source)}.
    *
    * @option [options.expandShapes=false] {Boolean} whether imported shape
    *     items should be expanded to path items
    * @option [options.crossOrigin] {String} the {@link Raster#crossOrigin}
    *     value of the rasters created for `<image>` elements, to load their
    *     images with CORS
-   * @option options.onLoad {Function} the callback function to call once the
-   *     SVG content is loaded from the given URL receiving two arguments: the
-   *     converted `item` and the original `svg` data as a string. Only
-   *     required when loading from external resources.
-   * @option options.onError {Function} the callback function to call if an
-   *     error occurs during loading. Only required when loading from external
-   *     resources.
    * @option [options.insert=true] {Boolean} whether the imported items should
    *     be added to the project that `importSVG()` is called on
    * @option [options.applyMatrix={@link PaperScope#settings}.applyMatrix]
@@ -979,8 +970,7 @@ export class Project extends PaperScopeItem {
    *     copy them over from `item` as needed.
    *
    * @param svg the SVG content to import, either as a SVG DOM node, a string
-   *     containing SVG content, or a string describing the URL of the SVG
-   *     file to fetch.
+   *     containing SVG content, or the id of an SVG element in the document
    * @param [options] the import options
    * @return the newly created Paper.js item containing the converted SVG
    *     content, or its layers
@@ -1006,28 +996,33 @@ export class Project extends PaperScopeItem {
   importSVG(
     svg: SVGElement | string,
     options?: Record<string, any>
-  ): Item | Layer[] | null
-  /**
-   * Imports the provided external SVG file, converts it into Paper.js items
-   * and adds them to the active layer of this project.
-   * Note that the project is not cleared first. You can call
-   * {@link Project#clear()} to do so.
-   *
-   * @param svg the URL of the SVG file to fetch.
-   * @param onLoad the callback function to call once the SVG content is loaded
-   *     from the given URL receiving two arguments: the converted `item` or
-   *     its layers, and the original `svg` data as a string. Only required
-   *     when loading from external files.
-   * @return the newly created Paper.js item containing the converted SVG
-   *     content, or its layers
-   */
-  importSVG(
-    svg: SVGElement | string,
-    onLoad: (item: Item | Layer[], svg: string) => void
-  ): Item | Layer[] | null
-  importSVG(svg: any, options?: any): Item | Layer[] | null {
+  ): Item | Layer[] | null {
     this.activate()
     return getFeature('svg').importSVG(svg, options, this)
+  }
+
+  /**
+   * Loads SVG from a URL or a file, and imports it as
+   * {@link #importSVG(svg)} does, with the same options.
+   *
+   * URLs are fetched as they are, so validate URLs that come from untrusted
+   * sources first, especially on servers, where they could reach internal
+   * addresses.
+   *
+   * @param source the URL of the SVG file to fetch, or a `File` to read,
+   *     e.g. from a file input
+   * @param [options] the import options, see {@link #importSVG(svg)}
+   * @return a promise of the imported item, or its layers
+   *
+   * @example
+   * var item = await project.loadSVG('drawing.svg');
+   */
+  loadSVG(
+    source: string | File,
+    options?: Record<string, any>
+  ): Promise<Item | Layer[] | null> {
+    this.activate()
+    return getFeature('svg').loadSVG(source, options, this)
   }
 
   removeOn(type: string) {
