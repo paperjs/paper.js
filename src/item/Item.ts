@@ -103,6 +103,23 @@ type TweenOptions = {
   start?: boolean
 }
 
+// The options of Item#transform():
+export type TransformOptions = {
+  strokes?: boolean
+  gradients?: boolean
+  patterns?: boolean
+}
+
+// The options of Item#_transform(), which adds internal ones: `recursively`
+// applies the matrices of the children too, `setApplyMatrix` sets their
+// #applyMatrix, and `isDirect` tells that the item's matrix received the
+// transformation directly, instead of having kept it:
+export type InternalTransformOptions = TransformOptions & {
+  recursively?: boolean
+  setApplyMatrix?: boolean
+  isDirect?: boolean
+}
+
 /**
  * The kinds of bounds that {@link Item#getBounds(matrix, options)} returns.
  */
@@ -1324,7 +1341,7 @@ export class Item extends Emitter {
     // Tell #transform() to apply the internal matrix if _applyMatrix
     // can be set to true.
     if ((this._applyMatrix = this._canApplyMatrix && !!apply)) {
-      this.transform(null, true)
+      this._transform(null, { recursively: true })
     }
   }
 
@@ -3065,21 +3082,46 @@ export class Item extends Emitter {
   }
 
   /**
-   * Transform the item.
+   * Transforms the item by the given matrix.
+   *
+   * Items that apply the matrix to their content, see {@link #applyMatrix},
+   * keep the width of their strokes, unless `options.strokes` is set. Items
+   * that keep their matrix draw all their content through it, so their
+   * strokes scale along, unless {@link #strokeScaling} is `false`.
    *
    * @param matrix the matrix by which the item shall be transformed
+   * @param [options] controls what the transformation includes
+   * @option [options.strokes=false] {Boolean} whether to scale the
+   *     {@link #strokeWidth}, {@link #dashArray} and {@link #dashOffset} of
+   *     the paths that the matrix is applied to, by the geometric mean of
+   *     its scale factors
+   * @option [options.gradients=true] {Boolean} whether gradient colors
+   *     transform along with the item, or stay where they are
+   * @option [options.patterns=true] {Boolean} whether the tiles of pattern
+   *     colors transform along with the item, or stay where they are
+   *
+   * @example
+   * // Scale a path along with its stroke:
+   * path.transform(new Matrix().scale(2, path.position), { strokes: true });
    */
-  transform(
-    matrix: Matrix | null,
-    _applyRecursively?: boolean,
-    _setApplyMatrix?: boolean
-  ): this {
+  transform(matrix: Matrix, options?: TransformOptions): this {
+    return this._transform(matrix, options)
+  }
+
+  // Transforms the item, or without a matrix, applies its own to its content
+  // where the flags ask for it:
+  _transform(matrix: Matrix | null, options?: InternalTransformOptions): this {
     const { _matrix } = this
+    const recursively = options?.recursively
+    const setApplyMatrix = options?.setApplyMatrix
+    // Content that was drawn through a matrix so far has to look the same
+    // once the matrix is applied to it, so its strokes scale along:
+    const isKept = !options?.isDirect && !_matrix.isIdentity()
     const transformMatrix = matrix && !matrix.isIdentity()
     // If no matrix is provided, or the matrix is the identity, we might
-    // still have some work to do: _setApplyMatrix or _applyRecursively.
+    // still have some work to do: setApplyMatrix or recursively.
     let applyMatrix = (
-      _setApplyMatrix && this._canApplyMatrix || (
+      setApplyMatrix && this._canApplyMatrix || (
         this._applyMatrix &&
         // Don't apply _matrix if the result of concatenating with
         // matrix would be identity.
@@ -3088,7 +3130,7 @@ export class Item extends Emitter {
           !_matrix.isIdentity() ||
           // Even if it's an identity matrix, we may still need to
           // recursively apply the matrix to children.
-          _applyRecursively && this._children
+          recursively && this._children
         )
       )
     )
@@ -3109,14 +3151,9 @@ export class Item extends Emitter {
       // When a new matrix was applied, we also need to transform gradient
       // color points. These always need transforming, regardless of
       // #applyMatrix, as they are defined in the parent's coordinate
-      // system.
-      const style = this._style
-      // Pass true for dontMerge so we don't recursively transform
-      // styles on groups' children.
-      const fillColor = style._get('fillColor', true)
-      const strokeColor = style._get('strokeColor', true)
-      fillColor?.transform(matrix)
-      strokeColor?.transform(matrix)
+      // system. Only the item's own colors, as the children of groups
+      // transform theirs:
+      this._style._transformColors(matrix, options)
     }
     // Call #_transformContent() now, if we need to directly apply the
     // internal _matrix transformations to the item's content.
@@ -3125,7 +3162,8 @@ export class Item extends Emitter {
     if (
       applyMatrix &&
       (applyMatrix = this._transformContent(
-        _matrix, _applyRecursively, _setApplyMatrix
+        _matrix,
+        isKept && !options?.strokes ? { ...options, strokes: true } : options
       ))
     ) {
       // Pivot is provided in the parent's coordinate system, so transform
@@ -3139,7 +3177,7 @@ export class Item extends Emitter {
       resetMatrix(_matrix._values)
       // Set the internal _applyMatrix flag to true if we're told to
       // do so
-      if (_setApplyMatrix && this._canApplyMatrix) {
+      if (setApplyMatrix && this._canApplyMatrix) {
         this._applyMatrix = true
       }
     }
@@ -3202,13 +3240,16 @@ export class Item extends Emitter {
 
   _transformContent(
     matrix: Matrix,
-    applyRecursively?: boolean,
-    setApplyMatrix?: boolean
+    options?: InternalTransformOptions
   ): boolean {
     const children = this._children
     if (children) {
+      // The children receive the matrix from their parent, never directly:
+      if (options?.isDirect) {
+        options = { ...options, isDirect: false }
+      }
       for (const child of children) {
-        child.transform(matrix, applyRecursively, setApplyMatrix)
+        child._transform(matrix, options)
       }
       return true
     }

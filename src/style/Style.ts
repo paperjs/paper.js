@@ -25,6 +25,8 @@ import {
   registerClasses
 } from '../internal.ts'
 import type { PointLike } from '../basic/Point.ts'
+import type { Matrix } from '../basic/Matrix.ts'
+import type { TransformOptions } from '../item/Item.ts'
 import type { ColorLike } from './Color.ts'
 import type { Project } from '../item/Project.ts'
 import type { View } from '../view/View.ts'
@@ -416,6 +418,25 @@ export class Style extends Base {
       value = Color._setOwner(value, owner, styles && key)
     }
     return value
+  }
+
+  // Transforms the gradients and patterns among the style's own fill and
+  // stroke colors, see Item#transform():
+  _transformColors(matrix: Matrix, options?: TransformOptions) {
+    for (const key of ['fillColor', 'strokeColor']) {
+      const value = this._values[key]
+      // Colors are stored as they are set, owned by the style's item, and
+      // descriptions of them become colors in #_get():
+      const color: Color | null =
+        value instanceof Color ? value : value && this._get(key, true)
+      const type = color?.type
+      if (
+        type === 'gradient' && options?.gradients !== false ||
+        type === 'pattern' && options?.patterns !== false
+      ) {
+        color!.transform(matrix)
+      }
+    }
   }
 
   equals(style: any): boolean {

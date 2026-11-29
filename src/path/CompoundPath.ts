@@ -32,6 +32,7 @@ import type { Segment } from './Segment.ts'
 import type { Curve } from './Curve.ts'
 import type { DrawParam } from '../item/draw.ts'
 import type { HitTestOptions } from '../item/HitResult.ts'
+import type { InternalTransformOptions } from '../item/Item.ts'
 
 /**
  * A compound path is a complex path that is made up of one or more
@@ -134,11 +135,12 @@ export class CompoundPath extends PathItem {
 
   _transformContent(
     matrix: Matrix,
-    applyRecursively?: boolean,
-    setApplyMatrix?: boolean
+    options?: InternalTransformOptions
   ): boolean {
-    this._scaleStroke(matrix)
-    return super._transformContent(matrix, applyRecursively, setApplyMatrix)
+    if (options?.strokes) {
+      this._scaleStroke(matrix)
+    }
+    return super._transformContent(matrix, options)
   }
 
   insertChildren(index: number | undefined, items: any[]): Item[] | null {

@@ -1069,8 +1069,12 @@ describe('Item Bounds', () => {
       equals(() => hitResult == null, true)
     }
     testHitResult()
+    // Applying the matrix scales the stroke by the mean of the two factors,
+    // as one width can't be wider on two sides:
     path.applyMatrix = true
-    expected = new Rectangle(35, 15, 90, 50)
+    equals(path.strokeWidth, 20 * Math.SQRT2)
+    const half = 10 * Math.SQRT2
+    expected = new Rectangle(40 - half, 20 - half, 80 + 2 * half, 40 + 2 * half)
     equals(
       path.strokeBounds,
       expected,
@@ -1094,10 +1098,12 @@ describe('Item Bounds', () => {
       new Rectangle(20, 10, 120, 60),
       'path.strokeBounds after scaling, applyMatrix disabled'
     )
+    // Applying the matrix scales the stroke by the mean of the two factors:
     path.applyMatrix = true
+    const half = 10 * Math.SQRT2
     equals(
       path.strokeBounds,
-      new Rectangle(35, 15, 90, 50),
+      new Rectangle(40 - half, 20 - half, 80 + 2 * half, 40 + 2 * half),
       'path.strokeBounds after scaling, applyMatrix enabled'
     )
   })

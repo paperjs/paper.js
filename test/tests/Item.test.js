@@ -19,6 +19,7 @@ import paper, {
   Matrix,
   PaperScope,
   Path,
+  PatternDefinition,
   Point,
   PointText,
   Project,
@@ -1972,41 +1973,39 @@ describe('Item', () => {
     check(create(false), false, 'with insert: false')
   })
 
-  test('settings.scaleStrokes', () => {
-    const { settings } = paper
+  test('item.transform() with options.strokes', () => {
     function createPath(props) {
-      return Path.rectangle(
-        Object.assign(
-          {
-            point: [0, 0],
-            size: [10, 10],
-            strokeColor: 'black',
-            strokeWidth: 2
-          },
-          props
-        )
-      )
+      return Path.rectangle({
+        point: [0, 0],
+        size: [10, 10],
+        strokeColor: 'black',
+        strokeWidth: 2,
+        ...props
+      })
     }
 
-    // Off by default, so applying a matrix leaves stroke widths as they are:
+    function scale(item, hor, ver = hor) {
+      return item.transform(new Matrix().scale(hor, ver), { strokes: true })
+    }
+
+    // Without the option, applying a matrix leaves strokes as they are:
     let path = createPath()
     path.scale(2)
     equals(path.strokeWidth, 2, 'default')
 
-    settings.scaleStrokes = true
-    path = createPath()
-    path.scale(2)
-    equals(path.strokeWidth, 4, 'uniform scale')
+    equals(scale(createPath(), 2).strokeWidth, 4, 'uniform scale')
     // Non-uniform scaling uses the square root of the determinant:
+    equals(scale(createPath(), 2, 8).strokeWidth, 8, 'non-uniform scale')
     path = createPath()
-    path.scale(2, 8)
-    equals(path.strokeWidth, 8, 'non-uniform scale')
-    path = createPath()
-    path.rotate(45)
+    path.transform(new Matrix().rotate(45), { strokes: true })
     equals(path.strokeWidth, 2, 'rotation')
+    // The dashes scale along with the width:
+    path = scale(createPath({ dashArray: [4, 2], dashOffset: 1 }), 2)
+    equals(path.dashArray, [8, 4], 'dashArray')
+    equals(path.dashOffset, 2, 'dashOffset')
     // Groups pass it on to their children:
     const group = new Group([createPath(), createPath({ strokeWidth: 1 })])
-    group.scale(3)
+    scale(group, 3)
     equals(group.children[0].strokeWidth, 6, 'group child 1')
     equals(group.children[1].strokeWidth, 3, 'group child 2')
     // Compound paths scale their own stroke, which is the one they draw:
@@ -2015,17 +2014,123 @@ describe('Item', () => {
       strokeColor: 'black',
       strokeWidth: 2
     })
-    compound.scale(2)
-    equals(compound.strokeWidth, 4, 'compound path')
+    equals(scale(compound, 2).strokeWidth, 4, 'compound path')
     // Items that keep their matrix already scale the stroke when drawing:
-    path = createPath({ applyMatrix: false })
-    path.scale(2)
+    path = scale(createPath({ applyMatrix: false }), 2)
     equals(path.strokeWidth, 2, 'applyMatrix: false')
+    equals(path.strokeBounds, new Rectangle(-2, -2, 24, 24))
     // And non-scaling strokes keep their width:
+    path = scale(createPath({ strokeScaling: false }), 2)
+    equals(path.strokeWidth, 2, 'strokeScaling: false')
+  })
+
+  test('item.applyMatrix = true keeps the strokes as they are drawn', () => {
+    function createPath(props) {
+      return Path.line({
+        from: [0, 0],
+        to: [10, 0],
+        strokeColor: 'black',
+        strokeWidth: 2,
+        dashArray: [4, 2],
+        dashOffset: 1,
+        applyMatrix: false,
+        ...props
+      })
+    }
+
+    function check(path, message) {
+      equals(path.strokeWidth, 4, `${message}: strokeWidth`)
+      equals(path.dashArray, [8, 4], `${message}: dashArray`)
+      equals(path.dashOffset, 2, `${message}: dashOffset`)
+    }
+
+    let path = createPath()
+    path.scale(2, [0, 0])
+    const bounds = path.strokeBounds
+    path.applyMatrix = true
+    check(path, 'path')
+    equals(path.strokeBounds, bounds, 'path: strokeBounds')
+
+    // A group that kept its matrix applies it to its children:
+    let group = new Group({
+      children: [createPath({ applyMatrix: true }), createPath()],
+      applyMatrix: false
+    })
+    group.scale(2)
+    group.applyMatrix = true
+    check(group.firstChild, 'group.applyMatrix')
+    // Children that keep their matrix draw their strokes through it:
+    equals(group.lastChild.strokeWidth, 2, 'child with applyMatrix: false')
+    equals(group.lastChild.strokeBounds.height, 4)
+    // Matrix#apply() can apply the matrices of all of them:
+    group = new Group({ children: [createPath()], applyMatrix: false })
+    group.scale(2)
+    group.matrix.apply(true, true)
+    check(group.firstChild, 'group.matrix.apply()')
+
+    // Non-scaling strokes were not drawn scaled, so they keep their width:
     path = createPath({ strokeScaling: false })
     path.scale(2)
+    path.applyMatrix = true
     equals(path.strokeWidth, 2, 'strokeScaling: false')
-    settings.scaleStrokes = false
+
+    // The matrix of an item that applies it transforms it like transform():
+    path = createPath({ applyMatrix: true })
+    path.matrix.scale(2)
+    equals(path.strokeWidth, 2, 'matrix.scale() with applyMatrix')
+    path.matrix = new Matrix().scale(2)
+    equals(path.strokeWidth, 2, 'setting matrix with applyMatrix')
+  })
+
+  test('item.transform() with options.gradients and options.patterns', () => {
+    const matrix = new Matrix().translate(5, 0)
+    const definition = new PatternDefinition(
+      Path.rectangle({ size: [2, 2], fillColor: 'red', insert: false })
+    )
+
+    function createPath(fillColor) {
+      return Path.rectangle({ point: [0, 0], size: [10, 10], fillColor })
+    }
+
+    function createGradient() {
+      return {
+        gradient: { stops: ['red', 'blue'] },
+        origin: [0, 0],
+        destination: [10, 0]
+      }
+    }
+
+    let path = createPath(createGradient()).transform(matrix)
+    equals(path.fillColor.origin, new Point(5, 0), 'gradient, default')
+    path = createPath(createGradient())
+    path.transform(matrix, { gradients: false })
+    equals(path.bounds.x, 5, 'the path moves')
+    equals(path.fillColor.origin, new Point(0, 0), 'gradients: false')
+    equals(path.fillColor.destination, new Point(10, 0), 'gradients: false')
+    // The option leaves patterns alone, and reaches the children of groups:
+    path = createPath({ pattern: definition })
+    const group = new Group([path, createPath(createGradient())])
+    group.transform(matrix, { gradients: false })
+    equals(path.fillColor.matrix, matrix, 'pattern with gradients: false')
+    equals(group.lastChild.fillColor.origin, new Point(0, 0), 'group child')
+
+    path = createPath({ pattern: definition }).transform(matrix)
+    equals(path.fillColor.matrix, matrix, 'pattern, default')
+    path = createPath({ pattern: definition })
+    path.transform(matrix, { patterns: false })
+    equals(path.fillColor.matrix, new Matrix(), 'patterns: false')
+    // A gradient that two paths share only transforms with the one moved:
+    const shared = new Color(createGradient())
+    path = createPath(shared)
+    const other = createPath(shared)
+    path.transform(matrix)
+    equals(path.fillColor.origin, new Point(5, 0), 'shared gradient')
+    equals(other.fillColor.origin, new Point(0, 0), 'shared gradient, other')
+    // Items that keep their matrix leave their colors in place as well:
+    path = createPath(createGradient())
+    path.applyMatrix = false
+    path.transform(matrix, { gradients: false })
+    equals(path.fillColor.origin, new Point(0, 0), 'applyMatrix: false')
   })
 
   test('Released canvases free their pixels (CanvasProvider)', () => {

@@ -73,7 +73,7 @@ function preparePath(path: PathItem, close?: boolean): PathItem {
   const res = path
     .clone(false)
     .reduce({ simplify: true })
-    .transform(null, true, true) as PathItem
+    ._transform(null, { recursively: true, setApplyMatrix: true }) as PathItem
   return close ? closePaths(res) : res
 }
 

@@ -213,6 +213,7 @@ gone: use `SymbolDefinition` and `SymbolItem`.
 | the styles `leading`, `tracking`, `font`, `windingRule`                                         | `lineHeight`, `letterTracking`, `fontFamily`, `fillRule` |
 | `Project#options`                                                                               | `paper.settings`                                         |
 | `Project#symbols`                                                                               | `symbolDefinitions`                                      |
+| `settings.scaleStrokes`                                                                         | `transform(matrix, { strokes: true })`                   |
 | `Shape#shape`, `SymbolDefinition#definition`, `SymbolItem#symbol`                               | `type`, `item`, `definition`                             |
 | `Raster#ppi`                                                                                    | `resolution`                                             |
 | `GradientStop#rampPoint`                                                                        | `offset`                                                 |
@@ -256,6 +257,10 @@ gone: use `SymbolDefinition` and `SymbolItem`.
   effect.
 - A `null` `width` or `dashArray` in the options of `offset()`, `outline()` and
   `dash()` falls back to the item's.
+- Applying a matrix that an item kept, with `applyMatrix = true` or
+  `matrix.apply()`, scales its strokes and dashes along, so the item looks the
+  same as before. SVG import applies the file's transformations the same way,
+  and draws scaled strokes at their width in the file.
 
 **SVG**
 

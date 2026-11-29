@@ -362,6 +362,33 @@ describe('SvgImport', () => {
     )
   })
 
+  test('Import SVG strokes at the widths that the file draws them', () => {
+    function importPath(options) {
+      return paper.project
+        .importSVG(
+          '<svg xmlns="http://www.w3.org/2000/svg"><g transform="scale(2)">' +
+          '<g transform="scale(3)"><path d="M0,0 L10,0" stroke="black" ' +
+          'stroke-width="1" stroke-dasharray="2 1" stroke-dashoffset="1"/>' +
+          '</g></g></svg>',
+          options
+        )
+        .getItem({ class: Path })
+    }
+
+    // Applying the transformations of the file scales the strokes along:
+    let path = importPath()
+    equals(path.length, 60)
+    equals(path.strokeWidth, 6)
+    equals(path.dashArray, [12, 6])
+    equals(path.dashOffset, 6)
+    equals(path.strokeBounds, new Rectangle(0, -3, 60, 6))
+    // Items that keep their matrices draw the same strokes through them:
+    path = importPath({ applyMatrix: false })
+    equals(path.strokeWidth, 1)
+    equals(path.dashArray, [2, 1])
+    equals(path.parent.parent.strokeBounds, new Rectangle(0, -3, 60, 6))
+  })
+
   test('Import SVG text with letter-spacing', () => {
     function importText(attributes) {
       return paper.project.importSVG(
