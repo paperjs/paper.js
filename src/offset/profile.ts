@@ -285,14 +285,11 @@ export class ProfileSweep extends Sweep<ProfilePart> {
     )
   }
 
-  // Adds the areas that the pen sweeps along the curve from ta to tb,
-  // within the span, as strips between the paths of the points where
-  // it touches the edge of the area, see getContacts(). We split them
-  // where these points appear or vanish, where two strips trade
-  // places, and where a strip folds over, see getSplits(). Strips that
-  // fold over sweep beyond their inner edge, so we split them into two
-  // areas at the points that stand still across them, as
-  // RoundSweep#addPart() does at the evolute (Nehab):
+  // Adds the strips that the pen sweeps along the curve from ta to tb within
+  // the span, between the paths of its contacts, see getContacts(), split at
+  // the times of getSplits(). Strips that fold over sweep beyond their inner
+  // edge, so we split them into two areas at the points that stand still
+  // across them, as RoundSweep#addPart() does at the evolute (Nehab):
   addPiece(part: ProfilePart, span: Span, ta: number, tb: number) {
     const { tolerance } = this.stroke
     const { v } = part
@@ -746,12 +743,10 @@ function getSliverSide(slivers: Sliver[], point: Point): Point[] {
 }
 
 // Returns the times between the first and the last sample where the strips
-// that getStrips() returns end and the next ones start, in their order:
-// twice the same time where a strip folds over, as one of its ends turns back
-// across it, and the times right before and after where the strips change,
-// as their ends appear or vanish or two of them trade places, with the
-// strips on both sides. The samples only need to be close enough to tell the
-// strips at one from those at the next:
+// of getStrips() change, in order: twice the same time where a strip folds
+// over, and the times right before and after where strips appear, vanish or
+// trade places, with the strips on both sides. The samples only need to be
+// close enough to tell the strips of neighboring ones apart:
 function getSplits(
   getStrips: (t: number) => Strip[],
   samples: number[]

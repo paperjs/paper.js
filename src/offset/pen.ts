@@ -128,18 +128,13 @@ export function getAxes(pen: Pen): [Point, Point] {
   return [new Point(cos, sin), new Point(-sin, cos)]
 }
 
-// Returns where the pen at the time on the curve with the values v touches
-// the edge
-// of the area that it sweeps, with the derivatives of these points
-// along the curve's length. On the pen
-// p + a cos(φ) e1 + b sin(φ) e2, they lie at the angles φ where its
-// motion runs along its edge, the roots of a trigonometric
-// quadratic f(φ), which we bracket and refine. Between them, the
-// arcs of its edge where f(φ) > 0 move outwards and sweep the
-// area, as strips between the paths of their ends. Mostly, there is
-// one of them, between the sides of the stroke, and two where the
-// pen turns faster than it moves. They are sorted along the
-// curve's normal, as are the sides:
+// Returns the points where the pen at the time on the curve touches the edge
+// of the area that it sweeps, with their derivatives along the length. On
+// the pen p + a cos(φ) e1 + b sin(φ) e2, they lie at the roots of f(φ), where
+// its motion runs along its edge. The arcs between them where f(φ) > 0 move
+// outwards and sweep strips: mostly one, between the sides of the stroke, and
+// two where the pen turns faster than it moves. Strips and sides are sorted
+// along the curve's normal:
 export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
   const { a, b, da, db, dAngle } = pen
   const contacts: Contacts = { sides: null, strips: [] }
