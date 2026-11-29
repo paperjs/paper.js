@@ -1348,6 +1348,22 @@ export class Item extends Emitter {
     }
   }
 
+  // The item's matrix changed directly, see Matrix: items that apply their
+  // matrix to their content apply it now:
+  _matrixChanged() {
+    if (this._applyMatrix) {
+      this._transform(null, { recursively: true, isDirect: true })
+    } else {
+      this._changed(Change.MATRIX)
+    }
+  }
+
+  // Bakes the item's matrix into its content, if it can, see Matrix#apply():
+  _bakeMatrix(recursively: boolean, setApplyMatrix?: boolean): boolean {
+    this._transform(null, { recursively, setApplyMatrix })
+    return this._matrix.isIdentity()
+  }
+
   /**
    * {@grouptitle Effects}
    *
