@@ -16,7 +16,8 @@ import {
   Style,
   TextRange,
   clamp,
-  registerClasses
+  registerClasses,
+  textStyleDefaults
 } from '../internal.ts'
 import type { TextItem } from './TextItem.ts'
 
@@ -94,6 +95,10 @@ export class TextStory extends Base {
     rest._paragraphs[0] = new Style(paragraph, rest)
     this.replace('', start, content.length)
     return rest
+  }
+
+  _getStyleDefaults(): Record<string, any> {
+    return textStyleDefaults
   }
 
   // The styles of the runs and paragraphs are their own:
