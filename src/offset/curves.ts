@@ -437,25 +437,27 @@ export function getEvolute(
   const side = createSide(e0.point)
 
   function evaluate(t: number): EvolutePoint {
-    let e = getEvoluteAt(c, t)
+    const e = getEvoluteAt(c, t)
     const { radius = NaN } = e
     // Paper.js's normals point against perp(d1):
     const distance = inner > 0 ? -radius : radius
-    // Also where the radius is undefined, at zero derivatives, and
-    // where it lies within the tolerance of the inner offset, so that
-    // both meet exactly at the ends of the tight parts:
-    if (!(distance >= 0 && distance < abs(inner) - tolerance)) {
-      const derivative = getWeightedCurveTangent(c, t)
-      e = {
-        point: getCurvePoint(c, t).add(
-          getCurveNormal(c, t).multiply(inner)
-        ),
-        derivative: derivative.multiply(
-          1 + inner * getCurvature(c, t)
-        )
-      }
-    }
-    return e
+    // The evolute follows the inner offset where the centers lie beyond it
+    // or on the other side, and where the radius is undefined, at zero
+    // derivatives:
+    const isBeyond = !(distance >= 0 && distance < abs(inner) + tolerance)
+    // Within the tolerance of the inner offset, it takes the offset's point,
+    // so that both meet exactly at the ends of the tight parts, but keeps its
+    // own derivative, as the offset's vanishes at its cusp there:
+    return isBeyond || distance >= abs(inner) - tolerance
+      ? {
+          point: getCurvePoint(c, t).add(getCurveNormal(c, t).multiply(inner)),
+          derivative: isBeyond
+            ? getWeightedCurveTangent(c, t).multiply(
+                1 + inner * getCurvature(c, t)
+              )
+            : e.derivative
+        }
+      : e
   }
 
   function fit(
