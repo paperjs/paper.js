@@ -33,6 +33,8 @@ import { subtractRegions, uniteRegions } from '../boolean/operations.ts'
 import { outlineStroke } from './outline.ts'
 import type { StrokeJoin } from '../values/path.ts'
 
+export type OffsetOptions = { join?: StrokeJoin; miterLimit?: number }
+
 const { abs } = Math
 
 // Returns the region grown by the distance, or shrunk where it is negative,
@@ -40,8 +42,7 @@ const { abs } = Math
 export function offsetRegion(
   region: RegionValues,
   distance: number,
-  join: StrokeJoin,
-  miterLimit: number
+  { join = 'miter', miterLimit = 10 }: OffsetOptions = {}
 ): RegionValues {
   if (distance) {
     const outline = outlineStroke(
@@ -59,16 +60,23 @@ export function offsetRegion(
   }
 }
 
-// Returns the offset of the open path at the distance, on the side of its
-// normals where it is positive, as the curves of the outline of its stroke
-// with butt caps on that side, without the caps, each running along the
-// path:
+/**
+ * Returns the offset of the open path at the distance, on the side of its
+ * normals where it is positive, as one or more open paths.
+ *
+ * @param path the open path to offset
+ * @param distance the distance to offset it by
+ * @param options the join at corners and the miter limit, as with
+ *     {@link PathItem#offset()}
+ * @return the paths of the offset
+ */
 export function offsetPath(
   path: PathValues,
   distance: number,
-  join: StrokeJoin,
-  miterLimit: number
+  { join = 'miter', miterLimit = 10 }: OffsetOptions = {}
 ): PathValues[] {
+  // The curves of the outline of its stroke with butt caps on that side,
+  // without the caps, each running along the path:
   const curves = getStrokeCurves(path)
   // A point, or points on each other, have no sides to move:
   if (!curves.length) return []

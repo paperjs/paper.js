@@ -24,16 +24,16 @@
  * @module paper/offset
  */
 import type { PathValues, RegionValues } from '../values/index.ts'
-import { offsetPath as offsetPathData, offsetRegion } from './offset.ts'
+import { offsetPath, offsetRegion } from './offset.ts'
+import type { OffsetOptions } from './offset.ts'
 import { outlineStroke } from './outline.ts'
-import type { StrokeCap, StrokeJoin } from '../values/index.ts'
+import type { OutlineOptions } from './outline.ts'
 
 export { formatSVGPath, parseSVGPath } from '../values/index.ts'
 export type { PathValues, RegionValues } from '../values/index.ts'
-
-export type OffsetOptions = { join?: StrokeJoin; miterLimit?: number }
-
-export type OutlineOptions = OffsetOptions & { width?: number; cap?: StrokeCap }
+export { offsetPath }
+export type { OffsetOptions } from './offset.ts'
+export type { OutlineOptions } from './outline.ts'
 
 /**
  * Returns the region grown by the distance, or shrunk where it is negative.
@@ -47,9 +47,9 @@ export type OutlineOptions = OffsetOptions & { width?: number; cap?: StrokeCap }
 export function offset(
   region: RegionValues,
   distance: number,
-  { join = 'miter', miterLimit = 10 }: OffsetOptions = {}
+  options?: OffsetOptions
 ): RegionValues {
-  return offsetRegion(region, distance, join, miterLimit)
+  return offsetRegion(region, distance, options)
 }
 
 // The function also stands for offsetting in `use(offset)` with
@@ -57,26 +57,8 @@ export function offset(
 offset.feature = {
   name: 'offset' as const,
   offsetRegion,
-  offsetPath: offsetPathData,
+  offsetPath,
   outlineStroke
-}
-
-/**
- * Returns the offset of the open path at the distance, on the side of its
- * normals where it is positive, as one or more open paths.
- *
- * @param path the open path to offset
- * @param distance the distance to offset it by
- * @param options the join at corners and the miter limit, as with
- *     {@link PathItem#offset()}
- * @return the paths of the offset
- */
-export function offsetPath(
-  path: PathValues,
-  distance: number,
-  { join = 'miter', miterLimit = 10 }: OffsetOptions = {}
-): PathValues[] {
-  return offsetPathData(path, distance, join, miterLimit)
 }
 
 /**
