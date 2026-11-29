@@ -42,6 +42,20 @@ import {
 const { window } = paper
 
 describe('SvgExport', () => {
+  test('Gradients of items scaled to nothing export', () => {
+    const shape = Shape.rectangle({
+      point: [0, 0],
+      size: [10, 10],
+      fillColor: {
+        gradient: { stops: ['red', 'blue'] },
+        origin: [0, 0],
+        destination: [10, 0]
+      }
+    })
+    shape.scale(0)
+    equals(() => typeof paper.project.exportSVG({ asString: true }), 'string')
+  })
+
   test('exportSVG() inside the processNode() of another export', () => {
     // An export from processNode() runs inside the other one, which keeps
     // its own state, such as the definitions of its gradients:

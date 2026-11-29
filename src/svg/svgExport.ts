@@ -341,9 +341,10 @@ function exportGradient(color: Color, options: Options): string {
   // Gradients are in the coordinates of the item's parent, but SVG reads
   // them in those of the element, after its transform (#2410):
   // Items scaled to nothing have no inverse, but draw nothing either:
-  if (!options.elementMatrix.isIdentity()) {
+  const inverse = options.elementMatrix.inverted()
+  if (inverse && !inverse.isIdentity()) {
     color = color.clone()
-    color.transform(options.elementMatrix.inverted()!)
+    color.transform(inverse)
   }
   // NOTE: As long as the fillTransform attribute is not implemented,
   // we need to create a separate gradient object for each gradient,
@@ -427,9 +428,11 @@ function exportPattern(color: Color, options: Options): string {
   // exportGradient(). Exporting them changes elementMatrix, so restore
   // it after, for the other color of the element:
   const matrix = options.elementMatrix
-  if (!matrix.isIdentity()) {
+  // Items scaled to nothing have no inverse, but draw nothing either:
+  const inverse = matrix.inverted()
+  if (inverse && !inverse.isIdentity()) {
     color = color.clone()
-    color.transform(matrix.inverted()!)
+    color.transform(inverse)
   }
   let patternNode = getDefinition(color, 'pattern', options)
   if (!patternNode) {
