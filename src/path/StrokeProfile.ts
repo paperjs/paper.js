@@ -80,8 +80,7 @@ export class StrokeProfile {
             : value
           : new StrokeProfileStop(value)
       if (stop._path !== path) {
-        stop._index ??= this.getIndexAt(stop._offset)
-        stop._path = path
+        stop._attach(path, this)
       }
       return stop as PathStop
     })
@@ -205,11 +204,9 @@ export class StrokeProfile {
   // Lets go of the stops that aren't among the given ones, which keep their
   // offsets:
   release(stops: StrokeProfileStop[]) {
-    // Released stops have no index:
     for (const stop of this._stops as StrokeProfileStop[]) {
       if (!stops.includes(stop)) {
-        stop._offset = stop.offset
-        stop._index = stop._path = null
+        stop._detach()
       }
     }
   }

@@ -12,6 +12,7 @@
 
 import { Base, Change, registerClasses, serialize } from '../internal.ts'
 import type { Path } from './Path.ts'
+import type { StrokeProfile } from './StrokeProfile.ts'
 
 /**
  * The properties that a stroke profile stop can be created from.
@@ -103,6 +104,19 @@ export class StrokeProfileStop extends Base {
       props.smooth = false
     }
     return serialize(props, options, true, dictionary)
+  }
+
+  // Attaches the stop to the profile of the path, at the index of its offset
+  // if it has none yet, see StrokeProfile:
+  _attach(path: Path, profile: StrokeProfile) {
+    this._index ??= profile.getIndexAt(this._offset)
+    this._path = path
+  }
+
+  // Detaches the stop from its path, keeping its offset:
+  _detach() {
+    this._offset = this.offset
+    this._index = this._path = null
   }
 
   #changed() {
