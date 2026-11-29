@@ -46,7 +46,16 @@ import {
   svgStyles
 } from '../internal.ts'
 
-type Options = Record<string, any>
+type ImportOptions = Record<string, any>
+// The options of an import, with its state, see importSVG():
+type Options = ImportOptions & {
+  definitions: Record<string, any>
+  // The ids of the elements that <use> elements are importing, to skip
+  // circular references, as SVG does:
+  used: Record<string, boolean>
+  // The size that percentages refer to:
+  rootSize?: Size
+}
 type Styles = { node: any; parent: any }
 type Importer = (
   node: Element,
@@ -66,11 +75,6 @@ type Applier = (
   options: Options
 ) => any
 
-let definitions = {}
-// The ids of the elements that <use> elements are importing, to skip
-// circular references, as SVG does:
-const used = {}
-let rootSize: Size
 // The absolute units of CSS in px:
 const units = {
   in: 96,
@@ -91,6 +95,7 @@ function parseLength(value: string): number {
 
 function getValue(
   node: Element,
+  options: Options,
   name: string,
   isString?: boolean,
   allowNull?: boolean,
@@ -119,7 +124,7 @@ function getValue(
       100 * (
         allowPercent
           ? 1
-          : rootSize[/x|^width/.test(name) ? 'width' : 'height']
+          : options.rootSize![/x|^width/.test(name) ? 'width' : 'height']
       )
     : res
 }
@@ -127,6 +132,7 @@ function getValue(
 // Only with allowNull, the point or size may be null:
 function getPoint(
   node: Element,
+  options: Options,
   nameX?: string,
   nameY?: string,
   allowNull?: false,
@@ -136,6 +142,7 @@ function getPoint(
 ): Point
 function getPoint(
   node: Element,
+  options: Options,
   nameX: string,
   nameY: string,
   allowNull: boolean,
@@ -143,6 +150,7 @@ function getPoint(
 ): Point | null
 function getPoint(
   node: Element,
+  options: Options,
   nameX?: string,
   nameY?: string,
   allowNull?: boolean,
@@ -151,11 +159,11 @@ function getPoint(
   defaultY?: string
 ): Point | null {
   const x = getValue(
-    node, nameX || 'x', false,
+    node, options, nameX || 'x', false,
     allowNull, allowPercent, defaultX
   )
   const y = getValue(
-    node, nameY || 'y', false,
+    node, options, nameY || 'y', false,
     allowNull, allowPercent, defaultY
   )
   return allowNull && (x == null || y == null) ? null : new Point(x, y)
@@ -163,6 +171,7 @@ function getPoint(
 
 function getSize(
   node: Element,
+  options: Options,
   nameWidth?: string | null,
   nameHeight?: string | null,
   allowNull?: false,
@@ -170,23 +179,25 @@ function getSize(
 ): Size
 function getSize(
   node: Element,
+  options: Options,
   nameWidth: string | null,
   nameHeight: string | null,
   allowNull: boolean
 ): Size | null
 function getSize(
   node: Element,
+  options: Options,
   nameWidth?: string | null,
   nameHeight?: string | null,
   allowNull?: boolean,
   allowPercent?: boolean
 ): Size | null {
   const width = getValue(
-    node, nameWidth || 'width', false,
+    node, options, nameWidth || 'width', false,
     allowNull, allowPercent
   )
   const height = getValue(
-    node, nameHeight || 'height', false,
+    node, options, nameHeight || 'height', false,
     allowNull, allowPercent
   )
   return allowNull && (width == null || height == null)
@@ -239,7 +250,7 @@ function importGroup(
   let item = new ctor()
   const project = item._project
   const currentStyle = project._currentStyle
-  const parentSize = rootSize
+  const parentSize = options.rootSize
   const children: Item[] = []
   if (!isClip && !isDefs && !isPattern) {
     item = applyAttributes(item, node, options, isRoot)
@@ -250,47 +261,50 @@ function importGroup(
     // items and avoid calling applyAttributes() again.
     project._currentStyle = new Style(item._style)
   }
-  if (type === 'svg' && !isRoot) {
-    // Percentages inside nested <svg> elements refer to their size:
-    rootSize = new Size(
-      getValue(node, 'width', false, false, false, '100%'),
-      getValue(node, 'height', false, false, false, '100%')
-    )
-  }
-  if (isRoot) {
-    // Import all defs first, since in SVG they can be in any location.
-    // e.g. Affinity Designer exports defs as last.
-    for (const defs of node.querySelectorAll('defs')) {
-      importNode(defs, options, false)
+  // Restore currentStyle and rootSize also when importing the content fails:
+  try {
+    if (type === 'svg' && !isRoot) {
+      // Percentages inside nested <svg> elements refer to their size:
+      options.rootSize = new Size(
+        getValue(node, options, 'width', false, false, false, '100%'),
+        getValue(node, options, 'height', false, false, false, '100%')
+      )
     }
-  }
-  // Collect the children in an array and apply them all at once.
-  for (const childNode of node.childNodes) {
-    let child: any
-    if (
-      childNode.nodeType === 1 &&
-      !/^defs$/i.test(childNode.nodeName) &&
-      (child = importNode(childNode as Element, options, false)) &&
-      !(child instanceof SymbolDefinition)
-    ) {
-      children.push(child)
+    if (isRoot) {
+      // Import all defs first, since in SVG they can be in any location.
+      // e.g. Affinity Designer exports defs as last.
+      for (const defs of node.querySelectorAll('defs')) {
+        importNode(defs, options, false)
+      }
     }
-  }
-  item.addChildren(children)
-  // Clip paths are reduced (unboxed) and their attributes applied at the
-  // end.
-  if (isClip) {
-    item = applyAttributes(item.reduce(), node, options, isRoot)
-    if (
-      type === 'mask' &&
-      !isClipMask(item, getSvgAttribute(node, 'mask-type') === 'alpha')
-    ) {
-      console.warn(`Approximating SVG mask '${node.id}' as a clipping mask.`)
+    // Collect the children in an array and apply them all at once.
+    for (const childNode of node.childNodes) {
+      let child: any
+      if (
+        childNode.nodeType === 1 &&
+        !/^defs$/i.test(childNode.nodeName) &&
+        (child = importNode(childNode as Element, options, false)) &&
+        !(child instanceof SymbolDefinition)
+      ) {
+        children.push(child)
+      }
     }
+    item.addChildren(children)
+    // Clip paths are reduced (unboxed) and their attributes applied at the
+    // end.
+    if (isClip) {
+      item = applyAttributes(item.reduce(), node, options, isRoot)
+      if (
+        type === 'mask' &&
+        !isClipMask(item, getSvgAttribute(node, 'mask-type') === 'alpha')
+      ) {
+        console.warn(`Approximating SVG mask '${node.id}' as a clipping mask.`)
+      }
+    }
+  } finally {
+    project._currentStyle = currentStyle
+    options.rootSize = parentSize
   }
-  // Restore currentStyle and rootSize
-  project._currentStyle = currentStyle
-  rootSize = parentSize
   if (isClip || isDefs) {
     // We don't want the defs in the DOM. But we might want to use
     // Symbols for them to save memory?
@@ -347,7 +361,7 @@ function importPath(node: Element): PathItem {
 }
 
 function importGradient(node: Element, type: string, options: Options): null {
-  const id = (getValue(node, 'href', true) || '').substring(1)
+  const id = (getValue(node, options, 'href', true) || '').substring(1)
   const definition = getDefinitionById(id, options)
   const radial = type === 'radialgradient'
   let gradient: Gradient
@@ -371,19 +385,28 @@ function importGradient(node: Element, type: string, options: Options): null {
   let destination: Point
   let highlight: Point | null = null
   const scaleToBounds = (
-    getValue(node, 'gradientUnits', true) !==
+    getValue(node, options, 'gradientUnits', true) !==
     'userSpaceOnUse'
   )
   // Allow percentages in all values if scaleToBounds is true:
   if (radial) {
-    origin = getPoint(node, 'cx', 'cy', false, scaleToBounds, '50%', '50%')
-    destination = origin.add(
-      getValue(node, 'r', false, false, scaleToBounds, '50%'), 0
+    origin = getPoint(
+      node, options, 'cx', 'cy',
+      false, scaleToBounds, '50%', '50%'
     )
-    highlight = getPoint(node, 'fx', 'fy', true, scaleToBounds)
+    destination = origin.add(
+      getValue(node, options, 'r', false, false, scaleToBounds, '50%'), 0
+    )
+    highlight = getPoint(node, options, 'fx', 'fy', true, scaleToBounds)
   } else {
-    origin = getPoint(node, 'x1', 'y1', false, scaleToBounds, '0%', '0%')
-    destination = getPoint(node, 'x2', 'y2', false, scaleToBounds, '100%', '0%')
+    origin = getPoint(
+      node, options, 'x1', 'y1',
+      false, scaleToBounds, '0%', '0%'
+    )
+    destination = getPoint(
+      node, options, 'x2', 'y2',
+      false, scaleToBounds, '100%', '0%'
+    )
   }
   const color = applyAttributes(
     new Color(gradient, origin, destination, highlight), node,
@@ -400,8 +423,8 @@ function importPattern(node: Element, type: string, options: Options): null {
   // maps the viewBox onto them. Patterns are no clip paths or definitions,
   // which have no groups:
   const item = importGroup(node, type, options)!
-  const tile = new Rectangle(getPoint(node), getSize(node))
-  const viewBox = getValue(node, 'viewBox', true)
+  const tile = new Rectangle(getPoint(node, options), getSize(node, options))
+  const viewBox = getValue(node, options, 'viewBox', true)
   const matrix = new Matrix().translate(tile.point)
   if (viewBox) {
     const rect = new Rectangle(convertValue(viewBox, 'array'))
@@ -454,12 +477,12 @@ const importers: Record<string, Importer> = {
   'image'(node, type, options) {
     const raster = new Raster({
       crossOrigin: options.crossOrigin,
-      source: getValue(node, 'href', true)
+      source: getValue(node, options, 'href', true)
     })
     // NOTE: 'slice' is treated as 'meet', as it requires clipping.
     const align = (
       /none|x(Min|Mid|Max)Y(Min|Mid|Max)/.exec(
-        getValue(node, 'preserveAspectRatio', true)
+        getValue(node, options, 'preserveAspectRatio', true)
       ) ||
       [null, 'Mid', 'Mid']
     )
@@ -468,8 +491,8 @@ const importers: Record<string, Importer> = {
       // in SVG, instead of resampling it to that size. Without a
       // size, use the image's own, as browsers do (SVG 2):
       const imageSize = raster.size
-      let size = getSize(node, null, null, true) ?? imageSize
-      let point = getPoint(node)
+      let size = getSize(node, options, null, null, true) ?? imageSize
+      let point = getPoint(node, options)
       if (align[0] !== 'none') {
         // Scale uniformly, and align the image in its box:
         const factors = { Min: 0, Mid: 0.5, Max: 1 }
@@ -521,20 +544,20 @@ const importers: Record<string, Importer> = {
   'use'(node, type, options) {
     // Note the namespaced xlink:href attribute is just called href
     // as a property on node.
-    const id = (getValue(node, 'href', true) || '').substring(1)
+    const id = (getValue(node, options, 'href', true) || '').substring(1)
     const definition = getDefinitionById(id, options)
-    const point = getPoint(node)
+    const point = getPoint(node, options)
     let item: Item | null = null
     if (definition instanceof SymbolDefinition) {
       // When placing symbols, we need to take both point and matrix
       // into account. place() does the right thing:
       item = definition.place(point)
-    } else if (definition && !used[id]) {
+    } else if (definition && !options.used[id]) {
       // Import other items again in place, as they inherit the styles
       // of the <use> element instead of where they are defined, as from
       // a <g>, see importGroup(), and keep their own. Rasters are only
       // positioned once their image has loaded, which clones would miss:
-      used[id] = true
+      options.used[id] = true
       const { project } = getScope()
       const currentStyle = project._currentStyle
       project._currentStyle = new Style(
@@ -545,49 +568,57 @@ const importers: Record<string, Importer> = {
         item = importNode(getElementById(id)!, options, false).translate(point)
       } finally {
         project._currentStyle = currentStyle
-        delete used[id]
+        delete options.used[id]
       }
     }
     return item
   },
 
   // https://www.w3.org/TR/SVG/shapes.html#InterfaceSVGCircleElement
-  'circle'(node) {
-    return Shape.circle(getPoint(node, 'cx', 'cy'), getValue(node, 'r'))
+  'circle'(node, type, options) {
+    return Shape.circle(
+      getPoint(node, options, 'cx', 'cy'),
+      getValue(node, options, 'r')
+    )
   },
 
   // https://www.w3.org/TR/SVG/shapes.html#InterfaceSVGEllipseElement
-  'ellipse'(node) {
+  'ellipse'(node, type, options) {
     // We only use object literal notation where the default one is not
     // supported (e.g. center / radius of Shape.ellipse()).
     return Shape.ellipse({
-      center: getPoint(node, 'cx', 'cy'),
-      radius: getSize(node, 'rx', 'ry')
+      center: getPoint(node, options, 'cx', 'cy'),
+      radius: getSize(node, options, 'rx', 'ry')
     })
   },
 
   // https://www.w3.org/TR/SVG/shapes.html#RectElement
-  'rect'(node) {
+  'rect'(node, type, options) {
     // A missing rx or ry takes the value of the other one:
-    const rx = getValue(node, 'rx', false, true)
-    const ry = getValue(node, 'ry', false, true)
+    const rx = getValue(node, options, 'rx', false, true)
+    const ry = getValue(node, options, 'ry', false, true)
     return Shape.rectangle(
-      new Rectangle(getPoint(node), getSize(node)),
+      new Rectangle(getPoint(node, options), getSize(node, options)),
       new Size(rx == null ? ry || 0 : rx, ry == null ? rx || 0 : ry)
     )
   },
 
   // https://www.w3.org/TR/SVG/shapes.html#LineElement
-  'line'(node) {
-    return Path.line(getPoint(node, 'x1', 'y1'), getPoint(node, 'x2', 'y2'))
+  'line'(node, type, options) {
+    return Path.line(
+      getPoint(node, options, 'x1', 'y1'),
+      getPoint(node, options, 'x2', 'y2')
+    )
   },
 
-  'text'(node) {
+  'text'(node, type, options) {
     // NOTE: Only the text of the lines is read, not the attributes and styles
     // of their pieces, which the export writes as <tspan> elements, such as
     // `rotate` for letterRotation. Lists of x, y, dx and dy aren't read
     // either, nor is lengthAdjust:
-    const text = new PointText(getPoint(node).add(getPoint(node, 'dx', 'dy')))
+    const text = new PointText(
+      getPoint(node, options).add(getPoint(node, options, 'dx', 'dy'))
+    )
     // Lines are placed in <tspan> elements with their own y, as
     // exported by Paper.js and other editors:
     const lines = Array.from(node.children)
@@ -762,8 +793,8 @@ for (const entry of Object.values(svgStyles)) {
 }
 
 Object.assign(attributes, {
-  'id'(item, value) {
-    definitions[value] = item
+  'id'(item, value, name, node, styles, options) {
+    options.definitions[value] = item
     // Item names can't consist only of numbers, see #1754:
     if ('name' in item && value !== +value + '') {
       item.name = value
@@ -873,12 +904,12 @@ Object.assign(attributes, {
     }
   },
 
-  'viewBox'(item, value, name, node, styles) {
+  'viewBox'(item, value, name, node, styles, options) {
     // https://www.w3.org/TR/SVG/coords.html#ViewBoxAttribute
     // viewBox will be applied both to the group that's created for the
     // content in SymbolDefinition#item, and the SymbolItem itself.
     const rect = new Rectangle(convertValue(value, 'array'))
-    const size = getSize(node, null, null, true)
+    const size = getSize(node, options, null, null, true)
     let group: Item | undefined
     let matrix: Matrix | undefined
     if (item instanceof Group) {
@@ -981,13 +1012,13 @@ function applyAttributes(
 function getDefinitionById(id: string, options: Options): any {
   // Definitions can be referenced before they appear in the document,
   // so import them on demand, see #1146:
-  if (id && !definitions[id]) {
+  if (id && !options.definitions[id]) {
     const node = getElementById(id)
     if (node) {
       importNode(node, options, false)
     }
   }
-  return definitions[id]
+  return options.definitions[id]
 }
 
 function getDefinitionId(value: string): string | undefined {
@@ -1109,9 +1140,12 @@ function importNode(node: Element, options: Options, isRoot?: boolean): any {
   let next: Node | null = null
   if (isRoot && isElement) {
     // Set rootSize to view size, as getSize() may refer to it (#1242).
-    rootSize = getScope().view.size
+    options.rootSize = getScope().view.size
     // Now set rootSize to the root element size, and fall-back to view.
-    rootSize = getSize(node, null, null, true) ?? rootSize
+    options.rootSize = (
+      getSize(node, options, null, null, true) ??
+      options.rootSize
+    )
     // We need to move the SVG node to a live document, so default
     // styles are correctly inherited! For this we create and insert a
     // temporary SVG container into the sandbox, which is removed again
@@ -1198,10 +1232,6 @@ function importNode(node: Element, options: Options, isRoot?: boolean): any {
         }
       }
     }
-    // Clear definitions at the end of import:
-    if (isRoot) {
-      definitions = {}
-    }
   }
   // Now if settings.applyMatrix was set, apply recursively and set
   // #applyMatrix = true on the item and all children.
@@ -1254,14 +1284,18 @@ function isPlainGroup(item: Item): boolean {
 
 export function importSVG(
   source: any,
-  options: Options | ((item: Item | Layer[], svg: any) => void),
+  options: ImportOptions | ((item: Item | Layer[], svg: any) => void),
   owner: Item | Project
 ): Item | Layer[] | null {
   if (!source) {
     return null
   }
-  const importOptions: Options =
-    typeof options === 'function' ? { onLoad: options } : options ?? {}
+  // Each import keeps its state in its own copy of the options:
+  const importOptions: Options = {
+    ...(typeof options === 'function' ? { onLoad: options } : options),
+    definitions: {},
+    used: {}
+  }
   // Remember current scope so we can restore it in onLoad.
   const scope = getScope()
   let item: any = null

@@ -362,6 +362,57 @@ describe('SvgImport', () => {
     )
   })
 
+  test('Import SVG after an import that failed', () => {
+    const svg = content =>
+      `<svg xmlns="http://www.w3.org/2000/svg">${content}</svg>`
+    let errors = 0
+    paper.project.importSVG(
+      svg('<g fill="red"><rect width="10" height="10"/></g>'),
+      {
+        processItem() {
+          throw new Error('Stop')
+        },
+        onError() {
+          errors++
+        }
+      }
+    )
+    equals(errors, 1)
+    // The project's style stays as it was:
+    equals(paper.project.currentStyle.fillColor, null)
+  })
+
+  test('Import SVG while another import runs', () => {
+    const svg = (size, content) =>
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${
+        size
+      }">${
+        content
+      }</svg>`
+    let inner = null
+    // Percentages refer to the size of the SVG they're in, also after an
+    // import that a callback of the first one runs:
+    const outer = paper.project.importSVG(
+      svg(
+        100,
+        '<rect id="a" width="10" height="10"/><rect width="50%" height="10"/>'
+      ),
+      {
+        processItem({ item, node }) {
+          if (node.id === 'a') {
+            inner = paper.project.importSVG(
+              svg(20, '<rect width="50%" height="10"/>'),
+              { insert: false }
+            )
+          }
+          return item
+        }
+      }
+    )
+    equals(inner.lastChild.bounds.width, 10, 'inner')
+    equals(outer.lastChild.bounds.width, 50, 'outer')
+  })
+
   test('Import SVG strokes at the widths that the file draws them', () => {
     function importPath(options) {
       return paper.project
