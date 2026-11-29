@@ -154,25 +154,26 @@ export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
     const t2 = tangent.dot(axes[1])
     const dt1 = (dAngle - curvature) * t2
     const dt2 = (curvature - dAngle) * t1
-    // f(φ) and its derivative by the cosine and sine of φ,
-    // which the samples have already:
-    const fcs = (c: number, s: number) => (
-      t1 * b * c +
-      t2 * a * s +
-      da * b * c * c +
-      a * db * s * s +
-      dAngle * (a * a - b * b) * s * c
+    // In cosines and sines of φ and 2φ, f(φ) is
+    // k1 cos(φ) + k2 sin(φ) + k3 cos(2φ) + k4 sin(2φ) + k5:
+    const k1 = t1 * b
+    const k2 = t2 * a
+    const k3 = (da * b - a * db) / 2
+    const k4 = dAngle * (a * a - b * b) / 2
+    const k5 = (da * b + a * db) / 2
+    const getValue = (cos: number, sin: number, cos2: number, sin2: number) => (
+      k1 * cos + k2 * sin + k3 * cos2 + k4 * sin2 + k5
     )
-    const dfcs = (c: number, s: number) => (
-      -t1 * b * s +
-      t2 * a * c +
-      2 * (a * db - da * b) * s * c +
-      dAngle *
-      (a * a - b * b) *
-      (c * c - s * s)
-    )
-    const f = (phi: number) => fcs(Math.cos(phi), Math.sin(phi))
-    const df = (phi: number) => dfcs(Math.cos(phi), Math.sin(phi))
+    const f = (phi: number) => {
+      const c = Math.cos(phi)
+      const s = Math.sin(phi)
+      return getValue(c, s, c * c - s * s, 2 * s * c)
+    }
+    const df = (phi: number) => {
+      const c = Math.cos(phi)
+      const s = Math.sin(phi)
+      return k2 * c - k1 * s + 2 * (k4 * (c * c - s * s) - k3 * 2 * s * c)
+    }
     const roots: Contact[] = []
 
     // Adds the side at the root φ of f(φ), with the change of φ along the
@@ -218,13 +219,6 @@ export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
       roots.push(side)
     }
 
-    // In cosines and sines of φ and 2φ, f(φ) is
-    // k1 cos(φ) + k2 sin(φ) + k3 cos(2φ) + k4 sin(2φ) + k5:
-    const k1 = t1 * b
-    const k2 = t2 * a
-    const k3 = (da * b - a * db) / 2
-    const k4 = dAngle * (a * a - b * b) / 2
-    const k5 = (da * b + a * db) / 2
     if (isZero(k3) && isZero(k4)) {
       // A pen that keeps its shape, as round ones do, has two roots at equal
       // angles around the one where k1 cos(φ) + k2 sin(φ) peaks, or none
@@ -243,13 +237,7 @@ export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
       let pole = penAngles[0]
       let value = 0
       for (const angle of penAngles) {
-        const v = (
-          k1 * angle.cos +
-          k2 * angle.sin +
-          k3 * angle.cos2 +
-          k4 * angle.sin2 +
-          k5
-        )
+        const v = getValue(angle.cos, angle.sin, angle.cos2, angle.sin2)
         if (Math.abs(v) > Math.abs(value)) {
           pole = angle
           value = v
