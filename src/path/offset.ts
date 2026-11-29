@@ -33,20 +33,12 @@ import type { Item } from '../item/Item.ts'
 import type { StrokeProfileStop } from './StrokeProfileStop.ts'
 import type { PathItem } from './PathItem.ts'
 import type { StrokeCap, StrokeJoin } from '../values/path.ts'
+import type { OffsetOptions } from '../offset/offset.ts'
+import type { OutlineOptions } from '../offset/outline.ts'
 
-export type OffsetOptions = {
-  join?: StrokeJoin
-  miterLimit?: number
-  insert?: boolean
-}
+export type PathOffsetOptions = OffsetOptions & { insert?: boolean }
 
-export type OutlineOptions = {
-  width?: number
-  join?: StrokeJoin
-  cap?: StrokeCap
-  miterLimit?: number
-  insert?: boolean
-}
+export type PathOutlineOptions = OutlineOptions & { insert?: boolean }
 
 export type DashOptions = {
   dashArray?: number[]
@@ -62,11 +54,9 @@ const { abs } = Math
 export function offsetPathItem(
   item: PathItem,
   distance: number,
-  options?: OffsetOptions | null
+  options?: PathOffsetOptions | null
 ): PathItem {
   const { offsetRegion, offsetPath } = getFeature('offset')
-  const join = options?.join || 'miter'
-  const miterLimit = options?.miterLimit || 10
   const path = prepare(item)
   const paths = (path._children ?? [path]) as Path[]
   // The offset lies at the distance all along, whatever the stroke profiles
@@ -78,13 +68,13 @@ export function offsetPathItem(
   } else if (item._children || (item as Path)._closed) {
     // Closed and compound paths grow or shrink by the distance:
     result = createPathItem(
-      offsetRegion(getRegion(path), distance, join, miterLimit)
+      offsetRegion(getRegion(path), distance, options ?? {})
     ).reduce() as PathItem
   } else {
     // Open paths move to the side of their normals:
     const [open] = getRegion(path).paths
     result = new CompoundPath({
-      children: offsetPath(open, distance, join, miterLimit).map(
+      children: offsetPath(open, distance, options ?? {}).map(
         ({ segments, closed }) => new Path({ segments, closed, insert: false })
       ),
       insert: false
@@ -98,7 +88,7 @@ export function offsetPathItem(
 
 export function outlinePathItem(
   item: PathItem,
-  options?: OutlineOptions | null
+  options?: PathOutlineOptions | null
 ): PathItem {
   const { width, join, cap, miterLimit } = options ?? {}
   // Strokes that scale are outlined in the item's own coordinates and
@@ -110,9 +100,9 @@ export function outlinePathItem(
     !item._children &&
     (isScaling || item._matrix.isIdentity()) &&
     width == null &&
-    !join &&
-    !cap &&
-    !miterLimit
+    join == null &&
+    cap == null &&
+    miterLimit == null
   ) {
     // Paths keep the outline of their own stroke, see
     // Path#_getStrokeOutline():
@@ -128,9 +118,9 @@ export function outlinePathItem(
         item.dashOffset
       ),
       (width ?? item.strokeWidth) / 2,
-      join || item.strokeJoin,
-      cap || item.strokeCap,
-      miterLimit || item.miterLimit
+      join ?? item.strokeJoin,
+      cap ?? item.strokeCap,
+      miterLimit ?? item.miterLimit
     ).reduce() as PathItem
   }
   if (isScaling) {

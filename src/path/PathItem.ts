@@ -54,8 +54,8 @@ import type { Graph } from '../boolean/graph.ts'
 import type { CurveValues } from '../values/curve.ts'
 import type {
   DashOptions,
-  OffsetOptions,
-  OutlineOptions
+  PathOffsetOptions,
+  PathOutlineOptions
 } from './offset.ts'
 
 /**
@@ -1506,7 +1506,7 @@ export abstract class PathItem extends Item {
    * var result = path.offset(10, { join: 'round' });
    * result.strokeColor = 'red';
    */
-  offset(distance: number, options?: OffsetOptions): PathItem {
+  offset(distance: number, options?: PathOffsetOptions): PathItem {
     return offsetPathItem(this, distance, options)
   }
 
@@ -1547,7 +1547,7 @@ export abstract class PathItem extends Item {
    * result.strokeWidth = 1;
    * path.remove();
    */
-  outline(options?: OutlineOptions): PathItem {
+  outline(options?: PathOutlineOptions): PathItem {
     return outlinePathItem(this, options)
   }
 
