@@ -10,41 +10,30 @@
  * All rights reserved.
  */
 
-// The offsets, stroke outlines and dashes of path items, through the outlines
-// of strokes on plain paths, see outlineStroke().
+// The offsets and stroke outlines of path items, through the outlines of
+// strokes on plain paths, see outlineStroke().
 
 import {
   CompoundPath,
-  GEOMETRIC_EPSILON,
   Group,
   Path,
   Point,
-  Segment,
   createPathItem,
-  getCurvePart,
-  getCurveTimeAt,
+  getDashes,
   getFeature,
   getRegion,
-  getScope,
-  setStrokeProfileRuns,
-  takeStrokeProfile
+  getScope
 } from '../internal.ts'
 import type { Item } from '../item/Item.ts'
+import type { Style } from '../style/Style.ts'
 import type { StrokeProfileStop } from './StrokeProfileStop.ts'
 import type { PathItem } from './PathItem.ts'
-import type { StrokeCap, StrokeJoin } from '../values/path.ts'
 import type { OffsetOptions } from '../offset/offset.ts'
 import type { OutlineOptions } from '../offset/outline.ts'
 
 export type PathOffsetOptions = OffsetOptions & { insert?: boolean }
 
 export type PathOutlineOptions = OutlineOptions & { insert?: boolean }
-
-export type DashOptions = {
-  dashArray?: number[]
-  dashOffset?: number
-  insert?: boolean
-}
 
 // A stop of a stroke profile taken off its path, see takeProfileStops():
 type ProfileStop = { stop: StrokeProfileStop; point: Point; normal: Point }
@@ -57,7 +46,7 @@ export function offsetPathItem(
   options?: PathOffsetOptions | null
 ): PathItem {
   const { offsetRegion, offsetPath } = getFeature('offset')
-  const path = prepare(item)
+  const path = getAppliedCopy(item)
   const paths = (path._children ?? [path]) as Path[]
   // The offset lies at the distance all along, whatever the stroke profiles
   // of the paths, and takes over their stops:
@@ -83,7 +72,7 @@ export function offsetPathItem(
   if (stops.length) {
     setOffsetProfiles(result, stops, abs(distance))
   }
-  return createResult(item, result, options)
+  return placeResult(item, result, options)
 }
 
 export function outlinePathItem(
@@ -108,25 +97,23 @@ export function outlinePathItem(
     // Path#_getStrokeOutline():
     result = (item as Path)._getStrokeOutline().clone({ insert: false })
   } else {
-    const path = isScaling
-      ? item.clone({ insert: false }).reduce()
-      : prepare(item)
+    const { style } = item
     result = outlinePaths(
-      getDashes(
-        (path._children ?? [path]) as Path[],
-        item.dashArray,
-        item.dashOffset
-      ),
-      (width ?? item.strokeWidth) / 2,
-      join ?? item.strokeJoin,
-      cap ?? item.strokeCap,
-      miterLimit ?? item.miterLimit
-    ).reduce() as PathItem
+      isScaling ? item.clone({ insert: false }).reduce() : getAppliedCopy(item),
+      {
+        strokeWidth: width ?? style.strokeWidth,
+        strokeJoin: join ?? style.strokeJoin,
+        strokeCap: cap ?? style.strokeCap,
+        miterLimit: miterLimit ?? style.miterLimit,
+        dashArray: style.dashArray,
+        dashOffset: style.dashOffset
+      }
+    )
   }
   if (isScaling) {
     result.transform(item._matrix)
   }
-  result = createResult(item, result, options)
+  result = placeResult(item, result, options)
   result.fillColor = item.strokeColor
   result.strokeColor = null
   return result
@@ -146,57 +133,30 @@ export function expandStroke(path: PathItem): Item {
   return new Group({ children: [path, outline], insert: false })
 }
 
-export function dashPathItem(
-  item: PathItem,
-  options?: DashOptions | null
-): Group {
-  // As in outlinePathItem(), dashes that scale are cut in the item's own
-  // coordinates, and the group keeps the item's matrix, as the item does:
-  const isScaling = item.strokeScaling
-  const path = isScaling
-    ? item.clone({ insert: false }).reduce()
-    : prepare(item)
-  let result = new Group({
-    children: getDashes(
-      (path._children ?? [path]) as Path[],
-      options?.dashArray ?? item.dashArray,
-      options?.dashOffset ?? item.dashOffset
-    ),
-    insert: false
-  })
-  result = createResult(item, result, options)
-  result.dashArray = []
-  if (isScaling) {
-    result.transform(item._matrix)
-  }
-  return result
-}
-
 export function getStrokeOutline(item: PathItem): PathItem {
-  const copy = item.clone({ insert: false }).reduce()
   // The style of the compound path, for its children:
-  const { style } = item
-  return outlinePaths(
-    getDashes(
-      (copy._children ?? [copy]) as Path[],
-      style.dashArray,
-      style.dashOffset
-    ),
-    style.strokeWidth / 2,
-    style.strokeJoin,
-    style.strokeCap,
-    style.miterLimit
-  ).reduce() as PathItem
+  return outlinePaths(item.clone({ insert: false }).reduce(), item.style)
 }
 
-// Outlines the strokes of the paths, see outlineStroke():
+// Outlines the strokes of the paths of the path item, a copy, with the style,
+// cut into their dashes first, see outlineStroke():
 function outlinePaths(
-  paths: Path[],
-  radius: number,
-  join: StrokeJoin,
-  cap: StrokeCap,
-  miterLimit: number
+  item: Item,
+  style: Pick<
+    Style,
+    | 'strokeWidth'
+    | 'strokeJoin'
+    | 'strokeCap'
+    | 'miterLimit'
+    | 'dashArray'
+    | 'dashOffset'
+  >
 ): PathItem {
+  const paths = getDashes(
+    (item._children ?? [item]) as Path[],
+    style.dashArray,
+    style.dashOffset
+  )
   const region = getFeature('offset').outlineStroke(
     paths.map(path => {
       const profile = path._strokeProfile
@@ -210,14 +170,14 @@ function outlinePaths(
           : undefined
       }
     }),
-    radius,
-    join,
-    cap,
-    miterLimit
+    style.strokeWidth / 2,
+    style.strokeJoin,
+    style.strokeCap,
+    style.miterLimit
   )
-  return region.paths.length
-    ? createPathItem(region)
-    : new Path({ insert: false })
+  return (
+    region.paths.length ? createPathItem(region) : new Path({ insert: false })
+  ).reduce() as PathItem
 }
 
 // Takes the stroke profiles off the paths, as their stops with the points
@@ -266,120 +226,16 @@ function setOffsetProfiles(
 
 // Returns a copy of the path item with its matrix applied, and without
 // curves of zero length, which have no directions for joins and caps:
-function prepare(item: PathItem): PathItem {
+export function getAppliedCopy(item: PathItem): PathItem {
   return item
     .clone({ insert: false })
     ._transform(null, { recursively: true, setApplyMatrix: true })
     .reduce() as PathItem
 }
 
-// Returns the dashes of the paths as open paths, as the canvas draws them:
-// the pattern starts over on each path, an odd number of lengths repeats
-// to alternate dashes and gaps, and patterns without lengths leave the
-// paths as they are. Each path is cut in one pass along its curves, and
-// the dashes keep the parts of its stroke profile:
-function getDashes(
-  paths: Path[],
-  dashArray: number[],
-  dashOffset: number
-): Path[] {
-  const count = dashArray.length
-  const isDashed = dashArray.some(dash => dash > 0)
-  const dashes: Path[] = []
-
-  function getDash(i: number): number {
-    return dashArray[((i % count) + count) % count]
-  }
-
-  function addDashes(path: Path) {
-    const { curves, length } = path
-    const profile = path._strokeProfile && takeStrokeProfile(path)
-    let index = 0
-    let start = 0
-    let from = -dashOffset
-    let j = 0
-
-    // The curve and its time at the offset, walking on from the last
-    // one, as the offsets only grow:
-    function getLocation(offset: number): { index: number; time: number } {
-      let curve = curves[index]
-      while (index < curves.length - 1 && start + curve.length < offset) {
-        start += curve.length
-        curve = curves[++index]
-      }
-      return {
-        index,
-        time: getCurveTimeAt(
-          curve.values,
-          Math.min(offset - start, curve.length)
-        ) || 0
-      }
-    }
-
-    function addDash(from: number, to: number) {
-      const a = getLocation(from)
-      const b = getLocation(to)
-      const segments: Segment[] = []
-      for (let i = a.index; i <= b.index; i++) {
-        const v = getCurvePart(
-          curves[i].values,
-          i === a.index ? a.time : 0,
-          i === b.index ? b.time : 1
-        )
-        if (segments.length) {
-          segments.at(-1)!.handleOut = new Point(
-            v[2] - v[0],
-            v[3] - v[1]
-          )
-        } else {
-          segments.push(
-            new Segment(
-              new Point(v[0], v[1]),
-              null,
-              new Point(v[2] - v[0], v[3] - v[1])
-            )
-          )
-        }
-        segments.push(
-          new Segment(
-            new Point(v[6], v[7]),
-            new Point(v[4] - v[6], v[5] - v[7])
-          )
-        )
-      }
-      const dash = new Path({ segments, insert: false })
-      if (profile) {
-        setStrokeProfileRuns(dash, [
-          { part: profile, start: from, length: to - from }
-        ])
-      }
-      dashes.push(dash)
-    }
-
-    // Step back in the pattern to where it starts before the path:
-    while (from > 0) {
-      from -= getDash(--j) + getDash(--j)
-    }
-    while (from < length) {
-      const to = from + getDash(j++)
-      if (Math.min(to, length) - Math.max(from, 0) > GEOMETRIC_EPSILON) {
-        addDash(Math.max(from, 0), Math.min(to, length))
-      }
-      from = to + getDash(j++)
-    }
-  }
-
-  for (let i = 0, l = paths.length; i < l; i++) {
-    if (isDashed) {
-      addDashes(paths[i])
-    } else {
-      dashes.push(paths[i])
-    }
-  }
-  return dashes
-}
-
-function createResult<T extends Item>(
+// Inserts the result above the item unless the options say otherwise, with
+// the item's attributes:
+export function placeResult<T extends Item>(
   item: PathItem,
   result: T,
   options?: { insert?: boolean } | null

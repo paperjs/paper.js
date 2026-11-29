@@ -52,11 +52,8 @@ import type { SegmentLike } from './Segment.ts'
 import type { BooleanOptions } from './boolean.ts'
 import type { Graph } from '../boolean/graph.ts'
 import type { CurveValues } from '../values/curve.ts'
-import type {
-  DashOptions,
-  PathOffsetOptions,
-  PathOutlineOptions
-} from './offset.ts'
+import type { DashOptions } from './dash.ts'
+import type { PathOffsetOptions, PathOutlineOptions } from './offset.ts'
 
 /**
  * The PathItem class is the base for any items that describe paths and
