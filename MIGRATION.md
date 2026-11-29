@@ -21,6 +21,7 @@ or later. Its entries:
 | `paper/hosted`                  | hosted projects, for hosts that keep their own document       |
 | `paper/svg`                     | SVG import and export, for `use(svg)` with `paper/core`       |
 | `paper/boolean`, `paper/offset` | the boolean operations and offsetting on plain path data      |
+| `paper/smoothing`               | smoothing and simplifying of plain path data                  |
 
 ```js
 // 0.17

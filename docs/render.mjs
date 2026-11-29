@@ -71,7 +71,7 @@ const sidebar = {
     'Key',
     'KeyEvent'
   ],
-  'Geometry': ['paper/boolean', 'paper/offset'],
+  'Geometry': ['paper/boolean', 'paper/offset', 'paper/smoothing'],
   'JavaScript': ['PaperScope', 'PaperScript']
 }
 

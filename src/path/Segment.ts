@@ -20,6 +20,7 @@ import {
   addNamed,
   clone,
   equals,
+  getSmoothHandles,
   registerClasses,
   removeNamed,
   serialize
@@ -547,68 +548,24 @@ export class Segment extends Base {
     _first?: boolean,
     _last?: boolean
   ) {
-    const { type, factor } = options ?? {}
     const { previous, next } = this
-    // Some precalculations valid for both 'catmull-rom' and 'geometric'
-    const p0 = (previous ?? this)._point
-    const p1 = this._point
-    const p2 = (next ?? this)._point
-    const d1 = p0.getDistance(p1)
-    const d2 = p1.getDistance(p2)
-    if (!type || type === 'catmull-rom') {
-      // Implementation of by Catmull-Rom splines with factor parameter
-      // based on work by @nicholaswmin:
-      // https://github.com/nicholaswmin/VectorTests
-      // Using these factors produces different types of splines:
-      // 0.0: the standard, uniform Catmull-Rom spline
-      // 0.5: the centripetal Catmull-Rom spline, guaranteeing no self-
-      //      intersections
-      // 1.0: the chordal Catmull-Rom spline
-      const a = factor === undefined ? 0.5 : factor
-      const d1_a = Math.pow(d1, a)
-      const d1_2a = d1_a * d1_a
-      const d2_a = Math.pow(d2, a)
-      const d2_2a = d2_a * d2_a
-      if (!_first && previous) {
-        const A = 2 * d2_2a + 3 * d2_a * d1_a + d1_2a
-        const N = 3 * d2_a * (d2_a + d1_a)
-        this.handleIn =
-          N !== 0
-            ? new Point(
-                (d2_2a * p0._x + A * p1._x - d1_2a * p2._x) / N - p1._x,
-                (d2_2a * p0._y + A * p1._y - d1_2a * p2._y) / N - p1._y
-              )
-            : new Point()
-      }
-      if (!_last && next) {
-        const A = 2 * d1_2a + 3 * d1_a * d2_a + d2_2a
-        const N = 3 * d1_a * (d1_a + d2_a)
-        this.handleOut =
-          N !== 0
-            ? new Point(
-                (d1_2a * p2._x + A * p1._x - d2_2a * p0._x) / N - p1._x,
-                (d1_2a * p2._y + A * p1._y - d2_2a * p0._y) / N - p1._y
-              )
-            : new Point()
-      }
-    } else if (type === 'geometric') {
-      // Geometric smoothing approach based on:
-      // http://www.antigrain.com/research/bezier_interpolation/
-      // http://scaledinnovation.com/analytics/splines/aboutSplines.html
-      // http://bseth99.github.io/projects/animate/2-bezier-curves.html
-      if (previous && next) {
-        const vector = p0.subtract(p2)
-        const t = factor === undefined ? 0.4 : factor
-        const k = t * d1 / (d1 + d2)
-        if (!_first) {
-          this.handleIn = vector.multiply(k)
-        }
-        if (!_last) {
-          this.handleOut = vector.multiply(k - t)
-        }
-      }
-    } else {
-      throw new Error(`Smoothing method '${type}' not supported.`)
+    const { _x: x, _y: y } = this._point
+    const getValues = (segment: Segment | null) => (
+      segment && [segment._point._x, segment._point._y]
+    )
+    const { handleIn, handleOut } = getSmoothHandles(
+      getValues(previous),
+      [x, y],
+      getValues(next),
+      options ?? {},
+      _first,
+      _last
+    )
+    if (handleIn) {
+      this.handleIn = handleIn
+    }
+    if (handleOut) {
+      this.handleOut = handleOut
     }
   }
 

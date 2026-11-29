@@ -1,7 +1,10 @@
-// The types of paper/boolean and paper/offset, on plain paths:
+// The types of paper/boolean, paper/offset and paper/smoothing, on plain
+// paths:
 import { contains, subtract, unite } from 'paper/boolean'
 import type { RegionValues } from 'paper/boolean'
 import { offset, outline } from 'paper/offset'
+import { simplify, smooth } from 'paper/smoothing'
+import type { PathValues } from 'paper/smoothing'
 
 const square = (x: number): RegionValues => ({
   paths: [
@@ -20,3 +23,15 @@ const stroke = outline([{ segments: [[0, 0], [10, 0]], closed: false }], {
   cap: 'square'
 })
 console.log(inside, grown.paths.length, stroke.paths.length)
+const points: PathValues = {
+  segments: [[0, 0], [10, 4], [20, 6]],
+  closed: false
+}
+const smoothed: PathValues = smooth(points, {
+  type: 'catmull-rom',
+  factor: 0.5
+})
+const fitted: PathValues = simplify(smoothed, { tolerance: 1, from: 0, to: -1 })
+console.log(fitted.segments.length)
+// @ts-expect-error: not a type of smoothing
+smooth(points, { type: 'bezier' })

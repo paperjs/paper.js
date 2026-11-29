@@ -43,7 +43,9 @@ const layers = [
   // The planar graph of the boolean operations, on plain paths:
   { files: ['src/boolean/**'], below: 'util|core|basic|values' },
   // The outlines of strokes, on plain paths:
-  { files: ['src/offset/**'], below: 'util|core|basic|values|boolean' }
+  { files: ['src/offset/**'], below: 'util|core|basic|values|boolean' },
+  // The smoothing and simplifying of plain paths:
+  { files: ['src/smoothing/**'], below: 'util|core|basic|values' }
 ]
 
 export default [
