@@ -55,6 +55,8 @@ export type TextOrientation = 'horizontal' | 'vertical'
  * properties and functions that they inherit from TextItem.
  */
 export class TextItem extends Item {
+  // The fields of the layout that a subclass adds, see defineLayoutFields():
+  declare _layoutFields: Record<string, unknown> | undefined
   // The internals of text items aren't private, as hosted shells are created
   // without the constructor, see Item#_loadContent().
   declare _orientation: TextOrientation
@@ -156,6 +158,10 @@ export class TextItem extends Item {
     super.copyContent(source)
     this._story = source._story._clone([this])
     this._orientation = source._orientation
+    for (const name in this._layoutFields) {
+      const key = `_${name}`
+      ;(this as Record<string, any>)[key] = (source as Record<string, any>)[key]
+    }
     this._changed(Change.CONTENT)
   }
 
@@ -625,3 +631,21 @@ export class TextItem extends Item {
 // The style properties, generated from Style's keys, see
 // defineStyleAccessors():
 export interface TextItem extends TextStyleProperties {}
+
+// Gives the text class the fields of its layout with their defaults, which
+// its prototype, copyContent() and serialization share:
+export function defineLayoutFields(
+  ctor: { prototype: TextItem },
+  fields: Record<string, unknown>
+) {
+  const proto = ctor.prototype as Record<string, any>
+  for (const [name, value] of Object.entries(fields)) {
+    proto[`_${name}`] = value
+  }
+  proto._layoutFields = fields
+  proto._serializeFields = {
+    ...TextItem.prototype._serializeFields,
+    textPath: null,
+    ...fields
+  }
+}

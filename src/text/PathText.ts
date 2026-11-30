@@ -12,19 +12,16 @@
 
 import {
   Matrix,
-  PathFlattener,
   Rectangle,
   TextItem,
-  clamp,
+  defineLayoutFields,
   getTextBox,
-  getJustificationSide,
   isPlainObject,
-  measureLine,
-  mirrorPieces,
+  layOutPath,
   registerClasses
 } from '../internal.ts'
 import type { ItemProps } from '../item/props.ts'
-import type { TextLine, TextPiece } from './layout.ts'
+import type { TextLine } from './layout.ts'
 import type { PathItem } from '../path/PathItem.ts'
 import type { Project } from '../item/Project.ts'
 import type { TextOrientation } from './TextItem.ts'
@@ -96,114 +93,9 @@ export class PathText extends TextItem {
     this._children = []
   }
 
-  copyContent(source: this) {
-    super.copyContent(source)
-    for (const name in fields) {
-      const key = `_${name}`
-      ;(this as Record<string, any>)[key] = (source as Record<string, any>)[key]
-    }
-  }
-
-  // The layout of the story's part that fits along the path, see
-  // measureLine(): one line of letters, each turned to the path where its
-  // middle sits, found by flatteners that walk the paths one after the
-  // other:
   // @override
   _layOut(): TextLine[] {
-    const path = this.textPath
-    const story = this._story
-    const start = this._getStart()
-    const flatteners = (path?._getPaths() ?? []).map(
-      child =>
-        // In the text's coordinates, through the compound path's matrix too:
-        new PathFlattener(
-          child,
-          undefined,
-          undefined,
-          false,
-          child === path ? path._matrix : path!._matrix.appended(child._matrix)
-        )
-    )
-    const lengths = flatteners.map(flattener => flattener.length)
-    const length = lengths.reduce((sum, length) => sum + length, 0)
-    const from = clamp(this._startOffset, 0, length)
-    const to =
-      this._endOffset == null
-        ? length
-        : clamp(this._endOffset, from, length)
-    const spacing = this._spacing
-    const paragraph = story._getParagraph(start).style
-    const measured = measureLine(
-      this,
-      start,
-      story._content.length,
-      paragraph.direction,
-      true
-    )
-    const letters = measured.pieces
-    const pieces: TextPiece[] = []
-    let width = 0
-    // 1. The letters that fit, each spaced on from the one before, from the
-    // right in a right-to-left first paragraph:
-    for (let i = 0, l = letters.length; i < l; i++) {
-      const piece = letters[i]
-      if (width + piece.width > to - from) break
-      piece.x = width
-      pieces.push(piece)
-      width += piece.width + spacing
-    }
-    width -= pieces.length ? spacing : 0
-    if (paragraph.direction === 'rtl') {
-      mirrorPieces(pieces, width)
-    }
-    // 2. Placed along the paths by the first paragraph's justification, with
-    // the part of the letters that sits on them:
-    const side = getJustificationSide(
-      paragraph.justification,
-      paragraph.direction
-    )
-    const offset =
-      side === 'right'
-        ? to - width
-        : side === 'center'
-          ? from + (to - from - width) / 2
-          : from
-    const alignment = this._alignment
-    const below =
-      alignment === 'ascender'
-        ? measured.ascent
-        : alignment === 'descender'
-          ? -measured.descent
-          : alignment === 'center'
-            ? (measured.ascent - measured.descent) / 2
-            : 0
-    for (let i = 0, l = pieces.length; i < l; i++) {
-      const piece = pieces[i]
-      let middle = offset + piece.x + piece.width / 2
-      let index = 0
-      while (index < lengths.length - 1 && middle > lengths[index]) {
-        middle -= lengths[index]
-        index++
-      }
-      const flattener = flatteners[index]
-      const tangent = flattener.getTangentAt(middle).normalize()
-      const point = flattener
-        .getPointAt(middle)
-        .add(tangent.rotate(90).multiply(below + piece.y))
-      piece.x = point.x
-      piece.y = point.y
-      piece.dx = -piece.width / 2
-      piece.rotation += tangent.angle
-    }
-    const last = pieces.at(-1)
-    this._visibleEnd = last?.end ?? start
-    return [
-      Object.assign(measured, {
-        pieces,
-        end: this._visibleEnd,
-        width
-      })
-    ]
+    return layOutPath(this)
   }
 
   // The letters' boxes, turned with them:
@@ -281,14 +173,6 @@ export class PathText extends TextItem {
 
   static {
     registerClasses({ PathText: this })
-    for (const [name, value] of Object.entries(fields)) {
-      const key = `_${name}`
-      ;(this.prototype as Record<string, any>)[key] = value
-    }
-    this.prototype._serializeFields = {
-      ...TextItem.prototype._serializeFields,
-      textPath: null,
-      ...fields
-    }
+    defineLayoutFields(this, fields)
   }
 }
