@@ -436,6 +436,74 @@ describe('SvgImport', () => {
     equals(path.parent.parent.strokeBounds, new Rectangle(0, -3, 60, 6))
   })
 
+  test('Export and import SVG text with mixed runs (#2665)', () => {
+    const text = new PointText({
+      point: [10, 20],
+      content: 'Hello world\nNext line',
+      fontFamily: 'serif',
+      fontSize: 12,
+      fillColor: 'black'
+    })
+    text.getRange(6, 11).style = {
+      fontFamily: 'monospace',
+      fontSize: 20,
+      fillColor: [1, 0, 0, 0.5]
+    }
+    text.getRange(12, 16).fillColor = 'blue'
+    const imported = paper.project.importSVG(text.exportSVG())
+    equals(imported.content, text.content)
+    equals(imported.getRange(0, 6).fontFamily, 'serif')
+    equals(imported.getRange(6, 11).fontFamily, 'monospace')
+    equals(imported.getRange(6, 11).fontSize, 20)
+    equals(imported.getRange(6, 11).fillColor, new Color(1, 0, 0, 0.5))
+    equals(imported.getRange(12, 16).fillColor, new Color(0, 0, 1))
+    equals(imported.getRange(16, 21).fillColor, new Color(0, 0, 0))
+  })
+
+  test('Import SVG text with styled lines after an empty one', () => {
+    const text = paper.project.importSVG(
+      '<svg xmlns="http://www.w3.org/2000/svg"><text>' +
+      '<tspan x="0" y="10"></tspan>' +
+      '<tspan x="0" y="20" fill="red">A</tspan></text></svg>'
+    ).firstChild
+    equals(text.content, '\nA')
+    equals(text.getRange(1, 2).fillColor.toCSS(), 'rgb(255,0,0)')
+  })
+
+  test('Import SVG text with nested spans', () => {
+    const text = paper.project.importSVG(
+      '<svg xmlns="http://www.w3.org/2000/svg">' +
+      '<text x="10" y="20" fill="black"> A <tspan fill="red">' +
+      'B <tspan font-size="22">C</tspan></tspan> D </text></svg>'
+    ).firstChild
+    equals(text.content, 'A B C D')
+    equals(text.getRange(2, 5).fillColor.toCSS(), 'rgb(255,0,0)')
+    equals(text.getRange(4, 5).fontSize, 22)
+    equals(text.getRange(2, 4).fontSize, text.getRange(0, 1).fontSize)
+    equals(text.getRange(6, 7).fillColor.toCSS(), 'rgb(0,0,0)')
+  })
+
+  test('Import SVG text with spans after other elements', () => {
+    const text = paper.project.importSVG(
+      '<svg xmlns="http://www.w3.org/2000/svg">' +
+      '<text>A<a>😀B</a><tspan fill="red">C</tspan></text></svg>'
+    ).firstChild
+    equals(text.content, 'A😀BC')
+    equals(text.getRange(4, 5).fillColor.toCSS(), 'rgb(255,0,0)')
+    equals(text.getRange(1, 4).fillColor.toCSS(), 'rgb(0,0,0)')
+  })
+
+  test('Import SVG text with a gradient on a span', () => {
+    const text = paper.project.importSVG(
+      '<svg xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><linearGradient id="g"><stop offset="0" stop-color="red"/>' +
+      '<stop offset="1" stop-color="blue"/></linearGradient></defs>' +
+      '<text>A<tspan fill="url(#g)">B</tspan></text></svg>'
+    ).lastChild
+    equals(text.content, 'AB')
+    equals(text.getRange(1, 2).fillColor.gradient.stops.length, 2)
+  })
+
   test('Import SVG text with letter-spacing', () => {
     function importText(attributes) {
       return paper.project.importSVG(
