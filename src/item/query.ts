@@ -40,8 +40,8 @@ export function matchItem(item: Item, name: any, compare?: any): boolean {
     let value = /^(empty|editable)$/.test(name)
       ? // Handle boolean test functions separately, by calling them
         // to get the value.
-        item['is' + capitalize(name)]()
-      : item[name]
+        (item as Record<string, any>)['is' + capitalize(name)]()
+      : (item as Record<string, any>)[name]
     if (name === 'class') {
       if (typeof compare === 'function') {
         return item instanceof compare
@@ -142,7 +142,10 @@ export function getItems(
 }
 
 // Match against objects in a nested manner, as for Item#data:
-function matchObject(obj1: object, obj2: object): boolean {
+function matchObject(
+  obj1: Record<string, any>,
+  obj2: Record<string, any>
+): boolean {
   for (const key in obj1) {
     if (Object.hasOwn(obj1, key)) {
       const value1 = obj1[key]

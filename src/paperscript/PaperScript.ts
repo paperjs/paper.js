@@ -66,7 +66,7 @@ type Node = any
 // Operators to overload, with the methods of Point, Size and Color that
 // implement them:
 
-const binaryOperators = {
+const binaryOperators: Record<string, string> = {
   '+': 'add',
   '-': 'subtract',
   '*': 'multiply',
@@ -76,7 +76,7 @@ const binaryOperators = {
   '!=': 'equals'
 }
 
-const unaryOperators = {
+const unaryOperators: Record<string, string | null> = {
   '-': 'negate',
   // `+value` returns the value itself:
   '+': null
@@ -89,7 +89,9 @@ const unaryOperators = {
 // Binary Operator Handler
 function __$__(left: any, operator: string, right: any): any {
   if (isOperand(left)) {
-    const result = left[binaryOperators[operator]](right)
+    const result = (left as Record<string, any>)[binaryOperators[operator]](
+      right
+    )
     return operator === '!=' ? !result : result
   }
   switch (operator) {
@@ -132,7 +134,7 @@ function __$assign__(
 function $__(operator: string, value: any): any {
   if (isOperand(value)) {
     const method = unaryOperators[operator]
-    return method ? value[method]() : value
+    return method ? (value as Record<string, any>)[method]() : value
   }
   switch (operator) {
     case '+':
@@ -386,7 +388,7 @@ export function compile(code: string, options?: CompileOptions): Compiled {
       args.push(as ? `"${as}"` : 'undefined')
     }
     if (attributes.length) {
-      const values = {}
+      const values: Record<string, any> = {}
       for (const { key, value } of attributes) {
         values[key.name || key.value] = value.value
       }
@@ -418,7 +420,7 @@ export function compile(code: string, options?: CompileOptions): Compiled {
         const module = getImport(node)
         const named: string[] = []
         const vars = node.specifiers
-          .map(specifier => {
+          .map((specifier: any) => {
             const local = specifier.local.name
             if (specifier.type === 'ImportSpecifier') {
               named.push(
@@ -505,7 +507,7 @@ export function compile(code: string, options?: CompileOptions): Compiled {
           const source = node.source ? getImport(node) + '.' : ''
           const exports = specifiers
             .map(
-              ({ local, exported }) =>
+              ({ local, exported }: any) =>
                 `module.exports.${exported.name} = ${source}${local.name}; `
             )
             .join('')
@@ -802,7 +804,7 @@ export function execute(
         identifiers.has(key)
       ) {
         params.push(key)
-        args.push(scope[key])
+        args.push((scope as Record<string, any>)[key])
       }
     }
   }
@@ -877,7 +879,7 @@ export function execute(
       const value = obj[key]
       if (value) {
         // Tools are created when handlers are found, see toolHandlers:
-        tool![key] = value
+        ;(tool as Record<string, any>)[key] = value
       }
     }
     if (view) {

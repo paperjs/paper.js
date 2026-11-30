@@ -368,7 +368,7 @@ export class Project extends PaperScopeItem {
       return this._hosting.getDefinitions(SymbolDefinition)
     }
     const definitions: SymbolDefinition[] = []
-    const ids = {}
+    const ids: Record<number, boolean> = {}
     this.getItems({
       class: SymbolItem,
       match(item: SymbolItem) {
@@ -393,7 +393,7 @@ export class Project extends PaperScopeItem {
       return this._hosting.getDefinitions(PatternDefinition)
     }
     const definitions: PatternDefinition[] = []
-    const ids = {}
+    const ids: Record<number, boolean> = {}
     this.getItems({
       match(item: Item) {
         const style = item._style

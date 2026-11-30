@@ -116,7 +116,7 @@ export class AreaText extends TextItem {
     super.copyContent(source)
     for (const name in fields) {
       const key = `_${name}`
-      this[key] = source[key]
+      ;(this as Record<string, any>)[key] = (source as Record<string, any>)[key]
     }
   }
 
@@ -209,7 +209,12 @@ export class AreaText extends TextItem {
     // How far each region's first line moves down, to align its lines
     // vertically:
     const offsets = regions.map(() => 0)
-    let state
+    let state!: {
+      pos: number
+      region: number
+      y: number | null
+      spaceAfter: number
+    }
 
     // Lays out the paragraph from `state`, each line's room narrowed by
     // `getCut(index)` to break it, see #_breakLine():
@@ -309,9 +314,10 @@ export class AreaText extends TextItem {
 
     // Narrower lines change nothing as long as they keep the paragraph
     // whole, and its number of lines:
-    const keeps = (attempt, count: number) => (
-      attempt.isComplete && attempt.lines.length === count
-    )
+    const keeps = (
+      attempt: { isComplete: boolean; lines: TextLine[] },
+      count: number
+    ) => attempt.isComplete && attempt.lines.length === count
 
     // Narrows the lines from index `from` on as far as they keep the
     // paragraph, which evens them out:
@@ -543,7 +549,7 @@ export class AreaText extends TextItem {
               : unite(covered, stretches)
             : stretches
         }, null)
-        .map(stretch =>
+        .map((stretch: number[]) =>
           invert
             ? [stretch[0] + offset, stretch[1] - offset]
             : [stretch[0] - offset, stretch[1] + offset]
@@ -700,7 +706,7 @@ export class AreaText extends TextItem {
     registerClasses({ AreaText: this })
     for (const [name, value] of Object.entries(fields)) {
       const key = `_${name}`
-      this.prototype[key] = value
+      ;(this.prototype as Record<string, any>)[key] = value
       inject(this.prototype, {
         get [name]() {
           return this[key]

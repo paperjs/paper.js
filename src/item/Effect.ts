@@ -102,7 +102,7 @@ export class Effect extends Base {
    */
   constructor(props: EffectProps) {
     super()
-    const defaults = {}
+    const defaults: Record<string, any> = {}
     const accessors: PropertyDescriptorMap = {}
     this.#type = props.type
     this.#label = props.label || props.type

@@ -488,7 +488,7 @@ let tempFocus: View | null
 
 // Event fallbacks for "virutal" events, e.g. if an item doesn't respond
 // to doubleclick, fall back to click:
-const fallbacks = {
+const fallbacks: Record<string, string> = {
   doubleclick: 'click',
   mousedrag: 'mousemove'
 }

@@ -41,7 +41,7 @@ export function hitTestAll(
   point: PointLike,
   options?: HitTestOptions
 ): HitResult[] {
-  const all = []
+  const all: HitResult[] = []
   owner._hitTest(
     Point.from(point),
     Object.assign(Object.create(HitResult.getOptions(options)), { all })
@@ -180,7 +180,7 @@ export function hitTestItem(
   }
 
   const checkPoint = (type: string, part?: string) => {
-    const pt = part ? bounds[part] : item.position
+    const pt = part ? (bounds as Record<string, any>)[part] : item.position
     // Since there are transformations, we cannot simply use a numerical
     // tolerance value. Instead, we divide by a padding size, see above.
     if (localPoint.subtract(pt).divide(tolerancePadding).length <= 1) {
