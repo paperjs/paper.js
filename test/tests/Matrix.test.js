@@ -113,6 +113,15 @@ describe('Matrix', () => {
     )
   })
 
+  test('invert() on the matrix of an item', () => {
+    const path = Path.rectangle({ point: [10, 10], size: [10, 20] })
+    path.applyMatrix = false
+    path.scale(2, [0, 0])
+    equals(path.bounds, new paper.Rectangle(20, 20, 20, 40))
+    path.matrix.invert()
+    equals(path.bounds, new paper.Rectangle(5, 5, 5, 10))
+  })
+
   test('apply() on the matrix of a view', () => {
     // Views can't apply their matrix to content, so it stays as it is:
     const { matrix } = paper.view

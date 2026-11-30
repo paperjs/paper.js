@@ -467,6 +467,7 @@ export class Matrix extends Base {
       v[4] = (c * ty - d * tx) / det
       v[5] = (b * tx - a * ty) / det
       res = this
+      this.#changed()
     }
     return res
   }
