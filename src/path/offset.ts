@@ -162,18 +162,10 @@ function outlinePaths(
     style.dashOffset
   )
   const region = getFeature('offset').outlineStroke(
-    paths.map(path => {
-      const profile = path._strokeProfile
-      return {
-        ...getPathValues(path),
-        pens: profile
-          ? {
-              offsets: profile.getPens().map(pen => pen.offset),
-              getValues: profile.getValues()
-            }
-          : undefined
-      }
-    }),
+    paths.map(path => ({
+      ...getPathValues(path),
+      pens: path._strokeProfile?.getPens()
+    })),
     style.strokeWidth / 2,
     style.strokeJoin,
     style.strokeCap,

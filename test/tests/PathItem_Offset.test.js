@@ -22,6 +22,9 @@ import paper, {
 } from 'paper'
 import { equals } from '../helpers.js'
 import cases from '../offsetting/cases.json'
+import { outline } from '../../src/offset/index.ts'
+import { getPathArea } from '../../src/values/path.ts'
+import { getRegionBounds } from '../../src/values/region.ts'
 import known from '../offsetting/known.json'
 import {
   caps,
@@ -249,6 +252,56 @@ describe('PathItem#offset() and #outline()', () => {
         .children.map(dash => dash.getStrokeProfileAt(0).width),
       [0, 40, 80].map(offset => line.getStrokeProfileAt(offset).width)
     )
+  })
+
+  test('outline() of paper/offset with stroke profiles and dashes', () => {
+    // Plain paths with the stops of their profiles outline as the items do:
+    const segments = [[0, 0], [60, 40], [120, 0]]
+    const profile = [
+      { offset: 0, width: 0.2 },
+      { offset: 70, width: 1.5, aspect: 0.5, angle: 30 },
+      { offset: 140, width: 0.6, smooth: false }
+    ]
+    const path = new Path({
+      segments,
+      strokeColor: 'black',
+      strokeWidth: 10,
+      strokeProfile: profile,
+      insert: false
+    })
+    for (const dashes of [{}, { dashArray: [30, 15], dashOffset: 5 }]) {
+      const item = path.outline({ ...dashes, insert: false })
+      const region = outline([{ segments, closed: false, profile }], {
+        width: 10,
+        ...dashes
+      })
+      const message = dashes.dashArray ? 'dashed' : 'solid'
+      equals(getRegionBounds(region), item.bounds, message, { tolerance: 1e-6 })
+      equals(
+        region.paths.reduce((area, path) => area + getPathArea(path), 0),
+        item.area,
+        message,
+        { tolerance: 1e-6 }
+      )
+    }
+  })
+
+  test('Stops within rounding of the end of a path are at its end', () => {
+    const getArea = offset =>
+      outline(
+        [
+          {
+            segments: [[0, 0], [30, 0]],
+            closed: false,
+            profile: [
+              { offset: 0, width: 1.5, smooth: false },
+              { offset, width: 1, aspect: 0.5, angle: 30, smooth: false }
+            ]
+          }
+        ],
+        { width: 10 }
+      ).paths.reduce((area, path) => area + getPathArea(path), 0)
+    equals(getArea(30 - 1e-12), getArea(30), null, { tolerance: 1e-6 })
   })
 
   test('PathItem#outline() with dashes from its options', () => {

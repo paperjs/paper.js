@@ -3,6 +3,7 @@
 import { contains, subtract, unite } from 'paper/boolean'
 import type { RegionValues } from 'paper/boolean'
 import { offset, outline } from 'paper/offset'
+import type { ProfileStop } from 'paper/offset'
 import { simplify, smooth } from 'paper/smoothing'
 import type { PathValues } from 'paper/smoothing'
 
@@ -28,6 +29,14 @@ const dashed = outline([{ segments: [[0, 0], [10, 0]], closed: false }], {
 })
 // @ts-expect-error: not a dash array
 outline([], { dashArray: 2 })
+// Paths can have the stops of a stroke profile:
+const stops: ProfileStop[] = [
+  { offset: 0, width: 0.5 },
+  { offset: 10, width: 2, aspect: 0.5, angle: 45, smooth: false }
+]
+outline([{ segments: [[0, 0], [10, 0]], closed: false, profile: stops }])
+// @ts-expect-error: not a property of stops
+outline([{ segments: [], closed: false, profile: [{ offset: 0, size: 2 }] }])
 console.log(inside, grown.paths.length, stroke.paths.length, dashed)
 const points: PathValues = {
   segments: [[0, 0], [10, 4], [20, 6]],

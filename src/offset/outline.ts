@@ -33,7 +33,7 @@ import type {
   SegmentValues
 } from '../values/index.ts'
 import { ProfileSweep } from './profile.ts'
-import type { StrokePens } from './profile.ts'
+import type { StrokePens } from '../values/profile.ts'
 import { RoundSweep } from './round.ts'
 import { isThin } from './curves.ts'
 import type { StrokeCap, StrokeJoin } from '../values/path.ts'

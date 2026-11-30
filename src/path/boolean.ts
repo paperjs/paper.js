@@ -35,7 +35,7 @@ import {
 import type { Rectangle } from '../basic/Rectangle.ts'
 import type { Operator } from '../boolean/graph.ts'
 import type { PathItem } from './PathItem.ts'
-import type { ProfilePart } from './StrokeProfile.ts'
+import type { ProfilePart } from '../values/profile.ts'
 import type { FillRule } from '../values/region.ts'
 
 export type BooleanOperation =
