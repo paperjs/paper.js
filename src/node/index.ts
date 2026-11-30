@@ -14,61 +14,9 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { CanvasView, inject, setEnvironment } from '../internal.ts'
+import { CanvasView, View, setEnvironment } from '../internal.ts'
 import { happyDom, napiCanvas } from './peers.ts'
 import { CanvasAdapter } from './CanvasAdapter.ts'
-
-declare module '../view/CanvasView.ts' {
-  export interface CanvasView {
-    /**
-     * Exports the view's animation as a sequence of image files, one for
-     * each frame: it emits the `frame` event with the times of the given
-     * frame rate rather than real ones, and writes the image of the view
-     * after each.
-     *
-     * @option options.directory {String} the directory to write the files to
-     * @option [options.fps=30] {Number} the frame rate of the animation
-     * @option [options.amount=1] {Number} the amount of frames to export
-     * @option [options.prefix='frame-'] {String} the prefix of the file
-     *     names, which continue with the padded frame number
-     * @option [options.padding] {Number} the amount of digits of the frame
-     *     numbers, by default as many as the last frame needs
-     * @option [options.format='png'] {String} the image format, `'png'` or
-     *     `'jpeg'`
-     * @option [options.onProgress] {Function} called after each frame, with
-     *     an object describing the progress: `count`, `amount`, `percentage`,
-     *     and the milliseconds `time` since the start and `delta` since the
-     *     previous frame
-     *
-     * @param options the options of the export
-     * @return a promise that resolves once all frames are written
-     */
-    exportFrames(options: {
-      directory: string
-      fps?: number
-      amount?: number
-      prefix?: string
-      padding?: number
-      format?: 'png' | 'jpeg'
-      onProgress?(progress: {
-        count: number
-        amount: number
-        percentage: number
-        time: number
-        delta: number
-      }): void
-    }): Promise<void>
-
-    /**
-     * Updates the view and writes its image to a file, as JPEG if the file
-     * name ends in `.jpg` or `.jpeg`, and as PNG otherwise.
-     *
-     * @param path the path of the file to write
-     * @return a promise that resolves once the file is written
-     */
-    exportImage(path: string): Promise<void>
-  }
-}
 
 // Create the window to draw in. Its document lies in the working directory, so
 // relative URLs load files from there, through file: URLs, which happy-dom
@@ -134,11 +82,49 @@ const window = new happyDom.Window({
 
 setEnvironment(window as unknown as Window & typeof globalThis, false)
 
-inject(CanvasView.prototype, {
-  async exportFrames(
-    this: CanvasView,
-    options: Parameters<CanvasView['exportFrames']>[0]
-  ) {
+/**
+ * The view of `paper/node`: a canvas view that writes its image and the
+ * frames of its animation to files.
+ */
+export class NodeCanvasView extends CanvasView {
+  /**
+   * Exports the view's animation as a sequence of image files, one for
+   * each frame: it emits the `frame` event with the times of the given
+   * frame rate rather than real ones, and writes the image of the view
+   * after each.
+   *
+   * @option options.directory {String} the directory to write the files to
+   * @option [options.fps=30] {Number} the frame rate of the animation
+   * @option [options.amount=1] {Number} the amount of frames to export
+   * @option [options.prefix='frame-'] {String} the prefix of the file
+   *     names, which continue with the padded frame number
+   * @option [options.padding] {Number} the amount of digits of the frame
+   *     numbers, by default as many as the last frame needs
+   * @option [options.format='png'] {String} the image format, `'png'` or
+   *     `'jpeg'`
+   * @option [options.onProgress] {Function} called after each frame, with
+   *     an object describing the progress: `count`, `amount`, `percentage`,
+   *     and the milliseconds `time` since the start and `delta` since the
+   *     previous frame
+   *
+   * @param options the options of the export
+   * @return a promise that resolves once all frames are written
+   */
+  async exportFrames(options: {
+    directory: string
+    fps?: number
+    amount?: number
+    prefix?: string
+    padding?: number
+    format?: 'png' | 'jpeg'
+    onProgress?(progress: {
+      count: number
+      amount: number
+      percentage: number
+      time: number
+      delta: number
+    }): void
+  }): Promise<void> {
     const {
       directory,
       fps = 30,
@@ -171,9 +157,16 @@ inject(CanvasView.prototype, {
       })
       lastTime = time
     }
-  },
+  }
 
-  async exportImage(this: CanvasView, path: string) {
+  /**
+   * Updates the view and writes its image to a file, as JPEG if the file
+   * name ends in `.jpg` or `.jpeg`, and as PNG otherwise.
+   *
+   * @param path the path of the file to write
+   * @return a promise that resolves once the file is written
+   */
+  async exportImage(path: string): Promise<void> {
     this.update()
     const type = /\.jpe?g$/.test(path) ? 'image/jpeg' : 'image/png'
     const blob = await new Promise<Blob | null>(resolve =>
@@ -182,7 +175,10 @@ inject(CanvasView.prototype, {
     if (!blob) throw new Error(`Unable to export the view to '${path}'.`)
     await writeFile(path, new Uint8Array(await blob.arrayBuffer()))
   }
-})
+}
+
+// Projects on Node.js get these views:
+View._canvasView = NodeCanvasView
 
 /**
  * The fonts of @napi-rs/canvas, to register fonts for text on Node.js, e.g.

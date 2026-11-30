@@ -1050,6 +1050,10 @@ export class View extends Emitter {
     )
   }
 
+  // The class of the views of canvases, where an entry has its own, as
+  // paper/node:
+  static _canvasView: typeof CanvasView | undefined
+
   static create(
     project: Project,
     element: HTMLCanvasElement | OffscreenCanvas | string | SizeLike | null
@@ -1060,8 +1064,8 @@ export class View extends Emitter {
         ? (document.getElementById(element) as HTMLCanvasElement)
         : (element as HTMLCanvasElement | SizeLike)
     // Factory to provide the right View subclass for a given element.
-    // Produces only CanvasView or View items (for workers) for now:
-    const ctor = getWindow() ? CanvasView : View
+    // Produces only canvas views, or View items for workers, for now:
+    const ctor = getWindow() ? View._canvasView ?? CanvasView : View
     return new ctor(project, canvas)
   }
 
