@@ -469,7 +469,7 @@ export class CurveLocation extends Base {
         !end && count ? roots[0] : 1
       )
       // When no root was found, the full length was calculated. Use a
-      // fraction of it. By trial & error, 64 was determined to work well.
+      // fraction of it. By trial & error, 32 was determined to work well.
       offsets.push(count ? offset : offset / 32)
     }
 

@@ -22,6 +22,7 @@ import {
   Point,
   Size,
   Tool,
+  fetchText,
   getDocument,
   getPaperAttribute,
   getWindow,
@@ -976,11 +977,11 @@ function loadScript(script: HTMLScriptElement): PaperScope | undefined {
     if (src && hasPaperAttribute(script, 'async')) {
       // If the async attribute is specified on the script element,
       // execute the code as soon as it is retrieved.
-      fetchCode(src).then(code => execute(code, scope, options))
+      fetchText(src).then(code => execute(code, scope, options))
     } else if (src || queue) {
       // Request the code right away, but execute it after the scripts
       // before it, also when one of them fails and reports its error:
-      const code = src ? fetchCode(src) : script.innerHTML
+      const code = src ? fetchText(src) : script.innerHTML
       const previous = queue
       const current = (queue = new Promise<void>(resolve => {
         Promise.all([code, previous])
@@ -1011,14 +1012,6 @@ function isOperand(value: any): value is Point | Size | Color {
     value instanceof Size ||
     value instanceof Color
   )
-}
-
-async function fetchCode(url: string): Promise<string> {
-  const response = await fetch(url)
-  if (!response.ok) {
-    throw new Error(`Unable to load '${url}' (status ${response.status}).`)
-  }
-  return response.text()
 }
 
 // Whether the identifier is the name of a property, which code doesn't refer
