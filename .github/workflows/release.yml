@@ -3,7 +3,9 @@ name: Release
 # `pnpm release` commits, tags and pushes a release. Build it from the tag and
 # publish it to npm, GitHub, the website and the sketch editor. Prereleases,
 # versions with a hyphen such as 1.0.0-rc.1, go to npm under `next` and to
-# GitHub as prereleases, and leave the website and the sketch editor alone:
+# GitHub as prereleases, and versions older than npm's `latest`, from
+# maintenance branches such as release/0.17, under `legacy`. Both leave the
+# website and the sketch editor alone:
 on:
   push:
     tags: ['v*']
@@ -11,8 +13,25 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
+      # The npm tag: only versions newer than npm's `latest` become it, so
+      # fixes from maintenance branches don't replace a newer release:
+      - name: Choose npm tag
+        id: tag
+        run: |
+          VERSION=${GITHUB_REF_NAME#v}
+          LATEST=$(npm view paper version)
+          NEWEST=$(printf '%s\n%s\n' "$LATEST" "$VERSION" | sort -V | tail -1)
+          if [[ "$VERSION" == *-* ]]; then
+            echo "tag=next" >> "$GITHUB_OUTPUT"
+          elif [ "$NEWEST" = "$VERSION" ]; then
+            echo "tag=latest" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=legacy" >> "$GITHUB_OUTPUT"
+          fi
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -50,11 +69,11 @@ jobs:
       - name: Publish paper
         run: |
           npm pkg delete packageManager
-          npm publish --ignore-scripts --tag ${{ contains(github.ref_name, '-') && 'next' || 'latest' }}
+          npm publish --ignore-scripts --tag ${{ needs.build.outputs.tag }}
 
   website:
-    needs: npm
-    if: ${{ !contains(github.ref_name, '-') }}
+    needs: [build, npm]
+    if: ${{ needs.build.outputs.tag == 'latest' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -84,7 +103,7 @@ jobs:
           git push --atomic origin main "v$VERSION"
 
   github:
-    needs: npm
+    needs: [build, npm]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -124,11 +143,12 @@ jobs:
           cp "$DIST/paperjs.zip" "paperjs-$GITHUB_REF_NAME.zip"
           gh release create "$GITHUB_REF_NAME" "paperjs-$GITHUB_REF_NAME.zip" \
             --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md \
-            ${{ contains(github.ref_name, '-') && '--prerelease' || '' }}
+            ${{ needs.build.outputs.tag == 'next' && '--prerelease' || '' }} \
+            ${{ needs.build.outputs.tag == 'legacy' && '--latest=false' || '' }}
 
   sketch:
-    needs: npm
-    if: ${{ !contains(github.ref_name, '-') }}
+    needs: [build, npm]
+    if: ${{ needs.build.outputs.tag == 'latest' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

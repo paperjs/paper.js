@@ -1,4 +1,4 @@
-# Paper.js - The Swiss Army Knife of Vector Graphics Scripting [![CI](https://github.com/paperjs/paper.js/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/paperjs/paper.js/actions/workflows/ci.yml) [![NPM](https://img.shields.io/npm/v/paper.svg)](https://www.npmjs.com/package/paper)
+# Paper.js - The Swiss Army Knife of Vector Graphics Scripting [![CI](https://github.com/paperjs/paper.js/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/paperjs/paper.js/actions/workflows/ci.yml) [![NPM](https://img.shields.io/npm/v/paper.svg)](https://www.npmjs.com/package/paper)
 
 If you want to work with Paper.js, simply download the latest "stable" version
 from [http://paperjs.org/download/](http://paperjs.org/download/)
@@ -246,23 +246,30 @@ offline docs inside the `dist` folder, after building them:
 
     pnpm zip
 
-Release the version in `package.json` from the `develop` branch, which commits,
-tags and pushes it for the release workflow to build and publish:
+Release the version in `package.json` from the `main` branch, or from a
+maintenance branch, see below, which commits, tags and pushes it for the
+release workflow to build and publish:
 
     pnpm release
 
 ### Branch structure
 
-Since the release of version `0.9.22`, Paper.js has adopted aspects of the Git-
-Flow workflow. All development is taking place in the
-[`develop`](https://github.com/paperjs/paper.js/tree/develop) branch, which is
-only merged into [`main`](https://github.com/paperjs/paper.js/tree/main)
-when a new release occurs.
+All development is taking place in the
+[`main`](https://github.com/paperjs/paper.js/tree/main) branch, through pull
+requests. Each release is a tag on it, such as `v1.0.0`. The `develop` branch
+that earlier versions were developed in stays at the state where `main` took
+over until version `1.0.0`, and is removed then. Clones that track `main` from
+before 1.0 reset it once: `git fetch && git reset --hard origin/main`.
+
+Fixes for earlier versions go to maintenance branches such as `release/0.17`,
+started from the tag of the version that they fix, where `pnpm release`
+releases them too. npm only makes a release `latest` if it is newer than the
+current one, and publishes older ones under `legacy`.
 
 The `dist` folder is excluded on all branches, and the release workflow on
 GitHub Actions builds the library from the tag of each release.
 
-We also offer prebuilt versions of the latest state of the `develop` branch on
+We also offer prebuilt versions of the latest state of the `main` branch on
 [`prebuilt/module`](https://github.com/paperjs/paper.js/tree/prebuilt/module)
 and [`prebuilt/dist`](https://github.com/paperjs/paper.js/tree/prebuilt/dist).
 
@@ -340,8 +347,8 @@ As mentioned above, we prefer that you send a
 2. Clone of your repository: `git clone
    https://yourusername@github.com/yourusername/paper.js.git`
 
-3. This is important: Create a so-called *topic branch* based on the `develop`
-   branch: `git checkout -tb name-of-my-patch develop` where `name-of-my-patch`
+3. This is important: Create a so-called *topic branch* based on the `main`
+   branch: `git checkout -tb name-of-my-patch main` where `name-of-my-patch`
    is a short but descriptive name of the patch you're about to create. Don't
    worry about the perfect name though -- you can change this name at any time
    later on.
@@ -353,14 +360,13 @@ As mentioned above, we prefer that you send a
 
 5. Send a pull request to the upstream repository's owner by visiting your
    repository's site at GitHub (i.e. https://github.com/yourusername/paper.js)
-   and press the "Pull Request" button. Make sure you are creating the pull
-   request to the `develop` branch, not the `main` branch. Here's a good guide
-   on pull requests: <https://help.github.com/articles/about-pull-requests/>
+   and press the "Pull Request" button, for a pull request to the `main`
+   branch. Here's a good guide on pull requests: <https://help.github.com/articles/about-pull-requests/>
 
 ##### Use one topic branch per feature:
 
 Don't mix different kinds of patches in the same branch. Instead, merge them all
-together into your `develop` branch (or develop everything in your `develop`
+together into your `main` branch (or develop everything in your `main`
 branch and then cherry-pick-and-merge into the different topic branches). Git
 provides for an extremely flexible workflow, which in many ways causes more
 confusion than it helps you when new to collaborative software development. The
