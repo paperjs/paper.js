@@ -559,10 +559,16 @@ function exportShadow(item: Item, options: Options): string | null {
 
 function exportText(item: TextItem, options: Options): SVGElement {
   const attrs = getTransform(item._matrix, options, true)
+  const isPointText = item instanceof PointText
+  // SVG turns the letters of a text through `rotate`, which isn't a style.
+  // The other texts write it on their pieces, with the direction of their
+  // lines:
+  if (isPointText && item.letterRotation) {
+    attrs.rotate = item.letterRotation
+  }
   const node = createSvgElement('text', attrs, options.formatter)
   const story = item._story
   const lines = item._getLayout()
-  const isPointText = item instanceof PointText
 
   // A <tspan> with the attributes of the paragraph's or the run's styles
   // that are mixed in the text, and so not on the <text> itself:
@@ -584,6 +590,10 @@ function exportText(item: TextItem, options: Options): SVGElement {
           setAttributes(spanAttrs, [], entry, value, options)
         }
       }
+    }
+    // The runs' own rotation, where it is mixed in the text:
+    if (isPointText && !isParagraph && item.letterRotation === undefined) {
+      spanAttrs.rotate = style.letterRotation
     }
     const span = createSvgElement('tspan', spanAttrs, options.formatter)
     if (content != null) {

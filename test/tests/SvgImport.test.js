@@ -15,6 +15,7 @@ import paper, {
   Color,
   Matrix,
   Path,
+  PathText,
   PathItem,
   Point,
   PointText,
@@ -434,6 +435,47 @@ describe('SvgImport', () => {
     equals(path.strokeWidth, 1)
     equals(path.dashArray, [2, 1])
     equals(path.parent.parent.strokeBounds, new Rectangle(0, -3, 60, 6))
+  })
+
+  test('Export and import the rotation of letters (#2784)', () => {
+    const text = new PointText({
+      point: [10, 20],
+      content: 'Hello world',
+      letterRotation: 30
+    })
+    let node = text.exportSVG()
+    equals(node.getAttribute('rotate'), '30', 'on the text')
+    equals(paper.project.importSVG(node).letterRotation, 30)
+    text.getRange(6, 11).letterRotation = -45
+    node = text.exportSVG()
+    equals(node.getAttribute('rotate'), null, 'mixed, so on the runs')
+    equals(
+      Array.from(node.childNodes, span => span.getAttribute('rotate')),
+      ['30', '-45']
+    )
+    const imported = paper.project.importSVG(node)
+    equals(imported.content, text.content)
+    equals(imported.getRange(0, 6).letterRotation, 30)
+    equals(imported.getRange(6, 11).letterRotation, -45)
+  })
+
+  test('Import lists of rotations, for one letter each (#2784)', () => {
+    const importText = text =>
+      paper.project.importSVG(
+        `<svg xmlns="http://www.w3.org/2000/svg">${text}</svg>`
+      ).firstChild
+    const text = importText(
+      '<text rotate="10, 20 30">A😀CD<tspan rotate="0">E</tspan>F</text>'
+    )
+    const rotations = [0, 1, 3, 4, 5, 6].map(
+      index => text.getRange(index, index + 1).letterRotation
+    )
+    equals(rotations, [10, 20, 30, 30, 0, 30], 'the last one stays')
+    // The pieces of text on paths have their own places, with the direction
+    // of the path in their rotation:
+    const onPath = new PathText(Path.line([0, 0], [0, 200]))
+    onPath.content = 'Down'
+    equals(paper.project.importSVG(onPath.exportSVG()).letterRotation, 0)
   })
 
   test('Export and import SVG text with mixed runs (#2665)', () => {
