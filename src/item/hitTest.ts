@@ -24,7 +24,7 @@ import type { Rectangle } from '../basic/Rectangle.ts'
 import type { Path } from '../path/Path.ts'
 import type { Item } from './Item.ts'
 import type { Project } from './Project.ts'
-import type { HitTestOptions } from './HitResult.ts'
+import type { HitTestOptions, HitType } from './HitResult.ts'
 
 // NOTE: Documentation is in Item#hitTest(), which Project shares
 export function hitTest(
@@ -179,7 +179,7 @@ export function hitTestItem(
     return result
   }
 
-  const checkPoint = (type: string, part?: string) => {
+  const checkPoint = (type: HitType, part?: string) => {
     const pt = part ? (bounds as Record<string, any>)[part] : item.position
     // Since there are transformations, we cannot simply use a numerical
     // tolerance value. Instead, we divide by a padding size, see above.

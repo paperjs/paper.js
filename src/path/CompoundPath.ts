@@ -336,7 +336,7 @@ export class CompoundPath extends PathItem {
       // options.class == Path, do not test children for fill, since a
       // compound path forms one shape.
       // Also support legacy format `type: 'path'`.
-      options.class === Path || options.type === 'path'
+      options.class === Path || (options.type as string) === 'path'
         ? options
         : Object.assign(Object.create(options), { fill: false }),
       viewMatrix
