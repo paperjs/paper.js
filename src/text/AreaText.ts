@@ -11,7 +11,6 @@
  */
 
 import {
-  Change,
   GEOMETRIC_EPSILON,
   Group,
   Path,
@@ -19,7 +18,6 @@ import {
   Rectangle,
   TextItem,
   indentRoom,
-  inject,
   isPlainObject,
   measureLine,
   placeLine,
@@ -58,7 +56,7 @@ export class AreaText extends TextItem {
   declare _rows: number
   declare _gutter: number
   declare _inset: number
-  declare _verticalAlign: string
+  declare _verticalAlign: VerticalAlign
   _textWrapVersion: number | undefined
 
   /**
@@ -702,38 +700,19 @@ export class AreaText extends TextItem {
     return line
   }
 
-  static {
-    registerClasses({ AreaText: this })
-    for (const [name, value] of Object.entries(fields)) {
-      const key = `_${name}`
-      ;(this.prototype as Record<string, any>)[key] = value
-      inject(this.prototype, {
-        get [name]() {
-          return this[key]
-        },
-        set [name](value: any) {
-          this[key] = value
-          this._changed(Change.GEOMETRY)
-        }
-      })
-    }
-    this.prototype._serializeFields = {
-      ...TextItem.prototype._serializeFields,
-      textPath: null,
-      ...fields
-    }
-  }
-}
-
-// The members defined at runtime rather than in the class body:
-export interface AreaText {
   /**
    * The number of columns that the area is divided into, from left to
    * right, which the text fills one after the other.
    *
    * @default 1
    */
-  columns: number
+  get columns(): number {
+    return this._columns
+  }
+
+  set columns(columns: number) {
+    this._setLayoutField('_columns', columns)
+  }
 
   /**
    * The number of rows that the area is divided into, from top to bottom,
@@ -741,21 +720,39 @@ export interface AreaText {
    *
    * @default 1
    */
-  rows: number
+  get rows(): number {
+    return this._rows
+  }
+
+  set rows(rows: number) {
+    this._setLayoutField('_rows', rows)
+  }
 
   /**
    * The space between the columns and between the rows.
    *
    * @default 18
    */
-  gutter: number
+  get gutter(): number {
+    return this._gutter
+  }
+
+  set gutter(gutter: number) {
+    this._setLayoutField('_gutter', gutter)
+  }
 
   /**
    * The space between the area's edges and the text.
    *
    * @default 0
    */
-  inset: number
+  get inset(): number {
+    return this._inset
+  }
+
+  set inset(inset: number) {
+    this._setLayoutField('_inset', inset)
+  }
 
   /**
    * Where the lines sit in each column, from top to bottom.
@@ -763,5 +760,24 @@ export interface AreaText {
    * @values 'top', 'center', 'bottom'
    * @default 'top'
    */
-  verticalAlign: VerticalAlign
+  get verticalAlign(): VerticalAlign {
+    return this._verticalAlign
+  }
+
+  set verticalAlign(verticalAlign: VerticalAlign) {
+    this._setLayoutField('_verticalAlign', verticalAlign)
+  }
+
+  static {
+    registerClasses({ AreaText: this })
+    for (const [name, value] of Object.entries(fields)) {
+      const key = `_${name}`
+      ;(this.prototype as Record<string, any>)[key] = value
+    }
+    this.prototype._serializeFields = {
+      ...TextItem.prototype._serializeFields,
+      textPath: null,
+      ...fields
+    }
+  }
 }
