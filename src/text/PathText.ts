@@ -11,7 +11,6 @@
  */
 
 import {
-  Change,
   Matrix,
   PathFlattener,
   Rectangle,
@@ -19,7 +18,6 @@ import {
   clamp,
   getTextBox,
   getJustificationSide,
-  inject,
   isPlainObject,
   measureLine,
   mirrorPieces,
@@ -54,7 +52,7 @@ const fields = {
 export class PathText extends TextItem {
   declare _startOffset: number
   declare _endOffset: number | null
-  declare _alignment: string
+  declare _alignment: PathTextAlignment
   declare _spacing: number
 
   /**
@@ -225,44 +223,31 @@ export class PathText extends TextItem {
     return bounds ?? new Rectangle()
   }
 
-  static {
-    registerClasses({ PathText: this })
-    for (const [name, value] of Object.entries(fields)) {
-      const key = `_${name}`
-      ;(this.prototype as Record<string, any>)[key] = value
-      inject(this.prototype, {
-        get [name]() {
-          return this[key]
-        },
-        set [name](value: any) {
-          this[key] = value
-          this._changed(Change.GEOMETRY)
-        }
-      })
-    }
-    this.prototype._serializeFields = {
-      ...TextItem.prototype._serializeFields,
-      textPath: null,
-      ...fields
-    }
-  }
-}
-
-// The members defined at runtime rather than in the class body:
-export interface PathText {
   /**
    * The length along the path where the text starts.
    *
    * @default 0
    */
-  startOffset: number
+  get startOffset(): number {
+    return this._startOffset
+  }
+
+  set startOffset(startOffset: number) {
+    this._setLayoutField('_startOffset', startOffset)
+  }
 
   /**
    * The length along the path where the text ends, or `null` for its end.
    *
    * @default null
    */
-  endOffset: number | null
+  get endOffset(): number | null {
+    return this._endOffset
+  }
+
+  set endOffset(endOffset: number | null) {
+    this._setLayoutField('_endOffset', endOffset)
+  }
 
   /**
    * Which part of the letters sits on the path.
@@ -270,7 +255,13 @@ export interface PathText {
    * @values 'baseline', 'ascender', 'descender', 'center'
    * @default 'baseline'
    */
-  alignment: PathTextAlignment
+  get alignment(): PathTextAlignment {
+    return this._alignment
+  }
+
+  set alignment(alignment: PathTextAlignment) {
+    this._setLayoutField('_alignment', alignment)
+  }
 
   /**
    * The space added between the letters, which keeps them apart where the
@@ -278,5 +269,24 @@ export interface PathText {
    *
    * @default 0
    */
-  spacing: number
+  get spacing(): number {
+    return this._spacing
+  }
+
+  set spacing(spacing: number) {
+    this._setLayoutField('_spacing', spacing)
+  }
+
+  static {
+    registerClasses({ PathText: this })
+    for (const [name, value] of Object.entries(fields)) {
+      const key = `_${name}`
+      ;(this.prototype as Record<string, any>)[key] = value
+    }
+    this.prototype._serializeFields = {
+      ...TextItem.prototype._serializeFields,
+      textPath: null,
+      ...fields
+    }
+  }
 }

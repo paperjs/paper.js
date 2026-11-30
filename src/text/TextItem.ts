@@ -22,7 +22,6 @@ import {
   TextStory,
   equals,
   getTextBox,
-  inject,
   registerClasses,
   serialize,
   setStyles,
@@ -514,6 +513,85 @@ export class TextItem extends Item {
     return null
   }
 
+  /**
+   * {@grouptitle Content}
+   *
+   * The text of the item's story, see {@link TextStory#content}.
+   */
+  get content(): string {
+    return this._story.content
+  }
+
+  set content(content: string) {
+    this._story.content = content
+  }
+
+  /**
+   * Replaces the content from `start` to `end` of the item's story, see
+   * {@link TextStory#replace(content, start, end)}.
+   *
+   * @param content the new content
+   * @param start the index of the first character to replace
+   * @param end the index after the last character to replace
+   */
+  replace(content: string, start: number, end: number) {
+    this._story.replace(content, start, end)
+  }
+
+  /**
+   * Returns the range of the item's story from `start` to `end`.
+   *
+   * @param start the index of its first character
+   * @param end the index after its last character
+   * @return the range of the item's story
+   */
+  getRange(start: number, end: number): TextRange {
+    return this._story.getRange(start, end)
+  }
+
+  /**
+   * The runs of the item's story, see {@link TextStory#runs}.
+   */
+  get runs(): TextRange[] {
+    return this._story.runs
+  }
+
+  set runs(runs: (TextRange | Record<string, any>)[]) {
+    this._story.runs = runs
+  }
+
+  /**
+   * The paragraphs of the item's story, see {@link TextStory#paragraphs}.
+   */
+  get paragraphs(): TextRange[] {
+    return this._story.paragraphs
+  }
+
+  set paragraphs(paragraphs: (TextRange | Record<string, any>)[]) {
+    this._story.paragraphs = paragraphs
+  }
+
+  /**
+   * The words of the item's story, see {@link TextStory#words}.
+   */
+  get words(): TextRange[] {
+    return this._story.words
+  }
+
+  /**
+   * The letters of the item's story, see {@link TextStory#letters}.
+   */
+  get letters(): TextRange[] {
+    return this._story.letters
+  }
+
+  // Sets a field of the layout and notifies of the change, for PathText and
+  // AreaText. Not #private, as hosted shells skip the constructor:
+  _setLayoutField(key: string, value: any) {
+    ;(this as Record<string, any>)[key] = value
+    this._changed(Change.GEOMETRY)
+  }
+
   static {
     registerClasses({ TextItem: this })
     Object.assign(this.prototype, {
@@ -532,81 +610,9 @@ export class TextItem extends Item {
       // #bounds:
       _boundsOptions: { handle: false }
     })
-    // The text items' content is their story's:
-    for (const key of ['content', 'runs', 'paragraphs']) {
-      inject(this.prototype, {
-        get [key]() {
-          return this._story[key]
-        },
-        set [key](value: any) {
-          this._story[key] = value
-        }
-      })
-    }
-    for (const key of ['words', 'letters']) {
-      inject(this.prototype, {
-        get [key]() {
-          return this._story[key]
-        }
-      })
-    }
-    for (const key of ['replace', 'getRange']) {
-      inject(this.prototype, {
-        [key](...args: any[]) {
-          return this._story[key](...args)
-        }
-      })
-    }
   }
 }
 
-// The members defined at runtime rather than in the class body:
-export interface TextItem extends TextStyleProperties {
-  /**
-   * {@grouptitle Content}
-   *
-   * The text of the item's story, see {@link TextStory#content}.
-   */
-  content: string
-
-  /**
-   * Replaces the content from `start` to `end` of the item's story, see
-   * {@link TextStory#replace(content, start, end)}.
-   *
-   * @param content the new content
-   * @param start the index of the first character to replace
-   * @param end the index after the last character to replace
-   */
-  replace(content: string, start: number, end: number): void
-
-  /**
-   * Returns the range of the item's story from `start` to `end`.
-   *
-   * @param start the index of its first character
-   * @param end the index after its last character
-   * @return the range of the item's story
-   */
-  getRange(start: number, end: number): TextRange
-
-  /**
-   * The runs of the item's story, see {@link TextStory#runs}.
-   */
-  get runs(): TextRange[]
-  set runs(runs: (TextRange | Record<string, any>)[])
-
-  /**
-   * The paragraphs of the item's story, see {@link TextStory#paragraphs}.
-   */
-  get paragraphs(): TextRange[]
-  set paragraphs(paragraphs: (TextRange | Record<string, any>)[])
-
-  /**
-   * The words of the item's story, see {@link TextStory#words}.
-   */
-  readonly words: TextRange[]
-
-  /**
-   * The letters of the item's story, see {@link TextStory#letters}.
-   */
-  readonly letters: TextRange[]
-}
+// The style properties, generated from Style's keys, see
+// defineStyleAccessors():
+export interface TextItem extends TextStyleProperties {}

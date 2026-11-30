@@ -16,7 +16,6 @@ import {
   clamp,
   defineStyleAccessors,
   equals,
-  inject,
   registerClasses,
   serialize,
   textStyleDefaults
@@ -159,64 +158,68 @@ export class TextRange extends Base {
     return this.content
   }
 
-  static {
-    registerClasses({ TextRange: this })
-    // Text ranges have the same style accessors as items:
-    defineStyleAccessors(this)
-    for (const key of ['runs', 'paragraphs', 'words', 'letters']) {
-      inject(this.prototype, {
-        // The story's runs, paragraphs, words or letters within the range,
-        // clipped to it. An empty paragraph is within it where the range
-        // holds its place:
-        get [key]() {
-          const story = this._story
-          const start = this._start
-          const end = this._end
-          return story[key]
-            .filter(
-              (range: TextRange) => (
-                range._start < end && range._end > start || (
-                  range._start === range._end &&
-                  range._start >= start &&
-                  range._start <= end
-                )
-              )
-            )
-            .map(
-              (range: TextRange) =>
-                new TextRange(
-                  story,
-                  Math.max(range._start, start),
-                  Math.min(range._end, end)
-                )
-            )
-        }
-      })
-    }
-  }
-}
-
-// The members defined at runtime rather than in the class body:
-export interface TextRange
-  extends ItemStyleProperties, TextStyleProperties {
   /**
    * The runs of the story within the range, clipped to it.
    */
-  readonly runs: TextRange[]
+  get runs(): TextRange[] {
+    return this.#getWithin(this._story.runs)
+  }
 
   /**
    * The paragraphs of the story within the range, clipped to it. An empty
    * paragraph is within it where the range holds its place.
    */
-  readonly paragraphs: TextRange[]
+  get paragraphs(): TextRange[] {
+    return this.#getWithin(this._story.paragraphs)
+  }
 
   /**
    * The words of the story within the range, clipped to it.
    */
-  readonly words: TextRange[]
+  get words(): TextRange[] {
+    return this.#getWithin(this._story.words)
+  }
 
   /**
    * The letters of the story within the range, clipped to it.
    */
-  readonly letters: TextRange[]
+  get letters(): TextRange[] {
+    return this.#getWithin(this._story.letters)
+  }
+
+  // Returns the ranges of the story within this range, clipped to it. An
+  // empty range is within it where this range holds its place:
+  #getWithin(ranges: TextRange[]): TextRange[] {
+    const start = this._start
+    const end = this._end
+    return ranges
+      .filter(
+        range => (
+          (range._start < end && range._end > start) || (
+            range._start === range._end &&
+            range._start >= start &&
+            range._start <= end
+          )
+        )
+      )
+      .map(
+        range =>
+          new TextRange(
+            this._story,
+            Math.max(range._start, start),
+            Math.min(range._end, end)
+          )
+      )
+  }
+
+  static {
+    registerClasses({ TextRange: this })
+    // Text ranges have the same style accessors as items:
+    defineStyleAccessors(this)
+  }
 }
+
+// The style properties, generated from Style's keys, see
+// defineStyleAccessors():
+export interface TextRange
+  extends ItemStyleProperties, TextStyleProperties {}
