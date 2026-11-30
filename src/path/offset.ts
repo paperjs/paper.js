@@ -18,11 +18,11 @@ import {
   Path,
   Point,
   createPathItem,
-  getDashes,
   getFeature,
   getPathValues,
   getRegion,
-  getScope
+  getScope,
+  getStrokeProfileEntries
 } from '../internal.ts'
 import type { Item } from '../item/Item.ts'
 import type { Style } from '../style/Style.ts'
@@ -143,7 +143,7 @@ export function getStrokeOutline(item: PathItem): PathItem {
 }
 
 // Outlines the strokes of the paths of the path item, a copy, with the style,
-// cut into their dashes first, see outlineStroke():
+// cut into their dashes first, see outline() of paper/offset:
 function outlinePaths(
   item: PathItem,
   style: Pick<
@@ -156,20 +156,19 @@ function outlinePaths(
     | 'dashOffset'
   >
 ): PathItem {
-  const paths = getDashes(
-    item._getPaths(),
-    style.dashArray,
-    style.dashOffset
-  )
-  const region = getFeature('offset').outlineStroke(
-    paths.map(path => ({
+  const region = getFeature('offset').outline(
+    item._getPaths().map(path => ({
       ...getPathValues(path),
-      pens: path._strokeProfile?.getPens()
+      profile: path._strokeProfile ? getStrokeProfileEntries(path) : undefined
     })),
-    style.strokeWidth / 2,
-    style.strokeJoin,
-    style.strokeCap,
-    style.miterLimit
+    {
+      width: style.strokeWidth,
+      join: style.strokeJoin,
+      cap: style.strokeCap,
+      miterLimit: style.miterLimit,
+      dashArray: style.dashArray,
+      dashOffset: style.dashOffset
+    }
   )
   return (
     region.paths.length ? createPathItem(region) : new Path({ insert: false })

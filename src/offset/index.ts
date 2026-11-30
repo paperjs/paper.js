@@ -74,7 +74,7 @@ offset.feature = {
   name: 'offset' as const,
   offsetRegion,
   offsetPath,
-  outlineStroke
+  outline
 }
 
 /**

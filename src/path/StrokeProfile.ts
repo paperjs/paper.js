@@ -19,7 +19,6 @@ import {
   getPenAt,
   getPenFallbacks,
   getProfileEntries,
-  getProfilePens,
   penDefaults,
   penKeys,
   setPenFallbacks
@@ -28,8 +27,7 @@ import type { Path } from './Path.ts'
 import type {
   ProfileEntry,
   ProfilePart,
-  ProfileRun,
-  StrokePens
+  ProfileRun
 } from '../values/profile.ts'
 import type { StrokeProfileStopProps } from './StrokeProfileStop.ts'
 
@@ -71,12 +69,6 @@ export class StrokeProfile {
       return stop as PathStop
     })
     this.sort()
-  }
-
-  // Returns the pens all along the path, see getProfilePens():
-  getPens(): StrokePens {
-    const path = this.#path
-    return getProfilePens(getEntries(path), path.length, path._closed)
   }
 
   // Returns the index of the stop at the offset: the index of the segment
@@ -250,7 +242,13 @@ export function getStrokeProfileAt(
 ): StrokeProfileStop {
   return new StrokeProfileStop(
     setPenFallbacks(
-      getPenAt(getEntries(path), offset, path.length, path._closed, true),
+      getPenAt(
+        getStrokeProfileEntries(path),
+        offset,
+        path.length,
+        path._closed,
+        true
+      ),
       penDefaults
     )
   )
@@ -271,7 +269,7 @@ export function interpolateStrokeProfiles(
   factor: number
 ): StrokeProfileStopProps[] {
   const paths = [from, to]
-  const entries = paths.map(path => getEntries(path))
+  const entries = paths.map(path => getStrokeProfileEntries(path))
   const stops = paths
     .flatMap(path => path._strokeProfile?._stops ?? [])
     .sort((a, b) => a._index - b._index)
@@ -330,7 +328,7 @@ export function takeStrokeProfile(path: Path): ProfilePart {
  */
 export function getStrokeProfilePart(path: Path): ProfilePart {
   return {
-    entries: getEntries(path),
+    entries: getStrokeProfileEntries(path),
     length: path.length,
     closed: path._closed
   }
@@ -436,7 +434,7 @@ export function setStrokeProfileRuns(path: Path, runs: ProfileRun[]) {
 
 // Returns the stops of the path as { offset, width, aspect, angle, smooth }
 // entries in order:
-function getEntries(path: Path): ProfileEntry[] {
+export function getStrokeProfileEntries(path: Path): ProfileEntry[] {
   return (path._strokeProfile?._stops ?? []).map(stop => ({
     offset: stop.offset,
     width: stop.width,
