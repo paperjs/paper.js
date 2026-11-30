@@ -42,6 +42,11 @@ text.getRange(0, 1).fillColor = 'red'
 new Group([text]).letterCase = 'small-caps'
 // @ts-expect-error: not a letter case
 text.letterCase = 'caps'
+// Evaluators return null off the path or the curve:
+// @ts-expect-error: possibly null
+console.log(path.getPointAt(10).x)
+const tangent: Point | null = path.getTangentAt(10)
+console.log(tangent?.angle, path.firstCurve?.getNormalAtTime(2)?.x)
 // set() takes the forms of the constructors:
 point.set([20, 30])
 bounds.set([0, 0], [10, 10])

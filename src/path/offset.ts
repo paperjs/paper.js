@@ -193,7 +193,7 @@ function takeProfileStops(paths: Path[]): ProfileStop[] {
     for (const stop of path.strokeProfile ?? []) {
       // The stops lie on the path:
       const { point, normal } = path.getLocationAt(stop.offset)!
-      stops.push({ stop: stop.clone(), point, normal })
+      stops.push({ stop: stop.clone(), point, normal: normal! })
     }
     path.strokeProfile = null
   }

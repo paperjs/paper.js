@@ -32,7 +32,6 @@ import {
   Size,
   StrokeProfile,
   StrokeProfileStop,
-  capitalize,
   createArc,
   createCircle,
   createEllipse,
@@ -41,7 +40,6 @@ import {
   createRegularPolygon,
   createShape,
   createStar,
-  curveEvaluators,
   defineDeprecatedConstructors,
   drawPath,
   drawPathSelection,
@@ -51,6 +49,7 @@ import {
   getArcTowards,
   getCurveArea,
   getCurveOverlaps,
+  getCurveTangent,
   getCurveValues,
   getEllipticArc,
   getSegmentBounds,
@@ -59,7 +58,6 @@ import {
   getStrokeOutline,
   getStrokeProfileAt,
   hitTestPath,
-  inject,
   isPlainObject,
   push,
   registerClasses,
@@ -2157,7 +2155,7 @@ export class Path extends PathItem {
     const current = getCurrentSegment(this)
     const { previous } = current
     const tangent = previous
-      ? new Curve(previous, current).getTangentAtTime(1)
+      ? getCurveTangent(getCurveValues(previous, current), 1)
       : new Point()
     addArc(
       this,
@@ -2321,87 +2319,6 @@ export class Path extends PathItem {
     return getStrokeProfileAt(this, offset)
   }
 
-  static {
-    registerClasses({ Path: this })
-    defineDeprecatedConstructors(this, [
-      'line',
-      'circle',
-      'rectangle',
-      'ellipse',
-      'arc',
-      'regularPolygon',
-      'star'
-    ])
-    Object.assign(this.prototype, {
-      _strokeProfile: null,
-      _serializeFields: {
-        ...PathItem.prototype._serializeFields,
-        segments: [],
-        closed: false,
-        strokeProfile: null
-      },
-      // The offsets of the stroke profile lie on the segments, so set those
-      // first:
-      _prioritize: ['applyMatrix', 'segments', 'closed']
-    })
-
-    // Inject the evaluators at path offsets, through the curve locations.
-    // NOTE: (For easier searching): This loop produces:
-    // getPointAt, getTangentAt, getNormalAt, getWeightedTangentAt,
-    // getWeightedNormalAt, getCurvatureAt
-    for (const key of Object.keys(curveEvaluators)) {
-      inject(this.prototype, {
-        [`get${capitalize(key)}At`](offset: number | CurveLocation) {
-          const loc = this.getLocationAt(offset)
-          return loc?.[key] ?? null
-        }
-      })
-    }
-  }
-}
-
-// The members defined at runtime rather than in the class body:
-export interface Path {
-  /**
-   * Specifies whether a path is selected and will also return `true` if the
-   * path is partially selected, i.e. one or more of its segments is selected.
-   *
-   * Paper.js draws the visual outlines of selected items on top of your
-   * project. This can be useful for debugging, as it allows you to see the
-   * construction of paths, position of path curves, individual segment points
-   * and bounding boxes of symbol and raster items.
-   *
-   * @see Project#selectedItems
-   * @see Segment#selected
-   * @see Point#selected
-   *
-   * @example {@paperscript}
-   * // Selecting an item:
-   * var path = Path.circle({
-   *     center: [80, 50],
-   *     radius: 35
-   * });
-   * path.selected = true; // Select the path
-   *
-   * @example {@paperscript}
-   * // A path is selected, if one or more of its segments is selected:
-   * var path = Path.circle({
-   *     center: [80, 50],
-   *     radius: 35
-   * });
-   *
-   * // Select the second segment of the path:
-   * path.segments[1].selected = true;
-   *
-   * // If the path is selected (which it is), set its fill color to red:
-   * if (path.selected) {
-   *     path.fillColor = 'red';
-   * }
-   *
-   */
-  get selected(): boolean
-  set selected(selected: boolean)
-
   /**
    * Calculates the point on the path at the given offset.
    *
@@ -2461,7 +2378,9 @@ export interface Path {
    *     });
    * }
    */
-  getPointAt(offset: number | CurveLocation): Point
+  getPointAt(offset: number | CurveLocation): Point | null {
+    return this.getLocationAt(offset)?.point ?? null
+  }
 
   /**
    * Calculates the normalized tangent vector of the path at the given offset.
@@ -2526,7 +2445,9 @@ export interface Path {
    *     })
    * }
    */
-  getTangentAt(offset: number | CurveLocation): Point
+  getTangentAt(offset: number | CurveLocation): Point | null {
+    return this.getLocationAt(offset)?.tangent ?? null
+  }
 
   /**
    * Calculates the normal vector of the path at the given offset.
@@ -2591,25 +2512,33 @@ export interface Path {
    *     });
    * }
    */
-  getNormalAt(offset: number | CurveLocation): Point
+  getNormalAt(offset: number | CurveLocation): Point | null {
+    return this.getLocationAt(offset)?.normal ?? null
+  }
 
   /**
    * Calculates the weighted tangent vector of the path at the given offset.
    *
    * @param offset the offset on the path, where `0` is at
    * the beginning of the path and {@link Path#length} at the end
-   * @return the weighted tangent vector at the given offset
+   * @return the weighted tangent vector at the given offset, or `null` if the
+   *     offset is beyond the path
    */
-  getWeightedTangentAt(offset: number | CurveLocation): Point
+  getWeightedTangentAt(offset: number | CurveLocation): Point | null {
+    return this.getLocationAt(offset)?.weightedTangent ?? null
+  }
 
   /**
    * Calculates the weighted normal vector of the path at the given offset.
    *
    * @param offset the offset on the path, where `0` is at
    * the beginning of the path and {@link Path#length} at the end
-   * @return the weighted normal vector at the given offset
+   * @return the weighted normal vector at the given offset, or `null` if the
+   *     offset is beyond the path
    */
-  getWeightedNormalAt(offset: number | CurveLocation): Point
+  getWeightedNormalAt(offset: number | CurveLocation): Point | null {
+    return this.getLocationAt(offset)?.weightedNormal ?? null
+  }
 
   /**
    * Calculates the curvature of the path at the given offset. Curvatures
@@ -2619,9 +2548,80 @@ export interface Path {
    *
    * @param offset the offset on the path, where `0` is at
    * the beginning of the path and {@link Path#length} at the end
-   * @return the curvature at the given offset
+   * @return the curvature at the given offset, or `null` if the offset is
+   *     beyond the path
    */
-  getCurvatureAt(offset: number | CurveLocation): number
+  getCurvatureAt(offset: number | CurveLocation): number | null {
+    return this.getLocationAt(offset)?.curvature ?? null
+  }
+
+  static {
+    registerClasses({ Path: this })
+    defineDeprecatedConstructors(this, [
+      'line',
+      'circle',
+      'rectangle',
+      'ellipse',
+      'arc',
+      'regularPolygon',
+      'star'
+    ])
+    Object.assign(this.prototype, {
+      _strokeProfile: null,
+      _serializeFields: {
+        ...PathItem.prototype._serializeFields,
+        segments: [],
+        closed: false,
+        strokeProfile: null
+      },
+      // The offsets of the stroke profile lie on the segments, so set those
+      // first:
+      _prioritize: ['applyMatrix', 'segments', 'closed']
+    })
+  }
+}
+
+// The docs of Item's members that say what they mean for paths:
+export interface Path {
+  /**
+   * Specifies whether a path is selected and will also return `true` if the
+   * path is partially selected, i.e. one or more of its segments is selected.
+   *
+   * Paper.js draws the visual outlines of selected items on top of your
+   * project. This can be useful for debugging, as it allows you to see the
+   * construction of paths, position of path curves, individual segment points
+   * and bounding boxes of symbol and raster items.
+   *
+   * @see Project#selectedItems
+   * @see Segment#selected
+   * @see Point#selected
+   *
+   * @example {@paperscript}
+   * // Selecting an item:
+   * var path = Path.circle({
+   *     center: [80, 50],
+   *     radius: 35
+   * });
+   * path.selected = true; // Select the path
+   *
+   * @example {@paperscript}
+   * // A path is selected, if one or more of its segments is selected:
+   * var path = Path.circle({
+   *     center: [80, 50],
+   *     radius: 35
+   * });
+   *
+   * // Select the second segment of the path:
+   * path.segments[1].selected = true;
+   *
+   * // If the path is selected (which it is), set its fill color to red:
+   * if (path.selected) {
+   *     path.fillColor = 'red';
+   * }
+   *
+   */
+  get selected(): boolean
+  set selected(selected: boolean)
 }
 
 function readSegments(list: any[], start = 0, end = list.length): Segment[] {

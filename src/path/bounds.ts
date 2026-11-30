@@ -19,6 +19,7 @@ import {
   Segment,
   Size,
   addCurveBounds,
+  getCurveTangent,
   getStrokeMatrix
 } from '../internal.ts'
 import type { Path } from './Path.ts'
@@ -335,8 +336,8 @@ function getStrokeNormal(
 ): Point {
   const shiftless = matrix?._shiftless() ?? new Matrix()
   const inverse = strokeMatrix?.inverted()
-  const tangent = curve
-    .getTangentAtTime(time)
-    .transform(inverse?.append(shiftless) ?? shiftless)
+  const tangent = getCurveTangent(curve.values, time).transform(
+    inverse?.append(shiftless) ?? shiftless
+  )
   return new Point(tangent.y, -tangent.x).normalize(radius)
 }

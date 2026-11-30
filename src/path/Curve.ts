@@ -21,26 +21,28 @@ import {
   Rectangle,
   Segment,
   TRIGONOMETRIC_EPSILON,
-  capitalize,
   classifyCurve,
-  curveEvaluators,
   findCurveBoundsCollisions,
+  getCurvature,
   getCurveArea,
   getCurveIntersections,
   getCurveLength,
+  getCurveNormal,
   getCurvePart,
   getCurvePeaks,
   getCurvePoint,
   getCurveSelfIntersection,
+  getCurveTangent,
   getCurveTimeAt,
   getCurveTimeOf,
   getCurveTimesWithTangent,
   getNearestCurveTime,
   getSegmentBounds,
   getSegmentStrokeBounds,
+  getWeightedCurveNormal,
+  getWeightedCurveTangent,
   hasLinearHandles,
   hasStraightHandles,
-  inject,
   registerClasses,
   serialize,
   subdivideCurve
@@ -692,7 +694,7 @@ export class Curve extends Base {
   isHorizontal(): boolean {
     return (
       this.isStraight() &&
-      Math.abs(this.getTangentAtTime(0.5).y) < TRIGONOMETRIC_EPSILON
+      Math.abs(getCurveTangent(this.values, 0.5).y) < TRIGONOMETRIC_EPSILON
     )
   }
 
@@ -704,7 +706,7 @@ export class Curve extends Base {
   isVertical(): boolean {
     return (
       this.isStraight() &&
-      Math.abs(this.getTangentAtTime(0.5).x) < TRIGONOMETRIC_EPSILON
+      Math.abs(getCurveTangent(this.values, 0.5).x) < TRIGONOMETRIC_EPSILON
     )
   }
 
@@ -932,53 +934,6 @@ export class Curve extends Base {
     return locations
   }
 
-  static {
-    registerClasses({ Curve: this })
-    for (const [name, test] of Object.entries({
-      isStraight: hasStraightHandles,
-      isLinear: hasLinearHandles
-    })) {
-      // The versions that are called on curve objects pass the coordinates
-      // without creating points or arrays, as these are called a lot:
-      inject(this.prototype, {
-        [name]() {
-          const p1 = this._segment1._point
-          const h1 = this._segment1._handleOut
-          const h2 = this._segment2._handleIn
-          const p2 = this._segment2._point
-          return test(
-            p1._x, p1._y,
-            h1._x, h1._y,
-            h2._x, h2._y,
-            p2._x, p2._y
-          )
-        }
-      })
-    }
-
-    // NOTE: (For easier searching): This loop produces:
-    // getPointAt, getTangentAt, getNormalAt, getWeightedTangentAt,
-    // getWeightedNormalAt, getCurvatureAt, getPointAtTime,
-    // getTangentAtTime, getNormalAtTime, getWeightedTangentAtTime,
-    // getWeightedNormalAtTime, getCurvatureAtTime
-    for (const [key, evaluate] of Object.entries(curveEvaluators)) {
-      const name = `get${capitalize(key)}`
-      inject(this.prototype, {
-        [`${name}At`](location: number | CurveLocation) {
-          const time = getLocationTime(this, location)
-          return time == null ? null : evaluate(this.values, time)
-        },
-        // Times outside the curve have nothing to evaluate:
-        [`${name}AtTime`](time: number) {
-          return time >= 0 && time <= 1 ? evaluate(this.values, time) : null
-        }
-      })
-    }
-  }
-}
-
-// The members defined at runtime rather than in the class body:
-export interface Curve {
   /**
    * Checks if this curve appears as a straight line. This can mean that
    * it has no handles defined, or that the handles run collinear with the
@@ -987,7 +942,9 @@ export interface Curve {
    *
    * @return {@true if the curve is straight}
    */
-  isStraight(): boolean
+  isStraight(): boolean {
+    return this.#testHandles(hasStraightHandles)
+  }
 
   /**
    * Checks if this curve is parametrically linear, meaning that it is
@@ -996,16 +953,42 @@ export interface Curve {
    *
    * @return {@true if the curve is parametrically linear}
    */
-  isLinear(): boolean
+  isLinear(): boolean {
+    return this.#testHandles(hasLinearHandles)
+  }
+
+  // The tests on curve objects pass the coordinates without creating points
+  // or arrays, as they are called a lot:
+  #testHandles(test: typeof hasStraightHandles): boolean {
+    const p1 = this._segment1._point
+    const h1 = this._segment1._handleOut
+    const h2 = this._segment2._handleIn
+    const p2 = this._segment2._point
+    return test(p1._x, p1._y, h1._x, h1._y, h2._x, h2._y, p2._x, p2._y)
+  }
 
   /**
    * Calculates the point on the curve at the given location.
    *
    * @param location the offset or location on the
    *     curve
-   * @return the point on the curve at the given location
+   * @return the point on the curve at the given location, or `null` if the
+   *     location isn't on the curve
    */
-  getPointAt(location: number | CurveLocation): Point
+  getPointAt(location: number | CurveLocation): Point | null {
+    return evaluateAt(this, location, getCurvePoint)
+  }
+
+  /**
+   * Calculates the point on the curve at the given curve-time parameter.
+   *
+   * @param time the curve-time parameter on the curve
+   * @return the point on the curve at the given curve-time parameter, or `null`
+   *     for times outside 0 to 1
+   */
+  getPointAtTime(time: number): Point | null {
+    return evaluateAtTime(this, time, getCurvePoint)
+  }
 
   /**
    * Calculates the normalized tangent vector of the curve at the given
@@ -1013,18 +996,48 @@ export interface Curve {
    *
    * @param location the offset or location on the
    *     curve
-   * @return the normalized tangent of the curve at the given location
+   * @return the normalized tangent of the curve at the given location, or
+   *     `null` if the location isn't on the curve
    */
-  getTangentAt(location: number | CurveLocation): Point
+  getTangentAt(location: number | CurveLocation): Point | null {
+    return evaluateAt(this, location, getCurveTangent)
+  }
+
+  /**
+   * Calculates the normalized tangent vector of the curve at the given
+   * curve-time parameter.
+   *
+   * @param time the curve-time parameter on the curve
+   * @return the normalized tangent of the curve at the given curve-time
+   *     parameter, or `null` for times outside 0 to 1
+   */
+  getTangentAtTime(time: number): Point | null {
+    return evaluateAtTime(this, time, getCurveTangent)
+  }
 
   /**
    * Calculates the normal vector of the curve at the given location.
    *
    * @param location the offset or location on the
    *     curve
-   * @return the normal of the curve at the given location
+   * @return the normal of the curve at the given location, or `null` if the
+   *     location isn't on the curve
    */
-  getNormalAt(location: number | CurveLocation): Point
+  getNormalAt(location: number | CurveLocation): Point | null {
+    return evaluateAt(this, location, getCurveNormal)
+  }
+
+  /**
+   * Calculates the normal vector of the curve at the given curve-time
+   * parameter.
+   *
+   * @param time the curve-time parameter on the curve
+   * @return the normal of the curve at the given curve-time parameter, or
+   *     `null` for times outside 0 to 1
+   */
+  getNormalAtTime(time: number): Point | null {
+    return evaluateAtTime(this, time, getCurveNormal)
+  }
 
   /**
    * Calculates the weighted tangent vector of the curve at the given
@@ -1032,9 +1045,24 @@ export interface Curve {
    *
    * @param location the offset or location on the
    *     curve
-   * @return the weighted tangent of the curve at the given location
+   * @return the weighted tangent of the curve at the given location, or `null`
+   *     if the location isn't on the curve
    */
-  getWeightedTangentAt(location: number | CurveLocation): Point
+  getWeightedTangentAt(location: number | CurveLocation): Point | null {
+    return evaluateAt(this, location, getWeightedCurveTangent)
+  }
+
+  /**
+   * Calculates the weighted tangent vector of the curve at the given
+   * curve-time parameter, its length reflecting the curve velocity there.
+   *
+   * @param time the curve-time parameter on the curve
+   * @return the weighted tangent of the curve at the given curve-time
+   *     parameter, or `null` for times outside 0 to 1
+   */
+  getWeightedTangentAtTime(time: number): Point | null {
+    return evaluateAtTime(this, time, getWeightedCurveTangent)
+  }
 
   /**
    * Calculates the weighted normal vector of the curve at the given location,
@@ -1042,9 +1070,24 @@ export interface Curve {
    *
    * @param location the offset or location on the
    *     curve
-   * @return the weighted normal of the curve at the given location
+   * @return the weighted normal of the curve at the given location, or `null`
+   *     if the location isn't on the curve
    */
-  getWeightedNormalAt(location: number | CurveLocation): Point
+  getWeightedNormalAt(location: number | CurveLocation): Point | null {
+    return evaluateAt(this, location, getWeightedCurveNormal)
+  }
+
+  /**
+   * Calculates the weighted normal vector of the curve at the given
+   * curve-time parameter, its length reflecting the curve velocity there.
+   *
+   * @param time the curve-time parameter on the curve
+   * @return the weighted normal of the curve at the given curve-time parameter,
+   *     or `null` for times outside 0 to 1
+   */
+  getWeightedNormalAtTime(time: number): Point | null {
+    return evaluateAtTime(this, time, getWeightedCurveNormal)
+  }
 
   /**
    * Calculates the curvature of the curve at the given location. Curvatures
@@ -1054,56 +1097,12 @@ export interface Curve {
    *
    * @param location the offset or location on the
    *     curve
-   * @return the curvature of the curve at the given location
+   * @return the curvature of the curve at the given location, or `null` if the
+   *     location isn't on the curve
    */
-  getCurvatureAt(location: number | CurveLocation): number
-
-  /**
-   * Calculates the point on the curve at the given curve-time parameter.
-   *
-   * @param time the curve-time parameter on the curve
-   * @return the point on the curve at the given curve-time parameter
-   */
-  getPointAtTime(time: number): Point
-
-  /**
-   * Calculates the normalized tangent vector of the curve at the given
-   * curve-time parameter.
-   *
-   * @param time the curve-time parameter on the curve
-   * @return the normalized tangent of the curve at the given curve-time
-   *     parameter
-   */
-  getTangentAtTime(time: number): Point
-
-  /**
-   * Calculates the normal vector of the curve at the given curve-time
-   * parameter.
-   *
-   * @param time the curve-time parameter on the curve
-   * @return the normal of the curve at the given curve-time parameter
-   */
-  getNormalAtTime(time: number): Point
-
-  /**
-   * Calculates the weighted tangent vector of the curve at the given
-   * curve-time parameter, its length reflecting the curve velocity there.
-   *
-   * @param time the curve-time parameter on the curve
-   * @return the weighted tangent of the curve at the given curve-time
-   *     parameter
-   */
-  getWeightedTangentAtTime(time: number): Point
-
-  /**
-   * Calculates the weighted normal vector of the curve at the given
-   * curve-time parameter, its length reflecting the curve velocity there.
-   *
-   * @param time the curve-time parameter on the curve
-   * @return the weighted normal of the curve at the given curve-time
-   *     parameter
-   */
-  getWeightedNormalAtTime(time: number): Point
+  getCurvatureAt(location: number | CurveLocation): number | null {
+    return evaluateAt(this, location, getCurvature)
+  }
 
   /**
    * Calculates the curvature of the curve at the given curve-time
@@ -1113,9 +1112,16 @@ export interface Curve {
    * reciprocal value of its curvature.
    *
    * @param time the curve-time parameter on the curve
-   * @return the curvature of the curve at the given curve-time parameter
+   * @return the curvature of the curve at the given curve-time parameter, or
+   *     `null` for times outside 0 to 1
    */
-  getCurvatureAtTime(time: number): number
+  getCurvatureAtTime(time: number): number | null {
+    return evaluateAtTime(this, time, getCurvature)
+  }
+
+  static {
+    registerClasses({ Curve: this })
+  }
 }
 
 // Adds the intersections of the two curves with their values to the
@@ -1191,4 +1197,25 @@ function getLocationTime(curve: Curve, location: number | CurveLocation) {
   return (location as CurveLocation)?.curve === curve
     ? (location as CurveLocation).time
     : curve.getTimeAt(location as number)
+}
+
+// Evaluates the curve at the location, if it lies on the curve, see
+// Curve#getPointAt():
+function evaluateAt<T>(
+  curve: Curve,
+  location: number | CurveLocation,
+  evaluate: (values: CurveValues, time: number) => T
+): T | null {
+  const time = getLocationTime(curve, location)
+  return time == null ? null : evaluate(curve.values, time)
+}
+
+// Times outside the curve have nothing to evaluate, see
+// Curve#getPointAtTime():
+function evaluateAtTime<T>(
+  curve: Curve,
+  time: number,
+  evaluate: (values: CurveValues, time: number) => T
+): T | null {
+  return time >= 0 && time <= 1 ? evaluate(curve.values, time) : null
 }
