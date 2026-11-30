@@ -304,19 +304,14 @@ export function getAgent(): Record<string, any> {
     // Use replace() to get all matches, and deal with Chrome/Webkit
     // overlap:
     user.replace(
-      /(opera|chrome|safari|webkit|firefox|msie|trident|atom|node|jsdom)\/?\s*([.\d]+)(?:.*version\/([.\d]+))?(?:.*rv:v?([.\d]+))?/g,
-      (match, name, version1, version2, revision) => {
+      /(chrome|safari|webkit|firefox|node|jsdom)\/?\s*([.\d]+)(?:.*rv:v?([.\d]+))?/g,
+      (match, name, version1, revision) => {
         // Do not set additional browsers once chrome is detected.
         if (!agent.chrome) {
-          const version =
-            name === 'opera'
-              ? version2
-              : /^(node|trident)$/.test(name)
-                ? revision
-                : version1
+          const version = name === 'node' ? revision : version1
           agent.version = version
           agent.versionNumber = parseFloat(version)
-          name = { trident: 'msie', jsdom: 'node' }[name] ?? name
+          name = name === 'jsdom' ? 'node' : name
           agent.name = name
           agent[name] = true
         }
@@ -325,9 +320,6 @@ export function getAgent(): Record<string, any> {
     )
     if (agent.chrome) {
       delete agent.webkit
-    }
-    if (agent.atom) {
-      delete agent.chrome
     }
   }
   return agent
