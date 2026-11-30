@@ -11,8 +11,7 @@
  */
 
 // Build the library from the sources into dist/: the ES modules, and the script
-// files that set the global `paper`, with source maps: `node build.mjs`, or
-// `pnpm build`.
+// files that set the global `paper`: `node build.mjs`, or `pnpm build`.
 import fs from 'node:fs'
 import path from 'node:path'
 import { execSync } from 'node:child_process'
@@ -45,7 +44,6 @@ export async function buildAll() {
     for (const minify of [false, true]) {
       const file = `${name}${minify ? '.min' : ''}.js`
       remove(file)
-      remove(`${file}.map`)
       await buildScript(name, { file: path.join(dist, file), minify })
     }
   }
@@ -69,8 +67,6 @@ export async function buildScript(name, { file, minify = false } = {}) {
       name: 'paper',
       exports: 'default',
       banner: getBanner(files.length > 1),
-      // Only the minified files need source maps, as the others are readable:
-      sourcemap: !!file && minify,
       minify
     }
   })
@@ -92,21 +88,18 @@ export function buildModules(dir) {
           /^import (\w+) from '[./]+package\.json' with \{ type: 'json' \}$/m,
           (match, name) => `const ${name} = { version: '${version}' }`
         )
-      const { outputText, sourceMapText } = ts.transpileModule(source, {
+      const { outputText } = ts.transpileModule(source, {
         fileName: path.basename(file),
         compilerOptions: {
           target: ts.ScriptTarget.ES2022,
           module: ts.ModuleKind.ESNext,
           verbatimModuleSyntax: true,
-          rewriteRelativeImportExtensions: true,
-          sourceMap: true,
-          inlineSources: true
+          rewriteRelativeImportExtensions: true
         }
       })
       const target = path.join(dir, file.replace(/\.ts$/, '.js'))
       fs.mkdirSync(path.dirname(target), { recursive: true })
       fs.writeFileSync(target, outputText)
-      fs.writeFileSync(`${target}.map`, sourceMapText)
     }
   }
 }

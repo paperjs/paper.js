@@ -33,7 +33,6 @@
 - Add `dist/paper-hosted.js` and `dist/paper-hosted.min.js`, script files with
   the core, PaperScript and the hosted mode that set the global `paper`, as
   `dist/paper-full.js` does, for hosts that load Paper.js as a classic script.
-- Ship source maps with the ES modules and the minified script files in `dist/`.
 - Add `Item#expand(options)`, which replaces an item with plain items that draw
   the same, as Illustrator's Expand does: effects applied, symbol items embedded
   and shapes turned into paths, with `strokes: true` strokes outlined next to
