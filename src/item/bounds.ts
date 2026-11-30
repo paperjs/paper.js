@@ -28,12 +28,6 @@ export function getItemBounds(
   // no stroke is involved in the calculation of the bounds.
   // When strokeScaling is false, the bounds are affected by the zoom
   // level of the view, hence we can't cache.
-  // TODO: Look more into handling of stroke-scaling, e.g. on groups with
-  // some children that have strokeScaling, as well as SymbolItem with
-  // SymbolDefinition that have strokeScaling!
-  // TODO: Once that is resolved, we should be able to turn off
-  // opts.stroke if a resolved item definition does not have a stroke,
-  // allowing the code to share caches between #strokeBounds and #bounds.
   if (!opts.stroke || item.strokeScaling) {
     opts.cacheItem = item
   }

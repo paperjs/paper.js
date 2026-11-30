@@ -57,8 +57,6 @@ export class CurveLocation extends Base {
   #offset: number | null
   #curveOffset: number | null
 
-  // DOCS: CurveLocation class description: add these back when the mentioned
-  // functioned have been added: {@link Path#split(location)}
   /**
    * Creates a new CurveLocation object.
    *
@@ -278,8 +276,13 @@ export class CurveLocation extends Base {
     return this._distance
   }
 
-  // DOCS: divide(), split()
-
+  /**
+   * Divides the curve at the location, inserting a segment there, which the
+   * location then lies on, see {@link Curve#divideAtTime(time)}.
+   *
+   * @return the second part of the divided curve, or `null` if the location
+   *     lies at one of the curve's ends, where it can't be divided
+   */
   divide(): Curve | null {
     const { curve } = this
     const res = curve?.divideAtTime(this.time) ?? null
@@ -290,6 +293,11 @@ export class CurveLocation extends Base {
     return res
   }
 
+  /**
+   * Splits the path at the location, see {@link Curve#splitAtTime(time)}.
+   *
+   * @return the newly created path after splitting, if any
+   */
   split(): Path | null {
     const { curve } = this
     const path = curve._path

@@ -451,7 +451,14 @@ export class Curve extends Base {
     return new Curve(getCurvePart(this.values, from, to))
   }
 
-  // DOCS: Curve#getPartLength(from, to)
+  /**
+   * Returns the length of the part of the curve between the given
+   * curve-time parameters.
+   *
+   * @param from the curve-time parameter at which the part starts
+   * @param to the curve-time parameter at which the part ends
+   * @return the length of the part
+   */
   getPartLength(from: number, to: number): number {
     return getCurveLength(this.values, from, to)
   }

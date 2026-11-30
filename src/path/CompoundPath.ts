@@ -178,7 +178,15 @@ export class CompoundPath extends PathItem {
     return super.insertChildren(index, list)
   }
 
-  // DOCS: reduce()
+  /**
+   * Reduces the compound path: reduces its paths, see
+   * {@link Path#reduce(options)}, and removes the empty ones. A compound path
+   * left with one path is replaced by that path, and one left with none by an
+   * empty path, both with the compound path's attributes.
+   *
+   * @param [options] the options passed on to {@link Path#reduce(options)}
+   * @return the reduced item
+   */
   reduce(options?: object): Item {
     const children = this._children
     for (let i = children.length - 1; i >= 0; i--) {

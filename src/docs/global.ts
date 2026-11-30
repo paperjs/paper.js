@@ -35,7 +35,7 @@ type Handler = (event: any) => void
  */
 export declare const paper: PaperScope
 
-// DOCS: These repeat the documentation of PaperScope's members:
+// These repeat the documentation of PaperScope's members:
 /**
  * {@grouptitle Global PaperScript Properties}
  *

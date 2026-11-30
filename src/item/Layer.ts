@@ -29,7 +29,6 @@ export class Layer extends Group {
   // The items that text wraps around, by id, see Item#textWrap:
   _textWrapItems: Record<string, any>
 
-  // DOCS: improve constructor code example.
   /**
    * Creates a new Layer item and places it at the end of the
    * {@link Project#layers} array. The newly created layer will be activated,
@@ -38,8 +37,13 @@ export class Layer extends Group {
    * @param children an array of items that will be added to the newly created
    *     layer
    *
-   * @example
-   * var layer = new Layer();
+   * @example {@paperscript}
+   * var path = new Path([100, 100], [100, 200]);
+   * var path2 = new Path([50, 150], [150, 150]);
+   *
+   * // Create a layer with the two paths:
+   * var layer = new Layer([path, path2]);
+   * layer.strokeColor = 'black';
    */
   constructor(children?: Item[])
   /**
