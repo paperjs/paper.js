@@ -129,9 +129,9 @@ export class Matrix extends Base {
    * parameters that is supported by the various {@link Matrix()} constructors
    * also work for calls of `set()`.
    *
-   * @param values
+   * @param a the matrix or its values to copy, or its `a` value, followed
+   *     by `b`, `c`, `d`, `tx` and `ty`
    */
-  set(...values: any[]): this
   set(
     a?: Matrix | number[] | number, b?: number,
     c?: number, d?: number,

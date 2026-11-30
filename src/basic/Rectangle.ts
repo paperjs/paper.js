@@ -149,36 +149,38 @@ export class Rectangle extends Base {
    * parameters that is supported by the various {@link Rectangle()}
    * constructors also work for calls of `set()`.
    *
-   * @param values
+   * @param rect the rectangle, its point or `from`, or its x-coordinate
+   * @param y its size, `to` or y-coordinate
+   * @param width its width, with numbers as the first arguments
+   * @param height its height, with numbers as the first arguments
    */
-  set(...values: any[]): this
   set(
-    arg0?: RectangleLike | PointLike | number,
-    arg1?: PointLike | SizeLike | number,
-    arg2?: number,
-    arg3?: number
+    rect?: RectangleLike | PointLike | number,
+    y?: PointLike | SizeLike | number,
+    width?: number,
+    height?: number
   ): this {
-    if (typeof arg0 === 'number') {
+    if (typeof rect === 'number') {
       // new Rectangle(x, y, width, height)
-      this._set(arg0, arg1 as number, arg2!, arg3!)
-    } else if (arg0 === undefined || arg0 === null) {
+      this._set(rect, y as number, width!, height!)
+    } else if (rect === undefined || rect === null) {
       // new Rectangle(), new Rectangle(null)
       this._set(0, 0, 0, 0)
-    } else if (arg1 !== undefined) {
+    } else if (y !== undefined) {
       // Look at the next value to see whether it's a size or a point.
-      const next: any = arg1
+      const next: any = y
       if (next && next.x !== undefined) {
         // new Rectangle(from, to)
-        this.#setFromTo(arg0 as PointLike, next)
+        this.#setFromTo(rect as PointLike, next)
       } else {
         // new Rectangle(point, size)
-        const { x, y } = Point.from(arg0 as PointLike)
-        const { width, height } = Size.from(next)
-        this._set(x, y, width, height)
+        const point = Point.from(rect as PointLike)
+        const size = Size.from(next)
+        this._set(point.x, point.y, size.width, size.height)
       }
     } else {
       // This can either be an array, or an object literal.
-      const obj: any = arg0
+      const obj: any = rect
       if (Array.isArray(obj)) {
         this._set(obj[0], obj[1], obj[2], obj[3])
       } else if (
