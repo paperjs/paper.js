@@ -42,3 +42,8 @@ text.getRange(0, 1).fillColor = 'red'
 new Group([text]).letterCase = 'small-caps'
 // @ts-expect-error: not a letter case
 text.letterCase = 'caps'
+// set() takes the forms of the constructors:
+point.set([20, 30])
+bounds.set([0, 0], [10, 10])
+// @ts-expect-error: no points from strings
+point.set('20, 30')

@@ -186,16 +186,16 @@ export class Point extends Base {
    * that is supported by the various {@link Point()} constructors also work
    * for calls of `set()`.
    *
-   * @param values
+   * @param point the point, or its x-coordinate
+   * @param y the y-coordinate, with a number as the first argument
    */
-  set(...values: any[]): this
-  set(arg0?: PointLike | number, arg1?: number): this {
-    if (typeof arg0 === 'number') {
-      this._set(arg0, typeof arg1 === 'number' ? arg1 : arg0)
-    } else if (arg0 === undefined || arg0 === null) {
+  set(point?: PointLike | number, y?: number): this {
+    if (typeof point === 'number') {
+      this._set(point, typeof y === 'number' ? y : point)
+    } else if (point === undefined || point === null) {
       this._set(0, 0)
     } else {
-      const obj: any = arg0
+      const obj: any = point
       if (Array.isArray(obj)) {
         this._set(+obj[0], +(obj.length > 1 ? obj[1] : obj[0]))
       } else if ('x' in obj) {
