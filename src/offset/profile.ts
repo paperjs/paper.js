@@ -94,17 +94,17 @@ type PenPart = Part & {
 const { abs } = Math
 
 export class ProfileSweep extends Sweep<PenPart> {
-  pens: StrokePens
+  #pens: StrokePens
   #spans: Span[] = []
   // The slivers left out last. What comes right after them starts where
   // they do instead of where they end, to meet the strips before them: the
   // next strips, or the join or cap at the end of a part:
-  slivers: Sliver[] = []
+  #slivers: Sliver[] = []
 
   constructor(path: PathValues, pens: StrokePens, stroke: Stroke) {
     super(path, stroke)
     const { offsets } = pens
-    this.pens = pens
+    this.#pens = pens
     for (let i = 1, l = offsets.length; i < l; i++) {
       if (offsets[i] > offsets[i - 1]) {
         this.#spans.push({ start: offsets[i - 1], end: offsets[i] })
@@ -184,7 +184,7 @@ export class ProfileSweep extends Sweep<PenPart> {
         this.addPiece(part, span, ta, tb)
       }
     }
-    part.slivers = this.slivers
+    part.slivers = this.#slivers
   }
 
   // @override
@@ -222,7 +222,7 @@ export class ProfileSweep extends Sweep<PenPart> {
   // The pen at the offset. Where a step lies there, `after` picks the side
   // after it:
   getPen(offset: number, after: boolean): Pen {
-    return createPen(this.pens.getValues(offset, after), this.stroke.radius)
+    return createPen(this.#pens.getValues(offset, after), this.stroke.radius)
   }
 
   // The pen of the span at the offset within it, also where rounding took
@@ -340,7 +340,7 @@ export class ProfileSweep extends Sweep<PenPart> {
     // Moves the start of the side where a sliver left out ends to where it
     // starts, so that it meets the strip before the sliver:
     const moveStart = (side: Side) => {
-      const [{ x, y }] = getSliverSide(this.slivers, new Point(side[0][0]))
+      const [{ x, y }] = getSliverSide(this.#slivers, new Point(side[0][0]))
       side[0][0] = [x, y]
     }
 
@@ -368,7 +368,7 @@ export class ProfileSweep extends Sweep<PenPart> {
           this.addStrip(from, to, slivers)
         }
       }
-      this.slivers = slivers
+      this.#slivers = slivers
     }
   }
 
@@ -442,7 +442,7 @@ export class ProfileSweep extends Sweep<PenPart> {
   addStops() {
     const { length, parts } = this
     const { closed } = this.path
-    const { offsets } = this.pens
+    const { offsets } = this.#pens
     for (let i = 0, l = offsets.length; i < l; i++) {
       const offset = offsets[i]
       if (
@@ -604,7 +604,7 @@ export class ProfileSweep extends Sweep<PenPart> {
       }
     } else if (
       !isMeeting(strips1, strips2) &&
-      !isStep(this.pens.offsets, offset)
+      !isStep(this.#pens.offsets, offset)
     ) {
       // Where their parts don't meet, the pen covers the seam between them,
       // except at steps, which end the parts straight across:
@@ -691,9 +691,9 @@ export class ProfileSweep extends Sweep<PenPart> {
 // along it, cached for the times that fitting asks for once per end:
 class Piece {
   sweep: ProfileSweep
-  part: PenPart
-  span: Span
-  isStraight: boolean
+  #part: PenPart
+  #span: Span
+  #isStraight: boolean
   #cache = new Map<number, Strip[]>()
 
   constructor(
@@ -703,15 +703,15 @@ class Piece {
     isStraight: boolean
   ) {
     this.sweep = sweep
-    this.part = part
-    this.span = span
-    this.isStraight = isStraight
+    this.#part = part
+    this.#span = span
+    this.#isStraight = isStraight
   }
 
   getStrips(t: number): Strip[] {
     let strips = this.#cache.get(t)
     if (!strips) {
-      strips = this.sweep.getContacts(this.part, t, this.span).strips
+      strips = this.sweep.getContacts(this.#part, t, this.#span).strips
       this.#cache.set(t, strips)
     }
     return strips
@@ -721,7 +721,7 @@ class Piece {
   // took their strip away, as it lies within the pen too. The sides reach
   // it in directions of their own:
   getCenter(t: number): SidePoint {
-    return { point: getCurvePoint(this.part.v, t), derivative: new Point() }
+    return { point: getCurvePoint(this.#part.v, t), derivative: new Point() }
   }
 
   getEnd(t: number, j: number, end: 'from' | 'to'): SidePoint {
@@ -730,7 +730,7 @@ class Piece {
 
   // The side along the points that the function returns from t0 to t1:
   getSide(evaluate: (t: number) => SidePoint, t0: number, t1: number): Side {
-    if (this.isStraight) {
+    if (this.#isStraight) {
       const zero = new Point()
       const side = createSide(evaluate(t0).point)
       addCurve(side, zero, evaluate(t1).point, zero)

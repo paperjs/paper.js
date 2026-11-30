@@ -261,7 +261,7 @@ function getKey(event: KeyboardEvent): string {
   let { key } = event
   // Use short version for arrow keys: ArrowLeft -> Left
   key = /^Arrow[A-Z]/.test(key)
-    ? key.substr(5)
+    ? key.slice(5)
     : // This is far from ideal, but what else can we do?
       key === 'Unidentified' || key === undefined
       ? String.fromCharCode(event.keyCode)
