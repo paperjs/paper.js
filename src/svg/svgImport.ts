@@ -1092,7 +1092,7 @@ function restoreItem(node: Element): Item | null {
   if (json) {
     const { check, item } = JSON.parse(json)
     if (check === getGeometryHash(node)) {
-      return Base.importJSON(item)
+      return Base.importJSON(item) as Item
     }
   }
   return null

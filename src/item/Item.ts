@@ -2299,7 +2299,7 @@ export class Item extends Emitter {
    * @return {@true if the item matches the state}
    * @see #getItems(options)
    */
-  matches(name: string, compare: any): boolean
+  matches(name: string, compare: unknown): boolean
   matches(name: any, compare?: any): boolean {
     return matchItem(this, name, compare)
   }
@@ -2371,7 +2371,7 @@ export class Item extends Emitter {
    *
    * @param json the JSON data to import from
    */
-  importJSON(json: string | any[]): Item | null {
+  importJSON(json: string | unknown[]): Item | null {
     const data = typeof json === 'string' ? JSON.parse(json) : json
     const props = data?.[0] === this.className && data[1]
     if (isPlainObject(props)) {
@@ -2886,7 +2886,7 @@ export class Item extends Emitter {
    */
   // Typed loosely, as Path#clear() returns its removed segments, and
   // Raster#clear() nothing:
-  clear(): any[] | null | undefined {
+  clear(): unknown[] | null | undefined {
     return this.removeChildren()
   }
 
@@ -4912,7 +4912,10 @@ export interface Item extends ItemStyleProperties {
    * @param [options] the serialization options
    * @return the exported JSON data
    */
-  exportJSON(options?: { asString?: boolean; precision?: number }): any
+  exportJSON(options?: {
+    asString?: boolean
+    precision?: number
+  }): string | unknown[]
 
   // Implemented by the subclasses that draw content and selections:
   _draw(
@@ -4979,7 +4982,7 @@ export function importJSON(
 
 // Values of any kind import through Base, which can't do it on its own, as the
 // items among them are created without being inserted:
-Base.importJSON = (json: string | any[]) => importJSON(json)
+Base.importJSON = (json: string | unknown[]) => importJSON(json)
 
 // Count the classes and the inserted items with draw handlers, for hosts
 // that draw the items themselves, see Project#hasDrawHandlers():
