@@ -14,8 +14,6 @@ import {
   CanvasView,
   Change,
   Emitter,
-  ViewInput,
-  createEvent,
   Item,
   KeyEvent,
   LinkedPoint,
@@ -26,7 +24,9 @@ import {
   Point,
   Rectangle,
   Size,
+  ViewInput,
   addEvents,
+  createEvent,
   defineEvents,
   getAgent,
   getContext,
@@ -34,14 +34,16 @@ import {
   getEventOffset,
   getInsets,
   getOffset,
+  getOffsetPoint,
+  getPaperAttribute,
   getStyles,
   getWindow,
-  getOffsetPoint,
   handleKey,
-  installEvents,
+  hasPaperAttribute,
   inject,
-  isInView,
+  installEvents,
   isInserted,
+  isInView,
   registerClasses,
   releaseCanvas,
   removeEvents,
@@ -168,7 +170,7 @@ export class View extends Emitter {
 
       // Options that the canvas's attributes switch off, such as hidpi="off":
       const isOff = (name: string) =>
-        /^(off|false)$/.test(PaperScope.getAttribute(canvas, name) ?? '')
+        /^(off|false)$/.test(getPaperAttribute(canvas, name) ?? '')
 
       // Generate an id for this view / element if it does not have one
       const id = canvas.getAttribute('id')
@@ -193,7 +195,7 @@ export class View extends Emitter {
 
       // If the element has the resize attribute, listen to resize events
       // and update its coordinate space accordingly
-      if (PaperScope.hasAttribute(canvas, 'resize')) {
+      if (hasPaperAttribute(canvas, 'resize')) {
         this.#windowEvents = {
           resize: () => {
             this.viewSize = getCanvasSize()
@@ -205,7 +207,7 @@ export class View extends Emitter {
       size = getCanvasSize()
 
       if (
-        PaperScope.hasAttribute(canvas, 'stats') &&
+        hasPaperAttribute(canvas, 'stats') &&
         typeof Stats !== 'undefined'
       ) {
         this.#stats = new Stats()
@@ -353,7 +355,7 @@ export class View extends Emitter {
             !element || (
               (
                 !getDocument()!.hidden ||
-                PaperScope.getAttribute(element, 'keepalive') === 'true'
+                getPaperAttribute(element, 'keepalive') === 'true'
               ) &&
               isInView(element)
             )

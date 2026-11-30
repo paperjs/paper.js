@@ -11,13 +11,13 @@
  */
 
 import {
-  PaperScope,
   Size,
   View,
   getCanvas,
   getInsets,
   getStyles,
   getWindow,
+  hasPaperAttribute,
   registerClasses
 } from '../internal.ts'
 import type { SizeLike } from '../basic/Size.ts'
@@ -87,7 +87,7 @@ export class CanvasView extends View {
     // Set the size of non-resizable canvases through their style, as they
     // would appear too big on HiDPI screens otherwise. Also at a pixel
     // ratio of 1, so they behave the same on every screen (#2088):
-    if (!PaperScope.hasAttribute(element, 'resize')) {
+    if (!hasPaperAttribute(element, 'resize')) {
       // With border-box sizing, the style includes padding and border:
       const { style } = element
       const insets =

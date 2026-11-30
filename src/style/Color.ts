@@ -753,9 +753,6 @@ export class Color extends Base {
       // The various branches below produce a values array if the values still
       // need parsing, and a components array if they are already parsed.
       if (values) {
-        // type = values.length >= 4
-        //      ? 'cmyk'
-        //      : values.length >= 3
         type ??=
           values.length >= 3
             ? 'rgb'
