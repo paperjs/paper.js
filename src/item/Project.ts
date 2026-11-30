@@ -41,7 +41,7 @@ import {
 } from '../internal.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { Hosting } from './hosting.ts'
-import type { Size } from '../basic/Size.ts'
+import type { SizeLike } from '../basic/Size.ts'
 import type { PaperScope } from '../scope/PaperScope.ts'
 import type { HitResult } from './HitResult.ts'
 import type { HitTestOptions } from './HitResult.ts'
@@ -130,7 +130,7 @@ export class Project extends PaperScopeItem {
    *     for the view, or an ID string by which to find the element, or the
    *     size of the canvas to be created for usage in a web worker.
    */
-  constructor(element?: HTMLCanvasElement | string | Size) {
+  constructor(element?: HTMLCanvasElement | string | SizeLike) {
     // Activate straight away by passing true to PaperScopeItem constructor,
     // so paper.project is set, as required by Layer and DoumentView
     // constructors.
