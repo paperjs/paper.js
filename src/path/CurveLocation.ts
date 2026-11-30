@@ -66,6 +66,15 @@ export class CurveLocation extends Base {
    * @param time the curve-time parameter of the location on the curve
    * @param point the point of the location, if it is known already
    */
+  constructor(curve: Curve, time: number, point?: Point | null)
+  /** @internal */
+  constructor(
+    curve: Curve,
+    time: number,
+    point?: Point | null,
+    _overlap?: boolean,
+    _distance?: number
+  )
   constructor(
     curve: Curve,
     time: number,
@@ -320,6 +329,9 @@ export class CurveLocation extends Base {
    * @param location the location to compare with
    * @return {@true if the locations are equal}
    */
+  equals(location: CurveLocation): boolean
+  /** @internal */
+  equals(location: CurveLocation, _ignoreOther?: boolean): boolean
   equals(location: CurveLocation, _ignoreOther?: boolean): boolean {
     let res = this === location
     if (!res && location instanceof CurveLocation) {

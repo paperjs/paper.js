@@ -76,7 +76,8 @@ describe('Compound Path', () => {
     equals(() => path3.clockwise, true)
 
     const compound = new CompoundPath({
-      children: [path1, path2, path3]
+      children: [path1, path2, path3],
+      fillRule: 'evenodd'
     }).reorient()
 
     equals(() => compound.lastChild === path3, true)
@@ -85,18 +86,23 @@ describe('Compound Path', () => {
     equals(() => path2.clockwise, false)
     equals(() => path3.clockwise, true)
     // The outer paths take the given orientation, and the others follow:
-    compound.reorient(false, false)
+    compound.reorient({ clockwise: false })
     equals(() => path1.clockwise, true)
     equals(() => path3.clockwise, false)
-    // With the non-zero rule, paths within others of the same orientation
-    // fill nothing more, and are left out:
+    // With the non-zero rule, the item's default, paths within others of the
+    // same orientation fill nothing more, and are left out:
     const nested = new CompoundPath({
       children: [
         Path.rectangle([0, 0], [500, 500]),
         Path.rectangle([50, 50], [200, 200])
       ]
-    }).reorient(true)
-    equals(() => nested.children.length, 1)
+    })
+    equals(() => nested.clone().reorient().children.length, 1)
+    // Unless another fill rule is given:
+    equals(
+      () => nested.clone().reorient({ fillRule: 'evenodd' }).children.length,
+      2
+    )
     // Paths that touch are replaced by the outline of the area that they
     // fill, here a square with a notch at its corner:
     const touching = new CompoundPath({
@@ -109,7 +115,8 @@ describe('Compound Path', () => {
           segments: [[100, 100], [200, 150], [150, 200]],
           closed: true
         })
-      ]
+      ],
+      fillRule: 'evenodd'
     }).reorient()
     equals(() => touching.children.length, 1)
     equals(() => touching.firstChild.segments.length, 7)

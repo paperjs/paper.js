@@ -134,7 +134,8 @@ describe('PathItem#offset() and #outline()', () => {
       children: [
         Path.rectangle([0, 0], [100, 100]),
         Path.rectangle([25, 25], [50, 50])
-      ]
+      ],
+      fillRule: 'evenodd'
     })
     path.reorient()
     equals(path.offset(5).area, 110 * 110 - 40 * 40)
