@@ -31,7 +31,7 @@ const date = execSync('git log -1 --pretty=format:%ad').toString().trim()
 // mode in the hosted one, for hosts that load Paper.js as a script. Those with
 // PaperScript run the page's scripts once it has loaded:
 const scripts = {
-  'paper-core': ['src/index.ts'],
+  'paper-slim': ['src/index.ts'],
   'paper-full': ['src/index.ts', 'src/paperscript/autoload.ts'],
   'paper-hosted': ['src/hosted/index.ts', 'src/paperscript/autoload.ts']
 }

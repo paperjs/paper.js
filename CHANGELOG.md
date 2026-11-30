@@ -8,10 +8,10 @@
   declarations. `paper` is the library with its first scope, `paper/core` the
   classes without side effects at import, `paper/paperscript` adds PaperScript,
   `paper/node` runs it on Node.js and `paper/hosted` adds hosted projects. The
-  script files `dist/paper-core.js`, `dist/paper-full.js` and the new
-  `dist/paper-hosted.js` remain for use without a bundler. `MIGRATION.md` lists
-  the changes that can break existing code, with the old and the new form side
-  by side.
+  script files `dist/paper-slim.js` (so far `dist/paper-core.js`),
+  `dist/paper-full.js` and the new `dist/paper-hosted.js` are there for use
+  without a bundler. `MIGRATION.md` lists the changes that can break existing
+  code, with the old and the new form side by side.
 
 ### Added
 

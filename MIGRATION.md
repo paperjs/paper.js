@@ -35,10 +35,11 @@ const paper = require('paper')
 
 - Deep imports of files that the `exports` map doesn't list stop working.
 - The AMD export is gone.
-- Without a bundler, the script files remain: `dist/paper-core.js`,
+- Without a bundler, the script files remain: `dist/paper-slim.js`,
   `dist/paper-full.js` with PaperScript, and `dist/paper-hosted.js` with
   PaperScript and hosted projects, each also as `.min.js`. They set the global
-  `paper` as before.
+  `paper` as before. `dist/paper-core.js` is now called `dist/paper-slim.js`,
+  and the `paper/dist/paper-core` import is gone: import `paper` instead.
 - The examples and the docs no longer ship in the package.
 - The code targets ES2022 and evergreen browsers.
 
