@@ -52,6 +52,7 @@ import type { SegmentLike } from './Segment.ts'
 import type { BooleanOptions } from './boolean.ts'
 import type { Graph } from '../boolean/graph.ts'
 import type { CurveValues } from '../values/curve.ts'
+import type { FillRule } from '../values/region.ts'
 import type { DashOptions } from './dash.ts'
 import type { PathOffsetOptions, PathOutlineOptions } from './offset.ts'
 import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts'
@@ -1448,20 +1449,26 @@ export abstract class PathItem extends Item {
    * biggest path. Sub-paths that touch or cross each other are replaced by
    * the outlines of the area that they fill.
    *
-   * @param [nonZero=false] controls if the non-zero fill-rule
-   *     is to be applied, by counting the winding of each nested path and
-   *     discarding sub-paths that do not contribute to the final result
-   * @param clockwise if provided, the orientation of the root
-   *     paths will be set to the orientation specified by `clockwise`,
-   *     otherwise the orientation of the largest root child is used.
+   * @option [options.fillRule=item.fillRule] {String} the fill rule that
+   *     decides the area the sub-paths fill: with `'nonzero'`, sub-paths
+   *     that do not add to the area are discarded
+   *     {@values 'nonzero', 'evenodd'}
+   * @option options.clockwise {Boolean} if provided, the orientation of the
+   *     root paths, otherwise the orientation of the largest root child is
+   *     used
+   *
+   * @param [options] the options of the reorientation
    * @return a reference to the item itself, reoriented
    */
-  reorient(nonZero?: boolean, clockwise?: boolean): this {
+  reorient({
+    fillRule = this.fillRule,
+    clockwise
+  }: { fillRule?: FillRule; clockwise?: boolean } = {}): this {
     const children = this._children
     if (children?.length) {
       this.children = reorientPaths(
         this.removeChildren() as Path[],
-        nonZero ? 'nonzero' : 'evenodd',
+        fillRule,
         clockwise
       )
     } else if (clockwise !== undefined) {
