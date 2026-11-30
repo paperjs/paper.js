@@ -482,7 +482,7 @@ export class Shape extends Item {
             -x, y - ry
           ]
           if (strokeMatrix) {
-            strokeMatrix.transform(c, c, 32)
+            strokeMatrix.transform(c, c, 16)
           }
           ctx.moveTo(c[0], c[1])
           ctx.bezierCurveTo(c[2], c[3], c[4], c[5], c[6], c[7])
