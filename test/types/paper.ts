@@ -74,6 +74,8 @@ tween.on('update', event => console.log(event.progress))
 // @ts-expect-error: not a property of the event
 tween.once('update', event => console.log(event.count))
 const raster = new Raster()
+Raster.load('image.png').then(loaded => console.log(loaded.size.width))
+raster.load().then(loaded => console.log(loaded === raster))
 raster.onLoad = function () {
   console.log(this.size.width)
 }
