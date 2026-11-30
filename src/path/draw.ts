@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 
-import { SegmentSelection, getScope, paintItem } from '../internal.ts'
+import { SegmentSelection, paintItem } from '../internal.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 import type { DrawParam } from '../item/draw.ts'
 import type { Path } from './Path.ts'
@@ -50,7 +50,7 @@ export function drawPathSelection(
   drawSegments(ctx, path, matrix)
   // Now stroke it and draw its handles:
   ctx.stroke()
-  const { handleSize, segmentSize } = getScope().settings
+  const { handleSize, segmentSize } = path._project!._scope.settings
   // segmentSize is null by default, which falls back on handleSize:
   drawHandles(
     ctx,
