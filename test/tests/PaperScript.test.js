@@ -377,6 +377,52 @@ describe('PaperScript', () => {
     }
   })
 
+  test('PaperScript passes the globals that the code refers to', () => {
+    // In nested functions, template literals, shorthand properties,
+    // default values and computed keys:
+    const exports = PaperScript.execute(
+      'function getSize() { return `${view.size.width}`; }\n' +
+      'var object = { project };\n' +
+      'function getPoint(point = new Point(1, 2)) { return point; }\n' +
+      'var keys = { [Color.name]: 1 };\n' +
+      'export { getSize, object, getPoint, keys };',
+      paper
+    )
+    equals(exports.getSize(), `${paper.view.size.width}`)
+    equals(exports.object.project === paper.project, true)
+    equals(exports.getPoint(), new Point(1, 2))
+    equals(Object.keys(exports.keys), ['Color'])
+  })
+
+  test('PaperScript exports the handlers that the code defines', () => {
+    const count = paper.tools.length
+    // Declared, and assigned:
+    const exports = PaperScript.execute(
+      'function onMouseDown() {}\nonFrame = function() {};',
+      paper
+    )
+    equals(typeof exports.onMouseDown, 'function')
+    equals(typeof exports.onFrame, 'function')
+    equals(paper.tools.length, count + 1)
+    paper.tools.at(-1).remove()
+  })
+
+  test('PaperScript only creates a tool for code that refers to it', () => {
+    const count = paper.tools.length
+    // Names in comments, strings and as property names aren't the handlers:
+    PaperScript.execute(
+      '// onMouseDown\n' +
+      'var name = "onMouseDrag";\n' +
+      'var handlers = { onMouseUp: 1 };\n' +
+      'var tools = handlers.tool;',
+      paper
+    )
+    equals(paper.tools.length, count)
+    PaperScript.execute('tool.minDistance = 10;', paper)
+    equals(paper.tools.length, count + 1)
+    paper.tools.at(-1).remove()
+  })
+
   test('PaperScript with ES2015+ syntax', () => {
     const exports = PaperScript.execute(
       'const offset = (point) => point + [1, 1];\n' +
