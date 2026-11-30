@@ -1,7 +1,9 @@
 name: Release
 
 # `pnpm release` commits, tags and pushes a release. Build it from the tag and
-# publish it to npm, GitHub, the website and the sketch editor:
+# publish it to npm, GitHub, the website and the sketch editor. Prereleases,
+# versions with a hyphen such as 1.0.0-rc.1, go to npm under `next` and to
+# GitHub as prereleases, and leave the website and the sketch editor alone:
 on:
   push:
     tags: ['v*']
@@ -48,10 +50,11 @@ jobs:
       - name: Publish paper
         run: |
           npm pkg delete packageManager
-          npm publish --ignore-scripts
+          npm publish --ignore-scripts --tag ${{ contains(github.ref_name, '-') && 'next' || 'latest' }}
 
   website:
     needs: npm
+    if: ${{ !contains(github.ref_name, '-') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -120,10 +123,12 @@ jobs:
           ' CHANGELOG.md > notes.md
           cp "$DIST/paperjs.zip" "paperjs-$GITHUB_REF_NAME.zip"
           gh release create "$GITHUB_REF_NAME" "paperjs-$GITHUB_REF_NAME.zip" \
-            --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md
+            --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md \
+            ${{ contains(github.ref_name, '-') && '--prerelease' || '' }}
 
   sketch:
     needs: npm
+    if: ${{ !contains(github.ref_name, '-') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
