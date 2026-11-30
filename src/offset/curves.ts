@@ -40,6 +40,13 @@ import type { CurveValues, SegmentValues } from '../values/index.ts'
 
 const { abs } = Math
 
+// The deepest that subdivision goes when fitting the sides of strips, the
+// evolutes of tight turns and the offsets of curves, where more pieces would
+// only add curves of no length:
+const maxSideDepth = 12
+const maxEvoluteDepth = 8
+const maxOffsetDepth = 16
+
 // A side of the area that a part of a stroke sweeps, as its segments:
 export type Side = SegmentValues[]
 
@@ -394,7 +401,7 @@ export function fitSide(
         Line.getDistance(from.x, from.y, to.x, to.y, point.x, point.y)
       )
     }
-    if (error > tolerance && depth < 12) {
+    if (error > tolerance && depth < maxSideDepth) {
       const t = (t0 + t1) / 2
       const middle = count / 2
       fit(t0, t, getSamples(t0, t, samples.slice(0, middle + 1)), depth + 1)
@@ -473,7 +480,7 @@ export function getEvolute(
       .add(e1.point)
       .multiply(0.5)
       .add(h0.add(h1).multiply(3 / 8))
-    if (depth < 8 && mid.getDistance(em.point) > tolerance / 10) {
+    if (depth < maxEvoluteDepth && mid.getDistance(em.point) > tolerance / 10) {
       fit(t0, e0, tm, em, depth + 1)
       fit(tm, em, t1, e1, depth + 1)
     } else {
@@ -867,7 +874,7 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
       points[2].getDistance(points[0]) < tolerance &&
       points[3].getDistance(points[0]) < tolerance
     )
-    if (part.depth < 16 && error.squared > tolerance2 && !isShort) {
+    if (part.depth < maxOffsetDepth && error.squared > tolerance2 && !isShort) {
       const split = getSubdivision(part)
       const cusp = getCusp(split.t)
       subdivide(part, split.t, split.utan, cusp, cusp)

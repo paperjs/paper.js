@@ -972,15 +972,18 @@ function getAngle(phi1: number, phi2: number): number {
   return Math.min(angle, 2 * Math.PI - angle)
 }
 
-// Whether the ends of the same strips moved less than 20° on
-// the pen, as they jump where pairs of them appear and vanish
-// again between the samples, and less than half the width of
-// narrow strips, which can do so without moving that far:
+// The angle on the pen, about 20°, by which the ends of strips jump where
+// pairs of them appear and vanish again between samples, see isClose():
+const maxStripMove = 0.35
+
+// Whether the ends of the same strips moved less than maxStripMove on the
+// pen, and less than half the width of narrow strips, which can jump without
+// moving that far:
 function isClose(strips: Strip[], before: Strip[]): boolean {
   return strips.every((strip, i) => {
     const other = before[i]
     const limit = Math.min(
-      0.35,
+      maxStripMove,
       Math.max(getStripWidth(strip), getStripWidth(other)) / 2
     )
     return (
