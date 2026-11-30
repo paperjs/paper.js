@@ -30,7 +30,10 @@ export class Base {
    * @param options the serialization options
    * @return the exported JSON data
    */
-  exportJSON(options?: { asString?: boolean; precision?: number }) {
+  exportJSON(options?: {
+    asString?: boolean
+    precision?: number
+  }): string | unknown[] {
     return exportJSON(this, options)
   }
 
@@ -54,9 +57,9 @@ export class Base {
    * @return the exported JSON data
    */
   static exportJSON(
-    value: any,
+    value: unknown,
     options?: { asString?: boolean; precision?: number }
-  ) {
+  ): string | unknown[] {
     return exportJSON(value, options)
   }
 
@@ -69,5 +72,5 @@ export class Base {
    * @param json the JSON data to import
    * @return the imported value
    */
-  declare static importJSON: (json: string | any[]) => any
+  declare static importJSON: (json: string | unknown[]) => unknown
 }

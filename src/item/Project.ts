@@ -895,7 +895,7 @@ export class Project extends PaperScopeItem {
    * @param json the JSON data to import from
    * @return the imported item
    */
-  importJSON(json: string | any[]): Item | Item[] {
+  importJSON(json: string | unknown[]): Item | Item[] {
     this.activate()
     // Provide the activeLayer as a possible target for layers, but only if
     // it's empty.
