@@ -79,7 +79,7 @@ import type { ItemDefinition } from './ItemDefinition.ts'
 import type { BlendMode } from '../canvas/blendModes.ts'
 import type { DrawParam } from './draw.ts'
 import type { HitTestOptions } from './HitResult.ts'
-import type { EventHandler, EventType } from '../core/Emitter.ts'
+import type { EventHandler, EventHandlers, EventType } from '../core/Emitter.ts'
 import type { MouseEvent } from '../event/MouseEvent.ts'
 import type { DrawEvent } from '../event/DrawEvent.ts'
 import type { FrameEvent } from '../view/View.ts'
@@ -4756,7 +4756,9 @@ export interface Item extends ItemStyleProperties {
    *     path.on(pathHandlers);
    * }
    */
-  on(object: Record<string, Handler>): this
+  on(object: EventHandlers<this, Handler>): this
+  once<K extends EventType<this>>(type: K, func: EventHandler<this, K>): this
+  once(type: string, func: Handler): this
 
   /**
    * Detach an event handler from the item.
@@ -4778,7 +4780,7 @@ export interface Item extends ItemStyleProperties {
    * @return this item itself, so calls can be chained
    * @chainable
    */
-  off(object: Record<string, Handler>): this
+  off(object: EventHandlers<this, Handler>): this
 
   /**
    * Emit an event on the item.

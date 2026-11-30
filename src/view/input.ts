@@ -73,7 +73,7 @@ export class ViewInput {
   // Handles mouse events, and delegates them to items and tools:
   handleMouseEvent(
     type: ToolEventType,
-    event: any,
+    event: PointerEvent,
     point?: Point | null,
     dispatched?: boolean
   ) {
