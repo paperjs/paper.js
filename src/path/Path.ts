@@ -32,6 +32,7 @@ import {
   Size,
   StrokeProfile,
   StrokeProfileStop,
+  compareCurves,
   createArc,
   createCircle,
   createEllipse,
@@ -48,7 +49,6 @@ import {
   getArcThrough,
   getArcTowards,
   getCurveArea,
-  getCurveOverlaps,
   getCurveTangent,
   getCurveValues,
   getEllipticArc,
@@ -74,7 +74,6 @@ import type { RectangleLike } from '../basic/Rectangle.ts'
 import type { Style } from '../style/Style.ts'
 import type { SegmentLike } from './Segment.ts'
 import type { SegmentValues } from '../values/path.ts'
-import type { CurveValues } from '../values/curve.ts'
 import type { ProfilePart, ProfileRun } from './StrokeProfile.ts'
 import type { PathProps } from './shapes.ts'
 import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts'
@@ -1823,93 +1822,13 @@ export class Path extends PathItem {
 
   // NOTE: Documentation is in PathItem#compare()
   compare(path: PathItem): boolean {
-    let v2: CurveValues | undefined
-    let overlaps: number[][] | null
-
     // If a compound-path is involved, redirect to PathItem#compare()
-    if (!path || path instanceof CompoundPath) return super.compare(path)
-    const curves1 = this.curves
-    const curves2 = (path as Path).curves
-    const length1 = curves1.length
-    const length2 = curves2.length
-    if (!length1 || !length2) {
-      // If one path defines curves and the other doesn't, we can't have
-      // matching geometries.
-      return length1 === length2
-    }
-    let v1: CurveValues | null = curves1[0].values
-    const values2: CurveValues[] = []
-    let pos1 = 0
-    // Until the first overlap on curves2 is found:
-    let pos2 = -1
-    let end1 = 0
-    let end2 = 0
-    // First, loop through curves2, looking for the start of the overlapping
-    // sequence with curves1[0]. Also cache curve values for later reuse.
-    for (let i = 0; i < length2; i++) {
-      v2 = curves2[i].values
-      values2.push(v2)
-      overlaps = getCurveOverlaps(v1, v2)
-      if (overlaps) {
-        // If the overlap doesn't start at the beginning of v2, then it
-        // can only be a partial overlap with curves2[0], and the start
-        // will be at curves2[length2 - 1]:
-        pos2 = !i && overlaps[0][0] > 0 ? length2 - 1 : i
-        // Set end2 to the start of the first overlap on curves2, so
-        // connection checks further down can work.
-        end2 = overlaps[0][1]
-        break
-      }
-    }
-    // Now loop through both curve arrays, find their overlaps, verify that
-    // they keep joining, and see if we end back at the start on both paths.
-    const { abs } = Math
-    const epsilon = CURVETIME_EPSILON
-    v2 = values2[pos2]
-    let start2: number[] | null = null
-    while (v1 && v2) {
-      overlaps = getCurveOverlaps(v1, v2)
-      if (overlaps) {
-        // Check that the overlaps are joining on curves1.
-        const t1 = overlaps[0][0]
-        if (abs(t1 - end1) < epsilon) {
-          end1 = overlaps[1][0]
-          if (end1 === 1) {
-            // Skip to the next curve if we're at the end of the
-            // current, and set v1 to null if at the end of curves1.
-            v1 = ++pos1 < length1 ? curves1[pos1].values : null
-            end1 = 0
-          }
-          // Check that the overlaps are joining on curves2.
-          const t2 = overlaps[0][1]
-          if (abs(t2 - end2) < epsilon) {
-            if (!start2) {
-              start2 = [pos2, t2]
-            }
-            end2 = overlaps[1][1]
-            if (end2 === 1) {
-              // Wrap pos2 around the end on values2:
-              if (++pos2 >= length2) {
-                pos2 = 0
-              }
-              // Reuse cached values from initial search.
-              v2 = values2[pos2] ?? curves2[pos2].values
-              end2 = 0
-            }
-            if (!v1) {
-              // We're done with curves1. If we're not back at the
-              // start on curve2, the two paths are not identical.
-              return start2[0] === pos2 && start2[1] === end2
-            }
-            // All good, continue to avoid the break; further down.
-            continue
-          }
-        }
-      }
-      // No overlap match found, break out early.
-      break
-    }
-    return false
+    return !path || path instanceof CompoundPath
+      ? super.compare(path)
+      : compareCurves(
+          this.curves.map(curve => curve.values),
+          (path as Path).curves.map(curve => curve.values)
+        )
   }
 
   _hitTestSelf(
