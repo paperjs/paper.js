@@ -263,7 +263,7 @@ export class Shape extends Item {
 
   // The factories above and JSON create shapes from their properties,
   // centered at the point:
-  constructor(props?: object, point?: PointLike) {
+  constructor(props?: ItemProps<Shape>, point?: PointLike) {
     super()
     this._initialize(props, point)
   }

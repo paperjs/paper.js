@@ -34,6 +34,8 @@ import type { TextStyleProperties } from '../style/Style.ts'
 import type { DrawParam } from '../item/draw.ts'
 import type { HitTestOptions } from '../item/HitResult.ts'
 import type { TextLine } from './layout.ts'
+import type { TextRangeProps } from './TextRange.ts'
+import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
 // The directions that the lines of text run in:
 export type TextOrientation = 'horizontal' | 'vertical'
@@ -62,7 +64,7 @@ export class TextItem extends Item {
   }
 
   // Styles that differ within the text are kept by run and by paragraph:
-  _serialize(options: any, dictionary: any) {
+  _serialize(options: JSONOptions, dictionary: JSONDictionary) {
     const json = super._serialize(options, dictionary)
     const props = json[1]
     const story = this._story
@@ -556,7 +558,7 @@ export class TextItem extends Item {
     return this._story.runs
   }
 
-  set runs(runs: (TextRange | Record<string, any>)[]) {
+  set runs(runs: (TextRange | TextRangeProps)[]) {
     this._story.runs = runs
   }
 
@@ -567,7 +569,7 @@ export class TextItem extends Item {
     return this._story.paragraphs
   }
 
-  set paragraphs(paragraphs: (TextRange | Record<string, any>)[]) {
+  set paragraphs(paragraphs: (TextRange | TextRangeProps)[]) {
     this._story.paragraphs = paragraphs
   }
 

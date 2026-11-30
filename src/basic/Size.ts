@@ -604,13 +604,17 @@ export class Size extends Base {
  * @private
  * @internal
  */
-export class LinkedSize extends Size {
+export class LinkedSize<K extends string = string> extends Size {
   #width: number
   #height: number
-  #owner: any
-  #key: string
+  // The property takes sizes, and holds numbers too for Shape#radius:
+  #owner: Record<K, Size | number>
+  #key: K
 
-  constructor(width: number, height: number, owner: any, key: string) {
+  constructor(
+    width: number, height: number,
+    owner: Record<K, Size | number>, key: K
+  ) {
     super()
     this.#width = width
     this.#height = height

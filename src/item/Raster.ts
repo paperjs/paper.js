@@ -33,6 +33,7 @@ import {
   releaseCanvas,
   setStyles
 } from '../internal.ts'
+import type { Handler } from './Item.ts'
 import type { ItemProps } from './props.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { SizeLike } from '../basic/Size.ts'
@@ -44,10 +45,6 @@ import type { DrawParam } from './draw.ts'
 // The quality of the image smoothing of rasters:
 export type RasterSmoothing = 'low' | 'medium' | 'high' | 'off'
 
-// A handler of events, called on the item, with the item's own type. Typed
-// through a method, whose parameters TypeScript compares both ways, so items
-// with handlers for their own type stay assignable to their base classes:
-type Handler<T = Raster> = { handle(this: T, ...args: any[]): any }['handle']
 type Image = HTMLImageElement | HTMLCanvasElement
 
 let sampleContext: CanvasRenderingContext2D | null = null
@@ -337,7 +334,8 @@ export class Raster extends Item {
     }
   }
 
-  set(props: any, exclude?: Record<string, boolean>): this {
+  set(props: ItemProps<this>, exclude?: Record<string, boolean>): this
+  set(props: Record<string, any>, exclude?: Record<string, boolean>): this {
     // A size that comes with a source, as from #importJSON(), only holds the
     // place of the image's size until it has loaded, see #_setImage(), so
     // don't create a canvas for it:

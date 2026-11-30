@@ -20,6 +20,18 @@ import {
 } from '../internal.ts'
 import type { Item } from './Item.ts'
 import type { Project } from './Project.ts'
+import type { RectangleLike } from '../basic/Rectangle.ts'
+
+// The criteria of Item#getItems() and Item#matches(): these options, and any
+// property of the items with the value to match:
+export type MatchOptions = {
+  recursive?: boolean
+  match?: (item: Item) => boolean
+  class?: string | (abstract new (...args: any[]) => Item)
+  inside?: RectangleLike
+  overlapping?: RectangleLike
+  [name: string]: unknown
+}
 
 // NOTE: Documentation is in Item#matches()
 export function matchItem(item: Item, name: any, compare?: any): boolean {
@@ -67,7 +79,7 @@ export function matchItem(item: Item, name: any, compare?: any): boolean {
 // The owner is an item, or the project with its layers as children:
 export function getItems(
   owner: Item | Project,
-  options: any,
+  options: Record<string, any> | ((item: Item) => boolean),
   matrix?: Matrix | null,
   firstOnly?: boolean
 ): Item[] {

@@ -37,8 +37,17 @@ export function getScope(): PaperScope {
   return paper ?? new PaperScope()
 }
 
+// The platform and browser, each also set to true by its name:
+type Agent = {
+  [name: string]: string | number | true | undefined
+  platform?: string
+  name?: string
+  version?: string
+  versionNumber?: number
+}
+
 // The agent, as detected once on first use, see getAgent():
-let agent: Record<string, any>
+let agent: Agent
 
 /**
  * The `PaperScope` class represents the scope associated with a Paper
@@ -169,7 +178,7 @@ export class PaperScope extends Base {
    * agent, e.g. `{ platform: 'mac', mac: true, name: 'chrome', chrome: true,
    * version: '130.0', versionNumber: 130 }`.
    */
-  get agent(): Record<string, any> {
+  get agent(): Agent {
     return getAgent()
   }
 
@@ -292,7 +301,7 @@ export class PaperScope extends Base {
  *
  * @private
  */
-export function getAgent(): Record<string, any> {
+export function getAgent(): Agent {
   if (!agent) {
     const user = (globalThis.navigator?.userAgent || '').toLowerCase()
     // Detect basic platforms, only mac internally required for now.

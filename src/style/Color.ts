@@ -27,6 +27,10 @@ import {
   serialize
 } from '../internal.ts'
 import type { PointLike } from '../basic/Point.ts'
+import type { Item } from '../item/Item.ts'
+import type { GradientLike } from './Gradient.ts'
+import type { GradientStopLike } from './GradientStop.ts'
+import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
 // The types of colors, of which the first four are color spaces:
 export type ColorSpace = 'rgb' | 'gray' | 'hsb' | 'hsl'
@@ -37,7 +41,49 @@ export type ColorType = ColorSpace | 'gradient' | 'pattern'
  * string, a gray value, an array of components, or an object describing the
  * components, see the {@link Color} constructors.
  */
-export type ColorLike = Color | string | number | number[] | object
+export type ColorLike =
+  | Color
+  | string
+  | number
+  | number[]
+  | ColorProps
+  | Gradient
+  | PatternDefinition
+
+// The properties that describe a color, which tell its type:
+type ColorProps =
+  | { red?: number; green?: number; blue?: number; alpha?: number }
+  | { gray: number; alpha?: number }
+  | { hue: number; saturation?: number; brightness?: number; alpha?: number }
+  | { hue: number; saturation?: number; lightness?: number; alpha?: number }
+  | { pattern: PatternDefinition | Item; matrix?: Matrix; alpha?: number }
+  | {
+      gradient?: GradientLike
+      stops?: GradientStopLike[]
+      radial?: boolean
+      origin?: PointLike
+      destination?: PointLike
+      highlight?: PointLike | null
+      aspect?: number
+      alpha?: number
+    }
+
+// What the components of a color hold: numbers, or a gradient with its points
+// and aspect, or a pattern with its matrix:
+type ColorComponent =
+  | number
+  | Gradient
+  | Point
+  | PatternDefinition
+  | Matrix
+  | null
+
+// What a color belongs to, a gradient stop or the owner of a style: The color
+// is set on it again by its key, or it is told of the change:
+interface ColorOwner {
+  [key: string]: any
+  _changed(flags: number): void
+}
 
 // Link color types to component indices and types:
 const types = {
@@ -430,7 +476,7 @@ export class Color extends Base {
   #type: ColorType
   #components: any[]
   #alpha: number | null | undefined
-  #owner: any
+  #owner: ColorOwner | null
   #key: string | null
   // The cached style for drawing, which Style clears when disposing:
   _canvasStyle: string | CanvasGradient | CanvasPattern | null
@@ -559,7 +605,7 @@ export class Color extends Base {
    *  }
    * });
    */
-  constructor(object: object)
+  constructor(object: ColorProps)
   /**
    * Creates a Color object from a CSS string. All common CSS color string
    * formats are supported:
@@ -697,7 +743,10 @@ export class Color extends Base {
    *     `'gradient'` or `'pattern'`
    * @param components the components of the color, followed by its alpha
    */
-  constructor(type: ColorType, ...components: any[])
+  constructor(
+    type: ColorType,
+    ...components: (ColorComponent | PointLike | undefined)[]
+  )
   constructor(...args: any[]) {
     super()
     this.set(...args)
@@ -711,7 +760,9 @@ export class Color extends Base {
    * @param values the values, in any of the forms of the constructors
    * @return
    */
-  set(...values: any[]): this
+  set(
+    ...values: (ColorLike | ColorComponent | PointLike | undefined)[]
+  ): this
   set(...args: any[]): this {
     // We are storing color internally as an array of components
     let [arg] = args
@@ -847,7 +898,7 @@ export class Color extends Base {
     return this
   }
 
-  _serialize(options: any, dictionary: any) {
+  _serialize(options: JSONOptions, dictionary: JSONDictionary) {
     const { components } = this
     const hasAlpha = this.#alpha != null
     // Leave out the aspect of circles, and with it an unset highlight, and
@@ -855,7 +906,11 @@ export class Color extends Base {
     if (this.#type === 'gradient' && components[4] === 1 && !hasAlpha) {
       components.length = components[3] ? 4 : 3
     }
-    if (this.#type === 'pattern' && components[1].isIdentity() && !hasAlpha) {
+    if (
+      this.#type === 'pattern' &&
+      (components[1] as Matrix).isIdentity() &&
+      !hasAlpha
+    ) {
       components.length = 1
     }
     return serialize(
@@ -887,7 +942,7 @@ export class Color extends Base {
   /**
    * @return the converted components as an array
    */
-  _convert(type: string): any[] {
+  _convert(type: ColorType): any[] {
     const components = this.#components
     const converter = converters[`${this.#type}-${type}`]
     return this.#type === type
@@ -933,7 +988,7 @@ export class Color extends Base {
    * The color components that define the color, including the alpha value
    * if defined.
    */
-  get components(): any[] {
+  get components(): ColorComponent[] {
     const components = this.#components.slice()
     if (this.#alpha != null) {
       components.push(this.#alpha)
@@ -1211,7 +1266,11 @@ export class Color extends Base {
     return new Color(random(), random(), random())
   }
 
-  static _setOwner(color: Color, owner: any, key?: string | null): Color {
+  static _setOwner(
+    color: Color,
+    owner: ColorOwner | null | undefined,
+    key?: string | null
+  ): Color {
     if (color) {
       // Clone color if owner changes:
       if (color.#owner && owner && color.#owner !== owner) {

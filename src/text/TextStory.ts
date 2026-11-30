@@ -20,6 +20,7 @@ import {
   textStyleDefaults
 } from '../internal.ts'
 import type { TextItem } from './TextItem.ts'
+import type { TextRangeProps } from './TextRange.ts'
 
 /**
  * The text of one or more linked {@link TextItem}s, which it flows through in
@@ -301,7 +302,7 @@ export class TextStory extends Base {
     return this._getRuns().map(run => new TextRange(this, run.start, run.end))
   }
 
-  set runs(runs: (TextRange | Record<string, any>)[]) {
+  set runs(runs: (TextRange | TextRangeProps)[]) {
     const objects = runs.map(run =>
       run instanceof TextRange ? run.toJSON() : run
     )
@@ -354,7 +355,7 @@ export class TextStory extends Base {
     return ranges
   }
 
-  set paragraphs(paragraphs: (TextRange | Record<string, any>)[]) {
+  set paragraphs(paragraphs: (TextRange | TextRangeProps)[]) {
     const styles = this._paragraphs
     const keys = this._paragraphKeys
     for (

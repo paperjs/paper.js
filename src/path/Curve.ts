@@ -50,6 +50,7 @@ import {
 import type { PointLike } from '../basic/Point.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 import type { CurveType, CurveValues } from '../values/curve.ts'
+import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
 /**
  * The Curve object represents the parts of a path that are connected by
@@ -110,7 +111,11 @@ export class Curve extends Base {
         }
       | number[]
   )
-  // Creates a curve of a path, as Path#curves does, for internal use:
+  /**
+   * Creates a curve of a path, as Path#curves does.
+   *
+   * @internal
+   */
   constructor(path: Path, segment1: Segment | null, segment2: Segment | null)
   constructor(arg0?: any, arg1?: any, arg2?: any, arg3?: any) {
     super()
@@ -167,7 +172,7 @@ export class Curve extends Base {
     this._segment2 = segment2 ?? new Segment(point2, handle2, null)
   }
 
-  _serialize(options: any, dictionary: any) {
+  _serialize(options: JSONOptions, dictionary: JSONDictionary) {
     // If it has no handles, only serialize points, otherwise handles too.
     return serialize(
       this.hasHandles()

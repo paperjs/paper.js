@@ -71,7 +71,7 @@ export type DispatchOptions = {
 export type PointerOptions = {
   button?: number
   buttons?: number
-  pointerType?: string
+  pointerType?: 'mouse' | 'touch' | 'pen'
   pressure?: number
 }
 
@@ -1003,7 +1003,7 @@ export class View extends Emitter {
    * @return {@true if a handler prevented the event's default}
    */
   dispatchMouseEvent(
-    type: string,
+    type: 'mousedown' | 'mousemove' | 'mouseup',
     point: PointLike,
     options?: DispatchOptions & PointerOptions
   ): boolean {
@@ -1045,7 +1045,7 @@ export class View extends Emitter {
    * @param [options] the details of the event
    */
   dispatchKeyEvent(
-    type: string,
+    type: 'keydown' | 'keyup',
     key: string,
     options?: DispatchOptions & { character?: string }
   ) {
@@ -1409,7 +1409,7 @@ export interface View {
    * the event
    * @return {@true if the event had listeners}
    */
-  emit(type: string, event?: any): boolean
+  emit(type: string, event?: unknown): boolean
 
   /**
    * Check if the view has one or more event handlers of the specified type.

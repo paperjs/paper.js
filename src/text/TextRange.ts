@@ -23,10 +23,19 @@ import {
 import type { Line } from '../basic/Line.ts'
 import type { Rectangle } from '../basic/Rectangle.ts'
 import type { TextStory } from './TextStory.ts'
+import type { Props } from '../item/props.ts'
 import type {
   ItemStyleProperties,
   TextStyleProperties
 } from '../style/Style.ts'
+
+// What TextStory#runs and TextStory#paragraphs take: the style properties of
+// a range, with its place and content:
+export type TextRangeProps = Props<Style> & {
+  start?: number
+  end?: number
+  content?: string
+}
 
 /**
  * A part of a {@link TextStory}'s content, from its {@link #start} to its
@@ -71,7 +80,7 @@ export class TextRange extends Base {
    *
    * @param props an object describing the properties to set
    */
-  set(props: Record<string, any>): this {
+  set(props: Props<TextRange>): this {
     Object.assign(this, props)
     return this
   }
