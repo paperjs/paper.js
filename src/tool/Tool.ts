@@ -17,7 +17,7 @@ import {
   defineEvents,
   registerClasses
 } from '../internal.ts'
-import type { EventHandler, EventType } from '../core/Emitter.ts'
+import type { EventHandler, EventHandlers, EventType } from '../core/Emitter.ts'
 import type { PaperScope } from '../scope/PaperScope.ts'
 import type { KeyEvent } from '../event/KeyEvent.ts'
 import type { ToolEventType } from './ToolEvent.ts'
@@ -569,7 +569,9 @@ export interface Tool {
    *     mousemove, keydown, keyup}
    * @return this tool itself, so calls can be chained
    */
-  on(param: Record<string, Handler>): this
+  on(param: EventHandlers<this, Handler>): this
+  once<K extends EventType<this>>(type: K, func: EventHandler<this, K>): this
+  once(type: string, func: Handler): this
 
   /**
    * Detach an event handler from the tool.
@@ -588,7 +590,7 @@ export interface Tool {
    *     mousemove, keydown, keyup}
    * @return this tool itself, so calls can be chained
    */
-  off(param: Record<string, Handler>): this
+  off(param: EventHandlers<this, Handler>): this
 
   /**
    * Emit an event on the tool.

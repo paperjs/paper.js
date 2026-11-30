@@ -49,8 +49,9 @@ import type { SVGExportOptions } from '../svg/svgExport.ts'
 import type { SVGImportOptions } from '../svg/svgImport.ts'
 import type { MatchOptions } from './query.ts'
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
+import type { EventHandler, EventType } from '../core/Emitter.ts'
 
-type Handler = (this: Project, ...args: any[]) => any
+type Handler = (this: Project, previous?: Project | null) => void
 
 export type ProjectChange = {
   item?: Item
@@ -1176,6 +1177,12 @@ export interface Project {
    */
   get onDeactivate(): Handler | null
   set onDeactivate(func: Handler | null)
+
+  // The handlers of the project's own types of events take their events:
+  on<K extends EventType<this>>(type: K, func: EventHandler<this, K>): this
+  on(type: string, func: Handler): this
+  once<K extends EventType<this>>(type: K, func: EventHandler<this, K>): this
+  once(type: string, func: Handler): this
 
   /**
    * The scope that this project belongs to.

@@ -50,6 +50,24 @@ path.onClick = event => console.log(event.type === 'tap')
 path.on('custom', () => {})
 // @ts-expect-error: mouse events have no count
 path.on('click', event => console.log(event.count))
+path.once('mousedown', event => console.log(event.point.x))
+// @ts-expect-error: mouse events have no count
+path.once('click', event => console.log(event.count))
+path.on({
+  mousedown(event) {
+    console.log(event.point.x, this.segments.length)
+  },
+  frame: event => console.log(event.count),
+  custom() {}
+})
+// @ts-expect-error: mouse events have no count
+path.off({ click: event => console.log(event.count) })
+// Projects and tweens type the events of their handlers too:
+paper.project.on('activate', previous => console.log(previous?.layers.length))
+const tween = path.tweenTo({ opacity: 0 }, 100)
+tween.on('update', event => console.log(event.progress))
+// @ts-expect-error: not a property of the event
+tween.once('update', event => console.log(event.count))
 const raster = new Raster()
 raster.onLoad = function () {
   console.log(this.size.width)

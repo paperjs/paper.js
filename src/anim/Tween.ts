@@ -1,4 +1,5 @@
 import { Emitter, defineEvents, registerClasses } from '../internal.ts'
+import type { EventHandler, EventType } from '../core/Emitter.ts'
 /*
  * Paper.js - The Swiss Army Knife of Vector Graphics Scripting.
  * http://paperjs.org/
@@ -501,4 +502,10 @@ export interface Tween {
    * });
    */
   onUpdate: ((event: { progress: number; factor: number }) => void) | null
+
+  // The handlers of the tween's own types of events take their events:
+  on<K extends EventType<this>>(type: K, func: EventHandler<this, K>): this
+  on(type: string, func: (...args: any[]) => void): this
+  once<K extends EventType<this>>(type: K, func: EventHandler<this, K>): this
+  once(type: string, func: (...args: any[]) => void): this
 }

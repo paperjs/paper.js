@@ -27,6 +27,11 @@ export type EventHandler<T, E> = {
       : never
     : never
 }[keyof T]
+// The handlers by type that the object forms of on() and off() take, typed
+// for the object's event types, and with the handler H for any others:
+export type EventHandlers<T, H> = {
+  [K in EventType<T>]?: EventHandler<T, K>
+} & Record<string, H>
 
 export interface EventDeclaration {
   // Called when the first handler for the type is added, and when the last

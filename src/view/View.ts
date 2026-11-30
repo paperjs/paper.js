@@ -54,7 +54,7 @@ import {
   views,
   viewsById
 } from '../internal.ts'
-import type { EventHandler, EventType } from '../core/Emitter.ts'
+import type { EventHandler, EventHandlers, EventType } from '../core/Emitter.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { RectangleLike } from '../basic/Rectangle.ts'
@@ -1349,7 +1349,9 @@ export interface View {
    *     frame: frameHandler
    * });
    */
-  on(param: Record<string, Handler>): this
+  on(param: EventHandlers<this, Handler>): this
+  once<K extends EventType<this>>(type: K, func: EventHandler<this, K>): this
+  once(type: string, func: Handler): this
 
   /**
    * Detach an event handler from the view.
@@ -1389,7 +1391,7 @@ export interface View {
    *     following properties: {@values frame, resize}
    * @return this view itself, so calls can be chained
    */
-  off(param: Record<string, Handler>): this
+  off(param: EventHandlers<this, Handler>): this
 
   /**
    * Emit an event on the view.

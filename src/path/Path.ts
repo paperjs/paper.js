@@ -1172,6 +1172,8 @@ export class Path extends PathItem {
    * // Select the path, so we can see its segments:
    * path.selected = true;
    */
+  removeSegments(from: number, to?: number): Segment[]
+  /** @internal */
   removeSegments(from: number, to?: number, _includeCurves?: boolean): Segment[]
   removeSegments(
     from?: number,
