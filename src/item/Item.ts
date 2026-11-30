@@ -14,9 +14,7 @@ import {
   Base,
   Change,
   ChangeFlag,
-  EPSILON,
   Emitter,
-  GEOMETRIC_EPSILON,
   HitResult,
   ItemSelection,
   Layer,
@@ -61,6 +59,7 @@ import {
   resetMatrix,
   serialize,
   setMatrix,
+  setStrokeBounds,
   splice,
   updateBoundsCache
 } from '../internal.ts'
@@ -1024,78 +1023,7 @@ export class Item extends Emitter {
   }
 
   set strokeBounds(rectangle: RectangleLike) {
-    const rect = Rectangle.from(rectangle)
-    const bounds = this.getBounds()
-    const { center } = bounds
-    // Negative sizes mirror the item, as in the bounds setter:
-    const signX = rect.width < 0 ? -1 : 1
-    const signY = rect.height < 0 ? -1 : 1
-    const width = Math.abs(rect.width)
-    const height = Math.abs(rect.height)
-    // Dimensions without size can't be scaled:
-    const canScaleX = !!bounds.width
-    const canScaleY = !!bounds.height
-    // The smallest scale that keeps the matrix invertible, for
-    // rectangles smaller than the stroke itself:
-    const min = EPSILON
-    const epsilon = GEOMETRIC_EPSILON
-    let sx = 1
-    let sy = 1
-
-    const getMatrix = (sx: number, sy: number) =>
-      new Matrix().scale(signX * sx, signY * sy, center)
-
-    // Returns the stroke bounds that the item would have when scaled by sx
-    // and sy, without transforming it. The strokes of items that apply the
-    // scaling to their content keep their width, see getStrokeMatrix():
-    const getStrokeBounds = (sx: number, sy: number) => {
-      const matrix = getMatrix(sx, sy)
-      return this.getBounds(matrix.appended(this._matrix), {
-        stroke: true,
-        transform: { matrix, item: this }
-      })
-    }
-
-    // Under non-uniform scaling, the extent of the stroke changes with the
-    // angles of miters, bevels and square caps, so solve for the scales
-    // with Newton's method, estimating the derivatives from small changes:
-    for (let i = 0; i < 16; i++) {
-      const { size } = getStrokeBounds(sx, sy)
-      const fx = canScaleX ? size.width - width : 0
-      const fy = canScaleY ? size.height - height : 0
-      if (Math.abs(fx) < epsilon && Math.abs(fy) < epsilon) {
-        break
-      }
-      // Small changes, but large enough to be measured at tiny scales:
-      const hx = Math.max(sx, 1) * 1e-6
-      const hy = Math.max(sy, 1) * 1e-6
-      const sizeX = getStrokeBounds(sx + hx, sy).size
-      const sizeY = getStrokeBounds(sx, sy + hy).size
-      const a = canScaleX ? (sizeX.width - size.width) / hx : 1
-      const b = canScaleX && canScaleY ? (sizeY.width - size.width) / hy : 0
-      const c = canScaleX && canScaleY ? (sizeX.height - size.height) / hx : 0
-      const d = canScaleY ? (sizeY.height - size.height) / hy : 1
-      const det = a * d - b * c
-      if (!det) {
-        break
-      }
-      const nx = Math.max(sx - (fx * d - fy * b) / det, min)
-      const ny = Math.max(sy - (fy * a - fx * c) / det, min)
-      // Stop where rectangles smaller than the stroke keep the scales at
-      // their minimum:
-      if (nx === sx && ny === sy) {
-        break
-      }
-      sx = nx
-      sy = ny
-    }
-    // Scale the item, and move the center of its stroke bounds to the
-    // rectangle's center, which centers what can't be reached:
-    this.transform(
-      new Matrix()
-        .translate(rect.center.subtract(getStrokeBounds(sx, sy).center))
-        .append(getMatrix(sx, sy))
-    )
+    setStrokeBounds(this, Rectangle.from(rectangle))
   }
 
   /**
