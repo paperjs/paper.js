@@ -18,8 +18,8 @@ import type { raster } from '../item/Raster.ts'
 import type { tween } from '../anim/Tween.ts'
 import type { hosted } from '../hosted/Hosting.ts'
 
-// The optional features of the library, which use() adds, see
-// PORT-DECISIONS 133. The `paper` entry adds them all, `paper/core` none:
+// The optional features of the library, which use() adds. The `paper` entry
+// adds them all, `paper/core` none:
 type Features = {
   boolean: typeof boolean.feature
   offset: typeof offset.feature

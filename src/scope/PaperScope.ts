@@ -270,8 +270,9 @@ export class PaperScope extends Base {
    * Retrieves a PaperScope object with the given scope id.
    *
    * @param id
+   * @return the scope, or `null` if there is none with the id
    */
-  static get(id: number): PaperScope {
+  static get(id: number): PaperScope | null {
     return PaperScope.#scopes[id] ?? null
   }
 

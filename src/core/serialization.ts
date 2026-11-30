@@ -101,7 +101,7 @@ export function serialize(
       res[key] = serialize(value, options, compact, dictionary)
     }
   } else if (typeof obj === 'number') {
-    res = options.formatter.number(obj, options.precision)
+    res = options.formatter.number(obj)
   } else {
     res = obj
   }

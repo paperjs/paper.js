@@ -1776,7 +1776,7 @@ export class Path extends PathItem {
   flatten(flatness?: number): this {
     // Use PathFlattener to subdivide the curves into parts that are flat
     // enough, as specified by `flatness` / isFlatCurve():
-    const flattener = new PathFlattener(this, flatness || 0.25, 256, true)
+    const flattener = new PathFlattener(this, flatness, 256, true)
     const { parts } = flattener
     const { length } = parts
     const segments: Segment[] = []
