@@ -15,6 +15,7 @@ import {
   PathItem,
   Rectangle,
   TextItem,
+  defineLayoutFields,
   isPlainObject,
   layOutArea,
   registerClasses
@@ -106,14 +107,6 @@ export class AreaText extends TextItem {
   _initializeContent(project: Project) {
     super._initializeContent(project)
     this._children = []
-  }
-
-  copyContent(source: this) {
-    super.copyContent(source)
-    for (const name in fields) {
-      const key = `_${name}`
-      ;(this as Record<string, any>)[key] = (source as Record<string, any>)[key]
-    }
   }
 
   // Its place among its layer's text wraps changes when it moves:
@@ -265,14 +258,6 @@ export class AreaText extends TextItem {
 
   static {
     registerClasses({ AreaText: this })
-    for (const [name, value] of Object.entries(fields)) {
-      const key = `_${name}`
-      ;(this.prototype as Record<string, any>)[key] = value
-    }
-    this.prototype._serializeFields = {
-      ...TextItem.prototype._serializeFields,
-      textPath: null,
-      ...fields
-    }
+    defineLayoutFields(this, fields)
   }
 }
