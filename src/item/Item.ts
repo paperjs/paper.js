@@ -85,6 +85,8 @@ import type { MouseEvent } from '../event/MouseEvent.ts'
 import type { DrawEvent } from '../event/DrawEvent.ts'
 import type { FrameEvent } from '../view/View.ts'
 import type { ItemProps } from './props.ts'
+import type { SVGExportOptions } from '../svg/svgExport.ts'
+import type { SVGImportOptions } from '../svg/svgImport.ts'
 
 // A handler of events, called on the item, with the item's own type. Typed
 // through a method, whose parameters TypeScript compares both ways, so items
@@ -2447,7 +2449,7 @@ export class Item extends Emitter {
    * @return the item converted to an SVG node or a `String`, depending on
    *     `options.asString`
    */
-  exportSVG(options?: Record<string, any>): SVGElement | string {
+  exportSVG(options?: SVGExportOptions): SVGElement | string {
     return getFeature('svg').exportItemSVG(this, options)
   }
 
@@ -2493,7 +2495,7 @@ export class Item extends Emitter {
    */
   importSVG(
     svg: SVGElement | string,
-    options?: Record<string, any>
+    options?: SVGImportOptions
   ): Item | null {
     return getFeature('svg').importSVG(svg, options, this) as Item | null
   }
@@ -2513,7 +2515,7 @@ export class Item extends Emitter {
    */
   async loadSVG(
     source: string | File,
-    options?: Record<string, any>
+    options?: SVGImportOptions
   ): Promise<Item | null> {
     return (await getFeature('svg').loadSVG(
       source,

@@ -46,9 +46,16 @@ import {
   svgStyles
 } from '../internal.ts'
 
-type ImportOptions = Record<string, any>
+export type SVGImportOptions = {
+  expandShapes?: boolean
+  crossOrigin?: string
+  insert?: boolean
+  applyMatrix?: boolean
+  processItem?: (arg: { item: Item; node: Element }) => Item | void
+}
+
 // The options of an import, with its state, see importSVG():
-type Options = ImportOptions & {
+type Options = SVGImportOptions & {
   definitions: Record<string, any>
   // The ids of the elements that <use> elements are importing, to skip
   // circular references, as SVG does:
@@ -1284,7 +1291,7 @@ function isPlainGroup(item: Item): boolean {
 
 export function importSVG(
   source: SVGElement | string,
-  options: ImportOptions | undefined,
+  options: SVGImportOptions | undefined,
   owner: Item | Project
 ): Item | Layer[] | null {
   if (!source) {
@@ -1328,7 +1335,7 @@ export function importSVG(
 // NOTE: Documentation is in Project#loadSVG()
 export async function loadSVG(
   source: string | File,
-  options: ImportOptions | undefined,
+  options: SVGImportOptions | undefined,
   owner: Item | Project
 ): Promise<Item | Layer[] | null> {
   const scope = getScope()
