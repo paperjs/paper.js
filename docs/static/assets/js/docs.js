@@ -368,7 +368,7 @@ function createPaperScript(element) {
 		// Clear scope first, then evaluate a new script.
 		scope.clear();
 		scope.setup(element);
-		scope.execute(code);
+		paper.PaperScript.execute(code, scope);
 	}
 
 	function resize() {

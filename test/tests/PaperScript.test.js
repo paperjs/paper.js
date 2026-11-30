@@ -1104,8 +1104,11 @@ describe('PaperScript', () => {
       })
   })
 
-  test('PaperScope#execute() runs PaperScript in the scope', () => {
-    const exports = paper.execute('module.exports.sum = new Point(1, 2) + 3')
+  test('PaperScript.execute() runs PaperScript in the scope', () => {
+    const exports = PaperScript.execute(
+      'module.exports.sum = new Point(1, 2) + 3',
+      paper
+    )
     equals(exports.sum, new paper.Point(4, 5))
   })
 })

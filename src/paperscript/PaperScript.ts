@@ -22,6 +22,7 @@ import {
   Point,
   Size,
   Tool,
+  View,
   fetchText,
   getDocument,
   getPaperAttribute,
@@ -905,6 +906,10 @@ export function execute(
   }
 
   const exports = func?.apply(scope, args)
+  // Focus handling only exists in the browser, not in web workers:
+  if (getWindow()) {
+    View.updateFocus()
+  }
   // Async functions return a Promise of the exports:
   return compiled.async ? exports.then(install) : install(exports)
 }
