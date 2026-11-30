@@ -39,6 +39,12 @@ interface Part {
   isStraight: boolean
 }
 
+// After quite a bit of testing, a flatness of 0.25 appears to offer a good
+// trade-off between speed and precision for display purposes, with curves
+// subdivided at most 32 times:
+const defaultFlatness = 0.25
+const defaultRecursion = 32
+
 /**
  * @private
  */
@@ -82,8 +88,7 @@ export class PathFlattener extends Base {
     const curves: CurveValues[] = [] // The curve values as Curve#values holds them
     const parts: Part[] = [] // The calculated, subdivided parts of the path
     let length = 0 // The total length of the path
-    // By default, we're not subdividing more than 32 times.
-    const minSpan = 1 / (maxRecursion || 32)
+    const minSpan = 1 / (maxRecursion || defaultRecursion)
     const segments = path._segments
     let segment1 = segments[0]
     let segment2: Segment | undefined
@@ -104,10 +109,7 @@ export class PathFlattener extends Base {
       if (
         (t2 - t1) > minSpan &&
         !(ignoreStraight && isStraightCurve(curve)) &&
-        // After quite a bit of testing, a default flatness of 0.25
-        // appears to offer a good trade-off between speed and
-        // precision for display purposes.
-        !isFlatCurve(curve, flatness || 0.25)
+        !isFlatCurve(curve, flatness || defaultFlatness)
       ) {
         const halves = subdivideCurve(curve, 0.5)
         const tMid = (t1 + t2) / 2

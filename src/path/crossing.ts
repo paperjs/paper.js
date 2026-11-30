@@ -20,6 +20,11 @@ import {
 import type { Curve } from './Curve.ts'
 import type { CurveLocation } from './CurveLocation.ts'
 
+// The part of a curve's length to step away from an intersection by, where
+// the curve has no loops, cusps, inflections or peaks. By trial & error, 1/32
+// was determined to work well:
+const lengthFraction = 1 / 32
+
 // NOTE: Documentation is in CurveLocation#isCrossing()
 export function isCrossing(location: CurveLocation): boolean {
   // Implementation loosely based on work by Andy Finnell:
@@ -78,8 +83,8 @@ export function isCrossing(location: CurveLocation): boolean {
       !end && count ? roots[0] : 1
     )
     // When no root was found, the full length was calculated. Use a
-    // fraction of it. By trial & error, 32 was determined to work well.
-    offsets.push(count ? offset : offset / 32)
+    // fraction of it:
+    offsets.push(count ? offset : offset * lengthFraction)
   }
 
   function isInRange(angle: number, min: number, max: number) {

@@ -177,6 +177,10 @@ type Points = {
 
 const { min, max, abs } = Math
 
+// Pieces shorter than this many epsilons merge into their vertices, see
+// mergeVertices():
+const maxPiece = 4
+
 /**
  * Creates a planar graph of the operands' curves: All intersections become
  * vertices, the pieces of curves between them edges, and the edges bound
@@ -710,8 +714,8 @@ function mergeVertices(graph: Graph, points: Points, collisions: number[][]) {
           const dx = v[6] - v[0]
           const dy = v[7] - v[1]
           if (
-            dx * dx + dy * dy < 16 * epsilon * epsilon &&
-            getCurveLength(v) < 4 * epsilon
+            dx * dx + dy * dy < (maxPiece * epsilon) ** 2 &&
+            getCurveLength(v) < maxPiece * epsilon
           ) {
             pieces.push([cut1.point, cut2.point])
           }
@@ -803,7 +807,7 @@ function createEdges(graph: Graph, points: Points) {
       // Drop pieces that start and end in the same vertex, unless
       // they form a loop that is longer than the pieces that vertices
       // merge, see mergeVertices():
-      if (from !== to || getCurveLength(part) >= 4 * epsilon) {
+      if (from !== to || getCurveLength(part) >= maxPiece * epsilon) {
         const windings = [0, 0]
         windings[curves[i].operand] = 1
         const edge = addEdge({
