@@ -52,9 +52,12 @@ paper.execute(code)
 
 // 1.0
 import paper from 'paper'
-import 'paper/paperscript'
-paper.execute(code)
+import { PaperScript } from 'paper/paperscript'
+PaperScript.execute(code, paper)
 ```
+
+- `paper.execute(code)` is gone: `PaperScript.execute(code, paper)` runs the code
+  in the scope. With `dist/paper-full.js`, it is `paper.PaperScript.execute()`.
 
 - Importing `paper/paperscript` no longer runs the page's
   `<script type="text/paperscript">` tags. Call `PaperScript.load()` once the
