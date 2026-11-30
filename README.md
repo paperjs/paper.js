@@ -211,8 +211,7 @@ run:
 
 You will then find the ES modules of the entries in `dist/esm`, their type
 declarations in `dist/types`, and the script files `paper-full.js` and
-`paper-slim.js` in `dist`, along with their minified versions and their source
-maps.
+`paper-slim.js` in `dist`, along with their minified versions.
 Read more about this in [Script Files](#script-files).
 
 ### Running Directly from the Sources
