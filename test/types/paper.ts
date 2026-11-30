@@ -42,6 +42,10 @@ path.on('mousedown', function (event) {
   console.log(event.point.x, this.segments.length)
 })
 paper.view.on('frame', event => console.log(event.count))
+// The types of events are those that their classes document:
+path.onClick = event => console.log(event.type === 'click')
+// @ts-expect-error: not a type of mouse event
+path.onClick = event => console.log(event.type === 'tap')
 path.on('custom', () => {})
 // @ts-expect-error: mouse events have no count
 path.on('click', event => console.log(event.count))

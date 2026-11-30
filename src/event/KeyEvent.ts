@@ -11,6 +11,8 @@ import { Event, registerClasses } from '../internal.ts'
  * All rights reserved.
  */
 
+export type KeyEventType = 'keydown' | 'keyup'
+
 /**
  * The KeyEvent object is received by the {@link Tool}'s keyboard
  * handlers {@link Tool#onKeyDown}, {@link Tool#onKeyUp}. The KeyEvent object is
@@ -27,7 +29,7 @@ export class KeyEvent extends Event {
    *
    * @values 'keydown', 'keyup'
    */
-  declare type: string
+  declare type: KeyEventType
 
   /**
    * The character representation of the key that caused this key event,
@@ -46,7 +48,7 @@ export class KeyEvent extends Event {
   key: string
 
   constructor(
-    type: string,
+    type: KeyEventType,
     event: globalThis.Event,
     key: string,
     character: string

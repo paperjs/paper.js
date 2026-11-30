@@ -13,6 +13,9 @@
 import { Event, Point, registerClasses } from '../internal.ts'
 import type { Item } from '../item/Item.ts'
 import type { Tool } from './Tool.ts'
+import type { MouseEventType } from '../event/MouseEvent.ts'
+
+export type ToolEventType = Exclude<MouseEventType, 'click' | 'doubleclick'>
 
 /**
  * The ToolEvent object is received by the {@link Tool}'s mouse event handlers
@@ -34,7 +37,7 @@ export class ToolEvent extends Event {
    * @values 'mousedown', 'mouseup', 'mousemove', 'mousedrag', 'mouseenter',
    *     'mouseleave'
    */
-  declare type: string
+  declare type: ToolEventType
 
   /**
    * The tool that fired the event.
@@ -54,7 +57,7 @@ export class ToolEvent extends Event {
   // Have ToolEvent#item fall back to returning null, not undefined.
   #item: Item | null = null
 
-  constructor(tool: Tool, type: string, event: PointerEvent) {
+  constructor(tool: Tool, type: ToolEventType, event: PointerEvent) {
     super(event)
     this.tool = tool
     this.type = type

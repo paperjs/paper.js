@@ -14,6 +14,16 @@ import { Event, registerClasses } from '../internal.ts'
 import type { Point } from '../basic/Point.ts'
 import type { Item } from '../item/Item.ts'
 
+export type MouseEventType =
+  | 'mousedown'
+  | 'mouseup'
+  | 'mousedrag'
+  | 'click'
+  | 'doubleclick'
+  | 'mousemove'
+  | 'mouseenter'
+  | 'mouseleave'
+
 /**
  * The MouseEvent object is received by the {@link Item}'s mouse event
  * handlers {@link Item#onMouseDown}, {@link Item#onMouseDrag},
@@ -35,7 +45,7 @@ export class MouseEvent extends Event {
    * @values 'mousedown', 'mouseup', 'mousedrag', 'click', 'doubleclick',
    *     'mousemove', 'mouseenter', 'mouseleave'
    */
-  declare type: string
+  declare type: MouseEventType
 
   /**
    * The position of the mouse in project coordinates when the event was
@@ -67,7 +77,7 @@ export class MouseEvent extends Event {
   delta: Point | null
 
   constructor(
-    type: string,
+    type: MouseEventType,
     event: PointerEvent,
     point: Point,
     target: Item,
