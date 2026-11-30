@@ -48,7 +48,7 @@ export class PointText extends TextItem {
    * text.fillColor = 'black';
    * text.content = 'The contents of the point text';
    */
-  constructor(point: PointLike | number, y?: number)
+  constructor(point: PointLike)
   /**
    * Creates a point text item from the properties described by an object
    * literal.
@@ -67,7 +67,7 @@ export class PointText extends TextItem {
    * });
    */
   constructor(object: object)
-  constructor(arg?: any, y?: number) {
+  constructor(arg?: any) {
     super()
     // Support two forms of item initialization: Passing one object literal
     // describing all the different properties to be set, or a point where it
@@ -78,7 +78,7 @@ export class PointText extends TextItem {
       arg.x === undefined &&
       arg.y === undefined
     )
-    this._initialize(hasProps && arg, hasProps ? undefined : Point.from(arg, y))
+    this._initialize(hasProps && arg, hasProps ? undefined : Point.from(arg))
   }
 
   /**

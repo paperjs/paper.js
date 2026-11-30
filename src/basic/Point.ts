@@ -176,7 +176,7 @@ export class Point extends Base {
   constructor(point?: Point)
   // Any of the forms above, as Point.from() reads them, for the types only:
   constructor(point?: PointLike | number, y?: number)
-  constructor(x?: PointLike | number | string, y?: number) {
+  constructor(x?: PointLike | number, y?: number) {
     super()
     this.set(x, y)
   }
@@ -189,13 +189,13 @@ export class Point extends Base {
    * @param values
    */
   set(...values: any[]): this
-  set(arg0?: PointLike | number | string, arg1?: number): this {
+  set(arg0?: PointLike | number, arg1?: number): this {
     if (typeof arg0 === 'number') {
       this._set(arg0, typeof arg1 === 'number' ? arg1 : arg0)
     } else if (arg0 === undefined || arg0 === null) {
       this._set(0, 0)
     } else {
-      const obj: any = typeof arg0 === 'string' ? arg0.split(/[\s,]+/) : arg0
+      const obj: any = arg0
       if (Array.isArray(obj)) {
         this._set(+obj[0], +(obj.length > 1 ? obj[1] : obj[0]))
       } else if ('x' in obj) {

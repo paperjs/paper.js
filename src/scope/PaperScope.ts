@@ -234,7 +234,7 @@ export class PaperScope extends Base {
    * @return the canvas
    */
   createCanvas(width: number, height: number): HTMLCanvasElement {
-    return getCanvas(width, height) as HTMLCanvasElement
+    return getCanvas({ width, height }) as HTMLCanvasElement
   }
 
   /**

@@ -559,7 +559,7 @@ describe('SvgImport', () => {
 
   test('Import SVG Image through <use>', assert => {
     const done = assert.async()
-    const canvas = CanvasProvider.getCanvas(4, 2)
+    const canvas = CanvasProvider.getCanvas({ width: 4, height: 2 })
     const url = canvas.toDataURL()
     const image = '<image xlink:href="' + url + '" width="20" height="10"'
 
@@ -611,7 +611,7 @@ describe('SvgImport', () => {
   test('Import SVG Image keeps its pixels (#1963)', assert => {
     const done = assert.async(),
       // A 4 x 2 pixel image with a red pixel at 3, 1:
-      canvas = CanvasProvider.getCanvas(4, 2),
+      canvas = CanvasProvider.getCanvas({ width: 4, height: 2 }),
       ctx = canvas.getContext('2d')
     ctx.fillStyle = 'red'
     ctx.fillRect(3, 1, 1, 1)
@@ -663,7 +663,7 @@ describe('SvgImport', () => {
 
   test('Import SVG Image with crossOrigin (#1094)', assert => {
     const done = assert.async()
-    const canvas = CanvasProvider.getCanvas(4, 2)
+    const canvas = CanvasProvider.getCanvas({ width: 4, height: 2 })
 
     const svg = (
       '<svg xmlns="http://www.w3.org/2000/svg"' +
@@ -715,7 +715,7 @@ describe('SvgImport', () => {
 
   test('Import SVG Image with preserveAspectRatio (#1129)', assert => {
     const done = assert.async()
-    const url = CanvasProvider.getCanvas(4, 2).toDataURL()
+    const url = CanvasProvider.getCanvas({ width: 4, height: 2 }).toDataURL()
 
     const images = {
       '': '20 x 20',
@@ -1000,7 +1000,7 @@ describe('SvgImport', () => {
 
   test('Import SVG with SVG 2 href attributes (#1329)', assert => {
     const done = assert.async(),
-      url = CanvasProvider.getCanvas(4, 2).toDataURL(),
+      url = CanvasProvider.getCanvas({ width: 4, height: 2 }).toDataURL(),
       svg = (
         '<svg xmlns="http://www.w3.org/2000/svg"' +
         ' xmlns:xlink="http://www.w3.org/1999/xlink"><defs>' +
@@ -1377,7 +1377,7 @@ describe('SvgImport', () => {
       assert => {
         const done = assert.async(),
           // A 40 x 20 image with two differently colored halves:
-          canvas = CanvasProvider.getCanvas(40, 20),
+          canvas = CanvasProvider.getCanvas({ width: 40, height: 20 }),
           ctx = canvas.getContext('2d')
         ctx.fillStyle = 'red'
         ctx.fillRect(0, 0, 20, 20)

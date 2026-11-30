@@ -135,11 +135,14 @@ or an array.
 | `new Path.Circle(x, y, radius)`           | `Path.circle([x, y], radius)`                   |
 | `new Rectangle(point, width, height)`     | `new Rectangle(point, [width, height])`         |
 | `color.add(0.1, 0.2, 0.3)`                | `color.add([0.1, 0.2, 0.3])`                    |
+| `new PointText(x, y)`                     | `new PointText([x, y])`                         |
+| `new Point('10, 20')`                     | `new Point(10, 20)`                             |
 
 These forms stay:
 
-- `(x, y)` where a point or size is the only argument: `path.moveTo(10, 20)`,
-  `point.add(1, 2)`, `item.translate(10, 0)`.
+- `(x, y)` where a point or size is the only argument of a method:
+  `path.moveTo(10, 20)`, `point.add(1, 2)`, `item.translate(10, 0)`. Items
+  take their point as one argument, `new PointText([x, y])`.
 - The constructors `new Point(x, y)`, `new Size(width, height)`,
   `new Rectangle(x, y, width, height)` and `new Rectangle(point, size)`.
 - Single numbers, e.g. `point.multiply(2)`.

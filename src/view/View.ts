@@ -598,7 +598,7 @@ export class View extends Emitter {
       parent.appendChild(temp)
       pixels = parseFloat(getStyles(temp)!.fontSize)
       parent.removeChild(temp)
-    } else if ((ctx = this._context ?? getContext(1, 1))) {
+    } else if ((ctx = this._context ?? getContext({ width: 1, height: 1 }))) {
       const prevFont = ctx.font
       ctx.font = `${size} serif`
       pixels = parseFloat(ctx.font)
@@ -618,7 +618,7 @@ export class View extends Emitter {
     letterSpacing: string,
     direction?: string
   ): number {
-    const ctx = this._context ?? getContext(1, 1)
+    const ctx = this._context ?? getContext({ width: 1, height: 1 })
     let width = 0
     if (ctx) {
       const prevFont = ctx.font
@@ -648,7 +648,7 @@ export class View extends Emitter {
   }
 
   getFontMetrics(font: string): { ascent: number; descent: number } | null {
-    const ctx = this._context ?? getContext(1, 1)
+    const ctx = this._context ?? getContext({ width: 1, height: 1 })
     let metrics: { ascent: number; descent: number } | null = null
     if (ctx) {
       const prevFont = ctx.font

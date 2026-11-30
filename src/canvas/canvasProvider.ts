@@ -28,23 +28,13 @@ export const canvases: Canvas[] = []
  *     least as large, without resizing it, since resizing reallocates its
  *     pixels
  */
-export function getCanvas(size: Size, options?: Options): Canvas | null
 export function getCanvas(
-  width: number, height: number, options?: Options
-): Canvas | null
-export function getCanvas(
-  width: any,
-  height?: any,
+  { width, height }: Size,
   options?: Options
 ): Canvas | null {
   const window = getWindow()
   // Web-workers have no DOM, but may support OffscreenCanvas:
   if (!window && !globalThis.OffscreenCanvas) return null
-  if (typeof width === 'object') {
-    options = height
-    height = width.height
-    width = width.width
-  }
   const minimum = options?.minimum
   const fits = (canvas: Canvas) =>
     minimum
@@ -95,14 +85,8 @@ export function getCanvas(
  */
 export function getContext(
   size: Size, options?: Options
-): CanvasRenderingContext2D | null
-export function getContext(
-  width: number, height: number, options?: Options
-): CanvasRenderingContext2D | null
-export function getContext(
-  width: any, height?: any, options?: Options
 ): CanvasRenderingContext2D | null {
-  const canvas = getCanvas(width, height, options)
+  const canvas = getCanvas(size, options)
   return canvas ? (canvas.getContext('2d') as CanvasRenderingContext2D) : null
 }
 
