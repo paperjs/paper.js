@@ -10,13 +10,13 @@
  * All rights reserved.
  */
 
-import { Base, Key, KeyModifiers, registerClasses } from '../internal.ts'
+import { Key, KeyModifiers, registerClasses } from '../internal.ts'
 
 /**
  * The Event object is the base class for any of the other event types,
  * such as {@link MouseEvent}, {@link ToolEvent} and {@link KeyEvent}.
  */
-export class Event extends Base {
+export class Event {
   static {
     registerClasses({ Event: this })
   }
@@ -30,7 +30,6 @@ export class Event extends Base {
   #modifiers = new KeyModifiers(Key.modifiers)
 
   constructor(event: globalThis.Event) {
-    super()
     this.event = event
     this.type = event.type
   }

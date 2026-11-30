@@ -143,6 +143,11 @@ export class CompoundPath extends PathItem {
     return super._transformContent(matrix, options)
   }
 
+  // @override
+  _getPaths(): Path[] {
+    return this._children as Path[]
+  }
+
   insertChildren(index: number | undefined, items: any[]): Item[] | null {
     // If we're passed a segment array describing a simple path instead of a
     // compound-path, wrap it in another array to turn it into the array

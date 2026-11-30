@@ -41,11 +41,11 @@ export function dashPathItem(
   // coordinates, and the group keeps the item's matrix, as the item does:
   const isScaling = item.strokeScaling
   const path = isScaling
-    ? item.clone({ insert: false }).reduce()
+    ? (item.clone({ insert: false }).reduce() as PathItem)
     : getAppliedCopy(item)
   let result = new Group({
     children: getDashes(
-      (path._children ?? [path]) as Path[],
+      path._getPaths(),
       options?.dashArray ?? item.dashArray,
       options?.dashOffset ?? item.dashOffset
     ),

@@ -123,6 +123,13 @@ export class Group extends Item {
     }
   }
 
+  // Groups unify their children's styles, so they serialize none of their
+  // own:
+  // @override
+  _getStyleFields(): null {
+    return null
+  }
+
   // Groups pass the styles of text on to their children:
   // @override
   _getStyleDefaults(): Record<string, any> {

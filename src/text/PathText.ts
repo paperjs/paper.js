@@ -27,7 +27,6 @@ import {
 } from '../internal.ts'
 import type { TextLine, TextPiece } from './layout.ts'
 import type { PathItem } from '../path/PathItem.ts'
-import type { Path } from '../path/Path.ts'
 import type { Project } from '../item/Project.ts'
 import type { TextOrientation } from './TextItem.ts'
 
@@ -114,7 +113,7 @@ export class PathText extends TextItem {
     const path = this.textPath
     const story = this._story
     const start = this._getStart()
-    const flatteners = ((path ? path._children ?? [path] : []) as Path[]).map(
+    const flatteners = (path?._getPaths() ?? []).map(
       child =>
         // In the text's coordinates, through the compound path's matrix too:
         new PathFlattener(

@@ -240,7 +240,7 @@ export abstract class PathItem extends Item {
     ) {
       // With the lines that close open paths, as filling them does:
       const curves: CurveValues[] = []
-      for (const path of (this._children ?? [this]) as Path[]) {
+      for (const path of this._getPaths()) {
         const segments = path._segments
         for (const curve of path.curves) {
           curves.push(curve.values)
@@ -742,8 +742,8 @@ export abstract class PathItem extends Item {
   compare(path: PathItem): boolean {
     let ok = false
     if (path) {
-      const paths1 = (this._children ?? [this]) as PathItem[]
-      const paths2 = (path._children?.slice() ?? [path]) as PathItem[]
+      const paths1 = this._getPaths()
+      const paths2 = [...path._getPaths()]
       const length1 = paths1.length
       const length2 = paths2.length
       const matched: boolean[] = []
@@ -1248,6 +1248,9 @@ export abstract class PathItem extends Item {
    */
   abstract quadraticCurveBy(handle: PointLike, to: PointLike): this
 
+  // The paths of the item: the path itself, or a compound path's children:
+  abstract _getPaths(): Path[]
+
   // The graph of a boolean operation, to check its planarity in the tests:
   static _createGraph(path1: PathItem, path2?: PathItem): Graph {
     const { createGraph } = getFeature('boolean')
@@ -1608,7 +1611,7 @@ export abstract class PathItem extends Item {
 // writes it with:
 export function getPathData(item: PathItem, precision?: number): string {
   const formatter = new Formatter(precision)
-  const paths = (item._children ?? [item]) as Path[]
+  const paths = item._getPaths()
   return paths
     .map(({ _segments: segments, _closed: closed }) =>
       writeSVGPath(

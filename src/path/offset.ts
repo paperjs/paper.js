@@ -47,7 +47,7 @@ export function offsetPathItem(
 ): PathItem {
   const { offsetRegion, offsetPath } = getFeature('offset')
   const path = getAppliedCopy(item)
-  const paths = (path._children ?? [path]) as Path[]
+  const paths = path._getPaths()
   // The offset lies at the distance all along, whatever the stroke profiles
   // of the paths, and takes over their stops:
   const stops = distance ? takeProfileStops(paths) : []
@@ -99,7 +99,9 @@ export function outlinePathItem(
   } else {
     const { style } = item
     result = outlinePaths(
-      isScaling ? item.clone({ insert: false }).reduce() : getAppliedCopy(item),
+      isScaling
+        ? (item.clone({ insert: false }).reduce() as PathItem)
+        : getAppliedCopy(item),
       {
         strokeWidth: width ?? style.strokeWidth,
         strokeJoin: join ?? style.strokeJoin,
@@ -135,13 +137,16 @@ export function expandStroke(path: PathItem): Item {
 
 export function getStrokeOutline(item: PathItem): PathItem {
   // The style of the compound path, for its children:
-  return outlinePaths(item.clone({ insert: false }).reduce(), item.style)
+  return outlinePaths(
+    item.clone({ insert: false }).reduce() as PathItem,
+    item.style
+  )
 }
 
 // Outlines the strokes of the paths of the path item, a copy, with the style,
 // cut into their dashes first, see outlineStroke():
 function outlinePaths(
-  item: Item,
+  item: PathItem,
   style: Pick<
     Style,
     | 'strokeWidth'
@@ -153,7 +158,7 @@ function outlinePaths(
   >
 ): PathItem {
   const paths = getDashes(
-    (item._children ?? [item]) as Path[],
+    item._getPaths(),
     style.dashArray,
     style.dashOffset
   )
@@ -219,7 +224,7 @@ function setOffsetProfiles(
       ;(profiles[loc.path!.id] ??= []).push(stop)
     }
   }
-  for (const path of (result._children ?? [result]) as Path[]) {
+  for (const path of result._getPaths()) {
     path.strokeProfile = profiles[path.id] ?? null
   }
 }

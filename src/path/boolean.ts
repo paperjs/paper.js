@@ -60,10 +60,6 @@ export type BooleanOptions = {
 
 const { abs } = Math
 
-function getPaths(path: PathItem): Path[] {
-  return (path._children ?? [path]) as Path[]
-}
-
 /*
  * Creates a clone of the path that we can modify freely, with its matrix
  * applied to its geometry. Calls #reduce() to simplify compound paths and
@@ -82,7 +78,7 @@ function preparePath(path: PathItem, close?: boolean): PathItem {
  * them does.
  */
 export function closePaths<T extends PathItem>(item: T): T {
-  const paths = getPaths(item)
+  const paths = item._getPaths()
   for (let i = 0, l = paths.length; i < l; i++) {
     const path = paths[i]
     if (!path._closed && !path.isEmpty()) {
@@ -108,7 +104,7 @@ export function closePaths<T extends PathItem>(item: T): T {
 export function getRegion(item: PathItem): RegionValues {
   return {
     fillRule: item.fillRule,
-    paths: getPaths(item).map(path => ({
+    paths: item._getPaths().map(path => ({
       closed: path._closed,
       segments: path._segments.map(
         ({ _point: point, _handleIn: handleIn, _handleOut: handleOut }) => [
@@ -142,7 +138,7 @@ export function createPathItem({ paths, fillRule }: RegionValues): PathItem {
  * the paths that it runs along.
  */
 export function tracePaths(operands: PathItem[], operator: Operator): Path[] {
-  const sources = operands.map(getPaths)
+  const sources = operands.map(operand => operand._getPaths())
   const hasProfiles = sources.some(paths =>
     paths.some(path => path._strokeProfile)
   )
@@ -319,7 +315,7 @@ export function splitBoolean(
   const _path1 = preparePath(path1)
   // Splitting needs a second path:
   const _path2 = preparePath(combinePaths(path2, operation)!)
-  const sources = getPaths(_path1)
+  const sources = _path1._getPaths()
   const parts: Record<number, ProfilePart> = {}
   const paths: Path[] = []
   const { splitGraph } = getFeature('boolean')
