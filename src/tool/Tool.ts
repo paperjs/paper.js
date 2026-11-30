@@ -17,6 +17,7 @@ import {
   defineEvents,
   registerClasses
 } from '../internal.ts'
+import type { EventHandler, EventType } from '../core/Emitter.ts'
 import type { PaperScope } from '../scope/PaperScope.ts'
 import type { KeyEvent } from '../event/KeyEvent.ts'
 
@@ -557,6 +558,7 @@ export interface Tool {
    *     occurs, receiving a {@link ToolEvent} object as its sole argument
    * @return this tool itself, so calls can be chained
    */
+  on<K extends EventType<this>>(type: K, func: EventHandler<this, K>): this
   on(type: string, func: Handler): this
   /**
    * Attach one or more event handlers to the tool.

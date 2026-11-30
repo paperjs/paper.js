@@ -35,6 +35,15 @@ path.hitTest(point, { type: 'edge' })
 path.onMouseDown = function () {
   console.log(this.segments.length)
 }
+// Handlers receive the events of their types, also through on():
+path.onFrame = event => console.log(event.delta)
+path.on('mousedown', function (event) {
+  console.log(event.point.x, this.segments.length)
+})
+paper.view.on('frame', event => console.log(event.count))
+path.on('custom', () => {})
+// @ts-expect-error: mouse events have no count
+path.on('click', event => console.log(event.count))
 const raster = new Raster()
 raster.onLoad = function () {
   console.log(this.size.width)

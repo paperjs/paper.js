@@ -55,6 +55,7 @@ import {
   views,
   viewsById
 } from '../internal.ts'
+import type { EventHandler, EventType } from '../core/Emitter.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { RectangleLike } from '../basic/Rectangle.ts'
@@ -85,7 +86,7 @@ type KeyHandler = ((this: View, event: KeyEvent) => any) | null
 
 type Listener = (event: any) => void
 
-type FrameEvent = { delta: number; time: number; count: number }
+export type FrameEvent = { delta: number; time: number; count: number }
 
 /**
  * The View object wraps an HTML element and handles drawing and user
@@ -1327,6 +1328,7 @@ export interface View {
    *
    * view.on('frame', frameHandler);
    */
+  on<K extends EventType<this>>(type: K, func: EventHandler<this, K>): this
   on(type: string, func: Handler): this
   /**
    * Attach one or more event handlers to the view.
