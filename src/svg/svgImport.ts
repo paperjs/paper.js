@@ -35,6 +35,7 @@ import {
   SymbolDefinition,
   SymbolItem,
   camelize,
+  clamp,
   createSvgElement,
   fetchText,
   getDocument,
@@ -618,28 +619,86 @@ const importers: Record<string, Importer> = {
     )
   },
 
-  'text'(node, type, options) {
-    // NOTE: Only the text of the lines is read, not the attributes and styles
-    // of their pieces, which the export writes as <tspan> elements, such as
-    // `rotate` for letterRotation. Lists of x, y, dx and dy aren't read
-    // either, nor is lengthAdjust:
-    const text = new PointText(
-      getPoint(node, options).add(getPoint(node, options, 'dx', 'dy'))
-    )
-    // Lines are placed in <tspan> elements with their own y, as
-    // exported by Paper.js and other editors:
-    const lines = Array.from(node.children)
-      .filter(
-        child => /^tspan$/i.test(child.nodeName) && child.hasAttribute('y')
-      )
-      .map(child => child.textContent.trim())
-    text.content = lines.length > 1 ? lines.join('\n') : node.textContent.trim()
-    return text
-  },
+  'text': importText,
 
   // https://www.w3.org/TR/SVG/struct.html#SwitchElement
   // Conditional attributes are ignored and all children are rendered.
   'switch': importGroup
+}
+
+function importText(
+  node: Element,
+  type: string,
+  options: Options,
+  isRoot?: boolean
+): Item {
+  // NOTE: Lists of x, y, dx, dy and rotate, with one value per character,
+  // aren't read, nor is lengthAdjust, and gradients on <tspan> elements
+  // aren't scaled to the text's bounds:
+  const text = new PointText(
+    getPoint(node, options).add(getPoint(node, options, 'dx', 'dy'))
+  )
+  // Lines are placed in <tspan> elements with their own y, as exported by
+  // Paper.js and other editors:
+  const lineNodes = Array.from(node.children).filter(
+    child => /^tspan$/i.test(child.nodeName) && child.hasAttribute('y')
+  )
+  const lines = lineNodes.length > 1 ? lineNodes : [node]
+  // The <tspan> elements, outer ones first, with the part of the content that
+  // they hold, in the content of their line before it is trimmed:
+  const spans: { node: Element; start: number; end: number }[] = []
+  const addSpans = (parent: Element, position: number): number => {
+    for (const child of Array.from(parent.childNodes)) {
+      if (child.nodeType === 1) {
+        const element = child as Element
+        const span = /^tspan$/i.test(element.nodeName) && {
+          node: element,
+          start: position,
+          end: position
+        }
+        if (span) {
+          spans.push(span)
+        }
+        position = addSpans(element, position)
+        if (span) {
+          span.end = position
+        }
+      } else {
+        position += child.textContent?.length ?? 0
+      }
+    }
+    return position
+  }
+  const contents: string[] = []
+  let offset = 0
+  for (const line of lines) {
+    const lineText = line.textContent ?? ''
+    const trimmed = lineText.trim()
+    const from = lineText.length - lineText.trimStart().length
+    const count = spans.length
+    // A line's own <tspan> holds the styles of its paragraph:
+    if (line !== node) {
+      spans.push({ node: line, start: 0, end: lineText.length })
+    }
+    addSpans(line, 0)
+    for (let i = count; i < spans.length; i++) {
+      const span = spans[i]
+      span.start = offset + clamp(span.start - from, 0, trimmed.length)
+      span.end = offset + clamp(span.end - from, 0, trimmed.length)
+    }
+    contents.push(trimmed)
+    offset += trimmed.length + 1
+  }
+  text.content = contents.join('\n')
+  // Apply the text's own attributes first, as setting its style sets that of
+  // all its runs, then those of its <tspan> elements to their runs:
+  const item = applyAttributes(text, node, options, isRoot)
+  for (const { node, start, end } of spans) {
+    if (start < end) {
+      applyAttributes(text.getRange(start, end), node, options)
+    }
+  }
+  return item
 }
 
 // Attributes and Styles
@@ -1197,9 +1256,9 @@ function importNode(node: Element, options: Options, isRoot?: boolean): any {
         setSegmentsData(item, node)
       }
       // Do not apply attributes if this is a #document node.
-      // importGroup() applies them itself, see there for why:
+      // importGroup() and importText() apply them themselves, see there:
       // A <use> of an element passed its styles on to it instead:
-      if (isElement && importer !== importGroup) {
+      if (isElement && importer !== importGroup && importer !== importText) {
         item = applyAttributes(
           item,
           node,
