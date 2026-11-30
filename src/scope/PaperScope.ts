@@ -19,7 +19,7 @@ import {
 } from '../internal.ts'
 import type { Tool } from '../tool/Tool.ts'
 import type { View } from '../view/View.ts'
-import type { Size } from '../basic/Size.ts'
+import type { SizeLike } from '../basic/Size.ts'
 import packageJson from '../../package.json' with { type: 'json' }
 
 /**
@@ -224,7 +224,7 @@ export class PaperScope extends Base {
    * with, or an ID string by which to find the element, or the size of the
    * canvas to be created for usage in a web worker.
    */
-  setup(element: HTMLCanvasElement | string | Size): this {
+  setup(element: HTMLCanvasElement | string | SizeLike): this {
     // Make sure this is the active scope, so the created project and view are
     // automatically associated with it.
     this.activate()
