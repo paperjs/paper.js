@@ -15,7 +15,6 @@
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 
-import { inject } from '../util/object.ts'
 import { Formatter } from '../util/Formatter.ts'
 import { registerClasses, serialize } from '../core/serialization.ts'
 import { Base } from '../core/Base.ts'
@@ -757,58 +756,85 @@ export class Matrix extends Base {
     ]
   }
 
-  static {
-    registerClasses({ Matrix: this })
-    // Inject accessors for the values, that notify the owner of changes:
-    for (const [index, key] of ['a', 'b', 'c', 'd', 'tx', 'ty'].entries()) {
-      inject(this.prototype, {
-        get [key]() {
-          return this._values[index]
-        },
-        set [key](value: number) {
-          this._values[index] = value
-          this.#changed()
-        }
-      })
-    }
-  }
-}
-
-// The members defined at runtime rather than in the class body:
-export interface Matrix {
   /**
    * The value that affects the transformation along the x axis when scaling
    * or rotating, positioned at (0, 0) in the transformation matrix.
    */
-  a: number
+  get a(): number {
+    return this._values[0]
+  }
+
+  set a(a: number) {
+    this._values[0] = a
+    this.#changed()
+  }
 
   /**
    * The value that affects the transformation along the y axis when rotating
    * or skewing, positioned at (1, 0) in the transformation matrix.
    */
-  b: number
+  get b(): number {
+    return this._values[1]
+  }
+
+  set b(b: number) {
+    this._values[1] = b
+    this.#changed()
+  }
 
   /**
    * The value that affects the transformation along the x axis when rotating
    * or skewing, positioned at (0, 1) in the transformation matrix.
    */
-  c: number
+  get c(): number {
+    return this._values[2]
+  }
+
+  set c(c: number) {
+    this._values[2] = c
+    this.#changed()
+  }
 
   /**
    * The value that affects the transformation along the y axis when scaling
    * or rotating, positioned at (1, 1) in the transformation matrix.
    */
-  d: number
+  get d(): number {
+    return this._values[3]
+  }
+
+  set d(d: number) {
+    this._values[3] = d
+    this.#changed()
+  }
 
   /**
    * The distance by which to translate along the x axis, positioned at (2, 0)
    * in the transformation matrix.
    */
-  tx: number
+  get tx(): number {
+    return this._values[4]
+  }
+
+  set tx(tx: number) {
+    this._values[4] = tx
+    this.#changed()
+  }
 
   /**
    * The distance by which to translate along the y axis, positioned at (2, 1)
    * in the transformation matrix.
    */
-  ty: number
+  get ty(): number {
+    return this._values[5]
+  }
+
+  set ty(ty: number) {
+    this._values[5] = ty
+    this.#changed()
+  }
+
+  static {
+    registerClasses({ Matrix: this })
+  }
 }

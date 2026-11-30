@@ -771,92 +771,132 @@ export class Rectangle extends Base {
       : new Rectangle(rect, y, width, height)
   }
 
-  static {
-    registerClasses({ Rectangle: this })
-    // Inject the corners and the centers of the sides as accessors, from
-    // where they lie between the sides:
-    for (const [key, [fx, fy]] of Object.entries(corners)) {
-      inject(this.prototype, {
-        get [key]() {
-          return new LinkedPoint(
-            this.x + this.width * fx,
-            this.y + this.height * fy,
-            this,
-            key
-          )
-        },
-        set [key](point: PointLike) {
-          const { x, y } = Point.from(point)
-          setSide(this, 'x', 'width', fx, x)
-          setSide(this, 'y', 'height', fy, y)
-        }
-      })
-    }
-  }
-}
-
-// The members defined at runtime rather than in the class body:
-export interface Rectangle {
   /**
    * The top-left point of the rectangle. Note that this doesn't move the
    * whole rectangle; the bottom-right corner stays where it was.
    */
-  get topLeft(): Point
-  set topLeft(point: PointLike)
+  get topLeft(): Point {
+    return this.#getCorner('topLeft')
+  }
+
+  set topLeft(point: PointLike) {
+    this.#setCorner('topLeft', point)
+  }
 
   /**
    * The top-right point of the rectangle. Note that this doesn't move the
    * whole rectangle; the bottom-left corner stays where it was.
    */
-  get topRight(): Point
-  set topRight(point: PointLike)
+  get topRight(): Point {
+    return this.#getCorner('topRight')
+  }
+
+  set topRight(point: PointLike) {
+    this.#setCorner('topRight', point)
+  }
 
   /**
    * The bottom-left point of the rectangle. Note that this doesn't move the
    * whole rectangle; the top-right corner stays where it was.
    */
-  get bottomLeft(): Point
-  set bottomLeft(point: PointLike)
+  get bottomLeft(): Point {
+    return this.#getCorner('bottomLeft')
+  }
+
+  set bottomLeft(point: PointLike) {
+    this.#setCorner('bottomLeft', point)
+  }
 
   /**
    * The bottom-right point of the rectangle. Note that this doesn't move the
    * whole rectangle; the top-left corner stays where it was.
    */
-  get bottomRight(): Point
-  set bottomRight(point: PointLike)
+  get bottomRight(): Point {
+    return this.#getCorner('bottomRight')
+  }
+
+  set bottomRight(point: PointLike) {
+    this.#setCorner('bottomRight', point)
+  }
 
   /**
    * The left-center point of the rectangle. Setting it moves the left hand
    * side while the right hand side stays where it was, and moves the whole
    * rectangle vertically.
    */
-  get leftCenter(): Point
-  set leftCenter(point: PointLike)
+  get leftCenter(): Point {
+    return this.#getCorner('leftCenter')
+  }
+
+  set leftCenter(point: PointLike) {
+    this.#setCorner('leftCenter', point)
+  }
 
   /**
    * The top-center point of the rectangle. Setting it moves the top while
    * the bottom stays where it was, and moves the whole rectangle
    * horizontally.
    */
-  get topCenter(): Point
-  set topCenter(point: PointLike)
+  get topCenter(): Point {
+    return this.#getCorner('topCenter')
+  }
+
+  set topCenter(point: PointLike) {
+    this.#setCorner('topCenter', point)
+  }
 
   /**
    * The right-center point of the rectangle. Setting it moves the right
    * hand side while the left hand side stays where it was, and moves the
    * whole rectangle vertically.
    */
-  get rightCenter(): Point
-  set rightCenter(point: PointLike)
+  get rightCenter(): Point {
+    return this.#getCorner('rightCenter')
+  }
+
+  set rightCenter(point: PointLike) {
+    this.#setCorner('rightCenter', point)
+  }
 
   /**
    * The bottom-center point of the rectangle. Setting it moves the bottom
    * while the top stays where it was, and moves the whole rectangle
    * horizontally.
    */
-  get bottomCenter(): Point
-  set bottomCenter(point: PointLike)
+  get bottomCenter(): Point {
+    return this.#getCorner('bottomCenter')
+  }
 
+  set bottomCenter(point: PointLike) {
+    this.#setCorner('bottomCenter', point)
+  }
+
+  // The corners and the centers of the sides lie between the sides:
+  #getCorner(key: keyof typeof corners): Point {
+    const [fx, fy] = corners[key]
+    return new LinkedPoint(
+      this.x + this.width * fx,
+      this.y + this.height * fy,
+      this,
+      key
+    )
+  }
+
+  #setCorner(key: keyof typeof corners, point: PointLike) {
+    const [fx, fy] = corners[key]
+    const { x, y } = Point.from(point)
+    setSide(this, 'x', 'width', fx, x)
+    setSide(this, 'y', 'height', fy, y)
+  }
+
+  static {
+    registerClasses({ Rectangle: this })
+  }
+}
+
+// The member that only the rectangles of Item#bounds and Item#strokeBounds
+// have, see LinkedRectangle:
+export interface Rectangle {
   /**
    * {@grouptitle Item Bounds}
    *
