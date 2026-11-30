@@ -84,6 +84,7 @@ import type { EventHandler, EventType } from '../core/Emitter.ts'
 import type { MouseEvent } from '../event/MouseEvent.ts'
 import type { DrawEvent } from '../event/DrawEvent.ts'
 import type { FrameEvent } from '../view/View.ts'
+import type { ItemProps } from './props.ts'
 
 // A handler of events, called on the item, with the item's own type. Typed
 // through a method, whose parameters TypeScript compares both ways, so items
@@ -465,6 +466,7 @@ export class Item extends Emitter {
    *     selected: true
    * });
    */
+  set(props: ItemProps<this>, exclude?: Record<string, boolean>): this
   set(props: Record<string, any>, exclude?: Record<string, boolean>): this {
     // The properties are set by their names:
     const self: Record<string, any> = this

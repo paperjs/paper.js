@@ -28,9 +28,23 @@ import {
   readEllipse,
   readRectangle
 } from '../internal.ts'
+import type { ItemProps, Props } from '../item/props.ts'
+import type { PointLike } from '../basic/Point.ts'
+import type { RectangleLike } from '../basic/Rectangle.ts'
+import type { SizeLike } from '../basic/Size.ts'
 
 // The properties of the named forms besides their geometry, set on the path:
-export type PathProps = { [key: string]: any }
+export type PathProps = ItemProps<Path>
+
+// The geometry of the named forms of rectangles and ellipses: a rectangle,
+// or the properties that describe one, and the radius of rounded corners or
+// of the ellipse:
+export type RectangleProps = Props<Rectangle> & {
+  rectangle?: RectangleLike
+  from?: PointLike
+  to?: PointLike
+  radius?: SizeLike | number
+}
 
 export function createLine(...args: any[]): Path {
   const { from, to, ...props } = getNamedArguments(args, ['from', 'to'])
@@ -157,7 +171,10 @@ export function createStar(...args: any[]): Path {
 
 // Read the arguments by their names, from the single plain object of the
 // named form or by their positions:
-function getNamedArguments(args: any[], names: string[]): PathProps {
+function getNamedArguments(
+  args: any[],
+  names: string[]
+): Record<string, any> {
   return args.length === 1 && isPlainObject(args[0])
     ? args[0]
     : Object.fromEntries(names.map((name, index) => [name, args[index]]))

@@ -12,6 +12,7 @@
 
 import { Group, registerClasses } from '../internal.ts'
 import type { Item } from './Item.ts'
+import type { ItemProps } from './props.ts'
 import type { Project } from './Project.ts'
 
 /**
@@ -65,7 +66,7 @@ export class Layer extends Group {
    *     position: view.center
    * });
    */
-  constructor(object: object)
+  constructor(object: ItemProps<Layer>)
   /**
    * Creates a new Layer item from the passed items and places it at the end
    * of the {@link Project#layers} array. The newly created layer will be

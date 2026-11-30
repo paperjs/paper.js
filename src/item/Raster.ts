@@ -33,6 +33,7 @@ import {
   releaseCanvas,
   setStyles
 } from '../internal.ts'
+import type { ItemProps } from './props.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { RectangleLike } from '../basic/Rectangle.ts'
@@ -137,7 +138,7 @@ export class Raster extends Item {
    * raster.scale(0.5);
    * raster.rotate(10);
    */
-  constructor(object: object)
+  constructor(object: ItemProps<Raster>)
   constructor(
     source?: Image | SizeLike | string | object,
     position?: PointLike

@@ -23,6 +23,7 @@ import {
   placeLine,
   registerClasses
 } from '../internal.ts'
+import type { ItemProps } from '../item/props.ts'
 import type { TextLine } from './layout.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { Matrix } from '../basic/Matrix.ts'
@@ -66,7 +67,7 @@ export class PointText extends TextItem {
    *     fontSize: 25
    * });
    */
-  constructor(object: object)
+  constructor(object: ItemProps<PointText>)
   constructor(arg?: any) {
     super()
     // Support two forms of item initialization: Passing one object literal

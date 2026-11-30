@@ -50,7 +50,7 @@ export type SegmentLike =
   | PointLike
   | SegmentProps
   // A point with its handles, as JSON stores segments:
-  | [PointLike, PointLike?, PointLike?]
+  | [PointLike, (PointLike | null)?, (PointLike | null)?]
   // The coordinates of a point and its handles, flat:
   | number[]
 

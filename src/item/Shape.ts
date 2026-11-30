@@ -38,6 +38,8 @@ import type { RectangleLike } from '../basic/Rectangle.ts'
 import type { BoundsOptions } from './Item.ts'
 import type { DrawParam } from './draw.ts'
 import type { HitTestOptions } from './HitResult.ts'
+import type { ItemProps } from './props.ts'
+import type { RectangleProps } from '../path/shapes.ts'
 
 // The types of shapes:
 export type ShapeType = 'rectangle' | 'circle' | 'ellipse'
@@ -80,7 +82,9 @@ export class Shape extends Item {
    *     strokeColor: 'black'
    * });
    */
-  static circle(object: object): Shape
+  static circle(
+    object: { center: PointLike; radius: number } & ItemProps<Shape>
+  ): Shape
   static circle(center: any, radius?: number): Shape {
     const {
       center: point,
@@ -187,7 +191,7 @@ export class Shape extends Item {
    *     strokeColor: 'black'
    * });
    */
-  static rectangle(object: object): Shape
+  static rectangle(object: RectangleProps & ItemProps<Shape>): Shape
   static rectangle(rectangle: any, radius?: any): Shape {
     // A second argument is either the radius, or the size or the second point
     // if the first one is a point, not a rectangle:
@@ -242,7 +246,7 @@ export class Shape extends Item {
    *     fillColor: 'black'
    * });
    */
-  static ellipse(object: object): Shape
+  static ellipse(object: RectangleProps & ItemProps<Shape>): Shape
   static ellipse(rectangle: any): Shape {
     const { center, radius, props } = readEllipse(
       isPlainObject(rectangle) ? rectangle : { rectangle }
