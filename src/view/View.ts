@@ -1031,23 +1031,19 @@ export class View extends Emitter {
    *     'keyup'}
    * @param key the key, as in {@link KeyEvent#key}
    * @param [options] the details of the event
+   * @return {@true if a handler prevented the event's default}
    */
   dispatchKeyEvent(
     type: 'keydown' | 'keyup',
     key: string,
     options?: DispatchOptions & { character?: string }
-  ) {
+  ): boolean {
     if (!/^key(down|up)$/.test(type)) {
       throw new Error(`Unknown key event type: '${type}'.`)
     }
-    options ||= {}
-    handleKey(
-      type === 'keydown',
-      key,
-      options.character ?? null,
-      createEvent(type, options, this),
-      this
-    )
+    const event = createEvent(type, options || {}, this)
+    handleKey(type === 'keydown', key, options?.character ?? null, event, this)
+    return event.defaultPrevented
   }
 
   // The class of the views of canvases, where an entry has its own, as

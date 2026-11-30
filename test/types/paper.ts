@@ -111,6 +111,8 @@ new Curve(path, path.firstSegment, path.lastSegment)
 paper.project.getItems({ class: Path, recursive: true, name: 'path' })
 // @ts-expect-error: not a boolean
 paper.project.getItems({ recursive: 'yes' })
+const prevented: boolean = paper.view.dispatchKeyEvent('keydown', 'a')
+console.log(prevented)
 // @ts-expect-error: not a type of pointer
 paper.view.dispatchMouseEvent('mousedown', [0, 0], { pointerType: 'finger' })
 // set() takes the forms of the constructors:
