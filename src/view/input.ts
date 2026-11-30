@@ -27,6 +27,9 @@ import {
   installKeyEvents
 } from '../internal.ts'
 import type { DispatchOptions, PointerOptions } from './View.ts'
+import type { MouseEventType } from '../event/MouseEvent.ts'
+import type { KeyEventType } from '../event/KeyEvent.ts'
+import type { ToolEventType } from '../tool/ToolEvent.ts'
 
 type Listener = (event: any) => void
 
@@ -64,7 +67,7 @@ export class ViewInput {
 
   // Handles mouse events, and delegates them to items and tools:
   handleMouseEvent(
-    type: string,
+    type: ToolEventType,
     event: any,
     point?: Point | null,
     dispatched?: boolean
@@ -296,7 +299,7 @@ export class ViewInput {
   #emitMouseEvent(
     obj: View | Item | null,
     target: View | Item | null,
-    type: string,
+    type: MouseEventType,
     event: PointerEvent,
     point: Point,
     prevPoint?: Point | null,
@@ -306,7 +309,7 @@ export class ViewInput {
     let mouseEvent: MouseEvent
 
     // Returns true if the event was stopped, false otherwise.
-    const emit = (obj: View | Item, type: string): boolean => {
+    const emit = (obj: View | Item, type: MouseEventType): boolean => {
       if (obj.responds(type)) {
         // Only produce the event object if we really need it, and then
         // reuse it if we're bubbling.
@@ -351,7 +354,7 @@ export class ViewInput {
   // whether it was stopped:
   #emitMouseEvents(
     hitItem: Item | null,
-    type: string,
+    type: MouseEventType,
     event: PointerEvent,
     point: Point,
     prevPoint: Point | null
@@ -409,7 +412,7 @@ export class ViewInput {
   }
 
   handleKeyEvent(
-    type: string,
+    type: KeyEventType,
     event: globalThis.Event,
     key: string,
     character: string
@@ -488,7 +491,7 @@ let tempFocus: View | null
 
 // Event fallbacks for "virutal" events, e.g. if an item doesn't respond
 // to doubleclick, fall back to click:
-const fallbacks: Record<string, string> = {
+const fallbacks: { [type in MouseEventType]?: MouseEventType } = {
   doubleclick: 'click',
   mousedrag: 'mousemove'
 }

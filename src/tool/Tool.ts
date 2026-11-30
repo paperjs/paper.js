@@ -20,6 +20,7 @@ import {
 import type { EventHandler, EventType } from '../core/Emitter.ts'
 import type { PaperScope } from '../scope/PaperScope.ts'
 import type { KeyEvent } from '../event/KeyEvent.ts'
+import type { ToolEventType } from './ToolEvent.ts'
 
 type Handler = (this: Tool, ...args: any[]) => any
 
@@ -199,7 +200,7 @@ export class Tool extends PaperScopeItem {
    * @return {@true if at least one event handler was called}.
    */
   _handleMouseEvent(
-    type: string,
+    type: ToolEventType,
     event: PointerEvent,
     point: Point,
     mouse: Record<string, boolean>
