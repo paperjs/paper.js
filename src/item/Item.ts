@@ -31,6 +31,7 @@ import {
   addNamed,
   clearBoundsCache,
   clone,
+  createTransform,
   defineEvents,
   defineStyleAccessors,
   deserialize,
@@ -4024,7 +4025,9 @@ export class Item extends Emitter {
     ver?: PointLike | number,
     center?: PointLike
   ): this {
-    return this._transformAround('scale', value, ver, center)
+    return this.transform(
+      createTransform('scale', value, ver, center, this.position)
+    )
   }
 
   /**
@@ -4051,7 +4054,9 @@ export class Item extends Emitter {
     ver?: PointLike | number,
     center?: PointLike
   ): this {
-    return this._transformAround('shear', value, ver, center)
+    return this.transform(
+      createTransform('shear', value, ver, center, this.position)
+    )
   }
 
   /**
@@ -4078,7 +4083,9 @@ export class Item extends Emitter {
     ver?: PointLike | number,
     center?: PointLike
   ): this {
-    return this._transformAround('skew', value, ver, center)
+    return this.transform(
+      createTransform('skew', value, ver, center, this.position)
+    )
   }
 
   /**
@@ -4178,25 +4185,6 @@ export class Item extends Emitter {
       this[key] = value
       this._changed(flags)
     }
-  }
-
-  // Transforms the item by the matrix method around the center, or its
-  // position. The methods also take their two factors as numbers:
-  _transformAround(
-    key: 'scale' | 'shear' | 'skew',
-    value: PointLike | number,
-    ver?: PointLike | number,
-    center?: PointLike
-  ): this {
-    const matrix = new Matrix()
-    const method = matrix[key] as (...args: any[]) => Matrix
-    const hasVer = typeof ver === 'number'
-    const origin = (hasVer ? center : (ver as PointLike)) ?? this.position
-    return this.transform(
-      hasVer
-        ? method.call(matrix, value, ver, origin)
-        : method.call(matrix, value, origin)
-    )
   }
 
   static {

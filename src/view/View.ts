@@ -27,6 +27,7 @@ import {
   ViewInput,
   addEvents,
   createEvent,
+  createTransform,
   defineEvents,
   getAgent,
   getContext,
@@ -40,7 +41,6 @@ import {
   getWindow,
   handleKey,
   hasPaperAttribute,
-  inject,
   installEvents,
   isInserted,
   isInView,
@@ -791,6 +791,98 @@ export class View extends Emitter {
   }
 
   /**
+   * Rotates the view by a given angle around the given center point.
+   *
+   * Angles are oriented clockwise and measured in degrees.
+   *
+   * @param angle the rotation angle
+   * @param [center={@link View#center}]
+   * @see Matrix#rotate(angle[, center])
+   */
+  rotate(angle: number, center?: PointLike) {
+    this.transform(new Matrix().rotate(angle, center ?? this.center))
+  }
+
+  /**
+   * Scales the view by the given value from its center point, or optionally
+   * from a supplied point.
+   *
+   * @param scale the scale factor
+   * @param [center={@link View#center}]
+   */
+  scale(scale: PointLike | number, center?: PointLike): void
+  /**
+   * Scales the view by the given values from its center point, or optionally
+   * from a supplied point.
+   *
+   * @param hor the horizontal scale factor
+   * @param ver the vertical scale factor
+   * @param [center={@link View#center}]
+   */
+  scale(hor: number, ver: number, center?: PointLike): void
+  scale(
+    value: PointLike | number,
+    ver?: PointLike | number,
+    center?: PointLike
+  ) {
+    this.transform(createTransform('scale', value, ver, center, this.center))
+  }
+
+  /**
+   * Shears the view by the given value from its center point, or optionally
+   * by a supplied point.
+   *
+   * @param shear the horizontal and vertical shear factors as a point
+   * @param [center={@link View#center}]
+   * @see Matrix#shear(shear[, center])
+   */
+  shear(shear: PointLike | number, center?: PointLike): void
+  /**
+   * Shears the view by the given values from its center point, or optionally
+   * by a supplied point.
+   *
+   * @param hor the horizontal shear factor
+   * @param ver the vertical shear factor
+   * @param [center={@link View#center}]
+   * @see Matrix#shear(hor, ver[, center])
+   */
+  shear(hor: number, ver: number, center?: PointLike): void
+  shear(
+    value: PointLike | number,
+    ver?: PointLike | number,
+    center?: PointLike
+  ) {
+    this.transform(createTransform('shear', value, ver, center, this.center))
+  }
+
+  /**
+   * Skews the view by the given angles from its center point, or optionally
+   * by a supplied point.
+   *
+   * @param skew the horizontal and vertical skew angles in degrees
+   * @param [center={@link View#center}]
+   * @see Matrix#skew(skew[, center])
+   */
+  skew(skew: PointLike | number, center?: PointLike): void
+  /**
+   * Skews the view by the given angles from its center point, or optionally
+   * by a supplied point.
+   *
+   * @param hor the horizontal skew angle in degrees
+   * @param ver the vertical skew angle in degrees
+   * @param [center={@link View#center}]
+   * @see Matrix#skew(hor, ver[, center])
+   */
+  skew(hor: number, ver: number, center?: PointLike): void
+  skew(
+    value: PointLike | number,
+    ver?: PointLike | number,
+    center?: PointLike
+  ) {
+    this.transform(createTransform('skew', value, ver, center, this.center))
+  }
+
+  /**
    * Transform the view so that the specified rectangle is centered in it
    * and fitted to it as described by `fit`, keeping the view's rotation and
    * mirroring.
@@ -1020,98 +1112,11 @@ export class View extends Emitter {
       onKeyDown: {},
       onKeyUp: {}
     })
-
-    // Inject the transformations, around the view's center by default:
-    for (const key of ['rotate', 'scale', 'shear', 'skew']) {
-      inject(this.prototype, {
-        [key](this: View, value: any, ver?: any, center?: any) {
-          // scale(), shear() and skew() also take the two factors as numbers:
-          const hasVer = key !== 'rotate' && typeof ver === 'number'
-          const origin = (hasVer ? center : ver) ?? this.center
-          // The methods of the matrix are called by their names:
-          const matrix: Record<string, any> = new Matrix()
-          return this.transform(
-            hasVer
-              ? matrix[key](value, ver, origin)
-              : matrix[key](value, origin)
-          )
-        }
-      })
-    }
   }
 }
 
-// The transformations and event handlers:
+// The event handlers, defined by defineEvents():
 export interface View {
-  /**
-   * Rotates the view by a given angle around the given center point.
-   *
-   * Angles are oriented clockwise and measured in degrees.
-   *
-   * @param angle the rotation angle
-   * @param [center={@link View#center}]
-   * @see Matrix#rotate(angle[, center])
-   */
-  rotate(angle: number, center?: PointLike): void
-
-  /**
-   * Scales the view by the given value from its center point, or optionally
-   * from a supplied point.
-   *
-   * @param scale the scale factor
-   * @param [center={@link View#center}]
-   */
-  scale(scale: PointLike | number, center?: PointLike): void
-  /**
-   * Scales the view by the given values from its center point, or optionally
-   * from a supplied point.
-   *
-   * @param hor the horizontal scale factor
-   * @param ver the vertical scale factor
-   * @param [center={@link View#center}]
-   */
-  scale(hor: number, ver: number, center?: PointLike): void
-
-  /**
-   * Shears the view by the given value from its center point, or optionally
-   * by a supplied point.
-   *
-   * @param shear the horizontal and vertical shear factors as a point
-   * @param [center={@link View#center}]
-   * @see Matrix#shear(shear[, center])
-   */
-  shear(shear: PointLike | number, center?: PointLike): void
-  /**
-   * Shears the view by the given values from its center point, or optionally
-   * by a supplied point.
-   *
-   * @param hor the horizontal shear factor
-   * @param ver the vertical shear factor
-   * @param [center={@link View#center}]
-   * @see Matrix#shear(hor, ver[, center])
-   */
-  shear(hor: number, ver: number, center?: PointLike): void
-
-  /**
-   * Skews the view by the given angles from its center point, or optionally
-   * by a supplied point.
-   *
-   * @param skew the horizontal and vertical skew angles in degrees
-   * @param [center={@link View#center}]
-   * @see Matrix#skew(skew[, center])
-   */
-  skew(skew: PointLike | number, center?: PointLike): void
-  /**
-   * Skews the view by the given angles from its center point, or optionally
-   * by a supplied point.
-   *
-   * @param hor the horizontal skew angle in degrees
-   * @param ver the vertical skew angle in degrees
-   * @param [center={@link View#center}]
-   * @see Matrix#skew(hor, ver[, center])
-   */
-  skew(hor: number, ver: number, center?: PointLike): void
-
   /**
    * {@grouptitle Event Handlers}
    * Handler function to be called on each frame of an animation.
