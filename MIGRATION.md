@@ -102,6 +102,9 @@ import paper, { GlobalFonts } from 'paper/node'
   `require()` hook for `.pjs` files are gone. The README shows how to run
   PaperScript on Node.js.
 - Fonts are registered with `GlobalFonts`, exported by `paper/node`.
+- Views decide whether to update by themselves from the environment, not from
+  the user agent. With a DOM of your own on Node.js, such as jsdom, set
+  `view.autoUpdate = false`.
 
 ## Properties instead of getter and setter methods
 
@@ -272,6 +275,37 @@ gone: use `SymbolDefinition` and `SymbolItem`.
   `matrix.apply()`, scales its strokes and dashes along, so the item looks the
   same as before. SVG import applies the file's transformations the same way,
   and draws scaled strokes at their width in the file.
+- `PathItem#reorient()` takes an options object,
+  `reorient({ fillRule, clockwise })`, and uses the item's own `fillRule` by
+  default, where it always applied the even-odd rule. `reorient(true)` becomes
+  `reorient({ fillRule: 'nonzero' })`, and `reorient()` on an item with the
+  default `'nonzero'` rule becomes `reorient({ fillRule: 'evenodd' })` to keep
+  its result.
+- `offset()` and `outline()` take a `miterLimit` of `0` as given, rather than
+  falling back to the default or the item's.
+- `Project#selectedItems` lists the items in drawing order, with groups before
+  their children, instead of the order they were created in.
+
+**Text**
+
+The text style properties take the names of CSS where it has them:
+
+- `features` becomes `fontFeatures`, keyed by tag: `{ dlig: true, liga: false }`.
+- `capitals` becomes `letterCase`, with `'uppercase'` and `'small-caps'`.
+- `justifyLast` becomes `justificationLast`, with `'justify'` instead of
+  `'all'`. `justification` and `justificationLast` default to `'start'`, so
+  right-to-left paragraphs align to the right; left-to-right ones stay as they
+  were.
+- `justifySpacing` becomes `justificationRanges`, with `wordSpacing`,
+  `letterSpacing` and `glyphScaling`, each as `{ min, desired, max }`.
+- `startIndent`, `endIndent` and `firstLineIndent` become `indentStart`,
+  `indentEnd` and `indentFirstLine`, and `tabs` becomes `tabStops`.
+- `composer` merges into `lineWrap`, which takes `'paragraph'` instead of
+  `'pretty'`.
+- `hyphenation` is `'none'`, `'manual'` (the default, breaking only at soft
+  hyphens) or `'auto'`, or an object with `minWordLength`, `minBefore`,
+  `minAfter`, `mixedCase` and `maxLines` in place of `wordsLongerThan`,
+  `afterFirst`, `beforeLast`, `capitalized` and `limit`.
 
 **Tweens**
 
@@ -316,6 +350,8 @@ gone: use `SymbolDefinition` and `SymbolItem`.
   deprecated. Keys pressed with control or meta keep the case of their
   character, e.g. `'A'` for control-shift-a, and dead keys and the keys of
   input methods have no character.
+- The key names that only Internet Explorer and the old Edge reported
+  (`Spacebar`, `Del`, `Win`, `Esc`) are no longer translated.
 
 **Hosted projects**
 

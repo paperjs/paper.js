@@ -919,14 +919,22 @@ export class Path extends PathItem {
   }
 
   /**
+   * Adds a segment to the end of the {@link #segments} array of this path.
+   *
+   * @param segment the segment or point to be added
+   * @return the added segment. This is not necessarily the same object, e.g.
+   *     if the segment to be added already belongs to another path.
+   */
+  add(segment: SegmentLike): Segment
+  /**
    * Adds one or more segments to the end of the {@link #segments} array of
    * this path.
    *
    * @param segments the segments or points to be added, each as a separate
    *     argument
-   * @return the added segment(s). This is not necessarily
-   * the same object, e.g. if the segment to be added already belongs to
-   * another path.
+   * @return the added segments. These are not necessarily the same
+   *     objects, e.g. if a segment to be added already belongs to another
+   *     path.
    *
    * @example {@paperscript}
    * // Adding segments to a path using point objects:
@@ -986,7 +994,6 @@ export class Path extends PathItem {
    *
    * path.add(new Point(170, 75));
    */
-  add(segment: SegmentLike): Segment
   add(...segments: SegmentLike[]): Segment[]
   add(...segments: SegmentLike[]): Segment | Segment[] {
     return segments.length > 1
