@@ -18,6 +18,7 @@ import {
   groupStyleDefaults,
   registerClasses
 } from '../internal.ts'
+import type { ItemProps } from './props.ts'
 import type { Point } from '../basic/Point.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 import type { Rectangle } from '../basic/Rectangle.ts'
@@ -96,7 +97,7 @@ export class Group extends Item {
    *     position: view.center
    * });
    */
-  constructor(object: object)
+  constructor(object: ItemProps<Group>)
   /**
    * Creates a new Group item from the passed items and places it at the top
    * of the active layer.

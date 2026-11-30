@@ -19,6 +19,7 @@ import {
   registerClasses,
   withInheritedStyle
 } from '../internal.ts'
+import type { ItemProps } from './props.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { Point } from '../basic/Point.ts'
 import type { Matrix } from '../basic/Matrix.ts'
@@ -82,7 +83,7 @@ export class SymbolItem extends Item {
    * @param object an object containing the properties to be set on the
    *     symbol item
    */
-  constructor(object: object)
+  constructor(object: ItemProps<SymbolItem>)
   constructor(definition: SymbolDefinition | Item | object, point?: PointLike) {
     super()
     // Support two forms of item initialization: Passing one object literal

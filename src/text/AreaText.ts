@@ -23,6 +23,7 @@ import {
   placeLine,
   registerClasses
 } from '../internal.ts'
+import type { ItemProps } from '../item/props.ts'
 import type { TextLine } from './layout.ts'
 
 // An item that pushes the text aside, with its outline, see #_getTextWraps():
@@ -86,7 +87,7 @@ export class AreaText extends TextItem {
    * @param object an object containing properties describing the text's
    *     attributes
    */
-  constructor(object: object)
+  constructor(object: ItemProps<AreaText>)
   constructor(area: any, orientation?: TextOrientation) {
     super()
     const hasProps = isPlainObject(area) && area.width === undefined

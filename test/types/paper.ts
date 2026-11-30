@@ -75,6 +75,16 @@ console.log(point.equals([20, 30]), color?.equals('red'), color?.equals(null))
 point.equals('20, 30')
 // @ts-expect-error: not a type of color
 new Color('lab', 1, 0, 0)
+// Constructors, factories and set() take the properties of their items:
+new Path({ segments: [[0, 0], [10, 10]], strokeColor: 'black', closed: true })
+Path.rectangle({ from: [0, 0], to: [10, 10], radius: 2, selected: true })
+path.set({ fillColor: [1, 0, 0], position: [10, 10], onMouseDown: null })
+// @ts-expect-error: not a property of paths
+new Path({ fillColour: 'red' })
+// @ts-expect-error: read-only
+path.set({ length: 10 })
+// @ts-expect-error: not a property of text
+new PointText({ content: 'Paper', segments: [] })
 // set() takes the forms of the constructors:
 point.set([20, 30])
 bounds.set([0, 0], [10, 10])

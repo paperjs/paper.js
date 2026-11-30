@@ -22,6 +22,7 @@ import {
   push,
   registerClasses
 } from '../internal.ts'
+import type { ItemProps } from '../item/props.ts'
 import type { HitResult } from '../item/HitResult.ts'
 import type { Project } from '../item/Project.ts'
 import type { PointLike } from '../basic/Point.ts'
@@ -96,7 +97,7 @@ export class CompoundPath extends PathItem {
    *     selected: true
    * });
    */
-  constructor(object: object)
+  constructor(object: ItemProps<CompoundPath>)
   /**
    * Creates a new compound path item from SVG path-data and places it at the
    * top of the active layer.

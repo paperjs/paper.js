@@ -67,6 +67,7 @@ import {
   smoothPath,
   takeStrokeProfile
 } from '../internal.ts'
+import type { ItemProps } from '../item/props.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { Project } from '../item/Project.ts'
 import type { SizeLike } from '../basic/Size.ts'
@@ -75,7 +76,7 @@ import type { Style } from '../style/Style.ts'
 import type { SegmentLike } from './Segment.ts'
 import type { SegmentValues } from '../values/path.ts'
 import type { ProfilePart, ProfileRun } from './StrokeProfile.ts'
-import type { PathProps } from './shapes.ts'
+import type { PathProps, RectangleProps } from './shapes.ts'
 import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts'
 import type { StrokeProfileStopProps } from './StrokeProfileStop.ts'
 import type { DrawParam } from '../item/draw.ts'
@@ -147,7 +148,7 @@ export class Path extends PathItem {
    *     selected: true
    * });
    */
-  constructor(object: object)
+  constructor(object: ItemProps<Path>)
   /**
    * Creates a new path item from SVG path-data and places it at the top of
    * the active layer. A path holds a single sub-path: further `M` commands
@@ -367,7 +368,7 @@ export class Path extends PathItem {
    *     strokeColor: 'black'
    * });
    */
-  static rectangle(object: PathProps): Path
+  static rectangle(object: RectangleProps & PathProps): Path
   static rectangle(arg0: any, arg1?: any): Path {
     return createRectangle(arg0, arg1)
   }
@@ -406,7 +407,7 @@ export class Path extends PathItem {
    *     fillColor: 'black'
    * });
    */
-  static ellipse(object: PathProps): Path
+  static ellipse(object: RectangleProps & PathProps): Path
   static ellipse(rectangle: any): Path {
     return createEllipse(rectangle)
   }

@@ -23,6 +23,7 @@ import {
   mirrorPieces,
   registerClasses
 } from '../internal.ts'
+import type { ItemProps } from '../item/props.ts'
 import type { TextLine, TextPiece } from './layout.ts'
 import type { PathItem } from '../path/PathItem.ts'
 import type { Project } from '../item/Project.ts'
@@ -77,7 +78,7 @@ export class PathText extends TextItem {
    * @param object an object containing properties describing the text's
    *     attributes
    */
-  constructor(object: object)
+  constructor(object: ItemProps<PathText>)
   constructor(path: any, orientation?: TextOrientation) {
     super()
     const hasProps = isPlainObject(path)
