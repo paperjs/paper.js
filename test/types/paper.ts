@@ -12,6 +12,7 @@ import paper, {
 import type { BlendMode, HitTestOptions, StrokeCap } from 'paper'
 
 new Project(new paper.Size(100, 100))
+paper.settings.segmentSize = 6
 const path = Path.circle({ center: [50, 50], radius: 20, fillColor: 'red' })
 const point: Point = path.position.add(10)
 const bounds: Rectangle = path.bounds

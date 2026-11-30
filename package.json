@@ -81,6 +81,7 @@
     "test:node": "vitest run --project node",
     "test:screenshots": "sh test/screenshots/docker.sh",
     "test:types": "tsc -p test/types",
+    "typecheck": "tsc -p tsconfig.json",
     "prepare": "husky"
   },
   "files": [
