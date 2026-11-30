@@ -17,7 +17,6 @@ import {
   EPSILON,
   Emitter,
   GEOMETRIC_EPSILON,
-  Group,
   HitResult,
   ItemSelection,
   Layer,
@@ -323,7 +322,7 @@ export class Item extends Emitter {
 
   _serialize(options: any, dictionary: any): any[] {
     const props = {}
-    const serializeFields = (fields: Record<string, any>) => {
+    const serializeFields = (fields: Record<string, any> | null) => {
       for (const key in fields) {
         // value is the default value, only serialize if the current value is
         // different from it.
@@ -342,12 +341,8 @@ export class Item extends Emitter {
 
     // Serialize fields that this Item subclass defines first
     serializeFields(this._serializeFields)
-    // Serialize style fields, but only if they differ from defaults.
-    // Do not serialize styles on Groups and Layers, since they just unify
-    // their children's own styles.
-    if (!(this instanceof Group)) {
-      serializeFields(this._style._defaults)
-    }
+    // Serialize style fields, but only if they differ from defaults:
+    serializeFields(this._getStyleFields())
     // There is no compact form for Item serialization, we always keep the
     // class.
     return [this.className, props]
@@ -625,6 +620,12 @@ export class Item extends Emitter {
     // Don't access _style directly so the style getter can be overridden for
     // CompoundPaths.
     this.style.set(style)
+  }
+
+  // The style fields that the item serializes and compares, see #_serialize():
+  // @overridable
+  _getStyleFields(): Record<string, any> | null {
+    return this._style._defaults
   }
 
   // The defaults of the item's style:
@@ -2370,7 +2371,7 @@ export class Item extends Emitter {
       const item = new (this.constructor as any)(Item.NO_INSERT)
       const fields = {
         ...this._serializeFields,
-        ...(this instanceof Group ? null : this._style._defaults)
+        ...this._getStyleFields()
       }
       const defaults = {}
       for (const key in fields) {

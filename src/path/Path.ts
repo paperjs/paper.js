@@ -617,6 +617,11 @@ export class Path extends PathItem {
   }
 
   // @override
+  _getPaths(): Path[] {
+    return [this]
+  }
+
+  // @override
   _hasStrokeProfile(): boolean {
     return !!this._strokeProfile && this.hasStroke()
   }

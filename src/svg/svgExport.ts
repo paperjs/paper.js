@@ -288,7 +288,7 @@ function exportCompoundPath(item: CompoundPath, options: Options): SVGElement {
 // Path data has no place for the names and data of segments, so store them
 // as JSON, keyed by the index of the segment across all paths of the item:
 function getSegmentsData(item: Path | CompoundPath): string | null {
-  const paths = (item._children ?? [item]) as Path[]
+  const paths = item._getPaths()
   let entries: Record<number, { name?: string; data?: object }> | null = null
   let index = 0
   for (const path of paths) {

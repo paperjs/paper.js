@@ -1065,11 +1065,11 @@ function getData(node: Element): Record<string, any> | null {
 
 // Restore the names and data of segments as svgExport stores them, unless
 // another editor changed the path so that their indices don't fit anymore:
-function setSegmentsData(item: any, node: Element) {
+function setSegmentsData(item: PathItem, node: Element) {
   const json = node.getAttribute('data-paper-segments')
   if (json) {
     const entries = JSON.parse(json)
-    const paths: Path[] = item._children ?? [item]
+    const paths = item._getPaths()
     const segments = paths.flatMap(path => path._segments)
     if (Math.max(...Object.keys(entries).map(Number)) < segments.length) {
       for (const [index, entry] of Object.entries<any>(entries)) {
