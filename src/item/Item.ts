@@ -29,7 +29,6 @@ import {
   Size,
   Style,
   addNamed,
-  capitalize,
   clearBoundsCache,
   clone,
   defineEvents,
@@ -50,7 +49,6 @@ import {
   hitTestAll,
   hitTestChildren,
   hitTestItem,
-  inject,
   intersectsItem,
   isPlainObject,
   isZero,
@@ -3706,6 +3704,495 @@ export class Item extends Emitter {
    */
   declare static onDrawSelection: Handler | null
 
+  /**
+   * Specifies whether the item is locked. When set to `true`, item
+   * interactions with the mouse are disabled.
+   *
+   * @default false
+   *
+   * @example {@paperscript}
+   * var unlockedItem = Path.circle({
+   *     center: view.center - [35, 0],
+   *     radius: 30,
+   *     fillColor: 'springgreen',
+   *     onMouseDown: function() {
+   *         this.fillColor = Color.random();
+   *     }
+   * });
+   *
+   * var lockedItem = Path.circle({
+   *     center: view.center + [35, 0],
+   *     radius: 30,
+   *     fillColor: 'crimson',
+   *     locked: true,
+   *     // This event won't be triggered because the item is locked.
+   *     onMouseDown: function() {
+   *         this.fillColor = Color.random();
+   *     }
+   * });
+   *
+   * new PointText({
+   *     content: 'Click on both circles to see which one is locked.',
+   *     point: view.center - [0, 35],
+   *     justification: 'center'
+   * });
+   */
+  get locked(): boolean {
+    return this._locked
+  }
+
+  set locked(locked: boolean) {
+    this._setAttribute('_locked', locked, ChangeFlag.ATTRIBUTE)
+  }
+
+  /**
+   * Specifies whether the item is visible. When set to `false`, the item
+   * won't be drawn.
+   *
+   * @default true
+   *
+   * @example {@paperscript}
+   * // Hiding an item:
+   * var path = Path.circle({
+   *     center: [50, 50],
+   *     radius: 20,
+   *     fillColor: 'red'
+   * });
+   *
+   * // Hide the path:
+   * path.visible = false;
+   */
+  get visible(): boolean {
+    return this._visible
+  }
+
+  set visible(visible: boolean) {
+    this._setAttribute('_visible', visible, Change.ATTRIBUTE | Change.GEOMETRY)
+  }
+
+  /**
+   * The blend mode with which the item is composited onto the canvas. Both
+   * the standard canvas compositing modes, as well as the new CSS blend modes
+   * are supported. Where the canvas doesn't support a CSS blend mode
+   * natively, it draws as `'normal'`. Paper.js's own modes `'add'`,
+   * `'subtract'`, `'average'`, `'pin-light'` and `'negation'` are emulated,
+   * which can have an impact on performance.
+   *
+   * @values 'normal', 'multiply', 'screen', 'overlay', 'soft-light', 'hard-
+   *     light', 'color-dodge', 'color-burn', 'darken', 'lighten',
+   *     'difference', 'exclusion', 'hue', 'saturation', 'luminosity',
+   *     'color', 'add', 'subtract', 'average', 'pin-light', 'negation',
+   *     'source-over', 'source-in', 'source-out', 'source-atop',
+   *     'destination-over', 'destination-in', 'destination-out',
+   *     'destination-atop', 'lighter', 'darker', 'copy', 'xor'
+   * @default 'normal'
+   *
+   * @example {@paperscript}
+   * // Setting an item's blend mode:
+   *
+   * // Create a white rectangle in the background
+   * // with the same dimensions as the view:
+   * var background = Path.rectangle(view.bounds);
+   * background.fillColor = 'white';
+   *
+   * var circle = Path.circle({
+   *     center: [80, 50],
+   *     radius: 35,
+   *     fillColor: 'red'
+   * });
+   *
+   * var circle2 = Path.circle({
+   *     center: new Point(120, 50),
+   *     radius: 35,
+   *     fillColor: 'blue'
+   * });
+   *
+   * // Set the blend mode of circle2:
+   * circle2.blendMode = 'multiply';
+   */
+  get blendMode(): BlendMode {
+    return this._blendMode
+  }
+
+  set blendMode(blendMode: BlendMode) {
+    this._setAttribute('_blendMode', blendMode, Change.ATTRIBUTE)
+  }
+
+  /**
+   * The opacity of the item as a value between `0` and `1`.
+   *
+   * @default 1
+   *
+   * @example {@paperscript}
+   * // Making an item 50% transparent:
+   * var circle = Path.circle({
+   *     center: [80, 50],
+   *     radius: 35,
+   *     fillColor: 'red'
+   * });
+   *
+   * var circle2 = Path.circle({
+   *     center: new Point(120, 50),
+   *     radius: 35,
+   *     fillColor: 'blue',
+   *     strokeColor: 'green',
+   *     strokeWidth: 10
+   * });
+   *
+   * // Make circle2 50% transparent:
+   * circle2.opacity = 0.5;
+   */
+  get opacity(): number {
+    return this._opacity
+  }
+
+  set opacity(opacity: number) {
+    this._setAttribute('_opacity', opacity, Change.ATTRIBUTE)
+  }
+
+  /**
+   * Specifies whether the item functions as a guide. When set to `true`, the
+   * item is drawn as usual, but left out of hit-tests and mouse
+   * interactions. Hit-tests only find guides when `options.guides` is set,
+   * and then only them, see {@link #hitTest(point[, options])}.
+   *
+   * @default false
+   */
+  get guide(): boolean {
+    return this._guide
+  }
+
+  set guide(guide: boolean) {
+    this._setAttribute('_guide', guide, Change.ATTRIBUTE)
+  }
+
+  /**
+   * The bounding rectangle of the item including handles.
+   */
+  get handleBounds(): Rectangle {
+    return this.getHandleBounds()
+  }
+
+  /**
+   * Returns the bounding rectangle of the item including handles, transformed
+   * by the matrix instead of the item's own matrix.
+   *
+   * @param [matrix] the matrix to transform the item's content by
+   * @return the bounds
+   */
+  getHandleBounds(matrix?: Matrix | null): Rectangle {
+    return this.getBounds(matrix, { handle: true })
+  }
+
+  /**
+   * The bounding rectangle of the item without any matrix transformations.
+   *
+   * Typical use case would be drawing a frame around the object where you
+   * want to draw something of the same size, position, rotation, and scaling,
+   * like a selection frame.
+   */
+  get internalBounds(): Rectangle {
+    return this.getInternalBounds()
+  }
+
+  /**
+   * Returns the bounding rectangle of the item's content, transformed by the
+   * matrix instead of none.
+   *
+   * @param [matrix] the matrix to transform the item's content by
+   * @return the bounds
+   */
+  getInternalBounds(matrix?: Matrix | null): Rectangle {
+    return this.getBounds(matrix, { internal: true })
+  }
+
+  /**
+   * Rotates the item by a given angle around the given center point.
+   *
+   * Angles are oriented clockwise and measured in degrees.
+   *
+   * @param angle the rotation angle
+   * @param [center={@link Item#position}]
+   * @see Matrix#rotate(angle[, center])
+   *
+   * @example {@paperscript}
+   * // Rotating an item:
+   *
+   * // Create a rectangle shaped path with its top left
+   * // point at {x: 80, y: 25} and a size of {width: 50, height: 50}:
+   * var path = Path.rectangle(new Point(80, 25), new Size(50, 50));
+   * path.fillColor = 'black';
+   *
+   * // Rotate the path by 30 degrees:
+   * path.rotate(30);
+   *
+   * @example {@paperscript height=200}
+   * // Rotating an item around a specific point:
+   *
+   * // Create a rectangle shaped path with its top left
+   * // point at {x: 175, y: 50} and a size of {width: 100, height: 100}:
+   * var topLeft = new Point(175, 50);
+   * var size = new Size(100, 100);
+   * var path = Path.rectangle(topLeft, size);
+   * path.fillColor = 'black';
+   *
+   * // Draw a circle shaped path in the center of the view,
+   * // to show the rotation point:
+   * var circle = Path.circle({
+   *     center: view.center,
+   *     radius: 5,
+   *     fillColor: 'white'
+   * });
+   *
+   * // Each frame rotate the path 3 degrees around the center point
+   * // of the view:
+   * function onFrame(event) {
+   *     path.rotate(3, view.center);
+   * }
+   */
+  rotate(angle: number, center?: PointLike): this {
+    return this.transform(new Matrix().rotate(angle, center ?? this.position))
+  }
+
+  /**
+   * Scales the item by the given value from its center point, or optionally
+   * from a supplied point.
+   *
+   * @param scale the scale factor
+   * @param [center={@link Item#position}]
+   *
+   * @example {@paperscript}
+   * // Scaling an item from its center point:
+   *
+   * // Create a circle shaped path at { x: 80, y: 50 }
+   * // with a radius of 20:
+   * var circle = Path.circle({
+   *     center: [80, 50],
+   *     radius: 20,
+   *     fillColor: 'red'
+   * });
+   *
+   * // Scale the path by 150% from its center point
+   * circle.scale(1.5);
+   *
+   * @example {@paperscript}
+   * // Scaling an item from a specific point:
+   *
+   * // Create a circle shaped path at { x: 80, y: 50 }
+   * // with a radius of 20:
+   * var circle = Path.circle({
+   *     center: [80, 50],
+   *     radius: 20,
+   *     fillColor: 'red'
+   * });
+   *
+   * // Scale the path 150% from its bottom left corner
+   * circle.scale(1.5, circle.bounds.bottomLeft);
+   */
+  scale(scale: PointLike | number, center?: PointLike): this
+  /**
+   * Scales the item by the given values from its center point, or optionally
+   * from a supplied point.
+   *
+   * @param hor the horizontal scale factor
+   * @param ver the vertical scale factor
+   * @param [center={@link Item#position}]
+   *
+   * @example {@paperscript}
+   * // Scaling an item horizontally by 300%:
+   *
+   * // Create a circle shaped path at { x: 100, y: 50 }
+   * // with a radius of 20:
+   * var circle = Path.circle({
+   *     center: [100, 50],
+   *     radius: 20,
+   *     fillColor: 'red'
+   * });
+   *
+   * // Scale the path horizontally by 300%
+   * circle.scale(3, 1);
+   */
+  scale(hor: number, ver: number, center?: PointLike): this
+  scale(
+    value: PointLike | number,
+    ver?: PointLike | number,
+    center?: PointLike
+  ): this {
+    return this._transformAround('scale', value, ver, center)
+  }
+
+  /**
+   * Shears the item by the given value from its center point, or optionally
+   * by a supplied point.
+   *
+   * @param shear the horizontal and vertical shear factors as a point
+   * @param [center={@link Item#position}]
+   * @see Matrix#shear(shear[, center])
+   */
+  shear(shear: PointLike | number, center?: PointLike): this
+  /**
+   * Shears the item by the given values from its center point, or optionally
+   * by a supplied point.
+   *
+   * @param hor the horizontal shear factor
+   * @param ver the vertical shear factor
+   * @param [center={@link Item#position}]
+   * @see Matrix#shear(hor, ver[, center])
+   */
+  shear(hor: number, ver: number, center?: PointLike): this
+  shear(
+    value: PointLike | number,
+    ver?: PointLike | number,
+    center?: PointLike
+  ): this {
+    return this._transformAround('shear', value, ver, center)
+  }
+
+  /**
+   * Skews the item by the given angles from its center point, or optionally
+   * by a supplied point.
+   *
+   * @param skew the horizontal and vertical skew angles in degrees
+   * @param [center={@link Item#position}]
+   * @see Matrix#skew(skew[, center])
+   */
+  skew(skew: PointLike | number, center?: PointLike): this
+  /**
+   * Skews the item by the given angles from its center point, or optionally
+   * by a supplied point.
+   *
+   * @param hor the horizontal skew angle in degrees
+   * @param ver the vertical skew angle in degrees
+   * @param [center={@link Item#position}]
+   * @see Matrix#skew(hor, ver[, center])
+   */
+  skew(hor: number, ver: number, center?: PointLike): this
+  skew(
+    value: PointLike | number,
+    ver?: PointLike | number,
+    center?: PointLike
+  ): this {
+    return this._transformAround('skew', value, ver, center)
+  }
+
+  /**
+   * Removes the item when the next {@link Tool#onMouseMove} event is fired.
+   *
+   * @example {@paperscript height=200}
+   * // Move your mouse below:
+   * function onMouseMove(event) {
+   *     // Create a circle shaped path at the mouse position,
+   *     // with a radius of 10:
+   *     var path = Path.circle({
+   *         center: event.point,
+   *         radius: 10,
+   *         fillColor: 'black'
+   *     });
+   *
+   *     // On the next move event, automatically remove the path:
+   *     path.removeOnMove();
+   * }
+   */
+  removeOnMove(): this {
+    return this.removeOn({ move: true })
+  }
+
+  /**
+   * Removes the item when the next {@link Tool#onMouseDown} event is fired.
+   *
+   * @example {@paperscript height=200}
+   * // Click a few times below:
+   * function onMouseDown(event) {
+   *     // Create a circle shaped path at the mouse position,
+   *     // with a radius of 10:
+   *     var path = Path.circle({
+   *         center: event.point,
+   *         radius: 10,
+   *         fillColor: 'black'
+   *     });
+   *
+   *     // Remove the path, next time the mouse is pressed:
+   *     path.removeOnDown();
+   * }
+   */
+  removeOnDown(): this {
+    return this.removeOn({ down: true })
+  }
+
+  /**
+   * Removes the item when the next {@link Tool#onMouseDrag} event is fired.
+   *
+   * @example {@paperscript height=200}
+   * // Click and drag below:
+   * function onMouseDrag(event) {
+   *     // Create a circle shaped path at the mouse position,
+   *     // with a radius of 10:
+   *     var path = Path.circle({
+   *         center: event.point,
+   *         radius: 10,
+   *         fillColor: 'black'
+   *     });
+   *
+   *     // On the next drag event, automatically remove the path:
+   *     path.removeOnDrag();
+   * }
+   */
+  removeOnDrag(): this {
+    return this.removeOn({ drag: true })
+  }
+
+  /**
+   * Removes the item when the next {@link Tool#onMouseUp} event is fired.
+   *
+   * @example {@paperscript height=200}
+   * // Click a few times below:
+   * function onMouseDown(event) {
+   *     // Create a circle shaped path at the mouse position,
+   *     // with a radius of 10:
+   *     var path = Path.circle({
+   *         center: event.point,
+   *         radius: 10,
+   *         fillColor: 'black'
+   *     });
+   *
+   *     // Remove the path, when the mouse is released:
+   *     path.removeOnUp();
+   * }
+   */
+  removeOnUp(): this {
+    return this.removeOn({ up: true })
+  }
+
+  // Sets the attribute and notifies of the change, if it changes. Not
+  // #private, as hosted shells skip the constructor, see Hosting:
+  _setAttribute<
+    K extends '_locked' | '_visible' | '_blendMode' | '_opacity' | '_guide'
+  >(key: K, value: this[K], flags: number) {
+    if (value !== this[key]) {
+      this[key] = value
+      this._changed(flags)
+    }
+  }
+
+  // Transforms the item by the matrix method around the center, or its
+  // position. The methods also take their two factors as numbers:
+  _transformAround(
+    key: 'scale' | 'shear' | 'skew',
+    value: PointLike | number,
+    ver?: PointLike | number,
+    center?: PointLike
+  ): this {
+    const matrix = new Matrix()
+    const method = matrix[key] as (...args: any[]) => Matrix
+    const hasVer = typeof ver === 'number'
+    const origin = (hasVer ? center : (ver as PointLike)) ?? this.position
+    return this.transform(
+      hasVer
+        ? method.call(matrix, value, ver, origin)
+        : method.call(matrix, value, origin)
+    )
+  }
+
   static {
     registerClasses({ Item: this })
     Object.assign(this.prototype, {
@@ -3801,467 +4288,11 @@ export class Item extends Emitter {
 
     // Add the accessors of the style properties, see Style:
     defineStyleAccessors(this)
-
-    // Produce getter/setters for properties. We need setters because we want
-    // to call _changed() if a property was modified.
-    const flags: Record<string, number> = {
-      // #locked does not change appearance, all others do:
-      locked: ChangeFlag.ATTRIBUTE,
-      // #visible changes appearance
-      visible: Change.ATTRIBUTE | Change.GEOMETRY
-    }
-    for (const name of ['locked', 'visible', 'blendMode', 'opacity', 'guide']) {
-      const key = '_' + name
-      inject(this.prototype, {
-        get [name]() {
-          return this[key]
-        },
-        set [name](value: any) {
-          if (value !== this[key]) {
-            this[key] = value
-            this._changed(flags[name] || Change.ATTRIBUTE)
-          }
-        }
-      })
-    }
-
-    // Produce getters and methods for bounds properties:
-    const boundsOptions = {
-      handleBounds: { handle: true },
-      internalBounds: { internal: true }
-    }
-    for (const [key, options] of Object.entries(boundsOptions)) {
-      const getter = `get${capitalize(key)}`
-      inject(this.prototype, {
-        [getter](matrix?: Matrix | null) {
-          return this.getBounds(matrix, options)
-        },
-        get [key]() {
-          return this[getter]()
-        }
-      })
-    }
-
-    // Produce the transformations around the item's position, or the center:
-    for (const key of ['rotate', 'scale', 'shear', 'skew']) {
-      inject(this.prototype, {
-        [key](value: any, ver?: any, center?: any) {
-          // scale(), shear() and skew() also take the two factors as numbers:
-          const hasVer = key !== 'rotate' && typeof ver === 'number'
-          const origin = (hasVer ? center : ver) ?? this.position
-          // The methods of the matrix are called by their names:
-          const matrix: Record<string, any> = new Matrix()
-          return this.transform(
-            hasVer
-              ? matrix[key](value, ver, origin)
-              : matrix[key](value, origin)
-          )
-        }
-      })
-    }
-
-    for (const key of ['down', 'drag', 'up', 'move']) {
-      inject(this.prototype, {
-        [`removeOn${capitalize(key)}`]() {
-          return this.removeOn({ [key]: true })
-        }
-      })
-    }
   }
 }
 
 // The members defined at runtime rather than in the class body:
 export interface Item extends ItemStyleProperties {
-  /**
-   * Specifies whether the item is locked. When set to `true`, item
-   * interactions with the mouse are disabled.
-   *
-   * @default false
-   *
-   * @example {@paperscript}
-   * var unlockedItem = Path.circle({
-   *     center: view.center - [35, 0],
-   *     radius: 30,
-   *     fillColor: 'springgreen',
-   *     onMouseDown: function() {
-   *         this.fillColor = Color.random();
-   *     }
-   * });
-   *
-   * var lockedItem = Path.circle({
-   *     center: view.center + [35, 0],
-   *     radius: 30,
-   *     fillColor: 'crimson',
-   *     locked: true,
-   *     // This event won't be triggered because the item is locked.
-   *     onMouseDown: function() {
-   *         this.fillColor = Color.random();
-   *     }
-   * });
-   *
-   * new PointText({
-   *     content: 'Click on both circles to see which one is locked.',
-   *     point: view.center - [0, 35],
-   *     justification: 'center'
-   * });
-   */
-  locked: boolean
-
-  /**
-   * Specifies whether the item is visible. When set to `false`, the item
-   * won't be drawn.
-   *
-   * @default true
-   *
-   * @example {@paperscript}
-   * // Hiding an item:
-   * var path = Path.circle({
-   *     center: [50, 50],
-   *     radius: 20,
-   *     fillColor: 'red'
-   * });
-   *
-   * // Hide the path:
-   * path.visible = false;
-   */
-  visible: boolean
-
-  /**
-   * The blend mode with which the item is composited onto the canvas. Both
-   * the standard canvas compositing modes, as well as the new CSS blend modes
-   * are supported. Where the canvas doesn't support a CSS blend mode
-   * natively, it draws as `'normal'`. Paper.js's own modes `'add'`,
-   * `'subtract'`, `'average'`, `'pin-light'` and `'negation'` are emulated,
-   * which can have an impact on performance.
-   *
-   * @values 'normal', 'multiply', 'screen', 'overlay', 'soft-light', 'hard-
-   *     light', 'color-dodge', 'color-burn', 'darken', 'lighten',
-   *     'difference', 'exclusion', 'hue', 'saturation', 'luminosity',
-   *     'color', 'add', 'subtract', 'average', 'pin-light', 'negation',
-   *     'source-over', 'source-in', 'source-out', 'source-atop',
-   *     'destination-over', 'destination-in', 'destination-out',
-   *     'destination-atop', 'lighter', 'darker', 'copy', 'xor'
-   * @default 'normal'
-   *
-   * @example {@paperscript}
-   * // Setting an item's blend mode:
-   *
-   * // Create a white rectangle in the background
-   * // with the same dimensions as the view:
-   * var background = Path.rectangle(view.bounds);
-   * background.fillColor = 'white';
-   *
-   * var circle = Path.circle({
-   *     center: [80, 50],
-   *     radius: 35,
-   *     fillColor: 'red'
-   * });
-   *
-   * var circle2 = Path.circle({
-   *     center: new Point(120, 50),
-   *     radius: 35,
-   *     fillColor: 'blue'
-   * });
-   *
-   * // Set the blend mode of circle2:
-   * circle2.blendMode = 'multiply';
-   */
-  blendMode: BlendMode
-
-  /**
-   * The opacity of the item as a value between `0` and `1`.
-   *
-   * @default 1
-   *
-   * @example {@paperscript}
-   * // Making an item 50% transparent:
-   * var circle = Path.circle({
-   *     center: [80, 50],
-   *     radius: 35,
-   *     fillColor: 'red'
-   * });
-   *
-   * var circle2 = Path.circle({
-   *     center: new Point(120, 50),
-   *     radius: 35,
-   *     fillColor: 'blue',
-   *     strokeColor: 'green',
-   *     strokeWidth: 10
-   * });
-   *
-   * // Make circle2 50% transparent:
-   * circle2.opacity = 0.5;
-   */
-  opacity: number
-
-  /**
-   * Specifies whether the item functions as a guide. When set to `true`, the
-   * item is drawn as usual, but left out of hit-tests and mouse
-   * interactions. Hit-tests only find guides when `options.guides` is set,
-   * and then only them, see {@link #hitTest(point[, options])}.
-   *
-   * @default false
-   */
-  guide: boolean
-
-  /**
-   * The bounding rectangle of the item including handles.
-   */
-  readonly handleBounds: Rectangle
-
-  /**
-   * Returns the bounding rectangle of the item including handles, transformed
-   * by the matrix instead of the item's own matrix.
-   *
-   * @param [matrix] the matrix to transform the item's content by
-   * @return the bounds
-   */
-  getHandleBounds(matrix?: Matrix | null): Rectangle
-
-  /**
-   * The bounding rectangle of the item without any matrix transformations.
-   *
-   * Typical use case would be drawing a frame around the object where you
-   * want to draw something of the same size, position, rotation, and scaling,
-   * like a selection frame.
-   */
-  readonly internalBounds: Rectangle
-
-  /**
-   * Returns the bounding rectangle of the item's content, transformed by the
-   * matrix instead of none.
-   *
-   * @param [matrix] the matrix to transform the item's content by
-   * @return the bounds
-   */
-  getInternalBounds(matrix?: Matrix | null): Rectangle
-
-  /**
-   * Rotates the item by a given angle around the given center point.
-   *
-   * Angles are oriented clockwise and measured in degrees.
-   *
-   * @param angle the rotation angle
-   * @param [center={@link Item#position}]
-   * @see Matrix#rotate(angle[, center])
-   *
-   * @example {@paperscript}
-   * // Rotating an item:
-   *
-   * // Create a rectangle shaped path with its top left
-   * // point at {x: 80, y: 25} and a size of {width: 50, height: 50}:
-   * var path = Path.rectangle(new Point(80, 25), new Size(50, 50));
-   * path.fillColor = 'black';
-   *
-   * // Rotate the path by 30 degrees:
-   * path.rotate(30);
-   *
-   * @example {@paperscript height=200}
-   * // Rotating an item around a specific point:
-   *
-   * // Create a rectangle shaped path with its top left
-   * // point at {x: 175, y: 50} and a size of {width: 100, height: 100}:
-   * var topLeft = new Point(175, 50);
-   * var size = new Size(100, 100);
-   * var path = Path.rectangle(topLeft, size);
-   * path.fillColor = 'black';
-   *
-   * // Draw a circle shaped path in the center of the view,
-   * // to show the rotation point:
-   * var circle = Path.circle({
-   *     center: view.center,
-   *     radius: 5,
-   *     fillColor: 'white'
-   * });
-   *
-   * // Each frame rotate the path 3 degrees around the center point
-   * // of the view:
-   * function onFrame(event) {
-   *     path.rotate(3, view.center);
-   * }
-   */
-  rotate(angle: number, center?: PointLike): this
-
-  /**
-   * Scales the item by the given value from its center point, or optionally
-   * from a supplied point.
-   *
-   * @param scale the scale factor
-   * @param [center={@link Item#position}]
-   *
-   * @example {@paperscript}
-   * // Scaling an item from its center point:
-   *
-   * // Create a circle shaped path at { x: 80, y: 50 }
-   * // with a radius of 20:
-   * var circle = Path.circle({
-   *     center: [80, 50],
-   *     radius: 20,
-   *     fillColor: 'red'
-   * });
-   *
-   * // Scale the path by 150% from its center point
-   * circle.scale(1.5);
-   *
-   * @example {@paperscript}
-   * // Scaling an item from a specific point:
-   *
-   * // Create a circle shaped path at { x: 80, y: 50 }
-   * // with a radius of 20:
-   * var circle = Path.circle({
-   *     center: [80, 50],
-   *     radius: 20,
-   *     fillColor: 'red'
-   * });
-   *
-   * // Scale the path 150% from its bottom left corner
-   * circle.scale(1.5, circle.bounds.bottomLeft);
-   */
-  scale(scale: PointLike | number, center?: PointLike): this
-  /**
-   * Scales the item by the given values from its center point, or optionally
-   * from a supplied point.
-   *
-   * @param hor the horizontal scale factor
-   * @param ver the vertical scale factor
-   * @param [center={@link Item#position}]
-   *
-   * @example {@paperscript}
-   * // Scaling an item horizontally by 300%:
-   *
-   * // Create a circle shaped path at { x: 100, y: 50 }
-   * // with a radius of 20:
-   * var circle = Path.circle({
-   *     center: [100, 50],
-   *     radius: 20,
-   *     fillColor: 'red'
-   * });
-   *
-   * // Scale the path horizontally by 300%
-   * circle.scale(3, 1);
-   */
-  scale(hor: number, ver: number, center?: PointLike): this
-
-  /**
-   * Shears the item by the given value from its center point, or optionally
-   * by a supplied point.
-   *
-   * @param shear the horizontal and vertical shear factors as a point
-   * @param [center={@link Item#position}]
-   * @see Matrix#shear(shear[, center])
-   */
-  shear(shear: PointLike | number, center?: PointLike): this
-  /**
-   * Shears the item by the given values from its center point, or optionally
-   * by a supplied point.
-   *
-   * @param hor the horizontal shear factor
-   * @param ver the vertical shear factor
-   * @param [center={@link Item#position}]
-   * @see Matrix#shear(hor, ver[, center])
-   */
-  shear(hor: number, ver: number, center?: PointLike): this
-
-  /**
-   * Skews the item by the given angles from its center point, or optionally
-   * by a supplied point.
-   *
-   * @param skew the horizontal and vertical skew angles in degrees
-   * @param [center={@link Item#position}]
-   * @see Matrix#skew(skew[, center])
-   */
-  skew(skew: PointLike | number, center?: PointLike): this
-  /**
-   * Skews the item by the given angles from its center point, or optionally
-   * by a supplied point.
-   *
-   * @param hor the horizontal skew angle in degrees
-   * @param ver the vertical skew angle in degrees
-   * @param [center={@link Item#position}]
-   * @see Matrix#skew(hor, ver[, center])
-   */
-  skew(hor: number, ver: number, center?: PointLike): this
-
-  /**
-   * Removes the item when the next {@link Tool#onMouseMove} event is fired.
-   *
-   * @example {@paperscript height=200}
-   * // Move your mouse below:
-   * function onMouseMove(event) {
-   *     // Create a circle shaped path at the mouse position,
-   *     // with a radius of 10:
-   *     var path = Path.circle({
-   *         center: event.point,
-   *         radius: 10,
-   *         fillColor: 'black'
-   *     });
-   *
-   *     // On the next move event, automatically remove the path:
-   *     path.removeOnMove();
-   * }
-   */
-  removeOnMove(): this
-
-  /**
-   * Removes the item when the next {@link Tool#onMouseDown} event is fired.
-   *
-   * @example {@paperscript height=200}
-   * // Click a few times below:
-   * function onMouseDown(event) {
-   *     // Create a circle shaped path at the mouse position,
-   *     // with a radius of 10:
-   *     var path = Path.circle({
-   *         center: event.point,
-   *         radius: 10,
-   *         fillColor: 'black'
-   *     });
-   *
-   *     // Remove the path, next time the mouse is pressed:
-   *     path.removeOnDown();
-   * }
-   */
-  removeOnDown(): this
-
-  /**
-   * Removes the item when the next {@link Tool#onMouseDrag} event is fired.
-   *
-   * @example {@paperscript height=200}
-   * // Click and drag below:
-   * function onMouseDrag(event) {
-   *     // Create a circle shaped path at the mouse position,
-   *     // with a radius of 10:
-   *     var path = Path.circle({
-   *         center: event.point,
-   *         radius: 10,
-   *         fillColor: 'black'
-   *     });
-   *
-   *     // On the next drag event, automatically remove the path:
-   *     path.removeOnDrag();
-   * }
-   */
-  removeOnDrag(): this
-
-  /**
-   * Removes the item when the next {@link Tool#onMouseUp} event is fired.
-   *
-   * @example {@paperscript height=200}
-   * // Click a few times below:
-   * function onMouseDown(event) {
-   *     // Create a circle shaped path at the mouse position,
-   *     // with a radius of 10:
-   *     var path = Path.circle({
-   *         center: event.point,
-   *         radius: 10,
-   *         fillColor: 'black'
-   *     });
-   *
-   *     // Remove the path, when the mouse is released:
-   *     path.removeOnUp();
-   * }
-   */
-  removeOnUp(): this
-
   /**
    * {@grouptitle Event Handlers}
    *
