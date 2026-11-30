@@ -31,7 +31,8 @@ import type { TextOrientation } from './TextItem.ts'
 // The parts of the letters that can sit on the path:
 export type PathTextAlignment = 'baseline' | 'ascender' | 'descender' | 'center'
 
-// The fields that change the layout, with their defaults:
+// The layout fields with their defaults, which the prototype,
+// copyContent() and serialization share:
 const fields = {
   startOffset: 0,
   endOffset: null,
