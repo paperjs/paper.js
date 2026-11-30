@@ -14,19 +14,25 @@
 let isResolved = false
 let window: (Window & typeof globalThis) | null = null
 let document: Document | null = null
+let display = true
 
 /**
- * Sets the window, and with it the document, that Paper.js works with.
+ * Sets the window, and with it the document, that Paper.js works with, and
+ * whether it shows what Paper.js draws.
  *
  * @private
  */
-export function setEnvironment(environment: Window & typeof globalThis) {
+export function setEnvironment(
+  environment: Window & typeof globalThis,
+  hasDisplay = true
+) {
   document = environment?.document ?? null
   // A DOM whose canvas has no 2D context, as jsdom without the canvas module in
   // jest, can't draw either, so treat it like a worker as well (#1805):
   window = document?.createElement('canvas').getContext('2d')
     ? environment
     : null
+  display = hasDisplay
   isResolved = true
 }
 
@@ -52,4 +58,17 @@ export function getDocument(): Document | null {
     setEnvironment(globalThis.window)
   }
   return document
+}
+
+/**
+ * Returns whether the window shows what Paper.js draws, so that views update
+ * by themselves and run animations. The window of `paper/node` doesn't.
+ *
+ * @private
+ */
+export function hasDisplay(): boolean {
+  if (!isResolved) {
+    setEnvironment(globalThis.window)
+  }
+  return display
 }

@@ -29,7 +29,7 @@ import {
   createEvent,
   createTransform,
   defineEvents,
-  getAgent,
+  hasDisplay,
   getContext,
   getDocument,
   getEventOffset,
@@ -37,7 +37,6 @@ import {
   getOffset,
   getOffsetPoint,
   getPaperAttribute,
-  getStyles,
   getWindow,
   handleKey,
   hasPaperAttribute,
@@ -255,8 +254,8 @@ export class View extends Emitter {
     if (this._hasInput) {
       View._focused ??= this
     }
-    // Do not set _autoUpdate on Node.js by default:
-    this._autoUpdate = !getAgent().node
+    // Without a display, as on Node.js, views don't update by themselves:
+    this._autoUpdate = hasDisplay()
   }
 
   /**
@@ -335,9 +334,9 @@ export class View extends Emitter {
    * updates are invoked for you automatically at the end.
    */
   requestUpdate() {
-    // Node.js has no display for frames to update, and frame requests would
-    // keep its process running:
-    if (!this._requested && !getAgent().node) {
+    // Without a display, as on Node.js, there are no frames to update, and
+    // frame requests would keep the process running:
+    if (!this._requested && hasDisplay()) {
       requestFrame(() => {
         this._requested = false
         // Only handle the frame and request the next one if we don't
@@ -588,20 +587,9 @@ export class View extends Emitter {
   // canvas provider, which also works in workers with an OffscreenCanvas.
   // Without either, sizes are read as pixels, and text has no width.
   getPixelSize(size: string): number {
-    const agent = getAgent()
-    const element = this._element
-    let ctx: CanvasRenderingContext2D | null
+    const ctx = this._context ?? getContext({ width: 1, height: 1 })
     let pixels: number
-    if (element && agent?.firefox) {
-      // Firefox doesn't convert context.font sizes to pixels, so use the
-      // DOM there, which still doesn't work in workers:
-      const parent = element.parentNode!
-      const temp = getDocument()!.createElement('div')
-      temp.style.fontSize = size
-      parent.appendChild(temp)
-      pixels = parseFloat(getStyles(temp)!.fontSize)
-      parent.removeChild(temp)
-    } else if ((ctx = this._context ?? getContext({ width: 1, height: 1 }))) {
+    if (ctx) {
       const prevFont = ctx.font
       ctx.font = `${size} serif`
       pixels = parseFloat(ctx.font)

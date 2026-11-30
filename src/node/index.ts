@@ -132,7 +132,7 @@ const window = new happyDom.Window({
   }
 }
 
-setEnvironment(window as unknown as Window & typeof globalThis)
+setEnvironment(window as unknown as Window & typeof globalThis, false)
 
 inject(CanvasView.prototype, {
   async exportFrames(
