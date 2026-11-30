@@ -49,7 +49,7 @@ import {
 } from '../internal.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { Matrix } from '../basic/Matrix.ts'
-import type { CurveValues } from '../values/curve.ts'
+import type { CurveType, CurveValues } from '../values/curve.ts'
 
 /**
  * The Curve object represents the parts of a path that are connected by
@@ -221,7 +221,7 @@ export class Curve extends Base {
    *     associated points of inflection for serpentine curves, loops, cusps,
          etc
    */
-  classify(): { type: string; roots: number[] | null } {
+  classify(): { type: CurveType; roots: number[] | null } {
     return classifyCurve(this.values)
   }
 

@@ -231,8 +231,11 @@ export function getCurveArea(v: CurveValues): number {
   )
 }
 
+export type CurveType =
+  'line' | 'quadratic' | 'serpentine' | 'cusp' | 'loop' | 'arch'
+
 export function classifyCurve(v: CurveValues): {
-  type: string
+  type: CurveType
   roots: number[] | null
 } {
   // See: Loop and Blinn, 2005, Resolution Independent Curve Rendering
@@ -280,7 +283,11 @@ export function classifyCurve(v: CurveValues): {
   d2 *= s
   d3 *= s
 
-  function type(type: string, t1?: number, t2?: number) {
+  function type(
+    type: CurveType,
+    t1?: number,
+    t2?: number
+  ): ReturnType<typeof classifyCurve> {
     // Roots at the ends, within the curve-time epsilon as in
     // getCurvePeaks(), are the ends themselves, not points inside the
     // curve, and would make isCrossing() sample at a zero

@@ -81,7 +81,7 @@ import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts'
 import type { StrokeProfileStopProps } from './StrokeProfileStop.ts'
 import type { DrawParam } from '../item/draw.ts'
 import type { HitTestOptions } from '../item/HitResult.ts'
-import type { TransformOptions } from '../item/Item.ts'
+import type { BoundsOptions, TransformOptions } from '../item/Item.ts'
 
 /**
  * The path item represents a path in a Paper.js project. Paths are created
@@ -2132,7 +2132,7 @@ export class Path extends PathItem {
     return this
   }
 
-  _getBounds(matrix: Matrix | null, options: any): Rectangle {
+  _getBounds(matrix: Matrix | null, options: BoundsOptions): Rectangle {
     const segments = this._segments
     const closed = this._closed
     return options.handle

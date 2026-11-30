@@ -90,6 +90,8 @@ const svg = paper.project.exportSVG({ asString: true, bounds: 'content' })
 paper.project.importSVG(svg as string, { expandShapes: true })
 // @ts-expect-error: not an option
 path.exportSVG({ asStrings: true })
+// @ts-expect-error: not a type of curve
+console.log(path.curves[0].classify().type === 'wave')
 // set() takes the forms of the constructors:
 point.set([20, 30])
 bounds.set([0, 0], [10, 10])
