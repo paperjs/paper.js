@@ -71,6 +71,7 @@ export type HostColumns = {
   matrices?: Record<number, number[]>
   // Only in Project#invalidate():
   definitions?: string[]
+  layers?: boolean
 }
 
 /**
@@ -603,16 +604,25 @@ export class DocumentHosting implements Hosting {
   }
 
   // Reload loaded children right away, so the ones that remain stay
-  // inserted for the scripts that hold them. Only called by #invalidate(),
-  // while loading:
-  reloadChildren(item: Item) {
-    if (Object.hasOwn(item, '_children')) {
+  // inserted for the scripts that hold them, also the layers of the project.
+  // Only called by #invalidate(), while loading:
+  reloadChildren(owner: Item | Project) {
+    if (Object.hasOwn(owner, '_children')) {
       const { project } = this
-      for (const child of item._children) {
+      for (const child of owner._children) {
         child._parent = child._index = null
         project._updateSelection(child, true)
       }
-      this.setChildren(item, this.host.getChildren(item._key))
+      if (owner instanceof Item) {
+        this.setChildren(owner, this.host.getChildren(owner._key))
+      } else {
+        this.setChildren(project, this.host.getChildren(null))
+        // The first layer becomes active when the active one is gone:
+        const active = project._activeLayer
+        if (!active || !project._children.includes(active)) {
+          project._activeLayer = project._children[0] ?? null
+        }
+      }
     }
   }
 
@@ -769,6 +779,9 @@ export class DocumentHosting implements Hosting {
         if (definition) {
           this.reloadDefinition(definition)
         }
+      }
+      if (columns.layers) {
+        this.reloadChildren(project)
       }
       for (let i = 0, l = keys.length; i < l; i++) {
         const item = itemsByKey[keys[i]]
@@ -1423,8 +1436,10 @@ declare module '../item/Project.ts' {
      * `getDefinition()`, which load again right away into the same objects,
      * so the colors and symbol items that use them change along. A
      * definition that the host no longer has, for which `getDefinition()`
-     * may return `null` here, is emptied and draws nothing. The columns may
-     * hold only definitions.
+     * may return `null` here, is emptied and draws nothing. With
+     * `columns.layers` set to `true`, the project loads its list of layers
+     * again the same way, keeping the layers of nodes that remain. The columns
+     * may hold only definitions or layers.
      *
      * @param columns the records of the changed nodes
      */
