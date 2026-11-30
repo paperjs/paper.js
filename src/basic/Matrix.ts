@@ -670,7 +670,6 @@ export class Matrix extends Base {
       skew = [atan2(a * c + b * d, r * r), 0]
     } else if (c !== 0 || d !== 0) {
       const s = sqrt(c * c + d * d)
-      // rotate = Math.PI/2 - (d > 0 ? Math.acos(-c/s) : -Math.acos(c/s));
       rotate = Math.asin(c / s) * (d > 0 ? 1 : -1)
       scale = [det / s, s]
       skew = [0, atan2(a * c + b * d, s * s)]

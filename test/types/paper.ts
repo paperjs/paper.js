@@ -60,6 +60,12 @@ path.smooth({ type: 'bezier' })
 new CompoundPath([path.clone()]).insertChildren(0, ['M0,0'])
 // @ts-expect-error: not a boolean
 path.toPath('insert')
+// equals() takes the forms of the constructors too:
+console.log(point.equals([20, 30]), color?.equals('red'), color?.equals(null))
+// @ts-expect-error: not a point
+point.equals('20, 30')
+// @ts-expect-error: not a type of color
+new Color('lab', 1, 0, 0)
 // set() takes the forms of the constructors:
 point.set([20, 30])
 bounds.set([0, 0], [10, 10])

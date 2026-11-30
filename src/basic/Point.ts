@@ -245,6 +245,7 @@ export class Point extends Base {
    * console.log(point == new Point(1, 1)); // false
    * console.log(point != new Point(1, 1)); // true
    */
+  equals(point: PointLike | null | undefined): boolean
   equals(point: any): boolean {
     return (
       this === point || (

@@ -168,6 +168,7 @@ export class Size extends Base {
    * console.log(size == new Size(1, 1)); // false
    * console.log(size != new Size(1, 1)); // true
    */
+  equals(size: SizeLike | null | undefined): boolean
   equals(size: any): boolean {
     return (
       size === this ||

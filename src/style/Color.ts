@@ -697,7 +697,7 @@ export class Color extends Base {
    *     `'gradient'` or `'pattern'`
    * @param components the components of the color, followed by its alpha
    */
-  constructor(type: string, ...components: any[])
+  constructor(type: ColorType, ...components: any[])
   constructor(...args: any[]) {
     super()
     this.set(...args)
@@ -986,6 +986,7 @@ export class Color extends Base {
    * @param color the color to compare with
    * @return {@true if the colors are the same}
    */
+  equals(color: ColorLike | null | undefined): boolean
   equals(color: any): boolean {
     const other =
       isPlainObject(color) || Array.isArray(color) || typeof color === 'string'
