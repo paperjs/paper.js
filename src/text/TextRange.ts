@@ -195,7 +195,7 @@ export class TextRange extends Base {
     return ranges
       .filter(
         range => (
-          (range._start < end && range._end > start) || (
+          range._start < end && range._end > start || (
             range._start === range._end &&
             range._start >= start &&
             range._start <= end
