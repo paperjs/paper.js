@@ -22,6 +22,7 @@ import {
   getCurveTangent,
   getStrokeMatrix
 } from '../internal.ts'
+import type { BoundsOptions } from '../item/Item.ts'
 import type { Path } from './Path.ts'
 import type { StrokeCap, StrokeJoin } from '../values/path.ts'
 
@@ -40,7 +41,7 @@ export function getSegmentBounds(
   closed: boolean,
   path?: Path | null,
   matrix?: Matrix | null,
-  options?: any,
+  options?: BoundsOptions,
   strokePadding?: number[]
 ): Rectangle {
   const first = segments[0]
@@ -94,7 +95,7 @@ export function getSegmentStrokeBounds(
   closed: boolean,
   path: Path,
   matrix?: Matrix | null,
-  options?: any
+  options?: BoundsOptions
 ): Rectangle {
   const { style } = path
   const stroke = style.hasStroke()
@@ -262,8 +263,8 @@ export function getSegmentHandleBounds(
   segments: Segment[],
   closed: boolean,
   path: Path,
-  matrix?: Matrix | null,
-  options?: any
+  matrix: Matrix | null | undefined,
+  options: BoundsOptions
 ): Rectangle {
   // If there are no segments, return "empty" rectangle, as getBounds().
   if (!segments.length) return new Rectangle()

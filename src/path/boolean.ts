@@ -182,7 +182,7 @@ export function createResult(
 export function traceBoolean(
   path1: PathItem,
   path2: PathItem | PathItem[] | null | undefined,
-  operation: BooleanOperation,
+  operation: Exclude<BooleanOperation, 'divide'>,
   options?: BooleanOptions
 ): PathItem {
   // Only support subtract and intersect operations when computing stroke
@@ -252,7 +252,8 @@ function combinePaths(
       return traceBoolean(
         combine(entries.slice(0, middle)),
         combine(entries.slice(middle)),
-        isUnite ? 'unite' : operation,
+        // Besides those, only intersect combines several paths:
+        isUnite ? 'unite' : 'intersect',
         { insert: false }
       )
     }

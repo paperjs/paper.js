@@ -21,7 +21,10 @@ import type { PathValues, RegionValues } from '../values/index.ts'
 
 // The boolean operators decide if an area is part of the result, from
 // whether it is inside each of the two operands:
-export const booleanOperators: Record<string, Operator> = {
+export const booleanOperators: Record<
+  'unite' | 'intersect' | 'subtract' | 'exclude',
+  Operator
+> = {
   unite: (inside1, inside2) => inside1 || inside2,
   intersect: (inside1, inside2) => inside1 && inside2,
   subtract: (inside1, inside2) => inside1 && !inside2,
