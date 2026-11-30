@@ -10,7 +10,13 @@
  * All rights reserved.
  */
 
-import { Matrix, Rectangle, isInheritingStyle } from '../internal.ts'
+import {
+  EPSILON,
+  GEOMETRIC_EPSILON,
+  Matrix,
+  Rectangle,
+  isInheritingStyle
+} from '../internal.ts'
 import type { BoundsOptions, Item } from './Item.ts'
 
 // NOTE: Documentation is in Item#getBounds()
@@ -165,6 +171,86 @@ export function getStrokeMatrix(
     }
   }
   return mx?._shiftless() ?? null
+}
+
+// The steps that setStrokeBounds() takes at most, and the change of the
+// scales, relative to them, that it estimates the derivatives from:
+const maxSolverSteps = 16
+const derivativeStep = 1e-6
+
+// Scales and moves the item so that its stroke bounds become the rectangle:
+export function setStrokeBounds(item: Item, rect: Rectangle) {
+  const bounds = item.getBounds()
+  const { center } = bounds
+  // Negative sizes mirror the item, as in the bounds setter:
+  const signX = rect.width < 0 ? -1 : 1
+  const signY = rect.height < 0 ? -1 : 1
+  const width = Math.abs(rect.width)
+  const height = Math.abs(rect.height)
+  // Dimensions without size can't be scaled:
+  const canScaleX = !!bounds.width
+  const canScaleY = !!bounds.height
+  // The smallest scale that keeps the matrix invertible, for
+  // rectangles smaller than the stroke itself:
+  const min = EPSILON
+  const epsilon = GEOMETRIC_EPSILON
+  let sx = 1
+  let sy = 1
+
+  const getMatrix = (sx: number, sy: number) =>
+    new Matrix().scale(signX * sx, signY * sy, center)
+
+  // Returns the stroke bounds that the item would have when scaled by sx
+  // and sy, without transforming it. The strokes of items that apply the
+  // scaling to their content keep their width, see getStrokeMatrix():
+  const getStrokeBounds = (sx: number, sy: number) => {
+    const matrix = getMatrix(sx, sy)
+    return item.getBounds(matrix.appended(item._matrix), {
+      stroke: true,
+      transform: { matrix, item: item }
+    })
+  }
+
+  // Under non-uniform scaling, the extent of the stroke changes with the
+  // angles of miters, bevels and square caps, so solve for the scales
+  // with Newton's method, estimating the derivatives from small changes:
+  for (let i = 0; i < maxSolverSteps; i++) {
+    const { size } = getStrokeBounds(sx, sy)
+    const fx = canScaleX ? size.width - width : 0
+    const fy = canScaleY ? size.height - height : 0
+    if (Math.abs(fx) < epsilon && Math.abs(fy) < epsilon) {
+      break
+    }
+    // Small changes, but large enough to be measured at tiny scales:
+    const hx = Math.max(sx, 1) * derivativeStep
+    const hy = Math.max(sy, 1) * derivativeStep
+    const sizeX = getStrokeBounds(sx + hx, sy).size
+    const sizeY = getStrokeBounds(sx, sy + hy).size
+    const a = canScaleX ? (sizeX.width - size.width) / hx : 1
+    const b = canScaleX && canScaleY ? (sizeY.width - size.width) / hy : 0
+    const c = canScaleX && canScaleY ? (sizeX.height - size.height) / hx : 0
+    const d = canScaleY ? (sizeY.height - size.height) / hy : 1
+    const det = a * d - b * c
+    if (!det) {
+      break
+    }
+    const nx = Math.max(sx - (fx * d - fy * b) / det, min)
+    const ny = Math.max(sy - (fy * a - fx * c) / det, min)
+    // Stop where rectangles smaller than the stroke keep the scales at
+    // their minimum:
+    if (nx === sx && ny === sy) {
+      break
+    }
+    sx = nx
+    sy = ny
+  }
+  // Scale the item, and move the center of its stroke bounds to the
+  // rectangle's center, which centers what can't be reached:
+  item.transform(
+    new Matrix()
+      .translate(rect.center.subtract(getStrokeBounds(sx, sy).center))
+      .append(getMatrix(sx, sy))
+  )
 }
 
 /**
