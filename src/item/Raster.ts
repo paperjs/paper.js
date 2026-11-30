@@ -277,6 +277,54 @@ export class Raster extends Item {
     return this._loaded
   }
 
+  /**
+   * Returns a promise that resolves with the raster once its image has
+   * loaded, at once if it has already or if the raster has no image to load,
+   * and that rejects if the image fails to load.
+   *
+   * @return a promise of the raster with its image loaded
+   *
+   * @example
+   * var raster = new Raster('http://assets.paperjs.org/images/marilyn.jpg');
+   * raster.load().then(function() {
+   *     console.log(raster.size);
+   * });
+   */
+  load(): Promise<this> {
+    const image = this._image
+    return new Promise((resolve, reject) => {
+      // Images without a source never load:
+      if (this._loaded || !(image && 'src' in image && image.src)) {
+        resolve(this)
+      } else {
+        const handle = (event: Event) => {
+          this.off('load', handle)
+          this.off('error', handle)
+          if (event.type === 'load') {
+            resolve(this)
+          } else {
+            reject(new Error(`Unable to load the image '${this.source}'.`))
+          }
+        }
+        this.on('load', handle)
+        this.on('error', handle)
+      }
+    })
+  }
+
+  /**
+   * Creates a raster from the source and returns a promise that resolves
+   * with it once its image has loaded, see {@link #load()}.
+   *
+   * @param source the source of the raster, see the constructor
+   * @param [position] the center position at which the raster item is
+   *     placed
+   * @return a promise of the raster with its image loaded
+   */
+  static load(source: Image | string, position?: PointLike): Promise<Raster> {
+    return new Raster(source, position).load()
+  }
+
   isEmpty(): boolean {
     const size = this._size
     return !size || size.width === 0 && size.height === 0

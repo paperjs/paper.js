@@ -92,6 +92,25 @@ describe('Raster', () => {
     }
   })
 
+  test('Raster#load() and Raster.load() return promises', async () => {
+    const raster = await new Raster('assets/paper-js.gif').load()
+    equals(raster.loaded, true)
+    equals(raster.size, new Size(146, 146), true)
+    // Once loaded, and without an image to load, they resolve at once:
+    equals((await raster.load()) === raster, true)
+    equals((await new Raster().load()).loaded, false)
+    equals((await Raster.load('assets/paper-js.gif')).size, new Size(146, 146))
+    let error = null
+    try {
+      await Raster.load('assets/missing.gif')
+    } catch (e) {
+      error = e
+    }
+    equals(error instanceof Error, true, 'a missing image rejects')
+    // The handlers of the promise are gone again:
+    equals(raster.responds('load') || raster.responds('error'), false)
+  })
+
   test('Create a raster from a data URL', assert => {
     const done = assert.async()
     const raster = new Raster(
