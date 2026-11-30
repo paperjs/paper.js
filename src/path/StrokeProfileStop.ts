@@ -36,18 +36,18 @@ export type StrokeProfileStopProps = {
  * others to the stops around it.
  */
 export class StrokeProfileStop extends Base {
-  // All read and written by Path and StrokeProfile:
+  // Read and written by StrokeProfile:
   _path: Path | null
   // The index of the segment before the stop plus the fraction of the arc
   // length to the next segment, once the stop is on a path. JSON stores it
   // instead of the offset, see Path#strokeProfile:
   _index: number | null
-  _offset: number
+  #offset: number
   // The values that the stop doesn't set are null:
-  _width: number | null
-  _aspect: number | null
-  _angle: number | null
-  _smooth: boolean
+  #width: number | null
+  #aspect: number | null
+  #angle: number | null
+  #smooth: boolean
   declare _compactSerialize: boolean
 
   /**
@@ -70,11 +70,11 @@ export class StrokeProfileStop extends Base {
     const { index, offset, width, aspect, angle, smooth } = object ?? {}
     this._path = null
     this._index = index ?? null
-    this._offset = offset || 0
-    this._width = width ?? null
-    this._aspect = aspect ?? null
-    this._angle = angle ?? null
-    this._smooth = smooth !== false
+    this.#offset = offset || 0
+    this.#width = width ?? null
+    this.#aspect = aspect ?? null
+    this.#angle = angle ?? null
+    this.#smooth = smooth !== false
   }
 
   /**
@@ -85,22 +85,22 @@ export class StrokeProfileStop extends Base {
   clone(): StrokeProfileStop {
     return new StrokeProfileStop({
       offset: this.offset,
-      width: this._width,
-      aspect: this._aspect,
-      angle: this._angle,
-      smooth: this._smooth
+      width: this.#width,
+      aspect: this.#aspect,
+      angle: this.#angle,
+      smooth: this.#smooth
     })
   }
 
   _serialize(options: any, dictionary: any) {
     const props: StrokeProfileStopProps = { index: this._index }
     for (const key of ['width', 'aspect', 'angle'] as const) {
-      const value = this[`_${key}` as const]
+      const value = this[key]
       if (value != null) {
         props[key] = value
       }
     }
-    if (!this._smooth) {
+    if (!this.#smooth) {
       props.smooth = false
     }
     return serialize(props, options, true, dictionary)
@@ -109,13 +109,13 @@ export class StrokeProfileStop extends Base {
   // Attaches the stop to the profile of the path, at the index of its offset
   // if it has none yet, see StrokeProfile:
   _attach(path: Path, profile: StrokeProfile) {
-    this._index ??= profile.getIndexAt(this._offset)
+    this._index ??= profile.getIndexAt(this.#offset)
     this._path = path
   }
 
   // Detaches the stop from its path, keeping its offset:
   _detach() {
-    this._offset = this.offset
+    this.#offset = this.offset
     this._index = this._path = null
   }
 
@@ -140,7 +140,7 @@ export class StrokeProfileStop extends Base {
   get offset(): number {
     // Stops on paths are in their profiles, with an index:
     const profile = this._path?._strokeProfile
-    return profile ? profile.getOffsetAt(this._index!) : this._offset
+    return profile ? profile.getOffsetAt(this._index!) : this.#offset
   }
 
   set offset(offset: number) {
@@ -150,7 +150,7 @@ export class StrokeProfileStop extends Base {
       profile.sort()
       this.#changed()
     } else {
-      this._offset = offset
+      this.#offset = offset
     }
   }
 
@@ -161,11 +161,11 @@ export class StrokeProfileStop extends Base {
    * without any, it is `1`.
    */
   get width(): number | null {
-    return this._width
+    return this.#width
   }
 
   set width(width: number | null) {
-    this._width = width
+    this.#width = width
     this.#changed()
   }
 
@@ -175,11 +175,11 @@ export class StrokeProfileStop extends Base {
    * it to the stops around them, and without any, it is `1`.
    */
   get aspect(): number | null {
-    return this._aspect
+    return this.#aspect
   }
 
   set aspect(aspect: number | null) {
-    this._aspect = aspect
+    this.#aspect = aspect
     this.#changed()
   }
 
@@ -190,11 +190,11 @@ export class StrokeProfileStop extends Base {
    * them, and without any, it is `0`.
    */
   get angle(): number | null {
-    return this._angle
+    return this.#angle
   }
 
   set angle(angle: number | null) {
-    this._angle = angle
+    this.#angle = angle
     this.#changed()
   }
 
@@ -209,11 +209,11 @@ export class StrokeProfileStop extends Base {
    * @default true
    */
   get smooth(): boolean {
-    return this._smooth
+    return this.#smooth
   }
 
   set smooth(smooth: boolean) {
-    this._smooth = !!smooth
+    this.#smooth = !!smooth
     this.#changed()
   }
 
@@ -227,13 +227,13 @@ export class StrokeProfileStop extends Base {
     return (
       stop === this || (
         stop instanceof StrokeProfileStop &&
-        this._width === stop._width &&
-        this._aspect === stop._aspect &&
-        this._angle === stop._angle &&
-        this._smooth === stop._smooth && (
+        this.#width === stop.#width &&
+        this.#aspect === stop.#aspect &&
+        this.#angle === stop.#angle &&
+        this.#smooth === stop.#smooth && (
           this._path
             ? this._index === stop._index
-            : this._offset === stop._offset
+            : this.#offset === stop.#offset
         )
       ) ||
       false

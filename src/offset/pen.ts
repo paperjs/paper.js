@@ -62,13 +62,19 @@ export type Contact = {
 // An arc of the pen's edge between two contacts, that sweeps the area:
 export type Strip = { from: Contact; to: Contact; distance: number }
 
+const full = 2 * Math.PI
+
 // The angle on the pen that the strip covers:
 export function getStripWidth({
   from,
   to
 }: Pick<Strip, 'from' | 'to'>): number {
-  const full = 2 * Math.PI
-  return ((to.phi - from.phi) % full + full) % full || full
+  return wrapAngle(to.phi - from.phi) || full
+}
+
+// The angle within a full turn from 0:
+export function wrapAngle(angle: number): number {
+  return (angle % full + full) % full
 }
 
 export type Contacts = { sides: Contact[] | null; strips: Strip[] }
@@ -330,11 +336,10 @@ export function getPenSegments(
   strips?: Strip[]
 ): SegmentValues[] {
   if (pen.a > 0 && pen.b > 0) {
-    const full = 2 * Math.PI
     const angles: number[] = []
     for (const { from, to } of strips ?? []) {
       for (const phi of [from.phi, to.phi]) {
-        angles.push((phi % full + full) % full)
+        angles.push(wrapAngle(phi))
       }
     }
     angles.sort((a, b) => a - b)
@@ -374,7 +379,7 @@ export function getPenArc(
     const phi0 = angles[i - 1]
     const sweep = angles[i] - phi0
     // Arcs of up to 90°, as Path.ellipse() has:
-    const count = Math.ceil(Math.abs(sweep) / (Math.PI / 2) - 1e-9)
+    const count = Math.ceil(Math.abs(sweep) / (Math.PI / 2) - GEOMETRIC_EPSILON)
     const step = sweep / count
     if (Math.abs(sweep) > GEOMETRIC_EPSILON) {
       for (let j = 1; j <= count; j++) {

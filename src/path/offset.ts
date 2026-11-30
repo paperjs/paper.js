@@ -14,7 +14,6 @@
 // strokes on plain paths, see outlineStroke().
 
 import {
-  CompoundPath,
   Group,
   Path,
   Point,
@@ -62,15 +61,9 @@ export function offsetPathItem(
     ).reduce() as PathItem
   } else {
     // Open paths move to the side of their normals:
-    result = new CompoundPath({
-      children: offsetPath(
-        getPathValues(paths[0]),
-        distance,
-        options ?? {}
-      ).map(
-        ({ segments, closed }) => new Path({ segments, closed, insert: false })
-      ),
-      insert: false
+    result = createPathItem({
+      paths: offsetPath(getPathValues(paths[0]), distance, options ?? {}),
+      fillRule: path.fillRule
     }).reduce() as PathItem
   }
   if (stops.length) {
