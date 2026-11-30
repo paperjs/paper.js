@@ -15,6 +15,19 @@ import { Base } from './Base.ts'
 
 type Handler = (this: any, ...args: any[]) => any
 
+// The types of the events that an object has `on…` handler properties for,
+// and the handler that the property of a type takes:
+export type EventType<T> = {
+  [K in keyof T]: K extends `on${infer N}` ? Lowercase<N> : never
+}[keyof T]
+export type EventHandler<T, E> = {
+  [K in keyof T]: K extends `on${infer N}`
+    ? Lowercase<N> extends E
+      ? NonNullable<T[K]>
+      : never
+    : never
+}[keyof T]
+
 export interface EventDeclaration {
   // Called when the first handler for the type is added, and when the last
   // one is removed:

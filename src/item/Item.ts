@@ -79,11 +79,17 @@ import type { ItemDefinition } from './ItemDefinition.ts'
 import type { BlendMode } from '../canvas/blendModes.ts'
 import type { DrawParam } from './draw.ts'
 import type { HitTestOptions } from './HitResult.ts'
+import type { EventHandler, EventType } from '../core/Emitter.ts'
+import type { MouseEvent } from '../event/MouseEvent.ts'
+import type { DrawEvent } from '../event/DrawEvent.ts'
+import type { FrameEvent } from '../view/View.ts'
 
 // A handler of events, called on the item, with the item's own type. Typed
 // through a method, whose parameters TypeScript compares both ways, so items
 // with handlers for their own type stay assignable to their base classes:
-type Handler<T = Item> = { handle(this: T, ...args: any[]): any }['handle']
+type Handler<T = Item, E = any> = {
+  handle(this: T, event: E, ...args: any[]): any
+}['handle']
 
 export type EffectProps = {
   type: string
@@ -4322,8 +4328,8 @@ export interface Item extends ItemStyleProperties {
    *     this.rotate(3);
    * }
    */
-  get onFrame(): Handler<this> | null
-  set onFrame(func: Handler<this> | null)
+  get onFrame(): Handler<this, FrameEvent> | null
+  set onFrame(func: Handler<this, FrameEvent> | null)
 
   /**
    * The function to be called when the mouse button is pushed down on the
@@ -4371,8 +4377,8 @@ export interface Item extends ItemStyleProperties {
    *     }
    * }
    */
-  get onMouseDown(): Handler<this> | null
-  set onMouseDown(func: Handler<this> | null)
+  get onMouseDown(): Handler<this, MouseEvent> | null
+  set onMouseDown(func: Handler<this, MouseEvent> | null)
 
   /**
    * The function to be called when the mouse position changes while the mouse
@@ -4399,8 +4405,8 @@ export interface Item extends ItemStyleProperties {
    *     path.position += event.delta;
    * }
    */
-  get onMouseDrag(): Handler<this> | null
-  set onMouseDrag(func: Handler<this> | null)
+  get onMouseDrag(): Handler<this, MouseEvent> | null
+  set onMouseDrag(func: Handler<this, MouseEvent> | null)
 
   /**
    * The function to be called when the mouse button is released over the item.
@@ -4428,8 +4434,8 @@ export interface Item extends ItemStyleProperties {
    *     this.fillColor = 'red';
    * }
    */
-  get onMouseUp(): Handler<this> | null
-  set onMouseUp(func: Handler<this> | null)
+  get onMouseUp(): Handler<this, MouseEvent> | null
+  set onMouseUp(func: Handler<this, MouseEvent> | null)
 
   /**
    * The function to be called when the mouse clicks on the item. The function
@@ -4477,8 +4483,8 @@ export interface Item extends ItemStyleProperties {
    *     }
    * }
    */
-  get onClick(): Handler<this> | null
-  set onClick(func: Handler<this> | null)
+  get onClick(): Handler<this, MouseEvent> | null
+  set onClick(func: Handler<this, MouseEvent> | null)
 
   /**
    * The function to be called when the mouse double clicks on the item. The
@@ -4526,8 +4532,8 @@ export interface Item extends ItemStyleProperties {
    *     }
    * }
    */
-  get onDoubleClick(): Handler<this> | null
-  set onDoubleClick(func: Handler<this> | null)
+  get onDoubleClick(): Handler<this, MouseEvent> | null
+  set onDoubleClick(func: Handler<this, MouseEvent> | null)
 
   /**
    * The function to be called repeatedly while the mouse moves over the item.
@@ -4555,8 +4561,8 @@ export interface Item extends ItemStyleProperties {
    *     this.opacity = Math.random();
    * }
    */
-  get onMouseMove(): Handler<this> | null
-  set onMouseMove(func: Handler<this> | null)
+  get onMouseMove(): Handler<this, MouseEvent> | null
+  set onMouseMove(func: Handler<this, MouseEvent> | null)
 
   /**
    * The function to be called when the mouse moves over the item. This
@@ -4617,8 +4623,8 @@ export interface Item extends ItemStyleProperties {
    *     path.onMouseLeave = leave;
    * }
    */
-  get onMouseEnter(): Handler<this> | null
-  set onMouseEnter(func: Handler<this> | null)
+  get onMouseEnter(): Handler<this, MouseEvent> | null
+  set onMouseEnter(func: Handler<this, MouseEvent> | null)
 
   /**
    * The function to be called when the mouse moves out of the item.
@@ -4646,8 +4652,8 @@ export interface Item extends ItemStyleProperties {
    *     this.fillColor = 'red';
    * }
    */
-  get onMouseLeave(): Handler<this> | null
-  set onMouseLeave(func: Handler<this> | null)
+  get onMouseLeave(): Handler<this, MouseEvent> | null
+  set onMouseLeave(func: Handler<this, MouseEvent> | null)
 
   /**
    * The function to be called whenever the item is drawn: in views, in
@@ -4695,8 +4701,8 @@ export interface Item extends ItemStyleProperties {
    *     ctx.stroke();
    * }
    */
-  get onDraw(): Handler<this> | null
-  set onDraw(func: Handler<this> | null)
+  get onDraw(): Handler<this, DrawEvent> | null
+  set onDraw(func: Handler<this, DrawEvent> | null)
 
   /**
    * The function to be called when the selection of the selected item is
@@ -4743,8 +4749,8 @@ export interface Item extends ItemStyleProperties {
    *     return false;
    * }
    */
-  get onDrawSelection(): Handler<this> | null
-  set onDrawSelection(func: Handler<this> | null)
+  get onDrawSelection(): Handler<this, DrawEvent> | null
+  set onDrawSelection(func: Handler<this, DrawEvent> | null)
 
   // Only for external sources, e.g. Raster:
   get onLoad(): Handler<this> | null
@@ -4787,6 +4793,7 @@ export interface Item extends ItemStyleProperties {
    *     this.fillColor = 'black';
    * });
    */
+  on<K extends EventType<this>>(type: K, func: EventHandler<this, K>): this
   on(type: string, func: Handler): this
   /**
    * Attaches one or more event handlers to the item.
