@@ -200,7 +200,7 @@ export class Raster extends Item {
       copyCanvas.getContext('2d')!.drawImage(canvas, 0, 0)
       this._setImage(copyCanvas)
     }
-    // TODO: Shouldn't this be copied with attributes instead of content?
+    // The cross-origin setting belongs with the image, which it loaded:
     this._crossOrigin = source._crossOrigin
   }
 
@@ -547,7 +547,10 @@ export class Raster extends Item {
     this._changed(Change.ATTRIBUTE)
   }
 
-  // DOCS: document Raster#element
+  /**
+   * The image or canvas that holds the pixels of the raster, once they are
+   * loaded, or `null` until then.
+   */
   get element(): Image | null {
     // Only return the internal element if the content is actually ready.
     return this._canvas || (this._loaded ? this._image : null)
@@ -636,6 +639,8 @@ export class Raster extends Item {
   /**
    * Calculates the average color of the image within the given path,
    * rectangle or point. This can be used for creating raster image effects.
+   * Areas smaller than a pixel also take in some of the pixels around them,
+   * as the image is sampled smoothly.
    *
    * @param [object] the path, rectangle or point to get the average color
    *     of, or none for the whole raster
@@ -648,8 +653,6 @@ export class Raster extends Item {
     if (!object) {
       bounds = this.bounds
     } else if (object instanceof PathItem) {
-      // TODO: What if the path is smaller than 1 px?
-      // TODO: How about rounding of bounds.size?
       path = object
       bounds = object.bounds
     } else if (typeof object === 'object') {

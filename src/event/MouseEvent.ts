@@ -58,7 +58,12 @@ export class MouseEvent extends Event {
    */
   declare currentTarget: Item // Set by Emitter#emit() during the handlers.
 
-  // DOCS: document MouseEvent#delta
+  /**
+   * How far the mouse moved: since the previous event for moves and drags,
+   * since the mousedown for mouseup, click and doubleclick, and since the
+   * previous mousedown for mousedown, or `null` where there is no such
+   * point, as for the first mousedown.
+   */
   delta: Point | null
 
   constructor(

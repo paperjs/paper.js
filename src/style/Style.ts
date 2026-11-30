@@ -271,7 +271,6 @@ export class Style extends Base {
   #owner: StyleOwner | null | undefined
   #project: Project
 
-  // DOCS: why isn't the example code showing up?
   /**
    * Style objects don't need to be created directly. Just pass an object to
    * {@link Item#style} or {@link Project#currentStyle}, it will be converted
@@ -478,19 +477,34 @@ export class Style extends Base {
     }
   }
 
-  // DOCS: Style#hasFill()
+  /**
+   * Checks whether the style has a visible fill: a fill color that isn't
+   * fully transparent.
+   *
+   * @return {@true if the style has a visible fill}
+   */
   hasFill(): boolean {
     const color = this.fillColor
     return !!color && color.alpha > 0
   }
 
-  // DOCS: Style#hasStroke()
+  /**
+   * Checks whether the style has a visible stroke: a stroke color that isn't
+   * fully transparent, and a stroke width above 0.
+   *
+   * @return {@true if the style has a visible stroke}
+   */
   hasStroke(): boolean {
     const color = this.strokeColor
     return !!color && color.alpha > 0 && this.strokeWidth > 0
   }
 
-  // DOCS: Style#hasShadow()
+  /**
+   * Checks whether the style has a visible shadow: a shadow color that isn't
+   * fully transparent, with a blur or an offset.
+   *
+   * @return {@true if the style has a visible shadow}
+   */
   hasShadow(): boolean {
     const color = this.shadowColor
     // In order to draw a shadow, we need either a shadow blur or an offset, or

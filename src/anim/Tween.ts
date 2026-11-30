@@ -295,7 +295,15 @@ export class Tween extends Emitter {
     return this
   }
 
-  // DOCS: Document Tween#update(progress)
+  /**
+   * Sets the tweened properties to their values at the progress, from 0 at
+   * the start to 1 at the end, applying the easing, and emits the update
+   * event. Progress at or beyond 1 completes the tween. Running tweens call
+   * it on each frame; it does nothing on tweens that aren't running.
+   *
+   * @param progress the progress of the tween, from 0 to 1
+   * @return this tween itself, so calls can be chained
+   */
   update(progress: number): this {
     if (this.running) {
       if (progress >= 1) {
@@ -320,8 +328,6 @@ export class Tween extends Emitter {
         this.#setProperty(this.#parsedKeys[key], value)
       }
 
-      // TODO: Set `progress` and `factor` on Tween object also, so they
-      // can be used witout events.
       if (this.responds('update')) {
         this.emit('update', { progress, factor })
       }

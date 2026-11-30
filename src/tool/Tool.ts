@@ -94,7 +94,14 @@ export class Tool extends PaperScopeItem {
   // Not set until the first repeat, which clearInterval() accepts too:
   #timer!: ReturnType<typeof setInterval>
 
-  // DOCS: rewrite Tool constructor explanation
+  /**
+   * Creates a tool, which receives the mouse and keyboard events of the
+   * scope's views while it is active, see {@link #activate()}. The first tool
+   * of a scope becomes the active one.
+   *
+   * @param [props] the properties to set on the tool, such as its handlers
+   *     and {@link #minDistance}
+   */
   constructor(props?: ToolProps) {
     super()
     this.set(props)
@@ -170,7 +177,13 @@ export class Tool extends PaperScopeItem {
     this.#eventInterval = interval
   }
 
-  // DOCS: document Tool#fixedDistance
+  /**
+   * The fixed distance between the mouse drag events, by setting
+   * {@link #minDistance} and {@link #maxDistance} to the same value, or
+   * `null` if they differ.
+   *
+   * @default null
+   */
   get fixedDistance(): number | null {
     return this.#minDistance === this.#maxDistance ? this.#minDistance : null
   }

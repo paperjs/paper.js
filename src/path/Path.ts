@@ -87,9 +87,10 @@ import type { TransformOptions } from '../item/Item.ts'
 /**
  * The path item represents a path in a Paper.js project. Paths are created
  * with `new Path()` or {@link PathItem.create(segments)}, and shapes with
- * factories such as {@link Path.circle(center, radius)}.
+ * factories such as {@link Path.circle(center, radius)}. Unless their
+ * {@link Item#applyMatrix} is turned off, paths apply transformations to
+ * their segments right away, so their {@link Item#matrix} stays the identity.
  */
-// DOCS: Explain that path matrix is always applied with each transformation.
 export class Path extends PathItem {
   // Not private, as hosted shells are created without the constructor:
   _segments: Segment[]
@@ -934,13 +935,12 @@ export class Path extends PathItem {
     return !this._closed && length > 0 ? length - 1 : length
   }
 
-  // DOCS: find a way to document the variable segment parameters of Path#add
   /**
    * Adds one or more segments to the end of the {@link #segments} array of
    * this path.
    *
-   * @param segment the segment or point to be
-   * added.
+   * @param segments the segments or points to be added, each as a separate
+   *     argument
    * @return the added segment(s). This is not necessarily
    * the same object, e.g. if the segment to be added already belongs to
    * another path.
@@ -1261,7 +1261,11 @@ export class Path extends PathItem {
     return removed
   }
 
-  // DOCS Path#clear()
+  /**
+   * Removes all segments of the path, as {@link #removeSegments()} does.
+   *
+   * @return the removed segments
+   */
   clear(): Segment[] {
     return this.removeSegments()
   }
