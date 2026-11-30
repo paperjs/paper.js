@@ -60,16 +60,12 @@ export class KeyModifiers {
 }
 
 const keyLookup: Record<string, string> = {
-  // Unify different key identifier naming schemes, e.g. on Gecko, IE:
+  // The names of the keys that are characters:
   '\t': 'tab',
   ' ': 'space',
   '\xA0': 'space', // Option + Space on macOS = non-breaking space.
   '\b': 'backspace',
-  '\x7f': 'delete',
-  'Spacebar': 'space',
-  'Del': 'delete',
-  'Win': 'meta',
-  'Esc': 'escape'
+  '\x7f': 'delete'
 }
 // To find corresponding characters for special keys in keydown events:
 const charLookup: Record<string, string> = {
@@ -262,8 +258,8 @@ function getKey(event: KeyboardEvent): string {
   // Use short version for arrow keys: ArrowLeft -> Left
   key = /^Arrow[A-Z]/.test(key)
     ? key.slice(5)
-    : // This is far from ideal, but what else can we do?
-      key === 'Unidentified' || key === undefined
+    : // Keyboards on Android report some keys only by their code:
+      key === 'Unidentified'
       ? String.fromCharCode(event.keyCode)
       : key
   return (
