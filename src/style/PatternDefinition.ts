@@ -74,7 +74,7 @@ export class PatternDefinition extends ItemDefinition {
   }
 
   _tile: Rectangle | null = null
-  _spacing = new Size()
+  #spacing = new Size()
   #canvases: Record<number, HTMLCanvasElement | OffscreenCanvas> = {}
 
   /**
@@ -114,8 +114,8 @@ export class PatternDefinition extends ItemDefinition {
       if (this._tile) {
         props.tile = this._tile
       }
-      if (!this._spacing.isZero()) {
-        props.spacing = this._spacing
+      if (!this.#spacing.isZero()) {
+        props.spacing = this.#spacing
       }
       if (this._name) {
         props.name = this._name
@@ -155,11 +155,11 @@ export class PatternDefinition extends ItemDefinition {
    * @default 0
    */
   get spacing(): Size {
-    return this._spacing
+    return this.#spacing
   }
 
   set spacing(spacing: SizeLike | number) {
-    this._spacing = new Size(spacing)
+    this.#spacing = new Size(spacing)
     this._changed(Change.STYLE)
   }
 
@@ -169,7 +169,7 @@ export class PatternDefinition extends ItemDefinition {
   clone(): PatternDefinition {
     return new PatternDefinition(this._item.clone(false), {
       tile: this._tile,
-      spacing: this._spacing,
+      spacing: this.#spacing,
       name: this._name
     })
   }
@@ -186,7 +186,7 @@ export class PatternDefinition extends ItemDefinition {
         pattern instanceof PatternDefinition &&
         this._item.equals(pattern._item) &&
         equals(this._tile, pattern._tile) &&
-        this._spacing.equals(pattern._spacing)
+        this.#spacing.equals(pattern.#spacing)
       )
     )
   }
@@ -211,7 +211,7 @@ export class PatternDefinition extends ItemDefinition {
     )
     const level = Math.ceil(Math.log(scale) / Math.LN2 * 4 - EPSILON)
     const { tile } = this
-    const cell = tile.size.add(this._spacing)
+    const cell = tile.size.add(this.#spacing)
     const size = cell.multiply(Math.pow(2, level / 4)).ceil()
     if (!(size.width > 0 && size.height > 0)) {
       return 'rgba(0,0,0,0)'
@@ -231,7 +231,7 @@ export class PatternDefinition extends ItemDefinition {
         .translate(tile.point.negate())
       tileMatrix.applyToContext(tileCtx)
       // Leave the spacing between the tiles empty:
-      if (!this._spacing.isZero()) {
+      if (!this.#spacing.isZero()) {
         tileCtx.beginPath()
         tileCtx.rect(tile.x, tile.y, tile.width, tile.height)
         tileCtx.clip()
@@ -263,7 +263,7 @@ export class PatternDefinition extends ItemDefinition {
   // through the matrix as a pattern color places them, see Item#expand():
   _getTiles(bounds: Rectangle, matrix: Matrix): Group {
     const { tile } = this
-    const cell = tile.size.add(this._spacing)
+    const cell = tile.size.add(this.#spacing)
     const inverse = matrix.inverted()
     const tiles = new Group({ insert: false })
     // Patterns that are drawn as nothing expand to nothing:

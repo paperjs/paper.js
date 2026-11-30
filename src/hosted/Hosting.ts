@@ -457,7 +457,7 @@ export class DocumentHosting implements Hosting {
     definition._name = loaded._name
     if (definition instanceof PatternDefinition) {
       definition.tile = loaded._tile
-      definition.spacing = loaded._spacing
+      definition.spacing = loaded.spacing
     }
   }
 

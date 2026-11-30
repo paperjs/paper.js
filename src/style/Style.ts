@@ -123,6 +123,11 @@ export const textStyleDefaults = {
   fillColor: new Color() // black
 }
 
+// The size of superscripts and subscripts, and how far they move, of the font
+// size:
+export const scriptSize = 0.583
+export const scriptShift = 0.333
+
 const flags: Record<string, number> = {
   strokeWidth: Change.STROKE,
   strokeCap: Change.STROKE,
@@ -263,8 +268,6 @@ export class Style extends Base {
    */
   static keys = Object.keys(groupStyleDefaults)
 
-  declare _scriptSize: number
-  declare _scriptShift: number
   // We keep values in a separate object that we can iterate over.
   _values: Record<string, any> = {}
   _defaults: Record<string, any>
@@ -540,14 +543,8 @@ export class Style extends Base {
     })
     // Superscripts and subscripts are set smaller:
     if (this.baselinePosition !== 'normal' && !isNaN(fontSize)) {
-      fontSize *= this._scriptSize
+      fontSize *= scriptSize
     }
-    // To prevent an obscure iOS 7 crash, we have to convert the size to a
-    // string first before passing it to the regular expression.
-    // The following nonsensical statement would also prevent the bug,
-    // proving that the issue is not the regular expression itself, but
-    // something deeper down in the optimizer:
-    // `if (size === 0) size = 0;`
     return (
       (fontStyle !== 'normal' ? fontStyle + ' ' : '') +
       (this.letterCase === 'small-caps' ? 'small-caps ' : '') +
@@ -586,12 +583,6 @@ export class Style extends Base {
 
   static {
     registerClasses({ Style: this })
-    Object.assign(this.prototype, {
-      // The size of superscripts and subscripts, and how far they move, of
-      // the font size:
-      _scriptSize: 0.583,
-      _scriptShift: 0.333
-    })
     // Iterate over all style properties to inject their getters and setters:
     for (const key of Style.keys) {
       inject(this.prototype, {

@@ -595,8 +595,6 @@ export class Size extends Base {
   }
 }
 
-// The members defined at runtime rather than in the class body:
-
 /**
  * An internal version of Size that notifies its owner of each change
  * through setting itself again on the property that produced it.
