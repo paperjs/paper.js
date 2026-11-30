@@ -589,10 +589,10 @@ export class Path extends PathItem {
     if (profile || this._strokeProfile) {
       this.strokeProfile = profile?.map(stop => ({
         index: stop._index,
-        width: stop._width,
-        aspect: stop._aspect,
-        angle: stop._angle,
-        smooth: stop._smooth
+        width: stop.width,
+        aspect: stop.aspect,
+        angle: stop.angle,
+        smooth: stop.smooth
       })) ?? null
     }
   }

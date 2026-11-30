@@ -15,6 +15,7 @@ import {
   Change,
   GEOMETRIC_EPSILON,
   StrokeProfileStop,
+  clamp,
   equals
 } from '../internal.ts'
 import type { PenValues } from '../offset/pen.ts'
@@ -53,6 +54,9 @@ export type ProfileRun = {
   reversed?: boolean
 }
 
+// The stops on a path, which have their index there:
+type PathStop = StrokeProfileStop & { _index: number }
+
 /**
  * The stroke profile of a path, see {@link Path#strokeProfile}. Each stop
  * keeps its position as the index of the segment before it plus the fraction
@@ -64,9 +68,6 @@ export type ProfileRun = {
  *
  * @private
  */
-// The stops on a path, which have their index there:
-type PathStop = StrokeProfileStop & { _index: number }
-
 export class StrokeProfile {
   #path: Path
   _stops: PathStop[]
@@ -151,7 +152,7 @@ export class StrokeProfile {
       ? length
         ? (offset % length + length) % length
         : 0
-      : Math.min(Math.max(offset, 0), length)
+      : clamp(offset, 0, length)
     const loc = path.getLocationAt(offset)
     if (loc) {
       const { time } = loc
@@ -347,7 +348,7 @@ export function interpolateStrokeProfiles(
     const isStep = paths.some(
       path => group.filter(stop => stop._path === path).length > 1
     )
-    const smooth = group.every(stop => stop._smooth)
+    const smooth = group.every(stop => stop.smooth)
     for (const after of isStep ? [false, true] : [true]) {
       const [values1, values2] = paths.map((path, j) => {
         const offset = path._strokeProfile?.getOffsetAt(index) ?? 0
@@ -536,10 +537,10 @@ function getStops(entries: Entry[]): Record<PenKey, Entry[]> {
 function getEntries(path: Path): Entry[] {
   return (path._strokeProfile?._stops ?? []).map(stop => ({
     offset: stop.offset,
-    width: stop._width,
-    aspect: stop._aspect,
-    angle: stop._angle,
-    smooth: stop._smooth
+    width: stop.width,
+    aspect: stop.aspect,
+    angle: stop.angle,
+    smooth: stop.smooth
   }))
 }
 

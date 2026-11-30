@@ -55,6 +55,24 @@ const maxSideDepth = 12
 const maxEvoluteDepth = 8
 const maxOffsetDepth = 16
 
+// The parts of the tolerance that regularize() lengthens short handles to,
+// and that fitted points may be off by before subdividing:
+export const handleRatio = 0.25
+export const fitRatio = 0.1
+
+// The step in time, of a span, that tells the direction at its ends where
+// the derivative vanishes:
+const directionStep = 1e-5
+// How often the fit of a side and the offset of a part are refined:
+const fitIterations = 4
+const maxRefinements = 2
+const cos30 = Math.cos(Math.PI / 6)
+// The squared error of refinements that produce invalid values:
+const invalidError = 1e12
+// How much less the tangent in the middle may turn from one end than from
+// the other, to count as balanced between them:
+const minBalance = 0.1
+
 // A side of the area that a part of a stroke sweeps, as its segments:
 export type Side = SegmentValues[]
 
@@ -271,7 +289,7 @@ export function fitSide(
   }
 
   function fit(t0: number, t1: number, samples: SidePoint[], depth: number) {
-    const delta = (t1 - t0) * 1e-5
+    const delta = (t1 - t0) * directionStep
     const p0 = samples[0].point
     const p3 = samples[count].point
     const tangent0 = getTangent(samples[0], samples[1], t0, delta)
@@ -303,7 +321,7 @@ export function fitSide(
     let handle2!: Point
     let c!: CurveValues
     let error!: number
-    for (let iteration = 0; iteration < 4; iteration++) {
+    for (let iteration = 0; iteration < fitIterations; iteration++) {
       // The handles' lengths with the least squares error at the samples,
       // across the side, with a little of the error along it blended in,
       // as the times only tell roughly where along the cubic they lie
@@ -390,7 +408,7 @@ export function fitSide(
     for (let i = 1; i <= count; i++) {
       const tangent1 = tangents[i - 1]
       const tangent2 = tangents[i]
-      if (tangent1 && tangent2 && abs(tangent1.dot(tangent2)) < 0.866) {
+      if (tangent1 && tangent2 && abs(tangent1.dot(tangent2)) < cos30) {
         error = Math.max(
           error,
           samples[i].point.getDistance(samples[i - 1].point)
@@ -445,7 +463,7 @@ export function getEvolute(
   inner: number,
   tolerance: number
 ): Side {
-  const c = regularizeCusp(v, tolerance / 4)
+  const c = regularizeCusp(v, tolerance * handleRatio)
   const times = getCurvatureExtrema(c).concat(1)
   let t0 = 0
   let e0 = evaluate(0)
@@ -488,7 +506,10 @@ export function getEvolute(
       .add(e1.point)
       .multiply(0.5)
       .add(h0.add(h1).multiply(3 / 8))
-    if (depth < maxEvoluteDepth && mid.getDistance(em.point) > tolerance / 10) {
+    if (
+      depth < maxEvoluteDepth &&
+      mid.getDistance(em.point) > tolerance * fitRatio
+    ) {
       fit(t0, e0, tm, em, depth + 1)
       fit(tm, em, t1, e1, depth + 1)
     } else {
@@ -537,7 +558,7 @@ export function getOffsetSegments(
 // Each part is drawn as an arc, refined by least squares, and subdivided
 // while its error exceeds the tolerance, first at the cusps of the offset.
 function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
-  const c = regularizeCusp(v, tolerance / 4)
+  const c = regularizeCusp(v, tolerance * handleRatio)
   const p0 = new Point(c[0], c[1])
   const p1 = new Point(c[2], c[3])
   const p2 = new Point(c[4], c[5])
@@ -664,8 +685,7 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
       const squared = vx * vx + vy * vy
       normals.push(new Point(nx, ny))
       vectors.push(new Point(vx, vy))
-      // Reject refinements that produce invalid values:
-      error = Math.max(error, isFinite(squared) ? squared : 1e12)
+      error = Math.max(error, isFinite(squared) ? squared : invalidError)
     }
     return { squared: error, normals, vectors }
   }
@@ -754,7 +774,8 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
     const q = derive(t)
     const x0 = abs(part.utan0.cross(q))
     const x1 = abs(part.utan1.cross(q))
-    if (x0 > 0.1 * x1 && x1 > 0.1 * x0) return { t, utan: q.normalize() }
+    if (x0 > minBalance * x1 && x1 > minBalance * x0)
+      return { t, utan: q.normalize() }
     const chord = evaluate(part.t1).subtract(evaluate(part.t0))
     if (chord.cross(part.utan0) * chord.cross(part.utan1) < 0) {
       const split = getTimeWithTangent(
@@ -864,7 +885,7 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
     let points = getOffsetCurve(part, a, b)
     let error = getError(part, points, ts)
     const tolerance2 = tolerance * tolerance
-    for (let i = 0; i < 2 && error.squared > tolerance2; i++) {
+    for (let i = 0; i < maxRefinements && error.squared > tolerance2; i++) {
       const refined = refine(part, a, b, error)
       const points2 = getOffsetCurve(part, refined[0], refined[1])
       const error2 = getError(part, points2, ts)
@@ -1073,6 +1094,7 @@ export function isThin({ paths }: RegionValues, tolerance: number): boolean {
           )
         )
       }
+      // No other curve is closer to it than its own, within rounding:
       return winding && distance > half * 0.99
     })
   )

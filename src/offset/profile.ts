@@ -39,10 +39,12 @@ import { uniteRegions } from '../boolean/operations.ts'
 import {
   addCurve,
   createSide,
+  fitRatio,
   fitSide,
   getCurvatureExtrema,
   getInflections,
   getTurn,
+  handleRatio,
   isThin,
   joinSides,
   regularizeCusp
@@ -54,7 +56,8 @@ import {
   getContacts,
   getPenArc,
   getPenSegments,
-  getStripWidth
+  getStripWidth,
+  wrapAngle
 } from './pen.ts'
 import type { Contact, Contacts, Pen, PenValues, Strip } from './pen.ts'
 import { Sweep } from './sweep.ts'
@@ -80,7 +83,7 @@ type Split = [start: number, end: number, strips?: Strip[]]
 
 // A part of a curve, with its offset and length along the path, and the
 // length of its curve:
-type ProfilePart = Part & {
+type PenPart = Part & {
   offset: number
   length: number
   curveLength: number
@@ -90,9 +93,9 @@ type ProfilePart = Part & {
 
 const { abs } = Math
 
-export class ProfileSweep extends Sweep<ProfilePart> {
+export class ProfileSweep extends Sweep<PenPart> {
   pens: StrokePens
-  spans: Span[] = []
+  #spans: Span[] = []
   // The slivers left out last. What comes right after them starts where
   // they do instead of where they end, to meet the strips before them: the
   // next strips, or the join or cap at the end of a part:
@@ -104,7 +107,7 @@ export class ProfileSweep extends Sweep<ProfilePart> {
     this.pens = pens
     for (let i = 1, l = offsets.length; i < l; i++) {
       if (offsets[i] > offsets[i - 1]) {
-        this.spans.push({ start: offsets[i - 1], end: offsets[i] })
+        this.#spans.push({ start: offsets[i - 1], end: offsets[i] })
       }
     }
   }
@@ -120,7 +123,7 @@ export class ProfileSweep extends Sweep<ProfilePart> {
     offset: number,
     length: number
   ) {
-    const parts: ProfilePart[] = []
+    const parts: PenPart[] = []
     if (points.length > 2) {
       // The runs share the curve's length along the path, see getOffset():
       let total = 0
@@ -152,7 +155,11 @@ export class ProfileSweep extends Sweep<ProfilePart> {
       }
     } else {
       parts.push(
-        createPart(regularizeCusp(v, this.stroke.tolerance / 4), offset, length)
+        createPart(
+          regularizeCusp(v, this.stroke.tolerance * handleRatio),
+          offset,
+          length
+        )
       )
     }
     return {
@@ -165,10 +172,10 @@ export class ProfileSweep extends Sweep<ProfilePart> {
   // Adds the areas that the pen sweeps along the part, split at the spans
   // that it crosses:
   // @override
-  addPart(part: ProfilePart) {
+  addPart(part: PenPart) {
     const start = part.offset
     const end = start + part.length
-    for (const span of this.spans) {
+    for (const span of this.#spans) {
       const from = Math.max(span.start, start)
       const to = Math.min(span.end, end)
       const ta = this.getTime(part, from)
@@ -181,7 +188,7 @@ export class ProfileSweep extends Sweep<ProfilePart> {
   }
 
   // @override
-  addTurn(part1: ProfilePart, part2: ProfilePart) {
+  addTurn(part1: PenPart, part2: PenPart) {
     const start = part2.offset
     const span = this.getSpan(start)
     this.addPen(
@@ -231,7 +238,7 @@ export class ProfileSweep extends Sweep<ProfilePart> {
   // make its curve a little longer or shorter than the part is along the
   // path, so we scale its lengths, and the parts meet at the same offsets,
   // with the same pens:
-  getOffset(part: ProfilePart, t: number): number {
+  getOffset(part: PenPart, t: number): number {
     return (
       part.offset +
       part.length *
@@ -242,7 +249,7 @@ export class ProfileSweep extends Sweep<ProfilePart> {
 
   // The time on the part at the offset along the path, the inverse of
   // getOffset():
-  getTime(part: ProfilePart, offset: number): number {
+  getTime(part: PenPart, offset: number): number {
     const start = part.offset
     return offset <= start
       ? 0
@@ -260,7 +267,7 @@ export class ProfileSweep extends Sweep<ProfilePart> {
   // The span at the offset, or the one before it where they meet. Before
   // the start of closed paths lies their end:
   getSpan(offset: number, after?: boolean): Span {
-    const { spans } = this
+    const spans = this.#spans
     if (this.path.closed && !after && !offset) {
       offset = this.length
     }
@@ -273,7 +280,7 @@ export class ProfileSweep extends Sweep<ProfilePart> {
 
   // Where the pen at the time on the part touches the edge of the area that
   // it sweeps, see getContacts():
-  getContacts(part: ProfilePart, t: number, span: Span): Contacts {
+  getContacts(part: PenPart, t: number, span: Span): Contacts {
     return getContacts(
       part.v,
       t,
@@ -285,7 +292,7 @@ export class ProfileSweep extends Sweep<ProfilePart> {
   // the span, between the paths of its contacts, see getContacts(), split at
   // the times of getSplits(). Strips that fold over sweep beyond their inner
   // edge, see addFold():
-  addPiece(part: ProfilePart, span: Span, ta: number, tb: number) {
+  addPiece(part: PenPart, span: Span, ta: number, tb: number) {
     const { tolerance } = this.stroke
     const { v } = part
     const pen1 = this.getSpanPen(span, this.getOffset(part, ta))
@@ -297,7 +304,9 @@ export class ProfileSweep extends Sweep<ProfilePart> {
     // Otherwise, as the points that touch the edge move around the pen as
     // it and the curve turn, sample them at least every 10°:
     const turn = abs(pen2.angle - pen1.angle) + getTurn(v, ta, tb)
-    const count = isStraight ? 1 : Math.max(16, Math.ceil(turn * 18 / Math.PI))
+    const count = isStraight
+      ? 1
+      : Math.max(minSamples, Math.ceil(turn / maxSampleTurn))
     const piece = new Piece(this, part, span, isStraight)
 
     // Sample the strips evenly, and where the curve's curvature
@@ -379,13 +388,14 @@ export class ProfileSweep extends Sweep<ProfilePart> {
     slivers: Sliver[]
   ) {
     const { tolerance } = this.stroke
+    const minMove = tolerance * fitRatio
     // While the sides still stand at their starts, the point only moves
     // along the strip, and sweeps nothing. Start it once they have moved, as
     // it would run back along the strip's start, at the first halving of the
     // time where they haven't yet:
     const isMoved = (t: number) => (
-      piece.getEnd(t, j, 'from').point.getDistance(start1) > tolerance / 10 ||
-      piece.getEnd(t, j, 'to').point.getDistance(start2) > tolerance / 10
+      piece.getEnd(t, j, 'from').point.getDistance(start1) > minMove ||
+      piece.getEnd(t, j, 'to').point.getDistance(start2) > minMove
     )
     let ts = isMoved(t1) ? t1 : t0
     while (ts - t0 > CURVETIME_EPSILON && isMoved(ts)) {
@@ -484,7 +494,7 @@ export class ProfileSweep extends Sweep<ProfilePart> {
   // Adds the join at the start of the second curve, on the outer side of
   // their turn. Round joins are the pen, the others connect its sides there:
   // @override
-  addJoin(curve1: CurveParts<ProfilePart>, curve2: CurveParts<ProfilePart>) {
+  addJoin(curve1: CurveParts<PenPart>, curve2: CurveParts<PenPart>) {
     const { radius, tolerance, join, miterLimit } = this.stroke
     const point = new Point(curve2.curve[0], curve2.curve[1])
     const part1 = curve1.parts.at(-1)!
@@ -605,7 +615,7 @@ export class ProfileSweep extends Sweep<ProfilePart> {
   // Round caps are the pen, square ones extend its sides as far as it
   // reaches ahead:
   // @override
-  addCap(curve: CurveParts<ProfilePart>, atEnd: boolean, tangent: Point) {
+  addCap(curve: CurveParts<PenPart>, atEnd: boolean, tangent: Point) {
     const { cap } = this.stroke
     const { parts } = curve
     const part = atEnd ? parts.at(-1)! : parts[0]
@@ -681,14 +691,14 @@ export class ProfileSweep extends Sweep<ProfilePart> {
 // along it, cached for the times that fitting asks for once per end:
 class Piece {
   sweep: ProfileSweep
-  part: ProfilePart
+  part: PenPart
   span: Span
   isStraight: boolean
-  cache = new Map<number, Strip[]>()
+  #cache = new Map<number, Strip[]>()
 
   constructor(
     sweep: ProfileSweep,
-    part: ProfilePart,
+    part: PenPart,
     span: Span,
     isStraight: boolean
   ) {
@@ -699,10 +709,10 @@ class Piece {
   }
 
   getStrips(t: number): Strip[] {
-    let strips = this.cache.get(t)
+    let strips = this.#cache.get(t)
     if (!strips) {
       strips = this.sweep.getContacts(this.part, t, this.span).strips
-      this.cache.set(t, strips)
+      this.#cache.set(t, strips)
     }
     return strips
   }
@@ -773,7 +783,7 @@ function getSplits(
       let t = t0
       let u = t1
       let last = s0
-      for (let j = 0; j < 40; j++) {
+      for (let j = 0; j < maxHalvings; j++) {
         const middle = (t + u) / 2
         const strips = getStrips(middle)
         // Close to the last ones too, to find the first of the changes:
@@ -812,7 +822,7 @@ function getSplits(
           to,
           motion1,
           motion2,
-          1e-9
+          CURVETIME_EPSILON
         )
         splits.push([t, t])
         return t
@@ -879,7 +889,7 @@ function createPart(
   v: CurveValues,
   offset: number,
   length: number
-): ProfilePart {
+): PenPart {
   return { v, offset, length, curveLength: getCurveLength(v) }
 }
 
@@ -972,6 +982,14 @@ function getAngle(phi1: number, phi2: number): number {
 // pairs of them appear and vanish again between samples, see isClose():
 const maxStripMove = 0.35
 
+// The samples of a piece that isn't straight: at least this many, and one
+// for every 10° that the pen and the curve turn:
+const minSamples = 16
+const maxSampleTurn = Math.PI / 18
+// How often the time between two samples is halved to find where the strips
+// change:
+const maxHalvings = 40
+
 // Whether the ends of the same strips moved less than maxStripMove on the
 // pen, and less than half the width of narrow strips, which can jump without
 // moving that far:
@@ -1008,7 +1026,5 @@ function getStillPoint(strip: Strip, hasStarted: boolean): SidePoint {
 // as turns of up to 180° come out a little beyond that by rounding, or below
 // 0°:
 function getArcAngle(phi1: number, phi2: number, direction: number): number {
-  const full = 2 * Math.PI
-  const angle = direction * (phi2 - phi1) + Math.PI / 2
-  return ((angle % full + full) % full) - Math.PI / 2
+  return wrapAngle(direction * (phi2 - phi1) + Math.PI / 2) - Math.PI / 2
 }

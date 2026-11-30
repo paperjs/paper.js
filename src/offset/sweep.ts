@@ -30,7 +30,7 @@ import type {
   RegionValues,
   SegmentValues
 } from '../values/index.ts'
-import { regularize } from './curves.ts'
+import { handleRatio, regularize } from './curves.ts'
 import type { StrokeCap, StrokeJoin } from '../values/path.ts'
 
 // The stroke to outline, with the tolerance of its outline:
@@ -76,7 +76,7 @@ export abstract class Sweep<P extends Part = Part> {
     for (const curve of getStrokeCurves({ segments, closed })) {
       const length = getCurveLength(curve)
       if (length > GEOMETRIC_EPSILON) {
-        const v = regularize(curve, tolerance / 4)
+        const v = regularize(curve, tolerance * handleRatio)
         // The ends of the curve, and the points where a curve along a line
         // reverses along it, between straight runs:
         const points = [new Point(v[0], v[1])]
