@@ -81,16 +81,16 @@ export type HostColumns = {
 export type Host = {
   getChildren(key: number | null): HostColumns
   getBounds?(key: number): ArrayLike<number> | null
-  getContent(key: number): any[] | string
+  getContent(key: number): unknown[] | string
   getImage?(key: number): HTMLCanvasElement
-  getStory?(key: number): any[] | string
+  getStory?(key: number): unknown[] | string
   getAncestorKeys(key: number): number[] | null
   layOut?(
     json: string | null,
     start: number,
     key: number | null
   ): { end: number; lines: TextLine[] }
-  getDefinition(key: string): any[] | string | null
+  getDefinition(key: string): unknown[] | string | null
   getDefinitionKeys(type: string): string[]
 }
 

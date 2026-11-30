@@ -98,7 +98,7 @@ export type Handler<T = Item, E = any> = {
 
 export type EffectProps = {
   type: string
-  parameters?: Record<string, any>
+  parameters?: Record<string, unknown>
   visible?: boolean
 }
 
