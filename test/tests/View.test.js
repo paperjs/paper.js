@@ -896,6 +896,29 @@ describe('View', () => {
     path.remove()
   })
 
+  test('Selections are drawn with the settings of their scope', () => {
+    const scope = paper,
+      path = new Path({
+        segments: [[[20, 50], null, [0, -30]], [80, 50]],
+        fullySelected: true
+      }),
+      { view } = scope,
+      ctx = view.element.getContext('2d'),
+      { pixelRatio } = view,
+      // Another scope is active while the view draws:
+      other = new PaperScope()
+    other.settings.handleSize = 0
+    view.update(true)
+    equals(
+      ctx.getImageData(20 * pixelRatio, 20 * pixelRatio, 1, 1).data[3] > 0,
+      true,
+      'the handle'
+    )
+    other.remove()
+    scope.activate()
+    path.remove()
+  })
+
   test('Shadows of filled and stroked paths (#892)', () => {
     // The stroke reaches from 15 to 65, so the shadow of the whole shape, 10
     // further, reaches from 25 to 75, while that of the fill only reaches 70:
