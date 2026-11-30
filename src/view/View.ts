@@ -79,7 +79,11 @@ declare const Stats: any
 
 type Handler = (this: View, ...args: any[]) => any
 
-type MouseHandler = ((this: View, event: MouseEvent) => any) | null
+// The mouse events of views have the item that was hit as their target, or
+// the view itself:
+type MouseHandler =
+  | ((this: View, event: MouseEvent<Item | View>) => any)
+  | null
 
 type KeyHandler = ((this: View, event: KeyEvent) => any) | null
 

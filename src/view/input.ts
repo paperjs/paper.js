@@ -310,7 +310,7 @@ export class ViewInput {
     stopItem?: Item | null
   ): boolean {
     let stopped = false
-    let mouseEvent: MouseEvent
+    let mouseEvent: MouseEvent<Item | View>
 
     // Returns true if the event was stopped, false otherwise.
     const emit = (obj: View | Item, type: MouseEventType): boolean => {
@@ -321,7 +321,7 @@ export class ViewInput {
           type,
           event,
           point,
-          (target || obj) as Item,
+          target || obj,
           // Calculate delta if prevPoint was passed
           prevPoint ? point.subtract(prevPoint) : null
         )

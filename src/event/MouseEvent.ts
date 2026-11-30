@@ -13,6 +13,7 @@
 import { Event, registerClasses } from '../internal.ts'
 import type { Point } from '../basic/Point.ts'
 import type { Item } from '../item/Item.ts'
+import type { View } from '../view/View.ts'
 
 export type MouseEventType =
   | 'mousedown'
@@ -32,7 +33,7 @@ export type MouseEventType =
  * {@link Item#onMouseLeave}. The MouseEvent object is the only parameter passed
  * to these functions and contains information about the mouse event.
  */
-export class MouseEvent extends Event {
+export class MouseEvent<T extends Item | View = Item> extends Event {
   static {
     registerClasses({ MouseEvent: this })
   }
@@ -54,11 +55,12 @@ export class MouseEvent extends Event {
   point: Point
 
   /**
-   * The item that dispatched the event. It is different from
+   * The item that dispatched the event, or the view for the events of views
+   * that hit no item. It is different from
    * {@link #currentTarget} when the event handler is called during
    * the bubbling phase of the event.
    */
-  target: Item
+  target: T
 
   /**
    * The current target for the event, as the event traverses the scene graph.
@@ -66,7 +68,7 @@ export class MouseEvent extends Event {
    * opposed to {@link #target} which identifies the element on
    * which the event occurred.
    */
-  declare currentTarget: Item // Set by Emitter#emit() during the handlers.
+  declare currentTarget: T // Set by Emitter#emit() during the handlers.
 
   /**
    * How far the mouse moved: since the previous event for moves and drags,
@@ -80,7 +82,7 @@ export class MouseEvent extends Event {
     type: MouseEventType,
     event: PointerEvent,
     point: Point,
-    target: Item,
+    target: T,
     delta?: Point | null
   ) {
     super(event)

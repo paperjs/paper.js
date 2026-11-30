@@ -47,6 +47,11 @@ paper.view.on('frame', event => console.log(event.count))
 path.onClick = event => console.log(event.type === 'click')
 // @ts-expect-error: not a type of mouse event
 path.onClick = event => console.log(event.type === 'tap')
+// The target of an item's mouse events is an item, that of a view's may be
+// the view:
+path.onMouseDown = event => console.log(event.target.fillColor)
+// @ts-expect-error: views have no fill color
+paper.view.onMouseDown = event => console.log(event.target.fillColor)
 path.on('custom', () => {})
 // @ts-expect-error: mouse events have no count
 path.on('click', event => console.log(event.count))

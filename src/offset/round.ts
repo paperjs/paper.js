@@ -99,8 +99,8 @@ export class RoundSweep extends Sweep {
         const t = times[i]
         if (
           t === 1 || (
-            !this.isSliver(v, t0, t) &&
-            !this.isSliver(v, t, times[i + 1])
+            !this.#isSliver(v, t0, t) &&
+            !this.#isSliver(v, t, times[i + 1])
           )
         ) {
           parts.push({ v: getCurvePart(v, t0, t) })
@@ -119,7 +119,7 @@ export class RoundSweep extends Sweep {
   // would only add slivers, so they stay with their neighbors, as do parts
   // shorter than it that turn as little. Other parts don't, as they would
   // lose their own sweeps to their neighbors' kind:
-  isSliver(v: CurveValues, t1: number, t2: number): boolean {
+  #isSliver(v: CurveValues, t1: number, t2: number): boolean {
     const { radius, tolerance } = this.stroke
     return (
       getTurn(v, t1, t2) * radius < tolerance && (
@@ -160,8 +160,8 @@ export class RoundSweep extends Sweep {
     const p2 = new Point(v[6], v[7])
     const tangent = p2.subtract(p1).normalize()
     const normal = new Point(-tangent.y, tangent.x).multiply(this.stroke.radius)
-    this.addSector(p2, normal, normal.negate(), tangent)
-    this.addSector(p2, normal.negate(), normal, tangent.negate())
+    this.#addSector(p2, normal, normal.negate(), tangent)
+    this.#addSector(p2, normal.negate(), normal, tangent.negate())
   }
 
   // Adds the join at the start of the second curve, between their
@@ -199,7 +199,7 @@ export class RoundSweep extends Sweep {
         direction = tangent1
       }
       if (join === 'round') {
-        this.addSector(point, outer1, outer2, direction)
+        this.#addSector(point, outer1, outer2, direction)
       } else {
         const length = radius / Math.cos(abs(angle) * Math.PI / 360)
         const points = [point, point.add(outer1), point.add(normal1)]
@@ -219,7 +219,7 @@ export class RoundSweep extends Sweep {
       : new Point(curve[0], curve[1])
     const normal = new Point(-tangent.y, tangent.x).multiply(radius)
     if (cap === 'round') {
-      this.addSector(point, normal, normal.negate(), tangent)
+      this.#addSector(point, normal, normal.negate(), tangent)
     } else if (cap === 'square') {
       const ahead = tangent.multiply(radius)
       this.addPolygon([
@@ -248,7 +248,7 @@ export class RoundSweep extends Sweep {
   // Adds a round join or cap as the sector of the circle between the
   // normals, which ends where the sides of the parts do, instead of crossing
   // them at shallow angles as a whole circle would:
-  addSector(point: Point, normal1: Point, normal2: Point, direction: Point) {
+  #addSector(point: Point, normal1: Point, normal2: Point, direction: Point) {
     this.addArea([
       [point.x, point.y],
       ...getArcThrough(
