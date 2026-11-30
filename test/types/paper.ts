@@ -2,6 +2,7 @@
 import paper, {
   Color,
   CompoundPath,
+  Curve,
   Group,
   Path,
   Point,
@@ -92,6 +93,19 @@ paper.project.importSVG(svg as string, { expandShapes: true })
 path.exportSVG({ asStrings: true })
 // @ts-expect-error: not a type of curve
 console.log(path.curves[0].classify().type === 'wave')
+// Colors take objects that describe their components:
+path.fillColor = { hue: 90, saturation: 1, brightness: 1 }
+// @ts-expect-error: not a component
+path.fillColor = { cyan: 1 }
+new Curve(path.firstSegment, path.lastSegment)
+// @ts-expect-error: curves of paths are created by the paths
+new Curve(path, path.firstSegment, path.lastSegment)
+// Queries take their options and the properties to match:
+paper.project.getItems({ class: Path, recursive: true, name: 'path' })
+// @ts-expect-error: not a boolean
+paper.project.getItems({ recursive: 'yes' })
+// @ts-expect-error: not a type of pointer
+paper.view.dispatchMouseEvent('mousedown', [0, 0], { pointerType: 'finger' })
 // set() takes the forms of the constructors:
 point.set([20, 30])
 bounds.set([0, 0], [10, 10])

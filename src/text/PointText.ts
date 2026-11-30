@@ -25,6 +25,7 @@ import {
 } from '../internal.ts'
 import type { ItemProps } from '../item/props.ts'
 import type { TextLine } from './layout.ts'
+import type { BoundsOptions } from '../item/Item.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 
@@ -129,7 +130,7 @@ export class PointText extends TextItem {
     return lines
   }
 
-  _getBounds(matrix: Matrix | null, options: any): Rectangle {
+  _getBounds(matrix: Matrix | null, options: BoundsOptions): Rectangle {
     const lines = this._getLayout()
     let rect = new Rectangle()
     let strokeWidth = 0

@@ -25,7 +25,9 @@ import type { Rectangle } from '../basic/Rectangle.ts'
 import type { Style, TextStyleProperties } from '../style/Style.ts'
 import type { HitResult } from './HitResult.ts'
 import type { DrawParam } from './draw.ts'
+import type { BoundsOptions } from './Item.ts'
 import type { HitTestOptions } from './HitResult.ts'
+import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
 /**
  * A Group is a collection of items. When you transform a Group, its children
@@ -326,7 +328,7 @@ export class Group extends Item {
     return super._remove(notifySelf, notifyParent)
   }
 
-  _serialize(options: any, dictionary: any) {
+  _serialize(options: JSONOptions, dictionary: JSONDictionary) {
     const json = super._serialize(options, dictionary)
     // #isolated reads true for buffered groups, but store only their own:
     if (!this._isolated) {
@@ -337,7 +339,7 @@ export class Group extends Item {
 
   _getBounds(
     matrix: Matrix | null,
-    options: any
+    options: BoundsOptions
   ): Rectangle | { rect: Rectangle; nonscaling: boolean } {
     const clipItem = this._getClipItem()
     return clipItem

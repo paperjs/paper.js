@@ -13,6 +13,25 @@
 import { isPlainObject } from '../util/object.ts'
 import { Formatter } from '../util/Formatter.ts'
 
+// The options of exportJSON(), with the formatter that serialize() adds:
+export type JSONOptions = {
+  asString?: boolean
+  precision?: number
+  formatter: Formatter
+}
+
+// Holds the definitions that are shared by reference, e.g. symbols and
+// gradients, by their ids:
+export type JSONDictionary = {
+  length: number
+  definitions: Record<string, unknown[]>
+  references: Record<string, [string]>
+  add(
+    item: { _id: number; className: string },
+    create: () => unknown[]
+  ): [string]
+}
+
 // The registered classes by name, for deserialization:
 const classes: Record<string, any> = {}
 
@@ -41,7 +60,10 @@ export function getClass(name: string): new (...args: any[]) => any {
  * `JSON.stringify()` for JSON serialization.
  */
 export function serialize(
-  obj: any, options?: any, compact?: boolean, dictionary?: any
+  obj: any,
+  options?: Partial<JSONOptions> | null,
+  compact?: boolean,
+  dictionary?: JSONDictionary
 ): any {
   options ??= {}
   const isRoot = !dictionary
@@ -56,7 +78,7 @@ export function serialize(
       length: 0,
       definitions: {},
       references: {},
-      add(item: any, create: () => any) {
+      add(item, create) {
         // See if we have reference entry with the given id already. If not,
         // call create on the item to allow it to create the definition, then
         // store the reference to it and return it.
@@ -101,12 +123,12 @@ export function serialize(
       res[key] = serialize(value, options, compact, dictionary)
     }
   } else if (typeof obj === 'number') {
-    res = options.formatter.number(obj)
+    res = options.formatter!.number(obj)
   } else {
     res = obj
   }
-  return isRoot && dictionary.length > 0
-    ? [['dictionary', dictionary.definitions], res]
+  return isRoot && dictionary!.length > 0
+    ? [['dictionary', dictionary!.definitions], res]
     : res
 }
 

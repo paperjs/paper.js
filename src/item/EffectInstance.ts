@@ -19,6 +19,7 @@ import {
   serialize
 } from '../internal.ts'
 import type { Item } from './Item.ts'
+import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
 type EffectInstanceProps = {
   type: string
@@ -89,7 +90,7 @@ export class EffectInstance extends Base {
     return props
   }
 
-  _serialize(options: any, dictionary: any) {
+  _serialize(options: JSONOptions, dictionary: JSONDictionary) {
     return serialize(this._getProps(), options, true, dictionary)
   }
 

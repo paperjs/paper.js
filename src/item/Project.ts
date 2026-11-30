@@ -47,6 +47,8 @@ import type { HitResult } from './HitResult.ts'
 import type { HitTestOptions } from './HitResult.ts'
 import type { SVGExportOptions } from '../svg/svgExport.ts'
 import type { SVGImportOptions } from '../svg/svgImport.ts'
+import type { MatchOptions } from './query.ts'
+import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
 type Handler = (this: Project, ...args: any[]) => any
 
@@ -150,7 +152,7 @@ export class Project extends PaperScopeItem {
     this._bufferVersion = 0
   }
 
-  _serialize(options: any, dictionary: any) {
+  _serialize(options: JSONOptions, dictionary: JSONDictionary) {
     // Just serialize layers to an array for now, they will be unserialized
     // into the active project automatically. We might want to add proper
     // project serialization later, but deserialization of a layers array
@@ -867,7 +869,7 @@ export class Project extends PaperScopeItem {
    *  items[i].fillColor = 'red';
    * }
    */
-  getItems(options: object | ((item: Item) => boolean)): Item[] {
+  getItems(options: MatchOptions | ((item: Item) => boolean)): Item[] {
     return getItems(this, options)
   }
 
@@ -885,7 +887,7 @@ export class Project extends PaperScopeItem {
    * @param options the criteria to match against
    * @return the first item in the project matching the given criteria
    */
-  getItem(options: object | ((item: Item) => boolean)): Item | null {
+  getItem(options: MatchOptions | ((item: Item) => boolean)): Item | null {
     return getItems(this, options, null, true)[0] ?? null
   }
 
@@ -1196,5 +1198,8 @@ export interface Project {
    * @param [options] the serialization options
    * @return the exported JSON data
    */
-  exportJSON(options?: { asString?: boolean; precision?: number }): any
+  exportJSON(options?: {
+    asString?: boolean
+    precision?: number
+  }): string | unknown[]
 }

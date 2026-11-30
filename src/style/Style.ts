@@ -25,6 +25,7 @@ import type { Matrix } from '../basic/Matrix.ts'
 import type { TransformOptions } from '../item/Item.ts'
 import type { ColorLike } from './Color.ts'
 import type { Project } from '../item/Project.ts'
+import type { Props } from '../item/props.ts'
 import type { View } from '../view/View.ts'
 import type { FillRule } from '../values/region.ts'
 import type { StrokeCap, StrokeJoin } from '../values/path.ts'
@@ -282,7 +283,7 @@ export class Style extends Base {
    * @param style
    */
   constructor(
-    style?: object | null,
+    style?: Style | Props<Style> | null,
     _owner?: StyleOwner | null,
     _project?: Project
   ) {
@@ -311,7 +312,7 @@ export class Style extends Base {
     return value
   }
 
-  set(style: object): this {
+  set(style: Style | Props<Style>): this {
     // If the passed style object is also a Style, clone its cloneable fields
     // rather than simply copying them.
     const isStyle = style instanceof Style

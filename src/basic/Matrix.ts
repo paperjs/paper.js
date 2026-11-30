@@ -34,6 +34,7 @@ import {
 } from '../values/matrix.ts'
 import type { PointLike } from './Point.ts'
 import type { MatrixValues } from '../values/matrix.ts'
+import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
 // What a matrix belongs to, an item or a view, which handles its changes and
 // applies it to its content, if it can:
@@ -162,7 +163,7 @@ export class Matrix extends Base {
     return this
   }
 
-  _serialize(options: any, dictionary: any) {
+  _serialize(options: JSONOptions, dictionary: JSONDictionary) {
     return serialize(this.values, options, true, dictionary)
   }
 

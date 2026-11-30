@@ -31,6 +31,7 @@ import type { RectangleLike } from '../basic/Rectangle.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { Item } from '../item/Item.ts'
 import type { Project } from '../item/Project.ts'
+import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
 /**
  * A pattern definition repeats an item as the tile of pattern colors, which
@@ -106,7 +107,7 @@ export class PatternDefinition extends ItemDefinition {
   }
 
   // @override
-  _serializeDefinition(options: any, dictionary: any) {
+  _serializeDefinition(options: JSONOptions, dictionary: JSONDictionary) {
     return dictionary.add(this, () => {
       const json: any[] = [this._item]
       const props: { tile?: Rectangle; spacing?: Size; name?: string } = {}

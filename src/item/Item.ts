@@ -86,11 +86,13 @@ import type { FrameEvent } from '../view/View.ts'
 import type { ItemProps } from './props.ts'
 import type { SVGExportOptions } from '../svg/svgExport.ts'
 import type { SVGImportOptions } from '../svg/svgImport.ts'
+import type { MatchOptions } from './query.ts'
+import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
 // A handler of events, called on the item, with the item's own type. Typed
 // through a method, whose parameters TypeScript compares both ways, so items
 // with handlers for their own type stay assignable to their base classes:
-type Handler<T = Item, E = any> = {
+export type Handler<T = Item, E = any> = {
   handle(this: T, event: E, ...args: any[]): any
 }['handle']
 
@@ -235,7 +237,14 @@ export class Item extends Emitter {
   _boundsCache: { ids: Record<number, Item>; list: Item[] }
   _updateVersion: number
   _symbol: ItemDefinition | null
-  declare _buffer: any
+  declare _buffer: {
+    matrix?: Matrix | null
+    version?: number
+    bounds?: Rectangle
+    canvas?: HTMLCanvasElement | OffscreenCanvas
+    offset?: Point
+    size?: Size
+  } | null
   declare _shell: boolean
   declare _definition: SymbolDefinition
   // The live effects of items, see #effects. Their output is computed when
@@ -327,7 +336,7 @@ export class Item extends Emitter {
       : project._currentStyle
   }
 
-  _serialize(options: any, dictionary: any): any[] {
+  _serialize(options: JSONOptions, dictionary: JSONDictionary): any[] {
     const props: Record<string, any> = {}
     // The fields are read by their names:
     const self: Record<string, any> = this
@@ -1836,7 +1845,7 @@ export class Item extends Emitter {
    * @param source the item to copy the content from, of the same class as
    *     this item, as which subclasses read it
    */
-  copyContent(source: any) {
+  copyContent(source: this) {
     const children = source._children
     if (children) {
       // Clone all children and add them to the copy.
@@ -2214,7 +2223,7 @@ export class Item extends Emitter {
    * @return {@true if the item matches all the criteria}
    * @see #getItems(options)
    */
-  matches(options: object | ((item: Item) => boolean)): boolean
+  matches(options: MatchOptions | ((item: Item) => boolean)): boolean
   /**
    * Checks whether the item matches the given criteria. Extended matching is
    * possible by providing a compare function or a regular expression.
@@ -2272,7 +2281,7 @@ export class Item extends Emitter {
    *     own descendants
    * @see #matches(options)
    */
-  getItems(options: object | ((item: Item) => boolean)): Item[] {
+  getItems(options: MatchOptions | ((item: Item) => boolean)): Item[] {
     return getItems(this, options, this._matrix)
   }
 
@@ -2291,7 +2300,7 @@ export class Item extends Emitter {
    * @return the first descendant item matching the given criteria
    * @see #getItems(options)
    */
-  getItem(options: object | ((item: Item) => boolean)): Item | null {
+  getItem(options: MatchOptions | ((item: Item) => boolean)): Item | null {
     return getItems(this, options, this._matrix, true)[0] ?? null
   }
 
@@ -2671,7 +2680,7 @@ export class Item extends Emitter {
    *     Path#reduce(options)}
    * @return the reduced item
    */
-  reduce(options?: object): Item {
+  reduce(options?: { simplify?: boolean }): Item {
     const children = this._children
     if (children?.length === 1) {
       const child = children[0].reduce(options)
@@ -4805,7 +4814,7 @@ export interface Item extends ItemStyleProperties {
    * the event
    * @return {@true if the event had listeners}
    */
-  emit(type: string, event?: any, ...args: any[]): boolean
+  emit(type: string, event?: unknown, ...args: unknown[]): boolean
 
   /**
    * Check if the item has one or more event handlers of the specified type.

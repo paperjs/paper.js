@@ -29,6 +29,7 @@ import type { PointLike } from '../basic/Point.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 import type { Curve } from './Curve.ts'
 import type { Path } from './Path.ts'
+import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
 /**
  * The properties that a segment can be created from, as an object.
@@ -169,7 +170,7 @@ export class Segment extends Base {
     }
   }
 
-  _serialize(options: any, dictionary: any) {
+  _serialize(options: JSONOptions, dictionary: JSONDictionary) {
     const point = this._point
     const selection = this._selection
     const name = this._name
@@ -309,11 +310,11 @@ export class Segment extends Base {
    * });
    * console.log(segment.data.isCorner); // true
    */
-  get data(): any {
+  get data(): Record<string, any> {
     return (this._data ??= {})
   }
 
-  set data(data: object) {
+  set data(data: Record<string, any>) {
     this._data = data
   }
 

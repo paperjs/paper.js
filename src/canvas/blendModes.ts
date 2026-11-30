@@ -121,7 +121,7 @@ export const nativeBlendModes: Record<string, boolean> = Object.fromEntries([
  * @private
  */
 export function blend(
-  mode: string,
+  mode: BlendMode,
   srcContext: CanvasRenderingContext2D,
   dstContext: CanvasRenderingContext2D,
   alpha: number,

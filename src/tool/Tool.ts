@@ -598,7 +598,7 @@ export interface Tool {
    * the event
    * @return {@true if the event had listeners}
    */
-  emit(type: string, event?: any): boolean
+  emit(type: string, event?: unknown): boolean
 
   /**
    * Check if the tool has one or more event handlers of the specified type.

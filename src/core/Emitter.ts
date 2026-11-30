@@ -122,6 +122,7 @@ export class Emitter extends Base {
     return this.on(type, handler)
   }
 
+  emit(type: string, event?: unknown, ...args: unknown[]): boolean
   emit(type: string, event?: any, ...args: any[]): boolean {
     // Return true if any events were emitted, false otherwise.
     const handlers = this._getHandlers(type)

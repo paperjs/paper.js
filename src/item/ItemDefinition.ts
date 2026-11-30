@@ -20,6 +20,7 @@ import {
   getUID
 } from '../internal.ts'
 import type { Project } from './Project.ts'
+import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
 // The private base of SymbolDefinition and PatternDefinition, which hold an
 // item outside of the scene graph that other items draw. The item refers back
@@ -77,14 +78,14 @@ export class ItemDefinition extends Base {
   }
 
   // Definitions that the host shares export as references to their keys:
-  _serialize(options: any, dictionary: any) {
+  _serialize(options: JSONOptions, dictionary: JSONDictionary) {
     return this._key != null
       ? ['@' + this._key]
       : this._serializeDefinition(options, dictionary)
   }
 
   // @overridable
-  _serializeDefinition(options: any, dictionary: any): any {
+  _serializeDefinition(options: JSONOptions, dictionary: JSONDictionary): any {
     // To be overridden in subclasses.
   }
 

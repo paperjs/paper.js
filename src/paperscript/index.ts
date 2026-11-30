@@ -39,7 +39,7 @@ declare module '../scope/PaperScope.ts' {
      * @param code the PaperScript code
      * @param options the compilation options
      */
-    execute(code: string, options?: ExecuteOptions): any
+    execute(code: string, options?: ExecuteOptions): unknown
   }
 }
 

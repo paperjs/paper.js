@@ -39,12 +39,12 @@ export interface CompileOptions {
 
 export interface ExecuteOptions extends CompileOptions {
   handlerNames?: string[]
-  evaluate?(source: string, url: string): (...args: any[]) => any
+  evaluate?(source: string, url: string): (...args: unknown[]) => unknown
   importModule?(
     specifier: string,
     url: string | undefined,
     attributes?: Record<string, string>
-  ): any
+  ): unknown
 }
 
 export interface Compiled {
@@ -52,7 +52,7 @@ export interface Compiled {
   source: string
   code: string
   // Only with source maps:
-  map: Record<string, any> | undefined
+  map: Record<string, unknown> | undefined
   async: boolean
   // The names that the code refers to, not as property names, including
   // the helpers that compiling inserts, see execute():
@@ -614,7 +614,7 @@ export function compile(code: string, options?: CompileOptions): Compiled {
   const source = options.source || code
   let offset = options.offset || 0
   const lineBreaks = /\r\n|\n|\r/gm
-  let map: Record<string, any> | undefined
+  let map: Record<string, unknown> | undefined
   if (sourceMaps) {
     const window = getWindow()
     if (window && url && !window.location.href.indexOf(url)) {
@@ -749,7 +749,7 @@ export function execute(
   code: string | Compiled,
   scope: PaperScope,
   options?: ExecuteOptions
-): any {
+): unknown {
   options ||= {}
   // Set currently active scope.
   scope.activate()
