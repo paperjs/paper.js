@@ -53,10 +53,6 @@
       "types": "./dist/types/smoothing/index.d.ts",
       "default": "./dist/esm/smoothing/index.js"
     },
-    "./dist/paper-core": {
-      "types": "./dist/types/index.d.ts",
-      "default": "./dist/esm/index.js"
-    },
     "./dist/*.js": "./dist/*.js",
     "./package.json": "./package.json"
   },

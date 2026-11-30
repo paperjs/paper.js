@@ -239,7 +239,7 @@ describe('paper/boolean and paper/offset', () => {
       const { buildScript } = await import('../../build.mjs')
       const root = fs.mkdtempSync(path.join(os.tmpdir(), 'paper-'))
       const features = {}
-      for (const name of ['paper-core', 'paper-full', 'paper-hosted']) {
+      for (const name of ['paper-slim', 'paper-full', 'paper-hosted']) {
         // The scripts set the global `paper`, so run them as scripts:
         const file = path.join(root, `${name}.cjs`)
         fs.writeFileSync(
@@ -255,7 +255,7 @@ describe('paper/boolean and paper/offset', () => {
       }
       fs.rmSync(root, { recursive: true })
       equals(features, {
-        'paper-core': [false, false, false],
+        'paper-slim': [false, false, false],
         'paper-full': [true, false, false],
         'paper-hosted': [true, true, true]
       })

@@ -65,9 +65,9 @@ importing them, as they only exist from then on.
 
 The package has these entries:
 
-- `paper` – The core library, with the first scope as its default export, and
+- `paper` – The library, with the first scope as its default export, and
   all its features.
-- `paper/core` – The core library without side effects: the classes, without a
+- `paper/core` – The core without side effects: the classes, without a
   scope created at import. The first project or item creates the scope it needs.
   Features come through `use()`, e.g. the boolean operations and offsetting of
   path items through `use(boolean, offset)`, with `boolean` from
@@ -78,9 +78,9 @@ The package has these entries:
   `PaperScript` to compile, execute and load code. `PaperScript.load()` runs
   the `<script type="text/paperscript">` tags of the page, which the script
   files do on their own. It brings Acorn.js along.
-- `paper/node` – The core library on Node.js, see
+- `paper/node` – The library on Node.js, see
   [Using Paper.js on Node.js](#using-paperjs-on-nodejs).
-- `paper/hosted` – The core library with hosted projects, whose items a host
+- `paper/hosted` – The library with hosted projects, whose items a host
   stores and loads on demand.
 - `paper/svg` – SVG import and export, for `use(svg)` with `paper/core`.
 
@@ -90,7 +90,7 @@ For `<script>` tags, the package also comes with three script files, in
 minified and normal variants, which set the global `paper`:
 
 - `dist/paper-full.js` – The full version, including PaperScript and Acorn.js
-- `dist/paper-core.js` – The core version, without PaperScript and Acorn.js.
+- `dist/paper-slim.js` – The slim version, without PaperScript and Acorn.js.
   You can use this to shave off some bytes and compilation time when working
   with JavaScript directly.
 - `dist/paper-hosted.js` – The full version with hosted projects, for hosts
@@ -211,7 +211,7 @@ run:
 
 You will then find the ES modules of the entries in `dist/esm`, their type
 declarations in `dist/types`, and the script files `paper-full.js` and
-`paper-core.js` in `dist`, along with their minified versions and source maps.
+`paper-slim.js` in `dist`, along with their minified versions and source maps.
 Read more about this in [Script Files](#script-files).
 
 ### Running Directly from the Sources
