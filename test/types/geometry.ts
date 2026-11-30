@@ -22,7 +22,13 @@ const stroke = outline([{ segments: [[0, 0], [10, 0]], closed: false }], {
   width: 4,
   cap: 'square'
 })
-console.log(inside, grown.paths.length, stroke.paths.length)
+const dashed = outline([{ segments: [[0, 0], [10, 0]], closed: false }], {
+  dashArray: [2, 1],
+  dashOffset: 1
+})
+// @ts-expect-error: not a dash array
+outline([], { dashArray: 2 })
+console.log(inside, grown.paths.length, stroke.paths.length, dashed)
 const points: PathValues = {
   segments: [[0, 0], [10, 4], [20, 6]],
   closed: false

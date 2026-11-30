@@ -91,6 +91,16 @@ describe('paper/boolean and paper/offset', () => {
       getRect(outline([line], { width: 20, cap: 'square' })),
       [-10, -10, 120, 20]
     )
+    // Dashes of 20 with gaps of 30, starting 10 into the pattern:
+    const dashed = outline([line], {
+      width: 20,
+      dashArray: [20, 30],
+      dashOffset: 10
+    })
+    equals(
+      dashed.paths.map(path => getRect({ paths: [path] })),
+      [[0, -10, 10, 20], [40, -10, 20, 20], [90, -10, 10, 20]]
+    )
   })
 
   test('parseSVGPath() and formatSVGPath()', () => {

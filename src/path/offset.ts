@@ -76,7 +76,7 @@ export function outlinePathItem(
   item: PathItem,
   options?: PathOutlineOptions | null
 ): PathItem {
-  const { width, join, cap, miterLimit } = options ?? {}
+  const { width, join, cap, miterLimit, dashArray, dashOffset } = options ?? {}
   // Strokes that scale are outlined in the item's own coordinates and
   // transformed by its matrix, as they are drawn, also where it scales
   // unevenly. Non-scaling strokes keep their width on the baked geometry:
@@ -88,7 +88,9 @@ export function outlinePathItem(
     width == null &&
     join == null &&
     cap == null &&
-    miterLimit == null
+    miterLimit == null &&
+    dashArray == null &&
+    dashOffset == null
   ) {
     // Paths keep the outline of their own stroke, see
     // Path#_getStrokeOutline():
@@ -104,8 +106,8 @@ export function outlinePathItem(
         strokeJoin: join ?? style.strokeJoin,
         strokeCap: cap ?? style.strokeCap,
         miterLimit: miterLimit ?? style.miterLimit,
-        dashArray: style.dashArray,
-        dashOffset: style.dashOffset
+        dashArray: dashArray ?? style.dashArray,
+        dashOffset: dashOffset ?? style.dashOffset
       }
     )
   }

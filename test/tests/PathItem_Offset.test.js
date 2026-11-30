@@ -251,6 +251,32 @@ describe('PathItem#offset() and #outline()', () => {
     )
   })
 
+  test('PathItem#outline() with dashes from its options', () => {
+    const line = new Path({
+      segments: [[0, 0], [100, 0]],
+      strokeColor: 'black',
+      strokeWidth: 10,
+      insert: false
+    })
+    const outline = line.outline({
+      dashArray: [20, 30],
+      dashOffset: 10,
+      insert: false
+    })
+    equals(
+      outline.children.map(child => child.bounds),
+      [
+        new Rectangle(0, -5, 10, 10),
+        new Rectangle(40, -5, 20, 10),
+        new Rectangle(90, -5, 10, 10)
+      ]
+    )
+    equals(
+      line.outline({ insert: false }).bounds,
+      new Rectangle(0, -5, 100, 10)
+    )
+  })
+
   test('PathItem#offset(), #outline() and #dash() with null options', () => {
     const line = new Path({
       segments: [[0, 0], [100, 0]],

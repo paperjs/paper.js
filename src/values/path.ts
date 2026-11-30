@@ -14,7 +14,13 @@
 // them.
 import { GEOMETRIC_EPSILON, isZero } from '../util/numerical.ts'
 import { Point } from '../basic/Point.ts'
-import { getCurveArea, hasStraightHandles } from './curve.ts'
+import {
+  getCurveArea,
+  getCurveLength,
+  getCurvePart,
+  getCurveTimeAt,
+  hasStraightHandles
+} from './curve.ts'
 import type { CurveValues } from './curve.ts'
 
 // The joins and caps of strokes, as in canvas and SVG:
@@ -103,6 +109,76 @@ export function getStrokeCurves(path: PathValues): CurveValues[] {
     curves.push(getCurve(segments[i], segments[(i + 1) % length]))
   }
   return curves
+}
+
+// A dash of a path: an open path, from one offset along the path to another:
+export type PathDash = { path: PathValues; from: number; to: number }
+
+// Returns the dashes of the path as the canvas draws them, or null if the
+// pattern leaves the path as it is, without lengths: the pattern starts at
+// the dash offset before the path, and an odd number of lengths repeats to
+// alternate dashes and gaps. The path is cut in one pass along its curves:
+export function getPathDashes(
+  path: PathValues,
+  dashArray: number[],
+  dashOffset = 0
+): PathDash[] | null {
+  if (!dashArray.some(dash => dash > 0)) return null
+  const count = dashArray.length
+  const curves = getStrokeCurves(path)
+  const lengths = curves.map(v => getCurveLength(v))
+  const length = lengths.reduce((sum, length) => sum + length, 0)
+  const dashes: PathDash[] = []
+  let index = 0
+  let start = 0
+  let from = -dashOffset
+  let j = 0
+
+  const getDash = (i: number) => dashArray[((i % count) + count) % count]
+
+  // The curve and its time at the offset, walking on from the last one, as
+  // the offsets only grow:
+  const getLocation = (offset: number) => {
+    while (index < curves.length - 1 && start + lengths[index] < offset) {
+      start += lengths[index++]
+    }
+    const rest = Math.min(offset - start, lengths[index])
+    return { index, time: getCurveTimeAt(curves[index], rest) || 0 }
+  }
+
+  const addDash = (from: number, to: number) => {
+    const a = getLocation(from)
+    const b = getLocation(to)
+    const segments: SegmentValues[] = []
+    for (let i = a.index; i <= b.index; i++) {
+      const v = getCurvePart(
+        curves[i],
+        i === a.index ? a.time : 0,
+        i === b.index ? b.time : 1
+      )
+      const handleOut = [v[2] - v[0], v[3] - v[1]]
+      if (segments.length) {
+        segments.at(-1)![2] = handleOut
+      } else {
+        segments.push([[v[0], v[1]], zero, handleOut])
+      }
+      segments.push([[v[6], v[7]], [v[4] - v[6], v[5] - v[7]], zero])
+    }
+    dashes.push({ path: { segments, closed: false }, from, to })
+  }
+
+  // Step back in the pattern to where it starts before the path:
+  while (from > 0) {
+    from -= getDash(--j) + getDash(--j)
+  }
+  while (from < length) {
+    const to = from + getDash(j++)
+    if (Math.min(to, length) - Math.max(from, 0) > GEOMETRIC_EPSILON) {
+      addDash(Math.max(from, 0), Math.min(to, length))
+    }
+    from = to + getDash(j++)
+  }
+  return dashes
 }
 
 // Returns the area of the path, as Path#area does:
