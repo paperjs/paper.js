@@ -632,9 +632,9 @@ function importText(
   options: Options,
   isRoot?: boolean
 ): Item {
-  // NOTE: Lists of x, y, dx, dy and rotate, with one value per character,
-  // aren't read, nor is lengthAdjust, and gradients on <tspan> elements
-  // aren't scaled to the text's bounds:
+  // NOTE: Lists of x, y, dx and dy, with one value per character, aren't
+  // read, nor is lengthAdjust, and gradients on <tspan> elements aren't scaled
+  // to the text's bounds:
   const text = new PointText(
     getPoint(node, options).add(getPoint(node, options, 'dx', 'dy'))
   )
@@ -689,13 +689,42 @@ function importText(
     contents.push(trimmed)
     offset += trimmed.length + 1
   }
-  text.content = contents.join('\n')
+  const content = contents.join('\n')
+  text.content = content
+  // `rotate` turns the letters by one angle, or by a list of angles for one
+  // letter each, of which the last one is for all letters that follow:
+  const applyRotation = (element: Element, start: number, end: number) => {
+    const angles = (element.getAttribute('rotate') ?? '')
+      .split(/[\s,]+/)
+      .map(parseFloat)
+      .filter(isFinite)
+    let index = 0
+    for (let i = start; i < end && index < angles.length;) {
+      const size = String.fromCodePoint(content.codePointAt(i)!).length
+      const isLast = index === angles.length - 1
+      // Line breaks aren't letters:
+      if (content[i] !== '\n') {
+        text.getRange(i, isLast ? end : i + size).letterRotation =
+          angles[index++]
+      }
+      i += size
+    }
+  }
   // Apply the text's own attributes first, as setting its style sets that of
   // all its runs, then those of its <tspan> elements to their runs:
   const item = applyAttributes(text, node, options, isRoot)
-  for (const { node, start, end } of spans) {
+  applyRotation(node, 0, content.length)
+  for (const { node: span, start, end } of spans) {
     if (start < end) {
-      applyAttributes(text.getRange(start, end), node, options)
+      applyAttributes(text.getRange(start, end), span, options)
+      // Pieces with a place of their own are turned along their lines, as on
+      // paths, which point text can't follow:
+      if (
+        lines.includes(span) ||
+        !(span.hasAttribute('x') || span.hasAttribute('y'))
+      ) {
+        applyRotation(span, start, end)
+      }
     }
   }
   return item
