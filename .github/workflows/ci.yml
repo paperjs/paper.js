@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [develop, main]
+    branches: [main]
   pull_request:
 
 jobs:
@@ -86,11 +86,11 @@ jobs:
           name: screenshots
           path: .vitest/attachments
 
-  # Publish the latest develop build to the prebuilt/dist and prebuilt/module
+  # Publish the latest build of main to the prebuilt/dist and prebuilt/module
   # branches, as Travis CI used to:
   prebuilt:
     needs: [test, browser]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # Pushes in quick succession would otherwise push to the prebuilt branches
     # at the same time:

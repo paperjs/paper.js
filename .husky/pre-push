@@ -1,4 +1,4 @@
-# Run the Node tests before pushing develop:
-if [ "$(git rev-parse --abbrev-ref HEAD)" = develop ]; then
+# Run the Node tests before pushing main:
+if [ "$(git rev-parse --abbrev-ref HEAD)" = main ]; then
   pnpm test:node
 fi

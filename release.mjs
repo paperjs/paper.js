@@ -11,9 +11,9 @@
  */
 
 // Release the version in package.json: collect its changelog entries, commit
-// and tag the release on develop, merge it into main and push both, for the
-// release workflow on GitHub Actions to build and publish it: `pnpm release`.
-// Prereleases such as 1.0.0-rc.1 stay off main, which holds the latest release.
+// and tag the release on main, or on a maintenance branch such as release/0.17,
+// and push it, for the release workflow on GitHub Actions to build and publish
+// it: `pnpm release`.
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -23,26 +23,19 @@ const { version } = JSON.parse(
   fs.readFileSync(path.join(root, 'package.json'), 'utf8')
 )
 const message = `Release version ${version}`
-const isPrerelease = version.includes('-')
 
 const git = (...args) =>
   execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
 
-if (git('rev-parse', '--abbrev-ref', 'HEAD') !== 'develop') {
-  throw new Error('Releasing is only allowed on the develop branch.')
+const branch = git('rev-parse', '--abbrev-ref', 'HEAD')
+if (branch !== 'main' && !branch.startsWith('release/')) {
+  throw new Error('Releasing is only allowed on main and release/ branches.')
 }
 updateChangelog()
 git('add', '--update')
 git('commit', '-m', message)
 git('tag', '-a', `v${version}`, '-m', message)
-if (isPrerelease) {
-  git('push', 'origin', 'develop', '--tags')
-} else {
-  git('checkout', 'main')
-  git('merge', 'develop', '-X', 'theirs')
-  git('push', 'origin', 'main', 'develop', '--tags')
-  git('checkout', 'develop')
-}
+git('push', 'origin', branch, '--tags')
 
 // Collect the entries of the unreleased changes, along with those still in the
 // Unreleased section of CHANGELOG.md, into the section of the new version, and
