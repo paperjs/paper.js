@@ -32,7 +32,7 @@ export type StrokeProfileStopProps = {
  * A stop of the stroke profile of a path, see {@link Path#strokeProfile}: the
  * pen that draws its stroke at an offset along the path, an ellipse with a
  * width, an aspect and an angle. Between the stops, each of them changes along
- * the path, easing into and out of smooth stops and in straight lines from the
+ * the path, in curves through smooth stops and in straight lines from the
  * others, see {@link #smooth}. A stop can set only some of them, and leave the
  * others to the stops around it.
  */
@@ -200,12 +200,13 @@ export class StrokeProfileStop extends Base {
   }
 
   /**
-   * Specifies whether the values ease into and out of the stop: they arrive
-   * at it and leave it flat, and between two smooth stops, a value follows a
-   * cubic from one to the other, without overshooting them. As the slopes
-   * don't depend on other stops, changing a stop only changes the values up
-   * to the stops on either side of it. Without smoothing, the values change
-   * in straight lines to the stops on either side.
+   * Specifies whether the values pass through the stop in a curve. Where a
+   * value rises or falls through the stop, between a smaller and a larger
+   * one, it passes it at a slant. Where it turns at the stop, as at a peak, and
+   * at the first and the last stop of an open path, it arrives and leaves
+   * flat. Between two smooth stops, a value follows a cubic from one to the
+   * other, without overshooting them. Without smoothing, the values change in
+   * straight lines to the stops on either side.
    *
    * @default true
    */

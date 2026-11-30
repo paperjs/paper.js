@@ -132,8 +132,8 @@ describe('StrokeProfile', () => {
       0.5 + 1.5 * (3 * 0.25 ** 2 - 2 * 0.25 ** 3)
     )
     equals(path.getStrokeProfileAt(100).width, 1.25)
-    // A stop in between makes a steady change pause there, so that it only
-    // shapes the values up to the stops on either side:
+    // A stop in between a smaller and a larger one doesn't make a steady
+    // change pause there: the value passes through it at a slant:
     path.strokeProfile = [
       { offset: 0, width: 1 },
       { offset: 100, width: 2 },
@@ -147,6 +147,10 @@ describe('StrokeProfile', () => {
         (path.getStrokeProfileAt(offset + 0.001).width - width) / 0.001
       ]
     }
+    equals(getSlopes(100), [0.01, 0.01], null, { tolerance: 1e-4 })
+    equals(path.getStrokeProfileAt(50).width < 1.5, true, 'eased at the end')
+    // Where the value turns at the stop, it is flat there:
+    path.strokeProfile[2].width = 1
     equals(getSlopes(100), [0, 0], null, { tolerance: 1e-4 })
     // Without smoothing, it changes in straight lines on both sides:
     path.strokeProfile = [

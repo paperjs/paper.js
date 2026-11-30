@@ -551,7 +551,7 @@ describe('PathItem#offset() and #outline()', () => {
     equals(getSeams(pressureOutline), 0, 'seams')
     // The sides take as few cubics as stay within the tolerance, with the
     // times of the points on them refined:
-    equals(pressureOutline.segments.length, 25)
+    equals(pressureOutline.segments.length, 26)
     // Sides that are straight are lines, without handles:
     const straight = new Path({
       segments: [[100, 100], [400, 100]],
