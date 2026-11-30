@@ -111,6 +111,11 @@ export function getStrokeCurves(path: PathValues): CurveValues[] {
   return curves
 }
 
+// Returns the length of the path, without the line that closes an open one:
+export function getPathLength(path: PathValues): number {
+  return getStrokeCurves(path).reduce((sum, v) => sum + getCurveLength(v), 0)
+}
+
 // A dash of a path: an open path, from one offset along the path to another:
 export type PathDash = { path: PathValues; from: number; to: number }
 

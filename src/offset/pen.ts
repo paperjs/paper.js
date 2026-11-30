@@ -33,10 +33,7 @@ import {
   translateMatrix
 } from '../values/index.ts'
 import type { CurveValues, SegmentValues } from '../values/index.ts'
-
-// The values of the pen of a stroke profile with their first and second
-// derivatives along the path:
-export type PenValues = { width: number[]; aspect: number[]; angle: number[] }
+import type { PenValues } from '../values/profile.ts'
 
 // The pen of a stroke profile:
 export type Pen = {

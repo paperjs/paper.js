@@ -35,6 +35,7 @@ import {
   isStraightCurve
 } from '../values/index.ts'
 import type { CurveValues, PathValues, RegionValues } from '../values/index.ts'
+import type { StrokePens } from '../values/profile.ts'
 import { uniteRegions } from '../boolean/operations.ts'
 import {
   addCurve,
@@ -59,17 +60,9 @@ import {
   getStripWidth,
   wrapAngle
 } from './pen.ts'
-import type { Contact, Contacts, Pen, PenValues, Strip } from './pen.ts'
+import type { Contact, Contacts, Pen, Strip } from './pen.ts'
 import { Sweep } from './sweep.ts'
 import type { CurveParts, Part, Stroke } from './sweep.ts'
-
-// The pens of a stroke profile: the offsets along the path where they
-// change, twice at steps, and their values at any offset with the first and
-// second derivatives, on the side after a step or before it:
-export type StrokePens = {
-  offsets: number[]
-  getValues: (offset: number, after: boolean) => PenValues
-}
 
 // The stretch of a stroke profile between two of its stops, by their offsets:
 type Span = { start: number; end: number }

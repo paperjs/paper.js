@@ -27,15 +27,29 @@ import type { PathValues, RegionValues } from '../values/index.ts'
 import { offsetPath, offsetRegion } from './offset.ts'
 import type { OffsetOptions } from './offset.ts'
 import { outlineStroke } from './outline.ts'
-import type { OutlineOptions } from './outline.ts'
+import type { OutlineOptions, StrokePath } from './outline.ts'
 
-import { getPathDashes } from '../values/path.ts'
+import { getPathDashes, getPathLength } from '../values/path.ts'
+import { getProfileEntries, getProfilePens } from '../values/profile.ts'
+import type { ProfileEntry } from '../values/profile.ts'
 
 export { formatSVGPath, parseSVGPath } from '../values/index.ts'
 export type { PathValues, RegionValues } from '../values/index.ts'
 export { offsetPath }
 export type { OffsetOptions } from './offset.ts'
 export type { OutlineOptions } from './outline.ts'
+
+/**
+ * A stop of the stroke profile of a path: the pen that draws its stroke at an
+ * offset along it, an ellipse with a width, an aspect and an angle, as with
+ * {@link Path#strokeProfile}.
+ */
+export type ProfileStop = ProfileEntry
+
+/**
+ * A path to outline, with the stops of its stroke profile, if it has one.
+ */
+export type ProfilePath = PathValues & { profile?: ProfileStop[] }
 
 /**
  * Returns the region grown by the distance, or shrunk where it is negative.
@@ -67,14 +81,15 @@ offset.feature = {
  * Returns the outline of the strokes of the paths, as the region that they
  * cover.
  *
- * @param paths the paths to outline
+ * @param paths the paths to outline, each with its stroke profile as
+ *     `profile`, if it has one
  * @param options the width of the strokes, their join, cap and miter limit,
  *     and their dashes as a dash array with its offset, as with
  *     {@link PathItem#outline()}
  * @return the region of the outline
  */
 export function outline(
-  paths: PathValues[],
+  paths: ProfilePath[],
   {
     width = 1,
     join = 'miter',
@@ -84,9 +99,30 @@ export function outline(
     dashOffset
   }: OutlineOptions = {}
 ): RegionValues {
-  const dashed = paths.flatMap(path => {
+  const strokes = paths.flatMap((path): StrokePath | StrokePath[] => {
+    const { closed } = path
+    // Stops are smooth unless they say otherwise, as StrokeProfileStop:
+    const profile = path.profile?.map(stop => ({
+      ...stop,
+      smooth: stop.smooth !== false
+    }))
     const dashes = getPathDashes(path, dashArray, dashOffset)
-    return dashes ? dashes.map(dash => dash.path) : path
+    if (!profile) return dashes ? dashes.map(dash => dash.path) : path
+    const length = getPathLength(path)
+    // Each dash keeps the part of the profile where it lies:
+    return dashes
+      ? dashes.map(({ path: dash, from, to }) => ({
+          ...dash,
+          pens: getProfilePens(
+            getProfileEntries(
+              profile, from, to, length, closed,
+              closed || from > 0, closed || to < length
+            ),
+            getPathLength(dash),
+            false
+          )
+        }))
+      : { ...path, pens: getProfilePens(profile, length, closed) }
   })
-  return outlineStroke(dashed, width / 2, join, cap, miterLimit)
+  return outlineStroke(strokes, width / 2, join, cap, miterLimit)
 }
