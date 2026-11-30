@@ -45,6 +45,8 @@ import type { Size } from '../basic/Size.ts'
 import type { PaperScope } from '../scope/PaperScope.ts'
 import type { HitResult } from './HitResult.ts'
 import type { HitTestOptions } from './HitResult.ts'
+import type { SVGExportOptions } from '../svg/svgExport.ts'
+import type { SVGImportOptions } from '../svg/svgImport.ts'
 
 type Handler = (this: Project, ...args: any[]) => any
 
@@ -961,7 +963,7 @@ export class Project extends PaperScopeItem {
    *     }
    * });
    */
-  exportSVG(options?: Record<string, any>): SVGElement | string {
+  exportSVG(options?: SVGExportOptions): SVGElement | string {
     return getFeature('svg').exportProjectSVG(this, options)
   }
 
@@ -1028,7 +1030,7 @@ export class Project extends PaperScopeItem {
    */
   importSVG(
     svg: SVGElement | string,
-    options?: Record<string, any>
+    options?: SVGImportOptions
   ): Item | Layer[] | null {
     this.activate()
     return getFeature('svg').importSVG(svg, options, this)
@@ -1052,7 +1054,7 @@ export class Project extends PaperScopeItem {
    */
   loadSVG(
     source: string | File,
-    options?: Record<string, any>
+    options?: SVGImportOptions
   ): Promise<Item | Layer[] | null> {
     this.activate()
     return getFeature('svg').loadSVG(source, options, this)

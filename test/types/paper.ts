@@ -85,6 +85,11 @@ new Path({ fillColour: 'red' })
 path.set({ length: 10 })
 // @ts-expect-error: not a property of text
 new PointText({ content: 'Paper', segments: [] })
+// SVG export and import take their documented options:
+const svg = paper.project.exportSVG({ asString: true, bounds: 'content' })
+paper.project.importSVG(svg as string, { expandShapes: true })
+// @ts-expect-error: not an option
+path.exportSVG({ asStrings: true })
 // set() takes the forms of the constructors:
 point.set([20, 30])
 bounds.set([0, 0], [10, 10])

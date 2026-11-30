@@ -39,6 +39,7 @@ import {
   xlinkNamespace
 } from '../internal.ts'
 import type { SvgStyle } from './svgStyles.ts'
+import type { RectangleLike } from '../basic/Rectangle.ts'
 import type { Raster } from '../item/Raster.ts'
 import type { SymbolItem } from '../item/SymbolItem.ts'
 import type { Path } from '../path/Path.ts'
@@ -48,9 +49,22 @@ import type { Color } from '../style/Color.ts'
 import type { Style } from '../style/Style.ts'
 import type { View } from '../view/View.ts'
 
-// The options of an export as passed, and with its state, see setOptions():
-type ExportOptions = Record<string, any>
-type Options = ExportOptions & {
+export type SVGExportOptions = {
+  bounds?: 'view' | 'content' | RectangleLike
+  matrix?: Matrix
+  asString?: boolean
+  precision?: number
+  matchShapes?: boolean
+  embedImages?: boolean
+  reuseImages?: boolean
+  idPrefix?: string
+  reduceAttributes?: boolean
+  processNode?: (arg: { item: Item; node: SVGElement }) => SVGElement | void
+}
+
+// The options of an export with its state, see setOptions():
+type Options = SVGExportOptions & {
+  isInSymbol?: boolean
   formatter: Formatter
   definitions: {
     ids: Record<string, number>
@@ -935,7 +949,7 @@ function exportSVG(item: Item, options: Options, isRoot?: boolean): SVGElement {
 
 // Each export keeps its state in its own copy of the options, so that exports
 // can run inside others, e.g. from processNode():
-function setOptions(options?: ExportOptions): Options {
+function setOptions(options?: SVGExportOptions): Options {
   return {
     ...options,
     formatter: new Formatter(options?.precision),
@@ -955,7 +969,7 @@ function setOptions(options?: ExportOptions): Options {
 function exportRoot(
   items: Item[],
   view: View,
-  bounds: any,
+  bounds: SVGExportOptions['bounds'],
   options: Options
 ): SVGElement | string {
   const mx = options.matrix || bounds === 'view' && view._matrix
@@ -995,7 +1009,7 @@ function exportRoot(
 
 export function exportItemSVG(
   item: Item,
-  exportOptions?: ExportOptions
+  exportOptions?: SVGExportOptions
 ): SVGElement | string {
   const options = setOptions(exportOptions)
   const { bounds } = options
@@ -1006,7 +1020,7 @@ export function exportItemSVG(
 
 export function exportProjectSVG(
   project: Project,
-  exportOptions?: ExportOptions
+  exportOptions?: SVGExportOptions
 ): SVGElement | string {
   const options = setOptions(exportOptions)
   return exportRoot(
