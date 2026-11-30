@@ -29,6 +29,8 @@ const options: HitTestOptions = { fill: true, tolerance: 2 }
 const hit = path.hitTest(point, options)
 const color: Color | null = path.fillColor
 console.log(bounds.width, hit?.type, color?.type)
+// @ts-expect-error: not a type of hit
+path.hitTest(point, { type: 'edge' })
 // Handlers are called on their item, with its own type:
 path.onMouseDown = function () {
   console.log(this.segments.length)

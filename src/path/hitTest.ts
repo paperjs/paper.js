@@ -27,7 +27,7 @@ import {
   getNearestCurveTime
 } from '../internal.ts'
 import type { StrokeCap, StrokeJoin } from '../values/path.ts'
-import type { HitTestOptions } from '../item/HitResult.ts'
+import type { HitTestOptions, HitType } from '../item/HitResult.ts'
 
 /**
  * Hit-tests the path, see Item#hitTest().
@@ -109,7 +109,7 @@ export function hitTestPath(
     return strokePoint.subtract(pt).divide(padding).length <= 1
   }
 
-  function checkSegmentPoint(seg: Segment, pt: Point, name: string) {
+  function checkSegmentPoint(seg: Segment, pt: Point, name: HitType) {
     if (!options.selected || pt.selected) {
       const anchor = seg._point
       if (pt !== anchor) {

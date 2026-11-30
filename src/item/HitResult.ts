@@ -19,13 +19,26 @@ import type { Item } from './Item.ts'
 import type { Raster } from './Raster.ts'
 import type { Size } from '../basic/Size.ts'
 
+// The types of hit results, see HitResult#type:
+export type HitType =
+  | 'segment'
+  | 'handle-in'
+  | 'handle-out'
+  | 'curve'
+  | 'stroke'
+  | 'fill'
+  | 'bounds'
+  | 'center'
+  | 'position'
+  | 'pixel'
+
 /**
  * The options of hit-tests, see {@link Item#hitTest(point[, options])}.
  */
 export type HitTestOptions = {
   tolerance?: number
   class?: abstract new (...args: any[]) => any
-  type?: string | null
+  type?: HitType | null
   match?: (hit: HitResult) => boolean
   fill?: boolean
   stroke?: boolean
@@ -61,7 +74,7 @@ export class HitResult extends Base {
    * @values 'segment', 'handle-in', 'handle-out', 'curve', 'stroke', 'fill',
    *     'bounds', 'center', 'position', 'pixel'
    */
-  type: string
+  type: HitType
 
   /**
    * If the HitResult has a {@link HitResult#type} of `'bounds'`, this
@@ -107,7 +120,7 @@ export class HitResult extends Base {
   // The pixel of the raster that was hit, for #color:
   offset: Point
 
-  constructor(type: string, item: Item, values?: Partial<HitResult>) {
+  constructor(type: HitType, item: Item, values?: Partial<HitResult>) {
     super()
     this.type = type
     this.item = item
