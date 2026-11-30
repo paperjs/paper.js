@@ -246,6 +246,7 @@ export class Rectangle extends Base {
    * @param rect
    * @return {@true if the rectangles are equal}
    */
+  equals(rect: RectangleLike | null | undefined): boolean
   equals(rect: any): boolean {
     const other =
       isPlainObject(rect) || Array.isArray(rect)

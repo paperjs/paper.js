@@ -23,6 +23,7 @@ import {
   drawItem,
   equals,
   getCanvas,
+  getWindow,
   registerClasses,
   serialize
 } from '../internal.ts'
@@ -220,7 +221,7 @@ export class PatternDefinition extends ItemDefinition {
       // The tiles are kept for as long as the pattern doesn't change, so
       // they're never released to the canvas provider's pool, as with the
       // buffers of groups, see Item#draw():
-      const { OffscreenCanvas } = globalThis
+      const OffscreenCanvas = getWindow()?.OffscreenCanvas
       canvas = this.#canvases[level] = OffscreenCanvas
         ? new OffscreenCanvas(size.width, size.height)
         : getCanvas(size)!

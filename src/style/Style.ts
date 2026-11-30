@@ -295,7 +295,7 @@ export class Style extends Base {
   }
 
   // The value that all styles share for key, or undefined if they differ:
-  static merge(styles: Style[], key: string): any {
+  static merge(styles: Style[], key: string): unknown {
     let value: any
     for (let i = 0; i < styles.length; i++) {
       const other = styles[i][key]
@@ -439,6 +439,7 @@ export class Style extends Base {
     }
   }
 
+  equals(style: Style | null | undefined): boolean
   equals(style: any): boolean {
     // Since we're dealing with defaults, loop through style values in both
     // objects and compare with default fall-back. But in the secondary pass
