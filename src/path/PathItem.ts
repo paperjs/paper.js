@@ -55,6 +55,7 @@ import type { CurveValues } from '../values/curve.ts'
 import type { DashOptions } from './dash.ts'
 import type { PathOffsetOptions, PathOutlineOptions } from './offset.ts'
 import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts'
+import type { ItemProps } from '../item/props.ts'
 
 /**
  * The PathItem class is the base for any items that describe paths and
@@ -109,7 +110,9 @@ export abstract class PathItem extends Item {
    *     the item to be created
    * @return the newly created path item
    */
-  static create(object: object): Path | CompoundPath
+  static create(
+    object: ItemProps<Path> | ItemProps<CompoundPath>
+  ): Path | CompoundPath
   static create(arg: any): Path | CompoundPath {
     let data: string | undefined
     let segments: any[] | undefined

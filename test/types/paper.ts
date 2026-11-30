@@ -5,6 +5,7 @@ import paper, {
   Curve,
   Group,
   Path,
+  PathItem,
   Point,
   PointText,
   Project,
@@ -88,6 +89,8 @@ path.set({ fillColor: [1, 0, 0], position: [10, 10], onMouseDown: null })
 new Path({ fillColour: 'red' })
 // @ts-expect-error: read-only
 path.set({ length: 10 })
+// @ts-expect-error: not a property of paths or compound paths
+PathItem.create({ pathData: 'M0,0h10', fillColour: 'red' })
 // @ts-expect-error: not a property of text
 new PointText({ content: 'Paper', segments: [] })
 // SVG export and import take their documented options:
