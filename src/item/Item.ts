@@ -412,20 +412,11 @@ export class Item extends Emitter {
         if (item._symbol && item !== this) {
           item._symbol._changed(flags)
         }
-      }
-    }
-    // Changes of a text wrap, or of what's in it, change the text it wraps:
-    for (
-      let item: Item | null = this;
-      item && !(item instanceof Layer);
-      item = item._parent
-    ) {
-      if (item._textWrap) {
-        const { layer } = item
-        if (layer) {
-          layer._textWrapVersion++
+        // Changes of a text wrap, or of what's in it, change the text that
+        // wraps around it:
+        if (!(item instanceof Layer) && item._textWrap) {
+          item.layer?._updateTextWrap()
         }
-        break
       }
     }
     // A child that its parent doesn't show is part of the parent, as a
@@ -693,23 +684,8 @@ export class Item extends Emitter {
             ...(isPlainObject(wrap) ? (wrap as object) : null)
           }
         : null
-      this._updateTextWrap()
+      this.layer?._updateTextWrap(this)
       this._changed(Change.ATTRIBUTE)
-    }
-  }
-
-  // Keep the layer's text wraps in sync, and have its area texts lay out
-  // again, see AreaText#_getTextWraps():
-  _updateTextWrap(remove?: boolean) {
-    const { layer } = this
-    if (layer) {
-      const items = (layer._textWrapItems ??= {})
-      if (this._textWrap && !remove) {
-        items[this.id] = this
-      } else {
-        delete items[this.id]
-      }
-      layer._textWrapVersion++
     }
   }
 
@@ -1532,7 +1508,7 @@ export class Item extends Emitter {
       this._project._updateSelection(this, !install)
     }
     if (this._textWrap) {
-      this._updateTextWrap(!install)
+      this.layer?._updateTextWrap(this, !install)
     }
     const children = this._children
     if (children) {

@@ -109,6 +109,20 @@ export class Layer extends Group {
     return null
   }
 
+  // Has the layer's area texts lay out again, after adding the item to
+  // the ones that they wrap around, or removing it, see Item#textWrap:
+  _updateTextWrap(item?: Item, remove?: boolean) {
+    if (item) {
+      const items = (this._textWrapItems ??= {})
+      if (item._textWrap && !remove) {
+        items[item.id] = item
+      } else {
+        delete items[item.id]
+      }
+    }
+    this._textWrapVersion++
+  }
+
   static {
     registerClasses({ Layer: this })
     this.prototype._textWrapVersion = 0
