@@ -29,6 +29,8 @@ import type { OffsetOptions } from './offset.ts'
 import { outlineStroke } from './outline.ts'
 import type { OutlineOptions } from './outline.ts'
 
+import { getPathDashes } from '../values/path.ts'
+
 export { formatSVGPath, parseSVGPath } from '../values/index.ts'
 export type { PathValues, RegionValues } from '../values/index.ts'
 export { offsetPath }
@@ -67,7 +69,8 @@ offset.feature = {
  *
  * @param paths the paths to outline
  * @param options the width of the strokes, their join, cap and miter limit,
- *     as with {@link PathItem#outline()}
+ *     and their dashes as a dash array with its offset, as with
+ *     {@link PathItem#outline()}
  * @return the region of the outline
  */
 export function outline(
@@ -76,8 +79,14 @@ export function outline(
     width = 1,
     join = 'miter',
     cap = 'butt',
-    miterLimit = 10
+    miterLimit = 10,
+    dashArray = [],
+    dashOffset
   }: OutlineOptions = {}
 ): RegionValues {
-  return outlineStroke(paths, width / 2, join, cap, miterLimit)
+  const dashed = paths.flatMap(path => {
+    const dashes = getPathDashes(path, dashArray, dashOffset)
+    return dashes ? dashes.map(dash => dash.path) : path
+  })
+  return outlineStroke(dashed, width / 2, join, cap, miterLimit)
 }

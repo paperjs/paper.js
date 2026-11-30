@@ -39,7 +39,12 @@ import { isThin } from './curves.ts'
 import type { StrokeCap, StrokeJoin } from '../values/path.ts'
 import type { OffsetOptions } from './offset.ts'
 
-export type OutlineOptions = OffsetOptions & { width?: number; cap?: StrokeCap }
+export type OutlineOptions = OffsetOptions & {
+  width?: number
+  cap?: StrokeCap
+  dashArray?: number[]
+  dashOffset?: number
+}
 
 // A path to outline the stroke of, with the pens of its stroke profile:
 export type StrokePath = PathValues & { pens?: StrokePens }

@@ -1520,6 +1520,10 @@ export abstract class PathItem extends Item {
    *     stroke's ends: {@values 'round', 'square', 'butt'}
    * @option [options.miterLimit=this.miterLimit] {Number} the limit of
    *     miter corners, see {@link Style#miterLimit}
+   * @option [options.dashArray=this.dashArray] {Number[]} the lengths of
+   *     the stroke's dashes and gaps
+   * @option [options.dashOffset=this.dashOffset] {Number} the offset of
+   *     the dashes
    * @option [options.insert=true] {Boolean} whether the resulting item
    *     should be inserted back into the scene graph, above this path
    *
