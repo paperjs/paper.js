@@ -90,7 +90,7 @@ export class PaperScope extends Base {
     applyMatrix: true,
     insertItems: true,
     handleSize: 4,
-    segmentSize: null,
+    segmentSize: null as number | null,
     hitTolerance: 0
   }
 
