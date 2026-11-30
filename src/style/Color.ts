@@ -258,6 +258,20 @@ const hsbIndices = [
   [0, 1, 2] // 5
 ]
 
+// The hue of the RGB components in degrees, from their maximum and its
+// distance to their minimum:
+function getHue(r: number, g: number, b: number, max: number, delta: number) {
+  return delta === 0
+    ? 0
+    : 60 * (
+        max === r
+          ? (g - b) / delta + (g < b ? 6 : 0)
+          : max === g
+            ? (b - r) / delta + 2
+            : (r - g) / delta + 4
+      )
+}
+
 // Calling convention for converters: The components are passed as an
 // arguments list, and returned as an array. alpha is left out, because the
 // conversion does not change it.
@@ -266,18 +280,7 @@ const converters: Record<string, (...components: any[]) => any[]> = {
     const max = Math.max(r, g, b)
     const min = Math.min(r, g, b)
     const delta = max - min
-    const h =
-      delta === 0
-        ? 0
-        : (
-            max === r
-              ? (g - b) / delta + (g < b ? 6 : 0)
-              : max === g
-                ? (b - r) / delta + 2
-                : (r - g) / delta + 4
-          ) *
-          60 // max == b
-    return [h, max === 0 ? 0 : delta / max, max]
+    return [getHue(r, g, b, max, delta), max === 0 ? 0 : delta / max, max]
   },
 
   'hsb-rgb'(h, s, b) {
@@ -302,16 +305,7 @@ const converters: Record<string, (...components: any[]) => any[]> = {
     const min = Math.min(r, g, b)
     const delta = max - min
     const achromatic = delta === 0
-    const h = achromatic
-      ? 0
-      : (
-          max === r
-            ? (g - b) / delta + (g < b ? 6 : 0)
-            : max === g
-              ? (b - r) / delta + 2
-              : (r - g) / delta + 4
-        ) *
-        60 // max == b
+    const h = getHue(r, g, b, max, delta)
     const l = (max + min) / 2
     const s = achromatic
       ? 0
@@ -746,7 +740,7 @@ export class Color extends Base {
       values =
         argType === 'number'
           ? args
-          : // Do not use Array.isArray() to also support arguments
+          : // Array-like objects too:
             argType === 'object' && arg.length != null
             ? arg
             : null

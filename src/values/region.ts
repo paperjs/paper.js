@@ -19,10 +19,10 @@ import type { CurveValues } from './curve.ts'
 import { getCurve, getPathSegments, reducePath } from './path.ts'
 import type { PathValues } from './path.ts'
 
-// The paths that are filled as one, by their fill rule:
 // The rule by which paths fill, as in canvas and SVG:
 export type FillRule = 'nonzero' | 'evenodd'
 
+// The paths that are filled as one, by their fill rule:
 export type RegionValues = { paths: PathValues[]; fillRule: FillRule }
 
 // Returns the region of one closed path with the segments:
@@ -30,12 +30,12 @@ export function createRegion(segments: PathValues['segments']): RegionValues {
   return { paths: [{ segments, closed: true }], fillRule: 'nonzero' }
 }
 
-// Whether the area that the curves enclose by the fill rule contains the
-// point, which it also does on the curves. Open paths count with the lines
-// that close them among their curves, as getPathCurves() returns them:
 // Points closer to an outline than this lie on it, and are contained:
 const outlineTolerance = 1e-9
 
+// Whether the area that the curves enclose by the fill rule contains the
+// point, which it also does on the curves. Open paths count with the lines
+// that close them among their curves, as getPathCurves() returns them:
 export function containsPoint(
   curves: CurveValues[],
   fillRule: FillRule,

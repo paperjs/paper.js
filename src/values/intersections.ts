@@ -390,6 +390,13 @@ function isSharedEnd(
   }
 }
 
+// The limits of fat-line clipping: the calls for a pair of curves, the depth
+// of their recursion, and the part of a curve that clipping may leave before
+// the curves are subdivided instead:
+const maxCalls = 4096
+const maxRecursion = 40
+const maxClipped = 0.8
+
 function addCurveIntersections(
   v1: CurveValues,
   v2: CurveValues,
@@ -405,7 +412,7 @@ function addCurveIntersections(
   // as well as the total amount of calls, to avoid massive call-trees as
   // suggested by @iconexperience in #904#issuecomment-225283430.
   // See also: #565 #899 #1074
-  if (++pair.calls >= 4096 || ++recursion >= 40) return
+  if (++pair.calls >= maxCalls || ++recursion >= maxRecursion) return
   const { tolerance } = pair
   // A piece of the second curve only a few units in the last place of its
   // coordinates long has no direction left to clip the first one with, as
@@ -486,7 +493,7 @@ function addCurveIntersections(
     // Apply the result of the clipping to curve 1:
     v1 = getCurvePart(v1, tMinClip, tMaxClip)
     const uDiff = uMax - uMin
-    if (tMaxClip - tMinClip > 0.8) {
+    if (tMaxClip - tMinClip > maxClipped) {
       // With a tolerance, crossings within it of the shared end of
       // neighbouring curves merge into it: cut off the parts of both
       // pieces within it by arc length, and clip the rest again.
