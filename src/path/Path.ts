@@ -77,6 +77,7 @@ import type { SegmentValues } from '../values/path.ts'
 import type { CurveValues } from '../values/curve.ts'
 import type { ProfilePart, ProfileRun } from './StrokeProfile.ts'
 import type { PathProps } from './shapes.ts'
+import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts'
 import type { StrokeProfileStopProps } from './StrokeProfileStop.ts'
 import type { DrawParam } from '../item/draw.ts'
 import type { HitTestOptions } from '../item/HitResult.ts'
@@ -632,7 +633,7 @@ export class Path extends PathItem {
     return (parent instanceof CompoundPath ? parent : this)._style
   }
 
-  set style(style: any) {
+  set style(style: Style | object) {
     super.style = style
   }
 
@@ -1791,12 +1792,12 @@ export class Path extends PathItem {
   }
 
   // NOTE: Documentation is in PathItem#simplify()
-  simplify(options?: any): boolean {
+  simplify(options?: PathSimplifyOptions | number): boolean {
     return simplifyPath(this, options)
   }
 
   // NOTE: Documentation is in PathItem#smooth()
-  smooth(options?: any): this {
+  smooth(options?: PathSmoothOptions): this {
     smoothPath(this, options)
     return this
   }
@@ -1816,8 +1817,8 @@ export class Path extends PathItem {
     return createShape(this, insert)
   }
 
-  toPath(options?: any): Path {
-    return this.clone(options)
+  toPath(insert?: boolean): Path {
+    return this.clone(insert)
   }
 
   // NOTE: Documentation is in PathItem#compare()

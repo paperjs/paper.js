@@ -27,12 +27,12 @@ import type { Project } from '../item/Project.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { Matrix } from '../basic/Matrix.ts'
-import type { Segment } from './Segment.ts'
+import type { Segment, SegmentLike } from './Segment.ts'
 import type { Curve } from './Curve.ts'
 import type { DrawParam } from '../item/draw.ts'
 import type { HitTestOptions } from '../item/HitResult.ts'
 import type { InternalTransformOptions } from '../item/Item.ts'
-import type { SmoothOptions } from '../values/smooth.ts'
+import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts'
 
 /**
  * A compound path is a complex path that is made up of one or more
@@ -148,11 +148,14 @@ export class CompoundPath extends PathItem {
     return this._children as Path[]
   }
 
-  insertChildren(index: number | undefined, items: any[]): Item[] | null {
+  insertChildren(
+    index: number | undefined,
+    items: (Item | SegmentLike[])[] | SegmentLike[]
+  ): Item[] | null {
     // If we're passed a segment array describing a simple path instead of a
     // compound-path, wrap it in another array to turn it into the array
     // notation for compound-paths.
-    let list = items
+    let list: any[] = items
     const [first] = list
     if (first && typeof first[0] === 'number') {
       list = [list]
@@ -493,7 +496,7 @@ export class CompoundPath extends PathItem {
     return this
   }
 
-  smooth(options?: SmoothOptions): this {
+  smooth(options?: PathSmoothOptions): this {
     for (const child of this._children) {
       child.smooth(options)
     }
@@ -501,7 +504,7 @@ export class CompoundPath extends PathItem {
   }
 
   // NOTE: Documentation is in PathItem
-  simplify(options?: any): boolean {
+  simplify(options?: PathSimplifyOptions | number): boolean {
     let res = false
     for (const child of this._children) {
       res = child.simplify(options) || res
