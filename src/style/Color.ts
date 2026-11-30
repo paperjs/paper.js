@@ -212,9 +212,12 @@ function fromCSS(string: string): [ColorSpace, number[]] {
       // Use a canvas to draw with the given name, then retrieve RGB values and
       // build a cache for all the used colors.
       if (!colorCtx) {
-        colorCtx = getContext(1, 1, {
-          willReadFrequently: true
-        })
+        colorCtx = getContext(
+          { width: 1, height: 1 },
+          {
+            willReadFrequently: true
+          }
+        )
         if (colorCtx) {
           colorCtx.globalCompositeOperation = 'copy'
         }

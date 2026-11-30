@@ -55,14 +55,6 @@ describe('Point', () => {
     )
   })
 
-  test('new Point("10, 20")', () => {
-    equals(new Point('10, 20'), new Point(10, 20))
-    equals(new Point('10,20'), new Point(10, 20))
-    equals(new Point('10 20'), new Point(10, 20))
-    // Make sure it's integer values from the string:
-    equals(new Point('10 20').add(10), new Point(20, 30))
-  })
-
   test('normalize(length)', () => {
     const point = new Point(0, 10).normalize(20)
     equals(point, new Point(0, 20))

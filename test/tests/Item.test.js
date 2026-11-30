@@ -2138,7 +2138,7 @@ describe('Item', () => {
     // for the life of the page:
     const canvases = []
     for (let i = 0; i < 12; i++) {
-      canvases.push(CanvasProvider.getCanvas(500, 500))
+      canvases.push(CanvasProvider.getCanvas({ width: 500, height: 500 }))
     }
     canvases.forEach(canvas => {
       CanvasProvider.releaseCanvas(canvas)
@@ -2150,7 +2150,7 @@ describe('Item', () => {
     )
     equals(CanvasProvider.canvases.length <= 8, true, 'at most 8 kept')
     // Reused canvases get the requested size, with their pixels cleared:
-    const canvas = CanvasProvider.getCanvas(20, 10)
+    const canvas = CanvasProvider.getCanvas({ width: 20, height: 10 })
     equals(
       new Size(canvas.width, canvas.height),
       new Size(20, 10),
@@ -2163,13 +2163,13 @@ describe('Item', () => {
     // Resizing a canvas reallocates its pixels, so small canvases are kept at
     // their size, and reused for smaller sizes with the minimum option, cleared
     // and with their context reset:
-    let ctx = CanvasProvider.getContext(20, 10)
+    let ctx = CanvasProvider.getContext({ width: 20, height: 10 })
     ctx.fillRect(0, 0, 20, 10)
     ctx.translate(5, 5)
     CanvasProvider.releaseCanvas(ctx)
     const { canvases } = CanvasProvider
     equals(canvases[canvases.length - 1], ctx.canvas, 'kept')
-    ctx = CanvasProvider.getContext(10, 5, { minimum: true })
+    ctx = CanvasProvider.getContext({ width: 10, height: 5 }, { minimum: true })
     equals(canvases.includes(ctx.canvas), false, 'reused')
     equals(
       new Size(ctx.canvas.width, ctx.canvas.height),

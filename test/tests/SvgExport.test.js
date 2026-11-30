@@ -579,7 +579,7 @@ describe('SvgExport', () => {
         name: 'circle'
       })
     ])
-    const canvas = CanvasProvider.getCanvas(10, 10),
+    const canvas = CanvasProvider.getCanvas({ width: 10, height: 10 }),
       raster = new Raster(canvas),
       symbol = new SymbolDefinition(Path.rectangle([0, 0], [10, 10]))
     symbol.place([100, 100])
@@ -722,7 +722,7 @@ describe('SvgExport', () => {
 
     function createImage(left, right) {
       // A 20 x 10 image with two differently colored halves:
-      const canvas = CanvasProvider.getCanvas(20, 10),
+      const canvas = CanvasProvider.getCanvas({ width: 20, height: 10 }),
         ctx = canvas.getContext('2d')
       ctx.fillStyle = left
       ctx.fillRect(0, 0, 10, 10)

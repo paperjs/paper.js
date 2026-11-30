@@ -40,14 +40,6 @@ describe('Size', () => {
     equals(size.toString(), '{ width: 10, height: 20 }')
   })
 
-  test('new Size("10, 20")', () => {
-    equals(new Size('10, 20'), new Size(10, 20))
-    equals(new Size('10,20'), new Size(10, 20))
-    equals(new Size('10 20'), new Size(10, 20))
-    // Make sure it's integer values from the string:
-    equals(new Size('10 20').add(10), new Size(20, 30))
-  })
-
   test('Size#values', () => {
     equals(new Size(10, 20).values, [10, 20])
   })

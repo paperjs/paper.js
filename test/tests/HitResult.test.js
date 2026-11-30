@@ -499,7 +499,7 @@ describe('HitResult', () => {
       'Hit path item before adding text item'
     )
 
-    const text1 = new PointText(30, 30)
+    const text1 = new PointText([30, 30])
     text1.content = 'Text 1'
 
     hitResult = paper.project.hitTest(new Point(75, 75))

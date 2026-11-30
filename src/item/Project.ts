@@ -133,7 +133,10 @@ export class Project extends PaperScopeItem {
     // If no view is provided, we create a 1x1 px canvas view just so we
     // have something to do size calculations with.
     // (e.g. PointText#_getBounds)
-    this._view = View.create(this, element ?? getCanvas(1, 1))
+    this._view = View.create(
+      this,
+      element ?? getCanvas({ width: 1, height: 1 })
+    )
     this._selectionItems = {}
     this._selectionCount = 0
     this._drawCount = 0
