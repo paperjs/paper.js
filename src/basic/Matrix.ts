@@ -837,3 +837,19 @@ export class Matrix extends Base {
     registerClasses({ Matrix: this })
   }
 }
+
+// Returns a new matrix, scaled, sheared or skewed around the center, or else
+// the origin. The methods also take their two factors as numbers:
+export function createTransform(
+  key: 'scale' | 'shear' | 'skew',
+  value: PointLike | number,
+  ver: PointLike | number | undefined,
+  center: PointLike | undefined,
+  origin: PointLike
+): Matrix {
+  const matrix = new Matrix()
+  const method = matrix[key] as (...args: any[]) => Matrix
+  return typeof ver === 'number'
+    ? method.call(matrix, value, ver, center ?? origin)
+    : method.call(matrix, value, ver ?? origin)
+}
