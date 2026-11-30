@@ -23,7 +23,7 @@ import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
 type EffectInstanceProps = {
   type: string
-  parameters?: Record<string, any>
+  parameters?: Record<string, unknown>
   visible?: boolean
 }
 
@@ -34,16 +34,17 @@ type EffectInstanceProps = {
  * parameters and leave what they get as it is, so that they still round-trip.
  */
 export class EffectInstance extends Base {
-  // The declared parameters of the effect, as properties, see Effect:
+  // The declared parameters of the effect, as properties, see Effect. Effects
+  // declare them when they are created, so their types aren't known here:
   [key: string]: any
 
   #type: string
   #effect: Effect | null
-  #linkedParameters: Record<string, any> | null
+  #linkedParameters: Record<string, unknown> | null
   _visible: boolean
   _item: Item | null
   _index: number | null
-  _parameters: Record<string, any>
+  _parameters: Record<string, unknown>
 
   // Items create their instances from plain objects, see Item#addEffect():
   constructor(props: EffectInstanceProps) {
@@ -56,7 +57,7 @@ export class EffectInstance extends Base {
 
   // Takes the parameters as they are, with the defaults of the effect for
   // the ones that they don't set:
-  #setParameters(parameters?: Record<string, any>) {
+  #setParameters(parameters?: Record<string, unknown>) {
     this._parameters = { ...parameters }
     this.#setEffect(Effect.get(this.#type))
   }
@@ -147,7 +148,7 @@ export class EffectInstance extends Base {
    * instance.parameters.distance = 20; // Redraws.
    * instance.parameters = { distance: 5, join: 'round' };
    */
-  get parameters(): Record<string, any> {
+  get parameters(): Record<string, unknown> {
     let linked = this.#linkedParameters
     if (!linked) {
       // The parameters as accessors that update the instance:
@@ -156,7 +157,7 @@ export class EffectInstance extends Base {
         Object.defineProperty(linked, key, {
           enumerable: true,
           get: () => this._parameters[key],
-          set: (value: any) => {
+          set: (value: unknown) => {
             this._parameters[key] = value
             this._changed()
           }
@@ -168,7 +169,7 @@ export class EffectInstance extends Base {
     return linked
   }
 
-  set parameters(parameters: Record<string, any>) {
+  set parameters(parameters: Record<string, unknown>) {
     this.#setParameters(parameters)
     this._changed()
   }

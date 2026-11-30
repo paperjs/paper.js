@@ -20,7 +20,7 @@ import {
 import type { Item } from './Item.ts'
 
 // The description of a parameter, e.g. `{ label, type, range, value }`:
-type EffectParameter = Record<string, any>
+type EffectParameter = Record<string, unknown>
 
 type EffectEvent = { art: Item; item: Item }
 
@@ -71,7 +71,7 @@ export class Effect extends Base {
   #interactive: boolean
   // The defaults of the declared parameters, and their accessors on the
   // instances, see EffectInstance:
-  _defaults: Record<string, any>
+  _defaults: Record<string, unknown>
   _accessors: PropertyDescriptorMap
 
   /**
@@ -102,7 +102,7 @@ export class Effect extends Base {
    */
   constructor(props: EffectProps) {
     super()
-    const defaults: Record<string, any> = {}
+    const defaults: Record<string, unknown> = {}
     const accessors: PropertyDescriptorMap = {}
     this.#type = props.type
     this.#label = props.label || props.type
