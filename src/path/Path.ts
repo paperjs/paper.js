@@ -670,7 +670,7 @@ export class Path extends PathItem {
     this._strokeProfile = null
     if (named) {
       for (const name in named) {
-        delete this._segments[name]
+        delete (this._segments as Record<string, any>)[name]
       }
       this._namedSegments = null
     }
@@ -1223,7 +1223,7 @@ export class Path extends PathItem {
         this._updateSelection(segment, segment._selection, 0)
       }
       if (segment._name) {
-        removeNamed(segments, this._namedSegments, segment._name, segment)
+        removeNamed(segments, this._namedSegments!, segment._name, segment)
       }
       // Clear the indices and path references of the removed segments
       segment._index = segment._path = null

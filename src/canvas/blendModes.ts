@@ -63,7 +63,7 @@ let dg: number
 let db: number // destination
 
 // Emulate Paper.js's own blend modes, which canvas doesn't have:
-const modes = {
+const modes: Record<string, () => void> = {
   'add'() {
     dr = min(br + sr, 255)
     dg = min(bg + sg, 255)

@@ -12,7 +12,7 @@
 
 import { capitalize } from './string.ts'
 
-export function isPlainObject(arg) {
+export function isPlainObject(arg: any) {
   const ctor = arg?.constructor
   // We also need to check for ctor.name === 'Object', in case this is an object
   // from another global scope (e.g. an iframe, or another vm context in Node.js).
@@ -24,7 +24,7 @@ export function isPlainObject(arg) {
  * equals() methods if available, and also comparing elements of arrays and
  * properties of objects.
  */
-export function equals(obj1, obj2) {
+export function equals(obj1: any, obj2: any) {
   if (obj1 === obj2) return true
   // Call #equals() on both obj1 and obj2
   if (obj1?.equals) return obj1.equals(obj2)

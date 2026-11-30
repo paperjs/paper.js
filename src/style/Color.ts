@@ -53,7 +53,7 @@ const types = {
 const componentParsers: Record<string, ((value: any) => any)[]> = {}
 
 // Cache and canvas context for color name lookup
-const namedColors = {
+const namedColors: Record<string, number[]> = {
   // node-canvas appears to return wrong values for 'transparent'. Fix it by
   // having it pre-cached here:
   transparent: [0, 0, 0, 0]

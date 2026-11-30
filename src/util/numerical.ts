@@ -82,7 +82,7 @@ export function clamp(value: number, min: number, max: number): number {
 function getDiscriminant(a: number, b: number, c: number): number {
   // d = b^2 - a * c  computed accurately enough by a tricky scheme.
   // Ported from @hkrish's polysolve.c
-  function split(v) {
+  function split(v: number) {
     const x = v * 134217729
     const y = v - x
     const hi = y + x // Don't optimize y away!
@@ -358,7 +358,7 @@ export function solveQuadratic(
   roots: number[],
   min?: number, max?: number
 ): number {
-  let x1
+  let x1!: number
   let x2 = Infinity
   if (abs(a) < EPSILON) {
     // This could just be a linear equation
@@ -451,11 +451,11 @@ export function solveCubic(
   min?: number, max?: number
 ): number {
   const f = getNormalizationFactor(abs(a), abs(b), abs(c), abs(d))
-  let x
-  let b1
-  let c2
-  let qd
-  let q
+  let x!: number
+  let b1!: number
+  let c2!: number
+  let qd!: number
+  let q!: number
   if (f) {
     a *= f
     b *= f
@@ -463,7 +463,7 @@ export function solveCubic(
     d *= f
   }
 
-  function evaluate(x0) {
+  function evaluate(x0: number) {
     x = x0
     // Evaluate q, q', b1 and c2 at x
     const tmp = a * x
@@ -680,7 +680,7 @@ export function solveBernstein(
     return [left, right, leftBounds, rightBounds]
   }
 
-  function evaluate(values, t) {
+  function evaluate(values: number[], t: number) {
     const v = values.slice()
     for (let n = v.length - 1; n > 0; n--) {
       for (let i = 0; i < n; i++) {
@@ -690,7 +690,12 @@ export function solveBernstein(
     return v[0]
   }
 
-  function solve(values, bounds, from, to) {
+  function solve(
+    values: number[],
+    bounds: number[],
+    from: number,
+    to: number
+  ) {
     let changes = 0
     let zeros = 0
     let sign = 0

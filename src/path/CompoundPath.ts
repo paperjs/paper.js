@@ -253,7 +253,7 @@ export class CompoundPath extends PathItem {
    * {@link Path} items.
    */
   get curves(): Curve[] {
-    const curves = []
+    const curves: Curve[] = []
     for (const child of this._children) {
       push(curves, child.curves)
     }
