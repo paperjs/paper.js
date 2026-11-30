@@ -534,6 +534,34 @@ describe('View', () => {
     tool.remove()
   })
 
+  test('view.dispatchKeyEvent() returns whether the default was prevented', () => {
+    const { view } = paper
+    const tool = new Tool()
+    equals(view.dispatchKeyEvent('keydown', 'a'), false, 'without handlers')
+    view.dispatchKeyEvent('keyup', 'a')
+    // Tools prevent the default by returning false:
+    tool.onKeyDown = event => event.key !== 'delete'
+    equals(view.dispatchKeyEvent('keydown', 'delete'), true, 'returning false')
+    equals(view.dispatchKeyEvent('keyup', 'delete'), false, 'on key up')
+    equals(view.dispatchKeyEvent('keydown', 'a'), false, 'returning true')
+    view.dispatchKeyEvent('keyup', 'a')
+    tool.onKeyDown = () => {}
+    equals(view.dispatchKeyEvent('keydown', 'a'), false, 'returning nothing')
+    view.dispatchKeyEvent('keyup', 'a')
+    tool.remove()
+    // And so do the handlers of views, through the event:
+    view.onKeyDown = event => {
+      if (event.key === 'enter') {
+        event.preventDefault()
+      }
+    }
+    equals(view.dispatchKeyEvent('keydown', 'enter'), true, 'preventDefault()')
+    equals(view.dispatchKeyEvent('keydown', 'a'), false, 'another key')
+    view.dispatchKeyEvent('keyup', 'enter')
+    view.dispatchKeyEvent('keyup', 'a')
+    view.onKeyDown = null
+  })
+
   test('Events keep the modifiers of when they happened', () => {
     const tool = new Tool()
     const events = []
