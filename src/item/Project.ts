@@ -56,7 +56,7 @@ export type ProjectChange = {
   item?: Item
   definition?: SymbolDefinition | PatternDefinition
   flags: number
-  // Whether the children were reordered, see Item.Hosted:
+  // Whether the children were reordered, see the Hosting of paper/hosted:
   reordered?: boolean
 }
 

@@ -118,8 +118,8 @@ export class PathText extends TextItem {
         // In the text's coordinates, through the compound path's matrix too:
         new PathFlattener(
           child,
-          0.25,
-          32,
+          undefined,
+          undefined,
           false,
           child === path ? path._matrix : path!._matrix.appended(child._matrix)
         )

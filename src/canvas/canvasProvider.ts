@@ -18,6 +18,10 @@ type Options = CanvasRenderingContext2DSettings & { minimum?: boolean }
 
 // The released canvases, for getCanvas() to reuse, exported for the tests:
 export const canvases: Canvas[] = []
+// The area up to which released canvases keep their pixels, and how many
+// canvases are kept:
+const maxKeptArea = 256 * 256
+const maxCanvases = 8
 
 /**
  * Returns a canvas of the given size, reusing one that was released if there
@@ -101,10 +105,10 @@ export function releaseCanvas(canvasOrContext: any) {
     // Keep small canvases at their size, so getCanvas() can reuse them without
     // reallocating their pixels, but free the pixels of larger ones right
     // away. Keep only a few, to bound the retained memory:
-    if (canvas.width * canvas.height > 256 * 256) {
+    if (canvas.width * canvas.height > maxKeptArea) {
       canvas.width = canvas.height = 0
     }
-    if (canvases.length < 8) {
+    if (canvases.length < maxCanvases) {
       canvases.push(canvas)
     }
   }

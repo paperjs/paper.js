@@ -396,6 +396,13 @@ function isSharedEnd(
 const maxCalls = 4096
 const maxRecursion = 40
 const maxClipped = 0.8
+// Use an epsilon smaller than CURVETIME_EPSILON to compare curve-time
+// parameters in fat-line clipping code.
+const fatLineEpsilon = 1e-9
+// The length under which a piece is located as a point, and the resolution
+// of the distances from the fat line, both of the largest coordinate:
+const pointEpsilon = 64 * MACHINE_EPSILON
+const distanceEpsilon = 4 * MACHINE_EPSILON
 
 function addCurveIntersections(
   v1: CurveValues,
@@ -422,16 +429,13 @@ function addCurveIntersections(
   const magnitude = Math.max(
     Math.abs(v2[0]), Math.abs(v2[1]), Math.abs(v2[6]), Math.abs(v2[7])
   )
-  if (Math.hypot(dx, dy) < 64 * MACHINE_EPSILON * magnitude) {
+  if (Math.hypot(dx, dy) < pointEpsilon * magnitude) {
     const t = getCurveTimeOf(v1, getCurvePoint(v2, 0.5))
     if (t !== null) {
       addLocation(pair, tMin + (tMax - tMin) * t, (uMin + uMax) / 2, flip)
     }
     return
   }
-  // Use an epsilon smaller than CURVETIME_EPSILON to compare curve-time
-  // parameters in fat-line clipping code.
-  const fatLineEpsilon = 1e-9
   // Let P be the first curve and Q be the second
   const q0x = v2[0]
   const q0y = v2[1]
@@ -457,7 +461,7 @@ function addCurveIntersections(
   // Where both pieces converge on a crossing from one side, the first one
   // ends on the fat line, and misses it by the rounding of its distances.
   // So only a piece further away than their resolution has no intersection:
-  const resolution = 4 * MACHINE_EPSILON * magnitude
+  const resolution = distanceEpsilon * magnitude
   const clip = (top: number[][], bottom: number[][]) => (
     clipConvexHull(top, bottom, dMin, dMax) ??
     clipConvexHull(top, bottom, dMin - resolution, dMax + resolution)

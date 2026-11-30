@@ -37,6 +37,10 @@ export type OffsetOptions = { join?: StrokeJoin; miterLimit?: number }
 
 const { abs } = Math
 
+// The divisor of the radius that gives the distance within which a segment
+// lies on the line of a cap:
+const capPrecision = 1e4
+
 // Returns the region grown by the distance, or shrunk where it is negative,
 // united with the outline of its paths' strokes, or without it:
 export function offsetRegion(
@@ -89,7 +93,7 @@ export function offsetPath(
     [new Point(first[0], first[1]), getCurveNormal(first, 0)],
     [new Point(last[6], last[7]), getCurveNormal(last, 1)]
   ]
-  const tolerance = radius / 1e4
+  const tolerance = radius / capPrecision
   const paths: PathValues[] = []
 
   // The location on the path nearest to the point, with its point, its

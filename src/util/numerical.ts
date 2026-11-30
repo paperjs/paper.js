@@ -111,6 +111,10 @@ function getDiscriminant(a: number, b: number, c: number): number {
   return D
 }
 
+// The range of the norm outside of which coefficients are normalized:
+const minNorm = 1e-8
+const maxNorm = 1e8
+
 function getNormalizationFactor(...values: number[]) {
   // Normalize coefficients à la Jenkins & Traub's RPOLY.
   // Normalization is done by scaling coefficients with a power of 2, so
@@ -118,7 +122,7 @@ function getNormalizationFactor(...values: number[]) {
   // Use the infinity norm (max(sum(abs(a)…)) to determine the appropriate
   // scale factor. See @hkrish in #1087#issuecomment-231526156
   const norm = Math.max(...values)
-  return norm && (norm < 1e-8 || norm > 1e8)
+  return norm && (norm < minNorm || norm > maxNorm)
     ? pow(2, -Math.round(log2(norm)))
     : 0
 }

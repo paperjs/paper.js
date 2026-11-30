@@ -33,6 +33,9 @@ import type { Item } from '../item/Item.ts'
 import type { Project } from '../item/Project.ts'
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
+// The resolutions per octave of scale that the tiles are drawn at:
+const levelsPerOctave = 4
+
 /**
  * A pattern definition repeats an item as the tile of pattern colors, which
  * fill and stroke items with it, see {@link Color#pattern}: a {@link Raster}
@@ -210,10 +213,12 @@ export class PatternDefinition extends ItemDefinition {
       Math.sqrt(device.a * device.a + device.b * device.b),
       Math.sqrt(device.c * device.c + device.d * device.d)
     )
-    const level = Math.ceil(Math.log(scale) / Math.LN2 * 4 - EPSILON)
+    const level = Math.ceil(
+      Math.log(scale) / Math.LN2 * levelsPerOctave - EPSILON
+    )
     const { tile } = this
     const cell = tile.size.add(this.#spacing)
-    const size = cell.multiply(Math.pow(2, level / 4)).ceil()
+    const size = cell.multiply(Math.pow(2, level / levelsPerOctave)).ceil()
     if (!(size.width > 0 && size.height > 0)) {
       return 'rgba(0,0,0,0)'
     }

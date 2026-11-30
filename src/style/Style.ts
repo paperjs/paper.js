@@ -128,6 +128,8 @@ export const textStyleDefaults = {
 // size:
 export const scriptSize = 0.583
 export const scriptShift = 0.333
+// The automatic line height, of the font size:
+const autoLineHeight = 1.2
 
 const flags: Record<string, number> = {
   strokeWidth: Change.STROKE,
@@ -576,7 +578,7 @@ export class Style extends Base {
   _getLineHeight(): number {
     const { lineHeight } = this
     return lineHeight === 'auto'
-      ? 1.2 * this._getFontSize()
+      ? autoLineHeight * this._getFontSize()
       : typeof lineHeight === 'string'
         ? this.view.getPixelSize(lineHeight)
         : lineHeight * this._getFontSize()

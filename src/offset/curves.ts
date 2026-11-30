@@ -72,6 +72,14 @@ const invalidError = 1e12
 // How much less the tangent in the middle may turn from one end than from
 // the other, to count as balanced between them:
 const minBalance = 0.1
+// The spans that curvature extrema are searched in, the samples that a
+// side's cubic is fitted to and measured at, and the points of the least
+// squares fit of an offset:
+const extremaSpans = 32
+const sideSamples = 16
+const fitPoints = 8
+// The part of half the tolerance from which isThin() takes a point as thick:
+const thickRatio = 0.99
 
 // A side of the area that a part of a stroke sweeps, as its segments:
 export type Side = SegmentValues[]
@@ -189,16 +197,15 @@ function getEvoluteAt(v: CurveValues, t: number): EvolutePoint {
 
 // Returns the times where the curvature of the curve has its extrema:
 export function getCurvatureExtrema(v: CurveValues): number[] {
-  const count = 32
   const times: number[] = []
 
   function f(t: number): number {
     return getCurvatureChange(v, t).change
   }
 
-  for (let i = 1, f0 = f(0); i <= count; i++) {
-    const t0 = (i - 1) / count
-    const t1 = i / count
+  for (let i = 1, f0 = f(0); i <= extremaSpans; i++) {
+    const t0 = (i - 1) / extremaSpans
+    const t1 = i / extremaSpans
     const f1 = f(t1)
     if (f0 * f1 < 0) {
       times.push(findSignChange(f, t0, t1, f0, f1, EPSILON))
@@ -248,18 +255,17 @@ export function fitSide(
   // Each cubic is fitted to every second one of its samples, and measured
   // at the ones between them too, where it may bulge away from the side.
   // Its halves fit all of them, and only sample the ones between them:
-  const count = 16
   const first = getSamples(t0, t1)
   const side = createSide(first[0].point)
 
   function getSamples(t0: number, t1: number, known?: SidePoint[]) {
     const samples: SidePoint[] = []
-    for (let i = 0; i <= count; i++) {
+    for (let i = 0; i <= sideSamples; i++) {
       samples.push(
         known && i % 2 === 0
           ? known[i / 2]
           : // Exactly at the end, as rounding could take it beyond:
-            evaluate(i < count ? t0 + (t1 - t0) * i / count : t1)
+            evaluate(i < sideSamples ? t0 + (t1 - t0) * i / sideSamples : t1)
       )
     }
     return samples
@@ -291,9 +297,11 @@ export function fitSide(
   function fit(t0: number, t1: number, samples: SidePoint[], depth: number) {
     const delta = (t1 - t0) * directionStep
     const p0 = samples[0].point
-    const p3 = samples[count].point
+    const p3 = samples[sideSamples].point
     const tangent0 = getTangent(samples[0], samples[1], t0, delta)
-    const tangent3 = getTangent(samples[count], samples[count - 1], t1, -delta)
+    const tangent3 = getTangent(
+      samples[sideSamples], samples[sideSamples - 1], t1, -delta
+    )
     const tangents = samples.map(sample =>
       hasDirection(sample) ? sample.derivative.normalize() : null
     )
@@ -303,7 +311,7 @@ export function fitSide(
     let total = 0
     let gap = 0
     let index = 0
-    for (let i = 1; i <= count; i++) {
+    for (let i = 1; i <= sideSamples; i++) {
       const distance = samples[i].point.getDistance(samples[i - 1].point)
       total += distance
       if (distance > gap) {
@@ -312,7 +320,7 @@ export function fitSide(
       }
       times.push(total)
     }
-    for (let i = 1; i <= count; i++) {
+    for (let i = 1; i <= sideSamples; i++) {
       times[i] = total ? times[i] / total : 0
     }
     const length = p0.getDistance(p3)
@@ -331,7 +339,7 @@ export function fitSide(
       let c22 = 0
       let x1 = 0
       let x2 = 0
-      for (let i = 2; i < count; i += 2) {
+      for (let i = 2; i < sideSamples; i += 2) {
         const u = times[i]
         const w = 1 - u
         const a1 = tangent0.multiply(3 * w * w * u)
@@ -378,7 +386,7 @@ export function fitSide(
         p3.y
       ]
       error = 0
-      for (let i = 2; i < count; i += 2) {
+      for (let i = 2; i < sideSamples; i += 2) {
         const { point } = samples[i]
         const time = refineNearestCurveTime(c, point, times[i])
         error = Math.max(error, point.getDistance(getCurvePoint(c, time)))
@@ -386,7 +394,7 @@ export function fitSide(
       }
       if (error <= tolerance) break
     }
-    for (let i = 1; i < count; i++) {
+    for (let i = 1; i < sideSamples; i++) {
       const { point } = samples[i]
       if (i % 2) {
         const time = refineNearestCurveTime(
@@ -405,7 +413,7 @@ export function fitSide(
     }
     // Where the side turns by more than 30° between two samples, they don't
     // tell how it runs between them either:
-    for (let i = 1; i <= count; i++) {
+    for (let i = 1; i <= sideSamples; i++) {
       const tangent1 = tangents[i - 1]
       const tangent2 = tangents[i]
       if (tangent1 && tangent2 && abs(tangent1.dot(tangent2)) < cos30) {
@@ -429,7 +437,7 @@ export function fitSide(
     }
     if (error > tolerance && depth < maxSideDepth) {
       const t = (t0 + t1) / 2
-      const middle = count / 2
+      const middle = sideSamples / 2
       fit(t0, t, getSamples(t0, t, samples.slice(0, middle + 1)), depth + 1)
       fit(t, t1, getSamples(t, t1, samples.slice(middle)), depth + 1)
     } else {
@@ -579,10 +587,9 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
   const utan1 = getCurveTangent(c, 1)
   const side = createSide(p0.add(getUnitNormal(utan0, d)))
   // The Bézier weights of the points of the least squares fit:
-  const count = 8
   const weights: number[] = []
-  for (let i = 0; i < count; i++) {
-    const t = (i + 1) / (count + 1)
+  for (let i = 0; i < fitPoints; i++) {
+    const t = (i + 1) / (fitPoints + 1)
     weights.push(3 * (1 - t) * (1 - t) * t)
   }
 
@@ -649,8 +656,8 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
     const { x: x2, y: y2 } = points[2]
     const { x: x3, y: y3 } = points[3]
     const sign = part.cusp0 < 0 ? -1 : 1
-    for (let i = 0; i < count; i++) {
-      const ta = (i + 1) / (count + 1)
+    for (let i = 0; i < fitPoints; i++) {
+      const ta = (i + 1) / (fitPoints + 1)
       const u = 1 - ta
       const w0 = u * u * u
       const w1 = 3 * u * u * ta
@@ -704,15 +711,15 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
     let ac = 0
     let bb = 0
     let bc = 0
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < fitPoints; i++) {
       const n = error.normals[i]
       const vector = error.vectors[i]
       const cn = vector.dot(n)
       const ct = vector.cross(n)
       const an = weights[i] * part.utan0.dot(n)
       const at = weights[i] * part.utan0.cross(n)
-      const bn = weights[count - 1 - i] * part.utan1.dot(n)
-      const bt = weights[count - 1 - i] * part.utan1.cross(n)
+      const bn = weights[fitPoints - 1 - i] * part.utan1.dot(n)
+      const bt = weights[fitPoints - 1 - i] * part.utan1.cross(n)
       aa += an * an + blend * at * at
       ab += an * bn + blend * at * bt
       ac += an * cn + blend * at * ct
@@ -877,9 +884,9 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
     )
     let a = 2 / 3 / (1 + Math.cos(angle / 2)) * 2 * Math.sin(angle / 2)
     let b = -a
-    const dt = (part.t1 - part.t0) / (count + 1)
+    const dt = (part.t1 - part.t0) / (fitPoints + 1)
     const ts: number[] = []
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < fitPoints; i++) {
       ts.push(part.t0 + (i + 1) * dt)
     }
     let points = getOffsetCurve(part, a, b)
@@ -1095,7 +1102,7 @@ export function isThin({ paths }: RegionValues, tolerance: number): boolean {
         )
       }
       // No other curve is closer to it than its own, within rounding:
-      return winding && distance > half * 0.99
+      return winding && distance > half * thickRatio
     })
   )
 }

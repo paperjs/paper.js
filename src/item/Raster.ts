@@ -367,10 +367,9 @@ export class Raster extends Item {
       this._canvas = null
       this._loaded = !!(image && image.src && image.complete)
     }
-    // Both canvas and image have width / height attributes. Due to IE,
-    // naturalWidth / Height needs to be checked for a swell, because it
-    // apparently can have width / height set to 0 when the image is
-    // invisible in the document.
+    // Both canvas and image have width / height attributes, but those of an
+    // image give the size it is displayed at, so its naturalWidth / Height
+    // come first.
     // While an image is still loading, keep the current size as a
     // placeholder, such as the one from #importJSON() (#1598), until the
     // loaded image sets its own:

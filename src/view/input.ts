@@ -33,6 +33,11 @@ import type { ToolEventType } from '../tool/ToolEvent.ts'
 
 type Listener = (event: any) => void
 
+// The time in milliseconds and the distance within which a second click is a
+// double-click. Firefox uses 300ms as the max time difference:
+const doubleClickTime = 300
+const doubleClickDistance = 3
+
 // The input of a view: the state of the pointer on it, and the handling of
 // its mouse and key events, from the DOM or from View#dispatchMouseEvent()
 // and View#dispatchKeyEvent() for hosts without a DOM, which it delegates to
@@ -217,14 +222,13 @@ export class ViewInput {
         // See if we're clicking again on the same item, within the
         // double-click time and distance, measured from mousedown
         // to mousedown like native dblclick events, but not for a
-        // third click. Firefox uses 300ms as the max time
-        // difference:
+        // third click:
         const time = Date.now()
         this.#dblClick = (
           !this.#dblClick &&
           hitItem === this.#clickItem &&
-          time - this.#clickTime! < 300 &&
-          point.getDistance(this.#downPoint!) < 3
+          time - this.#clickTime! < doubleClickTime &&
+          point.getDistance(this.#downPoint!) < doubleClickDistance
         )
         this.#downItem = this.#clickItem = hitItem
         this.#clickTime = time

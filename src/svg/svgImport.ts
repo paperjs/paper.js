@@ -1156,12 +1156,11 @@ function importNode(node: Element, options: Options, isRoot?: boolean): any {
     // We need to move the SVG node to a live document, so default
     // styles are correctly inherited! For this we create and insert a
     // temporary SVG container into the sandbox, which is removed again
-    // at the end. This container also helps fix a bug on IE.
+    // at the end.
     container = createSvgElement('svg', {
-      // If no stroke-width is set, IE/Edge appears to have a
-      // default of 0.01px. We can set a default style on the
-      // parent container as a more sensible fall-back. Also, browsers
-      // have a default miter-limit of 4, while Paper.js has 10
+      // If no stroke-width is set, a default style on the parent
+      // container is a sensible fall-back. Also, browsers have a
+      // default miter-limit of 4, while Paper.js has 10
       style: 'stroke-width: 1px; stroke-miterlimit: 10'
     })
     parent = node.parentNode

@@ -81,6 +81,11 @@ export function fitCurves(
   return segments
 }
 
+// How often fitCubic() reparameterizes the points at most before it splits
+// them, and the default tolerance of fitRange():
+const maxReparameterizations = 4
+const defaultTolerance = 2.5
+
 // Fits a cubic curve to the points from first to last, and splits them
 // where it can't, recursively:
 function fitCubic(
@@ -111,8 +116,8 @@ function fitCubic(
   // Set in the first iteration at least:
   let split!: number
   let parametersInOrder = true
-  // Try 4 iterations
-  for (let i = 0; i <= 4; i++) {
+  // Fit the curve, and again after each reparameterization:
+  for (let i = 0; i <= maxReparameterizations; i++) {
     const curve = generateBezier(
       points,
       first,
@@ -372,7 +377,7 @@ export function fitRange(
 
     ).map(([point]) => point),
     loop,
-    options.tolerance || 2.5,
+    options.tolerance || defaultTolerance,
     getTangent(handleIn, hasPrevious),
     getTangent(handleOut, hasNext)
   )

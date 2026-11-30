@@ -359,6 +359,9 @@ export function getCurveLength(v: CurveValues, a = 0, b = 1): number {
   return getPartLength(c, getLengthIntegrand(c), a, b)
 }
 
+// The steps that findRoot() takes at most to find a time:
+const rootIterations = 32
+
 export function getCurveTimeAt(
   v: CurveValues,
   offset: number,
@@ -402,7 +405,7 @@ export function getCurveTimeAt(
   // NOTE: guess is a negative value when looking backwards.
   // Newton's method converges quadratically, so once its steps are
   // within the curve-time precision, the last one gets it exact:
-  return findRoot(f, ds, start + guess, a, b, 32, CURVETIME_EPSILON)
+  return findRoot(f, ds, start + guess, a, b, rootIterations, CURVETIME_EPSILON)
 }
 
 export function getCurveTimeOf(
@@ -988,6 +991,10 @@ function getLengthIntegrand(c: number[]): (t: number) => number {
   }
 }
 
+// The tenth, squared, that getPartLength() compares the control points of
+// the derivative by, to tell whether the speed is steady:
+const speedRatioSquared = 0.01
+
 // The length of the curve with the coefficients that getCoefficients()
 // returns and the speed ds between the times a and b. Near cusps, the
 // speed bends too sharply where it turns for the integration to follow,
@@ -1032,7 +1039,7 @@ function getPartLength(
     p0 >= 0 &&
     p2 >= 0 &&
     p1 > 0 &&
-    p1 * p1 > 0.01 * (sx * sx + sy * sy) * max
+    p1 * p1 > speedRatioSquared * (sx * sx + sy * sy) * max
   ) {
     // Where the control points also lie closer together than a tenth
     // of the lowest speed, the 7-point Gauss rule's error shrinks
@@ -1042,7 +1049,7 @@ function getPartLength(
     const d12 = (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)
     return (
       (d01 > d12 ? d01 : d12) * (sx * sx + sy * sy) <
-      0.01 * min * min
+      speedRatioSquared * min * min
     )
       ? gauss(ds, a, b)
       : integrate(ds, a, b, tolerance)
