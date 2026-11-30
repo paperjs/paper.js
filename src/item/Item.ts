@@ -321,12 +321,14 @@ export class Item extends Emitter {
   }
 
   _serialize(options: any, dictionary: any): any[] {
-    const props = {}
+    const props: Record<string, any> = {}
+    // The fields are read by their names:
+    const self: Record<string, any> = this
     const serializeFields = (fields: Record<string, any> | null) => {
       for (const key in fields) {
         // value is the default value, only serialize if the current value is
         // different from it.
-        const value = this[key]
+        const value = self[key]
         if (!equals(value, fields[key])) {
           props[key] = serialize(
             value,
@@ -458,14 +460,16 @@ export class Item extends Emitter {
    *     selected: true
    * });
    */
-  set(props: object, exclude?: Record<string, boolean>): this {
+  set(props: Record<string, any>, exclude?: Record<string, boolean>): this {
+    // The properties are set by their names:
+    const self: Record<string, any> = this
     if (props) {
       const prioritize = this._prioritize
       // If there are prioritized keys, process them first.
       for (const key of prioritize) {
         const value = props[key]
         if (value !== undefined && !(exclude && key in exclude)) {
-          this[key] = value
+          self[key] = value
         }
       }
       for (const key of Object.keys(props)) {
@@ -475,7 +479,7 @@ export class Item extends Emitter {
           !(exclude && key in exclude) &&
           !prioritize.includes(key)
         ) {
-          this[key] = value
+          self[key] = value
         }
       }
     }
@@ -1876,7 +1880,7 @@ export class Item extends Emitter {
     let name = this._name
     const parent = this._parent
     if (name && parent) {
-      const siblings = parent._children
+      const siblings: Record<string, any> = parent._children
       const original = name
       let i = 1
       while (siblings[name]) {
@@ -1922,7 +1926,9 @@ export class Item extends Emitter {
     // prototype).
     for (const key of this._attributes) {
       if (Object.hasOwn(source, key)) {
-        this[key] = source[key]
+        ;(this as Record<string, any>)[key] = (source as Record<string, any>)[
+          key
+        ]
       }
     }
     // Copy the values of the matrix, without notifying this item:
@@ -2373,10 +2379,13 @@ export class Item extends Emitter {
         ...this._serializeFields,
         ...this._getStyleFields()
       }
-      const defaults = {}
+      const defaults: Record<string, any> = {}
+      // The fields are compared by their names:
+      const self: Record<string, any> = this
+      const other: Record<string, any> = item
       for (const key in fields) {
-        if (!(key in props) && !equals(this[key], item[key])) {
-          defaults[key] = item[key]
+        if (!(key in props) && !equals(self[key], other[key])) {
+          defaults[key] = other[key]
         }
       }
       this.set(defaults)
@@ -3500,8 +3509,8 @@ export class Item extends Emitter {
     down?: boolean
     up?: boolean
   }): this {
-    for (const name in options) {
-      if (options[name]) {
+    for (const [name, value] of Object.entries(options)) {
+      if (value) {
         const key = 'mouse' + name
         const project = this._project
         const sets = (project._removeSets ??= {})
@@ -3795,7 +3804,7 @@ export class Item extends Emitter {
 
     // Produce getter/setters for properties. We need setters because we want
     // to call _changed() if a property was modified.
-    const flags = {
+    const flags: Record<string, number> = {
       // #locked does not change appearance, all others do:
       locked: ChangeFlag.ATTRIBUTE,
       // #visible changes appearance
@@ -3840,7 +3849,8 @@ export class Item extends Emitter {
           // scale(), shear() and skew() also take the two factors as numbers:
           const hasVer = key !== 'rotate' && typeof ver === 'number'
           const origin = (hasVer ? center : ver) ?? this.position
-          const matrix = new Matrix()
+          // The methods of the matrix are called by their names:
+          const matrix: Record<string, any> = new Matrix()
           return this.transform(
             hasVer
               ? matrix[key](value, ver, origin)

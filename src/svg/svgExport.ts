@@ -505,7 +505,7 @@ function exportShadow(item: Item, options: Options): string | null {
     filter.appendChild(createSvgElement(type, attrs, options.formatter))
   }
 
-  for (const key of ['x', 'y', 'width', 'height']) {
+  for (const key of ['x', 'y', 'width', 'height'] as const) {
     filter.setAttribute(key, `${options.formatter.number(region[key])}%`)
   }
 
@@ -563,7 +563,7 @@ function exportText(item: TextItem, options: Options): SVGElement {
       const { property } = entry
       if (
         (property in story._paragraphKeys) === isParagraph &&
-        item[property] === undefined
+        (item as Record<string, any>)[property] === undefined
       ) {
         const value = style[property]
         if (value !== undefined) {
@@ -769,7 +769,10 @@ function applyStyle(
   const parent = isRoot ? null : item.parent
   const parentStyle = parent ? (options.parentStyles[parent.id] ??= {}) : {}
   const isGroup = item instanceof Group
-  const style = []
+  const style: string[] = []
+  // The style properties are read by their names:
+  const values: Record<string, any> = item
+  const parentValues: Record<string, any> | null = parent
 
   if (item._name != null) {
     attrs.id = item._name
@@ -779,7 +782,7 @@ function applyStyle(
     // Get a given style only if it differs from the value on the parent
     // (A layer or group which can have style values in SVG).
     const { property } = entry
-    const value = item[property]
+    const value = values[property]
     // SVG reads gradients and patterns in the coordinates of the
     // elements that draw them, so they don't go on groups (#2410):
     const isPaintServer = (
@@ -788,7 +791,7 @@ function applyStyle(
       (value.gradient || value.pattern)
     )
     if (parent && !(property in parentStyle)) {
-      parentStyle[property] = parent[property]
+      parentStyle[property] = parentValues![property]
     }
     // Skip undefined values, as found on groups with mixed children, and in
     // symbols, the values that items leave unset and the merged ones of

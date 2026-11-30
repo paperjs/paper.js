@@ -190,7 +190,7 @@ export class PaperScope extends Base {
   install(scope: Record<string, any>) {
     // Define project, view and tool as getters that redirect to these values
     // on the PaperScope, so they are kept up to date
-    for (const key of ['project', 'view', 'tool']) {
+    for (const key of ['project', 'view', 'tool'] as const) {
       Object.defineProperty(scope, key, {
         configurable: true,
         get: () => this[key]

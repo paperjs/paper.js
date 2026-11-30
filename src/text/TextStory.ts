@@ -365,9 +365,9 @@ export class TextStory extends Base {
       const paragraph = paragraphs[i]
       const style = styles[i]
       for (const key in keys) {
-        const value = paragraph[key]
+        const value = (paragraph as Record<string, any>)[key]
         if (value !== undefined) {
-          style[key] = value
+          style._set(key, value)
         }
       }
     }

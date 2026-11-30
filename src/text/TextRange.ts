@@ -142,7 +142,7 @@ export class TextRange extends Base {
       content: this.content
     }
     for (const key in defaults) {
-      const value = style[key]
+      const value = style._get(key)
       if (value !== undefined && !equals(value, defaults[key])) {
         json[key] = serialize(value)
       }
@@ -174,7 +174,7 @@ export class TextRange extends Base {
           const end = this._end
           return story[key]
             .filter(
-              range => (
+              (range: TextRange) => (
                 range._start < end && range._end > start || (
                   range._start === range._end &&
                   range._start >= start &&
@@ -183,7 +183,7 @@ export class TextRange extends Base {
               )
             )
             .map(
-              range =>
+              (range: TextRange) =>
                 new TextRange(
                   story,
                   Math.max(range._start, start),

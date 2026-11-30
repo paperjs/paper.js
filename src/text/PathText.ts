@@ -100,7 +100,7 @@ export class PathText extends TextItem {
     super.copyContent(source)
     for (const name in fields) {
       const key = `_${name}`
-      this[key] = source[key]
+      ;(this as Record<string, any>)[key] = (source as Record<string, any>)[key]
     }
   }
 
@@ -229,7 +229,7 @@ export class PathText extends TextItem {
     registerClasses({ PathText: this })
     for (const [name, value] of Object.entries(fields)) {
       const key = `_${name}`
-      this.prototype[key] = value
+      ;(this.prototype as Record<string, any>)[key] = value
       inject(this.prototype, {
         get [name]() {
           return this[key]

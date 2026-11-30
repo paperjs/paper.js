@@ -1027,7 +1027,8 @@ export class View extends Emitter {
           // scale(), shear() and skew() also take the two factors as numbers:
           const hasVer = key !== 'rotate' && typeof ver === 'number'
           const origin = (hasVer ? center : ver) ?? this.center
-          const matrix = new Matrix()
+          // The methods of the matrix are called by their names:
+          const matrix: Record<string, any> = new Matrix()
           return this.transform(
             hasVer
               ? matrix[key](value, ver, origin)

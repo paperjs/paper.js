@@ -36,39 +36,48 @@ export class PaperScopeItem extends Emitter {
     super()
     // Store reference to the currently active global paper scope:
     this._scope = getScope()
+    const scope = this.#getLists()
     // Push it onto this._scope[this._list] and set _index:
-    this._index = this._scope[this._list].push(this) - 1
+    this._index = scope[this._list].push(this) - 1
     // If the project has no active reference, activate this one
-    if (activate || !this._scope[this._reference]) {
+    if (activate || !scope[this._reference]) {
       this.activate()
     }
   }
 
   activate(): boolean {
     if (this._index == null) return false
-    const previous = this._scope[this._reference]
+    const scope = this.#getLists()
+    const previous = scope[this._reference]
     if (previous && previous !== this) {
       previous.emit('deactivate')
     }
-    this._scope[this._reference] = this
+    scope[this._reference] = this
     this.emit('activate', previous)
     return true
   }
 
   isActive(): boolean {
-    return this._scope[this._reference] === this
+    return this.#getLists()[this._reference] === this
   }
 
   get scope(): PaperScope {
     return this._scope
   }
 
+  // The scope, by the names of its list of these items and its reference to
+  // the active one:
+  #getLists(): Record<string, any> {
+    return this._scope
+  }
+
   remove(): boolean {
     if (this._index == null) return false
-    splice(this._scope[this._list], null, this._index, 1)
+    const scope = this.#getLists()
+    splice(scope[this._list], null, this._index, 1)
     // Clear the active reference if it was pointing to this:
-    if (this._scope[this._reference] === this) {
-      this._scope[this._reference] = null
+    if (scope[this._reference] === this) {
+      scope[this._reference] = null
       this.emit('deactivate')
     }
     return true

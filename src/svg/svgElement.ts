@@ -19,7 +19,7 @@ const xmlnsNamespace = 'http://www.w3.org/2000/xmlns'
 export const xlinkNamespace = 'http://www.w3.org/1999/xlink'
 
 // Mapping of attribute names to required namespaces:
-const attributeNamespace = {
+const attributeNamespace: Record<string, string> = {
   'href': xlinkNamespace,
   'xlink': xmlnsNamespace,
   // Only the xmlns attribute needs the trailing slash. See #984

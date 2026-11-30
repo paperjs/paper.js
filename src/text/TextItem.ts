@@ -76,7 +76,7 @@ export class TextItem extends Item {
     // Style values that differ from the defaults, serialized with the
     // item's options and dictionary, where gradients go:
     function serializeValue(json: any, style: Style, key: string) {
-      const value = style[key]
+      const value = style._get(key)
       if (value !== undefined && !equals(value, style._defaults[key])) {
         json[key] = serialize(value, options, false, dictionary)
       }

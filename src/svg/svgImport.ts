@@ -76,7 +76,7 @@ type Applier = (
 ) => any
 
 // The absolute units of CSS in px:
-const units = {
+const units: Record<string, number> = {
   in: 96,
   pt: 96 / 72,
   pc: 96 / 6,
@@ -495,7 +495,7 @@ const importers: Record<string, Importer> = {
       let point = getPoint(node, options)
       if (align[0] !== 'none') {
         // Scale uniformly, and align the image in its box:
-        const factors = { Min: 0, Mid: 0.5, Max: 1 }
+        const factors: Record<string, number> = { Min: 0, Mid: 0.5, Max: 1 }
         const fitted = imageSize.multiply(
           Math.min(
             size.width / imageSize.width,
@@ -942,7 +942,7 @@ Object.assign(attributes, {
       }
     }
   }
-})
+} satisfies Record<string, Applier>)
 
 function getAttribute(node: any, name: string, styles: Styles) {
   // Inline styles override presentation attributes, as in CSS. After
@@ -1073,7 +1073,7 @@ function setSegmentsData(item: PathItem, node: Element) {
     const segments = paths.flatMap(path => path._segments)
     if (Math.max(...Object.keys(entries).map(Number)) < segments.length) {
       for (const [index, entry] of Object.entries<any>(entries)) {
-        const segment = segments[index]
+        const segment = segments[+index]
         if (entry.name) {
           segment.name = entry.name
         }
