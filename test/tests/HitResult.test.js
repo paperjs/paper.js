@@ -993,7 +993,7 @@ describe('HitResult', () => {
 
   test('hit-testing scaled items with different settings of view.zoom and item.strokeScaling (#1195)', () => {
     function testItem(ctor, zoom, strokeScaling) {
-      const item = new ctor.Rectangle({
+      const item = ctor.rectangle({
         point: [100, 100],
         size: [100, 100],
         fillColor: 'red',

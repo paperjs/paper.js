@@ -21,7 +21,6 @@ import {
   Point,
   Rectangle,
   Size,
-  defineDeprecatedConstructors,
   equals,
   getScope,
   getStrokeMatrix,
@@ -253,13 +252,6 @@ export class Shape extends Item {
     )
     return createShape('ellipse', center, radius.multiply(2), radius, props)
   }
-
-  /** @deprecated Use {@link Shape.circle()} instead. */
-  declare static Circle: new (...args: any[]) => Shape
-  /** @deprecated Use {@link Shape.rectangle()} instead. */
-  declare static Rectangle: new (...args: any[]) => Shape
-  /** @deprecated Use {@link Shape.ellipse()} instead. */
-  declare static Ellipse: new (...args: any[]) => Shape
 
   // The factories above and JSON create shapes from their properties,
   // centered at the point:
@@ -597,7 +589,6 @@ export class Shape extends Item {
 
   static {
     registerClasses({ Shape: this })
-    defineDeprecatedConstructors(this, ['circle', 'rectangle', 'ellipse'])
     Object.assign(this.prototype, {
       _applyMatrix: false,
       _canApplyMatrix: false,

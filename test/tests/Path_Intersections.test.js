@@ -232,7 +232,7 @@ describe('Path Intersections', () => {
     function test(ctor, applyMatrix) {
       const name = ctor.name.toLowerCase()
 
-      const item1 = new ctor.Rectangle({
+      const item1 = ctor.rectangle({
         point: [0, 0],
         size: [200, 200],
         applyMatrix
@@ -242,7 +242,7 @@ describe('Path Intersections', () => {
 
       item1.translate(offset)
 
-      const item2 = new ctor.Rectangle({
+      const item2 = ctor.rectangle({
         point: [100, 100],
         size: [200, 200],
         applyMatrix
