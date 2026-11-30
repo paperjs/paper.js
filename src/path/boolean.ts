@@ -11,16 +11,8 @@
  */
 
 /*
- * Boolean Geometric Path Operations
- *
- * Supported
- *  - Path and CompoundPath items
- *  - Boolean Union
- *  - Boolean Intersection
- *  - Boolean Subtraction
- *  - Boolean Exclusion
- *  - Resolving a self-intersecting Path items
- *  - Boolean operations on self-intersecting Paths items
+ * The boolean operations of path items, through the planar graph on plain
+ * regions, see boolean/graph.ts.
  *
  * @author Harikrishnan Gopalakrishnan <hari.exeption@gmail.com>
  * @author Jan Boesenberg <jan.boesenberg@gmail.com>

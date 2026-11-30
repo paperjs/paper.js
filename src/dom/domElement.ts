@@ -121,3 +121,22 @@ function getViewportBounds(element: Element): Rectangle {
 function isInvisible(element: Element): boolean {
   return getSize(element).equals(new Size(0, 0))
 }
+
+// Returns the attribute of the element, or its 'data-paper-' version, e.g.
+// 'canvas' or 'data-paper-canvas':
+export function getPaperAttribute(
+  element: Element,
+  name: string
+): string | null {
+  return (
+    element.getAttribute(name) ||
+    element.getAttribute('data-paper-' + name)
+  )
+}
+
+export function hasPaperAttribute(element: Element, name: string): boolean {
+  return (
+    element.hasAttribute(name) ||
+    element.hasAttribute('data-paper-' + name)
+  )
+}

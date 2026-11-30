@@ -275,22 +275,6 @@ export class PaperScope extends Base {
     return PaperScope.#scopes[id] ?? null
   }
 
-  // Check for both the attribute and its 'data-paper-' version, e.g.
-  // 'canvas' and 'data-paper-canvas':
-  static getAttribute(element: Element, name: string): string | null {
-    return (
-      element.getAttribute(name) ||
-      element.getAttribute('data-paper-' + name)
-    )
-  }
-
-  static hasAttribute(element: Element, name: string): boolean {
-    return (
-      element.hasAttribute(name) ||
-      element.hasAttribute('data-paper-' + name)
-    )
-  }
-
   static {
     registerClasses({ PaperScope: this })
     // Enumerate the accessors, since #install() and PaperScript take what a

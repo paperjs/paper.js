@@ -23,7 +23,9 @@ import {
   Size,
   Tool,
   getDocument,
-  getWindow
+  getPaperAttribute,
+  getWindow,
+  hasPaperAttribute
 } from '../internal.ts'
 
 export interface CompileOptions {
@@ -939,7 +941,7 @@ function loadScript(script: HTMLScriptElement): PaperScope | undefined {
   // Support both text/paperscript and text/x-paperscript:
   if (
     /^text\/(?:x-|)paperscript$/.test(script.type) &&
-    PaperScope.getAttribute(script, 'ignore') !== 'true'
+    getPaperAttribute(script, 'ignore') !== 'true'
   ) {
     // Produce a new PaperScope for this script now. Scopes are cheap so
     // let's not worry about the initial one that was already created.
@@ -947,7 +949,7 @@ function loadScript(script: HTMLScriptElement): PaperScope | undefined {
     // through PaperScope.get().
     // If a canvas id is provided, pass it on to the PaperScope so a
     // project is created for it now.
-    const canvasId = PaperScope.getAttribute(script, 'canvas')
+    const canvasId = getPaperAttribute(script, 'canvas')
     const canvas = getDocument()!.getElementById(
       canvasId ?? ''
     ) as HTMLCanvasElement | null
@@ -969,7 +971,7 @@ function loadScript(script: HTMLScriptElement): PaperScope | undefined {
       url: src || script.baseURI,
       sourceMaps: 'inline'
     }
-    if (src && PaperScope.hasAttribute(script, 'async')) {
+    if (src && hasPaperAttribute(script, 'async')) {
       // If the async attribute is specified on the script element,
       // execute the code as soon as it is retrieved.
       fetchCode(src).then(code => execute(code, scope, options))
