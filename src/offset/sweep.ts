@@ -59,7 +59,7 @@ export abstract class Sweep<P extends Part = Part> {
   path: PathValues
   stroke: Stroke
   areas: RegionValues[] = []
-  curves: CurveParts<P>[] = []
+  #curves: CurveParts<P>[] = []
   parts: P[] = []
   length = 0
 
@@ -85,12 +85,12 @@ export abstract class Sweep<P extends Part = Part> {
         }
         points.push(new Point(v[6], v[7]))
         const ends = this.splitCurve(v, points, this.length, length)
-        this.curves.push({ curve, reverses: points.length > 2, ...ends })
+        this.#curves.push({ curve, reverses: points.length > 2, ...ends })
         this.parts.push(...ends.parts)
       }
       this.length += length
     }
-    const { curves } = this
+    const curves = this.#curves
     if (!this.length) {
       // A dot, as caps only apply to open paths:
       if (segments.length && !closed && cap !== 'butt') {

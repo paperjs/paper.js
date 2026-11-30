@@ -63,6 +63,10 @@ export const fitRatio = 0.1
 // The step in time, of a span, that tells the direction at its ends where
 // the derivative vanishes:
 const directionStep = 1e-5
+// How much of the error along a side or an offset counts beside the error
+// across it, when fitting them:
+const sideBlend = 1e-4
+const offsetBlend = 1e-3
 // How often the fit of a side and the offset of a part are refined:
 const fitIterations = 4
 const maxRefinements = 2
@@ -349,7 +353,7 @@ export function fitSide(
           .subtract(p3.multiply(u * u * (u + 3 * w)))
         // Without a direction, all of the error counts:
         const tangent = tangents[i] ?? tangent0
-        const blend = tangents[i] ? 1e-4 : 1
+        const blend = tangents[i] ? sideBlend : 1
         const n1 = a1.cross(tangent)
         const n2 = a2.cross(tangent)
         const n = rest.cross(tangent)
@@ -705,7 +709,7 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
     b: number,
     error: { normals: Point[]; vectors: Point[] }
   ): [number, number] {
-    const blend = 1e-3
+    const blend = offsetBlend
     let aa = 0
     let ab = 0
     let ac = 0

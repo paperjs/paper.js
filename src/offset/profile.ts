@@ -171,10 +171,10 @@ export class ProfileSweep extends Sweep<PenPart> {
     for (const span of this.#spans) {
       const from = Math.max(span.start, start)
       const to = Math.min(span.end, end)
-      const ta = this.getTime(part, from)
-      const tb = this.getTime(part, to)
+      const ta = this.#getTime(part, from)
+      const tb = this.#getTime(part, to)
       if (to > from && tb > ta) {
-        this.addPiece(part, span, ta, tb)
+        this.#addPiece(part, span, ta, tb)
       }
     }
     part.slivers = this.#slivers
@@ -183,10 +183,10 @@ export class ProfileSweep extends Sweep<PenPart> {
   // @override
   addTurn(part1: PenPart, part2: PenPart) {
     const start = part2.offset
-    const span = this.getSpan(start)
-    this.addPen(
+    const span = this.#getSpan(start)
+    this.#addPen(
       new Point(part2.v[0], part2.v[1]),
-      this.getSpanPen(span, start),
+      this.#getSpanPen(span, start),
       this.getContacts(part1, 1, span).strips.concat(
         this.getContacts(part2, 0, span).strips
       )
@@ -196,9 +196,9 @@ export class ProfileSweep extends Sweep<PenPart> {
   // A dot is the pen, or the rectangle around it:
   // @override
   addDot(center: Point) {
-    const pen = this.getPen(0, true)
+    const pen = this.#getPen(0, true)
     if (this.stroke.cap === 'round') {
-      this.addPen(center, pen)
+      this.#addPen(center, pen)
     } else {
       const axes = getAxes(pen)
       const x = axes[0].multiply(pen.a)
@@ -214,24 +214,24 @@ export class ProfileSweep extends Sweep<PenPart> {
 
   // The pen at the offset. Where a step lies there, `after` picks the side
   // after it:
-  getPen(offset: number, after: boolean): Pen {
+  #getPen(offset: number, after: boolean): Pen {
     return createPen(this.#pens.getValues(offset, after), this.stroke.radius)
   }
 
   // The pen of the span at the offset within it, also where rounding took
   // the offset beyond its ends, and onto the other side of a step there:
-  getSpanPen(span: Span, offset: number): Pen {
+  #getSpanPen(span: Span, offset: number): Pen {
     const { end } = span
     return offset < end
-      ? this.getPen(Math.max(offset, span.start), true)
-      : this.getPen(end, false)
+      ? this.#getPen(Math.max(offset, span.start), true)
+      : this.#getPen(end, false)
   }
 
   // The offset along the path at the time on the part. Regularizing can
   // make its curve a little longer or shorter than the part is along the
   // path, so we scale its lengths, and the parts meet at the same offsets,
   // with the same pens:
-  getOffset(part: PenPart, t: number): number {
+  #getOffset(part: PenPart, t: number): number {
     return (
       part.offset +
       part.length *
@@ -242,7 +242,7 @@ export class ProfileSweep extends Sweep<PenPart> {
 
   // The time on the part at the offset along the path, the inverse of
   // getOffset():
-  getTime(part: PenPart, offset: number): number {
+  #getTime(part: PenPart, offset: number): number {
     const start = part.offset
     return offset <= start
       ? 0
@@ -259,7 +259,7 @@ export class ProfileSweep extends Sweep<PenPart> {
 
   // The span at the offset, or the one before it where they meet. Before
   // the start of closed paths lies their end:
-  getSpan(offset: number, after?: boolean): Span {
+  #getSpan(offset: number, after?: boolean): Span {
     const spans = this.#spans
     if (this.path.closed && !after && !offset) {
       offset = this.length
@@ -277,7 +277,7 @@ export class ProfileSweep extends Sweep<PenPart> {
     return getContacts(
       part.v,
       t,
-      this.getSpanPen(span, this.getOffset(part, t))
+      this.#getSpanPen(span, this.#getOffset(part, t))
     )
   }
 
@@ -285,11 +285,11 @@ export class ProfileSweep extends Sweep<PenPart> {
   // the span, between the paths of its contacts, see getContacts(), split at
   // the times of getSplits(). Strips that fold over sweep beyond their inner
   // edge, see addFold():
-  addPiece(part: PenPart, span: Span, ta: number, tb: number) {
+  #addPiece(part: PenPart, span: Span, ta: number, tb: number) {
     const { tolerance } = this.stroke
     const { v } = part
-    const pen1 = this.getSpanPen(span, this.getOffset(part, ta))
-    const pen2 = this.getSpanPen(span, this.getOffset(part, tb))
+    const pen1 = this.#getSpanPen(span, this.#getOffset(part, ta))
+    const pen2 = this.#getSpanPen(span, this.#getOffset(part, tb))
     // Along a straight part, a pen that doesn't change touches the edge in
     // the same points all the way, so its strips are straight too, and
     // their ends tell them:
@@ -323,9 +323,9 @@ export class ProfileSweep extends Sweep<PenPart> {
     // ends of the strips there:
     for (const [t, , strips] of splits) {
       if (strips) {
-        this.addPen(
+        this.#addPen(
           getCurvePoint(v, t),
-          this.getSpanPen(span, this.getOffset(part, t)),
+          this.#getSpanPen(span, this.#getOffset(part, t)),
           strips
         )
       }
@@ -356,9 +356,9 @@ export class ProfileSweep extends Sweep<PenPart> {
           motions[0] * motions[1] < 0 &&
           (isMoving(from, tolerance) || isMoving(to, tolerance))
         ) {
-          this.addFold(piece, j, t0, t1, from, to, starts, slivers)
+          this.#addFold(piece, j, t0, t1, from, to, starts, slivers)
         } else {
-          this.addStrip(from, to, slivers)
+          this.#addStrip(from, to, slivers)
         }
       }
       this.#slivers = slivers
@@ -370,7 +370,7 @@ export class ProfileSweep extends Sweep<PenPart> {
   // its inner edge, so we split it into two areas at the points that stand
   // still across it, as RoundSweep#addPart() does at the evolute (Nehab).
   // `starts` are the sides' starts before slivers moved them:
-  addFold(
+  #addFold(
     piece: Piece,
     j: number,
     t0: number,
@@ -423,7 +423,7 @@ export class ProfileSweep extends Sweep<PenPart> {
     if (isThin(strip1, tolerance) === isThin(strip2, tolerance)) {
       this.areas.push(strip1, strip2)
     } else {
-      this.addStrip(from, to, slivers)
+      this.#addStrip(from, to, slivers)
     }
   }
 
@@ -442,8 +442,8 @@ export class ProfileSweep extends Sweep<PenPart> {
         !isStep(offsets, offset) &&
         (closed ? offset < length : offset > 0 && offset < length)
       ) {
-        const pen = this.getPen(offset, true)
-        const before = this.getPen(offset, false)
+        const pen = this.#getPen(offset, true)
+        const before = this.#getPen(offset, false)
         // About how far the sides jump, by the pen's size.
         // Where values change in straight lines through
         // the stop, the rates on both sides only differ by
@@ -464,19 +464,19 @@ export class ProfileSweep extends Sweep<PenPart> {
             j++
           }
           const part = parts[j]
-          const t = this.getTime(part, offset)
+          const t = this.#getTime(part, offset)
           const previous = t
             ? part
             : parts[j - 1] ?? parts.at(-1)
-          this.addPen(
+          this.#addPen(
             getCurvePoint(part.v, t),
             pen,
             this.getContacts(
               previous,
               t || 1,
-              this.getSpan(offset, false)
+              this.#getSpan(offset, false)
             ).strips.concat(
-              this.getContacts(part, t, this.getSpan(offset, true)).strips
+              this.getContacts(part, t, this.#getSpan(offset, true)).strips
             )
           )
         }
@@ -496,9 +496,9 @@ export class ProfileSweep extends Sweep<PenPart> {
     const tangent1 = curve1.end
     const tangent2 = curve2.start
     const cross = tangent1.cross(tangent2)
-    const span1 = this.getSpan(offset, false)
-    const span = this.getSpan(offset, true)
-    const pen = this.getSpanPen(span, offset)
+    const span1 = this.#getSpan(offset, false)
+    const span = this.#getSpan(offset, true)
+    const pen = this.#getSpanPen(span, offset)
     const contacts1 = this.getContacts(part1, 1, span1)
     const contacts2 = this.getContacts(part2, 0, span)
     const strips1 = contacts1.strips
@@ -510,7 +510,7 @@ export class ProfileSweep extends Sweep<PenPart> {
       const k = cross > 0 ? 1 : 0
       const sides1 = contacts1.sides
       const sides2 = contacts2.sides
-      const pen1 = this.getSpanPen(span1, part1.offset + part1.length)
+      const pen1 = this.#getSpanPen(span1, part1.offset + part1.length)
       // Round joins are the pen's arc there, where the pen doesn't change:
       // The parts then end straight across it, and leave nothing else of
       // it uncovered. A pen that changes stays whole:
@@ -593,7 +593,7 @@ export class ProfileSweep extends Sweep<PenPart> {
           )
         }
       } else if (join === 'round') {
-        this.addPen(point, pen, strips1.concat(strips2))
+        this.#addPen(point, pen, strips1.concat(strips2))
       }
     } else if (
       !isMeeting(strips1, strips2) &&
@@ -601,7 +601,7 @@ export class ProfileSweep extends Sweep<PenPart> {
     ) {
       // Where their parts don't meet, the pen covers the seam between them,
       // except at steps, which end the parts straight across:
-      this.addPen(point, pen, strips1.concat(strips2))
+      this.#addPen(point, pen, strips1.concat(strips2))
     }
   }
 
@@ -614,10 +614,10 @@ export class ProfileSweep extends Sweep<PenPart> {
     const part = atEnd ? parts.at(-1)! : parts[0]
     const t = atEnd ? 1 : 0
     const offset = part.offset + (t ? part.length : 0)
-    const span = this.getSpan(offset, !t)
-    const pen = this.getSpanPen(span, offset)
+    const span = this.#getSpan(offset, !t)
+    const pen = this.#getSpanPen(span, offset)
     if (cap === 'round') {
-      this.addPen(
+      this.#addPen(
         getCurvePoint(part.v, t),
         pen,
         this.getContacts(part, t, span).strips
@@ -650,7 +650,7 @@ export class ProfileSweep extends Sweep<PenPart> {
 
   // Adds the pen at the point, with points where the strips touch it, see
   // getPenSegments(), if it has an area:
-  addPen(point: Point, pen: Pen, strips?: Strip[]) {
+  #addPen(point: Point, pen: Pen, strips?: Strip[]) {
     const segments = getPenSegments(point, pen, strips)
     if (segments.length) {
       this.addArea(segments)
@@ -662,7 +662,7 @@ export class ProfileSweep extends Sweep<PenPart> {
   // can't tell them apart, but without it, the strips around it miss each
   // other by its width. So we only leave it out where it is short enough
   // for what follows to start where it does, and add it to the slivers:
-  addStrip(side1: Side, side2: Side, slivers: Sliver[]) {
+  #addStrip(side1: Side, side2: Side, slivers: Sliver[]) {
     const { tolerance } = this.stroke
     const strip = createStrip(side1, side2)
     const sides = [side1, side2].map((side): [Point, Point] => [
@@ -683,7 +683,7 @@ export class ProfileSweep extends Sweep<PenPart> {
 // A stretch of a part within a span, with the strips that the pen sweeps
 // along it, cached for the times that fitting asks for once per end:
 class Piece {
-  sweep: ProfileSweep
+  #sweep: ProfileSweep
   #part: PenPart
   #span: Span
   #isStraight: boolean
@@ -695,7 +695,7 @@ class Piece {
     span: Span,
     isStraight: boolean
   ) {
-    this.sweep = sweep
+    this.#sweep = sweep
     this.#part = part
     this.#span = span
     this.#isStraight = isStraight
@@ -704,7 +704,7 @@ class Piece {
   getStrips(t: number): Strip[] {
     let strips = this.#cache.get(t)
     if (!strips) {
-      strips = this.sweep.getContacts(this.#part, t, this.#span).strips
+      strips = this.#sweep.getContacts(this.#part, t, this.#span).strips
       this.#cache.set(t, strips)
     }
     return strips
@@ -729,7 +729,7 @@ class Piece {
       addCurve(side, zero, evaluate(t1).point, zero)
       return side
     } else {
-      return fitSide(evaluate, t0, t1, this.sweep.stroke.tolerance)
+      return fitSide(evaluate, t0, t1, this.#sweep.stroke.tolerance)
     }
   }
 }
