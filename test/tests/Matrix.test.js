@@ -99,7 +99,7 @@ describe('Matrix', () => {
     // only change once, not for each step around the center:
     const center = new Point(15, 15)
     function getBounds(transform) {
-      const path = new Path.Rectangle({ point: [10, 10], size: [10, 10] })
+      const path = Path.rectangle({ point: [10, 10], size: [10, 10] })
       transform(path)
       return path.bounds
     }

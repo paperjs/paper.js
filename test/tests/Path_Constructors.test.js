@@ -288,21 +288,21 @@ describe('Path Constructors', () => {
     equals(() => path.isInserted(), true)
   })
 
-  test('new Path.*({ project: project, parent: parent, insert: insert }) (#2012)', () => {
+  test('Path.*({ project: project, parent: parent, insert: insert }) (#2012)', () => {
     const { project } = paper,
       project2 = new Project(),
       group = new Group()
     project.activate()
     const props = {
-      Line: { from: [0, 0], to: [10, 10] },
-      Circle: { center: [10, 10], radius: 10 },
-      Ellipse: { point: [0, 0], size: [20, 10] },
-      Rectangle: { point: [0, 0], size: [20, 10] },
-      Arc: { from: [0, 0], through: [5, 5], to: [10, 0] },
-      RegularPolygon: { center: [10, 10], sides: 6, radius: 10 },
-      Star: { center: [10, 10], points: 5, radius1: 5, radius2: 10 }
+      line: { from: [0, 0], to: [10, 10] },
+      circle: { center: [10, 10], radius: 10 },
+      ellipse: { point: [0, 0], size: [20, 10] },
+      rectangle: { point: [0, 0], size: [20, 10] },
+      arc: { from: [0, 0], through: [5, 5], to: [10, 0] },
+      regularPolygon: { center: [10, 10], sides: 6, radius: 10 },
+      star: { center: [10, 10], points: 5, radius1: 5, radius2: 10 }
     }
-    // Each constructor should handle these just like new Path() does:
+    // Each factory should handle these just like new Path() does:
     ;[
       { project: project2 },
       { project: project2, insert: true },
@@ -313,8 +313,8 @@ describe('Path Constructors', () => {
     ].forEach((options, index) => {
       const expected = new Path(options)
       for (const [name, values] of Object.entries(props)) {
-        const path = new Path[name](Object.assign({}, values, options)),
-          message = 'new Path.' + name + '() with options #' + index
+        const path = Path[name](Object.assign({}, values, options)),
+          message = 'Path.' + name + '() with options #' + index
         equals(
           path.project === expected.project,
           true,
@@ -341,18 +341,6 @@ describe('Path Constructors', () => {
         project: project2
       }).bounds,
       new Rectangle(90, 95, 20, 10)
-    )
-  })
-
-  test('The deprecated constructors create the paths of the factories', () => {
-    const path = new Path.Circle([50, 50], 25)
-    equals(path instanceof Path, true)
-    equals(path.pathData, Path.circle([50, 50], 25).pathData)
-    equals(
-      new Path.Star({ center: [50, 50], points: 5, radius1: 20, radius2: 40 })
-        .pathData,
-      Path.star({ center: [50, 50], points: 5, radius1: 20, radius2: 40 })
-        .pathData
     )
   })
 })

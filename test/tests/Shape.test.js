@@ -175,11 +175,4 @@ describe('Shape', () => {
     circle.set({ strokeColor: 'black', strokeWidth: 4 })
     equals(getAlpha(circle), 0.5, null, { tolerance: 0.01 })
   })
-
-  test('The deprecated constructors create the shapes of the factories', () => {
-    const shape = new Shape.Rectangle([10, 20], [30, 40])
-    equals(shape instanceof Shape, true)
-    equals(shape.type, 'rectangle')
-    equals(shape.bounds, Shape.rectangle([10, 20], [30, 40]).bounds)
-  })
 })

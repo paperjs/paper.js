@@ -438,7 +438,7 @@ describe('StrokeProfile', () => {
   // with a stroke that widens from once its width there to three times at
   // the opposite corner, and back, in straight lines:
   function createSquare() {
-    return new Path.Rectangle({
+    return Path.rectangle({
       point: [0, 0],
       size: [100, 100],
       strokeWidth: 10,
@@ -459,7 +459,7 @@ describe('StrokeProfile', () => {
 
   test('Boolean operations keep the profiles along their paths', () => {
     const square = createSquare()
-    const right = new Path.Rectangle({ point: [50, -50], size: [100, 200] })
+    const right = Path.rectangle({ point: [50, -50], size: [100, 200] })
     // Along the square as on it, and the default pen along the other path:
     const united = square.unite(right)
     equals(
@@ -490,7 +490,7 @@ describe('StrokeProfile', () => {
     )
     // Paths that stay whole keep their stops as they are:
     const apart = square.unite(
-      new Path.Rectangle({ point: [200, 0], size: [10, 10] })
+      Path.rectangle({ point: [200, 0], size: [10, 10] })
     )
     equals(getOffsets(apart.children[0]), [0, 200])
     equals(getWidthsAt(apart, [[0, 50], [100, 50]]), [1.5, 2.5])
@@ -499,8 +499,8 @@ describe('StrokeProfile', () => {
     // Also where the result only follows paths without profiles:
     const around = new CompoundPath({
       children: [
-        new Path.Rectangle({ point: [-10, -10], size: [120, 120] }),
-        new Path.Rectangle({ point: [50, 50], size: [100, 100] })
+        Path.rectangle({ point: [-10, -10], size: [120, 120] }),
+        Path.rectangle({ point: [50, 50], size: [100, 100] })
       ],
       fillRule: 'nonzero'
     })
@@ -523,7 +523,7 @@ describe('StrokeProfile', () => {
       { offset: 0, width: 1 },
       { offset: 200, width: 3 }
     ]
-    const right = new Path.Rectangle({ point: [100, 0], size: [200, 100] })
+    const right = Path.rectangle({ point: [100, 0], size: [200, 100] })
     // The same widths at the ends of the pieces as on the line. Between
     // them, the pieces ease anew from the stop at the cut:
     const inner = [[100, 50], [200, 50]]

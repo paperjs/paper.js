@@ -41,7 +41,6 @@ import {
   createRegularPolygon,
   createShape,
   createStar,
-  defineDeprecatedConstructors,
   drawPath,
   drawPathSelection,
   equals,
@@ -547,21 +546,6 @@ export class Path extends PathItem {
   static star(...args: any[]): Path {
     return createStar(...args)
   }
-
-  /** @deprecated Use {@link Path.line()} instead. */
-  declare static Line: new (...args: any[]) => Path
-  /** @deprecated Use {@link Path.circle()} instead. */
-  declare static Circle: new (...args: any[]) => Path
-  /** @deprecated Use {@link Path.rectangle()} instead. */
-  declare static Rectangle: new (...args: any[]) => Path
-  /** @deprecated Use {@link Path.ellipse()} instead. */
-  declare static Ellipse: new (...args: any[]) => Path
-  /** @deprecated Use {@link Path.arc()} instead. */
-  declare static Arc: new (...args: any[]) => Path
-  /** @deprecated Use {@link Path.regularPolygon()} instead. */
-  declare static RegularPolygon: new (...args: any[]) => Path
-  /** @deprecated Use {@link Path.star()} instead. */
-  declare static Star: new (...args: any[]) => Path
 
   _initializeContent(project: Project) {
     super._initializeContent(project)
@@ -2478,15 +2462,6 @@ export class Path extends PathItem {
 
   static {
     registerClasses({ Path: this })
-    defineDeprecatedConstructors(this, [
-      'line',
-      'circle',
-      'rectangle',
-      'ellipse',
-      'arc',
-      'regularPolygon',
-      'star'
-    ])
     Object.assign(this.prototype, {
       _strokeProfile: null,
       _serializeFields: {

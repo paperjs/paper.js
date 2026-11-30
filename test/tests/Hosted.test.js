@@ -640,7 +640,7 @@ describe('Hosted', () => {
     project.currentStyle = { fillColor: 'white', strokeColor: 'black' }
     const layer = project.layers[0]
     // A script inserts a new path into the layer before its content loads:
-    const path = new Path.Rectangle({
+    const path = Path.rectangle({
       point: [0, 0],
       size: [10, 10],
       fillColor: 'red',

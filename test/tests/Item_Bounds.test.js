@@ -1267,13 +1267,14 @@ describe('Item Bounds', () => {
     // Scaled and rotated, the same as the equivalent path, within the
     // precision of its Bézier approximation of the ellipse:
     function createCircle(ctor) {
-      return new ctor.Circle({
-        center: [200, 200],
-        radius: 50,
-        applyMatrix: false,
-        strokeColor: 'black',
-        strokeWidth: 10
-      })
+      return ctor
+        .circle({
+          center: [200, 200],
+          radius: 50,
+          applyMatrix: false,
+          strokeColor: 'black',
+          strokeWidth: 10
+        })
         .scale(2, 1)
         .rotate(20)
     }

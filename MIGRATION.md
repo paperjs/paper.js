@@ -162,8 +162,8 @@ Some argument forms read differently now:
 
 ## Factories for paths and shapes
 
-The constructors of predefined paths and shapes are deprecated in favor of
-factory methods. They still work in 1.0.
+The constructors of predefined paths and shapes are replaced by factory
+methods.
 
 ```js
 // 0.17

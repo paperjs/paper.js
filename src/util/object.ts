@@ -10,8 +10,6 @@
  * All rights reserved.
  */
 
-import { capitalize } from './string.ts'
-
 export function isPlainObject(arg: any) {
   const ctor = arg?.constructor
   // We also need to check for ctor.name === 'Object', in case this is an object
@@ -83,14 +81,4 @@ export function inject<T extends object>(
     descriptor.enumerable = enumerable
   }
   return Object.defineProperties(target, descriptors)
-}
-
-// Keep `new Path.Circle()` working as a deprecated alias of `Path.circle()`:
-export function defineDeprecatedConstructors(ctor: any, names: string[]) {
-  for (const name of names) {
-    const factory = ctor[name]
-    ctor[capitalize(name)] = function (...args: any[]) {
-      return factory.apply(ctor, args)
-    }
-  }
 }

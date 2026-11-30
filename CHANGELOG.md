@@ -172,14 +172,6 @@
 - Leave `Matrix` out of the `paper/boolean` and `paper/offset` modules, which
   are 8% and 6% smaller.
 
-### Deprecated
-
-- Deprecate the constructors `new Path.Line()`, `new Path.Circle()`,
-  `new Path.Rectangle()`, `new Path.Ellipse()`, `new Path.Arc()`,
-  `new Path.RegularPolygon()` and `new Path.Star()`, and `new Shape.Circle()`,
-  `new Shape.Rectangle()` and `new Shape.Ellipse()`, in favor of the factory
-  methods.
-
 ### Removed
 
 - Remove the getter and setter methods without arguments, such as

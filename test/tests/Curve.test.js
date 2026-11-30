@@ -151,7 +151,7 @@ describe('Curve', () => {
   })
 
   test('Curve#get…AtTime() outside the curve', () => {
-    const curve = new Path.Line([0, 0], [100, 0]).firstCurve
+    const curve = Path.line([0, 0], [100, 0]).firstCurve
     for (const time of [-0.5, 1.5]) {
       equals(curve.getPointAtTime(time), null)
       equals(curve.getCurvatureAtTime(time), null)
@@ -760,7 +760,7 @@ describe('Curve', () => {
   })
 
   test('curve.getPointAt() takes locations too', () => {
-    const curve = new Path.Line([0, 0], [100, 0]).firstCurve
+    const curve = Path.line([0, 0], [100, 0]).firstCurve
     const location = curve.getLocationAt(30)
     equals(curve.getPointAt(location), new Point(30, 0))
     equals(curve.getTangentAt(location), new Point(1, 0))
