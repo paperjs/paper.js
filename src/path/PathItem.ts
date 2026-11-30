@@ -54,6 +54,7 @@ import type { Graph } from '../boolean/graph.ts'
 import type { CurveValues } from '../values/curve.ts'
 import type { DashOptions } from './dash.ts'
 import type { PathOffsetOptions, PathOutlineOptions } from './offset.ts'
+import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts'
 
 /**
  * The PathItem class is the base for any items that describe paths and
@@ -598,12 +599,7 @@ export abstract class PathItem extends Item {
    * // Smooth a range, using negative indices:
    * paths[4].smooth({ type: 'continuous', from: -1, to: 1 });
    */
-  abstract smooth(options?: {
-    type?: 'continuous' | 'asymmetric' | 'catmull-rom' | 'geometric'
-    factor?: number
-    from?: number | Segment | Curve
-    to?: number | Segment | Curve
-  }): this
+  abstract smooth(options?: PathSmoothOptions): this
 
   /**
    * Fits a sequence of as few curves as possible through the path's anchor
@@ -670,15 +666,7 @@ export abstract class PathItem extends Item {
    *     path.selected = true;
    * }
    */
-  abstract simplify(
-    options?:
-      | number
-      | {
-          tolerance?: number
-          from?: number | Segment | Curve
-          to?: number | Segment | Curve
-        }
-  ): boolean
+  abstract simplify(options?: PathSimplifyOptions | number): boolean
 
   /**
    * Interpolates between the two specified path items and uses the result

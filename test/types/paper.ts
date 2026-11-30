@@ -1,6 +1,7 @@
 // The types of the entries, as apps use them:
 import paper, {
   Color,
+  CompoundPath,
   Group,
   Path,
   Point,
@@ -47,6 +48,15 @@ text.letterCase = 'caps'
 console.log(path.getPointAt(10).x)
 const tangent: Point | null = path.getTangentAt(10)
 console.log(tangent?.angle, path.firstCurve?.getNormalAtTime(2)?.x)
+// Smoothing and simplifying take ranges of segments:
+new CompoundPath([path.clone()]).smooth({ from: path.segments[0], to: 2 })
+path.simplify({ tolerance: 1, from: path.segments[1] })
+// @ts-expect-error: not a type of smoothing
+path.smooth({ type: 'bezier' })
+// @ts-expect-error: not an item or the segments of a path
+new CompoundPath([path.clone()]).insertChildren(0, ['M0,0'])
+// @ts-expect-error: not a boolean
+path.toPath('insert')
 // set() takes the forms of the constructors:
 point.set([20, 30])
 bounds.set([0, 0], [10, 10])

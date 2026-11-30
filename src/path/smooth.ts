@@ -19,9 +19,30 @@ import {
 } from '../internal.ts'
 import type { Path } from './Path.ts'
 import type { SegmentValues } from '../values/path.ts'
+import type { SmoothType } from '../values/smooth.ts'
+
+// The segments or curves that the ranges of the options below start and end
+// at, or their indices:
+type RangeOption = number | Segment | Curve
+
+export type PathSimplifyOptions = {
+  tolerance?: number
+  from?: RangeOption
+  to?: RangeOption
+}
+
+export type PathSmoothOptions = {
+  type?: SmoothType
+  factor?: number
+  from?: RangeOption
+  to?: RangeOption
+}
 
 // NOTE: Documentation is in PathItem#simplify()
-export function simplifyPath(path: Path, options?: any): boolean {
+export function simplifyPath(
+  path: Path,
+  options?: PathSimplifyOptions | number
+): boolean {
   const opts =
     typeof options === 'number' ? { tolerance: options } : options ?? {}
   const segments = path._segments
@@ -59,7 +80,7 @@ export function simplifyPath(path: Path, options?: any): boolean {
 }
 
 // NOTE: Documentation is in PathItem#smooth()
-export function smoothPath(path: Path, options?: any) {
+export function smoothPath(path: Path, options?: PathSmoothOptions) {
   const opts = options ?? {}
   const segments = path._segments
   const { length } = segments
@@ -97,8 +118,6 @@ function getSegmentValues(path: Path): SegmentValues[] {
 // Resolves the `from` and `to` options of smoothPath() and simplifyPath()
 // to indices: segments by theirs, and curves by their first segment for
 // `from` and their last one for `to`, so that the range includes them:
-type RangeOption = number | Segment | Curve
-
 function getIndices(
   path: Path,
   { from, to }: { from?: RangeOption; to?: RangeOption }
