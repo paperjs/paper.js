@@ -51,6 +51,11 @@ export interface Compiled {
   // Only with source maps:
   map: Record<string, any> | undefined
   async: boolean
+  // The names that the code refers to, not as property names, including
+  // the helpers that compiling inserts, see execute():
+  identifiers: string[]
+  // Whether the code creates its own tools:
+  createsTool: boolean
 }
 
 // The nodes of Acorn's AST, walked by their types:
@@ -234,6 +239,7 @@ export function compile(code: string, options?: CompileOptions): Compiled {
             node,
             `$__("${node.operator}", ${getCode(node.argument)})`
           )
+          identifiers.add('$__')
         }
         break
       case 'BinaryExpression': // a + b, a - b, a / b, a * b, a == b, ...
@@ -253,6 +259,7 @@ export function compile(code: string, options?: CompileOptions): Compiled {
             node,
             `__$__(${getCode(node.left)},${between}, ${getCode(node.right)})`
           )
+          identifiers.add('__$__')
         }
         break
       case 'UpdateExpression': // a++, a--, ++a, --a
@@ -315,6 +322,7 @@ export function compile(code: string, options?: CompileOptions): Compiled {
                     : JSON.stringify(target.property.name)
                 }, "${operator}", ${right}${isPostfix ? ', true' : ''})`
               : `${left} = __$__(${left}, "${operator}", ${right})`
+            identifiers.add(member ? '__$assign__' : '__$__')
             if (isUsed && !member) {
               // Turn the assignment into an expression of the
               // new value, or of the old one before it, see
@@ -382,6 +390,7 @@ export function compile(code: string, options?: CompileOptions): Compiled {
       }
       args.push(JSON.stringify(values))
     }
+    identifiers.add('__$import__')
     return `__$import__(${args.join(', ')})`
   }
 
@@ -391,6 +400,7 @@ export function compile(code: string, options?: CompileOptions): Compiled {
         // `import(specifier)` resolves to the module's namespace, as a
         // Promise, so a failed load rejects instead of throwing, and
         // `import(specifier, options)` passes on `options.with`:
+        identifiers.add('__$import__')
         replaceCode(
           node,
           'Promise.resolve().then(function() { ' +
@@ -510,6 +520,10 @@ export function compile(code: string, options?: CompileOptions): Compiled {
   // top-level `await`, which makes the whole script an async function:
   let functions = 0
   let isAsync = false
+  // The names that the code refers to, and the helpers that compiling
+  // inserts, so execute() knows which globals and handlers the code uses:
+  const identifiers = new Set<string>()
+  let createsTool = false
 
   // Recursively walks the AST and replaces the code of certain nodes
   function walkAST(
@@ -541,6 +555,15 @@ export function compile(code: string, options?: CompileOptions): Compiled {
       }
       if (isFunction) {
         functions--
+      }
+      if (node.type === 'Identifier' && !isPropertyName(node, parent)) {
+        identifiers.add(node.name)
+      } else if (
+        node.type === 'NewExpression' &&
+        node.callee.type === 'Identifier' &&
+        node.callee.name === 'Tool'
+      ) {
+        createsTool = true
       }
       if (
         !functions && (
@@ -620,11 +643,8 @@ export function compile(code: string, options?: CompileOptions): Compiled {
       sourcesContent: [source]
     }
   }
-  if (
-    paperFeatures.operatorOverloading !== false ||
-    paperFeatures.moduleExports !== false
-  ) {
-    // Now do the parsing magic
+  // Parse the code also without these features, for its identifiers:
+  {
     let ast: acorn.Program
     try {
       ast = parse(code, {
@@ -666,7 +686,15 @@ export function compile(code: string, options?: CompileOptions): Compiled {
   if (map || url) {
     code += '\n//# sourceURL=' + (url || 'paperscript')
   }
-  return { url, source, code, map, async: isAsync }
+  return {
+    url,
+    source,
+    code,
+    map,
+    async: isAsync,
+    identifiers: [...identifiers],
+    createsTool
+  }
 }
 
 /**
@@ -727,14 +755,17 @@ export function execute(
   const toolNames = Object.getOwnPropertyNames(Tool.prototype).filter(
     name => /^on[A-Z]/.test(name) && name.slice(2).toLowerCase() in Tool.events
   )
-  // Only create a tool if the tool object is accessed or something
-  // resembling a global tool handler is contained in the code, but
-  // no tool objects are actually created.
-  const toolPattern = new RegExp(
-    `\\btool\\.\\w+|\\s+(?:${toolNames.join('|')})\\b`
-  )
+  // The names that the code refers to, see compile():
+  const identifiers = new Set(compiled.identifiers)
+  // Only create a tool if the code refers to the tool or defines a global
+  // tool handler, but creates no tools itself:
   const tool =
-    toolPattern.test(body) && !/\bnew\s+Tool\b/.test(body) ? new Tool() : null
+    (
+      !compiled.createsTool &&
+      (identifiers.has('tool') || toolNames.some(name => identifiers.has(name)))
+    )
+      ? new Tool()
+      : null
   const toolHandlers = tool ? toolNames : []
   // Compile a list of all handlers that can be defined globally
   // inside the PaperScript. These are passed on to the function as
@@ -759,9 +790,6 @@ export function execute(
     // doesn't either, but fields set on the scope itself do, e.g. a
     // console that a host provides:
     for (const key in scope) {
-      // Next to \b well also need to match \s and \W in the beginning
-      // of $__, since $ is not part of \w. And that causes \b to not
-      // match ^ longer, so include that specifically too.
       if (
         (
           hidden || (
@@ -769,7 +797,7 @@ export function execute(
             (!(key in globalThis) || Object.hasOwn(scope, key))
           )
         ) &&
-        new RegExp(`([\\b\\s\\W]|^)${key.replace(/\$/g, '\\$')}\\b`).test(body)
+        identifiers.has(key)
       ) {
         params.push(key)
         args.push(scope[key])
@@ -820,9 +848,8 @@ export function execute(
   // setting of the exported handlers to the end of the code, so we can
   // retrieve their values from the function call.
   for (const key of handlers) {
-    // Check for each handler explicitly and only export them if they
-    // seem to exist.
-    if (new RegExp(`\\s+${key}\\b`).test(body)) {
+    // Only export the handlers that the code defines or refers to:
+    if (identifiers.has(key)) {
       params.push(key)
       body += `\nmodule.exports.${key} = ${key};`
     }
@@ -988,4 +1015,18 @@ async function fetchCode(url: string): Promise<string> {
     throw new Error(`Unable to load '${url}' (status ${response.status}).`)
   }
   return response.text()
+}
+
+// Whether the identifier is the name of a property, which code doesn't refer
+// to as a variable: `b` in `a.b`, `{ b: 1 }` and `class { b() {} }`:
+function isPropertyName(node: Node, parent: Node): boolean {
+  return (
+    !!parent &&
+    !parent.computed && (
+      parent.type === 'MemberExpression' && parent.property === node ||
+      /^(Property|MethodDefinition|PropertyDefinition)$/.test(parent.type) &&
+      parent.key === node &&
+      !parent.shorthand
+    )
+  )
 }
