@@ -26,13 +26,14 @@ import {
   Path,
   Point,
   getFeature,
+  getPathValues,
+  getRegion,
   getScope,
   getStrokeProfilePart,
   setStrokeProfileRuns
 } from '../internal.ts'
 import type { Rectangle } from '../basic/Rectangle.ts'
 import type { Operator } from '../boolean/graph.ts'
-import type { RegionValues } from '../values/region.ts'
 import type { PathItem } from './PathItem.ts'
 import type { ProfilePart } from './StrokeProfile.ts'
 import type { FillRule } from '../values/region.ts'
@@ -87,39 +88,6 @@ export function closePaths<T extends PathItem>(item: T): T {
       }
     }
   }
-  return item
-}
-
-/*
- * Returns the path item as the plain description that the graph takes.
- */
-export function getRegion(item: PathItem): RegionValues {
-  return {
-    fillRule: item.fillRule,
-    paths: item._getPaths().map(path => ({
-      closed: path._closed,
-      segments: path._segments.map(
-        ({ _point: point, _handleIn: handleIn, _handleOut: handleOut }) => [
-          [point._x, point._y],
-          [handleIn._x, handleIn._y],
-          [handleOut._x, handleOut._y]
-        ]
-      )
-    }))
-  }
-}
-
-/*
- * Returns the region as a path item: a path, or a compound path of several.
- */
-export function createPathItem({ paths, fillRule }: RegionValues): PathItem {
-  const create = ({ segments, closed }: RegionValues['paths'][number]) =>
-    new Path({ segments, closed, insert: false })
-  const item =
-    paths.length === 1
-      ? create(paths[0])
-      : new CompoundPath({ children: paths.map(create), insert: false })
-  item.fillRule = fillRule
   return item
 }
 
@@ -360,7 +328,7 @@ export function reorientPaths(
         {
           fillRule,
           paths: paths.map(path => ({
-            ...getRegion(path).paths[0],
+            ...getPathValues(path),
             closed: true
           }))
         }

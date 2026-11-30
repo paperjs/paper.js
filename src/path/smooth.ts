@@ -15,10 +15,10 @@ import {
   Segment,
   fitRange,
   getRange,
+  getSegmentValues,
   smoothSegments
 } from '../internal.ts'
 import type { Path } from './Path.ts'
-import type { SegmentValues } from '../values/path.ts'
 import type { SmoothType } from '../values/smooth.ts'
 
 // The segments or curves that the ranges of the options below start and end
@@ -105,14 +105,6 @@ export function smoothPath(path: Path, options?: PathSmoothOptions) {
       segment.handleOut = handleOut
     }
   }
-}
-
-function getSegmentValues(path: Path): SegmentValues[] {
-  return path._segments.map(({ _point, _handleIn, _handleOut }) => [
-    [_point._x, _point._y],
-    [_handleIn._x, _handleIn._y],
-    [_handleOut._x, _handleOut._y]
-  ])
 }
 
 // Resolves the `from` and `to` options of smoothPath() and simplifyPath()

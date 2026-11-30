@@ -21,6 +21,7 @@ import {
   createPathItem,
   getDashes,
   getFeature,
+  getPathValues,
   getRegion,
   getScope
 } from '../internal.ts'
@@ -61,9 +62,12 @@ export function offsetPathItem(
     ).reduce() as PathItem
   } else {
     // Open paths move to the side of their normals:
-    const [open] = getRegion(path).paths
     result = new CompoundPath({
-      children: offsetPath(open, distance, options ?? {}).map(
+      children: offsetPath(
+        getPathValues(paths[0]),
+        distance,
+        options ?? {}
+      ).map(
         ({ segments, closed }) => new Path({ segments, closed, insert: false })
       ),
       insert: false
@@ -166,7 +170,7 @@ function outlinePaths(
     paths.map(path => {
       const profile = path._strokeProfile
       return {
-        ...getRegion(path).paths[0],
+        ...getPathValues(path),
         pens: profile
           ? {
               offsets: profile.getPens().map(pen => pen.offset),
