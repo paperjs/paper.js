@@ -259,6 +259,10 @@ gone: use `SymbolDefinition` and `SymbolItem`.
 - A style set on a `SymbolItem` now fills in the properties that its
   definition's content leaves unset, as SVG's `<use>` does. Before, it had no
   effect.
+- The evaluators of paths, curves and curve locations, such as
+  `Path#getPointAt()`, `Curve#getTangentAtTime()` and `CurveLocation#normal`,
+  are typed to return `null` where they always did at runtime: off the path, or
+  for curve-times outside 0 to 1.
 - A `null` `width` or `dashArray` in the options of `offset()`, `outline()` and
   `dash()` falls back to the item's.
 - Applying a matrix that an item kept, with `applyMatrix = true` or

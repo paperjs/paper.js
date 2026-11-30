@@ -18,7 +18,6 @@ import {
   Point,
   drawItem,
   getStrokeOutline,
-  inject,
   paintItem,
   push,
   registerClasses
@@ -33,6 +32,7 @@ import type { Curve } from './Curve.ts'
 import type { DrawParam } from '../item/draw.ts'
 import type { HitTestOptions } from '../item/HitResult.ts'
 import type { InternalTransformOptions } from '../item/Item.ts'
+import type { SmoothOptions } from '../values/smooth.ts'
 
 /**
  * A compound path is a complex path that is made up of one or more
@@ -409,6 +409,97 @@ export class CompoundPath extends PathItem {
     return this
   }
 
+  // Redirect all other drawing commands to the current path:
+
+  lineTo(point: PointLike | number, y?: number): this {
+    getCurrentPath(this, true).lineTo(point, y)
+    return this
+  }
+
+  cubicCurveTo(handle1: PointLike, handle2: PointLike, to: PointLike): this {
+    getCurrentPath(this, true).cubicCurveTo(handle1, handle2, to)
+    return this
+  }
+
+  quadraticCurveTo(handle: PointLike, to: PointLike): this {
+    getCurrentPath(this, true).quadraticCurveTo(handle, to)
+    return this
+  }
+
+  curveTo(through: PointLike, to: PointLike, time?: number): this {
+    getCurrentPath(this, true).curveTo(through, to, time)
+    return this
+  }
+
+  arcTo(
+    to: PointLike,
+    arg?: boolean | PointLike | SizeLike | number,
+    rotation?: number,
+    clockwise?: boolean | number,
+    large?: boolean | number
+  ): this {
+    getCurrentPath(this, true).arcTo(to, arg, rotation, clockwise, large)
+    return this
+  }
+
+  arcAround(center: PointLike, angle: number): this {
+    getCurrentPath(this, true).arcAround(center, angle)
+    return this
+  }
+
+  arcTowards(point: PointLike | number, y?: number): this {
+    getCurrentPath(this, true).arcTowards(point, y)
+    return this
+  }
+
+  lineBy(point: PointLike | number, y?: number): this {
+    getCurrentPath(this, true).lineBy(point, y)
+    return this
+  }
+
+  curveBy(through: PointLike, to: PointLike, time?: number): this {
+    getCurrentPath(this, true).curveBy(through, to, time)
+    return this
+  }
+
+  cubicCurveBy(handle1: PointLike, handle2: PointLike, to: PointLike): this {
+    getCurrentPath(this, true).cubicCurveBy(handle1, handle2, to)
+    return this
+  }
+
+  quadraticCurveBy(handle: PointLike, to: PointLike): this {
+    getCurrentPath(this, true).quadraticCurveBy(handle, to)
+    return this
+  }
+
+  arcBy(point: PointLike, arg?: boolean | PointLike): this {
+    getCurrentPath(this, true).arcBy(point, arg)
+    return this
+  }
+
+  // Forward these methods to the child paths:
+
+  reverse(): this {
+    for (const child of this._children) {
+      child.reverse()
+    }
+    return this
+  }
+
+  flatten(flatness?: number): this {
+    for (const child of this._children) {
+      child.flatten(flatness)
+    }
+    return this
+  }
+
+  smooth(options?: SmoothOptions): this {
+    for (const child of this._children) {
+      child.smooth(options)
+    }
+    return this
+  }
+
   // NOTE: Documentation is in PathItem
   simplify(options?: any): boolean {
     let res = false
@@ -426,62 +517,7 @@ export class CompoundPath extends PathItem {
         children: []
       }
     })
-
-    // Redirect all other drawing commands to the current path:
-    for (const key of [
-      'lineTo', 'cubicCurveTo', 'quadraticCurveTo', 'curveTo', 'arcTo',
-      'arcAround', 'arcTowards', 'lineBy', 'cubicCurveBy', 'quadraticCurveBy',
-      'curveBy', 'arcBy'
-    ]) {
-      inject(this.prototype, {
-        [key](...args: any[]) {
-          getCurrentPath(this, true)[key](...args)
-          return this
-        }
-      })
-    }
-
-    // Forward these methods to the child paths:
-    for (const key of ['reverse', 'flatten', 'smooth']) {
-      inject(this.prototype, {
-        [key](param?: any) {
-          for (const child of this._children) {
-            child[key](param)
-          }
-          return this
-        }
-      })
-    }
   }
-}
-
-// The drawing commands that are redirected to the current path, and the
-// methods forwarded to the child paths. NOTE: Documentation is in PathItem.
-export interface CompoundPath {
-  lineTo(point: PointLike | number, y?: number): this
-  cubicCurveTo(handle1: PointLike, handle2: PointLike, to: PointLike): this
-  quadraticCurveTo(handle: PointLike, to: PointLike): this
-  curveTo(through: PointLike, to: PointLike, time?: number): this
-  arcTo(through: PointLike, to: PointLike): this
-  arcTo(to: PointLike, clockwise?: boolean): this
-  arcTo(
-    to: PointLike,
-    radius: SizeLike | number,
-    rotation: number,
-    clockwise: boolean,
-    large: boolean
-  ): this
-  arcAround(center: PointLike, angle: number): this
-  arcTowards(to: PointLike | number, y?: number): this
-  lineBy(point: PointLike | number, y?: number): this
-  cubicCurveBy(handle1: PointLike, handle2: PointLike, to: PointLike): this
-  quadraticCurveBy(handle: PointLike, to: PointLike): this
-  curveBy(through: PointLike, to: PointLike, time?: number): this
-  arcBy(through: PointLike, to: PointLike): this
-  arcBy(to: PointLike, clockwise?: boolean): this
-  reverse(): this
-  flatten(flatness?: number): this
-  smooth(options?: object): this
 }
 
 /**

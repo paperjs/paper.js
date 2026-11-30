@@ -13,11 +13,14 @@
 import {
   Base,
   Point,
-  capitalize,
-  curveEvaluators,
+  getCurvature,
+  getCurveNormal,
+  getCurvePoint,
+  getCurveTangent,
   getCurveTimeOf,
   getCurveValues,
-  inject,
+  getWeightedCurveNormal,
+  getWeightedCurveTangent,
   isFlatCurve,
   isStraightCurve,
   registerClasses,
@@ -198,26 +201,45 @@ export class PathFlattener extends Base {
     }
   }
 
+  // The point of the path at the offset:
+  getPointAt(offset: number): Point {
+    return this.#evaluate(offset, getCurvePoint)
+  }
+
+  // The normalized tangent of the path at the offset:
+  getTangentAt(offset: number): Point {
+    return this.#evaluate(offset, getCurveTangent)
+  }
+
+  // The normal of the path at the offset:
+  getNormalAt(offset: number): Point {
+    return this.#evaluate(offset, getCurveNormal)
+  }
+
+  // The weighted tangent of the path at the offset:
+  getWeightedTangentAt(offset: number): Point {
+    return this.#evaluate(offset, getWeightedCurveTangent)
+  }
+
+  // The weighted normal of the path at the offset:
+  getWeightedNormalAt(offset: number): Point {
+    return this.#evaluate(offset, getWeightedCurveNormal)
+  }
+
+  // The curvature of the path at the offset:
+  getCurvatureAt(offset: number): number {
+    return this.#evaluate(offset, getCurvature)
+  }
+
+  #evaluate<T>(
+    offset: number,
+    evaluate: (values: CurveValues, time: number) => T
+  ): T {
+    const { index, time } = this.#get(offset)
+    return evaluate(this.#curves[index], time)
+  }
+
   static {
     registerClasses({ PathFlattener: this })
-    // Inject the evaluators at path offsets, getPointAt() …:
-    for (const [key, evaluate] of Object.entries(curveEvaluators)) {
-      inject(this.prototype, {
-        [`get${capitalize(key)}At`](this: PathFlattener, offset: number) {
-          const { index, time } = this.#get(offset)
-          return evaluate(this.#curves[index], time)
-        }
-      })
-    }
   }
-}
-
-// The members defined at runtime rather than in the class body:
-export interface PathFlattener {
-  getPointAt(offset: number): Point
-  getTangentAt(offset: number): Point
-  getNormalAt(offset: number): Point
-  getWeightedTangentAt(offset: number): Point
-  getWeightedNormalAt(offset: number): Point
-  getCurvatureAt(offset: number): number
 }

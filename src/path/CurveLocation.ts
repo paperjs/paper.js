@@ -16,15 +16,19 @@ import {
   Curve,
   Formatter,
   GEOMETRIC_EPSILON,
-  capitalize,
   classifyCurve,
-  curveEvaluators,
+  getCurvature,
   getCurveLength,
+  getCurveNormal,
   getCurvePeaks,
-  inject,
+  getCurvePoint,
+  getCurveTangent,
+  getWeightedCurveNormal,
+  getWeightedCurveTangent,
   registerClasses
 } from '../internal.ts'
 import type { Point } from '../basic/Point.ts'
+import type { CurveValues } from '../values/curve.ts'
 import type { Path } from './Path.ts'
 import type { Segment } from './Segment.ts'
 
@@ -83,7 +87,7 @@ export class CurveLocation extends Base {
     }
     this.#setCurve(curve)
     this.#time = time
-    this.#point = point ?? curve.getPointAtTime(time)
+    this.#point = point ?? getCurvePoint(curve.values, time)
     this.#overlap = _overlap
     this._distance = _distance
     // The linked intersection location:
@@ -385,7 +389,8 @@ export class CurveLocation extends Base {
    */
   isTouching(): boolean {
     const inter = this._intersection
-    if (inter && this.tangent.isCollinear(inter.tangent)) {
+    // Intersections lie on their curves, so they have tangents:
+    if (inter && this.tangent!.isCollinear(inter.tangent!)) {
       // Only consider two straight curves as touching if their lines
       // don't intersect.
       const curve1 = this.curve
@@ -487,14 +492,15 @@ export class CurveLocation extends Base {
     // Determined the shared unambiguous offset by the taking the
     // shortest offsets on all involved curves that are unambiguous.
     const offset = Math.min(...offsets)
+    // The offset is within all four curves, so they have points there:
     const v2 = t1Inside
-      ? c2.getTangentAtTime(t1)
-      : c2.getPointAt(offset).subtract(pt)
-    const v1 = t1Inside ? v2.negate() : c1.getPointAt(-offset).subtract(pt)
+      ? getCurveTangent(c2.values, t1)
+      : c2.getPointAt(offset)!.subtract(pt)
+    const v1 = t1Inside ? v2.negate() : c1.getPointAt(-offset)!.subtract(pt)
     const v4 = t2Inside
-      ? c4.getTangentAtTime(t2)
-      : c4.getPointAt(offset).subtract(pt)
-    const v3 = t2Inside ? v4.negate() : c3.getPointAt(-offset).subtract(pt)
+      ? getCurveTangent(c4.values, t2)
+      : c4.getPointAt(offset)!.subtract(pt)
+    const v3 = t2Inside ? v4.negate() : c3.getPointAt(-offset)!.subtract(pt)
     const a1 = v1.angle
     const a2 = v2.angle
     const a3 = v3.angle
@@ -597,51 +603,50 @@ export class CurveLocation extends Base {
     return location
   }
 
-  static {
-    registerClasses({ CurveLocation: this })
-    // Inject the evaluators at the location's curve-time, next to #point:
-    // tangent, normal, weightedTangent, weightedNormal, curvature
-    for (const key of Object.keys(curveEvaluators)) {
-      // The point is known already:
-      if (key !== 'point') {
-        const evaluate = `get${capitalize(key)}AtTime`
-        inject(this.prototype, {
-          get [key]() {
-            const { curve, time } = this
-            return time != null && curve ? curve[evaluate](time) : null
-          }
-        })
-      }
-    }
-  }
-}
-
-// The members defined at runtime rather than in the class body:
-export interface CurveLocation {
   /**
    * The tangential vector to the {@link #curve} at the given location.
    */
-  get tangent(): Point
+  get tangent(): Point | null {
+    return this.#evaluate(getCurveTangent)
+  }
 
   /**
    * The normal vector to the {@link #curve} at the given location.
    */
-  get normal(): Point
+  get normal(): Point | null {
+    return this.#evaluate(getCurveNormal)
+  }
 
   /**
    * The weighted tangential vector to the {@link #curve} at the given
    * location, its length reflecting the curve velocity at that location.
    */
-  get weightedTangent(): Point
+  get weightedTangent(): Point | null {
+    return this.#evaluate(getWeightedCurveTangent)
+  }
 
   /**
    * The weighted normal vector to the {@link #curve} at the given location,
    * its length reflecting the curve velocity at that location.
    */
-  get weightedNormal(): Point
+  get weightedNormal(): Point | null {
+    return this.#evaluate(getWeightedCurveNormal)
+  }
 
   /**
    * The curvature of the {@link #curve} at the given location.
    */
-  get curvature(): number
+  get curvature(): number | null {
+    return this.#evaluate(getCurvature)
+  }
+
+  // Evaluates the curve at the location's curve-time:
+  #evaluate<T>(evaluate: (values: CurveValues, time: number) => T): T | null {
+    const { curve, time } = this
+    return time != null && curve ? evaluate(curve.values, time) : null
+  }
+
+  static {
+    registerClasses({ CurveLocation: this })
+  }
 }
