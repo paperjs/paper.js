@@ -177,7 +177,7 @@ export class Path extends PathItem {
     // set(arg).
     const [arg] = args
     // See if it behaves like a segment or a point, but filter out rectangles,
-    // as accepted by some Path.Constructor constructors:
+    // as the factories take them:
     const isSegment = (
       !!arg &&
       arg.size === undefined &&
@@ -1776,7 +1776,9 @@ export class Path extends PathItem {
   flatten(flatness?: number): this {
     // Use PathFlattener to subdivide the curves into parts that are flat
     // enough, as specified by `flatness` / isFlatCurve():
-    const flattener = new PathFlattener(this, flatness, 256, true)
+    // Flattening can subdivide further than measuring does:
+    const maxRecursion = 256
+    const flattener = new PathFlattener(this, flatness, maxRecursion, true)
     const { parts } = flattener
     const { length } = parts
     const segments: Segment[] = []

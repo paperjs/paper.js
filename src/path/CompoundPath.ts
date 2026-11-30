@@ -191,7 +191,7 @@ export class CompoundPath extends PathItem {
    * @param [options] the options passed on to {@link Path#reduce(options)}
    * @return the reduced item
    */
-  reduce(options?: object): Item {
+  reduce(options?: { simplify?: boolean }): Item {
     const children = this._children
     for (let i = children.length - 1; i >= 0; i--) {
       const path = children[i].reduce(options)

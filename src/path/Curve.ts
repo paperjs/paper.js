@@ -131,7 +131,7 @@ export class Curve extends Base {
     // segments are created accordingly.
     if (count === 3) {
       // Undocumented internal constructor, used by Path#curves
-      // new Segment(path, segment1, segment2);
+      // new Curve(path, segment1, segment2);
       this._path = arg0
       segment1 = arg1
       segment2 = arg2
@@ -139,7 +139,7 @@ export class Curve extends Base {
       segment1 = new Segment()
       segment2 = new Segment()
     } else if (count === 1) {
-      // new Segment(segment);
+      // new Curve(object);
       // NOTE: This copies from existing segments through their accessors
       if ('segment1' in arg0) {
         segment1 = new Segment(arg0.segment1)
@@ -159,7 +159,7 @@ export class Curve extends Base {
         handle2 = [arg0[4] - arg0[6], arg0[5] - arg0[7]]
       }
     } else if (count === 2) {
-      // new Segment(segment1, segment2);
+      // new Curve(segment1, segment2);
       segment1 = new Segment(arg0)
       segment2 = new Segment(arg1)
     } else if (count === 4) {
