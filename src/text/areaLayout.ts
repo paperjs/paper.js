@@ -28,6 +28,10 @@ import type { Style } from '../style/Style.ts'
 // An item that pushes the text aside, with its outline, see getTextWraps():
 type TextWrap = { paths: PathItem[]; offset: number; invert: boolean }
 
+// The precisions that lines are balanced and vertically aligned to:
+const balancePrecision = 0.5
+const alignPrecision = 0.01
+
 // The layout of the story's part that fits the area, see measureLine(): its
 // lines, broken between words to fit the area's width where each sits,
 // filling the regions of its rows and columns one after the other, each
@@ -162,7 +166,9 @@ export function layOutArea(areaText: AreaText): TextLine[] {
       (width, bounds) => Math.max(width, bounds.width),
       0
     )
-    const [cut] = search(widest, 0.5, cut => !keeps(lay(cutFrom(cut)), count))
+    const [cut] = search(
+      widest, balancePrecision, cut => !keeps(lay(cutFrom(cut)), count)
+    )
     return cut > 0 && lay(cutFrom(cut))
   }
 
@@ -244,8 +250,8 @@ export function layOutArea(areaText: AreaText): TextLine[] {
         const excess = getExcess(
           align === 'center' ? last.free / 2 : last.free
         )
-        if (excess === null || Math.abs(excess) > 0.01) {
-          offsets[r] = search(last.free, 0.01, offset => {
+        if (excess === null || Math.abs(excess) > alignPrecision) {
+          offsets[r] = search(last.free, alignPrecision, offset => {
             const excess = getExcess(offset)
             return excess === null || excess < 0
           })[0]

@@ -181,6 +181,10 @@ export function measureLine(
   }
 }
 
+// The ascent and descent of a font without metrics, of its size:
+const fallbackAscent = 0.75
+const fallbackDescent = 0.25
+
 // How a style sets its letters: its canvas font and tracking, its size,
 // the font's ascent and descent and the line height, how far it moves them
 // from the baseline, its scaling and rotation:
@@ -195,8 +199,8 @@ export function getTextSetting(item: TextItem, style: Style): TextSetting {
   const metrics = (
     cache[font] ||
     (cache[font] = item.view.getFontMetrics(font) || {
-      ascent: 0.75 * size,
-      descent: 0.25 * size
+      ascent: fallbackAscent * size,
+      descent: fallbackDescent * size
     })
   )
   return {

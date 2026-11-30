@@ -38,6 +38,11 @@ const fields = {
   verticalAlign: 'top'
 }
 
+// How often fitHeight() doubles the height at most, and the precision that
+// it finds the height to:
+const maxDoublings = 32
+const heightPrecision = 0.01
+
 /**
  * An AreaText item represents text that flows inside an area, its
  * {@link #textPath}: any path, with holes too, divided into {@link #columns}
@@ -151,12 +156,12 @@ export class AreaText extends TextItem {
       let high = path.bounds.height
       let count = 0
       // Double the height until all fits, then search between:
-      while (!fits(high) && count++ < 32) {
+      while (!fits(high) && count++ < maxDoublings) {
         low = high
         high *= 2
       }
-      if (count <= 32) {
-        while (high - low > 0.01) {
+      if (count <= maxDoublings) {
+        while (high - low > heightPrecision) {
           const height = (low + high) / 2
           if (fits(height)) {
             high = height

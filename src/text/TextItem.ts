@@ -37,6 +37,13 @@ import type { TextLine } from './layout.ts'
 import type { TextRangeProps } from './TextRange.ts'
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
+// The thickness of underlines and strikethroughs and the underline's distance
+// below the baseline, as divisors of the font size, and the rise of the
+// strikethrough above it, as a factor:
+const thicknessDivisor = 15
+const underlineDivisor = 8
+const strikethroughRise = 0.3
+
 // The directions that the lines of text run in:
 export type TextOrientation = 'horizontal' | 'vertical'
 
@@ -450,12 +457,12 @@ export class TextItem extends Item {
           }
           // Underlines and strikethroughs, in the fill color:
           if (hasFill) {
-            const thickness = size / 15
+            const thickness = size / thicknessDivisor
             if (style.underline) {
-              ctx.fillRect(x, size / 8, piece.width, thickness)
+              ctx.fillRect(x, size / underlineDivisor, piece.width, thickness)
             }
             if (style.strikethrough) {
-              ctx.fillRect(x, -size * 0.3, piece.width, thickness)
+              ctx.fillRect(x, -size * strikethroughRise, piece.width, thickness)
             }
           }
           ctx.scale(piece.scale.x, piece.scale.y)

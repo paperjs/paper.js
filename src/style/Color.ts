@@ -32,6 +32,9 @@ import type { GradientLike } from './Gradient.ts'
 import type { GradientStopLike } from './GradientStop.ts'
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
+// How far inside the radius the highlight of a radial gradient is kept:
+const highlightInset = 0.1
+
 // The types of colors, of which the first four are color spaces:
 export type ColorSpace = 'rgb' | 'gray' | 'hsb' | 'hsl'
 export type ColorType = ColorSpace | 'gradient' | 'pattern'
@@ -1174,7 +1177,7 @@ export class Color extends Base {
       if (highlight) {
         const vector = highlight.subtract(origin)
         if (vector.length > radius) {
-          highlight = origin.add(vector.normalize(radius - 0.1))
+          highlight = origin.add(vector.normalize(radius - highlightInset))
         }
       }
       const start = highlight ?? origin

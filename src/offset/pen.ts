@@ -60,6 +60,8 @@ export type Contact = {
 export type Strip = { from: Contact; to: Contact; distance: number }
 
 const full = 2 * Math.PI
+// The steps that findRoot() takes at most to refine a contact's angle:
+const rootIterations = 32
 
 // The angle on the pen that the strip covers:
 export function getStripWidth({
@@ -78,6 +80,7 @@ export type Contacts = { sides: Contact[] | null; strips: Strip[] }
 
 // Eight angles around the pen with their cosines and sines, and those of
 // their doubles, to find one where f(φ) of getContacts() is far from zero:
+const penAngleCount = 8
 const penAngles: {
   cos: number
   sin: number
@@ -85,8 +88,8 @@ const penAngles: {
   sin2: number
 }[] = []
 
-for (let i = 0; i < 8; i++) {
-  const phi = i * Math.PI / 4
+for (let i = 0; i < penAngleCount; i++) {
+  const phi = i * full / penAngleCount
   penAngles.push({
     cos: Math.cos(phi),
     sin: Math.sin(phi),
@@ -289,7 +292,7 @@ export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
               phis[i],
               phi0,
               middles[i],
-              32,
+              rootIterations,
               EPSILON
             )
           )

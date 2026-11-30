@@ -443,10 +443,6 @@ export class View extends Emitter {
     }
   }
 
-  /**
-   * Private notifier that is called whenever a change occurs in this view.
-   * Used only by Matrix for now.
-   */
   // The view's matrix changed, see Matrix:
   _matrixChanged() {
     this._changed()
