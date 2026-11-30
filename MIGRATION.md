@@ -83,8 +83,8 @@ const paper = require('paper-jsdom-canvas')
 import paper, { GlobalFonts } from 'paper/node'
 ```
 
-- `CanvasView#exportFrames()` and `exportImage()` return promises, in place of
-  the `onComplete` option and the `callback` argument.
+- `exportFrames()` and `exportImage()` of views on Node.js return promises, in
+  place of the `onComplete` option and the `callback` argument.
 
     ```js
     // 0.17

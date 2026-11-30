@@ -1346,4 +1346,33 @@ describe('View', () => {
       'Cannot create CanvasView with the provided argument: '
     )
   })
+
+  if (isNodeContext) {
+    test('Views on Node.js write their image and frames to files', async () => {
+      const { mkdtemp, readdir, readFile, rm } =
+        await import('node:fs/promises')
+      const { tmpdir } = await import('node:os')
+      const { join } = await import('node:path')
+      const { view } = new Project(new Size(20, 10))
+      Path.circle({ center: [10, 5], radius: 4, fillColor: 'red' })
+      const directory = await mkdtemp(join(tmpdir(), 'paper-'))
+      try {
+        equals(view.constructor.name, 'NodeCanvasView')
+        await view.exportImage(join(directory, 'image.png'))
+        const image = await readFile(join(directory, 'image.png'))
+        // The signature of PNG files:
+        equals([...image.subarray(1, 4)], [0x50, 0x4e, 0x47])
+        const counts = []
+        view.onFrame = event => counts.push(event.count)
+        await view.exportFrames({ directory, amount: 3, format: 'jpeg' })
+        equals(counts, [0, 1, 2])
+        equals(
+          (await readdir(directory)).sort(),
+          ['frame-0.jpeg', 'frame-1.jpeg', 'frame-2.jpeg', 'image.png']
+        )
+      } finally {
+        await rm(directory, { recursive: true })
+      }
+    })
+  }
 })
