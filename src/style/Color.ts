@@ -431,13 +431,6 @@ const converters: Record<string, (...components: any[]) => any[]> = {
   }
 }
 
-const operators = {
-  add: (a: number, b: number) => a + b,
-  subtract: (a: number, b: number) => a - b,
-  multiply: (a: number, b: number) => a * b,
-  divide: (a: number, b: number) => a / b
-}
-
 /**
  * All properties and functions that expect color values in the form
  * of instances of Color objects, also accept named colors and hex values as
@@ -1278,6 +1271,175 @@ export class Color extends Base {
     return color
   }
 
+  /**
+   * Returns the addition of the supplied value to all components of
+   * the color as a new color.
+   * The object itself is not modified!
+   *
+   * @operator
+   * @param number the number to add
+   * @return the addition of the color and the value as a new
+   * color
+   *
+   * @example
+   * var color = new Color(0.5, 0.25, 0);
+   * var result = color + 0.25; // PaperScript
+   * var result = color.add(0.25); // JavaScript
+   * console.log(result); // { red: 0.75, green: 0.5, blue: 0.25 }
+   */
+  add(number: number): Color
+  /**
+   * Returns the addition of the supplied color to the color as a new
+   * color.
+   * The object itself is not modified!
+   *
+   * @operator
+   * @param color the color to add
+   * @return the addition of the two colors as a new color
+   *
+   * @example
+   * var color1 = new Color(0, 1, 1);
+   * var color2 = new Color(1, 0, 0);
+   * var result = color1 + color2; // PaperScript
+   * var result = color1.add(color2); // JavaScript
+   * console.log(result); // { red: 1, green: 1, blue: 1 }
+   */
+  add(color: ColorLike): Color
+  add(color: ColorLike): Color {
+    return this.#operate(color, (a, b) => a + b)
+  }
+
+  /**
+   * Returns the subtraction of the supplied value to all components of
+   * the color as a new color.
+   * The object itself is not modified!
+   *
+   * @operator
+   * @param number the number to subtract
+   * @return the subtraction of the color and the value as a new
+   * color
+   *
+   * @example
+   * var color = new Color(0.5, 1, 1);
+   * var result = color - 0.5; // PaperScript
+   * var result = color.subtract(0.5); // JavaScript
+   * console.log(result); // { red: 0, green: 0.5, blue: 0.5 }
+   */
+  subtract(number: number): Color
+  /**
+   * Returns the subtraction of the supplied color to the color as a new
+   * color.
+   * The object itself is not modified!
+   *
+   * @operator
+   * @param color the color to subtract
+   * @return the subtraction of the two colors as a new color
+   *
+   * @example
+   * var color1 = new Color(1, 1, 1);
+   * var color2 = new Color(1, 0, 0);
+   * var result = color1 - color2; // PaperScript
+   * var result = color1.subtract(color2); // JavaScript
+   * console.log(result); // { red: 0, green: 1, blue: 1 }
+   */
+  subtract(color: ColorLike): Color
+  subtract(color: ColorLike): Color {
+    return this.#operate(color, (a, b) => a - b)
+  }
+
+  /**
+   * Returns the multiplication of the supplied value to all components
+   * of the color as a new color.
+   * The object itself is not modified!
+   *
+   * @operator
+   * @param number the number to multiply
+   * @return the multiplication of the color and the value as a
+   * new color
+   *
+   * @example
+   * var color = new Color(0.5, 1, 1);
+   * var result = color * 0.5; // PaperScript
+   * var result = color.multiply(0.5); // JavaScript
+   * console.log(result); // { red: 0.25, green: 0.5, blue: 0.5 }
+   */
+  multiply(number: number): Color
+  /**
+   * Returns the multiplication of the supplied color to the color as a
+   * new color.
+   * The object itself is not modified!
+   *
+   * @operator
+   * @param color the color to multiply
+   * @return the multiplication of the two colors as a new color
+   *
+   * @example
+   * var color1 = new Color(0, 1, 1);
+   * var color2 = new Color(0.5, 0, 0.5);
+   * var result = color1 * color2; // PaperScript
+   * var result = color1.multiply(color2); // JavaScript
+   * console.log(result); // { red: 0, green: 0, blue: 0.5 }
+   */
+  multiply(color: ColorLike): Color
+  multiply(color: ColorLike): Color {
+    return this.#operate(color, (a, b) => a * b)
+  }
+
+  /**
+   * Returns the division of the supplied value to all components of
+   * the color as a new color.
+   * The object itself is not modified!
+   *
+   * @operator
+   * @param number the number to divide
+   * @return the division of the color and the value as a new
+   * color
+   *
+   * @example
+   * var color = new Color(0.5, 1, 1);
+   * var result = color / 2; // PaperScript
+   * var result = color.divide(2); // JavaScript
+   * console.log(result); // { red: 0.25, green: 0.5, blue: 0.5 }
+   */
+  divide(number: number): Color
+  /**
+   * Returns the division of the supplied color to the color as a new
+   * color.
+   * The object itself is not modified!
+   *
+   * @operator
+   * @param color the color to divide
+   * @return the division of the two colors as a new color
+   *
+   * @example
+   * var color1 = new Color(0, 1, 1);
+   * var color2 = new Color(0.5, 1, 2);
+   * var result = color1 / color2; // PaperScript
+   * var result = color1.divide(color2); // JavaScript
+   * console.log(result); // { red: 0, green: 1, blue: 0.5 }
+   */
+  divide(color: ColorLike): Color
+  divide(color: ColorLike): Color {
+    return this.#operate(color, (a, b) => a / b)
+  }
+
+  // Returns a new color of the operator applied to the components of this
+  // color and those of the other, converted to this color's type:
+  #operate(color: ColorLike, operator: (a: number, b: number) => number) {
+    const other = Color.from(color)
+    const type = this.#type
+    const components1 = this.#components
+    const components2 = other._convert(type)
+    for (let i = 0, l = components1.length; i < l; i++) {
+      components2[i] = operator(components1[i], components2[i])
+    }
+    return new Color(
+      type,
+      components2,
+      this.#alpha != null ? operator(this.#alpha, other.alpha) : null
+    )
+  }
+
   static {
     registerClasses({ Color: this })
     // Produce getters and setters for the various color components known by
@@ -1348,25 +1510,6 @@ export class Color extends Base {
             this._changed()
           }
         })
-      })
-    }
-
-    for (const [name, operator] of Object.entries(operators)) {
-      inject(this.prototype, {
-        [name](color: ColorLike) {
-          const other = Color.from(color)
-          const type = this.#type
-          const components1 = this.#components
-          const components2 = other._convert(type)
-          for (let i = 0, l = components1.length; i < l; i++) {
-            components2[i] = operator(components1[i], components2[i])
-          }
-          return new Color(
-            type,
-            components2,
-            this.#alpha != null ? operator(this.#alpha, other.alpha) : null
-          )
-        }
       })
     }
   }
@@ -1610,144 +1753,4 @@ export interface Color {
    * coordinates.
    */
   matrix: Matrix
-
-  /**
-   * Returns the addition of the supplied value to all components of
-   * the color as a new color.
-   * The object itself is not modified!
-   *
-   * @operator
-   * @param number the number to add
-   * @return the addition of the color and the value as a new
-   * color
-   *
-   * @example
-   * var color = new Color(0.5, 0.25, 0);
-   * var result = color + 0.25; // PaperScript
-   * var result = color.add(0.25); // JavaScript
-   * console.log(result); // { red: 0.75, green: 0.5, blue: 0.25 }
-   */
-  add(number: number): Color
-  /**
-   * Returns the addition of the supplied color to the color as a new
-   * color.
-   * The object itself is not modified!
-   *
-   * @operator
-   * @param color the color to add
-   * @return the addition of the two colors as a new color
-   *
-   * @example
-   * var color1 = new Color(0, 1, 1);
-   * var color2 = new Color(1, 0, 0);
-   * var result = color1 + color2; // PaperScript
-   * var result = color1.add(color2); // JavaScript
-   * console.log(result); // { red: 1, green: 1, blue: 1 }
-   */
-  add(color: ColorLike): Color
-
-  /**
-   * Returns the subtraction of the supplied value to all components of
-   * the color as a new color.
-   * The object itself is not modified!
-   *
-   * @operator
-   * @param number the number to subtract
-   * @return the subtraction of the color and the value as a new
-   * color
-   *
-   * @example
-   * var color = new Color(0.5, 1, 1);
-   * var result = color - 0.5; // PaperScript
-   * var result = color.subtract(0.5); // JavaScript
-   * console.log(result); // { red: 0, green: 0.5, blue: 0.5 }
-   */
-  subtract(number: number): Color
-  /**
-   * Returns the subtraction of the supplied color to the color as a new
-   * color.
-   * The object itself is not modified!
-   *
-   * @operator
-   * @param color the color to subtract
-   * @return the subtraction of the two colors as a new color
-   *
-   * @example
-   * var color1 = new Color(1, 1, 1);
-   * var color2 = new Color(1, 0, 0);
-   * var result = color1 - color2; // PaperScript
-   * var result = color1.subtract(color2); // JavaScript
-   * console.log(result); // { red: 0, green: 1, blue: 1 }
-   */
-  subtract(color: ColorLike): Color
-
-  /**
-   * Returns the multiplication of the supplied value to all components
-   * of the color as a new color.
-   * The object itself is not modified!
-   *
-   * @operator
-   * @param number the number to multiply
-   * @return the multiplication of the color and the value as a
-   * new color
-   *
-   * @example
-   * var color = new Color(0.5, 1, 1);
-   * var result = color * 0.5; // PaperScript
-   * var result = color.multiply(0.5); // JavaScript
-   * console.log(result); // { red: 0.25, green: 0.5, blue: 0.5 }
-   */
-  multiply(number: number): Color
-  /**
-   * Returns the multiplication of the supplied color to the color as a
-   * new color.
-   * The object itself is not modified!
-   *
-   * @operator
-   * @param color the color to multiply
-   * @return the multiplication of the two colors as a new color
-   *
-   * @example
-   * var color1 = new Color(0, 1, 1);
-   * var color2 = new Color(0.5, 0, 0.5);
-   * var result = color1 * color2; // PaperScript
-   * var result = color1.multiply(color2); // JavaScript
-   * console.log(result); // { red: 0, green: 0, blue: 0.5 }
-   */
-  multiply(color: ColorLike): Color
-
-  /**
-   * Returns the division of the supplied value to all components of
-   * the color as a new color.
-   * The object itself is not modified!
-   *
-   * @operator
-   * @param number the number to divide
-   * @return the division of the color and the value as a new
-   * color
-   *
-   * @example
-   * var color = new Color(0.5, 1, 1);
-   * var result = color / 2; // PaperScript
-   * var result = color.divide(2); // JavaScript
-   * console.log(result); // { red: 0.25, green: 0.5, blue: 0.5 }
-   */
-  divide(number: number): Color
-  /**
-   * Returns the division of the supplied color to the color as a new
-   * color.
-   * The object itself is not modified!
-   *
-   * @operator
-   * @param color the color to divide
-   * @return the division of the two colors as a new color
-   *
-   * @example
-   * var color1 = new Color(0, 1, 1);
-   * var color2 = new Color(0.5, 1, 2);
-   * var result = color1 / color2; // PaperScript
-   * var result = color1.divide(color2); // JavaScript
-   * console.log(result); // { red: 0, green: 1, blue: 0.5 }
-   */
-  divide(color: ColorLike): Color
 }
