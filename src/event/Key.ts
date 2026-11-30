@@ -59,7 +59,7 @@ export class KeyModifiers {
   }
 }
 
-const keyLookup = {
+const keyLookup: Record<string, string> = {
   // Unify different key identifier naming schemes, e.g. on Gecko, IE:
   '\t': 'tab',
   ' ': 'space',
@@ -221,7 +221,7 @@ export function handleKey(
   // Detect modifiers and mark them as pressed / released
   const name = !isCharacter(key) && camelize(key)
   if (name && name in modifiers) {
-    modifiers[name] = down
+    ;(modifiers as Record<string, any>)[name] = down
     if (name === 'meta' && getAgent().mac) {
       // Fix a strange behavior on Mac where no keyup events are
       // received for any keys pressed while the meta key is down.

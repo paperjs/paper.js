@@ -348,8 +348,8 @@ export class Tween extends Emitter {
     this.update((time - this.#startTime) / this.duration)
   }
 
-  #getState(state: object): Record<string, any> {
-    const result = {}
+  #getState(state: Record<string, any>): Record<string, any> {
+    const result: Record<string, any> = {}
     for (const key of this.#keys) {
       const path = this.#parsedKeys[key]
       const current = this.#getProperty(path)
@@ -418,7 +418,7 @@ export class Tween extends Emitter {
   }
 
   #parseKeys(keys: string[]): Record<string, string[]> {
-    const parsed = {}
+    const parsed: Record<string, string[]> = {}
     for (const key of keys) {
       const path = key
         // Convert from JS property access notation to JSON pointer:
@@ -431,7 +431,7 @@ export class Tween extends Emitter {
   }
 
   #getProperty(path: string[], offset = 0) {
-    let { object } = this
+    let { object }: { object: any } = this
     for (let i = 0, l = path.length - offset; i < l && object; i++) {
       object = object[path[i]]
     }

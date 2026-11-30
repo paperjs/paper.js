@@ -14,7 +14,7 @@ import { isPlainObject } from '../util/object.ts'
 import { Formatter } from '../util/Formatter.ts'
 
 // The registered classes by name, for deserialization:
-const classes = {}
+const classes: Record<string, any> = {}
 
 /**
  * Registers classes under their keys for JSON serialization: Each key becomes
@@ -42,10 +42,10 @@ export function getClass(name: string): new (...args: any[]) => any {
  */
 export function serialize(
   obj: any, options?: any, compact?: boolean, dictionary?: any
-) {
+): any {
   options ??= {}
   const isRoot = !dictionary
-  let res
+  let res: any
   if (isRoot) {
     options.formatter = new Formatter(options.precision)
     // Create a simple dictionary object that handles all the storing and
@@ -56,7 +56,7 @@ export function serialize(
       length: 0,
       definitions: {},
       references: {},
-      add(item, create) {
+      add(item: any, create: () => any) {
         // See if we have reference entry with the given id already. If not,
         // call create on the item to allow it to create the definition, then
         // store the reference to it and return it.
@@ -126,7 +126,7 @@ export function deserialize(
   _data?: any,
   _setDictionary?: boolean,
   _isRoot = false
-) {
+): any {
   let res = json
   const isFirst = !_data
   const hasDictionary = (

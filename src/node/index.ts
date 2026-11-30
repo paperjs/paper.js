@@ -135,7 +135,10 @@ const window = new happyDom.Window({
 setEnvironment(window as unknown as Window & typeof globalThis)
 
 inject(CanvasView.prototype, {
-  async exportFrames(this: CanvasView, options) {
+  async exportFrames(
+    this: CanvasView,
+    options: Parameters<CanvasView['exportFrames']>[0]
+  ) {
     const {
       directory,
       fps = 30,

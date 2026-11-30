@@ -572,11 +572,11 @@ export class DocumentHosting implements Hosting {
       this.loadContent(item)
     } else if (!item._shell) {
       for (const name of item._contentFields) {
-        delete item[name]
+        delete (item as Record<string, any>)[name]
       }
       if (item instanceof Raster) {
         for (const name of pixelFields) {
-          delete item[name]
+          delete (item as Record<string, any>)[name]
         }
       }
       item._shell = true
@@ -644,7 +644,7 @@ export class DocumentHosting implements Hosting {
   getBoundsCache(item: Item) {
     // The boxes are in the item's own coordinates, so they only match the
     // bounds in the parent's coordinates without a matrix:
-    const bounds = {}
+    const bounds: Record<string, any> = {}
     const isIdentity = item._matrix.isIdentity()
     const nonscaling = !item._strokeScaling
     for (const [stroke, handle] of [

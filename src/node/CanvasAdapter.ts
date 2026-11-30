@@ -20,6 +20,9 @@ import type {
 } from 'happy-dom'
 import type { Canvas, Image, SKRSContext2D } from '@napi-rs/canvas'
 
+// happy-dom's internals, keyed by its PropertySymbol:
+type Internals = Record<symbol, any>
+
 /**
  * Renders the canvases of a happy-dom window through @napi-rs/canvas, modeled
  * on @happy-dom/node-canvas-adapter.
@@ -129,8 +132,12 @@ export class CanvasAdapter implements ICanvasAdapter {
         // Resize the backing canvas along with the element, which clears it
         // and resets its context, as in browsers:
         const { onSetAttribute } = happyDom.PropertySymbol
-        const setAttribute = canvas[onSetAttribute]
-        canvas[onSetAttribute] = (attribute, replacedAttribute) => {
+        const element = canvas as unknown as Internals
+        const setAttribute = element[onSetAttribute]
+        element[onSetAttribute] = (
+          attribute: { name: string },
+          replacedAttribute: unknown
+        ) => {
           setAttribute.call(canvas, attribute, replacedAttribute)
           const { name } = attribute
           if (name === 'width' || name === 'height') {
@@ -147,7 +154,9 @@ export class CanvasAdapter implements ICanvasAdapter {
    * nothing until it's done, asynchronously.
    */
   decodeImage(image: HTMLImageElement): Promise<void> {
-    return this.#getImage(image[happyDom.PropertySymbol.buffer]).decode()
+    return this.#getImage(
+      (image as unknown as Internals)[happyDom.PropertySymbol.buffer]
+    ).decode()
   }
 
   #getImage(buffer: Buffer): Image {
@@ -171,14 +180,18 @@ export class CanvasAdapter implements ICanvasAdapter {
     } = happyDom
     if (image instanceof HTMLImageElement) {
       // Images draw nothing until they've loaded, as in browsers:
-      const buffer: Buffer | null = image[PropertySymbol.buffer]
+      const buffer: Buffer | null = (image as unknown as Internals)[
+        PropertySymbol.buffer
+      ]
       return buffer ? this.#getImage(buffer) : null
     } else if (
       image instanceof HTMLCanvasElement ||
       image instanceof OffscreenCanvas ||
       image instanceof ImageBitmap
     ) {
-      return this.#getCanvas(image[PropertySymbol.canvas] ?? image)
+      return this.#getCanvas(
+        (image as unknown as Internals)[PropertySymbol.canvas] ?? image
+      )
     } else if (image instanceof HTMLVideoElement) {
       // Videos aren't supported:
       return null

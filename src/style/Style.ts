@@ -123,7 +123,7 @@ export const textStyleDefaults = {
   fillColor: new Color() // black
 }
 
-const flags = {
+const flags: Record<string, number> = {
   strokeWidth: Change.STROKE,
   strokeCap: Change.STROKE,
   strokeJoin: Change.STROKE,
@@ -298,7 +298,7 @@ export class Style extends Base {
   static merge(styles: Style[], key: string): any {
     let value: any
     for (let i = 0; i < styles.length; i++) {
-      const other = styles[i][key]
+      const other = (styles[i] as Record<string, any>)[key]
       if (!i) {
         value = other
       } else if (!equals(value, other)) {
@@ -313,13 +313,14 @@ export class Style extends Base {
     // rather than simply copying them.
     const isStyle = style instanceof Style
     // Use the other style's _values object for iteration
-    const values = isStyle ? style._values : style
+    const values: Record<string, any> = isStyle ? style._values : style
     if (values) {
       for (const key in values) {
         if (key in this._defaults) {
           const value = values[key]
           // Delegate to setter, so Group styles work too.
-          this[key] = value && isStyle && value.clone ? value.clone() : value
+          ;(this as Record<string, any>)[key] =
+            value && isStyle && value.clone ? value.clone() : value
         }
       }
     }
@@ -339,7 +340,7 @@ export class Style extends Base {
     const styles = owner?._getStyles(this, key, true)
     if (styles) {
       for (const style of styles) {
-        style[key] = value
+        ;(style as Record<string, any>)[key] = value
       }
     }
     // Always store selectedColor in item _values to make sure that group

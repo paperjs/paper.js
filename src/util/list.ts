@@ -13,7 +13,7 @@
 /**
  * Utility function for pushing a large amount of items to an array.
  */
-export function push(list, items) {
+export function push<T>(list: T[], items: T[]) {
   const itemsLength = items.length
   // It seems for "small" amounts of items, this performs better, but once it
   // reaches a certain amount, some browsers start crashing:
@@ -36,25 +36,30 @@ export function push(list, items) {
  * entry keeps a reference to its index in the list in the private _index
  * property. Used for PaperScope#projects and Item#children.
  */
-export function splice(list, items, index, remove) {
+export function splice<T extends { _index?: number | null }>(
+  list: T[],
+  items?: T[] | null,
+  index?: number,
+  remove?: number
+) {
   const amount = items?.length ?? 0
   const append = index === undefined
-  index = append ? list.length : index
+  index = append ? list.length : index!
   if (index > list.length) {
     index = list.length
   }
   // Update _index on the items to be added first.
   for (let i = 0; i < amount; i++) {
-    items[i]._index = index + i
+    items![i]._index = index + i
   }
   if (append) {
     // Append them all at the end by using push
-    push(list, items)
+    push(list, items!)
     // Nothing removed, and nothing to adjust above
     return []
   } else {
     // Insert somewhere else and/or remove
-    const args = [index, remove]
+    const args: [number, number, ...T[]] = [index, remove!]
     if (items) {
       push(args, items)
     }
@@ -77,7 +82,12 @@ export function splice(list, items, index, remove) {
  * `named` lookup to take over when it is removed. Used for Item#children and
  * Path#segments.
  */
-export function addNamed(list, named, name, item) {
+export function addNamed<T>(
+  list: Record<string, any>,
+  named: Record<string, T[]>,
+  name: string,
+  item: T
+) {
   ;(named[name] ??= []).push(item)
   // Only set this item if there isn't one under the same name already
   if (!(name in list)) {
@@ -88,7 +98,12 @@ export function addNamed(list, named, name, item) {
 /**
  * Removes the named reference to an item added by addNamed().
  */
-export function removeNamed(list, named, name, item) {
+export function removeNamed<T>(
+  list: Record<string, any>,
+  named: Record<string, T[]>,
+  name: any,
+  item: T
+) {
   const namedArray = named[name]
   const index = namedArray?.indexOf(item) ?? -1
   if (index !== -1) {

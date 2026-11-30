@@ -1047,7 +1047,7 @@ export class LinkedRectangle extends Rectangle {
         get [key]() {
           return get.call(this)
         },
-        set [key](value) {
+        set [key](value: unknown) {
           const rect = this.clone()
           rect[key] = value
           this._set(rect.x, rect.y, rect.width, rect.height)
@@ -1157,8 +1157,8 @@ export function readRectangle(
     // Tell the rectangle's properties by the ones a rectangle has, plus the
     // `from` and `to` that its constructor takes:
     const supported = new Rectangle()
-    const values = {}
-    const props = {}
+    const values: Record<string, any> = {}
+    const props: Record<string, any> = {}
     for (const [key, value] of Object.entries(rest)) {
       if (key in supported || key === 'from' || key === 'to') {
         values[key] = value

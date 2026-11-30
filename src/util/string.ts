@@ -13,20 +13,20 @@
 /**
  * Capitalizes the passed string: hello world -> Hello World
  */
-export function capitalize(str) {
+export function capitalize(str: string) {
   return str.replace(/\b[a-z]/g, match => match.toUpperCase())
 }
 
 /**
  * Camelizes the passed hyphenated string: caps-lock -> capsLock
  */
-export function camelize(str) {
+export function camelize(str: string) {
   return str.replace(/-(.)/g, (match, chr) => chr.toUpperCase())
 }
 
 /**
  * Converts camelized strings to hyphenated ones: CapsLock -> caps-lock
  */
-export function hyphenate(str) {
+export function hyphenate(str: string) {
   return str.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()
 }

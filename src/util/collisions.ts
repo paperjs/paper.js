@@ -247,7 +247,7 @@ export function findBoundsCollisions(
   }
   // Sort collision indices in ascending order.
   for (const collisions of allCollisions) {
-    collisions?.sort((i1, i2) => i1 - i2)
+    collisions?.sort((i1: number, i2: number) => i1 - i2)
   }
   return allCollisions
 }

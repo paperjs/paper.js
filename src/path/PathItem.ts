@@ -685,9 +685,10 @@ export abstract class PathItem extends Item {
   interpolate(from: PathItem, to: PathItem, factor: number) {
     const isPath = !this._children
     const name = isPath ? '_segments' : '_children'
-    const itemsFrom = from[name]
-    const itemsTo = to[name]
-    const items = this[name]
+    const itemsFrom = (from as Record<string, any>)[name]
+    const itemsTo = (to as Record<string, any>)[name]
+    const self = this as Record<string, any>
+    const items = self[name]
     if (!itemsFrom || !itemsTo || itemsFrom.length !== itemsTo.length) {
       throw new Error(`Invalid operands in interpolate() call: ${from}, ${to}`)
     }
@@ -700,12 +701,12 @@ export abstract class PathItem extends Item {
     const { length } = itemsTo
     if (current < length) {
       for (let i = current; i < length; i++) {
-        this[isPath ? 'add' : 'addChild'](
+        self[isPath ? 'add' : 'addChild'](
           isPath ? new Segment() : new Path(Item.NO_INSERT)
         )
       }
     } else if (current > length) {
-      this[isPath ? 'removeSegments' : 'removeChildren'](length, current)
+      self[isPath ? 'removeSegments' : 'removeChildren'](length, current)
     }
     for (let i = 0; i < length; i++) {
       items[i].interpolate(itemsFrom[i], itemsTo[i], factor)
