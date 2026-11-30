@@ -69,7 +69,8 @@ export async function buildScript(name, { file, minify = false } = {}) {
       name: 'paper',
       exports: 'default',
       banner: getBanner(files.length > 1),
-      sourcemap: !!file,
+      // Only the minified files need source maps, as the others are readable:
+      sourcemap: !!file && minify,
       minify
     }
   })
