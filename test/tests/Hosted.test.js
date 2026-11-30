@@ -733,6 +733,38 @@ describe('Hosted', () => {
     equals(layer.bounds, document.layers[0].bounds)
   })
 
+  test('invalidate() reloads the layers, keeping their items', () => {
+    const res = createHostedProject()
+    const { project } = res
+    const { document } = res.host
+    const [layer] = project.layers
+    document.insertLayer(0, new Layer({ name: 'top', insert: false }))
+    project.invalidate({
+      keys: [],
+      types: [],
+      typeNames: [],
+      flags: [],
+      layers: true
+    })
+    equals(project.layers.length, 3)
+    equals(project.layers[0].name, 'top')
+    equals(project.layers[1] === layer, true)
+    equals(layer.index, 1)
+    equals(project.activeLayer === layer, true)
+    // The first layer becomes active when the active one is gone:
+    document.layers[1].remove()
+    project.invalidate({
+      keys: [],
+      types: [],
+      typeNames: [],
+      flags: [],
+      layers: true
+    })
+    equals(project.layers.length, 2)
+    equals(layer.isInserted(), false)
+    equals(project.activeLayer === project.layers[0], true)
+  })
+
   test('invalidate() keeps the remaining children inserted', () => {
     const res = createHostedProject()
     const { project } = res
