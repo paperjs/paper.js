@@ -141,15 +141,35 @@ function getValue(
     }
   }
 
-  // The slope at the stop, towards the next stop or the previous one:
-  // flat at smooth stops, so that each stop only shapes the curves on
-  // either side of it, and straight on to the other stop otherwise:
+  // The slope at the stop, towards the next stop or the previous one. The
+  // value passes through a smooth stop at a slant where it rises or falls
+  // through it, with the slope that keeps it between the stops on either side
+  // (Fritsch-Carlson). It is flat where it turns at the stop, and where the
+  // stops end or step there. Other stops lead straight on to the other stop:
   const getSlope = (index: number, forward: boolean) => {
     const stop = getStop(index)
-    const other = getStop(forward ? index + 1 : index - 1)
-    return stop.smooth
-      ? 0
-      : (other.value - stop.value) / (other.offset - stop.offset)
+    const previous = closed || index > 0 ? getStop(index - 1) : null
+    const next = closed || index < count - 1 ? getStop(index + 1) : null
+    const getSecant = (other: typeof stop) => (
+      (other.value - stop.value) / (other.offset - stop.offset)
+    )
+    if (!stop.smooth) {
+      return getSecant(forward ? next! : previous!)
+    }
+    const before = previous ? stop.offset - previous.offset : 0
+    const after = next ? next.offset - stop.offset : 0
+    if (before > epsilon && after > epsilon) {
+      const slope1 = getSecant(previous!)
+      const slope2 = getSecant(next!)
+      if (slope1 * slope2 > 0) {
+        return (
+          3 *
+          (before + after) /
+          ((2 * after + before) / slope1 + (after + 2 * before) / slope2)
+        )
+      }
+    }
+    return 0
   }
 
   if (count) {
