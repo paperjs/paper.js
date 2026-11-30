@@ -794,6 +794,26 @@ describe('PathItem#offset() and #outline()', () => {
 
   // Outlines of stroke profiles that went wrong once, checked against the
   // pens that they stroke with, see test/offsetting/check.mjs:
+  test('PathItem#outline() of stroke profiles without hairlines', () => {
+    // The fold of the profile ends where the curve arrives in a sharp hook,
+    // and the union kept a line of no area there, out from the outline:
+    const path = new Path({
+      segments: [
+        [[44576.835, 29723.128], [0, 0], [113.643, 259.69]],
+        [[45023.597, 30446.72], [-128.386, 252.726], [26.227, -51.628]],
+        [[43997.211, 32509.914], [15.76, -966.758], [0, 0]],
+        [[47491.905, 43619.426], [-11.583, -75.673], [0, 0]],
+        [[48095.124, 48181.179], [0, 0], [0, 0]]
+      ],
+      strokeWidth: 1985.66,
+      strokeJoin: 'round',
+      strokeCap: 'round',
+      insert: false
+    })
+    path.strokeProfile = [{ offset: 3533.48, width: 0.04 }]
+    equals(checkProfileOutline(paper, path), [])
+  })
+
   test('PathItem#outline() of stroke profiles against their pens', () => {
     // Strips that are thinner than the tolerance on average can still be
     // thick where they taper, so they aren't slivers to leave out:

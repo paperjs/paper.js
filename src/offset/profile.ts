@@ -27,16 +27,11 @@ import { Line } from '../basic/Line.ts'
 import { Point } from '../basic/Point.ts'
 import {
   createRegion,
-  getCurveArea,
   getCurveLength,
-  getCurveNormal,
   getCurvePoint,
-  getCurveRayWinding,
   getCurveTangent,
   getCurveTimeAt,
-  getNearestCurveTime,
   getPathArea,
-  getPathCurves,
   isStraightCurve
 } from '../values/index.ts'
 import type { CurveValues, PathValues, RegionValues } from '../values/index.ts'
@@ -48,6 +43,7 @@ import {
   getCurvatureExtrema,
   getInflections,
   getTurn,
+  isThin,
   joinSides,
   regularizeCusp
 } from './curves.ts'
@@ -991,42 +987,6 @@ function isClose(strips: Strip[], before: Strip[]): boolean {
       getAngle(strip.to.phi, other.to.phi) < limit
     )
   })
-}
-
-// Checks that the part is thin on average, and also where it may taper,
-// looking half the tolerance inside the middle of each curve, on the
-// side that unite() leaves inside. Points that lie that far from the
-// outline, within rounding, are thick:
-function isThin({ paths }: RegionValues, tolerance: number): boolean {
-  const half = tolerance / 2
-  const curves = paths.flatMap(getPathCurves)
-  let area = 0
-  let length = 0
-  for (const v of curves) {
-    area += getCurveArea(v)
-    length += getCurveLength(v)
-  }
-  return (
-    abs(area) <= half * length &&
-    !curves.some(v => {
-      const inside = getCurvePoint(v, 0.5).subtract(
-        getCurveNormal(v, 0.5).multiply(half)
-      )
-      let winding = 0
-      let distance = Infinity
-      for (const other of curves) {
-        // Without a tolerance, there always is a winding:
-        winding += getCurveRayWinding(other, inside)!
-        distance = Math.min(
-          distance,
-          inside.getDistance(
-            getCurvePoint(other, getNearestCurveTime(other, inside))
-          )
-        )
-      }
-      return winding && distance > half * 0.99
-    })
-  )
 }
 
 // Returns the point that stands still across the strip, where its ends'
