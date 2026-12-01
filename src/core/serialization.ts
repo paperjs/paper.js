@@ -36,9 +36,10 @@ export type JSONDictionary = {
 const classes: Record<string, any> = {}
 
 /**
- * Registers classes under their keys for JSON serialization: Each key becomes
- * the `className` of its class, and `importJSON()` creates the class from it.
- * Keys survive minification, while class names don't.
+ * Registers classes with the library under their keys: Each key becomes the
+ * `className` of its class, which its objects report, queries match and JSON
+ * stores, and which `importJSON()` creates the class from again. Keys survive
+ * minification, while class names don't.
  *
  * @param classesByName the classes to register, by name
  */
