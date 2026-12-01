@@ -1738,6 +1738,24 @@ describe('Hosted', () => {
     equals(star.exportJSON().includes('["@symbol/Star"]'), true)
   })
 
+  test('Definitions that the host gives nothing for throw an error', () => {
+    const res = createHostedDefinitions(),
+      { star, other } = res.project.layers[0].children
+    const { getDefinition } = res.host
+    res.host.getDefinition = () => null
+    const read = () => star.definition
+    let message = null
+    try {
+      read()
+    } catch (error) {
+      ;({ message } = error)
+    }
+    equals(message, `The host has no definition 'symbol/Star'.`)
+    // Nothing is kept for the key, so the host is asked again:
+    res.host.getDefinition = getDefinition
+    equals(other.definition instanceof SymbolDefinition, true)
+  })
+
   test('invalidate() empties definitions that the host no longer has', () => {
     const res = createHostedDefinitions(),
       { first, star } = res.project.layers[0].children

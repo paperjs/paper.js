@@ -385,10 +385,17 @@ export class DocumentHosting implements Hosting {
       // Project#symbolDefinitions loads them outside of items, too. The host
       // gives the definitions that its items refer to:
       this.whileLoading(() => {
-        definitionsByKey[key] = this.importJSON(this.host.getDefinition(key)!)
+        const json = this.host.getDefinition(key)
+        const loaded = json && this.importJSON(json)
+        // Hosts give empty definitions for the keys that they have none of,
+        // so nothing is a mistake of the host, e.g. in the form of its keys:
+        if (!loaded) {
+          throw new Error(`The host has no definition '${key}'.`)
+        }
+        loaded._key = key
+        definitionsByKey[key] = loaded
       })
       definition = definitionsByKey[key]
-      definition._key = key
     }
     return definition
   }
