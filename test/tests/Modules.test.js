@@ -232,6 +232,27 @@ describe('paper/boolean and paper/offset', () => {
       equals(output, [false, true])
     })
 
+    test('The paper namespace of types lists every class', async () => {
+      // The namespace is written by hand in the entry, so compare it with the
+      // classes that the entry exports:
+      const fs = await import('node:fs')
+      const core = await import('../../src/core.ts')
+      const source = fs.readFileSync(
+        new URL('../../src/index.ts', import.meta.url),
+        'utf8'
+      )
+      const types = Array.from(
+        source.matchAll(/^ {2}export type (\w+) = core\.\1$/gm),
+        match => match[1]
+      )
+      const classes = Object.keys(core).filter(
+        key => (
+          typeof core[key] === 'function' && /^class\s/.test(`${core[key]}`)
+        )
+      )
+      equals(types.sort(), classes.sort())
+    })
+
     test('The script files have the features of their entries', async () => {
       const fs = await import('node:fs')
       const os = await import('node:os')

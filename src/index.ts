@@ -52,5 +52,57 @@ declare module './scope/PaperScope.ts' {
  */
 const paper = new PaperScope()
 
+// The classes as types by the scope's name too, as in `let point: paper.Point`,
+// which the declarations of earlier versions offered. TypeScript can't derive
+// these from the classes, so they are listed, see the test in Modules.test.js:
+declare namespace paper {
+  export type Point = core.Point
+  export type Size = core.Size
+  export type Rectangle = core.Rectangle
+  export type Matrix = core.Matrix
+  export type Line = core.Line
+  export type Project = core.Project
+  export type Item = core.Item
+  export type Group = core.Group
+  export type Layer = core.Layer
+  export type Shape = core.Shape
+  export type Raster = core.Raster
+  export type SymbolItem = core.SymbolItem
+  export type SymbolDefinition = core.SymbolDefinition
+  export type HitResult = core.HitResult
+  export type Effect = core.Effect
+  export type EffectInstance = core.EffectInstance
+  export type Segment = core.Segment
+  export type Curve = core.Curve
+  export type CurveLocation = core.CurveLocation
+  export type PathItem = core.PathItem
+  export type Path = core.Path
+  export type CompoundPath = core.CompoundPath
+  export type StrokeProfileStop = core.StrokeProfileStop
+  export type PathFlattener = core.PathFlattener
+  export type TextItem = core.TextItem
+  export type PointText = core.PointText
+  export type PathText = core.PathText
+  export type AreaText = core.AreaText
+  export type TextStory = core.TextStory
+  export type TextRange = core.TextRange
+  export type Color = core.Color
+  export type Gradient = core.Gradient
+  export type GradientStop = core.GradientStop
+  export type PatternDefinition = core.PatternDefinition
+  export type Style = core.Style
+  export type View = core.View
+  export type CanvasView = core.CanvasView
+  export type Event = core.Event
+  export type DrawEvent = core.DrawEvent
+  export type KeyEvent = core.KeyEvent
+  export type MouseEvent = core.MouseEvent
+  export type Tool = core.Tool
+  export type ToolEvent = core.ToolEvent
+  export type Tween = core.Tween
+  export type Base = core.Base
+  export type PaperScope = core.PaperScope
+}
+
 export default paper
 export * from './core.ts'
