@@ -1164,4 +1164,36 @@ describe('Path', () => {
     // Dashes from 0 to 5, 10 to 20 and 25 to 35:
     testPixels({ 2: 1, 7: 0, 17: 1, 22: 0, 37: 0 }, 'dashOffset')
   })
+
+  test('Path#cubicCurveTo() and #quadraticCurveTo() with coordinates, as canvas takes them', () => {
+    const path = new Path()
+    path.moveTo(0, 0)
+    path.cubicCurveTo(10, 0, 20, 10, 20, 20)
+    path.quadraticCurveTo(20, 30, 10, 30)
+    const expected = new Path()
+    expected.moveTo([0, 0])
+    expected.cubicCurveTo([10, 0], [20, 10], [20, 20])
+    expected.quadraticCurveTo([20, 30], [10, 30])
+    equals(path.pathData, expected.pathData)
+  })
+
+  test('Path#cubicCurveBy() and #quadraticCurveBy() with coordinates', () => {
+    const path = new Path()
+    path.moveTo(10, 10)
+    path.cubicCurveBy(10, 0, 20, 10, 20, 20)
+    path.quadraticCurveBy(0, 10, -10, 10)
+    const expected = new Path()
+    expected.moveTo([10, 10])
+    expected.cubicCurveBy([10, 0], [20, 10], [20, 20])
+    expected.quadraticCurveBy([0, 10], [-10, 10])
+    equals(path.pathData, expected.pathData)
+  })
+
+  test('Path#cubicCurveTo() with too few coordinates throws', () => {
+    const path = new Path()
+    path.moveTo(0, 0)
+    expect(() => path.cubicCurveTo(10, 0, 20, 10)).toThrow(
+      'Invalid coordinates: expected 6 numbers.'
+    )
+  })
 })

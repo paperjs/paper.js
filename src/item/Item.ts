@@ -3069,10 +3069,11 @@ export class Item extends Emitter {
    *
    * Translates (moves) the item by the given offset.
    *
-   * @param delta the offset to translate the item by
+   * @param delta the offset to translate the item by, or one distance for
+   *     both directions
    */
   translate(delta: PointLike | number, y?: number): this {
-    return this.transform(new Matrix().translate(Point.from(delta, y)))
+    return this.transform(new Matrix().translate(Point.coerce(delta, y)))
   }
 
   /**

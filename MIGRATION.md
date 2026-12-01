@@ -54,27 +54,37 @@ The getter and setter methods of properties are gone. Use the properties, which
 ## Arguments
 
 Points, sizes and rectangles can no longer be spread over several number
-arguments. Pass each as one argument, an object or an array.
+arguments. Pass each as one argument, an object or an array. A single number
+where a point or size is expected throws an error, so the old calls below fail
+instead of reading the number as both coordinates.
 
-| 0.17                                      | 1.0                                             |
-| ----------------------------------------- | ----------------------------------------------- |
-| `new Segment(10, 20)`                     | `new Segment([10, 20])`                         |
-| `path.cubicCurveTo(x1, y1, x2, y2, x, y)` | `path.cubicCurveTo([x1, y1], [x2, y2], [x, y])` |
-| `item.hitTest(x, y, options)`             | `item.hitTest([x, y], options)`                 |
-| `item.rotate(45, x, y)`                   | `item.rotate(45, [x, y])`                       |
-| `new Path.Circle(x, y, radius)`           | `Path.circle([x, y], radius)`                   |
-| `new Rectangle(point, width, height)`     | `new Rectangle(point, [width, height])`         |
-| `color.add(0.1, 0.2, 0.3)`                | `color.add([0.1, 0.2, 0.3])`                    |
-| `new PointText(x, y)`                     | `new PointText([x, y])`                         |
-| `new Point('10, 20')`                     | `new Point(10, 20)`                             |
+| 0.17                                  | 1.0                                     |
+| ------------------------------------- | --------------------------------------- |
+| `new Segment(10, 20)`                 | `new Segment([10, 20])`                 |
+| `item.hitTest(x, y, options)`         | `item.hitTest([x, y], options)`         |
+| `item.rotate(45, x, y)`               | `item.rotate(45, [x, y])`               |
+| `new Path.Circle(x, y, radius)`       | `Path.circle([x, y], radius)`           |
+| `new Rectangle(point, width, height)` | `new Rectangle(point, [width, height])` |
+| `color.add(0.1, 0.2, 0.3)`            | `color.add([0.1, 0.2, 0.3])`            |
+| `new PointText(x, y)`                 | `new PointText([x, y])`                 |
+| `new Point('10, 20')`                 | `new Point(10, 20)`                     |
+
+`color.add(0.1, 0.2, 0.3)` is the exception: it still runs, and adds `0.1` to
+every component.
 
 These stay:
 
 - `(x, y)` where a point or size is a method's only argument:
   `path.moveTo(10, 20)`, `point.add(1, 2)`, `item.translate(10, 0)`.
+- The coordinates of curve commands, as canvas takes them:
+  `cubicCurveTo(x1, y1, x2, y2, x, y)`, `quadraticCurveTo(x1, y1, x, y)`, and
+  their `By` versions.
 - The constructors `new Point(x, y)`, `new Size(width, height)`,
   `new Rectangle(x, y, width, height)` and `new Rectangle(point, size)`.
-- Single numbers, e.g. `point.multiply(2)`.
+- Single numbers for both coordinates in arithmetic, translations, scale
+  factors and radii, e.g. `point.multiply(2)`, `item.translate(10)`,
+  `item.scale(2)` and `Path.circle(center, 10)`.
+  `Point.coerce(2)` and `Size.coerce(2)` read them the same way.
 - The documented pairs `scale(hor, ver, center)`, `shear()`, `skew()`,
   `getPixel(x, y)` and `setPixel(x, y, color)`.
 - Object arguments, e.g. `Path.circle({ center, radius, fillColor })`.
@@ -82,7 +92,7 @@ These stay:
 Some arguments are read differently:
 
 - `path.add()` and `path.insert()` read every argument as a segment, so
-  `path.add(0, 0)` adds two segments at the origin.
+  `path.add(10, 20)` throws: pass `path.add([10, 20])`.
 - `path.arcTo(to, radius, rotation, clockwise, large)` reads a number radius as
   both radii, and draws the SVG form whenever a rotation is given.
 - `new Path({ x, y, strokeColor })` makes a segment of `x` and `y` and now

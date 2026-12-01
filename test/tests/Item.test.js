@@ -1632,7 +1632,7 @@ describe('Item', () => {
       applyMatrix: false
     })
 
-    circle.translate(100)
+    circle.translate(100, 100)
     circle.scaling = 0
     equals(
       circle.bounds,
@@ -1668,7 +1668,7 @@ describe('Item', () => {
       applyMatrix: false
     })
 
-    rect.translate(100)
+    rect.translate(100, 100)
     rect.rotate(45)
 
     rect.scaling = 0

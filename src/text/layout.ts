@@ -192,7 +192,7 @@ export function getTextSetting(item: TextItem, style: Style): TextSetting {
   const size = style._getFontSize()
   const font = style._getCanvasFont()
   const position = style.baselinePosition
-  const scale = Point.from(style.letterScaling)
+  const scale = Point.coerce(style.letterScaling)
   // The font's metrics, kept until the text changes, as its layout, or
   // guessed from its size without them:
   const cache = (item._fontMetrics ??= {})

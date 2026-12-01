@@ -361,4 +361,16 @@ describe('Compound Path', () => {
     compound.smooth()
     equals(() => compound.firstChild.segments[1].handleIn.isZero(), false)
   })
+
+  test('CompoundPath#cubicCurveTo() and #quadraticCurveTo() with coordinates', () => {
+    const path = new CompoundPath()
+    path.moveTo(0, 0)
+    path.cubicCurveTo(10, 0, 20, 10, 20, 20)
+    path.quadraticCurveBy(0, 10, -10, 10)
+    const expected = new CompoundPath()
+    expected.moveTo([0, 0])
+    expected.cubicCurveTo([10, 0], [20, 10], [20, 20])
+    expected.quadraticCurveBy([0, 10], [-10, 10])
+    equals(path.pathData, expected.pathData)
+  })
 })

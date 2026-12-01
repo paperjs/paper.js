@@ -677,10 +677,11 @@ export class View extends Emitter {
    *
    * Translates (scrolls) the view by the given offset vector.
    *
-   * @param delta the offset to translate the view by
+   * @param delta the offset to translate the view by, or one distance for
+   *     both directions
    */
   translate(delta: PointLike | number, y?: number) {
-    this.transform(new Matrix().translate(Point.from(delta, y)))
+    this.transform(new Matrix().translate(Point.coerce(delta, y)))
   }
 
   /**
@@ -747,10 +748,10 @@ export class View extends Emitter {
     return new LinkedPoint(scaling.x, scaling.y, this, 'scaling')
   }
 
-  set scaling(scaling: PointLike) {
+  set scaling(scaling: PointLike | number) {
     if (scaling != null) {
       const current = this.scaling
-      const { x, y } = Point.from(scaling)
+      const { x, y } = Point.coerce(scaling)
       this.scale(x / current.x, y / current.y)
     }
   }

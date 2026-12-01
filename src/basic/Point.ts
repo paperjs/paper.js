@@ -556,7 +556,7 @@ export class Point extends Base {
   add(point: PointLike): Point
   add(x: number, y: number): Point
   add(point: PointLike | number, y?: number): Point {
-    const other = Point.from(point, y)
+    const other = Point.coerce(point, y)
     return new Point(this.x + other.x, this.y + other.y)
   }
 
@@ -595,7 +595,7 @@ export class Point extends Base {
   subtract(point: PointLike): Point
   subtract(x: number, y: number): Point
   subtract(point: PointLike | number, y?: number): Point {
-    const other = Point.from(point, y)
+    const other = Point.coerce(point, y)
     return new Point(this.x - other.x, this.y - other.y)
   }
 
@@ -635,7 +635,7 @@ export class Point extends Base {
   multiply(point: PointLike): Point
   multiply(x: number, y: number): Point
   multiply(point: PointLike | number, y?: number): Point {
-    const other = Point.from(point, y)
+    const other = Point.coerce(point, y)
     return new Point(this.x * other.x, this.y * other.y)
   }
 
@@ -674,7 +674,7 @@ export class Point extends Base {
   divide(point: PointLike): Point
   divide(x: number, y: number): Point
   divide(point: PointLike | number, y?: number): Point {
-    const other = Point.from(point, y)
+    const other = Point.coerce(point, y)
     return new Point(this.x / other.x, this.y / other.y)
   }
 
@@ -712,7 +712,7 @@ export class Point extends Base {
   modulo(point: PointLike): Point
   modulo(x: number, y: number): Point
   modulo(point: PointLike | number, y?: number): Point {
-    const other = Point.from(point, y)
+    const other = Point.coerce(point, y)
     return new Point(this.x % other.x, this.y % other.y)
   }
 
@@ -896,13 +896,34 @@ export class Point extends Base {
 
   /**
    * Returns the passed point if it is one already, or else a new point
-   * created from the passed values, as {@link Point()} reads them.
+   * created from the passed values, as {@link Point()} reads them. A number
+   * makes a point only together with its y-coordinate.
    *
    * @param point
    * @param y
    */
   static from(point?: PointLike | number, y?: number): Point {
-    return point instanceof Point ? point : new Point(point, y)
+    if (point instanceof Point) {
+      return point
+    } else if (typeof point === 'number' && typeof y !== 'number') {
+      throw new TypeError(`Invalid point: ${point}. Pass [x, y].`)
+    } else {
+      return new Point(point, y)
+    }
+  }
+
+  /**
+   * Returns the passed point if it is one already, or else a new point
+   * created from the passed values, where a single number stands for both
+   * coordinates, as in `point.multiply(2)`, translations and scale factors.
+   *
+   * @param point
+   * @param y
+   */
+  static coerce(point: PointLike | number, y?: number): Point {
+    return typeof point === 'number' && y === undefined
+      ? new Point(point, point)
+      : Point.from(point, y)
   }
 
   /**
