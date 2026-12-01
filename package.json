@@ -53,7 +53,7 @@
       "types": "./dist/types/smoothing/index.d.ts",
       "default": "./dist/esm/smoothing/index.js"
     },
-    "./dist/*.js": "./dist/*.js",
+    "./dist/paper-*.js": "./dist/paper-*.js",
     "./package.json": "./package.json"
   },
   "sideEffects": [
