@@ -17,6 +17,7 @@ import {
   PathItem,
   Point,
   drawItem,
+  getCommandPoints,
   getStrokeOutline,
   paintItem,
   push,
@@ -26,6 +27,7 @@ import type { ItemProps } from '../item/props.ts'
 import type { HitResult } from '../item/HitResult.ts'
 import type { Project } from '../item/Project.ts'
 import type { PointLike } from '../basic/Point.ts'
+import type { CubicCoordinates, QuadraticCoordinates } from './PathItem.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 import type { Segment, SegmentLike } from './Segment.ts'
@@ -420,12 +422,18 @@ export class CompoundPath extends PathItem {
     return this
   }
 
-  cubicCurveTo(handle1: PointLike, handle2: PointLike, to: PointLike): this {
+  cubicCurveTo(handle1: PointLike, handle2: PointLike, to: PointLike): this
+  cubicCurveTo(...coordinates: CubicCoordinates): this
+  cubicCurveTo(...args: (PointLike | number)[]): this {
+    const [handle1, handle2, to] = getCommandPoints(args, 3)
     getCurrentPath(this, true).cubicCurveTo(handle1, handle2, to)
     return this
   }
 
-  quadraticCurveTo(handle: PointLike, to: PointLike): this {
+  quadraticCurveTo(handle: PointLike, to: PointLike): this
+  quadraticCurveTo(...coordinates: QuadraticCoordinates): this
+  quadraticCurveTo(...args: (PointLike | number)[]): this {
+    const [handle, to] = getCommandPoints(args, 2)
     getCurrentPath(this, true).quadraticCurveTo(handle, to)
     return this
   }
@@ -466,12 +474,18 @@ export class CompoundPath extends PathItem {
     return this
   }
 
-  cubicCurveBy(handle1: PointLike, handle2: PointLike, to: PointLike): this {
+  cubicCurveBy(handle1: PointLike, handle2: PointLike, to: PointLike): this
+  cubicCurveBy(...coordinates: CubicCoordinates): this
+  cubicCurveBy(...args: (PointLike | number)[]): this {
+    const [handle1, handle2, to] = getCommandPoints(args, 3)
     getCurrentPath(this, true).cubicCurveBy(handle1, handle2, to)
     return this
   }
 
-  quadraticCurveBy(handle: PointLike, to: PointLike): this {
+  quadraticCurveBy(handle: PointLike, to: PointLike): this
+  quadraticCurveBy(...coordinates: QuadraticCoordinates): this
+  quadraticCurveBy(...args: (PointLike | number)[]): this {
+    const [handle, to] = getCommandPoints(args, 2)
     getCurrentPath(this, true).quadraticCurveBy(handle, to)
     return this
   }

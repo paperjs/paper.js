@@ -68,6 +68,22 @@ export type DashOptions = {
   insert?: boolean
 }
 
+// The coordinates of the curve commands, as canvas takes them:
+export type CubicCoordinates = [
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  x: number,
+  y: number
+]
+export type QuadraticCoordinates = [
+  x1: number,
+  y1: number,
+  x: number,
+  y: number
+]
+
 /**
  * The PathItem class is the base for any items that describe paths and
  * offer standardised methods for drawing and path manipulation, such as
@@ -1060,6 +1076,9 @@ export abstract class PathItem extends Item {
    * specified destination point, with the curve itself defined by two
    * specified handles.
    *
+   * The points can also be passed as their coordinates, as canvas takes them:
+   * `cubicCurveTo(x1, y1, x2, y2, x, y)`.
+   *
    * @param handle1 the location of the first handle of the newly
    *     added curve in absolute coordinates, out of which the relative values
    *     for {@link Segment#handleOut} of its first segment are calculated
@@ -1075,6 +1094,7 @@ export abstract class PathItem extends Item {
     handle2: PointLike,
     to: PointLike
   ): this
+  abstract cubicCurveTo(...coordinates: CubicCoordinates): this
 
   /**
    * Adds a quadratic bezier curve to the path, from the last segment to the
@@ -1083,6 +1103,9 @@ export abstract class PathItem extends Item {
    *
    * Note that Paper.js only stores cubic curves, so the handle is actually
    * converted.
+   *
+   * The points can also be passed as their coordinates, as canvas takes them:
+   * `quadraticCurveTo(x1, y1, x, y)`.
    *
    * @param handle the location of the handle of the newly added
    *     quadratic curve in absolute coordinates, out of which the relative
@@ -1094,6 +1117,7 @@ export abstract class PathItem extends Item {
    * @chainable
    */
   abstract quadraticCurveTo(handle: PointLike, to: PointLike): this
+  abstract quadraticCurveTo(...coordinates: QuadraticCoordinates): this
 
   /**
    * Closes the path. When closed, Paper.js connects the first and last
@@ -1219,6 +1243,9 @@ export abstract class PathItem extends Item {
    * specified `to` vector, with the curve itself defined by two
    * specified handles.
    *
+   * The points can also be passed as their coordinates:
+   * `cubicCurveBy(x1, y1, x2, y2, x, y)`.
+   *
    * @param handle1 the location of the first handle of the newly
    *     added curve
    * @param handle2 the location of the second handle of the newly
@@ -1232,6 +1259,7 @@ export abstract class PathItem extends Item {
     handle2: PointLike,
     to: PointLike
   ): this
+  abstract cubicCurveBy(...coordinates: CubicCoordinates): this
 
   /**
    * Adds a quadratic bezier curve to the path, from the last segment to the
@@ -1240,6 +1268,9 @@ export abstract class PathItem extends Item {
    *
    * Note that Paper.js only stores cubic curves, so the handle is actually
    * converted.
+   *
+   * The points can also be passed as their coordinates:
+   * `quadraticCurveBy(x1, y1, x, y)`.
    *
    * @param handle the handle of the newly added quadratic curve out
    *     of which the values for {@link Segment#handleOut} of the resulting
@@ -1250,6 +1281,7 @@ export abstract class PathItem extends Item {
    * @chainable
    */
   abstract quadraticCurveBy(handle: PointLike, to: PointLike): this
+  abstract quadraticCurveBy(...coordinates: QuadraticCoordinates): this
 
   // The paths of the item: the path itself, or a compound path's children:
   abstract _getPaths(): Path[]

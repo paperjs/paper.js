@@ -10,8 +10,8 @@
  * All rights reserved.
  */
 
-import { describe } from 'vitest'
-import { Point, Shape, Size } from 'paper'
+import { describe, expect } from 'vitest'
+import { Path, Point, Rectangle, Shape, Size } from 'paper'
 import { equals, test } from '../helpers.js'
 
 describe('Size', () => {
@@ -63,5 +63,23 @@ describe('Size', () => {
     equals(shape.size, new Size(20, 30))
     shape.size.set(40, 50)
     equals(shape.size, new Size(40, 50))
+  })
+
+  test('Size.from() takes a number only with its height', () => {
+    expect(() => Size.from(10)).toThrow('Invalid size: 10')
+    equals(Size.from(10, 20), new Size(10, 20))
+  })
+
+  test('A single number stands for both dimensions in arithmetic and radii', () => {
+    equals(Size.coerce(5), new Size(5, 5))
+    equals(new Size(10, 20).multiply(2), new Size(20, 40))
+    equals(Path.circle([0, 0], 10).bounds.size, new Size(20, 20))
+    equals(new Rectangle(0, 0, 10, 20).expand(10).size, new Size(20, 30))
+  })
+
+  test('Single numbers in place of sizes throw', () => {
+    expect(() => new Rectangle(new Point(0, 0), 10, 20)).toThrow(
+      'Invalid size: 10'
+    )
   })
 })

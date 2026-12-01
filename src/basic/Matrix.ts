@@ -237,10 +237,11 @@ export class Matrix extends Base {
   /**
    * Concatenates this matrix with a translate transformation.
    *
-   * @param point the vector to translate by
+   * @param point the vector to translate by, or one distance for both
+   *     directions
    * @return this affine transform
    */
-  translate(point: PointLike): this
+  translate(point: PointLike | number): this
   /**
    * Concatenates this matrix with a translate transformation by the given
    * horizontal and vertical distances.
@@ -251,7 +252,7 @@ export class Matrix extends Base {
    */
   translate(dx: number, dy: number): this
   translate(arg0: PointLike | number, arg1?: number): this {
-    const { x, y } = Point.from(arg0, arg1)
+    const { x, y } = Point.coerce(arg0, arg1)
     translateMatrix(this._values, x, y)
     this.#changed()
     return this
@@ -281,7 +282,7 @@ export class Matrix extends Base {
     arg2?: PointLike
   ): this {
     const hasVer = typeof arg1 === 'number'
-    const scale = Point.from(arg0, hasVer ? arg1 : undefined)
+    const scale = Point.coerce(arg0, hasVer ? arg1 : undefined)
     const origin = hasVer ? arg2 : arg1
     const center = origin ? Point.from(origin) : null
     if (center) {
@@ -334,7 +335,7 @@ export class Matrix extends Base {
     arg2?: PointLike
   ): this {
     const hasVer = typeof arg1 === 'number'
-    const shear = Point.from(arg0, hasVer ? arg1 : undefined)
+    const shear = Point.coerce(arg0, hasVer ? arg1 : undefined)
     const origin = hasVer ? arg2 : arg1
     const center = origin ? Point.from(origin) : null
     const v = this._values
@@ -378,7 +379,7 @@ export class Matrix extends Base {
     arg2?: PointLike
   ): this {
     const hasVer = typeof arg1 === 'number'
-    const skew = Point.from(arg0, hasVer ? arg1 : undefined)
+    const skew = Point.coerce(arg0, hasVer ? arg1 : undefined)
     const center = hasVer ? arg2 : arg1
     const toRadians = Math.PI / 180
     const shear = new Point(

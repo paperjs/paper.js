@@ -68,6 +68,7 @@ import {
 } from '../internal.ts'
 import type { ItemProps } from '../item/props.ts'
 import type { PointLike } from '../basic/Point.ts'
+import type { CubicCoordinates, QuadraticCoordinates } from './PathItem.ts'
 import type { Project } from '../item/Project.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { RectangleLike } from '../basic/Rectangle.ts'
@@ -1980,20 +1981,23 @@ export class Path extends PathItem {
     return this
   }
 
-  cubicCurveTo(handle1: PointLike, handle2: PointLike, to: PointLike): this {
-    const end = Point.from(to)
+  cubicCurveTo(handle1: PointLike, handle2: PointLike, to: PointLike): this
+  cubicCurveTo(...coordinates: CubicCoordinates): this
+  cubicCurveTo(...args: (PointLike | number)[]): this {
+    const [handle1, handle2, end] = getCommandPoints(args, 3)
     // First modify the current segment:
     const current = getCurrentSegment(this)
     // Convert to relative values:
-    current.handleOut = Point.from(handle1).subtract(current._point)
+    current.handleOut = handle1.subtract(current._point)
     // And add the new segment, with handleIn set to c2
-    this._add([new Segment(end, Point.from(handle2).subtract(end))])
+    this._add([new Segment(end, handle2.subtract(end))])
     return this
   }
 
-  quadraticCurveTo(handle: PointLike, to: PointLike): this {
-    const control = Point.from(handle)
-    const end = Point.from(to)
+  quadraticCurveTo(handle: PointLike, to: PointLike): this
+  quadraticCurveTo(...coordinates: QuadraticCoordinates): this
+  quadraticCurveTo(...args: (PointLike | number)[]): this {
+    const [control, end] = getCommandPoints(args, 2)
     const current = getCurrentSegment(this)._point
     // This is exact:
     // If we have the three quad points: A E D,
@@ -2092,8 +2096,11 @@ export class Path extends PathItem {
     return this
   }
 
-  cubicCurveBy(handle1: PointLike, handle2: PointLike, to: PointLike): this {
+  cubicCurveBy(handle1: PointLike, handle2: PointLike, to: PointLike): this
+  cubicCurveBy(...coordinates: CubicCoordinates): this
+  cubicCurveBy(...args: (PointLike | number)[]): this {
     const current = getCurrentSegment(this)._point
+    const [handle1, handle2, to] = getCommandPoints(args, 3)
     this.cubicCurveTo(
       current.add(handle1),
       current.add(handle2),
@@ -2102,8 +2109,11 @@ export class Path extends PathItem {
     return this
   }
 
-  quadraticCurveBy(handle: PointLike, to: PointLike): this {
+  quadraticCurveBy(handle: PointLike, to: PointLike): this
+  quadraticCurveBy(...coordinates: QuadraticCoordinates): this
+  quadraticCurveBy(...args: (PointLike | number)[]): this {
     const current = getCurrentSegment(this)._point
+    const [handle, to] = getCommandPoints(args, 2)
     this.quadraticCurveTo(current.add(handle), current.add(to))
     return this
   }
@@ -2547,6 +2557,25 @@ function getCurrentSegment(path: Path): Segment {
   const segments = path._segments
   if (!segments.length) throw new Error('Use a moveTo() command first')
   return segments[segments.length - 1]
+}
+
+// Returns the points of a curve command, passed as points, or as their
+// coordinates as canvas takes them, e.g. cubicCurveTo(x1, y1, x2, y2, x, y):
+export function getCommandPoints(
+  args: (PointLike | number)[],
+  count: number
+): Point[] {
+  if (typeof args[0] === 'number') {
+    if (args.length !== count * 2) {
+      throw new TypeError(`Invalid coordinates: expected ${count * 2} numbers.`)
+    }
+    const points = []
+    for (let i = 0; i < args.length; i += 2) {
+      points.push(Point.from(args[i], args[i + 1] as number))
+    }
+    return points
+  }
+  return args.map(arg => Point.from(arg))
 }
 
 // Adds the segments of an arc that starts at the current segment, which

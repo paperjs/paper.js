@@ -356,7 +356,7 @@ export class Shape extends Item {
         this._size = new Size(size, size)
       }
     } else {
-      const radius = Size.from(value as SizeLike)
+      const radius = Size.coerce(value)
       if (!this._radius) {
         // First time, e.g. when reading from JSON...
         this._radius = radius.clone()

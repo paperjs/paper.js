@@ -40,7 +40,7 @@ export class SegmentPoint extends Point {
       // Array-like
       x = point[0]
       y = point[1]
-    } else if (point) {
+    } else if (point != null) {
       // So we don't have to modify the point argument which would cause
       // deoptimization:
       let pt: any = point

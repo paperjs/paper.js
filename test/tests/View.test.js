@@ -1251,7 +1251,9 @@ describe('View', () => {
     const { view } = paper
     view.scaling = [2, 3]
     equals(view.scaling, new Point(2, 3))
-    view.scaling = [1, 1]
+    view.scaling = 2
+    equals(view.scaling, new Point(2, 2))
+    view.scaling = 1
   })
 
   test('View#remove() only removes a view once', () => {

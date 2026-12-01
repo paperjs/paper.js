@@ -704,7 +704,7 @@ export class Rectangle extends Base {
    */
   expand(hor: number, ver: number): Rectangle
   expand(amount: SizeLike | number, ver?: number): Rectangle {
-    const { width, height } = Size.from(amount, ver)
+    const { width, height } = Size.coerce(amount, ver)
     return new Rectangle(
       this.x - width / 2,
       this.y - height / 2,
@@ -739,7 +739,7 @@ export class Rectangle extends Base {
     arg2?: PointLike
   ): Rectangle {
     const hasVer = typeof arg1 === 'number'
-    const { x: sx, y: sy } = Point.from(arg0, hasVer ? arg1 : undefined)
+    const { x: sx, y: sy } = Point.coerce(arg0, hasVer ? arg1 : undefined)
     const center = (hasVer ? arg2 : arg1) ?? this.center
     const { x: cx, y: cy } = Point.from(center)
     const { left, top, right, bottom } = this

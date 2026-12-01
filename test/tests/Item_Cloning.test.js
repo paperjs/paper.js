@@ -197,7 +197,7 @@ describe('Item Cloning', () => {
     raster.locked = true
     raster.visible = false
     raster.blendMode = 'multiply'
-    raster.rotate(20).translate(100)
+    raster.rotate(20).translate(100, 100)
     cloneAndCompare(raster)
   })
 

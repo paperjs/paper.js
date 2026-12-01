@@ -81,7 +81,7 @@ describe('Shape', () => {
   test('Shape.rectangle() radius works with negative size', () => {
     const shape = Shape.rectangle({
       center: [50, 50],
-      size: 50,
+      size: [50, 50],
       fillColor: 'black'
     })
 

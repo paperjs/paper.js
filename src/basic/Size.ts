@@ -252,7 +252,7 @@ export class Size extends Base {
   add(size: SizeLike): Size
   add(width: number, height: number): Size
   add(size: SizeLike | number, height?: number): Size {
-    const other = Size.from(size, height)
+    const other = Size.coerce(size, height)
     return new Size(this.width + other.width, this.height + other.height)
   }
 
@@ -289,7 +289,7 @@ export class Size extends Base {
   subtract(size: SizeLike): Size
   subtract(width: number, height: number): Size
   subtract(size: SizeLike | number, height?: number): Size {
-    const other = Size.from(size, height)
+    const other = Size.coerce(size, height)
     return new Size(this.width - other.width, this.height - other.height)
   }
 
@@ -326,7 +326,7 @@ export class Size extends Base {
   multiply(size: SizeLike): Size
   multiply(width: number, height: number): Size
   multiply(size: SizeLike | number, height?: number): Size {
-    const other = Size.from(size, height)
+    const other = Size.coerce(size, height)
     return new Size(this.width * other.width, this.height * other.height)
   }
 
@@ -363,7 +363,7 @@ export class Size extends Base {
   divide(size: SizeLike): Size
   divide(width: number, height: number): Size
   divide(size: SizeLike | number, height?: number): Size {
-    const other = Size.from(size, height)
+    const other = Size.coerce(size, height)
     return new Size(this.width / other.width, this.height / other.height)
   }
 
@@ -401,7 +401,7 @@ export class Size extends Base {
   modulo(size: SizeLike): Size
   modulo(width: number, height: number): Size
   modulo(size: SizeLike | number, height?: number): Size {
-    const other = Size.from(size, height)
+    const other = Size.coerce(size, height)
     return new Size(this.width % other.width, this.height % other.height)
   }
 
@@ -445,13 +445,34 @@ export class Size extends Base {
 
   /**
    * Returns the passed size if it is one already, or else a new size created
-   * from the passed values, as {@link Size()} reads them.
+   * from the passed values, as {@link Size()} reads them. A number makes a
+   * size only together with its height.
    *
    * @param size
    * @param height
    */
   static from(size: SizeLike | number, height?: number): Size {
-    return size instanceof Size ? size : new Size(size, height)
+    if (size instanceof Size) {
+      return size
+    } else if (typeof size === 'number' && typeof height !== 'number') {
+      throw new TypeError(`Invalid size: ${size}. Pass [width, height].`)
+    } else {
+      return new Size(size, height)
+    }
+  }
+
+  /**
+   * Returns the passed size if it is one already, or else a new size created
+   * from the passed values, where a single number stands for both dimensions,
+   * as in `size.multiply(2)` and in radii.
+   *
+   * @param size
+   * @param height
+   */
+  static coerce(size: SizeLike | number, height?: number): Size {
+    return typeof size === 'number' && height === undefined
+      ? new Size(size, size)
+      : Size.from(size, height)
   }
 
   /**

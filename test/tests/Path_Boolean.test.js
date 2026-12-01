@@ -152,7 +152,7 @@ describe('Path Boolean Operations', () => {
   test('#610', () => {
     const square = Path.rectangle({
       position: [140, 0],
-      size: 300
+      size: [300, 300]
     })
 
     // Make a ring using subtraction of two circles:

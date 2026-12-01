@@ -57,7 +57,7 @@ export function createCirclePath(...args: any[]): Path {
     'center',
     'radius'
   ])
-  return createEllipsePath({ center, radius, ...props })
+  return createEllipsePath({ center, radius: Size.coerce(radius), ...props })
 }
 
 export function createRectanglePath(arg0: any, arg1?: any): Path {
@@ -72,7 +72,7 @@ export function createRectanglePath(arg0: any, arg1?: any): Path {
         ? { rectangle: arg0, radius: arg1 }
         : { rectangle: new Rectangle(arg0, arg1) }
   const [rect, props] = readRectangle(object)
-  const radius = corner ? Size.from(corner) : new Size()
+  const radius = corner ? Size.coerce(corner) : new Size()
   const segments = createRectangle(rect, radius).map(
     segment => new Segment(...segment)
   )
