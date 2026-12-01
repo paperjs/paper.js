@@ -2285,7 +2285,9 @@ export class Item extends Emitter {
    * describes an item of the same class or a parent class of the item, the
    * data is imported into the item itself. If not, the imported item is added
    * to this item's {@link Item#children} list. Note that not all type of
-   * items can have children.
+   * items can have children. In hosted projects, references to the
+   * definitions of the host import as these definitions, see
+   * {@link Project#host}.
    *
    * @param json the JSON data to import from
    */
@@ -2315,7 +2317,12 @@ export class Item extends Emitter {
     // Try importing into `this`. If another item is returned, try adding
     // it as a child (this won't be successful on some classes, returning
     // null).
-    const res = importJSON(data, this)
+    const hosting = this._project._hosting
+    const res = importJSON(
+      data,
+      this,
+      hosting && (key => hosting.getDefinition(key))
+    )
     return res !== this ? this.addChild(res) : res
   }
 
@@ -4848,7 +4855,7 @@ export interface Item extends ItemStyleProperties {
 export function importJSON(
   json: string | any[],
   target?: Item | null,
-  resolve?: (key: string) => any
+  resolve?: ((key: string) => any) | null
 ): any {
   return deserialize(
     typeof json === 'string' ? JSON.parse(json) : json,
