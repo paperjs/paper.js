@@ -12,16 +12,16 @@ existing code, with the old and the new form side by side. The
 The package is ES modules only, with an `exports` map, and needs Node.js 22.22
 or later. Its entries:
 
-| Entry                           | Contains                                                      |
-| ------------------------------- | ------------------------------------------------------------- |
-| `paper`                         | the core, with `paper` as its default export, the first scope |
-| `paper/core`                    | the core's classes, without a scope created at import         |
-| `paper/paperscript`             | PaperScript, on top of the core                               |
-| `paper/node`                    | the core on Node.js, see below                                |
-| `paper/hosted`                  | hosted projects, for hosts that keep their own document       |
-| `paper/svg`                     | SVG import and export, for `use(svg)` with `paper/core`       |
-| `paper/boolean`, `paper/offset` | the boolean operations and offsetting on plain path data      |
-| `paper/smoothing`               | smoothing and simplifying of plain path data                  |
+| Entry                           | Contains                                                         |
+| ------------------------------- | ---------------------------------------------------------------- |
+| `paper`                         | the library, with `paper` as its default export, the first scope |
+| `paper/core`                    | the classes alone, without a scope created at import             |
+| `paper/paperscript`             | PaperScript, on top of the library                               |
+| `paper/node`                    | the library on Node.js, see below                                |
+| `paper/hosted`                  | hosted projects, for hosts that keep their own document          |
+| `paper/svg`                     | SVG import and export, for `use(svg)` with `paper/core`          |
+| `paper/boolean`, `paper/offset` | the boolean operations and offsetting on plain path data         |
+| `paper/smoothing`               | smoothing and simplifying of plain path data                     |
 
 ```js
 // 0.17
@@ -210,6 +210,38 @@ registerClasses({ Arrow })
 `paper.Symbol` and `paper.PlacedSymbol`, the aliases deprecated since 0.10, are
 gone: use `SymbolDefinition` and `SymbolItem`.
 
+## TypeScript
+
+The package ships its own declarations, written with the sources.
+`dist/paper.d.ts` with its `paper` namespace is gone, so the classes are
+imported as types by their names.
+
+```ts
+// 0.17
+import paper from 'paper'
+let point: paper.Point
+let cap: string = path.strokeCap
+
+// 1.0
+import paper, { Point } from 'paper'
+import type { StrokeCap } from 'paper'
+let point: Point
+let cap: StrokeCap = path.strokeCap
+```
+
+- `paper.Point` is still the class as a value, as in `new paper.Point()`, but
+  it no longer names a type: import `Point`.
+- The declarations say where values can be `null`, e.g. `Item#parent`,
+  `Curve#next`, `View#element` and the evaluators of paths and curves. Apps
+  with `strictNullChecks` need to check for it.
+- Properties that take one of a set of strings are unions of their values, which
+  the package exports as types, e.g. `StrokeCap`, `StrokeJoin`, `BlendMode`
+  and `FillRule`. A plain `string` no longer fits them.
+- The values of curves, as `Curve#values` returns them, are tuples of eight
+  numbers.
+- Handlers are typed by their event, and the `type` of events by the types they
+  can have. The `target` of a view's mouse events is an item or the view.
+
 ## Removed APIs
 
 | Removed                                                                                         | Use instead                                              |
@@ -239,9 +271,23 @@ gone: use `SymbolDefinition` and `SymbolItem`.
 | the arguments of `PathItem#getPathData()`                                                       | `pathData`                                               |
 | the range of `Path#clear(start, end)`                                                           | `removeSegments(start, end)`                             |
 | the `onExport` / `onImport` options of SVG                                                      | `processNode` / `processItem`                            |
+| `TextItem#range()`, `TextStory#range()`                                                         | `getRange()`                                             |
+| `PaperScope.getAttribute()`, `hasAttribute()`                                                   | the `data-paper-` attributes of the element              |
+| `CurveLocation.expand()`                                                                        | none                                                     |
 | `PathItem#interiorPoint`                                                                        | none                                                     |
 | the static methods of `Curve` on curve values                                                   | the methods of curves, e.g. `curve.getPointAtTime(t)`    |
 | `Curve#getValues(matrix)`, `Curve.getValues()`                                                  | `curve.values`                                           |
+
+The static methods of `Curve` that worked on curve values have these methods of
+curves in their place:
+
+| Removed                                                                     | Use instead                                          |
+| --------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `Curve.getPoint(v, t)` and its siblings                                     | `curve.getPointAtTime(t)` and its siblings           |
+| `Curve.getPart()`, `Curve.subdivide()`                                      | `curve.getPart(from, to)`                            |
+| `Curve.getNearestTime()`                                                    | `curve.getNearestLocation(point)`                    |
+| `Curve.getOverlaps()`                                                       | `curve.getIntersections(other)`, with `hasOverlap()` |
+| `Curve.getMonoCurves()`, `isFlatEnough()`, `getReversals()`, `solveCubic()` | none                                                 |
 
 ## Changed behavior
 
@@ -284,6 +330,15 @@ gone: use `SymbolDefinition` and `SymbolItem`.
   its result.
 - `offset()` and `outline()` take a `miterLimit` of `0` as given, rather than
   falling back to the default or the item's.
+- `PathItem#reorient()` replaces sub-paths that touch or cross each other by
+  the outlines of the area that they fill.
+- The values of a stroke profile pass through a smooth stop at a slant where
+  they rise or fall through it, between a smaller and a larger stop, where they
+  leveled off before. Strokes with such stops get a different outline.
+- `Item#name` and `Segment#name` are `null` once cleared, `Item#children`
+  is `null` for items without children, and `Tool#minDistance`,
+  `maxDistance` and `eventInterval` are `null` when not set. They were
+  `undefined` before.
 - `Project#selectedItems` lists the items in drawing order, with groups before
   their children, instead of the order they were created in.
 
@@ -360,3 +415,5 @@ The text style properties take the names of CSS where it has them:
   script changed in place.
 - Content that loads from the host takes the style that the host gives it, not
   the project's current style.
+- The host's `getItem(key)` is called `getContent(key)`, as it returns the
+  content of the node.
