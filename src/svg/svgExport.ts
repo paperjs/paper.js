@@ -451,8 +451,8 @@ function exportPattern(color: Color, options: Options): string {
   let patternNode = getDefinition(color, 'pattern', options)
   if (!patternNode) {
     const { pattern } = color
-    const { _item: item, tile, spacing } = pattern
-    const cell = new Rectangle(tile.point, tile.size.add(spacing))
+    // Patterns without an area to repeat in draw nothing:
+    const cell = pattern._getRepeat()?.bounds ?? new Rectangle()
     const { transform } = getTransform(color.matrix, options)
     // SVG draws the content of tiles relative to their top left
     // corner, so map the cell onto itself through viewBox:
@@ -464,25 +464,26 @@ function exportPattern(color: Color, options: Options): string {
       viewBox: options.formatter.rectangle(cell),
       patternUnits: 'userSpaceOnUse'
     }
-    let content = exportSVG(item, options)
     if (transform) {
       attrs.patternTransform = transform
     }
     patternNode = createSvgElement('pattern', attrs, options.formatter)
-    // Leave the spacing between the tiles empty, as on the canvas:
-    if (!spacing.isZero() && !tile.contains(item.strokeBounds)) {
-      const rect = Shape.rectangle({
-        rectangle: tile,
-        insert: false
-      })
-      const clip = exportClip(rect, options)
-      const group = createSvgElement('g')
-      setDefinition(rect, clip, 'clip', options)
-      group.setAttribute('clip-path', `url(#${clip.id})`)
-      group.appendChild(content)
-      content = group
+    // SVG clips the content of patterns by their tiles, so write each tile
+    // whose item reaches into the cell, in the order of drawing:
+    const content = exportSVG(pattern._item, options)
+    for (const offset of pattern._getOffsets(cell)) {
+      if (offset.isZero()) {
+        patternNode.appendChild(content)
+      } else {
+        const group = createSvgElement(
+          'g',
+          getTransform(new Matrix().translate(offset), options),
+          options.formatter
+        )
+        group.appendChild(content.cloneNode(true))
+        patternNode.appendChild(group)
+      }
     }
-    patternNode.appendChild(content)
     setDefinition(color, patternNode, 'pattern', options)
   }
   options.elementMatrix = matrix

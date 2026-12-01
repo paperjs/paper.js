@@ -463,8 +463,7 @@ export class DocumentHosting implements Hosting {
     definition._setItem(loaded._item)
     definition._name = loaded._name
     if (definition instanceof PatternDefinition) {
-      definition.tile = loaded._tile
-      definition.spacing = loaded.spacing
+      definition.set((loaded as PatternDefinition)._getOptions())
     }
   }
 
@@ -1369,7 +1368,7 @@ declare module '../item/Project.ts' {
      *   ['@pattern/Dots'], matrix]` or `definition: ['@symbol/Star']`.
      *   It returns the definition in the form of
      *   {@link Item#exportJSON(options)}, with its whole item:
-     *   `['PatternDefinition', item, { tile, spacing }]` or
+     *   `['PatternDefinition', item, { size, pitch, shift }]` or
      *   `['SymbolDefinition', item]`, always: for a key that it has no
      *   definition of, an empty one of the type, as
      *   `['SymbolDefinition', ['Group', {}]]`. Each definition loads

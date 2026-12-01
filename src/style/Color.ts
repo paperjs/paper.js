@@ -711,7 +711,7 @@ export class Color extends Base {
    *     fillColor: 'black'
    * });
    * var pattern = new PatternDefinition(dot, {
-   *     tile: new Rectangle(0, 0, 8, 8)
+   *     size: [8, 8]
    * });
    *
    * var path = Path.rectangle({

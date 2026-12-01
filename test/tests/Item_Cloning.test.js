@@ -20,8 +20,8 @@ import paper, {
   PatternDefinition,
   Point,
   PointText,
-  Rectangle,
   Shape,
+  Size,
   SymbolDefinition,
   SymbolItem
 } from 'paper'
@@ -166,14 +166,23 @@ describe('Item Cloning', () => {
 
   test('PatternDefinition#clone()', () => {
     const definition = new PatternDefinition(Path.circle([5, 5], 5), {
-      tile: new Rectangle(0, 0, 20, 20),
+      size: [20, 20],
       spacing: [5, 5],
+      pitch: [0.75, 1],
+      shift: [0, 0.5],
+      bottomInFront: true,
       name: 'Dots'
     })
     const copy = definition.clone()
     equals(definition.item, copy.item, 'definition.item')
-    equals(copy.tile, definition.tile, 'definition.tile')
+    equals(copy.size, new Size(20, 20), 'definition.size')
     equals(copy.spacing, definition.spacing, 'definition.spacing')
+    equals(copy.pitch, new Size(0.75, 1), 'definition.pitch')
+    equals(copy.shift, new Point(0, 0.5), 'definition.shift')
+    equals(copy.bottomInFront, true, 'definition.bottomInFront')
+    equals(copy.equals(definition), true, 'equals()')
+    copy.shift = [0, 0]
+    equals(copy.equals(definition), false, 'equals() with another shift')
     equals(copy.name, 'Dots', 'definition.name')
   })
 

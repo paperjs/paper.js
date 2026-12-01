@@ -14,10 +14,11 @@ import {
   Change,
   ChangeFlag,
   EPSILON,
+  GEOMETRIC_EPSILON,
   Group,
   ItemDefinition,
   Matrix,
-  Path,
+  Point,
   Rectangle,
   Size,
   drawItem,
@@ -27,7 +28,7 @@ import {
   registerClasses,
   serialize
 } from '../internal.ts'
-import type { RectangleLike } from '../basic/Rectangle.ts'
+import type { PointLike } from '../basic/Point.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { Item } from '../item/Item.ts'
 import type { Project } from '../item/Project.ts'
@@ -35,6 +36,8 @@ import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
 // The resolutions per octave of scale that the tiles are drawn at:
 const levelsPerOctave = 4
+// The largest denominator of the fractions that shifts are taken to:
+const maxDenominator = 24
 
 /**
  * A pattern definition repeats an item as the tile of pattern colors, which
@@ -51,13 +54,13 @@ const levelsPerOctave = 4
  *     fillColor: 'red'
  * });
  *
- * // Repeat the dot every 10 points, with a gap of 2 points between the
- * // tiles of the stroke's pattern:
+ * // Repeat the dot every 10 points, and every 12 points in the stroke's
+ * // pattern, with 2 points of spacing:
  * var pattern = new PatternDefinition(dot, {
- *     tile: new Rectangle(0, 0, 10, 10)
+ *     size: [10, 10]
  * });
  * var spaced = new PatternDefinition(dot.clone(), {
- *     tile: new Rectangle(0, 0, 10, 10),
+ *     size: [10, 10],
  *     spacing: 2
  * });
  *
@@ -77,8 +80,12 @@ export class PatternDefinition extends ItemDefinition {
     registerClasses({ PatternDefinition: this })
   }
 
-  _tile: Rectangle | null = null
-  #spacing = new Size()
+  #size: Size | null = null
+  #spacing: Size | null = null
+  #pitch = new Size(1, 1)
+  #shift = new Point()
+  #rightInFront = false
+  #bottomInFront = false
   #canvases: Record<number, HTMLCanvasElement | OffscreenCanvas> = {}
 
   /**
@@ -86,17 +93,29 @@ export class PatternDefinition extends ItemDefinition {
    *
    * @param item the item to repeat, which is removed from the scene graph and
    *     becomes the pattern's tile content
-   * @param options the tile, spacing and name of the pattern
-   * @option [options.tile] {Rectangle} the rectangle that is repeated, the
-   *     bounds of the item by default
-   * @option [options.spacing=0] {Size} the gap between the tiles
+   * @param options the tiles, their arrangement and the name of the pattern
+   * @option [options.size] {Size} the size of the tiles without their spacing,
+   *     that of the item's stroke bounds by default
+   * @option [options.spacing] {Size} the gap between the tiles
+   * @option [options.pitch=[1, 1]] {Size} the distance between the columns and
+   *     between the rows, in tiles
+   * @option [options.shift=[0, 0]] {Point} the shift of each row or of each
+   *     column, in tiles
+   * @option [options.rightInFront=false] {Boolean} whether the tiles on the
+   *     right lie over those on their left
+   * @option [options.bottomInFront=false] {Boolean} whether the rows lie over
+   *     the rows above them
    * @option [options.name] {String} the name of the pattern
    */
   constructor(
     item?: Item,
     options?: {
-      tile?: RectangleLike | null
-      spacing?: SizeLike
+      size?: SizeLike | null
+      spacing?: SizeLike | number | null
+      pitch?: SizeLike
+      shift?: PointLike
+      rightInFront?: boolean
+      bottomInFront?: boolean
       name?: string | null
     }
   ) {
@@ -113,14 +132,14 @@ export class PatternDefinition extends ItemDefinition {
   _serializeDefinition(options: JSONOptions, dictionary: JSONDictionary) {
     return dictionary.add(this, () => {
       const json: any[] = [this._item]
-      const props: { tile?: Rectangle; spacing?: Size; name?: string } = {}
       // Leave out the options that are the defaults:
-      if (this._tile) {
-        props.tile = this._tile
-      }
-      if (!this.#spacing.isZero()) {
-        props.spacing = this.#spacing
-      }
+      const defaults = new PatternDefinition()._getOptions()
+      const props: Record<string, unknown> = Object.fromEntries(
+        Object.entries(this._getOptions()).filter(
+          ([key, value]) =>
+            !equals(value, defaults[key as keyof typeof defaults])
+        )
+      )
       if (this._name) {
         props.name = this._name
       }
@@ -129,6 +148,18 @@ export class PatternDefinition extends ItemDefinition {
       }
       return serialize(json, options, false, dictionary)
     })
+  }
+
+  // Returns the options of the pattern's tiles, as its constructor takes them:
+  _getOptions() {
+    return {
+      size: this.#size,
+      spacing: this.#spacing,
+      pitch: this.#pitch,
+      shift: this.#shift,
+      rightInFront: this.#rightInFront,
+      bottomInFront: this.#bottomInFront
+    }
   }
 
   _changed(flags: number) {
@@ -140,30 +171,108 @@ export class PatternDefinition extends ItemDefinition {
   }
 
   /**
-   * The rectangle that is repeated, in the coordinates of the pattern's item.
+   * The size of the tiles, without their {@link #spacing}. The item isn't
+   * clipped by its tile: parts that reach beyond it lie over the tiles around
+   * it, see {@link #rightInFront} and {@link #bottomInFront}.
    *
-   * @default the bounds of the pattern's item
+   * @default the size of the stroke bounds of the pattern's item
    */
-  get tile(): Rectangle {
-    return this._tile ?? this._item.bounds
+  get size(): Size {
+    return this.#size ?? this._item.strokeBounds.size
   }
 
-  set tile(tile: RectangleLike | null) {
-    this._tile = tile == null ? null : new Rectangle(tile)
+  set size(size: SizeLike | null) {
+    this.#size = size == null ? null : new Size(size)
     this._changed(Change.STYLE)
   }
 
   /**
-   * The gap between the tiles, horizontally and vertically.
+   * The gap between the tiles, horizontally and vertically, e.g. to leave
+   * space around the item while the tiles follow its size. Negative values
+   * move the tiles into each other.
    *
-   * @default 0
+   * @default null
    */
-  get spacing(): Size {
+  get spacing(): Size | null {
     return this.#spacing
   }
 
-  set spacing(spacing: SizeLike | number) {
-    this.#spacing = new Size(spacing)
+  set spacing(spacing: SizeLike | number | null) {
+    this.#spacing = spacing == null ? null : new Size(spacing)
+    this._changed(Change.STYLE)
+  }
+
+  /**
+   * The distance between the columns and between the rows of tiles, in tiles
+   * with their spacing, e.g. `[0.75, 1]` for the columns of hexagons, which
+   * lie a quarter into each other.
+   *
+   * @default [1, 1]
+   */
+  get pitch(): Size {
+    return this.#pitch
+  }
+
+  set pitch(pitch: SizeLike | number) {
+    this.#pitch = new Size(pitch)
+    this._changed(Change.STYLE)
+  }
+
+  /**
+   * The shift of each row of tiles against the row above it, as `x`, or of
+   * each column against the column to its left, as `y`, in tiles with their
+   * spacing, e.g. `[0.5, 0]` for the rows of a brick wall, and `[0, 0.5]`
+   * for the columns of hexagons. Only rows or columns can be shifted, not
+   * both. Shifts are taken to the closest fractions of the distance between
+   * the columns or rows, with denominators of up to 24.
+   *
+   * @default [0, 0]
+   */
+  get shift(): Point {
+    return this.#shift
+  }
+
+  set shift(shift: PointLike) {
+    const point = new Point(shift)
+    if (point.x && point.y) {
+      throw new Error(
+        `Invalid shift: '${point}', rows and columns can't both be shifted.`
+      )
+    }
+    this.#shift = point
+    this._changed(Change.STYLE)
+  }
+
+  /**
+   * Specifies whether the tiles on the right lie over the tiles on their left
+   * where the item reaches beyond its tile, or below them. Tiles are drawn row
+   * by row, and the tiles that columns shift down by less than a row, as
+   * hexagons do, stay in the row of their height.
+   *
+   * @default false
+   */
+  get rightInFront(): boolean {
+    return this.#rightInFront
+  }
+
+  set rightInFront(rightInFront: boolean) {
+    this.#rightInFront = rightInFront
+    this._changed(Change.STYLE)
+  }
+
+  /**
+   * Specifies whether the rows of tiles lie over the rows above them where
+   * the item reaches beyond its tile, or below them, see
+   * {@link #rightInFront}.
+   *
+   * @default false
+   */
+  get bottomInFront(): boolean {
+    return this.#bottomInFront
+  }
+
+  set bottomInFront(bottomInFront: boolean) {
+    this.#bottomInFront = bottomInFront
     this._changed(Change.STYLE)
   }
 
@@ -172,8 +281,7 @@ export class PatternDefinition extends ItemDefinition {
    */
   clone(): PatternDefinition {
     return new PatternDefinition(this._item.clone(false), {
-      tile: this._tile,
-      spacing: this.#spacing,
+      ...this._getOptions(),
       name: this._name
     })
   }
@@ -189,8 +297,7 @@ export class PatternDefinition extends ItemDefinition {
       pattern === this || (
         pattern instanceof PatternDefinition &&
         this._item.equals(pattern._item) &&
-        equals(this._tile, pattern._tile) &&
-        this.#spacing.equals(pattern.#spacing)
+        equals(this._getOptions(), pattern._getOptions())
       )
     )
   }
@@ -216,12 +323,14 @@ export class PatternDefinition extends ItemDefinition {
     const level = Math.ceil(
       Math.log(scale) / Math.LN2 * levelsPerOctave - EPSILON
     )
-    const { tile } = this
-    const cell = tile.size.add(this.#spacing)
-    const size = cell.multiply(Math.pow(2, level / levelsPerOctave)).ceil()
-    if (!(size.width > 0 && size.height > 0)) {
+    const repeat = this._getRepeat()
+    if (!repeat) {
       return 'rgba(0,0,0,0)'
     }
+    const { bounds } = repeat
+    const size = bounds.size
+      .multiply(Math.pow(2, level / levelsPerOctave))
+      .ceil()
     let canvas = this.#canvases[level]
     if (!canvas) {
       // The tiles are kept for as long as the pattern doesn't change, so
@@ -233,26 +342,25 @@ export class PatternDefinition extends ItemDefinition {
         : getCanvas(size)!
       const tileCtx = canvas.getContext('2d') as CanvasRenderingContext2D
       const tileMatrix = new Matrix()
-        .scale(size.divide(cell))
-        .translate(tile.point.negate())
-      tileMatrix.applyToContext(tileCtx)
-      // Leave the spacing between the tiles empty:
-      if (!this.#spacing.isZero()) {
-        tileCtx.beginPath()
-        tileCtx.rect(tile.x, tile.y, tile.width, tile.height)
-        tileCtx.clip()
+        .scale(size.divide(bounds.size))
+        .translate(bounds.point.negate())
+      for (const offset of this._getOffsets(bounds)) {
+        const matrix = tileMatrix.appended(new Matrix().translate(offset))
+        tileCtx.save()
+        matrix.applyToContext(tileCtx)
+        // The item is shared by all colors of the pattern, so don't let them
+        // set its global matrix, as in SymbolItem#_draw():
+        drawItem(this._item, tileCtx, {
+          matrices: [matrix],
+          updateMatrix: false
+        })
+        tileCtx.restore()
       }
-      // The item is shared by all colors of the pattern, so don't let them
-      // set its global matrix, as in SymbolItem#_draw():
-      drawItem(this._item, tileCtx, {
-        matrices: [tileMatrix],
-        updateMatrix: false
-      })
     }
     // The canvas isn't empty, see above:
     const pattern = ctx.createPattern(canvas, 'repeat')!
     const placement = matrix.appended(
-      new Matrix().translate(tile.point).scale(cell.divide(size))
+      new Matrix().translate(bounds.point).scale(bounds.size.divide(size))
     )
     // Reuse the context's DOMMatrix, as node-canvas only takes its own:
     transform.a = placement.a
@@ -265,37 +373,80 @@ export class PatternDefinition extends ItemDefinition {
     return pattern
   }
 
+  // Returns the rectangle that the pattern repeats in as a whole, and the
+  // matrix that places the tiles of the columns and rows in it. Patterns whose
+  // tiles have no area have none:
+  _getRepeat(): { bounds: Rectangle; matrix: Matrix } | null {
+    const { size, spacing } = this
+    const tile = spacing ? size.add(spacing) : size
+    const { width, height } = tile.multiply(this.#pitch)
+    if (!(width > 0 && height > 0)) {
+      return null
+    }
+    // A shift by a fraction repeats after as many rows or columns as its
+    // denominator:
+    const [rowShift, rows] = getFraction(this.#shift.x / this.#pitch.width)
+    const [columnShift, columns] = getFraction(
+      this.#shift.y / this.#pitch.height
+    )
+    return {
+      bounds: new Rectangle(0, 0, width * columns, height * rows),
+      matrix: new Matrix(
+        width, height * columnShift / columns,
+        width * rowShift / rows, height,
+        0, 0
+      )
+    }
+  }
+
+  // Returns the offsets of the tiles whose items reach into the rectangle with
+  // what they draw, in the order in which they are drawn, see #rightInFront.
+  _getOffsets(rect: Rectangle): Point[] {
+    const offsets: Point[] = []
+    const repeat = this._getRepeat()
+    const bounds = this._item.previewBounds
+    if (repeat && !bounds.isEmpty()) {
+      const { matrix } = repeat
+      // The offsets at which the item reaches into the rectangle, and the
+      // columns and rows of the tiles that may lie there:
+      const area = new Rectangle(
+        rect.topLeft.subtract(bounds.bottomRight).add(GEOMETRIC_EPSILON),
+        rect.bottomRight.subtract(bounds.topLeft).subtract(GEOMETRIC_EPSILON)
+      )
+      const range = matrix.inverted()!._transformBounds(area)
+      const { floor, ceil } = Math
+      for (let y = floor(range.top); y <= ceil(range.bottom); y++) {
+        for (let x = floor(range.left); x <= ceil(range.right); x++) {
+          const offset = matrix._transformPoint(new Point(x, y))
+          if (area.contains(offset)) {
+            offsets.push(offset)
+          }
+        }
+      }
+      // Draw row by row, with the tiles that shifted columns move down by less
+      // than a row in the row of their height, and the ones in front last:
+      const getRow = (offset: Point) =>
+        floor(offset.y / matrix.d + GEOMETRIC_EPSILON)
+      const rowOrder = this.#bottomInFront ? 1 : -1
+      const columnOrder = this.#rightInFront ? 1 : -1
+      offsets.sort(
+        (a, b) => (
+          (getRow(a) - getRow(b)) * rowOrder || (a.x - b.x) * columnOrder
+        )
+      )
+    }
+    return offsets
+  }
+
   // Returns copies of the item as the tiles that cover the bounds, placed
   // through the matrix as a pattern color places them, see Item#expand():
   _getTiles(bounds: Rectangle, matrix: Matrix): Group {
-    const { tile } = this
-    const cell = tile.size.add(this.#spacing)
     const inverse = matrix.inverted()
     const tiles = new Group({ insert: false })
     // Patterns that are drawn as nothing expand to nothing:
-    if (inverse && cell.width > 0 && cell.height > 0) {
-      // The tile shows the part of the item within it, as #_toCanvasStyle()
-      // draws it:
-      const item = this._item.clone(false)
-      const copy = tile.contains(item.strokeBounds)
-        ? item
-        : new Group({
-            children: [Path.rectangle(tile), item],
-            clipped: true,
-            insert: false
-          })
-      const area = inverse._transformBounds(bounds)
-      const { floor, ceil } = Math
-      const x0 = floor((area.left - tile.x) / cell.width)
-      const x1 = ceil((area.right - tile.x) / cell.width)
-      const y0 = floor((area.top - tile.y) / cell.height)
-      const y1 = ceil((area.bottom - tile.y) / cell.height)
-      for (let y = y0; y < y1; y++) {
-        for (let x = x0; x < x1; x++) {
-          tiles.addChild(
-            copy.clone(false).translate(x * cell.width, y * cell.height)
-          )
-        }
+    if (inverse) {
+      for (const offset of this._getOffsets(inverse._transformBounds(bounds))) {
+        tiles.addChild(this._item.clone(false).translate(offset))
       }
       tiles.transform(matrix)
     }
@@ -336,4 +487,20 @@ export interface PatternDefinition {
    */
   get item(): Item
   set item(item: Item)
+}
+
+// Returns the closest fraction to the value, with a denominator of up to
+// maxDenominator, as its numerator and denominator:
+function getFraction(value: number): [number, number] {
+  let fraction: [number, number] = [0, 1]
+  let closest = Infinity
+  for (let denominator = 1; denominator <= maxDenominator; denominator++) {
+    const numerator = Math.round(value * denominator)
+    const distance = Math.abs(value - numerator / denominator)
+    if (distance < closest - EPSILON) {
+      fraction = [numerator, denominator]
+      closest = distance
+    }
+  }
+  return fraction
 }

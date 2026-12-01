@@ -441,8 +441,16 @@ function importPattern(node: Element, type: string, options: Options): null {
       .translate(rect.point.negate())
   }
   item.transform(matrix)
+  // SVG clips the content of patterns by their tiles:
+  const content = tile.contains(item.strokeBounds)
+    ? item
+    : new Group({
+        children: [Path.rectangle(tile), item],
+        clipped: true,
+        insert: false
+      })
   applyAttributes(
-    new Color(new PatternDefinition(item, { tile })),
+    new Color(new PatternDefinition(content, { size: tile.size })),
     node,
     options
   )
