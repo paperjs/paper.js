@@ -212,9 +212,9 @@ gone: use `SymbolDefinition` and `SymbolItem`.
 
 ## TypeScript
 
-The package ships its own declarations, written with the sources.
-`dist/paper.d.ts` with its `paper` namespace is gone, so the classes are
-imported as types by their names.
+The package ships its own declarations, written with the sources, in place of
+`dist/paper.d.ts`. The classes are types by their names, and as before through
+`paper`.
 
 ```ts
 // 0.17
@@ -225,12 +225,10 @@ let cap: string = path.strokeCap
 // 1.0
 import paper, { Point } from 'paper'
 import type { StrokeCap } from 'paper'
-let point: Point
+let point: Point // or paper.Point
 let cap: StrokeCap = path.strokeCap
 ```
 
-- `paper.Point` is still the class as a value, as in `new paper.Point()`, but
-  it no longer names a type: import `Point`.
 - The declarations say where values can be `null`, e.g. `Item#parent`,
   `Curve#next`, `View#element` and the evaluators of paths and curves. Apps
   with `strictNullChecks` need to check for it.

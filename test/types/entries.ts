@@ -15,3 +15,7 @@ PaperScript.execute('', paper, { sourceMap: true })
 paper.execute('')
 const host: Host | null = null
 console.log(result, host, HostItem.name)
+// The namespace of types comes with the scope from the other entries too:
+import hosted from 'paper/hosted'
+const hostedPoint: hosted.Point = new hosted.Point(1, 2)
+console.log(hostedPoint)

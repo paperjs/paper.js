@@ -148,3 +148,11 @@ point.set([20, 30])
 bounds.set([0, 0], [10, 10])
 // @ts-expect-error: no points from strings
 point.set('20, 30')
+
+// The classes are types by the scope's name too, as with 0.17's declarations:
+const scopePoint: paper.Point = new paper.Point(1, 2)
+const scopeItem: paper.Item = new paper.Path()
+const scopeEvent: paper.MouseEvent | null = null
+// @ts-expect-error functions and namespaces of the scope aren't types
+const scopeKey: paper.Key | null = null
+console.log(scopePoint, scopeItem, scopeEvent, scopeKey)
