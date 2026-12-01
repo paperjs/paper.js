@@ -103,7 +103,7 @@ describe('Item#expand()', () => {
   test('Expands pattern fills into their tiles, clipped by the path', () => {
     const dot = Path.circle({ center: [5, 5], radius: 3, fillColor: 'red' })
     const pattern = new PatternDefinition(dot, {
-      tile: [0, 0, 10, 10],
+      size: [10, 10],
       spacing: 2
     })
     const path = Path.circle({

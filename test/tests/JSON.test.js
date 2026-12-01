@@ -212,7 +212,7 @@ describe('JSON', () => {
       }).exportJSON()
     )
     equals(filled.fillColor.pattern.name, 'Dots')
-    equals(filled.fillColor.pattern.spacing, new Size(0, 0))
+    equals(filled.fillColor.pattern.spacing, null)
   })
 
   test('Symbol definitions keep their items in place', () => {

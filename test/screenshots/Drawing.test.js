@@ -274,7 +274,7 @@ describe('Patterns', () => {
     const style = createScene(300, 200)
     const dots = new PatternDefinition(
       Path.circle({ center: [5, 5], radius: 3, fillColor: '#e63' }),
-      { tile: new Rectangle(0, 0, 10, 10) }
+      { size: [10, 10] }
     )
     const stripes = new PatternDefinition(
       Path.rectangle({

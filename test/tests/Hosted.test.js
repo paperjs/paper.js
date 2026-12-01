@@ -194,7 +194,12 @@ describe('Hosted', () => {
               ? [
                   'PatternDefinition',
                   definition.item,
-                  { tile: definition.tile, spacing: definition.spacing, name }
+                  {
+                    size: definition.size,
+                    spacing: definition.spacing,
+                    shift: definition.shift,
+                    name
+                  }
                 ]
               : ['SymbolDefinition', definition.item, { name }]
           )
@@ -1585,7 +1590,7 @@ describe('Hosted', () => {
     new Layer({ name: 'art' })
     const pattern = new PatternDefinition(
       Path.rectangle({ point: [0, 0], size: [5, 5], fillColor: 'red' }),
-      { tile: new Rectangle(0, 0, 10, 10) }
+      { size: [10, 10] }
     )
     const symbol = new SymbolDefinition(
       Path.rectangle({ point: [0, 0], size: [10, 10], fillColor: 'red' })
@@ -1627,7 +1632,7 @@ describe('Hosted', () => {
     const { pattern } = first.fillColor
     equals(pattern instanceof PatternDefinition, true)
     equals(second.fillColor.pattern === pattern, true, 'one definition')
-    equals(pattern.tile, new Rectangle(0, 0, 10, 10))
+    equals(pattern.size, new Size(10, 10))
     equals(
       res.host.takeCalls().filter(call => call[0] === 'getDefinition'),
       [['getDefinition', 'pattern/Dots']],
@@ -1701,6 +1706,7 @@ describe('Hosted', () => {
     equals(getPixel(star, 5, 5), red)
     res.pattern.item.fillColor = 'blue'
     res.pattern.spacing = 10
+    res.pattern.shift = [0.5, 0]
     res.symbol.item.fillColor = 'blue'
     res.host.takeCalls()
     res.project.invalidate({
@@ -1715,6 +1721,7 @@ describe('Hosted', () => {
     equals(first.fillColor.pattern === pattern, true, 'the same pattern')
     equals(star.definition === definition, true, 'the same symbol')
     equals(pattern.spacing, new Size(10, 10))
+    equals(pattern.shift, new Point(0.5, 0))
     equals(getPixel(first, 2, 2), blue, 'drawn anew')
     equals(getPixel(first, 12, 2).alpha, 0, 'with the new spacing')
     equals(getPixel(star, 5, 5), blue, 'drawn anew')

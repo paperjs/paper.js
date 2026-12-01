@@ -258,6 +258,7 @@ let cap: StrokeCap = path.strokeCap
 | `Shape#shape`, `SymbolDefinition#definition`, `SymbolItem#symbol`                               | `type`, `item`, `definition`                             |
 | `Raster#ppi`                                                                                    | `resolution`                                             |
 | `GradientStop#rampPoint`                                                                        | `offset`                                                 |
+| `PatternDefinition#tile`, a rectangle                                                           | `size`, which takes the stroke bounds by default         |
 | `CurveLocation#parameter`, `Curve#getParameterAt()`, `getParameterOf()`, the `isTime` arguments | `time`, `getTimeAt()`, `getTimeOf()`                     |
 | `Path#split(index, time)`                                                                       | `splitAt(location)`                                      |
 | `Event#timeStamp`                                                                               | `time`                                                   |
@@ -326,6 +327,11 @@ curves in their place:
   `reorient({ fillRule: 'nonzero' })`, and `reorient()` on an item with the
   default `'nonzero'` rule becomes `reorient({ fillRule: 'evenodd' })` to keep
   its result.
+- A `PatternDefinition` no longer clips its item by its tile, whose `size` only
+  sets how far apart the item repeats. Parts that reach beyond the tile now lie
+  over the tiles around it, the left and top ones in front. To keep them cut
+  off, put the item in a clipped group with a rectangle of the tile's size as
+  its clip mask. Its `spacing` is `null` unless it is set.
 - `offset()` and `outline()` take a `miterLimit` of `0` as given, rather than
   falling back to the default or the item's.
 - `PathItem#reorient()` replaces sub-paths that touch or cross each other by

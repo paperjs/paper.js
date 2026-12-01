@@ -17,10 +17,10 @@ import paper, {
   Matrix,
   Path,
   PatternDefinition,
+  Point,
   PointText,
   Project,
   Raster,
-  Rectangle,
   Shape,
   Size
 } from 'paper'
@@ -34,7 +34,7 @@ function createPattern(options) {
       size: [5, 5],
       fillColor: 'red'
     }),
-    Object.assign({ tile: new Rectangle(0, 0, 10, 10) }, options)
+    Object.assign({ size: [10, 10] }, options)
   )
 }
 
@@ -62,6 +62,75 @@ function createTiles(area, matrix, options) {
   return new Group(area, tiles)
 }
 
+// The item repeated by hand at the offsets of its columns and rows, clipped by
+// the area that they fill. The rows are drawn from the top, or from the bottom
+// if the top ones lie in front, and the columns in each row likewise:
+function repeatItem(area, item, getOffset, options) {
+  const { rightInFront = false, bottomInFront = false } = options || {}
+  const getRange = isForward => {
+    const range = Array.from({ length: 30 }, (_, index) => index - 10)
+    return isForward ? range : range.reverse()
+  }
+  const tiles = []
+  for (const row of getRange(bottomInFront)) {
+    for (const column of getRange(rightInFront)) {
+      tiles.push(item.clone().translate(getOffset(column, row)))
+    }
+  }
+  area.clipMask = true
+  return new Group(area, new Group(tiles))
+}
+
+// A red and a blue bar that reach 2 beyond a 10 × 10 tile, to the right and
+// to the bottom, into parts that the tiles there leave empty, or fill with
+// their blue bar, which then lies in front:
+function createBars() {
+  return new Group({
+    children: [
+      Path.rectangle({ point: [4, 0], size: [8, 4], fillColor: 'red' }),
+      Path.rectangle({ point: [0, 2], size: [4, 10], fillColor: 'blue' })
+    ],
+    insert: false
+  })
+}
+
+// The fractional part, also of negative numbers:
+function getFraction(value) {
+  return value - Math.floor(value)
+}
+
+function testTiles(options, getOffset, message) {
+  const pattern = new PatternDefinition(
+    createBars(),
+    Object.assign({ size: [10, 10] }, options)
+  )
+  const path = Path.rectangle({
+    point: [0, 0],
+    size: [60, 60],
+    fillColor: { pattern }
+  })
+  const area = () => Path.rectangle([0, 0], [60, 60])
+  comparePixels(
+    path,
+    repeatItem(area(), createBars(), getOffset, options),
+    message
+  )
+  // Expanding places the same tiles:
+  const expanded = path.clone({ insert: false }).expand({ fills: true })
+  comparePixels(
+    expanded,
+    repeatItem(area(), createBars(), getOffset, options),
+    `${message}, expanded`
+  )
+  // And so does SVG, which repeats what reaches into its tiles:
+  const imported = paper.project.importSVG(path.exportSVG({ asString: true }))
+  comparePixels(
+    imported,
+    repeatItem(area(), createBars(), getOffset, options),
+    `${message}, through SVG`
+  )
+}
+
 describe('PatternDefinition', () => {
   test('Pattern fills', () => {
     const pattern = createPattern()
@@ -77,7 +146,7 @@ describe('PatternDefinition', () => {
   })
 
   test('Image patterns', () => {
-    // Rasters are centered at 0, 0, and their bounds are the default tile:
+    // Rasters are centered at 0, 0, and their bounds give the default size:
     const raster = new Raster(new Size(10, 10))
     const ctx = raster._getContext(true)
     ctx.fillStyle = 'red'
@@ -92,6 +161,56 @@ describe('PatternDefinition', () => {
       createTiles(
         Path.rectangle([0, 0], [40, 40]),
         new Matrix().translate(-5, -5)
+      )
+    )
+  })
+
+  test('Tiles take the size of the stroke bounds of their item', () => {
+    const square = Path.rectangle({
+      point: [1, 1],
+      size: [8, 8],
+      strokeColor: 'red',
+      strokeWidth: 2
+    })
+    const pattern = new PatternDefinition(square, { spacing: 2 })
+    equals(pattern.size, new Size(10, 10))
+    const path = Path.rectangle({
+      point: [0, 0],
+      size: [60, 60],
+      fillColor: { pattern }
+    })
+    comparePixels(
+      path,
+      repeatItem(
+        Path.rectangle([0, 0], [60, 60]),
+        square.clone(),
+        (x, y) => [x * 12, y * 12]
+      )
+    )
+  })
+
+  test('Tiles draw what the effects of their items reach into', () => {
+    // A square whose effect reaches 1 beyond its tile, to the right and to
+    // the bottom, where nothing else draws:
+    const square = Path.rectangle({
+      point: [6, 6],
+      size: [2, 2],
+      fillColor: 'red'
+    })
+    square.addEffect({ type: 'offset', parameters: { distance: 3 } })
+    const pattern = new PatternDefinition(square, { size: [10, 10] })
+    const path = Path.rectangle({
+      point: [0, 0],
+      size: [60, 60],
+      fillColor: { pattern }
+    })
+    comparePixels(
+      path,
+      repeatItem(
+        Path.rectangle([0, 0], [60, 60]),
+        // The tiles as they look, with their effect applied:
+        square.clone({ insert: false }).expand(),
+        (x, y) => [x * 10, y * 10]
       )
     )
   })
@@ -133,6 +252,105 @@ describe('PatternDefinition', () => {
     comparePixels(
       path,
       createTiles(Path.rectangle([0, 0], [40, 40]), null, { step: 15 })
+    )
+  })
+
+  test('Items that reach beyond their tile lie over the tiles around it', () => {
+    testTiles(null, (x, y) => [x * 10, y * 10], 'without spacing')
+    testTiles({ spacing: 5 }, (x, y) => [x * 15, y * 15], 'with spacing')
+    testTiles(
+      { spacing: [-2, -4] },
+      (x, y) => [x * 8, y * 6],
+      'with negative spacing'
+    )
+  })
+
+  test('Pitches and shifts arrange the tiles', () => {
+    testTiles(
+      { shift: [0.5, 0] },
+      (x, y) => [x * 10 + y * 5, y * 10],
+      'bricks in rows'
+    )
+    // Tiles that shifted columns move down by less than a row stay in the row
+    // of their height:
+    testTiles(
+      { shift: [0, 0.2] },
+      (x, y) => [x * 10, (y + getFraction(x * 0.2)) * 10],
+      'bricks in columns'
+    )
+    // Pitches and shifts count in tiles with their spacing, here of 12 × 12:
+    testTiles(
+      { pitch: [0.75, 1], shift: [0, 0.5], spacing: 2 },
+      (x, y) => [x * 9, (y + getFraction(x * 0.5)) * 12],
+      'hexagons in columns'
+    )
+    testTiles(
+      { pitch: [1, 0.75], shift: [0.5, 0], spacing: 2 },
+      (x, y) => [x * 12 + y * 6, y * 9],
+      'hexagons in rows'
+    )
+    // Shifts are taken to the closest fractions:
+    testTiles(
+      { shift: [0.501, 0] },
+      (x, y) => [x * 10 + y * 5, y * 10],
+      'rounded'
+    )
+  })
+
+  test('rightInFront and bottomInFront set which tiles lie in front', () => {
+    const bricks = (x, y) => [x * 10, (y + getFraction(x * 0.5)) * 10]
+    testTiles({ rightInFront: true }, (x, y) => [x * 10, y * 10], 'right')
+    testTiles({ bottomInFront: true }, (x, y) => [x * 10, y * 10], 'bottom')
+    testTiles(
+      { shift: [0, 0.5], rightInFront: true, bottomInFront: true },
+      bricks,
+      'bricks in columns'
+    )
+    testTiles(
+      { pitch: [0.75, 1], shift: [0, 0.5], rightInFront: true },
+      (x, y) => [x * 7.5, (y + getFraction(x * 0.5)) * 10],
+      'hexagons in columns'
+    )
+  })
+
+  test('Rows and columns cannot both be shifted', () => {
+    const pattern = createPattern({ shift: [0.5, 0] })
+    let message = null
+    try {
+      pattern.shift = [0.5, 0.5]
+    } catch (error) {
+      message = error.message
+    }
+    equals(
+      message,
+      `Invalid shift: '{ x: 0.5, y: 0.5 }', rows and columns can't both be shifted.`
+    )
+    equals(pattern.shift, new Point(0.5, 0))
+    // Switching from shifted rows to shifted columns takes one shift:
+    pattern.shift = [0, 0.5]
+    equals(pattern.shift, new Point(0, 0.5))
+  })
+
+  test('SVG import clips the content of patterns by their tiles', () => {
+    const imported = paper.project.importSVG(
+      '<svg xmlns="http://www.w3.org/2000/svg">' +
+      '<pattern id="p" width="10" height="10" patternUnits="userSpaceOnUse">' +
+      '<rect width="15" height="5" fill="red" fill-opacity="0.5"/>' +
+      '</pattern>' +
+      '<rect width="40" height="40" fill="url(#p)"/></svg>'
+    )
+    comparePixels(
+      imported,
+      repeatItem(
+        Path.rectangle([0, 0], [40, 40]),
+        Path.rectangle({
+          point: [0, 0],
+          size: [10, 5],
+          fillColor: new Color(1, 0, 0, 0.5),
+          insert: false
+        }),
+        (x, y) => [x * 10, y * 10]
+      )
     )
   })
 
@@ -191,7 +409,7 @@ describe('PatternDefinition', () => {
         color: 'blue'
       })
     )
-    pattern.tile = new Rectangle(0, 0, 5, 5)
+    pattern.size = [5, 5]
     comparePixels(
       path,
       createTiles(Path.rectangle([0, 0], [40, 40]), null, {
@@ -208,7 +426,7 @@ describe('PatternDefinition', () => {
       fillColor: 'red'
     })
     const pattern = new PatternDefinition(new Group(square), {
-      tile: new Rectangle(0, 0, 10, 10)
+      size: [10, 10]
     })
     const path = Path.rectangle({
       point: [0, 0],
@@ -257,13 +475,13 @@ describe('PatternDefinition', () => {
         strokeWidth: 10
       }),
       // Patterns on an element with a transform, one with a tile that doesn't
-      // contain its item, with spacing, which needs to be clipped:
+      // contain its item, with spacing:
       Shape.rectangle({
         point: [0, 0],
         size: [40, 40],
         fillColor: {
           pattern: createPattern({
-            tile: new Rectangle(0, 0, 3, 3),
+            size: [3, 3],
             spacing: [2, 4]
           })
         },
@@ -282,7 +500,12 @@ describe('PatternDefinition', () => {
   })
 
   test('JSON export and import', () => {
-    const pattern = createPattern({ spacing: 5 })
+    const pattern = createPattern({
+      spacing: 5,
+      pitch: [0.75, 1],
+      shift: [0, 0.5],
+      rightInFront: true
+    })
     Path.rectangle({
       point: [0, 0],
       size: [40, 40],
@@ -307,6 +530,9 @@ describe('PatternDefinition', () => {
     const [path, shape] = copy.activeLayer.children
     equals(path.fillColor.pattern === shape.strokeColor.pattern, true)
     equals(path.fillColor.pattern.spacing, new Size(5, 5))
+    equals(path.fillColor.pattern.pitch, new Size(0.75, 1))
+    equals(path.fillColor.pattern.shift, new Point(0, 0.5))
+    equals(path.fillColor.pattern.rightInFront, true)
     comparePixels(path, project.activeLayer.firstChild)
     comparePixels(shape, project.activeLayer.lastChild)
   })
