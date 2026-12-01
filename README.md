@@ -58,43 +58,48 @@ paper.view.onFrame = event => {
 }
 ```
 
-The module exports the first `paper` scope as its default export, with all
-classes as its properties, and the classes as named exports too. Use
-`paper.view` and `paper.project` after calling `paper.setup()`, rather than
-importing them, as they only exist from then on.
+The default export is the `paper` object, with all classes as its properties,
+and the classes are named exports too. Use `paper.view` and `paper.project`
+after calling `paper.setup()`, rather than importing them, as they only exist
+from then on.
+
+### Package Entries
 
 The package has these entries:
 
-- `paper` – The library, with the first scope as its default export, and
-  all its features.
-- `paper/core` – The core without side effects: the classes, without a
-  scope created at import. The first project or item creates the scope it needs.
-  Features come through `use()`, e.g. the boolean operations and offsetting of
-  path items through `use(boolean, offset)`, with `boolean` from
-  `paper/boolean` and `offset` from `paper/offset`. `paper/core` exports
-  `effects`, `tween` and `raster` itself, for live effects, tweens and
-  `rasterize()`.
+- `paper` – The library with all its features, and the `paper` object as its
+  default export.
+- `paper/core` – The classes only, without the `paper` object and without side
+  effects, so bundlers keep only what an app uses. Add the features it leaves
+  out with `use()`: `use(boolean, offset, svg)` with each imported from its
+  entry below, and `use(effects, tween, raster)` for live effects, tweens and
+  `rasterize()`, imported from `paper/core` itself.
 - `paper/paperscript` – PaperScript, which adds the operators, and exports
   `PaperScript` to compile, execute and load code. `PaperScript.load()` runs
   the `<script type="text/paperscript">` tags of the page, which the script
   files do on their own. It brings Acorn.js along.
 - `paper/node` – The library on Node.js, see
   [Using Paper.js on Node.js](#using-paperjs-on-nodejs).
-- `paper/hosted` – The library with hosted projects, whose items a host
-  stores and loads on demand.
-- `paper/svg` – SVG import and export, for `use(svg)` with `paper/core`.
+- `paper/hosted` – The library for apps that keep a project's items in their
+  own documents, and load them on demand.
+- `paper/svg` – SVG import and export, as `svg` for `use(svg)`.
+- `paper/boolean` – Boolean operations on plain path data, without items, and
+  of path items as `boolean` for `use(boolean)`.
+- `paper/offset` – Offsetting and outlining of plain path data, without items,
+  and of path items as `offset` for `use(offset)`.
+- `paper/smoothing` – Smoothing and simplifying of plain path data.
 
 ### Script Files
 
 For `<script>` tags, the package also comes with three script files, in
 minified and normal variants, which set the global `paper`:
 
-- `dist/paper-full.js` – The full version, including PaperScript and Acorn.js
+- `dist/paper-full.js` – The full version, including PaperScript and Acorn.js.
 - `dist/paper-slim.js` – The slim version, without PaperScript and Acorn.js.
   You can use this to shave off some bytes and compilation time when working
   with JavaScript directly.
-- `dist/paper-hosted.js` – The full version with hosted projects, for hosts
-  that keep their own document, see `Project#host`.
+- `dist/paper-hosted.js` – The full version with `paper/hosted`, for apps that
+  keep a project's items in their own documents, see `Project#host`.
 
 ### Installing Node.js and NPM
 
