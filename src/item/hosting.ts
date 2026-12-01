@@ -34,5 +34,7 @@ export interface Hosting {
   getDefinitions<T extends SymbolDefinition | PatternDefinition>(
     ctor: new (...args: any[]) => T
   ): T[]
+  // The definition that JSON refers to as `['@key']`:
+  getDefinition(key: string): SymbolDefinition | PatternDefinition
   draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number): void
 }

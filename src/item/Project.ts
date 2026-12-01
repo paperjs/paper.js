@@ -895,7 +895,9 @@ export class Project extends PaperScopeItem {
   /**
    * Imports (deserializes) the stored JSON data into the project.
    * Note that the project is not cleared first. You can call
-   * {@link Project#clear()} to do so.
+   * {@link Project#clear()} to do so. In hosted projects, references to the
+   * definitions of the host, as `['@pattern/Dots']`, import as these
+   * definitions, see {@link #host}.
    *
    * @param json the JSON data to import from
    * @return the imported item
@@ -905,7 +907,12 @@ export class Project extends PaperScopeItem {
     // Provide the activeLayer as a possible target for layers, but only if
     // it's empty.
     const layer = this._activeLayer
-    return importJSON(json, layer?.isEmpty() ? layer : null)
+    const hosting = this._hosting
+    return importJSON(
+      json,
+      layer?.isEmpty() ? layer : null,
+      hosting && (key => hosting.getDefinition(key))
+    )
   }
 
   /**

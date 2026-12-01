@@ -1697,6 +1697,24 @@ describe('Hosted', () => {
     equals(first.exportJSON({ asString: false })[0][0], 'dictionary')
   })
 
+  test('importJSON() imports references as the definitions of the host', () => {
+    const res = createHostedDefinitions(),
+      { project } = res,
+      { first, star } = project.layers[0].children
+    const { pattern } = first.fillColor,
+      { definition } = star
+    const path = project.importJSON(first.exportJSON())
+    equals(path.fillColor.pattern === pattern, true, 'Project#importJSON()')
+    const symbol = project.layers[0].importJSON(star.exportJSON())
+    equals(symbol.definition === definition, true, 'Item#importJSON()')
+    // Values too, as the current style that hosts give:
+    const style = project.importJSON({
+      fillColor: ['pattern', ['@pattern/Dots']]
+    })
+    project.currentStyle = style
+    equals(project.currentStyle.fillColor.pattern === pattern, true, 'style')
+  })
+
   test('invalidate() reloads definitions into the same objects', () => {
     const res = createHostedDefinitions(),
       { first, star } = res.project.layers[0].children

@@ -144,7 +144,7 @@ export function serialize(
 export function deserialize(
   json: any,
   create?: (ctor: any, args: any[], isRoot: boolean) => any,
-  resolve?: (key: string) => any,
+  resolve?: ((key: string) => any) | null,
   _data?: any,
   _setDictionary?: boolean,
   _isRoot = false
