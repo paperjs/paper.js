@@ -33,7 +33,8 @@ import paper, { Path, Point } from 'paper'
 const paper = require('paper')
 ```
 
-- Deep imports of files that the `exports` map doesn't list stop working.
+- Only the entries and the script files can be imported; deep imports of
+  other files fail.
 - The AMD export is gone.
 - Without a bundler, the script files remain: `dist/paper-slim.js`,
   `dist/paper-full.js` with PaperScript, and `dist/paper-hosted.js` with

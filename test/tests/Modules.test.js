@@ -142,6 +142,25 @@ describe('paper/boolean and paper/offset', () => {
 
     const getURL = file => new URL(`../../src/${file}`, import.meta.url).href
 
+    test('Only the entries and the script files can be imported', async () => {
+      const output = await runProcess(`
+        const getError = specifier => {
+          try {
+            import.meta.resolve(specifier)
+            return null
+          } catch (error) {
+            return error.code
+          }
+        }
+        console.log(JSON.stringify([
+          'paper/core',
+          'paper/dist/paper-full.js',
+          'paper/dist/esm/path/Path.js'
+        ].map(getError)))
+      `)
+      equals(output, [null, null, 'ERR_PACKAGE_PATH_NOT_EXPORTED'])
+    })
+
     test('paper/core creates no scope until the first project', async () => {
       const output = await runProcess(`
         const { PaperScope, Path, Project } = await import('${
