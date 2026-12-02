@@ -95,7 +95,7 @@ export class PatternDefinition extends ItemDefinition {
    *     becomes the pattern's tile content
    * @param options the tiles, their arrangement and the name of the pattern
    * @option [options.size] {Size} the size of the tiles without their spacing,
-   *     that of the item's stroke bounds by default
+   *     that of the item's bounds by default
    * @option [options.spacing] {Size} the gap between the tiles
    * @option [options.pitch=[1, 1]] {Size} the distance between the columns and
    *     between the rows, in tiles
@@ -175,10 +175,10 @@ export class PatternDefinition extends ItemDefinition {
    * clipped by its tile: parts that reach beyond it lie over the tiles around
    * it, see {@link #rightInFront} and {@link #bottomInFront}.
    *
-   * @default the size of the stroke bounds of the pattern's item
+   * @default the size of the bounds of the pattern's item
    */
   get size(): Size {
-    return this.#size ?? this._item.strokeBounds.size
+    return this.#size ?? this._item.bounds.size
   }
 
   set size(size: SizeLike | null) {

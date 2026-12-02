@@ -355,7 +355,7 @@ Text styles take their names from CSS where it has them:
 | `SymbolItem#symbol`                                   | `definition`                                           |
 | `Raster#ppi`                                          | `resolution`                                           |
 | `GradientStop#rampPoint`                              | `offset`                                               |
-| `PatternDefinition#tile`                              | `size`, which defaults to the item's stroke bounds     |
+| `PatternDefinition#tile`                              | `size`, which defaults to the item's bounds            |
 | `CurveLocation#parameter`                             | `time`                                                 |
 | `Curve#getParameterAt()`, `getParameterOf()`          | `getTimeAt()`, `getTimeOf()`                           |
 | the `isTime` arguments, as in `curve.divide(t, true)` | the `…AtTime()` methods, as in `curve.divideAtTime(t)` |
