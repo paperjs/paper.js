@@ -11,6 +11,6 @@
 - Stop clipping the item of a pattern by its tile: parts beyond it lie over the
   tiles around it, the left and top ones in front by default.
 - Replace `PatternDefinition#tile` by `size`, which defaults to the item's
-  stroke bounds instead of its bounds.
+  bounds.
 - Clip the content of patterns by their tiles in SVG import, as SVG draws them,
   and write each tile that reaches into a pattern's repeat in SVG export.

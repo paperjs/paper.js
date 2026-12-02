@@ -165,7 +165,8 @@ describe('PatternDefinition', () => {
     )
   })
 
-  test('Tiles take the size of the stroke bounds of their item', () => {
+  test('Tiles take the size of the bounds of their item', () => {
+    // A stroked square, whose strokes reach 1 into the tiles around it:
     const square = Path.rectangle({
       point: [1, 1],
       size: [8, 8],
@@ -173,7 +174,7 @@ describe('PatternDefinition', () => {
       strokeWidth: 2
     })
     const pattern = new PatternDefinition(square, { spacing: 2 })
-    equals(pattern.size, new Size(10, 10))
+    equals(pattern.size, new Size(8, 8))
     const path = Path.rectangle({
       point: [0, 0],
       size: [60, 60],
@@ -184,7 +185,7 @@ describe('PatternDefinition', () => {
       repeatItem(
         Path.rectangle([0, 0], [60, 60]),
         square.clone(),
-        (x, y) => [x * 12, y * 12]
+        (x, y) => [x * 10, y * 10]
       )
     )
   })
