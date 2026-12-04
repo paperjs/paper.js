@@ -322,6 +322,7 @@ export class Raster extends Item {
     if (this._link) {
       this._project?._hosting?.embed(this)
       this._link = null
+      this._changed(Change.ATTRIBUTE)
     }
   }
 
