@@ -131,6 +131,7 @@ export type InternalTransformOptions = TransformOptions & {
 export type BoundsOptions = {
   stroke?: boolean
   handle?: boolean
+  shadow?: boolean
   internal?: boolean
   // The item that caches the bounds, and the transformation to predict, see
   // Item#_getCachedBounds() and Item#strokeBounds:
@@ -1019,6 +1020,8 @@ export class Item extends Emitter {
    *     {@link #strokeBounds} does
    * @option [options.handle=false] {Boolean} include the handles, as
    *     {@link #handleBounds} does
+   * @option [options.shadow=false] {Boolean} include the shadows of the
+   *     item and its children
    * @option [options.internal=false] {Boolean} leave out the item's own
    *     matrix, as {@link #internalBounds} does
    *
@@ -1105,6 +1108,8 @@ export class Item extends Emitter {
    *     as {@link Item#strokeBounds} does
    * @option [options.handle=false] {Boolean} include the handles, as
    *     {@link Item#handleBounds} does
+   * @option [options.shadow=false] {Boolean} include the shadows of the
+   *     items and their children
    *
    * @param items the items to get the bounds of
    * @param [options] the kind of bounds
@@ -1431,10 +1436,10 @@ export class Item extends Emitter {
   }
 
   /**
-   * The bounds of what the item looks like with its effects, in the
-   * coordinate space of its parent: of their output with its strokes, or of
-   * its children's with their effects, and its {@link #strokeBounds} without
-   * them, as Illustrator's "Use Preview Bounds".
+   * The bounds of what the item looks like with its effects and shadows, in
+   * the coordinate space of its parent: of their output with its strokes and
+   * shadows, or of its children's with their effects, and its stroke bounds
+   * and shadows without them, as Illustrator's "Use Preview Bounds".
    */
   get previewBounds(): Rectangle {
     return this.getPreviewBounds()
@@ -1449,7 +1454,7 @@ export class Item extends Emitter {
   getPreviewBounds(matrix?: Matrix | null): Rectangle {
     return (
       findFeature('effects')?.getPreviewBounds(this, matrix) ??
-      this.getStrokeBounds(matrix)
+      this.getBounds(matrix, { stroke: true, shadow: true })
     )
   }
 
@@ -3188,13 +3193,15 @@ export class Item extends Emitter {
         const cache = bounds[key]
         // If any item involved in the determination of these bounds has
         // non-scaling strokes, or if a scaling matrix is applied to
-        // the content without scaling its strokes, delete the cache
+        // the content without scaling its strokes, or any matrix but a
+        // translation without transforming its shadows, delete the cache
         // now as it can't be preserved through the transformation.
         if (
           cache.nonscaling || (
-            applyMatrix &&
-            cache.stroke &&
-            !decomposed.scaling.abs().equals([1, 1])
+            applyMatrix && (
+              cache.stroke && !decomposed.scaling.abs().equals([1, 1]) ||
+              cache.shadow && !matrix._shiftless().isIdentity()
+            )
           )
         ) {
           delete bounds[key]

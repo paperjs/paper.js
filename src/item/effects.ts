@@ -128,7 +128,7 @@ export function getPreviewBounds(
   if (output || children && hasEffects(item)) {
     let bounds: Rectangle | null = null
     if (output) {
-      bounds = output.strokeBounds
+      bounds = output.getBounds({ stroke: true, shadow: true })
     } else {
       for (const child of children) {
         if (child._visible) {
@@ -143,7 +143,7 @@ export function getPreviewBounds(
       )._transformBounds(bounds)
     }
   }
-  return item.getStrokeBounds(matrix)
+  return item.getBounds(matrix, { stroke: true, shadow: true })
 }
 
 // Returns whether the item or its content have visible effects:

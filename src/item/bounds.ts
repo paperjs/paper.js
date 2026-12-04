@@ -14,6 +14,7 @@ import {
   EPSILON,
   GEOMETRIC_EPSILON,
   Matrix,
+  Point,
   Rectangle,
   isInheritingStyle
 } from '../internal.ts'
@@ -101,7 +102,10 @@ export function getCachedBounds(
   )
   // Support two versions of _getBounds(): One that directly returns a
   // Rectangle, and one that returns a bounds object with nonscaling.
-  const rect = res instanceof Rectangle ? res : res.rect
+  let rect = res instanceof Rectangle ? res : res.rect
+  if (options.shadow) {
+    rect = uniteShadow(item, rect, transform)
+  }
   const style = item._style
   const nonscaling = (
     !(res instanceof Rectangle) && res.nonscaling ||
@@ -117,6 +121,7 @@ export function getCachedBounds(
       rect: rect.clone(),
       nonscaling,
       stroke: options.stroke,
+      shadow: options.shadow,
       // Mark as internal, so Item#transform() won't transform it
       internal
     }
@@ -131,6 +136,7 @@ export function getBoundsCacheKey(
   return [
     options.stroke ? 1 : 0,
     options.handle ? 1 : 0,
+    options.shadow ? 1 : 0,
     internal ? 1 : 0
   ].join('')
 }
@@ -359,5 +365,26 @@ export function getCombinedBounds(
       ? new Rectangle(x1, y1, x2 - x1, y2 - y1)
       : new Rectangle(),
     nonscaling
+  }
+}
+
+// Unites the bounds with the item's own shadow, which canvas casts in the
+// item's coordinates, and blurs up to three standard deviations of half its
+// shadowBlur each, see setShadow() in draw.ts:
+function uniteShadow(
+  item: Item,
+  rect: Rectangle,
+  matrix: Matrix | null
+): Rectangle {
+  const style = item._style
+  if (style._get('shadowColor', true) && !item.isEmpty()) {
+    const mx = matrix?._shiftless() ?? new Matrix()
+    const offset = mx.transform(style._get('shadowOffset', true))
+    const blur = mx.transform(new Point(style._get('shadowBlur', true), 0))
+    return rect.unite(
+      new Rectangle(rect.point.add(offset), rect.size).expand(blur.length * 3)
+    )
+  } else {
+    return rect
   }
 }
