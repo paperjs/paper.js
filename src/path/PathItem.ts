@@ -24,20 +24,25 @@ import {
   closePaths,
   containsPoint,
   createResult,
-  dashPathItem,
   findItemBoundsCollisions,
+  getAppliedCopy,
   getCurveValues,
   getEpsilon,
   getFeature,
+  getLocalCopy,
   getOperands,
+  getPathDashes,
+  getPathValues,
   getRegion,
   interpolateStrokeProfiles,
   isPlainObject,
   offsetPathItem,
   outlinePathItem,
+  placeResult,
   readSVGPath,
   registerClasses,
   reorientPaths,
+  setStrokeProfileRuns,
   splitBoolean,
   takeStrokeProfile,
   traceBoolean,
@@ -53,10 +58,15 @@ import type { BooleanOptions } from './boolean.ts'
 import type { Graph } from '../boolean/graph.ts'
 import type { CurveValues } from '../values/curve.ts'
 import type { FillRule } from '../values/region.ts'
-import type { DashOptions } from './dash.ts'
 import type { PathOffsetOptions, PathOutlineOptions } from './offset.ts'
 import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts'
 import type { ItemProps } from '../item/props.ts'
+
+export type DashOptions = {
+  dashArray?: number[]
+  dashOffset?: number
+  insert?: boolean
+}
 
 /**
  * The PathItem class is the base for any items that describe paths and
@@ -1591,7 +1601,26 @@ export abstract class PathItem extends Item {
    * path.remove();
    */
   dash(options?: DashOptions): Group {
-    return dashPathItem(this, options)
+    // As in outline(), dashes that scale are cut in the item's own
+    // coordinates, and the group keeps the item's matrix, as the item does:
+    const isScaling = this.strokeScaling
+    const path = isScaling
+      ? getLocalCopy(this)
+      : getAppliedCopy(this)
+    let result = new Group({
+      children: getDashes(
+        path._getPaths(),
+        options?.dashArray ?? this.dashArray,
+        options?.dashOffset ?? this.dashOffset
+      ),
+      insert: false
+    })
+    result = placeResult(this, result, options)
+    result.dashArray = []
+    if (isScaling) {
+      result.transform(this._matrix)
+    }
+    return result
   }
 
   // Documented in Path and CompoundPath, which both define them:
@@ -1625,4 +1654,28 @@ export function getPathData(item: PathItem, precision?: number): string {
       )
     )
     .join('')
+}
+
+// Returns the dashes of the paths as open paths, see getPathDashes(), or the
+// paths themselves if the pattern leaves them as they are. The dashes keep
+// the parts of the stroke profiles of their paths:
+function getDashes(
+  paths: Path[],
+  dashArray: number[],
+  dashOffset: number
+): Path[] {
+  return paths.flatMap(path => {
+    const dashes = getPathDashes(getPathValues(path), dashArray, dashOffset)
+    if (!dashes) return path
+    const profile = path._strokeProfile && takeStrokeProfile(path)
+    return dashes.map(({ path: { segments }, from, to }) => {
+      const dash = new Path({ segments, insert: false })
+      if (profile) {
+        setStrokeProfileRuns(dash, [
+          { part: profile, start: from, length: to - from }
+        ])
+      }
+      return dash
+    })
+  })
 }
