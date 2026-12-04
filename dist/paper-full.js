@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Dec 4 23:31:26 2026 +0100
+ * Date: Fri Dec 4 23:55:07 2026 +0100
  *
  ***
  *
@@ -14265,6 +14265,7 @@ var paper = (function() {
 			if (this._link) {
 				this._project?._hosting?.embed(this);
 				this._link = null;
+				this._changed(Change.ATTRIBUTE);
 			}
 		}
 		_assertEmbedded() {
