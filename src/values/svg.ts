@@ -16,7 +16,7 @@ import { EPSILON } from '../util/numerical.ts'
 import { Formatter } from '../util/Formatter.ts'
 import { Point } from '../basic/Point.ts'
 import { Size } from '../basic/Size.ts'
-import { getEllipticArc } from './arcs.ts'
+import { createEllipticArc } from './arcs.ts'
 import { getPathSegments } from './path.ts'
 import type { PathValues, SegmentValues } from './path.ts'
 
@@ -222,7 +222,7 @@ export function parseSVGPath(data: string): PathValues[] {
 
     arcTo(to, radius, rotation, clockwise, large) {
       const current = getCurrent()
-      const [first, ...segments] = getEllipticArc(
+      const [first, ...segments] = createEllipticArc(
         new Point(current[0]),
         to,
         radius,

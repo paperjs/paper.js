@@ -31,7 +31,7 @@ import type { MatrixValues } from './matrix.ts'
 import type { SegmentValues } from './path.ts'
 
 // Returns the arc from `from` through `through` to `to`.
-export function getArcThrough(from: Point, through: Point, to: Point) {
+export function createArcThrough(from: Point, through: Point, to: Point) {
   // Intersect the perpendicular bisectors of (from, through) and
   // (through, to) to get the center:
   const center = new Line({
@@ -70,13 +70,13 @@ export function getArcThrough(from: Point, through: Point, to: Point) {
 }
 
 // Returns the arc of `angle` degrees around `center`.
-export function getArcAround(from: Point, center: Point, angle: number) {
+export function createArcAround(from: Point, center: Point, angle: number) {
   const to = center.add(from.subtract(center).rotate(angle))
   return getArc(from, to, center, angle)
 }
 
 // Returns the arc to `to` that continues in the direction of `tangent`.
-export function getArcTowards(from: Point, tangent: Point, to: Point) {
+export function createArcTowards(from: Point, tangent: Point, to: Point) {
   const normal = tangent.rotate(90)
   const vector = to.subtract(from)
   // The distance of `to` from the tangent, signed by its side:
@@ -102,7 +102,7 @@ export function getArcTowards(from: Point, tangent: Point, to: Point) {
 // Returns the arc of an ellipse of the given radius, rotated by `rotation`
 // degrees, as the arcs of SVG path data describe it. See:
 // https://www.w3.org/TR/SVG/implnote.html#ArcImplementationNotes
-export function getEllipticArc(
+export function createEllipticArc(
   from: Point,
   to: Point,
   radius: Size,
@@ -178,7 +178,7 @@ const circle = [
 ]
 
 // Returns the whole ellipse around `center`.
-export function getEllipse(
+export function createEllipse(
   { x, y }: Point,
   { width, height }: Size
 ): SegmentValues[] {
@@ -191,7 +191,7 @@ export function getEllipse(
 
 // Returns the rectangle with its corners rounded by the radius, from its top
 // left, as SVG converts rectangles, so that dashes start there too (#601):
-export function getRectangle(
+export function createRectangle(
   { left, top, right, bottom, width, height }: Rectangle,
   radius: Size
 ): SegmentValues[] {

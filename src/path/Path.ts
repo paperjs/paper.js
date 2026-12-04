@@ -33,24 +33,24 @@ import {
   StrokeProfile,
   StrokeProfileStop,
   compareCurves,
-  createArc,
-  createCircle,
-  createEllipse,
-  createLine,
-  createRectangle,
-  createRegularPolygon,
+  createArcAround,
+  createArcPath,
+  createArcThrough,
+  createArcTowards,
+  createCirclePath,
+  createEllipsePath,
+  createEllipticArc,
+  createLinePath,
+  createRectanglePath,
+  createRegularPolygonPath,
   createShape,
-  createStar,
+  createStarPath,
   drawPath,
   drawPathSelection,
   equals,
-  getArcAround,
-  getArcThrough,
-  getArcTowards,
   getCurveArea,
   getCurveTangent,
   getCurveValues,
-  getEllipticArc,
   getSegmentBounds,
   getSegmentHandleBounds,
   getSegmentStrokeBounds,
@@ -243,7 +243,7 @@ export class Path extends PathItem {
    */
   static line(object: { from: PointLike; to: PointLike } & PathProps): Path
   static line(...args: any[]): Path {
-    return createLine(...args)
+    return createLinePath(...args)
   }
 
   /**
@@ -275,7 +275,7 @@ export class Path extends PathItem {
    */
   static circle(object: { center: PointLike; radius: number } & PathProps): Path
   static circle(...args: any[]): Path {
-    return createCircle(...args)
+    return createCirclePath(...args)
   }
 
   /**
@@ -369,7 +369,7 @@ export class Path extends PathItem {
    */
   static rectangle(object: RectangleProps & PathProps): Path
   static rectangle(arg0: any, arg1?: any): Path {
-    return createRectangle(arg0, arg1)
+    return createRectanglePath(arg0, arg1)
   }
 
   /**
@@ -408,7 +408,7 @@ export class Path extends PathItem {
    */
   static ellipse(object: RectangleProps & PathProps): Path
   static ellipse(rectangle: any): Path {
-    return createEllipse(rectangle)
+    return createEllipsePath(rectangle)
   }
 
   /**
@@ -447,7 +447,7 @@ export class Path extends PathItem {
     object: { from: PointLike; through: PointLike; to: PointLike } & PathProps
   ): Path
   static arc(...args: any[]): Path {
-    return createArc(...args)
+    return createArcPath(...args)
   }
 
   /**
@@ -489,7 +489,7 @@ export class Path extends PathItem {
     object: { center: PointLike; sides: number; radius: number } & PathProps
   ): Path
   static regularPolygon(...args: any[]): Path {
-    return createRegularPolygon(...args)
+    return createRegularPolygonPath(...args)
   }
 
   /**
@@ -544,7 +544,7 @@ export class Path extends PathItem {
     } & PathProps
   ): Path
   static star(...args: any[]): Path {
-    return createStar(...args)
+    return createStarPath(...args)
   }
 
   _initializeContent(project: Project) {
@@ -2043,19 +2043,19 @@ export class Path extends PathItem {
       const through = middle.add(
         middle.subtract(from).rotate(direction ? -90 : 90)
       )
-      addArc(this, getArcThrough(from, through, end))
+      addArc(this, createArcThrough(from, through, end))
     } else if (rotation === undefined) {
       // arcTo(through, to)
       addArc(
         this,
-        getArcThrough(from, end, Point.from(direction as PointLike))
+        createArcThrough(from, end, Point.from(direction as PointLike))
       )
     } else {
       // arcTo(to, radius, rotation, clockwise, large), in SVG style
       const radius = Size.from(direction as SizeLike | number)
       addArc(
         this,
-        getEllipticArc(from, end, radius, rotation, !!clockwise, !!large)
+        createEllipticArc(from, end, radius, rotation, !!clockwise, !!large)
       )
     }
     return this
@@ -2063,7 +2063,7 @@ export class Path extends PathItem {
 
   arcAround(center: PointLike, angle: number): this {
     const from = getCurrentSegment(this)._point
-    addArc(this, getArcAround(from, Point.from(center), angle))
+    addArc(this, createArcAround(from, Point.from(center), angle))
     return this
   }
 
@@ -2075,7 +2075,7 @@ export class Path extends PathItem {
       : new Point()
     addArc(
       this,
-      getArcTowards(current._point, tangent, Point.from(point, y))
+      createArcTowards(current._point, tangent, Point.from(point, y))
     )
     return this
   }
