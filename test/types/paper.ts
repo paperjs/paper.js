@@ -87,6 +87,9 @@ raster.load().then(loaded => console.log(loaded === raster))
 raster.onLoad = function () {
   console.log(this.size.width)
 }
+if (raster.linked) {
+  raster.embed()
+}
 // Text ranges and groups have the text style properties of text items:
 const text = new PointText({ content: 'Paper', fontSize: 12 })
 text.words[0].fontSize = 24

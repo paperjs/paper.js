@@ -939,6 +939,132 @@ describe('Hosted', () => {
     )
   })
 
+  // A host document whose raster's image is linked to a file:
+  function createLinkedRaster() {
+    const res = createHostedRaster()
+    const { host, raster } = res
+    const { getContent } = host
+    host.links = { [raster.key]: 'file:///images/red.png' }
+    host.getContent = key => {
+      const json = getContent(key)
+      if (host.links[key]) {
+        json[1].linked = host.links[key]
+      }
+      return json
+    }
+    host.embed = key => {
+      host.calls.push(['embed', key])
+      delete host.links[key]
+    }
+    return res
+  }
+
+  // Returns the message of the error that the function throws:
+  function getError(func) {
+    try {
+      func()
+    } catch (e) {
+      return e.message
+    }
+  }
+
+  test('Linked rasters give their file, and keep it when transformed', () => {
+    const { raster } = createLinkedRaster()
+    equals(raster.linked, 'file:///images/red.png')
+    raster.rotate(90)
+    raster.scale(2)
+    equals(raster.linked, 'file:///images/red.png')
+    equals(raster.getPixel(0, 0), new Color(1, 0, 0, 1))
+    equals(raster.getImageData().width, 4)
+  })
+
+  test('Changing the pixels of linked rasters throws until embed()', () => {
+    const res = createLinkedRaster()
+    const { raster } = res
+    const message = 'This image is linked to a file: call embed() first.'
+    const changes = [
+      () => raster.setPixel(0, 0, 'blue'),
+      () => raster.context,
+      () => raster.clear(),
+      () => raster.drawImage(raster.canvas, [0, 0]),
+      () => raster.setImageData(raster.getImageData()),
+      () => (raster.size = [8, 4]),
+      () => (raster.image = raster.canvas),
+      () => (raster.source = 'data:,')
+    ]
+    for (const change of changes) {
+      equals(getError(change), message)
+    }
+    equals(raster.getPixel(0, 0), new Color(1, 0, 0, 1))
+    res.host.takeCalls()
+    raster.embed()
+    equals(res.host.takeCalls(), [['embed', raster.key]])
+    equals(raster.linked, null)
+    raster.setPixel(0, 0, 'blue')
+    equals(raster.getPixel(0, 0), new Color(0, 0, 1, 1))
+    raster.embed()
+    equals(res.host.takeCalls(), [])
+  })
+
+  test('invalidate() links and embeds rasters as the host does', () => {
+    const res = createLinkedRaster()
+    const { raster, host } = res
+    const original = host.document.getItem({ id: raster.key })
+    const reload = () => {
+      const columns = host.getColumns([original])
+      columns.flags[0] |= 16
+      res.project.invalidate(columns)
+    }
+    host.embed(raster.key)
+    reload()
+    equals(raster.linked, null)
+    host.links[raster.key] = 'file:///images/blue.png'
+    reload()
+    equals(raster.linked, 'file:///images/blue.png')
+  })
+
+  test('Linked rasters keep their link when copied or moved', () => {
+    const from = createLinkedRaster(),
+      to = createHostedProject()
+    const { raster } = from
+    const copy = raster.clone()
+    equals(copy.linked, 'file:///images/red.png')
+    equals(copy.getPixel(0, 0), new Color(1, 0, 0, 1))
+    to.project.layers[0].addChild(raster)
+    equals(raster.key, null)
+    equals(raster.linked, 'file:///images/red.png')
+    equals(raster.getPixel(0, 0), new Color(1, 0, 0, 1))
+  })
+
+  test('Linked rasters export their link, and their pixels once loaded', () => {
+    const { raster } = createLinkedRaster()
+    let json = raster.exportJSON({ asString: false })
+    equals(json[1].linked, 'file:///images/red.png')
+    equals(json[1].source, undefined)
+    raster.getPixel(0, 0)
+    json = raster.exportJSON({ asString: false })
+    equals(json[1].linked, 'file:///images/red.png')
+    equals(/^data:/.test(json[1].source), true)
+    // Outside the host, the imported raster embeds by itself:
+    const imported = new Project().importJSON(json)
+    equals(imported.linked, 'file:///images/red.png')
+    equals(
+      getError(() => imported.setPixel(0, 0, 'blue')),
+      'This image is linked to a file: call embed() first.'
+    )
+    imported.embed()
+    equals(imported.linked, null)
+    imported.setPixel(0, 0, 'blue')
+  })
+
+  test('Rasters outside hosts are never linked', () => {
+    const raster = new Raster({ size: [4, 2] })
+    equals(raster.linked, null)
+    raster.embed()
+    raster.setPixel(0, 0, 'blue')
+    equals(raster.getPixel(0, 0), new Color(0, 0, 1, 1))
+  })
+
   test('Item#key registers new items once', () => {
     const res = createHostedProject()
     const path = Path.line({

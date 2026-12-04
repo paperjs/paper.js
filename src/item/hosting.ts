@@ -19,6 +19,7 @@ import type { TextItem } from '../text/TextItem.ts'
 import type { TextLine } from '../text/layout.ts'
 import type { SymbolDefinition } from './SymbolDefinition.ts'
 import type { PatternDefinition } from '../style/PatternDefinition.ts'
+import type { Raster } from './Raster.ts'
 
 export interface Hosting {
   // The item moves from this project to another one, before and after:
@@ -29,6 +30,8 @@ export interface Hosting {
   changed(item: Item): void
   reordered(item: Item): void
   layOut(item: TextItem): TextLine[] | null
+  // Embed the linked image of a raster, see Raster#linked:
+  embed(raster: Raster): void
   hasChanges(): boolean
   takeChanges(take: () => ProjectChange[] | null): ProjectChange[] | null
   getDefinitions<T extends SymbolDefinition | PatternDefinition>(

@@ -83,6 +83,7 @@ export type Host = {
   getBounds?(key: number): ArrayLike<number> | null
   getContent(key: number): unknown[] | string
   getImage?(key: number): HTMLCanvasElement
+  embed?(key: number): void
   getStory?(key: number): unknown[] | string
   getAncestorKeys(key: number): number[] | null
   layOut?(
@@ -115,7 +116,7 @@ const contentFields: [Function, string[]][] = [
   [CompoundPath, ['_children', '_namedChildren']],
   [SymbolItem, ['_definition']],
   [HostItem, ['_values']],
-  [Raster, ['_size', '_loaded']],
+  [Raster, ['_size', '_loaded', '_link']],
   [TextItem, ['_story', '_orientation', '_layout', '_fontMetrics']],
   // The text path is a text's content, not one of its children:
   [
@@ -507,12 +508,14 @@ export class DocumentHosting implements Hosting {
     item._initializeContent(project)
     // Linked text gives the keys of its story's text items, which aren't a
     // property of the item, see #loadLinked():
-    const { linked } = json[1]
-    delete json[1].linked
+    const linked = item instanceof TextItem && json[1].linked
+    if (linked) {
+      delete json[1].linked
+    }
     this.importJSON(json, item)
     item._shell = false
     if (linked) {
-      this.loadLinked(item as TextItem, linked)
+      this.loadLinked(item, linked)
     }
   }
 
@@ -535,6 +538,15 @@ export class DocumentHosting implements Hosting {
       }
       raster._setImage(canvas)
     })
+  }
+
+  // Embed the linked image of a raster in the host's document, see
+  // Raster#embed(). Rasters that the host doesn't know yet embed by
+  // themselves:
+  embed(raster: Raster) {
+    if (raster._key != null) {
+      this.host.embed?.(raster._key)
+    }
   }
 
   // Text items that the host links share one story, in the order of the
@@ -1335,12 +1347,20 @@ declare module '../item/Project.ts' {
      *   of {@link Item#importJSON(json)}, without children. Linked text
      *   gives `linked`, the keys of its story's text items in order, and
      *   leaves out its story. Rasters give their `size` without a `source`
-     *   and `crossOrigin`.
+     *   and `crossOrigin`, and those whose image is linked to a file give
+     *   `linked`, the file's `file://` URL, see {@link Raster#linked}. The
+     *   JSON of new and changed rasters gives it too, and their `source`
+     *   if their pixels loaded: hosts that can't link to files embed these.
      * - `getImage(key)`, for rasters, which returns the node's pixels as a
      *   canvas with a 2D context, of the size that `getContent()` gives.
      *   Rasters load them on first access to their pixels, and Paper.js
      *   never loads them by itself, except to draw them. Rasters whose
      *   pixels the host fails to give draw nothing.
+     * - `embed(key)`, for hosts with linked images, which embeds the image
+     *   of the raster in the document, for {@link Raster#embed()}, keeping
+     *   its key: changes that the script made before go to the embedded
+     *   image. Images that the host links or embeds by itself load again
+     *   with their content.
      * - `getStory(key)`, for linked text, which returns its story with the
      *   key of any of its text items: `content` or `runs`, `paragraphs`,
      *   and the character and paragraph styles, as
