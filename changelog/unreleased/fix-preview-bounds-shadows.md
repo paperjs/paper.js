@@ -5,5 +5,5 @@
 
 ### Fixed
 
-- Include shadows in `Item#previewBounds`, so that `Item#rasterize()`, the
-  tiles of patterns and groups drawn with an opacity don't cut them off.
+- Include shadows in `Item#previewBounds`, so that `Item#rasterize()`, pattern
+  tiles and groups with an opacity no longer cut them off.
