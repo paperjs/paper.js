@@ -52,9 +52,9 @@ export type ShapeType = 'rectangle' | 'circle' | 'ellipse'
  * {@link #toPath(insert)} to convert it to a path.
  */
 export class Shape extends Item {
-  _type: ShapeType
-  _size: Size
-  _radius: number | Size
+  declare _type: ShapeType
+  declare _size: Size
+  declare _radius: number | Size
 
   /**
    * Creates a circular shape item.
@@ -258,8 +258,7 @@ export class Shape extends Item {
   // The factories above and JSON create shapes from their properties,
   // centered at the point:
   constructor(props?: ItemProps<Shape>, point?: PointLike) {
-    super()
-    this._initialize(props, point)
+    super(props, point)
   }
 
   _equals(item: Item): boolean {

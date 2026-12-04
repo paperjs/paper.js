@@ -27,7 +27,7 @@ import type { HitTestOptions } from '../item/HitResult.ts'
  */
 export class HostItem extends Item {
   // The properties of the host's node kind:
-  _values: Record<string, any>
+  declare _values: Record<string, any>
 
   /**
    * Creates a host item from the properties described by an object literal.
@@ -35,13 +35,7 @@ export class HostItem extends Item {
    * @param props the properties to be set on the item
    */
   constructor(props?: object) {
-    super()
-    // The children aren't content, so hosted loading keeps them:
-    if (this._hasChildren) {
-      this._children = []
-      this._namedChildren = {}
-    }
-    this._initialize(props)
+    super(props)
   }
 
   // @override
@@ -71,8 +65,7 @@ export class HostItem extends Item {
     registerClasses({ HostItem: this })
     Object.assign(this.prototype, {
       _applyMatrix: false,
-      _canApplyMatrix: false,
-      _hasChildren: false
+      _canApplyMatrix: false
     })
   }
 }

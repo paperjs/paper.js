@@ -77,15 +77,7 @@ export class PathText extends TextItem {
    */
   constructor(object: ItemProps<PathText>)
   constructor(path: any, orientation?: TextOrientation) {
-    super()
-    const hasProps = isPlainObject(path)
-    this._initialize(hasProps && path)
-    if (!hasProps) {
-      this.textPath = path
-      if (orientation) {
-        this.orientation = orientation
-      }
-    }
+    super(isPlainObject(path) ? path : { textPath: path, orientation })
   }
 
   _initializeContent(project: Project) {

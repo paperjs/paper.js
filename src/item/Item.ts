@@ -176,7 +176,7 @@ export type BoundsOptions = {
  */
 export class Item extends Emitter {
   /**
-   * Two object constants that can be passed to Item#_initialize() to
+   * Two object constants that can be passed to the constructors of items to
    * control insertion into the scene graph in a performative way.
    *
    * @private
@@ -204,6 +204,8 @@ export class Item extends Emitter {
   declare _applyMatrix: boolean
   declare _canApplyMatrix: boolean
   declare _canScaleStroke: boolean
+  // Whether the item has children that aren't its content, see constructor:
+  declare _hasChildren: boolean
   declare _castsShadow: boolean
   declare _pivot: Point | null
   declare _visible: boolean
@@ -257,20 +259,17 @@ export class Item extends Emitter {
   declare _effectOutput: Item | null | undefined
   declare _effectVersion: number
 
-  // Item has no constructor of its own: Its subclasses call super(), set up
-  // what they need, and then call #_initialize().
-
-  /**
-   * Private helper for the constructors of the subclasses that tries setting
-   * properties from the passed props object, and applies the point
-   * translation to the internal matrix.
-   *
-   * @param props the properties to be applied to the item
-   * @param point the point by which to transform the internal matrix
-   * @return {@true if the properties were successfully be applied, or if none
-   *     were provided}
-   */
-  _initialize(props?: any, point?: PointLike): boolean {
+  // The subclasses read the arguments of their constructors as props, and
+  // keep their fields as `declare`: The fields are set up here, by
+  // #_initializeContent() and the props, so definitions in the subclasses
+  // would overwrite them after super() returns.
+  constructor(props?: any, point?: PointLike) {
+    super()
+    // Children that aren't content, as Group's, which loading keeps:
+    if (this._hasChildren) {
+      this._children = []
+      this._namedChildren = {}
+    }
     // Define this Item's unique id. But allow the creation of internally
     // used paths with no ids.
     const hasProps = isPlainObject(props)
@@ -316,7 +315,6 @@ export class Item extends Emitter {
         parent: true
       })
     }
-    return hasProps
   }
 
   // Set up the item's content, but leave its identity, parent and matrix
@@ -4138,6 +4136,7 @@ export class Item extends Emitter {
       _canScaleStroke: false,
       // Whether the item casts its own shadow, see uniteShadow():
       _castsShadow: true,
+      _hasChildren: false,
       _pivot: null,
       _visible: true,
       _blendMode: 'normal',

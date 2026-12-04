@@ -131,7 +131,7 @@ const contentFields: [Function, string[]][] = [
   ]
 ]
 // The fields that #_loadChildren() fills in on containers of hosted
-// items, Group and HostItem with _hasChildren:
+// items, those with _hasChildren:
 const childrenFields = ['_children', '_namedChildren']
 // The fields that #_loadPixels() fills in on rasters from the host's
 // image, after their content:
@@ -264,7 +264,7 @@ export class DocumentHosting implements Hosting {
       if (
         item._contentFields &&
         !Object.hasOwn(item, '_children') &&
-        (item instanceof Group || item._hasChildren)
+        item._hasChildren
       ) {
         this.loadChildren(item)
       }
@@ -749,7 +749,7 @@ export class DocumentHosting implements Hosting {
             ctx.restore()
           }
           if (
-            (item instanceof Group || item._hasChildren) &&
+            item._hasChildren &&
             (loadAll || Object.hasOwn(item, '_children'))
           ) {
             drawItems(item._children, globalMatrix)
@@ -906,7 +906,7 @@ function getShell(ctor: new (...args: any[]) => Item): Item {
     for (const field of fields) {
       defineLoader(shell, field, 'load')
     }
-    if (shell instanceof Group || shell._hasChildren) {
+    if (shell._hasChildren) {
       for (const field of childrenFields) {
         defineLoader(shell, field, 'loadChildren')
       }
@@ -1282,7 +1282,6 @@ declare module '../item/Item.ts' {
     set key(key: number)
     // The JSON of the data when a script first reached it, see Item#data:
     _dataJSON: string | undefined
-    _hasChildren: boolean
     _contentFields: string[]
     // undefined until the host gives them, see DocumentHosting#getBounds():
     _boxes: ArrayLike<number> | null | undefined

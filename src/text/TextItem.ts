@@ -60,10 +60,13 @@ export class TextItem extends Item {
   // The internals of text items aren't private, as hosted shells are created
   // without the constructor, see Item#_loadContent().
   declare _orientation: TextOrientation
-  _story: TextStory
-  _layout: TextLine[] | null
-  _fontMetrics: Record<string, { ascent: number; descent: number }> | null
-  _visibleEnd: number
+  declare _story: TextStory
+  declare _layout: TextLine[] | null
+  declare _fontMetrics: Record<
+    string,
+    { ascent: number; descent: number }
+  > | null
+  declare _visibleEnd: number
 
   _initializeContent(project: Project) {
     // The text's own style stands for its runs' and paragraphs' styles,

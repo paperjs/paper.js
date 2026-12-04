@@ -16,6 +16,7 @@ import {
   Item,
   SymbolDefinition,
   drawItem,
+  isPlainObject,
   registerClasses,
   withInheritedStyle
 } from '../internal.ts'
@@ -85,18 +86,19 @@ export class SymbolItem extends Item {
    */
   constructor(object: ItemProps<SymbolItem>)
   constructor(definition: SymbolDefinition | Item | object, point?: PointLike) {
-    super()
-    // Support two forms of item initialization: Passing one object literal
-    // describing all the different properties to be set, or a symbol and a
-    // point where it should be placed. If _initialize can set properties
-    // through object literal, we're done. Otherwise we need to set symbol
-    // from definition.
-    if (!this._initialize(definition, point)) {
-      this.definition =
-        definition instanceof SymbolDefinition
-          ? definition
-          : new SymbolDefinition(definition as Item)
-    }
+    // An object literal with the properties, or the definition, or the item
+    // to define one with, and the point where it is placed:
+    super(
+      isPlainObject(definition)
+        ? definition
+        : {
+            definition:
+              definition instanceof SymbolDefinition
+                ? definition
+                : new SymbolDefinition(definition as Item)
+          },
+      point
+    )
   }
 
   _equals(item: Item): boolean {

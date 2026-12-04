@@ -92,18 +92,18 @@ import type { BoundsOptions, TransformOptions } from '../item/Item.ts'
  */
 export class Path extends PathItem {
   // Not private, as hosted shells are created without the constructor:
-  _segments: Segment[]
-  _closed: boolean
+  declare _segments: Segment[]
+  declare _closed: boolean
   // Increased on every change of segments, so CurveLocation knows when to
   // update its internally cached values:
-  _version: number
-  _curves: Curve[] | undefined
-  _segmentSelection: number
-  _namedSegments: Record<string, Segment[]> | null
-  _length: number | undefined
-  _area: number | undefined
+  declare _version: number
+  declare _curves: Curve[] | undefined
+  declare _segmentSelection: number
+  declare _namedSegments: Record<string, Segment[]> | null
+  declare _length: number | undefined
+  declare _area: number | undefined
   declare _strokeProfile: StrokeProfile | null
-  _strokeOutline: PathItem | undefined
+  declare _strokeOutline: PathItem | undefined
 
   /**
    * Creates a new path item and places it at the top of the active layer.
@@ -167,7 +167,6 @@ export class Path extends PathItem {
   constructor(pathData: string)
   constructor(...segments: SegmentLike[])
   constructor(...args: any[]) {
-    super()
     // arg can either be an object literal containing properties to be set
     // on the path, a list of segments to be set, or the first of multiple
     // arguments describing separate segments.
@@ -200,15 +199,14 @@ export class Path extends PathItem {
         : isSegment
           ? args
           : null
-    const isPathData = !segments && typeof arg === 'string'
-    // Only pass on arg as props if it isn't consumed for segments or path
-    // data, which go in after #_initializeContent() set up the segments:
-    this._initialize(isSegmentObject ? props : !segments && !isPathData && arg)
-    if (segments?.length) {
-      this.segments = segments
-    } else if (isPathData) {
-      this.pathData = arg
-    }
+    // The segments and path data go in as props too, see #_prioritize:
+    super(
+      segments
+        ? { ...props, segments }
+        : typeof arg === 'string'
+          ? { pathData: arg }
+          : arg
+    )
   }
 
   /**
