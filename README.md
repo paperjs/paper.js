@@ -224,6 +224,11 @@ Read more about this in [Script Files](#script-files).
 The sources are ES modules in TypeScript that Node.js runs without a build,
 and so do the tests, so changes can be tried without building the library.
 
+Browsers need the script files, which the examples load from `dist`. To rebuild
+them on every change in the sources, run:
+
+    pnpm watch
+
 ### Building the Documentation
 
 The reference is built from the doc comments in the sources, after building the

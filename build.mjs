@@ -11,11 +11,12 @@
  */
 
 // Build the library from the sources into dist/: the ES modules, and the script
-// files that set the global `paper`: `node build.mjs`, or `pnpm build`.
+// files that set the global `paper`: `node build.mjs`, or `pnpm build`. With
+// `--watch`, or `pnpm watch`, rebuild the script files on every change.
 import fs from 'node:fs'
 import path from 'node:path'
 import { execSync } from 'node:child_process'
-import { build } from 'rolldown'
+import { build, watch } from 'rolldown'
 import ts from 'typescript'
 
 const root = import.meta.dirname
@@ -55,12 +56,41 @@ export async function buildAll() {
 // also with `moduleSideEffects: true`, and drops imports for their effects,
 // such as the hosted mode's, so the sources are named here:
 export async function buildScript(name, { file, minify = false } = {}) {
-  const files = scripts[name]
   const { output } = await build({
+    ...getScriptOptions(name, { file, minify }),
+    write: !!file
+  })
+  return output[0].code
+}
+
+// Rebuild the script files, without their minified versions, whenever the
+// sources change, for the examples and pages that load them:
+export function watchScripts() {
+  const names = Object.keys(scripts)
+  for (const name of names) {
+    remove(`${name}.js`)
+  }
+  const options = names.map(name =>
+    getScriptOptions(name, { file: path.join(dist, `${name}.js`) })
+  )
+  watch(options).on('event', event => {
+    if (event.code === 'END') {
+      console.log(
+        `Built the script files at ${new Date().toLocaleTimeString()}`
+      )
+    } else if (event.code === 'ERROR') {
+      console.error(event.error.message)
+    }
+    event.result?.close()
+  })
+}
+
+function getScriptOptions(name, { file, minify = false }) {
+  const files = scripts[name]
+  return {
     input: `\0${name}`,
     plugins: [getScriptPlugin(name, files)],
     treeshake: { moduleSideEffects: id => id.startsWith(resolve('src')) },
-    write: !!file,
     output: {
       file,
       format: 'iife',
@@ -69,8 +99,7 @@ export async function buildScript(name, { file, minify = false } = {}) {
       banner: getBanner(files.length > 1),
       minify
     }
-  })
-  return output[0].code
+  }
 }
 
 // Transpile each module of the sources on its own, as they are laid out, so
@@ -161,5 +190,9 @@ function remove(file) {
 }
 
 if (import.meta.main) {
-  await buildAll()
+  if (process.argv.includes('--watch')) {
+    watchScripts()
+  } else {
+    await buildAll()
+  }
 }
