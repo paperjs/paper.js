@@ -577,4 +577,23 @@ describe('Group', () => {
       equals(counter.count, 5, 'drawn into a new buffer after inserting')
     })
   })
+
+  test('group.reduce() with a single child keeps its matrix', () => {
+    const group = new Group({
+      children: [
+        Path.rectangle({
+          point: [0, 0],
+          size: [100, 50],
+          strokeColor: 'black',
+          strokeWidth: 2
+        })
+      ],
+      applyMatrix: false
+    })
+    group.translate(200, 0).scale(2, [200, 0])
+    const bounds = group.strokeBounds
+    const result = group.reduce()
+    equals(result.strokeBounds, bounds)
+    equals(result.strokeWidth, 4, 'the scaled stroke')
+  })
 })

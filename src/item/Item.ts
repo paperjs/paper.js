@@ -2672,6 +2672,9 @@ export class Item extends Emitter {
   reduce(options?: { simplify?: boolean }): Item {
     const children = this._children
     if (children?.length === 1) {
+      // Apply the matrix to the content first, so that the child keeps its
+      // place, and the width of its strokes:
+      this._transform(null, { setApplyMatrix: true })
       const child = children[0].reduce(options)
       // Make sure the reduced item has the same parent as the original.
       if (this._parent) {
