@@ -36,7 +36,6 @@ import {
   equals,
   expandItem,
   findFeature,
-  getBoundsCacheKey,
   getCachedBounds,
   getCombinedBounds,
   getFeature,
@@ -53,14 +52,13 @@ import {
   isZero,
   itemStyleDefaults,
   matchItem,
-  prependMatrix,
   registerClasses,
   removeNamed,
-  resetMatrix,
   serialize,
   setMatrix,
   setStrokeBounds,
   splice,
+  transformItem,
   updateBoundsCache
 } from '../internal.ts'
 import type { PaperScope } from '../scope/PaperScope.ts'
@@ -115,7 +113,7 @@ export type TransformOptions = {
   patterns?: boolean
 }
 
-// The options of Item#_transform(), which adds internal ones: `recursively`
+// The options of transformItem(), which adds internal ones: `recursively`
 // applies the matrices of the children too, `setApplyMatrix` sets their
 // #applyMatrix, and `isDirect` tells that the item's matrix received the
 // transformation directly, instead of having kept it:
@@ -1281,7 +1279,7 @@ export class Item extends Emitter {
     // Tell #transform() to apply the internal matrix if _applyMatrix
     // can be set to true.
     if ((this._applyMatrix = this._canApplyMatrix && !!apply)) {
-      this._transform(null, { recursively: true })
+      transformItem(this, null, { recursively: true })
     }
   }
 
@@ -1289,7 +1287,7 @@ export class Item extends Emitter {
   // matrix to their content apply it now:
   _matrixChanged() {
     if (this._applyMatrix) {
-      this._transform(null, { recursively: true, isDirect: true })
+      transformItem(this, null, { recursively: true, isDirect: true })
     } else {
       this._changed(Change.MATRIX)
     }
@@ -1297,7 +1295,7 @@ export class Item extends Emitter {
 
   // Bakes the item's matrix into its content, if it can, see Matrix#apply():
   _bakeMatrix(recursively: boolean, setApplyMatrix?: boolean): boolean {
-    this._transform(null, { recursively, setApplyMatrix })
+    transformItem(this, null, { recursively, setApplyMatrix })
     return this._matrix.isIdentity()
   }
 
@@ -2674,7 +2672,7 @@ export class Item extends Emitter {
     if (children?.length === 1) {
       // Apply the matrix to the content first, so that the child keeps its
       // place, and the width of its strokes:
-      this._transform(null, { setApplyMatrix: true })
+      transformItem(this, null, { setApplyMatrix: true })
       const child = children[0].reduce(options)
       // Make sure the reduced item has the same parent as the original.
       if (this._parent) {
@@ -3100,142 +3098,7 @@ export class Item extends Emitter {
    * path.transform(new Matrix().scale(2, path.position), { strokes: true });
    */
   transform(matrix: Matrix, options?: TransformOptions): this {
-    return this._transform(matrix, options)
-  }
-
-  // Transforms the item, or without a matrix, applies its own to its content
-  // where the flags ask for it:
-  _transform(matrix: Matrix | null, options?: InternalTransformOptions): this {
-    const { _matrix } = this
-    const recursively = options?.recursively
-    const setApplyMatrix = options?.setApplyMatrix
-    // Content that was drawn through a matrix so far has to look the same
-    // once the matrix is applied to it, so its strokes scale along:
-    const isKept = !options?.isDirect && !_matrix.isIdentity()
-    const transformMatrix = matrix && !matrix.isIdentity()
-    // If no matrix is provided, or the matrix is the identity, we might
-    // still have some work to do: setApplyMatrix or recursively.
-    let applyMatrix = (
-      setApplyMatrix && this._canApplyMatrix || (
-        this._applyMatrix &&
-        // Don't apply _matrix if the result of concatenating with
-        // matrix would be identity.
-        (
-          transformMatrix ||
-          !_matrix.isIdentity() ||
-          // Even if it's an identity matrix, we may still need to
-          // recursively apply the matrix to children.
-          recursively && this._children
-        )
-      )
-    )
-    // Bail out if there is nothing to do.
-    if (!transformMatrix && !applyMatrix) {
-      return this
-    }
-    // Simply prepend the internal matrix with the passed one:
-    if (transformMatrix) {
-      // Keep a backup of the last valid state before the matrix becomes
-      // non-invertible. This is then used again in the bounds setter to
-      // restore.
-      if (!matrix.isInvertible() && _matrix.isInvertible()) {
-        _matrix._backup = _matrix.values
-      }
-      // Change the values without notifying, as we're handling this after:
-      prependMatrix(_matrix._values, matrix._values)
-      // When a new matrix was applied, we also need to transform gradient
-      // color points. These always need transforming, regardless of
-      // #applyMatrix, as they are defined in the parent's coordinate
-      // system. Only the item's own colors, as the children of groups
-      // transform theirs:
-      this._style._transformColors(matrix, options)
-    }
-    // Call #_transformContent() now, if we need to directly apply the
-    // internal _matrix transformations to the item's content.
-    // Application is not possible on Raster, PointText, SymbolItem, since
-    // the matrix is where the actual transformation state is stored.
-    if (
-      applyMatrix &&
-      (applyMatrix = this._transformContent(
-        _matrix,
-        isKept && !options?.strokes ? { ...options, strokes: true } : options
-      ))
-    ) {
-      // Pivot is provided in the parent's coordinate system, so transform
-      // it along too.
-      const pivot = this._pivot
-      if (pivot) {
-        _matrix._transformPoint(pivot, pivot)
-      }
-      // Reset the internal matrix to the identity transformation if
-      // it was possible to apply it, but do not notify owner of change.
-      resetMatrix(_matrix._values)
-      // Set the internal _applyMatrix flag to true if we're told to
-      // do so
-      if (setApplyMatrix && this._canApplyMatrix) {
-        this._applyMatrix = true
-      }
-    }
-    // Calling _changed will clear _bounds and _position, but depending
-    // on matrix we can calculate and set them again, so preserve them,
-    // along with the _boundsCache that lets changes in children clear them.
-    const bounds = this._bounds
-    const boundsCache = this._boundsCache
-    const position = this._position
-    if (transformMatrix || applyMatrix) {
-      this._changed(Change.MATRIX)
-    }
-    // Detect matrices that contain only translations and scaling
-    // and transform the cached _bounds and _position without having to
-    // fully recalculate each time.
-    const decomposed = transformMatrix && bounds && matrix.decompose()
-    if (
-      decomposed &&
-      decomposed.skewing.isZero() &&
-      decomposed.rotation % 90 === 0
-    ) {
-      // Transform the old bound by looping through all the cached
-      // bounds in _bounds and transform each.
-      for (const key in bounds) {
-        const cache = bounds[key]
-        // If any item involved in the determination of these bounds has
-        // non-scaling strokes, or if a scaling matrix is applied to
-        // the content without scaling its strokes, or any matrix but a
-        // translation without transforming its shadows, delete the cache
-        // now as it can't be preserved through the transformation.
-        if (
-          cache.nonscaling || (
-            applyMatrix && (
-              cache.stroke && !decomposed.scaling.abs().equals([1, 1]) ||
-              cache.shadow && !matrix._shiftless().isIdentity()
-            )
-          )
-        ) {
-          delete bounds[key]
-        } else if (applyMatrix || !cache.internal) {
-          // If these are internal bounds, only transform them if this
-          // item applied its matrix.
-          const { rect } = cache
-          matrix._transformBounds(rect, rect)
-        }
-      }
-      this._bounds = bounds
-      this._boundsCache = boundsCache
-      // If we have cached bounds, try to determine _position as its
-      // center. Use _boundsOptions do get the cached default bounds.
-      const cached = bounds[getBoundsCacheKey(this._boundsOptions ?? {})]
-      if (cached) {
-        // use this method to handle pivot case (see #1503)
-        this._position = this._getPositionFromBounds(cached.rect)
-      }
-    } else if (transformMatrix && position && this._pivot) {
-      // If the item has a pivot defined, it means that the default
-      // position defined as the center of the bounds won't shift with
-      // arbitrary transformations and we can therefore update _position:
-      this._position = matrix._transformPoint(position, position)
-    }
-    // Allow chaining here, since transform() is related to Matrix functions
-    return this
+    return transformItem(this, matrix, options)
   }
 
   _transformContent(
@@ -3249,7 +3112,7 @@ export class Item extends Emitter {
         options = { ...options, isDirect: false }
       }
       for (const child of children) {
-        child._transform(matrix, options)
+        transformItem(child, matrix, options)
       }
       return true
     }

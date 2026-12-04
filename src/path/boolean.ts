@@ -30,7 +30,8 @@ import {
   getRegion,
   getScope,
   getStrokeProfilePart,
-  setStrokeProfileRuns
+  setStrokeProfileRuns,
+  transformItem
 } from '../internal.ts'
 import type { Rectangle } from '../basic/Rectangle.ts'
 import type { Operator } from '../boolean/graph.ts'
@@ -68,10 +69,8 @@ export function getAppliedCopy(
   item: PathItem,
   options?: { simplify?: boolean }
 ): PathItem {
-  return item
-    .clone({ insert: false })
-    .reduce(options)
-    ._transform(null, { recursively: true, setApplyMatrix: true }) as PathItem
+  const copy = item.clone({ insert: false }).reduce(options) as PathItem
+  return transformItem(copy, null, { recursively: true, setApplyMatrix: true })
 }
 
 /*
