@@ -99,7 +99,7 @@ export function outlinePathItem(
     const { style } = item
     result = outlinePaths(
       isScaling
-        ? (item.clone({ insert: false }).reduce() as PathItem)
+        ? getLocalCopy(item)
         : getAppliedCopy(item),
       {
         strokeWidth: width ?? style.strokeWidth,
@@ -136,10 +136,7 @@ export function expandStroke(path: PathItem): Item {
 
 export function getStrokeOutline(item: PathItem): PathItem {
   // The style of the compound path, for its children:
-  return outlinePaths(
-    item.clone({ insert: false }).reduce() as PathItem,
-    item.style
-  )
+  return outlinePaths(getLocalCopy(item), item.style)
 }
 
 // Outlines the strokes of the paths of the path item, a copy, with the style,
@@ -217,6 +214,15 @@ function setOffsetProfiles(
   for (const path of result._getPaths()) {
     path.strokeProfile = profiles[path.id] ?? null
   }
+}
+
+// Returns a copy of the path item in its own coordinates, without its matrix,
+// and without curves of zero length, which have no directions for joins and
+// caps:
+export function getLocalCopy(item: PathItem): PathItem {
+  const copy = item.clone({ insert: false })
+  copy.matrix.reset()
+  return copy.reduce() as PathItem
 }
 
 // Returns a copy of the path item with its matrix applied, and without

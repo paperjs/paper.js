@@ -111,6 +111,37 @@ describe('PathItem#offset() and #outline()', () => {
     })
   })
 
+  test('outline() and dash() of compound paths whose children keep a matrix', () => {
+    const style = { strokeColor: 'black', strokeWidth: 4, dashArray: [10, 5] }
+    const path = Path.rectangle({
+      point: [0, 0],
+      size: [100, 50],
+      applyMatrix: false
+    })
+    path.rotate(30, [0, 0])
+    const compound = new CompoundPath({
+      children: [path],
+      applyMatrix: false,
+      ...style
+    })
+    compound.translate(200, 0)
+    // The same geometry, with the matrices applied:
+    const plain = Path.rectangle({ point: [0, 0], size: [100, 50], ...style })
+    plain.rotate(30, [0, 0]).translate(200, 0)
+    equals(
+      compound.outline({ insert: false }).bounds,
+      plain.outline({ insert: false }).bounds,
+      'the outline',
+      { tolerance: 1e-6 }
+    )
+    equals(
+      compound.dash({ insert: false }).strokeBounds,
+      plain.dash({ insert: false }).strokeBounds,
+      'the dashes',
+      { tolerance: 1e-6 }
+    )
+  })
+
   test('PathItem#offset() of closed paths', () => {
     const rect = Path.rectangle({ point: [0, 0], size: [100, 50] })
     equals(rect.offset(10).bounds, new Rectangle(-10, -10, 120, 70))

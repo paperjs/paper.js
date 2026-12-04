@@ -66,6 +66,44 @@ describe('Compound Path', () => {
     equals(() => compound.parent, null)
   })
 
+  test('CompoundPath#reduce() with a single child keeps its matrix', () => {
+    const path = Path.rectangle({
+      point: [0, 0],
+      size: [100, 50],
+      applyMatrix: false
+    })
+    path.rotate(30, [0, 0])
+    const compound = new CompoundPath({
+      children: [path],
+      applyMatrix: false,
+      strokeColor: 'black',
+      strokeWidth: 2
+    })
+    compound.translate(200, 0).scale(2, [200, 0])
+    const bounds = compound.strokeBounds
+    const result = compound.reduce()
+    equals(result.strokeBounds, bounds)
+    equals(result.strokeWidth, 4, 'the scaled stroke')
+  })
+
+  test('Booleans of compound paths whose single child keeps a matrix', () => {
+    const path = Path.rectangle({
+      point: [0, 0],
+      size: [100, 50],
+      applyMatrix: false
+    })
+    path.rotate(30, [0, 0])
+    const compound = new CompoundPath({ children: [path], applyMatrix: false })
+    compound.translate(200, 0)
+    const other = Path.rectangle([1000, 1000], [10, 10])
+    equals(
+      compound.unite(other).bounds,
+      compound.bounds.unite(other.bounds),
+      null,
+      { tolerance: 1e-6 }
+    )
+  })
+
   test('CompoundPath#reorient()', () => {
     const path1 = Path.rectangle([300, 300], [100, 100])
     const path2 = Path.rectangle([50, 50], [200, 200])
