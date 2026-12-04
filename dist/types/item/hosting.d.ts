@@ -5,6 +5,7 @@ import type { TextItem } from '../text/TextItem.ts';
 import type { TextLine } from '../text/layout.ts';
 import type { SymbolDefinition } from './SymbolDefinition.ts';
 import type { PatternDefinition } from '../style/PatternDefinition.ts';
+import type { Raster } from './Raster.ts';
 export interface Hosting {
     leave(item: Item, project: Project): boolean;
     arrive(item: Item, project: Project): void;
@@ -12,6 +13,7 @@ export interface Hosting {
     changed(item: Item): void;
     reordered(item: Item): void;
     layOut(item: TextItem): TextLine[] | null;
+    embed(raster: Raster): void;
     hasChanges(): boolean;
     takeChanges(take: () => ProjectChange[] | null): ProjectChange[] | null;
     getDefinitions<T extends SymbolDefinition | PatternDefinition>(ctor: new (...args: any[]) => T): T[];

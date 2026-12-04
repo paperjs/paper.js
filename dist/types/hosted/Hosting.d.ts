@@ -26,6 +26,7 @@ export type Host = {
     getBounds?(key: number): ArrayLike<number> | null;
     getContent(key: number): unknown[] | string;
     getImage?(key: number): HTMLCanvasElement;
+    embed?(key: number): void;
     getStory?(key: number): unknown[] | string;
     getAncestorKeys(key: number): number[] | null;
     layOut?(json: string | null, start: number, key: number | null): {
@@ -64,6 +65,7 @@ export declare class DocumentHosting implements Hosting {
     loadContent(item: Item): void;
     loadChildren(item: Item): void;
     loadPixels(raster: Raster): void;
+    embed(raster: Raster): void;
     loadLinked(text: TextItem, keys: number[]): void;
     unload(item: Item): (() => void) | null;
     reloadChildren(owner: Item | Project): void;
@@ -143,12 +145,20 @@ declare module '../item/Project.ts' {
          *   of {@link Item#importJSON(json)}, without children. Linked text
          *   gives `linked`, the keys of its story's text items in order, and
          *   leaves out its story. Rasters give their `size` without a `source`
-         *   and `crossOrigin`.
+         *   and `crossOrigin`, and those whose image is linked to a file give
+         *   `linked`, the file's `file://` URL, see {@link Raster#linked}. The
+         *   JSON of new and changed rasters gives it too, and their `source`
+         *   if their pixels loaded: hosts that can't link to files embed these.
          * - `getImage(key)`, for rasters, which returns the node's pixels as a
          *   canvas with a 2D context, of the size that `getContent()` gives.
          *   Rasters load them on first access to their pixels, and Paper.js
          *   never loads them by itself, except to draw them. Rasters whose
          *   pixels the host fails to give draw nothing.
+         * - `embed(key)`, for hosts with linked images, which embeds the image
+         *   of the raster in the document, for {@link Raster#embed()}, keeping
+         *   its key: changes that the script made before go to the embedded
+         *   image. Images that the host links or embeds by itself load again
+         *   with their content.
          * - `getStory(key)`, for linked text, which returns its story with the
          *   key of any of its text items: `content` or `runs`, `paragraphs`,
          *   and the character and paragraph styles, as

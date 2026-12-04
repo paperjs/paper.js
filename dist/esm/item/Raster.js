@@ -21,6 +21,7 @@ export class Raster extends Item {
         super._initializeContent(project);
         this._size = new Size();
         this._loaded = false;
+        this._link = null;
     }
     _equals(item) {
         return this.source === item.source;
@@ -38,8 +39,10 @@ export class Raster extends Item {
             copyCanvas.getContext('2d').drawImage(canvas, 0, 0);
             this._setImage(copyCanvas);
         }
-        // The cross-origin setting belongs with the image, which it loaded:
+        // The cross-origin setting belongs with the image, which it loaded, and
+        // the link with the file:
         this._crossOrigin = source._crossOrigin;
+        this._link = source._link;
     }
     /**
      * The size of the raster in pixels.
@@ -52,6 +55,7 @@ export class Raster extends Item {
         this._setSize(size);
     }
     _setSize(value, _clear) {
+        this._assertEmbedded();
         const size = Size.from(value);
         if (!size.equals(this._size)) {
             // NOTE: this._size could be null
@@ -154,6 +158,36 @@ export class Raster extends Item {
     static load(source, position) {
         return new Raster(source, position).load();
     }
+    /**
+     * The `file://` URL of the file that the raster's image is linked to, in
+     * hosts that place images from files without embedding them in the
+     * document, see {@link Project#host}, or `null` for embedded images.
+     * Changing the pixels of a linked image throws until {@link #embed()}
+     * embeds it. Its pixels are those that the host shows, also while the file
+     * is missing. Moving, scaling and rotating it keeps the link, and so do
+     * copying it and its JSON: hosts that can't link to files embed its
+     * pixels. In the browser, images aren't linked unless their JSON is.
+     */
+    get linked() {
+        return this._link;
+    }
+    /**
+     * Embeds the raster's linked image in the document, which cuts its link to
+     * the file for good, see {@link #linked}. Does nothing for images that
+     * aren't linked.
+     */
+    embed() {
+        if (this._link) {
+            this._project?._hosting?.embed(this);
+            this._link = null;
+        }
+    }
+    // Linked images only change in their files, see #linked:
+    _assertEmbedded() {
+        if (this._link) {
+            throw new Error('This image is linked to a file: call embed() first.');
+        }
+    }
     isEmpty() {
         const size = this._size;
         return !size || size.width === 0 && size.height === 0;
@@ -180,6 +214,7 @@ export class Raster extends Item {
         return this._image;
     }
     set image(image) {
+        this._assertEmbedded();
         const emit = (event) => {
             const { view } = this;
             const type = event?.type || 'load';
@@ -214,7 +249,16 @@ export class Raster extends Item {
             this._size = new Size(props.size);
             exclude = { size: true, ...exclude };
         }
-        return super.set(props, exclude);
+        // The link to the file comes after the pixels, which it protects:
+        const linked = props?.linked;
+        if (linked) {
+            exclude = { linked: true, ...exclude };
+        }
+        super.set(props, exclude);
+        if (linked) {
+            this._link = linked;
+        }
+        return this;
     }
     /**
      * Internal version of {@link #image} that does not trigger events. This is
@@ -283,9 +327,12 @@ export class Raster extends Item {
      * The Canvas 2D drawing context of the raster.
      */
     get context() {
+        // What scripts draw on the context can't be told from what they read:
+        this._assertEmbedded();
         return this._getContext();
     }
     set context(context) {
+        this._assertEmbedded();
         this._context = context;
     }
     _getContext(_change) {
@@ -295,6 +342,7 @@ export class Raster extends Item {
         // to change the Raster object. We can notify such changes ahead since
         // they are only used afterwards for redrawing.
         if (_change) {
+            this._assertEmbedded();
             // Also set _image to null since the Raster stops representing it.
             // NOTE: This should theoretically be in our own _changed() handler
             // for ChangeFlag.PIXELS, but since it's only happening in one place
@@ -514,7 +562,7 @@ export class Raster extends Item {
     }
     getPixel(point, y) {
         const { x, y: top } = Point.from(point, y);
-        const { data } = this.context.getImageData(x, top, 1, 1);
+        const { data } = this._getContext().getImageData(x, top, 1, 1);
         // Alpha is separate now:
         return new Color('rgb', [data[0] / 255, data[1] / 255, data[2] / 255], data[3] / 255);
     }
@@ -554,7 +602,7 @@ export class Raster extends Item {
      */
     createImageData(size) {
         const { width, height } = Size.from(size);
-        return this.context.createImageData(width, height);
+        return this._getContext().createImageData(width, height);
     }
     /**
      * Returns the image data of the pixels within the specified rectangle, or
@@ -569,7 +617,7 @@ export class Raster extends Item {
         if (area.isEmpty()) {
             area = new Rectangle(this._size);
         }
-        return this.context.getImageData(area.x, area.y, area.width, area.height);
+        return this._getContext().getImageData(area.x, area.y, area.width, area.height);
     }
     /**
      * Draws the image data into the raster at the given offset.
@@ -646,7 +694,8 @@ export class Raster extends Item {
                 // The size comes before the source, so versions that don't treat it
                 // as a placeholder, see #set(), apply it before the source too:
                 size: new Size(),
-                source: null
+                source: null,
+                linked: null
             },
             // Prioritize `crossOrigin` over `source`:
             _prioritize: ['crossOrigin'],

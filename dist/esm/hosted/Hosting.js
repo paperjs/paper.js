@@ -30,7 +30,7 @@ const contentFields = [
     [CompoundPath, ['_children', '_namedChildren']],
     [SymbolItem, ['_definition']],
     [HostItem, ['_values']],
-    [Raster, ['_size', '_loaded']],
+    [Raster, ['_size', '_loaded', '_link']],
     [TextItem, ['_story', '_orientation', '_layout', '_fontMetrics']],
     // The text path is a text's content, not one of its children:
     [
@@ -378,8 +378,10 @@ export class DocumentHosting {
         item._initializeContent(project);
         // Linked text gives the keys of its story's text items, which aren't a
         // property of the item, see #loadLinked():
-        const { linked } = json[1];
-        delete json[1].linked;
+        const linked = item instanceof TextItem && json[1].linked;
+        if (linked) {
+            delete json[1].linked;
+        }
         this.importJSON(json, item);
         item._shell = false;
         if (linked) {
@@ -404,6 +406,14 @@ export class DocumentHosting {
             }
             raster._setImage(canvas);
         });
+    }
+    // Embed the linked image of a raster in the host's document, see
+    // Raster#embed(). Rasters that the host doesn't know yet embed by
+    // themselves:
+    embed(raster) {
+        if (raster._key != null) {
+            this.host.embed?.(raster._key);
+        }
     }
     // Text items that the host links share one story, in the order of the
     // keys: the first of them to load loads the story and the others, which

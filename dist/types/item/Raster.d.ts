@@ -20,6 +20,7 @@ export declare class Raster extends Item {
     _canvas: HTMLCanvasElement | null;
     _context: CanvasRenderingContext2D | null;
     _crossOrigin: string;
+    _link: string | null;
     /**
      * Creates a new raster item from the passed argument, and places it in the
      * active layer. `source` can either be a DOM Image, a Canvas, or a string
@@ -142,6 +143,24 @@ export declare class Raster extends Item {
      * @return a promise of the raster with its image loaded
      */
     static load(source: Image | string, position?: PointLike): Promise<Raster>;
+    /**
+     * The `file://` URL of the file that the raster's image is linked to, in
+     * hosts that place images from files without embedding them in the
+     * document, see {@link Project#host}, or `null` for embedded images.
+     * Changing the pixels of a linked image throws until {@link #embed()}
+     * embeds it. Its pixels are those that the host shows, also while the file
+     * is missing. Moving, scaling and rotating it keeps the link, and so do
+     * copying it and its JSON: hosts that can't link to files embed its
+     * pixels. In the browser, images aren't linked unless their JSON is.
+     */
+    get linked(): string | null;
+    /**
+     * Embeds the raster's linked image in the document, which cuts its link to
+     * the file for good, see {@link #linked}. Does nothing for images that
+     * aren't linked.
+     */
+    embed(): void;
+    _assertEmbedded(): void;
     isEmpty(): boolean;
     /**
      * The resolution of the raster at its current size, in PPI (pixels per
