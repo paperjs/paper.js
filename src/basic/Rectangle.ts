@@ -1050,7 +1050,7 @@ export class LinkedRectangle extends Rectangle {
         },
         set [key](value: unknown) {
           const rect = this.clone()
-          rect[key] = value
+          Reflect.set(rect, key, value)
           this._set(rect.x, rect.y, rect.width, rect.height)
         }
       })

@@ -241,7 +241,7 @@ export function defineEvents(
       },
       set [name](func: Handler) {
         // Detach the previous handler, if there was one.
-        const previous = this[name]
+        const previous = Reflect.get(this, name)
         if (previous) {
           this.off(type, previous)
         }
@@ -259,10 +259,10 @@ export function defineEvents(
     if (entry.classLevel) {
       inject(ctor, {
         get [name]() {
-          return this.prototype[name]
+          return Reflect.get(this.prototype, name)
         },
         set [name](func: Handler) {
-          this.prototype[name] = func
+          Reflect.set(this.prototype, name, func)
         }
       })
     }

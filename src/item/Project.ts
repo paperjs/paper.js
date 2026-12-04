@@ -376,8 +376,9 @@ export class Project extends PaperScopeItem {
     const ids: Record<number, boolean> = {}
     this.getItems({
       class: SymbolItem,
-      match(item: SymbolItem) {
-        const definition = item._definition
+      match(item: Item) {
+        // The class only matches symbol items:
+        const definition = (item as SymbolItem)._definition
         const id = definition._id
         if (!ids[id]) {
           ids[id] = true

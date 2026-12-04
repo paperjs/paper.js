@@ -1263,7 +1263,8 @@ inject(ItemDefinition.prototype, {
     if (!hosting) {
       throw new Error('Unable to set a key in a project without a host.')
     }
-    hosting.setKey(this, key)
+    // Definitions are symbol or pattern definitions, never the base class:
+    hosting.setKey(this as Definition, key)
   }
 })
 

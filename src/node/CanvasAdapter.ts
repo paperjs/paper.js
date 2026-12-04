@@ -61,32 +61,42 @@ export class CanvasAdapter implements ICanvasAdapter {
         drawImage: (image: any, ...args: any[]) => {
           const source = this.#getSource(image)
           if (source) {
-            drawImage.call(context, source, ...args)
+            Reflect.apply(drawImage, context, [source, ...args])
           }
         },
 
-        createPattern: (image: any, repetition: string) => {
+        createPattern: (
+          image: any,
+          repetition: Parameters<typeof createPattern>[1]
+        ) => {
           const source = this.#getSource(image)
           return source ? createPattern.call(context, source, repetition) : null
         },
 
         createImageData: (...args: any[]) => {
-          const { data, width, height } = createImageData.apply(context, args)
+          const { data, width, height } = Reflect.apply(
+            createImageData,
+            context,
+            args
+          )
           return new ImageData(data, width, height)
         },
 
         getImageData: (...args: any[]) => {
-          const { data, width, height } = getImageData.apply(context, args)
+          const { data, width, height } = Reflect.apply(
+            getImageData,
+            context,
+            args
+          )
           return new ImageData(data, width, height)
         },
 
         putImageData: (imageData: ImageData, ...args: any[]) => {
           const { data, width, height } = imageData
-          putImageData.call(
-            context,
+          Reflect.apply(putImageData, context, [
             new napiCanvas.ImageData(data, width, height),
             ...args
-          )
+          ])
         }
       })
     }
@@ -153,7 +163,9 @@ export class CanvasAdapter implements ICanvasAdapter {
    * Decodes the image of an image element with @napi-rs/canvas, which draws
    * nothing until it's done, asynchronously.
    */
-  decodeImage(image: HTMLImageElement): Promise<void> {
+  decodeImage(
+    image: InstanceType<typeof happyDom.HTMLImageElement>
+  ): Promise<void> {
     return this.#getImage(
       (image as unknown as Internals)[happyDom.PropertySymbol.buffer]
     ).decode()

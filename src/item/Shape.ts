@@ -412,7 +412,7 @@ export class Shape extends Item {
 
   _asPathItem(): Path {
     // The factories of Path take the same properties as the shape:
-    const create: (props: object) => Path = Path[this._type]
+    const create = Path[this._type] as (props: object) => Path
     const path = create({
       center: new Point(),
       size: this._size,

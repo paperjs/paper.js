@@ -170,7 +170,7 @@ interface StyleOwner {
 
 // Inject style getters and setters into the Item class, which redirect calls
 // to the linked style object.
-export function defineStyleAccessors(ctor: { prototype: object }) {
+export function defineStyleAccessors(ctor: { prototype: { _style: Style } }) {
   for (const key of Style.keys) {
     inject(ctor.prototype, {
       get [key]() {
