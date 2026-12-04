@@ -160,7 +160,7 @@ function createPath(
   closed: boolean,
   { insert, project, parent, ...props }: PathProps
 ): Path {
-  // Let Item#_initialize() handle the insertion:
+  // Let the constructor of Item handle the insertion:
   const path = new Path({ insert, project, parent })
   path._add(segments)
   // No need to use setter for _closed since _add() called _changed().

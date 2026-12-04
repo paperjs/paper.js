@@ -70,17 +70,14 @@ export class PointText extends TextItem {
    */
   constructor(object: ItemProps<PointText>)
   constructor(arg?: any) {
-    super()
-    // Support two forms of item initialization: Passing one object literal
-    // describing all the different properties to be set, or a point where it
-    // should be placed (arg). See if a point is passed, and if so, pass it on
-    // to _initialize(). If not, it might be a properties object literal.
+    // An object literal with the properties, or the point where the text is
+    // placed:
     const hasProps = (
       isPlainObject(arg) &&
       arg.x === undefined &&
       arg.y === undefined
     )
-    this._initialize(hasProps && arg, hasProps ? undefined : Point.from(arg))
+    super(hasProps ? arg : undefined, hasProps ? undefined : Point.from(arg))
   }
 
   /**

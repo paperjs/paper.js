@@ -16,6 +16,7 @@ import {
   Item,
   drawItem,
   groupStyleDefaults,
+  isPlainObject,
   registerClasses
 } from '../internal.ts'
 import type { ItemProps } from './props.ts'
@@ -37,7 +38,7 @@ export class Group extends Item {
   declare _isolated: boolean
   declare _buffered: boolean
   // undefined until #_getClipItem() looks for it:
-  _clipItem: Item | null | undefined
+  declare _clipItem: Item | null | undefined
 
   /**
    * Creates a new Group item and places it at the top of the active layer.
@@ -116,14 +117,12 @@ export class Group extends Item {
    */
   constructor(...children: Item[])
   constructor(...args: any[]) {
-    super()
-    // Allow Group to have children and named children
-    this._children = []
-    this._namedChildren = {}
     const [arg] = args
-    if (!this._initialize(arg)) {
-      this.addChildren(Array.isArray(arg) ? arg : args)
-    }
+    super(
+      !args.length || isPlainObject(arg)
+        ? arg
+        : { children: Array.isArray(arg) ? arg : args }
+    )
   }
 
   // Groups unify their children's styles, so they serialize none of their
@@ -420,6 +419,7 @@ export class Group extends Item {
   static {
     registerClasses({ Group: this })
     Object.assign(this.prototype, {
+      _hasChildren: true,
       _selectBounds: false,
       _selectChildren: true,
       _serializeFields: {

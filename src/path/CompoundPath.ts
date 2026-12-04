@@ -19,6 +19,7 @@ import {
   drawItem,
   getCommandPoints,
   getStrokeOutline,
+  isPlainObject,
   paintItem,
   push,
   registerClasses
@@ -116,15 +117,14 @@ export class CompoundPath extends PathItem {
   constructor(pathData: string)
   constructor(...paths: Path[])
   constructor(...args: any[]) {
-    super()
     const [arg] = args
-    if (!this._initialize(arg)) {
-      if (typeof arg === 'string') {
-        this.pathData = arg
-      } else {
-        this.addChildren(Array.isArray(arg) ? arg : args)
-      }
-    }
+    super(
+      !args.length || isPlainObject(arg)
+        ? arg
+        : typeof arg === 'string'
+          ? { pathData: arg }
+          : { children: Array.isArray(arg) ? arg : args }
+    )
   }
 
   _initializeContent(project: Project) {

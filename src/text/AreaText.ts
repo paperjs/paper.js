@@ -56,7 +56,7 @@ export class AreaText extends TextItem {
   declare _gutter: number
   declare _inset: number
   declare _verticalAlign: VerticalAlign
-  _textWrapVersion: number | undefined
+  declare _textWrapVersion: number | undefined
 
   /**
    * Creates a text item that flows inside an area.
@@ -87,21 +87,22 @@ export class AreaText extends TextItem {
    */
   constructor(object: ItemProps<AreaText>)
   constructor(area: any, orientation?: TextOrientation) {
-    super()
-    const hasProps = isPlainObject(area) && area.width === undefined
-    this._initialize(hasProps && area)
-    if (!hasProps) {
-      this.textPath =
-        area instanceof PathItem
-          ? area
-          : Path.rectangle({
-              rectangle: Rectangle.from(area),
-              insert: false
-            })
-      if (orientation) {
-        this.orientation = orientation
-      }
-    }
+    // An object literal with the properties, or the area, but not a rectangle
+    // given as an object literal:
+    super(
+      isPlainObject(area) && area.width === undefined
+        ? area
+        : {
+            textPath:
+              area instanceof PathItem
+                ? area
+                : Path.rectangle({
+                    rectangle: Rectangle.from(area),
+                    insert: false
+                  }),
+            orientation
+          }
+    )
   }
 
   _initializeContent(project: Project) {

@@ -343,4 +343,10 @@ describe('Path Constructors', () => {
       new Rectangle(90, 95, 20, 10)
     )
   })
+
+  test('new Path() with a segment object sets the segment before its properties', () => {
+    // As with `segments`, the position moves the segment:
+    const path = new Path({ x: 10, y: 20, position: [50, 50] })
+    equals(path.firstSegment.point, new Point(50, 50))
+  })
 })

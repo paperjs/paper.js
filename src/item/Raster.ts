@@ -30,6 +30,7 @@ import {
   getContext,
   getDocument,
   getScope,
+  isPlainObject,
   registerClasses,
   releaseCanvas,
   setStyles
@@ -53,12 +54,12 @@ type Image = HTMLImageElement | HTMLCanvasElement
  */
 export class Raster extends Item {
   declare _smoothing: RasterSmoothing
-  _size: Size
-  _loaded: boolean
-  _image: HTMLImageElement | null
-  _canvas: HTMLCanvasElement | null
-  _context: CanvasRenderingContext2D | null
-  _crossOrigin: string
+  declare _size: Size
+  declare _loaded: boolean
+  declare _image: HTMLImageElement | null
+  declare _canvas: HTMLCanvasElement | null
+  declare _context: CanvasRenderingContext2D | null
+  declare _crossOrigin: string
 
   /**
    * Creates a new raster item from the passed argument, and places it in the
@@ -139,40 +140,7 @@ export class Raster extends Item {
     source?: Image | SizeLike | string | object,
     position?: PointLike
   ) {
-    super()
-    // Support three forms of item initialization:
-    // - One object literal describing all the different properties.
-    // - An image (Image|Canvas|String) and an optional position (Point).
-    // - A size (Size) describing the canvas that will be  created and an
-    //   optional position (Point).
-    // If _initialize can set properties through object literal, we're done.
-    // Otherwise we need to check the type of object:
-    if (!this._initialize(source, position)) {
-      let image: Image | undefined
-      const object: any =
-        typeof source === 'string'
-          ? getDocument()?.getElementById(source)
-          : typeof source === 'object'
-            ? source
-            : null
-      if (object) {
-        if (object.getContext || object.naturalHeight != null) {
-          image = object
-        } else {
-          // See if the argument describes the raster size:
-          const size = Size.from(object)
-          if (!size.isZero()) {
-            image = getCanvas(size) as HTMLCanvasElement
-          }
-        }
-      }
-      if (image) {
-        // #image handles both canvas and image types.
-        this.image = image
-      } else {
-        this.source = source as string
-      }
-    }
+    super(isPlainObject(source) ? source : getRasterProps(source), position)
   }
 
   _initializeContent(project: Project) {
@@ -1003,4 +971,26 @@ export interface Raster {
    */
   get onError(): Handler<this> | null
   set onError(func: Handler<this> | null)
+}
+
+// Reads the image, canvas, element id, size or source that a raster is created
+// from as its props. Without any, it gets an empty image to load into later:
+function getRasterProps(source: any): object {
+  const object =
+    typeof source === 'string'
+      ? getDocument()?.getElementById(source)
+      : typeof source === 'object'
+        ? source
+        : null
+  if (object) {
+    if (object.getContext || object.naturalHeight != null) {
+      return { image: object }
+    }
+    // See if the argument describes the raster size:
+    const size = Size.from(object)
+    if (!size.isZero()) {
+      return { image: getCanvas(size) }
+    }
+  }
+  return { source: source ?? null }
 }
