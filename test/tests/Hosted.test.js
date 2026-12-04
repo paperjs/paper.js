@@ -1006,6 +1006,17 @@ describe('Hosted', () => {
     equals(res.host.takeCalls(), [])
   })
 
+  test('embed() is logged as a change of the raster', () => {
+    const { project, raster } = createLinkedRaster()
+    project.trackChanges = true
+    raster.embed()
+    const changes = project.takeChanges()
+    equals(changes.length, 1)
+    equals(changes[0].item === raster, true)
+    equals((changes[0].flags & ChangeFlag.ATTRIBUTE) !== 0, true)
+    equals(raster.exportJSON({ asString: false })[1].linked, undefined)
+  })
+
   test('invalidate() links and embeds rasters as the host does', () => {
     const res = createLinkedRaster()
     const { raster, host } = res
