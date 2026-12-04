@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 
-import { Point, Rectangle, scriptShift } from '../internal.ts'
+import { Point, Rectangle, baselinePositions } from '../internal.ts'
 import type { TextItem } from './TextItem.ts'
 import type { Style } from '../style/Style.ts'
 import type { TextRange } from './TextRange.ts'
@@ -213,9 +213,9 @@ export function getTextSetting(item: TextItem, style: Style): TextSetting {
     lineHeight: style._getLineHeight(),
     y: (
       -style.baselineShift -
-      (position === 'superscript' ? 1 : position === 'subscript' ? -1 : 0) *
+      (position === 'subscript' ? -1 : 1) *
       size *
-      scriptShift
+      baselinePositions[position].position
     ),
     scale,
     rotation: style.letterRotation,
