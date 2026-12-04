@@ -216,6 +216,32 @@ describe('PatternDefinition', () => {
     )
   })
 
+  test('Tiles draw what the shadows of their items reach into', () => {
+    // A square whose shadow reaches 1 beyond its tile, to the right and to
+    // the bottom, where nothing else draws:
+    const square = Path.rectangle({
+      point: [6, 6],
+      size: [2, 2],
+      fillColor: 'red',
+      shadowColor: 'black',
+      shadowOffset: [3, 3]
+    })
+    const pattern = new PatternDefinition(square, { size: [10, 10] })
+    const path = Path.rectangle({
+      point: [0, 0],
+      size: [60, 60],
+      fillColor: { pattern }
+    })
+    comparePixels(
+      path,
+      repeatItem(
+        Path.rectangle([0, 0], [60, 60]),
+        square.clone({ insert: false }),
+        (x, y) => [x * 10, y * 10]
+      )
+    )
+  })
+
   test('Pattern strokes', () => {
     const path = Path.rectangle({
       point: [10, 10],

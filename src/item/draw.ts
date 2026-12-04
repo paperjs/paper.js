@@ -274,23 +274,8 @@ export function drawItem(
       buffer.version === version
     )
     // Apply the parent's global matrix to the calculation of correct
-    // bounds, with what effects draw, and include the item's shadow
-    // (#1628).
+    // bounds, with what effects and shadows draw (#1628).
     let bounds = isFresh ? buffer.bounds : item.getPreviewBounds(viewMatrix)
-    // Pass true for dontMerge, as groups don't draw the shadows of
-    // their children.
-    if (!isFresh && style._get('shadowColor', true)) {
-      // Transform the shadow the same way as in _setStyles(), and
-      // cover its blur up to three times the standard deviation,
-      // which is half of shadowBlur in Canvas.
-      const mx = viewMatrix._shiftless()
-      const blur = mx.transform(new Point(style._get('shadowBlur', true), 0))
-      const offset = mx.transform(style._get('shadowOffset', true))
-      bounds = bounds.unite(
-        new Rectangle(bounds.point.add(offset), bounds.size)
-          .expand(blur.length * 3)
-      )
-    }
     if (buffer) {
       buffer.matrix = viewMatrix
       buffer.version = version

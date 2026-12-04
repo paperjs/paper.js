@@ -140,7 +140,11 @@ const flags: Record<string, number> = {
   dashOffset: Change.STROKE,
   // strokeScaling can change the coordinates of cached path items
   strokeScaling: Change.STROKE | Change.GEOMETRY,
-  miterLimit: Change.STROKE
+  miterLimit: Change.STROKE,
+  // Shadows change the bounds as strokes do, see Item#previewBounds:
+  shadowColor: Change.STROKE,
+  shadowBlur: Change.STROKE,
+  shadowOffset: Change.STROKE
 }
 for (const key in groupStyleDefaults) {
   // All text properties but the decorations change the layout:

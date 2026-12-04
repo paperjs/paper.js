@@ -2120,4 +2120,60 @@ describe('Item Bounds', () => {
       'mirrored: first point'
     )
   })
+
+  test('item.previewBounds include shadows', () => {
+    // The shadow lies 10 to the right of the square and 5 below it, and
+    // blurs 6 beyond it, three standard deviations of half its blur:
+    const path = Path.rectangle({
+      point: [10, 10],
+      size: [20, 20],
+      fillColor: 'red',
+      shadowColor: 'black',
+      shadowOffset: [10, 5],
+      shadowBlur: 4
+    })
+    equals(path.previewBounds, new Rectangle(10, 9, 36, 32))
+    equals(path.strokeBounds, new Rectangle(10, 10, 20, 20), 'without it')
+    const group = new Group({ children: [path], applyMatrix: false })
+    equals(group.previewBounds, new Rectangle(10, 9, 36, 32), 'in a group')
+    path.shadowOffset = [0, 0]
+    equals(
+      group.previewBounds,
+      new Rectangle(4, 4, 32, 32),
+      'after changing the shadow'
+    )
+    // The shadow is cast in the coordinates of the item:
+    group.scale(2, [10, 10])
+    equals(group.previewBounds, new Rectangle(-2, -2, 64, 64), 'scaled')
+  })
+
+  test('item.previewBounds after rotating items with shadows', () => {
+    const path = Path.rectangle({
+      point: [0, 0],
+      size: [20, 10],
+      fillColor: 'red',
+      shadowColor: 'black',
+      shadowOffset: [10, 0]
+    })
+    equals(path.previewBounds, new Rectangle(0, 0, 30, 10))
+    // The rotation goes into the segments, while the shadow keeps its offset:
+    path.rotate(90, [0, 0])
+    equals(path.previewBounds, new Rectangle(-10, 0, 20, 20))
+  })
+
+  test('item.previewBounds leave out the shadows of clip items', () => {
+    const group = new Group({
+      children: [
+        Path.rectangle({
+          point: [0, 0],
+          size: [20, 20],
+          shadowColor: 'black',
+          shadowOffset: [10, 10]
+        }),
+        Path.circle({ center: [10, 10], radius: 20, fillColor: 'red' })
+      ],
+      clipped: true
+    })
+    equals(group.previewBounds, new Rectangle(0, 0, 20, 20))
+  })
 })

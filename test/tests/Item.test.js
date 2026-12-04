@@ -1282,6 +1282,29 @@ describe('Item', () => {
     group.remove()
   })
 
+  test('Groups with an opacity draw the shadows of their children', () => {
+    // The group is drawn through a temporary canvas, which needs to cover
+    // the shadow of its child, from 50 to 70:
+    new Group({
+      children: [
+        Path.rectangle({
+          from: [10, 10],
+          to: [30, 30],
+          fillColor: 'red',
+          shadowColor: 'black',
+          shadowOffset: [40, 40]
+        })
+      ],
+      opacity: 0.5
+    })
+    paper.view.update()
+    const { pixelRatio } = paper.view
+    const { data } = paper.view.element
+      .getContext('2d')
+      .getImageData(60 * pixelRatio, 60 * pixelRatio, 1, 1)
+    equals(data[3] / 255, 0.5, null, { tolerance: 0.01 })
+  })
+
   test('Item#paintOrder (#1731)', () => {
     // The fill covers the inner half of the stroke painted before it:
     const props = {
@@ -1332,6 +1355,19 @@ describe('Item', () => {
       createPath(Object.assign({ paintOrder: 'stroke' }, shadow)),
       new Group(createPath(shadow), createPath())
     )
+  })
+
+  test('Item#rasterize() includes shadows', () => {
+    const path = Path.rectangle({
+      point: [10, 10],
+      size: [20, 20],
+      fillColor: 'red',
+      shadowColor: 'black',
+      shadowOffset: [20, 20]
+    })
+    const raster = path.rasterize({ resolution: 72, insert: false })
+    equals(raster.bounds, new Rectangle(10, 10, 40, 40))
+    equals(raster.getPixel(35, 35), new Color(0, 0, 0, 1), 'the shadow')
   })
 
   test('Item#rasterize() with opacity (#1644)', () => {

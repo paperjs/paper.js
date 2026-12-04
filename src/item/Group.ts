@@ -345,7 +345,7 @@ export class Group extends Item {
     return clipItem
       ? clipItem._getCachedBounds(
           clipItem._matrix.prepended(matrix),
-          { ...options, stroke: false }
+          { ...options, stroke: false, shadow: false }
         )
       : super._getBounds(matrix, options)
   }
