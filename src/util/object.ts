@@ -73,7 +73,7 @@ export function clone<T extends object>(obj: T): T {
  */
 export function inject<T extends object>(
   target: T,
-  source: object,
+  source: object & ThisType<T>,
   { enumerable = false } = {}
 ): T {
   const descriptors = Object.getOwnPropertyDescriptors(source)

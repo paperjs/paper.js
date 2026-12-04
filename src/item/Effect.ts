@@ -263,13 +263,11 @@ function registerEffects() {
       miterLimit: { label: 'Miter Limit', type: 'number', value: 10 }
     },
 
-    onApply(this: EffectInstance, event) {
+    // Only applied on instances, unlike the outline effect:
+    onApply(this: EffectInstance | Effect, event) {
+      const { distance, join, miterLimit } = this as EffectInstance
       return applyToPaths(event.art, path =>
-        path.offset(this.distance, {
-          join: this.join,
-          miterLimit: this.miterLimit,
-          insert: false
-        })
+        path.offset(distance, { join, miterLimit, insert: false })
       )
     }
   })

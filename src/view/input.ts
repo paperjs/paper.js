@@ -682,7 +682,7 @@ export function createEvent(
     pressure: options.pressure ?? (buttons ? 0.5 : 0),
     cancelable: true,
     defaultPrevented: false,
-    preventDefault() {
+    preventDefault(this: { defaultPrevented: boolean }) {
       this.defaultPrevented = true
     },
     stopPropagation() {}

@@ -118,7 +118,7 @@ export class StrokeProfile {
 
   // Keeps the stops that the callback returns true for, and lets go of the
   // others:
-  filter(callback: (stop: StrokeProfileStop) => boolean) {
+  filter(callback: (stop: PathStop) => boolean) {
     const path = this.#path
     const stops = this._stops.filter(callback)
     this.release(stops)

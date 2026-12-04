@@ -20,7 +20,7 @@ function load(name: string) {
   try {
     return require(name)
   } catch (error) {
-    throw error.code === 'MODULE_NOT_FOUND'
+    throw (error as { code?: string }).code === 'MODULE_NOT_FOUND'
       ? new Error(
           `Unable to load '${name}'. Install happy-dom and @napi-rs/canvas.`,
           { cause: error }

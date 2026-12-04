@@ -287,7 +287,7 @@ export function createShape(path: Path, insert?: boolean): Shape | null {
     // If the distance between (point0 and point2) and (point1
     // and point3) are equal, then it is a circle
     if (isZero(getDistance(0, 2) - getDistance(1, 3))) {
-      create = Shape.circle
+      create = Shape.circle as (props: object) => Shape
       radius = getDistance(0, 2) / 2
     } else {
       create = Shape.ellipse

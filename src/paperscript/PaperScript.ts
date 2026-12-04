@@ -659,12 +659,13 @@ export function compile(code: string, options?: CompileOptions): Compiled {
         sourceType: 'module'
       })
     } catch (error) {
-      // Name the code's file in the location of syntax errors, with
+      // Name the code's file in the location of acorn's syntax errors, with
       // columns from 1, as browsers do:
-      if (url && error.loc) {
+      if (url && error instanceof SyntaxError && 'loc' in error) {
+        const { line, column } = error.loc as { line: number; column: number }
         error.message = `${error.message.replace(/ \(\d+:\d+\)$/, '')} (at ${
           url
-        }:${error.loc.line}:${error.loc.column + 1})`
+        }:${line}:${column + 1})`
       }
       throw error
     }

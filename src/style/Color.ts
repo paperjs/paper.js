@@ -99,7 +99,10 @@ const types = {
 }
 
 // Parsers of values for setters, by type and property
-const componentParsers: Record<string, ((value: any) => any)[]> = {}
+const componentParsers: Record<
+  string,
+  ((this: Color, value: any) => any)[]
+> = {}
 
 // Cache and canvas context for color name lookup
 const namedColors: Record<string, number[]> = {
@@ -1449,7 +1452,10 @@ export class Color extends Base {
     // the different color types. Requesting any of these components on any
     // color internally converts the color to the required type and then
     // returns its component.
-    for (const [type, names] of Object.entries(types)) {
+    for (const [type, names] of Object.entries(types) as [
+      ColorType,
+      string[]
+    ][]) {
       // Keep track of parser functions per type.
       componentParsers[type] = []
       names.forEach((name: string, index: number) => {
@@ -1458,7 +1464,9 @@ export class Color extends Base {
         // skipping conversion if the type is /hs[bl]/
         const hasOverlap = /^(hue|saturation)$/.test(name)
         // Produce value parser function for the given type / property
-        const parser = (componentParsers[type][index] =
+        const parser: (this: Color, value: any) => any = (componentParsers[
+          type
+        ][index] =
           type === 'gradient'
             ? name === 'gradient'
               ? // gradient property of gradient color:
