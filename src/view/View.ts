@@ -50,7 +50,7 @@ import {
   updateFocus,
   viewEvents,
   views,
-  viewsById
+  viewsByElement
 } from '../internal.ts'
 import type { EventHandler, EventHandlers, EventType } from '../core/Emitter.ts'
 import type { PointLike } from '../basic/Point.ts'
@@ -132,7 +132,6 @@ export class View extends Emitter {
   // The state of the pointer and the handling of the input, see input.ts:
   _input = new ViewInput(this)
   #scope: PaperScope
-  #id: string
   #windowEvents: Record<string, Listener> | undefined
   #stats: any
   #bounds: Rectangle | undefined
@@ -174,12 +173,6 @@ export class View extends Emitter {
       const isOff = (name: string) =>
         /^(off|false)$/.test(getPaperAttribute(canvas, name) ?? '')
 
-      // Generate an id for this view / element if it does not have one
-      const id = canvas.getAttribute('id')
-      this.#id = id ?? `paper-view-${nextId++}`
-      if (id == null) {
-        canvas.setAttribute('id', this.#id)
-      }
       // Handle the user's input, unless the canvas says input="off":
       this._hasInput = !isOff('input')
       installEvents(this._hasInput)
@@ -231,7 +224,6 @@ export class View extends Emitter {
       installEvents(false)
       // For web-workers: Allow calling of `paper.setup(new Size(x, y));`
       size = new Size(element as SizeLike)
-      this.#id = `paper-view-${nextId++}`
       this._element = null
       this._context = null
       this._pixelRatio = 1
@@ -246,10 +238,11 @@ export class View extends Emitter {
     // We also need this call here for HiDPI support.
     this._setElementSize(size.width, size.height)
     this._viewSize = size
-    // Keep track of views internally
+    // Keep track of views internally, and find them from their elements:
     views.push(this)
-    // Link this id to our view
-    viewsById[this.#id] = this
+    if (this._element) {
+      viewsByElement.set(this._element, this)
+    }
     this._matrix = new Matrix()
     this._matrix._owner = this
     // Make sure the first view is focused for keyboard input straight away
@@ -273,7 +266,9 @@ export class View extends Emitter {
     }
     // Remove view from internal structures
     views.splice(views.indexOf(this), 1)
-    delete viewsById[this.#id]
+    if (this._element) {
+      viewsByElement.delete(this._element)
+    }
     // Unlink from project
     const project = this._project
     if (project._view === this) {
@@ -1327,7 +1322,3 @@ export interface View {
    */
   responds(type: string): boolean
 }
-
-// Generates the ids of views, to find them from the targets of the DOM's
-// events, see input.ts:
-let nextId = 0

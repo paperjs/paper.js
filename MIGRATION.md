@@ -241,6 +241,7 @@ let cap: StrokeCap = path.strokeCap
 - Views listen on their own element, not the document, and capture the pointer
   while it is pressed. While nothing is pressed, they no longer see moves outside
   their element.
+- Views no longer give their canvases an `id` such as `paper-view-0`.
 - Items and views get `mouseleave` when a touch on them ends. Views get
   `mouseenter` once on entering, not again after every press and release.
 - `event.modifiers` holds the modifier keys as they were when the event

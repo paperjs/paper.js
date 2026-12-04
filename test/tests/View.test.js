@@ -1267,6 +1267,41 @@ describe('View', () => {
     paper.activate()
   })
 
+  test('Views find themselves from their canvases, whatever their ids', () => {
+    // Two canvases with the same id, as in different shadow roots:
+    const canvases = [0, 1].map(() => {
+      const canvas = document.createElement('canvas')
+      canvas.id = 'same'
+      document.body.appendChild(canvas)
+      return canvas
+    })
+    const scopes = canvases.map(canvas => new PaperScope().setup(canvas))
+    const calls = []
+    scopes.forEach((scope, i) => {
+      scope.view.onMouseDown = () => calls.push(i)
+    })
+    for (const canvas of canvases) {
+      // Within each canvas, wherever the page lays it out:
+      const { left, top } = canvas.getBoundingClientRect()
+      const point = new Point(left + 5, top + 5)
+      triggerPointerEvent('pointerdown', point, canvas)
+      triggerPointerEvent('pointerup', point, canvas)
+    }
+    equals(calls, [0, 1])
+    // And canvases without ids keep having none:
+    const canvas = document.createElement('canvas')
+    const scope = new PaperScope().setup(canvas)
+    equals(canvas.hasAttribute('id'), false, 'no id')
+    for (const scope2 of [...scopes, scope]) {
+      scope2.remove()
+    }
+    for (const canvas2 of canvases) {
+      canvas2.remove()
+    }
+    // Setting up a scope makes it the current one:
+    paper.activate()
+  })
+
   test('MouseEvent#stopPropagation() stops at the item', () => {
     const square = Path.rectangle({
       point: [0, 0],
