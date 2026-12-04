@@ -66,8 +66,11 @@ import type { ExpandOptions } from './expand.ts'
 import type { EffectInstance } from './EffectInstance.ts'
 import type { Raster } from './Raster.ts'
 import type { Tween } from '../anim/Tween.ts'
-import type { PointLike } from '../basic/Point.ts'
-import type { RectangleLike } from '../basic/Rectangle.ts'
+import type { PointLike, SelectablePoint } from '../basic/Point.ts'
+import type {
+  RectangleLike,
+  SelectableRectangle
+} from '../basic/Rectangle.ts'
 import type { ItemStyleProperties } from '../style/Style.ts'
 import type { Project } from './Project.ts'
 import type { SymbolDefinition } from './SymbolDefinition.ts'
@@ -733,7 +736,7 @@ export class Item extends Emitter {
    * @see Project#selectedItems
    * @see Segment#selected
    * @see Curve#selected
-   * @see Point#selected
+   * @see SelectablePoint#selected
    *
    * @example {@paperscript}
    * // Selecting an item:
@@ -893,7 +896,7 @@ export class Item extends Emitter {
    * // Move the circle 100 points to the right
    * circle.position.x += 100;
    */
-  get position(): Point {
+  get position(): SelectablePoint {
     // Cache the position, but return linked copies of it, as one that changes
     // holds its new values already when it calls the setter, which measures
     // the distance to the cached one:
@@ -955,7 +958,7 @@ export class Item extends Emitter {
   /**
    * The bounding rectangle of the item excluding stroke width.
    */
-  get bounds(): Rectangle {
+  get bounds(): SelectableRectangle {
     const { x, y, width, height } = this.getBounds()
     // Return a LinkedRectangle that updates the item through the setter
     // whenever the bounds are changed:
@@ -1003,7 +1006,7 @@ export class Item extends Emitter {
    * with the item's proportions, as with miters. A rectangle smaller than the
    * stroke itself shrinks the bounds to its center.
    */
-  get strokeBounds(): Rectangle {
+  get strokeBounds(): SelectableRectangle {
     const { x, y, width, height } = this.getStrokeBounds()
     // Link the rectangle to the setter, as #bounds is linked:
     return new LinkedRectangle(x, y, width, height, this, 'strokeBounds')

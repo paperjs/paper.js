@@ -2509,7 +2509,7 @@ export interface Path {
    *
    * @see Project#selectedItems
    * @see Segment#selected
-   * @see Point#selected
+   * @see SelectablePoint#selected
    *
    * @example {@paperscript}
    * // Selecting an item:

@@ -14,7 +14,6 @@ import {
   Base,
   Change,
   CurveLocation,
-  Point,
   SegmentPoint,
   SegmentSelection,
   addNamed,
@@ -25,7 +24,7 @@ import {
   removeNamed,
   serialize
 } from '../internal.ts'
-import type { PointLike } from '../basic/Point.ts'
+import type { PointLike, SelectablePoint } from '../basic/Point.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 import type { Curve } from './Curve.ts'
 import type { Path } from './Path.ts'
@@ -322,7 +321,7 @@ export class Segment extends Base {
   /**
    * The anchor point of the segment.
    */
-  get point(): Point {
+  get point(): SelectablePoint {
     return this._point
   }
 
@@ -334,7 +333,7 @@ export class Segment extends Base {
    * The handle point relative to the anchor point of the segment that
    * describes the in tangent of the segment.
    */
-  get handleIn(): Point {
+  get handleIn(): SelectablePoint {
     return this._handleIn
   }
 
@@ -346,7 +345,7 @@ export class Segment extends Base {
    * The handle point relative to the anchor point of the segment that
    * describes the out tangent of the segment.
    */
-  get handleOut(): Point {
+  get handleOut(): SelectablePoint {
     return this._handleOut
   }
 

@@ -1089,18 +1089,14 @@ export class Point extends Base {
   }
 }
 
-// The selection of the points that items, segments and curves own, which
-// LinkedPoint and SegmentPoint implement:
-export interface Point {
+/**
+ * A point that belongs to an item, a segment or a curve, as
+ * {@link Item#position}, {@link Segment#point} and {@link Curve#point1} return
+ * it, which can be selected.
+ */
+export interface SelectablePoint extends Point {
   /**
-   * This property is only valid if the point is an anchor or handle point
-   * of a {@link Segment} or a {@link Curve}, or the position of an
-   * {@link Item}, as returned by {@link Item#position},
-   * {@link Segment#point}, {@link Segment#handleIn},
-   * {@link Segment#handleOut}, {@link Curve#point1}, {@link Curve#point2},
-   * {@link Curve#handle1}, {@link Curve#handle2}.
-   *
-   * In those cases, it returns {@true if it the point is selected}.
+   * Specifies whether the point is to appear as selected.
    *
    * Paper.js renders selected points on top of your project. This is very
    * useful when debugging.

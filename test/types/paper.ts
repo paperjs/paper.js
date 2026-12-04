@@ -12,7 +12,12 @@ import paper, {
   Raster,
   Rectangle
 } from 'paper'
-import type { BlendMode, HitTestOptions, StrokeCap } from 'paper'
+import type {
+  BlendMode,
+  HitTestOptions,
+  SelectablePoint,
+  StrokeCap
+} from 'paper'
 
 new Project(new paper.Size(100, 100))
 // Projects and setup() take a size as an array too:
@@ -156,3 +161,17 @@ const scopeEvent: paper.MouseEvent | null = null
 // @ts-expect-error functions and namespaces of the scope aren't types
 const scopeKey: paper.Key | null = null
 console.log(scopePoint, scopeItem, scopeEvent, scopeKey)
+
+// Points and rectangles that belong to items, segments and curves can be
+// selected, others can't:
+const selectable = Path.circle({ center: [50, 50], radius: 10 })
+selectable.position.selected = true
+selectable.bounds.selected = true
+selectable.segments[0].point.selected = true
+selectable.curves[0].handle1.selected = true
+const position: SelectablePoint = selectable.position
+// @ts-expect-error: not a point that can be selected
+new Point(0, 0).selected = true
+// @ts-expect-error: not a rectangle that can be selected
+new Rectangle(0, 0, 10, 10).selected = true
+console.log(position)

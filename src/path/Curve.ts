@@ -47,7 +47,7 @@ import {
   serialize,
   subdivideCurve
 } from '../internal.ts'
-import type { PointLike } from '../basic/Point.ts'
+import type { PointLike, SelectablePoint } from '../basic/Point.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 import type { CurveType, CurveValues } from '../values/curve.ts'
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
@@ -251,7 +251,7 @@ export class Curve extends Base {
   /**
    * The first anchor point of the curve.
    */
-  get point1(): Point {
+  get point1(): SelectablePoint {
     return this._segment1._point
   }
 
@@ -262,7 +262,7 @@ export class Curve extends Base {
   /**
    * The second anchor point of the curve.
    */
-  get point2(): Point {
+  get point2(): SelectablePoint {
     return this._segment2._point
   }
 
@@ -273,7 +273,7 @@ export class Curve extends Base {
   /**
    * The handle point that describes the tangent in the first anchor point.
    */
-  get handle1(): Point {
+  get handle1(): SelectablePoint {
     return this._segment1._handleOut
   }
 
@@ -284,7 +284,7 @@ export class Curve extends Base {
   /**
    * The handle point that describes the tangent in the second anchor point.
    */
-  get handle2(): Point {
+  get handle2(): SelectablePoint {
     return this._segment2._handleIn
   }
 

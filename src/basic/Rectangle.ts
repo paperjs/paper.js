@@ -895,22 +895,18 @@ export class Rectangle extends Base {
   }
 }
 
-// The member that only the rectangles of Item#bounds and Item#strokeBounds
-// have, see LinkedRectangle:
-export interface Rectangle {
+/**
+ * The bounds of an item, as {@link Item#bounds} and {@link Item#strokeBounds}
+ * return them, which can be selected.
+ */
+export interface SelectableRectangle extends Rectangle {
   /**
-   * {@grouptitle Item Bounds}
-   *
-   * Specifies whether an item's bounds are to appear as selected.
+   * Specifies whether the item's bounds are to appear as selected.
    *
    * Paper.js draws the bounds of items with selected bounds on top of
-   * your project. This is very useful when debugging.
-   *
-   * This property is only available on the rectangles returned by
-   * {@link Item#bounds} and {@link Item#strokeBounds}, which are
-   * selected independently of each other, each showing its own
-   * bounds. Rectangles returned by other getters such as {@link
-   * Item#handleBounds} don't have it.
+   * your project. This is very useful when debugging. {@link Item#bounds}
+   * and {@link Item#strokeBounds} are selected independently of each other,
+   * each showing its own bounds.
    *
    * @default false
    *
