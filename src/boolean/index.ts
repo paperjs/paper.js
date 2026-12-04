@@ -50,6 +50,8 @@ import { createGraph, traceGraph } from './graph.ts'
 import { splitGraph } from './split.ts'
 import {
   booleanOperators,
+  combineBalanced,
+  excludeRegions,
   subtractRegions,
   traceRegions,
   uniteRegions
@@ -113,10 +115,15 @@ export function exclude(
   region: RegionValues,
   others: RegionValues | RegionValues[]
 ): RegionValues {
-  return toList(others).reduce(
-    (result, other) => traceRegions(result, other, booleanOperators.exclude),
-    region
-  )
+  const list = toList(others)
+  // Several others at once, as path items exclude them:
+  return list.length > 1
+    ? excludeRegions([region, ...list])
+    : list.reduce(
+        (result, other) =>
+          traceRegions(result, other, booleanOperators.exclude),
+        region
+      )
 }
 
 /**
@@ -168,6 +175,7 @@ export const boolean = {
   feature: {
     name: 'boolean' as const,
     booleanOperators,
+    combineBalanced,
     createGraph,
     splitGraph,
     traceGraph
