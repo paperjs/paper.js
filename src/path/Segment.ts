@@ -66,15 +66,16 @@ export type SegmentLike =
  * objects that are connected by this segment.
  */
 export class Segment extends Base {
+  // Created by the constructor, as SegmentPoint sets them on their owner:
   /** @internal */
-  _point: SegmentPoint
+  _point!: SegmentPoint
   /** @internal */
-  _handleIn: SegmentPoint
+  _handleIn!: SegmentPoint
   /** @internal */
-  _handleOut: SegmentPoint
+  _handleOut!: SegmentPoint
   // Set together while the segment is on a path:
-  _path: Path | null
-  _index: number | null
+  _path: Path | null = null
+  _index: number | null = null
   // The selection state, a combination of SegmentSelection
   declare _selection: number
   declare _name: string | null | undefined

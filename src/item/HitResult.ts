@@ -91,7 +91,7 @@ export class HitResult extends Base {
    * @values 'top-left', 'top-right', 'bottom-left', 'bottom-right',
    *     'left-center', 'top-center', 'right-center', 'bottom-center'
    */
-  name: string
+  name?: string
 
   /**
    * The item that was hit.
@@ -102,23 +102,23 @@ export class HitResult extends Base {
    * If the HitResult has a type of 'curve' or 'stroke', this property gives
    * more information about the exact position that was hit on the path.
    */
-  location: CurveLocation
+  location?: CurveLocation
 
   /**
    * If the HitResult has a type of 'stroke', 'segment', 'handle-in' or
    * 'handle-out', this property refers to the segment that was hit or that
    * is closest to the hitResult.location on the curve.
    */
-  segment: Segment
+  segment?: Segment
 
   /**
    * Describes the actual coordinates of the segment, handle or bounding box
    * corner that was hit.
    */
-  point: Point
+  point?: Point
 
   // The pixel of the raster that was hit, for #color:
-  offset: Point
+  offset?: Point
 
   constructor(type: HitType, item: Item, values?: Partial<HitResult>) {
     super()
@@ -136,9 +136,10 @@ export class HitResult extends Base {
    * of the pixel on the {@link Raster} that was hit.
    */
   get color(): Color | null {
-    // Only read the pixel when asked for it:
+    // Only read the pixel when asked for it, of pixel hits, which have their
+    // offset:
     return this.type === 'pixel'
-      ? (this.item as Raster).getPixel(this.offset)
+      ? (this.item as Raster).getPixel(this.offset!)
       : null
   }
 

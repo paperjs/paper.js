@@ -328,10 +328,11 @@ export function hitTestPath(
           })
         : null
   if (hits) {
-    // Report the closest segments and handles first, then the rest:
+    // Report the closest segments and handles first, then the rest. They
+    // have their points:
     hits.sort(
       (hit1, hit2) => (
-        hit1.point.getDistance(point) - hit2.point.getDistance(point)
+        hit1.point!.getDistance(point) - hit2.point!.getDistance(point)
       )
     )
     if (res) {

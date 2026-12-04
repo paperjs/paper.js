@@ -39,12 +39,14 @@ export class EffectInstance extends Base {
   [key: string]: any
 
   #type: string
-  #effect: Effect | null
-  #linkedParameters: Record<string, unknown> | null
+  // Set by #setParameters(), which the constructor calls:
+  #effect!: Effect | null
+  #linkedParameters!: Record<string, unknown> | null
   _visible: boolean
   _item: Item | null
   _index: number | null
-  _parameters: Record<string, unknown>
+  // Set by #setParameters() too:
+  _parameters!: Record<string, unknown>
 
   // Items create their instances from plain objects, see Item#addEffect():
   constructor(props: EffectInstanceProps) {

@@ -11,10 +11,7 @@
     "noEmit": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
-    "strict": true,
-    // Fields that constructors leave to the hooks and setters they call, which
-    // this check can't follow:
-    "strictPropertyInitialization": false
+    "strict": true
   },
   "include": ["src"]
 }

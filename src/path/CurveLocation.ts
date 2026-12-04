@@ -47,17 +47,18 @@ import type { Segment } from './Segment.ts'
 export class CurveLocation extends Base {
   _intersection: CurveLocation | null
   _distance: number | undefined
-  #curve: Curve | null
+  #curve!: Curve | null // Set by #setCurve(), see below
   #time: number | null
   #point: Point
   #overlap: boolean | undefined
-  #path: Path | null
-  #version: number
-  #segment: Segment | null
-  #segment1: Segment
-  #segment2: Segment | null
-  #offset: number | null
-  #curveOffset: number | null
+  // Set by #setCurve(), which the constructor calls:
+  #path!: Path | null
+  #version!: number
+  #segment!: Segment | null
+  #segment1!: Segment
+  #segment2!: Segment | null
+  #offset: number | null = null
+  #curveOffset: number | null = null
 
   /**
    * Creates a new CurveLocation object.

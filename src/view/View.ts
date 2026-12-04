@@ -145,7 +145,7 @@ export class View extends Emitter {
   #animate = false
   #time = 0
   #count = 0
-  #last: number
+  #last = 0
 
   constructor(project: Project, element: HTMLCanvasElement | SizeLike) {
     super()

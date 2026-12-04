@@ -30,7 +30,8 @@ export class ItemDefinition extends Base {
   // The key of the host's definition, see paper/hosted:
   declare _key: string | null | undefined
   _id: number
-  _item: Item
+  // Set by the constructors of the subclasses:
+  _item!: Item
   project: Project
 
   // The subclasses set the item once their own fields exist, as setting it
