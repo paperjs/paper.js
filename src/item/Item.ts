@@ -3173,8 +3173,10 @@ export class Item extends Emitter {
       }
     }
     // Calling _changed will clear _bounds and _position, but depending
-    // on matrix we can calculate and set them again, so preserve them.
+    // on matrix we can calculate and set them again, so preserve them,
+    // along with the _boundsCache that lets changes in children clear them.
     const bounds = this._bounds
+    const boundsCache = this._boundsCache
     const position = this._position
     if (transformMatrix || applyMatrix) {
       this._changed(Change.MATRIX)
@@ -3214,6 +3216,7 @@ export class Item extends Emitter {
         }
       }
       this._bounds = bounds
+      this._boundsCache = boundsCache
       // If we have cached bounds, try to determine _position as its
       // center. Use _boundsOptions do get the cached default bounds.
       const cached = bounds[getBoundsCacheKey(this._boundsOptions ?? {})]

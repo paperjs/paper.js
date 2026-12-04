@@ -2176,4 +2176,26 @@ describe('Item Bounds', () => {
     })
     equals(group.previewBounds, new Rectangle(0, 0, 20, 20))
   })
+
+  test('group.bounds after transforming the group and changing its children', () => {
+    const path = Path.rectangle({
+      point: [10, 10],
+      size: [20, 20],
+      strokeColor: 'black',
+      strokeWidth: 2
+    })
+    const group = new Group({ children: [path], applyMatrix: false })
+    equals(group.bounds, new Rectangle(10, 10, 20, 20))
+    group.scale(2, [10, 10])
+    equals(group.bounds, new Rectangle(10, 10, 40, 40), 'scaled')
+    path.firstSegment.point.x -= 20
+    equals(group.bounds, new Rectangle(-30, 10, 80, 40), 'changed child')
+    // The same as a group that measures them anew:
+    path.strokeWidth = 10
+    equals(
+      group.strokeBounds,
+      group.clone({ insert: false }).strokeBounds,
+      'changed stroke of child'
+    )
+  })
 })
