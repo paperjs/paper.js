@@ -12,10 +12,10 @@
 
 import { describe, expect } from 'vitest'
 import {
-  getArcAround,
-  getArcThrough,
-  getArcTowards,
-  getEllipticArc
+  createArcAround,
+  createArcThrough,
+  createArcTowards,
+  createEllipticArc
 } from '../../src/values/arcs.ts'
 import { KAPPA } from '../../src/util/numerical.ts'
 import { Path, Point, Size } from '../../src/internal.ts'
@@ -36,31 +36,35 @@ describe('Arcs', () => {
   const from = new Point(-50, 0)
   const to = new Point(50, 0)
 
-  test('getArcThrough()', () => {
-    equals(getArcThrough(from, new Point(0, -50), to), halfCircle)
-    equals(getArcThrough(from, new Point(0, 0), to), line, 'collinear points')
-  })
-
-  test('getArcAround()', () => {
-    equals(getArcAround(from, new Point(0, 0), 180), halfCircle)
-    equals(getArcAround(from, new Point(0, 0), 0), [], 'no angle')
-  })
-
-  test('getArcTowards()', () => {
-    equals(getArcTowards(from, new Point(0, -1), to), halfCircle)
-    equals(getArcTowards(from, new Point(1, 0), to), line, 'straight ahead')
-    expect(() => getArcTowards(from, new Point(-1, 0), to)).toThrow()
-  })
-
-  test('getEllipticArc()', () => {
-    const radius = new Size(50, 50)
-    equals(getEllipticArc(from, to, radius, 0, true, false), halfCircle)
+  test('createArcThrough()', () => {
+    equals(createArcThrough(from, new Point(0, -50), to), halfCircle)
     equals(
-      getEllipticArc(from, to, new Size(0, 50), 0, true, false),
+      createArcThrough(from, new Point(0, 0), to),
+      line,
+      'collinear points'
+    )
+  })
+
+  test('createArcAround()', () => {
+    equals(createArcAround(from, new Point(0, 0), 180), halfCircle)
+    equals(createArcAround(from, new Point(0, 0), 0), [], 'no angle')
+  })
+
+  test('createArcTowards()', () => {
+    equals(createArcTowards(from, new Point(0, -1), to), halfCircle)
+    equals(createArcTowards(from, new Point(1, 0), to), line, 'straight ahead')
+    expect(() => createArcTowards(from, new Point(-1, 0), to)).toThrow()
+  })
+
+  test('createEllipticArc()', () => {
+    const radius = new Size(50, 50)
+    equals(createEllipticArc(from, to, radius, 0, true, false), halfCircle)
+    equals(
+      createEllipticArc(from, to, new Size(0, 50), 0, true, false),
       line,
       'without a radius'
     )
-    equals(getEllipticArc(from, from, radius, 0, true, false), [], 'no arc')
+    equals(createEllipticArc(from, from, radius, 0, true, false), [], 'no arc')
   })
 
   test('Path#arcTo() of a straight arc', () => {

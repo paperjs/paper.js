@@ -17,12 +17,12 @@ import { GEOMETRIC_EPSILON, isZero } from '../util/numerical.ts'
 import { Point } from '../basic/Point.ts'
 import { Size } from '../basic/Size.ts'
 import {
-  getArcThrough,
+  createArcThrough,
+  createEllipse,
   getCurvature,
   getCurveLength,
   getCurvePart,
-  getCurveTangent,
-  getEllipse
+  getCurveTangent
 } from '../values/index.ts'
 import type { CurveValues, SegmentValues } from '../values/index.ts'
 import {
@@ -236,7 +236,7 @@ export class RoundSweep extends Sweep {
   addDot(center: Point) {
     const { radius, cap } = this.stroke
     if (cap === 'round') {
-      this.addArea(getEllipse(center, new Size(radius, radius)))
+      this.addArea(createEllipse(center, new Size(radius, radius)))
     } else {
       const { x: left, y: top } = center.subtract(radius)
       const right = left + 2 * radius
@@ -251,7 +251,7 @@ export class RoundSweep extends Sweep {
   #addSector(point: Point, normal1: Point, normal2: Point, direction: Point) {
     this.addArea([
       [point.x, point.y],
-      ...getArcThrough(
+      ...createArcThrough(
         point.add(normal1),
         point.add(direction.normalize(this.stroke.radius)),
         point.add(normal2)

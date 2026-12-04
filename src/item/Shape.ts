@@ -20,9 +20,9 @@ import {
   Point,
   Rectangle,
   Size,
+  createEllipse,
+  createRectangle,
   equals,
-  getEllipse,
-  getRectangle,
   getScope,
   getStrokeMatrix,
   isPlainObject,
@@ -459,11 +459,11 @@ export class Shape extends Item {
           drawSegments(
             ctx,
             type === 'rectangle'
-              ? getRectangle(
+              ? createRectangle(
                   new Rectangle(-width / 2, -height / 2, width, height),
                   size
                 )
-              : getEllipse(new Point(), size),
+              : createEllipse(new Point(), size),
             strokeMatrix
           )
         }

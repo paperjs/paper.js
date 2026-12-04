@@ -22,8 +22,8 @@ import {
 } from '../util/numerical.ts'
 import { Point } from '../basic/Point.ts'
 import {
+  createArcThrough,
   createMatrix,
-  getArcThrough,
   getCurvature,
   getCurvePoint,
   getCurveTangent,
@@ -384,7 +384,7 @@ export function getPenArc(
     if (Math.abs(sweep) > GEOMETRIC_EPSILON) {
       for (let j = 1; j <= count; j++) {
         const last = segments.at(-1)!
-        const [first, ...arc] = getArcThrough(
+        const [first, ...arc] = createArcThrough(
           new Point(last[0]),
           getPoint(phi0 + (j - 0.5) * step),
           getPoint(phi0 + j * step)

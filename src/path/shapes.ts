@@ -20,12 +20,12 @@ import {
   Segment,
   Shape,
   Size,
+  createEllipse,
+  createRectangle,
   getScope,
-  isZero,
-  getEllipse,
-  getRectangle,
   isPlainObject,
   isRectangle,
+  isZero,
   readEllipse,
   readRectangle
 } from '../internal.ts'
@@ -47,20 +47,20 @@ export type RectangleProps = Props<Rectangle> & {
   radius?: SizeLike | number
 }
 
-export function createLine(...args: any[]): Path {
+export function createLinePath(...args: any[]): Path {
   const { from, to, ...props } = getNamedArguments(args, ['from', 'to'])
   return createPath([new Segment(from), new Segment(to)], false, props)
 }
 
-export function createCircle(...args: any[]): Path {
+export function createCirclePath(...args: any[]): Path {
   const { center, radius, ...props } = getNamedArguments(args, [
     'center',
     'radius'
   ])
-  return createEllipsePath(Point.from(center), Size.from(radius), props)
+  return createEllipsePath({ center, radius, ...props })
 }
 
-export function createRectangle(arg0: any, arg1?: any): Path {
+export function createRectanglePath(arg0: any, arg1?: any): Path {
   // The named form, or a rectangle followed by the corner radius, or the
   // point and the size, or the two points that describe it:
   const { radius: corner, ...object } =
@@ -73,20 +73,23 @@ export function createRectangle(arg0: any, arg1?: any): Path {
         : { rectangle: new Rectangle(arg0, arg1) }
   const [rect, props] = readRectangle(object)
   const radius = corner ? Size.from(corner) : new Size()
-  const segments = getRectangle(rect, radius).map(
+  const segments = createRectangle(rect, radius).map(
     segment => new Segment(...segment)
   )
   return createPath(segments, true, props)
 }
 
-export function createEllipse(rectangle: any): Path {
+export function createEllipsePath(rectangle: any): Path {
   const object = isPlainObject(rectangle) ? rectangle : { rectangle }
   // Placed by its center and radius, or by the rectangle around it:
   const { center, radius, props } = readEllipse(object)
-  return createEllipsePath(center, radius, props)
+  const segments = createEllipse(center, radius).map(
+    segment => new Segment(...segment)
+  )
+  return createPath(segments, true, props)
 }
 
-export function createArc(...args: any[]): Path {
+export function createArcPath(...args: any[]): Path {
   const { from, through, to, ...props } = getNamedArguments(args, [
     'from',
     'through',
@@ -100,7 +103,7 @@ export function createArc(...args: any[]): Path {
   return createPath(arc._segments, false, props)
 }
 
-export function createRegularPolygon(...args: any[]): Path {
+export function createRegularPolygonPath(...args: any[]): Path {
   const { center, sides, radius, ...props } = getNamedArguments(args, [
     'center',
     'sides',
@@ -121,7 +124,7 @@ export function createRegularPolygon(...args: any[]): Path {
   return createPath(segments, true, props)
 }
 
-export function createStar(...args: any[]): Path {
+export function createStarPath(...args: any[]): Path {
   const { center, points, radius1, radius2, ...props } = getNamedArguments(
     args,
     ['center', 'points', 'radius1', 'radius2']
@@ -165,17 +168,6 @@ function createPath(
   // Set named arguments at the end, since some depend on geometry to be
   // defined (e.g. #clockwise)
   return path.set(props)
-}
-
-function createEllipsePath(
-  center: Point,
-  radius: Size,
-  props: PathProps
-): Path {
-  const segments = getEllipse(center, radius).map(
-    segment => new Segment(...segment)
-  )
-  return createPath(segments, true, props)
 }
 
 // Creates the shape item that has the path's geometry, or null, see
