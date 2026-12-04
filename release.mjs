@@ -60,10 +60,31 @@ function updateChangelog() {
     .map(file => path.join(folder, file))
   const changelogFile = path.join(root, 'CHANGELOG.md')
   const changelog = fs.readFileSync(changelogFile, 'utf8')
-  // The Unreleased section, or an empty one above the latest version:
-  const match = changelog.match(/^## Unreleased\n([^]*?)(?=^## )/m)
-  const start = match ? match.index : changelog.search(/^## /m)
-  const end = match ? start + match[0].length : start
+  // The sections whose entries the new one takes along: the Unreleased one,
+  // and those of the prereleases of a final version, e.g. 1.0.0-rc.1 for 1.0.0:
+  const isFinal = !version.includes('-')
+  const headings = [...changelog.matchAll(/^## (.*)\n/gm)]
+  const folded = headings
+    .map((heading, i) => ({
+      title: heading[1],
+      start: heading.index,
+      end: headings[i + 1]?.index ?? changelog.length
+    }))
+    .filter(
+      ({ title }) => (
+        title === 'Unreleased' || isFinal && title.startsWith(`\`${version}-`)
+      )
+    )
+  // The new section goes where the first of them was, or above the latest
+  // version:
+  const start = folded[0]?.start ?? changelog.search(/^## /m)
+  let rest = ''
+  let last = 0
+  for (const section of folded) {
+    rest += changelog.slice(last, section.start)
+    last = section.end
+  }
+  rest += changelog.slice(last)
   const entries = {}
 
   const collect = (text, source) => {
@@ -86,7 +107,11 @@ function updateChangelog() {
     }
   }
 
-  collect(match ? match[1] : '', 'CHANGELOG.md')
+  // The older entries first: the sections from the bottom up, then the files:
+  for (const section of folded.toReversed()) {
+    const text = changelog.slice(section.start, section.end)
+    collect(text.replace(/^## .*\n/, ''), section.title)
+  }
   for (const file of files) {
     collect(fs.readFileSync(file, 'utf8'), file)
   }
@@ -98,9 +123,9 @@ function updateChangelog() {
   }
   fs.writeFileSync(
     changelogFile,
-    changelog.slice(0, start) +
+    rest.slice(0, start) +
     `## \`${version}\`\n\n${sections.join('\n')}\n` +
-    changelog.slice(end)
+    rest.slice(start)
   )
   for (const file of files) {
     fs.unlinkSync(file)
