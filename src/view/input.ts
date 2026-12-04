@@ -474,10 +474,10 @@ export function getOffsetPoint(view: View, offset: Point): Point {
   return view.viewToProject(offset)
 }
 
-// Keep track of views internally, and of their ids, to find them from the
-// targets of the DOM's events:
+// Keep track of views internally, and of their elements, to find them from
+// the DOM's events:
 export const views: View[] = []
-export const viewsById: Record<string, View> = {}
+export const viewsByElement = new WeakMap<Element, View>()
 // Whether installEvents() has defined the events, and added the DOM's
 // listeners for input, which the views that handle it share:
 let isInstalled = false
@@ -633,11 +633,8 @@ export function installEvents(hasInput: boolean) {
 }
 
 function getView(event: Event): View {
-  // Get the view from the current event target.
-  const target = event.target as Element
-  // Some node do not have the getAttribute method, e.g. SVG nodes. The
-  // elements of views, where the events are installed, have ids:
-  return target.getAttribute && viewsById[target.getAttribute('id')!]
+  // The events are installed on the elements of views, see viewEvents:
+  return viewsByElement.get(event.currentTarget as Element)!
 }
 
 export function updateFocus() {
