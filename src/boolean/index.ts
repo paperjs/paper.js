@@ -178,6 +178,7 @@ export const boolean = {
     combineBalanced,
     createGraph,
     splitGraph,
-    traceGraph
+    traceGraph,
+    traceRegions
   }
 }

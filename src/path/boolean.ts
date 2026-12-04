@@ -24,9 +24,11 @@ import {
   EPSILON,
   Item,
   Path,
+  createPathItem,
   getFeature,
   getPathValues,
   getRegion,
+  getRegionBounds,
   getScope,
   getStrokeProfilePart,
   setStrokeProfileRuns
@@ -34,7 +36,7 @@ import {
 import type { Operator } from '../boolean/graph.ts'
 import type { PathItem } from './PathItem.ts'
 import type { ProfilePart } from '../values/profile.ts'
-import type { FillRule } from '../values/region.ts'
+import type { FillRule, RegionValues } from '../values/region.ts'
 
 export type BooleanOperation =
   | 'unite'
@@ -251,18 +253,33 @@ function combinePaths(
   operation: BooleanOperation
 ): PathItem | null {
   const list = ([] as PathItem[]).concat(paths ?? [])
+  const { booleanOperators, combineBalanced, traceRegions } =
+    getFeature('boolean')
   // Besides those, only intersect combines several paths:
   const isUnite = operation === 'unite' || operation === 'subtract'
-  return list.length
-    ? getFeature('boolean').combineBalanced(
-        list,
-        (path1: PathItem, path2: PathItem) =>
-          traceBoolean(path1, path2, isUnite ? 'unite' : 'intersect', {
-            insert: false
-          }),
-        isUnite ? (path: PathItem) => path.bounds : undefined
-      )
-    : null
+  const combination = isUnite ? 'unite' : 'intersect'
+  return list.length < 2
+    ? (list[0] ?? null)
+    : list.some(item => item._getPaths().some(path => path._strokeProfile))
+      ? // The runs of stroke profiles need the items of each step:
+        combineBalanced(
+          list,
+          (path1: PathItem, path2: PathItem) =>
+            traceBoolean(path1, path2, combination, { insert: false }),
+          isUnite ? (path: PathItem) => path.bounds : undefined
+        )
+      : // Without them, the steps combine regions, and only the result
+        // becomes an item:
+        createPathItem(
+          combineBalanced(
+            list.map(path =>
+              getRegion(closePaths(getAppliedCopy(path, { simplify: true })))
+            ),
+            (region1: RegionValues, region2: RegionValues) =>
+              traceRegions(region1, region2, booleanOperators[combination]),
+            isUnite ? getRegionBounds : undefined
+          )
+        )
 }
 
 export function splitBoolean(
