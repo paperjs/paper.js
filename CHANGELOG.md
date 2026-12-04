@@ -1,6 +1,6 @@
 # Change Log
 
-## Unreleased
+## `1.0.0-rc.1`
 
 ### News
 
@@ -51,6 +51,17 @@
   interacts.
 - Return from `View#dispatchKeyEvent()` whether a handler prevented the default.
 - Document how to subclass items (#1050).
+- Add `PatternDefinition#pitch` and `shift`, which arrange the tiles as
+  bricks, e.g. with `shift: [0.5, 0]`, or as hexagons, with
+  `pitch: [0.75, 1], shift: [0, 0.5]`.
+- Add `PatternDefinition#rightInFront` and `bottomInFront`, which choose the
+  tiles in front where the item reaches beyond its tile.
+- Add `Point.coerce()` and `Size.coerce()`, which read a single number as both
+  coordinates, as `point.multiply(2)` and `item.translate(10)` do.
+- Take the coordinates of `cubicCurveTo()`, `quadraticCurveTo()`,
+  `cubicCurveBy()` and `quadraticCurveBy()` as numbers, as canvas takes them.
+- Add the `shadow` option to `Item#getBounds()`, which includes the shadows
+  of the item and its children.
 
 ### Changed
 
@@ -96,6 +107,30 @@
   your own on Node.js, set `view.autoUpdate = false`.
 - Stop `paper/hosted` from changing the core classes when it loads, and rename
   the host's `getItem()` to `getContent()`.
+- Stop clipping the item of a pattern by its tile: parts beyond it lie over the
+  tiles around it, the left and top ones in front by default.
+- Replace `PatternDefinition#tile` by `size`, which defaults to the item's
+  bounds.
+- Clip the content of patterns by their tiles in SVG import, as SVG draws them,
+  and write each tile that reaches into a pattern's repeat in SVG export.
+- Throw an error for a single number where a point or size is expected,
+  instead of reading it as both coordinates, so calls such as
+  `new Segment(10, 20)` fail rather than draw in the wrong place.
+- Leave the `id` of canvases alone: views find themselves from their
+  canvases, and no longer write ids such as `paper-view-0` into them.
+- Unite, intersect and subtract several paths at once faster, by about a
+  fifth to a third for 5 to 50 paths without stroke profiles.
+- Start the dashes of rounded rectangle and ellipse shapes where those of the
+  same paths start, at the top left, as SVG converts rectangles.
+- Create items from their segments, children, path data or other arguments as
+  from the same properties, so that `new Path({ x, y, strokeColor })` sets its
+  segment before its other properties, as `new Path({ segments, strokeColor })`
+  does.
+- Type `selected` only on the points and rectangles that items, segments and
+  curves return, which are `SelectablePoint` and `SelectableRectangle`, as
+  other points and rectangles can't be selected.
+- Type the properties of `HitResult` that only some kinds of hits have as
+  optional: `name`, `location`, `segment` and `point`.
 
 ### Removed
 
@@ -149,6 +184,20 @@
 - Fix handlers returning `0` or `''` stopping events.
 - Fix PaperScript reading names in comments and strings as globals.
 - Fix the declarations for apps with strict settings.
+- Resolve references to the host's definitions, such as `['@pattern/Dots']`,
+  in `importJSON()` of hosted projects, where they stayed arrays and failed
+  later, e.g. in a current style with a pattern fill.
+- Name the key in the error when the host of a project has no definition for
+  it, instead of failing on `null`.
+- Include shadows in `Item#previewBounds`, so that `Item#rasterize()`, pattern
+  tiles and groups with an opacity no longer cut them off.
+- Keep the matrix of groups and compound paths that `Item#reduce()` replaces
+  by their single child, which also misplaced the results of boolean
+  operations, `outline()` and `dash()` of such compound paths.
+- Fix the bounds of transformed items that keep their matrix, which ignored
+  changes to their children.
+- Send the events of canvases that share an `id`, as in different shadow
+  roots, to their own views.
 
 ## `0.17.0`
 
