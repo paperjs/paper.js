@@ -24,7 +24,6 @@ import {
   EPSILON,
   Item,
   Path,
-  Point,
   getFeature,
   getPathValues,
   getRegion,
@@ -32,7 +31,6 @@ import {
   getStrokeProfilePart,
   setStrokeProfileRuns
 } from '../internal.ts'
-import type { Rectangle } from '../basic/Rectangle.ts'
 import type { Operator } from '../boolean/graph.ts'
 import type { PathItem } from './PathItem.ts'
 import type { ProfilePart } from '../values/profile.ts'
@@ -246,48 +244,25 @@ export function traceBoolean(
 
 /*
  * Combines a list of paths into the one path that path1 is operated on
- * with, pairwise in a balanced tree so that each step only meets results
- * of similar size. To subtract them, we subtract their union.
+ * with, see combineBalanced(). To subtract them, we subtract their union.
  */
 function combinePaths(
   paths: PathItem | PathItem[] | null | undefined,
   operation: BooleanOperation
 ): PathItem | null {
+  const list = ([] as PathItem[]).concat(paths ?? [])
+  // Besides those, only intersect combines several paths:
   const isUnite = operation === 'unite' || operation === 'subtract'
-
-  type Entry = { path: PathItem; bounds: Rectangle; center: Point }
-
-  function combine(entries: Entry[]): PathItem {
-    if (entries.length > 1) {
-      if (isUnite) {
-        // Split the paths along the longer side of their bounds,
-        // so each step unites paths that lie close to each other:
-        let { bounds } = entries[0]
-        for (let i = 1, l = entries.length; i < l; i++) {
-          bounds = bounds.unite(entries[i].bounds)
-        }
-        const key = bounds.width > bounds.height ? 'x' : 'y'
-        entries.sort(
-          (entry1, entry2) => entry1.center[key] - entry2.center[key]
-        )
-      }
-      const middle = entries.length >> 1
-      return traceBoolean(
-        combine(entries.slice(0, middle)),
-        combine(entries.slice(middle)),
-        // Besides those, only intersect combines several paths:
-        isUnite ? 'unite' : 'intersect',
-        { insert: false }
+  return list.length
+    ? getFeature('boolean').combineBalanced(
+        list,
+        (path1: PathItem, path2: PathItem) =>
+          traceBoolean(path1, path2, isUnite ? 'unite' : 'intersect', {
+            insert: false
+          }),
+        isUnite ? (path: PathItem) => path.bounds : undefined
       )
-    }
-    return entries[0].path
-  }
-
-  const entries = ([] as PathItem[]).concat(paths ?? []).map(path => {
-    const { bounds } = path
-    return { path, bounds, center: bounds.center }
-  })
-  return entries.length ? combine(entries) : null
+    : null
 }
 
 export function splitBoolean(

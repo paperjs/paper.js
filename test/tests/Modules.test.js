@@ -56,6 +56,9 @@ describe('paper/boolean and paper/offset', () => {
     equals(getTotalArea(intersect(a, b)), 5000)
     equals(getTotalArea(intersect(a, [b, c])), 2500, 'all of them')
     equals(getTotalArea(exclude(a, b)), 10000)
+    const excluded = exclude(a, [b, c])
+    equals(getTotalArea(excluded), 15000, 'where an odd number of them cover')
+    equals(excluded.fillRule, 'nonzero', 'with the fill rule of the region')
   })
 
   test('contains()', () => {
