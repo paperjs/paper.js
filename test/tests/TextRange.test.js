@@ -12,6 +12,11 @@
 
 import { describe } from 'vitest'
 import paper, { Color, Group, Point, PointText } from 'paper'
+import {
+  getFontMetrics,
+  getPixelSize,
+  getTextWidth
+} from '../../src/text/measure.ts'
 import { equals, test, testFontFamily } from '../helpers.js'
 
 describe('TextRange', () => {
@@ -263,7 +268,8 @@ describe('TextRange', () => {
   // A line's box above and below its baseline: as high as its line height, with
   // the same leading above the font's ascent as below its descent:
   function lineBox(view, size) {
-    const metrics = view.getFontMetrics(
+    const metrics = getFontMetrics(
+        view,
         'normal ' +
         size +
         'px ' +
@@ -278,9 +284,10 @@ describe('TextRange', () => {
       { view } = text,
       { bounds } = text
     text.getRange(6, 11).fontSize = 24
-    const width = view.getTextWidth(
+    const width = getTextWidth(
+      view,
       'normal 24px ' + testFontFamily,
-      ['world'],
+      'world',
       '0em'
     )
     equals(text.bounds.width, width, 'the widest line, in its own size', {
@@ -304,7 +311,7 @@ describe('TextRange', () => {
     text.getRange(2, 4).fillColor = 'red'
     equals(
       text.bounds.width,
-      view.getTextWidth('normal 12px ' + testFontFamily, ['AVAV'], '0em'),
+      getTextWidth(view, 'normal 12px ' + testFontFamily, 'AVAV', '0em'),
       'as one string',
       { tolerance: 0.01 }
     )
@@ -313,11 +320,7 @@ describe('TextRange', () => {
   test('Justification by paragraph', () => {
     const text = createText('One\nTwo'),
       { view } = text,
-      width = view.getTextWidth(
-        'normal 12px ' + testFontFamily,
-        ['Two'],
-        '0em'
-      )
+      width = getTextWidth(view, 'normal 12px ' + testFontFamily, 'Two', '0em')
     text.paragraphs[1].justification = 'right'
     equals(
       text.bounds.left,
@@ -331,7 +334,7 @@ describe('TextRange', () => {
     const text = createText('Wide'),
       { view } = text
     function width(font) {
-      return view.getTextWidth(font, ['Wide'], '0em')
+      return getTextWidth(view, font, 'Wide', '0em')
     }
 
     text.fontStyle = 'italic'
@@ -375,8 +378,8 @@ describe('TextRange', () => {
       { view } = text,
       font = 'normal 12px ' + testFontFamily,
       width = (
-        view.getTextWidth(font, ['A'], '0em') +
-        view.getTextWidth(font, ['V'], '0em')
+        getTextWidth(view, font, 'A', '0em') +
+        getTextWidth(view, font, 'V', '0em')
       )
     text.letterKerning = 100
     equals(
@@ -435,7 +438,7 @@ describe('TextRange', () => {
     text.lineHeight = '18pt'
     equals(
       text.bounds.height,
-      2 * view.getPixelSize('18pt'),
+      2 * getPixelSize(view, '18pt'),
       'fixed, with units as the font size takes them',
       { tolerance: 0.01 }
     )

@@ -10,7 +10,13 @@
  * All rights reserved.
  */
 
-import { Point, Rectangle, baselinePositions } from '../internal.ts'
+import {
+  Point,
+  Rectangle,
+  baselinePositions,
+  getFontMetrics,
+  getTextWidth
+} from '../internal.ts'
 import type { TextItem } from './TextItem.ts'
 import type { Style } from '../style/Style.ts'
 import type { TextRange } from './TextRange.ts'
@@ -100,7 +106,7 @@ export function measureLine(
     const before = groupWidth
     group += text
     groupWidth = (
-      view.getTextWidth(piece.font, [group], piece.tracking, direction) *
+      getTextWidth(view, piece.font, group, piece.tracking, direction) *
       piece.scale.x
     )
     return groupWidth - before
@@ -198,7 +204,7 @@ export function getTextSetting(item: TextItem, style: Style): TextSetting {
   const cache = (item._fontMetrics ??= {})
   const metrics = (
     cache[font] ||
-    (cache[font] = item.view.getFontMetrics(font) || {
+    (cache[font] = getFontMetrics(item.view, font) || {
       ascent: fallbackAscent * size,
       descent: fallbackDescent * size
     })

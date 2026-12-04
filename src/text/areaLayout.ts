@@ -16,6 +16,7 @@ import {
   Path,
   PathItem,
   Rectangle,
+  getTextWidth,
   indentRoom,
   measureLine,
   placeLine
@@ -494,7 +495,7 @@ function breakLine(
       // The line holds the letter before the soft hyphen:
       const last = line.pieces.at(-1)!
       const width = (
-        areaText.view.getTextWidth(last.font, ['-'], last.tracking, direction) *
+        getTextWidth(areaText.view, last.font, '-', last.tracking, direction) *
         last.scale.x
       )
       line.pieces.push({

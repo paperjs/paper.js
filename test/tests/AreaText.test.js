@@ -20,6 +20,7 @@ import paper, {
   Point,
   Rectangle
 } from 'paper'
+import { getFontMetrics, getTextWidth } from '../../src/text/measure.ts'
 import { equals, test, testFontFamily } from '../helpers.js'
 
 describe('AreaText', () => {
@@ -37,7 +38,7 @@ describe('AreaText', () => {
   }
 
   function getMetrics(text) {
-    return text.view.getFontMetrics('normal 12px ' + testFontFamily)
+    return getFontMetrics(text.view, 'normal 12px ' + testFontFamily)
   }
 
   function lineContents(text) {
@@ -329,9 +330,10 @@ describe('AreaText', () => {
 
   test(`lineWrap: 'balance' evens out the lines`, () => {
     // An area for two and a half lines, which leaves the last one short:
-    const width = paper.view.getTextWidth(
+    const width = getTextWidth(
+        paper.view,
         'normal 12px ' + testFontFamily,
-        [words],
+        words,
         '0em'
       ) / 2.5,
       text = createAreaText(new Rectangle(0, 0, width, 400), words),
@@ -543,7 +545,7 @@ describe('AreaText', () => {
   test('Soft hyphens break lines, with a hyphen where they do', () => {
     // An area as wide as the first line with its hyphen, in any font:
     const font = 'normal 12px ' + testFontFamily,
-      width = paper.view.getTextWidth(font, ['and hy-'], '0em'),
+      width = getTextWidth(paper.view, font, 'and hy-', '0em'),
       text = createAreaText(
         new Rectangle(0, 0, width + 0.5, 200),
         'and hy\u00adphen\u00adation'
@@ -572,7 +574,7 @@ describe('AreaText', () => {
 
   test(`hyphenation: 'none' doesn't break at soft hyphens`, () => {
     const font = 'normal 12px ' + testFontFamily,
-      width = paper.view.getTextWidth(font, ['and hy-'], '0em'),
+      width = getTextWidth(paper.view, font, 'and hy-', '0em'),
       text = createAreaText(
         new Rectangle(0, 0, width + 0.5, 200),
         'and hy\u00adphen\u00adation'

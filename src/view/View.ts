@@ -30,7 +30,6 @@ import {
   createTransform,
   defineEvents,
   hasDisplay,
-  getContext,
   getDocument,
   getEventOffset,
   getInsets,
@@ -44,7 +43,6 @@ import {
   isInserted,
   isInView,
   registerClasses,
-  releaseCanvas,
   removeEvents,
   requestFrame,
   resetFocus,
@@ -581,90 +579,6 @@ export class View extends Emitter {
    */
   isInserted(): boolean {
     return !!this._element && isInserted(this._element)
-  }
-
-  // Text is measured with a canvas context: the view's own, or one from the
-  // canvas provider, which also works in workers with an OffscreenCanvas.
-  // Without either, sizes are read as pixels, and text has no width.
-  getPixelSize(size: string): number {
-    const ctx = this._context ?? getContext({ width: 1, height: 1 })
-    let pixels: number
-    if (ctx) {
-      const prevFont = ctx.font
-      ctx.font = `${size} serif`
-      pixels = parseFloat(ctx.font)
-      ctx.font = prevFont
-      if (ctx !== this._context) {
-        releaseCanvas(ctx)
-      }
-    } else {
-      pixels = parseFloat(size)
-    }
-    return pixels
-  }
-
-  getTextWidth(
-    font: string,
-    lines: string[],
-    letterSpacing: string,
-    direction?: string
-  ): number {
-    const ctx = this._context ?? getContext({ width: 1, height: 1 })
-    let width = 0
-    if (ctx) {
-      const prevFont = ctx.font
-      const prevLetterSpacing = ctx.letterSpacing
-      const prevDirection = ctx.direction
-      // Shaping can differ by direction, as with mirrored brackets:
-      const textDirection = (direction || 'ltr') as CanvasDirection
-      ctx.font = font
-      ctx.letterSpacing = letterSpacing
-      if (prevDirection !== textDirection) {
-        ctx.direction = textDirection
-      }
-      // Measure the real width of the text:
-      for (const line of lines) {
-        width = Math.max(width, ctx.measureText(line).width)
-      }
-      ctx.font = prevFont
-      ctx.letterSpacing = prevLetterSpacing
-      if (prevDirection !== textDirection) {
-        ctx.direction = prevDirection
-      }
-      if (ctx !== this._context) {
-        releaseCanvas(ctx)
-      }
-    }
-    return width
-  }
-
-  getFontMetrics(font: string): { ascent: number; descent: number } | null {
-    const ctx = this._context ?? getContext({ width: 1, height: 1 })
-    let metrics: { ascent: number; descent: number } | null = null
-    if (ctx) {
-      const prevFont = ctx.font
-      ctx.font = font
-      // Browsers tell the font's own ascent and descent, node-canvas
-      // those of its em box:
-      const measured = ctx.measureText('H') as TextMetrics & {
-        emHeightAscent?: number
-        emHeightDescent?: number
-      }
-      let ascent = measured.fontBoundingBoxAscent
-      let descent = measured.fontBoundingBoxDescent
-      if (ascent === undefined) {
-        ascent = measured.emHeightAscent
-        descent = measured.emHeightDescent
-      }
-      if (ascent !== undefined) {
-        metrics = { ascent, descent }
-      }
-      ctx.font = prevFont
-      if (ctx !== this._context) {
-        releaseCanvas(ctx)
-      }
-    }
-    return metrics
   }
 
   #decompose() {
