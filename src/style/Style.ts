@@ -124,10 +124,13 @@ export const textStyleDefaults = {
   fillColor: new Color() // black
 }
 
-// The size of superscripts and subscripts, and how far they move, of the font
-// size:
-export const scriptSize = 0.583
-export const scriptShift = 0.333
+// The size of the letters in each baseline position, and how far they move up
+// or down, of the font size, with Illustrator's and InDesign's defaults:
+export const baselinePositions = {
+  normal: { size: 1, position: 0 },
+  superscript: { size: 0.583, position: 0.333 },
+  subscript: { size: 0.583, position: 0.333 }
+}
 // The automatic line height, of the font size:
 const autoLineHeight = 1.2
 
@@ -548,9 +551,9 @@ export class Style extends Base {
         ? family
         : `"${family.replace(/["\\]/g, '\\$&')}"`
     })
-    // Superscripts and subscripts are set smaller:
-    if (this.baselinePosition !== 'normal' && !isNaN(fontSize)) {
-      fontSize *= scriptSize
+    // Superscripts and subscripts are set smaller, unless the size has a unit:
+    if (!isNaN(fontSize)) {
+      fontSize *= baselinePositions[this.baselinePosition].size
     }
     return (
       (fontStyle !== 'normal' ? fontStyle + ' ' : '') +
