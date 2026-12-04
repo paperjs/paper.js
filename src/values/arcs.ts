@@ -17,6 +17,7 @@
 import { ANGULAR_EPSILON, EPSILON, KAPPA, isZero } from '../util/numerical.ts'
 import { Line } from '../basic/Line.ts'
 import { Point } from '../basic/Point.ts'
+import type { Rectangle } from '../basic/Rectangle.ts'
 import type { Size } from '../basic/Size.ts'
 import {
   createMatrix,
@@ -186,6 +187,37 @@ export function getEllipse(
     [inX * width, inY * height],
     [outX * width, outY * height]
   ])
+}
+
+// Returns the rectangle with its corners rounded by the radius, from its top
+// left, as SVG converts rectangles, so that dashes start there too (#601):
+export function getRectangle(
+  { left, top, right, bottom, width, height }: Rectangle,
+  radius: Size
+): SegmentValues[] {
+  if (radius.isZero()) {
+    return [
+      [left, top],
+      [right, top],
+      [right, bottom],
+      [left, bottom]
+    ].map(point => [point, [0, 0], [0, 0]])
+  } else {
+    const rx = Math.min(radius.width, width / 2)
+    const ry = Math.min(radius.height, height / 2)
+    const hx = rx * KAPPA
+    const hy = ry * KAPPA
+    return [
+      [[left + rx, top], [-hx, 0], [0, 0]],
+      [[right - rx, top], [0, 0], [hx, 0]],
+      [[right, top + ry], [0, -hy], [0, 0]],
+      [[right, bottom - ry], [0, 0], [0, hy]],
+      [[right - rx, bottom], [hx, 0], [0, 0]],
+      [[left + rx, bottom], [0, 0], [-hx, 0]],
+      [[left, bottom - ry], [0, hy], [0, 0]],
+      [[left, top + ry], [0, 0], [0, -hy]]
+    ]
+  }
 }
 
 // Returns the arc of `extent` degrees around `center`, or on the ellipse that
