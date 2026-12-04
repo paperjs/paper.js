@@ -4,44 +4,45 @@
 <meta charset="UTF-8">
 <title>PatternDefinition</title>
 <base target="class-frame">
-<link href="../assets/css/docs.css" rel="stylesheet" type="text/css">
+<link href="../assets/css/style.css" rel="stylesheet" type="text/css">
+<link href="../assets/css/offline.css" rel="stylesheet" type="text/css">
 <script src="../assets/js/paper.js"></script>
 <script src="../assets/js/jquery.js"></script>
 <script src="../assets/js/codemirror.js"></script>
 <script src="../assets/js/docs.js"></script>
 </head>
 <body>
-<article class="reference"> 
+<article class="reference">
 <div class="reference-class">
 <h1>PatternDefinition</h1>
-
-<p>A pattern definition repeats an item as the tile of pattern colors, which fill and stroke items with it, see <a href="../classes/Color.html#pattern"><tt>color.pattern</tt></a>: a <a href="../classes/Raster.html"><tt>Raster</tt></a> for image patterns, or any other item for vector patterns. As with symbol definitions, the item is removed from the scene graph, and all pattern colors that use the pattern share it, so they change along with it.</p>
+<p>A pattern definition repeats an item as the tile of pattern colors, which
+fill and stroke items with it, see <a href="../classes/Color.html#pattern"><tt>color.pattern</tt></a>: a <a href="../classes/Raster.html"><tt>Raster</tt></a>
+for image patterns, or any other item for vector patterns. As with symbol
+definitions, the item is removed from the scene graph, and all pattern
+colors that use the pattern share it, so they change along with it.</p>
 <h4>Example:<span class="description">A dotted pattern, filling and stroking a circle:</span></h4>
-
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
 <script type="text/paperscript" canvas="canvas-0">
-var dot = new Path.Circle({
+var dot = Path.circle({
     center: [5, 5],
     radius: 3,
     fillColor: 'red'
 });
 
-// Repeat the dot every 10 points, with a gap of 2 points between the
-// tiles of the stroke's pattern:
+// Repeat the dot every 10 points, and every 12 points in the stroke's
+// pattern, with 2 points of spacing:
 var pattern = new PatternDefinition(dot, {
-    tile: new Rectangle(0, 0, 10, 10)
+    size: [10, 10]
 });
 var spaced = new PatternDefinition(dot.clone(), {
-    tile: new Rectangle(0, 0, 10, 10),
+    size: [10, 10],
     spacing: 2
 });
 
-var circle = new Path.Circle({
+var circle = Path.circle({
     center: view.center,
     radius: 70,
     fillColor: { pattern: pattern },
@@ -54,314 +55,429 @@ var circle = new Path.Circle({
 </script>
 <div class="canvas"><canvas width="516" height="200" id="canvas-0"></canvas></div>
 </div>
-
-
-
 </div>
-
-<!-- =============================== constructors ========================== -->
 <div class="reference-members">
-	<h2>Constructors</h2>
-	
-		
-<div id="patterndefinition-item" class="member">
+<h2>Constructors</h2>
+<div id="patterndefinition" class="member">
 <div class="member-link">
-<a name="patterndefinition-item" href="#patterndefinition-item"><tt><b>PatternDefinition</b>(item[, options])</tt></a>
+<a name="patterndefinition" href="#patterndefinition"><tt><b>PatternDefinition</b>([item[, options]])</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-    <p>Creates a pattern definition.</p>
-    <ul class="member-list">
-<h4>Options:</h4>
-<li>[options.tile] {Rectangle} the rectangle that is repeated,
-    the bounds of the item by default</li>
-<li><tt>options.spacing: <a href="../classes/Size.html"><tt>Size</tt></a></tt> &mdash; the gap between the tiles &mdash;&nbsp;default: <tt>0</tt></li>
-<li>[options.name] {String} the name of the pattern</li>
-</ul>
-    
+<p>Creates a pattern definition.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>item:</tt> 
+<h4>Options:</h4>
+<li><tt>options.size: <a href="../classes/Size.html"><tt>Size</tt></a></tt> &mdash; the size of the tiles without their spacing,
+that of the item’s bounds by default</li>
+<li><tt>options.spacing: <a href="../classes/Size.html"><tt>Size</tt></a></tt> &mdash; the gap between the tiles</li>
+<li><tt>options.pitch: </tt> &mdash; ] {Size} the distance between the columns and
+between the rows, in tiles &mdash;&nbsp;default: <tt>[1, 1</tt></li>
+<li><tt>options.shift: </tt> &mdash; ] {Point} the shift of each row or of each
+column, in tiles &mdash;&nbsp;default: <tt>[0, 0</tt></li>
+<li><tt>options.rightInFront: <tt>Boolean</tt></tt> &mdash; whether the tiles on the
+right lie over those on their left &mdash;&nbsp;default: <tt>false</tt></li>
+<li><tt>options.bottomInFront: <tt>Boolean</tt></tt> &mdash; whether the rows lie over
+the rows above them &mdash;&nbsp;default: <tt>false</tt></li>
+<li><tt>options.name: <tt>String</tt></tt> &mdash; the name of the pattern</li>
+</ul>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>item:</tt>
 <a href="../classes/Item.html"><tt>Item</tt></a>
-&mdash;&nbsp;the item to repeat, which is removed from the scene  graph and becomes the pattern&rsquo;s tile content
-
-</li>
-	
-	<li>
-<tt>options:</tt> 
-<tt>Object</tt>
-
+&mdash;&nbsp;the item to repeat, which is removed from the scene graph and
+becomes the pattern’s tile content
 &mdash;&nbsp;optional
 </li>
-	
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the tiles, their arrangement and the name of the pattern
+&mdash;&nbsp;optional
+</li>
 </ul>
-
-    
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/PatternDefinition.html"><tt>PatternDefinition</tt></a></tt>
 </li>
-
-		
-	</ul>
-
-
-
-    
-    
+</ul>
 </div>
 </div>
 </div>
-	
 </div>
-
-
-
-
-
-<!-- ================================ properties =========================== -->
-	<div class="reference-members">
-		<h2>Properties</h2>
-		
-			
-<div id="project" class="member">
+<div class="reference-members">
+<h2>Properties</h2>
+<div id="key" class="member">
 <div class="member-link">
-<a name="project" href="#project"><tt><b>project</b></tt></a>
+<a name="key" href="#key"><tt><b>key</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The project that this pattern belongs to.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Project.html"><tt>Project</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The key of the host’s definition, in a project backed by a host
+document, see <a href="../classes/Project.html#host"><tt>project.host</tt></a>, or <code>null</code>. It can only be set
+once, on a definition created by a script, to register the key that
+the host gave its new definition.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>String</tt>⟋<tt>null</tt></li>
+</ul>
 </div>
 </div>
-		
-			
-<div id="name" class="member">
+</div>
+<div id="size" class="member">
 <div class="member-link">
-<a name="name" href="#name"><tt><b>name</b></tt></a>
+<a name="size" href="#size"><tt><b>size</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The name of the pattern.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>String</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The size of the tiles, without their <a href="../classes/PatternDefinition.html#spacing"><tt>spacing</tt></a>. The item isn’t
+clipped by its tile: parts that reach beyond it lie over the tiles around
+it, see <a href="../classes/PatternDefinition.html#rightinfront"><tt>rightInFront</tt></a> and <a href="../classes/PatternDefinition.html#bottominfront"><tt>bottomInFront</tt></a>.</p>
+<ul class="member-list">
+<h4>Default:</h4>
+<li><tt>the size of the bounds of the pattern's item</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Size.html"><tt>Size</tt></a></li>
+</ul>
 </div>
 </div>
-		
-			
-<div id="item" class="member">
-<div class="member-link">
-<a name="item" href="#item"><tt><b>item</b></tt></a>
 </div>
-<div class="member-description hidden">
-
-<div class="member-text">
-	<p>The item that the pattern repeats. Unlike the items of symbols, it isn&rsquo;t moved to 0, 0, so the tiles are at its own coordinates.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Item.html"><tt>Item</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
-</div>
-</div>
-		
-			
-<div id="tile" class="member">
-<div class="member-link">
-<a name="tile" href="#tile"><tt><b>tile</b></tt></a>
-</div>
-<div class="member-description hidden">
-
-<div class="member-text">
-	<p>The rectangle that is repeated, in the coordinates of the pattern&rsquo;s item.</p>
-	
-	
-	
-		<ul class="member-list">
-			<h4>Default:</h4>
-			<li><tt>the bounds of the pattern's item</tt></li>
-		</ul>
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Rectangle.html"><tt>Rectangle</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
-</div>
-</div>
-		
-			
 <div id="spacing" class="member">
 <div class="member-link">
 <a name="spacing" href="#spacing"><tt><b>spacing</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The gap between the tiles, horizontally and vertically.</p>
-	
-	
-	
-		<ul class="member-list">
-			<h4>Default:</h4>
-			<li><tt>0</tt></li>
-		</ul>
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Size.html"><tt>Size</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The gap between the tiles, horizontally and vertically, e.g. to leave
+space around the item while the tiles follow its size. Negative values
+move the tiles into each other.</p>
+<ul class="member-list">
+<h4>Default:</h4>
+<li><tt>null</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Size.html"><tt>Size</tt></a>⟋<tt>null</tt></li>
+</ul>
 </div>
 </div>
-		
-	</div>
-
-
-
-
-
-<!-- ============================== methods ================================ -->
-	<div class="reference-members">
-		<h2>Methods</h2>
-		
-	
+</div>
+<div id="pitch" class="member">
+<div class="member-link">
+<a name="pitch" href="#pitch"><tt><b>pitch</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The distance between the columns and between the rows of tiles, in tiles
+with their spacing, e.g. <code>[0.75, 1]</code> for the columns of hexagons, which
+lie a quarter into each other.</p>
+<ul class="member-list">
+<h4>Default:</h4>
+<li><tt>[1, 1]</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Size.html"><tt>Size</tt></a></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="shift" class="member">
+<div class="member-link">
+<a name="shift" href="#shift"><tt><b>shift</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The shift of each row of tiles against the row above it, as <code>x</code>, or of
+each column against the column to its left, as <code>y</code>, in tiles with their
+spacing, e.g. <code>[0.5, 0]</code> for the rows of a brick wall, and <code>[0, 0.5]</code>
+for the columns of hexagons. Only rows or columns can be shifted, not
+both. Shifts are taken to the closest fractions of the distance between
+the columns or rows, with denominators of up to 24.</p>
+<ul class="member-list">
+<h4>Default:</h4>
+<li><tt>[0, 0]</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Point.html"><tt>Point</tt></a></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="rightinfront" class="member">
+<div class="member-link">
+<a name="rightinfront" href="#rightinfront"><tt><b>rightInFront</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Specifies whether the tiles on the right lie over the tiles on their left
+where the item reaches beyond its tile, or below them. Tiles are drawn row
+by row, and the tiles that columns shift down by less than a row, as
+hexagons do, stay in the row of their height.</p>
+<ul class="member-list">
+<h4>Default:</h4>
+<li><tt>false</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Boolean</tt></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="bottominfront" class="member">
+<div class="member-link">
+<a name="bottominfront" href="#bottominfront"><tt><b>bottomInFront</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Specifies whether the rows of tiles lie over the rows above them where
+the item reaches beyond its tile, or below them, see
+<a href="../classes/PatternDefinition.html#rightinfront"><tt>rightInFront</tt></a>.</p>
+<ul class="member-list">
+<h4>Default:</h4>
+<li><tt>false</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Boolean</tt></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="project" class="member">
+<div class="member-link">
+<a name="project" href="#project"><tt><b>project</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The project that this pattern belongs to.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Project.html"><tt>Project</tt></a></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="name" class="member">
+<div class="member-link">
+<a name="name" href="#name"><tt><b>name</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The name of the pattern.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>String</tt></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="item" class="member">
+<div class="member-link">
+<a name="item" href="#item"><tt><b>item</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The item that the pattern repeats. Unlike the items of symbols, it isn’t
+moved to 0, 0, so the tiles are at its own coordinates.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Item.html"><tt>Item</tt></a></li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="reference-members">
+<h2>Static Properties</h2>
+<div id="importjson" class="member">
+<div class="member-link">
+<a name="importjson" href="#importjson"><tt><b>PatternDefinition.importJSON</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Imports (deserializes) the JSON data of a value that
+<tt>Base.exportJSON(value, options)</tt> or <a href="../classes/PatternDefinition.html#exportjson"><tt>exportJSON(options)</tt></a>
+exported. Items are created without being inserted, except for layers,
+which go into the active project.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="reference-members">
+<h2>Methods</h2>
+<div id="exportjson" class="member">
+<div class="member-link">
+<a name="exportjson" href="#exportjson"><tt><b>exportJSON</b>([options])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Exports (serializes) this object to a JSON data object or string.</p>
+<ul class="member-list">
+<h4>Options:</h4>
+<li><tt>options.asString: <tt>Boolean</tt></tt> &mdash; whether the JSON is returned as
+a <code>Object</code> or a <code>String</code> &mdash;&nbsp;default: <tt>true</tt></li>
+<li><tt>options.precision: <tt>Number</tt></tt> &mdash; the amount of fractional digits in
+numbers used in JSON data &mdash;&nbsp;default: <tt>5</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the serialization options
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>String</tt>⟋Array of <tt>any values</tt></tt>&nbsp;&mdash;&nbsp;the exported JSON data
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="set" class="member">
+<div class="member-link">
+<a name="set" href="#set"><tt><b>set</b>([props])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Sets the properties of the passed object on the definition.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>props:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the properties to set
+&mdash;&nbsp;optional
+</li>
+</ul>
+</div>
+</div>
+</div>
 <div id="clone" class="member">
 <div class="member-link">
 <a name="clone" href="#clone"><tt><b>clone</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Returns a copy of the pattern, with a copy of its item and its name.</p>
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<p>Returns a copy of the pattern, with a copy of its item and its name.</p>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/PatternDefinition.html"><tt>PatternDefinition</tt></a></tt>
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="equals-pattern" class="member">
 <div class="member-link">
 <a name="equals-pattern" href="#equals-pattern"><tt><b>equals</b>(pattern)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Checks whether the pattern is equal to the supplied pattern.</p>
-    
-	
+<p>Checks whether the pattern is equal to the supplied pattern.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>pattern:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>pattern:</tt>
 <a href="../classes/PatternDefinition.html"><tt>PatternDefinition</tt></a>
-
-
+&mdash;&nbsp;the pattern to compare with
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if they are equal, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-
-		
-	</div>
-
-
-
-
-<!-- =========================== copyright notice ========================== -->
+</div>
+<div class="reference-members">
+<h2>Static Methods</h2>
+<div id="exportjson-value" class="member">
+<div class="member-link">
+<a name="exportjson-value" href="#exportjson-value"><tt><b>PatternDefinition.exportJSON</b>(value[, options])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Exports (serializes) a value to a JSON data object or string, also one
+that holds Paper.js objects without being one, such as a plain object or
+an array, see <a href="../classes/PatternDefinition.html#exportjson"><tt>exportJSON(options)</tt></a>.</p>
+<ul class="member-list">
+<h4>Options:</h4>
+<li><tt>options.asString: <tt>Boolean</tt></tt> &mdash; whether the JSON is returned as
+a <code>Object</code> or a <code>String</code> &mdash;&nbsp;default: <tt>true</tt></li>
+<li><tt>options.precision: <tt>Number</tt></tt> &mdash; the amount of fractional digits in
+numbers used in JSON data &mdash;&nbsp;default: <tt>5</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>value:</tt>
+<tt>any value</tt>
+&mdash;&nbsp;the value to export
+</li>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the serialization options
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>String</tt>⟋Array of <tt>any values</tt></tt>&nbsp;&mdash;&nbsp;the exported JSON data
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="from-pattern" class="member">
+<div class="member-link">
+<a name="from-pattern" href="#from-pattern"><tt><b>PatternDefinition.from</b>(pattern)</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Returns the passed pattern if it is one already, or else a new pattern
+that repeats the passed item.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>pattern:</tt>
+<a href="../classes/Item.html"><tt>Item</tt></a>⟋<a href="../classes/PatternDefinition.html"><tt>PatternDefinition</tt></a>
+&mdash;&nbsp;the pattern, or the item to repeat
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/PatternDefinition.html"><tt>PatternDefinition</tt></a></tt>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
 <p class="footer">
-Paper.js v0.17.0 (develop)<br>
+Paper.js v1.0.0-rc.1<br>
 Copyright &#169; 2011—2026 <a href="http://www.lehni.org" target="_blank">J&uuml;rg Lehni</a> &amp; <a href="http://www.jonathanpuckey.com" target="_blank">Jonathan Puckey</a>. All Rights Reserved.</p>
 <div class="content-end"></div>
-
-
 </article>
 </body>

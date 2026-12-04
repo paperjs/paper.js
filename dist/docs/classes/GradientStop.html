@@ -4,117 +4,103 @@
 <meta charset="UTF-8">
 <title>GradientStop</title>
 <base target="class-frame">
-<link href="../assets/css/docs.css" rel="stylesheet" type="text/css">
+<link href="../assets/css/style.css" rel="stylesheet" type="text/css">
+<link href="../assets/css/offline.css" rel="stylesheet" type="text/css">
 <script src="../assets/js/paper.js"></script>
 <script src="../assets/js/jquery.js"></script>
 <script src="../assets/js/codemirror.js"></script>
 <script src="../assets/js/docs.js"></script>
 </head>
 <body>
-<article class="reference"> 
+<article class="reference">
 <div class="reference-class">
 <h1>GradientStop</h1>
-
 <p>The GradientStop object.</p>
-
-
 </div>
-
-<!-- =============================== constructors ========================== -->
 <div class="reference-members">
-	<h2>Constructors</h2>
-	
-		
+<h2>Constructors</h2>
 <div id="gradientstop" class="member">
 <div class="member-link">
 <a name="gradientstop" href="#gradientstop"><tt><b>GradientStop</b>([color[, offset]])</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-    <p>Creates a GradientStop object.</p>
-    
-    
+<p>Creates a GradientStop object.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>color:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>color:</tt>
 <a href="../classes/Color.html"><tt>Color</tt></a>
-&mdash;&nbsp;the color of the stop
-&mdash;&nbsp;optional, default: <tt>new Color(0, 0, 0)</tt>
+&mdash;&nbsp;the color of the stop, black by default
+&mdash;&nbsp;optional
 </li>
-	
-	<li>
-<tt>offset:</tt> 
-<tt>Number</tt>
-&mdash;&nbsp;the position of the stop on the gradient ramp as a value between <code>0</code> and <code>1</code>; <code>null</code> or <code>undefined</code> for automatic assignment.
-&mdash;&nbsp;optional, default: <tt>null</tt>
+<li>
+<tt>offset:</tt>
+<tt>Number</tt>⟋<tt>null</tt>
+&mdash;&nbsp;the position of the stop on the gradient ramp as a value
+between <code>0</code> and <code>1</code>; <code>null</code> or <code>undefined</code> for automatic assignment.
+&mdash;&nbsp;optional
 </li>
-	
 </ul>
-
-    
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/GradientStop.html"><tt>GradientStop</tt></a></tt>
 </li>
-
-		
-	</ul>
-
-
-
-    
-    
+</ul>
 </div>
 </div>
 </div>
-	
+<div id="gradientstop-stop" class="member">
+<div class="member-link">
+<a name="gradientstop-stop" href="#gradientstop-stop"><tt><b>GradientStop</b>(stop)</tt></a>
 </div>
-
-
-
-
-
-<!-- ================================ properties =========================== -->
-	<div class="reference-members">
-		<h2>Properties</h2>
-		
-			
+<div class="member-description hidden">
+<div class="member-text">
+<p>Creates a GradientStop object from any of the values that
+<a href="../classes/Gradient.html#stops"><tt>gradient.stops</tt></a> accepts: a color, an array of a color and an
+offset, or an object with these properties.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>stop:</tt>
+<a href="../classes/GradientStop.html"><tt>GradientStop</tt></a>
+&mdash;&nbsp;the value describing the gradient stop
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/GradientStop.html"><tt>GradientStop</tt></a></tt>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="reference-members">
+<h2>Properties</h2>
 <div id="offset" class="member">
 <div class="member-link">
 <a name="offset" href="#offset"><tt><b>offset</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The ramp-point of the gradient stop as a value between <code>0</code> and <code>1</code>.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	<h4>Example:<span class="description">Animating a gradient's ramp points:</span></h4>
-
+<p>The ramp-point of the gradient stop as a value between <code>0</code> and <code>1</code>.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
+</ul>
+<h4>Example:<span class="description">Animating a gradient's ramp points:</span></h4>
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
 <script type="text/paperscript" canvas="canvas-0">
 // Create a circle shaped path at the center of the view,
 // using 40% of the height of the view as its radius
 // and fill it with a radial gradient color:
-var path = new Path.Circle({
+var path = Path.circle({
     center: view.center,
     radius: view.bounds.height * 0.4
 });
@@ -143,46 +129,30 @@ function onFrame(event) {
 </script>
 <div class="canvas"><canvas width="516" height="300" id="canvas-0"></canvas></div>
 </div>
-
-
-</div>
-
 </div>
 </div>
-		
-			
+</div>
 <div id="color" class="member">
 <div class="member-link">
 <a name="color" href="#color"><tt><b>color</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The color of the gradient stop.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Color.html"><tt>Color</tt></a>
-		</li>
-	</ul>
-    
-	
-	<h4>Example:<span class="description">Animating a gradient's ramp points:</span></h4>
-
+<p>The color of the gradient stop.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Color.html"><tt>Color</tt></a></li>
+</ul>
+<h4>Example:<span class="description">Animating a gradient's ramp points:</span></h4>
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
 <script type="text/paperscript" canvas="canvas-1">
 // Create a circle shaped path at the center of the view,
 // using 40% of the height of the view as its radius
 // and fill it with a radial gradient color:
-var path = new Path.Circle({
+var path = Path.circle({
     center: view.center,
     radius: view.bounds.height * 0.4
 });
@@ -210,65 +180,149 @@ function onFrame(event) {
 </script>
 <div class="canvas"><canvas width="516" height="300" id="canvas-1"></canvas></div>
 </div>
-
-
-</div>
-
 </div>
 </div>
-		
-	</div>
-
-
-
-
-
-<!-- ============================== methods ================================ -->
-	<div class="reference-members">
-		<h2>Methods</h2>
-		
-	
+</div>
+</div>
+<div class="reference-members">
+<h2>Static Properties</h2>
+<div id="importjson" class="member">
+<div class="member-link">
+<a name="importjson" href="#importjson"><tt><b>GradientStop.importJSON</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Imports (deserializes) the JSON data of a value that
+<tt>Base.exportJSON(value, options)</tt> or <a href="../classes/GradientStop.html#exportjson"><tt>exportJSON(options)</tt></a>
+exported. Items are created without being inserted, except for layers,
+which go into the active project.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="reference-members">
+<h2>Methods</h2>
+<div id="exportjson" class="member">
+<div class="member-link">
+<a name="exportjson" href="#exportjson"><tt><b>exportJSON</b>([options])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Exports (serializes) this object to a JSON data object or string.</p>
+<ul class="member-list">
+<h4>Options:</h4>
+<li><tt>options.asString: <tt>Boolean</tt></tt> &mdash; whether the JSON is returned as
+a <code>Object</code> or a <code>String</code> &mdash;&nbsp;default: <tt>true</tt></li>
+<li><tt>options.precision: <tt>Number</tt></tt> &mdash; the amount of fractional digits in
+numbers used in JSON data &mdash;&nbsp;default: <tt>5</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the serialization options
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>String</tt>⟋Array of <tt>any values</tt></tt>&nbsp;&mdash;&nbsp;the exported JSON data
+</li>
+</ul>
+</div>
+</div>
+</div>
 <div id="clone" class="member">
 <div class="member-link">
 <a name="clone" href="#clone"><tt><b>clone</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/GradientStop.html"><tt>GradientStop</tt></a></tt>&nbsp;&mdash;&nbsp;a copy of the gradient-stop
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-
-		
-	</div>
-
-
-
-
-<!-- =========================== copyright notice ========================== -->
+<div id="equals-stop" class="member">
+<div class="member-link">
+<a name="equals-stop" href="#equals-stop"><tt><b>equals</b>(stop)</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Checks whether the gradient stop is equal to the supplied one.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>stop:</tt>
+<a href="../classes/GradientStop.html"><tt>GradientStop</tt></a>
+&mdash;&nbsp;the gradient stop to compare with
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if they are equal, <tt>false</tt> otherwise
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="reference-members">
+<h2>Static Methods</h2>
+<div id="exportjson-value" class="member">
+<div class="member-link">
+<a name="exportjson-value" href="#exportjson-value"><tt><b>GradientStop.exportJSON</b>(value[, options])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Exports (serializes) a value to a JSON data object or string, also one
+that holds Paper.js objects without being one, such as a plain object or
+an array, see <a href="../classes/GradientStop.html#exportjson"><tt>exportJSON(options)</tt></a>.</p>
+<ul class="member-list">
+<h4>Options:</h4>
+<li><tt>options.asString: <tt>Boolean</tt></tt> &mdash; whether the JSON is returned as
+a <code>Object</code> or a <code>String</code> &mdash;&nbsp;default: <tt>true</tt></li>
+<li><tt>options.precision: <tt>Number</tt></tt> &mdash; the amount of fractional digits in
+numbers used in JSON data &mdash;&nbsp;default: <tt>5</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>value:</tt>
+<tt>any value</tt>
+&mdash;&nbsp;the value to export
+</li>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the serialization options
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>String</tt>⟋Array of <tt>any values</tt></tt>&nbsp;&mdash;&nbsp;the exported JSON data
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
 <p class="footer">
-Paper.js v0.17.0 (develop)<br>
+Paper.js v1.0.0-rc.1<br>
 Copyright &#169; 2011—2026 <a href="http://www.lehni.org" target="_blank">J&uuml;rg Lehni</a> &amp; <a href="http://www.jonathanpuckey.com" target="_blank">Jonathan Puckey</a>. All Rights Reserved.</p>
 <div class="content-end"></div>
-
-
 </article>
 </body>

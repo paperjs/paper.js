@@ -1,0 +1,265 @@
+/*
+ * Paper.js - The Swiss Army Knife of Vector Graphics Scripting.
+ * http://paperjs.org/
+ *
+ * Copyright (c) 2011 - 2026, Jürg Lehni & Jonathan Puckey
+ * http://juerglehni.com/ & https://puckey.studio/
+ *
+ * Distributed under the MIT license. See LICENSE file for details.
+ *
+ * All rights reserved.
+ */
+import { Point, Rectangle, baselinePositions, getFontMetrics, getTextWidth } from "../internal.js";
+// Lays the story out from `start` to `end` along a straight baseline from
+// x = 0: the pieces of its runs, each with its style, place and extent,
+// the width, and the line height, the largest of the runs'. Neighboring
+// pieces of one font are measured as one string, so each advance holds the
+// font's kerning with the letter before it, in the paragraph's
+// `direction`, as shaping can differ by it. With `byLetter`, and in runs
+// with manual kerning or rotated letters, each letter is a piece:
+export function measureLine(item, start, end, direction, byLetter) {
+    const { view } = item;
+    const story = item._story;
+    const content = story._content;
+    const runs = story._runs;
+    let letters = null;
+    let index = 0;
+    const pieces = [];
+    let total = 0;
+    let lineHeight = 0;
+    let ascent = 0;
+    let descent = 0;
+    let group = '';
+    let groupWidth = 0;
+    let previous = null;
+    // The advance of `text` after the group measured so far:
+    function advance(piece, text) {
+        if (!(previous?.font === piece.font &&
+            previous.tracking === piece.tracking &&
+            previous.scale.equals(piece.scale) &&
+            previous.y === piece.y)) {
+            group = '';
+            groupWidth = 0;
+        }
+        const before = groupWidth;
+        group += text;
+        groupWidth = (getTextWidth(view, piece.font, group, piece.tracking, direction) *
+            piece.scale.x);
+        return groupWidth - before;
+    }
+    // Adds the piece of `text`, from `from` to `to` in the story, with
+    // `extra` space after it:
+    function add(piece, text, from, to, extra) {
+        const shown = piece.isUppercase ? text.toUpperCase() : text;
+        const width = advance(piece, shown) + extra;
+        pieces.push((previous = {
+            ...piece,
+            content: shown,
+            start: from,
+            end: to,
+            x: total,
+            width
+        }));
+        total += width;
+    }
+    for (let i = 0, l = runs.length, pos = 0; i < l; i++) {
+        const run = runs[i];
+        const next = pos + run.length;
+        const from = Math.max(pos, start);
+        const to = Math.min(next, end);
+        // An empty line takes its line height from the run it's in:
+        if (from < to || start === end && from === to && !lineHeight) {
+            const { style } = run;
+            const piece = getTextSetting(item, style);
+            const kerning = style.letterKerning;
+            if (byLetter || kerning != null || piece.rotation) {
+                // Walk the letters once, through all the runs:
+                letters ??= story._getLetters();
+                while (index < letters.length && letters[index]._start < to) {
+                    const letter = letters[index++];
+                    if (letter._start >= from) {
+                        if (kerning != null) {
+                            // Manual kerning replaces the font's pair:
+                            previous = null;
+                        }
+                        add(piece, letter.content, letter._start, letter._end, (kerning || 0) / 1000 * piece.size);
+                    }
+                }
+            }
+            else {
+                add(piece, content.slice(from, to), from, to, 0);
+            }
+            lineHeight = Math.max(lineHeight, piece.lineHeight);
+            ascent = Math.max(ascent, piece.ascent - piece.y);
+            descent = Math.max(descent, piece.descent + piece.y);
+        }
+        pos = next;
+    }
+    return {
+        pieces,
+        start,
+        end,
+        x: 0,
+        y: 0,
+        width: total,
+        lineHeight,
+        ascent,
+        descent
+    };
+}
+// The ascent and descent of a font without metrics, of its size:
+const fallbackAscent = 0.75;
+const fallbackDescent = 0.25;
+// How a style sets its letters: its canvas font and tracking, its size,
+// the font's ascent and descent and the line height, how far it moves them
+// from the baseline, its scaling and rotation:
+export function getTextSetting(item, style) {
+    const size = style._getFontSize();
+    const font = style._getCanvasFont();
+    const position = style.baselinePosition;
+    const scale = Point.coerce(style.letterScaling);
+    // The font's metrics, kept until the text changes, as its layout, or
+    // guessed from its size without them:
+    const cache = (item._fontMetrics ??= {});
+    const metrics = (cache[font] ||
+        (cache[font] = getFontMetrics(item.view, font) || {
+            ascent: fallbackAscent * size,
+            descent: fallbackDescent * size
+        }));
+    return {
+        style,
+        font,
+        tracking: style._getCanvasLetterSpacing(),
+        size,
+        ascent: metrics.ascent * scale.y,
+        descent: metrics.descent * scale.y,
+        lineHeight: style._getLineHeight(),
+        y: (-style.baselineShift -
+            (position === 'subscript' ? -1 : 1) *
+                size *
+                baselinePositions[position].position),
+        scale,
+        rotation: style.letterRotation,
+        isUppercase: style.letterCase === 'uppercase'
+    };
+}
+// The box of a line or a piece with its baseline at `x`, `y`: as high as
+// its line height, which leaves the same leading above its ascent as
+// below its descent:
+export function getTextBox(entry, x, y) {
+    const leading = (entry.lineHeight - entry.ascent - entry.descent) / 2;
+    return new Rectangle(x, y - entry.ascent - leading, entry.width, entry.lineHeight);
+}
+// The room between `left` and `right` that the paragraph's indents leave
+// a line, with the first line's indent on its first:
+export function indentRoom(paragraph, isFirst, left, right) {
+    const isRightToLeft = paragraph.direction === 'rtl';
+    const start = (paragraph.indentStart +
+        (isFirst ? paragraph.indentFirstLine : 0));
+    const end = paragraph.indentEnd;
+    return [
+        left + (isRightToLeft ? end : start),
+        right - (isRightToLeft ? start : end)
+    ];
+}
+// Places the line in the room by the paragraph's justification, by its
+// justificationLast on the last line of a justified paragraph:
+export function placeLine(item, line, paragraph, isLast, room) {
+    const { justification, justificationLast, direction } = paragraph;
+    const side = getJustificationSide(justification === 'justify' && isLast && justificationLast !== 'justify'
+        ? justificationLast
+        : justification, direction);
+    const [left, right] = room;
+    if (side === 'justify') {
+        justifyLine(item, line, right - left, direction);
+    }
+    if (direction === 'rtl') {
+        mirrorPieces(line.pieces, line.width);
+    }
+    shiftLine(line, side === 'right'
+        ? right - line.width
+        : side === 'center'
+            ? (left + right - line.width) / 2
+            : left, 0);
+}
+// Spreads the line's extra width between its words, by moving each piece
+// by the spaces before it:
+function justifyLine(item, line, width, direction) {
+    const { pieces } = line;
+    const content = item._story._content;
+    const spaces = (content
+        .slice(pieces.length ? pieces[0].start : 0, pieces.length ? pieces.at(-1).end : 0)
+        .match(/\s+/g) ?? []).length;
+    if (spaces && width > line.width) {
+        const extra = (width - line.width) / spaces;
+        let moved = 0;
+        const result = [];
+        for (let i = 0, l = pieces.length; i < l; i++) {
+            // Split pieces at their spaces, so each word can move. Pieces
+            // without any, as a soft hyphen's, move whole:
+            const piece = pieces[i];
+            const parts = piece.content.split(/(\s+)/);
+            let from = piece.start;
+            let { x } = piece;
+            if (parts.length === 1) {
+                result.push({ ...piece, x: x + moved });
+            }
+            else {
+                for (let j = 0, m = parts.length; j < m; j++) {
+                    const part = parts[j];
+                    if (part) {
+                        const advance = measureLine(item, from, from + part.length, direction).width;
+                        if (/^\s+$/.test(part)) {
+                            moved += extra;
+                        }
+                        else {
+                            result.push({
+                                ...piece,
+                                content: part,
+                                start: from,
+                                end: from + part.length,
+                                x: x + moved,
+                                width: advance
+                            });
+                        }
+                        x += advance;
+                        from += part.length;
+                    }
+                }
+            }
+        }
+        line.pieces = result;
+        line.width = width;
+    }
+}
+// Places the pieces of a line as wide as `width`, laid out from the left
+// in reading order, from the right, as right-to-left paragraphs read:
+export function mirrorPieces(pieces, width) {
+    for (let i = 0, l = pieces.length; i < l; i++) {
+        const piece = pieces[i];
+        piece.x = width - piece.x - piece.width;
+    }
+}
+// Moves the line, and its pieces, by `x` and `y`:
+function shiftLine(line, x, y) {
+    const { pieces } = line;
+    line.x = (line.x || 0) + x;
+    line.y += y;
+    for (let i = 0, l = pieces.length; i < l; i++) {
+        pieces[i].x += x;
+    }
+}
+// Where lines align by `justification`, 'start' and 'end' resolved by the
+// paragraph's `direction`:
+export function getJustificationSide(justification, direction) {
+    const isRightToLeft = direction === 'rtl';
+    return justification === 'start'
+        ? isRightToLeft
+            ? 'right'
+            : 'left'
+        : justification === 'end'
+            ? isRightToLeft
+                ? 'left'
+                : 'right'
+            : justification;
+}

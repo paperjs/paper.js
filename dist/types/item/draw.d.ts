@@ -1,0 +1,23 @@
+import { Matrix, Point, Rectangle } from '../internal.ts';
+import type { Style } from '../style/Style.ts';
+import type { Item } from './Item.ts';
+import type { View } from '../view/View.ts';
+export type DrawParam = {
+    matrices: Matrix[];
+    offset?: Point;
+    pixelRatio?: number;
+    view?: View;
+    viewMatrix?: Matrix | null;
+    updateMatrix?: boolean;
+    clipItem?: Item | null;
+    dontShadow?: boolean;
+};
+export declare function setStyles(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix, strokeMatrix?: Matrix | null, style?: Style): void;
+export declare function paintItem(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix, strokeMatrix?: Matrix | null): void;
+export declare function setShadow(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix): void;
+export declare function drawGeometry(item: Item, ctx: CanvasRenderingContext2D, parentMatrix?: Matrix | null): void;
+export declare function clipToGeometry(item: Item, ctx: CanvasRenderingContext2D): void;
+export declare function drawRectangle(ctx: CanvasRenderingContext2D, rect: Rectangle, matrix?: Matrix | null): void;
+export declare function drawItem(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, parentStrokeMatrix?: Matrix | null): void;
+export declare function isItemUpdated(item: Item, updateVersion: number): boolean;
+export declare function drawSelection(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, selectionItems: Record<string, Item>, updateVersion: number, handlersOnly?: boolean): void;

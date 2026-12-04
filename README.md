@@ -1,4 +1,4 @@
-# Paper.js - The Swiss Army Knife of Vector Graphics Scripting [![CI](https://github.com/paperjs/paper.js/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/paperjs/paper.js/actions/workflows/ci.yml) [![NPM](https://img.shields.io/npm/v/paper.svg)](https://www.npmjs.com/package/paper)
+# Paper.js - The Swiss Army Knife of Vector Graphics Scripting [![CI](https://github.com/paperjs/paper.js/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/paperjs/paper.js/actions/workflows/ci.yml) [![NPM](https://img.shields.io/npm/v/paper.svg)](https://www.npmjs.com/package/paper)
 
 If you want to work with Paper.js, simply download the latest "stable" version
 from [http://paperjs.org/download/](http://paperjs.org/download/)
@@ -13,6 +13,9 @@ from [http://paperjs.org/download/](http://paperjs.org/download/)
   [`prebuilt/module`](https://github.com/paperjs/paper.js/tree/prebuilt/module)
   and [`prebuilt/dist`](https://github.com/paperjs/paper.js/tree/prebuilt/dist)
   branches.
+
+Upgrading from Paper.js 0.17? [MIGRATION.md](MIGRATION.md) lists the changes in
+1.0 that can break existing code, and what to write instead.
 
 ## Installing Paper.js
 
@@ -40,12 +43,11 @@ set it up with a canvas element:
 
 ```js
 import paper from 'paper'
-// Or, with CommonJS: const paper = require('paper')
 
 paper.setup(document.getElementById('canvas'))
 
 const { Path } = paper
-const circle = new Path.Circle({
+const circle = Path.circle({
   center: paper.view.center,
   radius: 30,
   fillColor: 'red'
@@ -56,22 +58,48 @@ paper.view.onFrame = event => {
 }
 ```
 
-The module exports the global `paper` scope as its default export, with all
-classes as its properties. Use `paper.view` and `paper.project` after calling
-`paper.setup()`, rather than importing them, as they only exist from then on.
-To use the core version without PaperScript, import `'paper/dist/paper-core'`
-instead. With TypeScript, the default import requires `esModuleInterop`.
+The default export is the `paper` object, with all classes as its properties,
+and the classes are named exports too. Use `paper.view` and `paper.project`
+after calling `paper.setup()`, rather than importing them, as they only exist
+from then on.
 
-### Which Version to Use
+### Package Entries
 
-The various distributions come with two different pre-build versions of
-Paper.js, in minified and normal variants:
+The package has these entries:
 
-- `paper-full.js` – The full version for the browser, including PaperScript
-  support and Acorn.js
-- `paper-core.js` – The core version for the browser, without PaperScript
-  support nor Acorn.js. You can use this to shave off some bytes and compilation
-  time when working with JavaScript directly.
+- `paper` – The library with all its features, and the `paper` object as its
+  default export.
+- `paper/core` – The classes only, without the `paper` object and without side
+  effects, so bundlers keep only what an app uses. Add the features it leaves
+  out with `use()`: `use(boolean, offset, svg)` with each imported from its
+  entry below, and `use(effects, tween, raster)` for live effects, tweens and
+  `rasterize()`, imported from `paper/core` itself.
+- `paper/paperscript` – PaperScript, which adds the operators, and exports
+  `PaperScript` to compile, execute and load code. `PaperScript.load()` runs
+  the `<script type="text/paperscript">` tags of the page, which the script
+  files do on their own. It brings Acorn.js along.
+- `paper/node` – The library on Node.js, see
+  [Using Paper.js on Node.js](#using-paperjs-on-nodejs).
+- `paper/hosted` – The library for apps that keep a project's items in their
+  own documents, and load them on demand.
+- `paper/svg` – SVG import and export, as `svg` for `use(svg)`.
+- `paper/boolean` – Boolean operations on plain path data, without items, and
+  of path items as `boolean` for `use(boolean)`.
+- `paper/offset` – Offsetting and outlining of plain path data, without items,
+  and of path items as `offset` for `use(offset)`.
+- `paper/smoothing` – Smoothing and simplifying of plain path data.
+
+### Script Files
+
+For `<script>` tags, the package also comes with three script files, in
+minified and normal variants, which set the global `paper`:
+
+- `dist/paper-full.js` – The full version, including PaperScript and Acorn.js.
+- `dist/paper-slim.js` – The slim version, without PaperScript and Acorn.js.
+  You can use this to shave off some bytes and compilation time when working
+  with JavaScript directly.
+- `dist/paper-hosted.js` – The full version with `paper/hosted`, for apps that
+  keep a project's items in their own documents, see `Project#host`.
 
 ### Installing Node.js and NPM
 
@@ -90,89 +118,56 @@ maintain multiple versions of Node.js on the same platform, as often required by
 different projects:  
 <https://nodesource.com/blog/installing-node-js-tutorial-using-nvm-on-mac-os-x-and-ubuntu/>
 
-Homebrew is recommended on macOS also if you intend to install Paper.js with
-rendering to the Canvas on Node.js, as described in the next paragraph.
-
 For Linux, see <https://nodejs.org/download/> to locate 32-bit and 64-bit
 Node.js binaries as well as sources, or use NVM, as described in the paragraph
 above.
 
-### Installing Paper.js Using NPM
+### Using Paper.js on Node.js
 
-Paper.js comes in three different versions on NPM: `paper`, `paper-jsdom` and
-`paper-jsdom-canvas`. Depending on your use case, you need to required a
-different one:
+On Node.js, Paper.js draws through
+[happy-dom](https://github.com/capricorn86/happy-dom) and
+[@napi-rs/canvas](https://github.com/Brooooooklyn/canvas), which come with
+prebuilt binaries and need no native libraries. Install them next to Paper.js:
 
-- `paper` is the main library, and can be used directly in a browser
-  context, e.g. a web browser or worker.
-- `paper-jsdom` is a shim module for Node.js, offering headless use with SVG
-  importing and exporting through [jsdom](https://github.com/tmpvar/jsdom).
-- `paper-jsdom-canvas` is a shim module for Node.js, offering canvas rendering
-  through [Node-Canvas](https://github.com/Automattic/node-canvas) as well as
-  SVG importing and exporting through [jsdom](https://github.com/tmpvar/jsdom).
+    npm install paper happy-dom @napi-rs/canvas
 
-In order to install `paper-jsdom-canvas`, you need the [Cairo Graphics
-library](https://cairographics.org/) installed in your system:
+Then import the `paper/node` entry, which sets up a window for Paper.js to draw
+in:
 
-### Installing Native Dependencies
+```js
+import paper from 'paper/node'
 
-Paper.js relies on [Node-Canvas](https://github.com/Automattic/node-canvas) for
-rendering, which in turn relies on the native libraries
-[Cairo](https://cairographics.org/) and [Pango](https://www.pango.org/).
+paper.setup(new paper.Size(300, 200))
+paper.Path.circle({ center: [150, 100], radius: 50, fillColor: 'red' })
+await paper.view.exportImage('circle.png')
+```
 
-#### Installing Native Dependencies on macOS
+Views on Node.js can write their image with `exportImage(path)`, and the frames
+of their animation with `exportFrames(options)`. Fonts for text are registered
+with the exported `GlobalFonts`, e.g.
+`GlobalFonts.registerFromPath('fonts/Inter.ttf', 'Inter')`. Paper.js needs
+Node.js 22.22 or newer.
 
-Paper.js relies on Node-Canvas for rendering, which in turn relies on Cairo and
-Pango. The easiest way to install Cairo is through
-[Homebrew](https://brew.sh/), by issuing the command:
+#### Running PaperScript on Node.js
 
-    brew install cairo pango
+PaperScript files run in a scope of their own: set one up, and execute the
+file's code in it:
 
-Note that currently there is an issue on macOS with Cairo. If the above causes
-errors, the following will most likely fix it:
+```js
+import { readFile } from 'node:fs/promises'
+import paper, { PaperScope } from 'paper/node'
+import { PaperScript } from 'paper/paperscript'
 
-    PKG_CONFIG_PATH=/opt/X11/lib/pkgconfig/ npm install paper
+const scope = new PaperScope()
+scope.setup(new paper.Size(300, 200))
+PaperScript.execute(await readFile('drawing.pjs', 'utf8'), scope, {
+  url: 'drawing.pjs'
+})
+await scope.view.exportImage('drawing.png')
+```
 
-Also, whenever you would like to update the modules, you will need to execute:
-
-    PKG_CONFIG_PATH=/opt/X11/lib/pkgconfig/ npm update
-
-If you keep forgetting about this requirement, or would like to be able to type
-simple and clean commands, add this to your `.bash_profile` file:
-
-    # PKG Config for Pango / Cairo
-    export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:/opt/X11/lib/pkgconfig
-
-After adding this line, your commands should work in the expected way:
-
-    npm install paper
-    npm update
-
-#### Installing Native Dependencies on Debian/Ubuntu Linux
-
-    sudo apt-get install pkg-config libcairo2-dev libpango1.0-dev libssl-dev libjpeg62-dev libgif-dev
-
-You might also need to install the build-essential package if you don't usually
-build from c++ sources:
-
-    sudo apt-get install build-essential
-
-#### Installing Native Dependencies for Electron
-
-In order to build Node-Canvas for use of `paper-jsdom-canvas` in Electron, which
-is likely to use a different version of V8 than the Node binary installed in
-your system, you need to manually specify the location of Electron’s headers.
-Follow these steps to do so:
-
-[Electron — Using Native Node
-Modules](https://electron.atom.io/docs/tutorial/using-native-node-modules/)
-
-#### After Native Dependencies have been installed
-
-You should now be able to install the Paper.js module with jsdom and Canvas
-rendering from NPM:
-
-    npm install paper-jsdom-canvas
+Version 0.17 also ran `.pjs` files through `require()`, which ES modules don't
+support.
 
 ## Development
 
@@ -197,8 +192,9 @@ run:
 
 ### Setting Up For Building
 
-Paper.js uses [Gulp.js](https://gulpjs.com/) for building, and has a couple of
-dependencies as NPM modules. Read the chapter [Installing Node.js and
+Paper.js is written in TypeScript, builds with
+[Rolldown](https://rolldown.rs/), and has a couple of dependencies as NPM
+modules. Read the chapter [Installing Node.js and
 NPM](#installing-nodejs-and-npm) if you still need to install these.
 
 Development uses [pnpm](https://pnpm.io/), which needs to be installed too. See
@@ -213,74 +209,74 @@ following commands from the Paper.js directory:
 ### Building the Library
 
 The Paper.js sources are distributed across many separate files, organised in
-subfolders inside the `src` folder. To compile them all into distributable
-files, you can run the `build` task:
+subfolders inside the `src` folder. To build them into the distributed files,
+run:
 
     pnpm build
 
-You will then find the built library files inside the `dist` folder, named
-`paper-full.js` and `paper-core.js`, along with their minified versions and
-source maps. Read more about this in
-[Which Version to Use?](#which-version-to-use).
+You will then find the ES modules of the entries in `dist/esm`, their type
+declarations in `dist/types`, and the script files `paper-full.js` and
+`paper-slim.js` in `dist`, along with their minified versions.
+Read more about this in [Script Files](#script-files).
 
-### Running Directly from Separate Source Files
+### Running Directly from the Sources
 
-As a handy alternative to building the library after each change to try it out
-in your scripts, there is the `load` task, that replaces the built libraries
-with symbolic links to the `scrc/load.js` script. This script then load the
-library directly from all the separate source files in the `src` folder, through
-the [Prepro.js](https://github.com/lehni/prepro.js) JavaScript preprocessing
-library.
+The sources are ES modules in TypeScript that Node.js runs without a build,
+and so do the tests, so changes can be tried without building the library.
 
-This means you can switch between loading from sources and loading a built
-library simply by running.
+Browsers need the script files, which the examples load from `dist`. To rebuild
+them on every change in the sources, run:
 
-    pnpm load
-
-And to go back to a built library
-
-    pnpm build
-
-Note that your PaperScripts examples do not need to change, they can keep
-loading `dist/paper-full.js`, which will always do the right thing. Note also
-that `src/load.js` handles both browsers and Node.js, as supported by Prepro.js.
-
-### Other Build Tasks
-
-Create a final zipped distribution file inside the `dist` folder:
-
-    pnpm dist
-
-### Branch structure
-
-Since the release of version `0.9.22`, Paper.js has adopted aspects of the Git-
-Flow workflow. All development is taking place in the
-[`develop`](https://github.com/paperjs/paper.js/tree/develop) branch, which is
-only merged into [`main`](https://github.com/paperjs/paper.js/tree/main)
-when a new release occurs.
-
-As of version `0.9.26`, the `dist` folder is excluded on all branches, and the
-building is now part of the `pnpm publish` process by way of the `prepublish`
-script.
-
-We also offer prebuilt versions of the latest state of the `develop` branch on
-[`prebuilt/module`](https://github.com/paperjs/paper.js/tree/prebuilt/module)
-and [`prebuilt/dist`](https://github.com/paperjs/paper.js/tree/prebuilt/dist).
+    pnpm watch
 
 ### Building the Documentation
 
-Similarly to building the library, you can run the `docs` task to build the
-documentation:
+The reference is built from the doc comments in the sources, after building the
+library, whose script file runs the examples in it:
 
-    pnpm docs
+    pnpm build:docs
 
-Your docs will then be located at `dist/docs`.
+You will then find the offline docs in `dist/docs`, and the fragments of the
+website's reference in `dist/serverdocs`.
+
+### Other Build Tasks
+
+Create a zipped distribution file of the script files, the examples and the
+offline docs inside the `dist` folder, after building them:
+
+    pnpm zip
+
+Release the version in `package.json` from the `main` branch, or from a
+maintenance branch, see below, which commits, tags and pushes it for the
+release workflow to build and publish:
+
+    pnpm release
+
+### Branch structure
+
+All development is taking place in the
+[`main`](https://github.com/paperjs/paper.js/tree/main) branch, through pull
+requests. Each release is a tag on it, such as `v1.0.0`. The `develop` branch
+that earlier versions were developed in stays at the state where `main` took
+over until version `1.0.0`, and is removed then. Clones that track `main` from
+before 1.0 reset it once: `git fetch && git reset --hard origin/main`.
+
+Fixes for earlier versions go to maintenance branches such as `release/0.17`,
+started from the tag of the version that they fix, where `pnpm release`
+releases them too. npm only makes a release `latest` if it is newer than the
+current one, and publishes older ones under `legacy`.
+
+The `dist` folder is excluded on all branches, and the release workflow on
+GitHub Actions builds the library from the tag of each release.
+
+We also offer prebuilt versions of the latest state of the `main` branch on
+[`prebuilt/module`](https://github.com/paperjs/paper.js/tree/prebuilt/module)
+and [`prebuilt/dist`](https://github.com/paperjs/paper.js/tree/prebuilt/dist).
 
 ### Testing
 
 The tests run with [Vitest](https://vitest.dev/), on Node.js and in Chromium
-through [Playwright](https://playwright.dev/), against the library built from
-the sources:
+through [Playwright](https://playwright.dev/), on the sources:
 
     pnpm test
 
@@ -293,10 +289,8 @@ The browser tests need Chromium for Playwright, which this installs once:
 
     pnpm exec playwright install chromium
 
-Once the library is built in `dist`, the tests run against that instead. Select
-another build than `paper-full.js` with `PAPER_BUILD`, e.g.
-`PAPER_BUILD=hosted pnpm test:node`. Vitest also runs single files, and watches
-for changes with `pnpm exec vitest`.
+Vitest also runs single files, and watches for changes with
+`pnpm exec vitest`.
 
 The screenshot tests in `test/screenshots` compare what the library draws with
 reference images. Rendering differs between systems, so they run in Playwright's
@@ -353,8 +347,8 @@ As mentioned above, we prefer that you send a
 2. Clone of your repository: `git clone
    https://yourusername@github.com/yourusername/paper.js.git`
 
-3. This is important: Create a so-called *topic branch* based on the `develop`
-   branch: `git checkout -tb name-of-my-patch develop` where `name-of-my-patch`
+3. This is important: Create a so-called *topic branch* based on the `main`
+   branch: `git checkout -tb name-of-my-patch main` where `name-of-my-patch`
    is a short but descriptive name of the patch you're about to create. Don't
    worry about the perfect name though -- you can change this name at any time
    later on.
@@ -366,14 +360,13 @@ As mentioned above, we prefer that you send a
 
 5. Send a pull request to the upstream repository's owner by visiting your
    repository's site at GitHub (i.e. https://github.com/yourusername/paper.js)
-   and press the "Pull Request" button. Make sure you are creating the pull
-   request to the `develop` branch, not the `main` branch. Here's a good guide
-   on pull requests: <https://help.github.com/articles/about-pull-requests/>
+   and press the "Pull Request" button, for a pull request to the `main`
+   branch. Here's a good guide on pull requests: <https://help.github.com/articles/about-pull-requests/>
 
 ##### Use one topic branch per feature:
 
 Don't mix different kinds of patches in the same branch. Instead, merge them all
-together into your `develop` branch (or develop everything in your `develop`
+together into your `main` branch (or develop everything in your `main`
 branch and then cherry-pick-and-merge into the different topic branches). Git
 provides for an extremely flexible workflow, which in many ways causes more
 confusion than it helps you when new to collaborative software development. The

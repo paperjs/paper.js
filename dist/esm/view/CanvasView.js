@@ -1,0 +1,106 @@
+/*
+ * Paper.js - The Swiss Army Knife of Vector Graphics Scripting.
+ * http://paperjs.org/
+ *
+ * Copyright (c) 2011 - 2026, Jürg Lehni & Jonathan Puckey
+ * http://juerglehni.com/ & https://puckey.studio/
+ *
+ * Distributed under the MIT license. See LICENSE file for details.
+ *
+ * All rights reserved.
+ */
+import { Size, View, getCanvas, getInsets, getStyles, getWindow, hasPaperAttribute, registerClasses } from "../internal.js";
+/**
+ * @private
+ */
+export class CanvasView extends View {
+    static {
+        registerClasses({ CanvasView: this });
+    }
+    constructor(project, canvas) {
+        // Handle canvas argument
+        let element;
+        // Canvas views are only created with a window, see View.create():
+        if (canvas instanceof getWindow().HTMLCanvasElement) {
+            element = canvas;
+        }
+        else {
+            // See if the arguments describe the view size:
+            const size = Size.from(canvas);
+            if (size.isZero()) {
+                throw new Error(`Cannot create CanvasView with the provided argument: ${canvas}`);
+            }
+            element = getCanvas(size);
+        }
+        // Save context right away, and restore in #remove(). Also restore() and
+        // save() again in _setElementSize() to prevent accumulation of scaling.
+        element.getContext('2d').save();
+        super(project, element);
+        // We can't be sure the canvas is clear
+        this._needsUpdate = true;
+    }
+    // @override
+    remove() {
+        this._context.restore();
+        return super.remove();
+    }
+    // @override
+    _setElementSize(width, height) {
+        const pixelRatio = this._pixelRatio;
+        const element = this._element;
+        // Upscale the canvas if the pixel ratio is more than 1.
+        super._setElementSize(width * pixelRatio, height * pixelRatio);
+        // Set the size of non-resizable canvases through their style, as they
+        // would appear too big on HiDPI screens otherwise. Also at a pixel
+        // ratio of 1, so they behave the same on every screen (#2088):
+        if (!hasPaperAttribute(element, 'resize')) {
+            // With border-box sizing, the style includes padding and border:
+            const { style } = element;
+            const insets = getStyles(element).boxSizing === 'border-box'
+                ? getInsets(element)
+                : new Size();
+            style.width = `${width + insets.width}px`;
+            style.height = `${height + insets.height}px`;
+        }
+        if (pixelRatio !== 1) {
+            // Scale the context to counter the fact that we've manually scaled
+            // our canvas element.
+            const ctx = this._context;
+            ctx.restore();
+            ctx.save();
+            ctx.scale(pixelRatio, pixelRatio);
+        }
+    }
+    get context() {
+        return this._context;
+    }
+    /**
+     * Updates the view if there are changes. Note that when using built-in
+     * event handlers for interaction, animation and load events, this method is
+     * invoked for you automatically at the end.
+     *
+     * @param [force=false] whether to redraw the view even if nothing
+     * has changed, e.g. after a web font used by text items has finished
+     * loading, also in buffered groups, see {@link Group#buffered}
+     * @return {@true if the view was updated}
+     */
+    // @override
+    update(force) {
+        if (!this._needsUpdate && !force) {
+            return false;
+        }
+        const project = this._project;
+        const ctx = this._context;
+        const size = this._viewSize;
+        ctx.clearRect(0, 0, size.width + 1, size.height + 1);
+        if (project) {
+            // Forced updates follow changes that the buffers don't know of:
+            if (force) {
+                project._bufferVersion++;
+            }
+            project.draw(ctx, this._matrix, this._pixelRatio, this);
+        }
+        this._needsUpdate = false;
+        return true;
+    }
+}

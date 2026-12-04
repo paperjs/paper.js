@@ -1,0 +1,17 @@
+{
+  // The declarations of the entries, see `exports` in package.json:
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "rewriteRelativeImportExtensions": true,
+    // Leave out what's marked @internal, such as the linked points, which the
+    // public types only name as Point and Size:
+    "stripInternal": true,
+    "rootDir": "src",
+    "outDir": "dist/types"
+  },
+  // The globals of PaperScript are declared for the docs only:
+  "exclude": ["src/docs"]
+}

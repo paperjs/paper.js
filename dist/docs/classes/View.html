@@ -4,468 +4,301 @@
 <meta charset="UTF-8">
 <title>View</title>
 <base target="class-frame">
-<link href="../assets/css/docs.css" rel="stylesheet" type="text/css">
+<link href="../assets/css/style.css" rel="stylesheet" type="text/css">
+<link href="../assets/css/offline.css" rel="stylesheet" type="text/css">
 <script src="../assets/js/paper.js"></script>
 <script src="../assets/js/jquery.js"></script>
 <script src="../assets/js/codemirror.js"></script>
 <script src="../assets/js/docs.js"></script>
 </head>
 <body>
-<article class="reference"> 
+<article class="reference">
 <div class="reference-class">
 <h1>View</h1>
-
-<p>The View object wraps an HTML element and handles drawing and user interaction through mouse and keyboard for it. It offer means to scroll the view, find the currently visible bounds in project coordinates, or the center, both useful for constructing artwork that should appear centered on screen.</p>
-<p>If the canvas element has a <code>resize</code> or <code>data-paper-resize</code> attribute, the view adjusts its size to the size of the element whenever the window is resized. The element itself needs to be sized through CSS, e.g. with <code>html, body { height: 100%; }</code> and <code>canvas[resize] { width: 100%; height:
-100%; }</code> for a canvas that fills the window. Without such CSS, the view does not follow the window, and on HiDPI screens it grows with each resize. Without the attribute, the view sets the element&rsquo;s CSS width and height to its own size, see <a href="../classes/View.html#viewsize"><tt>viewSize</tt></a>.</p>
-
-
+<p>The View object wraps an HTML element and handles drawing and user
+interaction through mouse and keyboard for it. It offers means to scroll the
+view, find the currently visible bounds in project coordinates, or the
+center, both useful for constructing artwork that should appear centered on
+screen.</p>
+<p>If the canvas element has a <code>resize</code> or <code>data-paper-resize</code> attribute, the
+view adjusts its size to the size of the element whenever the window is
+resized. The element itself needs to be sized through CSS, e.g. with
+<code>html, body { height: 100%; }</code> and <code>canvas[resize] { width: 100%; height: 100%; }</code> for a canvas that fills the window. Without such CSS, the view does
+not follow the window, and on HiDPI screens it grows with each resize.
+Without the attribute, the view sets the element’s CSS width and height to
+its own size, see <a href="../classes/View.html#viewsize"><tt>viewSize</tt></a>.</p>
+<p>If the canvas element has an <code>input=&quot;off&quot;</code> or <code>data-paper-input=&quot;off&quot;</code>
+attribute, the view doesn’t handle the user’s input: it installs no
+listeners for the pointer and the keyboard, and never takes the keyboard’s
+focus. Its drawing, <a href="../classes/View.html#onframe"><tt>onFrame</tt></a>, <a href="../classes/View.html#onresize"><tt>onResize</tt></a>, hit-tests and
+<a href="../classes/View.html#dispatchmouseevent-type-point"><tt>dispatchMouseEvent()</tt></a> work as before.</p>
 </div>
-
-
-
-
-
-<!-- ================================ properties =========================== -->
-	<div class="reference-members">
-		<h2>Properties</h2>
-		
-			
+<div class="reference-members">
+<h2>Properties</h2>
 <div id="autoupdate" class="member">
 <div class="member-link">
 <a name="autoupdate" href="#autoupdate"><tt><b>autoUpdate</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>Controls whether the view is automatically updated in the next animation frame on changes, or whether you prefer to manually call <a href="../classes/View.html#update"><tt>update</tt></a>() or <a href="../classes/View.html#requestupdate"><tt>requestUpdate</tt></a>() after changes. Note that this is <code>true</code> by default, except for Node.js, where manual updates make more sense.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Boolean</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>Controls whether the view is automatically updated in the next animation
+frame on changes, or whether you prefer to manually call
+<a href="../classes/View.html#update"><tt>update()</tt></a> or <a href="../classes/View.html#requestupdate"><tt>requestUpdate()</tt></a> after changes.
+Note that this is <code>true</code> by default, except for Node.js, where manual
+updates make more sense.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Boolean</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="element" class="member">
 <div class="member-link">
 <a name="element" href="#element"><tt><b>element</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The underlying native element.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>HTMLCanvasElement</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The underlying native element.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>HTMLCanvasElement</tt>⟋<tt>null</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="project" class="member">
 <div class="member-link">
 <a name="project" href="#project"><tt><b>project</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The project that this view displays.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Project.html"><tt>Project</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The project that this view displays.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Project.html"><tt>Project</tt></a>⟋<tt>null</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="scope" class="member">
 <div class="member-link">
 <a name="scope" href="#scope"><tt><b>scope</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The scope that this view belongs to.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/PaperScope.html"><tt>PaperScope</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The scope that this view belongs to.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/PaperScope.html"><tt>PaperScope</tt></a></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="pixelratio" class="member">
 <div class="member-link">
 <a name="pixelratio" href="#pixelratio"><tt><b>pixelRatio</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The ratio between physical pixels and device-independent pixels (DIPs) of the underlying canvas / device. It is <code>1</code> for normal displays, and <code>2</code> or more for high-resolution displays.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The ratio between physical pixels and device-independent pixels (DIPs)
+of the underlying canvas / device.
+It is <code>1</code> for normal displays, and <code>2</code> or more for
+high-resolution displays.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="resolution" class="member">
 <div class="member-link">
 <a name="resolution" href="#resolution"><tt><b>resolution</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The resolution of the underlying canvas / device in pixel per inch (DPI). It is <code>72</code> for normal displays, and <code>144</code> for high-resolution displays with a pixel-ratio of <code>2</code>.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The resolution of the underlying canvas / device in pixel per inch (DPI).
+It is <code>72</code> for normal displays, and <code>144</code> for high-resolution
+displays with a pixel-ratio of <code>2</code>.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="viewsize" class="member">
 <div class="member-link">
 <a name="viewsize" href="#viewsize"><tt><b>viewSize</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The size of the view. Changing the view&rsquo;s size will resize it&rsquo;s underlying element.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Size.html"><tt>Size</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The size of the view. Changing the view’s size will resize its
+underlying element.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Size.html"><tt>Size</tt></a></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="bounds" class="member">
 <div class="member-link">
 <a name="bounds" href="#bounds"><tt><b>bounds</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The bounds of the currently visible area in project coordinates. Setting them fits the view to the given rectangle, as <a href="../classes/View.html#fitbounds-rectangle"><tt>fitBounds(rectangle)</tt></a> does. Since the view keeps its aspect ratio, the bounds read back can be larger than the rectangle in one direction.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Rectangle.html"><tt>Rectangle</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The bounds of the currently visible area in project coordinates.
+Setting them fits the view to the given rectangle, as
+<a href="../classes/View.html#fitbounds-rectangle"><tt>fitBounds(rectangle)</tt></a> does. Since the view keeps its aspect
+ratio, the bounds read back can be larger than the rectangle in one
+direction.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Rectangle.html"><tt>Rectangle</tt></a></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="size" class="member">
 <div class="member-link">
 <a name="size" href="#size"><tt><b>size</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The size of the visible area in project coordinates.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Size.html"><tt>Size</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The size of the visible area in project coordinates.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Size.html"><tt>Size</tt></a></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="center" class="member">
 <div class="member-link">
 <a name="center" href="#center"><tt><b>center</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The center of the visible area in project coordinates.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Point.html"><tt>Point</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The center of the visible area in project coordinates.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Point.html"><tt>Point</tt></a></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="zoom" class="member">
 <div class="member-link">
 <a name="zoom" href="#zoom"><tt><b>zoom</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The view&rsquo;s zoom factor by which the project coordinates are magnified. Setting it to a value that isn&rsquo;t a positive number has no effect.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/View.html#scaling"><tt>scaling</tt></a></tt></li>
-		
-	</ul>
-
-	
-</div>
-
+<p>The view’s zoom factor by which the project coordinates are magnified.
+Setting it to a value that isn’t a positive number has no effect.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
+</ul>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/View.html#scaling"><tt>scaling</tt></a></tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="rotation" class="member">
 <div class="member-link">
 <a name="rotation" href="#rotation"><tt><b>rotation</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The current rotation angle of the view, as described by its <a href="../classes/View.html#matrix"><tt>matrix</tt></a>.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The current rotation angle of the view, as described by its
+<a href="../classes/View.html#matrix"><tt>matrix</tt></a>.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="scaling" class="member">
 <div class="member-link">
 <a name="scaling" href="#scaling"><tt><b>scaling</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The current scale factor of the view, as described by its <a href="../classes/View.html#matrix"><tt>matrix</tt></a>.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Point.html"><tt>Point</tt></a>
-		</li>
-	</ul>
-    
-	
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/View.html#zoom"><tt>zoom</tt></a></tt></li>
-		
-	</ul>
-
-	
-</div>
-
+<p>The current scale factor of the view, as described by its
+<a href="../classes/View.html#matrix"><tt>matrix</tt></a>.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Point.html"><tt>Point</tt></a></li>
+</ul>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/View.html#zoom"><tt>zoom</tt></a></tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="matrix" class="member">
 <div class="member-link">
 <a name="matrix" href="#matrix"><tt><b>matrix</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The view&rsquo;s transformation matrix, defining the view onto the project&rsquo;s contents (position, zoom level, rotation, etc).</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Matrix.html"><tt>Matrix</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The view’s transformation matrix, defining the view onto the project’s
+contents (position, zoom level, rotation, etc).</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Matrix.html"><tt>Matrix</tt></a></li>
+</ul>
 </div>
 </div>
-		
-			
-	<h3>Event Handlers</h3>
-
+</div>
+<h3>Event Handlers</h3>
 <div id="onframe" class="member">
 <div class="member-link">
 <a name="onframe" href="#onframe"><tt><b>onFrame</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>Handler function to be called on each frame of an animation. The function receives an event object which contains information about the frame event:</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Function</tt>⟋<tt>null</tt>
-		</li>
-	</ul>
-    <ul class="member-list">
-<h4>Options:</h4>
-<li><tt>event.count: <tt>Number</tt></tt> &mdash; the number of times the frame event was fired</li>
-<li><tt>event.time: <tt>Number</tt></tt> &mdash; the total amount of time passed since the first frame event in seconds</li>
-<li><tt>event.delta: <tt>Number</tt></tt> &mdash; the time passed in seconds since the last frame event</li>
+<p>Handler function to be called on each frame of an animation.
+The function receives an event object which contains information about
+the frame event:</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt>⟋<tt>null</tt></li>
 </ul>
-	
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/Item.html#onframe"><tt>item.onFrame</tt></a></tt></li>
-		
-	</ul>
-
-	<h4>Example:<span class="description">Creating an animation:</span></h4>
-
+<ul class="member-list">
+<h4>Options:</h4>
+<li><tt>event.count: <tt>Number</tt></tt> &mdash; the number of times the frame event was
+fired</li>
+<li><tt>event.time: <tt>Number</tt></tt> &mdash; the total amount of time passed since the
+first frame event in seconds</li>
+<li><tt>event.delta: <tt>Number</tt></tt> &mdash; the time passed in seconds since the last
+frame event</li>
+</ul>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/Item.html#onframe"><tt>item.onFrame</tt></a></tt></li>
+</ul>
+<h4>Example:<span class="description">Creating an animation:</span></h4>
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
 <script type="text/paperscript" canvas="canvas-0">
 // Create a rectangle shaped path with its top left point at:
 // {x: 50, y: 25} and a size of {width: 50, height: 50}
-var path = new Path.Rectangle(new Point(50, 25), new Size(50, 50));
+var path = Path.rectangle(new Point(50, 25), new Size(50, 50));
 path.fillColor = 'black';
 
 view.onFrame = function(event) {
@@ -475,346 +308,230 @@ view.onFrame = function(event) {
 </script>
 <div class="canvas"><canvas width="516" height="100" id="canvas-0"></canvas></div>
 </div>
-
-
-</div>
-
 </div>
 </div>
-		
-			
+</div>
 <div id="onresize" class="member">
 <div class="member-link">
 <a name="onresize" href="#onresize"><tt><b>onResize</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>Handler function that is called whenever a view is resized.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Function</tt>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	<h4>Example:<span class="description">Repositioning items when a view is resized:</span></h4>
-
-
+<p>Handler function that is called whenever a view is resized.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt>⟋<tt>null</tt></li>
+</ul>
+<h4>Example:<span class="description">Repositioning items when a view is resized:</span></h4>
 <pre><code>// Create a circle shaped path in the center of the view:
-var path = new Path.Circle(view.bounds.center, 30);
+var path = Path.circle(view.bounds.center, 30);
 path.fillColor = 'red';
 
 view.onResize = function(event) {
     // Whenever the view is resized, move the path to its center:
     path.position = view.center;
 }</code></pre>
-
-</div>
-
 </div>
 </div>
-		
-			
+</div>
 <div id="onmousedown" class="member">
 <div class="member-link">
 <a name="onmousedown" href="#onmousedown"><tt><b>onMouseDown</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The function to be called when the mouse button is pushed down on the view. The function receives a <a href="../classes/MouseEvent.html"><tt>MouseEvent</tt></a> object which contains information about the mouse event. Note that such mouse events bubble up the scene graph hierarchy, reaching the view at the end, unless they are stopped before with <a href="../classes/Event.html#stoppropagation"><tt>event.stopPropagation</tt></a>() or by returning <code>false</code> from a handler.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Function</tt>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/Item.html#onmousedown"><tt>item.onMouseDown</tt></a></tt></li>
-		
-	</ul>
-
-	
-</div>
-
+<p>The function to be called when the mouse button is pushed down on the
+view. The function receives a <a href="../classes/MouseEvent.html"><tt>MouseEvent</tt></a> object which contains
+information about the mouse event.
+Note that such mouse events bubble up the scene graph hierarchy, reaching
+the view at the end, unless they are stopped before with <a href="../classes/Event.html#stoppropagation"><tt>event.stopPropagation()</tt></a> or by returning <code>false</code> from a handler.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/Item.html#onmousedown"><tt>item.onMouseDown</tt></a></tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="onmousedrag" class="member">
 <div class="member-link">
 <a name="onmousedrag" href="#onmousedrag"><tt><b>onMouseDrag</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The function to be called when the mouse position changes while the mouse is being dragged over the view. The function receives a <a href="../classes/MouseEvent.html"><tt>MouseEvent</tt></a> object which contains information about the mouse event. Note that such mouse events bubble up the scene graph hierarchy, reaching the view at the end, unless they are stopped before with <a href="../classes/Event.html#stoppropagation"><tt>event.stopPropagation</tt></a>() or by returning <code>false</code> from a handler.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Function</tt>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/Item.html#onmousedrag"><tt>item.onMouseDrag</tt></a></tt></li>
-		
-	</ul>
-
-	
-</div>
-
+<p>The function to be called when the mouse position changes while the mouse
+is being dragged over the view. The function receives a <a href="../classes/MouseEvent.html"><tt>MouseEvent</tt></a> object which contains information about the mouse event.
+Note that such mouse events bubble up the scene graph hierarchy, reaching
+the view at the end, unless they are stopped before with <a href="../classes/Event.html#stoppropagation"><tt>event.stopPropagation()</tt></a> or by returning <code>false</code> from a handler.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/Item.html#onmousedrag"><tt>item.onMouseDrag</tt></a></tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="onmouseup" class="member">
 <div class="member-link">
 <a name="onmouseup" href="#onmouseup"><tt><b>onMouseUp</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The function to be called when the mouse button is released over the item. The function receives a <a href="../classes/MouseEvent.html"><tt>MouseEvent</tt></a> object which contains information about the mouse event.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Function</tt>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/Item.html#onmouseup"><tt>item.onMouseUp</tt></a></tt></li>
-		
-	</ul>
-
-	
-</div>
-
+<p>The function to be called when the mouse button is released over the view.
+The function receives a <a href="../classes/MouseEvent.html"><tt>MouseEvent</tt></a> object which contains
+information about the mouse event.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/Item.html#onmouseup"><tt>item.onMouseUp</tt></a></tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="onclick" class="member">
 <div class="member-link">
 <a name="onclick" href="#onclick"><tt><b>onClick</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The function to be called when the mouse clicks on the view. The function receives a <a href="../classes/MouseEvent.html"><tt>MouseEvent</tt></a> object which contains information about the mouse event. Note that such mouse events bubble up the scene graph hierarchy, reaching the view at the end, unless they are stopped before with <a href="../classes/Event.html#stoppropagation"><tt>event.stopPropagation</tt></a>() or by returning <code>false</code> from a handler.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Function</tt>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/Item.html#onclick"><tt>item.onClick</tt></a></tt></li>
-		
-	</ul>
-
-	
-</div>
-
+<p>The function to be called when the mouse clicks on the view. The function
+receives a <a href="../classes/MouseEvent.html"><tt>MouseEvent</tt></a> object which contains information about the
+mouse event.
+Note that such mouse events bubble up the scene graph hierarchy, reaching
+the view at the end, unless they are stopped before with <a href="../classes/Event.html#stoppropagation"><tt>event.stopPropagation()</tt></a> or by returning <code>false</code> from a handler.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/Item.html#onclick"><tt>item.onClick</tt></a></tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="ondoubleclick" class="member">
 <div class="member-link">
 <a name="ondoubleclick" href="#ondoubleclick"><tt><b>onDoubleClick</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The function to be called when the mouse double clicks on the view. The function receives a <a href="../classes/MouseEvent.html"><tt>MouseEvent</tt></a> object which contains information about the mouse event. Note that such mouse events bubble up the scene graph hierarchy, reaching the view at the end, unless they are stopped before with <a href="../classes/Event.html#stoppropagation"><tt>event.stopPropagation</tt></a>() or by returning <code>false</code> from a handler.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Function</tt>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/Item.html#ondoubleclick"><tt>item.onDoubleClick</tt></a></tt></li>
-		
-	</ul>
-
-	
-</div>
-
+<p>The function to be called when the mouse double clicks on the view. The
+function receives a <a href="../classes/MouseEvent.html"><tt>MouseEvent</tt></a> object which contains information
+about the mouse event.
+Note that such mouse events bubble up the scene graph hierarchy, reaching
+the view at the end, unless they are stopped before with <a href="../classes/Event.html#stoppropagation"><tt>event.stopPropagation()</tt></a> or by returning <code>false</code> from a handler.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/Item.html#ondoubleclick"><tt>item.onDoubleClick</tt></a></tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="onmousemove" class="member">
 <div class="member-link">
 <a name="onmousemove" href="#onmousemove"><tt><b>onMouseMove</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The function to be called repeatedly while the mouse moves over the view. The function receives a <a href="../classes/MouseEvent.html"><tt>MouseEvent</tt></a> object which contains information about the mouse event. Note that such mouse events bubble up the scene graph hierarchy, reaching the view at the end, unless they are stopped before with <a href="../classes/Event.html#stoppropagation"><tt>event.stopPropagation</tt></a>() or by returning <code>false</code> from a handler.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Function</tt>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/Item.html#onmousemove"><tt>item.onMouseMove</tt></a></tt></li>
-		
-	</ul>
-
-	
-</div>
-
+<p>The function to be called repeatedly while the mouse moves over the
+view. The function receives a <a href="../classes/MouseEvent.html"><tt>MouseEvent</tt></a> object which contains
+information about the mouse event.
+Note that such mouse events bubble up the scene graph hierarchy, reaching
+the view at the end, unless they are stopped before with <a href="../classes/Event.html#stoppropagation"><tt>event.stopPropagation()</tt></a> or by returning <code>false</code> from a handler.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/Item.html#onmousemove"><tt>item.onMouseMove</tt></a></tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="onmouseenter" class="member">
 <div class="member-link">
 <a name="onmouseenter" href="#onmouseenter"><tt><b>onMouseEnter</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The function to be called when the mouse moves over the view. This function will only be called again, once the mouse moved outside of the view first. The function receives a <a href="../classes/MouseEvent.html"><tt>MouseEvent</tt></a> object which contains information about the mouse event. Note that such mouse events bubble up the scene graph hierarchy, reaching the view at the end, unless they are stopped before with <a href="../classes/Event.html#stoppropagation"><tt>event.stopPropagation</tt></a>() or by returning <code>false</code> from a handler.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Function</tt>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/Item.html#onmouseenter"><tt>item.onMouseEnter</tt></a></tt></li>
-		
-	</ul>
-
-	
-</div>
-
+<p>The function to be called when the mouse moves over the view. This
+function will only be called again, once the mouse moved outside of the
+view first. The function receives a <a href="../classes/MouseEvent.html"><tt>MouseEvent</tt></a> object which
+contains information about the mouse event.
+Note that such mouse events bubble up the scene graph hierarchy, reaching
+the view at the end, unless they are stopped before with <a href="../classes/Event.html#stoppropagation"><tt>event.stopPropagation()</tt></a> or by returning <code>false</code> from a handler.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/Item.html#onmouseenter"><tt>item.onMouseEnter</tt></a></tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="onmouseleave" class="member">
 <div class="member-link">
 <a name="onmouseleave" href="#onmouseleave"><tt><b>onMouseLeave</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The function to be called when the mouse moves out of the view. The function receives a <a href="../classes/MouseEvent.html"><tt>MouseEvent</tt></a> object which contains information about the mouse event. Note that such mouse events bubble up the scene graph hierarchy, reaching the view at the end, unless they are stopped before with <a href="../classes/Event.html#stoppropagation"><tt>event.stopPropagation</tt></a>() or by returning <code>false</code> from a handler.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Function</tt>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/View.html#onmouseleave"><tt>view.onMouseLeave</tt></a></tt></li>
-		
-	</ul>
-
-	
-</div>
-
+<p>The function to be called when the mouse moves out of the view.
+The function receives a <a href="../classes/MouseEvent.html"><tt>MouseEvent</tt></a> object which contains
+information about the mouse event.
+Note that such mouse events bubble up the scene graph hierarchy, reaching
+the view at the end, unless they are stopped before with <a href="../classes/Event.html#stoppropagation"><tt>event.stopPropagation()</tt></a> or by returning <code>false</code> from a handler.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/Item.html#onmouseleave"><tt>item.onMouseLeave</tt></a></tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="onkeydown" class="member">
 <div class="member-link">
 <a name="onkeydown" href="#onkeydown"><tt><b>onKeyDown</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The function to be called when the user presses a key on the keyboard. The function receives a <a href="../classes/KeyEvent.html"><tt>KeyEvent</tt></a> object which contains information about the keyboard event.</p>
-<p>If the function returns <code>false</code>, the keyboard event will be prevented from bubbling up. This can be used for example to stop the window from scrolling, when you need the user to interact with arrow keys.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Function</tt>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	<h4>Example:<span class="description">Scaling a path whenever the user presses the space bar:</span></h4>
-
+<p>The function to be called when the user presses a key on the keyboard.
+The function receives a <a href="../classes/KeyEvent.html"><tt>KeyEvent</tt></a> object which contains
+information about the keyboard event.</p>
+<p>If the function returns <code>false</code>, the keyboard event will be prevented
+from bubbling up. This can be used for example to stop the window from
+scrolling, when you need the user to interact with arrow keys.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+<h4>Example:<span class="description">Scaling a path whenever the user presses the space bar:</span></h4>
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
 <script type="text/paperscript" canvas="canvas-1">
 // Create a circle shaped path:
-var path = new Path.Circle({
+var path = Path.circle({
     center: new Point(50, 50),
     radius: 30,
     fillColor: 'red'
@@ -832,664 +549,477 @@ view.onKeyDown = function(event) {
 </script>
 <div class="canvas"><canvas width="516" height="100" id="canvas-1"></canvas></div>
 </div>
-
-
-</div>
-
 </div>
 </div>
-		
-			
+</div>
 <div id="onkeyup" class="member">
 <div class="member-link">
 <a name="onkeyup" href="#onkeyup"><tt><b>onKeyUp</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The function to be called when the user releases a key on the keyboard. The function receives a <a href="../classes/KeyEvent.html"><tt>KeyEvent</tt></a> object which contains information about the keyboard event.</p>
-<p>If the function returns <code>false</code>, the keyboard event will be prevented from bubbling up. This can be used for example to stop the window from scrolling, when you need the user to interact with arrow keys.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Function</tt>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	<h4>Example:</h4>
-
-
+<p>The function to be called when the user releases a key on the keyboard.
+The function receives a <a href="../classes/KeyEvent.html"><tt>KeyEvent</tt></a> object which contains
+information about the keyboard event.</p>
+<p>If the function returns <code>false</code>, the keyboard event will be prevented
+from bubbling up. This can be used for example to stop the window from
+scrolling, when you need the user to interact with arrow keys.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+<h4>Example:</h4>
 <pre><code>view.onKeyUp = function(event) {
     if (event.key == 'space') {
         console.log('The spacebar was released!');
     }
 }</code></pre>
-
-</div>
-
 </div>
 </div>
-		
-	</div>
-
-
-
-
-
-<!-- ============================== methods ================================ -->
-	<div class="reference-members">
-		<h2>Methods</h2>
-		
-	
+</div>
+</div>
+<div class="reference-members">
+<h2>Static Properties</h2>
+<div id="importjson" class="member">
+<div class="member-link">
+<a name="importjson" href="#importjson"><tt><b>View.importJSON</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Imports (deserializes) the JSON data of a value that
+<tt>Base.exportJSON(value, options)</tt> or <a href="../classes/View.html#exportjson"><tt>exportJSON(options)</tt></a>
+exported. Items are created without being inserted, except for layers,
+which go into the active project.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="reference-members">
+<h2>Methods</h2>
+<div id="exportjson" class="member">
+<div class="member-link">
+<a name="exportjson" href="#exportjson"><tt><b>exportJSON</b>([options])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Exports (serializes) this object to a JSON data object or string.</p>
+<ul class="member-list">
+<h4>Options:</h4>
+<li><tt>options.asString: <tt>Boolean</tt></tt> &mdash; whether the JSON is returned as
+a <code>Object</code> or a <code>String</code> &mdash;&nbsp;default: <tt>true</tt></li>
+<li><tt>options.precision: <tt>Number</tt></tt> &mdash; the amount of fractional digits in
+numbers used in JSON data &mdash;&nbsp;default: <tt>5</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the serialization options
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>String</tt>⟋Array of <tt>any values</tt></tt>&nbsp;&mdash;&nbsp;the exported JSON data
+</li>
+</ul>
+</div>
+</div>
+</div>
 <div id="remove" class="member">
 <div class="member-link">
 <a name="remove" href="#remove"><tt><b>remove</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Removes this view from the project and frees the associated element.</p>
-    
-	
-	
-
-
-	
-	
+<p>Removes this view from the project and frees the associated element.</p>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Boolean</tt></tt>
+</li>
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="update" class="member">
 <div class="member-link">
 <a name="update" href="#update"><tt><b>update</b>([force])</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Updates the view if there are changes. Note that when using built-in event handlers for interaction, animation and load events, this method is invoked for you automatically at the end.</p>
-    
-	
+<p>Updates the view if there are changes. Note that when using built-in
+event handlers for interaction, animation and load events, this method is
+invoked for you automatically at the end.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>force:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>force:</tt>
 <tt>Boolean</tt>
-&mdash;&nbsp;whether to redraw the view even if nothing has changed, e.g. after a web font used by text items has finished loading, also in buffered groups, see <a href="../classes/Group.html#buffered"><tt>group.buffered</tt></a>
+&mdash;&nbsp;whether to redraw the view even if nothing
+has changed, e.g. after a web font used by text items has finished
+loading, also in buffered groups, see <a href="../classes/Group.html#buffered"><tt>group.buffered</tt></a>
 &mdash;&nbsp;optional, default: <tt>false</tt>
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the view was updated, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="requestupdate" class="member">
 <div class="member-link">
 <a name="requestupdate" href="#requestupdate"><tt><b>requestUpdate</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Requests an update of the view if there are changes through the browser&rsquo;s requestAnimationFrame() mechanism for smooth animation. Note that when using built-in event handlers for interaction, animation and load events, updates are automatically invoked for you automatically at the end.</p>
-    
-	
-	
-
-
-	
-	
+<p>Requests an update of the view if there are changes through the browser’s
+requestAnimationFrame() mechanism for smooth animation. Note that when
+using built-in event handlers for interaction, animation and load events,
+updates are invoked for you automatically at the end.</p>
 </div>
 </div>
 </div>
-
-	
 <div id="play" class="member">
 <div class="member-link">
 <a name="play" href="#play"><tt><b>play</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Makes all animation play by adding the view to the request animation loop.</p>
-    
-	
-	
-
-
-	
-	
+<p>Makes all animation play by adding the view to the request animation
+loop.</p>
 </div>
 </div>
 </div>
-
-	
 <div id="pause" class="member">
 <div class="member-link">
 <a name="pause" href="#pause"><tt><b>pause</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Makes all animation pause by removing the view from the request animation loop.</p>
-    
-	
-	
-
-
-	
-	
+<p>Makes all animation pause by removing the view from the request animation
+loop.</p>
 </div>
 </div>
 </div>
-
-	
 <div id="isvisible" class="member">
 <div class="member-link">
 <a name="isvisible" href="#isvisible"><tt><b>isVisible</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Checks whether the view is currently visible within the current browser viewport.</p>
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<p>Checks whether the view is currently visible within the current browser
+viewport.</p>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the view is visible, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="isinserted" class="member">
 <div class="member-link">
 <a name="isinserted" href="#isinserted"><tt><b>isInserted</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Checks whether the view is inserted into the browser DOM.</p>
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<p>Checks whether the view is inserted into the browser DOM.</p>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the view is inserted, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <h3>Transform Functions</h3>
-
 <div id="translate-delta" class="member">
 <div class="member-link">
 <a name="translate-delta" href="#translate-delta"><tt><b>translate</b>(delta)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Translates (scrolls) the view by the given offset vector.</p>
-    
-	
+<p>Translates (scrolls) the view by the given offset vector.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>delta:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>delta:</tt>
 <a href="../classes/Point.html"><tt>Point</tt></a>
-&mdash;&nbsp;the offset to translate the view by
-
+&mdash;&nbsp;the offset to translate the view by, or one distance for
+both directions
 </li>
-	
 </ul>
-
-	
-
-
-	
-	
 </div>
 </div>
 </div>
-
-	
-<div id="rotate-angle" class="member">
-<div class="member-link">
-<a name="rotate-angle" href="#rotate-angle"><tt><b>rotate</b>(angle[, center])</tt></a>
-</div>
-<div class="member-description hidden">
-<div class="member-text">
-	<p>Rotates the view by a given angle around the given center point.</p>
-<p>Angles are oriented clockwise and measured in degrees.</p>
-    
-	
-<ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>angle:</tt> 
-<tt>Number</tt>
-&mdash;&nbsp;the rotation angle
-
-</li>
-	
-	<li>
-<tt>center:</tt> 
-<a href="../classes/Point.html"><tt>Point</tt></a>
-
-&mdash;&nbsp;optional, default: <tt><a href="../classes/View.html#center"><tt>view.center</tt></a></tt>
-</li>
-	
-</ul>
-
-	
-
-
-	
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/Matrix.html#rotate-angle"><tt>matrix.rotate(angle[, center])</tt></a></tt></li>
-		
-	</ul>
-
-	
-</div>
-</div>
-</div>
-
-	
-<div id="scale-scale" class="member">
-<div class="member-link">
-<a name="scale-scale" href="#scale-scale"><tt><b>scale</b>(scale[, center])</tt></a>
-</div>
-<div class="member-description hidden">
-<div class="member-text">
-	<p>Scales the view by the given value from its center point, or optionally from a supplied point.</p>
-    
-	
-<ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>scale:</tt> 
-<tt>Number</tt>
-&mdash;&nbsp;the scale factor
-
-</li>
-	
-	<li>
-<tt>center:</tt> 
-<a href="../classes/Point.html"><tt>Point</tt></a>
-
-&mdash;&nbsp;optional, default: <tt><a href="../classes/View.html#center"><tt>view.center</tt></a></tt>
-</li>
-	
-</ul>
-
-	
-
-
-	
-	
-</div>
-</div>
-</div>
-
-	
-<div id="scale-hor-ver" class="member">
-<div class="member-link">
-<a name="scale-hor-ver" href="#scale-hor-ver"><tt><b>scale</b>(hor, ver[, center])</tt></a>
-</div>
-<div class="member-description hidden">
-<div class="member-text">
-	<p>Scales the view by the given values from its center point, or optionally from a supplied point.</p>
-    
-	
-<ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>hor:</tt> 
-<tt>Number</tt>
-&mdash;&nbsp;the horizontal scale factor
-
-</li>
-	
-	<li>
-<tt>ver:</tt> 
-<tt>Number</tt>
-&mdash;&nbsp;the vertical scale factor
-
-</li>
-	
-	<li>
-<tt>center:</tt> 
-<a href="../classes/Point.html"><tt>Point</tt></a>
-
-&mdash;&nbsp;optional, default: <tt><a href="../classes/View.html#center"><tt>view.center</tt></a></tt>
-</li>
-	
-</ul>
-
-	
-
-
-	
-	
-</div>
-</div>
-</div>
-
-	
-<div id="shear-shear" class="member">
-<div class="member-link">
-<a name="shear-shear" href="#shear-shear"><tt><b>shear</b>(shear[, center])</tt></a>
-</div>
-<div class="member-description hidden">
-<div class="member-text">
-	<p>Shears the view by the given value from its center point, or optionally by a supplied point.</p>
-    
-	
-<ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>shear:</tt> 
-<a href="../classes/Point.html"><tt>Point</tt></a>
-&mdash;&nbsp;the horizontal and vertical shear factors as a point
-
-</li>
-	
-	<li>
-<tt>center:</tt> 
-<a href="../classes/Point.html"><tt>Point</tt></a>
-
-&mdash;&nbsp;optional, default: <tt><a href="../classes/View.html#center"><tt>view.center</tt></a></tt>
-</li>
-	
-</ul>
-
-	
-
-
-	
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/Matrix.html#shear-shear"><tt>matrix.shear(shear[, center])</tt></a></tt></li>
-		
-	</ul>
-
-	
-</div>
-</div>
-</div>
-
-	
-<div id="shear-hor-ver" class="member">
-<div class="member-link">
-<a name="shear-hor-ver" href="#shear-hor-ver"><tt><b>shear</b>(hor, ver[, center])</tt></a>
-</div>
-<div class="member-description hidden">
-<div class="member-text">
-	<p>Shears the view by the given values from its center point, or optionally by a supplied point.</p>
-    
-	
-<ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>hor:</tt> 
-<tt>Number</tt>
-&mdash;&nbsp;the horizontal shear factor
-
-</li>
-	
-	<li>
-<tt>ver:</tt> 
-<tt>Number</tt>
-&mdash;&nbsp;the vertical shear factor
-
-</li>
-	
-	<li>
-<tt>center:</tt> 
-<a href="../classes/Point.html"><tt>Point</tt></a>
-
-&mdash;&nbsp;optional, default: <tt><a href="../classes/View.html#center"><tt>view.center</tt></a></tt>
-</li>
-	
-</ul>
-
-	
-
-
-	
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/Matrix.html#shear-hor-ver"><tt>matrix.shear(hor, ver[, center])</tt></a></tt></li>
-		
-	</ul>
-
-	
-</div>
-</div>
-</div>
-
-	
-<div id="skew-skew" class="member">
-<div class="member-link">
-<a name="skew-skew" href="#skew-skew"><tt><b>skew</b>(skew[, center])</tt></a>
-</div>
-<div class="member-description hidden">
-<div class="member-text">
-	<p>Skews the view by the given angles from its center point, or optionally by a supplied point.</p>
-    
-	
-<ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>skew:</tt> 
-<a href="../classes/Point.html"><tt>Point</tt></a>
-&mdash;&nbsp;the horizontal and vertical skew angles in degrees
-
-</li>
-	
-	<li>
-<tt>center:</tt> 
-<a href="../classes/Point.html"><tt>Point</tt></a>
-
-&mdash;&nbsp;optional, default: <tt><a href="../classes/View.html#center"><tt>view.center</tt></a></tt>
-</li>
-	
-</ul>
-
-	
-
-
-	
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/Matrix.html#shear-skew"><tt>matrix.shear(skew[, center])</tt></a></tt></li>
-		
-	</ul>
-
-	
-</div>
-</div>
-</div>
-
-	
-<div id="skew-hor-ver" class="member">
-<div class="member-link">
-<a name="skew-hor-ver" href="#skew-hor-ver"><tt><b>skew</b>(hor, ver[, center])</tt></a>
-</div>
-<div class="member-description hidden">
-<div class="member-text">
-	<p>Skews the view by the given angles from its center point, or optionally by a supplied point.</p>
-    
-	
-<ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>hor:</tt> 
-<tt>Number</tt>
-&mdash;&nbsp;the horizontal skew angle in degrees
-
-</li>
-	
-	<li>
-<tt>ver:</tt> 
-<tt>Number</tt>
-&mdash;&nbsp;the vertical sskew angle in degrees
-
-</li>
-	
-	<li>
-<tt>center:</tt> 
-<a href="../classes/Point.html"><tt>Point</tt></a>
-
-&mdash;&nbsp;optional, default: <tt><a href="../classes/View.html#center"><tt>view.center</tt></a></tt>
-</li>
-	
-</ul>
-
-	
-
-
-	
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/Matrix.html#shear-hor-ver"><tt>matrix.shear(hor, ver[, center])</tt></a></tt></li>
-		
-	</ul>
-
-	
-</div>
-</div>
-</div>
-
-	
 <div id="transform-matrix" class="member">
 <div class="member-link">
 <a name="transform-matrix" href="#transform-matrix"><tt><b>transform</b>(matrix)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Transform the view.</p>
-    
-	
+<p>Transform the view.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>matrix:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>matrix:</tt>
 <a href="../classes/Matrix.html"><tt>Matrix</tt></a>
 &mdash;&nbsp;the matrix by which the view shall be transformed
-
 </li>
-	
 </ul>
-
-	
-
-
-	
-	
 </div>
 </div>
 </div>
-
-	
+<div id="rotate-angle" class="member">
+<div class="member-link">
+<a name="rotate-angle" href="#rotate-angle"><tt><b>rotate</b>(angle[, center])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Rotates the view by a given angle around the given center point.</p>
+<p>Angles are oriented clockwise and measured in degrees.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>angle:</tt>
+<tt>Number</tt>
+&mdash;&nbsp;the rotation angle
+</li>
+<li>
+<tt>center:</tt>
+<a href="../classes/Point.html"><tt>Point</tt></a>
+&mdash;&nbsp;optional, default: <tt><a href="../classes/View.html#center"><tt>view.center</tt></a></tt>
+</li>
+</ul>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/Matrix.html#rotate-angle"><tt>matrix.rotate(angle[, center])</tt></a></tt></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="scale-scale" class="member">
+<div class="member-link">
+<a name="scale-scale" href="#scale-scale"><tt><b>scale</b>(scale[, center])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Scales the view by the given value from its center point, or optionally
+from a supplied point.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>scale:</tt>
+<a href="../classes/Point.html"><tt>Point</tt></a>
+&mdash;&nbsp;the scale factor
+</li>
+<li>
+<tt>center:</tt>
+<a href="../classes/Point.html"><tt>Point</tt></a>
+&mdash;&nbsp;optional, default: <tt><a href="../classes/View.html#center"><tt>view.center</tt></a></tt>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="scale-hor-ver" class="member">
+<div class="member-link">
+<a name="scale-hor-ver" href="#scale-hor-ver"><tt><b>scale</b>(hor, ver[, center])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Scales the view by the given values from its center point, or optionally
+from a supplied point.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>hor:</tt>
+<tt>Number</tt>
+&mdash;&nbsp;the horizontal scale factor
+</li>
+<li>
+<tt>ver:</tt>
+<tt>Number</tt>
+&mdash;&nbsp;the vertical scale factor
+</li>
+<li>
+<tt>center:</tt>
+<a href="../classes/Point.html"><tt>Point</tt></a>
+&mdash;&nbsp;optional, default: <tt><a href="../classes/View.html#center"><tt>view.center</tt></a></tt>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="shear-shear" class="member">
+<div class="member-link">
+<a name="shear-shear" href="#shear-shear"><tt><b>shear</b>(shear[, center])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Shears the view by the given value from its center point, or optionally
+by a supplied point.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>shear:</tt>
+<a href="../classes/Point.html"><tt>Point</tt></a>
+&mdash;&nbsp;the horizontal and vertical shear factors as a point
+</li>
+<li>
+<tt>center:</tt>
+<a href="../classes/Point.html"><tt>Point</tt></a>
+&mdash;&nbsp;optional, default: <tt><a href="../classes/View.html#center"><tt>view.center</tt></a></tt>
+</li>
+</ul>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/Matrix.html#shear-shear"><tt>matrix.shear(shear[, center])</tt></a></tt></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="shear-hor-ver" class="member">
+<div class="member-link">
+<a name="shear-hor-ver" href="#shear-hor-ver"><tt><b>shear</b>(hor, ver[, center])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Shears the view by the given values from its center point, or optionally
+by a supplied point.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>hor:</tt>
+<tt>Number</tt>
+&mdash;&nbsp;the horizontal shear factor
+</li>
+<li>
+<tt>ver:</tt>
+<tt>Number</tt>
+&mdash;&nbsp;the vertical shear factor
+</li>
+<li>
+<tt>center:</tt>
+<a href="../classes/Point.html"><tt>Point</tt></a>
+&mdash;&nbsp;optional, default: <tt><a href="../classes/View.html#center"><tt>view.center</tt></a></tt>
+</li>
+</ul>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/Matrix.html#shear-hor-ver"><tt>matrix.shear(hor, ver[, center])</tt></a></tt></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="skew-skew" class="member">
+<div class="member-link">
+<a name="skew-skew" href="#skew-skew"><tt><b>skew</b>(skew[, center])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Skews the view by the given angles from its center point, or optionally
+by a supplied point.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>skew:</tt>
+<a href="../classes/Point.html"><tt>Point</tt></a>
+&mdash;&nbsp;the horizontal and vertical skew angles in degrees
+</li>
+<li>
+<tt>center:</tt>
+<a href="../classes/Point.html"><tt>Point</tt></a>
+&mdash;&nbsp;optional, default: <tt><a href="../classes/View.html#center"><tt>view.center</tt></a></tt>
+</li>
+</ul>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/Matrix.html#skew-skew"><tt>matrix.skew(skew[, center])</tt></a></tt></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="skew-hor-ver" class="member">
+<div class="member-link">
+<a name="skew-hor-ver" href="#skew-hor-ver"><tt><b>skew</b>(hor, ver[, center])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Skews the view by the given angles from its center point, or optionally
+by a supplied point.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>hor:</tt>
+<tt>Number</tt>
+&mdash;&nbsp;the horizontal skew angle in degrees
+</li>
+<li>
+<tt>ver:</tt>
+<tt>Number</tt>
+&mdash;&nbsp;the vertical skew angle in degrees
+</li>
+<li>
+<tt>center:</tt>
+<a href="../classes/Point.html"><tt>Point</tt></a>
+&mdash;&nbsp;optional, default: <tt><a href="../classes/View.html#center"><tt>view.center</tt></a></tt>
+</li>
+</ul>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/Matrix.html#skew-hor-ver"><tt>matrix.skew(hor, ver[, center])</tt></a></tt></li>
+</ul>
+</div>
+</div>
+</div>
 <div id="fitbounds-rectangle" class="member">
 <div class="member-link">
 <a name="fitbounds-rectangle" href="#fitbounds-rectangle"><tt><b>fitBounds</b>(rectangle[, fit])</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Transform the view so that the specified rectangle is centered in it and fitted to it as described by <code>fit</code>, keeping the view&rsquo;s rotation and mirroring.</p>
-    
-	
+<p>Transform the view so that the specified rectangle is centered in it
+and fitted to it as described by <code>fit</code>, keeping the view’s rotation and
+mirroring.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>rectangle:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>rectangle:</tt>
 <a href="../classes/Rectangle.html"><tt>Rectangle</tt></a>
-&mdash;&nbsp;the rectangle to fit, in project coordinates
-
+&mdash;&nbsp;the rectangle to fit, in project
+coordinates
 </li>
-	
-	<li>
-<tt>fit:</tt> 
+<li>
+<tt>fit:</tt>
 <tt>String</tt>
-&mdash;&nbsp;how to fit the rectangle, as in CSS&rsquo;s <code>object-fit</code>: <code>&#39;contain&#39;</code> shows all of it, and <code>&#39;cover&#39;</code> fills the whole view with it, cropping the parts that don&rsquo;t fit
-&mdash;&nbsp;optional, default: <tt>&lsquo;contain&rsquo;</tt>
+&mdash;&nbsp;how to fit the rectangle, as in CSS’s
+<code>object-fit</code>: <code>'contain'</code> shows all of it, and <code>'cover'</code> fills the
+whole view with it, cropping the parts that don’t fit
+&mdash;&nbsp;optional, default: <tt>‘contain’</tt>
 </li>
-	
 </ul>
-
-	
-
-
-	
-	<h4>Example:<span class="description">Fitting the view to the bounds of an item:</span></h4>
-
+<h4>Example:<span class="description">Fitting the view to the bounds of an item:</span></h4>
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
 <script type="text/paperscript" canvas="canvas-2">
 // Create a circle shaped path around the top left corner of the view:
-var path = new Path.Circle({
+var path = Path.circle({
     center: [0, 0],
     radius: 50,
     fillColor: 'orange'
@@ -1500,190 +1030,230 @@ view.fitBounds(path.bounds);
 </script>
 <div class="canvas"><canvas width="516" height="100" id="canvas-2"></canvas></div>
 </div>
-
-
 </div>
 </div>
 </div>
-
-	
 <div id="projecttoview-point" class="member">
 <div class="member-link">
 <a name="projecttoview-point" href="#projecttoview-point"><tt><b>projectToView</b>(point)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Converts the passed point from project coordinate space to view coordinate space, which is measured in browser pixels in relation to the position of the view element.</p>
-    
-	
+<p>Converts the passed point from project coordinate space to view
+coordinate space, which is measured in browser pixels in relation to the
+position of the view element.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>point:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>point:</tt>
 <a href="../classes/Point.html"><tt>Point</tt></a>
 &mdash;&nbsp;the point in project coordinates to be converted
-
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/Point.html"><tt>Point</tt></a></tt>&nbsp;&mdash;&nbsp;the point converted into view coordinates
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="viewtoproject-point" class="member">
 <div class="member-link">
 <a name="viewtoproject-point" href="#viewtoproject-point"><tt><b>viewToProject</b>(point)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Converts the passed point from view coordinate space to project coordinate space.</p>
-    
-	
+<p>Converts the passed point from view coordinate space to project
+coordinate space.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>point:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>point:</tt>
 <a href="../classes/Point.html"><tt>Point</tt></a>
 &mdash;&nbsp;the point in view coordinates to be converted
-
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/Point.html"><tt>Point</tt></a></tt>&nbsp;&mdash;&nbsp;the point converted into project coordinates
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="geteventpoint-event" class="member">
 <div class="member-link">
 <a name="geteventpoint-event" href="#geteventpoint-event"><tt><b>getEventPoint</b>(event)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Determines and returns the event location in project coordinate space.</p>
-    
-	
+<p>Determines and returns the event location in project coordinate space.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>event:</tt> 
-<a href="../classes/Event.html"><tt>Event</tt></a>
-&mdash;&nbsp;the native event object for which to determine the  location.
-
+<h4>Parameters:</h4>
+<li>
+<tt>event:</tt>
+<a href="../classes/MouseEvent.html"><tt>MouseEvent</tt></a>
+&mdash;&nbsp;the native event object for which to determine the
+location.
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/Point.html"><tt>Point</tt></a></tt>&nbsp;&mdash;&nbsp;the event point in project coordinates.
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
-<h3>Event Handling</h3>
-
-<div id="on-type-function" class="member">
+<div id="dispatchmouseevent-type-point" class="member">
 <div class="member-link">
-<a name="on-type-function" href="#on-type-function"><tt><b>on</b>(type, function)</tt></a>
+<a name="dispatchmouseevent-type-point" href="#dispatchmouseevent-type-point"><tt><b>dispatchMouseEvent</b>(type, point[, options])</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Attach an event handler to the view.</p>
-    
-	
+<p>Handles a mouse event that the host provides, for hosts without a
+DOM, such as workers, or with their own event source. It runs the
+same handling as the DOM’s mouse events: the active tool’s handlers,
+with <a href="../classes/Tool.html#mindistance"><tt>tool.minDistance</tt></a> and the like, then those of the items
+under the point and of the view, including the events that Paper.js
+derives itself: <code>'mousedrag'</code>, <code>'click'</code>, <code>'doubleclick'</code>,
+<code>'mouseenter'</code> and <code>'mouseleave'</code>. Points outside the view’s bounds
+are handled too, since the host decides which events belong to its
+drawing surface.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>type:</tt> 
-<tt>String</tt>
-&mdash;&nbsp;the type of event: <tt>&lsquo;frame&rsquo;</tt>, <tt>&lsquo;resize&rsquo;</tt>, <tt>&lsquo;mousedown&rsquo;</tt>, <tt>&lsquo;mouseup&rsquo;</tt>, <tt>&lsquo;mousedrag&rsquo;</tt>, <tt>&lsquo;click&rsquo;</tt>, <tt>&lsquo;doubleclick&rsquo;</tt>, <tt>&lsquo;mousemove&rsquo;</tt>, <tt>&lsquo;mouseenter&rsquo;</tt>, <tt>&lsquo;mouseleave&rsquo;</tt>
-
-</li>
-	
-	<li>
-<tt>function:</tt> 
-<tt>Function</tt>
-&mdash;&nbsp;the function to be called when the event  occurs, receiving a <a href="../classes/MouseEvent.html"><tt>MouseEvent</tt></a> or <a href="../classes/Event.html"><tt>Event</tt></a> object as its  sole argument
-
-</li>
-	
+<h4>Options:</h4>
+<li><tt>options.modifiers: <tt>Object</tt></tt> &mdash; the state of the modifier keys,
+see <a href="../classes/Key.html#modifiers"><tt>Key.modifiers</tt></a></li>
+<li><tt>options.button: <tt>Number</tt></tt> &mdash; the mouse button, see
+<a href="../classes/MouseEvent.html#button"><tt>mouseEvent.button</tt></a> &mdash;&nbsp;default: <tt>0</tt></li>
+<li><tt>options.buttons: <tt>Number</tt></tt> &mdash; the buttons that are down, see
+<a href="../classes/MouseEvent.html#buttons"><tt>mouseEvent.buttons</tt></a>. By default, the main button from
+mousedown to mouseup</li>
+<li><tt>options.pointerType: <tt>String</tt></tt> &mdash; the kind of pointer:
+<tt>‘mouse’</tt>, <tt>‘touch’</tt>, <tt>‘pen’</tt> &mdash;&nbsp;default: <tt>‘mouse’</tt></li>
+<li><tt>options.pressure: <tt>Number</tt></tt> &mdash; the pressure of the pointer, see
+<a href="../classes/MouseEvent.html#pressure"><tt>mouseEvent.pressure</tt></a></li>
+<li><tt>options.time: <tt>Number</tt></tt> &mdash; the time of the
+event in seconds, see <a href="../classes/Event.html#time"><tt>event.time</tt></a> &mdash;&nbsp;default: <tt>Date.now() / 1000</tt></li>
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>type:</tt>
+<tt>String</tt>
+&mdash;&nbsp;the type of the event: <tt>‘mousedown’</tt>, <tt>‘mousemove’</tt>, <tt>‘mouseup’</tt>
+</li>
+<li>
+<tt>point:</tt>
+<a href="../classes/Point.html"><tt>Point</tt></a>
+&mdash;&nbsp;the location of the mouse in project coordinates
+</li>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the details of the event
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if a handler prevented the event’s default, <tt>false</tt> otherwise
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="dispatchkeyevent-type-key" class="member">
+<div class="member-link">
+<a name="dispatchkeyevent-type-key" href="#dispatchkeyevent-type-key"><tt><b>dispatchKeyEvent</b>(type, key[, options])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Handles a key event that the host provides, for hosts without a DOM,
+such as workers, or with their own event source. It updates
+<a href="../classes/Key.html#modifiers"><tt>Key.modifiers</tt></a> and <a href="../classes/Key.html#isdown-key"><tt>Key.isDown(key)</tt></a>, and calls the
+view’s and the active tool’s handlers, as the DOM’s key events do.</p>
+<ul class="member-list">
+<h4>Options:</h4>
+<li><tt>options.character: <tt>String</tt></tt> &mdash; the character that the key
+produces. By default, keydown takes the key itself if it is a
+single character, the space, carriage return and tab characters
+for ‘space’, ‘enter’ and ‘tab’, and keyup the character of its
+keydown</li>
+<li><tt>options.modifiers: <tt>Object</tt></tt> &mdash; the state of the modifier keys,
+see <a href="../classes/Key.html#modifiers"><tt>Key.modifiers</tt></a></li>
+<li><tt>options.time: <tt>Number</tt></tt> &mdash; the time of the
+event in seconds, see <a href="../classes/Event.html#time"><tt>event.time</tt></a> &mdash;&nbsp;default: <tt>Date.now() / 1000</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>type:</tt>
+<tt>String</tt>
+&mdash;&nbsp;the type of the event: <tt>‘keydown’</tt>, <tt>‘keyup’</tt>
+</li>
+<li>
+<tt>key:</tt>
+<tt>String</tt>
+&mdash;&nbsp;the key, as in <a href="../classes/KeyEvent.html#key"><tt>keyEvent.key</tt></a>
+</li>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the details of the event
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if a handler prevented the event’s default, <tt>false</tt> otherwise
+</li>
+</ul>
+</div>
+</div>
+</div>
+<h3>Event Handling</h3>
+<div id="on-type-func" class="member">
+<div class="member-link">
+<a name="on-type-func" href="#on-type-func"><tt><b>on</b>(type, func)</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Attach an event handler to the view.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>type:</tt>
+<tt>K</tt>
+&mdash;&nbsp;the type of event: <tt>‘frame’</tt>, <tt>‘resize’</tt>, <tt>‘mousedown’</tt>, <tt>‘mouseup’</tt>, <tt>‘mousedrag’</tt>, <tt>‘click’</tt>, <tt>‘doubleclick’</tt>, <tt>‘mousemove’</tt>, <tt>‘mouseenter’</tt>, <tt>‘mouseleave’</tt>
+</li>
+<li>
+<tt>func:</tt>
+<tt>Function</tt>
+&mdash;&nbsp;the function to be called when the event
+occurs, receiving a <a href="../classes/MouseEvent.html"><tt>MouseEvent</tt></a> or <a href="../classes/Event.html"><tt>Event</tt></a> object as its
+sole argument
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/View.html"><tt>View</tt></a></tt>&nbsp;&mdash;&nbsp;this view itself, so calls can be chained
 </li>
-
-		
-	</ul>
-
-
-
-	
-	<h4>Example:<span class="description">Create a rectangle shaped path with its top left point at: {x: 50, y: 25} and a size of {width: 50, height: 50}</span></h4>
-
+</ul>
+<h4>Example:<span class="description">Create a rectangle shaped path with its top left point at: {x: 50, y: 25} and a size of {width: 50, height: 50}</span></h4>
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
 <script type="text/paperscript" canvas="canvas-3">
-var path = new Path.Rectangle(new Point(50, 25), new Size(50, 50));
+var path = Path.rectangle(new Point(50, 25), new Size(50, 50));
 path.fillColor = 'black';
 
 var frameHandler = function(event) {
@@ -1695,58 +1265,38 @@ view.on('frame', frameHandler);
 </script>
 <div class="canvas"><canvas width="516" height="100" id="canvas-3"></canvas></div>
 </div>
-
-
 </div>
 </div>
 </div>
-
-	
 <div id="on-param" class="member">
 <div class="member-link">
 <a name="on-param" href="#on-param"><tt><b>on</b>(param)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Attach one or more event handlers to the view.</p>
-    
-	
+<p>Attach one or more event handlers to the view.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>param:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>param:</tt>
 <tt>Object</tt>
-&mdash;&nbsp;an object literal containing one or more of the  following properties: <tt>frame</tt>, <tt>resize</tt>
-
+&mdash;&nbsp;an object literal containing one or more of the
+following properties: <tt>frame</tt>, <tt>resize</tt>
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/View.html"><tt>View</tt></a></tt>&nbsp;&mdash;&nbsp;this view itself, so calls can be chained
 </li>
-
-		
-	</ul>
-
-
-
-	
-	<h4>Example:<span class="description">Create a rectangle shaped path with its top left point at: {x: 50, y: 25} and a size of {width: 50, height: 50}</span></h4>
-
+</ul>
+<h4>Example:<span class="description">Create a rectangle shaped path with its top left point at: {x: 50, y: 25} and a size of {width: 50, height: 50}</span></h4>
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
 <script type="text/paperscript" canvas="canvas-4">
-var path = new Path.Rectangle(new Point(50, 25), new Size(50, 50));
+var path = Path.rectangle(new Point(50, 25), new Size(50, 50));
 path.fillColor = 'black';
 
 var frameHandler = function(event) {
@@ -1760,65 +1310,43 @@ view.on({
 </script>
 <div class="canvas"><canvas width="516" height="100" id="canvas-4"></canvas></div>
 </div>
-
-
 </div>
 </div>
 </div>
-
-	
-<div id="off-type-function" class="member">
+<div id="off-type" class="member">
 <div class="member-link">
-<a name="off-type-function" href="#off-type-function"><tt><b>off</b>(type, function)</tt></a>
+<a name="off-type" href="#off-type"><tt><b>off</b>(type[, func])</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Detach an event handler from the view.</p>
-    
-	
+<p>Detach an event handler from the view.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>type:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>type:</tt>
 <tt>String</tt>
-&mdash;&nbsp;the event type: <tt>&lsquo;frame&rsquo;</tt>, <tt>&lsquo;resize&rsquo;</tt>, <tt>&lsquo;mousedown&rsquo;</tt>, <tt>&lsquo;mouseup&rsquo;</tt>, <tt>&lsquo;mousedrag&rsquo;</tt>, <tt>&lsquo;click&rsquo;</tt>, <tt>&lsquo;doubleclick&rsquo;</tt>, <tt>&lsquo;mousemove&rsquo;</tt>, <tt>&lsquo;mouseenter&rsquo;</tt>, <tt>&lsquo;mouseleave&rsquo;</tt>
-
+&mdash;&nbsp;the event type: <tt>‘frame’</tt>, <tt>‘resize’</tt>, <tt>‘mousedown’</tt>, <tt>‘mouseup’</tt>, <tt>‘mousedrag’</tt>, <tt>‘click’</tt>, <tt>‘doubleclick’</tt>, <tt>‘mousemove’</tt>, <tt>‘mouseenter’</tt>, <tt>‘mouseleave’</tt>
 </li>
-	
-	<li>
-<tt>function:</tt> 
+<li>
+<tt>func:</tt>
 <tt>Function</tt>
 &mdash;&nbsp;the function to be detached
-
+&mdash;&nbsp;optional
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/View.html"><tt>View</tt></a></tt>&nbsp;&mdash;&nbsp;this view itself, so calls can be chained
 </li>
-
-		
-	</ul>
-
-
-
-	
-	<h4>Example:<span class="description">Create a rectangle shaped path with its top left point at: {x: 50, y: 25} and a size of {width: 50, height: 50}</span></h4>
-
+</ul>
+<h4>Example:<span class="description">Create a rectangle shaped path with its top left point at: {x: 50, y: 25} and a size of {width: 50, height: 50}</span></h4>
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
 <script type="text/paperscript" canvas="canvas-5">
-var path = new Path.Rectangle(new Point(50, 25), new Size(50, 50));
+var path = Path.rectangle(new Point(50, 25), new Size(50, 50));
 path.fillColor = 'black';
 
 var frameHandler = function(event) {
@@ -1838,271 +1366,146 @@ function onMouseDown(event) {
 </script>
 <div class="canvas"><canvas width="516" height="100" id="canvas-5"></canvas></div>
 </div>
-
-
 </div>
 </div>
 </div>
-
-	
 <div id="off-param" class="member">
 <div class="member-link">
 <a name="off-param" href="#off-param"><tt><b>off</b>(param)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Detach one or more event handlers from the view.</p>
-    
-	
+<p>Detach one or more event handlers from the view.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>param:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>param:</tt>
 <tt>Object</tt>
-&mdash;&nbsp;an object literal containing one or more of the  following properties: <tt>frame</tt>, <tt>resize</tt>
-
+&mdash;&nbsp;an object literal containing one or more of the
+following properties: <tt>frame</tt>, <tt>resize</tt>
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/View.html"><tt>View</tt></a></tt>&nbsp;&mdash;&nbsp;this view itself, so calls can be chained
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
-<div id="emit-type-event" class="member">
+<div id="emit-type" class="member">
 <div class="member-link">
-<a name="emit-type-event" href="#emit-type-event"><tt><b>emit</b>(type, event)</tt></a>
+<a name="emit-type" href="#emit-type"><tt><b>emit</b>(type[, event])</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Emit an event on the view.</p>
-    
-	
+<p>Emit an event on the view.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>type:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>type:</tt>
 <tt>String</tt>
-&mdash;&nbsp;the event type: <tt>&lsquo;frame&rsquo;</tt>, <tt>&lsquo;resize&rsquo;</tt>, <tt>&lsquo;mousedown&rsquo;</tt>, <tt>&lsquo;mouseup&rsquo;</tt>, <tt>&lsquo;mousedrag&rsquo;</tt>, <tt>&lsquo;click&rsquo;</tt>, <tt>&lsquo;doubleclick&rsquo;</tt>, <tt>&lsquo;mousemove&rsquo;</tt>, <tt>&lsquo;mouseenter&rsquo;</tt>, <tt>&lsquo;mouseleave&rsquo;</tt>
-
+&mdash;&nbsp;the event type: <tt>‘frame’</tt>, <tt>‘resize’</tt>, <tt>‘mousedown’</tt>, <tt>‘mouseup’</tt>, <tt>‘mousedrag’</tt>, <tt>‘click’</tt>, <tt>‘doubleclick’</tt>, <tt>‘mousemove’</tt>, <tt>‘mouseenter’</tt>, <tt>‘mouseleave’</tt>
 </li>
-	
-	<li>
-<tt>event:</tt> 
-<tt>Object</tt>
-&mdash;&nbsp;an object literal containing properties describing the event
-
+<li>
+<tt>event:</tt>
+<tt>any value</tt>
+&mdash;&nbsp;an object literal containing properties describing
+the event
+&mdash;&nbsp;optional
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the event had listeners, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="responds-type" class="member">
 <div class="member-link">
 <a name="responds-type" href="#responds-type"><tt><b>responds</b>(type)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Check if the view has one or more event handlers of the specified type.</p>
-    
-	
+<p>Check if the view has one or more event handlers of the specified type.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>type:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>type:</tt>
 <tt>String</tt>
-&mdash;&nbsp;the event type: <tt>&lsquo;frame&rsquo;</tt>, <tt>&lsquo;resize&rsquo;</tt>, <tt>&lsquo;mousedown&rsquo;</tt>, <tt>&lsquo;mouseup&rsquo;</tt>, <tt>&lsquo;mousedrag&rsquo;</tt>, <tt>&lsquo;click&rsquo;</tt>, <tt>&lsquo;doubleclick&rsquo;</tt>, <tt>&lsquo;mousemove&rsquo;</tt>, <tt>&lsquo;mouseenter&rsquo;</tt>, <tt>&lsquo;mouseleave&rsquo;</tt>
-
+&mdash;&nbsp;the event type: <tt>‘frame’</tt>, <tt>‘resize’</tt>, <tt>‘mousedown’</tt>, <tt>‘mouseup’</tt>, <tt>‘mousedrag’</tt>, <tt>‘click’</tt>, <tt>‘doubleclick’</tt>, <tt>‘mousemove’</tt>, <tt>‘mouseenter’</tt>, <tt>‘mouseleave’</tt>
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the view has one or more event handlers of the specified type, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
-<div id="dispatchmouseevent-type-point" class="member">
+</div>
+<div class="reference-members">
+<h2>Static Methods</h2>
+<div id="exportjson-value" class="member">
 <div class="member-link">
-<a name="dispatchmouseevent-type-point" href="#dispatchmouseevent-type-point"><tt><b>dispatchMouseEvent</b>(type, point[, options])</tt></a>
+<a name="exportjson-value" href="#exportjson-value"><tt><b>View.exportJSON</b>(value[, options])</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Handles a mouse event that the host provides, for hosts without a DOM, such as workers, or with their own event source. It runs the same handling as the DOM&rsquo;s mouse events: the active tool&rsquo;s handlers, with <a href="../classes/Tool.html#mindistance"><tt>tool.minDistance</tt></a> and the like, then those of the items under the point and of the view, including the events that Paper.js derives itself: <code>&#39;mousedrag&#39;</code>, <code>&#39;click&#39;</code>, <code>&#39;doubleclick&#39;</code>, <code>&#39;mouseenter&#39;</code> and <code>&#39;mouseleave&#39;</code>. Points outside the view&rsquo;s bounds are handled too, since the host decides which events belong to its drawing surface.</p>
-    <ul class="member-list">
-<h4>Options:</h4>
-<li>[options.modifiers] {Object} the state of the modifier keys,
-    see {@link Key#modifiers}</li>
-<li><tt>options.button: <tt>Number</tt></tt> &mdash; the mouse button &mdash;&nbsp;default: <tt>0</tt></li>
-<li><tt>options.time: <tt>Number</tt></tt> &mdash; the time of the  event in seconds, see <a href="../classes/Event.html#time"><tt>event.time</tt></a> &mdash;&nbsp;default: <tt>Date.now() / 1000</tt></li>
-</ul>
-	
+<p>Exports (serializes) a value to a JSON data object or string, also one
+that holds Paper.js objects without being one, such as a plain object or
+an array, see <a href="../classes/View.html#exportjson"><tt>exportJSON(options)</tt></a>.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>type:</tt> 
-<tt>String</tt>
-&mdash;&nbsp;the type of the event: <tt>&lsquo;mousedown&rsquo;</tt>, <tt>&lsquo;mousemove&rsquo;</tt>, <tt>&lsquo;mouseup&rsquo;</tt>
-
+<h4>Options:</h4>
+<li><tt>options.asString: <tt>Boolean</tt></tt> &mdash; whether the JSON is returned as
+a <code>Object</code> or a <code>String</code> &mdash;&nbsp;default: <tt>true</tt></li>
+<li><tt>options.precision: <tt>Number</tt></tt> &mdash; the amount of fractional digits in
+numbers used in JSON data &mdash;&nbsp;default: <tt>5</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>value:</tt>
+<tt>any value</tt>
+&mdash;&nbsp;the value to export
 </li>
-	
-	<li>
-<tt>point:</tt> 
-<a href="../classes/Point.html"><tt>Point</tt></a>
-&mdash;&nbsp;the location of the mouse in project coordinates
-
-</li>
-	
-	<li>
-<tt>options:</tt> 
+<li>
+<tt>options:</tt>
 <tt>Object</tt>
-&mdash;&nbsp;the details of the event
+&mdash;&nbsp;the serialization options
 &mdash;&nbsp;optional
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if a handler prevented the event&rsquo;s default, <tt>false</tt> otherwise
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>String</tt>⟋Array of <tt>any values</tt></tt>&nbsp;&mdash;&nbsp;the exported JSON data
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
-<div id="dispatchkeyevent-type-key" class="member">
+<div id="updatefocus" class="member">
 <div class="member-link">
-<a name="dispatchkeyevent-type-key" href="#dispatchkeyevent-type-key"><tt><b>dispatchKeyEvent</b>(type, key[, options])</tt></a>
+<a name="updatefocus" href="#updatefocus"><tt><b>View.updateFocus</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Handles a key event that the host provides, for hosts without a DOM, such as workers, or with their own event source. It updates <tt>Key#modifiers</tt> and <tt>Key#isDown(key)</tt>, and calls the view&rsquo;s and the active tool&rsquo;s handlers, as the DOM&rsquo;s key events do.</p>
-    <ul class="member-list">
-<h4>Options:</h4>
-<li>[options.character] {String} the character that the key
-    produces. By default, keydown takes the key itself if it is a
-    single character, the space, carriage return and tab characters
-    for 'space', 'enter' and 'tab', and keyup the character of its
-    keydown</li>
-<li>[options.modifiers] {Object} the state of the modifier keys,
-    see {@link Key#modifiers}</li>
-<li><tt>options.time: <tt>Number</tt></tt> &mdash; the time of the  event in seconds, see <a href="../classes/Event.html#time"><tt>event.time</tt></a> &mdash;&nbsp;default: <tt>Date.now() / 1000</tt></li>
-</ul>
-	
-<ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>type:</tt> 
-<tt>String</tt>
-&mdash;&nbsp;the type of the event: <tt>&lsquo;keydown&rsquo;</tt>, <tt>&lsquo;keyup&rsquo;</tt>
-
-</li>
-	
-	<li>
-<tt>key:</tt> 
-<tt>String</tt>
-&mdash;&nbsp;the key, as in <a href="../classes/KeyEvent.html#key"><tt>keyEvent.key</tt></a>
-
-</li>
-	
-	<li>
-<tt>options:</tt> 
-<tt>Object</tt>
-&mdash;&nbsp;the details of the event
-&mdash;&nbsp;optional
-</li>
-	
-</ul>
-
-	
-
-
-	
-	
+<p>Loops through all views and sets the focus on the first
+active one.</p>
 </div>
 </div>
 </div>
-
-
-		
-	</div>
-
-
-
-
-<!-- =========================== copyright notice ========================== -->
+</div>
 <p class="footer">
-Paper.js v0.17.0 (develop)<br>
+Paper.js v1.0.0-rc.1<br>
 Copyright &#169; 2011—2026 <a href="http://www.lehni.org" target="_blank">J&uuml;rg Lehni</a> &amp; <a href="http://www.jonathanpuckey.com" target="_blank">Jonathan Puckey</a>. All Rights Reserved.</p>
 <div class="content-end"></div>
-
-
 </article>
 </body>

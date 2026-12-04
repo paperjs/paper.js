@@ -1,6 +1,6 @@
 {
   "name": "paper",
-  "version": "0.17.0",
+  "version": "1.0.0-rc.1",
   "description": "The Swiss Army Knife of Vector Graphics Scripting",
   "license": "MIT",
   "homepage": "http://paperjs.org",
@@ -13,85 +13,107 @@
     "Jürg Lehni <juerg@scratchdisk.com> (http://scratchdisk.com)",
     "Jonathan Puckey <jonathan@puckey.studio> (http://studiomoniker.com)"
   ],
-  "main": "dist/paper-full.js",
-  "types": "dist/paper.d.ts",
+  "type": "module",
+  "main": "./dist/esm/index.js",
+  "types": "./dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "default": "./dist/esm/index.js"
+    },
+    "./core": {
+      "types": "./dist/types/core.d.ts",
+      "default": "./dist/esm/core.js"
+    },
+    "./paperscript": {
+      "types": "./dist/types/paperscript/index.d.ts",
+      "default": "./dist/esm/paperscript/index.js"
+    },
+    "./node": {
+      "types": "./dist/types/node/index.d.ts",
+      "default": "./dist/esm/node/index.js"
+    },
+    "./hosted": {
+      "types": "./dist/types/hosted/index.d.ts",
+      "default": "./dist/esm/hosted/index.js"
+    },
+    "./svg": {
+      "types": "./dist/types/svg/index.d.ts",
+      "default": "./dist/esm/svg/index.js"
+    },
+    "./boolean": {
+      "types": "./dist/types/boolean/index.d.ts",
+      "default": "./dist/esm/boolean/index.js"
+    },
+    "./offset": {
+      "types": "./dist/types/offset/index.d.ts",
+      "default": "./dist/esm/offset/index.js"
+    },
+    "./smoothing": {
+      "types": "./dist/types/smoothing/index.d.ts",
+      "default": "./dist/esm/smoothing/index.js"
+    },
+    "./dist/paper-*.js": "./dist/paper-*.js",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": [
+    "./dist/esm/index.js",
+    "./dist/esm/internal.js",
+    "./dist/esm/paperscript/index.js",
+    "./dist/esm/node/*.js",
+    "./dist/esm/hosted/*.js",
+    "./dist/paper-*.js"
+  ],
   "scripts": {
-    "build": "node build.mjs",
-    "dist": "gulp dist",
-    "zip": "gulp zip",
-    "docs": "gulp docs",
-    "publish": "gulp publish",
-    "load": "gulp load",
+    "build": "node build.mjs && tsc -p tsconfig.build.json",
+    "watch": "node build.mjs --watch",
+    "build:docs": "pnpm build && node docs.mjs",
+    "zip": "rm -f dist/paperjs.zip && zip -qr dist/paperjs.zip dist/paper-*.js LICENSE.txt examples && cd dist && zip -qr paperjs.zip docs",
+    "release": "node release.mjs",
     "eslint": "eslint src test '*.mjs'",
     "test": "vitest run --project node --project browser",
     "test:browser": "vitest run --project browser",
-    "test:coverage": "PAPER_BUILD=load vitest run --project node --project browser --coverage --testTimeout=60000",
+    "test:booleans": "node test/booleans/run.mjs",
+    "test:coverage": "vitest run --project node --project browser --coverage --testTimeout=60000",
     "test:node": "vitest run --project node",
-    "test:screenshots": "sh test/screenshots/docker.sh"
+    "test:screenshots": "sh test/screenshots/docker.sh",
+    "test:types": "tsc -p test/types",
+    "typecheck": "tsc -p tsconfig.json"
   },
   "files": [
     "AUTHORS.md",
     "CHANGELOG.md",
+    "dist/esm/",
     "dist/paper-*.js",
-    "dist/paper-*.js.map",
-    "dist/*.d.ts",
-    "dist/node/*",
-    "dist/docs/**",
-    "examples/",
+    "dist/types/",
     "LICENSE.txt",
+    "MIGRATION.md",
     "README.md"
   ],
   "engines": {
-    "node": ">=8.0.0"
-  },
-  "browser": {
-    "./dist/node/extend.js": "./dist/node/browser.js",
-    "./dist/node/self.js": "./dist/node/browser.js",
-    "canvas": false,
-    "jsdom": false,
-    "jsdom/lib/generated/idl/utils": false,
-    "jsdom/lib/jsdom/living/generated/utils": false,
-    "source-map-support": false
+    "node": ">=22.22.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@jridgewell/remapping": "^2.3.5",
+    "@napi-rs/canvas": "^1.2.1",
     "@vitest/browser-playwright": "^5.0.5",
     "@vitest/coverage-v8": "^5.0.5",
-    "acorn": "~0.5.0",
-    "acorn-latest": "npm:acorn@8.15.0",
-    "ansi-colors": "^4.1.3",
-    "canvas": "^3.2.3",
-    "del": "^5.1.0",
     "eslint": "^10.13.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.7",
-    "fancy-log": "^1.3.3",
     "globals": "^17.13.0",
-    "gulp": "^3.9.1",
-    "gulp-git-streamed": "^2.10.1",
-    "gulp-json-modifier": "^1.0.0",
-    "gulp-rename": "^2.0.0",
-    "gulp-shell": "^0.8.0",
-    "gulp-symlink": "^2.1.4",
-    "gulp-zip": "^5.1.0",
+    "happy-dom": "^21.0.4",
     "husky": "^9.1.7",
-    "jsdom": "^28.1.0",
-    "merge-stream": "^2.0.0",
-    "minimist": "^1.2.8",
-    "mustache": "^4.2.0",
-    "oxc-minify": "^0.156.0",
+    "markdown-it": "^15.0.3",
     "playwright": "^1.64.1",
-    "prepro": "^2.5.0",
     "prettier": "^3.9.10",
-    "prettier-plugin-penere": "^0.5.0",
-    "require-dir": "^1.2.0",
+    "prettier-plugin-penere": "^0.6.1",
     "resemblejs": "^3.2.5",
-    "run-sequence": "^2.2.1",
-    "source-map-support": "^0.5.21",
+    "rolldown": "1.2.14",
     "stats.js": "^0.17.0",
-    "straps": "^3.0.1",
+    "typedoc": "0.28.20",
     "typescript": "^5.9.3",
+    "typescript-eslint": "^8.72.1",
     "vitest": "^5.0.5"
   },
   "keywords": [
@@ -111,5 +133,20 @@
     "paper.js",
     "paperjs"
   ],
-  "packageManager": "pnpm@12.9.0"
+  "packageManager": "pnpm@12.9.0",
+  "dependencies": {
+    "acorn": "~8.15.0"
+  },
+  "peerDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "happy-dom": "^21.0.4"
+  },
+  "peerDependenciesMeta": {
+    "@napi-rs/canvas": {
+      "optional": true
+    },
+    "happy-dom": {
+      "optional": true
+    }
+  }
 }

@@ -1,0 +1,43 @@
+import { Point, Rectangle } from '../internal.ts';
+import type { TextItem } from './TextItem.ts';
+import type { Style } from '../style/Style.ts';
+export type TextSetting = {
+    style: Style;
+    font: string;
+    tracking: string;
+    size: number;
+    ascent: number;
+    descent: number;
+    lineHeight: number;
+    y: number;
+    scale: Point;
+    rotation: number;
+    isUppercase: boolean;
+};
+export type TextPiece = TextSetting & {
+    content: string;
+    start: number;
+    end: number;
+    x: number;
+    dx?: number;
+    width: number;
+};
+export type TextLine = {
+    pieces: TextPiece[];
+    start: number;
+    end: number;
+    x: number;
+    y: number;
+    width: number;
+    lineHeight: number;
+    ascent: number;
+    descent: number;
+    region?: number;
+};
+export declare function measureLine(item: TextItem, start: number, end: number, direction: string, byLetter?: boolean): TextLine;
+export declare function getTextSetting(item: TextItem, style: Style): TextSetting;
+export declare function getTextBox(entry: TextLine | TextPiece, x: number, y: number): Rectangle;
+export declare function indentRoom(paragraph: Style, isFirst: boolean, left: number, right: number): [number, number];
+export declare function placeLine(item: TextItem, line: TextLine, paragraph: Style, isLast: boolean, room: [number, number]): void;
+export declare function mirrorPieces(pieces: TextPiece[], width: number): void;
+export declare function getJustificationSide(justification: string, direction: string): string;

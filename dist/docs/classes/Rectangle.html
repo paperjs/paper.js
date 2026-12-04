@@ -4,1129 +4,665 @@
 <meta charset="UTF-8">
 <title>Rectangle</title>
 <base target="class-frame">
-<link href="../assets/css/docs.css" rel="stylesheet" type="text/css">
+<link href="../assets/css/style.css" rel="stylesheet" type="text/css">
+<link href="../assets/css/offline.css" rel="stylesheet" type="text/css">
 <script src="../assets/js/paper.js"></script>
 <script src="../assets/js/jquery.js"></script>
 <script src="../assets/js/codemirror.js"></script>
 <script src="../assets/js/docs.js"></script>
 </head>
 <body>
-<article class="reference"> 
+<article class="reference">
 <div class="reference-class">
 <h1>Rectangle</h1>
-
-<p>A Rectangle specifies an area that is enclosed by it&rsquo;s top-left point (x, y), its width, and its height. It should not be confused with a rectangular path, it is not an item.</p>
-
-
+<p>A Rectangle specifies an area that is enclosed by its top-left point (x,
+y), its width, and its height. It should not be confused with a rectangular
+path, it is not an item.</p>
+<p>Wherever a rectangle is the only argument of a function, it can also be
+passed in any of the forms that the <a href="../classes/Rectangle.html"><tt>Rectangle()</tt></a> constructors take,
+e.g. <code>rect.unite(0, 0, 10, 10)</code>.</p>
 </div>
-
-<!-- =============================== constructors ========================== -->
 <div class="reference-members">
-	<h2>Constructors</h2>
-	
-		
+<h2>Constructors</h2>
 <div id="rectangle-point-size" class="member">
 <div class="member-link">
 <a name="rectangle-point-size" href="#rectangle-point-size"><tt><b>Rectangle</b>(point, size)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-    <p>Creates a Rectangle object.</p>
-    
-    
+<p>Creates a Rectangle object.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>point:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>point:</tt>
 <a href="../classes/Point.html"><tt>Point</tt></a>
 &mdash;&nbsp;the top-left point of the rectangle
-
 </li>
-	
-	<li>
-<tt>size:</tt> 
+<li>
+<tt>size:</tt>
 <a href="../classes/Size.html"><tt>Size</tt></a>
 &mdash;&nbsp;the size of the rectangle
-
 </li>
-	
 </ul>
-
-    
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/Rectangle.html"><tt>Rectangle</tt></a></tt>
 </li>
-
-		
-	</ul>
-
-
-
-    
-    
+</ul>
 </div>
 </div>
 </div>
-	
-		
 <div id="rectangle-object" class="member">
 <div class="member-link">
 <a name="rectangle-object" href="#rectangle-object"><tt><b>Rectangle</b>(object)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-    <p>Creates a Rectangle object.</p>
-    
-    
+<p>Creates a Rectangle object.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>object:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>object:</tt>
 <tt>Object</tt>
-&mdash;&nbsp;an object containing properties to be set on the rectangle
-
+&mdash;&nbsp;an object containing properties to be set on the
+rectangle
 </li>
-	
 </ul>
-
-    
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/Rectangle.html"><tt>Rectangle</tt></a></tt>
 </li>
-
-		
-	</ul>
-
-
-
-    
-    <h4>Example:<span class="description">Create a rectangle between {x: 20, y: 20} and {x: 80, y:80}</span></h4>
-
-
+</ul>
+<h4>Example:<span class="description">Create a rectangle between {x: 20, y: 20} and {x: 80, y:80}</span></h4>
 <pre><code>var rectangle = new Rectangle({
     point: [20, 20],
     size: [60, 60]
 });</code></pre>
-
 <h4>Example:<span class="description">Create a rectangle between {x: 20, y: 20} and {x: 80, y:80}</span></h4>
-
-
 <pre><code>var rectangle = new Rectangle({
     from: [20, 20],
     to: [80, 80]
 });</code></pre>
-
 </div>
 </div>
 </div>
-	
-		
 <div id="rectangle-x-y-width-height" class="member">
 <div class="member-link">
 <a name="rectangle-x-y-width-height" href="#rectangle-x-y-width-height"><tt><b>Rectangle</b>(x, y, width, height)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-    <p>Creates a rectangle object.</p>
-    
-    
+<p>Creates a rectangle object.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>x:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>x:</tt>
 <tt>Number</tt>
 &mdash;&nbsp;the left coordinate
-
 </li>
-	
-	<li>
-<tt>y:</tt> 
+<li>
+<tt>y:</tt>
 <tt>Number</tt>
 &mdash;&nbsp;the top coordinate
-
 </li>
-	
-	<li>
-<tt>width:</tt> 
+<li>
+<tt>width:</tt>
 <tt>Number</tt>
-
-
 </li>
-	
-	<li>
-<tt>height:</tt> 
+<li>
+<tt>height:</tt>
 <tt>Number</tt>
-
-
 </li>
-	
 </ul>
-
-    
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/Rectangle.html"><tt>Rectangle</tt></a></tt>
 </li>
-
-		
-	</ul>
-
-
-
-    
-    
+</ul>
 </div>
 </div>
 </div>
-	
-		
 <div id="rectangle-from-to" class="member">
 <div class="member-link">
 <a name="rectangle-from-to" href="#rectangle-from-to"><tt><b>Rectangle</b>(from, to)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-    <p>Creates a rectangle object from the passed points. These do not necessarily need to be the top left and bottom right corners, the constructor figures out how to fit a rectangle between them.</p>
-    
-    
+<p>Creates a rectangle object from the passed points. These do not
+necessarily need to be the top left and bottom right corners, the
+constructor figures out how to fit a rectangle between them.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>from:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>from:</tt>
 <a href="../classes/Point.html"><tt>Point</tt></a>
 &mdash;&nbsp;the first point defining the rectangle
-
 </li>
-	
-	<li>
-<tt>to:</tt> 
+<li>
+<tt>to:</tt>
 <a href="../classes/Point.html"><tt>Point</tt></a>
 &mdash;&nbsp;the second point defining the rectangle
-
 </li>
-	
 </ul>
-
-    
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/Rectangle.html"><tt>Rectangle</tt></a></tt>
 </li>
-
-		
-	</ul>
-
-
-
-    
-    
+</ul>
 </div>
 </div>
 </div>
-	
-		
-<div id="rectangle-rectangle" class="member">
+<div id="rectangle" class="member">
 <div class="member-link">
-<a name="rectangle-rectangle" href="#rectangle-rectangle"><tt><b>Rectangle</b>(rectangle)</tt></a>
+<a name="rectangle" href="#rectangle"><tt><b>Rectangle</b>([rectangle])</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-    <p>Creates a new rectangle object from the passed rectangle object.</p>
-    
-    
+<p>Creates a new rectangle object from the passed rectangle object.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>rectangle:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>rectangle:</tt>
 <a href="../classes/Rectangle.html"><tt>Rectangle</tt></a>
-
-
+&mdash;&nbsp;optional
 </li>
-	
 </ul>
-
-    
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/Rectangle.html"><tt>Rectangle</tt></a></tt>
 </li>
-
-		
-	</ul>
-
-
-
-    
-    
+</ul>
 </div>
 </div>
 </div>
-	
 </div>
-
-
-
-
-
-<!-- ================================ properties =========================== -->
-	<div class="reference-members">
-		<h2>Properties</h2>
-		
-			
+<div class="reference-members">
+<h2>Properties</h2>
 <div id="x" class="member">
 <div class="member-link">
 <a name="x" href="#x"><tt><b>x</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The x position of the rectangle.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The x position of the rectangle.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="y" class="member">
 <div class="member-link">
 <a name="y" href="#y"><tt><b>y</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The y position of the rectangle.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The y position of the rectangle.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="width" class="member">
 <div class="member-link">
 <a name="width" href="#width"><tt><b>width</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The width of the rectangle.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The width of the rectangle.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="height" class="member">
 <div class="member-link">
 <a name="height" href="#height"><tt><b>height</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The height of the rectangle.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The height of the rectangle.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="values" class="member">
 <div class="member-link">
 <a name="values" href="#values"><tt><b>values</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The rectangle&rsquo;s position and size as an array, <code>[x, y, width, height]</code>, as <a href="../classes/Matrix.html#values"><tt>matrix.values</tt></a> gives those of a matrix.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			Array of <tt>Numbers</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The rectangle’s position and size as an array,
+<code>[x, y, width, height]</code>, as <a href="../classes/Matrix.html#values"><tt>matrix.values</tt></a> gives those of a
+matrix.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li>Array of <tt>Numbers</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="point" class="member">
 <div class="member-link">
 <a name="point" href="#point"><tt><b>point</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The top-left point of the rectangle. Setting it moves the whole rectangle, unlike <a href="../classes/Rectangle.html#topleft"><tt>topLeft</tt></a>.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Point.html"><tt>Point</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The top-left point of the rectangle. Setting it moves the whole
+rectangle, unlike <a href="../classes/Rectangle.html#topleft"><tt>topLeft</tt></a>.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Point.html"><tt>Point</tt></a></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="size" class="member">
 <div class="member-link">
 <a name="size" href="#size"><tt><b>size</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The size of the rectangle</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Size.html"><tt>Size</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The size of the rectangle</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Size.html"><tt>Size</tt></a></li>
+</ul>
 </div>
 </div>
-		
-			
-	<h3>Side Positions</h3>
-
+</div>
+<h3>Side Positions</h3>
 <div id="left" class="member">
 <div class="member-link">
 <a name="left" href="#left"><tt><b>left</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The position of the left hand side of the rectangle. Note that this doesn&rsquo;t move the whole rectangle; the right hand side stays where it was.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The position of the left hand side of the rectangle. Note that this
+doesn’t move the whole rectangle; the right hand side stays where it was.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="top" class="member">
 <div class="member-link">
 <a name="top" href="#top"><tt><b>top</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The top coordinate of the rectangle. Note that this doesn&rsquo;t move the whole rectangle: the bottom won&rsquo;t move.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The top coordinate of the rectangle. Note that this doesn’t move the
+whole rectangle: the bottom won’t move.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="right" class="member">
 <div class="member-link">
 <a name="right" href="#right"><tt><b>right</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The position of the right hand side of the rectangle. Note that this doesn&rsquo;t move the whole rectangle; the left hand side stays where it was.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The position of the right hand side of the rectangle. Note that this
+doesn’t move the whole rectangle; the left hand side stays where it was.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="bottom" class="member">
 <div class="member-link">
 <a name="bottom" href="#bottom"><tt><b>bottom</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The bottom coordinate of the rectangle. Note that this doesn&rsquo;t move the whole rectangle: the top won&rsquo;t move.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The bottom coordinate of the rectangle. Note that this doesn’t move the
+whole rectangle: the top won’t move.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
+</ul>
 </div>
 </div>
-		
-			
-	<h3>Corner and Center Point Positions</h3>
-
+</div>
+<h3>Corner and Center Point Positions</h3>
 <div id="center" class="member">
 <div class="member-link">
 <a name="center" href="#center"><tt><b>center</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The center point of the rectangle. Setting it moves the whole rectangle.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Point.html"><tt>Point</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The center point of the rectangle. Setting it moves the whole rectangle.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Point.html"><tt>Point</tt></a></li>
+</ul>
 </div>
 </div>
-		
-			
-<div id="topleft" class="member">
-<div class="member-link">
-<a name="topleft" href="#topleft"><tt><b>topLeft</b></tt></a>
 </div>
-<div class="member-description hidden">
-
-<div class="member-text">
-	<p>The top-left point of the rectangle. Note that this doesn&rsquo;t move the whole rectangle; the bottom-right corner stays where it was.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Point.html"><tt>Point</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
-</div>
-</div>
-		
-			
-<div id="topright" class="member">
-<div class="member-link">
-<a name="topright" href="#topright"><tt><b>topRight</b></tt></a>
-</div>
-<div class="member-description hidden">
-
-<div class="member-text">
-	<p>The top-right point of the rectangle. Note that this doesn&rsquo;t move the whole rectangle; the bottom-left corner stays where it was.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Point.html"><tt>Point</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
-</div>
-</div>
-		
-			
-<div id="bottomleft" class="member">
-<div class="member-link">
-<a name="bottomleft" href="#bottomleft"><tt><b>bottomLeft</b></tt></a>
-</div>
-<div class="member-description hidden">
-
-<div class="member-text">
-	<p>The bottom-left point of the rectangle. Note that this doesn&rsquo;t move the whole rectangle; the top-right corner stays where it was.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Point.html"><tt>Point</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
-</div>
-</div>
-		
-			
-<div id="bottomright" class="member">
-<div class="member-link">
-<a name="bottomright" href="#bottomright"><tt><b>bottomRight</b></tt></a>
-</div>
-<div class="member-description hidden">
-
-<div class="member-text">
-	<p>The bottom-right point of the rectangle. Note that this doesn&rsquo;t move the whole rectangle; the top-left corner stays where it was.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Point.html"><tt>Point</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
-</div>
-</div>
-		
-			
-<div id="leftcenter" class="member">
-<div class="member-link">
-<a name="leftcenter" href="#leftcenter"><tt><b>leftCenter</b></tt></a>
-</div>
-<div class="member-description hidden">
-
-<div class="member-text">
-	<p>The left-center point of the rectangle. Setting it moves the left hand side while the right hand side stays where it was, and moves the whole rectangle vertically.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Point.html"><tt>Point</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
-</div>
-</div>
-		
-			
-<div id="topcenter" class="member">
-<div class="member-link">
-<a name="topcenter" href="#topcenter"><tt><b>topCenter</b></tt></a>
-</div>
-<div class="member-description hidden">
-
-<div class="member-text">
-	<p>The top-center point of the rectangle. Setting it moves the top while the bottom stays where it was, and moves the whole rectangle horizontally.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Point.html"><tt>Point</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
-</div>
-</div>
-		
-			
-<div id="rightcenter" class="member">
-<div class="member-link">
-<a name="rightcenter" href="#rightcenter"><tt><b>rightCenter</b></tt></a>
-</div>
-<div class="member-description hidden">
-
-<div class="member-text">
-	<p>The right-center point of the rectangle. Setting it moves the right hand side while the left hand side stays where it was, and moves the whole rectangle vertically.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Point.html"><tt>Point</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
-</div>
-</div>
-		
-			
-<div id="bottomcenter" class="member">
-<div class="member-link">
-<a name="bottomcenter" href="#bottomcenter"><tt><b>bottomCenter</b></tt></a>
-</div>
-<div class="member-description hidden">
-
-<div class="member-text">
-	<p>The bottom-center point of the rectangle. Setting it moves the bottom while the top stays where it was, and moves the whole rectangle horizontally.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Point.html"><tt>Point</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
-</div>
-</div>
-		
-			
 <div id="area" class="member">
 <div class="member-link">
 <a name="area" href="#area"><tt><b>area</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The area of the rectangle.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
-</div>
-</div>
-		
-			
-	<h3>Item Bounds</h3>
-
-<div id="selected" class="member">
-<div class="member-link">
-<a name="selected" href="#selected"><tt><b>selected</b></tt></a>
-</div>
-<div class="member-description hidden">
-
-<div class="member-text">
-	<p>Specifies whether an item&rsquo;s bounds are to appear as selected.</p>
-<p>Paper.js draws the bounds of items with selected bounds on top of your project. This is very useful when debugging.</p>
-<p>This property is only available on the rectangles returned by <a href="../classes/Item.html#bounds"><tt>item.bounds</tt></a> and <a href="../classes/Item.html#strokebounds"><tt>item.strokeBounds</tt></a>, which are selected independently of each other, each showing its own bounds. Rectangles returned by other getters such as <a href="../classes/Item.html#handlebounds"><tt>item.handleBounds</tt></a> don&rsquo;t have it.</p>
-	
-	
-	
-		<ul class="member-list">
-			<h4>Default:</h4>
-			<li><tt>false</tt></li>
-		</ul>
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Boolean</tt>
-		</li>
-	</ul>
-    
-	
-	<h4>Example:</h4>
-
-<div class="paperscript split">
-
-<div class="buttons">
-<div class="button run">Run</div>
-</div>
-
-<script type="text/paperscript" canvas="canvas-0">
-var path = new Path.Circle({
-    center: [80, 50],
-    radius: 40,
-    selected: true
-});
-
-path.bounds.selected = true;
-</script>
-<div class="canvas"><canvas width="516" height="100" id="canvas-0"></canvas></div>
-</div>
-
-
-</div>
-
-</div>
-</div>
-		
-	</div>
-
-
-
-
-
-<!-- ============================== methods ================================ -->
-	<div class="reference-members">
-		<h2>Methods</h2>
-		
-	
-<div id="set-values" class="member">
-<div class="member-link">
-<a name="set-values" href="#set-values"><tt><b>set</b>(...values)</tt></a>
-</div>
-<div class="member-description hidden">
-<div class="member-text">
-	<p>Sets the rectangle to the passed values. Note that any sequence of parameters that is supported by the various <a href="../classes/Rectangle.html"><tt>Rectangle</tt></a>() constructors also work for calls of <code>set()</code>.</p>
-    
-	
+<p>The area of the rectangle.</p>
+<p>Read only.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>values:</tt> 
-<tt>any value</tt>
-
-
-</li>
-	
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Rectangle.html"><tt>Rectangle</tt></a></tt>
+</div>
+</div>
+</div>
+<div id="topleft" class="member">
+<div class="member-link">
+<a name="topleft" href="#topleft"><tt><b>topLeft</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The top-left point of the rectangle. Note that this doesn’t move the
+whole rectangle; the bottom-right corner stays where it was.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Point.html"><tt>Point</tt></a></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="topright" class="member">
+<div class="member-link">
+<a name="topright" href="#topright"><tt><b>topRight</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The top-right point of the rectangle. Note that this doesn’t move the
+whole rectangle; the bottom-left corner stays where it was.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Point.html"><tt>Point</tt></a></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="bottomleft" class="member">
+<div class="member-link">
+<a name="bottomleft" href="#bottomleft"><tt><b>bottomLeft</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The bottom-left point of the rectangle. Note that this doesn’t move the
+whole rectangle; the top-right corner stays where it was.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Point.html"><tt>Point</tt></a></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="bottomright" class="member">
+<div class="member-link">
+<a name="bottomright" href="#bottomright"><tt><b>bottomRight</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The bottom-right point of the rectangle. Note that this doesn’t move the
+whole rectangle; the top-left corner stays where it was.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Point.html"><tt>Point</tt></a></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="leftcenter" class="member">
+<div class="member-link">
+<a name="leftcenter" href="#leftcenter"><tt><b>leftCenter</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The left-center point of the rectangle. Setting it moves the left hand
+side while the right hand side stays where it was, and moves the whole
+rectangle vertically.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Point.html"><tt>Point</tt></a></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="topcenter" class="member">
+<div class="member-link">
+<a name="topcenter" href="#topcenter"><tt><b>topCenter</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The top-center point of the rectangle. Setting it moves the top while
+the bottom stays where it was, and moves the whole rectangle
+horizontally.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Point.html"><tt>Point</tt></a></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="rightcenter" class="member">
+<div class="member-link">
+<a name="rightcenter" href="#rightcenter"><tt><b>rightCenter</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The right-center point of the rectangle. Setting it moves the right
+hand side while the left hand side stays where it was, and moves the
+whole rectangle vertically.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Point.html"><tt>Point</tt></a></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="bottomcenter" class="member">
+<div class="member-link">
+<a name="bottomcenter" href="#bottomcenter"><tt><b>bottomCenter</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The bottom-center point of the rectangle. Setting it moves the bottom
+while the top stays where it was, and moves the whole rectangle
+horizontally.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Point.html"><tt>Point</tt></a></li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="reference-members">
+<h2>Static Properties</h2>
+<div id="importjson" class="member">
+<div class="member-link">
+<a name="importjson" href="#importjson"><tt><b>Rectangle.importJSON</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Imports (deserializes) the JSON data of a value that
+<tt>Base.exportJSON(value, options)</tt> or <a href="../classes/Rectangle.html#exportjson"><tt>exportJSON(options)</tt></a>
+exported. Items are created without being inserted, except for layers,
+which go into the active project.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="reference-members">
+<h2>Methods</h2>
+<div id="set" class="member">
+<div class="member-link">
+<a name="set" href="#set"><tt><b>set</b>([rect[, y[, width[, height]]]])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Sets the rectangle to the passed values. Note that any sequence of
+parameters that is supported by the various <a href="../classes/Rectangle.html"><tt>Rectangle()</tt></a>
+constructors also work for calls of <code>set()</code>.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>rect:</tt>
+<tt>Number</tt>⟋Array of <tt>Numbers</tt>⟋<a href="../classes/Rectangle.html"><tt>Rectangle</tt></a>⟋<a href="../classes/Point.html"><tt>Point</tt></a>⟋<tt>Object</tt>
+&mdash;&nbsp;the rectangle, its point or <code>from</code>, or its x-coordinate
+&mdash;&nbsp;optional
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+<li>
+<tt>y:</tt>
+<tt>Number</tt>⟋Array of <tt>Numbers</tt>⟋<a href="../classes/Point.html"><tt>Point</tt></a>⟋<tt>Object</tt>⟋<a href="../classes/Size.html"><tt>Size</tt></a>
+&mdash;&nbsp;its size, <code>to</code> or y-coordinate
+&mdash;&nbsp;optional
+</li>
+<li>
+<tt>width:</tt>
+<tt>Number</tt>
+&mdash;&nbsp;its width, with numbers as the first arguments
+&mdash;&nbsp;optional
+</li>
+<li>
+<tt>height:</tt>
+<tt>Number</tt>
+&mdash;&nbsp;its height, with numbers as the first arguments
+&mdash;&nbsp;optional
+</li>
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="clone" class="member">
 <div class="member-link">
 <a name="clone" href="#clone"><tt><b>clone</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Returns a copy of the rectangle.</p>
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<p>Returns a copy of the rectangle.</p>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/Rectangle.html"><tt>Rectangle</tt></a></tt>
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="equals-rect" class="member">
 <div class="member-link">
 <a name="equals-rect" href="#equals-rect"><tt><b>equals</b>(rect)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Checks whether the coordinates and size of the rectangle are equal to that of the supplied rectangle.</p>
-    
-	
+<p>Checks whether the coordinates and size of the rectangle are equal to
+that of the supplied rectangle.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>rect:</tt> 
-<a href="../classes/Rectangle.html"><tt>Rectangle</tt></a>
-
-
+<h4>Parameters:</h4>
+<li>
+<tt>rect:</tt>
+<a href="../classes/Rectangle.html"><tt>Rectangle</tt></a>⟋<tt>null</tt>
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the rectangles are equal, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="tostring" class="member">
 <div class="member-link">
 <a name="tostring" href="#tostring"><tt><b>toString</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>String</tt></tt>&nbsp;&mdash;&nbsp;a string representation of this rectangle
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="isempty" class="member">
 <div class="member-link">
 <a name="isempty" href="#isempty"><tt><b>isEmpty</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the rectangle is empty, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <h3>Geometric Tests</h3>
-
 <div id="contains-point" class="member">
 <div class="member-link">
 <a name="contains-point" href="#contains-point"><tt><b>contains</b>(point)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Tests if the specified point is inside the boundary of the rectangle.</p>
-    
-	
+<p>Tests if the specified point is inside the boundary of the rectangle.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>point:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>point:</tt>
 <a href="../classes/Point.html"><tt>Point</tt></a>
 &mdash;&nbsp;the specified point
-
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the point is inside the rectangle&rsquo;s boundary, <tt>false</tt> otherwise
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the point is inside the rectangle’s boundary, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	<h4>Example:<span class="description">Checking whether the mouse position falls within the bounding rectangle of an item:</span></h4>
-
+</ul>
+<h4>Example:<span class="description">Checking whether the mouse position falls within the bounding rectangle of an item:</span></h4>
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
-<script type="text/paperscript" canvas="canvas-1">
+<script type="text/paperscript" canvas="canvas-0">
 // Create a circle shaped path at {x: 80, y: 50}
 // with a radius of 30.
-var circle = new Path.Circle(new Point(80, 50), 30);
+var circle = Path.circle(new Point(80, 50), 30);
 circle.fillColor = 'red';
 
 function onMouseMove(event) {
@@ -1141,59 +677,39 @@ function onMouseMove(event) {
     }
 }
 </script>
-<div class="canvas"><canvas width="516" height="100" id="canvas-1"></canvas></div>
-</div>
-
-
+<div class="canvas"><canvas width="516" height="100" id="canvas-0"></canvas></div>
 </div>
 </div>
 </div>
-
-	
+</div>
 <div id="contains-rect" class="member">
 <div class="member-link">
 <a name="contains-rect" href="#contains-rect"><tt><b>contains</b>(rect)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Tests if the interior of the rectangle entirely contains the specified rectangle.</p>
-    
-	
+<p>Tests if the interior of the rectangle entirely contains the specified
+rectangle.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>rect:</tt> 
-<a href="../classes/Rectangle.html"><tt>Rectangle</tt></a>
+<h4>Parameters:</h4>
+<li>
+<tt>rect:</tt>
+<tt>Number</tt>⟋<a href="../classes/Rectangle.html"><tt>Rectangle</tt></a>
 &mdash;&nbsp;the specified rectangle
-
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the rectangle entirely contains the specified rectangle, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	<h4>Example:<span class="description">Checking whether the bounding box of one item is contained within that of another item:</span></h4>
-
+</ul>
+<h4>Example:<span class="description">Checking whether the bounding box of one item is contained within that of another item:</span></h4>
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
-<script type="text/paperscript" canvas="canvas-2">
+<script type="text/paperscript" canvas="canvas-1">
 // All newly created paths will inherit these styles:
 project.currentStyle = {
     fillColor: 'green',
@@ -1202,11 +718,11 @@ project.currentStyle = {
 
 // Create a circle shaped path at {x: 80, y: 50}
 // with a radius of 45.
-var largeCircle = new Path.Circle(new Point(80, 50), 45);
+var largeCircle = Path.circle(new Point(80, 50), 45);
 
 // Create a smaller circle shaped path in the same position
 // with a radius of 30.
-var circle = new Path.Circle(new Point(80, 50), 30);
+var circle = Path.circle(new Point(80, 50), 30);
 
 function onMouseMove(event) {
     // Move the circle to the position of the mouse:
@@ -1225,66 +741,48 @@ function onMouseMove(event) {
     }
 }
 </script>
-<div class="canvas"><canvas width="516" height="100" id="canvas-2"></canvas></div>
-</div>
-
-
+<div class="canvas"><canvas width="516" height="100" id="canvas-1"></canvas></div>
 </div>
 </div>
 </div>
-
-	
+</div>
 <div id="intersects-rect" class="member">
 <div class="member-link">
 <a name="intersects-rect" href="#intersects-rect"><tt><b>intersects</b>(rect[, epsilon])</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Tests if the interior of this rectangle intersects the interior of another rectangle. Rectangles just touching each other are considered as non-intersecting, except if a <code>epsilon</code> value is specified by which this rectangle&rsquo;s dimensions are increased before comparing.</p>
-    
-	
+<p>Tests if the interior of this rectangle intersects the interior of
+another rectangle. Rectangles just touching each other are considered as
+non-intersecting, except if a <code>epsilon</code> value is specified by which this
+rectangle’s dimensions are increased before comparing.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>rect:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>rect:</tt>
 <a href="../classes/Rectangle.html"><tt>Rectangle</tt></a>
 &mdash;&nbsp;the specified rectangle
-
 </li>
-	
-	<li>
-<tt>epsilon:</tt> 
+<li>
+<tt>epsilon:</tt>
 <tt>Number</tt>
-&mdash;&nbsp;the epsilon against which to compare the  rectangle&rsquo;s dimensions
+&mdash;&nbsp;the epsilon against which to compare the
+rectangle’s dimensions
 &mdash;&nbsp;optional, default: <tt>0</tt>
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the rectangle and the specified rectangle  intersect each other, <tt>false</tt> otherwise
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the rectangle and the specified rectangle     intersect each other, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	<h4>Example:<span class="description">Checking whether the bounding box of one item intersects with that of another item:</span></h4>
-
+</ul>
+<h4>Example:<span class="description">Checking whether the bounding box of one item intersects with that of another item:</span></h4>
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
-<script type="text/paperscript" canvas="canvas-3">
+<script type="text/paperscript" canvas="canvas-2">
 // All newly created paths will inherit these styles:
 project.currentStyle = {
     fillColor: 'green',
@@ -1293,11 +791,11 @@ project.currentStyle = {
 
 // Create a circle shaped path at {x: 80, y: 50}
 // with a radius of 45.
-var largeCircle = new Path.Circle(new Point(80, 50), 45);
+var largeCircle = Path.circle(new Point(80, 50), 45);
 
 // Create a smaller circle shaped path in the same position
 // with a radius of 30.
-var circle = new Path.Circle(new Point(80, 50), 30);
+var circle = Path.circle(new Point(80, 50), 30);
 
 function onMouseMove(event) {
     // Move the circle to the position of the mouse:
@@ -1316,61 +814,42 @@ function onMouseMove(event) {
     }
 }
 </script>
-<div class="canvas"><canvas width="516" height="100" id="canvas-3"></canvas></div>
-</div>
-
-
+<div class="canvas"><canvas width="516" height="100" id="canvas-2"></canvas></div>
 </div>
 </div>
 </div>
-
-	
+</div>
 <h3>Boolean Operations</h3>
-
 <div id="intersect-rect" class="member">
 <div class="member-link">
 <a name="intersect-rect" href="#intersect-rect"><tt><b>intersect</b>(rect)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Returns a new rectangle representing the intersection of this rectangle with the specified rectangle.</p>
-    
-	
+<p>Returns a new rectangle representing the intersection of this rectangle
+with the specified rectangle.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>rect:</tt> 
-<a href="../classes/Rectangle.html"><tt>Rectangle</tt></a>
-&mdash;&nbsp;the rectangle to be intersected with this rectangle
-
+<h4>Parameters:</h4>
+<li>
+<tt>rect:</tt>
+<tt>Number</tt>⟋Array of <tt>Numbers</tt>⟋<a href="../classes/Rectangle.html"><tt>Rectangle</tt></a>⟋<a href="../classes/Point.html"><tt>Point</tt></a>⟋<tt>Object</tt>
+&mdash;&nbsp;the rectangle to be intersected with this
+rectangle
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Rectangle.html"><tt>Rectangle</tt></a></tt>&nbsp;&mdash;&nbsp;the largest rectangle contained in both the specified rectangle and in this rectangle
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Rectangle.html"><tt>Rectangle</tt></a></tt>&nbsp;&mdash;&nbsp;the largest rectangle contained in both the specified
+rectangle and in this rectangle
 </li>
-
-		
-	</ul>
-
-
-
-	
-	<h4>Example:<span class="description">Intersecting two rectangles and visualizing the result using rectangle shaped paths:</span></h4>
-
+</ul>
+<h4>Example:<span class="description">Intersecting two rectangles and visualizing the result using rectangle shaped paths:</span></h4>
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
-<script type="text/paperscript" canvas="canvas-4">
+<script type="text/paperscript" canvas="canvas-3">
 // Create two rectangles that overlap each other
 var size = new Size(50, 50);
 var rectangle1 = new Rectangle(new Point(25, 15), size);
@@ -1381,7 +860,7 @@ var rectangle2 = new Rectangle(new Point(50, 40), size);
 var intersected = rectangle1.intersect(rectangle2);
 
 // To visualize the intersecting of the rectangles, we will
-// create rectangle shaped paths using the Path.Rectangle
+// create rectangle shaped paths using Path.rectangle()
 // constructor.
 
 // Have all newly created paths inherit a black stroke:
@@ -1389,310 +868,317 @@ project.currentStyle.strokeColor = 'black';
 
 // Create two rectangle shaped paths using the abstract rectangles
 // we created before:
-new Path.Rectangle(rectangle1);
-new Path.Rectangle(rectangle2);
+Path.rectangle(rectangle1);
+Path.rectangle(rectangle2);
 
 // Create a path that represents the intersected rectangle,
 // and fill it with red:
-var intersectionPath = new Path.Rectangle(intersected);
+var intersectionPath = Path.rectangle(intersected);
 intersectionPath.fillColor = 'red';
 </script>
-<div class="canvas"><canvas width="516" height="100" id="canvas-4"></canvas></div>
-</div>
-
-
+<div class="canvas"><canvas width="516" height="100" id="canvas-3"></canvas></div>
 </div>
 </div>
 </div>
-
-	
+</div>
 <div id="unite-rect" class="member">
 <div class="member-link">
 <a name="unite-rect" href="#unite-rect"><tt><b>unite</b>(rect)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Returns a new rectangle representing the union of this rectangle with the specified rectangle.</p>
-    
-	
+<p>Returns a new rectangle representing the union of this rectangle with the
+specified rectangle.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>rect:</tt> 
-<a href="../classes/Rectangle.html"><tt>Rectangle</tt></a>
+<h4>Parameters:</h4>
+<li>
+<tt>rect:</tt>
+<tt>Number</tt>⟋Array of <tt>Numbers</tt>⟋<a href="../classes/Rectangle.html"><tt>Rectangle</tt></a>⟋<a href="../classes/Point.html"><tt>Point</tt></a>⟋<tt>Object</tt>
 &mdash;&nbsp;the rectangle to be combined with this rectangle
-
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Rectangle.html"><tt>Rectangle</tt></a></tt>&nbsp;&mdash;&nbsp;the smallest rectangle containing both the specified rectangle and this rectangle
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Rectangle.html"><tt>Rectangle</tt></a></tt>&nbsp;&mdash;&nbsp;the smallest rectangle containing both the specified
+rectangle and this rectangle
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="include-point" class="member">
 <div class="member-link">
 <a name="include-point" href="#include-point"><tt><b>include</b>(point)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Adds a point to this rectangle. The resulting rectangle is the smallest rectangle that contains both the original rectangle and the specified point.</p>
-<p>After adding a point, a call to <a href="../classes/Rectangle.html#contains-point"><tt>contains(point)</tt></a> with the added point as an argument does not necessarily return <code>true</code>. The <a href="../classes/Rectangle.html#contains-point"><tt>rectangle.contains(point)</tt></a> method does not return <code>true</code> for points on the right or bottom edges of a rectangle. Therefore, if the added point falls on the left or bottom edge of the enlarged rectangle, <a href="../classes/Rectangle.html#contains-point"><tt>rectangle.contains(point)</tt></a> returns <code>false</code> for that point.</p>
-    
-	
+<p>Adds a point to this rectangle. The resulting rectangle is the smallest
+rectangle that contains both the original rectangle and the specified
+point.</p>
+<p>After adding a point, a call to <a href="../classes/Rectangle.html#contains-point"><tt>contains(point)</tt></a> with the added
+point as an argument does not necessarily return <code>true</code>. The <a href="../classes/Rectangle.html#contains-point"><tt>rectangle.contains(point)</tt></a> method does not return <code>true</code> for points on
+the right or bottom edges of a rectangle. Therefore, if the added point
+falls on the left or bottom edge of the enlarged rectangle, <a href="../classes/Rectangle.html#contains-point"><tt>rectangle.contains(point)</tt></a> returns <code>false</code> for that point.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>point:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>point:</tt>
 <a href="../classes/Point.html"><tt>Point</tt></a>
-
-
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Rectangle.html"><tt>Rectangle</tt></a></tt>&nbsp;&mdash;&nbsp;the smallest rectangle that contains both the original rectangle and the specified point
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Rectangle.html"><tt>Rectangle</tt></a></tt>&nbsp;&mdash;&nbsp;the smallest rectangle that contains both the
+original rectangle and the specified point
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="expand-amount" class="member">
 <div class="member-link">
 <a name="expand-amount" href="#expand-amount"><tt><b>expand</b>(amount)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Returns a new rectangle expanded by the specified amount in horizontal and vertical directions.</p>
-    
-	
+<p>Returns a new rectangle expanded by the specified amount in horizontal
+and vertical directions.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>amount:</tt> 
-<tt>Number</tt>⟋<a href="../classes/Size.html"><tt>Size</tt></a>⟋<a href="../classes/Point.html"><tt>Point</tt></a>
-&mdash;&nbsp;the amount to expand the rectangle in both directions
-
+<h4>Parameters:</h4>
+<li>
+<tt>amount:</tt>
+<a href="../classes/Size.html"><tt>Size</tt></a>
+&mdash;&nbsp;the amount to expand the rectangle in
+both directions
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/Rectangle.html"><tt>Rectangle</tt></a></tt>&nbsp;&mdash;&nbsp;the expanded rectangle
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="expand-hor-ver" class="member">
 <div class="member-link">
 <a name="expand-hor-ver" href="#expand-hor-ver"><tt><b>expand</b>(hor, ver)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Returns a new rectangle expanded by the specified amounts in horizontal and vertical directions.</p>
-    
-	
+<p>Returns a new rectangle expanded by the specified amounts in horizontal
+and vertical directions.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>hor:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>hor:</tt>
 <tt>Number</tt>
-&mdash;&nbsp;the amount to expand the rectangle in horizontal direction
-
+&mdash;&nbsp;the amount to expand the rectangle in horizontal
+direction
 </li>
-	
-	<li>
-<tt>ver:</tt> 
+<li>
+<tt>ver:</tt>
 <tt>Number</tt>
-&mdash;&nbsp;the amount to expand the rectangle in vertical direction
-
+&mdash;&nbsp;the amount to expand the rectangle in vertical
+direction
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/Rectangle.html"><tt>Rectangle</tt></a></tt>&nbsp;&mdash;&nbsp;the expanded rectangle
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="scale-scale" class="member">
 <div class="member-link">
 <a name="scale-scale" href="#scale-scale"><tt><b>scale</b>(scale[, center])</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Returns a new rectangle scaled by the specified factor from its center, or from the given center point.</p>
-    
-	
+<p>Returns a new rectangle scaled by the specified factor from its center,
+or from the given center point.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>scale:</tt> 
-<tt>Number</tt>
-&mdash;&nbsp;the scale factor
-
-</li>
-	
-	<li>
-<tt>center:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>scale:</tt>
 <a href="../classes/Point.html"><tt>Point</tt></a>
-
-&mdash;&nbsp;optional, default: <tt><a href="../classes/Rectangle.html#center"><tt>rectangle.center</tt></a></tt>
+&mdash;&nbsp;the scale factor
 </li>
-	
+<li>
+<tt>center:</tt>
+<a href="../classes/Point.html"><tt>Point</tt></a>
+&mdash;&nbsp;optional
+</li>
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/Rectangle.html"><tt>Rectangle</tt></a></tt>&nbsp;&mdash;&nbsp;the scaled rectangle
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="scale-hor-ver" class="member">
 <div class="member-link">
 <a name="scale-hor-ver" href="#scale-hor-ver"><tt><b>scale</b>(hor, ver[, center])</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Returns a new rectangle scaled in horizontal direction by the specified <code>hor</code> factor and in vertical direction by the specified <code>ver</code> factor from its center, or from the given center point.</p>
-    
-	
+<p>Returns a new rectangle scaled in horizontal direction by the specified
+<code>hor</code> factor and in vertical direction by the specified <code>ver</code> factor
+from its center, or from the given center point.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>hor:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>hor:</tt>
 <tt>Number</tt>
 &mdash;&nbsp;the horizontal scale factor
-
 </li>
-	
-	<li>
-<tt>ver:</tt> 
+<li>
+<tt>ver:</tt>
 <tt>Number</tt>
 &mdash;&nbsp;the vertical scale factor
-
 </li>
-	
-	<li>
-<tt>center:</tt> 
+<li>
+<tt>center:</tt>
 <a href="../classes/Point.html"><tt>Point</tt></a>
-
-&mdash;&nbsp;optional, default: <tt><a href="../classes/Rectangle.html#center"><tt>rectangle.center</tt></a></tt>
+&mdash;&nbsp;optional
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/Rectangle.html"><tt>Rectangle</tt></a></tt>&nbsp;&mdash;&nbsp;the scaled rectangle
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-
-		
-	</div>
-
-
-
-
-<!-- =========================== copyright notice ========================== -->
+<div id="exportjson" class="member">
+<div class="member-link">
+<a name="exportjson" href="#exportjson"><tt><b>exportJSON</b>([options])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Exports (serializes) this object to a JSON data object or string.</p>
+<ul class="member-list">
+<h4>Options:</h4>
+<li><tt>options.asString: <tt>Boolean</tt></tt> &mdash; whether the JSON is returned as
+a <code>Object</code> or a <code>String</code> &mdash;&nbsp;default: <tt>true</tt></li>
+<li><tt>options.precision: <tt>Number</tt></tt> &mdash; the amount of fractional digits in
+numbers used in JSON data &mdash;&nbsp;default: <tt>5</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the serialization options
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>String</tt>⟋Array of <tt>any values</tt></tt>&nbsp;&mdash;&nbsp;the exported JSON data
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="reference-members">
+<h2>Static Methods</h2>
+<div id="from-rect" class="member">
+<div class="member-link">
+<a name="from-rect" href="#from-rect"><tt><b>Rectangle.from</b>(rect[, y[, width[, height]]])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Returns the passed rectangle if it is one already, or else a new
+rectangle created from the passed values, as <a href="../classes/Rectangle.html"><tt>Rectangle()</tt></a> reads
+them.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>rect:</tt>
+<tt>Number</tt>⟋Array of <tt>Numbers</tt>⟋<a href="../classes/Rectangle.html"><tt>Rectangle</tt></a>⟋<a href="../classes/Point.html"><tt>Point</tt></a>⟋<tt>Object</tt>
+</li>
+<li>
+<tt>y:</tt>
+<tt>Number</tt>⟋Array of <tt>Numbers</tt>⟋<a href="../classes/Point.html"><tt>Point</tt></a>⟋<tt>Object</tt>⟋<a href="../classes/Size.html"><tt>Size</tt></a>
+&mdash;&nbsp;optional
+</li>
+<li>
+<tt>width:</tt>
+<tt>Number</tt>
+&mdash;&nbsp;optional
+</li>
+<li>
+<tt>height:</tt>
+<tt>Number</tt>
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Rectangle.html"><tt>Rectangle</tt></a></tt>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="exportjson-value" class="member">
+<div class="member-link">
+<a name="exportjson-value" href="#exportjson-value"><tt><b>Rectangle.exportJSON</b>(value[, options])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Exports (serializes) a value to a JSON data object or string, also one
+that holds Paper.js objects without being one, such as a plain object or
+an array, see <a href="../classes/Rectangle.html#exportjson"><tt>exportJSON(options)</tt></a>.</p>
+<ul class="member-list">
+<h4>Options:</h4>
+<li><tt>options.asString: <tt>Boolean</tt></tt> &mdash; whether the JSON is returned as
+a <code>Object</code> or a <code>String</code> &mdash;&nbsp;default: <tt>true</tt></li>
+<li><tt>options.precision: <tt>Number</tt></tt> &mdash; the amount of fractional digits in
+numbers used in JSON data &mdash;&nbsp;default: <tt>5</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>value:</tt>
+<tt>any value</tt>
+&mdash;&nbsp;the value to export
+</li>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the serialization options
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>String</tt>⟋Array of <tt>any values</tt></tt>&nbsp;&mdash;&nbsp;the exported JSON data
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
 <p class="footer">
-Paper.js v0.17.0 (develop)<br>
+Paper.js v1.0.0-rc.1<br>
 Copyright &#169; 2011—2026 <a href="http://www.lehni.org" target="_blank">J&uuml;rg Lehni</a> &amp; <a href="http://www.jonathanpuckey.com" target="_blank">Jonathan Puckey</a>. All Rights Reserved.</p>
 <div class="content-end"></div>
-
-
 </article>
 </body>

@@ -4,2323 +4,1610 @@
 <meta charset="UTF-8">
 <title>Curve</title>
 <base target="class-frame">
-<link href="../assets/css/docs.css" rel="stylesheet" type="text/css">
+<link href="../assets/css/style.css" rel="stylesheet" type="text/css">
+<link href="../assets/css/offline.css" rel="stylesheet" type="text/css">
 <script src="../assets/js/paper.js"></script>
 <script src="../assets/js/jquery.js"></script>
 <script src="../assets/js/codemirror.js"></script>
 <script src="../assets/js/docs.js"></script>
 </head>
 <body>
-<article class="reference"> 
+<article class="reference">
 <div class="reference-class">
 <h1>Curve</h1>
-
-<p>The Curve object represents the parts of a path that are connected by two following <a href="../classes/Segment.html"><tt>Segment</tt></a> objects. The curves of a path can be accessed through its <a href="../classes/Path.html#curves"><tt>path.curves</tt></a> array.</p>
-<p>While a segment describe the anchor point and its incoming and outgoing handles, a Curve object describes the curve passing between two such segments. Curves and segments represent two different ways of looking at the same thing, but focusing on different aspects. Curves for example offer many convenient ways to work with parts of the path, finding lengths, positions or tangents at given offsets.</p>
-
-
+<p>The Curve object represents the parts of a path that are connected by
+two following <a href="../classes/Segment.html"><tt>Segment</tt></a> objects. The curves of a path can be accessed
+through its <a href="../classes/Path.html#curves"><tt>path.curves</tt></a> array.</p>
+<p>While a segment describe the anchor point and its incoming and outgoing
+handles, a Curve object describes the curve passing between two such
+segments. Curves and segments represent two different ways of looking at the
+same thing, but focusing on different aspects. Curves for example offer many
+convenient ways to work with parts of the path, finding lengths, positions or
+tangents at given offsets.</p>
 </div>
-
-<!-- =============================== constructors ========================== -->
 <div class="reference-members">
-	<h2>Constructors</h2>
-	
-		
+<h2>Constructors</h2>
 <div id="curve-segment1-segment2" class="member">
 <div class="member-link">
 <a name="curve-segment1-segment2" href="#curve-segment1-segment2"><tt><b>Curve</b>(segment1, segment2)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-    <p>Creates a new curve object.</p>
-    
-    
+<p>Creates a new curve object between two segments, which are copied.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>segment1:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>segment1:</tt>
 <a href="../classes/Segment.html"><tt>Segment</tt></a>
-
-
+&mdash;&nbsp;the first segment of the curve
 </li>
-	
-	<li>
-<tt>segment2:</tt> 
+<li>
+<tt>segment2:</tt>
 <a href="../classes/Segment.html"><tt>Segment</tt></a>
-
-
+&mdash;&nbsp;the second segment of the curve
 </li>
-	
 </ul>
-
-    
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/Curve.html"><tt>Curve</tt></a></tt>
 </li>
-
-		
-	</ul>
-
-
-
-    
-    
+</ul>
 </div>
 </div>
 </div>
-	
-		
 <div id="curve-point1-handle1-handle2-point2" class="member">
 <div class="member-link">
 <a name="curve-point1-handle1-handle2-point2" href="#curve-point1-handle1-handle2-point2"><tt><b>Curve</b>(point1, handle1, handle2, point2)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-    <p>Creates a new curve object.</p>
-    
-    
+<p>Creates a new curve object from its anchor points and handles.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>point1:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>point1:</tt>
 <a href="../classes/Point.html"><tt>Point</tt></a>
-
-
+&mdash;&nbsp;the first anchor point of the curve
 </li>
-	
-	<li>
-<tt>handle1:</tt> 
+<li>
+<tt>handle1:</tt>
 <a href="../classes/Point.html"><tt>Point</tt></a>
-
-
+&mdash;&nbsp;the handle of the first anchor point, relative to it
 </li>
-	
-	<li>
-<tt>handle2:</tt> 
+<li>
+<tt>handle2:</tt>
 <a href="../classes/Point.html"><tt>Point</tt></a>
-
-
+&mdash;&nbsp;the handle of the second anchor point, relative to it
 </li>
-	
-	<li>
-<tt>point2:</tt> 
+<li>
+<tt>point2:</tt>
 <a href="../classes/Point.html"><tt>Point</tt></a>
-
-
+&mdash;&nbsp;the second anchor point of the curve
 </li>
-	
 </ul>
-
-    
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/Curve.html"><tt>Curve</tt></a></tt>
 </li>
-
-		
-	</ul>
-
-
-
-    
-    
+</ul>
 </div>
 </div>
 </div>
-	
+<div id="curve" class="member">
+<div class="member-link">
+<a name="curve" href="#curve"><tt><b>Curve</b>([object])</tt></a>
 </div>
-
-
-
-
-
-<!-- ================================ properties =========================== -->
-	<div class="reference-members">
-		<h2>Properties</h2>
-		
-			
+<div class="member-description hidden">
+<div class="member-text">
+<p>Creates a new curve object from another curve, from an object with its
+points and handles as <a href="../classes/Curve.html#tostring"><tt>toString()</tt></a> prints them, or from the
+values that <a href="../classes/Curve.html#values"><tt>values</tt></a> holds.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>object:</tt>
+Array of <tt>Numbers</tt>⟋<tt>Object</tt>
+&mdash;&nbsp;the curve, the object with its points and handles, or
+the curve values
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Curve.html"><tt>Curve</tt></a></tt>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="reference-members">
+<h2>Properties</h2>
 <div id="point1" class="member">
 <div class="member-link">
 <a name="point1" href="#point1"><tt><b>point1</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The first anchor point of the curve.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Point.html"><tt>Point</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The first anchor point of the curve.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>SelectablePoint</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="point2" class="member">
 <div class="member-link">
 <a name="point2" href="#point2"><tt><b>point2</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The second anchor point of the curve.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Point.html"><tt>Point</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The second anchor point of the curve.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>SelectablePoint</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="handle1" class="member">
 <div class="member-link">
 <a name="handle1" href="#handle1"><tt><b>handle1</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The handle point that describes the tangent in the first anchor point.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Point.html"><tt>Point</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The handle point that describes the tangent in the first anchor point.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>SelectablePoint</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="handle2" class="member">
 <div class="member-link">
 <a name="handle2" href="#handle2"><tt><b>handle2</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The handle point that describes the tangent in the second anchor point.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Point.html"><tt>Point</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The handle point that describes the tangent in the second anchor point.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>SelectablePoint</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="segment1" class="member">
 <div class="member-link">
 <a name="segment1" href="#segment1"><tt><b>segment1</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The first segment of the curve.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Segment.html"><tt>Segment</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The first segment of the curve.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Segment.html"><tt>Segment</tt></a></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="segment2" class="member">
 <div class="member-link">
 <a name="segment2" href="#segment2"><tt><b>segment2</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The second segment of the curve.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Segment.html"><tt>Segment</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The second segment of the curve.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Segment.html"><tt>Segment</tt></a></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="path" class="member">
 <div class="member-link">
 <a name="path" href="#path"><tt><b>path</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The path that the curve belongs to.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Path.html"><tt>Path</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The path that the curve belongs to.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Path.html"><tt>Path</tt></a>⟋<tt>null</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="index" class="member">
 <div class="member-link">
 <a name="index" href="#index"><tt><b>index</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The index of the curve in the <a href="../classes/Path.html#curves"><tt>path.curves</tt></a> array.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The index of the curve in the <a href="../classes/Path.html#curves"><tt>path.curves</tt></a> array.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt>⟋<tt>null</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="next" class="member">
 <div class="member-link">
 <a name="next" href="#next"><tt><b>next</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The next curve in the <a href="../classes/Path.html#curves"><tt>path.curves</tt></a> array that the curve belongs to.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Curve.html"><tt>Curve</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The next curve in the <a href="../classes/Path.html#curves"><tt>path.curves</tt></a> array that the curve
+belongs to.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Curve.html"><tt>Curve</tt></a>⟋<tt>null</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="previous" class="member">
 <div class="member-link">
 <a name="previous" href="#previous"><tt><b>previous</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The previous curve in the <a href="../classes/Path.html#curves"><tt>path.curves</tt></a> array that the curve belongs to.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Curve.html"><tt>Curve</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The previous curve in the <a href="../classes/Path.html#curves"><tt>path.curves</tt></a> array that the curve
+belongs to.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Curve.html"><tt>Curve</tt></a>⟋<tt>null</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="selected" class="member">
 <div class="member-link">
 <a name="selected" href="#selected"><tt><b>selected</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>Specifies whether the points and handles of the curve are selected.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Boolean</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>Specifies whether the points and handles of the curve are selected.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Boolean</tt></li>
+</ul>
 </div>
 </div>
-		
-			
-<div id="values-matrix" class="member">
+</div>
+<div id="values" class="member">
 <div class="member-link">
-<a name="values-matrix" href="#values-matrix"><tt><b>values</b></tt></a>
+<a name="values" href="#values"><tt><b>values</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>An array of 8 float values, describing this curve&rsquo;s geometry in four absolute x/y pairs (point1, handle1, handle2, point2). This format is used internally for efficient processing of curve geometries, e.g. when calculating intersections or bounds.</p>
+<p>An array of 8 float values, describing this curve’s geometry in four
+absolute x/y pairs (point1, handle1, handle2, point2), as a new array on
+each read. This format is used internally for efficient processing of
+curve geometries, e.g. when calculating intersections or bounds.</p>
 <p>Note that the handles are converted to absolute coordinates.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			Array of <tt>Numbers</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Object</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="points" class="member">
 <div class="member-link">
 <a name="points" href="#points"><tt><b>points</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>An array of 4 point objects, describing this curve&rsquo;s geometry in absolute coordinates (point1, handle1, handle2, point2).</p>
+<p>An array of 4 point objects, describing this curve’s geometry in absolute
+coordinates (point1, handle1, handle2, point2).</p>
 <p>Note that the handles are converted to absolute coordinates.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			Array of <a href="../classes/Point.html"><tt>Point</tt></a> objects
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li>Array of <a href="../classes/Point.html"><tt>Point</tt></a> objects</li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="length" class="member">
 <div class="member-link">
 <a name="length" href="#length"><tt><b>length</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The approximated length of the curve.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The approximated length of the curve.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="area" class="member">
 <div class="member-link">
 <a name="area" href="#area"><tt><b>area</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The area that the curve&rsquo;s geometry is covering.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The area that the curve’s geometry is covering.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
+</ul>
 </div>
 </div>
-		
-			
-	<h3>Bounding Boxes</h3>
-
+</div>
+<h3>Bounding Boxes</h3>
 <div id="bounds" class="member">
 <div class="member-link">
 <a name="bounds" href="#bounds"><tt><b>bounds</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The bounding rectangle of the curve excluding stroke width.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Rectangle.html"><tt>Rectangle</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The bounding rectangle of the curve excluding stroke width.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Rectangle.html"><tt>Rectangle</tt></a></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="strokebounds" class="member">
 <div class="member-link">
 <a name="strokebounds" href="#strokebounds"><tt><b>strokeBounds</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The bounding rectangle of the curve including stroke width.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Rectangle.html"><tt>Rectangle</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The bounding rectangle of the curve including stroke width.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Rectangle.html"><tt>Rectangle</tt></a></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="handlebounds" class="member">
 <div class="member-link">
 <a name="handlebounds" href="#handlebounds"><tt><b>handleBounds</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The bounding rectangle of the curve including handles.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Rectangle.html"><tt>Rectangle</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The bounding rectangle of the curve including handles.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Rectangle.html"><tt>Rectangle</tt></a></li>
+</ul>
 </div>
 </div>
-		
-	</div>
-
-
-
-
-
-<!-- ============================== methods ================================ -->
-	<div class="reference-members">
-		<h2>Methods</h2>
-		
-	
+</div>
+</div>
+<div class="reference-members">
+<h2>Static Properties</h2>
+<div id="importjson" class="member">
+<div class="member-link">
+<a name="importjson" href="#importjson"><tt><b>Curve.importJSON</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Imports (deserializes) the JSON data of a value that
+<tt>Base.exportJSON(value, options)</tt> or <a href="../classes/Curve.html#exportjson"><tt>exportJSON(options)</tt></a>
+exported. Items are created without being inserted, except for layers,
+which go into the active project.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="reference-members">
+<h2>Methods</h2>
+<div id="exportjson" class="member">
+<div class="member-link">
+<a name="exportjson" href="#exportjson"><tt><b>exportJSON</b>([options])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Exports (serializes) this object to a JSON data object or string.</p>
+<ul class="member-list">
+<h4>Options:</h4>
+<li><tt>options.asString: <tt>Boolean</tt></tt> &mdash; whether the JSON is returned as
+a <code>Object</code> or a <code>String</code> &mdash;&nbsp;default: <tt>true</tt></li>
+<li><tt>options.precision: <tt>Number</tt></tt> &mdash; the amount of fractional digits in
+numbers used in JSON data &mdash;&nbsp;default: <tt>5</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the serialization options
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>String</tt>⟋Array of <tt>any values</tt></tt>&nbsp;&mdash;&nbsp;the exported JSON data
+</li>
+</ul>
+</div>
+</div>
+</div>
 <div id="clone" class="member">
 <div class="member-link">
 <a name="clone" href="#clone"><tt><b>clone</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Returns a copy of the curve.</p>
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<p>Returns a copy of the curve.</p>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/Curve.html"><tt>Curve</tt></a></tt>
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="tostring" class="member">
 <div class="member-link">
 <a name="tostring" href="#tostring"><tt><b>toString</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<p>Returns a string representation of the curve.</p>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>String</tt></tt>&nbsp;&mdash;&nbsp;a string representation of the curve
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="classify" class="member">
 <div class="member-link">
 <a name="classify" href="#classify"><tt><b>classify</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Determines the type of cubic Bézier curve via discriminant classification, as well as the curve-time parameters of the associated points of inflection, loops, cusps, etc.</p>
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><tt>Object</tt></tt>&nbsp;&mdash;&nbsp;the curve classification information as an object, see  options
-</li>
-
-		
-	</ul>
-
+<p>Determines the type of cubic Bézier curve via discriminant
+classification, as well as the curve-time parameters of the associated
+points of inflection, loops, cusps, etc.</p>
 <ul class="member-list">
-<li><tt>info.type: <tt>String</tt></tt> &mdash; the type of Bézier curve, possible values are:  <tt>&lsquo;line&rsquo;</tt>, <tt>&lsquo;quadratic&rsquo;</tt>, <tt>&lsquo;serpentine&rsquo;</tt>, <tt>&lsquo;cusp&rsquo;</tt>, <tt>&lsquo;loop&rsquo;</tt>, <tt>&lsquo;arch&rsquo;</tt></li>
-<li><tt>info.roots: Array of <tt>Numbers</tt></tt> &mdash; the curve-time parameters of the  associated points of inflection for serpentine curves, loops, cusps,  etc</li>
+<h4>Returns:</h4>
+<li>
+<tt><tt>Object</tt></tt>&nbsp;&mdash;&nbsp;the curve classification information as an object, see
+options
+</li>
 </ul>
-
-	
-	
+<ul class="member-list">
+<li><tt>info.type: <tt>String</tt></tt> &mdash; the type of Bézier curve, possible values are:
+<tt>‘line’</tt>, <tt>‘quadratic’</tt>, <tt>‘serpentine’</tt>, <tt>‘cusp’</tt>, <tt>‘loop’</tt>, <tt>‘arch’</tt></li>
+<li><tt>info.roots: Array of <tt>Numbers</tt></tt> &mdash; the curve-time parameters of the
+associated points of inflection for serpentine curves, loops, cusps,
+etc</li>
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="remove" class="member">
 <div class="member-link">
 <a name="remove" href="#remove"><tt><b>remove</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Removes the curve from the path that it belongs to, by removing its second segment and merging its handle with the first segment.</p>
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<p>Removes the curve from the path that it belongs to, by removing its
+second segment and merging its handle with the first segment.</p>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the curve was removed, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="isfirst" class="member">
 <div class="member-link">
 <a name="isfirst" href="#isfirst"><tt><b>isFirst</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Checks if the this is the first curve in the <a href="../classes/Path.html#curves"><tt>path.curves</tt></a> array.</p>
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<p>Checks if this is the first curve in the <a href="../classes/Path.html#curves"><tt>path.curves</tt></a> array.</p>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if this is the first curve, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="islast" class="member">
 <div class="member-link">
 <a name="islast" href="#islast"><tt><b>isLast</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Checks if the this is the last curve in the <a href="../classes/Path.html#curves"><tt>path.curves</tt></a> array.</p>
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<p>Checks if this is the last curve in the <a href="../classes/Path.html#curves"><tt>path.curves</tt></a> array.</p>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if this is the last curve, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="getpart-from-to" class="member">
 <div class="member-link">
 <a name="getpart-from-to" href="#getpart-from-to"><tt><b>getPart</b>(from, to)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Creates a new curve as a sub-curve from this curve, its range defined by the given curve-time parameters. If <code>from</code> is larger than <code>to</code>, then the resulting curve will have its direction reversed.</p>
-    
-	
+<p>Creates a new curve as a sub-curve from this curve, its range defined by
+the given curve-time parameters. If <code>from</code> is larger than <code>to</code>, then
+the resulting curve will have its direction reversed.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>from:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>from:</tt>
 <tt>Number</tt>
-&mdash;&nbsp;the curve-time parameter at which the sub-curve starts
-
+&mdash;&nbsp;the curve-time parameter at which the sub-curve
+starts
 </li>
-	
-	<li>
-<tt>to:</tt> 
+<li>
+<tt>to:</tt>
 <tt>Number</tt>
-&mdash;&nbsp;the curve-time parameter at which the sub-curve ends
-
+&mdash;&nbsp;the curve-time parameter at which the sub-curve
+ends
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Curve.html"><tt>Curve</tt></a></tt>&nbsp;&mdash;&nbsp;the newly create sub-curve
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Curve.html"><tt>Curve</tt></a></tt>&nbsp;&mdash;&nbsp;the newly created sub-curve
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
+<div id="getpartlength-from-to" class="member">
+<div class="member-link">
+<a name="getpartlength-from-to" href="#getpartlength-from-to"><tt><b>getPartLength</b>(from, to)</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Returns the length of the part of the curve between the given
+curve-time parameters.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>from:</tt>
+<tt>Number</tt>
+&mdash;&nbsp;the curve-time parameter at which the part starts
+</li>
+<li>
+<tt>to:</tt>
+<tt>Number</tt>
+&mdash;&nbsp;the curve-time parameter at which the part ends
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Number</tt></tt>&nbsp;&mdash;&nbsp;the length of the part
+</li>
+</ul>
+</div>
+</div>
+</div>
 <div id="divideat-location" class="member">
 <div class="member-link">
 <a name="divideat-location" href="#divideat-location"><tt><b>divideAt</b>(location)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Divides the curve into two curves at the given offset or location. The curve itself is modified and becomes the first part, the second part is returned as a new curve. If the curve belongs to a path item, a new segment is inserted into the path at the given location, and the second part becomes a part of the path as well.</p>
-    
-	
+<p>Divides the curve into two curves at the given offset or location. The
+curve itself is modified and becomes the first part, the second part is
+returned as a new curve. If the curve belongs to a path item, a new
+segment is inserted into the path at the given location, and the second
+part becomes a part of the path as well.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>location:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>location:</tt>
 <tt>Number</tt>⟋<a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a>
-&mdash;&nbsp;the offset or location on the  curve at which to divide
-
+&mdash;&nbsp;the offset or location on the
+curve at which to divide
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Curve.html"><tt>Curve</tt></a></tt>&nbsp;&mdash;&nbsp;the second part of the divided curve if the location is  valid, {code null} otherwise
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Curve.html"><tt>Curve</tt></a>⟋<tt>null</tt></tt>&nbsp;&mdash;&nbsp;the second part of the divided curve if the location is
+valid, <code>null</code> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/Curve.html#divideattime-time"><tt>divideAtTime(time)</tt></a></tt></li>
-		
-	</ul>
-
-	
+</ul>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/Curve.html#divideattime-time"><tt>divideAtTime(time)</tt></a></tt></li>
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="divideattime-time" class="member">
 <div class="member-link">
 <a name="divideattime-time" href="#divideattime-time"><tt><b>divideAtTime</b>(time)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Divides the curve into two curves at the given curve-time parameter. The curve itself is modified and becomes the first part, the second part is returned as a new curve. If the modified curve belongs to a path item, the second part is also added to the path.</p>
-    
-	
+<p>Divides the curve into two curves at the given curve-time parameter. The
+curve itself is modified and becomes the first part, the second part is
+returned as a new curve. If the modified curve belongs to a path item,
+the second part is also added to the path.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>time:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>time:</tt>
 <tt>Number</tt>
-&mdash;&nbsp;the curve-time parameter on the curve at which to  divide
-
+&mdash;&nbsp;the curve-time parameter on the curve at which to
+divide
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Curve.html"><tt>Curve</tt></a></tt>&nbsp;&mdash;&nbsp;the second part of the divided curve, if the offset is  within the valid range, {code null} otherwise.
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Curve.html"><tt>Curve</tt></a>⟋<tt>null</tt></tt>&nbsp;&mdash;&nbsp;the second part of the divided curve, if the offset is
+within the valid range, <code>null</code> otherwise.
 </li>
-
-		
-	</ul>
-
-
-
-	
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/Curve.html#divideat-offset"><tt>divideAt(offset)</tt></a></tt></li>
-		
-	</ul>
-
-	
+</ul>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/Curve.html#divideat-location"><tt>divideAt(location)</tt></a></tt></li>
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="splitat-location" class="member">
 <div class="member-link">
 <a name="splitat-location" href="#splitat-location"><tt><b>splitAt</b>(location)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Splits the path this curve belongs to at the given offset. After splitting, the path will be open. If the path was open already, splitting will result in two paths.</p>
-    
-	
+<p>Splits the path this curve belongs to at the given offset. After
+splitting, the path will be open. If the path was open already, splitting
+will result in two paths.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>location:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>location:</tt>
 <tt>Number</tt>⟋<a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a>
-&mdash;&nbsp;the offset or location on the  curve at which to split
-
+&mdash;&nbsp;the offset or location on the
+curve at which to split
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Path.html"><tt>Path</tt></a></tt>&nbsp;&mdash;&nbsp;the newly created path after splitting, if any
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Path.html"><tt>Path</tt></a>⟋<tt>null</tt></tt>&nbsp;&mdash;&nbsp;the newly created path after splitting, if any
 </li>
-
-		
-	</ul>
-
-
-
-	
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/Path.html#splitat-offset"><tt>path.splitAt(offset)</tt></a></tt></li>
-		
-	</ul>
-
-	
+</ul>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/Path.html#splitat-location"><tt>path.splitAt(location)</tt></a></tt></li>
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="splitattime-time" class="member">
 <div class="member-link">
 <a name="splitattime-time" href="#splitattime-time"><tt><b>splitAtTime</b>(time)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Splits the path this curve belongs to at the given offset. After splitting, the path will be open. If the path was open already, splitting will result in two paths.</p>
-    
-	
+<p>Splits the path this curve belongs to at the given curve-time parameter.
+After splitting, the path will be open. If the path was open already,
+splitting will result in two paths.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>time:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>time:</tt>
 <tt>Number</tt>
-&mdash;&nbsp;the curve-time parameter on the curve at which to  split
-
+&mdash;&nbsp;the curve-time parameter on the curve at which to
+split
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Path.html"><tt>Path</tt></a></tt>&nbsp;&mdash;&nbsp;the newly created path after splitting, if any
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Path.html"><tt>Path</tt></a>⟋<tt>null</tt></tt>&nbsp;&mdash;&nbsp;the newly created path after splitting, if any
 </li>
-
-		
-	</ul>
-
-
-
-	
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/Path.html#splitat-offset"><tt>path.splitAt(offset)</tt></a></tt></li>
-		
-	</ul>
-
-	
+</ul>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/Path.html#splitat-location"><tt>path.splitAt(location)</tt></a></tt></li>
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="reversed" class="member">
 <div class="member-link">
 <a name="reversed" href="#reversed"><tt><b>reversed</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Returns a reversed version of the curve, without modifying the curve itself.</p>
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<p>Returns a reversed version of the curve, without modifying the curve
+itself.</p>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/Curve.html"><tt>Curve</tt></a></tt>&nbsp;&mdash;&nbsp;a reversed version of the curve
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="clearhandles" class="member">
 <div class="member-link">
 <a name="clearhandles" href="#clearhandles"><tt><b>clearHandles</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Clears the curve&rsquo;s handles by setting their coordinates to zero, turning the curve into a straight line.</p>
-    
-	
-	
-
-
-	
-	
+<p>Clears the curve’s handles by setting their coordinates to zero,
+turning the curve into a straight line.</p>
 </div>
 </div>
 </div>
-
-	
 <h3>Curve Tests</h3>
-
 <div id="hashandles" class="member">
 <div class="member-link">
 <a name="hashandles" href="#hashandles"><tt><b>hasHandles</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Checks if this curve has any curve handles set. Handles of which both coordinates are 0 within a tolerance of 1e-12 count as not set, see <a href="../classes/Point.html#iszero"><tt>point.isZero</tt></a>().</p>
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<p>Checks if this curve has any curve handles set. Handles of which both
+coordinates are 0 within a tolerance of 1e-12 count as not set, see
+<a href="../classes/Point.html#iszero"><tt>point.isZero()</tt></a>.</p>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the curve has handles set, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/Curve.html#handle1"><tt>curve.handle1</tt></a></tt></li>
-		
-			<li><tt><a href="../classes/Curve.html#handle2"><tt>curve.handle2</tt></a></tt></li>
-		
-			<li><tt><a href="../classes/Segment.html#hashandles"><tt>segment.hasHandles</tt></a>()</tt></li>
-		
-			<li><tt><a href="../classes/Path.html#hashandles"><tt>path.hasHandles</tt></a>()</tt></li>
-		
-	</ul>
-
-	
+</ul>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/Curve.html#handle1"><tt>curve.handle1</tt></a></tt></li>
+<li><tt><a href="../classes/Curve.html#handle2"><tt>curve.handle2</tt></a></tt></li>
+<li><tt><a href="../classes/Segment.html#hashandles"><tt>segment.hasHandles()</tt></a></tt></li>
+<li><tt><a href="../classes/Path.html#hashandles"><tt>path.hasHandles()</tt></a></tt></li>
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="haslength" class="member">
 <div class="member-link">
 <a name="haslength" href="#haslength"><tt><b>hasLength</b>([epsilon])</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Checks if this curve has any length.</p>
-    
-	
+<p>Checks if this curve has any length.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>epsilon:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>epsilon:</tt>
 <tt>Number</tt>
-&mdash;&nbsp;the epsilon against which to compare the  curve&rsquo;s length
+&mdash;&nbsp;the epsilon against which to compare the
+curve’s length
 &mdash;&nbsp;optional, default: <tt>0</tt>
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the curve is longer than the given epsilon, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
-<div id="isstraight" class="member">
-<div class="member-link">
-<a name="isstraight" href="#isstraight"><tt><b>isStraight</b>()</tt></a>
-</div>
-<div class="member-description hidden">
-<div class="member-text">
-	<p>Checks if this curve appears as a straight line. This can mean that it has no handles defined, or that the handles run collinear with the line that connects the curve&rsquo;s start and end point, not falling outside of the line.</p>
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the curve is straight, <tt>false</tt> otherwise
-</li>
-
-		
-	</ul>
-
-
-
-	
-	
-</div>
-</div>
-</div>
-
-	
-<div id="islinear" class="member">
-<div class="member-link">
-<a name="islinear" href="#islinear"><tt><b>isLinear</b>()</tt></a>
-</div>
-<div class="member-description hidden">
-<div class="member-text">
-	<p>Checks if this curve is parametrically linear, meaning that it is straight and its handles are positioned at 1/3 and 2/3 of the total length of the curve.</p>
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the curve is parametrically linear, <tt>false</tt> otherwise
-</li>
-
-		
-	</ul>
-
-
-
-	
-	
-</div>
-</div>
-</div>
-
-	
 <div id="iscollinear-curve" class="member">
 <div class="member-link">
 <a name="iscollinear-curve" href="#iscollinear-curve"><tt><b>isCollinear</b>(curve)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Checks if the the two curves describe straight lines that are collinear, meaning they run in parallel.</p>
-    
-	
+<p>Checks if the two curves describe straight lines that are
+collinear, meaning they run in parallel.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>curve:</tt> 
-<a href="../classes/Curve.html"><tt>Curve</tt></a>
+<h4>Parameters:</h4>
+<li>
+<tt>curve:</tt>
+<a href="../classes/Curve.html"><tt>Curve</tt></a>⟋<tt>null</tt>
 &mdash;&nbsp;the other curve to check against
-
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the two lines are collinear, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="ishorizontal" class="member">
 <div class="member-link">
 <a name="ishorizontal" href="#ishorizontal"><tt><b>isHorizontal</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Checks if the curve is a straight horizontal line.</p>
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<p>Checks if the curve is a straight horizontal line.</p>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the line is horizontal, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="isvertical" class="member">
 <div class="member-link">
 <a name="isvertical" href="#isvertical"><tt><b>isVertical</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Checks if the curve is a straight vertical line.</p>
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<p>Checks if the curve is a straight vertical line.</p>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the line is vertical, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <h3>Positions on Curves</h3>
-
 <div id="getlocationat-offset" class="member">
 <div class="member-link">
 <a name="getlocationat-offset" href="#getlocationat-offset"><tt><b>getLocationAt</b>(offset)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Calculates the curve location at the specified offset on the curve, or <code>null</code> if the offset exceeds the length of the curve.</p>
-    
-	
+<p>Calculates the curve location at the specified offset on the curve, or
+<code>null</code> if the offset exceeds the length of the curve.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>offset:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>offset:</tt>
 <tt>Number</tt>
 &mdash;&nbsp;the offset on the curve
-
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a></tt>&nbsp;&mdash;&nbsp;the curve location at the specified the offset
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a>⟋<tt>null</tt></tt>&nbsp;&mdash;&nbsp;the curve location at the specified offset
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="getlocationattime-time" class="member">
 <div class="member-link">
 <a name="getlocationattime-time" href="#getlocationattime-time"><tt><b>getLocationAtTime</b>(time)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Calculates the curve location at the specified curve-time parameter on the curve, or <code>null</code> if the parameter lies outside of <code>0..1</code>.</p>
-    
-	
+<p>Calculates the curve location at the specified curve-time parameter on
+the curve, or <code>null</code> if the parameter lies outside of <code>0..1</code>.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>time:</tt> 
-<tt>Number</tt>
+<h4>Parameters:</h4>
+<li>
+<tt>time:</tt>
+<tt>Number</tt>⟋<tt>null</tt>
 &mdash;&nbsp;the curve-time parameter on the curve
-
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a></tt>&nbsp;&mdash;&nbsp;the curve location at the specified the location
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a>⟋<tt>null</tt></tt>&nbsp;&mdash;&nbsp;the curve location at the specified curve-time parameter
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="gettimeat-offset" class="member">
 <div class="member-link">
 <a name="gettimeat-offset" href="#gettimeat-offset"><tt><b>getTimeAt</b>(offset[, start])</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Calculates the curve-time parameter of the specified offset on the path, relative to the provided start parameter. If offset is a negative value, the parameter is searched to the left of the start parameter. If no start parameter is provided, a default of <code>0</code> for positive values of <code>offset</code> and <code>1</code> for negative values of <code>offset</code>.</p>
-    
-	
+<p>Calculates the curve-time parameter of the specified offset on the path,
+relative to the provided start parameter. If offset is a negative value,
+the parameter is searched to the left of the start parameter. If no start
+parameter is provided, a default of <code>0</code> for positive values of <code>offset</code>
+and <code>1</code> for negative values of <code>offset</code>.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>offset:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>offset:</tt>
 <tt>Number</tt>
-&mdash;&nbsp;the offset at which to find the curve-time, in  curve length units
-
+&mdash;&nbsp;the offset at which to find the curve-time, in
+curve length units
 </li>
-	
-	<li>
-<tt>start:</tt> 
+<li>
+<tt>start:</tt>
 <tt>Number</tt>
-&mdash;&nbsp;the curve-time in relation to which the offset is  determined
+&mdash;&nbsp;the curve-time in relation to which the offset is
+determined
 &mdash;&nbsp;optional
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><tt>Number</tt></tt>&nbsp;&mdash;&nbsp;the curve-time parameter at the specified location, or  <code>null</code> if the offset exceeds the length of the curve
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Number</tt>⟋<tt>null</tt></tt>&nbsp;&mdash;&nbsp;the curve-time parameter at the specified location, or
+<code>null</code> if the offset exceeds the length of the curve
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="gettimeswithtangent-tangent" class="member">
 <div class="member-link">
 <a name="gettimeswithtangent-tangent" href="#gettimeswithtangent-tangent"><tt><b>getTimesWithTangent</b>(tangent)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Calculates the curve-time parameters where the curve is tangential to provided tangent. Note that tangents at the start or end are included.</p>
-    
-	
+<p>Calculates the curve-time parameters where the curve is tangential to
+provided tangent. Note that tangents at the start or end are included.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>tangent:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>tangent:</tt>
 <a href="../classes/Point.html"><tt>Point</tt></a>
 &mdash;&nbsp;the tangent to which the curve must be tangential
-
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt>Array of <tt>Numbers</tt></tt>&nbsp;&mdash;&nbsp;at most two curve-time parameters, where the curve is tangential to the given tangent
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt>Array of <tt>Numbers</tt></tt>&nbsp;&mdash;&nbsp;at most two curve-time parameters, where the curve is
+tangential to the given tangent
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
+<div id="getpeaks" class="member">
+<div class="member-link">
+<a name="getpeaks" href="#getpeaks"><tt><b>getPeaks</b>()</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Returns the curve-time parameters of the peaks of the curve: where its
+first derivative is perpendicular to its second, so that its speed is
+the least or the most. They are similar to the extrema of its curvature,
+and cheaper to find.</p>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt>Array of <tt>Numbers</tt></tt>&nbsp;&mdash;&nbsp;the curve-time parameters of the peaks
+</li>
+</ul>
+</div>
+</div>
+</div>
 <div id="getoffsetattime-time" class="member">
 <div class="member-link">
 <a name="getoffsetattime-time" href="#getoffsetattime-time"><tt><b>getOffsetAtTime</b>(time)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Calculates the curve offset at the specified curve-time parameter on the curve.</p>
-    
-	
+<p>Calculates the curve offset at the specified curve-time parameter on
+the curve.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>time:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>time:</tt>
 <tt>Number</tt>
 &mdash;&nbsp;the curve-time parameter on the curve
-
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><tt>Number</tt></tt>&nbsp;&mdash;&nbsp;the curve offset at the specified the location
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Number</tt></tt>&nbsp;&mdash;&nbsp;the curve offset at the specified curve-time parameter
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="getlocationof-point" class="member">
 <div class="member-link">
 <a name="getlocationof-point" href="#getlocationof-point"><tt><b>getLocationOf</b>(point)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Returns the curve location of the specified point if it lies on the curve, <code>null</code> otherwise.</p>
-    
-	
+<p>Returns the curve location of the specified point if it lies on the
+curve, <code>null</code> otherwise.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>point:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>point:</tt>
 <a href="../classes/Point.html"><tt>Point</tt></a>
 &mdash;&nbsp;the point on the curve
-
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a>⟋<tt>null</tt></tt>&nbsp;&mdash;&nbsp;the curve location of the specified point
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="getoffsetof-point" class="member">
 <div class="member-link">
 <a name="getoffsetof-point" href="#getoffsetof-point"><tt><b>getOffsetOf</b>(point)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Returns the length of the path from its beginning up to up to the specified point if it lies on the path, <code>null</code> otherwise.</p>
-    
-	
+<p>Returns the length of the path from its beginning up to the
+specified point if it lies on the path, <code>null</code> otherwise.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>point:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>point:</tt>
 <a href="../classes/Point.html"><tt>Point</tt></a>
 &mdash;&nbsp;the point on the path
-
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Number</tt>⟋<tt>null</tt></tt>&nbsp;&mdash;&nbsp;the length of the path up to the specified point
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="gettimeof-point" class="member">
 <div class="member-link">
 <a name="gettimeof-point" href="#gettimeof-point"><tt><b>getTimeOf</b>(point)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Returns the curve-time parameter of the specified point if it lies on the curve, <code>null</code> otherwise. Note that if there is more than one possible solution in a self-intersecting curve, the first found result is returned.</p>
-    
-	
+<p>Returns the curve-time parameter of the specified point if it lies on the
+curve, <code>null</code> otherwise.
+Note that if there is more than one possible solution in a
+self-intersecting curve, the first found result is returned.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>point:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>point:</tt>
 <a href="../classes/Point.html"><tt>Point</tt></a>
 &mdash;&nbsp;the point on the curve
-
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Number</tt>⟋<tt>null</tt></tt>&nbsp;&mdash;&nbsp;the curve-time parameter of the specified point
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="getnearestlocation-point" class="member">
 <div class="member-link">
 <a name="getnearestlocation-point" href="#getnearestlocation-point"><tt><b>getNearestLocation</b>(point)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Returns the nearest location on the curve to the specified point.</p>
-    
-	
+<p>Returns the nearest location on the curve to the specified point.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>point:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>point:</tt>
 <a href="../classes/Point.html"><tt>Point</tt></a>
 &mdash;&nbsp;the point for which we search the nearest location
-
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a></tt>&nbsp;&mdash;&nbsp;the location on the curve that&rsquo;s the closest to the specified point
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a></tt>&nbsp;&mdash;&nbsp;the location on the curve that’s the closest to
+the specified point
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="getnearestpoint-point" class="member">
 <div class="member-link">
 <a name="getnearestpoint-point" href="#getnearestpoint-point"><tt><b>getNearestPoint</b>(point)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Returns the nearest point on the curve to the specified point.</p>
-    
-	
+<p>Returns the nearest point on the curve to the specified point.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>point:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>point:</tt>
 <a href="../classes/Point.html"><tt>Point</tt></a>
 &mdash;&nbsp;the point for which we search the nearest point
-
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Point.html"><tt>Point</tt></a></tt>&nbsp;&mdash;&nbsp;the point on the curve that&rsquo;s the closest to the specified point
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Point.html"><tt>Point</tt></a></tt>&nbsp;&mdash;&nbsp;the point on the curve that’s the closest to the
+specified point
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
+<div id="getintersections" class="member">
+<div class="member-link">
+<a name="getintersections" href="#getintersections"><tt><b>getIntersections</b>([curve])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Returns all intersections between two <a href="../classes/Curve.html"><tt>Curve</tt></a> objects as an
+array of <a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a> objects.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>curve:</tt>
+<a href="../classes/Curve.html"><tt>Curve</tt></a>
+&mdash;&nbsp;the other curve to find the intersections with
+(if the curve itself or <code>null</code> is passed, the self intersection
+of the curve is returned, if it exists)
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt>Array of <a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a> objects</tt>&nbsp;&mdash;&nbsp;the locations of all intersections between
+the curves
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="isstraight" class="member">
+<div class="member-link">
+<a name="isstraight" href="#isstraight"><tt><b>isStraight</b>()</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Checks if this curve appears as a straight line. This can mean that
+it has no handles defined, or that the handles run collinear with the
+line that connects the curve’s start and end point, not falling
+outside of the line.</p>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the curve is straight, <tt>false</tt> otherwise
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="islinear" class="member">
+<div class="member-link">
+<a name="islinear" href="#islinear"><tt><b>isLinear</b>()</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Checks if this curve is parametrically linear, meaning that it is
+straight and its handles are positioned at 1/3 and 2/3 of the total
+length of the curve.</p>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the curve is parametrically linear, <tt>false</tt> otherwise
+</li>
+</ul>
+</div>
+</div>
+</div>
 <div id="getpointat-location" class="member">
 <div class="member-link">
 <a name="getpointat-location" href="#getpointat-location"><tt><b>getPointAt</b>(location)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Calculates the point on the curve at the given location.</p>
-    
-	
+<p>Calculates the point on the curve at the given location.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>location:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>location:</tt>
 <tt>Number</tt>⟋<a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a>
-&mdash;&nbsp;the offset or location on the  curve
-
+&mdash;&nbsp;the offset or location on the
+curve
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Point.html"><tt>Point</tt></a></tt>&nbsp;&mdash;&nbsp;the point on the curve at the given location
-</li>
-
-		
-	</ul>
-
-
-
-	
-	
-</div>
-</div>
-</div>
-
-	
-<div id="gettangentat-location" class="member">
-<div class="member-link">
-<a name="gettangentat-location" href="#gettangentat-location"><tt><b>getTangentAt</b>(location)</tt></a>
-</div>
-<div class="member-description hidden">
-<div class="member-text">
-	<p>Calculates the normalized tangent vector of the curve at the given location.</p>
-    
-	
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>location:</tt> 
-<tt>Number</tt>⟋<a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a>
-&mdash;&nbsp;the offset or location on the  curve
-
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Point.html"><tt>Point</tt></a>⟋<tt>null</tt></tt>&nbsp;&mdash;&nbsp;the point on the curve at the given location, or <code>null</code> if the
+location isn’t on the curve
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Point.html"><tt>Point</tt></a></tt>&nbsp;&mdash;&nbsp;the normalized tangent of the curve at the given location
-</li>
-
-		
-	</ul>
-
-
-
-	
-	
 </div>
 </div>
 </div>
-
-	
-<div id="getnormalat-location" class="member">
-<div class="member-link">
-<a name="getnormalat-location" href="#getnormalat-location"><tt><b>getNormalAt</b>(location)</tt></a>
-</div>
-<div class="member-description hidden">
-<div class="member-text">
-	<p>Calculates the normal vector of the curve at the given location.</p>
-    
-	
-<ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>location:</tt> 
-<tt>Number</tt>⟋<a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a>
-&mdash;&nbsp;the offset or location on the  curve
-
-</li>
-	
-</ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Point.html"><tt>Point</tt></a></tt>&nbsp;&mdash;&nbsp;the normal of the curve at the given location
-</li>
-
-		
-	</ul>
-
-
-
-	
-	
-</div>
-</div>
-</div>
-
-	
-<div id="getweightedtangentat-location" class="member">
-<div class="member-link">
-<a name="getweightedtangentat-location" href="#getweightedtangentat-location"><tt><b>getWeightedTangentAt</b>(location)</tt></a>
-</div>
-<div class="member-description hidden">
-<div class="member-text">
-	<p>Calculates the weighted tangent vector of the curve at the given location, its length reflecting the curve velocity at that location.</p>
-    
-	
-<ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>location:</tt> 
-<tt>Number</tt>⟋<a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a>
-&mdash;&nbsp;the offset or location on the  curve
-
-</li>
-	
-</ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Point.html"><tt>Point</tt></a></tt>&nbsp;&mdash;&nbsp;the weighted tangent of the curve at the given location
-</li>
-
-		
-	</ul>
-
-
-
-	
-	
-</div>
-</div>
-</div>
-
-	
-<div id="getweightednormalat-location" class="member">
-<div class="member-link">
-<a name="getweightednormalat-location" href="#getweightednormalat-location"><tt><b>getWeightedNormalAt</b>(location)</tt></a>
-</div>
-<div class="member-description hidden">
-<div class="member-text">
-	<p>Calculates the weighted normal vector of the curve at the given location, its length reflecting the curve velocity at that location.</p>
-    
-	
-<ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>location:</tt> 
-<tt>Number</tt>⟋<a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a>
-&mdash;&nbsp;the offset or location on the  curve
-
-</li>
-	
-</ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Point.html"><tt>Point</tt></a></tt>&nbsp;&mdash;&nbsp;the weighted normal of the curve at the given location
-</li>
-
-		
-	</ul>
-
-
-
-	
-	
-</div>
-</div>
-</div>
-
-	
-<div id="getcurvatureat-location" class="member">
-<div class="member-link">
-<a name="getcurvatureat-location" href="#getcurvatureat-location"><tt><b>getCurvatureAt</b>(location)</tt></a>
-</div>
-<div class="member-description hidden">
-<div class="member-text">
-	<p>Calculates the curvature of the curve at the given location. Curvatures indicate how sharply a curve changes direction. A straight line has zero curvature, where as a circle has a constant curvature. The curve&rsquo;s radius at the given location is the reciprocal value of its curvature.</p>
-    
-	
-<ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>location:</tt> 
-<tt>Number</tt>⟋<a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a>
-&mdash;&nbsp;the offset or location on the  curve
-
-</li>
-	
-</ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><tt>Number</tt></tt>&nbsp;&mdash;&nbsp;the curvature of the curve at the given location
-</li>
-
-		
-	</ul>
-
-
-
-	
-	
-</div>
-</div>
-</div>
-
-	
 <div id="getpointattime-time" class="member">
 <div class="member-link">
 <a name="getpointattime-time" href="#getpointattime-time"><tt><b>getPointAtTime</b>(time)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Calculates the point on the curve at the given location.</p>
-    
-	
+<p>Calculates the point on the curve at the given curve-time parameter.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>time:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>time:</tt>
 <tt>Number</tt>
 &mdash;&nbsp;the curve-time parameter on the curve
-
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Point.html"><tt>Point</tt></a></tt>&nbsp;&mdash;&nbsp;the point on the curve at the given location
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Point.html"><tt>Point</tt></a>⟋<tt>null</tt></tt>&nbsp;&mdash;&nbsp;the point on the curve at the given curve-time parameter, or <code>null</code>
+for times outside 0 to 1
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
+<div id="gettangentat-location" class="member">
+<div class="member-link">
+<a name="gettangentat-location" href="#gettangentat-location"><tt><b>getTangentAt</b>(location)</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Calculates the normalized tangent vector of the curve at the given
+location.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>location:</tt>
+<tt>Number</tt>⟋<a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a>
+&mdash;&nbsp;the offset or location on the
+curve
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Point.html"><tt>Point</tt></a>⟋<tt>null</tt></tt>&nbsp;&mdash;&nbsp;the normalized tangent of the curve at the given location, or
+<code>null</code> if the location isn’t on the curve
+</li>
+</ul>
+</div>
+</div>
+</div>
 <div id="gettangentattime-time" class="member">
 <div class="member-link">
 <a name="gettangentattime-time" href="#gettangentattime-time"><tt><b>getTangentAtTime</b>(time)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Calculates the normalized tangent vector of the curve at the given location.</p>
-    
-	
+<p>Calculates the normalized tangent vector of the curve at the given
+curve-time parameter.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>time:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>time:</tt>
 <tt>Number</tt>
 &mdash;&nbsp;the curve-time parameter on the curve
-
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Point.html"><tt>Point</tt></a></tt>&nbsp;&mdash;&nbsp;the normalized tangent of the curve at the given location
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Point.html"><tt>Point</tt></a>⟋<tt>null</tt></tt>&nbsp;&mdash;&nbsp;the normalized tangent of the curve at the given curve-time
+parameter, or <code>null</code> for times outside 0 to 1
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
+<div id="getnormalat-location" class="member">
+<div class="member-link">
+<a name="getnormalat-location" href="#getnormalat-location"><tt><b>getNormalAt</b>(location)</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Calculates the normal vector of the curve at the given location.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>location:</tt>
+<tt>Number</tt>⟋<a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a>
+&mdash;&nbsp;the offset or location on the
+curve
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Point.html"><tt>Point</tt></a>⟋<tt>null</tt></tt>&nbsp;&mdash;&nbsp;the normal of the curve at the given location, or <code>null</code> if the
+location isn’t on the curve
+</li>
+</ul>
+</div>
+</div>
+</div>
 <div id="getnormalattime-time" class="member">
 <div class="member-link">
 <a name="getnormalattime-time" href="#getnormalattime-time"><tt><b>getNormalAtTime</b>(time)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Calculates the normal vector of the curve at the given location.</p>
-    
-	
+<p>Calculates the normal vector of the curve at the given curve-time
+parameter.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>time:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>time:</tt>
 <tt>Number</tt>
 &mdash;&nbsp;the curve-time parameter on the curve
-
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Point.html"><tt>Point</tt></a></tt>&nbsp;&mdash;&nbsp;the normal of the curve at the given location
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Point.html"><tt>Point</tt></a>⟋<tt>null</tt></tt>&nbsp;&mdash;&nbsp;the normal of the curve at the given curve-time parameter, or
+<code>null</code> for times outside 0 to 1
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
+<div id="getweightedtangentat-location" class="member">
+<div class="member-link">
+<a name="getweightedtangentat-location" href="#getweightedtangentat-location"><tt><b>getWeightedTangentAt</b>(location)</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Calculates the weighted tangent vector of the curve at the given
+location, its length reflecting the curve velocity at that location.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>location:</tt>
+<tt>Number</tt>⟋<a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a>
+&mdash;&nbsp;the offset or location on the
+curve
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Point.html"><tt>Point</tt></a>⟋<tt>null</tt></tt>&nbsp;&mdash;&nbsp;the weighted tangent of the curve at the given location, or <code>null</code>
+if the location isn’t on the curve
+</li>
+</ul>
+</div>
+</div>
+</div>
 <div id="getweightedtangentattime-time" class="member">
 <div class="member-link">
 <a name="getweightedtangentattime-time" href="#getweightedtangentattime-time"><tt><b>getWeightedTangentAtTime</b>(time)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Calculates the weighted tangent vector of the curve at the given location, its length reflecting the curve velocity at that location.</p>
-    
-	
+<p>Calculates the weighted tangent vector of the curve at the given
+curve-time parameter, its length reflecting the curve velocity there.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>time:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>time:</tt>
 <tt>Number</tt>
 &mdash;&nbsp;the curve-time parameter on the curve
-
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Point.html"><tt>Point</tt></a></tt>&nbsp;&mdash;&nbsp;the weighted tangent of the curve at the given location
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Point.html"><tt>Point</tt></a>⟋<tt>null</tt></tt>&nbsp;&mdash;&nbsp;the weighted tangent of the curve at the given curve-time
+parameter, or <code>null</code> for times outside 0 to 1
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
+<div id="getweightednormalat-location" class="member">
+<div class="member-link">
+<a name="getweightednormalat-location" href="#getweightednormalat-location"><tt><b>getWeightedNormalAt</b>(location)</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Calculates the weighted normal vector of the curve at the given location,
+its length reflecting the curve velocity at that location.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>location:</tt>
+<tt>Number</tt>⟋<a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a>
+&mdash;&nbsp;the offset or location on the
+curve
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Point.html"><tt>Point</tt></a>⟋<tt>null</tt></tt>&nbsp;&mdash;&nbsp;the weighted normal of the curve at the given location, or <code>null</code>
+if the location isn’t on the curve
+</li>
+</ul>
+</div>
+</div>
+</div>
 <div id="getweightednormalattime-time" class="member">
 <div class="member-link">
 <a name="getweightednormalattime-time" href="#getweightednormalattime-time"><tt><b>getWeightedNormalAtTime</b>(time)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Calculates the weighted normal vector of the curve at the given location, its length reflecting the curve velocity at that location.</p>
-    
-	
+<p>Calculates the weighted normal vector of the curve at the given
+curve-time parameter, its length reflecting the curve velocity there.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>time:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>time:</tt>
 <tt>Number</tt>
 &mdash;&nbsp;the curve-time parameter on the curve
-
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Point.html"><tt>Point</tt></a></tt>&nbsp;&mdash;&nbsp;the weighted normal of the curve at the given location
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Point.html"><tt>Point</tt></a>⟋<tt>null</tt></tt>&nbsp;&mdash;&nbsp;the weighted normal of the curve at the given curve-time parameter,
+or <code>null</code> for times outside 0 to 1
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
+<div id="getcurvatureat-location" class="member">
+<div class="member-link">
+<a name="getcurvatureat-location" href="#getcurvatureat-location"><tt><b>getCurvatureAt</b>(location)</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Calculates the curvature of the curve at the given location. Curvatures
+indicate how sharply a curve changes direction. A straight line has zero
+curvature, where as a circle has a constant curvature. The curve’s radius
+at the given location is the reciprocal value of its curvature.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>location:</tt>
+<tt>Number</tt>⟋<a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a>
+&mdash;&nbsp;the offset or location on the
+curve
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Number</tt>⟋<tt>null</tt></tt>&nbsp;&mdash;&nbsp;the curvature of the curve at the given location, or <code>null</code> if the
+location isn’t on the curve
+</li>
+</ul>
+</div>
+</div>
+</div>
 <div id="getcurvatureattime-time" class="member">
 <div class="member-link">
 <a name="getcurvatureattime-time" href="#getcurvatureattime-time"><tt><b>getCurvatureAtTime</b>(time)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Calculates the curvature of the curve at the given location. Curvatures indicate how sharply a curve changes direction. A straight line has zero curvature, where as a circle has a constant curvature. The curve&rsquo;s radius at the given location is the reciprocal value of its curvature.</p>
-    
-	
+<p>Calculates the curvature of the curve at the given curve-time
+parameter. Curvatures indicate how sharply a curve changes direction. A
+straight line has zero curvature, where as a circle has a constant
+curvature. The curve’s radius at the given curve-time parameter is the
+reciprocal value of its curvature.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>time:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>time:</tt>
 <tt>Number</tt>
 &mdash;&nbsp;the curve-time parameter on the curve
-
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><tt>Number</tt></tt>&nbsp;&mdash;&nbsp;the curvature of the curve at the given location
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Number</tt>⟋<tt>null</tt></tt>&nbsp;&mdash;&nbsp;the curvature of the curve at the given curve-time parameter, or
+<code>null</code> for times outside 0 to 1
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
-<div id="getintersections-curve" class="member">
+</div>
+<div class="reference-members">
+<h2>Static Methods</h2>
+<div id="exportjson-value" class="member">
 <div class="member-link">
-<a name="getintersections-curve" href="#getintersections-curve"><tt><b>getIntersections</b>(curve)</tt></a>
+<a name="exportjson-value" href="#exportjson-value"><tt><b>Curve.exportJSON</b>(value[, options])</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Returns all intersections between two <a href="../classes/Curve.html"><tt>Curve</tt></a> objects as an array of <a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a> objects.</p>
-    
-	
+<p>Exports (serializes) a value to a JSON data object or string, also one
+that holds Paper.js objects without being one, such as a plain object or
+an array, see <a href="../classes/Curve.html#exportjson"><tt>exportJSON(options)</tt></a>.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>curve:</tt> 
-<a href="../classes/Curve.html"><tt>Curve</tt></a>
-&mdash;&nbsp;the other curve to find the intersections with  (if the curve itself or <code>null</code> is passed, the self intersection  of the curve is returned, if it exists)
-
-</li>
-	
+<h4>Options:</h4>
+<li><tt>options.asString: <tt>Boolean</tt></tt> &mdash; whether the JSON is returned as
+a <code>Object</code> or a <code>String</code> &mdash;&nbsp;default: <tt>true</tt></li>
+<li><tt>options.precision: <tt>Number</tt></tt> &mdash; the amount of fractional digits in
+numbers used in JSON data &mdash;&nbsp;default: <tt>5</tt></li>
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt>Array of <a href="../classes/CurveLocation.html"><tt>CurveLocation</tt></a> objects</tt>&nbsp;&mdash;&nbsp;the locations of all intersections between  the curves
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>value:</tt>
+<tt>any value</tt>
+&mdash;&nbsp;the value to export
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the serialization options
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>String</tt>⟋Array of <tt>any values</tt></tt>&nbsp;&mdash;&nbsp;the exported JSON data
+</li>
+</ul>
 </div>
 </div>
 </div>
-
-
-		
-	</div>
-
-
-
-
-<!-- =========================== copyright notice ========================== -->
+</div>
 <p class="footer">
-Paper.js v0.17.0 (develop)<br>
+Paper.js v1.0.0-rc.1<br>
 Copyright &#169; 2011—2026 <a href="http://www.lehni.org" target="_blank">J&uuml;rg Lehni</a> &amp; <a href="http://www.jonathanpuckey.com" target="_blank">Jonathan Puckey</a>. All Rights Reserved.</p>
 <div class="content-end"></div>
-
-
 </article>
 </body>

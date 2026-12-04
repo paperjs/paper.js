@@ -1,0 +1,20 @@
+import type { Item } from './Item.ts';
+import type { Project, ProjectChange } from './Project.ts';
+import type { Matrix } from '../basic/Matrix.ts';
+import type { TextItem } from '../text/TextItem.ts';
+import type { TextLine } from '../text/layout.ts';
+import type { SymbolDefinition } from './SymbolDefinition.ts';
+import type { PatternDefinition } from '../style/PatternDefinition.ts';
+export interface Hosting {
+    leave(item: Item, project: Project): boolean;
+    arrive(item: Item, project: Project): void;
+    copied(copy: Item, project: Project): void;
+    changed(item: Item): void;
+    reordered(item: Item): void;
+    layOut(item: TextItem): TextLine[] | null;
+    hasChanges(): boolean;
+    takeChanges(take: () => ProjectChange[] | null): ProjectChange[] | null;
+    getDefinitions<T extends SymbolDefinition | PatternDefinition>(ctor: new (...args: any[]) => T): T[];
+    getDefinition(key: string): SymbolDefinition | PatternDefinition;
+    draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number): void;
+}

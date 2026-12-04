@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>paper/smoothing</title>
+<base target="class-frame">
+<link href="../assets/css/style.css" rel="stylesheet" type="text/css">
+<link href="../assets/css/offline.css" rel="stylesheet" type="text/css">
+<script src="../assets/js/paper.js"></script>
+<script src="../assets/js/jquery.js"></script>
+<script src="../assets/js/codemirror.js"></script>
+<script src="../assets/js/docs.js"></script>
+</head>
+<body>
+<article class="reference">
+<div class="reference-class">
+<h1>paper/smoothing</h1>
+<p>The smoothing and simplifying of plain descriptions of paths, without the
+items of the library, imported as <code>paper/smoothing</code>, with paths as in
+<a href="../classes/paper-boolean.html"><tt>paper/boolean</tt></a>, and with its <code>parseSVGPath()</code> and <code>formatSVGPath()</code>
+for SVG path data.</p>
+</div>
+<div class="reference-members">
+<h2>Functions</h2>
+<div id="smooth-path" class="member">
+<div class="member-link">
+<a name="smooth-path" href="#smooth-path"><tt><b>smooth</b>(path[, options])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Returns the path with the handles of its segments set so that its curves
+run smoothly through its points, as <a href="../classes/PathItem.html#smooth"><tt>pathItem.smooth()</tt></a> does.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>path:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the path to smooth
+</li>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the type of smoothing, <code>'asymmetric'</code> (the default),
+<code>'continuous'</code>, <code>'catmull-rom'</code> or <code>'geometric'</code>, its <code>factor</code>, and
+the range of segments to smooth, <code>from</code> and <code>to</code>, the end included, as
+indices that count from the end where negative
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Object</tt></tt>&nbsp;&mdash;&nbsp;the smoothed path
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="simplify-path" class="member">
+<div class="member-link">
+<a name="simplify-path" href="#simplify-path"><tt><b>simplify</b>(path[, options])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Returns the path with fewer segments, fitted to its points within the
+tolerance, as <a href="../classes/PathItem.html#simplify"><tt>pathItem.simplify()</tt></a> does.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>path:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the path to simplify
+</li>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the <code>tolerance</code>, the largest distance of the curves from the
+points, <code>2.5</code> by default, and the range of segments to simplify, <code>from</code>
+and <code>to</code>, as with <tt>smooth</tt>
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Object</tt></tt>&nbsp;&mdash;&nbsp;the simplified path
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="parsesvgpath-data" class="member">
+<div class="member-link">
+<a name="parsesvgpath-data" href="#parsesvgpath-data"><tt><b>parseSVGPath</b>(data)</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Returns the SVG path data as plain descriptions of its paths, one for each
+move command, as the children of a compound path with this data.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>data:</tt>
+<tt>String</tt>
+&mdash;&nbsp;the path data
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt>Array of <tt>Object</tt> objects</tt>&nbsp;&mdash;&nbsp;the paths, with their segments as [point, handleIn, handleOut]
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="formatsvgpath-paths" class="member">
+<div class="member-link">
+<a name="formatsvgpath-paths" href="#formatsvgpath-paths"><tt><b>formatSVGPath</b>(paths[, precision])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Returns the plain descriptions of paths as SVG path data.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>paths:</tt>
+Array of <tt>Object</tt> objects
+&mdash;&nbsp;the paths
+</li>
+<li>
+<tt>precision:</tt>
+<tt>Number</tt>
+&mdash;&nbsp;the amount of fractional digits
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>String</tt></tt>&nbsp;&mdash;&nbsp;the path data
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<p class="footer">
+Paper.js v1.0.0-rc.1<br>
+Copyright &#169; 2011—2026 <a href="http://www.lehni.org" target="_blank">J&uuml;rg Lehni</a> &amp; <a href="http://www.jonathanpuckey.com" target="_blank">Jonathan Puckey</a>. All Rights Reserved.</p>
+<div class="content-end"></div>
+</article>
+</body>

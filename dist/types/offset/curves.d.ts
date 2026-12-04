@@ -1,0 +1,22 @@
+import { Point } from '../basic/Point.ts';
+import type { CurveValues, RegionValues, SegmentValues } from '../values/index.ts';
+export declare const handleRatio = 0.25;
+export declare const fitRatio = 0.1;
+export type Side = SegmentValues[];
+export type SidePoint = {
+    point: Point;
+    derivative: Point;
+};
+export declare function getTurn(v: CurveValues, t1: number, t2: number): number;
+export declare function getCuspTimes(v: CurveValues, radius: number): number[];
+export declare function getCurvatureExtrema(v: CurveValues): number[];
+export declare function createSide(point: Point): Side;
+export declare function addCurve(side: Side, handle1: Point, point: Point, handle2: Point): void;
+export declare function joinSides(side1: Side, side2: Side): SegmentValues[];
+export declare function fitSide(evaluate: (t: number) => SidePoint, t0: number, t1: number, tolerance: number): Side;
+export declare function getEvolute(v: CurveValues, inner: number, tolerance: number): Side;
+export declare function getOffsetSegments(v: CurveValues, offset: number, tolerance: number): Side;
+export declare function getInflections(v: CurveValues): number[];
+export declare function regularize(v: CurveValues, dimension: number): CurveValues;
+export declare function regularizeCusp(v: CurveValues, dimension: number): CurveValues;
+export declare function isThin({ paths }: RegionValues, tolerance: number): boolean;

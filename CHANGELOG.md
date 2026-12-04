@@ -1,5 +1,155 @@
 # Change Log
 
+## Unreleased
+
+### News
+
+- Paper.js 1.0 is a rewrite in TypeScript as ES modules, with its own type
+  declarations. `MIGRATION.md` lists the changes that can break existing code,
+  with the old and the new form side by side.
+- `paper` works as before: import it, call `paper.setup(canvas)` and draw.
+  `paper/core` has the classes alone, so bundlers include only what an app uses,
+  e.g. 15 KB for `Point` (#1844).
+- `paper/boolean`, `paper/offset` and `paper/smoothing` work on plain path data,
+  without items. `paper/node` runs Paper.js on Node.js, `paper/paperscript` adds
+  PaperScript, and `paper/hosted` lets an application back projects with its own
+  documents, so scripts work on the application's items.
+- Views handle pointer events, so a mouse, pen or finger works the same
+  everywhere.
+- Stroke profiles, outlines and offsets are faster and much more robust.
+
+### Added
+
+- Add the entry points `paper/core`, `paper/boolean`, `paper/offset`,
+  `paper/smoothing`, `paper/node` and `paper/hosted`, and the script file
+  `dist/paper-hosted.js`.
+- Add `use()`, which adds the features that `paper/core` leaves out: boolean
+  operations, offsetting, SVG, effects, tweens and rasters.
+- Add the factories `Path.line()`, `Path.circle()`, `Path.rectangle()`,
+  `Path.ellipse()`, `Path.arc()`, `Path.regularPolygon()`, `Path.star()`,
+  `Shape.circle()`, `Shape.rectangle()` and `Shape.ellipse()`.
+- Add `Item#expand()`, which turns an item into plain items that draw the same,
+  as Illustrator's Expand does (#953).
+- Add the options `strokes`, `gradients` and `patterns` to `Item#transform()`.
+- Add `Item#loadSVG()`, `Project#loadSVG()` and `Raster#load()`, which return
+  promises.
+- Add `new Color(type, ...components)`, e.g. `new Color('hsb', 0, 1, 1)`.
+- Make `Line` public, with `new Line(from, to)` and an `infinite` property
+  (#1589).
+- Add `Curve#getPeaks()` and `Numerical.solveQuartic()`.
+- Keep stroke profiles through boolean operations, `offset()` and
+  `interpolate()`, and in SVG files written by Paper.js (#2505, #2506).
+- Let symbol items pass their style on to their definition's content, as SVG's
+  `<use>` does (#1329).
+- Add `button`, `buttons`, `pointerType` and `pressure` to mouse and tool events
+  (#1354).
+- Add `Tool#onMouseEnter` and `Tool#onMouseLeave` (#1462).
+- Add the canvas attribute `input="off"` for views that ignore the user's input
+  (#1491).
+- Support current JavaScript syntax in PaperScript.
+- Add `Effect#interactive`, for effects quick enough to draw while the user
+  interacts.
+- Return from `View#dispatchKeyEvent()` whether a handler prevented the default.
+- Document how to subclass items (#1050).
+
+### Changed
+
+- Make the package ES modules only, for Node.js 22.22 or later, and let only its
+  entries and script files be imported (#2035).
+- Rename `dist/paper-core.js` to `dist/paper-slim.js`.
+- Generate the type declarations from the sources, with `null` where values can
+  be missing and unions for fixed sets of strings.
+- Make `Item#name`, `Segment#name`, `Item#children` and `Tool#minDistance` and
+  its siblings `null` instead of `undefined`.
+- Return the path from its drawing commands, so calls can be chained (#605).
+- Read and write `Item#pivot` in the parent's coordinates, as `position` is
+  (#1272).
+- Return a plain `Rectangle` from `Item#getBounds()` without arguments, and
+  booleans from `Item#replaceWith()` and `Matrix#isInvertible()`.
+- Read every argument of `Path#add()` and `#insert()` as a segment.
+- Start rectangles and ellipses where SVG starts them (#601).
+- Keep the items of symbol definitions in place instead of centering them
+  (#2435).
+- Make `PathItem#reorient()` take `{ fillRule, clockwise }` and use the item's
+  fill rule.
+- Scale strokes and dashes along when an item applies a matrix it kept.
+- Make `offset()`, `outline()` and `dash()` fall back to the item's `width` and
+  `dashArray` where these are `null`, and take a `miterLimit` of `0` as given.
+- Outline stroke profiles three times as fast, and offset and outline paths 10%
+  faster.
+- Return a promise from `Tween#then()`.
+- Rename text styles to their names in CSS, e.g. `fontFeatures`, `letterCase`
+  and `lineWrap`, and default `justification` to `'start'`.
+- Rename `TextItem#range()` and `TextStory#range()` to `getRange()`.
+- Import the layers of SVG files written by Paper.js as layers again (#483).
+- Handle pointer events instead of mouse and touch events; `event.event` is a
+  `PointerEvent` (#1354, #1959).
+- Read the characters of key events from `keydown` events.
+- List `Project#selectedItems` in drawing order.
+- Parse PaperScript as a module, and load scripts with `src` through `fetch()`.
+- Run PaperScript through `eval`, so a content security policy has to allow
+  `unsafe-eval`.
+- Run the page's PaperScripts only from the script files: with
+  `paper/paperscript`, call `PaperScript.load()`.
+- Return promises from `exportFrames()` and `exportImage()` on Node.js.
+- Decide from the environment whether views update by themselves: with a DOM of
+  your own on Node.js, set `view.autoUpdate = false`.
+- Stop `paper/hosted` from changing the core classes when it loads, and rename
+  the host's `getItem()` to `getContent()`.
+
+### Removed
+
+- Remove the getter and setter methods, such as `item.getPosition()`: use the
+  properties.
+- Remove argument forms that spread numbers, such as `new Segment(x, y)`, and
+  points given as strings.
+- Remove the constructors of predefined paths and shapes, such as
+  `new Path.Circle()`: use the factories.
+- Remove `paper.Symbol`, `paper.PlacedSymbol` and the other deprecated APIs,
+  listed in `MIGRATION.md`.
+- Remove `Item.extend()`: use `class extends`.
+- Remove `PaperScope#execute()`: use `PaperScript.execute()`.
+- Remove loading files from `importSVG()`: use `loadSVG()`.
+- Remove `settings.scaleStrokes`: use `transform(matrix, { strokes: true })`.
+- Remove `paper.DomEvent`, `paper.DomElement`, `paper.Http` and the undocumented
+  static methods of `Curve`, listed in `MIGRATION.md`.
+- Remove support for node-canvas, jsdom and CommonJS, and the `paper-jsdom`
+  packages.
+- Remove the key names of Internet Explorer, such as `Spacebar`.
+
+### Fixed
+
+- Fix slits, spikes, hairlines and other defects in the outlines of strokes and
+  stroke profiles.
+- Fix `offset()` of stroke profiles and of paths with tiny handles or no length.
+- Fix boolean operations losing areas, and `divide()` of touching paths.
+- Fix `getIntersections()`, `contains()` and hit-tests at cusps and where paths
+  turn back.
+- Fix `arcTo()` and its siblings for straight arcs.
+- Fix object literals for rectangles, and properties left over by the factories.
+- Fix gradient stops without an `offset`, and `Gradient#equals()`.
+- Fix `Segment#reverse()`, `Segment#interpolate()` and evaluating curves at
+  locations.
+- Fix the stroke bounds, hit-tests and `interpolate()` of compound paths.
+- Fix pivots after `toShape()`, copies and boolean operations.
+- Fix `Matrix#scale()`, `#shear()` and `#invert()` on the matrix of an item.
+- Fix `raster.width = …`, which lost the raster's content.
+- Fix effects applying the opacity and blend mode of their item twice.
+- Fix `new Path([])`, `Item#addChildren()` of several items, and
+  `TextStory#replace()`.
+- Fix selected paths drawn with another scope's settings.
+- Fix SVG import of `<use>` styles (#1329), the styles and rotation of text
+  (#2665, #2784), strokes in transformed groups, and empty polygons.
+- Fix nested SVG imports and exports, and exporting items scaled to nothing.
+- Fix repeated `mouseenter` events, and views sharing their state.
+- Fix drags with two mouse buttons (#1355) and mouse moves with pointer lock
+  (#1802).
+- Fix `event.modifiers` and the values of tool events, which changed after the
+  event.
+- Fix handlers returning `0` or `''` stopping events.
+- Fix PaperScript reading names in comments and strings as globals.
+- Fix the declarations for apps with strict settings.
+
 ## `0.17.0`
 
 ### Added

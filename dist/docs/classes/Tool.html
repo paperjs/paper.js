@@ -4,27 +4,30 @@
 <meta charset="UTF-8">
 <title>Tool</title>
 <base target="class-frame">
-<link href="../assets/css/docs.css" rel="stylesheet" type="text/css">
+<link href="../assets/css/style.css" rel="stylesheet" type="text/css">
+<link href="../assets/css/offline.css" rel="stylesheet" type="text/css">
 <script src="../assets/js/paper.js"></script>
 <script src="../assets/js/jquery.js"></script>
 <script src="../assets/js/codemirror.js"></script>
 <script src="../assets/js/docs.js"></script>
 </head>
 <body>
-<article class="reference"> 
+<article class="reference">
 <div class="reference-class">
 <h1>Tool</h1>
-
-<p>The Tool object refers to a script that the user can interact with by  using the mouse and keyboard and can be accessed through the global  <code>tool</code> variable. All its properties are also available in the paper  scope.</p>
-<p>The global <code>tool</code> variable only exists in scripts that contain mouse handler functions (<a href="../classes/Tool.html#onmousemove"><tt>onMouseMove</tt></a>, <a href="../classes/Tool.html#onmousedown"><tt>onMouseDown</tt></a>, <a href="../classes/Tool.html#onmousedrag"><tt>onMouseDrag</tt></a>, <a href="../classes/Tool.html#onmouseup"><tt>onMouseUp</tt></a>) or a keyboard handler function (<a href="../classes/Tool.html#onkeydown"><tt>onKeyDown</tt></a>, <a href="../classes/Tool.html#onkeyup"><tt>onKeyUp</tt></a>).</p>
+<p>The Tool object refers to a script that the user can interact with by
+using the mouse and keyboard and can be accessed through the global
+<code>tool</code> variable. All its properties are also available in the paper
+scope.</p>
+<p>The global <code>tool</code> variable only exists in scripts that contain mouse handler
+functions (<a href="../classes/Tool.html#onmousemove"><tt>onMouseMove</tt></a>, <a href="../classes/Tool.html#onmousedown"><tt>onMouseDown</tt></a>, <a href="../classes/Tool.html#onmousedrag"><tt>onMouseDrag</tt></a>,
+<a href="../classes/Tool.html#onmouseup"><tt>onMouseUp</tt></a>, <a href="../classes/Tool.html#onmouseenter"><tt>onMouseEnter</tt></a>, <a href="../classes/Tool.html#onmouseleave"><tt>onMouseLeave</tt></a>) or a
+keyboard handler function (<a href="../classes/Tool.html#onkeydown"><tt>onKeyDown</tt></a>, <a href="../classes/Tool.html#onkeyup"><tt>onKeyUp</tt></a>).</p>
 <h4>Example:</h4>
-
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
 <script type="text/paperscript" canvas="canvas-0">
 var path;
 
@@ -46,195 +49,153 @@ tool.onMouseDrag = function(event) {
 </script>
 <div class="canvas"><canvas width="516" height="300" id="canvas-0"></canvas></div>
 </div>
-
-
-
 </div>
-
-
-
-
-
-<!-- ================================ properties =========================== -->
-	<div class="reference-members">
-		<h2>Properties</h2>
-		
-			
-<div id="scope" class="member">
+<div class="reference-members">
+<h2>Constructors</h2>
+<div id="tool" class="member">
 <div class="member-link">
-<a name="scope" href="#scope"><tt><b>scope</b></tt></a>
+<a name="tool" href="#tool"><tt><b>Tool</b>([props])</tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The scope that this tool belongs to.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/PaperScope.html"><tt>PaperScope</tt></a>
-		</li>
-	</ul>
-    
-	
-	
+<p>Creates a tool, which receives the mouse and keyboard events of the
+scope’s views while it is active, see <a href="../classes/Tool.html#activate"><tt>activate()</tt></a>. The first tool
+of a scope becomes the active one.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>props:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the properties to set on the tool, such as its handlers
+and <a href="../classes/Tool.html#mindistance"><tt>minDistance</tt></a>
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Tool.html"><tt>Tool</tt></a></tt>
+</li>
+</ul>
 </div>
-
 </div>
 </div>
-		
-			
+</div>
+<div class="reference-members">
+<h2>Properties</h2>
 <div id="mindistance" class="member">
 <div class="member-link">
 <a name="mindistance" href="#mindistance"><tt><b>minDistance</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The minimum distance the mouse has to drag before firing the onMouseDrag event, since the last onMouseDrag event.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The minimum distance the mouse has to drag before firing the onMouseDrag
+event, since the last onMouseDrag event.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt>⟋<tt>null</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="maxdistance" class="member">
 <div class="member-link">
 <a name="maxdistance" href="#maxdistance"><tt><b>maxDistance</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The maximum distance the mouse has to drag before firing the onMouseDrag event, since the last onMouseDrag event.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The maximum distance the mouse has to drag before firing the onMouseDrag
+event, since the last onMouseDrag event.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt>⟋<tt>null</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="eventinterval" class="member">
 <div class="member-link">
 <a name="eventinterval" href="#eventinterval"><tt><b>eventInterval</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The interval in milliseconds at which the onMouseDrag event fires again while the mouse button is held, also when the mouse doesn&rsquo;t move. The repeated events are at the last point, with a zero <a href="../classes/ToolEvent.html#delta"><tt>toolEvent.delta</tt></a>. <code>null</code>, the default, or anything up to 0 turns it off.</p>
-	
-	
-	
-		<ul class="member-list">
-			<h4>Default:</h4>
-			<li><tt>null</tt></li>
-		</ul>
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	<h4>Example:<span class="description">Fire the onMouseDrag event 10 times a second, while the mouse button is held:</span></h4>
-
-
+<p>The interval in milliseconds at which the onMouseDrag event fires again
+while the mouse button is held, also when the mouse doesn’t move. The
+repeated events are at the last point, with a zero
+<a href="../classes/ToolEvent.html#delta"><tt>toolEvent.delta</tt></a>. <code>null</code>, the default, or anything up to 0 turns
+it off.</p>
+<ul class="member-list">
+<h4>Default:</h4>
+<li><tt>null</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt>⟋<tt>null</tt></li>
+</ul>
+<h4>Example:<span class="description">Fire the onMouseDrag event 10 times a second, while the mouse button is held:</span></h4>
 <pre><code>tool.eventInterval = 100;</code></pre>
-
-</div>
-
 </div>
 </div>
-		
-			
+</div>
 <div id="fixeddistance" class="member">
 <div class="member-link">
 <a name="fixeddistance" href="#fixeddistance"><tt><b>fixedDistance</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The fixed distance between the mouse drag events, by setting
+<a href="../classes/Tool.html#mindistance"><tt>minDistance</tt></a> and <a href="../classes/Tool.html#maxdistance"><tt>maxDistance</tt></a> to the same value, or
+<code>null</code> if they differ.</p>
+<ul class="member-list">
+<h4>Default:</h4>
+<li><tt>null</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt>⟋<tt>null</tt></li>
+</ul>
 </div>
 </div>
-		
-			
-	<h3>Mouse Event Handlers</h3>
-
+</div>
+<div id="scope" class="member">
+<div class="member-link">
+<a name="scope" href="#scope"><tt><b>scope</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The scope that this tool belongs to.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/PaperScope.html"><tt>PaperScope</tt></a></li>
+</ul>
+</div>
+</div>
+</div>
+<h3>Mouse Event Handlers</h3>
 <div id="onmousedown" class="member">
 <div class="member-link">
 <a name="onmousedown" href="#onmousedown"><tt><b>onMouseDown</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The function to be called when the mouse button is pushed down. The function receives a <a href="../classes/ToolEvent.html"><tt>ToolEvent</tt></a> object which contains information about the tool event.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Function</tt>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	<h4>Example:<span class="description">Creating circle shaped paths where the user presses the mouse button:</span></h4>
-
+<p>The function to be called when the mouse button is pushed down. The
+function receives a <a href="../classes/ToolEvent.html"><tt>ToolEvent</tt></a> object which contains information
+about the tool event.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+<h4>Example:<span class="description">Creating circle shaped paths where the user presses the mouse button:</span></h4>
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
 <script type="text/paperscript" canvas="canvas-1">
 tool.onMouseDown = function(event) {
     // Create a new circle shaped path with a radius of 10
     // at the position of the mouse (event.point):
-    var path = new Path.Circle({
+    var path = Path.circle({
         center: event.point,
         radius: 10,
         fillColor: 'black'
@@ -243,41 +204,27 @@ tool.onMouseDown = function(event) {
 </script>
 <div class="canvas"><canvas width="516" height="100" id="canvas-1"></canvas></div>
 </div>
-
-
-</div>
-
 </div>
 </div>
-		
-			
+</div>
 <div id="onmousedrag" class="member">
 <div class="member-link">
 <a name="onmousedrag" href="#onmousedrag"><tt><b>onMouseDrag</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The function to be called when the mouse position changes while the mouse is being dragged. The function receives a <a href="../classes/ToolEvent.html"><tt>ToolEvent</tt></a> object which contains information about the tool event.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Function</tt>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	<h4>Example:<span class="description">Draw a line by adding a segment to a path on every mouse drag event:</span></h4>
-
+<p>The function to be called when the mouse position changes while the mouse
+is being dragged. The function receives a <a href="../classes/ToolEvent.html"><tt>ToolEvent</tt></a> object which
+contains information about the tool event.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+<h4>Example:<span class="description">Draw a line by adding a segment to a path on every mouse drag event:</span></h4>
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
 <script type="text/paperscript" canvas="canvas-2">
 // Create an empty path:
 var path = new Path({
@@ -291,45 +238,32 @@ tool.onMouseDrag = function(event) {
 </script>
 <div class="canvas"><canvas width="516" height="100" id="canvas-2"></canvas></div>
 </div>
-
-
-</div>
-
 </div>
 </div>
-		
-			
+</div>
 <div id="onmousemove" class="member">
 <div class="member-link">
 <a name="onmousemove" href="#onmousemove"><tt><b>onMouseMove</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The function to be called the mouse moves within the project view. The function receives a <a href="../classes/ToolEvent.html"><tt>ToolEvent</tt></a> object which contains information about the tool event.</p>
-<p>While the mouse button is held down, the tool calls <a href="../classes/Tool.html#onmousedrag"><tt>onMouseDrag</tt></a> instead, if it defines one, and <code>onMouseMove</code> only otherwise.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Function</tt>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	<h4>Example:<span class="description">Moving a path to the position of the mouse:</span></h4>
-
+<p>The function to be called when the mouse moves within the project view.
+The function receives a <a href="../classes/ToolEvent.html"><tt>ToolEvent</tt></a> object which contains
+information about the tool event.</p>
+<p>While the mouse button is held down, the tool calls <a href="../classes/Tool.html#onmousedrag"><tt>onMouseDrag</tt></a>
+instead, if it defines one, and <code>onMouseMove</code> only otherwise.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+<h4>Example:<span class="description">Moving a path to the position of the mouse:</span></h4>
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
 <script type="text/paperscript" canvas="canvas-3">
 // Create a circle shaped path with a radius of 10 at {x: 0, y: 0}:
-var path = new Path.Circle({
+var path = Path.circle({
     center: [0, 0],
     radius: 10,
     fillColor: 'black'
@@ -343,46 +277,32 @@ tool.onMouseMove = function(event) {
 </script>
 <div class="canvas"><canvas width="516" height="100" id="canvas-3"></canvas></div>
 </div>
-
-
-</div>
-
 </div>
 </div>
-		
-			
+</div>
 <div id="onmouseup" class="member">
 <div class="member-link">
 <a name="onmouseup" href="#onmouseup"><tt><b>onMouseUp</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The function to be called when the mouse button is released. The function receives a <a href="../classes/ToolEvent.html"><tt>ToolEvent</tt></a> object which contains information about the tool event.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Function</tt>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	<h4>Example:<span class="description">Creating circle shaped paths where the user releases the mouse:</span></h4>
-
+<p>The function to be called when the mouse button is released. The function
+receives a <a href="../classes/ToolEvent.html"><tt>ToolEvent</tt></a> object which contains information about the
+tool event.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+<h4>Example:<span class="description">Creating circle shaped paths where the user releases the mouse:</span></h4>
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
 <script type="text/paperscript" canvas="canvas-4">
 tool.onMouseUp = function(event) {
     // Create a new circle shaped path with a radius of 10
     // at the position of the mouse (event.point):
-    var path = new Path.Circle({
+    var path = Path.circle({
         center: event.point,
         radius: 10,
         fillColor: 'black'
@@ -391,51 +311,70 @@ tool.onMouseUp = function(event) {
 </script>
 <div class="canvas"><canvas width="516" height="100" id="canvas-4"></canvas></div>
 </div>
-
-
-</div>
-
 </div>
 </div>
-		
-			
-	<h3>Keyboard Event Handlers</h3>
-
+</div>
+<div id="onmouseenter" class="member">
+<div class="member-link">
+<a name="onmouseenter" href="#onmouseenter"><tt><b>onMouseEnter</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The function to be called when the mouse moves into the project view.
+The function receives a <a href="../classes/ToolEvent.html"><tt>ToolEvent</tt></a> object which contains
+information about the tool event.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="onmouseleave" class="member">
+<div class="member-link">
+<a name="onmouseleave" href="#onmouseleave"><tt><b>onMouseLeave</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The function to be called when the mouse moves out of the project view.
+The function receives a <a href="../classes/ToolEvent.html"><tt>ToolEvent</tt></a> object which contains
+information about the tool event.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+</div>
+</div>
+</div>
+<h3>Keyboard Event Handlers</h3>
 <div id="onkeydown" class="member">
 <div class="member-link">
 <a name="onkeydown" href="#onkeydown"><tt><b>onKeyDown</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The function to be called when the user presses a key on the keyboard. The function receives a <a href="../classes/KeyEvent.html"><tt>KeyEvent</tt></a> object which contains information about the keyboard event.</p>
-<p>If the function returns <code>false</code>, the keyboard event will be prevented from bubbling up. This can be used for example to stop the window from scrolling, when you need the user to interact with arrow keys.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Function</tt>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	<h4>Example:<span class="description">Scaling a path whenever the user presses the space bar:</span></h4>
-
+<p>The function to be called when the user presses a key on the keyboard.
+The function receives a <a href="../classes/KeyEvent.html"><tt>KeyEvent</tt></a> object which contains
+information about the keyboard event.</p>
+<p>If the function returns <code>false</code>, the keyboard event will be prevented
+from bubbling up. This can be used for example to stop the window from
+scrolling, when you need the user to interact with arrow keys.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+<h4>Example:<span class="description">Scaling a path whenever the user presses the space bar:</span></h4>
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
 <script type="text/paperscript" canvas="canvas-5">
 // Create a circle shaped path:
-    var path = new Path.Circle({
-        center: new Point(50, 50),
-        radius: 30,
-        fillColor: 'red'
-    });
+var path = Path.circle({
+    center: new Point(50, 50),
+    radius: 30,
+    fillColor: 'red'
+});
 
 tool.onKeyDown = function(event) {
     if (event.key == 'space') {
@@ -449,440 +388,408 @@ tool.onKeyDown = function(event) {
 </script>
 <div class="canvas"><canvas width="516" height="100" id="canvas-5"></canvas></div>
 </div>
-
-
-</div>
-
 </div>
 </div>
-		
-			
+</div>
 <div id="onkeyup" class="member">
 <div class="member-link">
 <a name="onkeyup" href="#onkeyup"><tt><b>onKeyUp</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The function to be called when the user releases a key on the keyboard. The function receives a <a href="../classes/KeyEvent.html"><tt>KeyEvent</tt></a> object which contains information about the keyboard event.</p>
-<p>If the function returns <code>false</code>, the keyboard event will be prevented from bubbling up. This can be used for example to stop the window from scrolling, when you need the user to interact with arrow keys.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Function</tt>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	<h4>Example:</h4>
-
-
+<p>The function to be called when the user releases a key on the keyboard.
+The function receives a <a href="../classes/KeyEvent.html"><tt>KeyEvent</tt></a> object which contains
+information about the keyboard event.</p>
+<p>If the function returns <code>false</code>, the keyboard event will be prevented
+from bubbling up. This can be used for example to stop the window from
+scrolling, when you need the user to interact with arrow keys.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+<h4>Example:</h4>
 <pre><code>tool.onKeyUp = function(event) {
     if (event.key == 'space') {
         console.log('The spacebar was released!');
     }
 }</code></pre>
-
-</div>
-
 </div>
 </div>
-		
-			
-	<h3>Activation Event Handlers</h3>
-
+</div>
+<h3>Activation Event Handlers</h3>
 <div id="onactivate" class="member">
 <div class="member-link">
 <a name="onactivate" href="#onactivate"><tt><b>onActivate</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The function to be called when the tool is activated through <a href="../classes/Tool.html#activate"><tt>activate</tt></a>(). The function receives the previously active tool, which is the tool itself when it was already active.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Function</tt>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	<h4>Example:</h4>
-
-
+<p>The function to be called when the tool is activated through
+<a href="../classes/Tool.html#activate"><tt>activate()</tt></a>. The function receives the previously active tool,
+which is the tool itself when it was already active.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt>⟋<tt>null</tt></li>
+</ul>
+<h4>Example:</h4>
 <pre><code>tool.onActivate = function(previous) {
     if (previous == tool) {
         console.log('The tool was activated again!');
     }
 }</code></pre>
-
-</div>
-
 </div>
 </div>
-		
-			
+</div>
 <div id="ondeactivate" class="member">
 <div class="member-link">
 <a name="ondeactivate" href="#ondeactivate"><tt><b>onDeactivate</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The function to be called when another tool is activated through <a href="../classes/Tool.html#activate"><tt>activate</tt></a>() while this one is active, or when this one is removed while active.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Function</tt>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The function to be called when another tool is activated through
+<a href="../classes/Tool.html#activate"><tt>activate()</tt></a> while this one is active, or when this one is
+removed while active.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt>⟋<tt>null</tt></li>
+</ul>
 </div>
 </div>
-		
-	</div>
-
-
-
-
-
-<!-- ============================== methods ================================ -->
-	<div class="reference-members">
-		<h2>Methods</h2>
-		
-	
+</div>
+<div id="oneditoptions" class="member">
+<div class="member-link">
+<a name="oneditoptions" href="#oneditoptions"><tt><b>onEditOptions</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The function that hosts call when the user edits the options of the
+tool, to show them. Paper.js itself doesn’t call it, as with
+<a href="../classes/Effect.html#oneditparameters"><tt>effect.onEditParameters</tt></a>.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt>⟋<tt>null</tt></li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="reference-members">
+<h2>Static Properties</h2>
+<div id="importjson" class="member">
+<div class="member-link">
+<a name="importjson" href="#importjson"><tt><b>Tool.importJSON</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Imports (deserializes) the JSON data of a value that
+<tt>Base.exportJSON(value, options)</tt> or <a href="../classes/Tool.html#exportjson"><tt>exportJSON(options)</tt></a>
+exported. Items are created without being inserted, except for layers,
+which go into the active project.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="reference-members">
+<h2>Methods</h2>
+<div id="exportjson" class="member">
+<div class="member-link">
+<a name="exportjson" href="#exportjson"><tt><b>exportJSON</b>([options])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Exports (serializes) this object to a JSON data object or string.</p>
+<ul class="member-list">
+<h4>Options:</h4>
+<li><tt>options.asString: <tt>Boolean</tt></tt> &mdash; whether the JSON is returned as
+a <code>Object</code> or a <code>String</code> &mdash;&nbsp;default: <tt>true</tt></li>
+<li><tt>options.precision: <tt>Number</tt></tt> &mdash; the amount of fractional digits in
+numbers used in JSON data &mdash;&nbsp;default: <tt>5</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the serialization options
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>String</tt>⟋Array of <tt>any values</tt></tt>&nbsp;&mdash;&nbsp;the exported JSON data
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="set" class="member">
+<div class="member-link">
+<a name="set" href="#set"><tt><b>set</b>([props])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Sets the properties of the passed object literal on the tool.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>props:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;an object describing the properties to set
+&mdash;&nbsp;optional
+</li>
+</ul>
+</div>
+</div>
+</div>
 <div id="activate" class="member">
 <div class="member-link">
 <a name="activate" href="#activate"><tt><b>activate</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Activates this tool, meaning <a href="../classes/PaperScope.html#tool"><tt>paperScope.tool</tt></a> will point to it and it will be the one that receives tool events.</p>
-    
-	
-	
-
-
-	
-	
+<p>Activates this tool, meaning <a href="../classes/PaperScope.html#tool"><tt>paperScope.tool</tt></a> will
+point to it and it will be the one that receives tool events.</p>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Boolean</tt></tt>
+</li>
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="remove" class="member">
 <div class="member-link">
 <a name="remove" href="#remove"><tt><b>remove</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Removes this tool from the <a href="../classes/PaperScope.html#tools"><tt>paperScope.tools</tt></a> list.</p>
-    
-	
-	
-
-
-	
-	
+<p>Removes this tool from the <a href="../classes/PaperScope.html#tools"><tt>paperScope.tools</tt></a> list.</p>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Boolean</tt></tt>
+</li>
+</ul>
 </div>
 </div>
 </div>
-
-	
 <h3>Event Handling</h3>
-
-<div id="on-type-function" class="member">
+<div id="on-type-func" class="member">
 <div class="member-link">
-<a name="on-type-function" href="#on-type-function"><tt><b>on</b>(type, function)</tt></a>
+<a name="on-type-func" href="#on-type-func"><tt><b>on</b>(type, func)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Attach an event handler to the tool.</p>
-    
-	
+<p>Attach an event handler to the tool.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>type:</tt> 
-<tt>String</tt>
-&mdash;&nbsp;the event type: <tt>&lsquo;mousedown&rsquo;</tt>, <tt>&lsquo;mouseup&rsquo;</tt>, <tt>&lsquo;mousedrag&rsquo;</tt>, <tt>&lsquo;mousemove&rsquo;</tt>, <tt>&lsquo;keydown&rsquo;</tt>, <tt>&lsquo;keyup&rsquo;</tt>
-
+<h4>Parameters:</h4>
+<li>
+<tt>type:</tt>
+<tt>K</tt>
+&mdash;&nbsp;the event type: <tt>‘mousedown’</tt>, <tt>‘mouseup’</tt>, <tt>‘mousedrag’</tt>, <tt>‘mousemove’</tt>, <tt>‘keydown’</tt>, <tt>‘keyup’</tt>
 </li>
-	
-	<li>
-<tt>function:</tt> 
+<li>
+<tt>func:</tt>
 <tt>Function</tt>
-&mdash;&nbsp;the function to be called when the event  occurs, receiving a <a href="../classes/ToolEvent.html"><tt>ToolEvent</tt></a> object as its sole argument
-
+&mdash;&nbsp;the function to be called when the event
+occurs, receiving a <a href="../classes/ToolEvent.html"><tt>ToolEvent</tt></a> object as its sole argument
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/Tool.html"><tt>Tool</tt></a></tt>&nbsp;&mdash;&nbsp;this tool itself, so calls can be chained
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="on-param" class="member">
 <div class="member-link">
 <a name="on-param" href="#on-param"><tt><b>on</b>(param)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Attach one or more event handlers to the tool.</p>
-    
-	
+<p>Attach one or more event handlers to the tool.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>param:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>param:</tt>
 <tt>Object</tt>
-&mdash;&nbsp;an object literal containing one or more of the  following properties: <tt>mousedown</tt>, <tt>mouseup</tt>, <tt>mousedrag</tt>, <tt>mousemove</tt>, <tt>keydown</tt>, <tt>keyup</tt>
-
+&mdash;&nbsp;an object literal containing one or more of the
+following properties: <tt>mousedown</tt>, <tt>mouseup</tt>, <tt>mousedrag</tt>, <tt>mousemove</tt>, <tt>keydown</tt>, <tt>keyup</tt>
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/Tool.html"><tt>Tool</tt></a></tt>&nbsp;&mdash;&nbsp;this tool itself, so calls can be chained
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
-<div id="off-type-function" class="member">
+<div id="off-type" class="member">
 <div class="member-link">
-<a name="off-type-function" href="#off-type-function"><tt><b>off</b>(type, function)</tt></a>
+<a name="off-type" href="#off-type"><tt><b>off</b>(type[, func])</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Detach an event handler from the tool.</p>
-    
-	
+<p>Detach an event handler from the tool.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>type:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>type:</tt>
 <tt>String</tt>
-&mdash;&nbsp;the event type: <tt>&lsquo;mousedown&rsquo;</tt>, <tt>&lsquo;mouseup&rsquo;</tt>, <tt>&lsquo;mousedrag&rsquo;</tt>, <tt>&lsquo;mousemove&rsquo;</tt>, <tt>&lsquo;keydown&rsquo;</tt>, <tt>&lsquo;keyup&rsquo;</tt>
-
+&mdash;&nbsp;the event type: <tt>‘mousedown’</tt>, <tt>‘mouseup’</tt>, <tt>‘mousedrag’</tt>, <tt>‘mousemove’</tt>, <tt>‘keydown’</tt>, <tt>‘keyup’</tt>
 </li>
-	
-	<li>
-<tt>function:</tt> 
+<li>
+<tt>func:</tt>
 <tt>Function</tt>
 &mdash;&nbsp;the function to be detached
-
+&mdash;&nbsp;optional
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/Tool.html"><tt>Tool</tt></a></tt>&nbsp;&mdash;&nbsp;this tool itself, so calls can be chained
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="off-param" class="member">
 <div class="member-link">
 <a name="off-param" href="#off-param"><tt><b>off</b>(param)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Detach one or more event handlers from the tool.</p>
-    
-	
+<p>Detach one or more event handlers from the tool.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>param:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>param:</tt>
 <tt>Object</tt>
-&mdash;&nbsp;an object literal containing one or more of the  following properties: <tt>mousedown</tt>, <tt>mouseup</tt>, <tt>mousedrag</tt>, <tt>mousemove</tt>, <tt>keydown</tt>, <tt>keyup</tt>
-
+&mdash;&nbsp;an object literal containing one or more of the
+following properties: <tt>mousedown</tt>, <tt>mouseup</tt>, <tt>mousedrag</tt>, <tt>mousemove</tt>, <tt>keydown</tt>, <tt>keyup</tt>
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><a href="../classes/Tool.html"><tt>Tool</tt></a></tt>&nbsp;&mdash;&nbsp;this tool itself, so calls can be chained
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
-<div id="emit-type-event" class="member">
+<div id="emit-type" class="member">
 <div class="member-link">
-<a name="emit-type-event" href="#emit-type-event"><tt><b>emit</b>(type, event)</tt></a>
+<a name="emit-type" href="#emit-type"><tt><b>emit</b>(type[, event])</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Emit an event on the tool.</p>
-    
-	
+<p>Emit an event on the tool.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>type:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>type:</tt>
 <tt>String</tt>
-&mdash;&nbsp;the event type: <tt>&lsquo;mousedown&rsquo;</tt>, <tt>&lsquo;mouseup&rsquo;</tt>, <tt>&lsquo;mousedrag&rsquo;</tt>, <tt>&lsquo;mousemove&rsquo;</tt>, <tt>&lsquo;keydown&rsquo;</tt>, <tt>&lsquo;keyup&rsquo;</tt>
-
+&mdash;&nbsp;the event type: <tt>‘mousedown’</tt>, <tt>‘mouseup’</tt>, <tt>‘mousedrag’</tt>, <tt>‘mousemove’</tt>, <tt>‘keydown’</tt>, <tt>‘keyup’</tt>
 </li>
-	
-	<li>
-<tt>event:</tt> 
-<tt>Object</tt>
-&mdash;&nbsp;an object literal containing properties describing the event
-
+<li>
+<tt>event:</tt>
+<tt>any value</tt>
+&mdash;&nbsp;an object literal containing properties describing
+the event
+&mdash;&nbsp;optional
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the event had listeners, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="responds-type" class="member">
 <div class="member-link">
 <a name="responds-type" href="#responds-type"><tt><b>responds</b>(type)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Check if the tool has one or more event handlers of the specified type.</p>
-    
-	
+<p>Check if the tool has one or more event handlers of the specified type.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>type:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>type:</tt>
 <tt>String</tt>
-&mdash;&nbsp;the event type: <tt>&lsquo;mousedown&rsquo;</tt>, <tt>&lsquo;mouseup&rsquo;</tt>, <tt>&lsquo;mousedrag&rsquo;</tt>, <tt>&lsquo;mousemove&rsquo;</tt>, <tt>&lsquo;keydown&rsquo;</tt>, <tt>&lsquo;keyup&rsquo;</tt>
-
+&mdash;&nbsp;the event type: <tt>‘mousedown’</tt>, <tt>‘mouseup’</tt>, <tt>‘mousedrag’</tt>, <tt>‘mousemove’</tt>, <tt>‘keydown’</tt>, <tt>‘keyup’</tt>
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the tool has one or more event handlers of the specified type, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-
-		
-	</div>
-
-
-
-
-<!-- =========================== copyright notice ========================== -->
+</div>
+<div class="reference-members">
+<h2>Static Methods</h2>
+<div id="exportjson-value" class="member">
+<div class="member-link">
+<a name="exportjson-value" href="#exportjson-value"><tt><b>Tool.exportJSON</b>(value[, options])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Exports (serializes) a value to a JSON data object or string, also one
+that holds Paper.js objects without being one, such as a plain object or
+an array, see <a href="../classes/Tool.html#exportjson"><tt>exportJSON(options)</tt></a>.</p>
+<ul class="member-list">
+<h4>Options:</h4>
+<li><tt>options.asString: <tt>Boolean</tt></tt> &mdash; whether the JSON is returned as
+a <code>Object</code> or a <code>String</code> &mdash;&nbsp;default: <tt>true</tt></li>
+<li><tt>options.precision: <tt>Number</tt></tt> &mdash; the amount of fractional digits in
+numbers used in JSON data &mdash;&nbsp;default: <tt>5</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>value:</tt>
+<tt>any value</tt>
+&mdash;&nbsp;the value to export
+</li>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the serialization options
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>String</tt>⟋Array of <tt>any values</tt></tt>&nbsp;&mdash;&nbsp;the exported JSON data
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
 <p class="footer">
-Paper.js v0.17.0 (develop)<br>
+Paper.js v1.0.0-rc.1<br>
 Copyright &#169; 2011—2026 <a href="http://www.lehni.org" target="_blank">J&uuml;rg Lehni</a> &amp; <a href="http://www.jonathanpuckey.com" target="_blank">Jonathan Puckey</a>. All Rights Reserved.</p>
 <div class="content-end"></div>
-
-
 </article>
 </body>

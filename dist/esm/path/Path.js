@@ -1,0 +1,1761 @@
+/*
+ * Paper.js - The Swiss Army Knife of Vector Graphics Scripting.
+ * http://paperjs.org/
+ *
+ * Copyright (c) 2011 - 2026, Jürg Lehni & Jonathan Puckey
+ * http://juerglehni.com/ & https://puckey.studio/
+ *
+ * Distributed under the MIT license. See LICENSE file for details.
+ *
+ * All rights reserved.
+ */
+import { CURVETIME_EPSILON, Change, ChangeFlag, CompoundPath, Curve, CurveLocation, GEOMETRIC_EPSILON, HitResult, Item, ItemSelection, Matrix, PathFlattener, PathItem, Point, Rectangle, Segment, SegmentSelection, Shape, Size, StrokeProfile, StrokeProfileStop, compareCurves, createArcAround, createArcPath, createArcThrough, createArcTowards, createCirclePath, createEllipsePath, createEllipticArc, createLinePath, createRectanglePath, createRegularPolygonPath, createShape, createStarPath, drawPath, drawPathGeometry, drawPathSelection, equals, getCurveArea, getCurveTangent, getCurveValues, getSegmentBounds, getSegmentHandleBounds, getSegmentStrokeBounds, getStrokeOutline, getStrokeProfileAt, hitTestPath, isPlainObject, push, registerClasses, removeNamed, setStrokeProfileRuns, simplifyPath, smoothPath, takeStrokeProfile } from "../internal.js";
+/**
+ * The path item represents a path in a Paper.js project. Paths are created
+ * with `new Path()` or {@link PathItem.create(segments)}, and shapes with
+ * factories such as {@link Path.circle(center, radius)}. Unless their
+ * {@link Item#applyMatrix} is turned off, paths apply transformations to
+ * their segments right away, so their {@link Item#matrix} stays the identity.
+ */
+export class Path extends PathItem {
+    constructor(...args) {
+        // arg can either be an object literal containing properties to be set
+        // on the path, a list of segments to be set, or the first of multiple
+        // arguments describing separate segments.
+        // If it is an array, it can also be a description of a point, so
+        // check its first entry for object as well.
+        // But first see if segments are directly passed at all. If not, try
+        // set(arg).
+        const [arg] = args;
+        // See if it behaves like a segment or a point, but filter out rectangles,
+        // as the factories take them:
+        const isSegment = (!!arg &&
+            arg.size === undefined &&
+            (arg.x !== undefined || arg.point !== undefined));
+        // An object literal that describes a segment makes the segment of its
+        // keys, and its other properties go to set():
+        const isSegmentObject = isSegment && args.length === 1 && isPlainObject(arg);
+        const { x, y, point, handleIn, handleOut, ...props } = isSegmentObject
+            ? arg
+            : {};
+        // An array of numbers is a point, any other array a list of segments,
+        // also an empty one:
+        const segments = Array.isArray(arg)
+            ? typeof arg[0] !== 'number'
+                ? arg
+                : args
+            : isSegmentObject
+                ? [point !== undefined ? { point, handleIn, handleOut } : { x, y }]
+                : isSegment
+                    ? args
+                    : null;
+        // The segments and path data go in as props too, see #_prioritize:
+        super(segments
+            ? { ...props, segments }
+            : typeof arg === 'string'
+                ? { pathData: arg }
+                : arg);
+    }
+    static line(...args) {
+        return createLinePath(...args);
+    }
+    static circle(...args) {
+        return createCirclePath(...args);
+    }
+    static rectangle(arg0, arg1) {
+        return createRectanglePath(arg0, arg1);
+    }
+    static ellipse(rectangle) {
+        return createEllipsePath(rectangle);
+    }
+    static arc(...args) {
+        return createArcPath(...args);
+    }
+    static regularPolygon(...args) {
+        return createRegularPolygonPath(...args);
+    }
+    static star(...args) {
+        return createStarPath(...args);
+    }
+    _initializeContent(project) {
+        super._initializeContent(project);
+        this._closed = false;
+        this._segments = [];
+        this._version = 0;
+        this._curves = undefined; // For hidden class optimization
+        this._segmentSelection = 0;
+        this._strokeProfile = null;
+    }
+    _equals(item) {
+        return (this._closed === item._closed &&
+            equals(this._segments, item._segments) &&
+            equals(this.strokeProfile, item.strokeProfile));
+    }
+    copyContent(source) {
+        const profile = source.strokeProfile;
+        this.segments = source._segments;
+        this._closed = source._closed;
+        // The same segments, so the same indices:
+        if (profile || this._strokeProfile) {
+            this.strokeProfile = profile?.map(stop => ({
+                index: stop._index,
+                width: stop.width,
+                aspect: stop.aspect,
+                angle: stop.angle,
+                smooth: stop.smooth
+            })) ?? null;
+        }
+    }
+    _changed(flags) {
+        super._changed(flags);
+        if (flags & ChangeFlag.GEOMETRY) {
+            this._length = this._area = undefined;
+            if (flags & ChangeFlag.SEGMENTS) {
+                this._version++; // See CurveLocation
+            }
+            else if (this._curves) {
+                // Only notify all curves if we're not told that only segments
+                // have changed and took already care of notifications.
+                for (let i = 0, l = this._curves.length; i < l; i++) {
+                    this._curves[i]._changed();
+                }
+            }
+        }
+        if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) {
+            this._strokeOutline = undefined;
+        }
+    }
+    // @override
+    _getPaths() {
+        return [this];
+    }
+    // @override
+    _hasStrokeProfile() {
+        return !!this._strokeProfile && this.hasStroke();
+    }
+    // @override
+    get style() {
+        // If this path is part of a compound-path, return the parent's style.
+        const parent = this._parent;
+        return (parent instanceof CompoundPath ? parent : this)._style;
+    }
+    set style(style) {
+        super.style = style;
+    }
+    /**
+     * The segments contained within the path. Segments that define a
+     * {@link Segment#name} can also be accessed by name.
+     *
+     * @example {@paperscript}
+     * // Accessing segments by name:
+     * var path = new Path([20, 80], [50, 20], [80, 80]);
+     * path.strokeColor = 'black';
+     *
+     * // Set the name of the top segment:
+     * path.segments[1].name = 'top';
+     *
+     * // The segment can be accessed by name:
+     * path.segments['top'].point.y += 20;
+     */
+    get segments() {
+        return this._segments;
+    }
+    set segments(segments) {
+        const { fullySelected } = this;
+        let length = segments?.length;
+        const named = this._namedSegments;
+        // The new segments keep the stroke profile by the fractions of
+        // its offsets along the path:
+        const profile = this._strokeProfile;
+        let pathLength = profile && this.length;
+        const fractions = profile?._stops.map(stop => pathLength ? stop.offset / pathLength : 0);
+        this._strokeProfile = null;
+        if (named) {
+            for (const name in named) {
+                delete this._segments[name];
+            }
+            this._namedSegments = null;
+        }
+        this._segments.length = 0;
+        this._segmentSelection = 0;
+        // Calculate new curves next time we read #curves
+        this._curves = undefined;
+        if (length) {
+            // See if the last segment is a boolean describing the path's closed
+            // state. This is part of the shorter segment array notation that
+            // can also be nested to create compound-paths out of one array.
+            const last = segments[length - 1];
+            if (typeof last === 'boolean') {
+                this.closed = last;
+                length--;
+            }
+            this._add(readSegments(segments, 0, length));
+        }
+        // The new segments start unselected, so select them again:
+        if (fullySelected) {
+            this.fullySelected = true;
+        }
+        if (profile && fractions) {
+            this._strokeProfile = profile;
+            pathLength = this.length;
+            const stops = profile._stops;
+            for (let i = 0, l = stops.length; i < l; i++) {
+                stops[i]._index = profile.getIndexAt(fractions[i] * pathLength);
+            }
+            profile.sort();
+        }
+    }
+    /**
+     * The first Segment contained within the path.
+     */
+    get firstSegment() {
+        return this._segments[0];
+    }
+    /**
+     * The last Segment contained within the path.
+     */
+    get lastSegment() {
+        return this._segments[this._segments.length - 1];
+    }
+    /**
+     * The curves contained within the path.
+     */
+    get curves() {
+        let curves = this._curves;
+        const segments = this._segments;
+        if (!curves) {
+            const length = this._countCurves();
+            curves = this._curves = new Array(length);
+            for (let i = 0; i < length; i++) {
+                curves[i] = new Curve(this, segments[i], 
+                // Use first segment for segment2 of closing curve
+                segments[i + 1] ?? segments[0]);
+            }
+        }
+        return curves;
+    }
+    /**
+     * The first Curve contained within the path.
+     */
+    get firstCurve() {
+        return this.curves[0];
+    }
+    /**
+     * The last Curve contained within the path.
+     */
+    get lastCurve() {
+        const { curves } = this;
+        return curves[curves.length - 1];
+    }
+    /**
+     * Specifies whether the path is closed. If it is closed, Paper.js connects
+     * the first and last segments.
+     *
+     * @example {@paperscript}
+     * var myPath = new Path();
+     * myPath.strokeColor = 'black';
+     * myPath.add(new Point(50, 75));
+     * myPath.add(new Point(100, 25));
+     * myPath.add(new Point(150, 75));
+     *
+     * // Close the path:
+     * myPath.closed = true;
+     */
+    get closed() {
+        return this._closed;
+    }
+    set closed(closed) {
+        // On-the-fly conversion to boolean:
+        const isClosed = !!closed;
+        if (this._closed !== isClosed) {
+            // Opening the path lets go of the stops on its closing curve:
+            if (!isClosed && this._strokeProfile) {
+                const last = this._segments.length - 1;
+                this._strokeProfile.filter(stop => stop._index <= last);
+            }
+            this._closed = isClosed;
+            // Update _curves length
+            if (this._curves) {
+                const length = (this._curves.length = this._countCurves());
+                // If we were closing this path, we need to add a new curve now
+                if (isClosed) {
+                    this._curves[length - 1] = new Curve(this, this._segments[length - 1], this._segments[0]);
+                }
+            }
+            // Use SEGMENTS notification instead of GEOMETRY since curves are
+            // up-to-date and don't need notification.
+            this._changed(Change.SEGMENTS);
+        }
+    }
+    isEmpty() {
+        return !this._segments.length;
+    }
+    _transformContent(matrix, options) {
+        const segments = this._segments;
+        const coords = new Array(6);
+        for (let i = 0, l = segments.length; i < l; i++) {
+            segments[i]._transformCoordinates(matrix, coords, true);
+        }
+        if (options?.strokes) {
+            this._scaleStroke(matrix);
+        }
+        return true;
+    }
+    /**
+     * Private method that adds segments to the segment list. It assumes that
+     * the passed object is an array of segments already and does not perform
+     * any checks. If a curves list was requested, it will be kept in sync with
+     * the segments list automatically.
+     */
+    _add(segs, index) {
+        let i;
+        let l;
+        // Local short-cuts:
+        const segments = this._segments;
+        const curves = this._curves;
+        const amount = segs.length;
+        const append = index == null;
+        index ??= segments.length;
+        // Scan through segments to add first, convert if necessary and set
+        // _path and _index references on them.
+        for (i = 0; i < amount; i++) {
+            let segment = segs[i];
+            // If the segments belong to another path already, clone them before
+            // adding:
+            if (segment._path) {
+                segment = segs[i] = segment.clone();
+            }
+            segment._path = this;
+            segment._index = index + i;
+            // Set the name again to add it to the segments' name lookup.
+            if (segment._name) {
+                segment.name = segment._name;
+            }
+            // If parts of this segment are selected, adjust the internal
+            // _segmentSelection now
+            if (segment._selection) {
+                this._updateSelection(segment, 0, segment._selection);
+            }
+        }
+        if (append) {
+            // Append them all at the end.
+            push(segments, segs);
+        }
+        else {
+            // Insert somewhere else
+            segments.splice(index, 0, ...segs);
+            // Adjust the indices of the segments above.
+            for (i = index + amount, l = segments.length; i < l; i++) {
+                segments[i]._index = i;
+            }
+        }
+        // Keep the curves list in sync all the time in case it was requested
+        // already.
+        if (curves) {
+            const total = this._countCurves();
+            // If we're adding a new segment to the end of an open path,
+            // we need to step one index down to get its curve.
+            const start = index > 0 && index + amount - 1 === total ? index - 1 : index;
+            let insert = start;
+            const end = Math.min(start + amount, total);
+            if (segs._curves) {
+                // Reuse removed curves.
+                curves.splice(start, 0, ...segs._curves);
+                insert += segs._curves.length;
+            }
+            // Insert new curves, but do not initialize their segments yet,
+            // since #_adjustCurves() handles all that for us.
+            for (i = insert; i < end; i++) {
+                curves.splice(i, 0, new Curve(this, null, null));
+            }
+            // Adjust segments for the curves before and after the removed ones
+            this._adjustCurves(start, end);
+        }
+        this._strokeProfile?.insert(index, amount);
+        // Use SEGMENTS notification instead of GEOMETRY since curves are kept
+        // up-to-date by _adjustCurves() and don't need notification.
+        this._changed(Change.SEGMENTS);
+        return segs;
+    }
+    /**
+     * Adjusts segments of curves before and after inserted / removed segments.
+     */
+    _adjustCurves(start, end) {
+        const segments = this._segments;
+        // Only called once the curves exist:
+        const curves = this._curves;
+        let curve;
+        for (let i = start; i < end; i++) {
+            curve = curves[i];
+            curve._path = this;
+            curve._segment1 = segments[i];
+            curve._segment2 = segments[i + 1] ?? segments[0];
+            curve._changed();
+        }
+        // If it's the first segment, correct the last segment of closed
+        // paths too:
+        if ((curve = curves[this._closed && !start ? segments.length - 1 : start - 1])) {
+            curve._segment2 = segments[start] ?? segments[0];
+            curve._changed();
+        }
+        // Fix the segment after the modified range, if it exists
+        if ((curve = curves[end])) {
+            curve._segment1 = segments[end];
+            curve._changed();
+        }
+    }
+    /**
+     * Returns the amount of curves this path item is supposed to have, based
+     * on its amount of #segments and #closed state.
+     */
+    _countCurves() {
+        const { length } = this._segments;
+        // Reduce length by one if it's an open path:
+        return !this._closed && length > 0 ? length - 1 : length;
+    }
+    add(...segments) {
+        return segments.length > 1
+            ? // addSegments
+                this._add(readSegments(segments))
+            : // addSegment
+                this._add([Segment.from(segments[0])])[0];
+    }
+    insert(index, ...segments) {
+        return segments.length > 1
+            ? // insertSegments
+                this._add(readSegments(segments), index)
+            : // insertSegment
+                this._add([Segment.from(segments[0])], index)[0];
+    }
+    addSegment(segment) {
+        return this._add([Segment.from(segment)])[0];
+    }
+    insertSegment(index, segment) {
+        return this._add([Segment.from(segment)], index)[0];
+    }
+    /**
+     * Adds an array of segments (or types that can be converted to segments)
+     * to the end of the {@link #segments} array.
+     *
+     * @param segments the segments to be added
+     * @return an array of the added segments. These segments are
+     * not necessarily the same objects, e.g. if the segment to be added already
+     * belongs to another path
+     *
+     * @example {@paperscript}
+     * // Adding an array of Point objects:
+     * var path = new Path({
+     *     strokeColor: 'black'
+     * });
+     * var points = [new Point(30, 50), new Point(170, 50)];
+     * path.addSegments(points);
+     *
+     * @example {@paperscript}
+     * // Adding an array of [x, y] arrays:
+     * var path = new Path({
+     *     strokeColor: 'black'
+     * });
+     * var array = [[30, 75], [100, 20], [170, 75]];
+     * path.addSegments(array);
+     *
+     * @example {@paperscript}
+     * // Adding segments from one path to another:
+     *
+     * var path = new Path({
+     *     strokeColor: 'black'
+     * });
+     * path.addSegments([[30, 75], [100, 20], [170, 75]]);
+     *
+     * var path2 = new Path();
+     * path2.strokeColor = 'red';
+     *
+     * // Add the second and third segments of path to path2:
+     * path2.add(path.segments[1], path.segments[2]);
+     *
+     * // Move path2 30pt to the right:
+     * path2.position.x += 30;
+     */
+    addSegments(segments) {
+        return this._add(readSegments(segments));
+    }
+    /**
+     * Inserts an array of segments at a given index in the path's
+     * {@link #segments} array.
+     *
+     * @param index the index at which to insert the segments
+     * @param segments the segments to be inserted
+     * @return an array of the added segments. These segments are
+     * not necessarily the same objects, e.g. if the segment to be added already
+     * belongs to another path
+     */
+    insertSegments(index, segments) {
+        return this._add(readSegments(segments), index);
+    }
+    /**
+     * Removes the segment at the specified index of the path's
+     * {@link #segments} array.
+     *
+     * @param index the index of the segment to be removed
+     * @return the removed segment
+     *
+     * @example {@paperscript}
+     * // Removing a segment from a path:
+     *
+     * // Create a circle shaped path at { x: 80, y: 50 }
+     * // with a radius of 35:
+     * var path = Path.circle({
+     *     center: new Point(80, 50),
+     *     radius: 35,
+     *     strokeColor: 'black'
+     * });
+     *
+     * // Remove its second segment:
+     * path.removeSegment(1);
+     *
+     * // Select the path, so we can see its segments:
+     * path.selected = true;
+     */
+    removeSegment(index) {
+        return this.removeSegments(index, index + 1)[0] ?? null;
+    }
+    removeSegments(from, to, _includeCurves) {
+        let i;
+        let l;
+        const start = from || 0;
+        const end = to !== undefined ? to : this._segments.length;
+        // On closed paths, wrap around from the end to the beginning:
+        if (start > end && this._closed) {
+            return this.removeSegments(start).concat(this.removeSegments(0, end));
+        }
+        const segments = this._segments;
+        const count = segments.length; // segment count before removal
+        if (this._strokeProfile && start < Math.min(end, count)) {
+            this._strokeProfile.remove(start, Math.min(end, count));
+        }
+        // Moving the stroke profile may have created the curves:
+        let curves = this._curves;
+        const removed = segments.splice(start, end - start);
+        const amount = removed.length;
+        if (!amount)
+            return removed;
+        // Update selection state accordingly
+        for (i = 0; i < amount; i++) {
+            const segment = removed[i];
+            if (segment._selection) {
+                this._updateSelection(segment, segment._selection, 0);
+            }
+            if (segment._name) {
+                removeNamed(segments, this._namedSegments, segment._name, segment);
+            }
+            // Clear the indices and path references of the removed segments
+            segment._index = segment._path = null;
+        }
+        // Adjust the indices of the segments above.
+        for (i = start, l = segments.length; i < l; i++) {
+            segments[i]._index = i;
+        }
+        // Keep curves in sync
+        if (curves) {
+            // If we're removing the last segment, remove the last curve (the
+            // one to the left of the segment, not to the right, as normally).
+            // Also take into account closed paths, which have one curve more
+            // than segments.
+            const index = start > 0 && end === count + (this._closed ? 1 : 0) ? start - 1 : start;
+            curves = curves.splice(index, amount);
+            // Unlink the removed curves from the path.
+            for (i = curves.length - 1; i >= 0; i--) {
+                curves[i]._path = null;
+            }
+            // Return the removed curves as well, if we're asked to include
+            // them, but exclude the first curve, since that's shared with the
+            // previous segment and does not connect the returned segments.
+            if (_includeCurves) {
+                removed._curves = curves.slice(1);
+            }
+            // Adjust segments for the curves before and after the removed ones
+            this._adjustCurves(index, index);
+        }
+        // Use SEGMENTS notification instead of GEOMETRY since curves are kept
+        // up-to-date by _adjustCurves() and don't need notification.
+        this._changed(Change.SEGMENTS);
+        return removed;
+    }
+    /**
+     * Removes all segments of the path, as {@link #removeSegments()} does.
+     *
+     * @return the removed segments
+     */
+    clear() {
+        return this.removeSegments();
+    }
+    /**
+     * Checks if any of the curves in the path have curve handles set. Handles
+     * of which both coordinates are 0 within a tolerance of 1e-12 count as not
+     * set, see {@link Point#isZero()}.
+     *
+     * @return {@true if the path has curve handles set}
+     * @see Segment#hasHandles()
+     * @see Curve#hasHandles()
+     */
+    hasHandles() {
+        const segments = this._segments;
+        for (let i = 0, l = segments.length; i < l; i++) {
+            if (segments[i].hasHandles())
+                return true;
+        }
+        return false;
+    }
+    /**
+     * Clears the path's handles by setting their coordinates to zero,
+     * turning the path into a polygon (or a polyline if it isn't closed).
+     */
+    clearHandles() {
+        const segments = this._segments;
+        for (let i = 0, l = segments.length; i < l; i++) {
+            segments[i].clearHandles();
+        }
+    }
+    /**
+     * The approximate length of the path.
+     */
+    get length() {
+        if (this._length == null) {
+            const { curves } = this;
+            let length = 0;
+            for (let i = 0, l = curves.length; i < l; i++) {
+                length += curves[i].length;
+            }
+            this._length = length;
+        }
+        return this._length;
+    }
+    /**
+     * The area that the path's geometry is covering. Self-intersecting paths
+     * can contain sub-areas that cancel each other out.
+     */
+    get area() {
+        let area = this._area;
+        if (area == null) {
+            const segments = this._segments;
+            const closed = this._closed;
+            area = 0;
+            for (let i = 0, l = segments.length; i < l; i++) {
+                const last = i + 1 === l;
+                area += getCurveArea(getCurveValues(segments[i], segments[last ? 0 : i + 1], 
+                // If this is the last curve and the last is not closed,
+                // connect with a straight curve and ignore the handles.
+                null, last && !closed));
+            }
+            this._area = area;
+        }
+        return area;
+    }
+    /**
+     * Specifies whether the path and all its segments are selected. Cannot be
+     * `true` on an empty path.
+     *
+     * @example {@paperscript}
+     * // A path is fully selected, if all of its segments are selected:
+     * var path = Path.circle({
+     *     center: [80, 50],
+     *     radius: 35
+     * });
+     * path.fullySelected = true;
+     *
+     * var path2 = Path.circle({
+     *     center: [180, 50],
+     *     radius: 35
+     * });
+     *
+     * // Deselect the second segment of the second path:
+     * path2.segments[1].selected = false;
+     *
+     * // If the path is fully selected (which it is),
+     * // set its fill color to red:
+     * if (path.fullySelected) {
+     *     path.fillColor = 'red';
+     * }
+     *
+     * // If the second path is fully selected (which it isn't, since we just
+     * // deselected its second segment),
+     * // set its fill color to red:
+     * if (path2.fullySelected) {
+     *     path2.fillColor = 'red';
+     * }
+     */
+    get fullySelected() {
+        const { length } = this._segments;
+        return (this.selected &&
+            length > 0 &&
+            this._segmentSelection === length * SegmentSelection.ALL);
+    }
+    set fullySelected(selected) {
+        // No need to call _selectSegments() when selected is false, since
+        // #selected does that for us
+        if (selected) {
+            this._selectSegments(true);
+        }
+        this.selected = selected;
+    }
+    // @override
+    get selection() {
+        return super.selection;
+    }
+    set selection(selection) {
+        // Deselect all segments when path is marked as not selected
+        if (!(selection & ItemSelection.ITEM)) {
+            this._selectSegments(false);
+        }
+        super.selection = selection;
+    }
+    _selectSegments(selected) {
+        const segments = this._segments;
+        const { length } = segments;
+        const selection = selected ? SegmentSelection.ALL : 0;
+        this._segmentSelection = selection * length;
+        for (let i = 0; i < length; i++) {
+            segments[i]._selection = selection;
+        }
+    }
+    _updateSelection(segment, oldSelection, newSelection) {
+        segment._selection = newSelection;
+        const selection = (this._segmentSelection += newSelection - oldSelection);
+        // Set this path as selected in case we have selected segments. Do not
+        // unselect if we're down to 0, as the path itself can still remain
+        // selected even when empty.
+        if (selection > 0) {
+            this.selected = true;
+        }
+    }
+    /**
+     * Divides the path on the curve at the given offset or location into two
+     * curves, by inserting a new segment at the given location.
+     *
+     * @param location the offset or location on the
+     *     path at which to divide the existing curve by inserting a new segment
+     * @return the newly inserted segment if the location is valid,
+     *     `null` otherwise
+     * @see Curve#divideAt(location)
+     */
+    divideAt(location) {
+        const loc = this.getLocationAt(location);
+        let curve;
+        return loc && (curve = loc.curve.divideAt(loc.curveOffset))
+            ? curve._segment1
+            : null;
+    }
+    /**
+     * Splits the path at the given offset or location. After splitting, the
+     * path will be open. If the path was open already, splitting will result in
+     * two paths.
+     *
+     * @param location the offset or location at which to
+     *     split the path
+     * @return the newly created path after splitting, if any
+     *
+     * @example {@paperscript}
+     * var path = Path.circle({
+     *     center: view.center,
+     *     radius: 40,
+     *     strokeColor: 'black'
+     * });
+     *
+     * var pointOnCircle = view.center + {
+     *     length: 40,
+     *     angle: 30
+     * };
+     *
+     * var location = path.getNearestLocation(pointOnCircle);
+     *
+     * path.splitAt(location);
+     * path.lastSegment.selected = true;
+     *
+     * @example {@paperscript} // Splitting an open path
+     * // Draw a V shaped path:
+     * var path = new Path([20, 20], [50, 80], [80, 20]);
+     * path.strokeColor = 'black';
+     *
+     * // Split the path half-way:
+     * var path2 = path.splitAt(path.length / 2);
+     *
+     * // Give the resulting path a red stroke-color
+     * // and move it 20px to the right:
+     * path2.strokeColor = 'red';
+     * path2.position.x += 20;
+     *
+     * @example {@paperscript} // Splitting a closed path
+     * var path = Path.rectangle({
+     *     from: [20, 20],
+     *     to: [80, 80],
+     *     strokeColor: 'black'
+     * });
+     *
+     * // Split the path half-way:
+     * path.splitAt(path.length / 2);
+     *
+     * // Move the first segment, to show where the path
+     * // was split:
+     * path.firstSegment.point.x += 20;
+     *
+     * // Select the first segment:
+     * path.firstSegment.selected = true;
+     */
+    splitAt(location) {
+        // NOTE: getLocationAt() handles both offset and location:
+        const loc = this.getLocationAt(location);
+        if (!loc)
+            return null;
+        // Locations on paths have indices:
+        let index = loc.index;
+        let { time } = loc;
+        const tMin = CURVETIME_EPSILON;
+        const tMax = 1 - tMin;
+        if (time > tMax) {
+            // time == 1 is the same location as time == 0 and index++
+            index++;
+            time = 0;
+        }
+        const { curves } = this;
+        if (index < curves.length) {
+            // Both parts keep their shapes, so the stroke profile moves along
+            // by offsets:
+            const cut = loc.offset;
+            const profile = this._strokeProfile && takeStrokeProfile(this);
+            // Only divide curves if we're not on an existing segment already.
+            if (time >= tMin) {
+                // Divide the curve with the index at the given curve-time.
+                // Increase because dividing adds more segments to the path.
+                curves[index++].divideAtTime(time);
+            }
+            // Create the new path with the segments to the right of given
+            // curve-time, which are removed from the current path. Pass true
+            // for includeCurves, since we want to preserve and move them to
+            // the new path through _add(), allowing us to have CurveLocation
+            // keep the connection to the new path through moved curves.
+            const segs = this.removeSegments(index, this._segments.length, true);
+            let path;
+            if (this._closed) {
+                // If the path is closed, open it and move the segments round,
+                // otherwise create two paths.
+                this.closed = false;
+                // Just have path point to this. The moving around of segments
+                // will happen below.
+                path = this;
+            }
+            else {
+                path = new Path(Item.NO_INSERT);
+                path.insertAbove(this);
+                path.copyAttributes(this);
+            }
+            path._add(segs, 0);
+            // Add dividing segment again. In case of a closed path, that's the
+            // beginning segment again at the end, since we opened it.
+            this.addSegment(segs[0]);
+            if (profile) {
+                const { length } = profile;
+                if (path === this) {
+                    setStrokeProfileRuns(this, [{ part: profile, start: cut, length }]);
+                }
+                else {
+                    setStrokeProfileRuns(this, [
+                        { part: profile, start: 0, length: cut }
+                    ]);
+                    setStrokeProfileRuns(path, [
+                        { part: profile, start: cut, length: length - cut }
+                    ]);
+                }
+            }
+            return path;
+        }
+        return null;
+    }
+    /**
+     * Joins the path with the other specified path, which will be removed in
+     * the process. They can be joined if the first or last segments of either
+     * path lie in the same location. Locations are optionally compared with a
+     * provided `tolerance` value.
+     *
+     * If `null` or `this` is passed as the other path, the path will be joined
+     * with itself if the first and last segment are in the same location.
+     *
+     * @param path the path to join this path with; `null` or `this` to
+     *     join the path with itself
+     * @param [tolerance=0] the tolerance with which to decide if two
+     *     segments are to be considered the same location when joining
+     *
+     * @example {@paperscript}
+     * // Joining two paths:
+     * var path = new Path({
+     *     segments: [[30, 25], [30, 75]],
+     *     strokeColor: 'black'
+     * });
+     *
+     * var path2 = new Path({
+     *     segments: [[200, 25], [200, 75]],
+     *     strokeColor: 'black'
+     * });
+     *
+     * // Join the paths:
+     * path.join(path2);
+     *
+     * @example {@paperscript}
+     * // Joining two paths that share a point at the start or end of their
+     * // segments array:
+     * var path = new Path({
+     *     segments: [[30, 25], [30, 75]],
+     *     strokeColor: 'black'
+     * });
+     *
+     * var path2 = new Path({
+     *     segments: [[30, 25], [80, 25]],
+     *     strokeColor: 'black'
+     * });
+     *
+     * // Join the paths:
+     * path.join(path2);
+     *
+     * // After joining, path with have 3 segments, since it
+     * // shared its first segment point with the first
+     * // segment point of path2.
+     *
+     * // Select the path to show that they have joined:
+     * path.selected = true;
+     *
+     * @example {@paperscript}
+     * // Joining two paths that connect at two points:
+     * var path = new Path({
+     *     segments: [[30, 25], [80, 25], [80, 75]],
+     *     strokeColor: 'black'
+     * });
+     *
+     * var path2 = new Path({
+     *     segments: [[30, 25], [30, 75], [80, 75]],
+     *     strokeColor: 'black'
+     * });
+     *
+     * // Join the paths:
+     * path.join(path2);
+     *
+     * // Because the paths were joined at two points, the path is closed
+     * // and has 4 segments.
+     *
+     * // Select the path to show that they have joined:
+     * path.selected = true;
+     */
+    join(path, tolerance) {
+        const epsilon = tolerance || 0;
+        // The joined paths keep their shapes, so their stroke profiles
+        // move along by offsets, as parts in their order along the path:
+        let parts = null;
+        if (path && path !== this) {
+            const segments = path._segments;
+            const last1 = this.lastSegment;
+            let last2 = path.lastSegment;
+            if (!last2)
+                return this; // an empty path?
+            if (this._strokeProfile || path._strokeProfile) {
+                parts = [takeStrokeProfile(this)];
+            }
+            if (last1?._point.isClose(last2._point, epsilon)) {
+                path.reverse();
+            }
+            const first2 = path.firstSegment;
+            if (last1?._point.isClose(first2._point, epsilon)) {
+                if (parts) {
+                    parts.push(takeStrokeProfile(path));
+                }
+                last1.handleOut = first2._handleOut;
+                this._add(segments.slice(1));
+            }
+            else {
+                const first1 = this.firstSegment;
+                if (first1?._point.isClose(first2._point, epsilon)) {
+                    path.reverse();
+                }
+                last2 = path.lastSegment;
+                if (parts) {
+                    parts.push(takeStrokeProfile(path));
+                }
+                if (first1?._point.isClose(last2._point, epsilon)) {
+                    if (parts) {
+                        parts.reverse();
+                    }
+                    first1.handleIn = last2._handleIn;
+                    // Prepend all segments from path except the last one.
+                    this._add(segments.slice(0, segments.length - 1), 0);
+                }
+                else {
+                    this._add(segments.slice());
+                }
+            }
+            if (path._closed) {
+                this._add([segments[0]]);
+            }
+            path.remove();
+        }
+        // If the first and last segment touch, close the resulting path and
+        // merge the end segments. Also do this if no path argument was provided
+        // in which cases the path is joined with itself only if its ends touch.
+        const first = this.firstSegment;
+        const last = this.lastSegment;
+        if (first !== last && first._point.isClose(last._point, epsilon)) {
+            if (!parts && this._strokeProfile) {
+                parts = [takeStrokeProfile(this)];
+            }
+            first.handleIn = last._handleIn;
+            last.remove();
+            this.closed = true;
+        }
+        if (parts) {
+            const runs = parts.map(part => ({
+                part,
+                start: 0,
+                length: part.length
+            }));
+            if (runs.length > 1) {
+                // The line between paths that didn't touch has no profile:
+                const gap = this.length - runs[0].length - runs[1].length;
+                runs.splice(1, 0, { part: null, start: 0, length: Math.max(gap, 0) });
+            }
+            setStrokeProfileRuns(this, runs);
+        }
+        return this;
+    }
+    /**
+     * Reduces the path by removing straight curves that have a length of 0.
+     * With `options.simplify`, it also removes straight curves that are almost
+     * 0 in length, and unnecessary segments between two collinear straight
+     * curves.
+     *
+     * @option [options.simplify=false] {Boolean} also remove almost zero-length
+     *     curves and segments between collinear straight curves
+     *
+     * @param options the reduce options
+     * @return the reduced path
+     */
+    reduce(options) {
+        const { curves } = this;
+        const simplify = options?.simplify;
+        // When not simplifying, only remove curves if their lengths are
+        // absolutely 0.
+        const tolerance = simplify ? GEOMETRIC_EPSILON : 0;
+        for (let i = curves.length - 1; i >= 0; i--) {
+            const curve = curves[i];
+            // When simplifying, compare curves with isCollinear() will remove
+            // any collinear neighboring curves regardless of their orientation.
+            // This serves as a reliable way to remove linear overlaps but only
+            // as long as the lines are truly overlapping.
+            if (!curve.hasHandles() && (!curve.hasLength(tolerance) ||
+                simplify && curve.isCollinear(curve.next))) {
+                curve.remove();
+            }
+        }
+        return this;
+    }
+    // NOTE: Documentation is in PathItem#reverse()
+    reverse() {
+        this._segments.reverse();
+        // Reverse the handles:
+        for (let i = 0, l = this._segments.length; i < l; i++) {
+            const segment = this._segments[i];
+            const handleIn = segment._handleIn;
+            segment._handleIn = segment._handleOut;
+            segment._handleOut = handleIn;
+            segment._index = i;
+        }
+        // Clear curves since it all has changed.
+        this._curves = undefined;
+        this._strokeProfile?.reverse();
+        this._changed(Change.GEOMETRY);
+        return this;
+    }
+    // NOTE: Documentation is in PathItem#flatten()
+    flatten(flatness) {
+        // Use PathFlattener to subdivide the curves into parts that are flat
+        // enough, as specified by `flatness` / isFlatCurve():
+        // Flattening can subdivide further than measuring does:
+        const maxRecursion = 256;
+        const flattener = new PathFlattener(this, flatness, maxRecursion, true);
+        const { parts } = flattener;
+        const { length } = parts;
+        const segments = [];
+        for (let i = 0; i < length; i++) {
+            segments.push(new Segment(parts[i].curve.slice(0, 2)));
+        }
+        if (!this._closed && length > 0) {
+            // Explicitly add the end point of the last curve on open paths.
+            segments.push(new Segment(parts[length - 1].curve.slice(6)));
+        }
+        this.segments = segments;
+        return this;
+    }
+    // NOTE: Documentation is in PathItem#simplify()
+    simplify(options) {
+        return simplifyPath(this, options);
+    }
+    // NOTE: Documentation is in PathItem#smooth()
+    smooth(options) {
+        smoothPath(this, options);
+        return this;
+    }
+    /**
+     * Attempts to create a new shape item with same geometry as this path item,
+     * and inherits all settings from it, similar to {@link Item#clone()}.
+     *
+     * @param [insert=true] specifies whether the new shape should be
+     * inserted into the scene graph. When set to `true`, it is inserted above
+     * the path item
+     * @return the newly created shape item with the same geometry as
+     * this path item if it can be matched, `null` otherwise
+     * @see Shape#toPath(insert)
+     */
+    toShape(insert) {
+        return createShape(this, insert);
+    }
+    toPath(insert) {
+        return this.clone(insert);
+    }
+    // NOTE: Documentation is in PathItem#compare()
+    compare(path) {
+        // If a compound-path is involved, redirect to PathItem#compare()
+        return !path || path instanceof CompoundPath
+            ? super.compare(path)
+            : compareCurves(this.curves.map(curve => curve.values), path.curves.map(curve => curve.values));
+    }
+    _hitTestSelf(point, options, viewMatrix, strokeMatrix) {
+        return hitTestPath(this, point, options, viewMatrix, strokeMatrix);
+    }
+    /**
+     * {@grouptitle Positions on Paths and Curves}
+     *
+     * Returns the curve location of the specified point if it lies on the
+     * path, `null` otherwise.
+     *
+     * @param point the point on the path
+     * @return the curve location of the specified point
+     */
+    getLocationOf(point, y) {
+        const target = Point.from(point, y);
+        const { curves } = this;
+        for (let i = 0, l = curves.length; i < l; i++) {
+            const loc = curves[i].getLocationOf(target);
+            if (loc)
+                return loc;
+        }
+        return null;
+    }
+    /**
+     * Returns the length of the path from its beginning up to the
+     * specified point if it lies on the path, `null` otherwise.
+     *
+     * @param point the point on the path
+     * @return the length of the path up to the specified point
+     */
+    getOffsetOf(point, y) {
+        const loc = this.getLocationOf(point, y);
+        return loc?.offset ?? null;
+    }
+    /**
+     * Returns the curve location of the specified offset on the path, or
+     * `null` if the offset exceeds the length of the path.
+     *
+     * @param offset the offset on the path, where `0` is at
+     * the beginning of the path and {@link Path#length} at the end
+     * @return the curve location at the specified offset
+     */
+    getLocationAt(offset) {
+        if (typeof offset === 'number') {
+            const { curves } = this;
+            let length = 0;
+            for (let i = 0, l = curves.length; i < l; i++) {
+                const start = length;
+                const curve = curves[i];
+                length += curve.length;
+                if (length > offset) {
+                    // Found the segment within which the length lies
+                    return curve.getLocationAt(offset - start);
+                }
+            }
+            // It may be that through imprecision of getLength, that the end of
+            // the last curve was missed:
+            if (curves.length > 0 && offset <= this.length) {
+                return new CurveLocation(curves[curves.length - 1], 1);
+            }
+        }
+        else if (offset instanceof CurveLocation && offset.path === this) {
+            // offset is already a CurveLocation on this path, just return it.
+            return offset;
+        }
+        return null;
+    }
+    /**
+     * Calculates path offsets where the path is tangential to the provided
+     * tangent. Note that tangents at the start or end are included. Tangents at
+     * segment points are returned even if only one of their handles is
+     * collinear with the provided tangent.
+     *
+     * @param tangent the tangent to which the path must be tangential
+     * @return path offsets where the path is tangential to the
+     * provided tangent
+     */
+    getOffsetsWithTangent(tangent, y) {
+        const vector = Point.from(tangent, y);
+        if (vector.isZero()) {
+            return [];
+        }
+        const offsets = [];
+        let curveStart = 0;
+        const { curves } = this;
+        for (let i = 0, l = curves.length; i < l; i++) {
+            const curve = curves[i];
+            // Calculate curves times at vector tangent...
+            const curveTimes = curve.getTimesWithTangent(vector);
+            for (let j = 0, m = curveTimes.length; j < m; j++) {
+                // ...and convert them to path offsets...
+                const offset = curveStart + curve.getOffsetAtTime(curveTimes[j]);
+                // ...avoiding duplicates.
+                if (offsets.indexOf(offset) < 0) {
+                    offsets.push(offset);
+                }
+            }
+            curveStart += curve.length;
+        }
+        return offsets;
+    }
+    _draw(ctx, param, viewMatrix, strokeMatrix) {
+        drawPath(this, ctx, param, viewMatrix, strokeMatrix);
+    }
+    _drawGeometry(ctx, matrix) {
+        drawPathGeometry(this, ctx, matrix);
+    }
+    _drawSelected(ctx, matrix) {
+        drawPathSelection(this, ctx, matrix);
+    }
+    // PostScript-style drawing commands
+    // NOTE: Documentation for these methods is found in PathItem, as they
+    // are considered abstract methods of PathItem and need to be defined in
+    // all implementing classes.
+    moveTo(point, y) {
+        // moveTo should only be called at the beginning of paths. But it
+        // can ce called again if there is nothing drawn yet, in which case
+        // the first segment gets readjusted.
+        const segments = this._segments;
+        if (segments.length === 1) {
+            this.removeSegment(0);
+        }
+        // Let's not be picky about calling moveTo() when not at the
+        // beginning of a path, just bail out:
+        if (!segments.length) {
+            this._add([new Segment(Point.from(point, y))]);
+        }
+        return this;
+    }
+    moveBy( /* point, y */) {
+        throw new Error('moveBy() is unsupported on Path items.');
+    }
+    lineTo(point, y) {
+        // Let's not be picky about calling moveTo() first:
+        this._add([new Segment(Point.from(point, y))]);
+        return this;
+    }
+    cubicCurveTo(...args) {
+        const [handle1, handle2, end] = getCommandPoints(args, 3);
+        // First modify the current segment:
+        const current = getCurrentSegment(this);
+        // Convert to relative values:
+        current.handleOut = handle1.subtract(current._point);
+        // And add the new segment, with handleIn set to c2
+        this._add([new Segment(end, handle2.subtract(end))]);
+        return this;
+    }
+    quadraticCurveTo(...args) {
+        const [control, end] = getCommandPoints(args, 2);
+        const current = getCurrentSegment(this)._point;
+        // This is exact:
+        // If we have the three quad points: A E D,
+        // and the cubic is A B C D,
+        // B = E + 1/3 (A - E)
+        // C = E + 1/3 (D - E)
+        this.cubicCurveTo(control.add(current.subtract(control).multiply(1 / 3)), control.add(end.subtract(control).multiply(1 / 3)), end);
+        return this;
+    }
+    curveTo(through, to, time = 0.5) {
+        const end = Point.from(to);
+        const t = time;
+        const t1 = 1 - t;
+        const current = getCurrentSegment(this)._point;
+        // handle = (through - (1 - t)^2 * current - t^2 * to) /
+        // (2 * (1 - t) * t)
+        const handle = Point.from(through)
+            .subtract(current.multiply(t1 * t1))
+            .subtract(end.multiply(t * t))
+            .divide(2 * t * t1);
+        if (handle.isNaN()) {
+            throw new Error(`Cannot put a curve through points with parameter = ${t}`);
+        }
+        this.quadraticCurveTo(handle, end);
+        return this;
+    }
+    arcTo(to, arg, rotation, clockwise, large) {
+        const from = getCurrentSegment(this)._point;
+        const end = Point.from(to);
+        // See if the second argument is clockwise, with true as the default:
+        const direction = arg !== undefined ? arg : true;
+        if (typeof direction === 'boolean') {
+            // arcTo(to, clockwise), through the point of a half circle:
+            const middle = from.add(end).divide(2);
+            const through = middle.add(middle.subtract(from).rotate(direction ? -90 : 90));
+            addArc(this, createArcThrough(from, through, end));
+        }
+        else if (rotation === undefined) {
+            // arcTo(through, to)
+            addArc(this, createArcThrough(from, end, Point.from(direction)));
+        }
+        else {
+            // arcTo(to, radius, rotation, clockwise, large), in SVG style
+            const radius = Size.from(direction);
+            addArc(this, createEllipticArc(from, end, radius, rotation, !!clockwise, !!large));
+        }
+        return this;
+    }
+    arcAround(center, angle) {
+        const from = getCurrentSegment(this)._point;
+        addArc(this, createArcAround(from, Point.from(center), angle));
+        return this;
+    }
+    arcTowards(point, y) {
+        const current = getCurrentSegment(this);
+        const { previous } = current;
+        const tangent = previous
+            ? getCurveTangent(getCurveValues(previous, current), 1)
+            : new Point();
+        addArc(this, createArcTowards(current._point, tangent, Point.from(point, y)));
+        return this;
+    }
+    lineBy(point, y) {
+        const current = getCurrentSegment(this)._point;
+        this.lineTo(current.add(Point.from(point, y)));
+        return this;
+    }
+    curveBy(through, to, time) {
+        const current = getCurrentSegment(this)._point;
+        this.curveTo(current.add(through), current.add(to), time);
+        return this;
+    }
+    cubicCurveBy(...args) {
+        const current = getCurrentSegment(this)._point;
+        const [handle1, handle2, to] = getCommandPoints(args, 3);
+        this.cubicCurveTo(current.add(handle1), current.add(handle2), current.add(to));
+        return this;
+    }
+    quadraticCurveBy(...args) {
+        const current = getCurrentSegment(this)._point;
+        const [handle, to] = getCommandPoints(args, 2);
+        this.quadraticCurveTo(current.add(handle), current.add(to));
+        return this;
+    }
+    arcBy(point, arg) {
+        const current = getCurrentSegment(this)._point;
+        const to = current.add(point);
+        // See if the second argument is clockwise, with true as the default:
+        const direction = arg !== undefined ? arg : true;
+        if (typeof direction === 'boolean') {
+            this.arcTo(to, direction);
+        }
+        else {
+            this.arcTo(to, current.add(direction));
+        }
+        return this;
+    }
+    closePath(tolerance) {
+        this.closed = true;
+        this.join(this, tolerance);
+        return this;
+    }
+    _getBounds(matrix, options) {
+        const segments = this._segments;
+        const closed = this._closed;
+        return options.handle
+            ? getSegmentHandleBounds(segments, closed, this, matrix, options)
+            : options.stroke
+                ? this._hasStrokeProfile()
+                    ? // Stroke profiles cover the outline of their stroke:
+                        this._getStrokeOutline().getBounds(matrix)
+                    : getSegmentStrokeBounds(segments, closed, this, matrix, options)
+                : getSegmentBounds(segments, closed, this, matrix, options);
+    }
+    // @override
+    // Kept until the path's geometry or its stroke changes, see #_changed():
+    _getStrokeOutline() {
+        return (this._strokeOutline ??= getStrokeOutline(this));
+    }
+    /**
+     * {@grouptitle Stroke Profile}
+     *
+     * The stroke profile of the path: the stops along it that set the pen
+     * that draws its stroke, an ellipse with a width, as a factor of its
+     * {@link Style#strokeWidth}, an aspect and an angle, see
+     * {@link StrokeProfileStop}. The stops are sorted by their offsets.
+     * Between the stops that set a value, it changes along the path,
+     * easing into and out of smooth stops and in straight lines from the
+     * others, see {@link StrokeProfileStop#smooth}, and beyond the ends
+     * of open paths, it stays as at the first and last of them. Two stops
+     * at the same offset make a step. The stops stay between the same
+     * segments when they move. Without a stroke profile, the stroke is
+     * drawn with a round pen of the stroke width all along.
+     *
+     * It is a property of the path, not of its style, as it is tied to
+     * its segments. It can be set to stops or plain objects describing
+     * them, `{ offset, width, aspect, angle, smooth }`, and JSON stores
+     * them with the indices that tie them to the segments instead of
+     * their offsets, `{ index, width, aspect, angle, smooth }`. Changing
+     * the returned array directly isn't tracked, as with
+     * {@link #segments}.
+     *
+     * The path draws its stroke as the area that the pens sweep, filled
+     * with the stroke color, as {@link PathItem#outline()} returns it,
+     * and {@link Item#strokeBounds} and hit-testing measure that area.
+     * The children of compound paths are drawn with the stroke of their
+     * parent, each with its own profile. With {@link Style#strokeScaling}
+     * off, the profile scales with the view. The boolean operations and
+     * {@link PathItem#resolveCrossings()} return paths with the profile
+     * of each path that they run along, with a step where two of them
+     * meet, and {@link PathItem#offset()} carries each stop over along
+     * its normal. {@link PathItem#interpolate()} blends the profiles of
+     * both paths at the stops of each. SVG export returns paths without the
+     * profile.
+     *
+     * @example
+     * var path = Path.line([20, 50], [180, 50]);
+     * path.strokeColor = 'black';
+     * path.strokeWidth = 10;
+     * // Taper the stroke from half its width to twice its width:
+     * path.strokeProfile = [
+     *     { offset: 0, width: 0.5 },
+     *     { offset: path.length, width: 2 }
+     * ];
+     * console.log(path.getStrokeProfileAt(80).width); // 1.25
+     */
+    get strokeProfile() {
+        return this._strokeProfile?._stops ?? null;
+    }
+    set strokeProfile(stops) {
+        const profile = stops?.length ? new StrokeProfile(this, stops) : null;
+        this._strokeProfile?.release(profile?._stops ?? []);
+        this._strokeProfile = profile;
+        this._changed(Change.STROKE);
+    }
+    /**
+     * Returns the pen of the {@link #strokeProfile} at the given offset
+     * along the path, as a stop that isn't on the path, with all its
+     * values: its width as a factor of the {@link Style#strokeWidth}, its
+     * aspect and its angle, `1`, `1` and `0` where no stop sets them.
+     * Where the profile has a step, it returns the values after it. Adding
+     * the stop to the profile keeps the values at the offset, and where
+     * they change in straight lines, also around it if the stop isn't
+     * smooth. As a smooth stop, the values ease into it and out of it.
+     *
+     * @param offset the offset on the path, where `0` is at the
+     *     beginning of the path and {@link Path#length} at the end
+     * @return the pen at the offset
+     *
+     * @example
+     * var path = Path.line([20, 50], [180, 50]);
+     * path.strokeProfile = [
+     *     { offset: 0, width: 0.5 },
+     *     { offset: path.length, width: 2, angle: 90 }
+     * ];
+     * // Add a stop halfway, with the values there:
+     * var stop = path.getStrokeProfileAt(path.length / 2);
+     * console.log(stop.width, stop.aspect, stop.angle); // 1.25 1 90
+     * path.strokeProfile = path.strokeProfile.concat(stop);
+     */
+    getStrokeProfileAt(offset) {
+        return getStrokeProfileAt(this, offset);
+    }
+    /**
+     * Calculates the point on the path at the given offset.
+     *
+     * @param offset the offset on the path, where `0` is at
+     * the beginning of the path and {@link Path#length} at the end
+     * @return the point at the given offset
+     *
+     * @example {@paperscript height=150}
+     * // Finding the point on a path at a given offset:
+     *
+     * // Create an arc shaped path:
+     * var path = new Path({
+     *     strokeColor: 'black'
+     * });
+     *
+     * path.add(new Point(40, 100));
+     * path.arcTo(new Point(150, 100));
+     *
+     * // We're going to be working with a third of the length
+     * // of the path as the offset:
+     * var offset = path.length / 3;
+     *
+     * // Find the point on the path:
+     * var point = path.getPointAt(offset);
+     *
+     * // Create a small circle shaped path at the point:
+     * var circle = Path.circle({
+     *     center: point,
+     *     radius: 3,
+     *     fillColor: 'red'
+     * });
+     *
+     * @example {@paperscript height=150}
+     * // Iterating over the length of a path:
+     *
+     * // Create an arc shaped path:
+     * var path = new Path({
+     *     strokeColor: 'black'
+     * });
+     *
+     * path.add(new Point(40, 100));
+     * path.arcTo(new Point(150, 100));
+     *
+     * var amount = 5;
+     * var length = path.length;
+     * for (var i = 0; i < amount + 1; i++) {
+     *     var offset = i / amount * length;
+     *
+     *     // Find the point on the path at the given offset:
+     *     var point = path.getPointAt(offset);
+     *
+     *     // Create a small circle shaped path at the point:
+     *     var circle = Path.circle({
+     *         center: point,
+     *         radius: 3,
+     *         fillColor: 'red'
+     *     });
+     * }
+     */
+    getPointAt(offset) {
+        return this.getLocationAt(offset)?.point ?? null;
+    }
+    /**
+     * Calculates the normalized tangent vector of the path at the given offset.
+     *
+     * @param offset the offset on the path, where `0` is at
+     * the beginning of the path and {@link Path#length} at the end
+     * @return the normalized tangent vector at the given offset
+     *
+     * @example {@paperscript height=150}
+     * // Working with the tangent vector at a given offset:
+     *
+     * // Create an arc shaped path:
+     * var path = new Path({
+     *     strokeColor: 'black'
+     * });
+     *
+     * path.add(new Point(40, 100));
+     * path.arcTo(new Point(150, 100));
+     *
+     * // We're going to be working with a third of the length
+     * // of the path as the offset:
+     * var offset = path.length / 3;
+     *
+     * // Find the point on the path:
+     * var point = path.getPointAt(offset);
+     *
+     * // Find the tangent vector at the given offset
+     * // and give it a length of 60:
+     * var tangent = path.getTangentAt(offset) * 60;
+     *
+     * var line = new Path({
+     *     segments: [point, point + tangent],
+     *     strokeColor: 'red'
+     * })
+     *
+     * @example {@paperscript height=200}
+     * // Iterating over the length of a path:
+     *
+     * // Create an arc shaped path:
+     * var path = new Path({
+     *     strokeColor: 'black'
+     * });
+     *
+     * path.add(new Point(40, 100));
+     * path.arcTo(new Point(150, 100));
+     *
+     * var amount = 6;
+     * var length = path.length;
+     * for (var i = 0; i < amount + 1; i++) {
+     *     var offset = i / amount * length;
+     *
+     *     // Find the point on the path at the given offset:
+     *     var point = path.getPointAt(offset);
+     *
+     *     // Find the tangent vector on the path at the given offset
+     *     // and give it a length of 60:
+     *     var tangent = path.getTangentAt(offset) * 60;
+     *
+     *     var line = new Path({
+     *         segments: [point, point + tangent],
+     *         strokeColor: 'red'
+     *     })
+     * }
+     */
+    getTangentAt(offset) {
+        return this.getLocationAt(offset)?.tangent ?? null;
+    }
+    /**
+     * Calculates the normal vector of the path at the given offset.
+     *
+     * @param offset the offset on the path, where `0` is at
+     * the beginning of the path and {@link Path#length} at the end
+     * @return the normal vector at the given offset
+     *
+     * @example {@paperscript height=150}
+     * // Working with the normal vector at a given offset:
+     *
+     * // Create an arc shaped path:
+     * var path = new Path({
+     *     strokeColor: 'black'
+     * });
+     *
+     * path.add(new Point(40, 100));
+     * path.arcTo(new Point(150, 100));
+     *
+     * // We're going to be working with a third of the length
+     * // of the path as the offset:
+     * var offset = path.length / 3;
+     *
+     * // Find the point on the path:
+     * var point = path.getPointAt(offset);
+     *
+     * // Find the normal vector on the path at the given offset
+     * // and give it a length of 30:
+     * var normal = path.getNormalAt(offset) * 30;
+     *
+     * var line = new Path({
+     *     segments: [point, point + normal],
+     *     strokeColor: 'red'
+     * });
+     *
+     * @example {@paperscript height=200}
+     * // Iterating over the length of a path:
+     *
+     * // Create an arc shaped path:
+     * var path = new Path({
+     *     strokeColor: 'black'
+     * });
+     *
+     * path.add(new Point(40, 100));
+     * path.arcTo(new Point(150, 100));
+     *
+     * var amount = 10;
+     * var length = path.length;
+     * for (var i = 0; i < amount + 1; i++) {
+     *     var offset = i / amount * length;
+     *
+     *     // Find the point on the path at the given offset:
+     *     var point = path.getPointAt(offset);
+     *
+     *     // Find the normal vector on the path at the given offset
+     *     // and give it a length of 30:
+     *     var normal = path.getNormalAt(offset) * 30;
+     *
+     *     var line = new Path({
+     *         segments: [point, point + normal],
+     *         strokeColor: 'red'
+     *     });
+     * }
+     */
+    getNormalAt(offset) {
+        return this.getLocationAt(offset)?.normal ?? null;
+    }
+    /**
+     * Calculates the weighted tangent vector of the path at the given offset.
+     *
+     * @param offset the offset on the path, where `0` is at
+     * the beginning of the path and {@link Path#length} at the end
+     * @return the weighted tangent vector at the given offset, or `null` if the
+     *     offset is beyond the path
+     */
+    getWeightedTangentAt(offset) {
+        return this.getLocationAt(offset)?.weightedTangent ?? null;
+    }
+    /**
+     * Calculates the weighted normal vector of the path at the given offset.
+     *
+     * @param offset the offset on the path, where `0` is at
+     * the beginning of the path and {@link Path#length} at the end
+     * @return the weighted normal vector at the given offset, or `null` if the
+     *     offset is beyond the path
+     */
+    getWeightedNormalAt(offset) {
+        return this.getLocationAt(offset)?.weightedNormal ?? null;
+    }
+    /**
+     * Calculates the curvature of the path at the given offset. Curvatures
+     * indicate how sharply a path changes direction. A straight line has zero
+     * curvature, where as a circle has a constant curvature. The path's radius
+     * at the given offset is the reciprocal value of its curvature.
+     *
+     * @param offset the offset on the path, where `0` is at
+     * the beginning of the path and {@link Path#length} at the end
+     * @return the curvature at the given offset, or `null` if the offset is
+     *     beyond the path
+     */
+    getCurvatureAt(offset) {
+        return this.getLocationAt(offset)?.curvature ?? null;
+    }
+    static {
+        registerClasses({ Path: this });
+        Object.assign(this.prototype, {
+            _strokeProfile: null,
+            _serializeFields: {
+                ...PathItem.prototype._serializeFields,
+                segments: [],
+                closed: false,
+                strokeProfile: null
+            },
+            // The offsets of the stroke profile lie on the segments, so set those
+            // first:
+            _prioritize: ['applyMatrix', 'segments', 'closed']
+        });
+    }
+}
+function readSegments(list, start = 0, end = list.length) {
+    const segments = new Array(end - start);
+    for (let i = start; i < end; i++) {
+        segments[i - start] = Segment.from(list[i]);
+    }
+    return segments;
+}
+/**
+ * Helper method that returns the current segment and checks if a moveTo()
+ * command is required first.
+ */
+function getCurrentSegment(path) {
+    const segments = path._segments;
+    if (!segments.length)
+        throw new Error('Use a moveTo() command first');
+    return segments[segments.length - 1];
+}
+// Returns the points of a curve command, passed as points, or as their
+// coordinates as canvas takes them, e.g. cubicCurveTo(x1, y1, x2, y2, x, y):
+export function getCommandPoints(args, count) {
+    if (typeof args[0] === 'number') {
+        if (args.length !== count * 2) {
+            throw new TypeError(`Invalid coordinates: expected ${count * 2} numbers.`);
+        }
+        const points = [];
+        for (let i = 0; i < args.length; i += 2) {
+            points.push(Point.from(args[i], args[i + 1]));
+        }
+        return points;
+    }
+    return args.map(arg => Point.from(arg));
+}
+// Adds the segments of an arc that starts at the current segment, which
+// receives the handle of the first of them.
+function addArc(path, [first, ...segments]) {
+    if (first) {
+        getCurrentSegment(path).handleOut = first[2];
+        path.addSegments(segments);
+    }
+}

@@ -1,0 +1,3339 @@
+/*
+ * Paper.js - The Swiss Army Knife of Vector Graphics Scripting.
+ * http://paperjs.org/
+ *
+ * Copyright (c) 2011 - 2026, Jürg Lehni & Jonathan Puckey
+ * http://juerglehni.com/ & https://puckey.studio/
+ *
+ * Distributed under the MIT license. See LICENSE file for details.
+ *
+ * All rights reserved.
+ */
+import { Base, Change, ChangeFlag, Emitter, HitResult, ItemSelection, Layer, LinkedPoint, LinkedRectangle, Matrix, Path, Point, Rectangle, Size, Style, addNamed, clearBoundsCache, clone, createTransform, defineEvents, defineStyleAccessors, deserialize, equals, expandItem, findFeature, getCachedBounds, getCombinedBounds, getFeature, getItemBounds, getItems, getScope, getUID, hitTest, hitTestAll, hitTestChildren, hitTestItem, intersectsItem, isPlainObject, isZero, itemStyleDefaults, matchItem, registerClasses, removeNamed, serialize, setMatrix, setStrokeBounds, splice, transformItem, updateBoundsCache } from "../internal.js";
+/**
+ * The Item type allows you to access and modify the items in Paper.js
+ * projects. Its functionality is inherited by different project item types
+ * such as {@link Path}, {@link CompoundPath}, {@link Group}, {@link Layer} and
+ * {@link Raster}. They each add a layer of functionality that is unique to
+ * their type, but share the underlying properties and functions that they
+ * inherit from Item.
+ *
+ * Apps can define items of their own by extending these classes. A subclass
+ * passes the arguments of its constructor on to `super()`, as
+ * {@link #clone()} creates copies through it. Its state is best kept in
+ * {@link #data}, which copies, JSON and SVG carry along. Registering it with
+ * `registerClasses()` from `paper` gives it a name in JSON, so that
+ * importing creates it again, and SVG export writes it as the class it
+ * extends. Drawing handlers of the class, such as `Badge.onDraw`, draw all
+ * its items, see {@link Item.onDraw}.
+ *
+ * @example
+ * import { Path, registerClasses } from 'paper'
+ *
+ * class Badge extends Path {
+ *     get label() {
+ *         return this.data.label
+ *     }
+ *
+ *     set label(label) {
+ *         this.data.label = label
+ *     }
+ * }
+ * registerClasses({ Badge })
+ *
+ * var badge = new Badge({ segments: [[0, 0], [20, 0], [10, 15]] })
+ * badge.label = 'New'
+ * console.log(badge.clone().label) // 'New'
+ */
+export class Item extends Emitter {
+    /**
+     * Two object constants that can be passed to the constructors of items to
+     * control insertion into the scene graph in a performative way.
+     *
+     * @private
+     */
+    static INSERT = { insert: true };
+    static NO_INSERT = { insert: false };
+    // The handlers of the mouse events that the view dispatches to items:
+    static _itemHandlers = [
+        'onMouseDown', 'onMouseUp', 'onMouseDrag', 'onClick', 'onDoubleClick',
+        'onMouseMove', 'onMouseEnter', 'onMouseLeave'
+    ];
+    // The classes with draw handlers, for hosts that draw the items themselves,
+    // see Project#hasDrawHandlers():
+    static _drawCount = 0;
+    _id;
+    _parent;
+    _index;
+    // Set by the constructor through #_setProject() and #_initializeContent(),
+    // and by hosting for its shells:
+    _project;
+    _matrix;
+    _style;
+    _data;
+    _bounds;
+    _position;
+    _decomposed;
+    _globalMatrix;
+    _parentGlobalMatrix;
+    _boundsCache;
+    _updateVersion;
+    _symbol;
+    // The subclasses read the arguments of their constructors as props, and
+    // keep their fields as `declare`: The fields are set up here, by
+    // #_initializeContent() and the props, so definitions in the subclasses
+    // would overwrite them after super() returns.
+    constructor(props, point) {
+        super();
+        // Children that aren't content, as Group's, which loading keeps:
+        if (this._hasChildren) {
+            this._children = [];
+            this._namedChildren = {};
+        }
+        // Define this Item's unique id. But allow the creation of internally
+        // used paths with no ids.
+        const hasProps = isPlainObject(props);
+        const internal = hasProps && props.internal === true;
+        const matrix = (this._matrix = new Matrix());
+        // Allow setting another project than the currently active one.
+        const project = hasProps && props.project || getScope().project;
+        const { settings } = getScope();
+        if (!project) {
+            throw new Error('Unable to create an item without a project. ' +
+                'Call paper.setup() or create a Project first.');
+        }
+        this._id = internal ? null : getUID();
+        this._parent = this._index = null;
+        // Handle matrix before everything else, to avoid issues with
+        // #addChild() calling _changed() and accessing _matrix already.
+        if (point) {
+            matrix.translate(point);
+        }
+        matrix._owner = this;
+        this._initializeContent(project);
+        // Do not add to the project if it's an internal path,  or if
+        // props.insert  or settings.insertItems is false.
+        if (internal ||
+            hasProps && props.insert === false ||
+            !settings.insertItems && !(hasProps && props.insert === true)) {
+            this._setProject(project);
+        }
+        else {
+            ;
+            (hasProps && props.parent || project)
+                ._insertItem(undefined, this, true); // _created = true
+        }
+        // Filter out Item.*INSERT before set(), for performance reasons.
+        if (hasProps && props !== Item.NO_INSERT && props !== Item.INSERT) {
+            this.set(props, {
+                // Filter out these properties as they were handled above:
+                internal: true,
+                insert: true,
+                project: true,
+                parent: true
+            });
+        }
+    }
+    // Set up the item's content, but leave its identity, parent and matrix
+    // alone, as hosted loading calls this too, see Project#host.
+    // @overridable
+    _initializeContent(project) {
+        // Inherit the applyMatrix setting from settings.applyMatrix
+        this._applyMatrix = this._canApplyMatrix && getScope().settings.applyMatrix;
+        this._style = new Style(this._getCurrentStyle(project), this, project);
+    }
+    // The style a new item takes: the project's current style, see
+    // Project#currentStyle.
+    _getCurrentStyle(project) {
+        // A host gives the style of the content that it loads, see paper/hosted:
+        const hosted = findFeature('hosted');
+        return hosted
+            ? hosted.getCurrentStyle(this, project)
+            : project._currentStyle;
+    }
+    _serialize(options, dictionary) {
+        const props = {};
+        // The fields are read by their names:
+        const self = this;
+        const serializeFields = (fields) => {
+            for (const key in fields) {
+                // value is the default value, only serialize if the current value is
+                // different from it.
+                const value = self[key];
+                if (!equals(value, fields[key])) {
+                    props[key] = serialize(value, options, 
+                    // Do not use compact mode for data
+                    key !== 'data', dictionary);
+                }
+            }
+        };
+        // Serialize fields that this Item subclass defines first
+        serializeFields(this._serializeFields);
+        // Serialize style fields, but only if they differ from defaults:
+        serializeFields(this._getStyleFields());
+        // There is no compact form for Item serialization, we always keep the
+        // class.
+        return [this.className, props];
+    }
+    /**
+     * Private notifier that is called whenever a change occurs in this item or
+     * its sub-elements, such as Segments, Curves, Styles, etc.
+     *
+     * @param flags describes what exactly has changed
+     */
+    _changed(flags) {
+        const symbol = this._symbol;
+        const cacheParent = this._parent ?? symbol;
+        const project = this._project;
+        if (flags & ChangeFlag.GEOMETRY) {
+            // Clear cached bounds, position and decomposed matrix whenever
+            // geometry changes.
+            this._bounds = this._position = this._decomposed = undefined;
+        }
+        else if (flags & ChangeFlag.STROKE) {
+            // Strokes change the stroke bounds, but not the position:
+            this._bounds = undefined;
+        }
+        if (flags & ChangeFlag.MATRIX) {
+            this._globalMatrix = undefined;
+        }
+        if (cacheParent && flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) {
+            // Clear cached bounds of all items that this item contributes to.
+            // We call this on the parent, since the information is cached on
+            // the parent, see getBounds().
+            clearBoundsCache(cacheParent);
+        }
+        if (flags & ChangeFlag.CHILDREN) {
+            // Clear cached bounds of all items that this item contributes to.
+            // Here we don't call this on the parent, since adding / removing a
+            // child triggers this notification on the parent.
+            clearBoundsCache(this);
+        }
+        // Changes of appearance make the buffers of the item and the groups
+        // that contain it stale, see Group#buffered, as well as the output of
+        // their effects, see #getEffectOutput(), and change the definition
+        // that the top-most of them is the item of, notified below for itself:
+        if (flags & ChangeFlag.APPEARANCE) {
+            for (let item = this; item; item = item._parent) {
+                if (item._buffer) {
+                    item._buffer.matrix = null;
+                }
+                item._effectOutput = undefined;
+                if (item._symbol && item !== this) {
+                    item._symbol._changed(flags);
+                }
+                // Changes of a text wrap, or of what's in it, change the text that
+                // wraps around it:
+                if (!(item instanceof Layer) && item._textWrap) {
+                    item.layer?._updateTextWrap();
+                }
+            }
+        }
+        // A child that its parent doesn't show is part of the parent, as a
+        // text's path is: its changes are the parent's.
+        const isOwner = this._getChangeOwner() === this;
+        if (project) {
+            project._changed(flags, isOwner ? this : undefined);
+        }
+        if (!isOwner) {
+            // Only children have other owners:
+            this._parent._changed(flags);
+        }
+        // If this item is a symbol's definition, notify it of the change too
+        if (symbol) {
+            symbol._changed(flags);
+        }
+    }
+    // The item that the changes of this item are logged for: itself, or the
+    // parent that doesn't show it as a child, as a text doesn't show its path.
+    _getChangeOwner() {
+        const parent = this._parent;
+        return parent && !parent.children ? parent._getChangeOwner() : this;
+    }
+    set(props, exclude) {
+        // The properties are set by their names:
+        const self = this;
+        if (props) {
+            const prioritize = this._prioritize;
+            // If there are prioritized keys, process them first.
+            for (const key of prioritize) {
+                const value = props[key];
+                if (value !== undefined && !(exclude && key in exclude)) {
+                    self[key] = value;
+                }
+            }
+            for (const key of Object.keys(props)) {
+                const value = props[key];
+                if (value !== undefined &&
+                    !(exclude && key in exclude) &&
+                    !prioritize.includes(key)) {
+                    self[key] = value;
+                }
+            }
+        }
+        return this;
+    }
+    /**
+     * Renders the item to a string, with its class name and its name, or its
+     * id if it has no name.
+     */
+    toString() {
+        const name = this._name;
+        return this.className + (name ? ` '${name}'` : ` @${this._id}`);
+    }
+    /**
+     * The unique id of the item.
+     *
+     * @readonly
+     */
+    get id() {
+        // Only internal items have no id, and they don't leave the library:
+        return this._id;
+    }
+    /**
+     * The name of the item. If the item has a name, it can be accessed by name
+     * through its parent's children list.
+     *
+     * @example {@paperscript}
+     * var path = Path.circle({
+     *     center: [80, 50],
+     *     radius: 35
+     * });
+  
+     * // Set the name of the path:
+     * path.name = 'example';
+     *
+     * // Create a group and add path to it as a child:
+     * var group = new Group();
+     * group.addChild(path);
+     *
+     * // The path can be accessed by name:
+     * group.children['example'].fillColor = 'red';
+     */
+    get name() {
+        return this._name ?? null;
+    }
+    set name(name) {
+        // NOTE: Don't check if the name has changed and bail out if it has not,
+        // because the setter is used internally also to update internal
+        // structures when an item is moved from one parent to another.
+        // If the item already had a name, remove the reference to it from the
+        // parent's children object:
+        if (this._name) {
+            this._removeNamed();
+        }
+        // See if the name is a simple number, which we cannot support due to
+        // the named lookup on the children array.
+        if (name === +name + '') {
+            throw new Error('Names consisting only of numbers are not supported.');
+        }
+        const owner = this._getOwner();
+        if (name && owner) {
+            addNamed(owner._children, owner._namedChildren, name, this);
+        }
+        this._name = name || undefined;
+        this._changed(ChangeFlag.ATTRIBUTE);
+    }
+    /**
+     * The path style of the item.
+     *
+     * Styles set on a {@link Group} or {@link Layer} are applied to the
+     * children that it contains at that moment. Items added to it later do not
+     * receive them.
+     *
+     * @example {@paperscript}
+     * // Applying several styles to an item in one go, by passing an object
+     * // to its style property:
+     * var circle = Path.circle({
+     *     center: [80, 50],
+     *     radius: 30
+     * });
+     * circle.style = {
+     *     fillColor: 'blue',
+     *     strokeColor: 'red',
+     *     strokeWidth: 5
+     * };
+     *
+     * @example {@paperscript split=true height=100}
+     * // Copying the style of another item:
+     * var path = Path.circle({
+     *     center: [50, 50],
+     *     radius: 30,
+     *     fillColor: 'red'
+     * });
+     *
+     * var path2 = Path.circle({
+     *     center: new Point(180, 50),
+     *     radius: 20
+     * });
+     *
+     * // Copy the path style of path:
+     * path2.style = path.style;
+     *
+     * @example {@paperscript}
+     * // Applying the same style object to multiple items:
+     * var myStyle = {
+     *     fillColor: 'red',
+     *     strokeColor: 'blue',
+     *     strokeWidth: 4
+     * };
+     *
+     * var path = Path.circle({
+     *     center: [50, 50],
+     *     radius: 30
+     * });
+     * path.style = myStyle;
+     *
+     * var path2 = Path.circle({
+     *     center: new Point(150, 50),
+     *     radius: 20
+     * });
+     * path2.style = myStyle;
+     */
+    get style() {
+        return this._style;
+    }
+    set style(style) {
+        // Don't access _style directly so the style getter can be overridden for
+        // CompoundPaths.
+        this.style.set(style);
+    }
+    // The style fields that the item serializes and compares, see #_serialize():
+    // @overridable
+    _getStyleFields() {
+        return this._style._defaults;
+    }
+    // The defaults of the item's style:
+    // @overridable
+    _getStyleDefaults() {
+        return itemStyleDefaults;
+    }
+    // The styles that the item's style stands for, merged when read and set on
+    // all when written, see Style.merge() and Style#_set().
+    // @overridable
+    _getStyles(style, key, setting) {
+        // None for plain items: their style is their own.
+        return null;
+    }
+    /**
+     * Specifies whether, and how, the item pushes aside the text of the
+     * {@link AreaText} items below it in its layer: `null`, or an object with
+     * `offset`, the space kept between them, and `invert`, to let the text
+     * flow inside it instead. `true` sets the defaults. It is the text wrap of
+     * Illustrator and InDesign; how the lines of a paragraph break, which CSS
+     * calls `text-wrap`, is {@link Style#lineWrap}.
+     *
+     * @default null
+     *
+     * @example
+     * var circle = Path.circle({ center: [100, 100], radius: 40 });
+     * circle.textWrap = { offset: 10 };
+     */
+    get textWrap() {
+        const wrap = this._textWrap;
+        return wrap && { ...wrap };
+    }
+    set textWrap(wrap) {
+        if (wrap || this._textWrap) {
+            this._textWrap = wrap
+                ? {
+                    offset: 6,
+                    invert: false,
+                    ...(isPlainObject(wrap) ? wrap : null)
+                }
+                : null;
+            this.layer?._updateTextWrap(this);
+            this._changed(Change.ATTRIBUTE);
+        }
+    }
+    /**
+     * The selection state of the item, a combination of the flags in
+     * `ItemSelection`.
+     *
+     * @private
+     */
+    get selection() {
+        return this._selection;
+    }
+    set selection(selection) {
+        if (selection !== this._selection) {
+            this._selection = selection;
+            const project = this._project;
+            if (project) {
+                project._updateSelection(this);
+                // The project draws the selection over the items, so it
+                // doesn't change them, nor the buffers they're drawn into:
+                project._changed(Change.ATTRIBUTE, this._getChangeOwner());
+            }
+        }
+    }
+    _changeSelection(flag, selected) {
+        const selection = this._selection;
+        this.selection = selected ? selection | flag : selection & ~flag;
+    }
+    /**
+     * Specifies whether the item is selected. This will also return `true` for
+     * {@link Group} items if they are partially selected, e.g. groups
+     * containing selected or partially selected paths.
+     *
+     * Paper.js draws the visual outlines of selected items on top of your
+     * project. This can be useful for debugging, as it allows you to see the
+     * construction of paths, position of path curves, individual segment points
+     * and bounding boxes of symbol and raster items.
+     *
+     * @default false
+     * @see Project#selectedItems
+     * @see Segment#selected
+     * @see Curve#selected
+     * @see SelectablePoint#selected
+     *
+     * @example {@paperscript}
+     * // Selecting an item:
+     * var path = Path.circle({
+     *     center: [80, 50],
+     *     radius: 35
+     * });
+     * path.selected = true; // Select the path
+     */
+    get selected() {
+        if (this._selectChildren) {
+            for (const child of this._children) {
+                if (child.selected) {
+                    return true;
+                }
+            }
+        }
+        return !!(this._selection & ItemSelection.ITEM);
+    }
+    set selected(selected) {
+        if (this._selectChildren) {
+            for (const child of this._children) {
+                child.selected = selected;
+            }
+        }
+        this._changeSelection(ItemSelection.ITEM, selected);
+    }
+    /**
+     * Specifies whether the item and all its descendants are selected. Setting
+     * it selects or deselects them all.
+     */
+    get fullySelected() {
+        const children = this._children;
+        const selected = !!(this._selection & ItemSelection.ITEM);
+        if (children && selected) {
+            for (const child of children) {
+                if (!child.fullySelected) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        // If there are no children, this is the same as #selected
+        return selected;
+    }
+    set fullySelected(selected) {
+        const children = this._children;
+        if (children) {
+            for (const child of children) {
+                child.fullySelected = selected;
+            }
+        }
+        this._changeSelection(ItemSelection.ITEM, selected);
+    }
+    /**
+     * Specifies whether the item defines a clip mask. This can only be set on
+     * paths and compound paths, and only if the item is already contained
+     * within a clipping group.
+     *
+     * @default false
+     */
+    get clipMask() {
+        return this._clipMask;
+    }
+    set clipMask(clipMask) {
+        // On-the-fly conversion to boolean:
+        if (this._clipMask !== (clipMask = !!clipMask)) {
+            this._clipMask = clipMask;
+            if (clipMask) {
+                this.fillColor = null;
+                this.strokeColor = null;
+            }
+            this._changed(Change.ATTRIBUTE);
+            // Tell the parent the clipping mask has changed
+            this._parent?._changed(ChangeFlag.CLIPPING);
+        }
+    }
+    /**
+     * A plain javascript object which can be used to store
+     * arbitrary data on the item.
+     *
+     * @example
+     * var path = new Path();
+     * path.data.remember = 'milk';
+     *
+     * @example
+     * var path = new Path();
+     * path.data.malcolm = new Point(20, 30);
+     * console.log(path.data.malcolm.x); // 20
+     *
+     * @example
+     * var path = new Path();
+     * path.data = {
+     *     home: 'Omicron Theta',
+     *     found: 2338,
+     *     pets: ['Spot']
+     * };
+     * console.log(path.data.pets.length); // 1
+     *
+     * @example
+     * var path = new Path({
+     *     data: {
+     *         home: 'Omicron Theta',
+     *         found: 2338,
+     *         pets: ['Spot']
+     *     }
+     * });
+     * console.log(path.data.pets.length); // 1
+     */
+    get data() {
+        return (this._data ??= {});
+    }
+    set data(data) {
+        this._data = data;
+    }
+    /**
+     * {@grouptitle Position and Bounding Boxes}
+     *
+     * The item's position within the parent item's coordinate system. By
+     * default, this is the {@link Rectangle#center} of the item's
+     * {@link #bounds} rectangle.
+     *
+     * @example {@paperscript}
+     * // Changing the position of a path:
+     *
+     * // Create a circle at position { x: 10, y: 10 }
+     * var circle = Path.circle({
+     *     center: new Point(10, 10),
+     *     radius: 10,
+     *     fillColor: 'red'
+     * });
+     *
+     * // Move the circle to { x: 20, y: 20 }
+     * circle.position = new Point(20, 20);
+     *
+     * // Move the circle 100 points to the right and 50 points down
+     * circle.position += new Point(100, 50);
+     *
+     * @example {@paperscript split=true height=100}
+     * // Changing the x coordinate of an item's position:
+     *
+     * // Create a circle at position { x: 20, y: 20 }
+     * var circle = Path.circle({
+     *     center: new Point(20, 20),
+     *     radius: 10,
+     *     fillColor: 'red'
+     * });
+     *
+     * // Move the circle 100 points to the right
+     * circle.position.x += 100;
+     */
+    get position() {
+        // Cache the position, but return linked copies of it, as one that changes
+        // holds its new values already when it calls the setter, which measures
+        // the distance to the cached one:
+        const { x, y } = (this._position ??= this._getPositionFromBounds());
+        return new LinkedPoint(x, y, this, 'position');
+    }
+    set position(point) {
+        // Translate the item by the distance to the current position:
+        this.translate(Point.from(point).subtract(this.position));
+    }
+    /**
+     * Internal method used to calculate position either from pivot point or
+     * bounds.
+     *
+     * @param bounds if provided, these bounds are used instead of calling
+     *     getBounds()
+     * @return the transformed pivot point or the center of the bounds
+     * @private
+     */
+    _getPositionFromBounds(bounds) {
+        // Use the pivot point to determine the position based on the matrix, or
+        // else the center of the bounds:
+        if (this._pivot) {
+            return this._matrix._transformPoint(this._pivot);
+        }
+        else {
+            return (bounds ?? this.getBounds()).center.clone();
+        }
+    }
+    /**
+     * The item's pivot point, defining the point around which all
+     * transformations are hinging. This is also the reference point for
+     * {@link #position}. It is specified in the coordinate system of the item's
+     * parent, as {@link #position} and {@link #bounds} are, and moves along with
+     * the item as it is transformed. By default, it is set to `null`, meaning
+     * the {@link Rectangle#center} of the item's {@link #bounds} rectangle is
+     * used as pivot.
+     *
+     * @default null
+     */
+    get pivot() {
+        const pivot = this._pivot && this._matrix._transformPoint(this._pivot);
+        return pivot ? new LinkedPoint(pivot.x, pivot.y, this, 'pivot') : null;
+    }
+    set pivot(point) {
+        // Keep it in the item's own coordinates, so that it moves along with the
+        // item's transformations:
+        this._pivot =
+            point != null
+                ? this._matrix._inverseTransform(Point.from(point))
+                : null;
+        // No need for _changed() since the only thing this affects is _position
+        this._position = undefined;
+    }
+    /**
+     * The bounding rectangle of the item excluding stroke width.
+     */
+    get bounds() {
+        const { x, y, width, height } = this.getBounds();
+        // Return a LinkedRectangle that updates the item through the setter
+        // whenever the bounds are changed:
+        return new LinkedRectangle(x, y, width, height, this, 'bounds');
+    }
+    set bounds(rectangle) {
+        const rect = Rectangle.from(rectangle);
+        let bounds = this.getBounds();
+        const { _matrix } = this;
+        const matrix = new Matrix();
+        let { center } = rect;
+        // Read this from bottom to top:
+        // Translate to new center:
+        matrix.translate(center);
+        // Scale to new Size, if size changes. A zero dimension can't be
+        // scaled, so keep its scaling at 1 to keep the matrix invertible:
+        if (rect.width !== bounds.width || rect.height !== bounds.height) {
+            // If a previous transformation resulted in a non-invertible matrix,
+            // Restore to the last revertible matrix stored in _backup, and get
+            // the bounds again. That way, we can prevent collapsing to 0-size.
+            if (!_matrix.isInvertible()) {
+                _matrix.set(_matrix._backup ?? new Matrix().translate(_matrix.translation));
+                bounds = this.getBounds();
+            }
+            matrix.scale(bounds.width !== 0 ? rect.width / bounds.width : 1, bounds.height !== 0 ? rect.height / bounds.height : 1);
+        }
+        // Translate to bounds center:
+        center = bounds.center;
+        matrix.translate(-center.x, -center.y);
+        // Now execute the transformation
+        this.transform(matrix);
+    }
+    /**
+     * The bounding rectangle of the item including stroke width.
+     *
+     * Setting it fits the item's {@link #bounds} into the given rectangle minus
+     * the extent of the stroke on each side, also where this extent changes
+     * with the item's proportions, as with miters. A rectangle smaller than the
+     * stroke itself shrinks the bounds to its center.
+     */
+    get strokeBounds() {
+        const { x, y, width, height } = this.getStrokeBounds();
+        // Link the rectangle to the setter, as #bounds is linked:
+        return new LinkedRectangle(x, y, width, height, this, 'strokeBounds');
+    }
+    set strokeBounds(rectangle) {
+        setStrokeBounds(this, Rectangle.from(rectangle));
+    }
+    getBounds(matrix, options) {
+        return getItemBounds(this, matrix, options);
+    }
+    /**
+     * Returns the bounding rectangle of the item including stroke width,
+     * transformed by the matrix instead of the item's own matrix.
+     *
+     * @param [matrix] the matrix to transform the item's content by
+     * @return the bounds
+     */
+    getStrokeBounds(matrix) {
+        return this.getBounds(matrix, { stroke: true });
+    }
+    /**
+     * Protected method used in all the bounds getters. It loops through all the
+     * children, gets their bounds and finds the bounds around all of them.
+     * Subclasses override it to define calculations for the various required
+     * bounding types.
+     */
+    _getBounds(matrix, options) {
+        // NOTE: We cannot cache these results here, since we do not get
+        // _changed() notifications here for changing geometry in children.
+        // But cacheName is used in sub-classes such as SymbolItem and Raster.
+        const children = this._children;
+        // NOTE: Empty items have empty bounds at 0, 0, which combined
+        // bounds leave out:
+        if (!children || !children.length) {
+            return new Rectangle();
+        }
+        // Call updateBoundsCache() even when the group only holds empty /
+        // invisible items), so future changes in these items will cause right
+        // handling of _boundsCache.
+        updateBoundsCache(this, options.cacheItem);
+        return getCombinedBounds(children, matrix, options);
+    }
+    /**
+     * Private method that deals with the calling of _getBounds, recursive
+     * matrix concatenation and handles all the complicated caching mechanisms.
+     */
+    _getCachedBounds(matrix, options, noInternal) {
+        return getCachedBounds(this, matrix, options, noInternal);
+    }
+    /**
+     * Returns the bounds of the given items in project coordinates, as if
+     * they were grouped, without moving them, e.g. the bounds of the
+     * selection: `Item.getBounds(project.selectedItems)`. As in groups,
+     * items that aren't visible or are empty are left out.
+     *
+     * @option [options.stroke=false] {Boolean} include the stroke widths,
+     *     as {@link Item#strokeBounds} does
+     * @option [options.handle=false] {Boolean} include the handles, as
+     *     {@link Item#handleBounds} does
+     * @option [options.shadow=false] {Boolean} include the shadows of the
+     *     items and their children
+     *
+     * @param items the items to get the bounds of
+     * @param [options] the kind of bounds
+     * @return the bounds of the items, empty if there are none
+     */
+    static getBounds(items, options) {
+        return getCombinedBounds(items, null, options, true).rect;
+    }
+    _decompose() {
+        // Only decompose if the item isn't directly baking transformations into
+        // its content.
+        return this._applyMatrix
+            ? null
+            : (this._decomposed ??= this._matrix.decompose());
+    }
+    /**
+     * The current rotation angle of the item, as described by its
+     * {@link #matrix}.
+     * Please note that this only returns meaningful values for items with
+     * {@link #applyMatrix} set to `false`, meaning they do not directly bake
+     * transformations into their content.
+     */
+    get rotation() {
+        const decomposed = this._decompose();
+        // Return 0 if matrix wasn't decomposed, e.g. on items with #applyMatrix
+        return decomposed?.rotation ?? 0;
+    }
+    set rotation(rotation) {
+        const current = this.rotation;
+        if (current != null && rotation != null) {
+            // Preserve the cached _decomposed values over rotation, and only
+            // update the rotation property on it.
+            // Reading the rotation decomposed the matrix:
+            const decomposed = this._decomposed;
+            this.rotate(rotation - current);
+            if (decomposed) {
+                decomposed.rotation = rotation;
+                this._decomposed = decomposed;
+            }
+        }
+    }
+    /**
+     * The current scale factor of the item, as described by its
+     * {@link #matrix}.
+     * Please note that this only returns meaningful values for items with
+     * {@link #applyMatrix} set to `false`, meaning they do not directly bake
+     * transformations into their content.
+     */
+    get scaling() {
+        const decomposed = this._decompose();
+        const s = decomposed?.scaling;
+        // Return [1, 1] if matrix wasn't decomposed, e.g. with #applyMatrix.
+        return new LinkedPoint(s?.x ?? 1, s?.y ?? 1, this, 'scaling');
+    }
+    set scaling(scaling) {
+        const current = this.scaling;
+        // Clone existing points since we're caching internally.
+        const value = scaling != null ? new Point(scaling) : null;
+        if (value && !current.equals(value)) {
+            // See the rotation setter for preservation of _decomposed.
+            const { rotation } = this;
+            // Reading the rotation decomposed the matrix:
+            const decomposed = this._decomposed;
+            const matrix = new Matrix();
+            // Create a matrix in which the scaling is applied in the non-
+            // rotated state, so it is always applied before the rotation.
+            // NOTE: Skewing has no value of its own, and stays in the matrix,
+            // unless a scaling of zero has destroyed it:
+            if (isZero(current.x) || isZero(current.y)) {
+                // If current scaling is destructive (at least one axis is 0),
+                // create a new matrix that applies the desired rotation,
+                // translation and scaling, without also preserving skewing.
+                matrix.translate(decomposed.translation);
+                if (rotation) {
+                    matrix.rotate(rotation);
+                }
+                matrix.scale(value.x, value.y);
+                this._matrix.set(matrix);
+            }
+            else {
+                const center = this.position;
+                matrix.translate(center);
+                if (rotation) {
+                    matrix.rotate(rotation);
+                }
+                matrix.scale(value.x / current.x, value.y / current.y);
+                if (rotation) {
+                    matrix.rotate(-rotation);
+                }
+                matrix.translate(center.negate());
+                this.transform(matrix);
+            }
+            if (decomposed) {
+                decomposed.scaling = value;
+                this._decomposed = decomposed;
+            }
+        }
+    }
+    /**
+     * The item's transformation matrix, defining position and dimensions in
+     * relation to its parent item in which it is contained.
+     */
+    get matrix() {
+        return this._matrix;
+    }
+    set matrix(matrix) {
+        // Use Matrix#set() to easily copy over values.
+        // NOTE: calling set() also calls #_changed() for us, and this also
+        // handles _applyMatrix for us.
+        this._matrix.set(matrix);
+    }
+    /**
+     * The item's global transformation matrix in relation to the global project
+     * coordinate space. Note that the view's transformations resulting from
+     * zooming and panning are not factored in.
+     */
+    get globalMatrix() {
+        return this._getGlobalMatrix();
+    }
+    _getGlobalMatrix(_dontClone) {
+        const parent = this._parent;
+        const parentMatrix = parent?._getGlobalMatrix(true);
+        let matrix = this._globalMatrix;
+        // The cached matrix is only valid if it was built from the parent's
+        // current global matrix, which is replaced whenever it changes.
+        if (!matrix || this._parentGlobalMatrix !== parentMatrix) {
+            matrix = this._globalMatrix = this._matrix.clone();
+            if (parentMatrix) {
+                matrix.prepend(parentMatrix);
+            }
+            this._parentGlobalMatrix = parentMatrix;
+        }
+        return _dontClone ? matrix : matrix.clone();
+    }
+    /**
+     * The item's global matrix in relation to the view coordinate space. This
+     * means that the view's transformations resulting from zooming and panning
+     * are factored in.
+     */
+    get viewMatrix() {
+        return this.globalMatrix.prepend(this.view._matrix);
+    }
+    /**
+     * Controls whether the transformations applied to the item (e.g. through
+     * {@link #transform(matrix)}, {@link #rotate(angle)},
+     * {@link #scale(scale)}, etc.) are stored in its {@link #matrix} property,
+     * or whether they are directly applied to its contents or children (passed
+     * on to the segments in {@link Path} items, the children of {@link Group}
+     * items, etc.).
+     *
+     * @default true
+     */
+    get applyMatrix() {
+        return this._applyMatrix;
+    }
+    set applyMatrix(apply) {
+        // Tell #transform() to apply the internal matrix if _applyMatrix
+        // can be set to true.
+        if ((this._applyMatrix = this._canApplyMatrix && !!apply)) {
+            transformItem(this, null, { recursively: true });
+        }
+    }
+    // The item's matrix changed directly, see Matrix: items that apply their
+    // matrix to their content apply it now:
+    _matrixChanged() {
+        if (this._applyMatrix) {
+            transformItem(this, null, { recursively: true, isDirect: true });
+        }
+        else {
+            this._changed(Change.MATRIX);
+        }
+    }
+    // Bakes the item's matrix into its content, if it can, see Matrix#apply():
+    _bakeMatrix(recursively, setApplyMatrix) {
+        transformItem(this, null, { recursively, setApplyMatrix });
+        return this._matrix.isIdentity();
+    }
+    /**
+     * {@grouptitle Effects}
+     *
+     * The live effects of the item, in the order in which they apply, as the
+     * instances of the {@link Effect} effects that they use. They derive what is
+     * drawn from the item without changing it: drawing draws their output, and
+     * {@link #previewBounds} measures it, while hit testing, {@link #bounds} and
+     * {@link #strokeBounds} stay with the item itself. It is set to plain
+     * objects describing them, `{ type, parameters, visible }`, with the `type`
+     * of the effect. Changing the returned array directly isn't tracked, as with
+     * {@link Path#segments}.
+     *
+     * Paper.js has these effects, and {@link Effect} creates more:
+     *
+     * - `offset`: offsets the paths, see {@link PathItem#offset()}, with the
+     *   parameters `distance` (`0`), `join` (`'miter'`) and `miterLimit`
+     *   (`10`).
+     * - `outline`: outlines the strokes of the paths as filled areas next to
+     *   their fills, see {@link PathItem#outline()}, following their
+     *   {@link Path#strokeProfile}.
+     *
+     * @example {@paperscript}
+     * var path = Path.star({
+     *     center: view.center,
+     *     points: 5,
+     *     radius1: 20,
+     *     radius2: 40,
+     *     strokeColor: 'black',
+     *     strokeWidth: 8
+     * });
+     * path.effects = [
+     *     { type: 'offset', parameters: { distance: 10, join: 'round' } },
+     *     { type: 'outline' }
+     * ];
+     */
+    get effects() {
+        return this._effects ?? [];
+    }
+    set effects(effects) {
+        this.removeEffects();
+        if (effects?.length) {
+            this.insertEffects(0, effects);
+        }
+    }
+    /**
+     * Adds an effect at the end of the item's effects.
+     *
+     * @param effect the plain object describing the effect
+     * @return the added instance
+     */
+    addEffect(effect) {
+        return this.insertEffect(this.effects.length, effect);
+    }
+    /**
+     * Inserts an effect into the item's effects at the given index.
+     *
+     * @param index the index at which to insert the effect
+     * @param effect the plain object describing the effect
+     * @return the inserted instance
+     */
+    insertEffect(index, effect) {
+        return this.insertEffects(index, [effect])[0];
+    }
+    /**
+     * Inserts effects into the item's effects at the given index.
+     *
+     * @param index the index at which to insert the effects
+     * @param effects the plain objects describing the effects
+     * @return the inserted instances
+     */
+    insertEffects(index, effects) {
+        return getFeature('effects').insertEffects(this, index, effects);
+    }
+    /**
+     * Removes the effect at the given index from the item's effects.
+     *
+     * @param index the index of the effect to remove
+     * @return the removed instance, or `null`
+     */
+    removeEffect(index) {
+        return this.removeEffects(index, index + 1)[0] ?? null;
+    }
+    /**
+     * Removes the effects from the start index to the end index from the item's
+     * effects, or all of them.
+     *
+     * @param [start=0] the index of the first effect to remove
+     * @param [end=effects.length] the index after the last one
+     * @return the removed instances
+     */
+    removeEffects(start = 0, end) {
+        return findFeature('effects')?.removeEffects(this, start, end) ?? [];
+    }
+    // Returns whether any of the item's effects are visible:
+    _hasEffects() {
+        return !!this._effects?.some(instance => instance._visible);
+    }
+    /**
+     * Returns what the item's visible effects make of it, in the item's own
+     * coordinates, outside of the scene graph, or `null` if it has none. It is
+     * kept until the item, its content, its effects or the registered effects
+     * change, so changing it isn't tracked.
+     *
+     * @return the output of the effects
+     */
+    getEffectOutput() {
+        return this._hasEffects()
+            ? getFeature('effects').getEffectOutput(this)
+            : null;
+    }
+    // Applies the visible effects to the art in turn, and returns what they make
+    // of it, or null if none applied:
+    _applyEffects(art) {
+        let output = null;
+        for (const instance of this._effects ?? []) {
+            const { effect } = instance;
+            const onApply = effect?.onApply;
+            // Unknown effects leave the art as it is:
+            if (instance._visible && onApply) {
+                output ??= art;
+                output = onApply.call(instance, { art: output, item: this }) || output;
+            }
+        }
+        return output;
+    }
+    /**
+     * The bounds of what the item looks like with its effects and shadows, in
+     * the coordinate space of its parent: of their output with its strokes and
+     * shadows, or of its children's with their effects, and its stroke bounds
+     * and shadows without them, as Illustrator's "Use Preview Bounds".
+     */
+    get previewBounds() {
+        return this.getPreviewBounds();
+    }
+    /**
+     * Returns the bounds of what the item looks like with its effects, as
+     * {@link #previewBounds}, in the coordinate space that the matrix maps to.
+     *
+     * @param matrix the matrix to transform the bounds with
+     */
+    getPreviewBounds(matrix) {
+        return (findFeature('effects')?.getPreviewBounds(this, matrix) ??
+            this.getBounds(matrix, { stroke: true, shadow: true }));
+    }
+    /**
+     * {@grouptitle Project Hierarchy}
+     * The project that this item belongs to.
+     */
+    get project() {
+        return this._project;
+    }
+    _setProject(project, installEvents) {
+        // An item that moves to a project with another host is new there, see
+        // paper/hosted:
+        const hosting = this._project?._hosting;
+        const isLeaving = !!hosting?.leave(this, project);
+        if (this._project !== project) {
+            this._project = project;
+            const children = this._children;
+            if (children) {
+                for (const child of children) {
+                    child._setProject(project);
+                }
+            }
+        }
+        // NOTE: _installEvents handles all children too!
+        if (installEvents) {
+            this._installEvents(true);
+        }
+        if (isLeaving) {
+            hosting.arrive(this, project);
+        }
+    }
+    /**
+     * The view that this item belongs to.
+     */
+    get view() {
+        return this._project.view;
+    }
+    /**
+     * The scope that this item belongs to, through its project.
+     */
+    get scope() {
+        return this._project._scope;
+    }
+    // Overrides Emitter#_installEvents to also call _installEvents on all
+    // children.
+    _installEvents(install) {
+        super._installEvents(install);
+        // Keep the project's selection and the layer's text wraps in sync with
+        // insertion and removal:
+        if (this._selection) {
+            this._project._updateSelection(this, !install);
+        }
+        if (this._textWrap) {
+            this.layer?._updateTextWrap(this, !install);
+        }
+        const children = this._children;
+        if (children) {
+            for (const child of children) {
+                child._installEvents(install);
+            }
+        }
+    }
+    /**
+     * The layer that this item is contained within.
+     */
+    get layer() {
+        let parent = this;
+        while ((parent = parent._parent)) {
+            if (parent instanceof Layer) {
+                return parent;
+            }
+        }
+        return null;
+    }
+    /**
+     * The item that this item is contained within.
+     *
+     * @example
+     * var path = new Path();
+     *
+     * // New items are placed in the active layer:
+     * console.log(path.parent == project.activeLayer); // true
+     *
+     * var group = new Group();
+     * group.addChild(path);
+     *
+     * // Now the parent of the path has become the group:
+     * console.log(path.parent == group); // true
+     *
+     * @example // Setting the parent of the item to another item
+     * var path = new Path();
+     *
+     * // New items are placed in the active layer:
+     * console.log(path.parent == project.activeLayer); // true
+     *
+     * var group = new Group();
+     * path.parent = group;
+     *
+     * // Now the parent of the path has become the group:
+     * console.log(path.parent == group); // true
+     *
+     * // The path is now contained in the children list of group:
+     * console.log(group.children[0] == path); // true
+     *
+     * @example // Setting the parent of an item in the constructor
+     * var group = new Group();
+     *
+     * var path = new Path({
+     *     parent: group
+     * });
+     *
+     * // The parent of the path is the group:
+     * console.log(path.parent == group); // true
+     *
+     * // The path is contained in the children list of group:
+     * console.log(group.children[0] == path); // true
+     */
+    get parent() {
+        return this._parent;
+    }
+    set parent(item) {
+        item.addChild(this);
+    }
+    /**
+     * Private helper to return the owner, either the parent, or the project
+     * for top-level layers. See Layer#_getOwner()
+     */
+    _getOwner() {
+        return this._parent;
+    }
+    /**
+     * The children items contained within this item. Items that define a
+     * {@link #name} can also be accessed by name.
+     *
+     * Only {@link Group}, {@link Layer} and {@link CompoundPath} items can have
+     * children. On all other items, such as {@link Path}, {@link Shape},
+     * {@link Raster}, {@link SymbolItem} and {@link PointText}, `children` is
+     * `undefined`.
+     *
+     * <b>Please note:</b> The children array should not be modified directly
+     * using array functions. To remove single items from the children list, use
+     * {@link Item#remove()}, to remove all items from the children list, use
+     * {@link Item#removeChildren()}. To add items to the children list, use
+     * {@link Item#addChild(item)} or {@link Item#insertChild(index,item)}.
+     *
+     * @example {@paperscript}
+     * // Accessing items in the children array:
+     * var path = Path.circle({
+     *     center: [80, 50],
+     *     radius: 35
+     * });
+     *
+     * // Create a group and move the path into it:
+     * var group = new Group();
+     * group.addChild(path);
+     *
+     * // Access the path through the group's children array:
+     * group.children[0].fillColor = 'red';
+     *
+     * @example {@paperscript}
+     * // Accessing children by name:
+     * var path = Path.circle({
+     *     center: [80, 50],
+     *     radius: 35
+     * });
+     * // Set the name of the path:
+     * path.name = 'example';
+     *
+     * // Create a group and move the path into it:
+     * var group = new Group();
+     * group.addChild(path);
+     *
+     * // The path can be accessed by name:
+     * group.children['example'].fillColor = 'orange';
+     *
+     * @example {@paperscript}
+     * // Passing an array of items to item.children:
+     * var path = Path.circle({
+     *     center: [80, 50],
+     *     radius: 35
+     * });
+     *
+     * var group = new Group();
+     * group.children = [path];
+     *
+     * // The path is the first child of the group:
+     * group.firstChild.fillColor = 'green';
+     */
+    get children() {
+        return this._children ?? null;
+    }
+    set children(items) {
+        this.removeChildren();
+        this.addChildren(items);
+    }
+    /**
+     * The first item contained within this item. This is a shortcut for
+     * accessing `item.children[0]`.
+     */
+    get firstChild() {
+        return this._children?.[0] ?? null;
+    }
+    /**
+     * The last item contained within this item. This is a shortcut for
+     * accessing `item.children[item.children.length - 1]`.
+     */
+    get lastChild() {
+        return this._children?.[this._children.length - 1] ?? null;
+    }
+    /**
+     * The next item on the same level as this item.
+     */
+    get nextSibling() {
+        const owner = this._getOwner();
+        return owner?._children[this._index + 1] ?? null;
+    }
+    /**
+     * The previous item on the same level as this item.
+     */
+    get previousSibling() {
+        const owner = this._getOwner();
+        return owner?._children[this._index - 1] ?? null;
+    }
+    /**
+     * The index of this item within the list of its parent's children.
+     */
+    get index() {
+        return this._index;
+    }
+    set index(index) {
+        const parent = this._parent;
+        const children = parent?._children;
+        if (children) {
+            parent.insertChildren(index in children ? index : undefined, [this]);
+        }
+    }
+    equals(item) {
+        // NOTE: We do not compare name and selected state.
+        return (item === this || (item &&
+            this.className === item.className &&
+            this._style.equals(item._style) &&
+            this._matrix.equals(item._matrix) &&
+            this._locked === item._locked &&
+            this._visible === item._visible &&
+            this._blendMode === item._blendMode &&
+            this._opacity === item._opacity &&
+            this._clipMask === item._clipMask &&
+            this._guide === item._guide &&
+            equals(this._textWrap, item._textWrap) &&
+            this._equals(item)) ||
+            false);
+    }
+    /**
+     * A private helper for #equals(), to be overridden in sub-classes. When it
+     * is called, item is always defined, of the same class as `this` and has
+     * equal general state attributes such as matrix, style, opacity, etc.
+     */
+    _equals(item) {
+        return equals(this._children, item._children);
+    }
+    /**
+     * Clones the item within the same project and places the copy above the
+     * item.
+     *
+     * @option [options.insert=true] {Boolean} specifies whether the copy
+     *     should be inserted into the scene graph. When set to `true`, it is
+     *     inserted above the original
+     * @option [options.deep=true] {Boolean} specifies whether the item's
+     *     children should also be cloned
+     *
+     * @param [options={ insert: true, deep: true }]
+     *
+     * @return the newly cloned item
+     * @chainable
+     *
+     * @example {@paperscript}
+     * // Cloning items:
+     * var circle = Path.circle({
+     *     center: [50, 50],
+     *     radius: 10,
+     *     fillColor: 'red'
+     * });
+     *
+     * // Make 20 copies of the circle:
+     * for (var i = 0; i < 20; i++) {
+     *     var copy = circle.clone();
+     *
+     *     // Distribute the copies horizontally, so we can see them:
+     *     copy.position.x += i * copy.bounds.width;
+     * }
+     */
+    clone(options) {
+        // Copies of a host's items share the copies of its definitions:
+        return this._project?._hosting
+            ? getFeature('hosted').whileEntering(() => this._clone(options))
+            : this._clone(options);
+    }
+    _clone(options) {
+        const copy = new this.constructor(Item.NO_INSERT);
+        const children = this._children;
+        // `insert` follows settings.insertItems and `deep` is true by
+        // default. Also support a boolean parameter for insert:
+        const { insert = getScope().settings.insertItems, deep = true } = typeof options === 'boolean' ? { insert: options } : options ?? {};
+        // On items with children, for performance reasons due to the way that
+        // styles are currently "flattened" into existing children, we need to
+        // clone attributes first, then content.
+        // For all other items, it's the other way around, since applying
+        // attributes might have an impact on their content.
+        if (children) {
+            copy.copyAttributes(this);
+        }
+        // Only copy content if we don't have children or if we're ask to create
+        // a deep clone, which is the default.
+        if (!children || deep) {
+            copy.copyContent(this);
+        }
+        if (!children) {
+            copy.copyAttributes(this);
+        }
+        if (insert) {
+            copy.insertAbove(this);
+        }
+        // Make sure we're not overriding the original name in the same parent
+        let name = this._name;
+        const parent = this._parent;
+        if (name && parent) {
+            const siblings = parent._children;
+            const original = name;
+            let i = 1;
+            while (siblings[name]) {
+                name = original + ' ' + i++;
+            }
+            if (name !== original) {
+                copy.name = name;
+            }
+        }
+        return copy;
+    }
+    /**
+     * Copies the content of the specified item over to this item.
+     *
+     * @param source the item to copy the content from, of the same class as
+     *     this item, as which subclasses read it
+     */
+    copyContent(source) {
+        const children = source._children;
+        if (children) {
+            // Clone all children and add them to the copy.
+            for (const child of children) {
+                this.addChild(child.clone(false));
+            }
+        }
+    }
+    /**
+     * Copies all attributes of the specified item over to this item. This
+     * includes its style, visibility, matrix, pivot, blend-mode, opacity,
+     * selection state, data, name, etc.
+     *
+     * @param source the item to copy the attributes from
+     * @param excludeMatrix whether to exclude the transformation
+     * matrix when copying all attributes
+     */
+    copyAttributes(source, excludeMatrix) {
+        // Copy over style
+        this.style = source._style;
+        // Only copy over these fields if they are actually defined in 'source',
+        // meaning the default value has been overwritten (default is on
+        // prototype).
+        for (const key of this._attributes) {
+            if (Object.hasOwn(source, key)) {
+                ;
+                this[key] = source[key];
+            }
+        }
+        // Copy the values of the matrix, without notifying this item:
+        if (!excludeMatrix) {
+            setMatrix(this._matrix._values, ...source._matrix._values);
+        }
+        // We can't just set _applyMatrix as many item types won't allow it,
+        // e.g. creating a Shape in Path#toShape().
+        // Using the setter instead takes care of it.
+        // NOTE: This will also bake in the matrix that we just initialized,
+        // in case #applyMatrix is true.
+        this.applyMatrix = source._applyMatrix;
+        // Where the pivot appears, as the content may be in another coordinate
+        // system now:
+        this.pivot = source.pivot;
+        // Copy over the selection state, use the setter so the item
+        // is also added to Project#_selectionItems if it is selected.
+        this.selection = source._selection;
+        // Copy over data, name and effects as well.
+        const data = source._data;
+        const name = source._name;
+        const effects = source._effects;
+        this._data = data ? clone(data) : null;
+        if (name) {
+            this.name = name;
+        }
+        this.effects = effects?.map(instance => instance._getProps()) ?? null;
+        // Copies of a host's items in another project use copies of its
+        // definitions, see paper/hosted:
+        source._project?._hosting?.copied(this, this._project);
+    }
+    // Takes on the appearance of the item that this one replaces, combined with
+    // its own, see SymbolItem#embed() and #expand(). Both items' opacities and
+    // visibilities apply when drawn, but only one blend mode can, the replaced
+    // item's if it has one:
+    _combineAppearance(item) {
+        this.opacity = this._opacity * item._opacity;
+        this.visible = this._visible && item._visible;
+        this.locked = this._locked || item._locked;
+        this.guide = this._guide || item._guide;
+        if (item._blendMode !== 'normal') {
+            this.blendMode = item._blendMode;
+        }
+        this.clipMask = item._clipMask;
+        this.selected = item.selected;
+        if (item._data) {
+            this._data = clone(item._data);
+        }
+        if (item._name) {
+            this.name = item._name;
+        }
+    }
+    /**
+     * Expands the item into plain items that draw the same, and replaces it
+     * with them, as Illustrator's Expand and Expand Appearance do: effects are
+     * applied, symbol items embedded, see {@link SymbolItem#embed()}, and
+     * shapes turned into paths, through all the item's descendants. Text and
+     * rasters stay as they are, as do gradients. Layers can't be replaced, so
+     * they keep their own effects, and expand their children.
+     *
+     * @option [options.strokes=false] {Boolean} whether to outline the strokes
+     *     of paths as filled areas next to their fills, dashed strokes as their
+     *     dashes, see {@link PathItem#outline()}
+     * @option [options.fills=false] {Boolean} whether to expand pattern fills
+     *     into the pattern's tiles, clipped by their paths
+     *
+     * @param options the expand options
+     * @return the item that replaces the item, or the item itself if nothing
+     *     replaces it. An item that has no parent isn't replaced, and the
+     *     result isn't inserted
+     *
+     * @example {@paperscript}
+     * var path = Path.star({
+     *     center: view.center,
+     *     points: 5,
+     *     radius1: 20,
+     *     radius2: 40,
+     *     fillColor: 'yellow',
+     *     strokeColor: 'black',
+     *     strokeWidth: 8,
+     *     dashArray: [10, 4]
+     * });
+     * // Replace the path with its fill and the outlines of its dashes:
+     * var result = path.expand({ strokes: true });
+     * result.lastChild.selected = true;
+     */
+    expand(options) {
+        const result = expandItem(this, options ?? {});
+        if (result !== this) {
+            this.replaceWith(result);
+        }
+        return result;
+    }
+    /**
+     * Rasterizes the item into a newly created Raster object. The item itself
+     * is not removed after rasterization.
+     *
+     * @option [options.resolution=view.resolution] {Number} the desired
+     *     resolution to be used when rasterizing, in pixels per inch (DPI). If
+     *     not specified, the value of `view.resolution` is used by default.
+     * @option [options.raster=null] {Raster} specifies a raster to be reused
+     *     when rasterizing. If the raster has the desired size already, then the
+     *     underlying canvas is reused and no new memory needs to be allocated.
+     *     If no raster is provided, a new raster item is created and returned
+     *     instead.
+     * @option [options.insert=true] {Boolean} specifies whether the raster
+     *     should be inserted into the scene graph. When set to `true`, it is
+     *     inserted above the rasterized item.
+     *
+     * @param [options={}] the rasterization options
+     * @return the reused raster or the newly created raster item
+     *
+     * @example {@paperscript}
+     * // Rasterizing an item:
+     * var circle = Path.circle({
+     *     center: [50, 50],
+     *     radius: 5,
+     *     fillColor: 'red'
+     * });
+     *
+     * // Create a rasterized version of the path:
+     * var raster = circle.rasterize();
+     *
+     * // Move it 100pt to the right:
+     * raster.position.x += 100;
+     *
+     * // Scale the path and the raster by 300%, so we can compare them:
+     * circle.scale(5);
+     * raster.scale(5);
+     */
+    rasterize(options = {}) {
+        return getFeature('raster').rasterizeItem(this, options);
+    }
+    /**
+     * {@grouptitle Geometric Tests}
+     *
+     * Checks whether the item's geometry contains the given point.
+     *
+     * @example {@paperscript}
+     * // Click within and outside the star below:
+     *
+     * // Create a star shaped path:
+     * var path = Path.star({
+     *     center: [50, 50],
+     *     points: 12,
+     *     radius1: 20,
+     *     radius2: 40,
+     *     fillColor: 'black'
+     * });
+     *
+     * // Whenever the user presses the mouse:
+     * function onMouseDown(event) {
+     *     // If the position of the mouse is within the path,
+     *     // set its fill color to red, otherwise set it to
+     *     // black:
+     *     if (path.contains(event.point)) {
+     *         path.fillColor = 'red';
+     *     } else {
+     *         path.fillColor = 'black';
+     *     }
+     * }
+     *
+     * @param point the point to check for
+     */
+    contains(point, y) {
+        // See CompoundPath#_contains() for the reason for !!
+        const matrix = this._matrix;
+        return (matrix.isInvertible() &&
+            !!this._contains(matrix._inverseTransform(Point.from(point, y))));
+    }
+    _contains(point) {
+        const children = this._children;
+        if (children) {
+            for (let i = children.length - 1; i >= 0; i--) {
+                if (children[i].contains(point)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        // We only implement it here for items with rectangular content,
+        // for anything else we need to override #contains()
+        return point.isInside(this.internalBounds);
+    }
+    // TEST:
+    /**
+     * Checks whether the item's bounds lie fully inside the given rectangle.
+     *
+     * @param rect the rectangle to check against
+     * @return {@true if the item lies inside the rectangle}
+     */
+    isInside(rect) {
+        return Rectangle.from(rect).contains(this.getBounds());
+    }
+    // The item as a path, its bounds by default, see Shape and PathItem:
+    _asPathItem() {
+        // Creates a temporary rectangular path item with this item's bounds.
+        // Keep the matrix unapplied, so getIntersections() can override it:
+        return Path.rectangle({
+            rectangle: this.internalBounds,
+            applyMatrix: false,
+            matrix: this._matrix,
+            insert: false
+        });
+    }
+    /**
+     * Checks whether the item overlaps with the given item: whether their
+     * outlines cross, or one contains the other, as
+     * {@link Rectangle#intersects(rect)} does for rectangles. Items other than
+     * paths and shapes are checked through their bounds. To only check whether
+     * outlines cross, use {@link PathItem#getIntersections(path)}.
+     *
+     * @param item the item to check against
+     * @return {@true if the items overlap}
+     */
+    intersects(item, _matrix) {
+        return item instanceof Item && intersectsItem(this, item, _matrix);
+    }
+    /**
+     * {@grouptitle Hit-testing, Fetching and Matching Items}
+     *
+     * Performs a hit-test on the item and its children (if it is a {@link
+     * Group} or {@link Layer}) at the location of the specified point,
+     * returning the first found hit.
+     *
+     * The options object allows you to control the specifics of the hit-test.
+     * Without options, `fill`, `stroke` and `segments` are hit-tested. As soon
+     * as an options object is passed, only the hit-tests that it sets to `true`
+     * are performed. It may contain a combination of the following values:
+     *
+     * @option [options.tolerance={@link PaperScope#settings}.hitTolerance]
+     *     {Number} the tolerance of the hit-test, in project coordinates
+     * @option options.class {Function} only hit-test against a specific item
+     *     class, or any of its sub-classes, by providing the constructor
+     *     function against which an `instanceof` check is performed:
+     *     {@values  Group, Layer, Path, CompoundPath, Shape, Raster,
+     *     SymbolItem, PointText, ...}
+     * @option options.match {Function} a match function to be called for each
+     *     found hit result: Return `true` to return the result, `false` to keep
+     *     searching
+     * @option options.fill {Boolean} hit-test the fill of items
+     * @option options.stroke {Boolean} hit-test the stroke of path items,
+     *     taking into account the setting of stroke color and width
+     * @option options.segments {Boolean} hit-test for {@link Segment#point} of
+     *     {@link Path} items
+     * @option options.curves {Boolean} hit-test the curves of path items,
+     *     without taking the stroke color or width into account
+     * @option options.handles {Boolean} hit-test for the handles ({@link
+     *     Segment#handleIn} / {@link Segment#handleOut}) of path segments.
+     * @option options.ends {Boolean} only hit-test for the first or last
+     *     segment points of open path items
+     * @option options.position {Boolean} hit-test the {@link Item#position} of
+     *     items, which depends on the setting of {@link Item#pivot}
+     * @option options.center {Boolean} hit-test the {@link Rectangle#center} of
+     *     the bounding rectangle of items ({@link Item#bounds})
+     * @option options.bounds {Boolean} hit-test the corners and side-centers of
+     *     the bounding rectangle of items ({@link Item#bounds})
+     * @option options.guides {Boolean} only hit-test items that have {@link
+     *     Item#guide} set to `true`
+     * @option options.selected {Boolean} only hit selected items
+     *
+     * @param point the point where the hit-test should be performed
+     *     (in global coordinates system).
+     * @param [options={ fill: true, stroke: true, segments: true,
+     *     tolerance: settings.hitTolerance }]
+     * @return a hit result object describing what exactly was hit
+     *     or `null` if nothing was hit
+     */
+    hitTest(point, options) {
+        return hitTest(this, point, options);
+    }
+    /**
+     * Performs a hit-test on the item and its children (if it is a {@link
+     * Group} or {@link Layer}) at the location of the specified point,
+     * returning all found hits.
+     *
+     * The options object allows you to control the specifics of the hit-
+     * test. See {@link #hitTest(point[, options])} for a list of all options.
+     *
+     * @param point the point where the hit-test should be performed
+     *     (in global coordinates system).
+     * @param [options={ fill: true, stroke: true, segments: true,
+     *     tolerance: settings.hitTolerance }]
+     * @return hit result objects for all hits, describing what
+     *     exactly was hit, or an empty array if nothing was hit
+     * @see #hitTest(point[, options])
+     */
+    hitTestAll(point, options) {
+        return hitTestAll(this, point, options);
+    }
+    _hitTestChildren(point, options, viewMatrix, _exclude) {
+        return hitTestChildren(this, point, options, viewMatrix, _exclude);
+    }
+    _hitTest(point, options, parentViewMatrix) {
+        return hitTestItem(this, point, options, parentViewMatrix);
+    }
+    _hitTestSelf(point, options, 
+    // Used by the overrides:
+    _viewMatrix, _strokeMatrix) {
+        // The default implementation only handles 'fill' through #_contains(),
+        // transparent fills too, see Path#_hitTestSelf():
+        return options.fill && this.fillColor && this._contains(point)
+            ? new HitResult('fill', this)
+            : null;
+    }
+    matches(name, compare) {
+        return matchItem(this, name, compare);
+    }
+    /**
+     * Fetch the descendants (children or children of children) of this item
+     * that match the properties in the specified object. Extended matching is
+     * possible by providing a compare function or regular expression. Matching
+     * points, colors only work as a comparison of the full object, not partial
+     * matching (e.g. only providing the x-coordinate to match all points with
+     * that x-value). Partial matching does work for {@link Item#data}.
+     *
+     * Matching items against a rectangular area is also possible, by setting
+     * either `options.inside` or `options.overlapping` to a rectangle
+     * describing the area in which the items either have to be fully or partly
+     * contained.
+     *
+     * See {@link Project#getItems(options)} for a selection of illustrated
+     * examples.
+     *
+     * @option [options.recursive=true] {Boolean} whether to loop recursively
+     *     through all children, or stop at the current level
+     * @option options.match {Function} a match function to be called for each
+     *     item, allowing the definition of more flexible item checks that are
+     *     not bound to properties. If no other match properties are defined,
+     *     this function can also be passed instead of the `options` object
+     * @option options.class {Function} the constructor function of the item
+     *     type to match against
+     * @option options.inside {Rectangle} the rectangle in which the items need
+     *     to be fully contained
+     * @option options.overlapping {Rectangle} the rectangle with which the
+     *     items need to at least partly overlap
+     *
+     * @param options the criteria to match against
+     * @return the list of matching descendant items, in their
+     *     stacking order from bottom to top, with each item listed before its
+     *     own descendants
+     * @see #matches(options)
+     */
+    getItems(options) {
+        return getItems(this, options, this._matrix);
+    }
+    /**
+     * Fetch the first descendant (child or child of child) of this item
+     * that matches the properties in the specified object.
+     * Extended matching is possible by providing a compare function or
+     * regular expression. Matching points, colors only work as a comparison
+     * of the full object, not partial matching (e.g. only providing the
+     * x-coordinate to match all points with that x-value). Partial matching
+     * does work for {@link Item#data}.
+     * See {@link Project#getItems(options)} for a selection of illustrated
+     * examples.
+     *
+     * @param options the criteria to match against
+     * @return the first descendant item matching the given criteria
+     * @see #getItems(options)
+     */
+    getItem(options) {
+        return getItems(this, options, this._matrix, true)[0] ?? null;
+    }
+    /**
+     * Imports (deserializes) the stored JSON data into this item. If the data
+     * describes an item of the same class or a parent class of the item, the
+     * data is imported into the item itself. If not, the imported item is added
+     * to this item's {@link Item#children} list. Note that not all type of
+     * items can have children. In hosted projects, references to the
+     * definitions of the host import as these definitions, see
+     * {@link Project#host}.
+     *
+     * @param json the JSON data to import from
+     */
+    importJSON(json) {
+        const data = typeof json === 'string' ? JSON.parse(json) : json;
+        const props = data?.[0] === this.className && data[1];
+        if (isPlainObject(props)) {
+            // Importing into this item: first reset the fields that the JSON
+            // leaves out to the values of a new item, so it ends up the same
+            // as a newly imported one (#1425):
+            const item = new this.constructor(Item.NO_INSERT);
+            const fields = {
+                ...this._serializeFields,
+                ...this._getStyleFields()
+            };
+            const defaults = {};
+            // The fields are compared by their names:
+            const self = this;
+            const other = item;
+            for (const key in fields) {
+                if (!(key in props) && !equals(self[key], other[key])) {
+                    defaults[key] = other[key];
+                }
+            }
+            this.set(defaults);
+        }
+        // Try importing into `this`. If another item is returned, try adding
+        // it as a child (this won't be successful on some classes, returning
+        // null).
+        const hosting = this._project._hosting;
+        const res = importJSON(data, this, hosting && (key => hosting.getDefinition(key)));
+        return res !== this ? this.addChild(res) : res;
+    }
+    /**
+     * Exports the item with its content and child items as an SVG DOM. With
+     * `options.bounds` or `options.matrix`, the item is wrapped in an `<svg>`
+     * element sized to the bounds, as {@link Project#exportSVG(options)} does.
+     *
+     * @option [options.bounds] {String|Rectangle} the bounds of the area to
+     *     export, either as a string ({@values 'view', 'content'}), or a
+     *     {@link Rectangle} object: `'view'` uses the view bounds,
+     *     `'content'` uses the stroke bounds of the item
+     * @option [options.matrix] {Matrix} the matrix with which to transform the
+     *     exported content: If `options.bounds` is set to `'view'`,
+     *     `paper.view.matrix` is used, for all other settings of
+     *     `options.bounds` the identity matrix is used.
+     * @option [options.asString=false] {Boolean} whether a SVG node or a
+     *     `String` is to be returned
+     * @option [options.precision=5] {Number} the amount of fractional digits in
+     *     numbers used in SVG data
+     * @option [options.matchShapes=false] {Boolean} whether path items should
+     *     be converted to SVG shape items (rect, circle, ellipse,
+     *     line, polyline, polygon), if their geometries match
+     * @option [options.embedImages=true] {Boolean} whether raster images should
+     *     be embedded as base64 data inlined in the xlink:href attribute, or
+     *     kept as a link to their external URL.
+     * @option [options.reuseImages=false] {Boolean} whether raster images with
+     *     the same content should only be exported once into the `<defs>`
+     *     element, and placed through `<use>` elements referencing it
+     * @option [options.idPrefix=''] {String} a prefix for the ids generated
+     *     for definitions such as gradients, clip paths and symbols, to keep
+     *     them unique when several exported SVGs are placed in one document
+     * @option [options.reduceAttributes=true] {Boolean} whether to only include
+     *     style attributes in the SVG output that differ from their parents,
+     *     or to always include them (much faster but leading to redundancies).
+     * @option [options.processNode] {Function} the function to process the
+     *     SVG node made for each exported item, receiving an object with the
+     *     `item` and its `node`: It can change the node, e.g. to add attributes
+     *     that Paper.js doesn't export, or return a node to replace it with. It
+     *     is called before the item's name, style, visibility and data are set
+     *     on the node, which replace attributes of the same names.
+     *
+     * @param [options] the export options
+     * @return the item converted to an SVG node or a `String`, depending on
+     *     `options.asString`
+     */
+    exportSVG(options) {
+        return getFeature('svg').exportItemSVG(this, options);
+    }
+    /**
+     * Converts the provided SVG content into Paper.js items and adds them to
+     * this item's children list. Note that the item is not cleared first.
+     * You can call {@link Item#removeChildren()} to do so.
+     *
+     * `<symbol>` elements are imported as {@link SymbolDefinition} items, and
+     * the `<use>` elements that place them as {@link SymbolItem} items. The
+     * styles that `<use>` elements inherit don't reach the symbols' content.
+     *
+     * The layers in SVG content that Paper.js exported come back as
+     * {@link Layer} items inside the imported group. To make them the layers
+     * of a project again, import the content with
+     * {@link Project#importSVG(svg)}.
+     *
+     * To load SVG from a URL or a file, see {@link #loadSVG(source)}.
+     *
+     * @option [options.expandShapes=false] {Boolean} whether imported shape
+     *     items should be expanded to path items
+     * @option [options.crossOrigin] {String} the {@link Raster#crossOrigin}
+     *     value of the rasters created for `<image>` elements, to load their
+     *     images with CORS
+     * @option [options.insert=true] {Boolean} whether the imported items should
+     *     be added to the item that `importSVG()` is called on
+     * @option [options.applyMatrix={@link PaperScope#settings}.applyMatrix]
+     *     {Boolean} whether the imported items should have their transformation
+     *     matrices applied to their contents or not
+     * @option [options.processItem] {Function} the function to process the
+     *     item made for each imported SVG element, receiving an object with
+     *     the `item` and its `node`: It can read attributes that Paper.js
+     *     doesn't import, or return an item to replace it with. It is called
+     *     after the element's attributes and data are applied to the item, so
+     *     it can extend `item.data`. A replacement item doesn't receive them:
+     *     copy them over from `item` as needed.
+     *
+     * @param svg the SVG content to import, either as a SVG DOM node, a string
+     *     containing SVG content, or the id of an SVG element in the document
+     * @param [options] the import options
+     * @return the newly created Paper.js item containing the converted
+     *     SVG content
+     */
+    importSVG(svg, options) {
+        return getFeature('svg').importSVG(svg, options, this);
+    }
+    /**
+     * Loads SVG from a URL or a file, and imports it as
+     * {@link #importSVG(svg)} does, with the same options.
+     *
+     * URLs are fetched as they are, so validate URLs that come from untrusted
+     * sources first, especially on servers, where they could reach internal
+     * addresses.
+     *
+     * @param source the URL of the SVG file to fetch, or a `File` to read,
+     *     e.g. from a file input
+     * @param [options] the import options, see {@link #importSVG(svg)}
+     * @return a promise of the imported item
+     */
+    async loadSVG(source, options) {
+        return (await getFeature('svg').loadSVG(source, options, this));
+    }
+    /**
+     * {@grouptitle Hierarchy Operations}
+     *
+     * Adds the specified item as a child of this item at the end of its
+     * {@link #children}  list. You can use this function for groups, compound
+     * paths and layers.
+     *
+     * @param item the item to be added as a child
+     * @return the added item, or `null` if adding was not possible
+     */
+    addChild(item) {
+        return this.insertChild(undefined, item);
+    }
+    /**
+     * Inserts the specified item as a child of this item at the specified index
+     * in its {@link #children} list. You can use this function for groups,
+     * compound paths and layers.
+     *
+     * @param index the index at which to insert the item
+     * @param item the item to be inserted as a child
+     * @return the inserted item, or `null` if inserting was not possible
+     */
+    insertChild(index, item) {
+        const res = item ? this.insertChildren(index, [item]) : null;
+        return res?.[0] ?? null;
+    }
+    /**
+     * Adds the specified items as children of this item at the end of its
+     * children list. You can use this function for groups, compound paths and
+     * layers.
+     *
+     * @param items the items to be added as children
+     * @return the added items, or `null` if adding was not possible
+     */
+    addChildren(items) {
+        return this.insertChildren(this._children.length, items);
+    }
+    /**
+     * Inserts the specified items as children of this item at the specified
+     * index in its {@link #children} list. You can use this function for
+     * groups, compound paths and layers.
+     *
+     * @param index the index at which to insert the items
+     * @param items the items to be inserted as children
+     * @return the inserted items, or `null` if inserting was not
+     *     possible
+     */
+    insertChildren(index, items) {
+        // Items of a host reorder the children they leave and join, and items
+        // from another host bring copies of its definitions, see paper/hosted:
+        const hosted = findFeature('hosted');
+        return hosted
+            ? hosted.insert(this, items, () => this._insertChildren(index, items))
+            : this._insertChildren(index, items);
+    }
+    _insertChildren(index, items) {
+        const children = this._children;
+        if (children && items?.length > 0) {
+            // We need to clone items because it may be an Item#children array.
+            // Also, we're removing elements if they don't match _type.
+            const list = Array.from(items);
+            // Remove the items from their parents first, since they might be
+            // inserted into their own parents, affecting indices.
+            // Use the loop also to filter invalid items.
+            const inserted = new Set();
+            for (let i = list.length - 1; i >= 0; i--) {
+                const item = list[i];
+                // If an item was inserted already, it must be included multiple
+                // times in the items array. Only insert once. Also leave out
+                // this item and its ancestors, which would create a cycle:
+                if (!item ||
+                    inserted.has(item) ||
+                    item === this ||
+                    this.isDescendant(item)) {
+                    list.splice(i, 1);
+                }
+                else {
+                    // Notify parent of change. Don't notify item itself yet,
+                    // as we're doing so when adding it to the new owner below.
+                    item._remove(false, true);
+                    inserted.add(item);
+                }
+            }
+            if (!list.length) {
+                return null;
+            }
+            splice(children, list, index, 0);
+            const project = this._project;
+            // See #_remove() for an explanation of this:
+            const notifySelf = project._changes;
+            for (const item of list) {
+                const name = item._name;
+                item._parent = this;
+                item._setProject(project, true);
+                // Set the name again to make sure all name lookup structures
+                // are kept in sync.
+                if (name) {
+                    item.name = name;
+                }
+                if (notifySelf) {
+                    item._changed(Change.INSERTION);
+                }
+            }
+            this._changed(Change.CHILDREN);
+            return list;
+        }
+        return null;
+    }
+    // Internal alias, so both Project and Item can be used in #copyTo(), and
+    // through _getOwner() in the various Item#insert*() methods.
+    _insertItem(index, item, _created) {
+        return this.insertChild(index, item);
+    }
+    /**
+     * Private helper method used by {@link #insertAbove(item)} and
+     * {@link #insertBelow(item)}, to insert this item in relation to a
+     * specified other item.
+     *
+     * @param item the item in relation to which which it should be
+     *     inserted
+     * @param offset the offset at which the item should be inserted
+     * @return the inserted item, or `null` if inserting was not possible
+     */
+    _insertAt(item, offset) {
+        const owner = item?._getOwner();
+        // Only insert if the item is not the same as `this`, and if it
+        // actually has an owner into which we can insert.
+        if (item !== this && owner) {
+            // Notify parent of change. Don't notify item itself yet,
+            // as we're doing so when adding it to the new owner below.
+            this._remove(false, true);
+            owner._insertItem(item._index + offset, this);
+            return this;
+        }
+        return null;
+    }
+    /**
+     * Inserts this item above the specified item.
+     *
+     * @param item the item above which it should be inserted
+     * @return the inserted item, or `null` if inserting was not possible
+     */
+    insertAbove(item) {
+        return this._insertAt(item, 1);
+    }
+    /**
+     * Inserts this item below the specified item.
+     *
+     * @param item the item below which it should be inserted
+     * @return the inserted item, or `null` if inserting was not possible
+     */
+    insertBelow(item) {
+        return this._insertAt(item, 0);
+    }
+    /**
+     * Sends this item to the back of all other items within the same parent.
+     */
+    sendToBack() {
+        const owner = this._getOwner();
+        return owner?._insertItem(0, this) ?? null;
+    }
+    /**
+     * Brings this item to the front of all other items within the same parent.
+     */
+    bringToFront() {
+        const owner = this._getOwner();
+        return owner?._insertItem(undefined, this) ?? null;
+    }
+    /**
+     * Adds it to the specified owner, which can be either an {@link Item} or a
+     * {@link Project}.
+     *
+     * @param owner the item or project to
+     * add the item to
+     * @return the item itself, if it was successfully added
+     * @chainable
+     */
+    addTo(owner) {
+        return owner._insertItem(undefined, this);
+    }
+    /**
+     * Clones the item and adds it to the specified owner, which can be either
+     * an {@link Item} or a {@link Project}.
+     *
+     * @param owner the item or project to
+     * copy the item to
+     * @return the new copy of the item, if it was successfully added
+     * @chainable
+     */
+    copyTo(owner) {
+        return this.clone(false).addTo(owner);
+    }
+    /**
+     * If this is a group, layer or compound-path with only one child-item,
+     * the child-item is moved outside and the parent is erased. Otherwise, the
+     * item itself is returned unmodified.
+     *
+     * @param [options] the options passed on to {@link
+     *     Path#reduce(options)}
+     * @return the reduced item
+     */
+    reduce(options) {
+        const children = this._children;
+        if (children?.length === 1) {
+            // Apply the matrix to the content first, so that the child keeps its
+            // place, and the width of its strokes:
+            transformItem(this, null, { setApplyMatrix: true });
+            const child = children[0].reduce(options);
+            // Make sure the reduced item has the same parent as the original.
+            if (this._parent) {
+                child.insertAbove(this);
+                this.remove();
+            }
+            else {
+                child.remove();
+            }
+            return child;
+        }
+        return this;
+    }
+    /**
+     * Removes the item from its parent's named children list.
+     */
+    _removeNamed() {
+        const owner = this._getOwner();
+        if (owner) {
+            removeNamed(owner._children, owner._namedChildren, this._name, this);
+        }
+    }
+    /**
+     * Removes the item from its parent's children list.
+     */
+    _remove(notifySelf, notifyParent) {
+        const owner = this._getOwner();
+        const project = this._project;
+        const index = this._index;
+        this._style?._dispose();
+        if (owner) {
+            // Handle named children separately from index:
+            if (this._name) {
+                this._removeNamed();
+            }
+            // Uninstall events while still inserted, as layers aren't anymore
+            // after splice() below.
+            this._installEvents(false);
+            // Notify self of the insertion change while still inserted, so it
+            // is logged. We only need this notification if we're tracking
+            // changes.
+            if (notifySelf && project._changes) {
+                this._changed(Change.INSERTION);
+            }
+            // Handle index separately from owner: There are situations where
+            // the item is already removed from its list through splice()
+            // and index set to undefined, but the owner is still set,
+            // e.g. in #removeChildren():
+            if (index != null) {
+                // Only required for layers but not enough to merit an override.
+                if (project._activeLayer === this) {
+                    const sibling = this.nextSibling ?? this.previousSibling;
+                    project._activeLayer = sibling;
+                }
+                splice(owner._children, null, index, 1);
+            }
+            // Notify owner of changed children (this can be the project too).
+            if (notifyParent) {
+                owner._changed(Change.CHILDREN, this);
+            }
+            this._parent = null;
+            return true;
+        }
+        return false;
+    }
+    /**
+     * Removes the item and all its children from the project. The item is not
+     * destroyed and can be inserted again after removal.
+     *
+     * @return {@true if the item was removed}
+     */
+    remove() {
+        // Notify self and parent of change:
+        return this._remove(true, true);
+    }
+    /**
+     * Replaces this item with the provided new items which will take its place
+     * in the project hierarchy instead, in the given order. This also ungroups
+     * a group, e.g. `group.replaceWith(...group.children)`, but note that the
+     * items keep their own matrices, see {@link Group#ungroup()}.
+     *
+     * @param items the items that will replace this item
+     * @return {@true if the item was replaced}
+     */
+    replaceWith(...items) {
+        let ok = items[0];
+        for (let i = 0, l = items.length; i < l && ok; i++) {
+            ok = items[i] && items[i].insertBelow(this);
+        }
+        if (ok) {
+            this.remove();
+        }
+        return !!ok;
+    }
+    removeChildren(start = 0, end) {
+        const children = this._children;
+        if (!children) {
+            return null;
+        }
+        // Use splice(), which adjusts #_index for the items above, and
+        // deletes it for the removed items. Calling #_remove() afterwards is
+        // fine, since it only calls splice() if #_index is set.
+        const removed = splice(children, null, start, (end ?? children.length) - start);
+        for (let i = removed.length - 1; i >= 0; i--) {
+            // Don't notify parent each time, notify it separately after.
+            removed[i]._remove(true, false);
+        }
+        if (removed.length > 0) {
+            this._changed(Change.CHILDREN);
+        }
+        return removed;
+    }
+    /**
+     * Removes all of the item's {@link #children} (if any), as
+     * {@link #removeChildren()} does.
+     *
+     * @return an array containing the removed items
+     */
+    // Typed loosely, as Path#clear() returns its removed segments, and
+    // Raster#clear() nothing:
+    clear() {
+        return this.removeChildren();
+    }
+    /**
+     * Reverses the order of the item's children.
+     */
+    reverseChildren() {
+        const children = this._children;
+        if (children) {
+            children.reverse();
+            // Adjust indices
+            for (let i = 0, l = children.length; i < l; i++) {
+                children[i]._index = i;
+            }
+            this._changed(Change.CHILDREN);
+            this._project?._hosting?.reordered(this);
+        }
+    }
+    /**
+     * {@grouptitle Tests}
+     * Specifies whether the item has any content or not. The meaning of what
+     * content is differs from type to type. For example, a {@link Group} with
+     * no children, a {@link TextItem} with no text content and a {@link Path}
+     * with no segments all are considered empty.
+     *
+     * @param [recursively=false] whether an item with children should be
+     * considered empty if all its descendants are empty
+     */
+    isEmpty(recursively) {
+        const children = this._children;
+        const numChildren = children?.length ?? 0;
+        if (recursively) {
+            // In recursive check, item is empty if all its children are empty.
+            for (let i = 0; i < numChildren; i++) {
+                if (!children[i].isEmpty(recursively)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return !numChildren;
+    }
+    /**
+     * Checks whether the item is editable.
+     *
+     * @return {@true when neither the item, nor its parents are
+     * locked or hidden}
+     */
+    isEditable() {
+        let item = this;
+        while (item) {
+            if (!item._visible || item._locked) {
+                return false;
+            }
+            item = item._parent;
+        }
+        return true;
+    }
+    /**
+     * {@grouptitle Style Tests}
+     *
+     * Checks whether the item has a visible fill, a fill color with an alpha
+     * above 0. Hit-tests also hit transparent fills, see {@link #hitTest}.
+     *
+     * @return {@true if the item has a visible fill}
+     */
+    hasFill() {
+        return this.style.hasFill();
+    }
+    /**
+     * Checks whether the item has a stroke.
+     *
+     * @return {@true if the item has a stroke}
+     */
+    hasStroke() {
+        return this.style.hasStroke();
+    }
+    /**
+     * Checks whether the item has a shadow.
+     *
+     * @return {@true if the item has a shadow}
+     */
+    hasShadow() {
+        return this.style.hasShadow();
+    }
+    /**
+     * Returns -1 if 'this' is above 'item', 1 if below, 0 if their order is not
+     * defined in such a way, e.g. if one is a descendant of the other.
+     */
+    _getOrder(item) {
+        // Private method that produces a list of ancestors, starting with the
+        // root and ending with the actual element as the last entry.
+        function getList(item) {
+            const list = [];
+            for (; item; item = item._parent) {
+                list.unshift(item);
+            }
+            return list;
+        }
+        const list1 = getList(this);
+        const list2 = getList(item);
+        for (let i = 0, l = Math.min(list1.length, list2.length); i < l; i++) {
+            if (list1[i] !== list2[i]) {
+                // Found the position in the parents list where the two start
+                // to differ. Look at who's above who.
+                return list1[i]._index < list2[i]._index ? 1 : -1;
+            }
+        }
+        return 0;
+    }
+    /**
+     * {@grouptitle Hierarchy Tests}
+     *
+     * Checks if the item contains any children items.
+     *
+     * @return {@true if it has one or more children}
+     */
+    hasChildren() {
+        return this._children?.length > 0;
+    }
+    /**
+     * Checks whether the item and all its parents are inserted into scene graph
+     * or not.
+     *
+     * @return {@true if the item is inserted into the scene graph}
+     */
+    isInserted() {
+        return !!this._parent?.isInserted();
+    }
+    /**
+     * Checks if this item is above the specified item in the stacking order
+     * of the project. If one item is a descendant of the other, neither is
+     * above the other and `false` is returned.
+     *
+     * @param item the item to check against
+     * @return {@true if it is above the specified item}
+     */
+    isAbove(item) {
+        return this._getOrder(item) === -1;
+    }
+    /**
+     * Checks if the item is below the specified item in the stacking order of
+     * the project. If one item is a descendant of the other, neither is below
+     * the other and `false` is returned.
+     *
+     * @param item the item to check against
+     * @return {@true if it is below the specified item}
+     */
+    isBelow(item) {
+        return this._getOrder(item) === 1;
+    }
+    /**
+     * Checks whether the specified item is the parent of the item.
+     *
+     * @param item the item to check against
+     * @return {@true if it is the parent of the item}
+     */
+    isParent(item) {
+        return this._parent === item;
+    }
+    /**
+     * Checks whether the specified item is a child of the item.
+     *
+     * @param item the item to check against
+     * @return {@true if it is a child of the item}
+     */
+    isChild(item) {
+        return item?._parent === this;
+    }
+    /**
+     * Checks if the item is contained within the specified item.
+     *
+     * @param item the item to check against
+     * @return {@true if it is inside the specified item}
+     */
+    isDescendant(item) {
+        let parent = this;
+        while ((parent = parent._parent)) {
+            if (parent === item) {
+                return true;
+            }
+        }
+        return false;
+    }
+    /**
+     * Checks if the item is an ancestor of the specified item.
+     *
+     * @param item the item to check against
+     * @return {@true if the item is an ancestor of the specified
+     * item}
+     */
+    isAncestor(item) {
+        return !!item?.isDescendant(this);
+    }
+    /**
+     * Checks if the item is a sibling of the specified item.
+     *
+     * @param item the item to check against
+     * @return {@true if the item is a sibling of the specified item}
+     */
+    isSibling(item) {
+        return this._parent === item._parent;
+    }
+    /**
+     * Checks whether the item is grouped with the specified item.
+     *
+     * @param item the item to check against
+     * @return {@true if the items are grouped together}
+     */
+    isGroupedWith(item) {
+        let parent = this._parent;
+        while (parent) {
+            // Find group parents. Check for parent._parent, since don't want
+            // top level layers, because they also inherit from Group
+            if (parent._parent &&
+                /^(Group|Layer|CompoundPath)$/.test(parent.className) &&
+                item.isDescendant(parent)) {
+                return true;
+            }
+            // Keep walking up otherwise
+            parent = parent._parent;
+        }
+        return false;
+    }
+    /**
+     * {@grouptitle Transform Functions}
+     *
+     * Translates (moves) the item by the given offset.
+     *
+     * @param delta the offset to translate the item by, or one distance for
+     *     both directions
+     */
+    translate(delta, y) {
+        return this.transform(new Matrix().translate(Point.coerce(delta, y)));
+    }
+    /**
+     * Transforms the item by the given matrix.
+     *
+     * Items that apply the matrix to their content, see {@link #applyMatrix},
+     * keep the width of their strokes, unless `options.strokes` is set. Items
+     * that keep their matrix draw all their content through it, so their
+     * strokes scale along, unless {@link #strokeScaling} is `false`.
+     *
+     * @param matrix the matrix by which the item shall be transformed
+     * @param [options] controls what the transformation includes
+     * @option [options.strokes=false] {Boolean} whether to scale the
+     *     {@link #strokeWidth}, {@link #dashArray} and {@link #dashOffset} of
+     *     the paths that the matrix is applied to, by the geometric mean of
+     *     its scale factors
+     * @option [options.gradients=true] {Boolean} whether gradient colors
+     *     transform along with the item, or stay where they are
+     * @option [options.patterns=true] {Boolean} whether the tiles of pattern
+     *     colors transform along with the item, or stay where they are
+     *
+     * @example
+     * // Scale a path along with its stroke:
+     * path.transform(new Matrix().scale(2, path.position), { strokes: true });
+     */
+    transform(matrix, options) {
+        return transformItem(this, matrix, options);
+    }
+    _transformContent(matrix, options) {
+        const children = this._children;
+        if (children) {
+            // The children receive the matrix from their parent, never directly:
+            if (options?.isDirect) {
+                options = { ...options, isDirect: false };
+            }
+            for (const child of children) {
+                transformItem(child, matrix, options);
+            }
+            return true;
+        }
+        return false;
+    }
+    /**
+     * Converts the specified point from global project coordinate space to the
+     * item's own local coordinate space.
+     *
+     * @param point the point to be transformed
+     * @return the transformed point as a new instance
+     */
+    globalToLocal(point, y) {
+        // Only items scaled to nothing have no inverse:
+        return this._getGlobalMatrix(true)._inverseTransform(Point.from(point, y));
+    }
+    /**
+     * Converts the specified point from the item's own local coordinate space
+     * to the global project coordinate space.
+     *
+     * @param point the point to be transformed
+     * @return the transformed point as a new instance
+     */
+    localToGlobal(point, y) {
+        return this._getGlobalMatrix(true)._transformPoint(Point.from(point, y));
+    }
+    /**
+     * Converts the specified point from the parent's coordinate space to
+     * item's own local coordinate space.
+     *
+     * @param point the point to be transformed
+     * @return the transformed point as a new instance
+     */
+    parentToLocal(point, y) {
+        return this._matrix._inverseTransform(Point.from(point, y));
+    }
+    /**
+     * Converts the specified point from the item's own local coordinate space
+     * to the parent's coordinate space.
+     *
+     * @param point the point to be transformed
+     * @return the transformed point as a new instance
+     */
+    localToParent(point, y) {
+        return this._matrix._transformPoint(Point.from(point, y));
+    }
+    /**
+     * Transform the item so that its {@link #bounds} are centered in the
+     * specified rectangle and fitted to it as described by `fit`.
+     *
+     * @param rectangle the rectangle to fit the item into
+     * @param [fit='contain'] how to fit the item, as in CSS's
+     *     `object-fit`: `'contain'` fits all of it within the rectangle,
+     *     `'cover'` makes it cover the whole rectangle, and `'fill'` stretches
+     *     it to the rectangle, changing its aspect ratio
+     *
+     * @example {@paperscript height=100}
+     * // Fitting an item to the bounding rectangle of another item's bounding
+     * // rectangle:
+     *
+     * // Create a rectangle shaped path with its top left corner
+     * // at {x: 80, y: 25} and a size of {width: 75, height: 50}:
+     * var path = Path.rectangle({
+     *     point: [80, 25],
+     *     size: [75, 50],
+     *     fillColor: 'black'
+     * });
+     *
+     * // Create a circle shaped path with its center at {x: 80, y: 50}
+     * // and a radius of 30.
+     * var circlePath = Path.circle({
+     *     center: [80, 50],
+     *     radius: 30,
+     *     fillColor: 'red'
+     * });
+     *
+     * // Fit the circlePath to the bounding rectangle of
+     * // the rectangular path:
+     * circlePath.fitBounds(path.bounds);
+     *
+     * @example {@paperscript height=100}
+     * // Fitting an item to the bounding rectangle of another item's bounding
+     * // rectangle, covering all of it:
+     *
+     * // Create a rectangle shaped path with its top left corner
+     * // at {x: 80, y: 25} and a size of {width: 75, height: 50}:
+     * var path = Path.rectangle({
+     *     point: [80, 25],
+     *     size: [75, 50],
+     *     fillColor: 'black'
+     * });
+     *
+     * // Create a circle shaped path with its center at {x: 80, y: 50}
+     * // and a radius of 30.
+     * var circlePath = Path.circle({
+     *     center: [80, 50],
+     *     radius: 30,
+     *     fillColor: 'red'
+     * });
+     *
+     * // Fit the circlePath to the bounding rectangle of
+     * // the rectangular path:
+     * circlePath.fitBounds(path.bounds, 'cover');
+     *
+     * @example {@paperscript height=200}
+     * // Fitting an item to the bounding rectangle of the view
+     * var path = Path.circle({
+     *     center: [80, 50],
+     *     radius: 30,
+     *     fillColor: 'red'
+     * });
+     *
+     * // Fit the path to the bounding rectangle of the view:
+     * path.fitBounds(view.bounds);
+     */
+    fitBounds(rectangle, fit = 'contain') {
+        const rect = Rectangle.from(rectangle);
+        const bounds = this.getBounds();
+        const hor = rect.width / bounds.width;
+        const ver = rect.height / bounds.height;
+        let size;
+        // Empty sides of the item or the rectangle give ratios of Infinity or
+        // 0, which can't scale it, so only use the others:
+        function isScaling(ratio) {
+            return ratio > 0 && isFinite(ratio);
+        }
+        if (fit === 'fill') {
+            size = new Size(isScaling(hor) ? rect.width : bounds.width, isScaling(ver) ? rect.height : bounds.height);
+        }
+        else {
+            const ratios = [hor, ver].filter(isScaling);
+            const scale = !ratios.length
+                ? 1
+                : fit === 'cover'
+                    ? Math.max(...ratios)
+                    : Math.min(...ratios);
+            size = bounds.size.multiply(scale);
+        }
+        const fitted = new Rectangle(new Point(), size);
+        fitted.center = rect.center;
+        this.bounds = fitted;
+    }
+    _canComposite() {
+        return false;
+    }
+    /**
+     * {@grouptitle Remove On Event}
+     *
+     * Removes the item when the events specified in the passed options object
+     * occur.
+     *
+     * @option options.move {Boolean} remove the item when the next {@link
+     *     Tool#onMouseMove} event is fired.
+     *
+     * @option options.drag {Boolean} remove the item when the next {@link
+     *     Tool#onMouseDrag} event is fired.
+     *
+     * @option options.down {Boolean} remove the item when the next {@link
+     *     Tool#onMouseDown} event is fired.
+     *
+     * @option options.up {Boolean} remove the item when the next {@link
+     *     Tool#onMouseUp} event is fired.
+     *
+     * @param options the events to remove the item on
+     *
+     * @example {@paperscript height=200}
+     * // Click and drag below:
+     * function onMouseDrag(event) {
+     *     // Create a circle shaped path at the mouse position,
+     *     // with a radius of 10:
+     *     var path = Path.circle({
+     *         center: event.point,
+     *         radius: 10,
+     *         fillColor: 'black'
+     *     });
+     *
+     *     // Remove the path on the next onMouseDrag or onMouseDown event:
+     *     path.removeOn({
+     *         drag: true,
+     *         down: true
+     *     });
+     * }
+     */
+    removeOn(options) {
+        for (const [name, value] of Object.entries(options)) {
+            if (value) {
+                const key = 'mouse' + name;
+                const project = this._project;
+                const sets = (project._removeSets ??= {});
+                sets[key] ??= {};
+                sets[key][this.id] = this;
+            }
+        }
+        return this;
+    }
+    tween(arg0, arg1, arg2) {
+        // If there are only two or one arguments, shift arguments to the
+        // left by one (omit `from`):
+        const [from, to, options] = arg2
+            ? [arg0, arg1, arg2]
+            : arg1
+                ? [null, arg0, arg1]
+                : [null, null, arg0];
+        const easing = options?.easing;
+        const start = options?.start;
+        const duration = (options != null &&
+            (typeof options === 'number' ? options : options.duration));
+        const { Tween } = getFeature('tween');
+        const tween = new Tween(this, from, to, duration, easing, start);
+        function onFrame(event) {
+            tween._handleFrame(event.time * 1000);
+            if (!tween.running) {
+                this.off('frame', onFrame);
+            }
+        }
+        if (duration) {
+            this.on('frame', onFrame);
+        }
+        return tween;
+    }
+    /**
+     *
+     * Tween item to a state.
+     *
+     * @param to the state at the end of the tweening
+     * @param options the options or the duration
+     *
+     * @see Item#tween(to, options)
+     */
+    tweenTo(to, options) {
+        return this.tween(null, to, options);
+    }
+    /**
+     *
+     * Tween item from a state to its state before the tweening.
+     *
+     * @param from the state at the start of the tweening
+     * @param options the options or the duration
+     *
+     * @see Item#tween(from, to, options)
+     *
+     * @example {@paperscript height=100}
+     * // Tween fillColor from red to the path's initial fillColor:
+     * var path = Path.circle({
+     *     fillColor: 'blue',
+     *     radius: view.bounds.height * 0.4,
+     *     center: view.center
+     * });
+     * path.tweenFrom({ fillColor: 'red' }, { duration: 1000 });
+     */
+    tweenFrom(from, options) {
+        return this.tween(from, null, options);
+    }
+    /**
+     * Specifies whether the item is locked. When set to `true`, item
+     * interactions with the mouse are disabled.
+     *
+     * @default false
+     *
+     * @example {@paperscript}
+     * var unlockedItem = Path.circle({
+     *     center: view.center - [35, 0],
+     *     radius: 30,
+     *     fillColor: 'springgreen',
+     *     onMouseDown: function() {
+     *         this.fillColor = Color.random();
+     *     }
+     * });
+     *
+     * var lockedItem = Path.circle({
+     *     center: view.center + [35, 0],
+     *     radius: 30,
+     *     fillColor: 'crimson',
+     *     locked: true,
+     *     // This event won't be triggered because the item is locked.
+     *     onMouseDown: function() {
+     *         this.fillColor = Color.random();
+     *     }
+     * });
+     *
+     * new PointText({
+     *     content: 'Click on both circles to see which one is locked.',
+     *     point: view.center - [0, 35],
+     *     justification: 'center'
+     * });
+     */
+    get locked() {
+        return this._locked;
+    }
+    set locked(locked) {
+        this._setAttribute('_locked', locked, ChangeFlag.ATTRIBUTE);
+    }
+    /**
+     * Specifies whether the item is visible. When set to `false`, the item
+     * won't be drawn.
+     *
+     * @default true
+     *
+     * @example {@paperscript}
+     * // Hiding an item:
+     * var path = Path.circle({
+     *     center: [50, 50],
+     *     radius: 20,
+     *     fillColor: 'red'
+     * });
+     *
+     * // Hide the path:
+     * path.visible = false;
+     */
+    get visible() {
+        return this._visible;
+    }
+    set visible(visible) {
+        this._setAttribute('_visible', visible, Change.ATTRIBUTE | Change.GEOMETRY);
+    }
+    /**
+     * The blend mode with which the item is composited onto the canvas. Both
+     * the standard canvas compositing modes, as well as the new CSS blend modes
+     * are supported. Where the canvas doesn't support a CSS blend mode
+     * natively, it draws as `'normal'`. Paper.js's own modes `'add'`,
+     * `'subtract'`, `'average'`, `'pin-light'` and `'negation'` are emulated,
+     * which can have an impact on performance.
+     *
+     * @values 'normal', 'multiply', 'screen', 'overlay', 'soft-light', 'hard-
+     *     light', 'color-dodge', 'color-burn', 'darken', 'lighten',
+     *     'difference', 'exclusion', 'hue', 'saturation', 'luminosity',
+     *     'color', 'add', 'subtract', 'average', 'pin-light', 'negation',
+     *     'source-over', 'source-in', 'source-out', 'source-atop',
+     *     'destination-over', 'destination-in', 'destination-out',
+     *     'destination-atop', 'lighter', 'darker', 'copy', 'xor'
+     * @default 'normal'
+     *
+     * @example {@paperscript}
+     * // Setting an item's blend mode:
+     *
+     * // Create a white rectangle in the background
+     * // with the same dimensions as the view:
+     * var background = Path.rectangle(view.bounds);
+     * background.fillColor = 'white';
+     *
+     * var circle = Path.circle({
+     *     center: [80, 50],
+     *     radius: 35,
+     *     fillColor: 'red'
+     * });
+     *
+     * var circle2 = Path.circle({
+     *     center: new Point(120, 50),
+     *     radius: 35,
+     *     fillColor: 'blue'
+     * });
+     *
+     * // Set the blend mode of circle2:
+     * circle2.blendMode = 'multiply';
+     */
+    get blendMode() {
+        return this._blendMode;
+    }
+    set blendMode(blendMode) {
+        this._setAttribute('_blendMode', blendMode, Change.ATTRIBUTE);
+    }
+    /**
+     * The opacity of the item as a value between `0` and `1`.
+     *
+     * @default 1
+     *
+     * @example {@paperscript}
+     * // Making an item 50% transparent:
+     * var circle = Path.circle({
+     *     center: [80, 50],
+     *     radius: 35,
+     *     fillColor: 'red'
+     * });
+     *
+     * var circle2 = Path.circle({
+     *     center: new Point(120, 50),
+     *     radius: 35,
+     *     fillColor: 'blue',
+     *     strokeColor: 'green',
+     *     strokeWidth: 10
+     * });
+     *
+     * // Make circle2 50% transparent:
+     * circle2.opacity = 0.5;
+     */
+    get opacity() {
+        return this._opacity;
+    }
+    set opacity(opacity) {
+        this._setAttribute('_opacity', opacity, Change.ATTRIBUTE);
+    }
+    /**
+     * Specifies whether the item functions as a guide. When set to `true`, the
+     * item is drawn as usual, but left out of hit-tests and mouse
+     * interactions. Hit-tests only find guides when `options.guides` is set,
+     * and then only them, see {@link #hitTest(point[, options])}.
+     *
+     * @default false
+     */
+    get guide() {
+        return this._guide;
+    }
+    set guide(guide) {
+        this._setAttribute('_guide', guide, Change.ATTRIBUTE);
+    }
+    /**
+     * The bounding rectangle of the item including handles.
+     */
+    get handleBounds() {
+        return this.getHandleBounds();
+    }
+    /**
+     * Returns the bounding rectangle of the item including handles, transformed
+     * by the matrix instead of the item's own matrix.
+     *
+     * @param [matrix] the matrix to transform the item's content by
+     * @return the bounds
+     */
+    getHandleBounds(matrix) {
+        return this.getBounds(matrix, { handle: true });
+    }
+    /**
+     * The bounding rectangle of the item without any matrix transformations.
+     *
+     * Typical use case would be drawing a frame around the object where you
+     * want to draw something of the same size, position, rotation, and scaling,
+     * like a selection frame.
+     */
+    get internalBounds() {
+        return this.getInternalBounds();
+    }
+    /**
+     * Returns the bounding rectangle of the item's content, transformed by the
+     * matrix instead of none.
+     *
+     * @param [matrix] the matrix to transform the item's content by
+     * @return the bounds
+     */
+    getInternalBounds(matrix) {
+        return this.getBounds(matrix, { internal: true });
+    }
+    /**
+     * Rotates the item by a given angle around the given center point.
+     *
+     * Angles are oriented clockwise and measured in degrees.
+     *
+     * @param angle the rotation angle
+     * @param [center={@link Item#position}]
+     * @see Matrix#rotate(angle[, center])
+     *
+     * @example {@paperscript}
+     * // Rotating an item:
+     *
+     * // Create a rectangle shaped path with its top left
+     * // point at {x: 80, y: 25} and a size of {width: 50, height: 50}:
+     * var path = Path.rectangle(new Point(80, 25), new Size(50, 50));
+     * path.fillColor = 'black';
+     *
+     * // Rotate the path by 30 degrees:
+     * path.rotate(30);
+     *
+     * @example {@paperscript height=200}
+     * // Rotating an item around a specific point:
+     *
+     * // Create a rectangle shaped path with its top left
+     * // point at {x: 175, y: 50} and a size of {width: 100, height: 100}:
+     * var topLeft = new Point(175, 50);
+     * var size = new Size(100, 100);
+     * var path = Path.rectangle(topLeft, size);
+     * path.fillColor = 'black';
+     *
+     * // Draw a circle shaped path in the center of the view,
+     * // to show the rotation point:
+     * var circle = Path.circle({
+     *     center: view.center,
+     *     radius: 5,
+     *     fillColor: 'white'
+     * });
+     *
+     * // Each frame rotate the path 3 degrees around the center point
+     * // of the view:
+     * function onFrame(event) {
+     *     path.rotate(3, view.center);
+     * }
+     */
+    rotate(angle, center) {
+        return this.transform(new Matrix().rotate(angle, center ?? this.position));
+    }
+    scale(value, ver, center) {
+        return this.transform(createTransform('scale', value, ver, center, this.position));
+    }
+    shear(value, ver, center) {
+        return this.transform(createTransform('shear', value, ver, center, this.position));
+    }
+    skew(value, ver, center) {
+        return this.transform(createTransform('skew', value, ver, center, this.position));
+    }
+    /**
+     * Removes the item when the next {@link Tool#onMouseMove} event is fired.
+     *
+     * @example {@paperscript height=200}
+     * // Move your mouse below:
+     * function onMouseMove(event) {
+     *     // Create a circle shaped path at the mouse position,
+     *     // with a radius of 10:
+     *     var path = Path.circle({
+     *         center: event.point,
+     *         radius: 10,
+     *         fillColor: 'black'
+     *     });
+     *
+     *     // On the next move event, automatically remove the path:
+     *     path.removeOnMove();
+     * }
+     */
+    removeOnMove() {
+        return this.removeOn({ move: true });
+    }
+    /**
+     * Removes the item when the next {@link Tool#onMouseDown} event is fired.
+     *
+     * @example {@paperscript height=200}
+     * // Click a few times below:
+     * function onMouseDown(event) {
+     *     // Create a circle shaped path at the mouse position,
+     *     // with a radius of 10:
+     *     var path = Path.circle({
+     *         center: event.point,
+     *         radius: 10,
+     *         fillColor: 'black'
+     *     });
+     *
+     *     // Remove the path, next time the mouse is pressed:
+     *     path.removeOnDown();
+     * }
+     */
+    removeOnDown() {
+        return this.removeOn({ down: true });
+    }
+    /**
+     * Removes the item when the next {@link Tool#onMouseDrag} event is fired.
+     *
+     * @example {@paperscript height=200}
+     * // Click and drag below:
+     * function onMouseDrag(event) {
+     *     // Create a circle shaped path at the mouse position,
+     *     // with a radius of 10:
+     *     var path = Path.circle({
+     *         center: event.point,
+     *         radius: 10,
+     *         fillColor: 'black'
+     *     });
+     *
+     *     // On the next drag event, automatically remove the path:
+     *     path.removeOnDrag();
+     * }
+     */
+    removeOnDrag() {
+        return this.removeOn({ drag: true });
+    }
+    /**
+     * Removes the item when the next {@link Tool#onMouseUp} event is fired.
+     *
+     * @example {@paperscript height=200}
+     * // Click a few times below:
+     * function onMouseDown(event) {
+     *     // Create a circle shaped path at the mouse position,
+     *     // with a radius of 10:
+     *     var path = Path.circle({
+     *         center: event.point,
+     *         radius: 10,
+     *         fillColor: 'black'
+     *     });
+     *
+     *     // Remove the path, when the mouse is released:
+     *     path.removeOnUp();
+     * }
+     */
+    removeOnUp() {
+        return this.removeOn({ up: true });
+    }
+    // Sets the attribute and notifies of the change, if it changes. Not
+    // #private, as hosted shells skip the constructor, see Hosting:
+    _setAttribute(key, value, flags) {
+        if (value !== this[key]) {
+            this[key] = value;
+            this._changed(flags);
+        }
+    }
+    static {
+        registerClasses({ Item: this });
+        Object.assign(this.prototype, {
+            _name: null,
+            _effects: null,
+            // All items apply their matrix by default.
+            // Exceptions are Raster, SymbolItem, Clip and Shape.
+            _applyMatrix: true,
+            _canApplyMatrix: true,
+            _canScaleStroke: false,
+            // Whether the item casts its own shadow, see uniteShadow():
+            _castsShadow: true,
+            _hasChildren: false,
+            _pivot: null,
+            _visible: true,
+            _blendMode: 'normal',
+            _opacity: 1,
+            _locked: false,
+            _guide: false,
+            _textWrap: null,
+            _clipMask: false,
+            _selection: 0,
+            // Controls whether bounds should appear selected when the item is
+            // selected. This is only turned off for Group, Layer and PathItem,
+            // where it can be selected separately by setting
+            // item.bounds.selected = true;
+            _selectBounds: true,
+            _selectChildren: false,
+            // Provide information about fields to be serialized, with their
+            // defaults that can be omitted. Subclasses spread these into theirs.
+            _serializeFields: {
+                name: null,
+                applyMatrix: null,
+                matrix: new Matrix(),
+                pivot: null,
+                visible: true,
+                blendMode: 'normal',
+                opacity: 1,
+                locked: false,
+                guide: false,
+                clipMask: false,
+                textWrap: null,
+                effects: [],
+                selected: false,
+                data: {}
+            },
+            // The attributes that #copyAttributes() copies where the source defines
+            // them, which subclasses extend:
+            _attributes: [
+                '_locked', '_visible', '_blendMode', '_opacity', '_clipMask',
+                '_guide', '_textWrap'
+            ],
+            // Prioritize `applyMatrix` over `matrix`:
+            _prioritize: ['applyMatrix']
+        });
+        // Only count the mouse events of inserted items, so removing an item
+        // from a removed parent doesn't count them down twice:
+        const mouseEvent = {
+            install(type) {
+                if (this.isInserted()) {
+                    this.view._input.countItemEvent(type, 1);
+                }
+            },
+            uninstall(type) {
+                if (this.isInserted()) {
+                    this.view._input.countItemEvent(type, -1);
+                }
+            }
+        };
+        defineEvents(this, {
+            onFrame: {
+                install() {
+                    this.view._animateItem(this, true);
+                },
+                uninstall() {
+                    this.view._animateItem(this, false);
+                }
+            },
+            // Also for all items of a class, see Item.onDraw:
+            onDraw: {
+                classLevel: true,
+                install() {
+                    countDrawHandlers(this, 1);
+                },
+                uninstall() {
+                    countDrawHandlers(this, -1);
+                }
+            },
+            onDrawSelection: { classLevel: true },
+            // Only for external sources, e.g. Raster
+            onLoad: {},
+            onError: {},
+            ...Object.fromEntries(Item._itemHandlers.map(name => [name, mouseEvent]))
+        });
+        // Add the accessors of the style properties, see Style:
+        defineStyleAccessors(this);
+    }
+}
+/**
+ * Imports (deserializes) JSON data, into the target if it is of the class
+ * of the data's root, see Item#importJSON() and Project#importJSON().
+ * References of the form `['@key']` go to resolve(key).
+ *
+ * @private
+ */
+export function importJSON(json, target, resolve) {
+    return deserialize(typeof json === 'string' ? JSON.parse(json) : json, 
+    // Provide our own create function to handle target and insertion:
+    (ctor, args, isRoot) => {
+        // If a target is provided and it's of the right type for the root
+        // item, import right into it.
+        const useTarget = isRoot && target?.constructor === ctor;
+        const isItem = ctor.prototype instanceof Item;
+        const isLayer = ctor === Layer || ctor.prototype instanceof Layer;
+        // NOTE: We don't set insert false for layers since we want these to be
+        // created on the fly in the active project into which we're importing
+        // (except for if it's a preexisting target layer).
+        if (args.length === 1 && isItem && (useTarget || !isLayer)) {
+            const arg = args[0];
+            if (isPlainObject(arg)) {
+                arg.insert = false;
+                // When using target, make sure the `item.insert()` method is not
+                // overridden with the `arg.insert` property that was just set.
+                // Pass an exclude object to the call of `set()` below (#1392).
+                if (useTarget) {
+                    args = args.concat([Item.INSERT]);
+                }
+            }
+        }
+        if (useTarget) {
+            // When reusing an object, initialize it through #set() instead of
+            // the constructor. Clear target to only use it once:
+            const obj = target;
+            target = null;
+            return obj.set(args[0], args[1]);
+        }
+        return new ctor(...args);
+    }, resolve);
+}
+// Values of any kind import through Base, which can't do it on its own, as the
+// items among them are created without being inserted:
+Base.importJSON = (json) => importJSON(json);
+// Count the classes and the inserted items with draw handlers, for hosts
+// that draw the items themselves, see Project#hasDrawHandlers():
+function countDrawHandlers(item, sign) {
+    if (item === item.constructor.prototype) {
+        Item._drawCount += sign;
+    }
+    else if (item.isInserted()) {
+        item._project._drawCount += sign;
+    }
+}

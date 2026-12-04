@@ -1,0 +1,39 @@
+import { Event, registerClasses } from "../internal.js";
+/**
+ * The KeyEvent object is received by the {@link Tool}'s keyboard
+ * handlers {@link Tool#onKeyDown}, {@link Tool#onKeyUp}. The KeyEvent object is
+ * the only parameter passed to these functions and contains information about
+ * the keyboard event.
+ */
+export class KeyEvent extends Event {
+    static {
+        registerClasses({ KeyEvent: this });
+    }
+    /**
+     * The character representation of the key that caused this key event,
+     * taking into account the current key-modifiers (e.g. shift, control,
+     * caps-lock, etc.)
+     */
+    character;
+    /**
+     * The key that caused this key event, either as a lower-case character or
+     * special key descriptor.
+     *
+     * @values 'enter', 'space', 'shift', 'control', 'alt', 'meta', 'caps-lock',
+     *     'left', 'up', 'right', 'down', 'escape', 'delete', ...
+     */
+    key;
+    constructor(type, event, key, character) {
+        super(event);
+        this.type = type;
+        this.key = key;
+        this.character = character;
+    }
+    /**
+     * @return a string representation of the key event
+     */
+    toString() {
+        return (`{ type: '${this.type}', key: '${this.key}', ` +
+            `character: '${this.character}', modifiers: ${this.modifiers} }`);
+    }
+}

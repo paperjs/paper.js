@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>paper/offset</title>
+<base target="class-frame">
+<link href="../assets/css/style.css" rel="stylesheet" type="text/css">
+<link href="../assets/css/offline.css" rel="stylesheet" type="text/css">
+<script src="../assets/js/paper.js"></script>
+<script src="../assets/js/jquery.js"></script>
+<script src="../assets/js/codemirror.js"></script>
+<script src="../assets/js/docs.js"></script>
+</head>
+<body>
+<article class="reference">
+<div class="reference-class">
+<h1>paper/offset</h1>
+<p>The offsets and stroke outlines of plain descriptions of paths, without the
+items of the library, imported as <code>paper/offset</code>, with paths and regions
+as in <a href="../classes/paper-boolean.html"><tt>paper/boolean</tt></a>, and with its <code>parseSVGPath()</code> and
+<code>formatSVGPath()</code> for SVG path data.</p>
+</div>
+<div class="reference-members">
+<h2>Functions</h2>
+<div id="offset-region-distance" class="member">
+<div class="member-link">
+<a name="offset-region-distance" href="#offset-region-distance"><tt><b>offset</b>(region, distance[, options])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Returns the region grown by the distance, or shrunk where it is negative.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>region:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the region to offset
+</li>
+<li>
+<tt>distance:</tt>
+<tt>Number</tt>
+&mdash;&nbsp;the distance to offset it by
+</li>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the join at corners, <code>'miter'</code>, <code>'round'</code> or <code>'bevel'</code>,
+and the miter limit, as with <a href="../classes/PathItem.html#offset-distance"><tt>pathItem.offset()</tt></a>
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Object</tt></tt>&nbsp;&mdash;&nbsp;the offset region
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="outline-paths" class="member">
+<div class="member-link">
+<a name="outline-paths" href="#outline-paths"><tt><b>outline</b>(paths[, options])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Returns the outline of the strokes of the paths, as the region that they
+cover.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>paths:</tt>
+Array of <tt>Object</tt> objects
+&mdash;&nbsp;the paths to outline, each with its stroke profile as
+<code>profile</code>, if it has one
+</li>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the width of the strokes, their join, cap and miter limit,
+and their dashes as a dash array with its offset, as with
+<a href="../classes/PathItem.html#outline"><tt>pathItem.outline()</tt></a>
+&mdash;&nbsp;optional, default: <tt>{}</tt>
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Object</tt></tt>&nbsp;&mdash;&nbsp;the region of the outline
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="offsetpath-path-distance" class="member">
+<div class="member-link">
+<a name="offsetpath-path-distance" href="#offsetpath-path-distance"><tt><b>offsetPath</b>(path, distance[, options])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Returns the offset of the open path at the distance, on the side of its
+normals where it is positive, as one or more open paths.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>path:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the open path to offset
+</li>
+<li>
+<tt>distance:</tt>
+<tt>Number</tt>
+&mdash;&nbsp;the distance to offset it by
+</li>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the join at corners and the miter limit, as with
+<a href="../classes/PathItem.html#offset-distance"><tt>pathItem.offset()</tt></a>
+&mdash;&nbsp;optional, default: <tt>{}</tt>
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt>Array of <tt>Object</tt> objects</tt>&nbsp;&mdash;&nbsp;the paths of the offset
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="parsesvgpath-data" class="member">
+<div class="member-link">
+<a name="parsesvgpath-data" href="#parsesvgpath-data"><tt><b>parseSVGPath</b>(data)</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Returns the SVG path data as plain descriptions of its paths, one for each
+move command, as the children of a compound path with this data.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>data:</tt>
+<tt>String</tt>
+&mdash;&nbsp;the path data
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt>Array of <tt>Object</tt> objects</tt>&nbsp;&mdash;&nbsp;the paths, with their segments as [point, handleIn, handleOut]
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="formatsvgpath-paths" class="member">
+<div class="member-link">
+<a name="formatsvgpath-paths" href="#formatsvgpath-paths"><tt><b>formatSVGPath</b>(paths[, precision])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Returns the plain descriptions of paths as SVG path data.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>paths:</tt>
+Array of <tt>Object</tt> objects
+&mdash;&nbsp;the paths
+</li>
+<li>
+<tt>precision:</tt>
+<tt>Number</tt>
+&mdash;&nbsp;the amount of fractional digits
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>String</tt></tt>&nbsp;&mdash;&nbsp;the path data
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<p class="footer">
+Paper.js v1.0.0-rc.1<br>
+Copyright &#169; 2011—2026 <a href="http://www.lehni.org" target="_blank">J&uuml;rg Lehni</a> &amp; <a href="http://www.jonathanpuckey.com" target="_blank">Jonathan Puckey</a>. All Rights Reserved.</p>
+<div class="content-end"></div>
+</article>
+</body>

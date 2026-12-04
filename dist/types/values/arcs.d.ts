@@ -1,0 +1,10 @@
+import { Point } from '../basic/Point.ts';
+import type { Rectangle } from '../basic/Rectangle.ts';
+import type { Size } from '../basic/Size.ts';
+import type { SegmentValues } from './path.ts';
+export declare function createArcThrough(from: Point, through: Point, to: Point): SegmentValues[];
+export declare function createArcAround(from: Point, center: Point, angle: number): SegmentValues[];
+export declare function createArcTowards(from: Point, tangent: Point, to: Point): SegmentValues[];
+export declare function createEllipticArc(from: Point, to: Point, radius: Size, rotation: number, clockwise: boolean, large: boolean): SegmentValues[];
+export declare function createEllipse({ x, y }: Point, { width, height }: Size): SegmentValues[];
+export declare function createRectangle({ left, top, right, bottom, width, height }: Rectangle, radius: Size): SegmentValues[];

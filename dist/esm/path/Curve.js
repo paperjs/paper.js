@@ -1,0 +1,996 @@
+/*
+ * Paper.js - The Swiss Army Knife of Vector Graphics Scripting.
+ * http://paperjs.org/
+ *
+ * Copyright (c) 2011 - 2026, Jürg Lehni & Jonathan Puckey
+ * http://juerglehni.com/ & https://puckey.studio/
+ *
+ * Distributed under the MIT license. See LICENSE file for details.
+ *
+ * All rights reserved.
+ */
+import { Base, CURVETIME_EPSILON, CurveLocation, GEOMETRIC_EPSILON, Line, Path, Point, Rectangle, Segment, TRIGONOMETRIC_EPSILON, classifyCurve, findCurveBoundsCollisions, getCurvature, getCurveArea, getCurveIntersections, getCurveLength, getCurveNormal, getCurvePart, getCurvePeaks, getCurvePoint, getCurveSelfIntersection, getCurveTangent, getCurveTimeAt, getCurveTimeOf, getCurveTimesWithTangent, getNearestCurveTime, getSegmentBounds, getSegmentStrokeBounds, getWeightedCurveNormal, getWeightedCurveTangent, hasLinearHandles, hasStraightHandles, registerClasses, serialize, subdivideCurve } from "../internal.js";
+/**
+ * The Curve object represents the parts of a path that are connected by
+ * two following {@link Segment} objects. The curves of a path can be accessed
+ * through its {@link Path#curves} array.
+ *
+ * While a segment describe the anchor point and its incoming and outgoing
+ * handles, a Curve object describes the curve passing between two such
+ * segments. Curves and segments represent two different ways of looking at the
+ * same thing, but focusing on different aspects. Curves for example offer many
+ * convenient ways to work with parts of the path, finding lengths, positions or
+ * tangents at given offsets.
+ */
+export class Curve extends Base {
+    _path = null;
+    _segment1;
+    _segment2;
+    #length;
+    #bounds;
+    constructor(arg0, arg1, arg2, arg3) {
+        super();
+        const count = arguments.length;
+        let segment1;
+        let segment2;
+        let point1;
+        let point2;
+        let handle1;
+        let handle2;
+        // The following code has to either set segment1 & segment2,
+        // or point1, point2, handle1 & handle2. At the end, the internal
+        // segments are created accordingly.
+        if (count === 3) {
+            // Undocumented internal constructor, used by Path#curves
+            // new Curve(path, segment1, segment2);
+            this._path = arg0;
+            segment1 = arg1;
+            segment2 = arg2;
+        }
+        else if (!count) {
+            segment1 = new Segment();
+            segment2 = new Segment();
+        }
+        else if (count === 1) {
+            // new Curve(object);
+            // NOTE: This copies from existing segments through their accessors
+            if ('segment1' in arg0) {
+                segment1 = new Segment(arg0.segment1);
+                segment2 = new Segment(arg0.segment2);
+            }
+            else if ('point1' in arg0) {
+                // As printed by #toString()
+                point1 = arg0.point1;
+                handle1 = arg0.handle1;
+                handle2 = arg0.handle2;
+                point2 = arg0.point2;
+            }
+            else if (Array.isArray(arg0)) {
+                // Convert the #values array back to points and handles so we
+                // can create segments for those.
+                point1 = [arg0[0], arg0[1]];
+                point2 = [arg0[6], arg0[7]];
+                handle1 = [arg0[2] - arg0[0], arg0[3] - arg0[1]];
+                handle2 = [arg0[4] - arg0[6], arg0[5] - arg0[7]];
+            }
+        }
+        else if (count === 2) {
+            // new Curve(segment1, segment2);
+            segment1 = new Segment(arg0);
+            segment2 = new Segment(arg1);
+        }
+        else if (count === 4) {
+            point1 = arg0;
+            handle1 = arg1;
+            handle2 = arg2;
+            point2 = arg3;
+        }
+        this._segment1 = segment1 ?? new Segment(point1, null, handle1);
+        this._segment2 = segment2 ?? new Segment(point2, handle2, null);
+    }
+    _serialize(options, dictionary) {
+        // If it has no handles, only serialize points, otherwise handles too.
+        return serialize(this.hasHandles()
+            ? [this.point1, this.handle1, this.handle2, this.point2]
+            : [this.point1, this.point2], options, true, dictionary);
+    }
+    _changed() {
+        // Clear cached values.
+        this.#length = this.#bounds = undefined;
+    }
+    /**
+     * Returns a copy of the curve.
+     */
+    clone() {
+        return new Curve(this._segment1, this._segment2);
+    }
+    /**
+     * Returns a string representation of the curve.
+     *
+     * @return a string representation of the curve
+     */
+    toString() {
+        const parts = [`point1: ${this._segment1._point}`];
+        if (!this._segment1._handleOut.isZero()) {
+            parts.push(`handle1: ${this._segment1._handleOut}`);
+        }
+        if (!this._segment2._handleIn.isZero()) {
+            parts.push(`handle2: ${this._segment2._handleIn}`);
+        }
+        parts.push(`point2: ${this._segment2._point}`);
+        return `{ ${parts.join(', ')} }`;
+    }
+    /**
+     * Determines the type of cubic Bézier curve via discriminant
+     * classification, as well as the curve-time parameters of the associated
+     * points of inflection, loops, cusps, etc.
+     *
+     * @return the curve classification information as an object, see
+     *     options
+     * @result info.type {String} the type of Bézier curve, possible values are:
+     *     {@values 'line', 'quadratic', 'serpentine', 'cusp', 'loop', 'arch'}
+     * @result info.roots {Number[]} the curve-time parameters of the
+     *     associated points of inflection for serpentine curves, loops, cusps,
+           etc
+     */
+    classify() {
+        return classifyCurve(this.values);
+    }
+    /**
+     * Removes the curve from the path that it belongs to, by removing its
+     * second segment and merging its handle with the first segment.
+     * @return {@true if the curve was removed}
+     */
+    remove() {
+        let removed = false;
+        if (this._path) {
+            const segment2 = this._segment2;
+            const handleOut = segment2._handleOut;
+            removed = segment2.remove();
+            if (removed) {
+                this._segment1._handleOut.set(handleOut);
+            }
+        }
+        return removed;
+    }
+    /**
+     * The first anchor point of the curve.
+     */
+    get point1() {
+        return this._segment1._point;
+    }
+    set point1(point) {
+        this._segment1._point.set(point);
+    }
+    /**
+     * The second anchor point of the curve.
+     */
+    get point2() {
+        return this._segment2._point;
+    }
+    set point2(point) {
+        this._segment2._point.set(point);
+    }
+    /**
+     * The handle point that describes the tangent in the first anchor point.
+     */
+    get handle1() {
+        return this._segment1._handleOut;
+    }
+    set handle1(point) {
+        this._segment1._handleOut.set(point);
+    }
+    /**
+     * The handle point that describes the tangent in the second anchor point.
+     */
+    get handle2() {
+        return this._segment2._handleIn;
+    }
+    set handle2(point) {
+        this._segment2._handleIn.set(point);
+    }
+    /**
+     * The first segment of the curve.
+     */
+    get segment1() {
+        return this._segment1;
+    }
+    /**
+     * The second segment of the curve.
+     */
+    get segment2() {
+        return this._segment2;
+    }
+    /**
+     * The path that the curve belongs to.
+     */
+    get path() {
+        return this._path;
+    }
+    /**
+     * The index of the curve in the {@link Path#curves} array.
+     */
+    get index() {
+        return this._segment1._index;
+    }
+    /**
+     * The next curve in the {@link Path#curves} array that the curve
+     * belongs to.
+     */
+    get next() {
+        const path = this._path;
+        const curves = path?._curves;
+        return (curves && (curves[this._segment1._index + 1] ||
+            path._closed && curves[0]) ||
+            null);
+    }
+    /**
+     * The previous curve in the {@link Path#curves} array that the curve
+     * belongs to.
+     */
+    get previous() {
+        const path = this._path;
+        const curves = path?._curves;
+        return (curves && (curves[this._segment1._index - 1] ||
+            path._closed && curves.at(-1)) ||
+            null);
+    }
+    /**
+     * Checks if this is the first curve in the {@link Path#curves} array.
+     *
+     * @return {@true if this is the first curve}
+     */
+    isFirst() {
+        return !this._segment1._index;
+    }
+    /**
+     * Checks if this is the last curve in the {@link Path#curves} array.
+     *
+     * @return {@true if this is the last curve}
+     */
+    isLast() {
+        const path = this._path;
+        return (path && this._segment1._index === path._curves.length - 1 ||
+            false);
+    }
+    /**
+     * Specifies whether the points and handles of the curve are selected.
+     */
+    get selected() {
+        return (this.point1.selected &&
+            this.handle1.selected &&
+            this.handle2.selected &&
+            this.point2.selected);
+    }
+    set selected(selected) {
+        this.point1.selected = selected;
+        this.handle1.selected = selected;
+        this.handle2.selected = selected;
+        this.point2.selected = selected;
+    }
+    /**
+     * An array of 8 float values, describing this curve's geometry in four
+     * absolute x/y pairs (point1, handle1, handle2, point2), as a new array on
+     * each read. This format is used internally for efficient processing of
+     * curve geometries, e.g. when calculating intersections or bounds.
+     *
+     * Note that the handles are converted to absolute coordinates.
+     */
+    get values() {
+        return getCurveValues(this._segment1, this._segment2);
+    }
+    /**
+     * An array of 4 point objects, describing this curve's geometry in absolute
+     * coordinates (point1, handle1, handle2, point2).
+     *
+     * Note that the handles are converted to absolute coordinates.
+     */
+    get points() {
+        // Convert to array of absolute points
+        const coords = this.values;
+        const points = [];
+        for (let i = 0; i < 8; i += 2) {
+            points.push(new Point(coords[i], coords[i + 1]));
+        }
+        return points;
+    }
+    /**
+     * The approximated length of the curve.
+     */
+    get length() {
+        this.#length ??= getCurveLength(this.values, 0, 1);
+        return this.#length;
+    }
+    /**
+     * The area that the curve's geometry is covering.
+     */
+    get area() {
+        return getCurveArea(this.values);
+    }
+    /**
+     * @private
+     */
+    get line() {
+        return new Line(this._segment1._point, this._segment2._point);
+    }
+    /**
+     * Creates a new curve as a sub-curve from this curve, its range defined by
+     * the given curve-time parameters. If `from` is larger than `to`, then
+     * the resulting curve will have its direction reversed.
+     *
+     * @param from the curve-time parameter at which the sub-curve
+     * starts
+     * @param to the curve-time parameter at which the sub-curve
+     * ends
+     * @return the newly created sub-curve
+     */
+    getPart(from, to) {
+        return new Curve(getCurvePart(this.values, from, to));
+    }
+    /**
+     * Returns the length of the part of the curve between the given
+     * curve-time parameters.
+     *
+     * @param from the curve-time parameter at which the part starts
+     * @param to the curve-time parameter at which the part ends
+     * @return the length of the part
+     */
+    getPartLength(from, to) {
+        return getCurveLength(this.values, from, to);
+    }
+    /**
+     * Divides the curve into two curves at the given offset or location. The
+     * curve itself is modified and becomes the first part, the second part is
+     * returned as a new curve. If the curve belongs to a path item, a new
+     * segment is inserted into the path at the given location, and the second
+     * part becomes a part of the path as well.
+     *
+     * @param location the offset or location on the
+     *     curve at which to divide
+     * @return the second part of the divided curve if the location is
+     *     valid, `null` otherwise
+     * @see #divideAtTime(time)
+     */
+    divideAt(location) {
+        const time = getLocationTime(this, location);
+        return time == null ? null : this.divideAtTime(time);
+    }
+    /**
+     * Divides the curve into two curves at the given curve-time parameter. The
+     * curve itself is modified and becomes the first part, the second part is
+     * returned as a new curve. If the modified curve belongs to a path item,
+     * the second part is also added to the path.
+     *
+     * @param time the curve-time parameter on the curve at which to
+     *     divide
+     * @return the second part of the divided curve, if the offset is
+     *     within the valid range, `null` otherwise.
+     * @see #divideAt(location)
+     */
+    divideAtTime(time) {
+        // Only divide if not at the beginning or end.
+        const tMin = CURVETIME_EPSILON;
+        const tMax = 1 - tMin;
+        let res = null;
+        if (time >= tMin && time <= tMax) {
+            const [left, right] = subdivideCurve(this.values, time);
+            const setHandles = this.hasHandles();
+            const segment1 = this._segment1;
+            const segment2 = this._segment2;
+            const path = this._path;
+            if (setHandles) {
+                // Adjust the handles on the existing segments. The new segment
+                // will be inserted between the existing segment1 and segment2:
+                // Convert absolute -> relative
+                segment1._handleOut._set(left[2] - left[0], left[3] - left[1]);
+                segment2._handleIn._set(right[4] - right[6], right[5] - right[7]);
+            }
+            // Create the new segment:
+            const x = left[6];
+            const y = left[7];
+            const segment = new Segment(new Point(x, y), setHandles ? new Point(left[4] - x, left[5] - y) : null, setHandles ? new Point(right[2] - x, right[3] - y) : null);
+            // Insert it in the segments list, if needed:
+            if (path) {
+                // By inserting at segment1.index + 1, we make sure to insert at
+                // the end if this curve is a closing curve of a closed path,
+                // as with segment2.index it would be inserted at 0.
+                path.insert(segment1._index + 1, segment);
+                // The newly inserted segment is the start of the next curve:
+                res = this.next;
+            }
+            else {
+                // otherwise create it from the result of split
+                this._segment2 = segment;
+                this._changed();
+                res = new Curve(segment, segment2);
+            }
+        }
+        return res;
+    }
+    /**
+     * Splits the path this curve belongs to at the given offset. After
+     * splitting, the path will be open. If the path was open already, splitting
+     * will result in two paths.
+     *
+     * @param location the offset or location on the
+     *     curve at which to split
+     * @return the newly created path after splitting, if any
+     * @see Path#splitAt(location)
+     */
+    splitAt(location) {
+        const path = this._path;
+        return path?.splitAt(location) ?? null;
+    }
+    /**
+     * Splits the path this curve belongs to at the given curve-time parameter.
+     * After splitting, the path will be open. If the path was open already,
+     * splitting will result in two paths.
+     *
+     * @param time the curve-time parameter on the curve at which to
+     *     split
+     * @return the newly created path after splitting, if any
+     * @see Path#splitAt(location)
+     */
+    splitAtTime(time) {
+        const location = this.getLocationAtTime(time);
+        return location && this.splitAt(location);
+    }
+    /**
+     * Returns a reversed version of the curve, without modifying the curve
+     * itself.
+     *
+     * @return a reversed version of the curve
+     */
+    reversed() {
+        return new Curve(this._segment2.reversed(), this._segment1.reversed());
+    }
+    /**
+     * Clears the curve's handles by setting their coordinates to zero,
+     * turning the curve into a straight line.
+     */
+    clearHandles() {
+        this._segment1._handleOut._set(0, 0);
+        this._segment2._handleIn._set(0, 0);
+    }
+    /**
+     * {@grouptitle Bounding Boxes}
+     *
+     * The bounding rectangle of the curve excluding stroke width.
+     */
+    get bounds() {
+        return this.#getBounds(false);
+    }
+    /**
+     * The bounding rectangle of the curve including stroke width.
+     */
+    get strokeBounds() {
+        return this.#getBounds(true);
+    }
+    #getBounds(stroke) {
+        this.#bounds ??= {};
+        const key = stroke ? 'strokeBounds' : 'bounds';
+        let bounds = this.#bounds[key];
+        if (!bounds) {
+            // Calculate the curve bounds by passing a segment list for the
+            // curve to the getSegment*Bounds() functions. Without a path,
+            // there is no stroke, so the stroke bounds are the bounds.
+            const path = this._path;
+            const segments = [this._segment1, this._segment2];
+            bounds = this.#bounds[key] =
+                path && stroke
+                    ? getSegmentStrokeBounds(segments, false, path)
+                    : getSegmentBounds(segments, false, path);
+        }
+        return bounds.clone();
+    }
+    /**
+     * The bounding rectangle of the curve including handles.
+     */
+    get handleBounds() {
+        // Unlike getSegmentHandleBounds(), only include the curve's own handles,
+        // not the outer handles of its two segments.
+        const v = this.values;
+        const x1 = Math.min(v[0], v[2], v[4], v[6]);
+        const y1 = Math.min(v[1], v[3], v[5], v[7]);
+        const x2 = Math.max(v[0], v[2], v[4], v[6]);
+        const y2 = Math.max(v[1], v[3], v[5], v[7]);
+        return new Rectangle(x1, y1, x2 - x1, y2 - y1);
+    }
+    /**
+     * {@grouptitle Curve Tests}
+     *
+     * Checks if this curve has any curve handles set. Handles of which both
+     * coordinates are 0 within a tolerance of 1e-12 count as not set, see
+     * {@link Point#isZero()}.
+     *
+     * @return {@true if the curve has handles set}
+     * @see Curve#handle1
+     * @see Curve#handle2
+     * @see Segment#hasHandles()
+     * @see Path#hasHandles()
+     */
+    hasHandles() {
+        return (!this._segment1._handleOut.isZero() ||
+            !this._segment2._handleIn.isZero());
+    }
+    /**
+     * Checks if this curve has any length.
+     *
+     * @param [epsilon=0] the epsilon against which to compare the
+     *     curve's length
+     * @return {@true if the curve is longer than the given epsilon}
+     */
+    hasLength(epsilon) {
+        return ((!this.point1.equals(this.point2) || this.hasHandles()) &&
+            this.length > (epsilon || 0));
+    }
+    /**
+     * Checks if the two curves describe straight lines that are
+     * collinear, meaning they run in parallel.
+     *
+     * @param curve the other curve to check against
+     * @return {@true if the two lines are collinear}
+     */
+    isCollinear(curve) {
+        return (!!curve &&
+            this.isStraight() &&
+            curve.isStraight() &&
+            this.line.isCollinear(curve.line));
+    }
+    /**
+     * Checks if the curve is a straight horizontal line.
+     *
+     * @return {@true if the line is horizontal}
+     */
+    isHorizontal() {
+        return (this.isStraight() &&
+            Math.abs(getCurveTangent(this.values, 0.5).y) < TRIGONOMETRIC_EPSILON);
+    }
+    /**
+     * Checks if the curve is a straight vertical line.
+     *
+     * @return {@true if the line is vertical}
+     */
+    isVertical() {
+        return (this.isStraight() &&
+            Math.abs(getCurveTangent(this.values, 0.5).x) < TRIGONOMETRIC_EPSILON);
+    }
+    /**
+     * {@grouptitle Positions on Curves}
+     *
+     * Calculates the curve location at the specified offset on the curve, or
+     * `null` if the offset exceeds the length of the curve.
+     *
+     * @param offset the offset on the curve
+     * @return the curve location at the specified offset
+     */
+    getLocationAt(offset) {
+        return this.getLocationAtTime(this.getTimeAt(offset));
+    }
+    /**
+     * Calculates the curve location at the specified curve-time parameter on
+     * the curve, or `null` if the parameter lies outside of `0..1`.
+     *
+     * @param time the curve-time parameter on the curve
+     * @return the curve location at the specified curve-time parameter
+     */
+    getLocationAtTime(time) {
+        return time != null && time >= 0 && time <= 1
+            ? new CurveLocation(this, time)
+            : null;
+    }
+    /**
+     * Calculates the curve-time parameter of the specified offset on the path,
+     * relative to the provided start parameter. If offset is a negative value,
+     * the parameter is searched to the left of the start parameter. If no start
+     * parameter is provided, a default of `0` for positive values of `offset`
+     * and `1` for negative values of `offset`.
+     *
+     * @param offset the offset at which to find the curve-time, in
+     *     curve length units
+     * @param [start] the curve-time in relation to which the offset is
+     *     determined
+     * @return the curve-time parameter at the specified location, or
+     *     `null` if the offset exceeds the length of the curve
+     */
+    getTimeAt(offset, start) {
+        return getCurveTimeAt(this.values, offset, start);
+    }
+    /**
+     * Calculates the curve-time parameters where the curve is tangential to
+     * provided tangent. Note that tangents at the start or end are included.
+     *
+     * @param tangent the tangent to which the curve must be tangential
+     * @return at most two curve-time parameters, where the curve is
+     * tangential to the given tangent
+     */
+    getTimesWithTangent(tangent, y) {
+        const vector = Point.from(tangent, y);
+        return vector.isZero()
+            ? []
+            : getCurveTimesWithTangent(this.values, vector);
+    }
+    /**
+     * Returns the curve-time parameters of the peaks of the curve: where its
+     * first derivative is perpendicular to its second, so that its speed is
+     * the least or the most. They are similar to the extrema of its curvature,
+     * and cheaper to find.
+     *
+     * @return the curve-time parameters of the peaks
+     */
+    getPeaks() {
+        return getCurvePeaks(this.values);
+    }
+    /**
+     * Calculates the curve offset at the specified curve-time parameter on
+     * the curve.
+     *
+     * @param time the curve-time parameter on the curve
+     * @return the curve offset at the specified curve-time parameter
+     */
+    getOffsetAtTime(time) {
+        return this.getPartLength(0, time);
+    }
+    /**
+     * Returns the curve location of the specified point if it lies on the
+     * curve, `null` otherwise.
+     *
+     * @param point the point on the curve
+     * @return the curve location of the specified point
+     */
+    getLocationOf(point, y) {
+        return this.getLocationAtTime(this.getTimeOf(point, y));
+    }
+    /**
+     * Returns the length of the path from its beginning up to the
+     * specified point if it lies on the path, `null` otherwise.
+     *
+     * @param point the point on the path
+     * @return the length of the path up to the specified point
+     */
+    getOffsetOf(point, y) {
+        const location = this.getLocationOf(point, y);
+        return location?.offset ?? null;
+    }
+    /**
+     * Returns the curve-time parameter of the specified point if it lies on the
+     * curve, `null` otherwise.
+     * Note that if there is more than one possible solution in a
+     * self-intersecting curve, the first found result is returned.
+     *
+     * @param point the point on the curve
+     * @return the curve-time parameter of the specified point
+     */
+    getTimeOf(point, y) {
+        return getCurveTimeOf(this.values, Point.from(point, y));
+    }
+    /**
+     * Returns the nearest location on the curve to the specified point.
+     *
+     * @param point the point for which we search the nearest location
+     * @return the location on the curve that's the closest to
+     * the specified point
+     */
+    getNearestLocation(point, y) {
+        const target = Point.from(point, y);
+        const { values } = this;
+        const t = getNearestCurveTime(values, target);
+        const pt = getCurvePoint(values, t);
+        return new CurveLocation(this, t, pt, undefined, target.getDistance(pt));
+    }
+    /**
+     * Returns the nearest point on the curve to the specified point.
+     *
+     * @param point the point for which we search the nearest point
+     * @return the point on the curve that's the closest to the
+     * specified point
+     */
+    getNearestPoint(point, y) {
+        const location = this.getNearestLocation(point, y);
+        return location?.point ?? null;
+    }
+    static getIntersections(curves1, curves2, include, matrix1, matrix2, _returnFirst) {
+        const self = !curves2;
+        const others = curves2 ?? curves1;
+        const length1 = curves1.length;
+        const length2 = others.length;
+        const values1 = new Array(length1);
+        const values2 = self ? values1 : new Array(length2);
+        const locations = [];
+        for (let i = 0; i < length1; i++) {
+            values1[i] = getCurveValues(curves1[i]._segment1, curves1[i]._segment2, matrix1);
+        }
+        if (!self) {
+            for (let i = 0; i < length2; i++) {
+                values2[i] = getCurveValues(others[i]._segment1, others[i]._segment2, matrix2);
+            }
+        }
+        const boundsCollisions = findCurveBoundsCollisions(values1, values2, GEOMETRIC_EPSILON);
+        for (let index1 = 0; index1 < length1; index1++) {
+            const curve1 = curves1[index1];
+            const v1 = values1[index1];
+            if (self) {
+                // First check for self-intersections within the same curve.
+                addIntersections(locations, include, curve1, v1);
+            }
+            // Check for intersections with potentially intersecting curves.
+            const collisions1 = boundsCollisions[index1];
+            if (collisions1) {
+                for (let j = 0; j < collisions1.length; j++) {
+                    // There might be already one location from the above
+                    // self-intersection check:
+                    if (_returnFirst && locations.length)
+                        return locations;
+                    const index2 = collisions1[j];
+                    if (!self || index2 > index1) {
+                        addIntersections(locations, include, curve1, v1, others[index2], values2[index2]);
+                    }
+                }
+            }
+        }
+        return locations;
+    }
+    /**
+     * Returns all intersections between two {@link Curve} objects as an
+     * array of {@link CurveLocation} objects.
+     *
+     * @param curve the other curve to find the intersections with
+     *     (if the curve itself or `null` is passed, the self intersection
+     *     of the curve is returned, if it exists)
+     * @return the locations of all intersections between
+     *     the curves
+     */
+    getIntersections(curve) {
+        const locations = [];
+        if (curve && curve !== this) {
+            addIntersections(locations, null, this, this.values, curve, curve.values);
+        }
+        else {
+            addIntersections(locations, null, this, this.values);
+        }
+        return locations;
+    }
+    /**
+     * Checks if this curve appears as a straight line. This can mean that
+     * it has no handles defined, or that the handles run collinear with the
+     * line that connects the curve's start and end point, not falling
+     * outside of the line.
+     *
+     * @return {@true if the curve is straight}
+     */
+    isStraight() {
+        return this.#testHandles(hasStraightHandles);
+    }
+    /**
+     * Checks if this curve is parametrically linear, meaning that it is
+     * straight and its handles are positioned at 1/3 and 2/3 of the total
+     * length of the curve.
+     *
+     * @return {@true if the curve is parametrically linear}
+     */
+    isLinear() {
+        return this.#testHandles(hasLinearHandles);
+    }
+    // The tests on curve objects pass the coordinates without creating points
+    // or arrays, as they are called a lot:
+    #testHandles(test) {
+        const p1 = this._segment1._point;
+        const h1 = this._segment1._handleOut;
+        const h2 = this._segment2._handleIn;
+        const p2 = this._segment2._point;
+        return test(p1._x, p1._y, h1._x, h1._y, h2._x, h2._y, p2._x, p2._y);
+    }
+    /**
+     * Calculates the point on the curve at the given location.
+     *
+     * @param location the offset or location on the
+     *     curve
+     * @return the point on the curve at the given location, or `null` if the
+     *     location isn't on the curve
+     */
+    getPointAt(location) {
+        return evaluateAt(this, location, getCurvePoint);
+    }
+    /**
+     * Calculates the point on the curve at the given curve-time parameter.
+     *
+     * @param time the curve-time parameter on the curve
+     * @return the point on the curve at the given curve-time parameter, or `null`
+     *     for times outside 0 to 1
+     */
+    getPointAtTime(time) {
+        return evaluateAtTime(this, time, getCurvePoint);
+    }
+    /**
+     * Calculates the normalized tangent vector of the curve at the given
+     * location.
+     *
+     * @param location the offset or location on the
+     *     curve
+     * @return the normalized tangent of the curve at the given location, or
+     *     `null` if the location isn't on the curve
+     */
+    getTangentAt(location) {
+        return evaluateAt(this, location, getCurveTangent);
+    }
+    /**
+     * Calculates the normalized tangent vector of the curve at the given
+     * curve-time parameter.
+     *
+     * @param time the curve-time parameter on the curve
+     * @return the normalized tangent of the curve at the given curve-time
+     *     parameter, or `null` for times outside 0 to 1
+     */
+    getTangentAtTime(time) {
+        return evaluateAtTime(this, time, getCurveTangent);
+    }
+    /**
+     * Calculates the normal vector of the curve at the given location.
+     *
+     * @param location the offset or location on the
+     *     curve
+     * @return the normal of the curve at the given location, or `null` if the
+     *     location isn't on the curve
+     */
+    getNormalAt(location) {
+        return evaluateAt(this, location, getCurveNormal);
+    }
+    /**
+     * Calculates the normal vector of the curve at the given curve-time
+     * parameter.
+     *
+     * @param time the curve-time parameter on the curve
+     * @return the normal of the curve at the given curve-time parameter, or
+     *     `null` for times outside 0 to 1
+     */
+    getNormalAtTime(time) {
+        return evaluateAtTime(this, time, getCurveNormal);
+    }
+    /**
+     * Calculates the weighted tangent vector of the curve at the given
+     * location, its length reflecting the curve velocity at that location.
+     *
+     * @param location the offset or location on the
+     *     curve
+     * @return the weighted tangent of the curve at the given location, or `null`
+     *     if the location isn't on the curve
+     */
+    getWeightedTangentAt(location) {
+        return evaluateAt(this, location, getWeightedCurveTangent);
+    }
+    /**
+     * Calculates the weighted tangent vector of the curve at the given
+     * curve-time parameter, its length reflecting the curve velocity there.
+     *
+     * @param time the curve-time parameter on the curve
+     * @return the weighted tangent of the curve at the given curve-time
+     *     parameter, or `null` for times outside 0 to 1
+     */
+    getWeightedTangentAtTime(time) {
+        return evaluateAtTime(this, time, getWeightedCurveTangent);
+    }
+    /**
+     * Calculates the weighted normal vector of the curve at the given location,
+     * its length reflecting the curve velocity at that location.
+     *
+     * @param location the offset or location on the
+     *     curve
+     * @return the weighted normal of the curve at the given location, or `null`
+     *     if the location isn't on the curve
+     */
+    getWeightedNormalAt(location) {
+        return evaluateAt(this, location, getWeightedCurveNormal);
+    }
+    /**
+     * Calculates the weighted normal vector of the curve at the given
+     * curve-time parameter, its length reflecting the curve velocity there.
+     *
+     * @param time the curve-time parameter on the curve
+     * @return the weighted normal of the curve at the given curve-time parameter,
+     *     or `null` for times outside 0 to 1
+     */
+    getWeightedNormalAtTime(time) {
+        return evaluateAtTime(this, time, getWeightedCurveNormal);
+    }
+    /**
+     * Calculates the curvature of the curve at the given location. Curvatures
+     * indicate how sharply a curve changes direction. A straight line has zero
+     * curvature, where as a circle has a constant curvature. The curve's radius
+     * at the given location is the reciprocal value of its curvature.
+     *
+     * @param location the offset or location on the
+     *     curve
+     * @return the curvature of the curve at the given location, or `null` if the
+     *     location isn't on the curve
+     */
+    getCurvatureAt(location) {
+        return evaluateAt(this, location, getCurvature);
+    }
+    /**
+     * Calculates the curvature of the curve at the given curve-time
+     * parameter. Curvatures indicate how sharply a curve changes direction. A
+     * straight line has zero curvature, where as a circle has a constant
+     * curvature. The curve's radius at the given curve-time parameter is the
+     * reciprocal value of its curvature.
+     *
+     * @param time the curve-time parameter on the curve
+     * @return the curvature of the curve at the given curve-time parameter, or
+     *     `null` for times outside 0 to 1
+     */
+    getCurvatureAtTime(time) {
+        return evaluateAtTime(this, time, getCurvature);
+    }
+    static {
+        registerClasses({ Curve: this });
+    }
+}
+// Adds the intersections of the two curves with their values to the
+// locations, or those of the first curve with itself: as two locations that
+// are linked to each other, merged with the one that is there already at the
+// same place. The filter leaves out the ones it rejects.
+function addIntersections(locations, include, curve1, v1, curve2, v2) {
+    const intersections = curve2 && v2
+        ? getCurveIntersections(v1, v2, {
+            sharesStart: curve1.previous === curve2,
+            sharesEnd: curve1.next === curve2
+        })
+        : getCurveSelfIntersection(v1, curve1.previous === curve1);
+    for (const [time1, time2, overlap] of intersections) {
+        // NOTE: We don't pass points, because the values may be transformed by
+        // the matrices of their paths, while the curves are not. CurveLocation
+        // gets the points from the curves then.
+        const location1 = new CurveLocation(curve1, time1, null, overlap);
+        const location2 = new CurveLocation(curve2 ?? curve1, time2, null, overlap);
+        location1._intersection = location2;
+        location2._intersection = location1;
+        if (!include || include(location1)) {
+            CurveLocation.insert(locations, location1, true);
+        }
+    }
+}
+// The values of the curve between two segments, transformed by the matrix
+// if one is given, and without the handles if it is to be straight.
+export function getCurveValues(segment1, segment2, matrix, straight) {
+    const p1 = segment1._point;
+    const h1 = segment1._handleOut;
+    const h2 = segment2._handleIn;
+    const p2 = segment2._point;
+    const x1 = p1.x;
+    const y1 = p1.y;
+    const x2 = p2.x;
+    const y2 = p2.y;
+    const values = straight
+        ? [x1, y1, x1, y1, x2, y2, x2, y2]
+        : [
+            x1,
+            y1,
+            x1 + h1._x,
+            y1 + h1._y,
+            x2 + h2._x,
+            y2 + h2._y,
+            x2,
+            y2
+        ];
+    if (matrix) {
+        matrix._transformCoordinates(values, values, 4);
+    }
+    return values;
+}
+// Returns the curve-time of an offset on the curve, or of a location on it, as
+// well as of objects that act like locations:
+function getLocationTime(curve, location) {
+    return location?.curve === curve
+        ? location.time
+        : curve.getTimeAt(location);
+}
+// Evaluates the curve at the location, if it lies on the curve, see
+// Curve#getPointAt():
+function evaluateAt(curve, location, evaluate) {
+    const time = getLocationTime(curve, location);
+    return time == null ? null : evaluate(curve.values, time);
+}
+// Times outside the curve have nothing to evaluate, see
+// Curve#getPointAtTime():
+function evaluateAtTime(curve, time, evaluate) {
+    return time >= 0 && time <= 1 ? evaluate(curve.values, time) : null;
+}

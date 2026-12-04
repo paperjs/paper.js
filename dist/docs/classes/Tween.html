@@ -4,159 +4,108 @@
 <meta charset="UTF-8">
 <title>Tween</title>
 <base target="class-frame">
-<link href="../assets/css/docs.css" rel="stylesheet" type="text/css">
+<link href="../assets/css/style.css" rel="stylesheet" type="text/css">
+<link href="../assets/css/offline.css" rel="stylesheet" type="text/css">
 <script src="../assets/js/paper.js"></script>
 <script src="../assets/js/jquery.js"></script>
 <script src="../assets/js/codemirror.js"></script>
 <script src="../assets/js/docs.js"></script>
 </head>
 <body>
-<article class="reference"> 
+<article class="reference">
 <div class="reference-class">
 <h1>Tween</h1>
-
-<p>Allows tweening <code>Object</code> properties between two states for a given duration. To tween properties on Paper.js <a href="../classes/Item.html"><tt>Item</tt></a> instances, <a href="../classes/Item.html#tween-from-to-options"><tt>item.tween(from, to, options)</tt></a> can be used, which returns created tween instance.</p>
-
-
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/Item.html#tween-from-to-options"><tt>item.tween(from, to, options)</tt></a></tt></li>
-		
-			<li><tt><a href="../classes/Item.html#tween-to-options"><tt>item.tween(to, options)</tt></a></tt></li>
-		
-			<li><tt><a href="../classes/Item.html#tween-options"><tt>item.tween(options)</tt></a></tt></li>
-		
-			<li><tt><a href="../classes/Item.html#tweento-to-options"><tt>item.tweenTo(to, options)</tt></a></tt></li>
-		
-			<li><tt><a href="../classes/Item.html#tweenfrom-from-options"><tt>item.tweenFrom(from, options)</tt></a></tt></li>
-		
-	</ul>
-
+<p>Allows tweening <code>Object</code> properties between two states for a given
+duration. To tween properties on Paper.js <a href="../classes/Item.html"><tt>Item</tt></a> instances,
+<a href="../classes/Item.html#tween-from-to-options"><tt>item.tween(from, to, options)</tt></a> can be used, which returns created
+tween instance.</p>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/Item.html#tween-from-to-options"><tt>item.tween(from, to, options)</tt></a></tt></li>
+<li><tt><a href="../classes/Item.html#tween-to-options"><tt>item.tween(to, options)</tt></a></tt></li>
+<li><tt><a href="../classes/Item.html#tween-options"><tt>item.tween(options)</tt></a></tt></li>
+<li><tt><a href="../classes/Item.html#tweento-to-options"><tt>item.tweenTo(to, options)</tt></a></tt></li>
+<li><tt><a href="../classes/Item.html#tweenfrom-from-options"><tt>item.tweenFrom(from, options)</tt></a></tt></li>
+</ul>
 </div>
-
-<!-- =============================== constructors ========================== -->
 <div class="reference-members">
-	<h2>Constructors</h2>
-	
-		
+<h2>Constructors</h2>
 <div id="tween-object-from-to-duration" class="member">
 <div class="member-link">
 <a name="tween-object-from-to-duration" href="#tween-object-from-to-duration"><tt><b>Tween</b>(object, from, to, duration[, easing[, start]])</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-    <p>Creates a new tween.</p>
-    
-    
+<p>Creates a new tween.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>object:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>object:</tt>
 <tt>Object</tt>
 &mdash;&nbsp;the object to tween the properties on
-
 </li>
-	
-	<li>
-<tt>from:</tt> 
+<li>
+<tt>from:</tt>
 <tt>Object</tt>
 &mdash;&nbsp;the state at the start of the tweening
-
 </li>
-	
-	<li>
-<tt>to:</tt> 
+<li>
+<tt>to:</tt>
 <tt>Object</tt>
 &mdash;&nbsp;the state at the end of the tweening
-
 </li>
-	
-	<li>
-<tt>duration:</tt> 
+<li>
+<tt>duration:</tt>
 <tt>Number</tt>
 &mdash;&nbsp;the duration of the tweening
-
 </li>
-	
-	<li>
-<tt>easing:</tt> 
-<tt>String</tt>⟋<tt>Function</tt>
-&mdash;&nbsp;the type of the easing  function or the easing function
-&mdash;&nbsp;optional, default: <tt>&lsquo;linear&rsquo;</tt>
+<li>
+<tt>easing:</tt>
+<tt>String</tt>⟋<tt>Object</tt>
+&mdash;&nbsp;the type of the easing
+function or the easing function
+&mdash;&nbsp;optional, default: <tt>‘linear’</tt>
 </li>
-	
-	<li>
-<tt>start:</tt> 
+<li>
+<tt>start:</tt>
 <tt>Boolean</tt>
 &mdash;&nbsp;whether to start tweening automatically
 &mdash;&nbsp;optional, default: <tt>true</tt>
 </li>
-	
 </ul>
-
-    
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Tween.html"><tt>Tween</tt></a></tt>&nbsp;&mdash;&nbsp;the newly created tween
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Tween.html"><tt>Tween</tt></a></tt>
 </li>
-
-		
-	</ul>
-
-
-
-    
-    
+</ul>
 </div>
 </div>
 </div>
-	
 </div>
-
-
-
-
-
-<!-- ================================ properties =========================== -->
-	<div class="reference-members">
-		<h2>Properties</h2>
-		
-			
-	<h3>Event Handlers</h3>
-
+<div class="reference-members">
+<h2>Properties</h2>
+<h3>Event Handlers</h3>
 <div id="onupdate" class="member">
 <div class="member-link">
 <a name="onupdate" href="#onupdate"><tt><b>onUpdate</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The function to be called when the tween is updated. It receives an object as its sole argument, containing the current progress of the tweening and the factor calculated by the easing function.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Function</tt>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	<h4>Example:<span class="description">Display tween progression values:</span></h4>
-
+<p>The function to be called when the tween is updated. It receives an
+object as its sole argument, containing the current progress of the
+tweening and the factor calculated by the easing function.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt>⟋<tt>null</tt></li>
+</ul>
+<h4>Example:<span class="description">Display tween progression values:</span></h4>
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
 <script type="text/paperscript" canvas="canvas-0">
-var circle = new Path.Circle({
+var circle = Path.circle({
     center: view.center,
     radius: 40,
     fillColor: 'blue'
@@ -183,69 +132,65 @@ tween.on('update', function(event) {
 </script>
 <div class="canvas"><canvas width="516" height="100" id="canvas-0"></canvas></div>
 </div>
-
-
-</div>
-
 </div>
 </div>
-		
-	</div>
-
-
-
-
-
-<!-- ============================== methods ================================ -->
-	<div class="reference-members">
-		<h2>Methods</h2>
-		
-	
-<div id="then-function" class="member">
+</div>
+</div>
+<div class="reference-members">
+<h2>Static Properties</h2>
+<div id="importjson" class="member">
 <div class="member-link">
-<a name="then-function" href="#then-function"><tt><b>then</b>(function)</tt></a>
+<a name="importjson" href="#importjson"><tt><b>Tween.importJSON</b></tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Set a function that will be executed when the tween completes.</p>
-    
-	
+<p>Imports (deserializes) the JSON data of a value that
+<tt>Base.exportJSON(value, options)</tt> or <a href="../classes/Tween.html#exportjson"><tt>exportJSON(options)</tt></a>
+exported. Items are created without being inserted, except for layers,
+which go into the active project.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>function:</tt> 
-<tt>Function</tt>
-&mdash;&nbsp;the function to execute when the tween  completes
-
-</li>
-	
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Tween.html"><tt>Tween</tt></a></tt>
+</div>
+</div>
+</div>
+</div>
+<div class="reference-members">
+<h2>Methods</h2>
+<div id="then" class="member">
+<div class="member-link">
+<a name="then" href="#then"><tt><b>then</b>([callback])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Calls the function when the tween completes, with the tweened object,
+and returns a promise of its result, so tweens can be awaited and
+chained. Unlike the callbacks of promises, the function is called right
+in the frame that completes the tween, before it is drawn, so that the
+next tween can follow without a gap.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>callback:</tt>
+<tt>Function</tt>⟋<tt>null</tt>
+&mdash;&nbsp;the function to call when the tween completes
+&mdash;&nbsp;optional
 </li>
-
-		
-	</ul>
-
-
-
-	
-	<h4>Example:<span class="description">Tweens chaining:</span></h4>
-
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Promise</tt></tt>&nbsp;&mdash;&nbsp;a promise of the result of the function, or of the object
+</li>
+</ul>
+<h4>Example:<span class="description">Tweens chaining:</span></h4>
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
 <script type="text/paperscript" canvas="canvas-1">
-var circle = new Path.Circle({
+var circle = Path.circle({
     center: view.center,
     radius: 40,
     fillColor: 'blue'
@@ -260,46 +205,23 @@ tween.then(function() {
 </script>
 <div class="canvas"><canvas width="516" height="100" id="canvas-1"></canvas></div>
 </div>
-
-
 </div>
 </div>
 </div>
-
-	
 <div id="start" class="member">
 <div class="member-link">
 <a name="start" href="#start"><tt><b>start</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Start tweening.</p>
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Tween.html"><tt>Tween</tt></a></tt>
-</li>
-
-		
-	</ul>
-
-
-
-	
-	<h4>Example:<span class="description">Manually start tweening.</span></h4>
-
+<p>Start tweening.</p>
+<h4>Example:<span class="description">Manually start tweening.</span></h4>
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
 <script type="text/paperscript" canvas="canvas-2">
-var circle = new Path.Circle({
+var circle = Path.circle({
     center: view.center,
     radius: 40,
     fillColor: 'blue'
@@ -312,46 +234,23 @@ tween.start();
 </script>
 <div class="canvas"><canvas width="516" height="100" id="canvas-2"></canvas></div>
 </div>
-
-
 </div>
 </div>
 </div>
-
-	
 <div id="stop" class="member">
 <div class="member-link">
 <a name="stop" href="#stop"><tt><b>stop</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Stop tweening.</p>
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
-<tt><a href="../classes/Tween.html"><tt>Tween</tt></a></tt>
-</li>
-
-		
-	</ul>
-
-
-
-	
-	<h4>Example:<span class="description">Stop a tween before it completes.</span></h4>
-
+<p>Stop tweening.</p>
+<h4>Example:<span class="description">Stop a tween before it completes.</span></h4>
 <div class="paperscript split">
-
 <div class="buttons">
 <div class="button run">Run</div>
 </div>
-
 <script type="text/paperscript" canvas="canvas-3">
-var circle = new Path.Circle({
+var circle = Path.circle({
     center: view.center,
     radius: 40,
     fillColor: 'blue'
@@ -366,25 +265,114 @@ setTimeout(function(){
 </script>
 <div class="canvas"><canvas width="516" height="100" id="canvas-3"></canvas></div>
 </div>
-
-
 </div>
 </div>
 </div>
-
-
-		
-	</div>
-
-
-
-
-<!-- =========================== copyright notice ========================== -->
+<div id="update-progress" class="member">
+<div class="member-link">
+<a name="update-progress" href="#update-progress"><tt><b>update</b>(progress)</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Sets the tweened properties to their values at the progress, from 0 at
+the start to 1 at the end, applying the easing, and emits the update
+event. Progress at or beyond 1 completes the tween. Running tweens call
+it on each frame; it does nothing on tweens that aren’t running.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>progress:</tt>
+<tt>Number</tt>
+&mdash;&nbsp;the progress of the tween, from 0 to 1
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Tween.html"><tt>Tween</tt></a></tt>&nbsp;&mdash;&nbsp;this tween itself, so calls can be chained
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="exportjson" class="member">
+<div class="member-link">
+<a name="exportjson" href="#exportjson"><tt><b>exportJSON</b>([options])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Exports (serializes) this object to a JSON data object or string.</p>
+<ul class="member-list">
+<h4>Options:</h4>
+<li><tt>options.asString: <tt>Boolean</tt></tt> &mdash; whether the JSON is returned as
+a <code>Object</code> or a <code>String</code> &mdash;&nbsp;default: <tt>true</tt></li>
+<li><tt>options.precision: <tt>Number</tt></tt> &mdash; the amount of fractional digits in
+numbers used in JSON data &mdash;&nbsp;default: <tt>5</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the serialization options
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>String</tt>⟋Array of <tt>any values</tt></tt>&nbsp;&mdash;&nbsp;the exported JSON data
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="reference-members">
+<h2>Static Methods</h2>
+<div id="exportjson-value" class="member">
+<div class="member-link">
+<a name="exportjson-value" href="#exportjson-value"><tt><b>Tween.exportJSON</b>(value[, options])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Exports (serializes) a value to a JSON data object or string, also one
+that holds Paper.js objects without being one, such as a plain object or
+an array, see <a href="../classes/Tween.html#exportjson"><tt>exportJSON(options)</tt></a>.</p>
+<ul class="member-list">
+<h4>Options:</h4>
+<li><tt>options.asString: <tt>Boolean</tt></tt> &mdash; whether the JSON is returned as
+a <code>Object</code> or a <code>String</code> &mdash;&nbsp;default: <tt>true</tt></li>
+<li><tt>options.precision: <tt>Number</tt></tt> &mdash; the amount of fractional digits in
+numbers used in JSON data &mdash;&nbsp;default: <tt>5</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>value:</tt>
+<tt>any value</tt>
+&mdash;&nbsp;the value to export
+</li>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the serialization options
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>String</tt>⟋Array of <tt>any values</tt></tt>&nbsp;&mdash;&nbsp;the exported JSON data
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
 <p class="footer">
-Paper.js v0.17.0 (develop)<br>
+Paper.js v1.0.0-rc.1<br>
 Copyright &#169; 2011—2026 <a href="http://www.lehni.org" target="_blank">J&uuml;rg Lehni</a> &amp; <a href="http://www.jonathanpuckey.com" target="_blank">Jonathan Puckey</a>. All Rights Reserved.</p>
 <div class="content-end"></div>
-
-
 </article>
 </body>

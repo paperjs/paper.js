@@ -1,0 +1,56 @@
+import { Matrix, Rectangle } from '../internal.ts';
+import type { BoundsOptions, Item } from './Item.ts';
+export declare function getItemBounds(item: Item, matrix?: Matrix | BoundsOptions | null, options?: BoundsOptions): Rectangle;
+/**
+ * Deals with the calling of _getBounds(), recursive matrix concatenation and
+ * all the caching, behind Item#_getCachedBounds(), which hosted shells
+ * override.
+ *
+ * @private
+ */
+export declare function getCachedBounds(item: Item, matrix: Matrix | null | undefined, options: BoundsOptions, noInternal?: boolean): {
+    rect: Rectangle;
+    nonscaling: boolean;
+};
+export declare function getBoundsCacheKey(options: BoundsOptions, internal?: boolean): string;
+/**
+ * Returns to correct matrix to use to transform stroke related geometries
+ * when calculating bounds: the item's matrix if {@link Item#strokeScaling} is
+ * `true`, otherwise the parent's inverted view matrix. The returned matrix
+ * is always shiftless, meaning its translation vector is reset to zero.
+ *
+ * @private
+ */
+export declare function getStrokeMatrix(item: Item, matrix: Matrix | null | undefined, options?: BoundsOptions): Matrix | null;
+export declare function setStrokeBounds(item: Item, rect: Rectangle): void;
+/**
+ * Set up a boundsCache structure that keeps track of items that keep
+ * cached bounds that depend on an item. We store this in the parent,
+ * for multiple reasons:
+ * The parent receives CHILDREN change notifications for when its
+ * children are added or removed and can thus clear the cache, and we
+ * save a lot of memory, e.g. when grouping 100 items and asking the
+ * group for its bounds. If stored on the children, we would have 100
+ * times the same structure.
+ *
+ * @private
+ */
+export declare function updateBoundsCache(parent: any, item?: Item): void;
+/**
+ * Clears cached bounds of all items that the children of the item are
+ * contributing to. See updateBoundsCache() for an explanation why this
+ * information is stored on parents, not the children themselves.
+ *
+ * @private
+ */
+export declare function clearBoundsCache(item: any): void;
+/**
+ * Gets the combined bounds of all specified items, transformed by the
+ * matrix, or in project coordinates if global is set.
+ *
+ * @private
+ */
+export declare function getCombinedBounds(items: Item[], matrix: Matrix | null, options?: BoundsOptions, global?: boolean): {
+    rect: Rectangle;
+    nonscaling: boolean;
+};

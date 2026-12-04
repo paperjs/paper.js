@@ -4,112 +4,71 @@
 <meta charset="UTF-8">
 <title>ToolEvent</title>
 <base target="class-frame">
-<link href="../assets/css/docs.css" rel="stylesheet" type="text/css">
+<link href="../assets/css/style.css" rel="stylesheet" type="text/css">
+<link href="../assets/css/offline.css" rel="stylesheet" type="text/css">
 <script src="../assets/js/paper.js"></script>
 <script src="../assets/js/jquery.js"></script>
 <script src="../assets/js/codemirror.js"></script>
 <script src="../assets/js/docs.js"></script>
 </head>
 <body>
-<article class="reference"> 
+<article class="reference">
 <div class="reference-class">
 <h1>ToolEvent</h1>
-
 <p> Extends <b><a href="../classes/Event.html"><tt>Event</tt></a></b></p>
-
-<p>ToolEvent The ToolEvent object is received by the <a href="../classes/Tool.html"><tt>Tool</tt></a>&rsquo;s mouse event handlers <a href="../classes/Tool.html#onmousedown"><tt>tool.onMouseDown</tt></a>, <a href="../classes/Tool.html#onmousedrag"><tt>tool.onMouseDrag</tt></a>, <a href="../classes/Tool.html#onmousemove"><tt>tool.onMouseMove</tt></a> and <a href="../classes/Tool.html#onmouseup"><tt>tool.onMouseUp</tt></a>. The ToolEvent object is the only parameter passed to these functions and contains information about the mouse event.</p>
-
-
+<p>The ToolEvent object is received by the <a href="../classes/Tool.html"><tt>Tool</tt></a>'s mouse event handlers
+<a href="../classes/Tool.html#onmousedown"><tt>tool.onMouseDown</tt></a>, <a href="../classes/Tool.html#onmousedrag"><tt>tool.onMouseDrag</tt></a>,
+<a href="../classes/Tool.html#onmousemove"><tt>tool.onMouseMove</tt></a> and <a href="../classes/Tool.html#onmouseup"><tt>tool.onMouseUp</tt></a>. The ToolEvent
+object is the only parameter passed to these functions and contains
+information about the mouse event.</p>
 </div>
-
-
-
-
-
-<!-- ================================ properties =========================== -->
-	<div class="reference-members">
-		<h2>Properties</h2>
-		
-			
+<div class="reference-members">
+<h2>Properties</h2>
 <div id="type" class="member">
 <div class="member-link">
 <a name="type" href="#type"><tt><b>type</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The type of tool event.</p>
-	
-	
-		<ul class="member-list">
-			<h4>Values:</h4>
-			<li><tt>'mousedown'</tt>, <tt>'mouseup'</tt>, <tt>'mousemove'</tt>, <tt>'mousedrag'</tt></li>
-		</ul>
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>String</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The type of tool event.</p>
+<ul class="member-list">
+<h4>Values:</h4>
+<li><tt>'mousedown'</tt>, <tt>'mouseup'</tt>, <tt>'mousemove'</tt>, <tt>'mousedrag'</tt>, <tt>'mouseenter'</tt>, <tt>'mouseleave'</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Object</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="tool" class="member">
 <div class="member-link">
 <a name="tool" href="#tool"><tt><b>tool</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The tool that fired the event.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Tool.html"><tt>Tool</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The tool that fired the event.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Tool.html"><tt>Tool</tt></a></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="point" class="member">
 <div class="member-link">
 <a name="point" href="#point"><tt><b>point</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The position of the mouse in project coordinates when the event was fired.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Point.html"><tt>Point</tt></a>
-		</li>
-	</ul>
-    
-	
-	<h4>Example:</h4>
-
-
+<p>The position of the mouse in project coordinates when the event was
+fired.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Point.html"><tt>Point</tt></a></li>
+</ul>
+<h4>Example:</h4>
 <pre><code>function onMouseDrag(event) {
     // the position of the mouse when it is dragged
     console.log(event.point);
@@ -119,407 +78,314 @@ function onMouseUp(event) {
     // the position of the mouse when it is released
     console.log(event.point);
 }</code></pre>
-
-</div>
-
 </div>
 </div>
-		
-			
+</div>
 <div id="lastpoint" class="member">
 <div class="member-link">
 <a name="lastpoint" href="#lastpoint"><tt><b>lastPoint</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The position of the mouse in project coordinates when the previous event was fired.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Point.html"><tt>Point</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The position of the mouse in project coordinates when the previous
+event was fired.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Point.html"><tt>Point</tt></a></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="downpoint" class="member">
 <div class="member-link">
 <a name="downpoint" href="#downpoint"><tt><b>downPoint</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The position of the mouse in project coordinates when the mouse button was last clicked.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Point.html"><tt>Point</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The position of the mouse in project coordinates when the mouse button
+was last clicked.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Point.html"><tt>Point</tt></a>⟋<tt>null</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="middlepoint" class="member">
 <div class="member-link">
 <a name="middlepoint" href="#middlepoint"><tt><b>middlePoint</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The point in the middle between <a href="../classes/ToolEvent.html#lastpoint"><tt>lastPoint</tt></a> and <a href="../classes/ToolEvent.html#point"><tt>point</tt></a>. This is a useful position to use when creating artwork based on the moving direction of the mouse, as returned by <a href="../classes/ToolEvent.html#delta"><tt>delta</tt></a>.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Point.html"><tt>Point</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The point in the middle between <a href="../classes/ToolEvent.html#lastpoint"><tt>lastPoint</tt></a> and
+<a href="../classes/ToolEvent.html#point"><tt>point</tt></a>. This is a useful position to use when creating
+artwork based on the moving direction of the mouse, as returned by
+<a href="../classes/ToolEvent.html#delta"><tt>delta</tt></a>.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Point.html"><tt>Point</tt></a></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="delta" class="member">
 <div class="member-link">
 <a name="delta" href="#delta"><tt><b>delta</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The difference between the current position and the last position of the mouse when the event was fired. In case of the mouseup event, the difference to the mousedown position is returned.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Point.html"><tt>Point</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The difference between the current position and the last position of the
+mouse when the event was fired. In case of the mouseup event, the
+difference to the mousedown position is returned.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Point.html"><tt>Point</tt></a></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="velocity" class="member">
 <div class="member-link">
 <a name="velocity" href="#velocity"><tt><b>velocity</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The velocity of the mouse, in points per second: the distance it moved since the last tool event, divided by the time between them, so it points in the direction of the move, and its length is the speed. It stays even when the system misses a mouse report. The events that <a href="../classes/Tool.html#maxdistance"><tt>tool.maxDistance</tt></a> adds along one move share its velocity, and the repeats of <a href="../classes/Tool.html#eventinterval"><tt>tool.eventInterval</tt></a> have none. On mousedown, and when no time passed, it&rsquo;s zero.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Point.html"><tt>Point</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The velocity of the mouse, in points per second: the distance it moved
+since the last tool event, divided by the time between them, so it
+points in the direction of the move, and its length is the speed. It
+stays even when the system misses a mouse report. The events that
+<a href="../classes/Tool.html#maxdistance"><tt>tool.maxDistance</tt></a> adds along one move share its velocity, and the
+repeats of <a href="../classes/Tool.html#eventinterval"><tt>tool.eventInterval</tt></a> have none. On mousedown, and when
+no time passed, it’s zero.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Point.html"><tt>Point</tt></a></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="elapsed" class="member">
 <div class="member-link">
 <a name="elapsed" href="#elapsed"><tt><b>elapsed</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The time since the last tool event, in seconds, measured between the reports of the mouse as <a href="../classes/ToolEvent.html#velocity"><tt>velocity</tt></a> is: the events that <a href="../classes/Tool.html#maxdistance"><tt>tool.maxDistance</tt></a> adds along one move share it, and the repeats of <a href="../classes/Tool.html#eventinterval"><tt>tool.eventInterval</tt></a> have the interval. It&rsquo;s zero on the first event.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The time since the last tool event, in seconds, measured between the
+reports of the mouse as <a href="../classes/ToolEvent.html#velocity"><tt>velocity</tt></a> is: the events that
+<a href="../classes/Tool.html#maxdistance"><tt>tool.maxDistance</tt></a> adds along one move share it, and the repeats
+of <a href="../classes/Tool.html#eventinterval"><tt>tool.eventInterval</tt></a> have the interval. It’s zero on the first
+event.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="count" class="member">
 <div class="member-link">
 <a name="count" href="#count"><tt><b>count</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The number of times the mouse event was fired.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The number of times the mouse event was fired.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="item" class="member">
 <div class="member-link">
 <a name="item" href="#item"><tt><b>item</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The item at the position of the mouse (if any).</p>
-<p>If the item is contained within one or more <a href="../classes/Group.html"><tt>Group</tt></a> or <a href="../classes/CompoundPath.html"><tt>CompoundPath</tt></a> items, the most top level group or compound path that it is contained within is returned.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Item.html"><tt>Item</tt></a>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The item at the position of the mouse (if any).</p>
+<p>If the item is contained within one or more <a href="../classes/Group.html"><tt>Group</tt></a> or
+<a href="../classes/CompoundPath.html"><tt>CompoundPath</tt></a> items, the most top level group or compound path
+that it is contained within is returned.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Item.html"><tt>Item</tt></a>⟋<tt>null</tt></li>
+</ul>
 </div>
 </div>
-		
-	</div>
-
-
-
-
-
-<!-- ============================== methods ================================ -->
-	<div class="reference-members">
-		<h2>Methods</h2>
-		
-	
+</div>
+<div id="button" class="member">
+<div class="member-link">
+<a name="button" href="#button"><tt><b>button</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The button that the event is about: <code>0</code> for the main button, usually
+the left one, <code>1</code> for the middle and <code>2</code> for the secondary one, and
+<code>-1</code> for moves, during which no button changes.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="buttons" class="member">
+<div class="member-link">
+<a name="buttons" href="#buttons"><tt><b>buttons</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The buttons that are down during the event, as the sum of <code>1</code> for the
+main button, <code>2</code> for the secondary and <code>4</code> for the middle one.
+Touches and pens in contact count as the main button.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="pointertype" class="member">
+<div class="member-link">
+<a name="pointertype" href="#pointertype"><tt><b>pointerType</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The kind of pointer that caused the event.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Values:</h4>
+<li><tt>'mouse'</tt>, <tt>'touch'</tt>, <tt>'pen'</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>String</tt></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="pressure" class="member">
+<div class="member-link">
+<a name="pressure" href="#pressure"><tt><b>pressure</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The pressure of the pointer, between <code>0</code> and <code>1</code>. Pointers that
+don’t measure it report <code>0.5</code> while a button is down or they are in
+contact, and <code>0</code> otherwise.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="reference-members">
+<h2>Methods</h2>
 <div id="tostring" class="member">
 <div class="member-link">
 <a name="tostring" href="#tostring"><tt><b>toString</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>String</tt></tt>&nbsp;&mdash;&nbsp;a string representation of the tool event
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-
-		
-	</div>
-
-
-
-
-<!-- =========================== inherited properties ====================== -->
-<div class="reference-members"><h2>Properties inherited from <a href="../classes/Event.html"><tt>Event</tt></a></h2>
-
-	
+</div>
+<div class="reference-members">
+<h2>Properties inherited from <a href="../classes/Event.html"><tt>Event</tt></a></h2>
 <div id="time" class="member">
 <div class="member-link">
 <a name="time" href="#time"><tt><b>time</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The time at which the event was created, in seconds, as the times of frame events are. Browsers count from the page&rsquo;s time origin, as <code>performance.now()</code> does, while <a href="../classes/View.html#dispatchmouseevent-type-point"><tt>view.dispatchMouseEvent(type, point[, options])</tt></a> and <a href="../classes/View.html#dispatchkeyevent-type-key"><tt>view.dispatchKeyEvent(type, key[, options])</tt></a> use <code>Date.now()</code> unless the host passes a time, so only compare the times of events from the same source.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The time at which the event was created, in seconds, as the times of
+frame events are. Browsers count from the page’s time origin, as
+<code>performance.now()</code> does, while
+<a href="../classes/View.html#dispatchmouseevent-type-point"><tt>view.dispatchMouseEvent(type, point[, options])</tt></a> and
+<a href="../classes/View.html#dispatchkeyevent-type-key"><tt>view.dispatchKeyEvent(type, key[, options])</tt></a> use <code>Date.now()</code>
+unless the host passes a time, so only compare the times of events from
+the same source.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
+</ul>
 </div>
 </div>
-
-	
+</div>
 <div id="modifiers" class="member">
 <div class="member-link">
 <a name="modifiers" href="#modifiers"><tt><b>modifiers</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The current state of the keyboard modifiers.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>object</tt>
-		</li>
-	</ul>
-    
-	
-	<ul class="member-list">
-		<h4>See also:</h4>
-		
-			<li><tt><a href="../classes/Key.html#modifiers"><tt>Key.modifiers</tt></a></tt></li>
-		
-	</ul>
-
-	
-</div>
-
+<p>The state of the keyboard modifiers when the event happened.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Object</tt></li>
+</ul>
+<ul class="member-list">
+<h4>See also:</h4>
+<li><tt><a href="../classes/Key.html#modifiers"><tt>Key.modifiers</tt></a></tt></li>
+</ul>
 </div>
 </div>
-
 </div>
-
-
-<!-- =========================== inherited methods ========================= -->
-<div class="reference-members"><h2>Methods inherited from <a href="../classes/Event.html"><tt>Event</tt></a></h2>
-
-	
+</div>
+<div class="reference-members">
+<h2>Methods inherited from <a href="../classes/Event.html"><tt>Event</tt></a></h2>
 <div id="preventdefault" class="member">
 <div class="member-link">
 <a name="preventdefault" href="#preventdefault"><tt><b>preventDefault</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Cancels the event if it is cancelable, without stopping further propagation of the event.</p>
-    
-	
-	
-
-
-	
-	
+<p>Cancels the event if it is cancelable, without stopping further
+propagation of the event.</p>
 </div>
 </div>
 </div>
-
-	
 <div id="stoppropagation" class="member">
 <div class="member-link">
 <a name="stoppropagation" href="#stoppropagation"><tt><b>stopPropagation</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Prevents further propagation of the current event.</p>
-    
-	
-	
-
-
-	
-	
+<p>Prevents further propagation of the current event.</p>
 </div>
 </div>
 </div>
-
-	
 <div id="stop" class="member">
 <div class="member-link">
 <a name="stop" href="#stop"><tt><b>stop</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Cancels the event if it is cancelable, and stops stopping further propagation of the event. This is has the same effect as calling both <a href="../classes/Event.html#stoppropagation"><tt>stopPropagation</tt></a>() and <a href="../classes/Event.html#preventdefault"><tt>preventDefault</tt></a>().</p>
-<p>Any handler can also return <code>false</code> to indicate that <code>stop()</code> should be called right after.</p>
-    
-	
-	
-
-
-	
-	
+<p>Cancels the event if it is cancelable, and stops further propagation of
+the event. This has the same effect as calling both
+<a href="../classes/ToolEvent.html#stoppropagation"><tt>stopPropagation()</tt></a> and <a href="../classes/ToolEvent.html#preventdefault"><tt>preventDefault()</tt></a>.</p>
+<p>Any handler can also return <code>false</code> to indicate that <code>stop()</code> should be
+called right after.</p>
 </div>
 </div>
 </div>
-
 </div>
-
-
-
-<!-- =========================== copyright notice ========================== -->
 <p class="footer">
-Paper.js v0.17.0 (develop)<br>
+Paper.js v1.0.0-rc.1<br>
 Copyright &#169; 2011—2026 <a href="http://www.lehni.org" target="_blank">J&uuml;rg Lehni</a> &amp; <a href="http://www.jonathanpuckey.com" target="_blank">Jonathan Puckey</a>. All Rights Reserved.</p>
 <div class="content-end"></div>
-
-
 </article>
 </body>

@@ -1,0 +1,84 @@
+/*
+ * Paper.js - The Swiss Army Knife of Vector Graphics Scripting.
+ * http://paperjs.org/
+ *
+ * Copyright (c) 2011 - 2026, Jürg Lehni & Jonathan Puckey
+ * http://juerglehni.com/ & https://puckey.studio/
+ *
+ * Distributed under the MIT license. See LICENSE file for details.
+ *
+ * All rights reserved.
+ */
+import { Curve, Segment, fitRange, getRange, getSegmentValues, smoothSegments } from "../internal.js";
+// NOTE: Documentation is in PathItem#simplify()
+export function simplifyPath(path, options) {
+    const opts = typeof options === 'number' ? { tolerance: options } : options ?? {};
+    const segments = path._segments;
+    const { length } = segments;
+    if (!length) {
+        return false;
+    }
+    const { fitted, from, to, loop } = fitRange(getSegmentValues(path), path._closed, { tolerance: opts.tolerance, ...getIndices(path, opts) });
+    const created = fitted.map(([point, handleIn, handleOut]) => new Segment(point, handleIn, handleOut));
+    const first = segments[from < 0 ? from + length : from];
+    const last = segments[to];
+    if (loop || !first.previous && !last.next) {
+        path.segments = created;
+    }
+    else {
+        const { fullySelected } = path;
+        if (from < 0) {
+            path.removeSegments(from + length);
+            path.removeSegments(0, to + 1);
+            path.addSegments(created);
+        }
+        else {
+            path.removeSegments(from, to + 1);
+            path.insertSegments(from, created);
+        }
+        if (fullySelected) {
+            path.fullySelected = true;
+        }
+    }
+    return true;
+}
+// NOTE: Documentation is in PathItem#smooth()
+export function smoothPath(path, options) {
+    const opts = options ?? {};
+    const segments = path._segments;
+    const { length } = segments;
+    if (length) {
+        const indices = getIndices(path, opts);
+        const smoothed = smoothSegments(getSegmentValues(path), path._closed, {
+            type: opts.type,
+            factor: opts.factor,
+            ...indices
+        });
+        const { from, to } = getRange(length, path._closed, indices.from, indices.to);
+        for (let i = from; i <= to; i++) {
+            const index = i < 0 ? i + length : i;
+            const [, handleIn, handleOut] = smoothed[index];
+            const segment = segments[index];
+            segment.handleIn = handleIn;
+            segment.handleOut = handleOut;
+        }
+    }
+}
+// Resolves the `from` and `to` options of smoothPath() and simplifyPath()
+// to indices: segments by theirs, and curves by their first segment for
+// `from` and their last one for `to`, so that the range includes them:
+function getIndices(path, { from, to }) {
+    const getIndex = (value, isEnd) => {
+        const index = value?.index;
+        if (index == null) {
+            return typeof value === 'number' ? value : undefined;
+        }
+        // Make sure the segment / curve is not from a wrong path.
+        const owner = value.path;
+        if (owner && owner !== path) {
+            throw new Error(`${value.className} ${index} of ${owner} is not part of ${path}`);
+        }
+        return isEnd && value instanceof Curve ? index + 1 : index;
+    };
+    return { from: getIndex(from, false), to: getIndex(to, true) };
+}

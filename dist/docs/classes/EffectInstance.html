@@ -4,301 +4,269 @@
 <meta charset="UTF-8">
 <title>EffectInstance</title>
 <base target="class-frame">
-<link href="../assets/css/docs.css" rel="stylesheet" type="text/css">
+<link href="../assets/css/style.css" rel="stylesheet" type="text/css">
+<link href="../assets/css/offline.css" rel="stylesheet" type="text/css">
 <script src="../assets/js/paper.js"></script>
 <script src="../assets/js/jquery.js"></script>
 <script src="../assets/js/codemirror.js"></script>
 <script src="../assets/js/docs.js"></script>
 </head>
 <body>
-<article class="reference"> 
+<article class="reference">
 <div class="reference-class">
 <h1>EffectInstance</h1>
-
-<p>The use of an <a href="../classes/Effect.html"><tt>Effect</tt></a> on an item, see <a href="../classes/Item.html#effects"><tt>item.effects</tt></a>, with its parameters. The parameters that the effect declares are also its properties. Instances of effects that aren&rsquo;t registered keep their parameters and leave what they get as it is, so that they still round-trip.</p>
-
-
+<p>The use of an <a href="../classes/Effect.html"><tt>Effect</tt></a> on an item, see <a href="../classes/Item.html#effects"><tt>item.effects</tt></a>, with its
+parameters. The parameters that the effect declares are also its
+properties. Instances of effects that aren’t registered keep their
+parameters and leave what they get as it is, so that they still round-trip.</p>
 </div>
-
-
-
-
-
-<!-- ================================ properties =========================== -->
-	<div class="reference-members">
-		<h2>Properties</h2>
-		
-			
+<div class="reference-members">
+<h2>Properties</h2>
 <div id="type" class="member">
 <div class="member-link">
 <a name="type" href="#type"><tt><b>type</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The type of the effect that the instance uses, also when it isn&rsquo;t registered.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>String</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The type of the effect that the instance uses, also when it isn’t
+registered.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>String</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="effect" class="member">
 <div class="member-link">
 <a name="effect" href="#effect"><tt><b>effect</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The effect that the instance uses, registered under its <a href="../classes/EffectInstance.html#type"><tt>type</tt></a>, or <code>null</code> if there is none.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Effect.html"><tt>Effect</tt></a>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The effect that the instance uses, registered under its <a href="../classes/EffectInstance.html#type"><tt>type</tt></a>,
+or <code>null</code> if there is none.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Effect.html"><tt>Effect</tt></a>⟋<tt>null</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="visible" class="member">
 <div class="member-link">
 <a name="visible" href="#visible"><tt><b>visible</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>Whether the effect applies. Effects that aren&rsquo;t visible are skipped.</p>
-	
-	
-	
-		<ul class="member-list">
-			<h4>Default:</h4>
-			<li><tt>true</tt></li>
-		</ul>
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Boolean</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>Whether the effect applies. Effects that aren’t visible are skipped.</p>
+<ul class="member-list">
+<h4>Default:</h4>
+<li><tt>true</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Boolean</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="parameters" class="member">
 <div class="member-link">
 <a name="parameters" href="#parameters"><tt><b>parameters</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The parameters of the instance. Changing them on the returned object updates it, as setting them as its properties does. Parameters that it doesn&rsquo;t have yet are added by setting them all, as are changes within values such as arrays.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Object</tt>
-		</li>
-	</ul>
-    
-	
-	<h4>Example:</h4>
-
-
+<p>The parameters of the instance. Changing them on the returned object
+updates it, as setting them as its properties does. Parameters that it
+doesn’t have yet are added by setting them all, as are changes within
+values such as arrays.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Object</tt></li>
+</ul>
+<h4>Example:</h4>
 <pre><code>var instance = path.addEffect({
     type: 'offset',
     parameters: { distance: 10 }
 });
 instance.parameters.distance = 20; // Redraws.
 instance.parameters = { distance: 5, join: 'round' };</code></pre>
-
-</div>
-
 </div>
 </div>
-		
-			
+</div>
 <div id="item" class="member">
 <div class="member-link">
 <a name="item" href="#item"><tt><b>item</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The item that the instance is part of.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<a href="../classes/Item.html"><tt>Item</tt></a>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The item that the instance is part of.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Item.html"><tt>Item</tt></a>⟋<tt>null</tt></li>
+</ul>
 </div>
 </div>
-		
-			
+</div>
 <div id="index" class="member">
 <div class="member-link">
 <a name="index" href="#index"><tt><b>index</b></tt></a>
 </div>
 <div class="member-description hidden">
-
 <div class="member-text">
-	<p>The index of the instance in the <a href="../classes/Item.html#effects"><tt>item.effects</tt></a> of its item.</p>
-	
-		<p>Read only.</p>
-	
-	
-	
-	<ul class="member-list">
-		<h4>Type:</h4>
-		<li>
-			<tt>Number</tt>⟋<tt>null</tt>
-		</li>
-	</ul>
-    
-	
-	
-</div>
-
+<p>The index of the instance in the <a href="../classes/Item.html#effects"><tt>item.effects</tt></a> of its item.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt>⟋<tt>null</tt></li>
+</ul>
 </div>
 </div>
-		
-	</div>
-
-
-
-
-
-<!-- ============================== methods ================================ -->
-	<div class="reference-members">
-		<h2>Methods</h2>
-		
-	
+</div>
+</div>
+<div class="reference-members">
+<h2>Static Properties</h2>
+<div id="importjson" class="member">
+<div class="member-link">
+<a name="importjson" href="#importjson"><tt><b>EffectInstance.importJSON</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Imports (deserializes) the JSON data of a value that
+<tt>Base.exportJSON(value, options)</tt> or <a href="../classes/EffectInstance.html#exportjson"><tt>exportJSON(options)</tt></a>
+exported. Items are created without being inserted, except for layers,
+which go into the active project.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="reference-members">
+<h2>Methods</h2>
+<div id="exportjson" class="member">
+<div class="member-link">
+<a name="exportjson" href="#exportjson"><tt><b>exportJSON</b>([options])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Exports (serializes) this object to a JSON data object or string.</p>
+<ul class="member-list">
+<h4>Options:</h4>
+<li><tt>options.asString: <tt>Boolean</tt></tt> &mdash; whether the JSON is returned as
+a <code>Object</code> or a <code>String</code> &mdash;&nbsp;default: <tt>true</tt></li>
+<li><tt>options.precision: <tt>Number</tt></tt> &mdash; the amount of fractional digits in
+numbers used in JSON data &mdash;&nbsp;default: <tt>5</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the serialization options
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>String</tt>⟋Array of <tt>any values</tt></tt>&nbsp;&mdash;&nbsp;the exported JSON data
+</li>
+</ul>
+</div>
+</div>
+</div>
 <div id="remove" class="member">
 <div class="member-link">
 <a name="remove" href="#remove"><tt><b>remove</b>()</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Removes the instance from its item.</p>
-    
-	
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<p>Removes the instance from its item.</p>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the instance was removed, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-	
 <div id="equals-instance" class="member">
 <div class="member-link">
 <a name="equals-instance" href="#equals-instance"><tt><b>equals</b>(instance)</tt></a>
 </div>
 <div class="member-description hidden">
 <div class="member-text">
-	<p>Checks whether the instance is equal to the supplied one.</p>
-    
-	
+<p>Checks whether the instance is equal to the supplied one.</p>
 <ul class="member-list">
-	<h4>Parameters:</h4>
-	
-	<li>
-<tt>instance:</tt> 
+<h4>Parameters:</h4>
+<li>
+<tt>instance:</tt>
 <a href="../classes/EffectInstance.html"><tt>EffectInstance</tt></a>
-
-
+&mdash;&nbsp;the instance to compare with
 </li>
-	
 </ul>
-
-	
-	<ul class="member-list">
-		<h4>Returns:</h4>
-		
-			<li>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
 <tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if they are equal, <tt>false</tt> otherwise
 </li>
-
-		
-	</ul>
-
-
-
-	
-	
+</ul>
 </div>
 </div>
 </div>
-
-
-		
-	</div>
-
-
-
-
-<!-- =========================== copyright notice ========================== -->
+</div>
+<div class="reference-members">
+<h2>Static Methods</h2>
+<div id="exportjson-value" class="member">
+<div class="member-link">
+<a name="exportjson-value" href="#exportjson-value"><tt><b>EffectInstance.exportJSON</b>(value[, options])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Exports (serializes) a value to a JSON data object or string, also one
+that holds Paper.js objects without being one, such as a plain object or
+an array, see <a href="../classes/EffectInstance.html#exportjson"><tt>exportJSON(options)</tt></a>.</p>
+<ul class="member-list">
+<h4>Options:</h4>
+<li><tt>options.asString: <tt>Boolean</tt></tt> &mdash; whether the JSON is returned as
+a <code>Object</code> or a <code>String</code> &mdash;&nbsp;default: <tt>true</tt></li>
+<li><tt>options.precision: <tt>Number</tt></tt> &mdash; the amount of fractional digits in
+numbers used in JSON data &mdash;&nbsp;default: <tt>5</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>value:</tt>
+<tt>any value</tt>
+&mdash;&nbsp;the value to export
+</li>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the serialization options
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>String</tt>⟋Array of <tt>any values</tt></tt>&nbsp;&mdash;&nbsp;the exported JSON data
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
 <p class="footer">
-Paper.js v0.17.0 (develop)<br>
+Paper.js v1.0.0-rc.1<br>
 Copyright &#169; 2011—2026 <a href="http://www.lehni.org" target="_blank">J&uuml;rg Lehni</a> &amp; <a href="http://www.jonathanpuckey.com" target="_blank">Jonathan Puckey</a>. All Rights Reserved.</p>
 <div class="content-end"></div>
-
-
 </article>
 </body>

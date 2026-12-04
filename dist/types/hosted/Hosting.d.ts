@@ -1,0 +1,273 @@
+import { Item, Matrix, PatternDefinition, Project, Raster, Rectangle, Style, SymbolDefinition, TextItem } from '../internal.ts';
+import type { TextLine } from '../text/layout.ts';
+import type { BoundsOptions } from '../item/Item.ts';
+import type { Hosting } from '../item/hosting.ts';
+import type { ProjectChange } from '../item/Project.ts';
+/**
+ * The records of host nodes, as columns, see {@link Project#host}.
+ */
+export type HostColumns = {
+    keys: ArrayLike<number>;
+    types: ArrayLike<number>;
+    typeNames: string[];
+    flags: ArrayLike<number>;
+    boxes?: ArrayLike<number>;
+    names?: Record<number, string>;
+    matrices?: Record<number, number[]>;
+    definitions?: string[];
+    layers?: boolean;
+};
+/**
+ * The host document that a project's items come from, see
+ * {@link Project#host}.
+ */
+export type Host = {
+    getChildren(key: number | null): HostColumns;
+    getBounds?(key: number): ArrayLike<number> | null;
+    getContent(key: number): unknown[] | string;
+    getImage?(key: number): HTMLCanvasElement;
+    getStory?(key: number): unknown[] | string;
+    getAncestorKeys(key: number): number[] | null;
+    layOut?(json: string | null, start: number, key: number | null): {
+        end: number;
+        lines: TextLine[];
+    };
+    getDefinition(key: string): unknown[] | string | null;
+    getDefinitionKeys(type: string): string[];
+};
+type Definition = SymbolDefinition | PatternDefinition;
+export declare class DocumentHosting implements Hosting {
+    host: Host;
+    project: Project;
+    itemsByKey: Record<number, Item>;
+    definitionsByKey: Record<string, Definition>;
+    dataItems: Set<Item> | null;
+    constructor(project: Project, host: Host);
+    whileLoading(callback: () => void): void;
+    importJSON(json: any[] | string, target?: Item): any;
+    setChildren(owner: Item | Project, columns: HostColumns): void;
+    setKey(object: Item | Definition, key: number | string): void;
+    leave(item: Item, project: Project): boolean;
+    arrive(item: Item, project: Project): void;
+    copied(copy: Item, project: Project): void;
+    changed(item: Item): void;
+    reordered(item: Item): void;
+    watchData(item: Item): void;
+    hasChanges(): boolean;
+    takeChanges(take: () => ProjectChange[] | null): ProjectChange[] | null;
+    getDefinition(key: string): Definition;
+    getDefinitions<T extends Definition>(ctor: new (...args: any[]) => T): T[];
+    getNewDefinitions(): Definition[];
+    reloadDefinition(definition: Definition): void;
+    getItemByKey(key: number): Item | null;
+    load(item: Item): void;
+    loadContent(item: Item): void;
+    loadChildren(item: Item): void;
+    loadPixels(raster: Raster): void;
+    loadLinked(text: TextItem, keys: number[]): void;
+    unload(item: Item): (() => void) | null;
+    reloadChildren(owner: Item | Project): void;
+    getBounds(item: Item, options: BoundsOptions): Rectangle;
+    getBoundsCache(item: Item): Record<string, any>;
+    layOut(item: TextItem): TextLine[] | null;
+    draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number): void;
+    invalidate(columns: HostColumns): void;
+}
+declare function whileEntering<T>(callback: () => T): T;
+/**
+ * The hosting of projects by host documents, see Project#host, which the
+ * `paper/hosted` entry adds through use().
+ */
+export declare const hosted: {
+    feature: {
+        name: "hosted";
+        insert<T>(owner: Item | Project, items: Item[], insert: () => T): T;
+        whileEntering: typeof whileEntering;
+        getCurrentStyle(item: Item, project: Project): Style | null;
+    };
+};
+declare module '../item/Item.ts' {
+    interface Item {
+        _key: number | null;
+        /**
+         * The key of the host's node that the item represents, in a project
+         * backed by a host document, see {@link Project#host}. It can only be
+         * set once, on an item created by a script, to register the key that
+         * the host gave its new node.
+         */
+        get key(): number | null;
+        set key(key: number);
+        _dataJSON: string | undefined;
+        _contentFields: string[];
+        _boxes: ArrayLike<number> | null | undefined;
+        _boxIndex: number;
+        _hostBounds: boolean;
+        _strokeScaling: boolean;
+        _empty: boolean;
+        _edited: boolean;
+        _shell: boolean;
+    }
+}
+declare module '../item/Project.ts' {
+    interface Project {
+        _currentTextStyle: Style | null;
+        /**
+         * The style new text items take in a hosted project, in place of
+         * {@link #currentStyle}, when the host sets one: for hosts whose new
+         * text has defaults of its own, such as a black fill without a stroke,
+         * whatever new paths take. Paths keep taking the current style.
+         */
+        get currentTextStyle(): Style;
+        set currentTextStyle(style: Style | object);
+        /**
+         * The host document that the project's items come from. Setting it
+         * creates the project's layers from the host's records. All items
+         * are created as shells that load their content and children from the
+         * host on first access. The host draws its items, so setting it also
+         * turns off {@link View#autoUpdate}, which would draw them all and
+         * load them in full.
+         *
+         * The host provides:
+         * - `getChildren(key)`, which returns the records of the children of
+         *   the node with the given key, or of the top level for `null`, as
+         *   columns: `keys`, `types` (indices into `typeNames`), `typeNames`,
+         *   `flags` (selected: 1, visible: 2, locked: 4, strokeScaling: 8,
+         *   clipMask: 64, guide: 128, empty: 256), optionally `boxes`
+         *   (bounds, strokeBounds and roughBounds in the item's coordinates, 12
+         *   numbers per item), and the sparse objects `names` and `matrices`.
+         * - `getBounds(key)`, for hosts that don't send `boxes`, which returns
+         *   the node's 12 numbers, or `null` for an empty node. Items ask for
+         *   them when their bounds are needed, and again after the host sent
+         *   their record again.
+         * - `getContent(key)`, which returns the node's own content in the form
+         *   of {@link Item#importJSON(json)}, without children. Linked text
+         *   gives `linked`, the keys of its story's text items in order, and
+         *   leaves out its story. Rasters give their `size` without a `source`
+         *   and `crossOrigin`.
+         * - `getImage(key)`, for rasters, which returns the node's pixels as a
+         *   canvas with a 2D context, of the size that `getContent()` gives.
+         *   Rasters load them on first access to their pixels, and Paper.js
+         *   never loads them by itself, except to draw them. Rasters whose
+         *   pixels the host fails to give draw nothing.
+         * - `getStory(key)`, for linked text, which returns its story with the
+         *   key of any of its text items: `content` or `runs`, `paragraphs`,
+         *   and the character and paragraph styles, as
+         *   {@link Item#exportJSON(options)} writes them in the JSON of a
+         *   text item.
+         * - `getAncestorKeys(key)`, which returns the keys from the top level
+         *   down to the node's parent.
+         * - Optionally `layOut(json, start, key)`, which lays out a text item
+         *   from `start` in its story, given as the JSON string that
+         *   {@link Item#exportJSON(options)} writes of it as the script holds
+         *   it, or as `null` where the script didn't change it since it
+         *   loaded or the host took its changes with
+         *   {@link Project#takeChanges()}, for the host to lay out its own
+         *   node, and returns
+         *   `{ end, lines }`: where its visible text ends, and
+         *   its lines, each `{ start, end, x, y, width, lineHeight, ascent,
+         *   descent, pieces }`, with pieces `{ start, end, x, y, dx, width,
+         *   rotation, size, ascent, descent, lineHeight }` and an optional
+         *   `content`, as for a hyphen, all in the item's coordinates. `key`
+         *   is null for text that the host doesn't know yet. Without it,
+         *   Paper.js lays out text itself.
+         * - `getDefinition(key)`, for the pattern and symbol definitions that
+         *   the host shares between its items, which the JSON of its items
+         *   refers to as `['@key']`, as in `fillColor: ['pattern',
+         *   ['@pattern/Dots'], matrix]` or `definition: ['@symbol/Star']`.
+         *   It returns the definition in the form of
+         *   {@link Item#exportJSON(options)}, with its whole item:
+         *   `['PatternDefinition', item, { size, pitch, shift }]` or
+         *   `['SymbolDefinition', item]`, always: for a key that it has no
+         *   definition of, an empty one of the type, as
+         *   `['SymbolDefinition', ['Group', {}]]`. Each definition loads
+         *   once, and the JSON of the items that use it, as
+         *   {@link Item#exportJSON(options)} writes it, refers to it by its
+         *   key again. Definitions that scripts create have no key, and are
+         *   written out whole, until the host sets their `key`, which it can
+         *   only set once. {@link Project#takeChanges()} lists those that the
+         *   changed items use first, nested ones first, as
+         *   `{ definition, flags }` with the `ChangeFlag.INSERTION` flag,
+         *   followed by the changes of the host's definitions. Renaming those
+         *   isn't supported.
+         * - `getDefinitionKeys(type)`, which returns the keys of all the
+         *   host's definitions of the type, `'SymbolDefinition'` or
+         *   `'PatternDefinition'`, for {@link #symbolDefinitions} and
+         *   {@link #patternDefinitions}.
+         *
+         * Items that move into a project with another host load in full from
+         * their own host first, and drop their keys, so they are new items
+         * there. They bring copies without keys of the symbol and pattern
+         * definitions of their host along, shared by the items of one
+         * insertion or copy, so the new host takes them as new ones too.
+         * Linked text brings a copy of its story along, which flows on through
+         * the items that stay. Host items can't enter the project of another
+         * host.
+         *
+         * The host draws the items, and the selection. To show what scripts
+         * draw in {@link Item#onDraw} and {@link Item#onDrawSelection}, it
+         * calls `project.draw(ctx, matrix, pixelRatio)`, which in a hosted
+         * project only calls these handlers, with the context, the view's
+         * matrix and pixel ratio that the host gives, for the visible items
+         * that have them, and for the selected ones. Handlers of classes,
+         * such as `Path.onDraw`, load all items once. The host asks
+         * {@link #hasDrawHandlers()} whether it needs to call it.
+         *
+         * {@link Project#takeChanges()} marks the changes of the items whose
+         * children changed in order other than by new items inserted and
+         * items removed, which the other changes don't tell, with
+         * `reordered: true`: the host reads their children whole, and can
+         * place the others' new items by their indices.
+         */
+        get host(): Host;
+        set host(host: Host);
+        /**
+         * Returns the item of the host's node with the given key, loading only
+         * the children of its ancestors.
+         *
+         * @param key the key of the host's node
+         * @return the item, or `null` if the host has no such node
+         */
+        getItemByKey(key: number): Item | null;
+        /**
+         * Checks whether any item of the project or class has draw handlers,
+         * {@link Item#onDraw} or, for the selected items,
+         * {@link Item#onDrawSelection}, for hosts that draw the items
+         * themselves, see {@link #host}.
+         *
+         * @return {@true if drawing the project calls any handlers}
+         */
+        hasDrawHandlers(): boolean;
+        /**
+         * Updates the items of changed host nodes, given in the column format
+         * of the host's `getChildren()`, with two more flags: 16 when the
+         * node's own content changed, so the item loads it again on next
+         * access, and 32 when its list of children changed, so it loads them
+         * again right away if it had loaded them, keeping the items of nodes
+         * that remain. Nodes without items are skipped. `columns.definitions`
+         * lists the keys of changed definitions of the host's
+         * `getDefinition()`, which load again right away into the same objects,
+         * so the colors and symbol items that use them change along. A
+         * definition that the host no longer has, for which `getDefinition()`
+         * may return `null` here, is emptied and draws nothing. With
+         * `columns.layers` set to `true`, the project loads its list of layers
+         * again the same way, keeping the layers of nodes that remain. The columns
+         * may hold only definitions or layers.
+         *
+         * @param columns the records of the changed nodes
+         */
+        invalidate(columns: HostColumns): void;
+    }
+}
+declare module '../item/ItemDefinition.ts' {
+    interface ItemDefinition {
+        /**
+         * The key of the host's definition, in a project backed by a host
+         * document, see {@link Project#host}, or `null`. It can only be set
+         * once, on a definition created by a script, to register the key that
+         * the host gave its new definition.
+         */
+        get key(): string | null;
+        set key(key: string);
+    }
+}
+export {};

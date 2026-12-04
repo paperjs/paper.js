@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Line</title>
+<base target="class-frame">
+<link href="../assets/css/style.css" rel="stylesheet" type="text/css">
+<link href="../assets/css/offline.css" rel="stylesheet" type="text/css">
+<script src="../assets/js/paper.js"></script>
+<script src="../assets/js/jquery.js"></script>
+<script src="../assets/js/codemirror.js"></script>
+<script src="../assets/js/docs.js"></script>
+</head>
+<body>
+<article class="reference">
+<div class="reference-class">
+<h1>Line</h1>
+<p>The Line object represents a straight line from a point to a second point,
+or from a point in the direction of a vector. It ends at its two points,
+unless it’s <a href="../classes/Line.html#infinite"><tt>infinite</tt></a>, and then runs on through them in both
+directions. <tt>TextRange#baseline</tt> returns a line.</p>
+</div>
+<div class="reference-members">
+<h2>Constructors</h2>
+<div id="line-from-to" class="member">
+<div class="member-link">
+<a name="line-from-to" href="#line-from-to"><tt><b>Line</b>(from, to)</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Creates a line from a point to a second point.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>from:</tt>
+<a href="../classes/Point.html"><tt>Point</tt></a>
+&mdash;&nbsp;the line’s point
+</li>
+<li>
+<tt>to:</tt>
+<a href="../classes/Point.html"><tt>Point</tt></a>
+&mdash;&nbsp;the line’s second point
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Line.html"><tt>Line</tt></a></tt>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="line-object" class="member">
+<div class="member-link">
+<a name="line-object" href="#line-object"><tt><b>Line</b>(object)</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Creates a line from an object literal, with either <code>from</code> and <code>to</code>, or
+<code>point</code> and <code>vector</code>.</p>
+<ul class="member-list">
+<h4>Options:</h4>
+<li><tt>object.from: <a href="../classes/Point.html"><tt>Point</tt></a></tt> &mdash; the line’s point</li>
+<li><tt>object.to: <a href="../classes/Point.html"><tt>Point</tt></a></tt> &mdash; the line’s second point</li>
+<li><tt>object.point: <a href="../classes/Point.html"><tt>Point</tt></a></tt> &mdash; the line’s point, with <code>vector</code></li>
+<li><tt>object.vector: <a href="../classes/Point.html"><tt>Point</tt></a></tt> &mdash; the line’s direction and length, from its
+point</li>
+<li><tt>object.infinite: <tt>Boolean</tt></tt> &mdash; whether the line runs on
+through its points in both directions &mdash;&nbsp;default: <tt>false</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>object:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;an object containing the line’s properties
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Line.html"><tt>Line</tt></a></tt>
+</li>
+</ul>
+<h4>Example:</h4>
+<pre><code>var line = new Line({ from: [0, 0], to: [100, 50] });</code></pre>
+<h4>Example:</h4>
+<pre><code>var ray = new Line({ point: [0, 0], vector: [10, 5], infinite: true });</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="reference-members">
+<h2>Properties</h2>
+<div id="point" class="member">
+<div class="member-link">
+<a name="point" href="#point"><tt><b>point</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The line’s point, where it starts.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Point.html"><tt>Point</tt></a></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="vector" class="member">
+<div class="member-link">
+<a name="vector" href="#vector"><tt><b>vector</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The line’s vector, from its point to its second point.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><a href="../classes/Point.html"><tt>Point</tt></a></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="length" class="member">
+<div class="member-link">
+<a name="length" href="#length"><tt><b>length</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>The length of the line, from its point to its second point.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Number</tt></li>
+</ul>
+</div>
+</div>
+</div>
+<div id="infinite" class="member">
+<div class="member-link">
+<a name="infinite" href="#infinite"><tt><b>infinite</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Specifies whether the line runs on through its points in both
+directions, instead of ending at them.</p>
+<p>Read only.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Boolean</tt></li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="reference-members">
+<h2>Static Properties</h2>
+<div id="importjson" class="member">
+<div class="member-link">
+<a name="importjson" href="#importjson"><tt><b>Line.importJSON</b></tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Imports (deserializes) the JSON data of a value that
+<tt>Base.exportJSON(value, options)</tt> or <a href="../classes/Line.html#exportjson"><tt>exportJSON(options)</tt></a>
+exported. Items are created without being inserted, except for layers,
+which go into the active project.</p>
+<ul class="member-list">
+<h4>Type:</h4>
+<li><tt>Function</tt></li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="reference-members">
+<h2>Methods</h2>
+<div id="intersect-line" class="member">
+<div class="member-link">
+<a name="intersect-line" href="#intersect-line"><tt><b>intersect</b>(line)</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Returns the point where the line intersects the other line, within the
+ends of each line that isn’t infinite.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>line:</tt>
+<a href="../classes/Line.html"><tt>Line</tt></a>
+&mdash;&nbsp;the other line
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><a href="../classes/Point.html"><tt>Point</tt></a></tt>&nbsp;&mdash;&nbsp;the point of intersection, or <code>undefined</code> if the lines don’t
+intersect or are collinear
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="getside-point" class="member">
+<div class="member-link">
+<a name="getside-point" href="#getside-point"><tt><b>getSide</b>(point)</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Returns on which side of the line the point lies, seen along its vector:
+<code>1</code> to the left, <code>-1</code> to the right, and <code>0</code> on the line. A point beyond
+the ends of a line that isn’t infinite lies on the side of the end it’s
+beyond, <code>-1</code> before its point and <code>1</code> after its second point.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>point:</tt>
+<a href="../classes/Point.html"><tt>Point</tt></a>
+&mdash;&nbsp;the point to check
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Number</tt></tt>&nbsp;&mdash;&nbsp;<code>-1</code>, <code>0</code> or <code>1</code>
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="getdistance-point" class="member">
+<div class="member-link">
+<a name="getdistance-point" href="#getdistance-point"><tt><b>getDistance</b>(point)</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Returns the distance of the point from the line, which is the distance
+from its nearest end for points beyond the ends of a line that isn’t
+infinite.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>point:</tt>
+<a href="../classes/Point.html"><tt>Point</tt></a>
+&mdash;&nbsp;the point to measure the distance of
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Number</tt></tt>&nbsp;&mdash;&nbsp;the distance of the point from the line
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="getsigneddistance-point" class="member">
+<div class="member-link">
+<a name="getsigneddistance-point" href="#getsigneddistance-point"><tt><b>getSignedDistance</b>(point)</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Returns the distance of the point from the line as
+<a href="../classes/Line.html#getdistance-point"><tt>getDistance(point)</tt></a> measures it, positive on the side where
+<a href="../classes/Line.html#getside-point"><tt>getSide(point)</tt></a> returns <code>1</code> and negative where it returns <code>-1</code>.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>point:</tt>
+<a href="../classes/Point.html"><tt>Point</tt></a>
+&mdash;&nbsp;the point to measure the distance of
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Number</tt></tt>&nbsp;&mdash;&nbsp;the signed distance of the point from the line
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="iscollinear-line" class="member">
+<div class="member-link">
+<a name="iscollinear-line" href="#iscollinear-line"><tt><b>isCollinear</b>(line)</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Checks whether the line runs in the same or the opposite direction as
+the other line, which it then lies on or runs parallel to.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>line:</tt>
+<a href="../classes/Line.html"><tt>Line</tt></a>
+&mdash;&nbsp;the other line
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the lines are collinear, <tt>false</tt> otherwise
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="isorthogonal-line" class="member">
+<div class="member-link">
+<a name="isorthogonal-line" href="#isorthogonal-line"><tt><b>isOrthogonal</b>(line)</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Checks whether the line is perpendicular to the other line.</p>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>line:</tt>
+<a href="../classes/Line.html"><tt>Line</tt></a>
+&mdash;&nbsp;the other line
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>Boolean</tt></tt>&nbsp;&mdash;&nbsp;<tt>true</tt> if the lines are orthogonal, <tt>false</tt> otherwise
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="tostring" class="member">
+<div class="member-link">
+<a name="tostring" href="#tostring"><tt><b>toString</b>()</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>String</tt></tt>&nbsp;&mdash;&nbsp;a string representation of the line
+</li>
+</ul>
+</div>
+</div>
+</div>
+<div id="exportjson" class="member">
+<div class="member-link">
+<a name="exportjson" href="#exportjson"><tt><b>exportJSON</b>([options])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Exports (serializes) this object to a JSON data object or string.</p>
+<ul class="member-list">
+<h4>Options:</h4>
+<li><tt>options.asString: <tt>Boolean</tt></tt> &mdash; whether the JSON is returned as
+a <code>Object</code> or a <code>String</code> &mdash;&nbsp;default: <tt>true</tt></li>
+<li><tt>options.precision: <tt>Number</tt></tt> &mdash; the amount of fractional digits in
+numbers used in JSON data &mdash;&nbsp;default: <tt>5</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the serialization options
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>String</tt>⟋Array of <tt>any values</tt></tt>&nbsp;&mdash;&nbsp;the exported JSON data
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<div class="reference-members">
+<h2>Static Methods</h2>
+<div id="exportjson-value" class="member">
+<div class="member-link">
+<a name="exportjson-value" href="#exportjson-value"><tt><b>Line.exportJSON</b>(value[, options])</tt></a>
+</div>
+<div class="member-description hidden">
+<div class="member-text">
+<p>Exports (serializes) a value to a JSON data object or string, also one
+that holds Paper.js objects without being one, such as a plain object or
+an array, see <a href="../classes/Line.html#exportjson"><tt>exportJSON(options)</tt></a>.</p>
+<ul class="member-list">
+<h4>Options:</h4>
+<li><tt>options.asString: <tt>Boolean</tt></tt> &mdash; whether the JSON is returned as
+a <code>Object</code> or a <code>String</code> &mdash;&nbsp;default: <tt>true</tt></li>
+<li><tt>options.precision: <tt>Number</tt></tt> &mdash; the amount of fractional digits in
+numbers used in JSON data &mdash;&nbsp;default: <tt>5</tt></li>
+</ul>
+<ul class="member-list">
+<h4>Parameters:</h4>
+<li>
+<tt>value:</tt>
+<tt>any value</tt>
+&mdash;&nbsp;the value to export
+</li>
+<li>
+<tt>options:</tt>
+<tt>Object</tt>
+&mdash;&nbsp;the serialization options
+&mdash;&nbsp;optional
+</li>
+</ul>
+<ul class="member-list">
+<h4>Returns:</h4>
+<li>
+<tt><tt>String</tt>⟋Array of <tt>any values</tt></tt>&nbsp;&mdash;&nbsp;the exported JSON data
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+<p class="footer">
+Paper.js v1.0.0-rc.1<br>
+Copyright &#169; 2011—2026 <a href="http://www.lehni.org" target="_blank">J&uuml;rg Lehni</a> &amp; <a href="http://www.jonathanpuckey.com" target="_blank">Jonathan Puckey</a>. All Rights Reserved.</p>
+<div class="content-end"></div>
+</article>
+</body>
