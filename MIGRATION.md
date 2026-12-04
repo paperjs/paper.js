@@ -227,6 +227,9 @@ let cap: StrokeCap = path.strokeCap
 - `Curve#values` is a tuple of eight numbers.
 - Handlers are typed by their event. The `target` of a view's mouse events is
   an item or the view.
+- `selected` is typed only on the points and rectangles that items, segments
+  and curves return, as `SelectablePoint` and `SelectableRectangle`, not on
+  every `Point` and `Rectangle`.
 
 ## Changed behavior
 

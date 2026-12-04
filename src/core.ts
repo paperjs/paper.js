@@ -72,6 +72,8 @@ export {
 
 // The values of the properties that take one of a set of strings:
 export type { BlendMode } from './canvas/blendModes.ts'
+export type { SelectablePoint } from './basic/Point.ts'
+export type { SelectableRectangle } from './basic/Rectangle.ts'
 export type { ColorSpace, ColorType } from './style/Color.ts'
 export type {
   BaselinePosition,
