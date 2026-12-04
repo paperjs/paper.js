@@ -218,6 +218,9 @@ export class SymbolItem extends Item {
       _canApplyMatrix: false,
       // SymbolItem uses strokeBounds for bounds
       _boundsOptions: { stroke: true },
+      // The definition's item casts the shadow, taking it from this item's
+      // style where it sets none itself:
+      _castsShadow: false,
       _serializeFields: {
         ...Item.prototype._serializeFields,
         definition: null

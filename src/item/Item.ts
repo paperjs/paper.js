@@ -204,6 +204,7 @@ export class Item extends Emitter {
   declare _applyMatrix: boolean
   declare _canApplyMatrix: boolean
   declare _canScaleStroke: boolean
+  declare _castsShadow: boolean
   declare _pivot: Point | null
   declare _visible: boolean
   declare _blendMode: BlendMode
@@ -4128,6 +4129,8 @@ export class Item extends Emitter {
       _applyMatrix: true,
       _canApplyMatrix: true,
       _canScaleStroke: false,
+      // Whether the item casts its own shadow, see uniteShadow():
+      _castsShadow: true,
       _pivot: null,
       _visible: true,
       _blendMode: 'normal',

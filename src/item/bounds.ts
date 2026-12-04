@@ -377,7 +377,11 @@ function uniteShadow(
   matrix: Matrix | null
 ): Rectangle {
   const style = item._style
-  if (style._get('shadowColor', true) && !item.isEmpty()) {
+  if (
+    item._castsShadow &&
+    style._get('shadowColor', true) &&
+    !item.isEmpty()
+  ) {
     const mx = matrix?._shiftless() ?? new Matrix()
     const offset = mx.transform(style._get('shadowOffset', true))
     const blur = mx.transform(new Point(style._get('shadowBlur', true), 0))

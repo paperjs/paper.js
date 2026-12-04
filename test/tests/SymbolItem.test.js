@@ -502,4 +502,35 @@ describe('Symbol & Placed Symbol', () => {
     const placed = new SymbolItem({ definition, insert: false })
     equals(placed.embed(), null)
   })
+
+  test('symbolItem.previewBounds include the shadow that its definition casts', () => {
+    // The definition's item casts its own shadow, so the one of the symbol
+    // item isn't drawn:
+    const definition = new SymbolDefinition(
+      Path.rectangle({
+        point: [0, 0],
+        size: [10, 10],
+        fillColor: 'red',
+        shadowColor: 'black',
+        shadowOffset: [5, 0]
+      })
+    )
+    const placed = new SymbolItem({
+      definition,
+      position: [50, 50],
+      shadowColor: 'blue',
+      shadowOffset: [0, 20]
+    })
+    equals(placed.previewBounds, new Rectangle(45, 45, 15, 10))
+    // Without a shadow of its own, it casts the symbol item's:
+    const other = new SymbolItem({
+      definition: new SymbolDefinition(
+        Path.rectangle({ point: [0, 0], size: [10, 10], fillColor: 'red' })
+      ),
+      position: [50, 50],
+      shadowColor: 'blue',
+      shadowOffset: [0, 20]
+    })
+    equals(other.previewBounds, new Rectangle(45, 45, 10, 30))
+  })
 })
