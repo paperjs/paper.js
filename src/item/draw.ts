@@ -41,10 +41,7 @@ export type DrawParam = {
   view?: View
   viewMatrix?: Matrix | null
   updateMatrix?: boolean
-  clip?: boolean
-  clipItem?: Item
-  dontStart?: boolean
-  dontFinish?: boolean
+  clipItem?: Item | null
   dontShadow?: boolean
 }
 
@@ -162,6 +159,64 @@ export function setShadow(
   ctx.shadowOffsetY = offset.y
 }
 
+// Adds the geometry of the item, or of what its effects make of it, to the
+// current path of the context, through its matrix: the context's
+// transformation, or, for strokes that don't scale, the matrix that the
+// coordinates of its parent are transformed with. Items that aren't drawn add
+// none:
+export function drawGeometry(
+  item: Item,
+  ctx: CanvasRenderingContext2D,
+  parentMatrix?: Matrix | null
+) {
+  const matrix = item._matrix
+  if (isDrawn(item)) {
+    const target = item.getEffectOutput() ?? item
+    if (parentMatrix) {
+      target._drawGeometry?.(ctx, parentMatrix.appended(matrix))
+    } else {
+      ctx.save()
+      matrix.applyToContext(ctx)
+      target._drawGeometry?.(ctx, null)
+      ctx.restore()
+    }
+  }
+}
+
+// Clips the context with the geometry of the item, unless the item isn't
+// drawn:
+export function clipToGeometry(item: Item, ctx: CanvasRenderingContext2D) {
+  if (isDrawn(item)) {
+    ctx.beginPath()
+    drawGeometry(item, ctx)
+    // The fill rule of compound paths (#1361):
+    ctx.clip(item.fillRule)
+  }
+}
+
+// Adds the rectangle to the current path of the context, through the matrix
+// if there is one:
+export function drawRectangle(
+  ctx: CanvasRenderingContext2D,
+  rect: Rectangle,
+  matrix?: Matrix | null
+) {
+  if (matrix) {
+    const corners = matrix._transformCorners(rect)
+    ctx.moveTo(corners[0], corners[1])
+    for (let i = 2; i < 8; i += 2) {
+      ctx.lineTo(corners[i], corners[i + 1])
+    }
+    ctx.closePath()
+  } else {
+    ctx.rect(rect.x, rect.y, rect.width, rect.height)
+  }
+}
+
+function isDrawn(item: Item): boolean {
+  return item._visible && item._opacity !== 0 && item._matrix.isInvertible()
+}
+
 export function drawItem(
   item: Item,
   ctx: CanvasRenderingContext2D,
@@ -244,9 +299,7 @@ export function drawItem(
       // If native blending is possible, see if the item allows it
       (nativeBlend || normalBlend && opacity < 1) &&
       item._canComposite()
-    ) ||
-    param.dontStart ||
-    param.clip
+    )
   )
   const pixelRatio = param.pixelRatio || 1
   // Set when drawing into a temporary canvas, not directly:
@@ -359,10 +412,8 @@ export function drawItem(
   // for the current rendering loop, we need to draw the clip item
   // again.
   const clip = !direct && param.clipItem
-  // Clip items only clip, and the children of compound paths only add
-  // to the path of their parent, so neither emits:
   const event =
-    item.responds('draw') && !isFresh && !param.clip && !param.dontStart
+    item.responds('draw') && !isFresh
       ? new DrawEvent({
           item: item,
           context: ctx,
@@ -396,14 +447,7 @@ export function drawItem(
         : parentMatrix
 
     ).applyToContext(ctx)
-    drawItem(
-      clip,
-      ctx,
-      Object.assign(Object.create(param), {
-        clip: true,
-        matrices: matrices.slice(0, -1)
-      })
-    )
+    clipToGeometry(clip, ctx)
     matrix.applyToContext(ctx)
   } else if (transform) {
     // Apply viewMatrix when drawing into temporary canvas.
@@ -447,10 +491,6 @@ export function drawItem(
   }
   ctx.restore()
   matrices.pop()
-  if (param.clip && !param.dontFinish) {
-    // Pass fill-rule to handle clipping with compound-paths (#1361).
-    ctx.clip(item.fillRule)
-  }
   // If a temporary canvas was created, composite it onto the main canvas:
   if (!direct) {
     if (shadow) {

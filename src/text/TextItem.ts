@@ -20,6 +20,7 @@ import {
   Style,
   TextRange,
   TextStory,
+  drawRectangle,
   equals,
   getTextBox,
   registerClasses,
@@ -415,17 +416,15 @@ export class TextItem extends Item {
     })
   }
 
+  // The glyph outlines aren't known, so clip with the bounds (#1845):
+  _drawGeometry(ctx: CanvasRenderingContext2D, matrix: Matrix | null) {
+    drawRectangle(ctx, this.internalBounds, matrix)
+  }
+
   // Draw the pieces of the text's layout, see #_getLayout(), each in its
   // style, at its place and angle:
   _draw(ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix) {
-    if (param.dontFinish || param.clip) {
-      // The glyph outlines aren't known, so clip with the bounds (#1845):
-      const rect = this.internalBounds
-      if (!param.dontStart) {
-        ctx.beginPath()
-      }
-      ctx.rect(rect.x, rect.y, rect.width, rect.height)
-    } else if (this._story._content) {
+    if (this._story._content) {
       const story = this._story
       const lines = this._getLayout()
       let paragraph: ReturnType<TextStory['_getParagraph']> | null = null

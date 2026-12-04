@@ -15,6 +15,7 @@ import {
   Group,
   Item,
   SymbolDefinition,
+  drawGeometry,
   drawItem,
   isPlainObject,
   registerClasses,
@@ -175,6 +176,10 @@ export class SymbolItem extends Item {
         Object.assign(Object.create(param), { updateMatrix: false })
       )
     )
+  }
+
+  _drawGeometry(ctx: CanvasRenderingContext2D, matrix: Matrix | null) {
+    drawGeometry(this._definition._item, ctx, matrix)
   }
 
   /**

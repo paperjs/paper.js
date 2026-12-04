@@ -14,7 +14,7 @@ import {
   Color,
   Matrix,
   Size,
-  drawItem,
+  clipToGeometry,
   getContext
 } from '../internal.ts'
 import type { Rectangle } from '../basic/Rectangle.ts'
@@ -52,7 +52,7 @@ export function getAverageColor(
   matrix.applyToContext(ctx)
   // If a path was passed, draw it as a clipping mask:
   if (path) {
-    drawItem(path, ctx, { clip: true, matrices: [matrix] })
+    clipToGeometry(path, ctx)
   }
   // Now draw the image clipped into it.
   raster._matrix.applyToContext(ctx)

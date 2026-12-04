@@ -16,7 +16,7 @@ import {
   Path,
   PathItem,
   Point,
-  drawItem,
+  drawGeometry,
   getCommandPoints,
   getStrokeOutline,
   isPlainObject,
@@ -355,20 +355,16 @@ export class CompoundPath extends PathItem {
     viewMatrix: Matrix,
     strokeMatrix: Matrix | null | undefined
   ) {
-    const children = this._children
-    // Return early if the compound path doesn't have any children:
-    if (!children.length) return
-
-    param = Object.assign(Object.create(param), {
-      dontStart: true,
-      dontFinish: true
-    })
-    ctx.beginPath()
-    for (const child of children) {
-      drawItem(child, ctx, param, strokeMatrix)
-    }
-    if (!param.clip) {
+    if (this._children.length) {
+      ctx.beginPath()
+      this._drawGeometry(ctx, strokeMatrix ?? null)
       paintItem(this, ctx, param, viewMatrix, strokeMatrix)
+    }
+  }
+
+  _drawGeometry(ctx: CanvasRenderingContext2D, matrix: Matrix | null) {
+    for (const child of this._children) {
+      drawGeometry(child, ctx, matrix)
     }
   }
 

@@ -14,6 +14,8 @@ import {
   Change,
   ChangeFlag,
   Item,
+  clipToGeometry,
+  drawGeometry,
   drawItem,
   groupStyleDefaults,
   isPlainObject,
@@ -389,29 +391,27 @@ export class Group extends Item {
   }
 
   _draw(ctx: CanvasRenderingContext2D, param: DrawParam) {
-    const { clip } = param
     const clipItem = this._getClipItem()
-    param = Object.assign(Object.create(param), {
-      clipItem: !clip && clipItem,
-      clip: false
-    })
-    if (clip) {
-      // If told to clip with a group, we start our own path and draw each
-      // child just like in a compound-path. A single path can only add up
-      // shapes, so a nested clip item can't intersect them. Leave it out,
-      // which clips with all of the clipped content (#1618):
-      ctx.beginPath()
-      param.dontStart = param.dontFinish = true
-    } else if (clipItem) {
-      drawItem(
-        clipItem,
-        ctx,
-        Object.assign(Object.create(param), { clip: true })
-      )
+    if (clipItem) {
+      clipToGeometry(clipItem, ctx)
     }
+    // Children drawn on a canvas of their own clip it again, see drawItem():
+    param = Object.assign(Object.create(param), { clipItem })
     for (const child of this._children) {
       if (child !== clipItem) {
         drawItem(child, ctx, param)
+      }
+    }
+  }
+
+  // The geometry of a group is that of its children, as in a compound path. A
+  // single path can only add up shapes, so a nested clip item can't intersect
+  // them. Leave it out, which clips with all of the clipped content (#1618):
+  _drawGeometry(ctx: CanvasRenderingContext2D, matrix: Matrix | null) {
+    const clipItem = this._getClipItem()
+    for (const child of this._children) {
+      if (child !== clipItem) {
+        drawGeometry(child, ctx, matrix)
       }
     }
   }

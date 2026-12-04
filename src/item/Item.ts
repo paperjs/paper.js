@@ -4712,13 +4712,16 @@ export interface Item extends ItemStyleProperties {
     precision?: number
   }): string | unknown[]
 
-  // Implemented by the subclasses that draw content and selections:
+  // Implemented by the subclasses that draw content and selections, and that
+  // have a geometry to clip with or to add to a compound path, see
+  // drawGeometry():
   _draw(
     ctx: CanvasRenderingContext2D,
     param: DrawParam,
     viewMatrix: Matrix,
     strokeMatrix?: Matrix | null
   ): void
+  _drawGeometry?(ctx: CanvasRenderingContext2D, matrix: Matrix | null): void
   _drawSelected?(
     ctx: CanvasRenderingContext2D,
     matrix: Matrix,
