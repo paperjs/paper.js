@@ -12,6 +12,7 @@
 
 import { describe } from 'vitest'
 import paper, { Color, CompoundPath, Path, PathText, PointText } from 'paper'
+import { getTextWidth } from '../../src/text/measure.ts'
 import { equals, test, testFontFamily } from '../helpers.js'
 
 describe('PathText', () => {
@@ -25,9 +26,10 @@ describe('PathText', () => {
   }
 
   function letterWidth(text, content) {
-    return text.view.getTextWidth(
+    return getTextWidth(
+      text.view,
       'normal 12px ' + testFontFamily,
-      [content],
+      content,
       '0em'
     )
   }

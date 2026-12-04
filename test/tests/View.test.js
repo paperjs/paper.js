@@ -27,6 +27,7 @@ import paper, {
   ToolEvent,
   View
 } from 'paper'
+import { getPixelSize, getTextWidth } from '../../src/text/measure.ts'
 import {
   equals,
   isNodeContext,
@@ -1195,19 +1196,11 @@ describe('View', () => {
       canvasView = paper.view
     equals(
       () => {
-        const width = view.getTextWidth(
-          '20px sans-serif',
-          ['Hello'],
-          '0px'
-        )
+        const width = getTextWidth(view, '20px sans-serif', 'Hello', '0px')
         return (
           width > 0 && (
             width ===
-            canvasView.getTextWidth(
-              '20px sans-serif',
-              ['Hello'],
-              '0px'
-            )
+            getTextWidth(canvasView, '20px sans-serif', 'Hello', '0px')
           )
         )
       },
@@ -1215,8 +1208,8 @@ describe('View', () => {
       'getTextWidth()'
     )
     equals(
-      () => view.getPixelSize('12pt'),
-      canvasView.getPixelSize('12pt'),
+      () => getPixelSize(view, '12pt'),
+      getPixelSize(canvasView, '12pt'),
       'getPixelSize()'
     )
     view.remove()

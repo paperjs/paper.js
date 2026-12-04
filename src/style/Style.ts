@@ -16,6 +16,7 @@ import {
   Color,
   Point,
   equals,
+  getPixelSize,
   getScope,
   inject,
   registerClasses
@@ -576,7 +577,7 @@ export class Style extends Base {
   _getFontSize(): number {
     const fontSize = this.fontSize as any
     return /pt|em|%|px/.test(fontSize)
-      ? this.view.getPixelSize(fontSize)
+      ? getPixelSize(this.view, fontSize)
       : fontSize
   }
 
@@ -587,7 +588,7 @@ export class Style extends Base {
     return lineHeight === 'auto'
       ? autoLineHeight * this._getFontSize()
       : typeof lineHeight === 'string'
-        ? this.view.getPixelSize(lineHeight)
+        ? getPixelSize(this.view, lineHeight)
         : lineHeight * this._getFontSize()
   }
 

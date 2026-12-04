@@ -12,6 +12,7 @@
 
 import { describe } from 'vitest'
 import paper, { AreaText, Path, PathText, PointText } from 'paper'
+import { getTextWidth } from '../../src/text/measure.ts'
 import { equals, test, testFontFamily } from '../helpers.js'
 
 describe('TextDirection', () => {
@@ -109,9 +110,10 @@ describe('TextDirection', () => {
       line.content.trim().split(' ').length
     )
     const xs = drawn.map(call => call.x)
-    const width = text.view.getTextWidth(
+    const width = getTextWidth(
+      text.view,
       'normal 12px ' + testFontFamily,
-      [shalom],
+      shalom,
       '0em'
     )
     equals(drawn[0].content, shalom, 'the first word first')
@@ -159,9 +161,10 @@ describe('TextDirection', () => {
   test(`Path text places its letters from the path's end`, () => {
     const text = createDirectionPathText(shalom, 'rtl')
     let drawn = getDrawnText()
-    const width = text.view.getTextWidth(
+    const width = getTextWidth(
+      text.view,
       'normal 12px ' + testFontFamily,
-      [shalom[0]],
+      shalom[0],
       '0em'
     )
     equals(drawn[0].content, shalom[0], 'the first letter first')

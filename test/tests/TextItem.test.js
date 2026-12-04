@@ -20,6 +20,7 @@ import paper, {
   Rectangle,
   Shape
 } from 'paper'
+import { getTextWidth } from '../../src/text/measure.ts'
 // The canvas pool is internal, so it's imported from its module:
 import * as CanvasProvider from '../../src/canvas/canvasProvider.ts'
 import {
@@ -419,7 +420,7 @@ describe('TextItem', () => {
   test(`The tests' own font is loaded`, () => {
     const { view } = paper,
       width = family =>
-        view.getTextWidth('normal 20px ' + family, ['Wide iii'], '0em')
+        getTextWidth(view, 'normal 20px ' + family, 'Wide iii', '0em')
     equals(
       width(testFontFamily) !== width('No Such Font'),
       true,
