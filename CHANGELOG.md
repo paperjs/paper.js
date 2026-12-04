@@ -140,6 +140,8 @@
   properties.
 - Remove argument forms that spread numbers, such as `new Segment(x, y)`, and
   points given as strings.
+- Remove the constructors of predefined paths and shapes, such as
+  `new Path.Circle()`: use the factories.
 - Remove `paper.Symbol`, `paper.PlacedSymbol` and the other deprecated APIs,
   listed in `MIGRATION.md`.
 - Remove `Item.extend()`: use `class extends`.
