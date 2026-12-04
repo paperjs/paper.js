@@ -32,7 +32,8 @@ export class GradientStop extends Base {
     registerClasses({ GradientStop: this })
   }
 
-  _color: Color
+  // Set by its setter, which the constructor calls:
+  _color!: Color
   // undefined until the gradient spreads the stops without one:
   _offset: number | null | undefined
   _owner: Gradient | undefined

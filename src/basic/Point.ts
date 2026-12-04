@@ -57,7 +57,7 @@ export class Point extends Base {
   declare y: number
 
   // The angle that the vector keeps when its length is set to 0:
-  #angle: number
+  #angle: number | undefined
 
   /**
    * Creates a Point object with the given x and y coordinates.

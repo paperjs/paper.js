@@ -229,18 +229,20 @@ export class Item extends Emitter {
   _id: number | null
   _parent: Item | null
   _index: number | null
-  _project: Project
+  // Set by the constructor through #_setProject() and #_initializeContent(),
+  // and by hosting for its shells:
+  _project!: Project
   _matrix: Matrix
-  _style: Style
-  _data: Record<string, any> | null
+  _style!: Style
+  _data?: Record<string, any> | null
   _bounds: Record<string, any> | undefined
   _position: Point | undefined
   _decomposed: ReturnType<Matrix['decompose']> | undefined
   _globalMatrix: Matrix | undefined
   _parentGlobalMatrix: Matrix | null | undefined
-  _boundsCache: { ids: Record<number, Item>; list: Item[] }
-  _updateVersion: number
-  _symbol: ItemDefinition | null
+  _boundsCache?: { ids: Record<number, Item>; list: Item[] }
+  _updateVersion?: number
+  _symbol?: ItemDefinition | null
   declare _buffer: {
     matrix?: Matrix | null
     version?: number

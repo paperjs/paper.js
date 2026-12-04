@@ -65,7 +65,7 @@ import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
  * tangents at given offsets.
  */
 export class Curve extends Base {
-  _path: Path | null
+  _path: Path | null = null
   _segment1: Segment
   _segment2: Segment
   #length: number | undefined

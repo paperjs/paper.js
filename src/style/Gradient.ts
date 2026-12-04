@@ -85,8 +85,9 @@ export class Gradient extends Base {
   }
 
   _id: number
-  _stops: GradientStop[]
-  _radial: boolean
+  // Set by their setters, through set() or the constructor:
+  _stops!: GradientStop[]
+  _radial!: boolean
   // The gradient colors that use this gradient:
   #owners: Color[] = []
 

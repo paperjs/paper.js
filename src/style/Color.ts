@@ -466,13 +466,14 @@ const converters: Record<string, (...components: any[]) => any[]> = {
  * circle.fillColor = '#ff0000';
  */
 export class Color extends Base {
-  #type: ColorType
-  #components: any[]
+  // Set by #set(), which the constructor calls:
+  #type!: ColorType
+  #components!: any[]
   #alpha: number | null | undefined
-  #owner: ColorOwner | null
-  #key: string | null
+  #owner: ColorOwner | null = null
+  #key: string | null = null
   // The cached style for drawing, which Style clears when disposing:
-  _canvasStyle: string | CanvasGradient | CanvasPattern | null
+  _canvasStyle: string | CanvasGradient | CanvasPattern | null = null
 
   /**
    * Creates a RGB Color object.

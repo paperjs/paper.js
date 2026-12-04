@@ -38,8 +38,9 @@ export class TextStory extends Base {
   _runs: { length: number; style: Style }[]
   _paragraphs: Style[]
   _items: TextItem[]
-  #letters: TextRange[]
-  #lettersOf: string
+  // The letters, cached for the content that they are of:
+  #letters: TextRange[] = []
+  #lettersOf: string | undefined
 
   constructor(items?: TextItem[]) {
     super()

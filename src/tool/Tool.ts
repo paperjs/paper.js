@@ -80,12 +80,13 @@ type ToolProps = Partial<
  * }
  */
 export class Tool extends PaperScopeItem {
-  // The state of the mouse that ToolEvent reads, see #_handleMouseEvent():
-  _point: Point
-  _lastPoint: Point
-  _downPoint: Point
-  _velocity: Point
-  _elapsed: number
+  // The state of the mouse that ToolEvent reads, set by #_handleMouseEvent()
+  // before it emits any:
+  _point!: Point
+  _lastPoint!: Point
+  _downPoint!: Point
+  _velocity!: Point
+  _elapsed!: number
   // -1 so first event is 0:
   _moveCount = -1
   _downCount = -1
