@@ -193,8 +193,10 @@ export class Item extends Emitter {
   static _drawCount = 0
 
   // NOTE: Item classes keep their state in `_` fields rather than `#` fields:
-  // Hosted items are created as shells with Object.create(), without their
-  // constructor, see Project#host, and would lack them.
+  // Hosting loads the content of its items lazily, through loaders on the
+  // prototypes of their shells, which only reach fields looked up through the
+  // prototype, and it works on their state from its own module, see
+  // Project#host.
 
   // The prototype defaults, which #copyAttributes() tells from values that
   // are set, see the static block below:
