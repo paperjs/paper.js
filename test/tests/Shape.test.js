@@ -11,8 +11,8 @@
  */
 
 import { describe } from 'vitest'
-import { Rectangle, Shape, Size } from 'paper'
-import { equals, test } from '../helpers.js'
+import { Path, Rectangle, Shape, Size } from 'paper'
+import { comparePixels, equals, test } from '../helpers.js'
 
 describe('Shape', () => {
   test('shape.toPath().toShape()', () => {
@@ -174,5 +174,20 @@ describe('Shape', () => {
     equals(getAlpha(circle), 0.5, null, { tolerance: 0.01 })
     circle.set({ strokeColor: 'black', strokeWidth: 4 })
     equals(getAlpha(circle), 0.5, null, { tolerance: 0.01 })
+  })
+
+  test('Dashed shapes start their dashes where their paths do', () => {
+    const style = { strokeColor: 'black', strokeWidth: 4, dashArray: [20, 10] }
+    const rectangle = new Rectangle(10, 10, 100, 60)
+    comparePixels(
+      Shape.rectangle({ rectangle, radius: 15, ...style }),
+      Path.rectangle({ rectangle, radius: 15, ...style }),
+      'rounded rectangles'
+    )
+    comparePixels(
+      Shape.ellipse({ rectangle, ...style }),
+      Path.ellipse({ rectangle, ...style }),
+      'ellipses'
+    )
   })
 })

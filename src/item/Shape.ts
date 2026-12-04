@@ -14,7 +14,6 @@ import {
   Change,
   HitResult,
   Item,
-  KAPPA,
   LinkedSize,
   Matrix,
   Path,
@@ -22,6 +21,8 @@ import {
   Rectangle,
   Size,
   equals,
+  getEllipse,
+  getRectangle,
   getScope,
   getStrokeMatrix,
   isPlainObject,
@@ -39,6 +40,7 @@ import type { DrawParam } from './draw.ts'
 import type { HitTestOptions } from './HitResult.ts'
 import type { ItemProps } from './props.ts'
 import type { RectangleProps } from '../path/shapes.ts'
+import type { SegmentValues } from '../values/path.ts'
 
 // The types of shapes:
 export type ShapeType = 'rectangle' | 'circle' | 'ellipse'
@@ -445,59 +447,25 @@ export class Shape extends Item {
       if (untransformed && isCircle) {
         ctx.arc(0, 0, radius as number, 0, Math.PI * 2, true)
       } else {
-        const rx = isCircle ? (radius as number) : (radius as Size).width
-        const ry = isCircle ? (radius as number) : (radius as Size).height
         const { width, height } = this._size
-        if (untransformed && type === 'rectangle' && rx === 0 && ry === 0) {
+        const size = isCircle
+          ? new Size(radius as number, radius as number)
+          : (radius as Size)
+        if (untransformed && type === 'rectangle' && size.isZero()) {
           // Rectangles with no rounding
           ctx.rect(-width / 2, -height / 2, width, height)
         } else {
-          // Round rectangles, ellipses, transformed circles
-          const x = width / 2
-          const y = height / 2
-          // Use 1 - KAPPA to calculate position of control points
-          // from the corners inwards.
-          const kappa = 1 - KAPPA
-          const cx = rx * kappa
-          const cy = ry * kappa
-          // Build the coordinates list, so it can optionally be
-          // transformed by the strokeMatrix.
-          // prettier-ignore
-          const c = [
-            -x, -y + ry,
-            -x, -y + cy,
-            -x + cx, -y,
-            -x + rx, -y,
-            x - rx, -y,
-            x - cx, -y,
-            x, -y + cy,
-            x, -y + ry,
-            x, y - ry,
-            x, y - cy,
-            x - cx, y,
-            x - rx, y,
-            -x + rx, y,
-            -x + cx, y,
-            -x, y - cy,
-            -x, y - ry
-          ]
-          if (strokeMatrix) {
-            strokeMatrix.transform(c, c, 16)
-          }
-          ctx.moveTo(c[0], c[1])
-          ctx.bezierCurveTo(c[2], c[3], c[4], c[5], c[6], c[7])
-          if (x !== rx) {
-            ctx.lineTo(c[8], c[9])
-          }
-          ctx.bezierCurveTo(c[10], c[11], c[12], c[13], c[14], c[15])
-          if (y !== ry) {
-            ctx.lineTo(c[16], c[17])
-          }
-          ctx.bezierCurveTo(c[18], c[19], c[20], c[21], c[22], c[23])
-          if (x !== rx) {
-            ctx.lineTo(c[24], c[25])
-          }
-          ctx.bezierCurveTo(c[26], c[27], c[28], c[29], c[30], c[31])
+          // Round rectangles, ellipses, transformed circles:
+          drawSegments(
+            ctx,
+            type === 'rectangle'
+              ? getRectangle(
+                  new Rectangle(-width / 2, -height / 2, width, height),
+                  size
+                )
+              : getEllipse(new Point(), size),
+            strokeMatrix
+          )
         }
       }
       ctx.closePath()
@@ -633,6 +601,42 @@ function getCornerCenter(shape: Shape, point: Point): Point | undefined {
       if (rect.contains(point)) {
         return center
       }
+    }
+  }
+}
+
+// Draws the closed outline of the segments, transformed by the matrix if there
+// is one:
+function drawSegments(
+  ctx: CanvasRenderingContext2D,
+  segments: SegmentValues[],
+  matrix?: Matrix | null
+) {
+  // prettier-ignore
+  const coords = segments.flatMap(([[x, y], [inX, inY], [outX, outY]]) => [
+    x + inX, y + inY, x, y, x + outX, y + outY
+  ])
+  matrix?.transform(coords, coords, coords.length / 2)
+  const { length } = coords
+  ctx.moveTo(coords[2], coords[3])
+  for (let i = 0; i < length; i += 6) {
+    const j = (i + 6) % length
+    // Straight sides are lines, as paths draw them:
+    const isStraight = (
+      coords[i + 4] === coords[i + 2] &&
+      coords[i + 5] === coords[i + 3] &&
+      coords[j] === coords[j + 2] &&
+      coords[j + 1] === coords[j + 3]
+    )
+    if (isStraight) {
+      ctx.lineTo(coords[j + 2], coords[j + 3])
+    } else {
+      // prettier-ignore
+      ctx.bezierCurveTo(
+        coords[i + 4], coords[i + 5],
+        coords[j], coords[j + 1],
+        coords[j + 2], coords[j + 3]
+      )
     }
   }
 }

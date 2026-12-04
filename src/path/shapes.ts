@@ -23,6 +23,7 @@ import {
   getScope,
   isZero,
   getEllipse,
+  getRectangle,
   isPlainObject,
   isRectangle,
   readEllipse,
@@ -71,39 +72,10 @@ export function createRectangle(arg0: any, arg1?: any): Path {
         ? { rectangle: arg0, radius: arg1 }
         : { rectangle: new Rectangle(arg0, arg1) }
   const [rect, props] = readRectangle(object)
-  const radius = corner && Size.from(corner)
-  // From the top left, as SVG converts rectangles, so dashes match (#601):
-  const { left, top, right, bottom, width, height } = rect
-  const tl = new Point(left, top)
-  const tr = new Point(right, top)
-  const br = new Point(right, bottom)
-  const bl = new Point(left, bottom)
-  let segments: Segment[]
-  if (!radius || radius.isZero()) {
-    segments = [
-      new Segment(tl),
-      new Segment(tr),
-      new Segment(br),
-      new Segment(bl)
-    ]
-  } else {
-    const { width: rx, height: ry } = Size.min(
-      radius,
-      new Size(width / 2, height / 2)
-    )
-    const hx = rx * KAPPA
-    const hy = ry * KAPPA
-    segments = [
-      new Segment(tl.add(rx, 0), [-hx, 0], null),
-      new Segment(tr.subtract(rx, 0), null, [hx, 0]),
-      new Segment(tr.add(0, ry), [0, -hy], null),
-      new Segment(br.subtract(0, ry), null, [0, hy]),
-      new Segment(br.subtract(rx, 0), [hx, 0]),
-      new Segment(bl.add(rx, 0), null, [-hx, 0]),
-      new Segment(bl.subtract(0, ry), [0, hy]),
-      new Segment(tl.add(0, ry), null, [0, -hy])
-    ]
-  }
+  const radius = corner ? Size.from(corner) : new Size()
+  const segments = getRectangle(rect, radius).map(
+    segment => new Segment(...segment)
+  )
   return createPath(segments, true, props)
 }
 
