@@ -27,7 +27,9 @@
   operations, offsetting, SVG, effects, tweens and rasters.
 - Add the factories `Path.line()`, `Path.circle()`, `Path.rectangle()`,
   `Path.ellipse()`, `Path.arc()`, `Path.regularPolygon()`, `Path.star()`,
-  `Shape.circle()`, `Shape.rectangle()` and `Shape.ellipse()`.
+  `Shape.circle()`, `Shape.rectangle()` and `Shape.ellipse()`, which replace
+  the constructors of predefined paths and shapes, such as `new Path.Circle()`
+  and `new Shape.Rectangle()`, removed as they weren't classes of their own.
 - Add `Item#expand()`, which turns an item into plain items that draw the same,
   as Illustrator's Expand does (#953).
 - Add the options `strokes`, `gradients` and `patterns` to `Item#transform()`.
@@ -138,8 +140,6 @@
   properties.
 - Remove argument forms that spread numbers, such as `new Segment(x, y)`, and
   points given as strings.
-- Remove the constructors of predefined paths and shapes, such as
-  `new Path.Circle()`: use the factories.
 - Remove `paper.Symbol`, `paper.PlacedSymbol` and the other deprecated APIs,
   listed in `MIGRATION.md`.
 - Remove `Item.extend()`: use `class extends`.
