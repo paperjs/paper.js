@@ -314,6 +314,8 @@ Text styles take their names from CSS where it has them:
   apart the item repeats. Parts beyond the tile lie over the tiles around it, the
   left and top ones in front. To cut them off, clip the item with a rectangle of
   the tile's size. A pattern's `spacing` is `null` unless it is set.
+- `Item#previewBounds` includes shadows, so `rasterize()` returns larger rasters
+  for items with shadows.
 - `Item#removeChildren(start, null)` removes up to the last child.
 - A `null` `width` or `dashArray` in the options of `offset()`, `outline()` and
   `dash()` falls back to the item's.

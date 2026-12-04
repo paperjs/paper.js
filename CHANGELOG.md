@@ -54,7 +54,8 @@
 
 ### Changed
 
-- Make the package ES modules only, for Node.js 22.22 or later (#2035).
+- Make the package ES modules only, for Node.js 22.22 or later, and let only its
+  entries and script files be imported (#2035).
 - Rename `dist/paper-core.js` to `dist/paper-slim.js`.
 - Generate the type declarations from the sources, with `null` where values can
   be missing and unions for fixed sets of strings.

@@ -1,4 +1,4 @@
 ### Fixed
 
-- Update the bounds of items whose matrix was transformed when their children
-  change.
+- Fix the bounds of transformed items that keep their matrix, which ignored
+  changes to their children.
