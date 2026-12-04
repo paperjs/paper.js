@@ -53,17 +53,25 @@ export type BooleanOptions = {
 
 const { abs } = Math
 
-/*
- * Creates a clone of the path that we can modify freely, with its matrix
- * applied to its geometry. Calls #reduce() to simplify compound paths and
- * remove empty curves, and closes open paths if required.
- */
-function preparePath(path: PathItem, close?: boolean): PathItem {
-  const res = path
-    .clone(false)
-    .reduce({ simplify: true })
+// Returns a copy of the path item in its own coordinates, without its matrix,
+// and without curves of zero length, which have no directions for joins and
+// caps:
+export function getLocalCopy(item: PathItem): PathItem {
+  const copy = item.clone({ insert: false })
+  copy.matrix.reset()
+  return copy.reduce() as PathItem
+}
+
+// Returns a copy of the path item with all its matrices applied to its
+// geometry, and without curves of zero length:
+export function getAppliedCopy(
+  item: PathItem,
+  options?: { simplify?: boolean }
+): PathItem {
+  return item
+    .clone({ insert: false })
+    .reduce(options)
     ._transform(null, { recursively: true, setApplyMatrix: true }) as PathItem
-  return close ? closePaths(res) : res
 }
 
 /*
@@ -159,23 +167,35 @@ export function createResult(
   result.addChildren(paths)
   // See if the item can be reduced to just a simple Path.
   result = result.reduce({ simplify }) as PathItem
+  return placeResult(
+    path1,
+    result,
+    options,
+    ([] as PathItem[]).concat(path2 ?? [])
+  )
+}
+
+// Inserts the result unless the options say otherwise, above the item or
+// whichever of the others that are its siblings appears furthest up in the
+// stack, with the item's attributes:
+export function placeResult<T extends Item>(
+  item: PathItem,
+  result: T,
+  options?: { insert?: boolean } | null,
+  others: PathItem[] = []
+): T {
   const { insert = getScope().settings.insertItems } = options ?? {}
   if (insert) {
-    // Insert the resulting path above whichever of the paths that are
-    // siblings of path1 appears furthest up in the stack:
-    let above = path1
-    const others = ([] as PathItem[]).concat(path2 ?? [])
-    for (let i = 0, l = others.length; i < l; i++) {
-      const other = others[i]
+    let above = item
+    for (const other of others) {
       // Siblings have indices:
-      if (path1.isSibling(other) && other.index! > above.index!) {
+      if (item.isSibling(other) && other.index! > above.index!) {
         above = other
       }
     }
     result.insertAbove(above)
   }
-  // Copy over the input path attributes, excluding matrix and we're done.
-  result.copyAttributes(path1, true)
+  result.copyAttributes(item, true)
   return result
 }
 
@@ -208,7 +228,10 @@ export function traceBoolean(
     compound.fillRule = 'evenodd'
     for (let i = 0, l = items.length; i < l; i++) {
       compound.addChildren(
-        tracePaths([preparePath(items[i], true)], booleanOperators.unite)
+        tracePaths(
+          [closePaths(getAppliedCopy(items[i], { simplify: true }))],
+          booleanOperators.unite
+        )
       )
     }
     paths = tracePaths([compound], booleanOperators.unite)
@@ -273,9 +296,11 @@ export function splitBoolean(
   operation: BooleanOperation,
   options?: BooleanOptions
 ): PathItem {
-  const _path1 = preparePath(path1)
+  const _path1 = getAppliedCopy(path1, { simplify: true })
   // Splitting needs a second path:
-  const _path2 = preparePath(combinePaths(path2, operation)!)
+  const _path2 = getAppliedCopy(combinePaths(path2, operation)!, {
+    simplify: true
+  })
   const sources = _path1._getPaths()
   const parts: Record<number, ProfilePart> = {}
   const paths: Path[] = []
@@ -378,9 +403,9 @@ export function getOperands(
   path1: PathItem,
   path2?: PathItem | null
 ): PathItem[] {
-  const operands = [preparePath(path1, true)]
+  const operands = [closePaths(getAppliedCopy(path1, { simplify: true }))]
   if (path2) {
-    operands.push(preparePath(path2, true))
+    operands.push(closePaths(getAppliedCopy(path2, { simplify: true })))
   }
   return operands
 }

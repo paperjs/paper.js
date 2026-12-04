@@ -18,11 +18,13 @@ import {
   Path,
   Point,
   createPathItem,
+  getAppliedCopy,
   getFeature,
+  getLocalCopy,
   getPathValues,
   getRegion,
-  getScope,
-  getStrokeProfileEntries
+  getStrokeProfileEntries,
+  placeResult
 } from '../internal.ts'
 import type { Item } from '../item/Item.ts'
 import type { Style } from '../style/Style.ts'
@@ -214,37 +216,4 @@ function setOffsetProfiles(
   for (const path of result._getPaths()) {
     path.strokeProfile = profiles[path.id] ?? null
   }
-}
-
-// Returns a copy of the path item in its own coordinates, without its matrix,
-// and without curves of zero length, which have no directions for joins and
-// caps:
-export function getLocalCopy(item: PathItem): PathItem {
-  const copy = item.clone({ insert: false })
-  copy.matrix.reset()
-  return copy.reduce() as PathItem
-}
-
-// Returns a copy of the path item with its matrix applied, and without
-// curves of zero length, which have no directions for joins and caps:
-export function getAppliedCopy(item: PathItem): PathItem {
-  return item
-    .clone({ insert: false })
-    ._transform(null, { recursively: true, setApplyMatrix: true })
-    .reduce() as PathItem
-}
-
-// Inserts the result above the item unless the options say otherwise, with
-// the item's attributes:
-export function placeResult<T extends Item>(
-  item: PathItem,
-  result: T,
-  options?: { insert?: boolean } | null
-): T {
-  const { insert = getScope().settings.insertItems } = options ?? {}
-  if (insert) {
-    result.insertAbove(item)
-  }
-  result.copyAttributes(item, true)
-  return result
 }
