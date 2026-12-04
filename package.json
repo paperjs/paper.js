@@ -66,6 +66,7 @@
   ],
   "scripts": {
     "build": "node build.mjs && tsc -p tsconfig.build.json",
+    "watch": "node build.mjs --watch",
     "build:docs": "pnpm build && node docs.mjs",
     "zip": "rm -f dist/paperjs.zip && zip -qr dist/paperjs.zip dist/paper-*.js LICENSE.txt examples && cd dist && zip -qr paperjs.zip docs",
     "release": "node release.mjs",
