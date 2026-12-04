@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Wallpaper</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <script type="text/javascript" src="../../dist/paper-full.js"></script>
+    <script type="text/paperscript" canvas="canvas">
+        // Draw anywhere: every stroke goes into the item of a pattern, and the
+        // whole page is filled with it. The pattern repeats the item every
+        // tile and draws what reaches over into the next tiles too, so what
+        // leaves a tile comes back on the other side, without seams.
+        var size = 120;
+        project.currentStyle = {
+            strokeColor: '#2b3a55',
+            strokeWidth: 1.5,
+            strokeCap: 'round',
+            strokeJoin: 'round'
+        };
+
+        // The pattern's item, which collects the strokes:
+        var motif = new Group();
+        var wallpaper = new PatternDefinition(motif, {
+            size: [size, size]
+        });
+
+        var background, origin;
+        var outline = Path.rectangle({
+            size: [size, size],
+            strokeColor: 'rgba(43, 58, 85, 0.3)',
+            strokeWidth: 1,
+            dashArray: [4, 4]
+        });
+        onResize();
+
+        // Seed a vine that runs on from tile to tile, with leaves, a tendril,
+        // a sprig and berries, some of them across the edges:
+        var vine = new Path({ insert: false });
+        for (var x = 0; x <= size; x += size / 8)
+            vine.add([x, 70 + Math.sin(x / size * 2 * Math.PI) * 14]);
+        vine.smooth();
+        motif.addChild(vine);
+
+        function leaf(base, tip) {
+            var middle = (base + tip) / 2;
+            var bend = (tip - base).rotate(90) / 4;
+            var blade = new Path({
+                segments: [base],
+                fillColor: '#e2e2cc',
+                insert: false
+            });
+            blade.arcTo(middle + bend, tip);
+            blade.arcTo(middle - bend, base);
+            blade.closePath();
+            motif.addChild(blade);
+            motif.addChild(new Path({
+                segments: [base, base + (tip - base) * 0.7],
+                insert: false
+            }));
+        }
+        leaf(new Point(28, 76), new Point(16, 40));
+        leaf(new Point(66, 66), new Point(86, 100));
+        leaf(new Point(102, 60), new Point(132, 36));
+
+        var tendril = new Path({ insert: false });
+        for (var i = 0; i < 14; i++) {
+            tendril.add(new Point(56, 60) + new Point({
+                angle: 100 + i * 45,
+                length: 14 - i
+            }));
+        }
+        tendril.smooth();
+        motif.addChild(tendril);
+
+        var sprig = new Path({
+            segments: [[84, 112], [104, 118], [128, 134]],
+            insert: false
+        });
+        sprig.smooth();
+        motif.addChild(sprig);
+        leaf(new Point(100, 117), new Point(106, 100));
+        leaf(new Point(114, 124), new Point(126, 142));
+
+        [[86, 22], [95, 14], [99, 26], [8, 124], [-4, 116]].forEach(
+            function(point) {
+                motif.addChild(Path.circle({
+                    center: point,
+                    radius: 3.5,
+                    fillColor: '#c0603f',
+                    strokeColor: null,
+                    insert: false
+                }));
+            });
+
+        var stroke;
+
+        function onMouseDown(event) {
+            stroke = motif.addChild(new Path({
+                segments: [event.point - origin],
+                insert: false
+            }));
+        }
+
+        function onMouseDrag(event) {
+            stroke.add(event.point - origin);
+        }
+
+        function onMouseUp() {
+            stroke.simplify(2);
+        }
+
+        function onResize() {
+            // Place the drawing tile in the center, and the tiles around it:
+            origin = (view.center - size / 2).round();
+            outline.position = origin + size / 2;
+            if (background)
+                background.remove();
+            background = Path.rectangle({
+                rectangle: view.bounds,
+                strokeColor: null,
+                fillColor: {
+                    pattern: wallpaper,
+                    matrix: new Matrix().translate(origin)
+                }
+            });
+            background.sendToBack();
+        }
+    </script>
+    <style>
+        body {
+            background: #f1ebdf;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas" resize></canvas>
+</body>
+</html>
