@@ -432,46 +432,42 @@ export class Shape extends Item {
     strokeMatrix?: Matrix | null
   ) {
     const style = this._style
-    const hasFill = style.hasFill()
-    const hasStroke = style.hasStroke()
-    const dontPaint = param.dontFinish || param.clip
-    const untransformed = !strokeMatrix
-    if (hasFill || hasStroke || dontPaint) {
-      const type = this._type
-      const radius = this._radius
-      const isCircle = type === 'circle'
-      if (!param.dontStart) {
-        ctx.beginPath()
-      }
-      if (untransformed && isCircle) {
-        ctx.arc(0, 0, radius as number, 0, Math.PI * 2, true)
-      } else {
-        const { width, height } = this._size
-        const size = isCircle
-          ? new Size(radius as number, radius as number)
-          : (radius as Size)
-        if (untransformed && type === 'rectangle' && size.isZero()) {
-          // Rectangles with no rounding
-          ctx.rect(-width / 2, -height / 2, width, height)
-        } else {
-          // Round rectangles, ellipses, transformed circles:
-          drawSegments(
-            ctx,
-            type === 'rectangle'
-              ? createRectangle(
-                  new Rectangle(-width / 2, -height / 2, width, height),
-                  size
-                )
-              : createEllipse(new Point(), size),
-            strokeMatrix
-          )
-        }
-      }
-      ctx.closePath()
-    }
-    if (!dontPaint) {
+    if (style.hasFill() || style.hasStroke()) {
+      ctx.beginPath()
+      this._drawGeometry(ctx, strokeMatrix ?? null)
       paintItem(this, ctx, param, viewMatrix, strokeMatrix)
     }
+  }
+
+  _drawGeometry(ctx: CanvasRenderingContext2D, matrix: Matrix | null) {
+    const type = this._type
+    const radius = this._radius
+    const isCircle = type === 'circle'
+    if (!matrix && isCircle) {
+      ctx.arc(0, 0, radius as number, 0, Math.PI * 2, true)
+    } else {
+      const { width, height } = this._size
+      const size = isCircle
+        ? new Size(radius as number, radius as number)
+        : (radius as Size)
+      if (!matrix && type === 'rectangle' && size.isZero()) {
+        // Rectangles with no rounding
+        ctx.rect(-width / 2, -height / 2, width, height)
+      } else {
+        // Round rectangles, ellipses, transformed circles:
+        drawSegments(
+          ctx,
+          type === 'rectangle'
+            ? createRectangle(
+                new Rectangle(-width / 2, -height / 2, width, height),
+                size
+              )
+            : createEllipse(new Point(), size),
+          matrix
+        )
+      }
+    }
+    ctx.closePath()
   }
 
   _canComposite(): boolean {

@@ -24,20 +24,22 @@ export function drawPath(
   viewMatrix: Matrix,
   strokeMatrix: Matrix | null | undefined
 ) {
-  const dontPaint = param.dontFinish || param.clip
-  if (!param.dontStart) {
-    ctx.beginPath()
+  ctx.beginPath()
+  if (path.hasFill() || path.hasStroke()) {
+    drawPathGeometry(path, ctx, strokeMatrix)
   }
-  if (path.hasFill() || path.hasStroke() || dontPaint) {
-    // Prepare the canvas path if we have any situation that
-    // requires it to be defined.
-    drawSegments(ctx, path, strokeMatrix)
-    if (path._closed) {
-      ctx.closePath()
-    }
-  }
-  if (!dontPaint) {
-    paintItem(path, ctx, param, viewMatrix, strokeMatrix)
+  paintItem(path, ctx, param, viewMatrix, strokeMatrix)
+}
+
+// NOTE: See Item#_drawGeometry()
+export function drawPathGeometry(
+  path: Path,
+  ctx: CanvasRenderingContext2D,
+  matrix: Matrix | null | undefined
+) {
+  drawSegments(ctx, path, matrix)
+  if (path._closed) {
+    ctx.closePath()
   }
 }
 

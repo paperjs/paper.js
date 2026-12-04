@@ -46,6 +46,7 @@ import {
   createShape,
   createStarPath,
   drawPath,
+  drawPathGeometry,
   drawPathSelection,
   equals,
   getCurveArea,
@@ -1942,6 +1943,10 @@ export class Path extends PathItem {
     strokeMatrix: Matrix | null | undefined
   ) {
     drawPath(this, ctx, param, viewMatrix, strokeMatrix)
+  }
+
+  _drawGeometry(ctx: CanvasRenderingContext2D, matrix: Matrix | null) {
+    drawPathGeometry(this, ctx, matrix)
   }
 
   _drawSelected(ctx: CanvasRenderingContext2D, matrix: Matrix) {

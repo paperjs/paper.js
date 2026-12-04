@@ -25,6 +25,7 @@ import {
   addEvents,
   clamp,
   drawItem,
+  drawRectangle,
   getAverageColor,
   getCanvas,
   getContext,
@@ -824,16 +825,14 @@ export class Raster extends Item {
       : null
   }
 
+  // Clip with the raster's rectangle (#1845):
+  _drawGeometry(ctx: CanvasRenderingContext2D, matrix: Matrix | null) {
+    drawRectangle(ctx, this.internalBounds, matrix)
+  }
+
   _draw(ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix) {
     const { element } = this
-    if (param.dontFinish || param.clip) {
-      // Clip with the raster's rectangle (#1845):
-      const rect = this.internalBounds
-      if (!param.dontStart) {
-        ctx.beginPath()
-      }
-      ctx.rect(rect.x, rect.y, rect.width, rect.height)
-    } else if (element && element.width > 0 && element.height > 0) {
+    if (element && element.width > 0 && element.height > 0) {
       // Only draw if image is not empty (#1320).
       // Handle opacity for Rasters separately from the rest, since Rasters
       // never draw a stroke. See Item#draw().
