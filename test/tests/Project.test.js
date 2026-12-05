@@ -410,4 +410,34 @@ describe('Project', () => {
     path1.bringToFront()
     equals(project.selectedItems, [path2, group, child, path1])
   })
+
+  test('Project#selectedItems orders nested groups across layers', () => {
+    const project = new Project()
+    const inner = Path.rectangle({ point: [0, 0], size: [10, 10] })
+    const innerGroup = new Group([inner])
+    const sibling = Path.rectangle({ point: [20, 0], size: [10, 10] })
+    const outerGroup = new Group([innerGroup, sibling])
+    const top = Path.circle({ center: [50, 50], radius: 10 })
+    const layer2 = new Layer()
+    const other = Path.circle({ center: [80, 50], radius: 10 })
+    const moved = Path.circle({ center: [90, 50], radius: 10 })
+    // Select in another order than the drawing order, and move items so the
+    // order of creation differs from it too:
+    for (const item of [moved, top, sibling, other, inner, outerGroup]) {
+      item.selected = true
+    }
+    innerGroup.selected = true
+    moved.insertBelow(other)
+    sibling.sendToBack()
+    layer2.sendToBack()
+    equals(project.selectedItems, [
+      moved,
+      other,
+      outerGroup,
+      sibling,
+      innerGroup,
+      inner,
+      top
+    ])
+  })
 })
