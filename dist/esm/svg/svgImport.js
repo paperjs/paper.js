@@ -259,8 +259,8 @@ function importPattern(node, type, options) {
     // applyAttributes() adds it to:
     return null;
 }
-// NOTE: All importers are lowercase, since jsdom is using uppercase
-// nodeNames still.
+// NOTE: All importers are lowercase, since some DOMs, such as jsdom, use
+// uppercase values for nodeName.
 const importers = {
     '#document'(node, type, options, isRoot) {
         for (const child of node.childNodes) {
@@ -792,8 +792,9 @@ isInherited) {
         // default SVG settings stick.
         parent: !isRoot && getStyles(parent) || {}
     };
-    // jsdom doesn't compute SVG styles, so start the root with SVG's initial
-    // fill, as it differs from the default in Paper.js:
+    // DOMs on Node.js, such as happy-dom and jsdom, don't compute SVG styles,
+    // so start the root with SVG's initial fill, as it differs from the default
+    // in Paper.js:
     if (isRoot && !styles.node.fill && 'fillColor' in item) {
         item.fillColor = 'black';
     }
@@ -920,7 +921,7 @@ function getElementById(id) {
     return getSandbox().ownerDocument.getElementById(id);
 }
 function importNode(node, options, isRoot) {
-    // jsdom in Node.js uses uppercase values for nodeName...
+    // Some DOMs, such as jsdom, use uppercase values for nodeName:
     const type = node.nodeName.toLowerCase();
     const isElement = type !== '#document';
     let container;

@@ -730,7 +730,7 @@ function exportDefinitions(node, options) {
     if (definitions.length) {
         // We can only use svg nodes as definition containers. Wrap the node in
         // one if it's a single item of another type, from Item#exportSVG().
-        // jsdom in Node.js uses uppercase values for nodeName...
+        // Some DOMs, such as jsdom, use uppercase values for nodeName:
         if (node.nodeName.toLowerCase() !== 'svg') {
             svg = createSvgElement('svg');
             svg.appendChild(node);
