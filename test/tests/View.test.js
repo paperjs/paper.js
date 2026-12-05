@@ -1216,7 +1216,7 @@ describe('View', () => {
   })
 
   // Views only animate while their canvas is in view, which needs a layout
-  // that jsdom doesn't have:
+  // that happy-dom doesn't have:
   describe.skipIf(isNodeContext)('Frames', () => {
     test('View#onFrame is called on each frame until removed', assert => {
       const done = assert.async()

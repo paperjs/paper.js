@@ -1390,8 +1390,8 @@ describe('SvgImport', () => {
   })
 
   if (!isNodeContext) {
-    // JSDom doesn't apply style sheets to SVG, nor does it run scripts, so
-    // these can only be tested in the browser.
+    // happy-dom doesn't apply style sheets to SVG, and these tests need a
+    // browser's handling of style sheets and scripts, so they only run there.
     test('Import SVG with embedded style sheet', () => {
       const svg =
         '<svg xmlns="http://www.w3.org/2000/svg"><style>rect { fill: red; }</style><rect width="100" height="100"/></svg>'
@@ -1457,7 +1457,7 @@ describe('SvgImport', () => {
   }
 
   if (!isNodeContext) {
-    // JSDom does not have SVG rendering, so we can't test there.
+    // happy-dom doesn't render SVG, so we can't test on Node.js.
     const svgFiles = {
       'butterfly': { tolerance: 1e-2 },
       'viewbox': { tolerance: 1e-2 },
