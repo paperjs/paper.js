@@ -432,12 +432,24 @@ export class Project extends PaperScopeItem {
       }
     }
     // Sort them from the registry's order of creation into the drawing order,
-    // with groups before their children:
-    return items.sort(
-      (item1, item2) => (
-        -item1._getOrder(item2) || (item1.isDescendant(item2) ? 1 : -1)
-      )
-    )
+    // with groups before their children, by the indices of their ancestors
+    // from the layer down, found once for each item:
+    const entries = items.map(item => {
+      const indices: number[] = []
+      for (let owner: Item | null = item; owner; owner = owner._parent) {
+        indices.push(owner._index!)
+      }
+      return { item, indices: indices.reverse() }
+    })
+    entries.sort(({ indices: indices1 }, { indices: indices2 }) => {
+      for (let i = 0; i < indices1.length && i < indices2.length; i++) {
+        if (indices1[i] !== indices2[i]) {
+          return indices1[i] - indices2[i]
+        }
+      }
+      return indices1.length - indices2.length
+    })
+    return entries.map(({ item }) => item)
   }
 
   _updateSelection(item: Item, remove?: boolean) {
