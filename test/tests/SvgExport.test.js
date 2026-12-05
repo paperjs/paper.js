@@ -869,7 +869,7 @@ describe('SvgExport', () => {
   }
 
   if (!isNodeContext) {
-    // JSDom does not have SVG rendering, so we can't test there.
+    // happy-dom doesn't render SVG, so we can't test on Node.js.
     test('Export transformed shapes', assert => {
       let rect = Shape.rectangle({
         point: [200, 100],
