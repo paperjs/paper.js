@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Dec 4 23:56:35 2026 +0100
+ * Date: Sat Dec 5 01:37:19 2026 +0100
  */
 var paper = (function() {
 
@@ -16045,7 +16045,19 @@ var paper = (function() {
 				if (selection & ItemSelection.ITEM && item.isInserted()) items.push(item);
 				else if (!selection) this._updateSelection(item);
 			}
-			return items.sort((item1, item2) => -item1._getOrder(item2) || (item1.isDescendant(item2) ? 1 : -1));
+			const entries = items.map((item) => {
+				const indices = [];
+				for (let owner = item; owner; owner = owner._parent) indices.push(owner._index);
+				return {
+					item,
+					indices: indices.reverse()
+				};
+			});
+			entries.sort(({ indices: indices1 }, { indices: indices2 }) => {
+				for (let i = 0; i < indices1.length && i < indices2.length; i++) if (indices1[i] !== indices2[i]) return indices1[i] - indices2[i];
+				return indices1.length - indices2.length;
+			});
+			return entries.map(({ item }) => item);
 		}
 		_updateSelection(item, remove) {
 			const { id } = item;
