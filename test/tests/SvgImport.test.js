@@ -823,6 +823,26 @@ describe('SvgImport', () => {
     equals(raster.image.crossOrigin, null, 'default: image.crossOrigin')
   })
 
+  test('Import SVG Image without fetching linked images', () => {
+    const url = CanvasProvider.getCanvas({ width: 4, height: 2 }).toDataURL()
+    const svg = (
+      '<svg xmlns="http://www.w3.org/2000/svg"' +
+      ' xmlns:xlink="http://www.w3.org/1999/xlink">' +
+      '<image xlink:href="' +
+      url +
+      '" width="20" height="10"/>' +
+      '<image xlink:href="file:///etc/image.png" width="20" height="10"/>' +
+      '<image xlink:href="http://127.0.0.1/image.png" width="20" height="10"/>' +
+      '</svg>'
+    )
+    const rasters = paper.project
+      .importSVG(svg, { fetchImages: false })
+      .getItems({ class: Raster })
+    // Only the inlined image is imported:
+    equals(rasters.length, 1, 'rasters.length')
+    equals(rasters[0].source, url, 'rasters[0].source')
+  })
+
   test('Import SVG Image with preserveAspectRatio (#1129)', assert => {
     const done = assert.async()
     const url = CanvasProvider.getCanvas({ width: 4, height: 2 }).toDataURL()
