@@ -38,7 +38,8 @@ import {
   getPathCurves,
   getWeightedCurveTangent,
   isStraightCurve,
-  refineNearestCurveTime
+  refineNearestCurveTime,
+  reverseSegments
 } from '../values/index.ts'
 import type {
   CurveValues,
@@ -238,12 +239,7 @@ export function addCurve(
 
 // Returns the segments around the area between the two sides:
 export function joinSides(side1: Side, side2: Side): SegmentValues[] {
-  const segments = [...side1]
-  for (let i = side2.length - 1; i >= 0; i--) {
-    const [point, handleIn, handleOut] = side2[i]
-    segments.push([point, handleOut, handleIn])
-  }
-  return segments
+  return [...side1, ...reverseSegments(side2)]
 }
 
 // Returns the side fitted with cubics to the points that the function
@@ -529,10 +525,10 @@ export function getEvolute(
     }
   }
 
-  for (let i = 0, l = times.length; i < l; i++) {
-    const e1 = evaluate(times[i])
-    fit(t0, e0, times[i], e1, 0)
-    t0 = times[i]
+  for (const t1 of times) {
+    const e1 = evaluate(t1)
+    fit(t0, e0, t1, e1, 0)
+    t0 = t1
     e0 = e1
   }
   return side

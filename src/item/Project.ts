@@ -138,7 +138,7 @@ export class Project extends PaperScopeItem {
     // Activate straight away by passing true to PaperScopeItem constructor,
     // so paper.project is set, as required by Layer constructors.
     super(true)
-    this._currentStyle = new Style(null, null, this)
+    this._currentStyle = Style._create(null, null, this)
     // If no view is provided, we create a 1x1 px canvas view just so we
     // have something to do size calculations with.
     // (e.g. PointText#_getBounds)

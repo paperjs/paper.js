@@ -49,6 +49,8 @@ export type OutlineOptions = OffsetOptions & {
 // A path to outline the stroke of, with the pens of its stroke profile:
 export type StrokePath = PathValues & { pens?: StrokePens }
 
+const { max, min } = Math
+
 // The largest error of the offsets, and of their radius for small ones:
 const errorThreshold = 0.1
 const errorRatio = 0.01
@@ -63,7 +65,7 @@ export function outlineStroke(
   cap: StrokeCap,
   miterLimit: number
 ): RegionValues {
-  const tolerance = Math.min(errorThreshold, radius * errorRatio)
+  const tolerance = min(errorThreshold, radius * errorRatio)
   const stroke = { radius, tolerance, join, cap, miterLimit }
   const areas: RegionValues[] = []
   for (const path of paths) {
@@ -121,8 +123,8 @@ function removeSpikes(
       // handle out of the one after it:
       const [point, handleIn] = result[previous]
       result[previous] = [point, handleIn, result[next][2]]
-      result.splice(Math.max(i, next), 1)
-      result.splice(Math.min(i, next), 1)
+      result.splice(max(i, next), 1)
+      result.splice(min(i, next), 1)
       i = 0
     } else {
       i++

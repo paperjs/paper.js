@@ -180,6 +180,13 @@ describe('TextItem', () => {
     )
   })
 
+  test('PointText with a font size in percent', () => {
+    // Percentages are of the canvas's default font size of 10px:
+    const create = fontSize =>
+      new PointText({ fontFamily: testFontFamily, fontSize, content: 'Hello' })
+    equals(create('50%').bounds, create(5).bounds)
+  })
+
   test('PointText#letterTracking', () => {
     const text = new PointText({
       point: [10, 20],

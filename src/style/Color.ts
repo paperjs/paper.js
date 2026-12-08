@@ -37,6 +37,8 @@ import type { GradientLike } from './Gradient.ts'
 import type { GradientStopLike } from './GradientStop.ts'
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
+const { abs, min, random, round } = Math
+
 // How far inside the radius the highlight of a radial gradient is kept:
 const highlightInset = 0.1
 
@@ -82,6 +84,15 @@ type ColorComponent =
   | Matrix
   | null
 
+// The components of gradient colors, by the names in colorTypes:
+type GradientComponents = [
+  gradient: Gradient,
+  origin: Point,
+  destination: Point,
+  highlight: Point | null,
+  aspect: number
+]
+
 // What a color belongs to, a gradient stop or the owner of a style: The color
 // is set on it again by its key, or it is told of the change:
 interface ColorOwner {
@@ -92,7 +103,7 @@ interface ColorOwner {
 // Parsers of values for setters, by type and property
 const componentParsers: Record<
   string,
-  ((this: Color, value: any) => any)[]
+  ((this: Color, value: any) => ColorComponent)[]
 > = {}
 
 // The gradient points are in the coordinates of the item's parent. If the
@@ -111,7 +122,11 @@ function getCanvasTransform(
 // Transforms the origin, destination, highlight and aspect of the gradient
 // color's components into those of `dest`, which may be the components
 // themselves, exactly for any matrix.
-function transformGradient(components: any[], dest: any[], matrix: Matrix) {
+function transformGradient(
+  components: GradientComponents,
+  dest: Partial<GradientComponents>,
+  matrix: Matrix
+): GradientComponents {
   const origin = components[1]
   const highlight = components[3]
   let aspect = components[4]
@@ -134,14 +149,14 @@ function transformGradient(components: any[], dest: any[], matrix: Matrix) {
       const pLength = p.length
       const qLength = q.length
       let major = (pLength + qLength) / 2
-      const minor = Math.abs(pLength - qLength) / 2
+      const minor = abs(pLength - qLength) / 2
       let axis = u.normalize()
       aspect = 1
       // Without either part, the ellipse is a circle:
-      if (Math.min(pLength, qLength) > EPSILON * major) {
+      if (min(pLength, qLength) > EPSILON * major) {
         axis = new Point({ angle: (p.angle + q.angle) / 2, length: 1 })
         // Take the axis closest to the mapped one:
-        if (Math.abs(axis.cross(u)) > Math.abs(axis.dot(u))) {
+        if (abs(axis.cross(u)) > abs(axis.dot(u))) {
           axis = axis.rotate(90)
           aspect = major / minor
           major = minor
@@ -170,15 +185,15 @@ function transformGradient(components: any[], dest: any[], matrix: Matrix) {
     start.y + vector.y
   )
   if (highlight) {
-    dest[3] = matrix._transformPoint(highlight, dest[3])
+    dest[3] = matrix._transformPoint(highlight, dest[3] ?? undefined)
   }
   dest[4] = aspect
-  return dest
+  return dest as GradientComponents
 }
 
 // Returns the matrix that stretches the circle of an elliptical radial gradient
 // into its ellipse, around its origin and along its axis:
-function getEllipseMatrix(components: any[]): Matrix | null {
+function getEllipseMatrix(components: GradientComponents): Matrix | null {
   const aspect = components[4]
   if (components[0].radial && aspect !== 1) {
     const origin = components[1]
@@ -322,7 +337,7 @@ function getNamedColor(name: string): number[] {
 export class Color extends Base {
   // Set by #set(), which the constructor calls:
   #type!: ColorType
-  #components!: any[]
+  #components!: ColorComponent[]
   #alpha: number | null | undefined
   #owner: ColorOwner | null = null
   #key: string | null = null
@@ -677,7 +692,7 @@ export class Color extends Base {
     }
   }
 
-  _convert(type: ColorType): any[] {
+  _convert(type: ColorType): number[] {
     return convertColor(this.#type, this.#components, type)
   }
 
@@ -802,11 +817,11 @@ export class Color extends Base {
     // Gradients and patterns have objects among their components:
     const isObject = /^(gradient|pattern)$/.test(this.#type)
     const { instance } = Formatter
-    for (let i = 0, l = properties.length; i < l; i++) {
+    for (const [i, name] of properties.entries()) {
       const value = this.#components[i]
       if (value != null) {
         parts.push(
-          `${properties[i]}: ${isObject ? value : instance.number(value)}`
+          `${name}: ${isObject ? value : instance.number(value as number)}`
         )
       }
     }
@@ -824,7 +839,7 @@ export class Color extends Base {
    * @return a CSS string representation of the color
    */
   toCSS(hex?: boolean): string {
-    const convert = (value: number) => Math.round(clamp(value, 0, 1) * 255)
+    const convert = (value: number) => round(clamp(value, 0, 1) * 255)
     const [red, green, blue] = this._convert('rgb').map(convert)
     const alpha = hex || this.#alpha == null ? 1 : this.#alpha
     return hex
@@ -840,8 +855,8 @@ export class Color extends Base {
   #getCanvasComponents(
     matrix: Matrix | null | undefined,
     strokeMatrix: Matrix | null | undefined
-  ): any[] {
-    const components = this.#components
+  ): GradientComponents {
+    const components = this.#components as GradientComponents
     const transform = getCanvasTransform(matrix, strokeMatrix)
     return transform
       ? transformGradient(components, [components[0]], transform)
@@ -874,8 +889,8 @@ export class Color extends Base {
     // the coordinates of the item's parent, as gradients:
     if (this.#type === 'pattern') {
       const transform = getCanvasTransform(matrix, strokeMatrix)
-      const placement = this.#components[1]
-      return this.#components[0]._toCanvasStyle(
+      const placement = this.#components[1] as Matrix
+      return (this.#components[0] as PatternDefinition)._toCanvasStyle(
         ctx,
         transform?.appended(placement) ?? placement
       )
@@ -925,7 +940,7 @@ export class Color extends Base {
       // Spread stops without an offset evenly:
       canvasGradient.addColorStop(
         stop.offset ?? i / (stops.length - 1),
-        stop.color.toCanvasStyle()
+        stop.color.toCSS()
       )
     }
     if (isCacheable) {
@@ -944,12 +959,12 @@ export class Color extends Base {
    * @param matrix the matrix to transform the color by
    */
   transform(matrix: Matrix) {
-    const components = this.#components
     if (this.#type === 'gradient') {
+      const components = this.#components as GradientComponents
       transformGradient(components, components, matrix)
       this._changed()
     } else if (this.#type === 'pattern') {
-      components[1].prepend(matrix)
+      ;(this.#components[1] as Matrix).prepend(matrix)
       this._changed()
     }
   }
@@ -976,7 +991,6 @@ export class Color extends Base {
    * circle.fillColor = Color.random();
    */
   static random(): Color {
-    const { random } = Math
     return new Color(random(), random(), random())
   }
 
@@ -985,15 +999,13 @@ export class Color extends Base {
     owner: ColorOwner | null | undefined,
     key?: string | null
   ): Color {
-    if (color) {
-      // Clone color if owner changes:
-      if (color.#owner && owner && color.#owner !== owner) {
-        color = color.clone()
-      }
-      if (!color.#owner !== !owner) {
-        color.#owner = owner ?? null
-        color.#key = key ?? null
-      }
+    // Clone color if owner changes:
+    if (color.#owner && owner && color.#owner !== owner) {
+      color = color.clone()
+    }
+    if (!color.#owner !== !owner) {
+      color.#owner = owner ?? null
+      color.#key = key ?? null
     }
     return color
   }
@@ -1155,10 +1167,10 @@ export class Color extends Base {
   #operate(color: ColorLike, operator: (a: number, b: number) => number) {
     const other = Color.from(color)
     const type = this.#type
-    const components1 = this.#components
+    const components1 = this.#components as number[]
     const components2 = other._convert(type)
-    for (let i = 0, l = components1.length; i < l; i++) {
-      components2[i] = operator(components1[i], components2[i])
+    for (const [i, value] of components1.entries()) {
+      components2[i] = operator(value, components2[i])
     }
     return Color.#create(
       type,
@@ -1170,7 +1182,7 @@ export class Color extends Base {
   // Creates a color from components that need no parsing:
   static #create(
     type: ColorType,
-    components: any[],
+    components: ColorComponent[],
     alpha: number | null | undefined
   ) {
     const color = new Color()
@@ -1199,11 +1211,11 @@ export class Color extends Base {
         const isOwnType = (color: Color) => (
           color.#type === type || hasOverlap && /^hs[bl]$/.test(color.#type)
         )
-        const parser: (this: Color, value: any) => any =
+        const parser: (this: Color, value: any) => ColorComponent =
           type === 'gradient'
             ? name === 'gradient'
               ? function (this: Color, value: any) {
-                  const current = this.#components[0]
+                  const current = this.#components[0] as Gradient | undefined
                   const gradient = value == null ? null : Gradient.from(value)
                   if (current !== gradient) {
                     current?._removeOwner(this)
