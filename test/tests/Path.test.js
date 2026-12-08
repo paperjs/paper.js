@@ -850,6 +850,17 @@ describe('Path', () => {
     )
   })
 
+  test('Path#splitAt() on closed paths keeps the curves after the split', () => {
+    const path = Path.rectangle([0, 0], [100, 100])
+    const curves = path.curves.slice()
+    path.splitAt(path.curves[1].getLocationAtTime(0.5))
+    // -1 marks the curves created by the split:
+    equals(
+      () => path.curves.map(curve => curves.indexOf(curve)).join(),
+      '2,3,-1,0,-1'
+    )
+  })
+
   //////////////////////////////////////////////////////////////////////////////
   // Path Drawing Commands
 

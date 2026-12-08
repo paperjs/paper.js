@@ -577,7 +577,13 @@ export function refineNearestCurveTime(
   point: Point,
   t: number
 ): number {
-  const [ax, bx, cx, ay, by, cy] = getCoefficients(v)
+  const c = getCoefficients(v)
+  const ax = c[0]
+  const bx = c[1]
+  const cx = c[2]
+  const ay = c[3]
+  const by = c[4]
+  const cy = c[5]
   const x0 = v[0] - point.x
   const y0 = v[1] - point.y
   return findRoot(
@@ -604,27 +610,27 @@ export function refineNearestCurveTime(
 }
 
 export function getCurvePoint(v: CurveValues, t: number): Point {
-  return evaluate(v, t, 0, false)
+  return evaluate(v, t, 'point', false)
 }
 
 export function getCurveTangent(v: CurveValues, t: number): Point {
-  return evaluate(v, t, 1, true)
+  return evaluate(v, t, 'tangent', true)
 }
 
 export function getWeightedCurveTangent(v: CurveValues, t: number): Point {
-  return evaluate(v, t, 1, false)
+  return evaluate(v, t, 'tangent', false)
 }
 
 export function getCurveNormal(v: CurveValues, t: number): Point {
-  return evaluate(v, t, 2, true)
+  return evaluate(v, t, 'normal', true)
 }
 
 export function getWeightedCurveNormal(v: CurveValues, t: number): Point {
-  return evaluate(v, t, 2, false)
+  return evaluate(v, t, 'normal', false)
 }
 
 export function getCurvature(v: CurveValues, t: number): number {
-  return evaluate(v, t, 3, false).x
+  return evaluate(v, t, 'curvature', false).x
 }
 
 // Returns the times of the peaks of the curve, the roots of the dot product
@@ -1072,6 +1078,8 @@ function getPartLength(
   return length
 }
 
+// Callers read the coefficients by index, as destructuring them is a few
+// percent slower in getCurveLength() and getCurveTimeAt():
 function getCoefficients(v: CurveValues): number[] {
   const x0 = v[0]
   const y0 = v[1]
@@ -1125,7 +1133,7 @@ function getCoordinate(
 function evaluate(
   v: CurveValues,
   t: number,
-  type: number,
+  kind: 'point' | 'tangent' | 'normal' | 'curvature',
   normalized: boolean
 ): Point {
   const x0 = v[0]
@@ -1145,19 +1153,12 @@ function evaluate(
   let y2 = c[9]
   let x: number
   let y: number
-  if (type === 0) {
-    // type === 0: getCurvePoint()
+  if (kind === 'point') {
     x = getCoordinate(x0, x3, ax, bx, cx, t)
     y = getCoordinate(y0, y3, ay, by, cy, t)
   } else {
-    // type === 1: getCurveTangent()
-    // type === 2: getCurveNormal()
-    // type === 3: getCurvature()
     const tMin = CURVETIME_EPSILON
     const tMax = 1 - tMin
-    // 1: tangent, 1st derivative
-    // 2: normal, 1st derivative
-    // 3: curvature, 1st derivative & 2nd derivative
     // Prevent tangents and normals of length 0:
     // https://stackoverflow.com/questions/10506868/
     if (t < tMin) {
@@ -1185,7 +1186,7 @@ function evaluate(
         y /= length
       }
     }
-    if (type === 3) {
+    if (kind === 'curvature') {
       // Calculate 2nd derivative, and curvature from there:
       // http://cagd.cs.byu.edu/~557/text/ch2.pdf page#31
       // k = |dx * d2y - dy * d2x| / (( dx^2 + dy^2 )^(3/2))
@@ -1199,5 +1200,5 @@ function evaluate(
     }
   }
   // The normal is simply the rotated tangent:
-  return type === 2 ? new Point(y, -x) : new Point(x, y)
+  return kind === 'normal' ? new Point(y, -x) : new Point(x, y)
 }
