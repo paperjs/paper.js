@@ -41,7 +41,7 @@ const { abs } = Math
 // lies on the line of a cap:
 const capPrecision = 1e4
 
-// Returns the region grown by the distance, or shrunk where it is negative,
+// The region grown by the distance, or shrunk where it is negative,
 // united with the outline of its paths' strokes, or without it:
 export function offsetRegion(
   region: RegionValues,
@@ -135,20 +135,17 @@ export function offsetPath(
   }
 
   // The caps are the straight curves along the normals at the ends:
-  const isCap = (segment1: SegmentValues, segment2: SegmentValues) => {
-    if (!hasHandles(segment1, segment2)) {
-      for (const [point, normal] of caps) {
-        const vector1 = new Point(segment1[0]).subtract(point)
-        const vector2 = new Point(segment2[0]).subtract(point)
-        if (
-          abs(vector1.cross(normal)) < tolerance &&
-          abs(vector2.cross(normal)) < tolerance
-        )
-          return true
-      }
-    }
-    return false
-  }
+  const isCap = (segment1: SegmentValues, segment2: SegmentValues) => (
+    !hasHandles(segment1, segment2) &&
+    caps.some(([point, normal]) => {
+      const vector1 = new Point(segment1[0]).subtract(point)
+      const vector2 = new Point(segment2[0]).subtract(point)
+      return (
+        abs(vector1.cross(normal)) < tolerance &&
+        abs(vector2.cross(normal)) < tolerance
+      )
+    })
+  )
 
   const isOnSide = (segment1: SegmentValues, segment2: SegmentValues) => {
     if (isCap(segment1, segment2)) {

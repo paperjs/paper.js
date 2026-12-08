@@ -34,6 +34,8 @@ import type { Item } from '../item/Item.ts'
 import type { Project } from '../item/Project.ts'
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
+const { abs, ceil, floor, hypot, log2, max, round } = Math
+
 // The resolutions per octave of scale that the tiles are drawn at:
 const levelsPerOctave = 4
 // The largest denominator of the fractions that shifts are taken to:
@@ -150,7 +152,7 @@ export class PatternDefinition extends ItemDefinition {
     })
   }
 
-  // Returns the options of the pattern's tiles, as its constructor takes them:
+  // The options of the pattern's tiles, as its constructor takes them:
   _getOptions() {
     return {
       size: this.#size,
@@ -302,7 +304,7 @@ export class PatternDefinition extends ItemDefinition {
     )
   }
 
-  // Returns a CanvasPattern of the tiles, placed through the matrix from the
+  // Create a CanvasPattern of the tiles, placed through the matrix from the
   // pattern's coordinates to those of the context. The tiles are drawn at
   // the context's resolution, rounded up to quarter octaves, so that items
   // at nearby scales share them. See Color#toCanvasStyle():
@@ -316,20 +318,15 @@ export class PatternDefinition extends ItemDefinition {
       transform.c, transform.d,
       0, 0
     ).append(matrix)
-    const scale = Math.max(
-      Math.sqrt(device.a * device.a + device.b * device.b),
-      Math.sqrt(device.c * device.c + device.d * device.d)
-    )
-    const level = Math.ceil(
-      Math.log(scale) / Math.LN2 * levelsPerOctave - EPSILON
-    )
+    const scale = max(hypot(device.a, device.b), hypot(device.c, device.d))
+    const level = ceil(log2(scale) * levelsPerOctave - EPSILON)
     const repeat = this._getRepeat()
     if (!repeat) {
       return 'rgba(0,0,0,0)'
     }
     const { bounds } = repeat
     const size = bounds.size
-      .multiply(Math.pow(2, level / levelsPerOctave))
+      .multiply(2 ** (level / levelsPerOctave))
       .ceil()
     let canvas = this.#canvases[level]
     if (!canvas) {
@@ -373,7 +370,7 @@ export class PatternDefinition extends ItemDefinition {
     return pattern
   }
 
-  // Returns the rectangle that the pattern repeats in as a whole, and the
+  // The rectangle that the pattern repeats in as a whole, and the
   // matrix that places the tiles of the columns and rows in it. Patterns whose
   // tiles have no area have none:
   _getRepeat(): { bounds: Rectangle; matrix: Matrix } | null {
@@ -399,7 +396,7 @@ export class PatternDefinition extends ItemDefinition {
     }
   }
 
-  // Returns the offsets of the tiles whose items reach into the rectangle with
+  // The offsets of the tiles whose items reach into the rectangle with
   // what they draw, in the order in which they are drawn, see #rightInFront.
   _getOffsets(rect: Rectangle): Point[] {
     const offsets: Point[] = []
@@ -414,7 +411,6 @@ export class PatternDefinition extends ItemDefinition {
         rect.bottomRight.subtract(bounds.topLeft).subtract(GEOMETRIC_EPSILON)
       )
       const range = matrix.inverted()!._transformBounds(area)
-      const { floor, ceil } = Math
       for (let y = floor(range.top); y <= ceil(range.bottom); y++) {
         for (let x = floor(range.left); x <= ceil(range.right); x++) {
           const offset = matrix._transformPoint(new Point(x, y))
@@ -438,7 +434,7 @@ export class PatternDefinition extends ItemDefinition {
     return offsets
   }
 
-  // Returns copies of the item as the tiles that cover the bounds, placed
+  // Copies of the item as the tiles that cover the bounds, placed
   // through the matrix as a pattern color places them, see Item#expand():
   _getTiles(bounds: Rectangle, matrix: Matrix): Group {
     const inverse = matrix.inverted()
@@ -489,14 +485,14 @@ export interface PatternDefinition {
   set item(item: Item)
 }
 
-// Returns the closest fraction to the value, with a denominator of up to
+// Get the closest fraction to the value, with a denominator of up to
 // maxDenominator, as its numerator and denominator:
 function getFraction(value: number): [number, number] {
   let fraction: [number, number] = [0, 1]
   let closest = Infinity
   for (let denominator = 1; denominator <= maxDenominator; denominator++) {
-    const numerator = Math.round(value * denominator)
-    const distance = Math.abs(value - numerator / denominator)
+    const numerator = round(value * denominator)
+    const distance = abs(value - numerator / denominator)
     if (distance < closest - EPSILON) {
       fraction = [numerator, denominator]
       closest = distance

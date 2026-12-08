@@ -53,6 +53,7 @@ import {
 import type { Side, SidePoint } from './curves.ts'
 import {
   createPen,
+  getAngle,
   getAxes,
   getContacts,
   getPenArc,
@@ -84,7 +85,19 @@ type PenPart = Part & {
   slivers?: Sliver[]
 }
 
-const { abs } = Math
+const { abs, ceil, cos, max, min, PI, sin } = Math
+
+// The angle on the pen, about 20°, by which the ends of strips jump where
+// pairs of them appear and vanish again between samples, see isClose():
+const maxStripMove = 0.35
+
+// The samples of a piece that isn't straight: at least this many, and one
+// for every 10° that the pen and the curve turn:
+const minSamples = 16
+const maxSampleTurn = PI / 18
+// How often the time between two samples is halved to find where the strips
+// change:
+const maxHalvings = 40
 
 export class ProfileSweep extends Sweep<PenPart> {
   #pens: StrokePens
@@ -169,8 +182,8 @@ export class ProfileSweep extends Sweep<PenPart> {
     const start = part.offset
     const end = start + part.length
     for (const span of this.#spans) {
-      const from = Math.max(span.start, start)
-      const to = Math.min(span.end, end)
+      const from = max(span.start, start)
+      const to = min(span.end, end)
       const ta = this.#getTime(part, from)
       const tb = this.#getTime(part, to)
       if (to > from && tb > ta) {
@@ -223,7 +236,7 @@ export class ProfileSweep extends Sweep<PenPart> {
   #getSpanPen(span: Span, offset: number): Pen {
     const { end } = span
     return offset < end
-      ? this.#getPen(Math.max(offset, span.start), true)
+      ? this.#getPen(max(offset, span.start), true)
       : this.#getPen(end, false)
   }
 
@@ -261,14 +274,11 @@ export class ProfileSweep extends Sweep<PenPart> {
   // the start of closed paths lies their end:
   #getSpan(offset: number, after?: boolean): Span {
     const spans = this.#spans
-    if (this.path.closed && !after && !offset) {
-      offset = this.length
-    }
-    for (let i = 0, l = spans.length; i < l; i++) {
-      const span = spans[i]
-      if (after ? offset < span.end : offset <= span.end) return span
-    }
-    return spans.at(-1)!
+    const at = this.path.closed && !after && !offset ? this.length : offset
+    return (
+      spans.find(span => (after ? at < span.end : at <= span.end)) ??
+      spans.at(-1)!
+    )
   }
 
   // Where the pen at the time on the part touches the edge of the area that
@@ -299,7 +309,7 @@ export class ProfileSweep extends Sweep<PenPart> {
     const turn = abs(pen2.angle - pen1.angle) + getTurn(v, ta, tb)
     const count = isStraight
       ? 1
-      : Math.max(minSamples, Math.ceil(turn / maxSampleTurn))
+      : max(minSamples, ceil(turn / maxSampleTurn))
     const piece = new Piece(this, part, span, isStraight)
 
     // Sample the strips evenly, and where the curve's curvature
@@ -397,7 +407,7 @@ export class ProfileSweep extends Sweep<PenPart> {
     const still = fitSide(
       time => {
         // At the times of the sides' samples, which the cache holds:
-        const t = Math.max(time, ts)
+        const t = max(time, ts)
         const strip = piece.getStrips(t)[j]
         return strip ? getStillPoint(strip, time >= ts) : piece.getCenter(t)
       },
@@ -448,12 +458,12 @@ export class ProfileSweep extends Sweep<PenPart> {
         // Where values change in straight lines through
         // the stop, the rates on both sides only differ by
         // rounding:
-        const size = Math.max(pen.a, pen.b)
+        const size = max(pen.a, pen.b)
         const jump = (
           size * (
-            Math.abs(pen.da - before.da) +
-            Math.abs(pen.db - before.db) +
-            size * Math.abs(pen.dAngle - before.dAngle)
+            abs(pen.da - before.da) +
+            abs(pen.db - before.db) +
+            size * abs(pen.dAngle - before.dAngle)
           )
         )
         if (jump > GEOMETRIC_EPSILON) {
@@ -526,8 +536,8 @@ export class ProfileSweep extends Sweep<PenPart> {
         const widen = (side: Contact, pen: Pen, ahead: Point): number => {
           const axes = getAxes(pen)
           const along = axes[0]
-            .multiply(-pen.a * Math.sin(side.phi))
-            .add(axes[1].multiply(pen.b * Math.cos(side.phi)))
+            .multiply(-pen.a * sin(side.phi))
+            .add(axes[1].multiply(pen.b * cos(side.phi)))
             .dot(ahead)
           return side.phi + (along > 0 ? widening : -widening)
         }
@@ -536,10 +546,10 @@ export class ProfileSweep extends Sweep<PenPart> {
           const axes = getAxes(pen)
           return side.point
             .add(
-              axes[0].multiply(pen.a * (Math.cos(phi) - Math.cos(side.phi)))
+              axes[0].multiply(pen.a * (cos(phi) - cos(side.phi)))
             )
             .add(
-              axes[1].multiply(pen.b * (Math.sin(phi) - Math.sin(side.phi)))
+              axes[1].multiply(pen.b * (sin(phi) - sin(side.phi)))
             )
         }
         const side1 = sides1[k].point
@@ -734,7 +744,7 @@ class Piece {
   }
 }
 
-// Returns the side of one of the slivers that ends at the point, from its
+// The side of one of the slivers that ends at the point, from its
 // start, or only the point:
 function getSliverSide(slivers: Sliver[], point: Point): Point[] {
   for (const { sides } of slivers) {
@@ -745,7 +755,7 @@ function getSliverSide(slivers: Sliver[], point: Point): Point[] {
   return [point]
 }
 
-// Returns the times between the first and the last sample where the strips
+// The times between the first and the last sample where the strips
 // of getStrips() change, in order: twice the same time where a strip folds
 // over, and the times right before and after where strips appear, vanish or
 // trade places, with the strips on both sides. The samples only need to be
@@ -950,38 +960,18 @@ function isMoving(side: Side, tolerance: number): boolean {
 // Whether the strips are the same ones as before, in the same
 // order, by the angles on the pen where they start:
 function isSame(strips: Strip[], before: Strip[]): boolean {
-  if (strips.length !== before.length) return false
-  for (let i = 0, l = strips.length; i < l; i++) {
-    const { phi } = strips[i].from
-    for (let j = 0; j < l; j++) {
-      if (
-        j !== i && (
-          getAngle(phi, before[j].from.phi) <
-          getAngle(phi, before[i].from.phi)
+  return (
+    strips.length === before.length &&
+    strips.every(({ from: { phi } }, i) =>
+      before.every(
+        (other, j) => (
+          j === i ||
+          getAngle(phi, other.from.phi) >= getAngle(phi, before[i].from.phi)
         )
       )
-        return false
-    }
-  }
-  return true
+    )
+  )
 }
-
-function getAngle(phi1: number, phi2: number): number {
-  const angle = Math.abs(phi1 - phi2) % (2 * Math.PI)
-  return Math.min(angle, 2 * Math.PI - angle)
-}
-
-// The angle on the pen, about 20°, by which the ends of strips jump where
-// pairs of them appear and vanish again between samples, see isClose():
-const maxStripMove = 0.35
-
-// The samples of a piece that isn't straight: at least this many, and one
-// for every 10° that the pen and the curve turn:
-const minSamples = 16
-const maxSampleTurn = Math.PI / 18
-// How often the time between two samples is halved to find where the strips
-// change:
-const maxHalvings = 40
 
 // Whether the ends of the same strips moved less than maxStripMove on the
 // pen, and less than half the width of narrow strips, which can jump without
@@ -989,9 +979,9 @@ const maxHalvings = 40
 function isClose(strips: Strip[], before: Strip[]): boolean {
   return strips.every((strip, i) => {
     const other = before[i]
-    const limit = Math.min(
+    const limit = min(
       maxStripMove,
-      Math.max(getStripWidth(strip), getStripWidth(other)) / 2
+      max(getStripWidth(strip), getStripWidth(other)) / 2
     )
     return (
       getAngle(strip.from.phi, other.from.phi) < limit &&
@@ -1000,7 +990,7 @@ function isClose(strips: Strip[], before: Strip[]): boolean {
   })
 }
 
-// Returns the point that stands still across the strip, where its ends'
+// The point that stands still across the strip, where its ends'
 // motions cancel. It moves along the strip once it `hasStarted`, except at
 // the ends, which it leaves in a turn:
 function getStillPoint(strip: Strip, hasStarted: boolean): SidePoint {
@@ -1015,9 +1005,9 @@ function getStillPoint(strip: Strip, hasStarted: boolean): SidePoint {
   }
 }
 
-// Returns the angle from phi1 to phi2 in the direction, from -90° to 270°,
+// The angle from phi1 to phi2 in the direction, from -90° to 270°,
 // as turns of up to 180° come out a little beyond that by rounding, or below
 // 0°:
 function getArcAngle(phi1: number, phi2: number, direction: number): number {
-  return wrapAngle(direction * (phi2 - phi1) + Math.PI / 2) - Math.PI / 2
+  return wrapAngle(direction * (phi2 - phi1) + PI / 2) - PI / 2
 }

@@ -25,7 +25,7 @@ export const penKeys = Object.keys(penDefaults) as PenKey[]
 // A stop of the profile by its offset, see StrokeProfile:
 export type ProfileEntry = {
   offset: number
-  smooth?: boolean
+  smooth?: boolean // Smooth unless false, as StrokeProfileStop#smooth
 } & { [key in PenKey]?: number | null }
 
 // The values that stand in for those that entries don't set:
@@ -137,7 +137,7 @@ function getValue(
     return {
       offset: stop.offset + turns * length,
       value: stop[key]!,
-      smooth: stop.smooth
+      smooth: stop.smooth !== false
     }
   }
 
@@ -248,7 +248,7 @@ export function getProfileEntries(
         stop = entry
       }
     }
-    values.smooth = !!stop?.smooth
+    values.smooth = !!stop && stop.smooth !== false
     return values
   }
 

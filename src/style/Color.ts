@@ -19,6 +19,7 @@ import {
   Matrix,
   PatternDefinition,
   Point,
+  clamp,
   equals,
   getContext,
   inject,
@@ -140,7 +141,7 @@ function transformGradient(components: any[], dest: any[], matrix: Matrix) {
   const start = matrix._transformPoint(origin)
   let vector = u
   if (!along.isZero()) {
-    if (components[0]._radial) {
+    if (components[0].radial) {
       // The ellipse with the radius along the gradient and the aspect across
       // it maps to the ellipse of the vectors u and w. Its radii and axis
       // follow from the parts of [u w] that rotate and that reflect, p and q:
@@ -197,7 +198,7 @@ function transformGradient(components: any[], dest: any[], matrix: Matrix) {
 // its ellipse, around its origin and along its axis:
 function getEllipseMatrix(components: any[]): Matrix | null {
   const aspect = components[4]
-  if (components[0]._radial && aspect !== 1) {
+  if (components[0].radial && aspect !== 1) {
     const origin = components[1]
     const { angle } = components[2].subtract(origin)
     return new Matrix()
@@ -918,9 +919,6 @@ export class Color extends Base {
     )
   }
 
-  /**
-   * Called by various setters whenever a color value changes
-   */
   _changed() {
     this._canvasStyle = null
     const owner = this.#owner
@@ -933,9 +931,6 @@ export class Color extends Base {
     }
   }
 
-  /**
-   * @return the converted components as an array
-   */
   _convert(type: ColorType): any[] {
     const components = this.#components
     const converter = converters[`${this.#type}-${type}`]
@@ -1011,11 +1006,11 @@ export class Color extends Base {
    * circle.strokeColor.alpha = 0.5;
    */
   get alpha(): number {
-    return this.#alpha != null ? this.#alpha : 1
+    return this.#alpha ?? 1
   }
 
   set alpha(alpha: number) {
-    this.#alpha = alpha == null ? null : Math.min(Math.max(alpha, 0), 1)
+    this.#alpha = alpha == null ? null : clamp(alpha, 0, 1)
     this._changed()
   }
 
@@ -1092,8 +1087,7 @@ export class Color extends Base {
    * @return a CSS string representation of the color
    */
   toCSS(hex?: boolean): string {
-    const convert = (value: number) =>
-      Math.round((value < 0 ? 0 : value > 1 ? 1 : value) * 255)
+    const convert = (value: number) => Math.round(clamp(value, 0, 1) * 255)
     const [red, green, blue] = this._convert('rgb').map(convert)
     const alpha = hex || this.#alpha == null ? 1 : this.#alpha
     return hex
@@ -1104,8 +1098,8 @@ export class Color extends Base {
         : `rgb(${red},${green},${blue})`
   }
 
-  // Returns the components of a gradient color in the coordinates it's drawn
-  // in, see getCanvasTransform():
+  // Get the components of a gradient color in the coordinates it's drawn in,
+  // see getCanvasTransform():
   #getCanvasComponents(
     matrix: Matrix | null | undefined,
     strokeMatrix: Matrix | null | undefined
@@ -1117,23 +1111,19 @@ export class Color extends Base {
       : components
   }
 
-  // Returns the matrix that elliptical radial gradients are drawn through, as
-  // canvas only draws circles, or null for other colors. See paintItem():
+  // Elliptical radial gradients are drawn through a matrix, as canvas only
+  // draws circles. See paintItem():
   _getEllipseMatrix(
     matrix: Matrix | null | undefined,
     strokeMatrix: Matrix | null | undefined
   ): Matrix | null {
-    return (
-      (
-        this.#type === 'gradient' &&
-        getEllipseMatrix(this.#getCanvasComponents(matrix, strokeMatrix))
-      ) ||
-      null
-    )
+    return this.#type === 'gradient'
+      ? getEllipseMatrix(this.#getCanvasComponents(matrix, strokeMatrix))
+      : null
   }
 
   // Pass true for `isEllipse` to get an elliptical radial gradient as the
-  // circle to draw through #_getEllipseMatrix(). Strokes and text can't be
+  // circle to draw through _getEllipseMatrix(). Strokes and text can't be
   // drawn through a matrix without distorting them, so they draw such
   // gradients as circles.
   toCanvasStyle(
@@ -1163,11 +1153,9 @@ export class Color extends Base {
     if (this._canvasStyle && isCacheable) {
       return this._canvasStyle
     }
-    // Normal colors are simply represented by their CSS string.
     if (this.#type !== 'gradient') {
       return (this._canvasStyle = this.toCSS())
     }
-    // Gradient code form here onwards
     const components = this.#getCanvasComponents(matrix, strokeMatrix)
     const [gradient, origin, destination] = components
     let highlight = components[3]
@@ -1176,7 +1164,7 @@ export class Color extends Base {
       // Elliptical gradients have their matrix:
       highlight = getEllipseMatrix(components)!._inverseTransform(highlight)
     }
-    if (gradient._radial) {
+    if (gradient.radial) {
       const radius = destination.getDistance(origin)
       if (highlight) {
         const vector = highlight.subtract(origin)
@@ -1195,17 +1183,12 @@ export class Color extends Base {
         destination.x, destination.y
       )
     }
-    const stops = gradient._stops
-    for (let i = 0, l = stops.length; i < l; i++) {
-      const stop = stops[i]
-      const offset = stop._offset
-      // Use the defined offset, and fall back to automatic linear
-      // calculation.
-      // NOTE: that if _offset is 0 for the first entry, the fall-back will be
-      // so too.
+    const { stops } = gradient
+    for (const [i, stop] of stops.entries()) {
+      // Spread stops without an offset evenly:
       canvasGradient.addColorStop(
-        offset == null ? i / (l - 1) : offset,
-        stop._color.toCanvasStyle()
+        stop.offset ?? i / (stops.length - 1),
+        stop.color.toCanvasStyle()
       )
     }
     if (isCacheable) {
@@ -1430,8 +1413,8 @@ export class Color extends Base {
     return this.#operate(color, (a, b) => a / b)
   }
 
-  // Returns a new color of the operator applied to the components of this
-  // color and those of the other, converted to this color's type:
+  // Apply the operator to the components of this color and those of the
+  // other, converted to this color's type:
   #operate(color: ColorLike, operator: (a: number, b: number) => number) {
     const other = Color.from(color)
     const type = this.#type
@@ -1459,19 +1442,17 @@ export class Color extends Base {
     ][]) {
       // Keep track of parser functions per type.
       componentParsers[type] = []
-      names.forEach((name: string, index: number) => {
+      for (const [index, name] of names.entries()) {
         // Both hue and saturation have overlapping properties between hsb and
-        // hsl. Handle this here separately, by testing for overlaps and
-        // skipping conversion if the type is /hs[bl]/
+        // hsl, so skip conversion between these:
         const hasOverlap = /^(hue|saturation)$/.test(name)
-        // Produce value parser function for the given type / property
-        const parser: (this: Color, value: any) => any = (componentParsers[
-          type
-        ][index] =
+        const isOwnType = (color: Color) => (
+          color.#type === type || hasOverlap && /^hs[bl]$/.test(color.#type)
+        )
+        const parser: (this: Color, value: any) => any =
           type === 'gradient'
             ? name === 'gradient'
-              ? // gradient property of gradient color:
-                function (this: Color, value: any) {
+              ? function (this: Color, value: any) {
                   const current = this.#components[0]
                   const gradient = value == null ? null : Gradient.from(value)
                   if (current !== gradient) {
@@ -1494,27 +1475,19 @@ export class Color extends Base {
                     value == null ? null : PatternDefinition.from(value)
                 : // The matrix that places the tiles, a copy:
                   (value: any) => (value ? new Matrix(value) : new Matrix())
-              : // Normal number component properties:
-                (value: any) =>
-                  // NOTE: We don't clamp values here, they're only clamped once
-                  // the actual CSS values are produced. Gotta love the fact that
-                  // isNaN(null) is false, while isNaN(undefined) is true.
-                  value == null || isNaN(value) ? 0 : +value)
+              : // Numbers aren't clamped here, only when producing CSS.
+                // NOTE: isNaN(null) is false, while isNaN(undefined) is true.
+                (value: any) => (value == null || isNaN(value) ? 0 : +value)
+        componentParsers[type][index] = parser
         inject(this.prototype, {
           get [name]() {
-            return (
-              this.#type === type ||
-              hasOverlap && /^hs[bl]$/.test(this.#type)
-            )
+            return isOwnType(this)
               ? this.#components[index]
               : this._convert(type)[index]
           },
           set [name](value: any) {
             // Convert to the requested type before setting the value
-            if (
-              this.#type !== type &&
-              !(hasOverlap && /^hs[bl]$/.test(this.#type))
-            ) {
+            if (!isOwnType(this)) {
               this.#components = this._convert(type)
               this.#type = type
             }
@@ -1522,7 +1495,7 @@ export class Color extends Base {
             this._changed()
           }
         })
-      })
+      }
     }
   }
 }

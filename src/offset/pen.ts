@@ -59,7 +59,9 @@ export type Contact = {
 // An arc of the pen's edge between two contacts, that sweeps the area:
 export type Strip = { from: Contact; to: Contact; distance: number }
 
-const full = 2 * Math.PI
+const { abs, acos, atan, atan2, ceil, cos, hypot, min, PI, sin } = Math
+
+const full = 2 * PI
 // The steps that findRoot() takes at most to refine a contact's angle:
 const rootIterations = 32
 
@@ -74,6 +76,12 @@ export function getStripWidth({
 // The angle within a full turn from 0:
 export function wrapAngle(angle: number): number {
   return (angle % full + full) % full
+}
+
+// The angle between two angles, up to half a turn:
+export function getAngle(phi1: number, phi2: number): number {
+  const angle = wrapAngle(phi1 - phi2)
+  return min(angle, full - angle)
 }
 
 export type Contacts = { sides: Contact[] | null; strips: Strip[] }
@@ -91,14 +99,14 @@ const penAngles: {
 for (let i = 0; i < penAngleCount; i++) {
   const phi = i * full / penAngleCount
   penAngles.push({
-    cos: Math.cos(phi),
-    sin: Math.sin(phi),
-    cos2: Math.cos(2 * phi),
-    sin2: Math.sin(2 * phi)
+    cos: cos(phi),
+    sin: sin(phi),
+    cos2: cos(2 * phi),
+    sin2: sin(2 * phi)
   })
 }
 
-// Returns the pen with the values at the radius of the stroke, as the half
+// The pen with the values at the radius of the stroke, as the half
 // axes of its ellipse and its angle in radians, with their first and second
 // derivatives along the path. As the product of the width and the aspect, b
 // changes with both:
@@ -106,7 +114,7 @@ export function createPen(
   { width, aspect, angle }: PenValues,
   radius: number
 ): Pen {
-  const toRadians = Math.PI / 180
+  const toRadians = PI / 180
   const a = radius * width[0]
   return {
     a,
@@ -129,12 +137,12 @@ export function createPen(
 
 // The axes of the pen's ellipse:
 export function getAxes(pen: Pen): [Point, Point] {
-  const cos = Math.cos(pen.angle)
-  const sin = Math.sin(pen.angle)
-  return [new Point(cos, sin), new Point(-sin, cos)]
+  const c = cos(pen.angle)
+  const s = sin(pen.angle)
+  return [new Point(c, s), new Point(-s, c)]
 }
 
-// Returns the points where the pen at the time on the curve touches the edge
+// The points where the pen at the time on the curve touches the edge
 // of the area that it sweeps, with their derivatives along the length. On
 // the pen p + a cos(φ) e1 + b sin(φ) e2, they lie at the roots of f(φ), where
 // its motion runs along its edge. The arcs between them where f(φ) > 0 move
@@ -166,13 +174,13 @@ export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
       k1 * cos + k2 * sin + k3 * cos2 + k4 * sin2 + k5
     )
     const f = (phi: number) => {
-      const c = Math.cos(phi)
-      const s = Math.sin(phi)
+      const c = cos(phi)
+      const s = sin(phi)
       return getValue(c, s, c * c - s * s, 2 * s * c)
     }
     const df = (phi: number) => {
-      const c = Math.cos(phi)
-      const s = Math.sin(phi)
+      const c = cos(phi)
+      const s = sin(phi)
       return k2 * c - k1 * s + 2 * (k4 * (c * c - s * s) - k3 * 2 * s * c)
     }
     const roots: Contact[] = []
@@ -180,8 +188,8 @@ export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
     // Adds the side at the root φ of f(φ), with the change of φ along the
     // length that keeps it there, for the derivative of its point:
     const addRoot = (phi: number) => {
-      const c = Math.cos(phi)
-      const s = Math.sin(phi)
+      const c = cos(phi)
+      const s = sin(phi)
       const dfs = (
         (dt1 * b + t1 * db) * c +
         (dt2 * a + t2 * da) * s +
@@ -224,10 +232,10 @@ export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
       // A pen that keeps its shape, as round ones do, has two roots at equal
       // angles around the one where k1 cos(φ) + k2 sin(φ) peaks, or none
       // where it changes its size faster than it moves:
-      const cos = -k5 / Math.hypot(k1, k2)
-      if (Math.abs(cos) < 1) {
-        const peak = Math.atan2(k2, k1)
-        const angle = Math.acos(cos)
+      const cosine = -k5 / hypot(k1, k2)
+      if (abs(cosine) < 1) {
+        const peak = atan2(k2, k1)
+        const angle = acos(cosine)
         addRoot(peak - angle)
         addRoot(peak + angle)
       }
@@ -239,7 +247,7 @@ export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
       let value = 0
       for (const angle of penAngles) {
         const v = getValue(angle.cos, angle.sin, angle.cos2, angle.sin2)
-        if (Math.abs(v) > Math.abs(value)) {
+        if (abs(v) > abs(value)) {
           pole = angle
           value = v
         }
@@ -249,7 +257,7 @@ export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
       const k3r = k3 * pole.cos2 + k4 * pole.sin2
       const k4r = -k3 * pole.sin2 + k4 * pole.cos2
       const phis: number[] = []
-      const start = Math.atan2(-pole.sin, -pole.cos)
+      const start = atan2(-pole.sin, -pole.cos)
       for (
         let i = 0,
           l = solveQuartic(
@@ -263,7 +271,7 @@ export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
         i < l;
         i++
       ) {
-        phis[i] = start + 2 * Math.atan(phis[i])
+        phis[i] = start + 2 * atan(phis[i])
       }
       phis.sort((phi1, phi2) => phi1 - phi2)
       // Between its roots, f(φ) keeps its sign, so the angles halfway between
@@ -273,7 +281,7 @@ export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
       const values: number[] = []
       for (let i = 0, l = phis.length; i < l; i++) {
         const phi = (
-          (phis[i] + (i < l - 1 ? phis[i + 1] : phis[0] + 2 * Math.PI)) /
+          (phis[i] + (i < l - 1 ? phis[i + 1] : phis[0] + full)) /
           2
         )
         middles.push(phi)
@@ -281,7 +289,7 @@ export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
       }
       for (let i = 0, l = phis.length; i < l; i++) {
         const j = i ? i - 1 : l - 1
-        const phi0 = i ? middles[j] : middles[j] - 2 * Math.PI
+        const phi0 = i ? middles[j] : middles[j] - full
         const f0 = values[j]
         if (f0 * values[i] < 0) {
           const sign = f0 < 0 ? 1 : -1
@@ -309,8 +317,8 @@ export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
           from,
           to,
           distance: axes[0]
-            .multiply(a * Math.cos(phi))
-            .add(axes[1].multiply(b * Math.sin(phi)))
+            .multiply(a * cos(phi))
+            .add(axes[1].multiply(b * sin(phi)))
             .dot(normal)
         })
       }
@@ -325,7 +333,7 @@ export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
   return contacts
 }
 
-// Returns the segments of the pen at the point, with points at the angles
+// The segments of the pen at the point, with points at the angles
 // where the sides of the strips that end and start there touch it, so that
 // it meets them there instead of crossing them at shallow angles, as the
 // pen's ellipse drawn with points at its axes would. A pen without an area
@@ -361,7 +369,7 @@ export function getPenSegments(
   }
 }
 
-// Returns the segments of the arc of the pen at the point that runs through
+// The segments of the arc of the pen at the point that runs through
 // the angles, which follow each other in one direction around it:
 export function getPenArc(
   point: Point,
@@ -370,7 +378,7 @@ export function getPenArc(
 ): SegmentValues[] {
   // The point on the unit circle, which the pen's matrix maps:
   function getPoint(phi: number): Point {
-    return new Point(Math.cos(phi), Math.sin(phi))
+    return new Point(cos(phi), sin(phi))
   }
 
   const start = getPoint(angles[0])
@@ -379,9 +387,9 @@ export function getPenArc(
     const phi0 = angles[i - 1]
     const sweep = angles[i] - phi0
     // Arcs of up to 90°, as Path.ellipse() has:
-    const count = Math.ceil(Math.abs(sweep) / (Math.PI / 2) - GEOMETRIC_EPSILON)
+    const count = ceil(abs(sweep) / (PI / 2) - GEOMETRIC_EPSILON)
     const step = sweep / count
-    if (Math.abs(sweep) > GEOMETRIC_EPSILON) {
+    if (abs(sweep) > GEOMETRIC_EPSILON) {
       for (let j = 1; j <= count; j++) {
         const last = segments.at(-1)!
         const [first, ...arc] = createArcThrough(
@@ -396,7 +404,7 @@ export function getPenArc(
   }
   const matrix = createMatrix()
   translateMatrix(matrix, point.x, point.y)
-  rotateMatrix(matrix, pen.angle * 180 / Math.PI)
+  rotateMatrix(matrix, pen.angle * 180 / PI)
   scaleMatrix(matrix, pen.a, pen.b)
   return segments.map(([point, handleIn, handleOut]) => {
     const center = new Point(point)

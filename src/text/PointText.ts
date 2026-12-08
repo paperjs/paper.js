@@ -84,7 +84,7 @@ export class PointText extends TextItem {
    * The PointText's anchor point.
    */
   get point(): Point {
-    // Se Item#position for an explanation why we create new LinkedPoint
+    // See Item#position for an explanation why we create new LinkedPoint
     // objects each time.
     const { x, y } = this._matrix.translation
     return new LinkedPoint(x, y, this, 'point')
@@ -106,8 +106,7 @@ export class PointText extends TextItem {
     const lines: TextLine[] = []
     let y = 0
     let spaceAfter = 0
-    for (let i = 0, l = paragraphs.length; i < l; i++) {
-      const range = paragraphs[i]
+    for (const [i, range] of paragraphs.entries()) {
       const paragraph = story._getParagraph(range._start).style
       const line = measureLine(
         this,
@@ -131,12 +130,10 @@ export class PointText extends TextItem {
     const lines = this._getLayout()
     let rect = new Rectangle()
     let strokeWidth = 0
-    for (let i = 0, l = lines.length; i < l; i++) {
-      const line = lines[i]
+    for (const [i, line] of lines.entries()) {
       const box = getTextBox(line, line.x, line.y)
       rect = i ? rect.unite(box) : box
-      for (let j = 0, m = line.pieces.length; j < m; j++) {
-        const { style } = line.pieces[j]
+      for (const { style } of line.pieces) {
         if (style.hasStroke()) {
           strokeWidth = Math.max(strokeWidth, style.strokeWidth)
         }
