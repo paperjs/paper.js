@@ -43,12 +43,15 @@ import type { PointLike } from '../basic/Point.ts'
 import type { Hosting } from './hosting.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { PaperScope } from '../scope/PaperScope.ts'
-import type { HitResult } from './HitResult.ts'
-import type { HitTestOptions } from './HitResult.ts'
+import type { HitResult, HitTestOptions } from './HitResult.ts'
 import type { SVGExportOptions } from '../svg/svgExport.ts'
 import type { SVGImportOptions } from '../svg/svgImport.ts'
 import type { MatchOptions } from './query.ts'
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
+import type {
+  ExportJSONOptions,
+  JSONDictionary,
+  JSONOptions
+} from '../core/serialization.ts'
 import type { EventHandler, EventType } from '../core/Emitter.ts'
 
 type Handler = (this: Project, previous?: Project | null) => void
@@ -81,22 +84,22 @@ export type ProjectChange = {
  */
 export class Project extends PaperScopeItem {
   declare _compactSerialize: boolean
-  _children: Layer[]
-  _namedChildren: Record<string, Layer[]>
-  _activeLayer: Layer | null
+  _children: Layer[] = []
+  _namedChildren: Record<string, Layer[]> = {}
+  _activeLayer: Layer | null = null
   _currentStyle: Style
   // The project's hosting by a host document, see #host:
   _hosting: Hosting | null = null
   _view: View | null
-  _selectionItems: Record<string, Item>
-  _selectionCount: number
+  _selectionItems: Record<string, Item> = {}
+  _selectionCount = 0
   // See Project#hasDrawHandlers():
-  _drawCount: number
+  _drawCount = 0
   // See Item#draw() for an explanation of _updateVersion
-  _updateVersion: number
+  _updateVersion = 0
   // Counts the changes that make all buffers stale, as no item reports them,
   // see Group#buffered:
-  _bufferVersion: number
+  _bufferVersion = 0
   // Only declared, as activation handlers may set them during super():
   declare _changes: ProjectChange[] | null
   declare _changesById: Record<string, ProjectChange> | null
@@ -132,12 +135,8 @@ export class Project extends PaperScopeItem {
    */
   constructor(element?: HTMLCanvasElement | string | SizeLike) {
     // Activate straight away by passing true to PaperScopeItem constructor,
-    // so paper.project is set, as required by Layer and DoumentView
-    // constructors.
+    // so paper.project is set, as required by Layer constructors.
     super(true)
-    this._children = []
-    this._namedChildren = {}
-    this._activeLayer = null
     this._currentStyle = new Style(null, null, this)
     // If no view is provided, we create a 1x1 px canvas view just so we
     // have something to do size calculations with.
@@ -146,18 +145,11 @@ export class Project extends PaperScopeItem {
       this,
       element ?? getCanvas({ width: 1, height: 1 })
     )
-    this._selectionItems = {}
-    this._selectionCount = 0
-    this._drawCount = 0
-    this._updateVersion = 0
-    this._bufferVersion = 0
   }
 
   _serialize(options: JSONOptions, dictionary: JSONDictionary) {
-    // Just serialize layers to an array for now, they will be unserialized
-    // into the active project automatically. We might want to add proper
-    // project serialization later, but deserialization of a layers array
-    // will always work.
+    // Serialize the layers as an array, which deserializes into the active
+    // project.
     return serialize(this._children, options, true, dictionary)
   }
 
@@ -883,7 +875,7 @@ export class Project extends PaperScopeItem {
    *  items[i].fillColor = 'red';
    * }
    */
-  getItems(options: MatchOptions | ((item: Item) => boolean)): Item[] {
+  getItems(options: MatchOptions | ((item: Item) => boolean) = {}): Item[] {
     return getItems(this, options)
   }
 
@@ -1112,13 +1104,13 @@ export class Project extends PaperScopeItem {
     }
   }
 
-  // Views pass themselves as _view, to draw buffered groups through their
+  // Views pass themselves as view, to draw buffered groups through their
   // buffers, see Group#buffered:
   draw(
     ctx: CanvasRenderingContext2D,
     matrix: Matrix,
     pixelRatio: number,
-    _view?: View
+    view?: View
   ) {
     // The host draws the items, so hosted projects only call the draw
     // handlers, see #host:
@@ -1135,7 +1127,7 @@ export class Project extends PaperScopeItem {
     const param = {
       offset: new Point(0, 0),
       pixelRatio,
-      view: _view,
+      view,
       viewMatrix: matrix.isIdentity() ? null : matrix,
       matrices: [new Matrix()], // Start with the identity matrix.
       // Tell the drawing routine that we want to keep _globalMatrix up to
@@ -1230,8 +1222,5 @@ export interface Project {
    * @param [options] the serialization options
    * @return the exported JSON data
    */
-  exportJSON(options?: {
-    asString?: boolean
-    precision?: number
-  }): string | unknown[]
+  exportJSON(options?: ExportJSONOptions): string | unknown[]
 }

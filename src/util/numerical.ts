@@ -31,7 +31,7 @@ const gaussWeights = [
 ]
 
 // Math short-cuts for often used methods and values
-const { abs, sqrt, pow, log2 } = Math
+const { abs, sqrt, pow, log2, max, round, ceil, cbrt } = Math
 // The 15-point Gauss-Kronrod estimate of the integral of f from a to b,
 // and of its error, by the difference to the Gauss rule within:
 function getKronrod(f: (x: number) => number, a: number, b: number): number[] {
@@ -121,9 +121,9 @@ function getNormalizationFactor(...values: number[]) {
   // that all the bits in the mantissa remain unchanged.
   // Use the infinity norm (max(sum(abs(a)…)) to determine the appropriate
   // scale factor. See @hkrish in #1087#issuecomment-231526156
-  const norm = Math.max(...values)
+  const norm = max(...values)
   return norm && (norm < minNorm || norm > maxNorm)
-    ? pow(2, -Math.round(log2(norm)))
+    ? pow(2, -round(log2(norm)))
     : 0
 }
 
@@ -194,7 +194,7 @@ export const KAPPA = 4 * (sqrt(2) - 1) / 3
  * (#1940).
  */
 export function getEpsilon(magnitude: number, epsilon?: number): number {
-  return Math.max(EPSILON, magnitude * 4 * MACHINE_EPSILON, epsilon || 0)
+  return max(EPSILON, magnitude * 4 * MACHINE_EPSILON, epsilon || 0)
 }
 
 /**
@@ -299,9 +299,9 @@ export function findSignChange(
 ): number {
   // Search for the change from negative to positive values:
   const sign = fa < 0 ? 1 : -1
-  const steps = Math.max(Math.ceil(log2((b - a) / tolerance)) - 1, 0)
+  const steps = max(ceil(log2((b - a) / tolerance)) - 1, 0)
   // Bound the steps to those of bisection plus one:
-  let scaled = tolerance * Math.pow(2, steps + 1)
+  let scaled = tolerance * pow(2, steps + 1)
   const k1 = 0.2 / (b - a)
   fa *= sign
   fb *= sign
@@ -360,7 +360,7 @@ export function findSignChange(
 export function solveQuadratic(
   a: number, b: number, c: number,
   roots: number[],
-  min?: number, max?: number
+  min = -Infinity, max = Infinity
 ): number {
   let x1!: number
   let x2 = Infinity
@@ -399,21 +399,18 @@ export function solveQuadratic(
     }
   }
   let count = 0
-  const boundless = min == null || max == null
   // We need to include EPSILON in the comparisons with min / max,
   // as some solutions are ever so lightly out of bounds.
-  if (
-    isFinite(x1) &&
-    (boundless || x1 > min - EPSILON && x1 < max + EPSILON)
-  ) {
-    roots[count++] = boundless ? x1 : clamp(x1, min, max)
+  if (isFinite(x1) && x1 > min - EPSILON && x1 < max + EPSILON) {
+    roots[count++] = clamp(x1, min, max)
   }
   if (
     x2 !== x1 &&
     isFinite(x2) &&
-    (boundless || x2 > min - EPSILON && x2 < max + EPSILON)
+    x2 > min - EPSILON &&
+    x2 < max + EPSILON
   ) {
-    roots[count++] = boundless ? x2 : clamp(x2, min, max)
+    roots[count++] = clamp(x2, min, max)
   }
   return count
 }
@@ -452,7 +449,7 @@ export function solveQuadratic(
 export function solveCubic(
   a: number, b: number, c: number, d: number,
   roots: number[],
-  min?: number, max?: number
+  min = -Infinity, max = Infinity
 ): number {
   const f = getNormalizationFactor(abs(a), abs(b), abs(c), abs(d))
   let x!: number
@@ -517,13 +514,13 @@ export function solveCubic(
   }
   // The cubic has been deflated to a quadratic.
   let count = solveQuadratic(a, b1, c2, roots, min, max)
-  const boundless = min == null || max == null
   if (
     isFinite(x) &&
     (count === 0 || count > 0 && x !== roots[0] && x !== roots[1]) &&
-    (boundless || x > min - EPSILON && x < max + EPSILON)
+    x > min - EPSILON &&
+    x < max + EPSILON
   ) {
-    roots[count++] = boundless ? x : clamp(x, min, max)
+    roots[count++] = clamp(x, min, max)
   }
   return count
 }
@@ -548,7 +545,7 @@ export function solveCubic(
 export function solveQuartic(
   a: number, b: number, c: number, d: number, e: number,
   roots: number[],
-  min?: number, max?: number
+  min = -Infinity, max = Infinity
 ): number {
   if (abs(a) < EPSILON * Math.max(abs(b), abs(c), abs(d), abs(e))) {
     return solveCubic(b, c, d, e, roots, min, max)
@@ -562,7 +559,7 @@ export function solveQuartic(
   const scale = Math.max(
     abs(b),
     sqrt(abs(c)),
-    Math.cbrt(abs(d)),
+    cbrt(abs(d)),
     sqrt(sqrt(abs(e)))
   )
   const xs: number[] = []
@@ -618,7 +615,6 @@ export function solveQuartic(
     xs.push(0)
   }
   let count = 0
-  const boundless = min == null || max == null
   for (let x of xs) {
     for (let i = 0; i < 3; i++) {
       const slope = ((4 * x + 3 * b) * x + 2 * c) * x + d
@@ -627,8 +623,8 @@ export function solveQuartic(
       }
     }
     x *= scale
-    if (boundless || x > min - EPSILON && x < max + EPSILON) {
-      roots[count++] = boundless ? x : clamp(x, min, max)
+    if (x > min - EPSILON && x < max + EPSILON) {
+      roots[count++] = clamp(x, min, max)
     }
   }
   return count

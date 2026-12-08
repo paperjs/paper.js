@@ -37,13 +37,8 @@ export function getAverageColor(
   const height = Math.min(bounds.height, sampleSize)
   // Reuse the same sample context for speed. Memory consumption is low
   // since it's only 32 x 32 pixels.
-  let ctx = sampleContext
-  if (!ctx) {
-    ctx = sampleContext = getContext(new Size(sampleSize))!
-  } else {
-    // Clear the sample canvas:
-    ctx.clearRect(0, 0, sampleSize + 1, sampleSize + 1)
-  }
+  const ctx = (sampleContext ??= getContext(new Size(sampleSize))!)
+  ctx.clearRect(0, 0, sampleSize + 1, sampleSize + 1)
   ctx.save()
   // Scale the context so that the bounds ends up at the given sample size
   const matrix = new Matrix()
@@ -80,8 +75,5 @@ export function getAverageColor(
     channels[1] += pixels[i + 1] * alpha
     channels[2] += pixels[i + 2] * alpha
   }
-  for (let i = 0; i < 3; i++) {
-    channels[i] /= total
-  }
-  return total ? new Color(channels) : null
+  return total ? new Color(channels.map(channel => channel / total)) : null
 }

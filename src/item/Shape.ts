@@ -396,11 +396,12 @@ export class Shape extends Item {
    */
   toPath(insert?: boolean): Path {
     const path = this._asPathItem()
+    const { settings } = getScope()
     // Respect the setting of paper.settings.applyMatrix for new paths:
-    if (getScope().settings.applyMatrix) {
+    if (settings.applyMatrix) {
       path.applyMatrix = true
     }
-    if (insert !== undefined ? insert : getScope().settings.insertItems) {
+    if (insert ?? settings.insertItems) {
       path.insertAbove(this)
     }
     return path
@@ -448,7 +449,7 @@ export class Shape extends Item {
     } else {
       const { width, height } = this._size
       const size = isCircle
-        ? new Size(radius as number, radius as number)
+        ? new Size(radius as number)
         : (radius as Size)
       if (!matrix && type === 'rectangle' && size.isZero()) {
         // Rectangles with no rounding
@@ -522,7 +523,7 @@ export class Shape extends Item {
           point.subtract(center).divide(this._radius as Size).length <= 1
         : super._contains(point)
     } else {
-      return point.divide(this.size).length <= 0.5
+      return point.divide(this._size).length <= 0.5
     }
   }
 

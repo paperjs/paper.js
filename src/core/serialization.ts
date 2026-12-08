@@ -13,12 +13,10 @@
 import { isPlainObject } from '../util/object.ts'
 import { Formatter } from '../util/Formatter.ts'
 
+export type ExportJSONOptions = { asString?: boolean; precision?: number }
+
 // The options of exportJSON(), with the formatter that serialize() adds:
-export type JSONOptions = {
-  asString?: boolean
-  precision?: number
-  formatter: Formatter
-}
+export type JSONOptions = ExportJSONOptions & { formatter: Formatter }
 
 // Holds the definitions that are shared by reference, e.g. symbols and
 // gradients, by their ids:
@@ -211,10 +209,7 @@ export function deserialize(
   return hasDictionary ? res[1] : res
 }
 
-export function exportJSON(
-  obj: any,
-  options?: { asString?: boolean; precision?: number }
-) {
+export function exportJSON(obj: any, options?: ExportJSONOptions) {
   const json = serialize(obj, options)
   return options?.asString === false ? json : JSON.stringify(json)
 }

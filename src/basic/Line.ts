@@ -264,7 +264,7 @@ export class Line extends Base {
         if (!isInfinite1) {
           // Address the tolerance at the bounds by clipping to
           // the actual range.
-          u1 = u1 <= 0 ? 0 : u1 >= 1 ? 1 : u1
+          u1 = clamp(u1, 0, 1)
         }
         return new Point(
           p1x + u1 * v1x,

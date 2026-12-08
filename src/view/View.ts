@@ -279,7 +279,7 @@ export class View extends Emitter {
       removeEvents(this._element, viewEvents)
     }
     if (this.#windowEvents) {
-      removeEvents(getWindow()!, this.#windowEvents)
+      removeEvents(getWindow(), this.#windowEvents)
     }
     this._element = this._project = null
     // Stop the animation, which the frame handlers keep running. The other

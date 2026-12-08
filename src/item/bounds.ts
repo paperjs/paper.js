@@ -18,17 +18,17 @@ import {
   Rectangle,
   isInheritingStyle
 } from '../internal.ts'
-import type { BoundsOptions, Item } from './Item.ts'
+import type { InternalBoundsOptions, Item } from './Item.ts'
 
 // NOTE: Documentation is in Item#getBounds()
 export function getItemBounds(
   item: Item,
-  matrix?: Matrix | BoundsOptions | null,
-  options?: BoundsOptions
+  matrix?: Matrix | InternalBoundsOptions | null,
+  options?: InternalBoundsOptions
 ): Rectangle {
   const hasMatrix = options || matrix instanceof Matrix
   const opts = {
-    ...(hasMatrix ? options : (matrix as BoundsOptions)),
+    ...(hasMatrix ? options : (matrix as InternalBoundsOptions)),
     ...item._boundsOptions
   }
   // We can only cache the bounds if the path uses stroke-scaling, or if
@@ -53,7 +53,7 @@ export function getItemBounds(
 export function getCachedBounds(
   item: Item,
   matrix: Matrix | null | undefined,
-  options: BoundsOptions,
+  options: InternalBoundsOptions,
   noInternal?: boolean
 ): { rect: Rectangle; nonscaling: boolean } {
   // See if we can cache these bounds. We only cache the bounds
@@ -130,7 +130,7 @@ export function getCachedBounds(
 }
 
 export function getBoundsCacheKey(
-  options: BoundsOptions,
+  options: InternalBoundsOptions,
   internal?: boolean
 ): string {
   return [
@@ -152,7 +152,7 @@ export function getBoundsCacheKey(
 export function getStrokeMatrix(
   item: Item,
   matrix: Matrix | null | undefined,
-  options?: BoundsOptions
+  options?: InternalBoundsOptions
 ): Matrix | null {
   const parent = item.strokeScaling
     ? null
@@ -211,9 +211,9 @@ export function setStrokeBounds(item: Item, rect: Rectangle) {
   // scaling to their content keep their width, see getStrokeMatrix():
   const getStrokeBounds = (sx: number, sy: number) => {
     const matrix = getMatrix(sx, sy)
-    return item.getBounds(matrix.appended(item._matrix), {
+    return getItemBounds(item, matrix.appended(item._matrix), {
       stroke: true,
-      transform: { matrix, item: item }
+      transform: { matrix, item }
     })
   }
 
@@ -325,7 +325,7 @@ export function clearBoundsCache(item: any) {
 export function getCombinedBounds(
   items: Item[],
   matrix: Matrix | null,
-  options?: BoundsOptions,
+  options?: InternalBoundsOptions,
   global?: boolean
 ): { rect: Rectangle; nonscaling: boolean } {
   let x1 = Infinity
@@ -345,7 +345,7 @@ export function getCombinedBounds(
       // matrices to its children.
       const bounds = item._getCachedBounds(
         global
-          ? item._getGlobalMatrix(true)
+          ? item._getGlobalMatrix()
           : (matrix?.appended(item._matrix) ?? null),
         opts,
         true

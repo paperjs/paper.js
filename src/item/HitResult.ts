@@ -153,9 +153,7 @@ export class HitResult extends Base {
       // Type of item, for instanceof check: Group, Layer, Path, CompoundPath,
       // Shape, Raster, SymbolItem, ...
       type: null,
-      // Tolerance
       tolerance: getScope().settings.hitTolerance,
-      // Hit the fill of items
       fill: !options,
       // Hit the curves of path items, taking into account the stroke width.
       stroke: !options,
@@ -167,15 +165,11 @@ export class HitResult extends Base {
       // Only first or last segment hits on path (mutually exclusive with
       // segments: true)
       ends: false,
-      // Hit test the item position
       position: false,
-      // Hit test the center of the bounds
       center: false,
       // Hit test the corners and side-centers of the bounding box
       bounds: false,
-      //  Hit items that are marked as guides
       guides: false,
-      // Only hit selected objects
       selected: false,
       ...options
     }

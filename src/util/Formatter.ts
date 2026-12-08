@@ -22,12 +22,12 @@ export class Formatter {
    */
   constructor(precision = 5) {
     this.precision = precision
-    this.multiplier = Math.pow(10, precision)
+    this.multiplier = 10 ** precision
   }
 
   /**
-   * Utility function for rendering numbers as strings at a precision of
-   * up to the amount of fractional digits.
+   * Rounds numbers to a precision of up to the amount of fractional digits,
+   * for rendering them as strings.
    *
    * @param value the number to be converted to a string
    */
@@ -41,29 +41,25 @@ export class Formatter {
       : value
   }
 
-  pair(value1: number, value2: number, separator?: string): string {
-    return this.number(value1) + (separator || ',') + this.number(value2)
+  pair(value1: number, value2: number, separator = ','): string {
+    return this.number(value1) + separator + this.number(value2)
   }
 
   point(point: { x: number; y: number }, separator?: string): string {
-    return this.number(point.x) + (separator || ',') + this.number(point.y)
+    return this.pair(point.x, point.y, separator)
   }
 
   size(size: { width: number; height: number }, separator?: string): string {
-    return (
-      this.number(size.width) +
-      (separator || ',') +
-      this.number(size.height)
-    )
+    return this.pair(size.width, size.height, separator)
   }
 
   rectangle(
     rectangle: { x: number; y: number; width: number; height: number },
-    separator?: string
+    separator = ','
   ): string {
     return (
       this.point(rectangle, separator) +
-      (separator || ',') +
+      separator +
       this.size(rectangle, separator)
     )
   }

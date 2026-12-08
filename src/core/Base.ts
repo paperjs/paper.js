@@ -11,6 +11,7 @@
  */
 
 import { exportJSON, serialize } from './serialization.ts'
+import type { ExportJSONOptions } from './serialization.ts'
 
 /**
  * @private
@@ -30,10 +31,7 @@ export class Base {
    * @param options the serialization options
    * @return the exported JSON data
    */
-  exportJSON(options?: {
-    asString?: boolean
-    precision?: number
-  }): string | unknown[] {
+  exportJSON(options?: ExportJSONOptions): string | unknown[] {
     return exportJSON(this, options)
   }
 
@@ -58,7 +56,7 @@ export class Base {
    */
   static exportJSON(
     value: unknown,
-    options?: { asString?: boolean; precision?: number }
+    options?: ExportJSONOptions
   ): string | unknown[] {
     return exportJSON(value, options)
   }
