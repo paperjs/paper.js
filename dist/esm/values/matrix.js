@@ -79,6 +79,14 @@ export function scaleMatrix(v, x, y) {
     v[2] *= y;
     v[3] *= y;
 }
+export function shearMatrix(v, x, y) {
+    const a = v[0];
+    const b = v[1];
+    v[0] += y * v[2];
+    v[1] += y * v[3];
+    v[2] += x * a;
+    v[3] += x * b;
+}
 // Rotates by the angle in degrees, around the point (x, y):
 export function rotateMatrix(v, angle, x = 0, y = 0) {
     angle *= Math.PI / 180;
@@ -100,6 +108,17 @@ export function rotateMatrix(v, angle, x = 0, y = 0) {
 // Transforms the point, into `dest` if given, see Point#_set():
 export function transformPoint(v, { x, y }, dest) {
     return (dest ?? new Point())._set(x * v[0] + y * v[2] + v[4], x * v[1] + y * v[3] + v[5]);
+}
+// Inverts the values, for values that can be inverted:
+export function invertMatrix(v) {
+    const a = v[0];
+    const b = v[1];
+    const c = v[2];
+    const d = v[3];
+    const tx = v[4];
+    const ty = v[5];
+    const det = a * d - b * c;
+    setMatrix(v, d / det, -b / det, -c / det, a / det, (c * ty - d * tx) / det, (b * tx - a * ty) / det);
 }
 // Transforms the point back, for values that can be inverted:
 export function inverseTransformPoint(v, point) {

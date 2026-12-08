@@ -16,6 +16,7 @@ import { Base } from "../core/Base.js";
 import { registerClasses } from "../core/serialization.js";
 import { LinkedPoint, Point } from "./Point.js";
 import { LinkedSize, Size } from "./Size.js";
+import { getFactors } from "./Matrix.js";
 // Where the corners and the centers of the sides lie between the left and the
 // right side and the top and the bottom, as fractions of the width and height:
 export const corners = {
@@ -431,10 +432,8 @@ export class Rectangle extends Base {
         return new Rectangle(this.x - width / 2, this.y - height / 2, this.width + width, this.height + height);
     }
     scale(arg0, arg1, arg2) {
-        const hasVer = typeof arg1 === 'number';
-        const { x: sx, y: sy } = Point.coerce(arg0, hasVer ? arg1 : undefined);
-        const center = (hasVer ? arg2 : arg1) ?? this.center;
-        const { x: cx, y: cy } = Point.from(center);
+        const [{ x: sx, y: sy }, center] = getFactors(arg0, arg1, arg2);
+        const { x: cx, y: cy } = Point.from(center ?? this.center);
         const { left, top, right, bottom } = this;
         // Scale the corners from the center, which also normalizes the
         // rectangle for negative amounts:

@@ -10,6 +10,8 @@
  * All rights reserved.
  */
 import { Base, Change, Style, TextRange, clamp, registerClasses, textStyleDefaults } from "../internal.js";
+// The line breaks that end paragraphs:
+export const lineBreak = /\r\n|\n|\r/;
 /**
  * The text of one or more linked {@link TextItem}s, which it flows through in
  * order: its content, kept in runs of characters that share a style, and the
@@ -56,10 +58,7 @@ export class TextStory extends Base {
             style: new Style(run.style, this)
         }));
         this._content += other._content;
-        this._runs = this._runs.concat(runs).filter(run => run.length > 0);
-        if (!this._runs.length) {
-            this._runs = [runs[0]];
-        }
+        this.#setRuns(this._runs.concat(runs), runs[0]);
         this._paragraphs = this._paragraphs.concat(other._paragraphs.slice(1).map(style => new Style(style, this)));
     }
     // Takes the content from `start` on out of the story, into a new one for
@@ -148,10 +147,7 @@ export class TextStory extends Base {
             length: text.length,
             style: new Style(source, this)
         });
-        this._runs = runs.filter(run => run.length > 0);
-        if (!this._runs.length) {
-            this._runs = [runs[i]];
-        }
+        this.#setRuns(runs, runs[i]);
         // 2. The paragraphs: those whose breaks are replaced merge into the
         // first, and new breaks split it, keeping its style.
         const first = this.#countBreaks(old.slice(0, from));
@@ -171,18 +167,22 @@ export class TextStory extends Base {
     _getParagraph(pos) {
         const content = this._content;
         const before = content.slice(0, pos);
-        const start = /(\r\n|\n|\r)[^\r\n]*$/.exec(before);
-        const end = /\r\n|\n|\r/.exec(content.slice(pos));
+        const parts = before.split(lineBreak);
+        const end = content.slice(pos).search(lineBreak);
         return {
-            style: this._paragraphs[this.#countBreaks(before)],
-            start: start ? start.index + start[1].length : 0,
-            end: end ? pos + end.index : content.length
+            style: this._paragraphs[parts.length - 1],
+            start: before.length - parts.at(-1).length,
+            end: end >= 0 ? pos + end : content.length
         };
     }
     // The number of line breaks in content, where its paragraphs end:
     #countBreaks(content) {
-        const matches = content.match(/\r\n|\n|\r/g);
-        return matches?.length ?? 0;
+        return content.split(lineBreak).length - 1;
+    }
+    // Drop the empty runs, but keep `fallback` when all of them are:
+    #setRuns(runs, fallback) {
+        runs = runs.filter(run => run.length > 0);
+        this._runs = runs.length ? runs : [fallback];
     }
     // Splits the run at `index`, and returns the index of the run that starts
     // there:
@@ -260,17 +260,12 @@ export class TextStory extends Base {
     set runs(runs) {
         const objects = runs.map(run => run instanceof TextRange ? run.toJSON() : run);
         this.content = objects.map(run => run.content || '').join('');
-        this._runs = objects
-            .map(run => {
+        this.#setRuns(objects.map(run => {
             // Style#set() takes only the style properties, not the content:
             const style = new Style(this._runs[0].style, this);
             style.set(run);
             return { length: (run.content || '').length, style };
-        })
-            .filter(run => run.length > 0);
-        if (!this._runs.length) {
-            this._runs = [{ length: 0, style: new Style(null, this) }];
-        }
+        }), { length: 0, style: new Style(null, this) });
         this._changed(Change.CONTENT);
     }
     // The runs, with the neighbors that share a style joined:
@@ -294,11 +289,9 @@ export class TextStory extends Base {
      */
     get paragraphs() {
         const ranges = [];
-        const breaks = /\r\n|\n|\r/g;
         const content = this._content;
         let start = 0;
-        let match;
-        while ((match = breaks.exec(content))) {
+        for (const match of content.matchAll(new RegExp(lineBreak, 'g'))) {
             ranges.push(new TextRange(this, start, match.index));
             start = match.index + match[0].length;
         }

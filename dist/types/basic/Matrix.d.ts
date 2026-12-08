@@ -384,4 +384,5 @@ export declare class Matrix extends Base {
     set ty(ty: number);
 }
 export declare function createTransform(key: 'scale' | 'shear' | 'skew', value: PointLike | number, ver: PointLike | number | undefined, center: PointLike | undefined, origin: PointLike): Matrix;
+export declare function getFactors(arg0: PointLike | number, arg1: PointLike | number | undefined, arg2: PointLike | undefined): [Point, PointLike | undefined];
 export {};

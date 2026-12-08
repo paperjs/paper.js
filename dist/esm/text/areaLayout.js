@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { GEOMETRIC_EPSILON, Group, Path, PathItem, Rectangle, getTextWidth, indentRoom, measureLine, placeLine } from "../internal.js";
+import { GEOMETRIC_EPSILON, Group, Path, PathItem, Rectangle, getTextWidth, indentRoom, lineBreak, measureLine, placeLine } from "../internal.js";
 // The precisions that lines are balanced and vertically aligned to:
 const balancePrecision = 0.5;
 const alignPrecision = 0.01;
@@ -147,9 +147,9 @@ export function layOutArea(areaText) {
             }
             layout.push(...result.lines);
             state = result.state;
-            // On to the next paragraph, after its line break:
-            match = (result.isComplete &&
-                /^(\r\n|\n|\r)/.exec(content.slice(state.pos)));
+            // On to the next paragraph, after the line break that a complete one
+            // ends at:
+            match = result.isComplete && lineBreak.exec(content.slice(state.pos));
             if (match) {
                 state.pos += match[0].length;
             }

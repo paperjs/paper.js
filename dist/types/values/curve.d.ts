@@ -36,6 +36,7 @@ export declare function getCurvature(v: CurveValues, t: number): number;
 export declare function getCurvePeaks(v: CurveValues): number[];
 export declare function getCurveReversals(v: CurveValues, tolerance: number): number[];
 export declare function getCurveTimesWithTangent(v: CurveValues, tangent: Point): number[];
+export declare function getCurveControlBounds(v: CurveValues, padding?: number): number[];
 export declare function addCurveBounds(v0: number, v1: number, v2: number, v3: number, coord: number, padding: number, min: number[], max: number[], roots: number[]): void;
 export declare function getCurveRayWinding(v: CurveValues, point: Point, tolerance?: number): number | null;
 export declare function hasStraightHandles(x1: number, y1: number, h1x: number, h1y: number, h2x: number, h2y: number, x2: number, y2: number): boolean;

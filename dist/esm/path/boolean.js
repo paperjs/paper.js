@@ -153,7 +153,7 @@ export function traceBoolean(path1, path2, operation, options) {
         const compound = new CompoundPath(Item.NO_INSERT);
         compound.fillRule = 'evenodd';
         for (let i = 0, l = items.length; i < l; i++) {
-            compound.addChildren(tracePaths([closePaths(getAppliedCopy(items[i], { simplify: true }))], booleanOperators.unite));
+            compound.addChildren(tracePaths([getOperand(items[i])], booleanOperators.unite));
         }
         paths = tracePaths([compound], booleanOperators.unite);
     }
@@ -179,7 +179,7 @@ function combinePaths(paths, operation) {
                 combineBalanced(list, (path1, path2) => traceBoolean(path1, path2, combination, { insert: false }), isUnite ? (path) => path.bounds : undefined)
             : // Without them, the steps combine regions, and only the result
                 // becomes an item:
-                createPathItem(combineBalanced(list.map(path => getRegion(closePaths(getAppliedCopy(path, { simplify: true })))), (region1, region2) => traceRegions(region1, region2, booleanOperators[combination]), isUnite ? getRegionBounds : undefined));
+                createPathItem(combineBalanced(list.map(path => getRegion(getOperand(path))), (region1, region2) => traceRegions(region1, region2, booleanOperators[combination]), isUnite ? getRegionBounds : undefined));
 }
 export function splitBoolean(path1, path2, operation, options) {
     const _path1 = getAppliedCopy(path1, { simplify: true });
@@ -276,9 +276,8 @@ export function reorientPaths(paths, fillRule, clockwise) {
  * operation resolves path1 on its own.
  */
 export function getOperands(path1, path2) {
-    const operands = [closePaths(getAppliedCopy(path1, { simplify: true }))];
-    if (path2) {
-        operands.push(closePaths(getAppliedCopy(path2, { simplify: true })));
-    }
-    return operands;
+    return path2 ? [getOperand(path1), getOperand(path2)] : [getOperand(path1)];
+}
+function getOperand(item) {
+    return closePaths(getAppliedCopy(item, { simplify: true }));
 }

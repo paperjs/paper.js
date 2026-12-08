@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Dec 8 11:13:41 2026 +0100
+ * Date: Tue Dec 8 20:15:43 2026 +0100
  */
 var paper = (function() {
 
@@ -816,188 +816,6 @@ var paper = (function() {
 	}
 
 //#endregion
-//#region src/util/collisions.ts
-/**
-	* Finds collisions between axis aligned bounding boxes of items.
-	*
-	* This function takes the bounds of all items in the items1 and items2
-	* arrays and calls findBoundsCollisions().
-	*
-	* @param items1 Array of items for which collisions should be
-	*     found.
-	* @param items2 Array of items  that the first array should be
-	*     compared with. If not provided, collisions between items within
-	*     the first array will be returned.
-	* @param tolerance If provided, the tolerance will be added to
-	*     all sides of each bounds when checking for collisions.
-	* @return Array containing for the bounds at the same index in
-	*     items1 an array of the indexes of colliding bounds in items2
-	*/
-	function findItemBoundsCollisions(items1, items2, tolerance) {
-		function getBounds(items) {
-			const bounds = new Array(items.length);
-			for (let i = 0; i < items.length; i++) {
-				const rect = items[i].bounds;
-				bounds[i] = [
-					rect.left,
-					rect.top,
-					rect.right,
-					rect.bottom
-				];
-			}
-			return bounds;
-		}
-		const bounds1 = getBounds(items1);
-		return findBoundsCollisions(bounds1, !items2 || items2 === items1 ? bounds1 : getBounds(items2), tolerance);
-	}
-	/**
-	* Finds collisions between curves bounds. For performance reasons this
-	* uses broad bounds of the curve, which can be calculated much faster than
-	* the actual bounds. Broad bounds guarantee to contain the full curve,
-	* but they are usually larger than the actual bounds of a curve.
-	*
-	* This function takes the broad bounds of all curve values in the curves1
-	* and curves2 arrays and calls findBoundsCollisions().
-	*
-	* @param curves1 Array of curve values for which collisions should
-	*     be found.
-	* @param curves2 Array of curve values that the first array
-	*     should be compared with. If not provided, collisions between curve
-	*     bounds within the first array will be returned.
-	* @param tolerance If provided, the tolerance will be added to
-	*     all sides of each bounds when checking for collisions.
-	* @return Array containing for the bounds at the same index in
-	*     curves1 an array of the indexes of colliding bounds in curves2
-	*/
-	function findCurveBoundsCollisions(curves1, curves2, tolerance) {
-		function getBounds(curves) {
-			const { min, max } = Math;
-			const bounds = new Array(curves.length);
-			for (let i = 0; i < curves.length; i++) {
-				const v = curves[i];
-				bounds[i] = [
-					min(v[0], v[2], v[4], v[6]),
-					min(v[1], v[3], v[5], v[7]),
-					max(v[0], v[2], v[4], v[6]),
-					max(v[1], v[3], v[5], v[7])
-				];
-			}
-			return bounds;
-		}
-		const bounds1 = getBounds(curves1);
-		return findBoundsCollisions(bounds1, !curves2 || curves2 === curves1 ? bounds1 : getBounds(curves2), tolerance);
-	}
-	/**
-	* Finds collisions between two sets of bounding rectangles.
-	*
-	* The collision detection is implemented as a sweep and prune algorithm
-	* with sweep either along the x or y axis (primary axis) and immediate
-	* check on secondary axis for potential pairs.
-	*
-	* Each entry in the bounds arrays must be an array of length 4 with
-	* x0, y0, x1, and y1 as the array elements.
-	*
-	* The returned array has the same length as bounds1. Each entry
-	* contains an array with all indices of overlapping bounds of
-	* bounds2 (or bounds1 if bounds2 is not provided) sorted
-	* in ascending order.
-	*
-	* If the second bounds array parameter is null, collisions between bounds
-	* within the first bounds array will be found. In this case the indexed
-	* returned for each bounds will not contain the bounds' own index.
-	*
-	*
-	* @param boundsA Array of bounds objects for which collisions
-	*     should be found.
-	* @param boundsB Array of bounds that the first array should
-	*     be compared with. If not provided, collisions between bounds within
-	*     the first array will be returned.
-	* @param tolerance If provided, the tolerance will be added to
-	*     all sides of each bounds when checking for collisions.
-	* @param sweepVertical If true, the sweep is performed along
-	*     the y-axis.
-	* @return Array containing for the bounds at the same index in
-	*     boundsA an array of the indexes of colliding bounds in boundsB
-	*/
-	function findBoundsCollisions(boundsA, boundsB, tolerance = 0, sweepVertical) {
-		const self = !boundsB || boundsA === boundsB;
-		const allBounds = self ? boundsA : boundsA.concat(boundsB);
-		const lengthA = boundsA.length;
-		const lengthAll = allBounds.length;
-		function binarySearch(indices, coord, value) {
-			let low = 0;
-			let high = indices.length;
-			while (low < high) {
-				const middle = high + low >>> 1;
-				if (allBounds[indices[middle]][coord] < value) low = middle + 1;
-				else high = middle;
-			}
-			return low - 1;
-		}
-		const pri0 = sweepVertical ? 1 : 0;
-		const pri1 = pri0 + 2;
-		const sec0 = sweepVertical ? 0 : 1;
-		const sec1 = sec0 + 2;
-		const allIndicesByPri0 = new Array(lengthAll);
-		for (let i = 0; i < lengthAll; i++) allIndicesByPri0[i] = i;
-		allIndicesByPri0.sort((i1, i2) => allBounds[i1][pri0] - allBounds[i2][pri0]);
-		const activeIndicesByPri1 = [];
-		const allCollisions = new Array(lengthA);
-		for (let i = 0; i < lengthAll; i++) {
-			const currentIndex = allIndicesByPri0[i];
-			const currentBounds = allBounds[currentIndex];
-			const originalIndex = self ? currentIndex : currentIndex - lengthA;
-			const isCurrentA = currentIndex < lengthA;
-			const isCurrentB = self || !isCurrentA;
-			const currentCollisions = isCurrentA ? [] : null;
-			if (activeIndicesByPri1.length) {
-				const pruneCount = binarySearch(activeIndicesByPri1, pri1, currentBounds[pri0] - tolerance) + 1;
-				activeIndicesByPri1.splice(0, pruneCount);
-				const currentSec1 = currentBounds[sec1];
-				const currentSec0 = currentBounds[sec0];
-				for (let j = 0; j < activeIndicesByPri1.length; j++) {
-					const activeIndex = activeIndicesByPri1[j];
-					const activeBounds = allBounds[activeIndex];
-					const isActiveA = activeIndex < lengthA;
-					const isActiveB = self || activeIndex >= lengthA;
-					if ((isCurrentA && isActiveB || isCurrentB && isActiveA) && currentSec1 >= activeBounds[sec0] - tolerance && currentSec0 <= activeBounds[sec1] + tolerance) {
-						if (currentCollisions && isActiveB) currentCollisions.push(self ? activeIndex : activeIndex - lengthA);
-						if (isCurrentB && isActiveA) allCollisions[activeIndex].push(originalIndex);
-					}
-				}
-			}
-			if (currentCollisions) {
-				if (boundsA === boundsB) currentCollisions.push(currentIndex);
-				allCollisions[currentIndex] = currentCollisions;
-			}
-			if (activeIndicesByPri1.length) {
-				const currentPri1 = currentBounds[pri1];
-				const index = binarySearch(activeIndicesByPri1, pri1, currentPri1);
-				activeIndicesByPri1.splice(index + 1, 0, currentIndex);
-			} else activeIndicesByPri1.push(currentIndex);
-		}
-		for (const collisions of allCollisions) collisions?.sort((i1, i2) => i1 - i2);
-		return allCollisions;
-	}
-
-//#endregion
-//#region src/util/uid.ts
-	let nextId = 1;
-	const nextIdsByName = {};
-	/**
-	* Returns the next unique id, of the pool with the given name if there is
-	* one, e.g. one per class, or else of the global pool.
-	*
-	* @private
-	*/
-	function getUID(name) {
-		if (name) {
-			nextIdsByName[name] ??= 1;
-			return nextIdsByName[name]++;
-		} else return nextId++;
-	}
-
-//#endregion
 //#region src/util/Formatter.ts
 /**
 	* @private
@@ -1035,53 +853,6 @@ var paper = (function() {
 		}
 		static instance = new Formatter();
 	};
-
-//#endregion
-//#region src/env.ts
-	let isResolved = false;
-	let window = null;
-	let document = null;
-	let display = true;
-	/**
-	* Sets the window, and with it the document, that Paper.js works with, and
-	* whether it shows what Paper.js draws.
-	*
-	* @private
-	*/
-	function setEnvironment(environment, hasDisplay = true) {
-		document = environment?.document ?? null;
-		window = document?.createElement("canvas").getContext("2d") ? environment : null;
-		display = hasDisplay;
-		isResolved = true;
-	}
-	/**
-	* Returns the window that Paper.js draws in, or null in workers.
-	*
-	* @private
-	*/
-	function getWindow() {
-		if (!isResolved) setEnvironment(globalThis.window);
-		return window;
-	}
-	/**
-	* Returns the document that Paper.js creates elements in, if there is one.
-	*
-	* @private
-	*/
-	function getDocument() {
-		if (!isResolved) setEnvironment(globalThis.window);
-		return document;
-	}
-	/**
-	* Returns whether the window shows what Paper.js draws, so that views update
-	* by themselves and run animations. The window of `paper/node` doesn't.
-	*
-	* @private
-	*/
-	function hasDisplay() {
-		if (!isResolved) setEnvironment(globalThis.window);
-		return display;
-	}
 
 //#endregion
 //#region src/core/serialization.ts
@@ -1177,45 +948,6 @@ var paper = (function() {
 	}
 
 //#endregion
-//#region src/core/features.ts
-	const features = {};
-	const entries$1 = {
-		effects: "core",
-		tween: "core",
-		raster: "core",
-		hosted: "hosted"
-	};
-	/**
-	* Adds the features to the library that `paper/core` leaves out, e.g.
-	* `use(boolean)` with `boolean` from `paper/boolean` for the boolean
-	* operations of path items. The `paper` entry adds all of them.
-	*
-	* @param list the features to add
-	*/
-	function use$1(...list) {
-		for (const { feature } of list) Object.assign(features, { [feature.name]: feature });
-	}
-	/**
-	* Returns the feature, or throws if it wasn't added through use().
-	*
-	* @private
-	*/
-	function getFeature(name) {
-		const feature = features[name];
-		if (!feature) throw new Error(`Unable to use ${name} without use(${name}) from 'paper/${entries$1[name] ?? name}'.`);
-		return feature;
-	}
-	/**
-	* Returns the feature if it was added through use(), for what works without
-	* it too.
-	*
-	* @private
-	*/
-	function findFeature(name) {
-		return features[name];
-	}
-
-//#endregion
 //#region src/core/Base.ts
 /**
 	* @private
@@ -1256,135 +988,6 @@ var paper = (function() {
 			return exportJSON(value, options);
 		}
 	};
-
-//#endregion
-//#region src/core/Emitter.ts
-/**
-	* The base class of all objects that emit events: items, views, tools and
-	* tweens.
-	*
-	* @private
-	*/
-	var Emitter = class extends Base {
-		on(type, func) {
-			if (typeof type !== "string") for (const [key, value] of Object.entries(type)) this.on(key, value);
-			else {
-				const entry = this.constructor.events?.[type];
-				if (this === this.constructor.prototype && !entry?.classLevel) throw new Error(`Unsupported class-level event: '${type}'.`);
-				const callbacks = this._callbacks = Object.hasOwn(this, "_callbacks") && this._callbacks || {};
-				const handlers = callbacks[type] ??= [];
-				if (!handlers.includes(func)) {
-					handlers.push(func);
-					if (handlers.length === 1) entry?.install?.call(this, type);
-				}
-			}
-			return this;
-		}
-		off(type, func) {
-			if (typeof type !== "string") for (const [key, value] of Object.entries(type)) this.off(key, value);
-			else {
-				const handlers = Object.hasOwn(this, "_callbacks") && this._callbacks[type];
-				if (handlers) {
-					const index = func ? handlers.indexOf(func) : -1;
-					if (!func || index !== -1 && handlers.length === 1) {
-						(this.constructor.events?.[type])?.uninstall?.call(this, type);
-						delete this._callbacks[type];
-					} else if (index !== -1) handlers.splice(index, 1);
-				}
-			}
-			return this;
-		}
-		once(type, func) {
-			const handler = function(...args) {
-				func.apply(this, args);
-				this.off(type, handler);
-			};
-			return this.on(type, handler);
-		}
-		emit(type, event, ...args) {
-			const handlers = this._getHandlers(type);
-			if (!handlers.length) return false;
-			const setTarget = event?.target && !event.currentTarget;
-			if (setTarget) event.currentTarget = this;
-			for (const handler of handlers) if (handler.call(this, event, ...args) === false) {
-				event?.stop?.();
-				break;
-			}
-			if (setTarget) delete event.currentTarget;
-			return true;
-		}
-		responds(type) {
-			const callbacks = this._callbacks;
-			if (callbacks) {
-				if (Object.hasOwn(this, "_callbacks") && callbacks[type]) return true;
-				for (let obj = this.constructor.prototype; obj?._callbacks; obj = Object.getPrototypeOf(obj)) if (Object.hasOwn(obj, "_callbacks") && obj._callbacks[type]) return true;
-			}
-			return false;
-		}
-		_getHandlers(type) {
-			const handlers = [];
-			for (let obj = this; obj; obj = Object.getPrototypeOf(obj)) {
-				const callbacks = Object.hasOwn(obj, "_callbacks") && obj._callbacks[type];
-				if (callbacks) handlers.push(...callbacks);
-			}
-			return handlers;
-		}
-		_installEvents(install) {
-			const { events } = this.constructor;
-			const callbacks = Object.hasOwn(this, "_callbacks") && this._callbacks;
-			const key = install ? "install" : "uninstall";
-			if (events && callbacks) {
-				for (const [type, handlers] of Object.entries(callbacks)) if (handlers.length > 0) {
-					const func = events[type]?.[key];
-					if (func) func.call(this, type);
-				}
-			}
-		}
-		static on(type, func) {
-			this.prototype.on(type, func);
-			return this;
-		}
-		static off(type, func) {
-			this.prototype.off(type, func);
-			return this;
-		}
-	};
-	/**
-	* Declares the events of an emitter class by their handler names, e.g.
-	* `onMouseDown`, and adds the class's `events` table keyed by type
-	* (`mousedown`), and the accessors for the handler properties, on the class
-	* too for the `classLevel` events.
-	*
-	* @private
-	*/
-	function defineEvents(ctor, declarations) {
-		const events = { ...ctor.events };
-		for (const [name, entry] of Object.entries(declarations)) {
-			const type = name.slice(2).toLowerCase();
-			events[type] = entry;
-			inject(ctor.prototype, {
-				get [name]() {
-					return Object.hasOwn(this, "_handlers") && this._handlers[type] || null;
-				},
-				set [name](func) {
-					const previous = Reflect.get(this, name);
-					if (previous) this.off(type, previous);
-					if (func) this.on(type, func);
-					const handlers = this._handlers = Object.hasOwn(this, "_handlers") && this._handlers || {};
-					handlers[type] = func;
-				}
-			});
-			if (entry.classLevel) inject(ctor, {
-				get [name]() {
-					return Reflect.get(this.prototype, name);
-				},
-				set [name](func) {
-					Reflect.set(this.prototype, name, func);
-				}
-			});
-		}
-		ctor.events = events;
-	}
 
 //#endregion
 //#region src/basic/Size.ts
@@ -1709,6 +1312,642 @@ var paper = (function() {
 			this.#owner[this.#key] = this;
 		}
 	};
+
+//#endregion
+//#region src/values/matrix.ts
+	function createMatrix() {
+		return [
+			1,
+			0,
+			0,
+			1,
+			0,
+			0
+		];
+	}
+	function setMatrix(v, a, b, c, d, tx, ty) {
+		v[0] = a;
+		v[1] = b;
+		v[2] = c;
+		v[3] = d;
+		v[4] = tx;
+		v[5] = ty;
+	}
+	function resetMatrix(v) {
+		setMatrix(v, 1, 0, 0, 1, 0, 0);
+	}
+	function appendMatrix(v, m) {
+		const a1 = v[0];
+		const b1 = v[1];
+		const c1 = v[2];
+		const d1 = v[3];
+		const a2 = m[0];
+		const b2 = m[2];
+		const c2 = m[1];
+		const d2 = m[3];
+		const tx2 = m[4];
+		const ty2 = m[5];
+		v[0] = a2 * a1 + c2 * c1;
+		v[2] = b2 * a1 + d2 * c1;
+		v[1] = a2 * b1 + c2 * d1;
+		v[3] = b2 * b1 + d2 * d1;
+		v[4] += tx2 * a1 + ty2 * c1;
+		v[5] += tx2 * b1 + ty2 * d1;
+	}
+	function prependMatrix(v, m) {
+		const a1 = v[0];
+		const b1 = v[1];
+		const c1 = v[2];
+		const d1 = v[3];
+		const tx1 = v[4];
+		const ty1 = v[5];
+		const a2 = m[0];
+		const b2 = m[2];
+		const c2 = m[1];
+		const d2 = m[3];
+		const tx2 = m[4];
+		const ty2 = m[5];
+		v[0] = a2 * a1 + b2 * b1;
+		v[2] = a2 * c1 + b2 * d1;
+		v[1] = c2 * a1 + d2 * b1;
+		v[3] = c2 * c1 + d2 * d1;
+		v[4] = a2 * tx1 + b2 * ty1 + tx2;
+		v[5] = c2 * tx1 + d2 * ty1 + ty2;
+	}
+	function translateMatrix(v, x, y) {
+		v[4] += x * v[0] + y * v[2];
+		v[5] += x * v[1] + y * v[3];
+	}
+	function scaleMatrix(v, x, y) {
+		v[0] *= x;
+		v[1] *= x;
+		v[2] *= y;
+		v[3] *= y;
+	}
+	function shearMatrix(v, x, y) {
+		const a = v[0];
+		const b = v[1];
+		v[0] += y * v[2];
+		v[1] += y * v[3];
+		v[2] += x * a;
+		v[3] += x * b;
+	}
+	function rotateMatrix(v, angle, x = 0, y = 0) {
+		angle *= Math.PI / 180;
+		const cos = Math.cos(angle);
+		const sin = Math.sin(angle);
+		const tx = x - x * cos + y * sin;
+		const ty = y - x * sin - y * cos;
+		const a = v[0];
+		const b = v[1];
+		const c = v[2];
+		const d = v[3];
+		v[0] = cos * a + sin * c;
+		v[1] = cos * b + sin * d;
+		v[2] = -sin * a + cos * c;
+		v[3] = -sin * b + cos * d;
+		v[4] += tx * a + ty * c;
+		v[5] += tx * b + ty * d;
+	}
+	function transformPoint(v, { x, y }, dest) {
+		return (dest ?? new Point())._set(x * v[0] + y * v[2] + v[4], x * v[1] + y * v[3] + v[5]);
+	}
+	function invertMatrix(v) {
+		const a = v[0];
+		const b = v[1];
+		const c = v[2];
+		const d = v[3];
+		const tx = v[4];
+		const ty = v[5];
+		const det = a * d - b * c;
+		setMatrix(v, d / det, -b / det, -c / det, a / det, (c * ty - d * tx) / det, (b * tx - a * ty) / det);
+	}
+	function inverseTransformPoint(v, point) {
+		const a = v[0];
+		const b = v[1];
+		const c = v[2];
+		const d = v[3];
+		const det = a * d - b * c;
+		const x = point.x - v[4];
+		const y = point.y - v[5];
+		return new Point((x * d - y * c) / det, (y * a - x * b) / det);
+	}
+
+//#endregion
+//#region src/basic/Matrix.ts
+/**
+	* An affine transformation matrix performs a linear mapping from 2D
+	* coordinates to other 2D coordinates that preserves the "straightness" and
+	* "parallelness" of lines.
+	*
+	* Such a coordinate transformation can be represented by a 3 row by 3
+	* column matrix with an implied last row of `[ 0 0 1 ]`. This matrix
+	* transforms source coordinates `(x, y)` into destination coordinates `(x',y')`
+	* by considering them to be a column vector and multiplying the coordinate
+	* vector by the matrix according to the following process:
+	*
+	*     [ x ]   [ a  c  tx ] [ x ]   [ a * x + c * y + tx ]
+	*     [ y ] = [ b  d  ty ] [ y ] = [ b * x + d * y + ty ]
+	*     [ 1 ]   [ 0  0  1  ] [ 1 ]   [         1          ]
+	*
+	* Note the locations of b and c.
+	*
+	* This class is optimized for speed and minimizes calculations based on its
+	* knowledge of the underlying matrix (as opposed to say simply performing
+	* matrix multiplication).
+	*/
+	var Matrix = class Matrix extends Base {
+		constructor(a, b, c, d, tx, ty) {
+			super();
+			if (typeof a === "number" && ty !== void 0) this._values = [
+				a,
+				b,
+				c,
+				d,
+				tx,
+				ty
+			];
+			else {
+				this._values = createMatrix();
+				if (a !== void 0) this.set(a, b, c, d, tx, ty);
+			}
+		}
+		/**
+		* Sets the matrix to the passed values. Note that any sequence of
+		* parameters that is supported by the various {@link Matrix()} constructors
+		* also work for calls of `set()`.
+		*
+		* @param a the matrix or its values to copy, or its `a` value, followed
+		*     by `b`, `c`, `d`, `tx` and `ty`
+		*/
+		set(a, b, c, d, tx, ty) {
+			if (typeof a === "number" && ty !== void 0) this._set(a, b, c, d, tx, ty);
+			else if (a === void 0) this.reset();
+			else if (a instanceof Matrix) {
+				const v = a._values;
+				this._set(v[0], v[1], v[2], v[3], v[4], v[5]);
+			} else if (Array.isArray(a)) this._set(a[0], a[1], a[2], a[3], a[4], a[5]);
+			else throw new Error("Unsupported matrix parameters");
+			return this;
+		}
+		_set(a, b, c, d, tx, ty) {
+			setMatrix(this._values, a, b, c, d, tx, ty);
+			this.#changed();
+			return this;
+		}
+		_serialize(options, dictionary) {
+			return serialize(this.values, options, true, dictionary);
+		}
+		#changed() {
+			this._owner?._matrixChanged();
+		}
+		/**
+		* @return a copy of this transform
+		*/
+		clone() {
+			const v = this._values;
+			return new Matrix(v[0], v[1], v[2], v[3], v[4], v[5]);
+		}
+		/**
+		* Checks whether the two matrices describe the same transformation.
+		*
+		* @param matrix the matrix to compare this matrix to
+		* @return {@true if the matrices are equal}
+		*/
+		equals(matrix) {
+			const v = this._values;
+			const m = matrix?._values;
+			return !!(matrix === this || m && v[0] === m[0] && v[1] === m[1] && v[2] === m[2] && v[3] === m[3] && v[4] === m[4] && v[5] === m[5]);
+		}
+		/**
+		* @return a string representation of this transform
+		*/
+		toString() {
+			const { instance } = Formatter;
+			const format = (...values) => values.map((value) => instance.number(value)).join(", ");
+			const v = this._values;
+			return `[[${format(v[0], v[2], v[4])}], [${format(v[1], v[3], v[5])}]]`;
+		}
+		/**
+		* Resets the matrix by setting its values to the ones of the identity
+		* matrix that results in no transformation.
+		*/
+		reset() {
+			resetMatrix(this._values);
+			this.#changed();
+			return this;
+		}
+		/**
+		* Attempts to apply the matrix to the content of item that it belongs to,
+		* meaning its transformation is baked into the item's content or children.
+		*
+		* @param recursively controls whether to apply
+		*     transformations recursively on children
+		* @return {@true if the matrix was applied}
+		*/
+		apply(recursively = true, _setApplyMatrix) {
+			return !!this._owner?._bakeMatrix?.(recursively, _setApplyMatrix);
+		}
+		translate(arg0, arg1) {
+			const { x, y } = Point.coerce(arg0, arg1);
+			translateMatrix(this._values, x, y);
+			this.#changed();
+			return this;
+		}
+		scale(arg0, arg1, arg2) {
+			const [scale, origin] = getFactors(arg0, arg1, arg2);
+			const center = origin ? Point.from(origin) : null;
+			if (center) translateMatrix(this._values, center.x, center.y);
+			scaleMatrix(this._values, scale.x, scale.y);
+			if (center) translateMatrix(this._values, -center.x, -center.y);
+			this.#changed();
+			return this;
+		}
+		/**
+		* Concatenates this matrix with a rotation transformation around an
+		* anchor point.
+		*
+		* @param angle the angle of rotation measured in degrees
+		* @param center the anchor point to rotate around
+		* @return this affine transform
+		*/
+		rotate(angle, center) {
+			const { x, y } = Point.from(center);
+			rotateMatrix(this._values, angle, x, y);
+			this.#changed();
+			return this;
+		}
+		shear(arg0, arg1, arg2) {
+			const [shear, origin] = getFactors(arg0, arg1, arg2);
+			const center = origin ? Point.from(origin) : null;
+			const v = this._values;
+			if (center) translateMatrix(v, center.x, center.y);
+			shearMatrix(v, shear.x, shear.y);
+			if (center) translateMatrix(v, -center.x, -center.y);
+			this.#changed();
+			return this;
+		}
+		skew(arg0, arg1, arg2) {
+			const [skew, center] = getFactors(arg0, arg1, arg2);
+			const toRadians = Math.PI / 180;
+			const shear = new Point(Math.tan(skew.x * toRadians), Math.tan(skew.y * toRadians));
+			return this.shear(shear, center);
+		}
+		/**
+		* Appends the specified matrix to this matrix. This is the equivalent of
+		* multiplying `(this matrix) * (specified matrix)`.
+		*
+		* @param matrix the matrix to append
+		* @return this matrix, modified
+		*/
+		append(matrix) {
+			if (matrix) {
+				appendMatrix(this._values, matrix._values);
+				this.#changed();
+			}
+			return this;
+		}
+		/**
+		* Prepends the specified matrix to this matrix. This is the equivalent of
+		* multiplying `(specified matrix) * (this matrix)`.
+		*
+		* @param matrix the matrix to prepend
+		* @return this matrix, modified
+		*/
+		prepend(matrix) {
+			if (matrix) {
+				prependMatrix(this._values, matrix._values);
+				this.#changed();
+			}
+			return this;
+		}
+		/**
+		* Returns a new matrix as the result of appending the specified matrix to
+		* this matrix. This is the equivalent of multiplying
+		* `(this matrix) * (specified matrix)`.
+		*
+		* @param matrix the matrix to append
+		* @return the newly created matrix
+		*/
+		appended(matrix) {
+			return this.clone().append(matrix);
+		}
+		/**
+		* Returns a new matrix as the result of prepending the specified matrix
+		* to this matrix. This is the equivalent of multiplying
+		* `(specified matrix) * (this matrix)`.
+		*
+		* @param matrix the matrix to prepend
+		* @return the newly created matrix
+		*/
+		prepended(matrix) {
+			return this.clone().prepend(matrix);
+		}
+		/**
+		* Inverts the matrix, causing it to perform the opposite transformation.
+		* If the matrix is not invertible (in which case {@link #isSingular()}
+		* returns true), `null` is returned.
+		*
+		* @return this matrix, or `null`, if the matrix is singular.
+		*/
+		invert() {
+			if (this.isInvertible()) {
+				invertMatrix(this._values);
+				this.#changed();
+				return this;
+			} else return null;
+		}
+		/**
+		* Creates a new matrix that is the inversion of this matrix, causing it to
+		* perform the opposite transformation. If the matrix is not invertible (in
+		* which case {@link #isSingular()} returns true), `null` is returned.
+		*
+		* @return the inverted matrix, or `null`, if the matrix is singular
+		*/
+		inverted() {
+			return this.clone().invert();
+		}
+		/**
+		* A private helper function to create a clone of this matrix, without the
+		* translation factored in.
+		*
+		* @return a clone of this matrix, with {@link #tx} and {@link #ty}
+		* set to `0`.
+		*/
+		_shiftless() {
+			const v = this._values;
+			return new Matrix(v[0], v[1], v[2], v[3], 0, 0);
+		}
+		_orNullIfIdentity() {
+			return this.isIdentity() ? null : this;
+		}
+		/**
+		* @return whether this matrix is the identity matrix
+		*/
+		isIdentity() {
+			const v = this._values;
+			return v[0] === 1 && v[1] === 0 && v[2] === 0 && v[3] === 1 && v[4] === 0 && v[5] === 0;
+		}
+		/**
+		* Checks whether the matrix is invertible. A matrix is not invertible if
+		* the determinant is 0 or any value is infinite or NaN.
+		*
+		* @return whether the matrix is invertible
+		*/
+		isInvertible() {
+			const v = this._values;
+			const det = v[0] * v[3] - v[2] * v[1];
+			return !!det && !isNaN(det) && isFinite(v[4]) && isFinite(v[5]);
+		}
+		_getMeanScale() {
+			const v = this._values;
+			return Math.sqrt(Math.abs(v[0] * v[3] - v[1] * v[2]));
+		}
+		/**
+		* Checks whether the matrix is singular or not. Singular matrices cannot be
+		* inverted.
+		*
+		* @return whether the matrix is singular
+		*/
+		isSingular() {
+			return !this.isInvertible();
+		}
+		transform(src, dst, count) {
+			return count === void 0 ? this._transformPoint(Point.from(src, dst)) : this._transformCoordinates(src, dst, count);
+		}
+		/**
+		* A faster version of transform that only takes one point and does not
+		* attempt to convert it.
+		*/
+		_transformPoint(point, dest) {
+			return transformPoint(this._values, point, dest);
+		}
+		_transformCoordinates(src, dst, count) {
+			const v = this._values;
+			for (let i = 0, max = 2 * count; i < max; i += 2) {
+				const x = src[i];
+				const y = src[i + 1];
+				dst[i] = x * v[0] + y * v[2] + v[4];
+				dst[i + 1] = x * v[1] + y * v[3] + v[5];
+			}
+			return dst;
+		}
+		_transformCorners(rect) {
+			const x1 = rect.x;
+			const y1 = rect.y;
+			const x2 = x1 + rect.width;
+			const y2 = y1 + rect.height;
+			const coords = [
+				x1,
+				y1,
+				x2,
+				y1,
+				x2,
+				y2,
+				x1,
+				y2
+			];
+			return this._transformCoordinates(coords, coords, 4);
+		}
+		/**
+		* Returns the 'transformed' bounds rectangle by transforming each corner
+		* point and finding the new bounding box to these points. This is not
+		* really the transformed rectangle!
+		*/
+		_transformBounds(bounds, dest) {
+			const coords = this._transformCorners(bounds);
+			const min = coords.slice(0, 2);
+			const max = min.slice();
+			for (let i = 2; i < 8; i++) {
+				const val = coords[i];
+				const j = i & 1;
+				if (val < min[j]) min[j] = val;
+				else if (val > max[j]) max[j] = val;
+			}
+			return (dest ?? new Rectangle())._set(min[0], min[1], max[0] - min[0], max[1] - min[1]);
+		}
+		/**
+		* Inverse transforms a point and returns the result.
+		*
+		* @param point the point to be transformed
+		*/
+		inverseTransform(point, y) {
+			return this._inverseTransform(Point.from(point, y));
+		}
+		_inverseTransform(point) {
+			return this.isInvertible() ? inverseTransformPoint(this._values, point) : null;
+		}
+		/**
+		* Decomposes the affine transformation described by this matrix into
+		* `scaling`, `rotation` and `skewing`, and returns an object with
+		* these properties.
+		*
+		* @return the decomposed matrix
+		*/
+		decompose() {
+			const v = this._values;
+			const a = v[0];
+			const b = v[1];
+			const c = v[2];
+			const d = v[3];
+			const det = a * d - b * c;
+			const { sqrt, atan2 } = Math;
+			const degrees = 180 / Math.PI;
+			let rotate;
+			let scale;
+			let skew;
+			if (a !== 0 || b !== 0) {
+				const r = sqrt(a * a + b * b);
+				rotate = Math.acos(a / r) * (b > 0 ? 1 : -1);
+				scale = [r, det / r];
+				skew = [atan2(a * c + b * d, r * r), 0];
+			} else if (c !== 0 || d !== 0) {
+				const s = sqrt(c * c + d * d);
+				rotate = Math.asin(c / s) * (d > 0 ? 1 : -1);
+				scale = [det / s, s];
+				skew = [0, atan2(a * c + b * d, s * s)];
+			} else {
+				rotate = 0;
+				skew = scale = [0, 0];
+			}
+			return {
+				translation: this.translation,
+				rotation: rotate * degrees,
+				scaling: new Point(scale),
+				skewing: new Point(skew[0] * degrees, skew[1] * degrees)
+			};
+		}
+		/**
+		* The matrix values as an array, in the same sequence as they are passed
+		* to {@link Matrix()}.
+		*/
+		get values() {
+			return [...this._values];
+		}
+		/**
+		* The translation of the matrix as a vector.
+		*/
+		get translation() {
+			const v = this._values;
+			return new Point(v[4], v[5]);
+		}
+		/**
+		* The scaling values of the matrix, if it can be decomposed.
+		*
+		* @see #decompose()
+		*/
+		get scaling() {
+			return this.decompose().scaling;
+		}
+		/**
+		* The rotation angle of the matrix, if it can be decomposed.
+		*
+		* @see #decompose()
+		*/
+		get rotation() {
+			return this.decompose().rotation;
+		}
+		/**
+		* Applies this matrix to the specified Canvas Context.
+		*
+		* @param ctx
+		*/
+		applyToContext(ctx) {
+			if (!this.isIdentity()) {
+				const v = this._values;
+				ctx.transform(v[0], v[1], v[2], v[3], v[4], v[5]);
+			}
+		}
+		/**
+		* Returns the horizontal and vertical half-extents of a circle of the
+		* given radius, transformed by the matrix, if any.
+		*/
+		static _getCircleExtents(radius, matrix) {
+			if (!matrix) return [radius, radius];
+			const v = matrix._values;
+			const a = v[0];
+			const b = v[1];
+			const c = v[2];
+			const d = v[3];
+			return [radius * Math.sqrt(a * a + c * c), radius * Math.sqrt(b * b + d * d)];
+		}
+		/**
+		* The value that affects the transformation along the x axis when scaling
+		* or rotating, positioned at (0, 0) in the transformation matrix.
+		*/
+		get a() {
+			return this._values[0];
+		}
+		set a(a) {
+			this._values[0] = a;
+			this.#changed();
+		}
+		/**
+		* The value that affects the transformation along the y axis when rotating
+		* or skewing, positioned at (1, 0) in the transformation matrix.
+		*/
+		get b() {
+			return this._values[1];
+		}
+		set b(b) {
+			this._values[1] = b;
+			this.#changed();
+		}
+		/**
+		* The value that affects the transformation along the x axis when rotating
+		* or skewing, positioned at (0, 1) in the transformation matrix.
+		*/
+		get c() {
+			return this._values[2];
+		}
+		set c(c) {
+			this._values[2] = c;
+			this.#changed();
+		}
+		/**
+		* The value that affects the transformation along the y axis when scaling
+		* or rotating, positioned at (1, 1) in the transformation matrix.
+		*/
+		get d() {
+			return this._values[3];
+		}
+		set d(d) {
+			this._values[3] = d;
+			this.#changed();
+		}
+		/**
+		* The distance by which to translate along the x axis, positioned at (2, 0)
+		* in the transformation matrix.
+		*/
+		get tx() {
+			return this._values[4];
+		}
+		set tx(tx) {
+			this._values[4] = tx;
+			this.#changed();
+		}
+		/**
+		* The distance by which to translate along the y axis, positioned at (2, 1)
+		* in the transformation matrix.
+		*/
+		get ty() {
+			return this._values[5];
+		}
+		set ty(ty) {
+			this._values[5] = ty;
+			this.#changed();
+		}
+		static {
+			registerClasses$1({ Matrix: this });
+		}
+	};
+	function createTransform(key, value, ver, center, origin) {
+		const [factors, at] = getFactors(value, ver, center);
+		return new Matrix()[key](factors, at ?? origin);
+	}
+	function getFactors(arg0, arg1, arg2) {
+		return typeof arg1 === "number" ? [Point.coerce(arg0, arg1), arg2] : [Point.coerce(arg0), arg1];
+	}
 
 //#endregion
 //#region src/basic/Rectangle.ts
@@ -2074,10 +2313,8 @@ var paper = (function() {
 			return new Rectangle(this.x - width / 2, this.y - height / 2, this.width + width, this.height + height);
 		}
 		scale(arg0, arg1, arg2) {
-			const hasVer = typeof arg1 === "number";
-			const { x: sx, y: sy } = Point.coerce(arg0, hasVer ? arg1 : void 0);
-			const center = (hasVer ? arg2 : arg1) ?? this.center;
-			const { x: cx, y: cy } = Point.from(center);
+			const [{ x: sx, y: sy }, center] = getFactors(arg0, arg1, arg2);
+			const { x: cx, y: cy } = Point.from(center ?? this.center);
 			const { left, top, right, bottom } = this;
 			return new Rectangle(new Point((left - cx) * sx + cx, (top - cy) * sy + cy), new Point((right - cx) * sx + cx, (bottom - cy) * sy + cy));
 		}
@@ -3045,648 +3282,6 @@ var paper = (function() {
 	};
 
 //#endregion
-//#region src/values/matrix.ts
-	function createMatrix() {
-		return [
-			1,
-			0,
-			0,
-			1,
-			0,
-			0
-		];
-	}
-	function setMatrix(v, a, b, c, d, tx, ty) {
-		v[0] = a;
-		v[1] = b;
-		v[2] = c;
-		v[3] = d;
-		v[4] = tx;
-		v[5] = ty;
-	}
-	function resetMatrix(v) {
-		setMatrix(v, 1, 0, 0, 1, 0, 0);
-	}
-	function appendMatrix(v, m) {
-		const a1 = v[0];
-		const b1 = v[1];
-		const c1 = v[2];
-		const d1 = v[3];
-		const a2 = m[0];
-		const b2 = m[2];
-		const c2 = m[1];
-		const d2 = m[3];
-		const tx2 = m[4];
-		const ty2 = m[5];
-		v[0] = a2 * a1 + c2 * c1;
-		v[2] = b2 * a1 + d2 * c1;
-		v[1] = a2 * b1 + c2 * d1;
-		v[3] = b2 * b1 + d2 * d1;
-		v[4] += tx2 * a1 + ty2 * c1;
-		v[5] += tx2 * b1 + ty2 * d1;
-	}
-	function prependMatrix(v, m) {
-		const a1 = v[0];
-		const b1 = v[1];
-		const c1 = v[2];
-		const d1 = v[3];
-		const tx1 = v[4];
-		const ty1 = v[5];
-		const a2 = m[0];
-		const b2 = m[2];
-		const c2 = m[1];
-		const d2 = m[3];
-		const tx2 = m[4];
-		const ty2 = m[5];
-		v[0] = a2 * a1 + b2 * b1;
-		v[2] = a2 * c1 + b2 * d1;
-		v[1] = c2 * a1 + d2 * b1;
-		v[3] = c2 * c1 + d2 * d1;
-		v[4] = a2 * tx1 + b2 * ty1 + tx2;
-		v[5] = c2 * tx1 + d2 * ty1 + ty2;
-	}
-	function translateMatrix(v, x, y) {
-		v[4] += x * v[0] + y * v[2];
-		v[5] += x * v[1] + y * v[3];
-	}
-	function scaleMatrix(v, x, y) {
-		v[0] *= x;
-		v[1] *= x;
-		v[2] *= y;
-		v[3] *= y;
-	}
-	function rotateMatrix(v, angle, x = 0, y = 0) {
-		angle *= Math.PI / 180;
-		const cos = Math.cos(angle);
-		const sin = Math.sin(angle);
-		const tx = x - x * cos + y * sin;
-		const ty = y - x * sin - y * cos;
-		const a = v[0];
-		const b = v[1];
-		const c = v[2];
-		const d = v[3];
-		v[0] = cos * a + sin * c;
-		v[1] = cos * b + sin * d;
-		v[2] = -sin * a + cos * c;
-		v[3] = -sin * b + cos * d;
-		v[4] += tx * a + ty * c;
-		v[5] += tx * b + ty * d;
-	}
-	function transformPoint(v, { x, y }, dest) {
-		return (dest ?? new Point())._set(x * v[0] + y * v[2] + v[4], x * v[1] + y * v[3] + v[5]);
-	}
-	function inverseTransformPoint(v, point) {
-		const a = v[0];
-		const b = v[1];
-		const c = v[2];
-		const d = v[3];
-		const det = a * d - b * c;
-		const x = point.x - v[4];
-		const y = point.y - v[5];
-		return new Point((x * d - y * c) / det, (y * a - x * b) / det);
-	}
-
-//#endregion
-//#region src/basic/Matrix.ts
-/**
-	* An affine transformation matrix performs a linear mapping from 2D
-	* coordinates to other 2D coordinates that preserves the "straightness" and
-	* "parallelness" of lines.
-	*
-	* Such a coordinate transformation can be represented by a 3 row by 3
-	* column matrix with an implied last row of `[ 0 0 1 ]`. This matrix
-	* transforms source coordinates `(x, y)` into destination coordinates `(x',y')`
-	* by considering them to be a column vector and multiplying the coordinate
-	* vector by the matrix according to the following process:
-	*
-	*     [ x ]   [ a  c  tx ] [ x ]   [ a * x + c * y + tx ]
-	*     [ y ] = [ b  d  ty ] [ y ] = [ b * x + d * y + ty ]
-	*     [ 1 ]   [ 0  0  1  ] [ 1 ]   [         1          ]
-	*
-	* Note the locations of b and c.
-	*
-	* This class is optimized for speed and minimizes calculations based on its
-	* knowledge of the underlying matrix (as opposed to say simply performing
-	* matrix multiplication).
-	*/
-	var Matrix = class Matrix extends Base {
-		constructor(a, b, c, d, tx, ty) {
-			super();
-			if (typeof a === "number" && ty !== void 0) this._values = [
-				a,
-				b,
-				c,
-				d,
-				tx,
-				ty
-			];
-			else {
-				this._values = createMatrix();
-				if (a !== void 0) this.set(a, b, c, d, tx, ty);
-			}
-		}
-		/**
-		* Sets the matrix to the passed values. Note that any sequence of
-		* parameters that is supported by the various {@link Matrix()} constructors
-		* also work for calls of `set()`.
-		*
-		* @param a the matrix or its values to copy, or its `a` value, followed
-		*     by `b`, `c`, `d`, `tx` and `ty`
-		*/
-		set(a, b, c, d, tx, ty) {
-			if (typeof a === "number" && ty !== void 0) this._set(a, b, c, d, tx, ty);
-			else if (a === void 0) this.reset();
-			else if (a instanceof Matrix) {
-				const v = a._values;
-				this._set(v[0], v[1], v[2], v[3], v[4], v[5]);
-			} else if (Array.isArray(a)) this._set(a[0], a[1], a[2], a[3], a[4], a[5]);
-			else throw new Error("Unsupported matrix parameters");
-			return this;
-		}
-		_set(a, b, c, d, tx, ty) {
-			setMatrix(this._values, a, b, c, d, tx, ty);
-			this.#changed();
-			return this;
-		}
-		_serialize(options, dictionary) {
-			return serialize(this.values, options, true, dictionary);
-		}
-		#changed() {
-			this._owner?._matrixChanged();
-		}
-		/**
-		* @return a copy of this transform
-		*/
-		clone() {
-			const v = this._values;
-			return new Matrix(v[0], v[1], v[2], v[3], v[4], v[5]);
-		}
-		/**
-		* Checks whether the two matrices describe the same transformation.
-		*
-		* @param matrix the matrix to compare this matrix to
-		* @return {@true if the matrices are equal}
-		*/
-		equals(matrix) {
-			const v = this._values;
-			const m = matrix?._values;
-			return !!(matrix === this || m && v[0] === m[0] && v[1] === m[1] && v[2] === m[2] && v[3] === m[3] && v[4] === m[4] && v[5] === m[5]);
-		}
-		/**
-		* @return a string representation of this transform
-		*/
-		toString() {
-			const { instance } = Formatter;
-			const format = (...values) => values.map((value) => instance.number(value)).join(", ");
-			const v = this._values;
-			return `[[${format(v[0], v[2], v[4])}], [${format(v[1], v[3], v[5])}]]`;
-		}
-		/**
-		* Resets the matrix by setting its values to the ones of the identity
-		* matrix that results in no transformation.
-		*/
-		reset() {
-			resetMatrix(this._values);
-			this.#changed();
-			return this;
-		}
-		/**
-		* Attempts to apply the matrix to the content of item that it belongs to,
-		* meaning its transformation is baked into the item's content or children.
-		*
-		* @param recursively controls whether to apply
-		*     transformations recursively on children
-		* @return {@true if the matrix was applied}
-		*/
-		apply(recursively = true, _setApplyMatrix) {
-			return !!this._owner?._bakeMatrix?.(recursively, _setApplyMatrix);
-		}
-		translate(arg0, arg1) {
-			const { x, y } = Point.coerce(arg0, arg1);
-			translateMatrix(this._values, x, y);
-			this.#changed();
-			return this;
-		}
-		scale(arg0, arg1, arg2) {
-			const hasVer = typeof arg1 === "number";
-			const scale = Point.coerce(arg0, hasVer ? arg1 : void 0);
-			const origin = hasVer ? arg2 : arg1;
-			const center = origin ? Point.from(origin) : null;
-			if (center) translateMatrix(this._values, center.x, center.y);
-			scaleMatrix(this._values, scale.x, scale.y);
-			if (center) translateMatrix(this._values, -center.x, -center.y);
-			this.#changed();
-			return this;
-		}
-		/**
-		* Concatenates this matrix with a rotation transformation around an
-		* anchor point.
-		*
-		* @param angle the angle of rotation measured in degrees
-		* @param center the anchor point to rotate around
-		* @return this affine transform
-		*/
-		rotate(angle, center) {
-			const { x, y } = Point.from(center);
-			rotateMatrix(this._values, angle, x, y);
-			this.#changed();
-			return this;
-		}
-		shear(arg0, arg1, arg2) {
-			const hasVer = typeof arg1 === "number";
-			const shear = Point.coerce(arg0, hasVer ? arg1 : void 0);
-			const origin = hasVer ? arg2 : arg1;
-			const center = origin ? Point.from(origin) : null;
-			const v = this._values;
-			if (center) translateMatrix(v, center.x, center.y);
-			const a = v[0];
-			const b = v[1];
-			v[0] += shear.y * v[2];
-			v[1] += shear.y * v[3];
-			v[2] += shear.x * a;
-			v[3] += shear.x * b;
-			if (center) translateMatrix(v, -center.x, -center.y);
-			this.#changed();
-			return this;
-		}
-		skew(arg0, arg1, arg2) {
-			const hasVer = typeof arg1 === "number";
-			const skew = Point.coerce(arg0, hasVer ? arg1 : void 0);
-			const center = hasVer ? arg2 : arg1;
-			const toRadians = Math.PI / 180;
-			const shear = new Point(Math.tan(skew.x * toRadians), Math.tan(skew.y * toRadians));
-			return this.shear(shear, center);
-		}
-		/**
-		* Appends the specified matrix to this matrix. This is the equivalent of
-		* multiplying `(this matrix) * (specified matrix)`.
-		*
-		* @param matrix the matrix to append
-		* @return this matrix, modified
-		*/
-		append(matrix) {
-			if (matrix) {
-				appendMatrix(this._values, matrix._values);
-				this.#changed();
-			}
-			return this;
-		}
-		/**
-		* Prepends the specified matrix to this matrix. This is the equivalent of
-		* multiplying `(specified matrix) * (this matrix)`.
-		*
-		* @param matrix the matrix to prepend
-		* @return this matrix, modified
-		*/
-		prepend(matrix) {
-			if (matrix) {
-				prependMatrix(this._values, matrix._values);
-				this.#changed();
-			}
-			return this;
-		}
-		/**
-		* Returns a new matrix as the result of appending the specified matrix to
-		* this matrix. This is the equivalent of multiplying
-		* `(this matrix) * (specified matrix)`.
-		*
-		* @param matrix the matrix to append
-		* @return the newly created matrix
-		*/
-		appended(matrix) {
-			return this.clone().append(matrix);
-		}
-		/**
-		* Returns a new matrix as the result of prepending the specified matrix
-		* to this matrix. This is the equivalent of multiplying
-		* `(specified matrix) * (this matrix)`.
-		*
-		* @param matrix the matrix to prepend
-		* @return the newly created matrix
-		*/
-		prepended(matrix) {
-			return this.clone().prepend(matrix);
-		}
-		/**
-		* Inverts the matrix, causing it to perform the opposite transformation.
-		* If the matrix is not invertible (in which case {@link #isSingular()}
-		* returns true), `null` is returned.
-		*
-		* @return this matrix, or `null`, if the matrix is singular.
-		*/
-		invert() {
-			let res = null;
-			if (this.isInvertible()) {
-				const v = this._values;
-				const a = v[0];
-				const b = v[1];
-				const c = v[2];
-				const d = v[3];
-				const tx = v[4];
-				const ty = v[5];
-				const det = a * d - b * c;
-				v[0] = d / det;
-				v[1] = -b / det;
-				v[2] = -c / det;
-				v[3] = a / det;
-				v[4] = (c * ty - d * tx) / det;
-				v[5] = (b * tx - a * ty) / det;
-				res = this;
-				this.#changed();
-			}
-			return res;
-		}
-		/**
-		* Creates a new matrix that is the inversion of this matrix, causing it to
-		* perform the opposite transformation. If the matrix is not invertible (in
-		* which case {@link #isSingular()} returns true), `null` is returned.
-		*
-		* @return the inverted matrix, or `null`, if the matrix is singular
-		*/
-		inverted() {
-			return this.clone().invert();
-		}
-		/**
-		* A private helper function to create a clone of this matrix, without the
-		* translation factored in.
-		*
-		* @return a clone of this matrix, with {@link #tx} and {@link #ty}
-		* set to `0`.
-		*/
-		_shiftless() {
-			const v = this._values;
-			return new Matrix(v[0], v[1], v[2], v[3], 0, 0);
-		}
-		_orNullIfIdentity() {
-			return this.isIdentity() ? null : this;
-		}
-		/**
-		* @return whether this matrix is the identity matrix
-		*/
-		isIdentity() {
-			const v = this._values;
-			return v[0] === 1 && v[1] === 0 && v[2] === 0 && v[3] === 1 && v[4] === 0 && v[5] === 0;
-		}
-		/**
-		* Checks whether the matrix is invertible. A matrix is not invertible if
-		* the determinant is 0 or any value is infinite or NaN.
-		*
-		* @return whether the matrix is invertible
-		*/
-		isInvertible() {
-			const v = this._values;
-			const det = v[0] * v[3] - v[2] * v[1];
-			return !!det && !isNaN(det) && isFinite(v[4]) && isFinite(v[5]);
-		}
-		_getMeanScale() {
-			const v = this._values;
-			return Math.sqrt(Math.abs(v[0] * v[3] - v[1] * v[2]));
-		}
-		/**
-		* Checks whether the matrix is singular or not. Singular matrices cannot be
-		* inverted.
-		*
-		* @return whether the matrix is singular
-		*/
-		isSingular() {
-			return !this.isInvertible();
-		}
-		transform(src, dst, count) {
-			return count === void 0 ? this._transformPoint(Point.from(src, dst)) : this._transformCoordinates(src, dst, count);
-		}
-		/**
-		* A faster version of transform that only takes one point and does not
-		* attempt to convert it.
-		*/
-		_transformPoint(point, dest) {
-			return transformPoint(this._values, point, dest);
-		}
-		_transformCoordinates(src, dst, count) {
-			const v = this._values;
-			for (let i = 0, max = 2 * count; i < max; i += 2) {
-				const x = src[i];
-				const y = src[i + 1];
-				dst[i] = x * v[0] + y * v[2] + v[4];
-				dst[i + 1] = x * v[1] + y * v[3] + v[5];
-			}
-			return dst;
-		}
-		_transformCorners(rect) {
-			const x1 = rect.x;
-			const y1 = rect.y;
-			const x2 = x1 + rect.width;
-			const y2 = y1 + rect.height;
-			const coords = [
-				x1,
-				y1,
-				x2,
-				y1,
-				x2,
-				y2,
-				x1,
-				y2
-			];
-			return this._transformCoordinates(coords, coords, 4);
-		}
-		/**
-		* Returns the 'transformed' bounds rectangle by transforming each corner
-		* point and finding the new bounding box to these points. This is not
-		* really the transformed rectangle!
-		*/
-		_transformBounds(bounds, dest) {
-			const coords = this._transformCorners(bounds);
-			const min = coords.slice(0, 2);
-			const max = min.slice();
-			for (let i = 2; i < 8; i++) {
-				const val = coords[i];
-				const j = i & 1;
-				if (val < min[j]) min[j] = val;
-				else if (val > max[j]) max[j] = val;
-			}
-			return (dest ?? new Rectangle())._set(min[0], min[1], max[0] - min[0], max[1] - min[1]);
-		}
-		/**
-		* Inverse transforms a point and returns the result.
-		*
-		* @param point the point to be transformed
-		*/
-		inverseTransform(point, y) {
-			return this._inverseTransform(Point.from(point, y));
-		}
-		_inverseTransform(point) {
-			return this.isInvertible() ? inverseTransformPoint(this._values, point) : null;
-		}
-		/**
-		* Decomposes the affine transformation described by this matrix into
-		* `scaling`, `rotation` and `skewing`, and returns an object with
-		* these properties.
-		*
-		* @return the decomposed matrix
-		*/
-		decompose() {
-			const v = this._values;
-			const a = v[0];
-			const b = v[1];
-			const c = v[2];
-			const d = v[3];
-			const det = a * d - b * c;
-			const { sqrt, atan2 } = Math;
-			const degrees = 180 / Math.PI;
-			let rotate;
-			let scale;
-			let skew;
-			if (a !== 0 || b !== 0) {
-				const r = sqrt(a * a + b * b);
-				rotate = Math.acos(a / r) * (b > 0 ? 1 : -1);
-				scale = [r, det / r];
-				skew = [atan2(a * c + b * d, r * r), 0];
-			} else if (c !== 0 || d !== 0) {
-				const s = sqrt(c * c + d * d);
-				rotate = Math.asin(c / s) * (d > 0 ? 1 : -1);
-				scale = [det / s, s];
-				skew = [0, atan2(a * c + b * d, s * s)];
-			} else {
-				rotate = 0;
-				skew = scale = [0, 0];
-			}
-			return {
-				translation: this.translation,
-				rotation: rotate * degrees,
-				scaling: new Point(scale),
-				skewing: new Point(skew[0] * degrees, skew[1] * degrees)
-			};
-		}
-		/**
-		* The matrix values as an array, in the same sequence as they are passed
-		* to {@link Matrix()}.
-		*/
-		get values() {
-			return [...this._values];
-		}
-		/**
-		* The translation of the matrix as a vector.
-		*/
-		get translation() {
-			const v = this._values;
-			return new Point(v[4], v[5]);
-		}
-		/**
-		* The scaling values of the matrix, if it can be decomposed.
-		*
-		* @see #decompose()
-		*/
-		get scaling() {
-			return this.decompose().scaling;
-		}
-		/**
-		* The rotation angle of the matrix, if it can be decomposed.
-		*
-		* @see #decompose()
-		*/
-		get rotation() {
-			return this.decompose().rotation;
-		}
-		/**
-		* Applies this matrix to the specified Canvas Context.
-		*
-		* @param ctx
-		*/
-		applyToContext(ctx) {
-			if (!this.isIdentity()) {
-				const v = this._values;
-				ctx.transform(v[0], v[1], v[2], v[3], v[4], v[5]);
-			}
-		}
-		/**
-		* Returns the horizontal and vertical half-extents of a circle of the
-		* given radius, transformed by the matrix, if any.
-		*/
-		static _getCircleExtents(radius, matrix) {
-			if (!matrix) return [radius, radius];
-			const v = matrix._values;
-			const a = v[0];
-			const b = v[1];
-			const c = v[2];
-			const d = v[3];
-			return [radius * Math.sqrt(a * a + c * c), radius * Math.sqrt(b * b + d * d)];
-		}
-		/**
-		* The value that affects the transformation along the x axis when scaling
-		* or rotating, positioned at (0, 0) in the transformation matrix.
-		*/
-		get a() {
-			return this._values[0];
-		}
-		set a(a) {
-			this._values[0] = a;
-			this.#changed();
-		}
-		/**
-		* The value that affects the transformation along the y axis when rotating
-		* or skewing, positioned at (1, 0) in the transformation matrix.
-		*/
-		get b() {
-			return this._values[1];
-		}
-		set b(b) {
-			this._values[1] = b;
-			this.#changed();
-		}
-		/**
-		* The value that affects the transformation along the x axis when rotating
-		* or skewing, positioned at (0, 1) in the transformation matrix.
-		*/
-		get c() {
-			return this._values[2];
-		}
-		set c(c) {
-			this._values[2] = c;
-			this.#changed();
-		}
-		/**
-		* The value that affects the transformation along the y axis when scaling
-		* or rotating, positioned at (1, 1) in the transformation matrix.
-		*/
-		get d() {
-			return this._values[3];
-		}
-		set d(d) {
-			this._values[3] = d;
-			this.#changed();
-		}
-		/**
-		* The distance by which to translate along the x axis, positioned at (2, 0)
-		* in the transformation matrix.
-		*/
-		get tx() {
-			return this._values[4];
-		}
-		set tx(tx) {
-			this._values[4] = tx;
-			this.#changed();
-		}
-		/**
-		* The distance by which to translate along the y axis, positioned at (2, 1)
-		* in the transformation matrix.
-		*/
-		get ty() {
-			return this._values[5];
-		}
-		set ty(ty) {
-			this._values[5] = ty;
-			this.#changed();
-		}
-		static {
-			registerClasses$1({ Matrix: this });
-		}
-	};
-	function createTransform(key, value, ver, center, origin) {
-		const matrix = new Matrix();
-		const method = matrix[key];
-		return typeof ver === "number" ? method.call(matrix, value, ver, center ?? origin) : method.call(matrix, value, ver ?? origin);
-	}
-
-//#endregion
 //#region src/basic/Line.ts
 /**
 	* The Line object represents a straight line from a point to a second point,
@@ -3884,6 +3479,1070 @@ var paper = (function() {
 			return Math.abs(Line.getSignedDistance(px, py, vx, vy, x, y, asVector));
 		}
 	};
+
+//#endregion
+//#region src/values/curve.ts
+	function isStraightCurve(v) {
+		return testHandles(hasStraightHandles, v);
+	}
+	function subdivideCurve(v, t = .5) {
+		const x0 = v[0];
+		const y0 = v[1];
+		const x1 = v[2];
+		const y1 = v[3];
+		const x2 = v[4];
+		const y2 = v[5];
+		const x3 = v[6];
+		const y3 = v[7];
+		const u = 1 - t;
+		const x4 = u * x0 + t * x1;
+		const y4 = u * y0 + t * y1;
+		const x5 = u * x1 + t * x2;
+		const y5 = u * y1 + t * y2;
+		const x6 = u * x2 + t * x3;
+		const y6 = u * y2 + t * y3;
+		const x7 = u * x4 + t * x5;
+		const y7 = u * y4 + t * y5;
+		const x8 = u * x5 + t * x6;
+		const y8 = u * y5 + t * y6;
+		const x9 = u * x7 + t * x8;
+		const y9 = u * y7 + t * y8;
+		return [[
+			x0,
+			y0,
+			x4,
+			y4,
+			x7,
+			y7,
+			x9,
+			y9
+		], [
+			x9,
+			y9,
+			x8,
+			y8,
+			x6,
+			y6,
+			x3,
+			y3
+		]];
+	}
+	function getMonoCurves(v, dir) {
+		const curves = [];
+		const io = dir ? 0 : 1;
+		const o0 = v[io + 0];
+		const o1 = v[io + 2];
+		const o2 = v[io + 4];
+		const o3 = v[io + 6];
+		if (o0 >= o1 === o1 >= o2 && o1 >= o2 === o2 >= o3 || isStraightCurve(v)) curves.push(v);
+		else {
+			const a = 3 * (o1 - o2) - o0 + o3;
+			const b = 2 * (o0 + o2) - 4 * o1;
+			const c = o1 - o0;
+			const tMin = CURVETIME_EPSILON;
+			const tMax = 1 - tMin;
+			const roots = [];
+			const n = solveQuadratic(a, b, c, roots, tMin, tMax);
+			if (!n) curves.push(v);
+			else {
+				roots.sort((a, b) => a - b);
+				let t = roots[0];
+				let parts = subdivideCurve(v, t);
+				curves.push(parts[0]);
+				if (n > 1) {
+					t = (roots[1] - t) / (1 - t);
+					parts = subdivideCurve(parts[1], t);
+					curves.push(parts[0]);
+				}
+				curves.push(parts[1]);
+			}
+		}
+		return curves;
+	}
+	function solveCurve(v, coord, val, roots, min, max) {
+		const v0 = v[coord];
+		const v1 = v[coord + 2];
+		const v2 = v[coord + 4];
+		const v3 = v[coord + 6];
+		let res = 0;
+		if (!(v0 < val && v3 < val && v1 < val && v2 < val || v0 > val && v3 > val && v1 > val && v2 > val)) {
+			const c = 3 * (v1 - v0);
+			const b = 3 * (v2 - v1) - c;
+			const a = v3 - v0 - c - b;
+			res = solveCubic(a, b, c, v0 - val, roots, min, max);
+		}
+		return res;
+	}
+	function getCurvePart(v, from, to) {
+		const flip = from > to;
+		if (flip) {
+			const tmp = from;
+			from = to;
+			to = tmp;
+		}
+		if (from > 0) v = subdivideCurve(v, from)[1];
+		if (to < 1) v = subdivideCurve(v, (to - from) / (1 - from))[0];
+		return flip ? [
+			v[6],
+			v[7],
+			v[4],
+			v[5],
+			v[2],
+			v[3],
+			v[0],
+			v[1]
+		] : v;
+	}
+	function isFlatCurve(v, flatness) {
+		const x0 = v[0];
+		const y0 = v[1];
+		const x1 = v[2];
+		const y1 = v[3];
+		const x2 = v[4];
+		const y2 = v[5];
+		const x3 = v[6];
+		const y3 = v[7];
+		const ux = 3 * x1 - 2 * x0 - x3;
+		const uy = 3 * y1 - 2 * y0 - y3;
+		const vx = 3 * x2 - 2 * x3 - x0;
+		const vy = 3 * y2 - 2 * y3 - y0;
+		return Math.max(ux * ux, vx * vx) + Math.max(uy * uy, vy * vy) <= 16 * flatness * flatness;
+	}
+	function getCurveArea(v) {
+		const x0 = v[0];
+		const y0 = v[1];
+		const x1 = v[2];
+		const y1 = v[3];
+		const x2 = v[4];
+		const y2 = v[5];
+		const x3 = v[6];
+		const y3 = v[7];
+		return 3 * ((y3 - y0) * (x1 + x2) - (x3 - x0) * (y1 + y2) + y1 * (x0 - x2) - x1 * (y0 - y2) + y3 * (x2 + x0 / 3) - x3 * (y2 + y0 / 3)) / 20;
+	}
+	function classifyCurve(v) {
+		const x0 = v[0];
+		const y0 = v[1];
+		const x1 = v[2];
+		const y1 = v[3];
+		const x2 = v[4];
+		const y2 = v[5];
+		const x3 = v[6];
+		const y3 = v[7];
+		const a1 = x0 * (y3 - y2) + y0 * (x2 - x3) + x3 * y2 - y3 * x2;
+		const a2 = x1 * (y0 - y3) + y1 * (x3 - x0) + x0 * y3 - y0 * x3;
+		let d3 = 3 * (x2 * (y1 - y0) + y2 * (x0 - x1) + x1 * y0 - y1 * x0);
+		let d2 = d3 - a2;
+		let d1 = d2 - a2 + a1;
+		const l = Math.sqrt(d1 * d1 + d2 * d2 + d3 * d3);
+		const magnitude = Math.max(Math.abs(x0), Math.abs(y0), Math.abs(x1), Math.abs(y1), Math.abs(x2), Math.abs(y2), Math.abs(x3), Math.abs(y3));
+		const s = l > magnitude * getEpsilon(magnitude) ? 1 / l : 0;
+		const serpentine = "serpentine";
+		d1 *= s;
+		d2 *= s;
+		d3 *= s;
+		function type(type, t1, t2) {
+			const tMin = CURVETIME_EPSILON;
+			const tMax = 1 - tMin;
+			const hasRoots = t1 !== void 0;
+			const t1Ok = hasRoots && t1 > tMin && t1 < tMax;
+			const t2Ok = t2 !== void 0 && t2 > tMin && t2 < tMax;
+			if (hasRoots && (!(t1Ok || t2Ok) || type === "loop" && !(t1Ok && t2Ok))) return {
+				type: "arch",
+				roots: null
+			};
+			return {
+				type,
+				roots: t1Ok && t2Ok ? t1 < t2 ? [t1, t2] : [t2, t1] : t1Ok ? [t1] : t2Ok ? [t2] : null
+			};
+		}
+		if (isZero(d1)) return isZero(d2) ? type(isZero(d3) ? "line" : "quadratic") : type(serpentine, d3 / (3 * d2));
+		const d = 3 * d2 * d2 - 4 * d1 * d3;
+		if (isZero(d)) return type("cusp", d2 / (2 * d1));
+		const f1 = d > 0 ? Math.sqrt(d / 3) : Math.sqrt(-d);
+		const f2 = 2 * d1;
+		return type(d > 0 ? serpentine : "loop", (d2 + f1) / f2, (d2 - f1) / f2);
+	}
+	function getCurveLength(v, a = 0, b = 1) {
+		if (isStraightCurve(v)) {
+			let c = v;
+			if (b < 1) {
+				c = subdivideCurve(c, b)[0];
+				a /= b;
+			}
+			if (a > 0) c = subdivideCurve(c, a)[1];
+			const dx = c[6] - c[0];
+			const dy = c[7] - c[1];
+			return Math.sqrt(dx * dx + dy * dy);
+		}
+		const d = getDerivativeCoefficients(getCoefficients(v));
+		return getPartLength(d, getLengthIntegrand(d), a, b);
+	}
+	const rootIterations$1 = 32;
+	function getCurveTimeAt(v, offset, start = offset < 0 ? 1 : 0) {
+		if (offset === 0) return start;
+		const { abs } = Math;
+		const epsilon = EPSILON;
+		const forward = offset > 0;
+		const a = forward ? start : 0;
+		const b = forward ? 1 : start;
+		const d = getDerivativeCoefficients(getCoefficients(v));
+		const ds = getLengthIntegrand(d);
+		const rangeLength = getPartLength(d, ds, a, b);
+		const diff = abs(offset) - rangeLength;
+		if (abs(diff) < epsilon) return forward ? b : a;
+		else if (diff > epsilon) return null;
+		const guess = offset / rangeLength;
+		let length = 0;
+		function f(t) {
+			length += getPartLength(d, ds, start, t);
+			start = t;
+			return length - offset;
+		}
+		return findRoot$1(f, ds, start + guess, a, b, rootIterations$1, CURVETIME_EPSILON);
+	}
+	function getCurveTimeOf(v, point, tolerance) {
+		const { abs } = Math;
+		const x0 = v[0];
+		const y0 = v[1];
+		const x3 = v[6];
+		const y3 = v[7];
+		const px = point.x;
+		const py = point.y;
+		const epsilon = tolerance || getEpsilon(Math.max(abs(x0), abs(y0), abs(v[2]), abs(v[3]), abs(v[4]), abs(v[5]), abs(x3), abs(y3)), 1e-7);
+		function isClose(x, y) {
+			const dx = x - px;
+			const dy = y - py;
+			return Math.sqrt(dx * dx + dy * dy) <= epsilon;
+		}
+		if (isClose(x0, y0)) return 0;
+		if (isClose(x3, y3)) return 1;
+		const c = getCoefficients(v);
+		const ax = c[0];
+		const bx = c[1];
+		const cx = c[2];
+		const ay = c[3];
+		const by = c[4];
+		const cy = c[5];
+		const roots = [];
+		for (let i = 0; i < 2; i++) {
+			const count = solveCurve(v, i, i ? py : px, roots, 0, 1);
+			for (let j = 0; j < count; j++) {
+				let t = roots[j];
+				const x = getCoordinate(x0, x3, ax, bx, cx, t);
+				const y = getCoordinate(y0, y3, ay, by, cy, t);
+				if (isClose(x, y)) return t;
+				const dx = (3 * ax * t + 2 * bx) * t + cx;
+				const dy = (3 * ay * t + 2 * by) * t + cy;
+				const length2 = dx * dx + dy * dy;
+				if (length2) {
+					t = Math.max(0, Math.min(1, t + ((px - x) * dx + (py - y) * dy) / length2));
+					if (isClose(getCoordinate(x0, x3, ax, bx, cx, t), getCoordinate(y0, y3, ay, by, cy, t))) return t;
+				}
+			}
+		}
+		return null;
+	}
+	function getNearestCurveTime(v, point, tolerance) {
+		const x0 = v[0];
+		const y0 = v[1];
+		const x3 = v[6];
+		const y3 = v[7];
+		const px = point.x;
+		const py = point.y;
+		if (isStraightCurve(v)) {
+			const vx = x3 - x0;
+			const vy = y3 - y0;
+			const det = vx * vx + vy * vy;
+			if (det === 0) return 0;
+			const u = ((px - x0) * vx + (py - y0) * vy) / det;
+			return u < 1e-12 ? 0 : u > 1 - 1e-12 ? 1 : getCurveTimeOf(v, new Point(x0 + u * vx, y0 + u * vy), tolerance);
+		}
+		const c = getCoefficients(v);
+		const ax = c[0];
+		const bx = c[1];
+		const cx = c[2];
+		const ay = c[3];
+		const by = c[4];
+		const cy = c[5];
+		const count = 100;
+		const distances = [];
+		let minDistance = Infinity;
+		let minT = 0;
+		function getDistance(t) {
+			const dx = getCoordinate(x0, x3, ax, bx, cx, t) - px;
+			const dy = getCoordinate(y0, y3, ay, by, cy, t) - py;
+			return dx * dx + dy * dy;
+		}
+		for (let i = 0; i <= count; i++) distances.push(getDistance(i / count));
+		for (let i = 0; i <= count; i++) {
+			let distance = distances[i];
+			if ((i === 0 || distance < distances[i - 1]) && (i === count || distance <= distances[i + 1])) {
+				let t = i / count;
+				let step = 1 / 200;
+				while (step > CURVETIME_EPSILON) {
+					const t1 = t - step;
+					const t2 = t + step;
+					const distance1 = t1 >= 0 ? getDistance(t1) : Infinity;
+					const distance2 = t2 <= 1 ? getDistance(t2) : Infinity;
+					if (distance1 < distance && distance1 <= distance2) {
+						t = t1;
+						distance = distance1;
+					} else if (distance2 < distance) {
+						t = t2;
+						distance = distance2;
+					} else step /= 2;
+				}
+				if (distance < minDistance) {
+					minDistance = distance;
+					minT = t;
+				}
+			}
+		}
+		return minT;
+	}
+	function refineNearestCurveTime(v, point, t) {
+		const [ax, bx, cx, ay, by, cy] = getCoefficients(v);
+		const x0 = v[0] - point.x;
+		const y0 = v[1] - point.y;
+		return findRoot$1((t) => (((ax * t + bx) * t + cx) * t + x0) * ((3 * ax * t + 2 * bx) * t + cx) + (((ay * t + by) * t + cy) * t + y0) * ((3 * ay * t + 2 * by) * t + cy), (t) => {
+			const dx = (3 * ax * t + 2 * bx) * t + cx;
+			const dy = (3 * ay * t + 2 * by) * t + cy;
+			return dx * dx + dy * dy + (((ax * t + bx) * t + cx) * t + x0) * (6 * ax * t + 2 * bx) + (((ay * t + by) * t + cy) * t + y0) * (6 * ay * t + 2 * by);
+		}, t, 0, 1, 2, EPSILON);
+	}
+	function getCurvePoint(v, t) {
+		return evaluate$1(v, t, 0, false);
+	}
+	function getCurveTangent(v, t) {
+		return evaluate$1(v, t, 1, true);
+	}
+	function getWeightedCurveTangent(v, t) {
+		return evaluate$1(v, t, 1, false);
+	}
+	function getCurveNormal(v, t) {
+		return evaluate$1(v, t, 2, true);
+	}
+	function getWeightedCurveNormal(v, t) {
+		return evaluate$1(v, t, 2, false);
+	}
+	function getCurvature(v, t) {
+		return evaluate$1(v, t, 3, false).x;
+	}
+	function getCurvePeaks(v) {
+		const c = getCoefficients(v);
+		const ax = c[0];
+		const bx = c[1];
+		const cx = c[2];
+		const ay = c[3];
+		const by = c[4];
+		const cy = c[5];
+		const tMin = CURVETIME_EPSILON;
+		const tMax = 1 - tMin;
+		const roots = [];
+		solveCubic(9 * (ax * ax + ay * ay), 9 * (ax * bx + by * ay), 2 * (bx * bx + by * by) + 3 * (cx * ax + cy * ay), cx * bx + by * cy, roots, tMin, tMax);
+		return roots.sort((a, b) => a - b);
+	}
+	function getCurveReversals(v, tolerance) {
+		let dx = v[6] - v[0];
+		let dy = v[7] - v[1];
+		for (let i = 0; i < 4; i += 2) {
+			const hx = v[i + 2] - v[i];
+			const hy = v[i + 3] - v[i + 1];
+			if (hx * hx + hy * hy > dx * dx + dy * dy) {
+				dx = hx;
+				dy = hy;
+			}
+		}
+		const length = Math.sqrt(dx * dx + dy * dy);
+		const o = [];
+		if (!length) return [];
+		for (let i = 0; i < 8; i += 2) {
+			const x = v[i] - v[0];
+			const y = v[i + 1] - v[1];
+			if (Math.abs(x * dy - y * dx) > tolerance * length) return [];
+			o.push((x * dx + y * dy) / length);
+		}
+		const roots = [];
+		const count = solveQuadratic(3 * (o[1] - o[2]) - o[0] + o[3], 2 * (o[0] + o[2]) - 4 * o[1], o[1] - o[0], roots, CURVETIME_EPSILON, 1 - CURVETIME_EPSILON);
+		return count > 0 ? roots.slice(0, count).sort((a, b) => a - b) : [];
+	}
+	function getCurveTimesWithTangent(v, tangent) {
+		const d = getDerivativeCoefficients(getCoefficients(v));
+		const ax = d[0];
+		const bx = d[1];
+		const cx = d[2];
+		const ay = d[3];
+		const by = d[4];
+		const cy = d[5];
+		const normalized = tangent.normalize();
+		const tx = normalized.x;
+		const ty = normalized.y;
+		let den = 2 * ax * ty - 2 * ay * tx;
+		const times = [];
+		if (Math.abs(den) < 1e-8) {
+			const num = cx * ty - cy * tx;
+			den = bx * ty - by * tx;
+			if (den !== 0) {
+				const t = -num / den;
+				if (t >= 0 && t <= 1) times.push(t);
+			}
+		} else {
+			const delta = (bx * bx - 4 * ax * cx) * ty * ty + (-2 * bx * by + 4 * ay * cx + 4 * ax * cy) * tx * ty + (by * by - 4 * ay * cy) * tx * tx;
+			const k = bx * ty - by * tx;
+			if (delta >= 0 && den !== 0) {
+				const d = Math.sqrt(delta);
+				const t0 = -(k + d) / den;
+				const t1 = (-k + d) / den;
+				if (t0 >= 0 && t0 <= 1) times.push(t0);
+				if (t1 >= 0 && t1 <= 1) times.push(t1);
+			}
+		}
+		return times;
+	}
+	function getCurveControlBounds(v, padding = 0) {
+		const { min, max } = Math;
+		return [
+			min(v[0], v[2], v[4], v[6]) - padding,
+			min(v[1], v[3], v[5], v[7]) - padding,
+			max(v[0], v[2], v[4], v[6]) + padding,
+			max(v[1], v[3], v[5], v[7]) + padding
+		];
+	}
+	function addCurveBounds(v0, v1, v2, v3, coord, padding, min, max, roots) {
+		function add(value, padding) {
+			const left = value - padding;
+			const right = value + padding;
+			if (left < min[coord]) min[coord] = left;
+			if (right > max[coord]) max[coord] = right;
+		}
+		const minPad = min[coord] + padding;
+		const maxPad = max[coord] - padding;
+		if (v0 < minPad || v1 < minPad || v2 < minPad || v3 < minPad || v0 > maxPad || v1 > maxPad || v2 > maxPad || v3 > maxPad) {
+			if (v1 < v0 !== v1 < v3 && v2 < v0 !== v2 < v3) {
+				add(v0, 0);
+				add(v3, 0);
+			} else {
+				const a = 3 * (v1 - v2) - v0 + v3;
+				const b = 2 * (v0 + v2) - 4 * v1;
+				const c = v1 - v0;
+				const count = solveQuadratic(a, b, c, roots);
+				const tMin = CURVETIME_EPSILON;
+				const tMax = 1 - tMin;
+				add(v3, 0);
+				for (let i = 0; i < count; i++) {
+					const t = roots[i];
+					const u = 1 - t;
+					if (tMin <= t && t <= tMax) add(u * u * u * v0 + 3 * u * u * t * v1 + 3 * u * t * t * v2 + t * t * t * v3, padding);
+				}
+			}
+		}
+	}
+	function getCurveRayWinding(v, point, tolerance) {
+		const { min, max, abs } = Math;
+		let winding = 0;
+		const { x, y } = point;
+		const hasTolerance = tolerance != null;
+		if (y >= min(v[1], v[3], v[5], v[7]) && y <= max(v[1], v[3], v[5], v[7]) && x <= max(v[0], v[2], v[4], v[6]) + (tolerance || 0)) {
+			const monoCurves = getMonoCurves(v);
+			const roots = [];
+			for (let i = 0, l = monoCurves.length; i < l; i++) {
+				const mv = monoCurves[i];
+				const x0 = mv[0];
+				const y0 = mv[1];
+				const x3 = mv[6];
+				const y3 = mv[7];
+				const dir = y0 < y3 ? 1 : y0 > y3 ? -1 : 0;
+				if (!dir) {
+					if (hasTolerance && y === y0 && x >= min(x0, x3) - tolerance && x <= max(x0, x3) + tolerance) return null;
+				} else if (y >= min(y0, y3) && y <= max(y0, y3)) {
+					const px = y === y0 ? x0 : y === y3 ? x3 : solveCurve(mv, 1, y, roots, 0, 1) > 0 ? getCurvePoint(mv, roots[0]).x : abs(y - y0) < abs(y - y3) ? x0 : x3;
+					if (hasTolerance && abs(px - x) <= tolerance) return null;
+					else if (px > x && y < max(y0, y3)) winding += dir;
+				}
+			}
+		}
+		return winding;
+	}
+	function testHandles(test, v) {
+		const x1 = v[0];
+		const y1 = v[1];
+		const x2 = v[6];
+		const y2 = v[7];
+		return test(x1, y1, v[2] - x1, v[3] - y1, v[4] - x2, v[5] - y2, x2, y2);
+	}
+	function hasStraightHandles(x1, y1, h1x, h1y, h2x, h2y, x2, y2) {
+		if (isZero(h1x) && isZero(h1y) && isZero(h2x) && isZero(h2y)) return true;
+		else {
+			const { isCollinear } = Point;
+			const vx = x2 - x1;
+			const vy = y2 - y1;
+			if (isZero(vx) && isZero(vy)) return false;
+			else if (isCollinear(vx, vy, h1x, h1y) && isCollinear(vx, vy, h2x, h2y)) {
+				const { getDistance } = Line;
+				const epsilon = GEOMETRIC_EPSILON;
+				if (getDistance(x1, y1, vx, vy, x1 + h1x, y1 + h1y, true) < epsilon && getDistance(x1, y1, vx, vy, x2 + h2x, y2 + h2y, true) < epsilon) {
+					const div = vx * vx + vy * vy;
+					const s1 = (vx * h1x + vy * h1y) / div;
+					const s2 = (vx * h2x + vy * h2y) / div;
+					return s1 >= 0 && s1 <= 1 && s2 <= 0 && s2 >= -1;
+				}
+			}
+		}
+		return false;
+	}
+	function hasLinearHandles(x1, y1, h1x, h1y, h2x, h2y, x2, y2) {
+		const x = (x2 - x1) / 3;
+		const y = (y2 - y1) / 3;
+		return h1x === x && h1y === y && -h2x === x && -h2y === y;
+	}
+	function getLengthIntegrand(d) {
+		const ax = d[0];
+		const bx = d[1];
+		const cx = d[2];
+		const ay = d[3];
+		const by = d[4];
+		const cy = d[5];
+		return function(t) {
+			const dx = (ax * t + bx) * t + cx;
+			const dy = (ay * t + by) * t + cy;
+			return Math.sqrt(dx * dx + dy * dy);
+		};
+	}
+	const speedRatioSquared = .01;
+	function getPartLength(d, ds, a, b) {
+		if (a > b) return -getPartLength(d, ds, b, a);
+		const ax = d[0];
+		const bx = d[1];
+		const cx = d[2];
+		const ay = d[3];
+		const by = d[4];
+		const cy = d[5];
+		const tolerance = GEOMETRIC_EPSILON;
+		const x0 = (ax * a + bx) * a + cx;
+		const y0 = (ay * a + by) * a + cy;
+		const x1 = ax * a * b + bx * (a + b) * .5 + cx;
+		const y1 = ay * a * b + by * (a + b) * .5 + cy;
+		const x2 = (ax * b + bx) * b + cx;
+		const y2 = (ay * b + by) * b + cy;
+		const sx = x0 + x1 + x2;
+		const sy = y0 + y1 + y2;
+		const p0 = x0 * sx + y0 * sy;
+		const p1 = x1 * sx + y1 * sy;
+		const p2 = x2 * sx + y2 * sy;
+		const l0 = x0 * x0 + y0 * y0;
+		const l1 = x1 * x1 + y1 * y1;
+		const l2 = x2 * x2 + y2 * y2;
+		const max = l0 > l1 ? l0 > l2 ? l0 : l2 : l1 > l2 ? l1 : l2;
+		if (p0 >= 0 && p2 >= 0 && p1 > 0 && p1 * p1 > speedRatioSquared * (sx * sx + sy * sy) * max) {
+			const min = p0 < p1 ? p0 < p2 ? p0 : p2 : p1 < p2 ? p1 : p2;
+			const d01 = (x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0);
+			const d12 = (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1);
+			return (d01 > d12 ? d01 : d12) * (sx * sx + sy * sy) < speedRatioSquared * min * min ? gauss(ds, a, b) : integrate(ds, a, b, tolerance);
+		}
+		const times = [];
+		const count = Math.max(0, solveCubic(2 * (ax * ax + ay * ay), 3 * (ax * bx + ay * by), bx * bx + by * by + 2 * (ax * cx + ay * cy), bx * cx + by * cy, times, a, b));
+		let length = 0;
+		times.length = count;
+		times.sort((t1, t2) => t1 - t2);
+		times.push(b);
+		for (let i = 0; i <= count; i++) {
+			const t = times[i];
+			if (t > a) {
+				length += integrate(ds, a, t, tolerance);
+				a = t;
+			}
+		}
+		return length;
+	}
+	function getCoefficients(v) {
+		const x0 = v[0];
+		const y0 = v[1];
+		let x1 = v[2];
+		let y1 = v[3];
+		let x2 = v[4];
+		let y2 = v[5];
+		const x3 = v[6];
+		const y3 = v[7];
+		if (isZero(x1 - x0) && isZero(y1 - y0)) {
+			x1 = x0;
+			y1 = y0;
+		}
+		if (isZero(x2 - x3) && isZero(y2 - y3)) {
+			x2 = x3;
+			y2 = y3;
+		}
+		const cx = 3 * (x1 - x0);
+		const bx = 3 * (x2 - x1) - cx;
+		const ax = x3 - x0 - cx - bx;
+		const cy = 3 * (y1 - y0);
+		const by = 3 * (y2 - y1) - cy;
+		return [
+			ax,
+			bx,
+			cx,
+			y3 - y0 - cy - by,
+			by,
+			cy,
+			x1,
+			y1,
+			x2,
+			y2
+		];
+	}
+	function getDerivativeCoefficients(c) {
+		return [
+			3 * c[0],
+			2 * c[1],
+			c[2],
+			3 * c[3],
+			2 * c[4],
+			c[5]
+		];
+	}
+	function getCoordinate(v0, v3, a, b, c, t) {
+		return t === 0 ? v0 : t === 1 ? v3 : ((a * t + b) * t + c) * t + v0;
+	}
+	function evaluate$1(v, t, type, normalized) {
+		const x0 = v[0];
+		const y0 = v[1];
+		const x3 = v[6];
+		const y3 = v[7];
+		const c = getCoefficients(v);
+		const ax = c[0];
+		const bx = c[1];
+		const cx = c[2];
+		const ay = c[3];
+		const by = c[4];
+		const cy = c[5];
+		const x1 = c[6];
+		const y1 = c[7];
+		let x2 = c[8];
+		let y2 = c[9];
+		let x;
+		let y;
+		if (type === 0) {
+			x = getCoordinate(x0, x3, ax, bx, cx, t);
+			y = getCoordinate(y0, y3, ay, by, cy, t);
+		} else {
+			const tMin = CURVETIME_EPSILON;
+			const tMax = 1 - tMin;
+			if (t < tMin) {
+				x = cx;
+				y = cy;
+			} else if (t > tMax) {
+				x = 3 * (x3 - x2);
+				y = 3 * (y3 - y2);
+			} else {
+				x = (3 * ax * t + 2 * bx) * t + cx;
+				y = (3 * ay * t + 2 * by) * t + cy;
+			}
+			if (normalized) {
+				if (x === 0 && y === 0 && (t < tMin || t > tMax)) {
+					x = x2 - x1;
+					y = y2 - y1;
+				}
+				const length = Math.sqrt(x * x + y * y);
+				if (length) {
+					x /= length;
+					y /= length;
+				}
+			}
+			if (type === 3) {
+				x2 = 6 * ax * t + 2 * bx;
+				y2 = 6 * ay * t + 2 * by;
+				const d = Math.pow(x * x + y * y, 3 / 2);
+				x = d !== 0 ? (x * y2 - y * x2) / d : 0;
+				y = 0;
+			}
+		}
+		return type === 2 ? new Point(y, -x) : new Point(x, y);
+	}
+
+//#endregion
+//#region src/util/collisions.ts
+/**
+	* Finds collisions between axis aligned bounding boxes of items.
+	*
+	* This function takes the bounds of all items in the items1 and items2
+	* arrays and calls findBoundsCollisions().
+	*
+	* @param items1 Array of items for which collisions should be
+	*     found.
+	* @param items2 Array of items  that the first array should be
+	*     compared with. If not provided, collisions between items within
+	*     the first array will be returned.
+	* @param tolerance If provided, the tolerance will be added to
+	*     all sides of each bounds when checking for collisions.
+	* @return Array containing for the bounds at the same index in
+	*     items1 an array of the indexes of colliding bounds in items2
+	*/
+	function findItemBoundsCollisions(items1, items2, tolerance) {
+		function getBounds(items) {
+			const bounds = new Array(items.length);
+			for (let i = 0; i < items.length; i++) {
+				const rect = items[i].bounds;
+				bounds[i] = [
+					rect.left,
+					rect.top,
+					rect.right,
+					rect.bottom
+				];
+			}
+			return bounds;
+		}
+		const bounds1 = getBounds(items1);
+		return findBoundsCollisions(bounds1, !items2 || items2 === items1 ? bounds1 : getBounds(items2), tolerance);
+	}
+	/**
+	* Finds collisions between curves bounds. For performance reasons this
+	* uses broad bounds of the curve, which can be calculated much faster than
+	* the actual bounds. Broad bounds guarantee to contain the full curve,
+	* but they are usually larger than the actual bounds of a curve.
+	*
+	* This function takes the broad bounds of all curve values in the curves1
+	* and curves2 arrays and calls findBoundsCollisions().
+	*
+	* @param curves1 Array of curve values for which collisions should
+	*     be found.
+	* @param curves2 Array of curve values that the first array
+	*     should be compared with. If not provided, collisions between curve
+	*     bounds within the first array will be returned.
+	* @param tolerance If provided, the tolerance will be added to
+	*     all sides of each bounds when checking for collisions.
+	* @return Array containing for the bounds at the same index in
+	*     curves1 an array of the indexes of colliding bounds in curves2
+	*/
+	function findCurveBoundsCollisions(curves1, curves2, tolerance) {
+		const getBounds = (curves) => curves.map((v) => getCurveControlBounds(v));
+		const bounds1 = getBounds(curves1);
+		return findBoundsCollisions(bounds1, !curves2 || curves2 === curves1 ? bounds1 : getBounds(curves2), tolerance);
+	}
+	/**
+	* Finds collisions between two sets of bounding rectangles.
+	*
+	* The collision detection is implemented as a sweep and prune algorithm
+	* with sweep either along the x or y axis (primary axis) and immediate
+	* check on secondary axis for potential pairs.
+	*
+	* Each entry in the bounds arrays must be an array of length 4 with
+	* x0, y0, x1, and y1 as the array elements.
+	*
+	* The returned array has the same length as bounds1. Each entry
+	* contains an array with all indices of overlapping bounds of
+	* bounds2 (or bounds1 if bounds2 is not provided) sorted
+	* in ascending order.
+	*
+	* If the second bounds array parameter is null, collisions between bounds
+	* within the first bounds array will be found. In this case the indexed
+	* returned for each bounds will not contain the bounds' own index.
+	*
+	*
+	* @param boundsA Array of bounds objects for which collisions
+	*     should be found.
+	* @param boundsB Array of bounds that the first array should
+	*     be compared with. If not provided, collisions between bounds within
+	*     the first array will be returned.
+	* @param tolerance If provided, the tolerance will be added to
+	*     all sides of each bounds when checking for collisions.
+	* @param sweepVertical If true, the sweep is performed along
+	*     the y-axis.
+	* @return Array containing for the bounds at the same index in
+	*     boundsA an array of the indexes of colliding bounds in boundsB
+	*/
+	function findBoundsCollisions(boundsA, boundsB, tolerance = 0, sweepVertical) {
+		const self = !boundsB || boundsA === boundsB;
+		const allBounds = self ? boundsA : boundsA.concat(boundsB);
+		const lengthA = boundsA.length;
+		const lengthAll = allBounds.length;
+		function binarySearch(indices, coord, value) {
+			let low = 0;
+			let high = indices.length;
+			while (low < high) {
+				const middle = high + low >>> 1;
+				if (allBounds[indices[middle]][coord] < value) low = middle + 1;
+				else high = middle;
+			}
+			return low - 1;
+		}
+		const pri0 = sweepVertical ? 1 : 0;
+		const pri1 = pri0 + 2;
+		const sec0 = sweepVertical ? 0 : 1;
+		const sec1 = sec0 + 2;
+		const allIndicesByPri0 = new Array(lengthAll);
+		for (let i = 0; i < lengthAll; i++) allIndicesByPri0[i] = i;
+		allIndicesByPri0.sort((i1, i2) => allBounds[i1][pri0] - allBounds[i2][pri0]);
+		const activeIndicesByPri1 = [];
+		const allCollisions = new Array(lengthA);
+		for (let i = 0; i < lengthAll; i++) {
+			const currentIndex = allIndicesByPri0[i];
+			const currentBounds = allBounds[currentIndex];
+			const originalIndex = self ? currentIndex : currentIndex - lengthA;
+			const isCurrentA = currentIndex < lengthA;
+			const isCurrentB = self || !isCurrentA;
+			const currentCollisions = isCurrentA ? [] : null;
+			if (activeIndicesByPri1.length) {
+				const pruneCount = binarySearch(activeIndicesByPri1, pri1, currentBounds[pri0] - tolerance) + 1;
+				activeIndicesByPri1.splice(0, pruneCount);
+				const currentSec1 = currentBounds[sec1];
+				const currentSec0 = currentBounds[sec0];
+				for (let j = 0; j < activeIndicesByPri1.length; j++) {
+					const activeIndex = activeIndicesByPri1[j];
+					const activeBounds = allBounds[activeIndex];
+					const isActiveA = activeIndex < lengthA;
+					const isActiveB = self || activeIndex >= lengthA;
+					if ((isCurrentA && isActiveB || isCurrentB && isActiveA) && currentSec1 >= activeBounds[sec0] - tolerance && currentSec0 <= activeBounds[sec1] + tolerance) {
+						if (currentCollisions && isActiveB) currentCollisions.push(self ? activeIndex : activeIndex - lengthA);
+						if (isCurrentB && isActiveA) allCollisions[activeIndex].push(originalIndex);
+					}
+				}
+			}
+			if (currentCollisions) {
+				if (boundsA === boundsB) currentCollisions.push(currentIndex);
+				allCollisions[currentIndex] = currentCollisions;
+			}
+			if (activeIndicesByPri1.length) {
+				const currentPri1 = currentBounds[pri1];
+				const index = binarySearch(activeIndicesByPri1, pri1, currentPri1);
+				activeIndicesByPri1.splice(index + 1, 0, currentIndex);
+			} else activeIndicesByPri1.push(currentIndex);
+		}
+		for (const collisions of allCollisions) collisions?.sort((i1, i2) => i1 - i2);
+		return allCollisions;
+	}
+
+//#endregion
+//#region src/util/uid.ts
+	let nextId = 1;
+	const nextIdsByName = {};
+	/**
+	* Returns the next unique id, of the pool with the given name if there is
+	* one, e.g. one per class, or else of the global pool.
+	*
+	* @private
+	*/
+	function getUID(name) {
+		if (name) {
+			nextIdsByName[name] ??= 1;
+			return nextIdsByName[name]++;
+		} else return nextId++;
+	}
+
+//#endregion
+//#region src/env.ts
+	let isResolved = false;
+	let window = null;
+	let document = null;
+	let display = true;
+	/**
+	* Sets the window, and with it the document, that Paper.js works with, and
+	* whether it shows what Paper.js draws.
+	*
+	* @private
+	*/
+	function setEnvironment(environment, hasDisplay = true) {
+		document = environment?.document ?? null;
+		window = document?.createElement("canvas").getContext("2d") ? environment : null;
+		display = hasDisplay;
+		isResolved = true;
+	}
+	/**
+	* Returns the window that Paper.js draws in, or null in workers.
+	*
+	* @private
+	*/
+	function getWindow() {
+		if (!isResolved) setEnvironment(globalThis.window);
+		return window;
+	}
+	/**
+	* Returns the document that Paper.js creates elements in, if there is one.
+	*
+	* @private
+	*/
+	function getDocument() {
+		if (!isResolved) setEnvironment(globalThis.window);
+		return document;
+	}
+	/**
+	* Returns whether the window shows what Paper.js draws, so that views update
+	* by themselves and run animations. The window of `paper/node` doesn't.
+	*
+	* @private
+	*/
+	function hasDisplay() {
+		if (!isResolved) setEnvironment(globalThis.window);
+		return display;
+	}
+
+//#endregion
+//#region src/core/features.ts
+	const features = {};
+	const entries$1 = {
+		effects: "core",
+		tween: "core",
+		raster: "core",
+		hosted: "hosted"
+	};
+	/**
+	* Adds the features to the library that `paper/core` leaves out, e.g.
+	* `use(boolean)` with `boolean` from `paper/boolean` for the boolean
+	* operations of path items. The `paper` entry adds all of them.
+	*
+	* @param list the features to add
+	*/
+	function use$1(...list) {
+		for (const { feature } of list) Object.assign(features, { [feature.name]: feature });
+	}
+	/**
+	* Returns the feature, or throws if it wasn't added through use().
+	*
+	* @private
+	*/
+	function getFeature(name) {
+		const feature = features[name];
+		if (!feature) throw new Error(`Unable to use ${name} without use(${name}) from 'paper/${entries$1[name] ?? name}'.`);
+		return feature;
+	}
+	/**
+	* Returns the feature if it was added through use(), for what works without
+	* it too.
+	*
+	* @private
+	*/
+	function findFeature(name) {
+		return features[name];
+	}
+
+//#endregion
+//#region src/core/Emitter.ts
+/**
+	* The base class of all objects that emit events: items, views, tools and
+	* tweens.
+	*
+	* @private
+	*/
+	var Emitter = class extends Base {
+		on(type, func) {
+			if (typeof type !== "string") for (const [key, value] of Object.entries(type)) this.on(key, value);
+			else {
+				const entry = this.constructor.events?.[type];
+				if (this === this.constructor.prototype && !entry?.classLevel) throw new Error(`Unsupported class-level event: '${type}'.`);
+				const callbacks = getOwn(this, "_callbacks") ?? (this._callbacks = {});
+				const handlers = callbacks[type] ??= [];
+				if (!handlers.includes(func)) {
+					handlers.push(func);
+					if (handlers.length === 1) entry?.install?.call(this, type);
+				}
+			}
+			return this;
+		}
+		off(type, func) {
+			if (typeof type !== "string") for (const [key, value] of Object.entries(type)) this.off(key, value);
+			else {
+				const handlers = getOwn(this, "_callbacks")?.[type];
+				if (handlers) {
+					const index = func ? handlers.indexOf(func) : -1;
+					if (!func || index !== -1 && handlers.length === 1) {
+						(this.constructor.events?.[type])?.uninstall?.call(this, type);
+						delete this._callbacks[type];
+					} else if (index !== -1) handlers.splice(index, 1);
+				}
+			}
+			return this;
+		}
+		once(type, func) {
+			const handler = function(...args) {
+				func.apply(this, args);
+				this.off(type, handler);
+			};
+			return this.on(type, handler);
+		}
+		emit(type, event, ...args) {
+			const handlers = this._getHandlers(type);
+			if (!handlers.length) return false;
+			const setTarget = event?.target && !event.currentTarget;
+			if (setTarget) event.currentTarget = this;
+			for (const handler of handlers) if (handler.call(this, event, ...args) === false) {
+				event?.stop?.();
+				break;
+			}
+			if (setTarget) delete event.currentTarget;
+			return true;
+		}
+		responds(type) {
+			if (this._callbacks) {
+				if (getOwn(this, "_callbacks")?.[type]) return true;
+				for (let obj = this.constructor.prototype; obj?._callbacks; obj = Object.getPrototypeOf(obj)) if (getOwn(obj, "_callbacks")?.[type]) return true;
+			}
+			return false;
+		}
+		_getHandlers(type) {
+			const handlers = [];
+			for (let obj = this; obj; obj = Object.getPrototypeOf(obj)) {
+				const callbacks = getOwn(obj, "_callbacks")?.[type];
+				if (callbacks) handlers.push(...callbacks);
+			}
+			return handlers;
+		}
+		_installEvents(install) {
+			const { events } = this.constructor;
+			const callbacks = getOwn(this, "_callbacks");
+			const key = install ? "install" : "uninstall";
+			if (events && callbacks) {
+				for (const [type, handlers] of Object.entries(callbacks)) if (handlers.length > 0) {
+					const func = events[type]?.[key];
+					if (func) func.call(this, type);
+				}
+			}
+		}
+		static on(type, func) {
+			this.prototype.on(type, func);
+			return this;
+		}
+		static off(type, func) {
+			this.prototype.off(type, func);
+			return this;
+		}
+	};
+	/**
+	* Declares the events of an emitter class by their handler names, e.g.
+	* `onMouseDown`, and adds the class's `events` table keyed by type
+	* (`mousedown`), and the accessors for the handler properties, on the class
+	* too for the `classLevel` events.
+	*
+	* @private
+	*/
+	function defineEvents(ctor, declarations) {
+		const events = { ...ctor.events };
+		for (const [name, entry] of Object.entries(declarations)) {
+			const type = name.slice(2).toLowerCase();
+			events[type] = entry;
+			inject(ctor.prototype, {
+				get [name]() {
+					return getOwn(this, "_handlers")?.[type] || null;
+				},
+				set [name](func) {
+					const previous = Reflect.get(this, name);
+					if (previous) this.off(type, previous);
+					if (func) this.on(type, func);
+					const handlers = getOwn(this, "_handlers") ?? (this._handlers = {});
+					handlers[type] = func;
+				}
+			});
+			if (entry.classLevel) inject(ctor, {
+				get [name]() {
+					return Reflect.get(this.prototype, name);
+				},
+				set [name](func) {
+					Reflect.set(this.prototype, name, func);
+				}
+			});
+		}
+		ctor.events = events;
+	}
+	function getOwn(obj, key) {
+		return Object.hasOwn(obj, key) ? obj[key] : null;
+	}
 
 //#endregion
 //#region src/values/arcs.ts
@@ -4088,665 +4747,6 @@ var paper = (function() {
 	}
 	function getValues({ x, y }) {
 		return [x, y];
-	}
-
-//#endregion
-//#region src/values/curve.ts
-	function isStraightCurve(v) {
-		return testHandles(hasStraightHandles, v);
-	}
-	function subdivideCurve(v, t = .5) {
-		const x0 = v[0];
-		const y0 = v[1];
-		const x1 = v[2];
-		const y1 = v[3];
-		const x2 = v[4];
-		const y2 = v[5];
-		const x3 = v[6];
-		const y3 = v[7];
-		const u = 1 - t;
-		const x4 = u * x0 + t * x1;
-		const y4 = u * y0 + t * y1;
-		const x5 = u * x1 + t * x2;
-		const y5 = u * y1 + t * y2;
-		const x6 = u * x2 + t * x3;
-		const y6 = u * y2 + t * y3;
-		const x7 = u * x4 + t * x5;
-		const y7 = u * y4 + t * y5;
-		const x8 = u * x5 + t * x6;
-		const y8 = u * y5 + t * y6;
-		const x9 = u * x7 + t * x8;
-		const y9 = u * y7 + t * y8;
-		return [[
-			x0,
-			y0,
-			x4,
-			y4,
-			x7,
-			y7,
-			x9,
-			y9
-		], [
-			x9,
-			y9,
-			x8,
-			y8,
-			x6,
-			y6,
-			x3,
-			y3
-		]];
-	}
-	function getMonoCurves(v, dir) {
-		const curves = [];
-		const io = dir ? 0 : 1;
-		const o0 = v[io + 0];
-		const o1 = v[io + 2];
-		const o2 = v[io + 4];
-		const o3 = v[io + 6];
-		if (o0 >= o1 === o1 >= o2 && o1 >= o2 === o2 >= o3 || isStraightCurve(v)) curves.push(v);
-		else {
-			const a = 3 * (o1 - o2) - o0 + o3;
-			const b = 2 * (o0 + o2) - 4 * o1;
-			const c = o1 - o0;
-			const tMin = CURVETIME_EPSILON;
-			const tMax = 1 - tMin;
-			const roots = [];
-			const n = solveQuadratic(a, b, c, roots, tMin, tMax);
-			if (!n) curves.push(v);
-			else {
-				roots.sort((a, b) => a - b);
-				let t = roots[0];
-				let parts = subdivideCurve(v, t);
-				curves.push(parts[0]);
-				if (n > 1) {
-					t = (roots[1] - t) / (1 - t);
-					parts = subdivideCurve(parts[1], t);
-					curves.push(parts[0]);
-				}
-				curves.push(parts[1]);
-			}
-		}
-		return curves;
-	}
-	function solveCurve(v, coord, val, roots, min, max) {
-		const v0 = v[coord];
-		const v1 = v[coord + 2];
-		const v2 = v[coord + 4];
-		const v3 = v[coord + 6];
-		let res = 0;
-		if (!(v0 < val && v3 < val && v1 < val && v2 < val || v0 > val && v3 > val && v1 > val && v2 > val)) {
-			const c = 3 * (v1 - v0);
-			const b = 3 * (v2 - v1) - c;
-			const a = v3 - v0 - c - b;
-			res = solveCubic(a, b, c, v0 - val, roots, min, max);
-		}
-		return res;
-	}
-	function getCurvePart(v, from, to) {
-		const flip = from > to;
-		if (flip) {
-			const tmp = from;
-			from = to;
-			to = tmp;
-		}
-		if (from > 0) v = subdivideCurve(v, from)[1];
-		if (to < 1) v = subdivideCurve(v, (to - from) / (1 - from))[0];
-		return flip ? [
-			v[6],
-			v[7],
-			v[4],
-			v[5],
-			v[2],
-			v[3],
-			v[0],
-			v[1]
-		] : v;
-	}
-	function isFlatCurve(v, flatness) {
-		const x0 = v[0];
-		const y0 = v[1];
-		const x1 = v[2];
-		const y1 = v[3];
-		const x2 = v[4];
-		const y2 = v[5];
-		const x3 = v[6];
-		const y3 = v[7];
-		const ux = 3 * x1 - 2 * x0 - x3;
-		const uy = 3 * y1 - 2 * y0 - y3;
-		const vx = 3 * x2 - 2 * x3 - x0;
-		const vy = 3 * y2 - 2 * y3 - y0;
-		return Math.max(ux * ux, vx * vx) + Math.max(uy * uy, vy * vy) <= 16 * flatness * flatness;
-	}
-	function getCurveArea(v) {
-		const x0 = v[0];
-		const y0 = v[1];
-		const x1 = v[2];
-		const y1 = v[3];
-		const x2 = v[4];
-		const y2 = v[5];
-		const x3 = v[6];
-		const y3 = v[7];
-		return 3 * ((y3 - y0) * (x1 + x2) - (x3 - x0) * (y1 + y2) + y1 * (x0 - x2) - x1 * (y0 - y2) + y3 * (x2 + x0 / 3) - x3 * (y2 + y0 / 3)) / 20;
-	}
-	function classifyCurve(v) {
-		const x0 = v[0];
-		const y0 = v[1];
-		const x1 = v[2];
-		const y1 = v[3];
-		const x2 = v[4];
-		const y2 = v[5];
-		const x3 = v[6];
-		const y3 = v[7];
-		const a1 = x0 * (y3 - y2) + y0 * (x2 - x3) + x3 * y2 - y3 * x2;
-		const a2 = x1 * (y0 - y3) + y1 * (x3 - x0) + x0 * y3 - y0 * x3;
-		let d3 = 3 * (x2 * (y1 - y0) + y2 * (x0 - x1) + x1 * y0 - y1 * x0);
-		let d2 = d3 - a2;
-		let d1 = d2 - a2 + a1;
-		const l = Math.sqrt(d1 * d1 + d2 * d2 + d3 * d3);
-		const magnitude = Math.max(Math.abs(x0), Math.abs(y0), Math.abs(x1), Math.abs(y1), Math.abs(x2), Math.abs(y2), Math.abs(x3), Math.abs(y3));
-		const s = l > magnitude * getEpsilon(magnitude) ? 1 / l : 0;
-		const serpentine = "serpentine";
-		d1 *= s;
-		d2 *= s;
-		d3 *= s;
-		function type(type, t1, t2) {
-			const tMin = CURVETIME_EPSILON;
-			const tMax = 1 - tMin;
-			const hasRoots = t1 !== void 0;
-			const t1Ok = hasRoots && t1 > tMin && t1 < tMax;
-			const t2Ok = t2 !== void 0 && t2 > tMin && t2 < tMax;
-			if (hasRoots && (!(t1Ok || t2Ok) || type === "loop" && !(t1Ok && t2Ok))) return {
-				type: "arch",
-				roots: null
-			};
-			return {
-				type,
-				roots: t1Ok && t2Ok ? t1 < t2 ? [t1, t2] : [t2, t1] : t1Ok ? [t1] : t2Ok ? [t2] : null
-			};
-		}
-		if (isZero(d1)) return isZero(d2) ? type(isZero(d3) ? "line" : "quadratic") : type(serpentine, d3 / (3 * d2));
-		const d = 3 * d2 * d2 - 4 * d1 * d3;
-		if (isZero(d)) return type("cusp", d2 / (2 * d1));
-		const f1 = d > 0 ? Math.sqrt(d / 3) : Math.sqrt(-d);
-		const f2 = 2 * d1;
-		return type(d > 0 ? serpentine : "loop", (d2 + f1) / f2, (d2 - f1) / f2);
-	}
-	function getCurveLength(v, a = 0, b = 1) {
-		if (isStraightCurve(v)) {
-			let c = v;
-			if (b < 1) {
-				c = subdivideCurve(c, b)[0];
-				a /= b;
-			}
-			if (a > 0) c = subdivideCurve(c, a)[1];
-			const dx = c[6] - c[0];
-			const dy = c[7] - c[1];
-			return Math.sqrt(dx * dx + dy * dy);
-		}
-		const c = getCoefficients(v);
-		return getPartLength(c, getLengthIntegrand(c), a, b);
-	}
-	const rootIterations$1 = 32;
-	function getCurveTimeAt(v, offset, start = offset < 0 ? 1 : 0) {
-		if (offset === 0) return start;
-		const { abs } = Math;
-		const epsilon = EPSILON;
-		const forward = offset > 0;
-		const a = forward ? start : 0;
-		const b = forward ? 1 : start;
-		const c = getCoefficients(v);
-		const ds = getLengthIntegrand(c);
-		const rangeLength = getPartLength(c, ds, a, b);
-		const diff = abs(offset) - rangeLength;
-		if (abs(diff) < epsilon) return forward ? b : a;
-		else if (diff > epsilon) return null;
-		const guess = offset / rangeLength;
-		let length = 0;
-		function f(t) {
-			length += getPartLength(c, ds, start, t);
-			start = t;
-			return length - offset;
-		}
-		return findRoot$1(f, ds, start + guess, a, b, rootIterations$1, CURVETIME_EPSILON);
-	}
-	function getCurveTimeOf(v, point, tolerance) {
-		const { abs } = Math;
-		const x0 = v[0];
-		const y0 = v[1];
-		const x3 = v[6];
-		const y3 = v[7];
-		const px = point.x;
-		const py = point.y;
-		const epsilon = tolerance || getEpsilon(Math.max(abs(x0), abs(y0), abs(v[2]), abs(v[3]), abs(v[4]), abs(v[5]), abs(x3), abs(y3)), 1e-7);
-		function isClose(x, y) {
-			const dx = x - px;
-			const dy = y - py;
-			return Math.sqrt(dx * dx + dy * dy) <= epsilon;
-		}
-		if (isClose(x0, y0)) return 0;
-		if (isClose(x3, y3)) return 1;
-		const c = getCoefficients(v);
-		const ax = c[0];
-		const bx = c[1];
-		const cx = c[2];
-		const ay = c[3];
-		const by = c[4];
-		const cy = c[5];
-		const roots = [];
-		for (let i = 0; i < 2; i++) {
-			const count = solveCurve(v, i, i ? py : px, roots, 0, 1);
-			for (let j = 0; j < count; j++) {
-				let t = roots[j];
-				const x = getCoordinate(x0, x3, ax, bx, cx, t);
-				const y = getCoordinate(y0, y3, ay, by, cy, t);
-				if (isClose(x, y)) return t;
-				const dx = (3 * ax * t + 2 * bx) * t + cx;
-				const dy = (3 * ay * t + 2 * by) * t + cy;
-				const length2 = dx * dx + dy * dy;
-				if (length2) {
-					t = Math.max(0, Math.min(1, t + ((px - x) * dx + (py - y) * dy) / length2));
-					if (isClose(getCoordinate(x0, x3, ax, bx, cx, t), getCoordinate(y0, y3, ay, by, cy, t))) return t;
-				}
-			}
-		}
-		return null;
-	}
-	function getNearestCurveTime(v, point, tolerance) {
-		const x0 = v[0];
-		const y0 = v[1];
-		const x3 = v[6];
-		const y3 = v[7];
-		const px = point.x;
-		const py = point.y;
-		if (isStraightCurve(v)) {
-			const vx = x3 - x0;
-			const vy = y3 - y0;
-			const det = vx * vx + vy * vy;
-			if (det === 0) return 0;
-			const u = ((px - x0) * vx + (py - y0) * vy) / det;
-			return u < 1e-12 ? 0 : u > 1 - 1e-12 ? 1 : getCurveTimeOf(v, new Point(x0 + u * vx, y0 + u * vy), tolerance);
-		}
-		const c = getCoefficients(v);
-		const ax = c[0];
-		const bx = c[1];
-		const cx = c[2];
-		const ay = c[3];
-		const by = c[4];
-		const cy = c[5];
-		const count = 100;
-		const distances = [];
-		let minDistance = Infinity;
-		let minT = 0;
-		function getDistance(t) {
-			const dx = getCoordinate(x0, x3, ax, bx, cx, t) - px;
-			const dy = getCoordinate(y0, y3, ay, by, cy, t) - py;
-			return dx * dx + dy * dy;
-		}
-		for (let i = 0; i <= count; i++) distances.push(getDistance(i / count));
-		for (let i = 0; i <= count; i++) {
-			let distance = distances[i];
-			if ((i === 0 || distance < distances[i - 1]) && (i === count || distance <= distances[i + 1])) {
-				let t = i / count;
-				let step = 1 / 200;
-				while (step > CURVETIME_EPSILON) {
-					const t1 = t - step;
-					const t2 = t + step;
-					const distance1 = t1 >= 0 ? getDistance(t1) : Infinity;
-					const distance2 = t2 <= 1 ? getDistance(t2) : Infinity;
-					if (distance1 < distance && distance1 <= distance2) {
-						t = t1;
-						distance = distance1;
-					} else if (distance2 < distance) {
-						t = t2;
-						distance = distance2;
-					} else step /= 2;
-				}
-				if (distance < minDistance) {
-					minDistance = distance;
-					minT = t;
-				}
-			}
-		}
-		return minT;
-	}
-	function refineNearestCurveTime(v, point, t) {
-		const [ax, bx, cx, ay, by, cy] = getCoefficients(v);
-		const x0 = v[0] - point.x;
-		const y0 = v[1] - point.y;
-		return findRoot$1((t) => (((ax * t + bx) * t + cx) * t + x0) * ((3 * ax * t + 2 * bx) * t + cx) + (((ay * t + by) * t + cy) * t + y0) * ((3 * ay * t + 2 * by) * t + cy), (t) => {
-			const dx = (3 * ax * t + 2 * bx) * t + cx;
-			const dy = (3 * ay * t + 2 * by) * t + cy;
-			return dx * dx + dy * dy + (((ax * t + bx) * t + cx) * t + x0) * (6 * ax * t + 2 * bx) + (((ay * t + by) * t + cy) * t + y0) * (6 * ay * t + 2 * by);
-		}, t, 0, 1, 2, EPSILON);
-	}
-	function getCurvePoint(v, t) {
-		return evaluate$1(v, t, 0, false);
-	}
-	function getCurveTangent(v, t) {
-		return evaluate$1(v, t, 1, true);
-	}
-	function getWeightedCurveTangent(v, t) {
-		return evaluate$1(v, t, 1, false);
-	}
-	function getCurveNormal(v, t) {
-		return evaluate$1(v, t, 2, true);
-	}
-	function getWeightedCurveNormal(v, t) {
-		return evaluate$1(v, t, 2, false);
-	}
-	function getCurvature(v, t) {
-		return evaluate$1(v, t, 3, false).x;
-	}
-	function getCurvePeaks(v) {
-		const c = getCoefficients(v);
-		const ax = c[0];
-		const bx = c[1];
-		const cx = c[2];
-		const ay = c[3];
-		const by = c[4];
-		const cy = c[5];
-		const tMin = CURVETIME_EPSILON;
-		const tMax = 1 - tMin;
-		const roots = [];
-		solveCubic(9 * (ax * ax + ay * ay), 9 * (ax * bx + by * ay), 2 * (bx * bx + by * by) + 3 * (cx * ax + cy * ay), cx * bx + by * cy, roots, tMin, tMax);
-		return roots.sort((a, b) => a - b);
-	}
-	function getCurveReversals(v, tolerance) {
-		let dx = v[6] - v[0];
-		let dy = v[7] - v[1];
-		for (let i = 0; i < 4; i += 2) {
-			const hx = v[i + 2] - v[i];
-			const hy = v[i + 3] - v[i + 1];
-			if (hx * hx + hy * hy > dx * dx + dy * dy) {
-				dx = hx;
-				dy = hy;
-			}
-		}
-		const length = Math.sqrt(dx * dx + dy * dy);
-		const o = [];
-		if (!length) return [];
-		for (let i = 0; i < 8; i += 2) {
-			const x = v[i] - v[0];
-			const y = v[i + 1] - v[1];
-			if (Math.abs(x * dy - y * dx) > tolerance * length) return [];
-			o.push((x * dx + y * dy) / length);
-		}
-		const roots = [];
-		const count = solveQuadratic(3 * (o[1] - o[2]) - o[0] + o[3], 2 * (o[0] + o[2]) - 4 * o[1], o[1] - o[0], roots, CURVETIME_EPSILON, 1 - CURVETIME_EPSILON);
-		return count > 0 ? roots.slice(0, count).sort((a, b) => a - b) : [];
-	}
-	function getCurveTimesWithTangent(v, tangent) {
-		const c = getCoefficients(v);
-		const ax = 3 * c[0];
-		const bx = 2 * c[1];
-		const cx = c[2];
-		const ay = 3 * c[3];
-		const by = 2 * c[4];
-		const cy = c[5];
-		const normalized = tangent.normalize();
-		const tx = normalized.x;
-		const ty = normalized.y;
-		let den = 2 * ax * ty - 2 * ay * tx;
-		const times = [];
-		if (Math.abs(den) < 1e-8) {
-			const num = cx * ty - cy * tx;
-			den = bx * ty - by * tx;
-			if (den !== 0) {
-				const t = -num / den;
-				if (t >= 0 && t <= 1) times.push(t);
-			}
-		} else {
-			const delta = (bx * bx - 4 * ax * cx) * ty * ty + (-2 * bx * by + 4 * ay * cx + 4 * ax * cy) * tx * ty + (by * by - 4 * ay * cy) * tx * tx;
-			const k = bx * ty - by * tx;
-			if (delta >= 0 && den !== 0) {
-				const d = Math.sqrt(delta);
-				const t0 = -(k + d) / den;
-				const t1 = (-k + d) / den;
-				if (t0 >= 0 && t0 <= 1) times.push(t0);
-				if (t1 >= 0 && t1 <= 1) times.push(t1);
-			}
-		}
-		return times;
-	}
-	function addCurveBounds(v0, v1, v2, v3, coord, padding, min, max, roots) {
-		function add(value, padding) {
-			const left = value - padding;
-			const right = value + padding;
-			if (left < min[coord]) min[coord] = left;
-			if (right > max[coord]) max[coord] = right;
-		}
-		const minPad = min[coord] + padding;
-		const maxPad = max[coord] - padding;
-		if (v0 < minPad || v1 < minPad || v2 < minPad || v3 < minPad || v0 > maxPad || v1 > maxPad || v2 > maxPad || v3 > maxPad) {
-			if (v1 < v0 !== v1 < v3 && v2 < v0 !== v2 < v3) {
-				add(v0, 0);
-				add(v3, 0);
-			} else {
-				const a = 3 * (v1 - v2) - v0 + v3;
-				const b = 2 * (v0 + v2) - 4 * v1;
-				const c = v1 - v0;
-				const count = solveQuadratic(a, b, c, roots);
-				const tMin = CURVETIME_EPSILON;
-				const tMax = 1 - tMin;
-				add(v3, 0);
-				for (let i = 0; i < count; i++) {
-					const t = roots[i];
-					const u = 1 - t;
-					if (tMin <= t && t <= tMax) add(u * u * u * v0 + 3 * u * u * t * v1 + 3 * u * t * t * v2 + t * t * t * v3, padding);
-				}
-			}
-		}
-	}
-	function getCurveRayWinding(v, point, tolerance) {
-		const { min, max, abs } = Math;
-		let winding = 0;
-		const { x, y } = point;
-		const hasTolerance = tolerance != null;
-		if (y >= min(v[1], v[3], v[5], v[7]) && y <= max(v[1], v[3], v[5], v[7]) && x <= max(v[0], v[2], v[4], v[6]) + (tolerance || 0)) {
-			const monoCurves = getMonoCurves(v);
-			const roots = [];
-			for (let i = 0, l = monoCurves.length; i < l; i++) {
-				const mv = monoCurves[i];
-				const x0 = mv[0];
-				const y0 = mv[1];
-				const x3 = mv[6];
-				const y3 = mv[7];
-				const dir = y0 < y3 ? 1 : y0 > y3 ? -1 : 0;
-				if (!dir) {
-					if (hasTolerance && y === y0 && x >= min(x0, x3) - tolerance && x <= max(x0, x3) + tolerance) return null;
-				} else if (y >= min(y0, y3) && y <= max(y0, y3)) {
-					const px = y === y0 ? x0 : y === y3 ? x3 : solveCurve(mv, 1, y, roots, 0, 1) > 0 ? getCurvePoint(mv, roots[0]).x : abs(y - y0) < abs(y - y3) ? x0 : x3;
-					if (hasTolerance && abs(px - x) <= tolerance) return null;
-					else if (px > x && y < max(y0, y3)) winding += dir;
-				}
-			}
-		}
-		return winding;
-	}
-	function testHandles(test, v) {
-		const x1 = v[0];
-		const y1 = v[1];
-		const x2 = v[6];
-		const y2 = v[7];
-		return test(x1, y1, v[2] - x1, v[3] - y1, v[4] - x2, v[5] - y2, x2, y2);
-	}
-	function hasStraightHandles(x1, y1, h1x, h1y, h2x, h2y, x2, y2) {
-		if (isZero(h1x) && isZero(h1y) && isZero(h2x) && isZero(h2y)) return true;
-		else {
-			const { isCollinear } = Point;
-			const vx = x2 - x1;
-			const vy = y2 - y1;
-			if (isZero(vx) && isZero(vy)) return false;
-			else if (isCollinear(vx, vy, h1x, h1y) && isCollinear(vx, vy, h2x, h2y)) {
-				const { getDistance } = Line;
-				const epsilon = GEOMETRIC_EPSILON;
-				if (getDistance(x1, y1, vx, vy, x1 + h1x, y1 + h1y, true) < epsilon && getDistance(x1, y1, vx, vy, x2 + h2x, y2 + h2y, true) < epsilon) {
-					const div = vx * vx + vy * vy;
-					const s1 = (vx * h1x + vy * h1y) / div;
-					const s2 = (vx * h2x + vy * h2y) / div;
-					return s1 >= 0 && s1 <= 1 && s2 <= 0 && s2 >= -1;
-				}
-			}
-		}
-		return false;
-	}
-	function hasLinearHandles(x1, y1, h1x, h1y, h2x, h2y, x2, y2) {
-		const x = (x2 - x1) / 3;
-		const y = (y2 - y1) / 3;
-		return h1x === x && h1y === y && -h2x === x && -h2y === y;
-	}
-	function getLengthIntegrand(c) {
-		const ax = 3 * c[0];
-		const bx = 2 * c[1];
-		const cx = c[2];
-		const ay = 3 * c[3];
-		const by = 2 * c[4];
-		const cy = c[5];
-		return function(t) {
-			const dx = (ax * t + bx) * t + cx;
-			const dy = (ay * t + by) * t + cy;
-			return Math.sqrt(dx * dx + dy * dy);
-		};
-	}
-	const speedRatioSquared = .01;
-	function getPartLength(c, ds, a, b) {
-		if (a > b) return -getPartLength(c, ds, b, a);
-		const ax = 3 * c[0];
-		const bx = 2 * c[1];
-		const cx = c[2];
-		const ay = 3 * c[3];
-		const by = 2 * c[4];
-		const cy = c[5];
-		const tolerance = GEOMETRIC_EPSILON;
-		const x0 = (ax * a + bx) * a + cx;
-		const y0 = (ay * a + by) * a + cy;
-		const x1 = ax * a * b + bx * (a + b) * .5 + cx;
-		const y1 = ay * a * b + by * (a + b) * .5 + cy;
-		const x2 = (ax * b + bx) * b + cx;
-		const y2 = (ay * b + by) * b + cy;
-		const sx = x0 + x1 + x2;
-		const sy = y0 + y1 + y2;
-		const p0 = x0 * sx + y0 * sy;
-		const p1 = x1 * sx + y1 * sy;
-		const p2 = x2 * sx + y2 * sy;
-		const l0 = x0 * x0 + y0 * y0;
-		const l1 = x1 * x1 + y1 * y1;
-		const l2 = x2 * x2 + y2 * y2;
-		const max = l0 > l1 ? l0 > l2 ? l0 : l2 : l1 > l2 ? l1 : l2;
-		if (p0 >= 0 && p2 >= 0 && p1 > 0 && p1 * p1 > speedRatioSquared * (sx * sx + sy * sy) * max) {
-			const min = p0 < p1 ? p0 < p2 ? p0 : p2 : p1 < p2 ? p1 : p2;
-			const d01 = (x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0);
-			const d12 = (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1);
-			return (d01 > d12 ? d01 : d12) * (sx * sx + sy * sy) < speedRatioSquared * min * min ? gauss(ds, a, b) : integrate(ds, a, b, tolerance);
-		}
-		const times = [];
-		const count = Math.max(0, solveCubic(2 * (ax * ax + ay * ay), 3 * (ax * bx + ay * by), bx * bx + by * by + 2 * (ax * cx + ay * cy), bx * cx + by * cy, times, a, b));
-		let length = 0;
-		times.length = count;
-		times.sort((t1, t2) => t1 - t2);
-		times.push(b);
-		for (let i = 0; i <= count; i++) {
-			const t = times[i];
-			if (t > a) {
-				length += integrate(ds, a, t, tolerance);
-				a = t;
-			}
-		}
-		return length;
-	}
-	function getCoefficients(v) {
-		const x0 = v[0];
-		const y0 = v[1];
-		let x1 = v[2];
-		let y1 = v[3];
-		let x2 = v[4];
-		let y2 = v[5];
-		const x3 = v[6];
-		const y3 = v[7];
-		if (isZero(x1 - x0) && isZero(y1 - y0)) {
-			x1 = x0;
-			y1 = y0;
-		}
-		if (isZero(x2 - x3) && isZero(y2 - y3)) {
-			x2 = x3;
-			y2 = y3;
-		}
-		const cx = 3 * (x1 - x0);
-		const bx = 3 * (x2 - x1) - cx;
-		const ax = x3 - x0 - cx - bx;
-		const cy = 3 * (y1 - y0);
-		const by = 3 * (y2 - y1) - cy;
-		return [
-			ax,
-			bx,
-			cx,
-			y3 - y0 - cy - by,
-			by,
-			cy,
-			x1,
-			y1,
-			x2,
-			y2
-		];
-	}
-	function getCoordinate(v0, v3, a, b, c, t) {
-		return t === 0 ? v0 : t === 1 ? v3 : ((a * t + b) * t + c) * t + v0;
-	}
-	function evaluate$1(v, t, type, normalized) {
-		const x0 = v[0];
-		const y0 = v[1];
-		const x3 = v[6];
-		const y3 = v[7];
-		const c = getCoefficients(v);
-		const ax = c[0];
-		const bx = c[1];
-		const cx = c[2];
-		const ay = c[3];
-		const by = c[4];
-		const cy = c[5];
-		const x1 = c[6];
-		const y1 = c[7];
-		let x2 = c[8];
-		let y2 = c[9];
-		let x;
-		let y;
-		if (type === 0) {
-			x = getCoordinate(x0, x3, ax, bx, cx, t);
-			y = getCoordinate(y0, y3, ay, by, cy, t);
-		} else {
-			const tMin = CURVETIME_EPSILON;
-			const tMax = 1 - tMin;
-			if (t < tMin) {
-				x = cx;
-				y = cy;
-			} else if (t > tMax) {
-				x = 3 * (x3 - x2);
-				y = 3 * (y3 - y2);
-			} else {
-				x = (3 * ax * t + 2 * bx) * t + cx;
-				y = (3 * ay * t + 2 * by) * t + cy;
-			}
-			if (normalized) {
-				if (x === 0 && y === 0 && (t < tMin || t > tMax)) {
-					x = x2 - x1;
-					y = y2 - y1;
-				}
-				const length = Math.sqrt(x * x + y * y);
-				if (length) {
-					x /= length;
-					y /= length;
-				}
-			}
-			if (type === 3) {
-				x2 = 6 * ax * t + 2 * bx;
-				y2 = 6 * ay * t + 2 * by;
-				const d = Math.pow(x * x + y * y, 3 / 2);
-				x = d !== 0 ? (x * y2 - y * x2) / d : 0;
-				y = 0;
-			}
-		}
-		return type === 2 ? new Point(y, -x) : new Point(x, y);
 	}
 
 //#endregion
@@ -5124,15 +5124,9 @@ var paper = (function() {
 			tolerance,
 			calls: 0
 		};
-		const { min, max, abs } = Math;
-		const minX1 = min(v1[0], v1[2], v1[4], v1[6]);
-		const maxX1 = max(v1[0], v1[2], v1[4], v1[6]);
-		const minY1 = min(v1[1], v1[3], v1[5], v1[7]);
-		const maxY1 = max(v1[1], v1[3], v1[5], v1[7]);
-		const minX2 = min(v2[0], v2[2], v2[4], v2[6]);
-		const maxX2 = max(v2[0], v2[2], v2[4], v2[6]);
-		const minY2 = min(v2[1], v2[3], v2[5], v2[7]);
-		const maxY2 = max(v2[1], v2[3], v2[5], v2[7]);
+		const { max, abs } = Math;
+		const [minX1, minY1, maxX1, maxY1] = getCurveControlBounds(v1);
+		const [minX2, minY2, maxX2, maxY2] = getCurveControlBounds(v2);
 		const epsilon = getEpsilon(max(abs(minX1), abs(maxX1), abs(minY1), abs(maxY1), abs(minX2), abs(maxX2), abs(minY2), abs(maxY2)));
 		const boundsEpsilon = max(epsilon, tolerance || 1e-7);
 		if (maxX1 + boundsEpsilon > minX2 && minX1 - boundsEpsilon < maxX2 && maxY1 + boundsEpsilon > minY2 && minY1 - boundsEpsilon < maxY2) {
@@ -6396,11 +6390,7 @@ var paper = (function() {
 		createVertices(graph, points);
 		let marks;
 		function getHotPixels(i) {
-			const v = values[i];
-			const left = min$1(v[0], v[2], v[4], v[6]) - 2 * epsilon;
-			const top = min$1(v[1], v[3], v[5], v[7]) - 2 * epsilon;
-			const right = max$1(v[0], v[2], v[4], v[6]) + 2 * epsilon;
-			const bottom = max$1(v[1], v[3], v[5], v[7]) + 2 * epsilon;
+			const bounds = getCurveControlBounds(values[i], 2 * epsilon);
 			const indices = collisions[i];
 			const hotPixels = [];
 			for (let j = 0, k = indices.length; j < k; j++) {
@@ -6410,16 +6400,14 @@ var paper = (function() {
 					if (marks[index] !== i) {
 						const vertex = graph.vertices[index];
 						marks[index] = i;
-						if (vertex.x >= left && vertex.x <= right && vertex.y >= top && vertex.y <= bottom) hotPixels.push(index);
+						if (isInBounds(bounds, vertex.x, vertex.y)) hotPixels.push(index);
 					}
 				}
 			}
 			return hotPixels.sort((a, b) => a - b);
 		}
 		function isNearPiece(piece, index, vertex) {
-			const [left, top, right, bottom] = piece.bounds;
-			const { x, y } = vertex;
-			return getVertex(points, piece.cut1.point) !== index && getVertex(points, piece.cut2.point) !== index && x >= left && x <= right && y >= top && y <= bottom;
+			return getVertex(points, piece.cut1.point) !== index && getVertex(points, piece.cut2.point) !== index && isInBounds(piece.bounds, vertex.x, vertex.y);
 		}
 		function isMoved({ point }) {
 			const vertex = graph.vertices[getVertex(points, point)];
@@ -6894,6 +6882,9 @@ var paper = (function() {
 	function getSide(v, point, epsilon) {
 		const t = getNearestCurveTime(v, point, epsilon);
 		return t > 0 && t < 1 ? Math.sign(getCurveTangent(v, t).cross(point.subtract(getCurvePoint(v, t)))) : 0;
+	}
+	function isInBounds(bounds, x, y) {
+		return x >= bounds[0] && x <= bounds[2] && y >= bounds[1] && y <= bounds[3];
 	}
 
 //#endregion
@@ -19050,11 +19041,7 @@ var paper = (function() {
 		* The bounding rectangle of the curve including handles.
 		*/
 		get handleBounds() {
-			const v = this.values;
-			const x1 = Math.min(v[0], v[2], v[4], v[6]);
-			const y1 = Math.min(v[1], v[3], v[5], v[7]);
-			const x2 = Math.max(v[0], v[2], v[4], v[6]);
-			const y2 = Math.max(v[1], v[3], v[5], v[7]);
+			const [x1, y1, x2, y2] = getCurveControlBounds(this.values);
 			return new Rectangle(x1, y1, x2 - x1, y2 - y1);
 		}
 		/**
@@ -22196,7 +22183,7 @@ var paper = (function() {
 			const items = [path1].concat(path2);
 			const compound = new CompoundPath(Item.NO_INSERT);
 			compound.fillRule = "evenodd";
-			for (let i = 0, l = items.length; i < l; i++) compound.addChildren(tracePaths([closePaths(getAppliedCopy(items[i], { simplify: true }))], booleanOperators.unite));
+			for (let i = 0, l = items.length; i < l; i++) compound.addChildren(tracePaths([getOperand(items[i])], booleanOperators.unite));
 			paths = tracePaths([compound], booleanOperators.unite);
 		} else paths = tracePaths(getOperands(path1, combinePaths(path2, operation)), booleanOperators[operation]);
 		return createResult(paths, true, path1, path2, options);
@@ -22206,7 +22193,7 @@ var paper = (function() {
 		const { booleanOperators, combineBalanced, traceRegions } = getFeature("boolean");
 		const isUnite = operation === "unite" || operation === "subtract";
 		const combination = isUnite ? "unite" : "intersect";
-		return list.length < 2 ? list[0] ?? null : list.some((item) => item._getPaths().some((path) => path._strokeProfile)) ? combineBalanced(list, (path1, path2) => traceBoolean(path1, path2, combination, { insert: false }), isUnite ? (path) => path.bounds : void 0) : createPathItem(combineBalanced(list.map((path) => getRegion(closePaths(getAppliedCopy(path, { simplify: true })))), (region1, region2) => traceRegions(region1, region2, booleanOperators[combination]), isUnite ? getRegionBounds : void 0));
+		return list.length < 2 ? list[0] ?? null : list.some((item) => item._getPaths().some((path) => path._strokeProfile)) ? combineBalanced(list, (path1, path2) => traceBoolean(path1, path2, combination, { insert: false }), isUnite ? (path) => path.bounds : void 0) : createPathItem(combineBalanced(list.map((path) => getRegion(getOperand(path))), (region1, region2) => traceRegions(region1, region2, booleanOperators[combination]), isUnite ? getRegionBounds : void 0));
 	}
 	function splitBoolean(path1, path2, operation, options) {
 		const _path1 = getAppliedCopy(path1, { simplify: true });
@@ -22265,9 +22252,10 @@ var paper = (function() {
 		} else return paths;
 	}
 	function getOperands(path1, path2) {
-		const operands = [closePaths(getAppliedCopy(path1, { simplify: true }))];
-		if (path2) operands.push(closePaths(getAppliedCopy(path2, { simplify: true })));
-		return operands;
+		return path2 ? [getOperand(path1), getOperand(path2)] : [getOperand(path1)];
+	}
+	function getOperand(item) {
+		return closePaths(getAppliedCopy(item, { simplify: true }));
 	}
 
 //#endregion
@@ -22296,9 +22284,9 @@ var paper = (function() {
 		else {
 			const { style } = item;
 			result = outlinePaths(isScaling ? getLocalCopy(item) : getAppliedCopy(item), {
-				strokeWidth: width ?? style.strokeWidth,
-				strokeJoin: join ?? style.strokeJoin,
-				strokeCap: cap ?? style.strokeCap,
+				width: width ?? style.strokeWidth,
+				join: join ?? style.strokeJoin,
+				cap: cap ?? style.strokeCap,
 				miterLimit: miterLimit ?? style.miterLimit,
 				dashArray: dashArray ?? style.dashArray,
 				dashOffset: dashOffset ?? style.dashOffset
@@ -22321,13 +22309,8 @@ var paper = (function() {
 		});
 	}
 	function getStrokeOutline(item) {
-		return outlinePaths(getLocalCopy(item), item.style);
-	}
-	function outlinePaths(item, style) {
-		const region = getFeature("offset").outline(item._getPaths().map((path) => ({
-			...getPathValues(path),
-			profile: path._strokeProfile ? getStrokeProfileEntries(path) : void 0
-		})), {
+		const { style } = item;
+		return outlinePaths(getLocalCopy(item), {
 			width: style.strokeWidth,
 			join: style.strokeJoin,
 			cap: style.strokeCap,
@@ -22335,6 +22318,12 @@ var paper = (function() {
 			dashArray: style.dashArray,
 			dashOffset: style.dashOffset
 		});
+	}
+	function outlinePaths(item, options) {
+		const region = getFeature("offset").outline(item._getPaths().map((path) => ({
+			...getPathValues(path),
+			profile: path._strokeProfile ? getStrokeProfileEntries(path) : void 0
+		})), options);
 		return (region.paths.length ? createPathItem(region) : new Path({ insert: false })).reduce();
 	}
 	function takeProfileStops(paths) {
@@ -23803,7 +23792,7 @@ var paper = (function() {
 		const [left, right] = room;
 		if (side === "justify") justifyLine(item, line, right - left, direction);
 		if (direction === "rtl") mirrorPieces(line.pieces, line.width);
-		shiftLine(line, side === "right" ? right - line.width : side === "center" ? (left + right - line.width) / 2 : left, 0);
+		shiftLine(line, getJustifiedOffset(side, left, right, line.width), 0);
 	}
 	function justifyLine(item, line, width, direction) {
 		const { pieces } = line;
@@ -23858,6 +23847,9 @@ var paper = (function() {
 	function getJustificationSide(justification, direction) {
 		const isRightToLeft = direction === "rtl";
 		return justification === "start" ? isRightToLeft ? "right" : "left" : justification === "end" ? isRightToLeft ? "left" : "right" : justification;
+	}
+	function getJustifiedOffset(side, left, right, width) {
+		return side === "right" ? right - width : side === "center" ? (left + right - width) / 2 : left;
 	}
 
 //#endregion
@@ -23953,7 +23945,7 @@ var paper = (function() {
 				}
 				layout.push(...result.lines);
 				state = result.state;
-				match = result.isComplete && /^(\r\n|\n|\r)/.exec(content.slice(state.pos));
+				match = result.isComplete && lineBreak.exec(content.slice(state.pos));
 				if (match) state.pos += match[0].length;
 			} while (match);
 			return layout;
@@ -24183,7 +24175,7 @@ var paper = (function() {
 		width -= pieces.length ? spacing : 0;
 		if (paragraph.direction === "rtl") mirrorPieces(pieces, width);
 		const side = getJustificationSide(paragraph.justification, paragraph.direction);
-		const offset = side === "right" ? to - width : side === "center" ? from + (to - from - width) / 2 : from;
+		const offset = getJustifiedOffset(side, from, to, width);
 		const alignment = pathText._alignment;
 		const below = alignment === "ascender" ? measured.ascent : alignment === "descender" ? -measured.descent : alignment === "center" ? (measured.ascent - measured.descent) / 2 : 0;
 		for (let i = 0, l = pieces.length; i < l; i++) {
@@ -24527,7 +24519,8 @@ var paper = (function() {
 
 //#endregion
 //#region src/text/TextStory.ts
-/**
+	const lineBreak = /\r\n|\n|\r/;
+	/**
 	* The text of one or more linked {@link TextItem}s, which it flows through in
 	* order: its content, kept in runs of characters that share a style, and the
 	* styles of its paragraphs. A text item that isn't linked has a story of its
@@ -24572,8 +24565,7 @@ var paper = (function() {
 				style: new Style(run.style, this)
 			}));
 			this._content += other._content;
-			this._runs = this._runs.concat(runs).filter((run) => run.length > 0);
-			if (!this._runs.length) this._runs = [runs[0]];
+			this.#setRuns(this._runs.concat(runs), runs[0]);
 			this._paragraphs = this._paragraphs.concat(other._paragraphs.slice(1).map((style) => new Style(style, this)));
 		}
 		_extract(start, items) {
@@ -24658,8 +24650,7 @@ var paper = (function() {
 				length: text.length,
 				style: new Style(source, this)
 			});
-			this._runs = runs.filter((run) => run.length > 0);
-			if (!this._runs.length) this._runs = [runs[i]];
+			this.#setRuns(runs, runs[i]);
 			const first = this.#countBreaks(old.slice(0, from));
 			const removed = this.#countBreaks(old.slice(from, to));
 			const added = this.#countBreaks(text);
@@ -24673,16 +24664,20 @@ var paper = (function() {
 		_getParagraph(pos) {
 			const content = this._content;
 			const before = content.slice(0, pos);
-			const start = /(\r\n|\n|\r)[^\r\n]*$/.exec(before);
-			const end = /\r\n|\n|\r/.exec(content.slice(pos));
+			const parts = before.split(lineBreak);
+			const end = content.slice(pos).search(lineBreak);
 			return {
-				style: this._paragraphs[this.#countBreaks(before)],
-				start: start ? start.index + start[1].length : 0,
-				end: end ? pos + end.index : content.length
+				style: this._paragraphs[parts.length - 1],
+				start: before.length - parts.at(-1).length,
+				end: end >= 0 ? pos + end : content.length
 			};
 		}
 		#countBreaks(content) {
-			return content.match(/\r\n|\n|\r/g)?.length ?? 0;
+			return content.split(lineBreak).length - 1;
+		}
+		#setRuns(runs, fallback) {
+			runs = runs.filter((run) => run.length > 0);
+			this._runs = runs.length ? runs : [fallback];
 		}
 		#split(index) {
 			const runs = this._runs;
@@ -24746,18 +24741,17 @@ var paper = (function() {
 		set runs(runs) {
 			const objects = runs.map((run) => run instanceof TextRange ? run.toJSON() : run);
 			this.content = objects.map((run) => run.content || "").join("");
-			this._runs = objects.map((run) => {
+			this.#setRuns(objects.map((run) => {
 				const style = new Style(this._runs[0].style, this);
 				style.set(run);
 				return {
 					length: (run.content || "").length,
 					style
 				};
-			}).filter((run) => run.length > 0);
-			if (!this._runs.length) this._runs = [{
+			}), {
 				length: 0,
 				style: new Style(null, this)
-			}];
+			});
 			this._changed(Change.CONTENT);
 		}
 		_getRuns() {
@@ -24784,11 +24778,9 @@ var paper = (function() {
 		*/
 		get paragraphs() {
 			const ranges = [];
-			const breaks = /\r\n|\n|\r/g;
 			const content = this._content;
 			let start = 0;
-			let match;
-			while (match = breaks.exec(content)) {
+			for (const match of content.matchAll(new RegExp(lineBreak, "g"))) {
 				ranges.push(new TextRange(this, start, match.index));
 				start = match.index + match[0].length;
 			}
@@ -27442,12 +27434,16 @@ var paper = (function() {
 		attrs.overflow = "visible";
 		return createSvgElement("use", attrs, options.formatter);
 	}
-	function exportGradient(color, options) {
+	function getElementColor(color, options) {
 		const inverse = options.elementMatrix.inverted();
 		if (inverse && !inverse.isIdentity()) {
 			color = color.clone();
 			color.transform(inverse);
 		}
+		return color;
+	}
+	function exportGradient(color, options) {
+		color = getElementColor(color, options);
 		let gradientNode = getDefinition$1(color, "color", options);
 		if (!gradientNode) {
 			const { gradient, origin, destination } = color;
@@ -27484,7 +27480,7 @@ var paper = (function() {
 				const { _color: stopColor, _offset: offset } = stops[i];
 				const { alpha } = stopColor;
 				attrs = {
-					"offset": offset == null ? i / (l - 1) : offset,
+					"offset": offset ?? i / (l - 1),
 					"stop-color": stopColor.toCSS(true)
 				};
 				if (alpha < 1) attrs["stop-opacity"] = alpha;
@@ -27496,11 +27492,7 @@ var paper = (function() {
 	}
 	function exportPattern(color, options) {
 		const matrix = options.elementMatrix;
-		const inverse = matrix.inverted();
-		if (inverse && !inverse.isIdentity()) {
-			color = color.clone();
-			color.transform(inverse);
-		}
+		color = getElementColor(color, options);
 		let patternNode = getDefinition$1(color, "pattern", options);
 		if (!patternNode) {
 			const { pattern } = color;
@@ -27616,7 +27608,7 @@ var paper = (function() {
 				const paragraph = story._getParagraph(line.start).style;
 				const side = getJustificationSide(paragraph.justification, paragraph.direction);
 				const span = createSpan(null, paragraph, {
-					x: attrs.x + line.x + (side === "right" ? line.width : side === "center" ? line.width / 2 : 0),
+					x: attrs.x + line.x + getJustifiedOffset(side, 0, line.width, 0),
 					y: attrs.y + line.y
 				}, true);
 				addRuns(span, line);

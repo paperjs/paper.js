@@ -678,11 +678,11 @@ export class DocumentHosting {
 }
 // The host of the project, if it has one:
 function getHost(project) {
-    return project?._hosting?.host;
+    return getHosting(project)?.host;
 }
-// The hosting of the project of an item that is still with its host:
-function getHosting(item) {
-    return item._project._hosting;
+// Projects only get their hosting from a host document:
+export function getHosting(project) {
+    return project?._hosting;
 }
 // Loading and invalidating items isn't a change of the document, so we keep
 // it out of the change log, for the duration of the call. Loading linked text
@@ -720,12 +720,12 @@ function defineValue(item, name, value) {
 function defineLoader(shell, name, load) {
     Object.defineProperty(shell, name, {
         get() {
-            getHosting(this)[load](this);
+            getHosting(this._project)[load](this);
             return this[name];
         },
         set(value) {
             if (!isLoading) {
-                getHosting(this)[load](this);
+                getHosting(this._project)[load](this);
             }
             defineValue(this, name, value);
         },
@@ -800,7 +800,7 @@ function getShell(ctor) {
             // one of its descendants changes and Paper.js measures it itself:
             _getCachedBounds(matrix, options, noInternal) {
                 if (this._hostBounds) {
-                    this._bounds = getHosting(this).getBoundsCache(this);
+                    this._bounds = getHosting(this._project).getBoundsCache(this);
                     this._hostBounds = false;
                 }
                 return proto._getCachedBounds.call(this, matrix, options, noInternal);
@@ -826,11 +826,11 @@ function getShell(ctor) {
             // Scripts change data in place, which no item notices, see
             // DocumentHosting#watchData():
             get data() {
-                getHosting(this).watchData(this);
+                getHosting(this._project).watchData(this);
                 return Reflect.get(proto, 'data', this);
             },
             set data(data) {
-                getHosting(this).watchData(this);
+                getHosting(this._project).watchData(this);
                 Reflect.set(proto, 'data', data, this);
             },
             // The setter is kept, as an accessor with only a getter would hide it:
@@ -1013,7 +1013,7 @@ inject(Project.prototype, {
         this._currentTextStyle.set(style);
     },
     get host() {
-        return this._hosting?.host ?? null;
+        return getHost(this) ?? null;
     },
     set host(host) {
         if (this._children.length) {
@@ -1022,8 +1022,7 @@ inject(Project.prototype, {
         new DocumentHosting(this, host);
     },
     getItemByKey(key) {
-        const hosting = this._hosting;
-        return hosting?.getItemByKey(key) ?? null;
+        return getHosting(this)?.getItemByKey(key) ?? null;
     },
     hasDrawHandlers() {
         if (this._drawCount || Item._drawCount)
@@ -1036,7 +1035,7 @@ inject(Project.prototype, {
         return false;
     },
     invalidate(columns) {
-        const hosting = this._hosting;
+        const hosting = getHosting(this);
         if (!hosting) {
             throw new Error('Unable to invalidate a project without a host.');
         }
@@ -1049,7 +1048,7 @@ inject(Item.prototype, {
         return this._key;
     },
     set key(key) {
-        const hosting = this._project?._hosting;
+        const hosting = getHosting(this._project);
         if (!hosting) {
             throw new Error('Unable to set a key in a project without a host.');
         }
@@ -1061,7 +1060,7 @@ inject(ItemDefinition.prototype, {
         return this._key ?? null;
     },
     set key(key) {
-        const hosting = this.project._hosting;
+        const hosting = getHosting(this.project);
         if (!hosting) {
             throw new Error('Unable to set a key in a project without a host.');
         }

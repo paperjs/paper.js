@@ -15,7 +15,7 @@
 import { CURVETIME_EPSILON, GEOMETRIC_EPSILON, getEpsilon } from "../util/numerical.js";
 import { findBoundsCollisions, findCurveBoundsCollisions } from "../util/collisions.js";
 import { Point } from "../basic/Point.js";
-import { getCurve, getCurveArea, getCurveIntersections, getCurveLength, getCurvePart, getCurvePoint, getCurveRayWinding, getCurveReversals, getCurveSelfIntersection, getCurveTangent, getCurveTimeAt, getNearestCurveTime, getPathSegments, getRegionBounds, hasHandles } from "../values/index.js";
+import { getCurve, getCurveArea, getCurveControlBounds, getCurveIntersections, getCurveLength, getCurvePart, getCurvePoint, getCurveRayWinding, getCurveReversals, getCurveSelfIntersection, getCurveTangent, getCurveTimeAt, getNearestCurveTime, getPathSegments, getRegionBounds, hasHandles } from "../values/index.js";
 const { min, max, abs } = Math;
 // Pieces shorter than this many epsilons merge into their vertices, see
 // mergeVertices():
@@ -325,11 +325,7 @@ function mergeVertices(graph, points, collisions) {
     // lies on a curve that it cuts, so we find it among the cuts of the
     // curves whose bounds come that close:
     function getHotPixels(i) {
-        const v = values[i];
-        const left = min(v[0], v[2], v[4], v[6]) - 2 * epsilon;
-        const top = min(v[1], v[3], v[5], v[7]) - 2 * epsilon;
-        const right = max(v[0], v[2], v[4], v[6]) + 2 * epsilon;
-        const bottom = max(v[1], v[3], v[5], v[7]) + 2 * epsilon;
+        const bounds = getCurveControlBounds(values[i], 2 * epsilon);
         const indices = collisions[i];
         const hotPixels = [];
         for (let j = 0, k = indices.length; j < k; j++) {
@@ -339,10 +335,7 @@ function mergeVertices(graph, points, collisions) {
                 if (marks[index] !== i) {
                     const vertex = graph.vertices[index];
                     marks[index] = i;
-                    if (vertex.x >= left &&
-                        vertex.x <= right &&
-                        vertex.y >= top &&
-                        vertex.y <= bottom) {
+                    if (isInBounds(bounds, vertex.x, vertex.y)) {
                         hotPixels.push(index);
                     }
                 }
@@ -353,14 +346,9 @@ function mergeVertices(graph, points, collisions) {
     // The pieces of a curve that a vertex may cut, as the ones that don't
     // end in it, and whose bounds contain it:
     function isNearPiece(piece, index, vertex) {
-        const [left, top, right, bottom] = piece.bounds;
-        const { x, y } = vertex;
         return (getVertex(points, piece.cut1.point) !== index &&
             getVertex(points, piece.cut2.point) !== index &&
-            x >= left &&
-            x <= right &&
-            y >= top &&
-            y <= bottom);
+            isInBounds(piece.bounds, vertex.x, vertex.y));
     }
     // Whether the cut's point moved to its vertex by more than epsilon in a
     // merge. A piece whose ends moved less passes within epsilon of all the
@@ -947,4 +935,11 @@ function getSide(v, point, epsilon) {
     return t > 0 && t < 1
         ? Math.sign(getCurveTangent(v, t).cross(point.subtract(getCurvePoint(v, t))))
         : 0;
+}
+// Whether the point lies within the bounds, as [left, top, right, bottom]:
+function isInBounds(bounds, x, y) {
+    return (x >= bounds[0] &&
+        x <= bounds[2] &&
+        y >= bounds[1] &&
+        y <= bounds[3]);
 }

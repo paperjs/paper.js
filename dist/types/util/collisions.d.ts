@@ -1,3 +1,4 @@
+import type { CurveValues } from '../values/curve.ts';
 import type { Rectangle } from '../basic/Rectangle.ts';
 type Bounds = number[];
 /**
@@ -40,7 +41,7 @@ export declare function findItemBoundsCollisions(items1: {
  * @return Array containing for the bounds at the same index in
  *     curves1 an array of the indexes of colliding bounds in curves2
  */
-export declare function findCurveBoundsCollisions(curves1: number[][], curves2?: number[][], tolerance?: number): number[][];
+export declare function findCurveBoundsCollisions(curves1: CurveValues[], curves2?: CurveValues[], tolerance?: number): number[][];
 /**
  * Finds collisions between two sets of bounding rectangles.
  *

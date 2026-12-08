@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Base, CURVETIME_EPSILON, CurveLocation, GEOMETRIC_EPSILON, Line, Path, Point, Rectangle, Segment, TRIGONOMETRIC_EPSILON, classifyCurve, findCurveBoundsCollisions, getCurvature, getCurveArea, getCurveIntersections, getCurveLength, getCurveNormal, getCurvePart, getCurvePeaks, getCurvePoint, getCurveSelfIntersection, getCurveTangent, getCurveTimeAt, getCurveTimeOf, getCurveTimesWithTangent, getNearestCurveTime, getSegmentBounds, getSegmentStrokeBounds, getWeightedCurveNormal, getWeightedCurveTangent, hasLinearHandles, hasStraightHandles, registerClasses, serialize, subdivideCurve } from "../internal.js";
+import { Base, CURVETIME_EPSILON, CurveLocation, GEOMETRIC_EPSILON, Line, Path, Point, Rectangle, Segment, TRIGONOMETRIC_EPSILON, classifyCurve, findCurveBoundsCollisions, getCurvature, getCurveArea, getCurveControlBounds, getCurveIntersections, getCurveLength, getCurveNormal, getCurvePart, getCurvePeaks, getCurvePoint, getCurveSelfIntersection, getCurveTangent, getCurveTimeAt, getCurveTimeOf, getCurveTimesWithTangent, getNearestCurveTime, getSegmentBounds, getSegmentStrokeBounds, getWeightedCurveNormal, getWeightedCurveTangent, hasLinearHandles, hasStraightHandles, registerClasses, serialize, subdivideCurve } from "../internal.js";
 /**
  * The Curve object represents the parts of a path that are connected by
  * two following {@link Segment} objects. The curves of a path can be accessed
@@ -489,11 +489,7 @@ export class Curve extends Base {
     get handleBounds() {
         // Unlike getSegmentHandleBounds(), only include the curve's own handles,
         // not the outer handles of its two segments.
-        const v = this.values;
-        const x1 = Math.min(v[0], v[2], v[4], v[6]);
-        const y1 = Math.min(v[1], v[3], v[5], v[7]);
-        const x2 = Math.max(v[0], v[2], v[4], v[6]);
-        const y2 = Math.max(v[1], v[3], v[5], v[7]);
+        const [x1, y1, x2, y2] = getCurveControlBounds(this.values);
         return new Rectangle(x1, y1, x2 - x1, y2 - y1);
     }
     /**

@@ -276,8 +276,8 @@ export function getCurveLength(v, a = 0, b = 1) {
         const dy = c[7] - c[1]; // y3 - y0
         return Math.sqrt(dx * dx + dy * dy);
     }
-    const c = getCoefficients(v);
-    return getPartLength(c, getLengthIntegrand(c), a, b);
+    const d = getDerivativeCoefficients(getCoefficients(v));
+    return getPartLength(d, getLengthIntegrand(d), a, b);
 }
 // The steps that findRoot() takes at most to find a time:
 const rootIterations = 32;
@@ -293,9 +293,9 @@ export function getCurveTimeAt(v, offset, start = offset < 0 ? 1 : 0) {
     const b = forward ? 1 : start;
     // Use the same integrand for both the range length and the part
     // lengths in f(t) below:
-    const c = getCoefficients(v);
-    const ds = getLengthIntegrand(c);
-    const rangeLength = getPartLength(c, ds, a, b);
+    const d = getDerivativeCoefficients(getCoefficients(v));
+    const ds = getLengthIntegrand(d);
+    const rangeLength = getPartLength(d, ds, a, b);
     const diff = abs(offset) - rangeLength;
     if (abs(diff) < epsilon) {
         // Matched the end:
@@ -314,7 +314,7 @@ export function getCurveTimeAt(v, offset, start = offset < 0 ? 1 : 0) {
     // total length each time.
     function f(t) {
         // When start > t, the length is negative.
-        length += getPartLength(c, ds, start, t);
+        length += getPartLength(d, ds, start, t);
         start = t;
         return length - offset;
     }
@@ -556,14 +556,13 @@ export function getCurveReversals(v, tolerance) {
 export function getCurveTimesWithTangent(v, tangent) {
     // Algorithm adapted from:
     // https://stackoverflow.com/a/34837312/7615922
-    // The coefficients of the derivative of the curve's polynomial:
-    const c = getCoefficients(v);
-    const ax = 3 * c[0];
-    const bx = 2 * c[1];
-    const cx = c[2];
-    const ay = 3 * c[3];
-    const by = 2 * c[4];
-    const cy = c[5];
+    const d = getDerivativeCoefficients(getCoefficients(v));
+    const ax = d[0];
+    const bx = d[1];
+    const cx = d[2];
+    const ay = d[3];
+    const by = d[4];
+    const cy = d[5];
     const normalized = tangent.normalize();
     const tx = normalized.x;
     const ty = normalized.y;
@@ -597,6 +596,17 @@ export function getCurveTimesWithTangent(v, tangent) {
         }
     }
     return times;
+}
+// Returns the bounds of the curve's control points as
+// [left, top, right, bottom], grown by the padding on all sides:
+export function getCurveControlBounds(v, padding = 0) {
+    const { min, max } = Math;
+    return [
+        min(v[0], v[2], v[4], v[6]) - padding,
+        min(v[1], v[3], v[5], v[7]) - padding,
+        max(v[0], v[2], v[4], v[6]) + padding,
+        max(v[1], v[3], v[5], v[7]) + padding
+    ];
 }
 // Extends the bounds in min and max by the curve's values in one coordinate:
 // by its end, and by its extrema between its ends, padded by half the stroke
@@ -773,16 +783,15 @@ export function hasLinearHandles(x1, y1, h1x, h1y, h2x, h2y, x2, y2) {
     const y = (y2 - y1) / 3;
     return h1x === x && h1y === y && -h2x === x && -h2y === y;
 }
-// Returns the speed of the curve with the coefficients that
-// getCoefficients() returns:
-function getLengthIntegrand(c) {
-    // The coefficients of the derivative of the curve's polynomial:
-    const ax = 3 * c[0];
-    const bx = 2 * c[1];
-    const cx = c[2];
-    const ay = 3 * c[3];
-    const by = 2 * c[4];
-    const cy = c[5];
+// Returns the speed of the curve with the derivative coefficients that
+// getDerivativeCoefficients() returns:
+function getLengthIntegrand(d) {
+    const ax = d[0];
+    const bx = d[1];
+    const cx = d[2];
+    const ay = d[3];
+    const by = d[4];
+    const cy = d[5];
     return function (t) {
         // Calculate quadratic equations of derivatives for x and y
         const dx = (ax * t + bx) * t + cx;
@@ -793,20 +802,19 @@ function getLengthIntegrand(c) {
 // The tenth, squared, that getPartLength() compares the control points of
 // the derivative by, to tell whether the speed is steady:
 const speedRatioSquared = 0.01;
-// The length of the curve with the coefficients that getCoefficients()
-// returns and the speed ds between the times a and b. Near cusps, the
-// speed bends too sharply where it turns for the integration to follow,
-// so we integrate it separately on both sides there:
-function getPartLength(c, ds, a, b) {
+// The length of the curve with the derivative coefficients that
+// getDerivativeCoefficients() returns and the speed ds between the times a
+// and b. Near cusps, the speed bends too sharply where it turns for the
+// integration to follow, so we integrate it separately on both sides there:
+function getPartLength(d, ds, a, b) {
     if (a > b)
-        return -getPartLength(c, ds, b, a);
-    // The coefficients of the derivative, as in getLengthIntegrand():
-    const ax = 3 * c[0];
-    const bx = 2 * c[1];
-    const cx = c[2];
-    const ay = 3 * c[3];
-    const by = 2 * c[4];
-    const cy = c[5];
+        return -getPartLength(d, ds, b, a);
+    const ax = d[0];
+    const bx = d[1];
+    const cx = d[2];
+    const ay = d[3];
+    const by = d[4];
+    const cy = d[5];
     const tolerance = GEOMETRIC_EPSILON;
     // Between a and b, the derivative is a quadratic curve with these
     // control points, and its speed is at least its projection onto
@@ -889,6 +897,11 @@ function getCoefficients(v) {
     const by = 3 * (y2 - y1) - cy;
     const ay = y3 - y0 - cy - by;
     return [ax, bx, cx, ay, by, cy, x1, y1, x2, y2];
+}
+// Returns the coefficients of the derivative of the curve's polynomial, from
+// those that getCoefficients() returns:
+function getDerivativeCoefficients(c) {
+    return [3 * c[0], 2 * c[1], c[2], 3 * c[3], 2 * c[4], c[5]];
 }
 function getCoordinate(v0, v3, a, b, c, t) {
     // Calculate one coordinate of the curve point at parameter value t,

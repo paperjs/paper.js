@@ -64,9 +64,9 @@ export function outlinePathItem(item, options) {
         result = outlinePaths(isScaling
             ? getLocalCopy(item)
             : getAppliedCopy(item), {
-            strokeWidth: width ?? style.strokeWidth,
-            strokeJoin: join ?? style.strokeJoin,
-            strokeCap: cap ?? style.strokeCap,
+            width: width ?? style.strokeWidth,
+            join: join ?? style.strokeJoin,
+            cap: cap ?? style.strokeCap,
             miterLimit: miterLimit ?? style.miterLimit,
             dashArray: dashArray ?? style.dashArray,
             dashOffset: dashOffset ?? style.dashOffset
@@ -95,15 +95,8 @@ export function expandStroke(path) {
 }
 export function getStrokeOutline(item) {
     // The style of the compound path, for its children:
-    return outlinePaths(getLocalCopy(item), item.style);
-}
-// Outlines the strokes of the paths of the path item, a copy, with the style,
-// cut into their dashes first, see outline() of paper/offset:
-function outlinePaths(item, style) {
-    const region = getFeature('offset').outline(item._getPaths().map(path => ({
-        ...getPathValues(path),
-        profile: path._strokeProfile ? getStrokeProfileEntries(path) : undefined
-    })), {
+    const { style } = item;
+    return outlinePaths(getLocalCopy(item), {
         width: style.strokeWidth,
         join: style.strokeJoin,
         cap: style.strokeCap,
@@ -111,6 +104,14 @@ function outlinePaths(item, style) {
         dashArray: style.dashArray,
         dashOffset: style.dashOffset
     });
+}
+// Outlines the strokes of the paths of the path item, a copy, cut into their
+// dashes first, see outline() of paper/offset:
+function outlinePaths(item, options) {
+    const region = getFeature('offset').outline(item._getPaths().map(path => ({
+        ...getPathValues(path),
+        profile: path._strokeProfile ? getStrokeProfileEntries(path) : undefined
+    })), options);
     return (region.paths.length ? createPathItem(region) : new Path({ insert: false })).reduce();
 }
 // Takes the stroke profiles off the paths, as their stops with the points

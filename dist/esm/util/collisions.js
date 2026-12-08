@@ -9,6 +9,7 @@
  *
  * All rights reserved.
  */
+import { getCurveControlBounds } from "../values/curve.js";
 // @author Jan Boesenberg <jan.boesenberg@gmail.com>
 /**
  * Finds collisions between axis aligned bounding boxes of items.
@@ -61,20 +62,7 @@ export function findItemBoundsCollisions(items1, items2, tolerance) {
  *     curves1 an array of the indexes of colliding bounds in curves2
  */
 export function findCurveBoundsCollisions(curves1, curves2, tolerance) {
-    function getBounds(curves) {
-        const { min, max } = Math;
-        const bounds = new Array(curves.length);
-        for (let i = 0; i < curves.length; i++) {
-            const v = curves[i];
-            bounds[i] = [
-                min(v[0], v[2], v[4], v[6]),
-                min(v[1], v[3], v[5], v[7]),
-                max(v[0], v[2], v[4], v[6]),
-                max(v[1], v[3], v[5], v[7])
-            ];
-        }
-        return bounds;
-    }
+    const getBounds = (curves) => curves.map(v => getCurveControlBounds(v));
     const bounds1 = getBounds(curves1);
     const bounds2 = !curves2 || curves2 === curves1
         ? bounds1

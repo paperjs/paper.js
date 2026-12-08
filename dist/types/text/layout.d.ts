@@ -41,3 +41,4 @@ export declare function indentRoom(paragraph: Style, isFirst: boolean, left: num
 export declare function placeLine(item: TextItem, line: TextLine, paragraph: Style, isLast: boolean, room: [number, number]): void;
 export declare function mirrorPieces(pieces: TextPiece[], width: number): void;
 export declare function getJustificationSide(justification: string, direction: string): string;
+export declare function getJustifiedOffset(side: string, left: number, right: number, width: number): number;

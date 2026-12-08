@@ -18,7 +18,7 @@ import { registerClasses, serialize } from "../core/serialization.js";
 import { Base } from "../core/Base.js";
 import { Point } from "./Point.js";
 import { Rectangle } from "./Rectangle.js";
-import { appendMatrix, createMatrix, inverseTransformPoint, prependMatrix, resetMatrix, rotateMatrix, scaleMatrix, setMatrix, transformPoint, translateMatrix } from "../values/matrix.js";
+import { appendMatrix, createMatrix, inverseTransformPoint, invertMatrix, prependMatrix, resetMatrix, rotateMatrix, scaleMatrix, setMatrix, shearMatrix, transformPoint, translateMatrix } from "../values/matrix.js";
 /**
  * An affine transformation matrix performs a linear mapping from 2D
  * coordinates to other 2D coordinates that preserves the "straightness" and
@@ -154,9 +154,7 @@ export class Matrix extends Base {
         return this;
     }
     scale(arg0, arg1, arg2) {
-        const hasVer = typeof arg1 === 'number';
-        const scale = Point.coerce(arg0, hasVer ? arg1 : undefined);
-        const origin = hasVer ? arg2 : arg1;
+        const [scale, origin] = getFactors(arg0, arg1, arg2);
         const center = origin ? Point.from(origin) : null;
         if (center) {
             translateMatrix(this._values, center.x, center.y);
@@ -183,20 +181,13 @@ export class Matrix extends Base {
         return this;
     }
     shear(arg0, arg1, arg2) {
-        const hasVer = typeof arg1 === 'number';
-        const shear = Point.coerce(arg0, hasVer ? arg1 : undefined);
-        const origin = hasVer ? arg2 : arg1;
+        const [shear, origin] = getFactors(arg0, arg1, arg2);
         const center = origin ? Point.from(origin) : null;
         const v = this._values;
         if (center) {
             translateMatrix(v, center.x, center.y);
         }
-        const a = v[0];
-        const b = v[1];
-        v[0] += shear.y * v[2];
-        v[1] += shear.y * v[3];
-        v[2] += shear.x * a;
-        v[3] += shear.x * b;
+        shearMatrix(v, shear.x, shear.y);
         if (center) {
             translateMatrix(v, -center.x, -center.y);
         }
@@ -204,9 +195,7 @@ export class Matrix extends Base {
         return this;
     }
     skew(arg0, arg1, arg2) {
-        const hasVer = typeof arg1 === 'number';
-        const skew = Point.coerce(arg0, hasVer ? arg1 : undefined);
-        const center = hasVer ? arg2 : arg1;
+        const [skew, center] = getFactors(arg0, arg1, arg2);
         const toRadians = Math.PI / 180;
         const shear = new Point(Math.tan(skew.x * toRadians), Math.tan(skew.y * toRadians));
         return this.shear(shear, center);
@@ -269,26 +258,14 @@ export class Matrix extends Base {
      * @return this matrix, or `null`, if the matrix is singular.
      */
     invert() {
-        let res = null;
         if (this.isInvertible()) {
-            const v = this._values;
-            const a = v[0];
-            const b = v[1];
-            const c = v[2];
-            const d = v[3];
-            const tx = v[4];
-            const ty = v[5];
-            const det = a * d - b * c;
-            v[0] = d / det;
-            v[1] = -b / det;
-            v[2] = -c / det;
-            v[3] = a / det;
-            v[4] = (c * ty - d * tx) / det;
-            v[5] = (b * tx - a * ty) / det;
-            res = this;
+            invertMatrix(this._values);
             this.#changed();
+            return this;
         }
-        return res;
+        else {
+            return null;
+        }
     }
     /**
      * Creates a new matrix that is the inversion of this matrix, causing it to
@@ -595,9 +572,13 @@ export class Matrix extends Base {
 // Returns a new matrix, scaled, sheared or skewed around the center, or else
 // the origin. The methods also take their two factors as numbers:
 export function createTransform(key, value, ver, center, origin) {
-    const matrix = new Matrix();
-    const method = matrix[key];
-    return typeof ver === 'number'
-        ? method.call(matrix, value, ver, center ?? origin)
-        : method.call(matrix, value, ver ?? origin);
+    const [factors, at] = getFactors(value, ver, center);
+    return new Matrix()[key](factors, at ?? origin);
+}
+// Returns the factors of a scale, shear or skew, given as a point or as two
+// numbers, and the center that follows them:
+export function getFactors(arg0, arg1, arg2) {
+    return typeof arg1 === 'number'
+        ? [Point.coerce(arg0, arg1), arg2]
+        : [Point.coerce(arg0), arg1];
 }
