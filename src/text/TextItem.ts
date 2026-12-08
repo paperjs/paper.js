@@ -314,7 +314,7 @@ export class TextItem extends Item {
         // own:
         const start = this.visibleRange._start
         const own = new TextStory([this])
-        own._runs[0].style = new Style(
+        own._runs[0].style = Style._create(
           story._getRangeStyles('fontSize', start, start)[0],
           own
         )

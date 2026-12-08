@@ -88,7 +88,7 @@ export class Gradient extends Base {
   #stops!: GradientStop[]
   #radial!: boolean
   // The gradient colors that use this gradient:
-  #owners: Color[] = []
+  #owners = new Set<Color>()
 
   /**
    * Creates a Gradient object from the given stops, white to black if there
@@ -142,14 +142,11 @@ export class Gradient extends Base {
 
   // Called by Color#gradient's setter, to pass on _changed() notifications:
   _addOwner(color: Color) {
-    this.#owners.push(color)
+    this.#owners.add(color)
   }
 
   _removeOwner(color: Color) {
-    const index = this.#owners.indexOf(color)
-    if (index !== -1) {
-      this.#owners.splice(index, 1)
-    }
+    this.#owners.delete(color)
   }
 
   /**

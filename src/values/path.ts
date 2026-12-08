@@ -72,6 +72,17 @@ export function getCurve(
     : [x1, y1, x1 + h1x, y1 + h1y, x2 + h2x, y2 + h2y, x2, y2]
 }
 
+// Returns the segments in reverse order, with their handles swapped:
+export function reverseSegments(segments: SegmentValues[]): SegmentValues[] {
+  return segments
+    .map(([point, handleIn, handleOut]): SegmentValues => [
+      point,
+      handleOut,
+      handleIn
+    ])
+    .reverse()
+}
+
 // Checks whether the curve between the two segments has handles:
 export function hasHandles(
   [, , handle1]: SegmentValues,

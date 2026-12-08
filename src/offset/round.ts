@@ -35,7 +35,7 @@ import {
 import { Sweep } from './sweep.ts'
 import type { CurveParts, Part } from './sweep.ts'
 
-const { abs, max, PI } = Math
+const { abs, cos, max, PI } = Math
 
 export class RoundSweep extends Sweep {
   // Makes segments smooth that are so within the tolerance, which moves the
@@ -185,7 +185,7 @@ export class RoundSweep extends Sweep {
         tolerance /
         radius *
         180 /
-        Math.PI *
+        PI *
         (angle < 0 ? -1 : 1)
       )
       const outer1 = normal1.rotate(-widening)
@@ -198,7 +198,7 @@ export class RoundSweep extends Sweep {
       if (join === 'round') {
         this.#addSector(point, outer1, outer2, direction)
       } else {
-        const length = radius / Math.cos(abs(angle) * Math.PI / 360)
+        const length = radius / cos(abs(angle) * PI / 360)
         const points = [point, point.add(outer1), point.add(normal1)]
         if (join === 'miter' && length <= miterLimit * radius) {
           points.push(point.add(direction.normalize(length)))

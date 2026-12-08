@@ -88,7 +88,7 @@ type PenPart = Part & {
   length: number
   curveLength: number
   // The slivers left out at its end, see ProfileSweep#slivers:
-  slivers?: Sliver[]
+  slivers: Sliver[]
 }
 
 const { abs, acos, atan2, ceil, cos, max, min, PI, sin } = Math
@@ -452,8 +452,7 @@ export class ProfileSweep extends Sweep<PenPart> {
     const { length, parts } = this
     const { closed } = this.path
     const { offsets } = this.#pens
-    for (let i = 0, l = offsets.length; i < l; i++) {
-      const offset = offsets[i]
+    for (const offset of offsets) {
       if (
         !isStep(offsets, offset) &&
         (closed ? offset < length : offset > 0 && offset < length)
@@ -526,7 +525,7 @@ export class ProfileSweep extends Sweep<PenPart> {
       const sides1 = contacts1.sides
       const sides2 = contacts2.sides
       const pen1 = this.#getSpanPen(span1, part1.offset + part1.length)
-      const slivers = part1.slivers ?? []
+      const { slivers } = part1
       if (join === 'round') {
         // Where the pen turns faster than it moves, so that the parts end in
         // more than one strip, it stays whole:
@@ -612,7 +611,7 @@ export class ProfileSweep extends Sweep<PenPart> {
       // Closed paths start before they end, so their first part can't start
       // where the slivers left out at the end of the last part do:
       if (this.path.closed && !offset) {
-        this.areas.push(...(part1.slivers ?? []).map(({ strip }) => strip))
+        this.areas.push(...part1.slivers.map(({ strip }) => strip))
       }
       // Where their parts don't meet, the pen covers the seam between them,
       // except at steps, which end the parts straight across:
@@ -707,7 +706,7 @@ export class ProfileSweep extends Sweep<PenPart> {
       const [first, ...rest] = arcs
       const pieces = rest.reduce(intersectArcs, first.sweep > 0 ? [first] : [])
       const segments: PathValues['segments'] = []
-      pieces.forEach((piece, i) => {
+      for (const [i, piece] of pieces.entries()) {
         segments.push(
           ...getPenArc(point, pen, [piece.phi, piece.phi + piece.sweep])
         )
@@ -728,7 +727,7 @@ export class ProfileSweep extends Sweep<PenPart> {
             segments.push([corner.x, corner.y])
           }
         }
-      })
+      }
       if (segments.length) {
         this.addArea(segments)
       }
@@ -757,7 +756,7 @@ export class ProfileSweep extends Sweep<PenPart> {
     } else if (cap === 'square') {
       const { sides } = this.getContacts(part, t, span)
       // From where the slivers left out at the end of the part start:
-      const slivers = atEnd ? part.slivers ?? [] : []
+      const slivers = atEnd ? part.slivers : []
       if (sides) {
         const axes = getAxes(pen)
         const reach = new Point(
@@ -776,7 +775,7 @@ export class ProfileSweep extends Sweep<PenPart> {
       }
     } else if (atEnd) {
       // Nothing covers the slivers left out before a butt cap:
-      this.areas.push(...(part.slivers ?? []).map(({ strip }) => strip))
+      this.areas.push(...part.slivers.map(({ strip }) => strip))
     }
   }
 
@@ -1015,7 +1014,7 @@ function createPart(
   offset: number,
   length: number
 ): PenPart {
-  return { v, offset, length, curveLength: getCurveLength(v) }
+  return { v, offset, length, curveLength: getCurveLength(v), slivers: [] }
 }
 
 // Checks whether two of the pens' offsets lie at the offset, as a step:
@@ -1052,13 +1051,7 @@ function isConstant(pen1: Pen, pen2: Pen): boolean {
     !pen.ddb &&
     !pen.ddAngle
   )
-  return (
-    pen1.a === pen2.a &&
-    pen1.b === pen2.b &&
-    pen1.angle === pen2.angle &&
-    isSteady(pen1) &&
-    isSteady(pen2)
-  )
+  return isSamePen(pen1, pen2) && isSteady(pen1) && isSteady(pen2)
 }
 
 // Returns the motions of the strip's ends across the line between them:

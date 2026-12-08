@@ -48,8 +48,8 @@ export class TextStory extends Base {
   constructor(items?: TextItem[]) {
     super()
     this._content = ''
-    this._runs = [{ length: 0, style: new Style(null, this) }]
-    this._paragraphs = [new Style(null, this)]
+    this._runs = [{ length: 0, style: Style._create(null, this) }]
+    this._paragraphs = [Style._create(null, this)]
     this._items = items ?? []
   }
 
@@ -67,9 +67,11 @@ export class TextStory extends Base {
     story._content = this._content
     story._runs = this._runs.map(run => ({
       length: run.length,
-      style: new Style(run.style, story)
+      style: Style._create(run.style, story)
     }))
-    story._paragraphs = this._paragraphs.map(style => new Style(style, story))
+    story._paragraphs = this._paragraphs.map(style =>
+      Style._create(style, story)
+    )
     return story
   }
 
@@ -78,12 +80,12 @@ export class TextStory extends Base {
   _append(other: TextStory) {
     const runs = other._runs.map(run => ({
       length: run.length,
-      style: new Style(run.style, this)
+      style: Style._create(run.style, this)
     }))
     this._content += other._content
     this.#setRuns(this._runs.concat(runs), runs[0])
     this._paragraphs = this._paragraphs.concat(
-      other._paragraphs.slice(1).map(style => new Style(style, this))
+      other._paragraphs.slice(1).map(style => Style._create(style, this))
     )
   }
 
@@ -95,7 +97,7 @@ export class TextStory extends Base {
     const paragraph =
       this._paragraphs[this.#countBreaks(content.slice(0, start))]
     rest.replace('', 0, start)
-    rest._paragraphs[0] = new Style(paragraph, rest)
+    rest._paragraphs[0] = Style._create(paragraph, rest)
     this.replace('', start, content.length)
     return rest
   }
@@ -183,7 +185,7 @@ export class TextStory extends Base {
     const source = (i < j ? runs[i] : runs[i - 1] || runs[i]).style
     runs.splice(i, j - i, {
       length: text.length,
-      style: new Style(source, this)
+      style: Style._create(source, this)
     })
     this.#setRuns(runs, runs[i])
     // 2. The paragraphs: those whose breaks are replaced merge into the
@@ -192,7 +194,9 @@ export class TextStory extends Base {
     const removed = this.#countBreaks(old.slice(from, to))
     const added = this.#countBreaks(text)
     const style = paragraphs[first]
-    const inserted = Array.from({ length: added }, () => new Style(style, this))
+    const inserted = Array.from({ length: added }, () =>
+      Style._create(style, this)
+    )
     paragraphs.splice(first + 1, removed, ...inserted)
     this._content = old.slice(0, from) + text + old.slice(to)
     this._changed(Change.CONTENT)
@@ -233,7 +237,7 @@ export class TextStory extends Base {
       if (index < start + run.length) {
         runs.splice(i + 1, 0, {
           length: start + run.length - index,
-          style: new Style(run.style, this)
+          style: Style._create(run.style, this)
         })
         run.length = index - start
         return i + 1
@@ -311,11 +315,11 @@ export class TextStory extends Base {
     this.#setRuns(
       objects.map(run => {
         // Style#set() takes only the style properties, not the content:
-        const style = new Style(this._runs[0].style, this)
+        const style = Style._create(this._runs[0].style, this)
         style.set(run)
         return { length: (run.content || '').length, style }
       }),
-      { length: 0, style: new Style(null, this) }
+      { length: 0, style: Style._create(null, this) }
     )
     this._changed(Change.CONTENT)
   }

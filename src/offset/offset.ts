@@ -22,7 +22,8 @@ import {
   getNearestCurveTime,
   getPathSegments,
   getStrokeCurves,
-  hasHandles
+  hasHandles,
+  reverseSegments
 } from '../values/index.ts'
 import type {
   PathValues,
@@ -166,17 +167,14 @@ export function offsetPath(
       ...run.slice(1, -1),
       [end[0], end[1], [0, 0]]
     ]
-    if (
+    const isReversed = (
       getNearestLocation(new Point(start[0])).offset >
       getNearestLocation(new Point(end[0])).offset
-    ) {
-      segments.reverse()
-      for (let i = 0, l = segments.length; i < l; i++) {
-        const [point, handleIn, handleOut] = segments[i]
-        segments[i] = [point, handleOut, handleIn]
-      }
-    }
-    paths.push({ segments, closed: false })
+    )
+    paths.push({
+      segments: isReversed ? reverseSegments(segments) : segments,
+      closed: false
+    })
   }
 
   for (const contour of outline.paths) {

@@ -281,8 +281,8 @@ export class Style extends Base {
 
   // We keep values in a separate object that we can iterate over.
   _values: Record<string, any> = {}
-  _defaults: Record<string, any>
-  #owner: StyleOwner | null | undefined
+  _defaults: Record<string, any> = groupStyleDefaults
+  #owner: StyleOwner | null = null
   #project: Project
 
   /**
@@ -292,20 +292,28 @@ export class Style extends Base {
    *
    * @param style
    */
-  constructor(
-    style?: Style | Props<Style> | null,
-    _owner?: StyleOwner | null,
-    _project?: Project
-  ) {
+  constructor(style?: Style | Props<Style> | null) {
     super()
-    this.#owner = _owner
-    this.#project = _owner?._project ?? _project ?? getScope().project
-    // The owner knows its defaults, and styles without one can be applied
-    // to groups, e.g. a project's current style:
-    this._defaults = _owner?._getStyleDefaults() ?? groupStyleDefaults
+    this.#project = getScope().project
     if (style) {
       this.set(style)
     }
+  }
+
+  // Creates the style of an item, a text story or range, or the current style
+  // of a project:
+  static _create(
+    style: Style | null,
+    owner: StyleOwner | null,
+    project?: Project
+  ): Style {
+    const created = new Style()
+    created.#owner = owner
+    created.#project = owner?._project ?? project ?? created.#project
+    // The owner knows its defaults, and styles without one can be applied
+    // to groups, e.g. a project's current style:
+    created._defaults = owner?._getStyleDefaults() ?? groupStyleDefaults
+    return style ? created.set(style) : created
   }
 
   // Returns the value that all styles share for key, or undefined if they
@@ -530,8 +538,7 @@ export class Style extends Base {
 
   // Returns the font as canvas takes it:
   _getCanvasFont(): string {
-    let fontSize = this.fontSize as any
-    const { fontStyle } = this
+    const { fontSize, fontStyle } = this
     // CSS reads unquoted families only as identifiers, which can't start with
     // digits, so quote all but single words and the ones that are quoted
     // already:
@@ -542,17 +549,13 @@ export class Style extends Base {
         : `"${family.replace(/["\\]/g, '\\$&')}"`
     })
     // Superscripts and subscripts are set smaller, unless the size has a unit:
-    if (!isNaN(fontSize)) {
-      fontSize *= baselinePositions[this.baselinePosition].size
-    }
+    const size = hasUnit(fontSize)
+      ? fontSize
+      : `${+fontSize * baselinePositions[this.baselinePosition].size}px`
     return (
       (fontStyle !== 'normal' ? fontStyle + ' ' : '') +
       (this.letterCase === 'small-caps' ? 'small-caps ' : '') +
-      this.fontWeight +
-      ' ' +
-      fontSize +
-      (/[a-z]/i.test(fontSize + '') ? ' ' : 'px ') +
-      families.join(', ')
+      `${this.fontWeight} ${size} ${families.join(', ')}`
     )
   }
 
@@ -564,10 +567,8 @@ export class Style extends Base {
 
   // Returns the font size in pixels, which it can be given in other units:
   _getFontSize(): number {
-    const fontSize = this.fontSize as any
-    return /pt|em|%|px/.test(fontSize)
-      ? getPixelSize(this.view, fontSize)
-      : fontSize
+    const { fontSize } = this
+    return hasUnit(fontSize) ? getPixelSize(this.view, fontSize) : +fontSize
   }
 
   // Returns the line height in pixels: automatic ('auto', 1.2, or another
@@ -915,7 +916,7 @@ export interface TextStyleProperties {
    *
    * @default null
    */
-  fontVariations: Record<string, number>
+  fontVariations: Record<string, number> | null
 
   /**
    * How far the letters move up from the baseline, in pixels.
@@ -1112,3 +1113,8 @@ export interface TextStyleProperties {
 
 // The members defined at runtime rather than in the class body:
 export interface Style extends ItemStyleProperties, TextStyleProperties {}
+
+// Checks whether the font size has a unit, as a string that isn't a number:
+function hasUnit(size: number | string): size is string {
+  return isNaN(+size)
+}
