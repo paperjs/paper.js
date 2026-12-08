@@ -74,7 +74,7 @@ export {
 export type { BlendMode } from './canvas/blendModes.ts'
 export type { SelectablePoint } from './basic/Point.ts'
 export type { SelectableRectangle } from './basic/Rectangle.ts'
-export type { ColorSpace, ColorType } from './style/Color.ts'
+export type { ColorSpace, ColorType } from './values/color.ts'
 export type {
   BaselinePosition,
   Direction,

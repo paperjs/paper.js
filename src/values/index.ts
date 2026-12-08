@@ -13,6 +13,7 @@
 // The geometry that needs no items: the functions on the values of curves,
 // segments, paths, regions and matrices.
 export * from './arcs.ts'
+export * from './color.ts'
 export * from './curve.ts'
 export * from './fit.ts'
 export * from './intersections.ts'

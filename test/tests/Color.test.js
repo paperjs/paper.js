@@ -18,6 +18,7 @@ import paper, {
   Group,
   Matrix,
   Path,
+  PatternDefinition,
   Point,
   Shape
 } from 'paper'
@@ -362,6 +363,23 @@ describe('Color', () => {
     expect(() => new Gradient(['red'])).toThrow(
       'Gradient stop list needs to contain at least two stops.'
     )
+  })
+
+  test('Gradients notify the items that use copies of their colors', () => {
+    const gradient = new Gradient(['red', 'blue'])
+    const color = new Color(gradient, [0, 0], [50, 0])
+    Path.rectangle({ point: [0, 0], size: [50, 50], fillColor: color.clone() })
+    const { view } = paper
+    view.update()
+    gradient.stops[0].color = 'green'
+    equals(view.update(), true)
+  })
+
+  test('Gradient and pattern colors with alpha', () => {
+    const gradient = new Gradient(['red', 'blue'])
+    equals(new Color(gradient, [0, 0], [50, 0], null, 1, 0.5).alpha, 0.5)
+    const pattern = new PatternDefinition(Path.circle([4, 4], 2))
+    equals(new Color(pattern, null, 0.5).alpha, 0.5)
   })
 
   test('Gradient#clone() and #equals()', () => {
