@@ -61,7 +61,7 @@ export type Strip = { from: Contact; to: Contact; distance: number }
 
 const { abs, acos, atan, atan2, ceil, cos, hypot, min, PI, sin } = Math
 
-const full = 2 * PI
+export const full = 2 * PI
 // The steps that findRoot() takes at most to refine a contact's angle:
 const rootIterations = 32
 
