@@ -31,6 +31,7 @@ import {
   getDocument,
   getPathData,
   getJustificationSide,
+  getJustifiedOffset,
   getUID,
   isZero,
   setSvgAttributes,
@@ -352,15 +353,20 @@ function exportSymbolItem(item: SymbolItem, options: Options): SVGElement {
   return createSvgElement('use', attrs, options.formatter)
 }
 
-function exportGradient(color: Color, options: Options): string {
-  // Gradients are in the coordinates of the item's parent, but SVG reads
-  // them in those of the element, after its transform (#2410):
-  // Items scaled to nothing have no inverse, but draw nothing either:
+// Gradients and patterns are in the coordinates of the item's parent, but
+// SVG reads them in those of the element, after its transform (#2410).
+// Items scaled to nothing have no inverse, but draw nothing either:
+function getElementColor(color: Color, options: Options): Color {
   const inverse = options.elementMatrix.inverted()
   if (inverse && !inverse.isIdentity()) {
     color = color.clone()
     color.transform(inverse)
   }
+  return color
+}
+
+function exportGradient(color: Color, options: Options): string {
+  color = getElementColor(color, options)
   // NOTE: As long as the fillTransform attribute is not implemented,
   // we need to create a separate gradient object for each gradient,
   // even when they share the same gradient definition.
@@ -418,7 +424,7 @@ function exportGradient(color: Color, options: Options): string {
       const { _color: stopColor, _offset: offset } = stops[i]
       const { alpha } = stopColor
       attrs = {
-        'offset': offset == null ? i / (l - 1) : offset,
+        'offset': offset ?? i / (l - 1),
         'stop-color': stopColor.toCSS(true)
       }
       // See applyStyle for an explanation of why there are separated
@@ -436,16 +442,10 @@ function exportGradient(color: Color, options: Options): string {
 }
 
 function exportPattern(color: Color, options: Options): string {
-  // Patterns are placed in the coordinates of the item's parent too, see
-  // exportGradient(). Exporting them changes elementMatrix, so restore
-  // it after, for the other color of the element:
+  // Exporting patterns changes elementMatrix, so restore it after, for the
+  // other color of the element:
   const matrix = options.elementMatrix
-  // Items scaled to nothing have no inverse, but draw nothing either:
-  const inverse = matrix.inverted()
-  if (inverse && !inverse.isIdentity()) {
-    color = color.clone()
-    color.transform(inverse)
-  }
+  color = getElementColor(color, options)
   let patternNode = getDefinition(color, 'pattern', options)
   if (!patternNode) {
     const { pattern } = color
@@ -640,16 +640,7 @@ function exportText(item: TextItem, options: Options): SVGElement {
           null,
           paragraph,
           {
-            x: (
-              attrs.x +
-              line.x + (
-                side === 'right'
-                  ? line.width
-                  : side === 'center'
-                    ? line.width / 2
-                    : 0
-              )
-            ),
+            x: attrs.x + line.x + getJustifiedOffset(side, 0, line.width, 0),
             y: attrs.y + line.y
           },
           true
