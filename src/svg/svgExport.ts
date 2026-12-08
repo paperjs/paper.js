@@ -418,10 +418,8 @@ function exportGradient(color: Color, options: Options): string {
       const { _color: stopColor, _offset: offset } = stops[i]
       const { alpha } = stopColor
       attrs = {
-        offset: offset == null ? i / (l - 1) : offset
-      }
-      if (stopColor) {
-        attrs['stop-color'] = stopColor.toCSS(true)
+        'offset': offset == null ? i / (l - 1) : offset,
+        'stop-color': stopColor.toCSS(true)
       }
       // See applyStyle for an explanation of why there are separated
       // opacity / color attributes.
@@ -999,9 +997,7 @@ function exportRoot(
   if (rect) {
     attrs.width = rect.width
     attrs.height = rect.height
-    if (rect.x || rect.x === 0 || rect.y || rect.y === 0) {
-      attrs.viewBox = options.formatter.rectangle(rect)
-    }
+    attrs.viewBox = options.formatter.rectangle(rect)
   }
   const node = createSvgElement('svg', attrs, options.formatter)
   let parent = node

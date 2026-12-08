@@ -23,4 +23,10 @@ describe('PaperScope', () => {
   test('paper.className', () => {
     equals(paper.className, 'PaperScope')
   })
+
+  test('paper.agent', () => {
+    const { agent } = paper
+    equals(agent[agent.name], true)
+    equals(agent.versionNumber > 0, true)
+  })
 })

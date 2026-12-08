@@ -54,6 +54,13 @@ describe('Item subclasses (#1050)', () => {
     equals(copy.firstChild.label, 'New')
   })
 
+  test('Items in subclasses of Group are grouped with each other', () => {
+    const badge = createBadge()
+    const other = createBadge()
+    new Frame([badge, other])
+    equals(badge.isGroupedWith(other), true)
+  })
+
   test('SVG exports subclasses as the classes they extend', () => {
     const frame = new Frame([createBadge()])
     const node = frame.exportSVG()

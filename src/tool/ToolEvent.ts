@@ -10,7 +10,14 @@
  * All rights reserved.
  */
 
-import { Event, Point, registerClasses } from '../internal.ts'
+import {
+  CompoundPath,
+  Event,
+  Group,
+  Layer,
+  Point,
+  registerClasses
+} from '../internal.ts'
 import type { Item } from '../item/Item.ts'
 import type { Tool } from './Tool.ts'
 import type { MouseEventType } from '../event/MouseEvent.ts'
@@ -218,7 +225,10 @@ export class ToolEvent extends Event {
         let { item } = result
         // Find group parent, but exclude layers
         let parent = item._parent
-        while (parent && /^(Group|CompoundPath)$/.test(parent.className)) {
+        while (
+          parent instanceof Group && !(parent instanceof Layer) ||
+          parent instanceof CompoundPath
+        ) {
           item = parent
           parent = parent._parent
         }
