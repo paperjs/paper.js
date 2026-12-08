@@ -290,10 +290,12 @@ const importers = {
     'pattern': importPattern,
     // https://www.w3.org/TR/SVG/struct.html#ImageElement
     'image'(node, type, options) {
-        const raster = new Raster({
-            crossOrigin: options.crossOrigin,
-            source: getValue(node, options, 'href', true)
-        });
+        const source = getValue(node, options, 'href', true);
+        // Untrusted SVG may link to local files or internal URLs:
+        if (options.fetchImages === false && !/^data:/.test(source)) {
+            return null;
+        }
+        const raster = new Raster({ crossOrigin: options.crossOrigin, source });
         // NOTE: 'slice' is treated as 'meet', as it requires clipping.
         const align = (/none|x(Min|Mid|Max)Y(Min|Mid|Max)/.exec(getValue(node, options, 'preserveAspectRatio', true)) ||
             [null, 'Mid', 'Mid']);

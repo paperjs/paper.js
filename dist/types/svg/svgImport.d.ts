@@ -2,6 +2,7 @@ import { Item, Layer, Project } from '../internal.ts';
 export type SVGImportOptions = {
     expandShapes?: boolean;
     crossOrigin?: string;
+    fetchImages?: boolean;
     insert?: boolean;
     applyMatrix?: boolean;
     processItem?: (arg: {
