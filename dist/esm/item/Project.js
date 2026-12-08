@@ -274,22 +274,16 @@ export class Project extends PaperScopeItem {
         if (this._hosting) {
             return this._hosting.getDefinitions(SymbolDefinition);
         }
-        const definitions = [];
-        const ids = {};
+        const definitions = new Set();
         this.getItems({
             class: SymbolItem,
             match(item) {
                 // The class only matches symbol items:
-                const definition = item._definition;
-                const id = definition._id;
-                if (!ids[id]) {
-                    ids[id] = true;
-                    definitions.push(definition);
-                }
+                definitions.add(item._definition);
                 return false; // No need to collect them.
             }
         });
-        return definitions;
+        return [...definitions];
     }
     /**
      * The pattern definitions that the fill and stroke colors of the items in
@@ -299,23 +293,21 @@ export class Project extends PaperScopeItem {
         if (this._hosting) {
             return this._hosting.getDefinitions(PatternDefinition);
         }
-        const definitions = [];
-        const ids = {};
+        const definitions = new Set();
         this.getItems({
             match(item) {
                 const style = item._style;
                 for (const key of ['fillColor', 'strokeColor']) {
                     const color = style._get(key, true);
                     const definition = color?.type === 'pattern' && color.pattern;
-                    if (definition && !ids[definition._id]) {
-                        ids[definition._id] = true;
-                        definitions.push(definition);
+                    if (definition) {
+                        definitions.add(definition);
                     }
                 }
                 return false; // No need to collect them.
             }
         });
-        return definitions;
+        return [...definitions];
     }
     /**
      * The selected items contained within the project, in the order they are

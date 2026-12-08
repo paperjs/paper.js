@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Dec 8 20:21:44 2026 +0100
+ * Date: Tue Dec 8 20:56:48 2026 +0100
  *
  ***
  *
@@ -4438,7 +4438,7 @@ var paper = (function() {
 			else {
 				const entry = this.constructor.events?.[type];
 				if (this === this.constructor.prototype && !entry?.classLevel) throw new Error(`Unsupported class-level event: '${type}'.`);
-				const callbacks = this._callbacks = Object.hasOwn(this, "_callbacks") && this._callbacks || {};
+				const callbacks = getOwn(this, "_callbacks") ?? (this._callbacks = {});
 				const handlers = callbacks[type] ??= [];
 				if (!handlers.includes(func)) {
 					handlers.push(func);
@@ -4450,7 +4450,7 @@ var paper = (function() {
 		off(type, func) {
 			if (typeof type !== "string") for (const [key, value] of Object.entries(type)) this.off(key, value);
 			else {
-				const handlers = Object.hasOwn(this, "_callbacks") && this._callbacks[type];
+				const handlers = getOwn(this, "_callbacks")?.[type];
 				if (handlers) {
 					const index = func ? handlers.indexOf(func) : -1;
 					if (!func || index !== -1 && handlers.length === 1) {
@@ -4481,24 +4481,23 @@ var paper = (function() {
 			return true;
 		}
 		responds(type) {
-			const callbacks = this._callbacks;
-			if (callbacks) {
-				if (Object.hasOwn(this, "_callbacks") && callbacks[type]) return true;
-				for (let obj = this.constructor.prototype; obj?._callbacks; obj = Object.getPrototypeOf(obj)) if (Object.hasOwn(obj, "_callbacks") && obj._callbacks[type]) return true;
+			if (this._callbacks) {
+				if (getOwn(this, "_callbacks")?.[type]) return true;
+				for (let obj = this.constructor.prototype; obj?._callbacks; obj = Object.getPrototypeOf(obj)) if (getOwn(obj, "_callbacks")?.[type]) return true;
 			}
 			return false;
 		}
 		_getHandlers(type) {
 			const handlers = [];
 			for (let obj = this; obj; obj = Object.getPrototypeOf(obj)) {
-				const callbacks = Object.hasOwn(obj, "_callbacks") && obj._callbacks[type];
+				const callbacks = getOwn(obj, "_callbacks")?.[type];
 				if (callbacks) handlers.push(...callbacks);
 			}
 			return handlers;
 		}
 		_installEvents(install) {
 			const { events } = this.constructor;
-			const callbacks = Object.hasOwn(this, "_callbacks") && this._callbacks;
+			const callbacks = getOwn(this, "_callbacks");
 			const key = install ? "install" : "uninstall";
 			if (events && callbacks) {
 				for (const [type, handlers] of Object.entries(callbacks)) if (handlers.length > 0) {
@@ -4531,13 +4530,13 @@ var paper = (function() {
 			events[type] = entry;
 			inject(ctor.prototype, {
 				get [name]() {
-					return Object.hasOwn(this, "_handlers") && this._handlers[type] || null;
+					return getOwn(this, "_handlers")?.[type] || null;
 				},
 				set [name](func) {
 					const previous = Reflect.get(this, name);
 					if (previous) this.off(type, previous);
 					if (func) this.on(type, func);
-					const handlers = this._handlers = Object.hasOwn(this, "_handlers") && this._handlers || {};
+					const handlers = getOwn(this, "_handlers") ?? (this._handlers = {});
 					handlers[type] = func;
 				}
 			});
@@ -4551,6 +4550,9 @@ var paper = (function() {
 			});
 		}
 		ctor.events = events;
+	}
+	function getOwn(obj, key) {
+		return Object.hasOwn(obj, key) ? obj[key] : null;
 	}
 
 //#endregion
@@ -15997,21 +15999,15 @@ var paper = (function() {
 		*/
 		get symbolDefinitions() {
 			if (this._hosting) return this._hosting.getDefinitions(SymbolDefinition);
-			const definitions = [];
-			const ids = {};
+			const definitions = /* @__PURE__ */ new Set();
 			this.getItems({
 				class: SymbolItem,
 				match(item) {
-					const definition = item._definition;
-					const id = definition._id;
-					if (!ids[id]) {
-						ids[id] = true;
-						definitions.push(definition);
-					}
+					definitions.add(item._definition);
 					return false;
 				}
 			});
-			return definitions;
+			return [...definitions];
 		}
 		/**
 		* The pattern definitions that the fill and stroke colors of the items in
@@ -16019,21 +16015,17 @@ var paper = (function() {
 		*/
 		get patternDefinitions() {
 			if (this._hosting) return this._hosting.getDefinitions(PatternDefinition);
-			const definitions = [];
-			const ids = {};
+			const definitions = /* @__PURE__ */ new Set();
 			this.getItems({ match(item) {
 				const style = item._style;
 				for (const key of ["fillColor", "strokeColor"]) {
 					const color = style._get(key, true);
 					const definition = color?.type === "pattern" && color.pattern;
-					if (definition && !ids[definition._id]) {
-						ids[definition._id] = true;
-						definitions.push(definition);
-					}
+					if (definition) definitions.add(definition);
 				}
 				return false;
 			} });
-			return definitions;
+			return [...definitions];
 		}
 		/**
 		* The selected items contained within the project, in the order they are
@@ -17263,15 +17255,8 @@ var paper = (function() {
 	*/
 	function updateBoundsCache(parent, item) {
 		if (parent && item) {
-			const { id } = item;
-			const ref = parent._boundsCache ??= {
-				ids: {},
-				list: []
-			};
-			if (!ref.ids[id]) {
-				ref.list.push(item);
-				ref.ids[id] = item;
-			}
+			parent._boundsCache ??= /* @__PURE__ */ new Set();
+			parent._boundsCache.add(item);
 		}
 	}
 	/**
@@ -17285,7 +17270,7 @@ var paper = (function() {
 		const cache = item._boundsCache;
 		if (cache) {
 			item._bounds = item._position = item._boundsCache = void 0;
-			for (const other of cache.list) if (other !== item) {
+			for (const other of cache) if (other !== item) {
 				other._bounds = other._position = void 0;
 				if (other._boundsCache) clearBoundsCache(other);
 			}
@@ -23801,7 +23786,7 @@ var paper = (function() {
 		const [left, right] = room;
 		if (side === "justify") justifyLine(item, line, right - left, direction);
 		if (direction === "rtl") mirrorPieces(line.pieces, line.width);
-		shiftLine(line, side === "right" ? right - line.width : side === "center" ? (left + right - line.width) / 2 : left, 0);
+		shiftLine(line, getJustifiedOffset(side, left, right, line.width), 0);
 	}
 	function justifyLine(item, line, width, direction) {
 		const { pieces } = line;
@@ -23856,6 +23841,9 @@ var paper = (function() {
 	function getJustificationSide(justification, direction) {
 		const isRightToLeft = direction === "rtl";
 		return justification === "start" ? isRightToLeft ? "right" : "left" : justification === "end" ? isRightToLeft ? "left" : "right" : justification;
+	}
+	function getJustifiedOffset(side, left, right, width) {
+		return side === "right" ? right - width : side === "center" ? (left + right - width) / 2 : left;
 	}
 
 //#endregion
@@ -23951,7 +23939,7 @@ var paper = (function() {
 				}
 				layout.push(...result.lines);
 				state = result.state;
-				match = result.isComplete && /^(\r\n|\n|\r)/.exec(content.slice(state.pos));
+				match = result.isComplete && lineBreak$1.exec(content.slice(state.pos));
 				if (match) state.pos += match[0].length;
 			} while (match);
 			return layout;
@@ -24181,7 +24169,7 @@ var paper = (function() {
 		width -= pieces.length ? spacing : 0;
 		if (paragraph.direction === "rtl") mirrorPieces(pieces, width);
 		const side = getJustificationSide(paragraph.justification, paragraph.direction);
-		const offset = side === "right" ? to - width : side === "center" ? from + (to - from - width) / 2 : from;
+		const offset = getJustifiedOffset(side, from, to, width);
 		const alignment = pathText._alignment;
 		const below = alignment === "ascender" ? measured.ascent : alignment === "descender" ? -measured.descent : alignment === "center" ? (measured.ascent - measured.descent) / 2 : 0;
 		for (let i = 0, l = pieces.length; i < l; i++) {
@@ -24525,7 +24513,8 @@ var paper = (function() {
 
 //#endregion
 //#region src/text/TextStory.ts
-/**
+	const lineBreak$1 = /\r\n|\n|\r/;
+	/**
 	* The text of one or more linked {@link TextItem}s, which it flows through in
 	* order: its content, kept in runs of characters that share a style, and the
 	* styles of its paragraphs. A text item that isn't linked has a story of its
@@ -24570,8 +24559,7 @@ var paper = (function() {
 				style: new Style(run.style, this)
 			}));
 			this._content += other._content;
-			this._runs = this._runs.concat(runs).filter((run) => run.length > 0);
-			if (!this._runs.length) this._runs = [runs[0]];
+			this.#setRuns(this._runs.concat(runs), runs[0]);
 			this._paragraphs = this._paragraphs.concat(other._paragraphs.slice(1).map((style) => new Style(style, this)));
 		}
 		_extract(start, items) {
@@ -24656,8 +24644,7 @@ var paper = (function() {
 				length: text.length,
 				style: new Style(source, this)
 			});
-			this._runs = runs.filter((run) => run.length > 0);
-			if (!this._runs.length) this._runs = [runs[i]];
+			this.#setRuns(runs, runs[i]);
 			const first = this.#countBreaks(old.slice(0, from));
 			const removed = this.#countBreaks(old.slice(from, to));
 			const added = this.#countBreaks(text);
@@ -24671,16 +24658,20 @@ var paper = (function() {
 		_getParagraph(pos) {
 			const content = this._content;
 			const before = content.slice(0, pos);
-			const start = /(\r\n|\n|\r)[^\r\n]*$/.exec(before);
-			const end = /\r\n|\n|\r/.exec(content.slice(pos));
+			const parts = before.split(lineBreak$1);
+			const end = content.slice(pos).search(lineBreak$1);
 			return {
-				style: this._paragraphs[this.#countBreaks(before)],
-				start: start ? start.index + start[1].length : 0,
-				end: end ? pos + end.index : content.length
+				style: this._paragraphs[parts.length - 1],
+				start: before.length - parts.at(-1).length,
+				end: end >= 0 ? pos + end : content.length
 			};
 		}
 		#countBreaks(content) {
-			return content.match(/\r\n|\n|\r/g)?.length ?? 0;
+			return content.split(lineBreak$1).length - 1;
+		}
+		#setRuns(runs, fallback) {
+			runs = runs.filter((run) => run.length > 0);
+			this._runs = runs.length ? runs : [fallback];
 		}
 		#split(index) {
 			const runs = this._runs;
@@ -24744,18 +24735,17 @@ var paper = (function() {
 		set runs(runs) {
 			const objects = runs.map((run) => run instanceof TextRange ? run.toJSON() : run);
 			this.content = objects.map((run) => run.content || "").join("");
-			this._runs = objects.map((run) => {
+			this.#setRuns(objects.map((run) => {
 				const style = new Style(this._runs[0].style, this);
 				style.set(run);
 				return {
 					length: (run.content || "").length,
 					style
 				};
-			}).filter((run) => run.length > 0);
-			if (!this._runs.length) this._runs = [{
+			}), {
 				length: 0,
 				style: new Style(null, this)
-			}];
+			});
 			this._changed(Change.CONTENT);
 		}
 		_getRuns() {
@@ -24782,11 +24772,9 @@ var paper = (function() {
 		*/
 		get paragraphs() {
 			const ranges = [];
-			const breaks = /\r\n|\n|\r/g;
 			const content = this._content;
 			let start = 0;
-			let match;
-			while (match = breaks.exec(content)) {
+			for (const match of content.matchAll(new RegExp(lineBreak$1, "g"))) {
 				ranges.push(new TextRange(this, start, match.index));
 				start = match.index + match[0].length;
 			}
@@ -25078,8 +25066,8 @@ var paper = (function() {
 				};
 				const isOff = (name) => /^(off|false)$/.test(getPaperAttribute(canvas, name) ?? "");
 				this._hasInput = !isOff("input");
-				installEvents(this._hasInput);
 				if (this._hasInput) {
+					installEvents();
 					addEvents(canvas, viewEvents);
 					const none = "none";
 					setPrefixed(canvas.style, {
@@ -25110,7 +25098,6 @@ var paper = (function() {
 				this._context = canvas.getContext("2d");
 				this._pixelRatio = isOff("hidpi") ? 1 : window.devicePixelRatio || 1;
 			} else {
-				installEvents(false);
 				size = new Size(element);
 				this._element = null;
 				this._context = null;
@@ -25629,7 +25616,8 @@ var paper = (function() {
 				},
 				onResize: {},
 				onKeyDown: {},
-				onKeyUp: {}
+				onKeyUp: {},
+				...Object.fromEntries(Item._itemHandlers.map((name) => [name, {}]))
 			});
 		}
 	};
@@ -25668,7 +25656,7 @@ var paper = (function() {
 			const responds = (type) => itemEvents.virtual[type] || this.#view.responds(type) || tool?.responds(type);
 			const needsUp = (hitItem) => {
 				if (this.#view.responds("mouseup") || tool?.responds("mouseup")) return true;
-				for (let item = hitItem; item; item = item._parent) for (const key in itemEventsMap.mouseup) if (item.responds(key)) return true;
+				for (let item = hitItem; item; item = item._parent) for (const key of itemEventsMap.mouseup) if (item.responds(key)) return true;
 				return false;
 			};
 			if (event.shiftKey !== void 0) Object.assign(Key.modifiers, {
@@ -25774,7 +25762,7 @@ var paper = (function() {
 		}
 		countItemEvent(type, sign) {
 			const { native, virtual } = this.itemEvents;
-			for (const key in itemEventsMap) native[key] = (native[key] || 0) + (itemEventsMap[key][type] || 0) * sign;
+			for (const [key, types] of Object.entries(itemEventsMap)) native[key] = (native[key] || 0) + (types.includes(type) ? sign : 0);
 			virtual[type] = (virtual[type] || 0) + sign;
 		}
 	};
@@ -25790,8 +25778,6 @@ var paper = (function() {
 	const views = [];
 	const viewsByElement = /* @__PURE__ */ new WeakMap();
 	let isInstalled$1 = false;
-	let hasInputEvents = false;
-	let viewEvents = {};
 	let prevFocus;
 	let tempFocus;
 	const fallbacks = {
@@ -25799,78 +25785,74 @@ var paper = (function() {
 		mousedrag: "mousemove"
 	};
 	const itemEventsMap = {
-		mousedown: {
-			mousedown: 1,
-			mouseup: 1,
-			mousedrag: 1,
-			click: 1,
-			doubleclick: 1
+		mousedown: [
+			"mousedown",
+			"mouseup",
+			"mousedrag",
+			"click",
+			"doubleclick"
+		],
+		mouseup: [
+			"mouseup",
+			"mousedrag",
+			"click",
+			"doubleclick"
+		],
+		mousemove: [
+			"mousedrag",
+			"mousemove",
+			"mouseenter",
+			"mouseleave"
+		]
+	};
+	const viewEvents = {
+		"pointerdown"(event) {
+			if (event.isPrimary && !View._focused?._input.dragging) {
+				const view = View._focused = getView(event);
+				view._input.dragging = true;
+				if (event.isTrusted) view._element.setPointerCapture(event.pointerId);
+				view._input.handleMouseEvent("mousedown", event);
+				view._input.isPrevented = event.defaultPrevented;
+			}
 		},
-		mouseup: {
-			mouseup: 1,
-			mousedrag: 1,
-			click: 1,
-			doubleclick: 1
+		"pointermove"(event) {
+			if (event.isPrimary) {
+				const view = getView(event);
+				if (View._focused?._input.dragging) View._focused._input.handleMouseEvent("mousemove", event);
+				else if (!event.buttons || view === View._focused) {
+					if (view !== View._focused) {
+						prevFocus ??= View._focused;
+						View._focused = tempFocus = view;
+					}
+					view._input.handleMouseEvent("mousemove", event);
+				}
+			}
 		},
-		mousemove: {
-			mousedrag: 1,
-			mousemove: 1,
-			mouseenter: 1,
-			mouseleave: 1
+		"pointerleave"(event) {
+			if (event.isPrimary && !View._focused?._input.dragging) {
+				const view = getView(event);
+				view._input.handleMouseEvent("mousemove", event, event.pointerType === "touch" ? view._input.lastPoint : void 0);
+				if (tempFocus === view) {
+					View._focused = prevFocus?.isInserted() ? prevFocus : null;
+					prevFocus = null;
+					updateFocus();
+				}
+			}
+		},
+		"pointerup pointercancel"(event) {
+			const view = View._focused;
+			if (event.isPrimary && view?._input.dragging) {
+				view._input.handleMouseEvent("mouseup", event, event.type === "pointercancel" ? view._input.lastPoint : void 0);
+				view._input.dragging = false;
+			}
+		},
+		"touchstart"(event) {
+			if (View._focused?._input.isPrevented && event.cancelable) event.preventDefault();
 		}
 	};
-	function installEvents(hasInput) {
+	function installEvents() {
 		if (!isInstalled$1) {
 			isInstalled$1 = true;
-			defineEvents(View, Object.fromEntries(Item._itemHandlers.map((name) => [name, {}])));
-			viewEvents = {
-				"pointerdown"(event) {
-					if (event.isPrimary && !View._focused?._input.dragging) {
-						const view = View._focused = getView(event);
-						view._input.dragging = true;
-						if (event.isTrusted) view._element.setPointerCapture(event.pointerId);
-						view._input.handleMouseEvent("mousedown", event);
-						view._input.isPrevented = event.defaultPrevented;
-					}
-				},
-				"pointermove"(event) {
-					if (event.isPrimary) {
-						const view = getView(event);
-						if (View._focused?._input.dragging) View._focused._input.handleMouseEvent("mousemove", event);
-						else if (!event.buttons || view === View._focused) {
-							if (view !== View._focused) {
-								prevFocus ??= View._focused;
-								View._focused = tempFocus = view;
-							}
-							view._input.handleMouseEvent("mousemove", event);
-						}
-					}
-				},
-				"pointerleave"(event) {
-					if (event.isPrimary && !View._focused?._input.dragging) {
-						const view = getView(event);
-						view._input.handleMouseEvent("mousemove", event, event.pointerType === "touch" ? view._input.lastPoint : void 0);
-						if (tempFocus === view) {
-							View._focused = prevFocus?.isInserted() ? prevFocus : null;
-							prevFocus = null;
-							updateFocus();
-						}
-					}
-				},
-				"pointerup pointercancel"(event) {
-					const view = View._focused;
-					if (event.isPrimary && view?._input.dragging) {
-						view._input.handleMouseEvent("mouseup", event, event.type === "pointercancel" ? view._input.lastPoint : void 0);
-						view._input.dragging = false;
-					}
-				},
-				"touchstart"(event) {
-					if (View._focused?._input.isPrevented && event.cancelable) event.preventDefault();
-				}
-			};
-		}
-		if (hasInput && !hasInputEvents) {
-			hasInputEvents = true;
 			installKeyEvents();
 			addEvents(getDocument(), { scroll: updateFocus });
 			addEvents(getWindow(), { load: updateFocus });
@@ -26237,8 +26219,7 @@ var paper = (function() {
 		space: " ",
 		enter: "\r"
 	};
-	const keyMap = {};
-	const charMap = {};
+	const charMap = /* @__PURE__ */ new Map();
 	let metaFixMap;
 	let isInstalled = false;
 	const modifiers = new KeyModifiers();
@@ -26290,7 +26271,7 @@ var paper = (function() {
 		* }
 		*/
 		isDown(key) {
-			return !!keyMap[key];
+			return charMap.has(key);
 		}
 	};
 	/**
@@ -26309,11 +26290,12 @@ var paper = (function() {
 				},
 				keyup(event) {
 					const key = getKey(event);
-					if (key in charMap) handleKey(false, key, charMap[key], event);
+					const character = charMap.get(key);
+					if (character != null) handleKey(false, key, character, event);
 				}
 			});
 			addEvents(getWindow(), { blur(event) {
-				for (const key in charMap) handleKey(false, key, charMap[key], event);
+				for (const [key, character] of charMap) handleKey(false, key, character, event);
 			} });
 		}
 	}
@@ -26329,21 +26311,20 @@ var paper = (function() {
 			view = View._focused;
 			if (view && !view.isVisible()) view = null;
 		}
-		if (character == null) character = down ? charLookup[key] || (isCharacter(key) ? key : "") : charMap[key] || "";
-		keyMap[key] = down;
-		if (down) charMap[key] = character;
-		else delete charMap[key];
+		if (character == null) character = down ? charLookup[key] || (isCharacter(key) ? key : "") : charMap.get(key) || "";
+		if (down) charMap.set(key, character);
+		else charMap.delete(key);
 		const name = !isCharacter(key) && camelize(key);
 		if (name && name in modifiers) {
 			modifiers[name] = down;
 			if (name === "meta" && getAgent().mac) {
-				if (down) metaFixMap = {};
+				if (down) metaFixMap = /* @__PURE__ */ new Map();
 				else {
-					for (const pressed in metaFixMap) if (pressed in charMap) handleKey(false, pressed, metaFixMap[pressed], event, view);
+					for (const [pressed, character] of metaFixMap ?? []) if (charMap.has(pressed)) handleKey(false, pressed, character, event, view);
 					metaFixMap = null;
 				}
 			}
-		} else if (down && metaFixMap) metaFixMap[key] = character;
+		} else if (down && metaFixMap) metaFixMap.set(key, character);
 		if (view) view._input.handleKeyEvent(down ? "keydown" : "keyup", event, key, character);
 	}
 	function isCharacter(key) {
@@ -27440,12 +27421,16 @@ var paper = (function() {
 		attrs.overflow = "visible";
 		return createSvgElement("use", attrs, options.formatter);
 	}
-	function exportGradient(color, options) {
+	function getElementColor(color, options) {
 		const inverse = options.elementMatrix.inverted();
 		if (inverse && !inverse.isIdentity()) {
 			color = color.clone();
 			color.transform(inverse);
 		}
+		return color;
+	}
+	function exportGradient(color, options) {
+		color = getElementColor(color, options);
 		let gradientNode = getDefinition$1(color, "color", options);
 		if (!gradientNode) {
 			const { gradient, origin, destination } = color;
@@ -27482,7 +27467,7 @@ var paper = (function() {
 				const { _color: stopColor, _offset: offset } = stops[i];
 				const { alpha } = stopColor;
 				attrs = {
-					"offset": offset == null ? i / (l - 1) : offset,
+					"offset": offset ?? i / (l - 1),
 					"stop-color": stopColor.toCSS(true)
 				};
 				if (alpha < 1) attrs["stop-opacity"] = alpha;
@@ -27494,11 +27479,7 @@ var paper = (function() {
 	}
 	function exportPattern(color, options) {
 		const matrix = options.elementMatrix;
-		const inverse = matrix.inverted();
-		if (inverse && !inverse.isIdentity()) {
-			color = color.clone();
-			color.transform(inverse);
-		}
+		color = getElementColor(color, options);
 		let patternNode = getDefinition$1(color, "pattern", options);
 		if (!patternNode) {
 			const { pattern } = color;
@@ -27614,7 +27595,7 @@ var paper = (function() {
 				const paragraph = story._getParagraph(line.start).style;
 				const side = getJustificationSide(paragraph.justification, paragraph.direction);
 				const span = createSpan(null, paragraph, {
-					x: attrs.x + line.x + (side === "right" ? line.width : side === "center" ? line.width / 2 : 0),
+					x: attrs.x + line.x + getJustifiedOffset(side, 0, line.width, 0),
 					y: attrs.y + line.y
 				}, true);
 				addRuns(span, line);
@@ -28517,7 +28498,7 @@ var paper = (function() {
 		}
 	};
 	function getHostBounds(item, options) {
-		return (item._project?._hosting)?.getBounds(item, options) ?? new Rectangle();
+		return getHosting(item._project)?.getBounds(item, options) ?? new Rectangle();
 	}
 
 //#endregion
@@ -28736,10 +28717,10 @@ var paper = (function() {
 		getNewDefinitions() {
 			const changes = this.project._changes ?? [];
 			const definitions = [];
-			const ids = {};
+			const ids = /* @__PURE__ */ new Set();
 			function addDefinition(definition) {
-				if (definition && definition._key == null && !ids[definition._id]) {
-					ids[definition._id] = true;
+				if (definition && definition._key == null && !ids.has(definition._id)) {
+					ids.add(definition._id);
 					addDefinitions(definition._item);
 					definitions.push(definition);
 				}
@@ -28979,10 +28960,10 @@ var paper = (function() {
 		}
 	};
 	function getHost(project) {
-		return (project?._hosting)?.host;
+		return getHosting(project)?.host;
 	}
-	function getHosting(item) {
-		return item._project._hosting;
+	function getHosting(project) {
+		return project?._hosting;
 	}
 	let isLoading = false;
 	function whileLoading(project, callback) {
@@ -29011,11 +28992,11 @@ var paper = (function() {
 	function defineLoader(shell, name, load) {
 		Object.defineProperty(shell, name, {
 			get() {
-				getHosting(this)[load](this);
+				getHosting(this._project)[load](this);
 				return this[name];
 			},
 			set(value) {
-				if (!isLoading) getHosting(this)[load](this);
+				if (!isLoading) getHosting(this._project)[load](this);
 				defineValue(this, name, value);
 			},
 			configurable: true
@@ -29064,7 +29045,7 @@ var paper = (function() {
 			inject(shell, {
 				_getCachedBounds(matrix, options, noInternal) {
 					if (this._hostBounds) {
-						this._bounds = getHosting(this).getBoundsCache(this);
+						this._bounds = getHosting(this._project).getBoundsCache(this);
 						this._hostBounds = false;
 					}
 					return proto._getCachedBounds.call(this, matrix, options, noInternal);
@@ -29079,11 +29060,11 @@ var paper = (function() {
 					return this._shell && !Object.hasOwn(this, "_children") ? this._empty : proto.isEmpty.call(this, recursively);
 				},
 				get data() {
-					getHosting(this).watchData(this);
+					getHosting(this._project).watchData(this);
 					return Reflect.get(proto, "data", this);
 				},
 				set data(data) {
-					getHosting(this).watchData(this);
+					getHosting(this._project).watchData(this);
 					Reflect.set(proto, "data", data, this);
 				},
 				get strokeScaling() {
@@ -29211,14 +29192,14 @@ var paper = (function() {
 			this._currentTextStyle.set(style);
 		},
 		get host() {
-			return this._hosting?.host ?? null;
+			return getHost(this) ?? null;
 		},
 		set host(host) {
 			if (this._children.length) throw new Error("Unable to set the host of a project with layers.");
 			new DocumentHosting(this, host);
 		},
 		getItemByKey(key) {
-			return this._hosting?.getItemByKey(key) ?? null;
+			return getHosting(this)?.getItemByKey(key) ?? null;
 		},
 		hasDrawHandlers() {
 			if (this._drawCount || Item._drawCount) return true;
@@ -29227,7 +29208,7 @@ var paper = (function() {
 			return false;
 		},
 		invalidate(columns) {
-			const hosting = this._hosting;
+			const hosting = getHosting(this);
 			if (!hosting) throw new Error("Unable to invalidate a project without a host.");
 			hosting.invalidate(columns);
 		}
@@ -29238,7 +29219,7 @@ var paper = (function() {
 			return this._key;
 		},
 		set key(key) {
-			const hosting = this._project?._hosting;
+			const hosting = getHosting(this._project);
 			if (!hosting) throw new Error("Unable to set a key in a project without a host.");
 			hosting.setKey(this, key);
 		}
@@ -29248,7 +29229,7 @@ var paper = (function() {
 			return this._key ?? null;
 		},
 		set key(key) {
-			const hosting = this.project._hosting;
+			const hosting = getHosting(this.project);
 			if (!hosting) throw new Error("Unable to set a key in a project without a host.");
 			hosting.setKey(this, key);
 		}

@@ -57,10 +57,8 @@ const charLookup = {
     space: ' ',
     enter: '\r'
 };
-// Map for currently pressed keys:
-const keyMap = {};
-// key -> char mappings for pressed keys:
-const charMap = {};
+// The characters of the pressed keys, by key:
+const charMap = new Map();
 // Keys that will not receive keyup events due to Mac bug:
 let metaFixMap;
 // Whether installKeyEvents() has added the DOM's listeners:
@@ -114,7 +112,7 @@ export const Key = {
      * }
      */
     isDown(key) {
-        return !!keyMap[key];
+        return charMap.has(key);
     }
 };
 /**
@@ -135,16 +133,17 @@ export function installKeyEvents() {
             },
             keyup(event) {
                 const key = getKey(event);
-                if (key in charMap) {
-                    handleKey(false, key, charMap[key], event);
+                const character = charMap.get(key);
+                if (character != null) {
+                    handleKey(false, key, character, event);
                 }
             }
         });
         addEvents(getWindow(), {
             blur(event) {
                 // Emit key-up events for all currently pressed keys.
-                for (const key in charMap) {
-                    handleKey(false, key, charMap[key], event);
+                for (const [key, character] of charMap) {
+                    handleKey(false, key, character, event);
                 }
             }
         });
@@ -172,19 +171,15 @@ export function handleKey(down, key, character, event, view) {
     if (character == null) {
         character = down
             ? charLookup[key] || (isCharacter(key) ? key : '')
-            : charMap[key] || '';
+            : charMap.get(key) || '';
     }
-    keyMap[key] = down;
     // Link the key from keydown with its character, so keyup
     // can retrieve the character again.
-    // Use delete instead of setting to null, so charMap only contains keys
-    // that are currently pressed, allowing the use of `key in charMap`
-    // checks and enumeration over pressed keys, e.g. in the blur event.
     if (down) {
-        charMap[key] = character;
+        charMap.set(key, character);
     }
     else {
-        delete charMap[key];
+        charMap.delete(key);
     }
     // Detect modifiers and mark them as pressed / released
     const name = !isCharacter(key) && camelize(key);
@@ -197,13 +192,13 @@ export function handleKey(down, key, character, event, view) {
             // Keep track of the normal keys being pressed and trigger keyup
             // events for all these keys when meta is released:
             if (down) {
-                metaFixMap = {};
+                metaFixMap = new Map();
             }
             else {
-                for (const pressed in metaFixMap) {
+                for (const [pressed, character] of metaFixMap ?? []) {
                     // Make sure it wasn't released already in the meantime:
-                    if (pressed in charMap) {
-                        handleKey(false, pressed, metaFixMap[pressed], event, view);
+                    if (charMap.has(pressed)) {
+                        handleKey(false, pressed, character, event, view);
                     }
                 }
                 metaFixMap = null;
@@ -212,7 +207,7 @@ export function handleKey(down, key, character, event, view) {
     }
     else if (down && metaFixMap) {
         // A normal key, add it to metaFixMap if that's defined.
-        metaFixMap[key] = character;
+        metaFixMap.set(key, character);
     }
     if (view) {
         view._input.handleKeyEvent(down ? 'keydown' : 'keyup', event, key, character);

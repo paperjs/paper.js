@@ -150,10 +150,7 @@ export declare class Item extends Emitter {
     _decomposed: ReturnType<Matrix['decompose']> | undefined;
     _globalMatrix: Matrix | undefined;
     _parentGlobalMatrix: Matrix | null | undefined;
-    _boundsCache?: {
-        ids: Record<number, Item>;
-        list: Item[];
-    };
+    _boundsCache?: Set<Item>;
     _updateVersion?: number;
     _symbol?: ItemDefinition | null;
     _buffer: {

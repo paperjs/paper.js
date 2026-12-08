@@ -20,8 +20,8 @@ export declare class ViewInput {
 export declare function getOffsetPoint(view: View, offset: Point): Point;
 export declare const views: View[];
 export declare const viewsByElement: WeakMap<Element, View>;
-export declare let viewEvents: Record<string, Listener>;
-export declare function installEvents(hasInput: boolean): void;
+export declare const viewEvents: Record<string, Listener>;
+export declare function installEvents(): void;
 export declare function updateFocus(): void;
 export declare function createEvent(type: string, options: DispatchOptions & PointerOptions, view: View): PointerEvent;
 export declare function resetFocus(): void;
