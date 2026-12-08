@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 00:05:54 2026 +0100
+ * Date: Wed Dec 9 00:31:13 2026 +0100
  *
  ***
  *
@@ -8266,6 +8266,7 @@ var paper = (function() {
 						if (miter && miter.getDistance(point) <= miterLimit * pen.a) points.push(miter);
 					}
 					this.addPolygon(points.concat(side2, getPoint(sides2[k], pen, phi2), inner2));
+					for (const strips of [strips1, strips2]) if (strips.length > 1) this.addPolygon([...strips].sort((a, b) => wrapAngle(a.from.phi) - wrapAngle(b.from.phi)).flatMap(({ from, to }) => [from.point, to.point]));
 				}
 			} else {
 				if (this.path.closed && !offset) this.areas.push(...(part1.slivers ?? []).map(({ strip }) => strip));

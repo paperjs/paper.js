@@ -425,6 +425,15 @@ export class ProfileSweep extends Sweep {
                     }
                 }
                 this.addPolygon(points.concat(side2, getPoint(sides2[k], pen, phi2), inner2));
+                // Where the pen turns faster than it moves, the parts leave the
+                // middle of the pen between their strips uncovered at the join:
+                for (const strips of [strips1, strips2]) {
+                    if (strips.length > 1) {
+                        this.addPolygon([...strips]
+                            .sort((a, b) => wrapAngle(a.from.phi) - wrapAngle(b.from.phi))
+                            .flatMap(({ from, to }) => [from.point, to.point]));
+                    }
+                }
             }
         }
         else {
