@@ -59,6 +59,7 @@ export function measureLine(item, start, end, direction, byLetter) {
             start: from,
             end: to,
             x: total,
+            dx: 0,
             width
         }));
         total += width;
@@ -236,7 +237,7 @@ export function mirrorPieces(pieces, width) {
 // Moves the line, and its pieces, by `x` and `y`:
 function shiftLine(line, x, y) {
     const { pieces } = line;
-    line.x = (line.x || 0) + x;
+    line.x += x;
     line.y += y;
     for (const piece of pieces) {
         piece.x += x;

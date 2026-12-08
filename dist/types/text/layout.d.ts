@@ -19,7 +19,7 @@ export type TextPiece = TextSetting & {
     start: number;
     end: number;
     x: number;
-    dx?: number;
+    dx: number;
     width: number;
 };
 export type TextLine = {

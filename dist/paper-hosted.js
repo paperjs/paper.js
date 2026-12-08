@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 00:37:28 2026 +0100
+ * Date: Wed Dec 9 00:31:00 2026 +0100
  *
  ***
  *
@@ -12566,7 +12566,8 @@ var paper = (function() {
 		*
 		* @param [options] the export options
 		* @return the item converted to an SVG node or a `String`, depending on
-		*     `options.asString`
+		*     `options.asString`, or `null` for items that SVG has no element
+		*     for, such as {@link HostItem}
 		*/
 		exportSVG(options) {
 			return getFeature("svg").exportItemSVG(this, options);
@@ -23042,8 +23043,6 @@ var paper = (function() {
 			const content = story._content;
 			const runs = story._getRuns();
 			const paragraphs = story._paragraphs;
-			const keys = story._paragraphKeys;
-			const itemKeys = story._itemKeys;
 			function serializeValue(json, style, key) {
 				const value = style._get(key);
 				if (value !== void 0 && !equals(value, style._defaults[key])) json[key] = serialize(value, options, false, dictionary);
@@ -23053,14 +23052,14 @@ var paper = (function() {
 					const { style } = run;
 					const values = style._values;
 					const json = { content: content.slice(run.start, run.end) };
-					for (const key in style._defaults) if (key in values && !(key in keys || key in itemKeys)) serializeValue(json, style, key);
+					for (const key in style._defaults) if (key in values && !(paragraphKeys.has(key) || itemKeys.has(key))) serializeValue(json, style, key);
 					return json;
 				});
 				delete props.content;
 			}
 			if (paragraphs.some((style) => !style.equals(paragraphs[0]))) props.paragraphs = paragraphs.map((style) => {
 				const json = {};
-				for (const key in keys) serializeValue(json, style, key);
+				for (const key of paragraphKeys) serializeValue(json, style, key);
 				return json;
 			});
 			return json;
@@ -23100,7 +23099,7 @@ var paper = (function() {
 		}
 		_getStyles(style, key) {
 			const story = this._story;
-			return key in story._itemKeys ? null : key in story._paragraphKeys ? story._paragraphs : story._runs.map((run) => run.style);
+			return itemKeys.has(key) ? null : paragraphKeys.has(key) ? story._paragraphs : story._runs.map((run) => run.style);
 		}
 		/**
 		* The direction the text's lines run in: `'horizontal'`, or `'vertical'`
@@ -23298,7 +23297,7 @@ var paper = (function() {
 						const hasFill = style.hasFill();
 						const hasStroke = style.hasStroke();
 						const isStrokeFirst = hasStroke && style.paintOrder === "stroke";
-						let x = piece.dx || 0;
+						let x = piece.dx;
 						setStyles(this, ctx, param, viewMatrix, null, style);
 						if (hasStroke && scale) {
 							ctx.lineWidth /= scale;
@@ -23336,7 +23335,7 @@ var paper = (function() {
 				const lines = this._getLayout();
 				for (const line of lines) for (const piece of line.pieces) {
 					const local = point.subtract(piece.x, line.y + piece.y).rotate(-piece.rotation);
-					const { left, top, right, bottom } = getTextBox(piece, piece.dx || 0, 0);
+					const { left, top, right, bottom } = getTextBox(piece, piece.dx, 0);
 					const closest = local.clamp(new Point(left, top), new Point(right, bottom));
 					if (piece.style.fillColor) {
 						if (local.subtract(closest).divide(options._tolerancePadding).length <= 1) return new HitResult("fill", this);
@@ -23518,6 +23517,7 @@ var paper = (function() {
 				start: from,
 				end: to,
 				x: total,
+				dx: 0,
 				width
 			});
 			total += width;
@@ -23642,7 +23642,7 @@ var paper = (function() {
 	}
 	function shiftLine(line, x, y) {
 		const { pieces } = line;
-		line.x = (line.x || 0) + x;
+		line.x += x;
 		line.y += y;
 		for (const piece of pieces) piece.x += x;
 	}
@@ -24094,7 +24094,7 @@ var paper = (function() {
 			const strokeWidth = this._getStrokeWidth(options);
 			let bounds = null;
 			for (const piece of pieces) {
-				let rect = getTextBox(piece, piece.dx ?? 0, 0).expand(strokeWidth);
+				let rect = getTextBox(piece, piece.dx, 0).expand(strokeWidth);
 				const local = new Matrix().translate(piece.x, piece.y).rotate(piece.rotation);
 				if (matrix) local.prepend(matrix);
 				rect = local._transformBounds(rect, rect);
@@ -24312,6 +24312,28 @@ var paper = (function() {
 //#endregion
 //#region src/text/TextStory.ts
 	const lineBreak$1 = /\r\n|\n|\r/;
+	const paragraphKeys = /* @__PURE__ */ new Set([
+		"justification",
+		"justificationLast",
+		"justificationRanges",
+		"indentStart",
+		"indentEnd",
+		"indentFirstLine",
+		"spaceBefore",
+		"spaceAfter",
+		"hyphenation",
+		"lineWrap",
+		"tabStops",
+		"direction"
+	]);
+	const itemKeys = /* @__PURE__ */ new Set([
+		"fillRule",
+		"strokeScaling",
+		"shadowColor",
+		"shadowBlur",
+		"shadowOffset",
+		"selectedColor"
+	]);
 	/**
 	* The text of one or more linked {@link TextItem}s, which it flows through in
 	* order: its content, kept in runs of characters that share a style, and the
@@ -24432,7 +24454,7 @@ var paper = (function() {
 			const { length } = old;
 			const runs = this._runs;
 			const paragraphs = this._paragraphs;
-			const text = "" + content;
+			const text = String(content);
 			const from = clamp(range.start, 0, length);
 			const to = clamp(range.end, from, length);
 			const i = this.#split(from);
@@ -24489,8 +24511,8 @@ var paper = (function() {
 		}
 		_getRangeStyles(key, start, end, setting) {
 			const runs = this._runs;
-			if (key in this._itemKeys) return [];
-			else if (key in this._paragraphKeys) {
+			if (itemKeys.has(key)) return [];
+			else if (paragraphKeys.has(key)) {
 				const content = this._content;
 				const first = this.#countBreaks(content.slice(0, start));
 				const last = this.#countBreaks(content.slice(0, Math.max(start, end - 1)));
@@ -24580,11 +24602,10 @@ var paper = (function() {
 		}
 		set paragraphs(paragraphs) {
 			const styles = this._paragraphs;
-			const keys = this._paragraphKeys;
 			for (let i = 0, l = Math.min(paragraphs.length, styles.length); i < l; i++) {
 				const paragraph = paragraphs[i];
 				const style = styles[i];
-				for (const key in keys) {
+				for (const key of paragraphKeys) {
 					const value = paragraph[key];
 					if (value !== void 0) style._set(key, value);
 				}
@@ -24626,30 +24647,6 @@ var paper = (function() {
 		}
 		static {
 			registerClasses$1({ TextStory: this });
-			Object.assign(this.prototype, {
-				_paragraphKeys: {
-					justification: true,
-					justificationLast: true,
-					justificationRanges: true,
-					indentStart: true,
-					indentEnd: true,
-					indentFirstLine: true,
-					spaceBefore: true,
-					spaceAfter: true,
-					hyphenation: true,
-					lineWrap: true,
-					tabStops: true,
-					direction: true
-				},
-				_itemKeys: {
-					fillRule: true,
-					strokeScaling: true,
-					shadowColor: true,
-					shadowBlur: true,
-					shadowOffset: true,
-					selectedColor: true
-				}
-			});
 		}
 	};
 
@@ -26858,7 +26855,7 @@ var paper = (function() {
 			property,
 			attribute,
 			toSVG: lookup ?? null,
-			fromSVG: lookup ? Object.fromEntries(Object.entries(lookup).map(([name, value]) => [value, name])) : null,
+			fromSVG: lookup ? Object.fromEntries(Object.entries(lookup).map(([name, value]) => [value, name === "true" ? true : name === "false" ? false : name])) : null,
 			exportFilter: exportFilter ?? null
 		};
 	}
@@ -26946,18 +26943,18 @@ var paper = (function() {
 
 //#endregion
 //#region src/svg/svgExport.ts
-	function getTransform(matrix, options, coordinates, center) {
+	function getTransform(matrix, options, names) {
 		const attrs = {};
 		let { translation } = matrix;
-		if (coordinates) {
+		if (names) {
 			let point;
 			if (matrix.isInvertible()) {
 				matrix = matrix._shiftless();
 				point = matrix._inverseTransform(translation);
 				translation = null;
 			} else point = new Point();
-			attrs[center ? "cx" : "x"] = point.x;
-			attrs[center ? "cy" : "y"] = point.y;
+			attrs[names[0]] = point.x;
+			attrs[names[1]] = point.y;
 		}
 		if (!matrix.isIdentity()) {
 			const decomposed = matrix.decompose();
@@ -27006,7 +27003,7 @@ var paper = (function() {
 		return clip;
 	}
 	function exportRaster(item, options) {
-		const attrs = getTransform(item._matrix, options, true);
+		const attrs = getTransform(item._matrix, options, ["x", "y"]);
 		const { size, image } = item;
 		const href = options.embedImages === false && image && "src" in image && image.src || item.toDataURL();
 		attrs.x -= size.width / 2;
@@ -27066,7 +27063,7 @@ var paper = (function() {
 	function exportShape(item, options) {
 		let type = item._type;
 		let radius = item._radius;
-		const attrs = getTransform(item._matrix, options, true, type !== "rectangle");
+		const attrs = getTransform(item._matrix, options, type === "rectangle" ? ["x", "y"] : ["cx", "cy"]);
 		if (type === "rectangle") {
 			type = "rect";
 			const { width, height } = item._size;
@@ -27112,17 +27109,18 @@ var paper = (function() {
 		return entries && JSON.stringify(entries);
 	}
 	function exportSymbolItem(item, options) {
-		const attrs = getTransform(item._matrix, options, true);
+		const attrs = getTransform(item._matrix, options, ["x", "y"]);
 		const definition = item._definition;
 		let node = getDefinition$1(definition, "symbol", options);
 		const definitionItem = definition._item;
 		const bounds = definitionItem.strokeBounds;
 		if (!node) {
 			node = createSvgElement("symbol", { viewBox: options.formatter.rectangle(bounds) });
-			node.appendChild(exportSVG(definitionItem, {
+			const content = exportSVG(definitionItem, {
 				...options,
 				isInSymbol: true
-			}));
+			});
+			if (content) node.appendChild(content);
 			setDefinition(definition, node, "symbol", options);
 		}
 		attrs.href = `#${node.id}`;
@@ -27207,7 +27205,7 @@ var paper = (function() {
 			if (transform) attrs.patternTransform = transform;
 			patternNode = createSvgElement("pattern", attrs, options.formatter);
 			const content = exportSVG(pattern._item, options);
-			for (const offset of pattern._getOffsets(cell)) if (offset.isZero()) patternNode.appendChild(content);
+			if (content) for (const offset of pattern._getOffsets(cell)) if (offset.isZero()) patternNode.appendChild(content);
 			else {
 				const group = createSvgElement("g", getTransform(new Matrix().translate(offset), options), options.formatter);
 				group.appendChild(content.cloneNode(true));
@@ -27268,7 +27266,7 @@ var paper = (function() {
 		return `url(#${filter.id})`;
 	}
 	function exportText(item, options) {
-		const attrs = getTransform(item._matrix, options, true);
+		const attrs = getTransform(item._matrix, options, ["x", "y"]);
 		const isPointText = item instanceof PointText;
 		if (isPointText && item.letterRotation) attrs.rotate = item.letterRotation;
 		const node = createSvgElement("text", attrs, options.formatter);
@@ -27278,7 +27276,7 @@ var paper = (function() {
 			const spanAttrs = { ...attributes };
 			for (const entry of Object.values(svgStyles)) {
 				const { property } = entry;
-				if (property in story._paragraphKeys === isParagraph && item[property] === void 0) {
+				if (paragraphKeys.has(property) === isParagraph && item[property] === void 0) {
 					const value = style._get(property);
 					if (value !== void 0) setAttributes(spanAttrs, [], entry, value, options);
 				}
@@ -27324,7 +27322,7 @@ var paper = (function() {
 				}, anchor), options.formatter);
 				for (const piece of line.pieces) {
 					const angle = piece.rotation;
-					const origin = new Point(piece.dx || 0, 0).rotate(angle).add(piece.x, line.y + piece.y);
+					const origin = new Point(piece.dx, 0).rotate(angle).add(piece.x, line.y + piece.y);
 					const pieceAttrs = {
 						x: attrs.x + origin.x,
 						y: attrs.y + origin.y
@@ -27404,28 +27402,24 @@ var paper = (function() {
 		if (!item._visible) attrs.visibility = "hidden";
 		return setSvgAttributes(node, attrs, options.formatter);
 	}
-	function getDefinition$1(item, type, options) {
-		return options.definitions.svgs[getDefinitionKey(item, type)];
+	function getDefinition$1(key, type, options) {
+		return options.definitions[type]?.get(key);
 	}
-	function setDefinition(item, node, type, options) {
-		const { ids, svgs } = options.definitions;
-		const typeId = ids[type] = (ids[type] || 0) + 1;
-		node.id = `${options.idPrefix || ""}${type}-${typeId}`;
-		svgs[getDefinitionKey(item, type)] = node;
-	}
-	function getDefinitionKey(item, type) {
-		return `${type}-${typeof item === "string" ? item : item._id || item.__id || (item.__id = getUID("svg"))}`;
+	function setDefinition(key, node, type, options) {
+		const definitions = options.definitions[type] ??= /* @__PURE__ */ new Map();
+		node.id = `${options.idPrefix || ""}${type}-${definitions.size + 1}`;
+		definitions.set(key, node);
+		options.defs.appendChild(node);
 	}
 	function exportDefinitions(node, options) {
 		let svg = node;
-		const definitions = Object.values(options.definitions.svgs);
-		if (definitions.length) {
+		const { defs } = options;
+		if (defs.firstChild) {
 			if (node.nodeName.toLowerCase() !== "svg") {
 				svg = createSvgElement("svg");
 				svg.appendChild(node);
 			}
-			const defs = svg.insertBefore(createSvgElement("defs"), svg.firstChild);
-			for (const definition of definitions) defs.appendChild(definition);
+			svg.insertBefore(defs, svg.firstChild);
 		}
 		return options.asString ? new (getDocument()).defaultView.XMLSerializer().serializeToString(svg).replace(/<defs>|<\/filter>|<\/defs>/g, "$&\n") : svg;
 	}
@@ -27461,10 +27455,8 @@ var paper = (function() {
 		return {
 			...options,
 			formatter: new Formatter(options?.precision),
-			definitions: {
-				ids: {},
-				svgs: {}
-			},
+			defs: createSvgElement("defs"),
+			definitions: {},
 			parentStyles: {},
 			elementMatrix: new Matrix()
 		};
@@ -27486,13 +27478,20 @@ var paper = (function() {
 		const node = createSvgElement("svg", attrs, options.formatter);
 		let parent = node;
 		if (matrix && !matrix.isIdentity()) parent = node.appendChild(createSvgElement("g", getTransform(matrix, options), options.formatter));
-		for (const item of items) parent.appendChild(exportSVG(item, options, true));
+		for (const item of items) {
+			const child = exportSVG(item, options, true);
+			if (child) parent.appendChild(child);
+		}
 		return exportDefinitions(node, options);
 	}
 	function exportItemSVG(item, exportOptions) {
 		const options = createOptions(exportOptions);
 		const { bounds } = options;
-		return bounds || options.matrix ? exportRoot([item], item.view, bounds, options) : exportDefinitions(exportSVG(item, options, true), options);
+		if (bounds || options.matrix) return exportRoot([item], item.view, bounds, options);
+		else {
+			const node = exportSVG(item, options, true);
+			return node && exportDefinitions(node, options);
+		}
 	}
 	function exportProjectSVG(project, exportOptions) {
 		const options = createOptions(exportOptions);
@@ -27512,23 +27511,23 @@ var paper = (function() {
 		const unit = /(in|pt|pc|cm|mm)\s*$/.exec(value);
 		return parseFloat(value) * (unit ? units[unit[1]] : 1);
 	}
-	function getValue(node, options, name, allowNull, allowPercent, defaultValue) {
-		const value = getSvgAttribute(node, name) || defaultValue;
-		const res = value == null ? allowNull ? null : 0 : parseLength(value);
-		return value && /%\s*$/.test(value) ? res / 100 * (allowPercent ? 1 : options.rootSize[/x|^width/.test(name) ? "width" : "height"]) : res;
+	function getValue(node, options, name, { optional, relative, fallback } = {}) {
+		const value = getSvgAttribute(node, name) || fallback;
+		const length = value == null ? optional ? null : 0 : parseLength(value);
+		return value && /%\s*$/.test(value) ? length / 100 * (relative ? 1 : options.rootSize[/x|^width/.test(name) ? "width" : "height"]) : length;
 	}
-	function getPoint(node, options, nameX, nameY, allowNull, allowPercent, defaultX, defaultY) {
-		const x = getValue(node, options, nameX || "x", allowNull, allowPercent, defaultX);
-		const y = getValue(node, options, nameY || "y", allowNull, allowPercent, defaultY);
-		return allowNull && (x == null || y == null) ? null : new Point(x, y);
+	function getPoint(node, options, [nameX, nameY] = ["x", "y"], read = {}) {
+		const x = getValue(node, options, nameX, read);
+		const y = getValue(node, options, nameY, read);
+		return x == null || y == null ? null : new Point(x, y);
 	}
-	function getSize(node, options, nameWidth, nameHeight, allowNull, allowPercent) {
-		const width = getValue(node, options, nameWidth || "width", allowNull, allowPercent);
-		const height = getValue(node, options, nameHeight || "height", allowNull, allowPercent);
-		return allowNull && (width == null || height == null) ? null : new Size(width, height);
+	function getSize(node, options, [nameWidth, nameHeight] = ["width", "height"], read = {}) {
+		const width = getValue(node, options, nameWidth, read);
+		const height = getValue(node, options, nameHeight, read);
+		return width == null || height == null ? null : new Size(width, height);
 	}
 	function convertValue(value, type, lookup, options) {
-		return value === "none" ? null : type === "number" ? parseLength(value) : type === "array" ? value ? value.split(/[\s,]+/g).map(parseLength) : [] : type === "color" ? getDefinition(value, options) || value : type === "lookup" ? lookup[value] : type === "order" ? /^(markers\s+)?stroke\b/.test(value) ? "stroke" : "fill" : value;
+		return type === "lookup" ? lookup[value] : value === "none" ? type === "array" ? [] : null : type === "number" ? parseLength(value) : type === "array" ? value.split(/[\s,]+/g).map(parseLength) : type === "color" ? getDefinition(value, options) || value : type === "order" ? /^(markers\s+)?stroke\b/.test(value) ? "stroke" : "fill" : value;
 	}
 	function importGroup(node, type, options, isRoot) {
 		const isClip = type === "clippath" || type === "mask";
@@ -27540,15 +27539,15 @@ var paper = (function() {
 		const parentSize = options.rootSize;
 		const children = [];
 		if (!isClip && !isDefs && !isPattern) {
-			item = applyAttributes(item, node, options, isRoot);
+			applyAttributes(item, node, options, isRoot);
 			project._currentStyle = new Style(item._style);
 		}
 		try {
-			if (type === "svg" && !isRoot) options.rootSize = new Size(getValue(node, options, "width", false, false, "100%"), getValue(node, options, "height", false, false, "100%"));
+			if (type === "svg" && !isRoot) options.rootSize = new Size(getValue(node, options, "width", { fallback: "100%" }), getValue(node, options, "height", { fallback: "100%" }));
 			if (isRoot) for (const defs of node.querySelectorAll("defs")) importNode(defs, options, false);
 			for (const childNode of node.childNodes) {
 				let child;
-				if (childNode.nodeType === 1 && !/^defs$/i.test(childNode.nodeName) && (child = importNode(childNode, options, false)) && !(child instanceof SymbolDefinition)) children.push(child);
+				if (childNode.nodeType === 1 && !/^defs$/i.test(childNode.nodeName) && (child = importNode(childNode, options, false))) children.push(child);
 			}
 			item.addChildren(children);
 			if (isClip) {
@@ -27586,7 +27585,7 @@ var paper = (function() {
 		const definition = getDefinitionById((getSvgAttribute(node, "href") ?? "").substring(1), options);
 		const radial = type === "radialgradient";
 		let gradient;
-		if (definition) {
+		if (definition instanceof Color) {
 			gradient = definition.gradient;
 			if (gradient.radial !== radial) {
 				gradient = gradient.clone();
@@ -27601,13 +27600,20 @@ var paper = (function() {
 		let destination;
 		let highlight = null;
 		const scaleToBounds = getSvgAttribute(node, "gradientUnits") !== "userSpaceOnUse";
+		const get = (name, fallback) => getValue(node, options, name, {
+			relative: scaleToBounds,
+			fallback
+		});
 		if (radial) {
-			origin = getPoint(node, options, "cx", "cy", false, scaleToBounds, "50%", "50%");
-			destination = origin.add(getValue(node, options, "r", false, scaleToBounds, "50%"), 0);
-			highlight = getPoint(node, options, "fx", "fy", true, scaleToBounds);
+			origin = new Point(get("cx", "50%"), get("cy", "50%"));
+			destination = origin.add(get("r", "50%"), 0);
+			highlight = getPoint(node, options, ["fx", "fy"], {
+				optional: true,
+				relative: scaleToBounds
+			});
 		} else {
-			origin = getPoint(node, options, "x1", "y1", false, scaleToBounds, "0%", "0%");
-			destination = getPoint(node, options, "x2", "y2", false, scaleToBounds, "100%", "0%");
+			origin = new Point(get("x1", "0%"), get("y1", "0%"));
+			destination = new Point(get("x2", "100%"), get("y2", "0%"));
 		}
 		const color = applyAttributes(new Color(gradient, origin, destination, highlight), node, options);
 		color._scaleToBounds = scaleToBounds;
@@ -27632,20 +27638,17 @@ var paper = (function() {
 		return null;
 	}
 	const importers = {
-		"#document"(node, type, options, isRoot) {
-			for (const child of node.childNodes) if (child.nodeType === 1) return importNode(child, options, isRoot);
-		},
-		"g": importGroup,
-		"svg": importGroup,
-		"clippath": importGroup,
-		"mask": importGroup,
-		"polygon": importPoly,
-		"polyline": importPoly,
-		"path": importPath,
-		"lineargradient": importGradient,
-		"radialgradient": importGradient,
-		"pattern": importPattern,
-		"image"(node, type, options) {
+		g: importGroup,
+		svg: importGroup,
+		clippath: importGroup,
+		mask: importGroup,
+		polygon: importPoly,
+		polyline: importPoly,
+		path: importPath,
+		lineargradient: importGradient,
+		radialgradient: importGradient,
+		pattern: importPattern,
+		image(node, type, options) {
 			const source = getSvgAttribute(node, "href") ?? "";
 			if (options.fetchImages === false && !/^data:/.test(source)) return null;
 			const raster = new Raster({
@@ -27659,7 +27662,7 @@ var paper = (function() {
 			];
 			raster.on("load", () => {
 				const imageSize = raster.size;
-				let size = getSize(node, options, null, null, true) ?? imageSize;
+				let size = getSize(node, options, ["width", "height"], { optional: true }) ?? imageSize;
 				let point = getPoint(node, options);
 				if (align[0] !== "none") {
 					const factors = {
@@ -27676,64 +27679,68 @@ var paper = (function() {
 			});
 			return raster;
 		},
-		"symbol"(node, type, options, isRoot) {
+		symbol(node, type, options, isRoot) {
 			const { project } = getScope();
 			const style = project._currentStyle;
 			project._currentStyle = new Style();
+			let definition;
 			try {
-				return new SymbolDefinition(importGroup(node, type, options, isRoot));
+				definition = new SymbolDefinition(importGroup(node, type, options, isRoot));
 			} finally {
 				project._currentStyle = style;
 			}
+			applyAttributes(definition, node, options, isRoot);
+			return null;
 		},
-		"defs": importGroup,
-		"use"(node, type, options) {
+		defs: importGroup,
+		use(node, type, options) {
 			const id = (getSvgAttribute(node, "href") ?? "").substring(1);
 			const definition = getDefinitionById(id, options);
 			const point = getPoint(node, options);
 			let item = null;
 			if (definition instanceof SymbolDefinition) item = definition.place(point);
-			else if (definition && !options.used[id]) {
-				options.used[id] = true;
+			else if (definition && !options.used.has(id)) {
+				options.used.add(id);
 				const { project } = getScope();
 				const currentStyle = project._currentStyle;
 				project._currentStyle = new Style(applyAttributes(new Group(), node, options)._style);
 				try {
-					item = importNode(getElementById(id), options, false).translate(point);
+					item = importNode(getElementById(id), options, false);
+					item?.translate(point);
 				} finally {
 					project._currentStyle = currentStyle;
-					delete options.used[id];
+					options.used.delete(id);
 				}
 			}
 			return item;
 		},
-		"circle"(node, type, options) {
-			return Shape.circle(getPoint(node, options, "cx", "cy"), getValue(node, options, "r"));
+		circle(node, type, options) {
+			return Shape.circle(getPoint(node, options, ["cx", "cy"]), getValue(node, options, "r"));
 		},
-		"ellipse"(node, type, options) {
+		ellipse(node, type, options) {
 			return Shape.ellipse({
-				center: getPoint(node, options, "cx", "cy"),
-				radius: getSize(node, options, "rx", "ry")
+				center: getPoint(node, options, ["cx", "cy"]),
+				radius: getSize(node, options, ["rx", "ry"])
 			});
 		},
-		"rect"(node, type, options) {
-			const rx = getValue(node, options, "rx", true);
-			const ry = getValue(node, options, "ry", true);
+		rect(node, type, options) {
+			const rx = getValue(node, options, "rx", { optional: true });
+			const ry = getValue(node, options, "ry", { optional: true });
 			return Shape.rectangle(new Rectangle(getPoint(node, options), getSize(node, options)), new Size(rx == null ? ry || 0 : rx, ry == null ? rx || 0 : ry));
 		},
-		"line"(node, type, options) {
-			return Path.line(getPoint(node, options, "x1", "y1"), getPoint(node, options, "x2", "y2"));
+		line(node, type, options) {
+			return Path.line(getPoint(node, options, ["x1", "y1"]), getPoint(node, options, ["x2", "y2"]));
 		},
-		"text": importText,
-		"switch": importGroup
+		text: importText,
+		switch: importGroup
 	};
 	function importText(node, type, options, isRoot) {
-		const text = new PointText(getPoint(node, options).add(getPoint(node, options, "dx", "dy")));
+		const text = new PointText(getPoint(node, options).add(getPoint(node, options, ["dx", "dy"])));
 		const lineNodes = Array.from(node.children).filter((child) => /^tspan$/i.test(child.nodeName) && child.hasAttribute("y"));
 		const lines = lineNodes.length > 1 ? lineNodes : [node];
 		const spans = [];
 		const addSpans = (parent, position) => {
-			for (const child of Array.from(parent.childNodes)) if (child.nodeType === 1) {
+			for (const child of parent.childNodes) if (child.nodeType === 1) {
 				const element = child;
 				const span = /^tspan$/i.test(element.nodeName) && {
 					node: element,
@@ -27788,7 +27795,7 @@ var paper = (function() {
 		return item;
 	}
 	function applyTransform(item, value, name, node) {
-		if (item.transform) {
+		if ("transform" in item) {
 			const transforms = (node.getAttribute(name) || "").split(/\)\s*/g);
 			const matrix = new Matrix();
 			for (const transform of transforms) {
@@ -27819,25 +27826,26 @@ var paper = (function() {
 		}
 	}
 	function applyClipMask(item, value, name, node, styles, options) {
-		let clip = getDefinition(value, options);
-		if (clip) {
-			clip = clip.clone();
+		const definition = getDefinition(value, options);
+		if (definition instanceof Item) {
+			const clip = definition.clone();
 			clip.clipMask = true;
 			if (item instanceof Group) item.insertChild(0, clip);
 			else return new Group([clip, item]);
 		}
 	}
 	function applyOpacity(item, value, name) {
-		const color = item[name === "fill-opacity" ? "fillColor" : "strokeColor"];
+		const color = "fillColor" in item && item[name === "fill-opacity" ? "fillColor" : "strokeColor"];
 		if (color) color.alpha = parseFloat(value);
 	}
 	const shadowPrimitives = "feOffset,feFlood,feComposite,feComposite";
 	function getFilterShadow(filter) {
 		const nodes = Array.from(filter?.children ?? []);
 		const names = nodes.map((node) => node.nodeName).join();
-		const blur = names === `feGaussianBlur,${shadowPrimitives}` && nodes.shift();
-		if (!blur && names !== shadowPrimitives) return null;
-		const [offset, flood] = nodes;
+		const hasBlur = names === `feGaussianBlur,${shadowPrimitives}`;
+		if (!hasBlur && names !== shadowPrimitives) return null;
+		const blur = hasBlur ? nodes[0] : null;
+		const [offset, flood] = nodes.slice(hasBlur ? 1 : 0);
 		const color = new Color(flood.getAttribute("flood-color") || "black");
 		const opacity = flood.getAttribute("flood-opacity");
 		if (opacity) color.alpha *= parseFloat(opacity);
@@ -27864,9 +27872,10 @@ var paper = (function() {
 		if (property in Style.prototype) inheritedAttributes.add(attribute);
 		attributes[attribute] = function(item, value, name, node, styles, options) {
 			if (property in item) {
-				item[property] = convertValue(value, type, fromSVG, options);
+				const values = item;
+				values[property] = convertValue(value, type, fromSVG, options);
 				if (type === "color") {
-					const color = item[property];
+					const color = values[property];
 					if (color?._scaleToBounds) {
 						const { bounds } = item;
 						color.transform(new Matrix().translate(bounds.point).scale(bounds.size));
@@ -27878,7 +27887,7 @@ var paper = (function() {
 	Object.assign(attributes, {
 		"id"(item, value, name, node, styles, options) {
 			options.definitions[value] = item;
-			if ("name" in item && value !== +value + "") item.name = value;
+			if ("name" in item && value !== String(Number(value))) item.name = value;
 		},
 		"clip-path": applyClipMask,
 		"mask": applyClipMask,
@@ -27891,7 +27900,7 @@ var paper = (function() {
 			if ("visible" in item) item.visible = value === "visible";
 		},
 		"display"(item, value) {
-			if ("visible" in item) item.visible = value !== null;
+			if ("visible" in item) item.visible = value !== "none";
 		},
 		"filter"(item, value) {
 			const shadow = value && !(item instanceof Group) && "shadowColor" in item && (/^url\(/.test(value) ? getFilterShadow(getElementById(getDefinitionId(value))) : getCssShadow(value));
@@ -27913,7 +27922,7 @@ var paper = (function() {
 		"letter-spacing"(item, value) {
 			if ("letterTracking" in item) {
 				const amount = parseFloat(value) || 0;
-				item.letterTracking = 1e3 * (/em$/.test(value) ? amount : amount / parseFloat(item.fontSize));
+				item.letterTracking = 1e3 * (/em$/.test(value) ? amount : amount / parseFloat(`${item.fontSize}`));
 			}
 		},
 		"stop-color"(item, value) {
@@ -27923,14 +27932,11 @@ var paper = (function() {
 			if (item instanceof GradientStop) item.color.alpha = parseFloat(value);
 		},
 		"offset"(item, value) {
-			if ("offset" in item) {
-				const percent = value.match(/(.*)%$/);
-				item.offset = percent ? percent[1] / 100 : parseFloat(value);
-			}
+			if ("offset" in item) item.offset = parseFloat(value) / (/%$/.test(value) ? 100 : 1);
 		},
 		"viewBox"(item, value, name, node, styles, options) {
 			const rect = new Rectangle(convertValue(value, "array"));
-			const size = getSize(node, options, null, null, true);
+			const size = getSize(node, options, ["width", "height"], { optional: true });
 			let group;
 			let matrix;
 			if (item instanceof Group) {
@@ -27952,33 +27958,27 @@ var paper = (function() {
 		}
 	});
 	function getAttribute(node, name, styles) {
-		const style = camelize(name);
-		let value = node.style?.[style];
-		if (!value) {
-			value = node.attributes[name]?.value;
-			if (!value && node.style && styles.node[style] !== styles.parent[style]) value = styles.node[style];
+		const { style } = node;
+		let value = style?.getPropertyValue(name) || node.getAttribute(name);
+		if (!value && style) {
+			const computed = styles.node?.getPropertyValue(name);
+			if (computed !== styles.parent?.getPropertyValue(name)) value = computed;
 		}
-		return !value ? void 0 : value === "none" ? null : value;
+		return value;
 	}
-	/**
-	* Converts various SVG styles and attributes into Paper.js styles and
-	* attributes and applies them to the passed item.
-	*
-	* @param node an SVG node to read style and attributes from
-	* @param item the item to apply the style and attributes to
-	*/
 	function applyAttributes(item, node, options, isRoot, isInherited) {
 		const parent = node.parentNode;
 		const styles = {
-			node: getStyles(node) ?? {},
-			parent: !isRoot && getStyles(parent) || {}
+			node: getStyles(node),
+			parent: isRoot ? void 0 : getStyles(parent)
 		};
-		if (isRoot && !styles.node.fill && "fillColor" in item) item.fillColor = "black";
+		if (isRoot && !styles.node?.getPropertyValue("fill") && "fillColor" in item) item.fillColor = "black";
+		let result = item;
 		for (const [name, apply] of Object.entries(attributes)) {
-			const value = isInherited && inheritedAttributes.has(name) ? void 0 : getAttribute(node, name, styles);
-			item = value !== void 0 && apply(item, value, name, node, styles, options) || item;
+			const value = !(isInherited && inheritedAttributes.has(name)) && getAttribute(node, name, styles);
+			if (value) result = apply(result, value, name, node, styles, options) || result;
 		}
-		return item;
+		return result;
 	}
 	function getDefinitionById(id, options) {
 		if (id && !options.definitions[id]) {
@@ -27988,18 +27988,19 @@ var paper = (function() {
 		return options.definitions[id];
 	}
 	function getDefinitionId(value) {
-		const name = (value?.match(/\((?:["'#]*)([^"')]+)/))?.[1];
+		const name = value.match(/\((?:["'#]*)([^"')]+)/)?.[1];
 		const window = getWindow();
 		return name && window ? name.replace(window.location.href.split("#")[0] + "#", "") : name;
 	}
 	function getDefinition(value, options) {
 		const id = getDefinitionId(value);
-		let res = id && getDefinitionById(id, options);
-		if (res?._scaleToBounds) {
-			res = res.clone();
-			res._scaleToBounds = true;
+		const definition = id ? getDefinitionById(id, options) : void 0;
+		if (definition instanceof Color && definition._scaleToBounds) {
+			const color = definition.clone();
+			color._scaleToBounds = true;
+			return color;
 		}
-		return res;
+		return definition;
 	}
 	function getData(node) {
 		let data = null;
@@ -28054,13 +28055,12 @@ var paper = (function() {
 	}
 	function importNode(node, options, isRoot) {
 		const type = node.nodeName.toLowerCase();
-		const isElement = type !== "#document";
 		let container;
 		let parent = null;
 		let next = null;
-		if (isRoot && isElement) {
+		if (isRoot) {
 			options.rootSize = getScope().view.size;
-			options.rootSize = getSize(node, options, null, null, true) ?? options.rootSize;
+			options.rootSize = getSize(node, options, ["width", "height"], { optional: true }) ?? options.rootSize;
 			container = createSvgElement("svg", { style: "stroke-width: 1px; stroke-miterlimit: 10" });
 			parent = node.parentNode;
 			next = node.nextSibling;
@@ -28076,21 +28076,21 @@ var paper = (function() {
 			settings.insertItems = false;
 			let restored = null;
 			try {
-				restored = isElement ? restoreItem(node) : null;
+				restored = restoreItem(node);
 				item = restored ?? importer?.(node, type, options, isRoot) ?? null;
 			} finally {
 				settings.insertItems = insertItems;
 				settings.applyMatrix = applyMatrix;
 			}
 			if (item && !restored) {
-				if (isElement && item instanceof PathItem) setSegmentsData(item, node);
-				if (isElement && importer !== importGroup && importer !== importText) item = applyAttributes(item, node, options, isRoot, type === "use" && !(item instanceof SymbolItem));
-				const data = isElement && getData(node);
+				if (item instanceof PathItem) setSegmentsData(item, node);
+				if (importer !== importGroup && importer !== importText) item = applyAttributes(item, node, options, isRoot, type === "use" && !(item instanceof SymbolItem));
+				const data = getData(node);
 				if (data) item._data = data;
 			}
 			if (item) {
 				const { processItem } = options;
-				if (isElement && processItem) item = processItem({
+				if (processItem) item = processItem({
 					item,
 					node
 				}) || item;
@@ -28102,10 +28102,7 @@ var paper = (function() {
 		} finally {
 			if (container) {
 				container.parentNode.removeChild(container);
-				if (parent) {
-					if (next) parent.insertBefore(node, next);
-					else parent.appendChild(node);
-				}
+				parent?.insertBefore(node, next);
 			}
 		}
 		if (isRoot && item && (options.applyMatrix ?? applyMatrix)) item.matrix.apply(true, true);
@@ -28146,19 +28143,15 @@ var paper = (function() {
 		const importOptions = {
 			...options,
 			definitions: {},
-			used: {}
+			used: /* @__PURE__ */ new Set()
 		};
-		let node = source;
-		if (typeof source === "string") {
-			node = /^[\s\S]*</.test(source) ? new (getDocument()).defaultView.DOMParser().parseFromString(source.trim(), "image/svg+xml") : getDocument().getElementById(source);
-			if (!node) throw new Error(`Unable to find the SVG element '${source}', use loadSVG() to load files.`);
-		}
-		if (!node.nodeName) throw new Error(`Unsupported SVG source: ${source}`);
-		let item = importNode(node, importOptions, true);
-		const layers = owner instanceof Project ? takeLayers(item) : null;
-		item = layers || item;
-		if (importOptions.insert !== false) for (const child of layers || [item]) owner._insertItem(void 0, child);
-		return item;
+		const node = typeof source !== "string" ? source : /^[\s\S]*</.test(source) ? new (getDocument()).defaultView.DOMParser().parseFromString(source.trim(), "image/svg+xml") : getDocument().getElementById(source);
+		if (!node) throw new Error(`Unable to find the SVG element '${source}', use loadSVG() to load files.`);
+		if (!node.nodeName) throw new Error(`Unsupported SVG source: '${source}'.`);
+		const item = importNode("documentElement" in node ? node.documentElement : node, importOptions, true);
+		const layers = item && owner instanceof Project ? takeLayers(item) : null;
+		if (item && importOptions.insert !== false) for (const child of layers || [item]) owner._insertItem(void 0, child);
+		return layers || item;
 	}
 	async function loadSVG(source, options, owner) {
 		const scope = getScope();

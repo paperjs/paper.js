@@ -82,7 +82,12 @@ for (const [property, entry] of Object.entries(entries)) {
         attribute,
         toSVG: lookup ?? null,
         fromSVG: lookup
-            ? Object.fromEntries(Object.entries(lookup).map(([name, value]) => [value, name]))
+            ? Object.fromEntries(
+            // Object keys are strings, so turn those of booleans back:
+            Object.entries(lookup).map(([name, value]) => [
+                value,
+                name === 'true' ? true : name === 'false' ? false : name
+            ]))
             : null,
         exportFilter: exportFilter ?? null
     };

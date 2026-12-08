@@ -15,5 +15,5 @@ export type SVGExportOptions = {
         node: SVGElement;
     }) => SVGElement | void;
 };
-export declare function exportItemSVG(item: Item, exportOptions?: SVGExportOptions): SVGElement | string;
+export declare function exportItemSVG(item: Item, exportOptions?: SVGExportOptions): SVGElement | string | null;
 export declare function exportProjectSVG(project: Project, exportOptions?: SVGExportOptions): SVGElement | string;

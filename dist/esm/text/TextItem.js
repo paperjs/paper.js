@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, ChangeFlag, HitResult, Item, Line, Point, Style, TextRange, TextStory, drawRectangle, equals, getTextBox, registerClasses, serialize, setStyles, textStyleDefaults } from "../internal.js";
+import { Change, ChangeFlag, HitResult, Item, Line, Point, Style, TextRange, TextStory, drawRectangle, equals, getTextBox, itemKeys, paragraphKeys, registerClasses, serialize, setStyles, textStyleDefaults } from "../internal.js";
 // The thickness of underlines and strikethroughs and the underline's distance
 // below the baseline, as divisors of the font size, and the rise of the
 // strikethrough above it, as a factor:
@@ -38,9 +38,7 @@ export class TextItem extends Item {
         const content = story._content;
         const runs = story._getRuns();
         const paragraphs = story._paragraphs;
-        const keys = story._paragraphKeys;
-        const itemKeys = story._itemKeys;
-        // Returns style values that differ from the defaults, serialized with the
+        // Adds the style values that differ from the defaults, serialized with the
         // item's options and dictionary, where gradients go:
         function serializeValue(json, style, key) {
             const value = style._get(key);
@@ -57,7 +55,8 @@ export class TextItem extends Item {
                 const values = style._values;
                 const json = { content: content.slice(run.start, run.end) };
                 for (const key in style._defaults) {
-                    if (key in values && !(key in keys || key in itemKeys)) {
+                    if (key in values &&
+                        !(paragraphKeys.has(key) || itemKeys.has(key))) {
                         serializeValue(json, style, key);
                     }
                 }
@@ -68,7 +67,7 @@ export class TextItem extends Item {
         if (paragraphs.some(style => !style.equals(paragraphs[0]))) {
             props.paragraphs = paragraphs.map(style => {
                 const json = {};
-                for (const key in keys) {
+                for (const key of paragraphKeys) {
                     serializeValue(json, style, key);
                 }
                 return json;
@@ -124,9 +123,9 @@ export class TextItem extends Item {
     // @override
     _getStyles(style, key) {
         const story = this._story;
-        return key in story._itemKeys
+        return itemKeys.has(key)
             ? null
-            : key in story._paragraphKeys
+            : paragraphKeys.has(key)
                 ? story._paragraphs
                 : story._runs.map(run => run.style);
     }
@@ -375,7 +374,7 @@ export class TextItem extends Item {
                     const hasFill = style.hasFill();
                     const hasStroke = style.hasStroke();
                     const isStrokeFirst = hasStroke && style.paintOrder === 'stroke';
-                    let x = piece.dx || 0;
+                    let x = piece.dx;
                     setStyles(this, ctx, param, viewMatrix, null, style);
                     if (hasStroke && scale) {
                         ctx.lineWidth /= scale;
@@ -428,7 +427,7 @@ export class TextItem extends Item {
                     const local = point
                         .subtract(piece.x, line.y + piece.y)
                         .rotate(-piece.rotation);
-                    const { left, top, right, bottom } = getTextBox(piece, piece.dx || 0, 0);
+                    const { left, top, right, bottom } = getTextBox(piece, piece.dx, 0);
                     const closest = local.clamp(new Point(left, top), new Point(right, bottom));
                     // Transparent fills are hit too, see Path#_hitTestSelf():
                     if (piece.style.fillColor) {

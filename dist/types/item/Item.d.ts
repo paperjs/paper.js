@@ -1276,9 +1276,10 @@ export declare class Item extends Emitter {
      *
      * @param [options] the export options
      * @return the item converted to an SVG node or a `String`, depending on
-     *     `options.asString`
+     *     `options.asString`, or `null` for items that SVG has no element
+     *     for, such as {@link HostItem}
      */
-    exportSVG(options?: SVGExportOptions): SVGElement | string;
+    exportSVG(options?: SVGExportOptions): SVGElement | string | null;
     /**
      * Converts the provided SVG content into Paper.js items and adds them to
      * this item's children list. Note that the item is not cleared first.
