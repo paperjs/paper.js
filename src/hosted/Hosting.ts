@@ -419,11 +419,12 @@ export class DocumentHosting implements Hosting {
   getNewDefinitions(): Definition[] {
     const changes = this.project._changes ?? []
     const definitions: Definition[] = []
-    const ids: Record<number, boolean> = {}
+    // Marked before their items are visited, but listed after them:
+    const ids = new Set<number>()
 
     function addDefinition(definition: Definition | null | undefined) {
-      if (definition && definition._key == null && !ids[definition._id]) {
-        ids[definition._id] = true
+      if (definition && definition._key == null && !ids.has(definition._id)) {
+        ids.add(definition._id)
         addDefinitions(definition._item)
         definitions.push(definition)
       }

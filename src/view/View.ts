@@ -175,8 +175,8 @@ export class View extends Emitter {
 
       // Handle the user's input, unless the canvas says input="off":
       this._hasInput = !isOff('input')
-      installEvents(this._hasInput)
       if (this._hasInput) {
+        installEvents()
         addEvents(canvas, viewEvents)
         // Borrowed from Hammer.js:
         const none = 'none'
@@ -221,7 +221,6 @@ export class View extends Emitter {
       // https://www.html5rocks.com/en/tutorials/canvas/hidpi/
       this._pixelRatio = isOff('hidpi') ? 1 : window.devicePixelRatio || 1
     } else {
-      installEvents(false)
       // For web-workers: Allow calling of `paper.setup(new Size(x, y));`
       size = new Size(element as SizeLike)
       this._element = null
@@ -1008,7 +1007,8 @@ export class View extends Emitter {
       },
       onResize: {},
       onKeyDown: {},
-      onKeyUp: {}
+      onKeyUp: {},
+      ...Object.fromEntries(Item._itemHandlers.map(name => [name, {}]))
     })
   }
 }
