@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Base, Change, ChangeFlag, Emitter, HitResult, ItemSelection, Layer, LinkedPoint, LinkedRectangle, Matrix, Path, Point, Rectangle, Size, Style, addNamed, clearBoundsCache, clone, createTransform, defineEvents, defineStyleAccessors, deserialize, equals, expandItem, findFeature, getCachedBounds, getCombinedBounds, getFeature, getItemBounds, getItems, getScope, getUID, hitTest, hitTestAll, hitTestChildren, hitTestItem, intersectsItem, isPlainObject, isZero, itemStyleDefaults, matchItem, registerClasses, removeNamed, serialize, setMatrix, setStrokeBounds, splice, transformItem, updateBoundsCache } from "../internal.js";
+import { Base, Change, ChangeFlag, CompoundPath, Emitter, Group, HitResult, ItemSelection, Layer, LinkedPoint, LinkedRectangle, Matrix, Path, Point, Rectangle, Size, Style, addNamed, clearBoundsCache, clone, createTransform, defineEvents, defineStyleAccessors, deserialize, equals, expandItem, findFeature, getCachedBounds, getCombinedBounds, getFeature, getItemBounds, getItems, getScope, getUID, hitTest, hitTestAll, hitTestChildren, hitTestItem, intersectsItem, isPlainObject, isZero, itemStyleDefaults, matchItem, registerClasses, removeNamed, serialize, setMatrix, setStrokeBounds, splice, transformItem, updateBoundsCache } from "../internal.js";
 /**
  * The Item type allows you to access and modify the items in Paper.js
  * projects. Its functionality is inherited by different project item types
@@ -2546,7 +2546,7 @@ export class Item extends Emitter {
             // Find group parents. Check for parent._parent, since don't want
             // top level layers, because they also inherit from Group
             if (parent._parent &&
-                /^(Group|Layer|CompoundPath)$/.test(parent.className) &&
+                (parent instanceof Group || parent instanceof CompoundPath) &&
                 item.isDescendant(parent)) {
                 return true;
             }

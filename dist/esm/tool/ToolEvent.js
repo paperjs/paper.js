@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Event, Point, registerClasses } from "../internal.js";
+import { CompoundPath, Event, Group, Layer, Point, registerClasses } from "../internal.js";
 /**
  * The ToolEvent object is received by the {@link Tool}'s mouse event handlers
  * {@link Tool#onMouseDown}, {@link Tool#onMouseDrag},
@@ -178,7 +178,8 @@ export class ToolEvent extends Event {
                 let { item } = result;
                 // Find group parent, but exclude layers
                 let parent = item._parent;
-                while (parent && /^(Group|CompoundPath)$/.test(parent.className)) {
+                while (parent instanceof Group && !(parent instanceof Layer) ||
+                    parent instanceof CompoundPath) {
                     item = parent;
                     parent = parent._parent;
                 }

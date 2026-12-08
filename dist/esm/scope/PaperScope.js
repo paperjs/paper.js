@@ -266,20 +266,16 @@ export function getAgent() {
         if (platform) {
             agent[platform] = true;
         }
-        // Use replace() to get all matches, and deal with Chrome/Webkit
-        // overlap:
-        user.replace(/(chrome|safari|webkit|firefox|node|jsdom)\/?\s*([.\d]+)(?:.*rv:v?([.\d]+))?/g, (match, name, version1, revision) => {
+        const matches = user.matchAll(/(chrome|safari|webkit|firefox|node)(?:\.js)?\/([.\d]+)/g);
+        for (const [, name, version] of matches) {
             // Do not set additional browsers once chrome is detected.
             if (!agent.chrome) {
-                const version = name === 'node' ? revision : version1;
                 agent.version = version;
                 agent.versionNumber = parseFloat(version);
-                name = name === 'jsdom' ? 'node' : name;
                 agent.name = name;
                 agent[name] = true;
             }
-            return match;
-        });
+        }
         if (agent.chrome) {
             delete agent.webkit;
         }

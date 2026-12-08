@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Mon Dec 7 23:09:59 2026 +0100
+ * Date: Tue Dec 8 11:13:41 2026 +0100
  *
  ***
  *
@@ -10722,17 +10722,13 @@ var paper = (function() {
 			const platform = os === "darwin" ? "mac" : os;
 			agent = { platform };
 			if (platform) agent[platform] = true;
-			user.replace(/(chrome|safari|webkit|firefox|node|jsdom)\/?\s*([.\d]+)(?:.*rv:v?([.\d]+))?/g, (match, name, version1, revision) => {
-				if (!agent.chrome) {
-					const version = name === "node" ? revision : version1;
-					agent.version = version;
-					agent.versionNumber = parseFloat(version);
-					name = name === "jsdom" ? "node" : name;
-					agent.name = name;
-					agent[name] = true;
-				}
-				return match;
-			});
+			const matches = user.matchAll(/(chrome|safari|webkit|firefox|node)(?:\.js)?\/([.\d]+)/g);
+			for (const [, name, version] of matches) if (!agent.chrome) {
+				agent.version = version;
+				agent.versionNumber = parseFloat(version);
+				agent.name = name;
+				agent[name] = true;
+			}
 			if (agent.chrome) delete agent.webkit;
 		}
 		return agent;
@@ -12848,7 +12844,7 @@ var paper = (function() {
 		isGroupedWith(item) {
 			let parent = this._parent;
 			while (parent) {
-				if (parent._parent && /^(Group|Layer|CompoundPath)$/.test(parent.className) && item.isDescendant(parent)) return true;
+				if (parent._parent && (parent instanceof Group || parent instanceof CompoundPath) && item.isDescendant(parent)) return true;
 				parent = parent._parent;
 			}
 			return false;
@@ -26528,7 +26524,7 @@ var paper = (function() {
 				if (result) {
 					let { item } = result;
 					let parent = item._parent;
-					while (parent && /^(Group|CompoundPath)$/.test(parent.className)) {
+					while (parent instanceof Group && !(parent instanceof Layer) || parent instanceof CompoundPath) {
 						item = parent;
 						parent = parent._parent;
 					}
@@ -27498,8 +27494,10 @@ var paper = (function() {
 			for (let i = 0, l = stops.length; i < l; i++) {
 				const { _color: stopColor, _offset: offset } = stops[i];
 				const { alpha } = stopColor;
-				attrs = { offset: offset == null ? i / (l - 1) : offset };
-				if (stopColor) attrs["stop-color"] = stopColor.toCSS(true);
+				attrs = {
+					"offset": offset == null ? i / (l - 1) : offset,
+					"stop-color": stopColor.toCSS(true)
+				};
 				if (alpha < 1) attrs["stop-opacity"] = alpha;
 				gradientNode.appendChild(createSvgElement("stop", attrs, options.formatter));
 			}
@@ -27803,7 +27801,7 @@ var paper = (function() {
 		if (rect) {
 			attrs.width = rect.width;
 			attrs.height = rect.height;
-			if (rect.x || rect.x === 0 || rect.y || rect.y === 0) attrs.viewBox = options.formatter.rectangle(rect);
+			attrs.viewBox = options.formatter.rectangle(rect);
 		}
 		const node = createSvgElement("svg", attrs, options.formatter);
 		let parent = node;
