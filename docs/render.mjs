@@ -72,7 +72,7 @@ const sidebar = {
     'KeyEvent'
   ],
   'Geometry': ['paper/boolean', 'paper/offset', 'paper/smoothing'],
-  'JavaScript': ['PaperScope', 'PaperScript']
+  'JavaScript': ['paper', 'PaperScope', 'PaperScript']
 }
 
 const operatorSymbols = {
@@ -133,19 +133,21 @@ class Reference {
           comment: module.comment,
           children: module.children
         }
-      } else if (module.name.startsWith('paper/')) {
-        // The entries of the geometry modules, as pages of their functions:
-        this.classes[module.name] = {
-          name: module.name,
-          kind: kinds.namespace,
-          isModule: true,
-          comment: module.comment,
-          // With the functions that an entry exports from another one:
-          children: module.children
-            ?.map(child => this.byId[child.target] ?? child)
-            .filter(child => child.kind === kinds.function)
-        }
       } else {
+        // The entries, `paper` and the geometry modules, as pages of their
+        // functions:
+        if (/^paper\b/.test(module.name)) {
+          this.classes[module.name] = {
+            name: module.name,
+            kind: kinds.namespace,
+            isModule: true,
+            comment: module.comment,
+            // With the functions that an entry exports from another one:
+            children: module.children
+              ?.map(child => this.byId[child.target] ?? child)
+              .filter(child => child.kind === kinds.function)
+          }
+        }
         for (const child of module.children ?? []) {
           // Objects that serve as namespaces, such as Key and ChangeFlag:
           const children =
@@ -160,7 +162,9 @@ class Reference {
             symbol.comment &&
             !isPrivate(symbol) &&
             !isHidden(symbol.comment) &&
-            !this.classes[symbol.name]
+            !this.classes[symbol.name] &&
+            // The first scope is the global `paper`:
+            symbol.name !== 'default'
           ) {
             this.classes[symbol.name] = symbol
           }
@@ -251,7 +255,7 @@ class Reference {
           comment &&
           !isHidden(comment) &&
           child.type?.type !== 'query' &&
-          !this.classes[child.name]
+          !(this.classes[child.name] && !this.classes[child.name].isModule)
         ) {
           const member = createMember(child, symbol, {
             comment,
