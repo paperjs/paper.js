@@ -77,6 +77,9 @@ export class Layer extends Group {
   constructor(...children: Item[])
   constructor(...args: any[]) {
     super(...args)
+    if (!this._parent && this.isInserted()) {
+      this.activate()
+    }
   }
 
   // The owner of top-level layers is the project, if they are inserted in it:

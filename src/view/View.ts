@@ -58,6 +58,7 @@ import type { SizeLike } from '../basic/Size.ts'
 import type { RectangleLike } from '../basic/Rectangle.ts'
 import type { Project } from '../item/Project.ts'
 import type { Key } from '../event/Key.ts'
+import type { PointerType } from '../event/PointerEvent.ts'
 
 // The options of #dispatchMouseEvent() and #dispatchKeyEvent():
 export type DispatchOptions = {
@@ -68,7 +69,7 @@ export type DispatchOptions = {
 export type PointerOptions = {
   button?: number
   buttons?: number
-  pointerType?: 'mouse' | 'touch' | 'pen'
+  pointerType?: PointerType
   pressure?: number
 }
 

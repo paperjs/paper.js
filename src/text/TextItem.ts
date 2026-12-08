@@ -538,14 +538,20 @@ export class TextItem extends Item {
   }
 
   /**
-   * Replaces the content from `start` to `end` of the item's story, see
-   * {@link TextStory#replace(content, start, end)}.
+   * Replaces the content from `start` to `end`, or of a range, of the item's
+   * story, see {@link TextStory#replace(content, start, end)}.
    *
    * @param content the new content
-   * @param start the index of the first character to replace
-   * @param end the index after the last character to replace
+   * @param start the index of the first character to replace, or the range
+   *     to replace
+   * @param end the index after the last character to replace, or none to
+   *     insert at `start`
    */
-  replace(content: string, start: number, end: number) {
+  replace(
+    content: string,
+    start: number | { start: number; end: number },
+    end?: number
+  ) {
     this._story.replace(content, start, end)
   }
 

@@ -31,7 +31,6 @@ import { equals, test } from '../helpers.js'
 describe('HitResult', () => {
   test('Hit-testing options', () => {
     const defaultOptions = {
-      type: null,
       tolerance: paper.settings.hitTolerance,
       fill: true,
       stroke: true,

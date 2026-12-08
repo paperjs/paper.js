@@ -38,7 +38,6 @@ export type HitType =
 export type HitTestOptions = {
   tolerance?: number
   class?: abstract new (...args: any[]) => any
-  type?: HitType | null
   match?: (hit: HitResult) => boolean
   fill?: boolean
   stroke?: boolean
@@ -150,9 +149,6 @@ export class HitResult extends Base {
    */
   static getOptions(options?: HitTestOptions): HitTestOptions {
     return {
-      // Type of item, for instanceof check: Group, Layer, Path, CompoundPath,
-      // Shape, Raster, SymbolItem, ...
-      type: null,
       tolerance: getScope().settings.hitTolerance,
       fill: !options,
       // Hit the curves of path items, taking into account the stroke width.
