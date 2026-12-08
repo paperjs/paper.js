@@ -78,7 +78,7 @@ export class PathFlattener extends Base {
   constructor(
     path: Path,
     flatness?: number,
-    maxRecursion?: number,
+    maxRecursion = defaultRecursion,
     ignoreStraight?: boolean,
     matrix?: Matrix | null
   ) {
@@ -88,7 +88,7 @@ export class PathFlattener extends Base {
     const curves: CurveValues[] = [] // The curve values as Curve#values holds them
     const parts: Part[] = [] // The calculated, subdivided parts of the path
     let length = 0 // The total length of the path
-    const minSpan = 1 / (maxRecursion || defaultRecursion)
+    const minSpan = 1 / maxRecursion
     const segments = path._segments
     let segment1 = segments[0]
     let segment2: Segment | undefined
@@ -117,7 +117,7 @@ export class PathFlattener extends Base {
         computeParts(halves[0], index, t1, tMid)
         computeParts(halves[1], index, tMid, t2)
       } else {
-        // Calculate the length of the curve interpreted as a line.
+        // The length of the curve as a line, with sqrt() as hypot() is slower:
         const dx = curve[6] - curve[0]
         const dy = curve[7] - curve[1]
         const distance = Math.sqrt(dx * dx + dy * dy)
@@ -147,8 +147,8 @@ export class PathFlattener extends Base {
     this.#curves = curves
     this.parts = parts
     this.length = length
-    // Keep a current index from the part where we last where in
-    // #get(), to optimise for iterator-like usage of flattener.
+    // Keep the index of the part where #get() last was, to optimize for
+    // iterator-like use of the flattener:
     this.#index = 0
   }
 
@@ -197,10 +197,7 @@ export class PathFlattener extends Base {
       }
     }
     // If we're still here, return last one
-    return {
-      index: parts[length - 1].index,
-      time: 1
-    }
+    return { index: parts.at(-1)!.index, time: 1 }
   }
 
   // The point of the path at the offset:

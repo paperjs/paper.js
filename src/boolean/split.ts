@@ -51,7 +51,7 @@ export function splitGraph(
     ).length
   const result: SplitPiece[] = []
   let index = 0
-  paths.forEach((path, source) => {
+  for (const [source, path] of paths.entries()) {
     // The pieces of the path's curves in their order, joined into stretches
     // on the same side, also around the end of closed paths:
     const first = index
@@ -86,8 +86,8 @@ export function splitGraph(
       stretches[0].pieces.unshift(...last.pieces)
       stretches.pop()
     }
+    const isWhole = stretches.length === 1
     for (const { side, pieces } of stretches) {
-      const isWhole = stretches.length === 1
       const [{ curve, time1 }] = pieces
       result.push({
         ...(
@@ -106,6 +106,6 @@ export function splitGraph(
         isWhole
       })
     }
-  })
+  }
   return result
 }

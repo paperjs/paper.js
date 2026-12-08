@@ -82,18 +82,18 @@ export class StrokeProfile {
         ? (offset % length + length) % length
         : 0
       : clamp(offset, 0, length)
-    const loc = path.getLocationAt(offset)
-    if (loc) {
-      const { time } = loc
-      const curveLength = loc.curve.length
+    const location = path.getLocationAt(offset)
+    if (location) {
+      const { time } = location
+      const curveLength = location.curve!.length
       // Locations on paths have indices:
       return (
-        loc.index! + (
+        location.index! + (
           time < tMin || !curveLength
             ? 0
             : time > tMax
               ? 1
-              : loc.curveOffset / curveLength
+              : location.curveOffset / curveLength
         )
       )
     }
@@ -354,7 +354,7 @@ export function setStrokeProfileRuns(path: Path, runs: ProfileRun[]) {
       : run1.start + run1.length - run2.start
     const epsilon = part ? GEOMETRIC_EPSILON * part.length : 0
     return (
-      part &&
+      !!part &&
       run2.part === part &&
       !run2.reversed === !reversed && (
         Math.abs(gap) < epsilon ||
@@ -382,7 +382,7 @@ export function setStrokeProfileRuns(path: Path, runs: ProfileRun[]) {
   const isCyclic = (
     closed &&
     count > 0 &&
-    !!isContinued(joined[count - 1], joined[0])
+    isContinued(joined.at(-1)!, joined[0])
   )
   const entries: ProfileEntry[] = []
   let offset = 0

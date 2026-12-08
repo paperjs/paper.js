@@ -115,12 +115,10 @@ export function createRegularPolygonPath(...args: any[]): Path {
   // end of the top edge with an even number of sides, counterclockwise:
   const offset = sides % 2 ? 0 : -0.5
   const vector = new Point(0, -radius)
-  const segments = new Array(sides)
-  for (let i = 0; i < sides; i++) {
-    segments[i] = new Segment(
-      centerPoint.add(vector.rotate((i + offset) * step))
-    )
-  }
+  const segments = Array.from(
+    { length: sides },
+    (_, i) => new Segment(centerPoint.add(vector.rotate((i + offset) * step)))
+  )
   return createPath(segments, true, props)
 }
 
@@ -133,14 +131,10 @@ export function createStarPath(...args: any[]): Path {
   const count = points * 2
   const step = 360 / count
   const vector = new Point(0, -1)
-  const segments = new Array(count)
-  for (let i = 0; i < count; i++) {
-    segments[i] = new Segment(
-      centerPoint.add(
-        vector.rotate(step * i).multiply(i % 2 ? radius2 : radius1)
-      )
-    )
-  }
+  const segments = Array.from({ length: count }, (_, i) => {
+    const point = vector.rotate(step * i).multiply(i % 2 ? radius2 : radius1)
+    return new Segment(centerPoint.add(point))
+  })
   return createPath(segments, true, props)
 }
 
@@ -219,9 +213,8 @@ export function createShape(path: Path, insert?: boolean): Shape | null {
     const seg2 = seg1.next!
     const handle1 = seg1._handleOut
     const handle2 = seg2._handleIn
-    const kappa = KAPPA
     // Look at handle length and the distance to the imaginary corner
-    // point and see if it their relation is kappa.
+    // point and see if their relation is kappa.
     if (handle1.isOrthogonal(handle2)) {
       const pt1 = seg1._point
       const pt2 = seg2._point
@@ -234,8 +227,8 @@ export function createShape(path: Path, insert?: boolean): Shape | null {
       )
       return (
         corner &&
-        isZero(handle1.length / corner.subtract(pt1).length - kappa) &&
-        isZero(handle2.length / corner.subtract(pt2).length - kappa)
+        isZero(handle1.length / corner.subtract(pt1).length - KAPPA) &&
+        isZero(handle2.length / corner.subtract(pt2).length - KAPPA)
       )
     }
     return false
@@ -245,9 +238,8 @@ export function createShape(path: Path, insert?: boolean): Shape | null {
     return segments[i]._point.getDistance(segments[j]._point)
   }
 
-  // See if actually have any curves in the path. Differentiate
-  // between straight objects (line, polyline, rect, and polygon) and
-  // objects with curves(circle, ellipse, roundedRectangle).
+  // Tell straight shapes (line, polyline, rectangle, polygon) apart from
+  // curved ones (circle, ellipse, rounded rectangle) by their handles:
   if (
     !path.hasHandles() &&
     segments.length === 4 &&
@@ -312,7 +304,7 @@ export function createShape(path: Path, insert?: boolean): Shape | null {
     // Pass `true` to exclude the matrix, which the shape has already. Its
     // pivot then lands where the path's is:
     shape.copyAttributes(path, true)
-    if (insert !== undefined ? insert : getScope().settings.insertItems) {
+    if (insert ?? getScope().settings.insertItems) {
       shape.insertAbove(path)
     }
     return shape

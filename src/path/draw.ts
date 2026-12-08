@@ -15,7 +15,6 @@ import type { Matrix } from '../basic/Matrix.ts'
 import type { DrawParam } from '../item/draw.ts'
 import type { Path } from './Path.ts'
 import type { Segment } from './Segment.ts'
-import type { SegmentPoint } from './SegmentPoint.ts'
 
 export function drawPath(
   path: Path,
@@ -59,19 +58,11 @@ export function drawPathSelection(
     path._segments,
     matrix,
     handleSize,
-    segmentSize != null ? segmentSize : handleSize
+    segmentSize ?? handleSize
   )
 }
 
-// Note that in the drawing code below we're often accessing _x and _y on
-// point objects that were read from segments. This is because the
-// SegmentPoint class overrides the plain x / y properties with getter /
-// setters and stores the values in these private properties internally. To
-// avoid calling of getter functions all the time we directly access these
-// private properties here. The distinction between normal Point objects and
-// SegmentPoint objects maybe seem a bit tedious but is worth the benefit in
-// performance.
-
+// Read _x / _y of segment points directly, avoiding their getters:
 function drawHandles(
   ctx: CanvasRenderingContext2D,
   segments: Segment[],
@@ -102,8 +93,7 @@ function drawHandles(
     }
   }
 
-  for (let i = 0, l = segments.length; i < l; i++) {
-    const segment = segments[i]
+  for (const segment of segments) {
     const selection = segment._selection
     segment._transformCoordinates(matrix, coords)
     pX = coords[0]
@@ -135,7 +125,6 @@ function drawSegments(
   matrix: Matrix | null | undefined
 ) {
   const segments = path._segments
-  const { length } = segments
   const coords = new Array(6)
   let first = true
   let curX: number
@@ -148,12 +137,8 @@ function drawSegments(
   let outY: number
 
   function drawSegment(segment: Segment) {
-    let handle: SegmentPoint
-
-    // Optimise code when no matrix is provided by accessing segment
-    // points hand handles directly, since this is the default when
-    // drawing paths. Matrix is only used for drawing selections and
-    // when #strokeScaling is false.
+    // Optimize for drawing paths without a matrix, which is only used for
+    // selections and when #strokeScaling is false:
     if (matrix) {
       segment._transformCoordinates(matrix, coords)
       curX = coords[0]
@@ -171,7 +156,7 @@ function drawSegments(
         inX = coords[2]
         inY = coords[3]
       } else {
-        handle = segment._handleIn
+        const handle = segment._handleIn
         inX = curX + handle._x
         inY = curY + handle._y
       }
@@ -187,17 +172,17 @@ function drawSegments(
       outX = coords[4]
       outY = coords[5]
     } else {
-      handle = segment._handleOut
+      const handle = segment._handleOut
       outX = prevX + handle._x
       outY = prevY + handle._y
     }
   }
 
-  for (let i = 0; i < length; i++) {
-    drawSegment(segments[i])
+  for (const segment of segments) {
+    drawSegment(segment)
   }
   // Close path by drawing first segment again
-  if (path._closed && length > 0) {
+  if (path._closed && segments.length > 0) {
     drawSegment(segments[0])
   }
 }

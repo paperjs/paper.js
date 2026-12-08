@@ -124,15 +124,15 @@ export function outlinePathItem(
 // Returns the path with its stroke outlined next to its fill, as filled areas
 // following its stroke profile, see the outline effect and Item#expand():
 export function expandStroke(path: PathItem): Item {
-  if (!path.hasStroke()) {
-    return path
-  }
-  const outline = path.outline({ insert: false })
-  if (!path.hasFill()) {
+  if (path.hasStroke()) {
+    const outline = path.outline({ insert: false })
+    if (path.hasFill()) {
+      path.strokeColor = null
+      return new Group({ children: [path, outline], insert: false })
+    }
     return outline
   }
-  path.strokeColor = null
-  return new Group({ children: [path, outline], insert: false })
+  return path
 }
 
 export function getStrokeOutline(item: PathItem): PathItem {
@@ -191,15 +191,15 @@ function setOffsetProfiles(
   const profiles: Record<number, StrokeProfileStop[]> = {}
   for (const { stop, point, normal } of stops) {
     const vector = normal.multiply(distance)
-    const loc1 = result.getNearestLocation(point.add(vector))
-    const loc2 = result.getNearestLocation(point.subtract(vector))
-    const loc =
-      (loc1?.distance ?? Infinity) < (loc2?.distance ?? Infinity)
-        ? loc1
-        : loc2 ?? loc1
-    if (loc) {
-      stop.offset = loc.offset
-      ;(profiles[loc.path!.id] ??= []).push(stop)
+    const nearest1 = result.getNearestLocation(point.add(vector))
+    const nearest2 = result.getNearestLocation(point.subtract(vector))
+    const nearest =
+      (nearest1?.distance ?? Infinity) < (nearest2?.distance ?? Infinity)
+        ? nearest1
+        : nearest2 ?? nearest1
+    if (nearest) {
+      stop.offset = nearest.offset
+      ;(profiles[nearest.path!.id] ??= []).push(stop)
     }
   }
   for (const path of result._getPaths()) {

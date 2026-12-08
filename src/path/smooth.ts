@@ -47,48 +47,47 @@ export function simplifyPath(
     typeof options === 'number' ? { tolerance: options } : options ?? {}
   const segments = path._segments
   const { length } = segments
-  if (!length) {
-    return false
-  }
-  const { fitted, from, to, loop } = fitRange(
-    getSegmentValues(path),
-    path._closed,
-    { tolerance: opts.tolerance, ...getIndices(path, opts) }
-  )
-  const created = fitted.map(
-    ([point, handleIn, handleOut]) => new Segment(point, handleIn, handleOut)
-  )
-  const first = segments[from < 0 ? from + length : from]
-  const last = segments[to]
-  if (loop || !first.previous && !last.next) {
-    path.segments = created
-  } else {
-    const { fullySelected } = path
-    if (from < 0) {
-      path.removeSegments(from + length)
-      path.removeSegments(0, to + 1)
-      path.addSegments(created)
+  if (length) {
+    const { fitted, from, to, loop } = fitRange(
+      getSegmentValues(path),
+      path._closed,
+      { tolerance: opts.tolerance, ...getIndices(path, opts) }
+    )
+    const created = fitted.map(
+      ([point, handleIn, handleOut]) => new Segment(point, handleIn, handleOut)
+    )
+    const first = segments[from < 0 ? from + length : from]
+    const last = segments[to]
+    if (loop || !first.previous && !last.next) {
+      path.segments = created
     } else {
-      path.removeSegments(from, to + 1)
-      path.insertSegments(from, created)
+      const { fullySelected } = path
+      if (from < 0) {
+        path.removeSegments(from + length)
+        path.removeSegments(0, to + 1)
+        path.addSegments(created)
+      } else {
+        path.removeSegments(from, to + 1)
+        path.insertSegments(from, created)
+      }
+      if (fullySelected) {
+        path.fullySelected = true
+      }
     }
-    if (fullySelected) {
-      path.fullySelected = true
-    }
+    return true
   }
-  return true
+  return false
 }
 
 // NOTE: Documentation is in PathItem#smooth()
-export function smoothPath(path: Path, options?: PathSmoothOptions) {
-  const opts = options ?? {}
+export function smoothPath(path: Path, options: PathSmoothOptions = {}) {
   const segments = path._segments
   const { length } = segments
   if (length) {
-    const indices = getIndices(path, opts)
+    const indices = getIndices(path, options)
     const smoothed = smoothSegments(getSegmentValues(path), path._closed, {
-      type: opts.type,
-      factor: opts.factor,
+      type: options.type,
+      factor: options.factor,
       ...indices
     })
     const { from, to } = getRange(

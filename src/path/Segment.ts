@@ -77,7 +77,7 @@ export class Segment extends Base {
   _index: number | null = null
   // The selection state, a combination of SegmentSelection
   declare _selection: number
-  declare _name: string | null | undefined
+  declare _name: string | null
   declare _data: object
 
   /**
@@ -219,28 +219,15 @@ export class Segment extends Base {
       // Delegate changes to affected curves if they exist.
       const curves = path._curves
       const index = this._index!
-      let curve: Curve | null | undefined
       if (curves) {
-        // Updated the neighboring affected curves, depending on which point
-        // is changing.
-        if (
-          (!point || point === this._point || point === this._handleIn) &&
-          (curve =
-            index > 0
-              ? curves[index - 1]
-              : path._closed
-                ? curves[curves.length - 1]
-                : null)
-        ) {
-          curve._changed()
+        // Update the neighboring curves that the changing point affects:
+        if (point !== this._handleOut && (index > 0 || path._closed)) {
+          curves.at(index - 1)?._changed()
         }
         // No wrap around needed for outgoing curve, as only closed paths
         // will have one for the last segment.
-        if (
-          (!point || point === this._point || point === this._handleOut) &&
-          (curve = curves[index])
-        ) {
-          curve._changed()
+        if (point !== this._handleIn) {
+          curves[index]?._changed()
         }
       }
       path._changed(Change.SEGMENTS)
@@ -261,7 +248,7 @@ export class Segment extends Base {
    * console.log(path.segments['corner'].point); // { x: 50, y: 10 }
    */
   get name(): string | null {
-    return this._name ?? null
+    return this._name
   }
 
   set name(name: string | null) {
@@ -284,7 +271,7 @@ export class Segment extends Base {
         this
       )
     }
-    this._name = name || undefined
+    this._name = name || null
   }
 
   /**
@@ -406,7 +393,7 @@ export class Segment extends Base {
     // deserialization work.
     this._selection = selection ||= 0
     // If the selection state of the segment has changed, we need to let
-    // it's path know and possibly add or remove it from
+    // its path know and possibly add or remove it from
     // project._selectionItems
     if (path && selection !== oldSelection) {
       path._updateSelection(this, oldSelection, selection)
@@ -451,14 +438,14 @@ export class Segment extends Base {
    * segment belongs to.
    */
   get index(): number | null {
-    return this._index ?? null
+    return this._index
   }
 
   /**
    * The path that the segment belongs to.
    */
   get path(): Path | null {
-    return this._path ?? null
+    return this._path
   }
 
   /**
@@ -545,9 +532,7 @@ export class Segment extends Base {
    * @see PathItem#smooth([options])
    */
   smooth(
-    options?: { type?: 'catmull-rom' | 'geometric'; factor?: number },
-    _first?: boolean,
-    _last?: boolean
+    options: { type?: 'catmull-rom' | 'geometric'; factor?: number } = {}
   ) {
     const { previous, next } = this
     const { _x: x, _y: y } = this._point
@@ -558,9 +543,7 @@ export class Segment extends Base {
       getValues(previous),
       [x, y],
       getValues(next),
-      options ?? {},
-      _first,
-      _last
+      options
     )
     if (handleIn) {
       this.handleIn = handleIn
@@ -604,8 +587,7 @@ export class Segment extends Base {
    * @return {@true if this is the last segment}
    */
   isLast(): boolean {
-    const path = this._path
-    return path && this._index === path._segments.length - 1 || false
+    return this._path?._segments.at(-1) === this
   }
 
   /**
@@ -712,15 +694,14 @@ export class Segment extends Base {
    */
   interpolate(from: Segment, to: Segment, factor: number) {
     const u = 1 - factor
-    const v = factor
     // Set the coordinates without notifying, as we do so once after:
     const interpolate = (
       point: SegmentPoint,
       point1: SegmentPoint,
       point2: SegmentPoint
     ) => {
-      point._x = u * point1._x + v * point2._x
-      point._y = u * point1._y + v * point2._y
+      point._x = u * point1._x + factor * point2._x
+      point._y = u * point1._y + factor * point2._y
     }
     interpolate(this._point, from._point, to._point)
     interpolate(this._handleIn, from._handleIn, to._handleIn)
@@ -733,16 +714,9 @@ export class Segment extends Base {
     coords: number[],
     change?: boolean
   ) {
-    // Use matrix.transform version() that takes arrays of multiple
-    // points for largely improved performance, as no calls to
-    // Point.read() and Point constructors are necessary.
     const point = this._point
-    // If change is true, only transform handles if they are set, as
-    // _transformCoordinates is called only to change the segment, no
-    // to receive the coords.
-    // This saves some computation time. If change is false, always
-    // use the real handles, as we just want to receive a filled
-    // coords array for getBounds().
+    // When changing the segment, only transform handles that are set, but
+    // fill all coords for getBounds() otherwise:
     const handleIn =
       !change || !this._handleIn.isZero()
         ? this._handleIn
@@ -766,8 +740,7 @@ export class Segment extends Base {
       coords[i++] = handleOut._x + x
       coords[i++] = handleOut._y + y
     }
-    // If no matrix was previded, this was just called to get the coords and
-    // we are done now.
+    // Without a matrix, this was only called to get the coords:
     if (matrix) {
       matrix._transformCoordinates(coords, coords, i / 2)
       x = coords[0]

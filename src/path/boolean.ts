@@ -78,11 +78,9 @@ export function getAppliedCopy(
  * them does.
  */
 export function closePaths<T extends PathItem>(item: T): T {
-  const paths = item._getPaths()
-  for (let i = 0, l = paths.length; i < l; i++) {
-    const path = paths[i]
+  for (const path of item._getPaths()) {
     if (!path._closed && !path.isEmpty()) {
-      // Close with epsilon tolerance, to avoid tiny straight
+      // Close with epsilon tolerance, to avoid tiny straight curves
       // that would cause issues with intersection detection.
       // If the ends meet, this joins them and keeps the curve
       // that ends there. Only a new closing curve is straight
@@ -170,7 +168,7 @@ export function createResult(
     path1,
     result,
     options,
-    ([] as PathItem[]).concat(path2 ?? [])
+    [path2 ?? []].flat()
   )
 }
 
@@ -204,12 +202,11 @@ export function traceBoolean(
   operation: Exclude<BooleanOperation, 'divide'>,
   options?: BooleanOptions
 ): PathItem {
-  // Only support subtract and intersect operations when computing stroke
-  // based boolean operations (options.split = true).
+  // Only subtract and intersect split by strokes:
   if (
     options &&
     (options.trace === false || options.stroke) &&
-    /^(subtract|intersect)$/.test(operation)
+    (operation === 'subtract' || operation === 'intersect')
   ) {
     return splitBoolean(path1, path2, operation, options)
   }
@@ -222,15 +219,11 @@ export function traceBoolean(
     // Resolved on its own, each path fills where its winding is odd.
     // So together, they fill where an odd number of them do, as one
     // compound path with the even-odd rule:
-    const items = [path1].concat(path2)
     const compound = new CompoundPath(Item.NO_INSERT)
     compound.fillRule = 'evenodd'
-    for (let i = 0, l = items.length; i < l; i++) {
+    for (const item of [path1, ...path2]) {
       compound.addChildren(
-        tracePaths(
-          [getOperand(items[i])],
-          booleanOperators.unite
-        )
+        tracePaths([getOperand(item)], booleanOperators.unite)
       )
     }
     paths = tracePaths([compound], booleanOperators.unite)
@@ -251,7 +244,7 @@ function combinePaths(
   paths: PathItem | PathItem[] | null | undefined,
   operation: BooleanOperation
 ): PathItem | null {
-  const list = ([] as PathItem[]).concat(paths ?? [])
+  const list = [paths ?? []].flat()
   const { booleanOperators, combineBalanced, traceRegions } =
     getFeature('boolean')
   // Besides those, only intersect combines several paths:
@@ -285,16 +278,17 @@ export function splitBoolean(
   operation: BooleanOperation,
   options?: BooleanOptions
 ): PathItem {
-  const _path1 = getAppliedCopy(path1, { simplify: true })
+  const operand1 = getAppliedCopy(path1, { simplify: true })
   // Splitting needs a second path:
-  const _path2 = getAppliedCopy(combinePaths(path2, operation)!, {
+  const operand2 = getAppliedCopy(combinePaths(path2, operation)!, {
     simplify: true
   })
-  const sources = _path1._getPaths()
+  const sources = operand1._getPaths()
   const parts: Record<number, ProfilePart> = {}
   const paths: Path[] = []
   const { splitGraph } = getFeature('boolean')
-  for (const piece of splitGraph(getRegion(_path1).paths, getRegion(_path2))) {
+  const pieces = splitGraph(getRegion(operand1).paths, getRegion(operand2))
+  for (const piece of pieces) {
     if (
       operation === 'divide' ||
       piece.isInside !== (operation === 'subtract')

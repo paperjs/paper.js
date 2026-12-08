@@ -42,9 +42,6 @@ export function hitTestPath(
   viewMatrix: Matrix | null | undefined,
   strokeMatrix: Matrix | null | undefined
 ): HitResult | HitResult[] | null {
-  let i: number
-  let l: number
-
   const { style } = path
   // HitResult.getOptions() and Item#_hitTest() set these:
   const tolerance = options.tolerance!
@@ -73,8 +70,7 @@ export function hitTestPath(
   let join: StrokeJoin = 'round'
   let cap: StrokeCap = 'round'
   let miterLimit = 0
-  let loc: CurveLocation | null = null
-  let res: any
+  let location: CurveLocation | null = null
   // When collecting all hits for hitTestAll(), we report every
   // segment and handle in range, not just the first one:
   const hits: HitResult[] | null = options.all ? [] : null
@@ -106,47 +102,45 @@ export function hitTestPath(
   }
 
   // Checks a point where the stroke is measured, see strokeSpace:
-  function isCloseEnough(pt: Point, padding: Size) {
-    return strokePoint.subtract(pt).divide(padding).length <= 1
+  function isCloseEnough(point: Point, padding: Size) {
+    return strokePoint.subtract(point).divide(padding).length <= 1
   }
 
   function checkSegmentPoint(
-    seg: Segment,
+    segment: Segment,
     pt: SelectablePoint,
     name: HitType
   ) {
     if (!options.selected || pt.selected) {
       // Handles are relative to their anchor:
-      const anchor = seg._point
+      const anchor = segment._point
       const point = pt === anchor ? pt : pt.add(anchor)
       if (isCloseEnough(point.transform(strokeSpace), strokePadding)) {
-        const hit = new HitResult(name, path, { segment: seg, point })
+        const hit = new HitResult(name, path, { segment, point })
         if (!hits) return hit
         hits.push(hit)
       }
     }
   }
 
-  function checkSegmentPoints(seg: Segment, ends?: boolean) {
+  function checkSegmentPoints(segment: Segment, ends?: boolean) {
     // Note, when checking for ends, we don't also check for handles,
     // since this will happen afterwards in a separate loop, see below.
     return (
       (
         (ends || options.segments) &&
-        checkSegmentPoint(seg, seg._point, 'segment')
+        checkSegmentPoint(segment, segment._point, 'segment')
       ) || (
         !ends &&
         options.handles && (
-          checkSegmentPoint(seg, seg._handleIn, 'handle-in') ||
-          checkSegmentPoint(seg, seg._handleOut, 'handle-out')
+          checkSegmentPoint(segment, segment._handleIn, 'handle-in') ||
+          checkSegmentPoint(segment, segment._handleOut, 'handle-out')
         )
       )
     )
   }
 
-  // Code to check stroke join / cap areas
-
-  // Returns the tangent where the curve meets the segment, looking past
+  // Get the tangent where the curve meets the segment, looking past
   // curves without length, which have no direction:
   function getJoinTangent(curve: Curve | null, forward: boolean) {
     for (let i = 0; curve && i < numSegments; i++) {
@@ -217,12 +211,9 @@ export function hitTestPath(
         // Also use stroke check with tolerancePadding if the point
         // is not inside the area itself, to use test caps and joins
         // with same tolerance.
-        let loc: CurveLocation | null
         return (
-          area.contains(strokePoint) || (
-            (loc = area.getNearestLocation(strokePoint)) &&
-            isCloseEnough(loc.point, tolerancePadding)
-          )
+          area.contains(strokePoint) ||
+          isCloseEnough(area.getNearestPoint(strokePoint)!, tolerancePadding)
         )
       }
     }
@@ -231,36 +222,34 @@ export function hitTestPath(
   // If we're asked to query for segments, ends or handles, do all that
   // before stroke or fill.
   if (options.ends && !options.segments && !closed) {
-    if (
-      (res = (
-        checkSegmentPoints(segments[0], true) ||
-        checkSegmentPoints(segments[numSegments - 1], true)
-      ))
+    const hit = (
+      checkSegmentPoints(segments[0], true) ||
+      checkSegmentPoints(segments.at(-1)!, true)
     )
-      return res
+    if (hit) return hit
   } else if (options.segments || options.handles) {
-    for (i = 0; i < numSegments; i++) {
-      if ((res = checkSegmentPoints(segments[i]))) return res
+    for (const segment of segments) {
+      const hit = checkSegmentPoints(segment)
+      if (hit) return hit
     }
   }
   // If we're querying for stroke, perform that before fill
   if (strokeRadius !== null) {
     // Find the nearest location where the stroke is measured, as
     // PathItem#getNearestLocation() does in the item's coordinates:
-    const { curves } = path
     let minDistance = Infinity
-    // Set along with loc:
+    // Set along with location:
     let nearest!: Point
-    for (i = 0, l = curves.length; i < l; i++) {
-      const { _segment1, _segment2 } = curves[i]
+    for (const curve of path.curves) {
+      const { _segment1, _segment2 } = curve
       const values = getCurveValues(_segment1, _segment2, strokeSpace)
       const t = getNearestCurveTime(values, strokePoint)
-      const pt = getCurvePoint(values, t)
-      const distance = pt.getDistance(strokePoint)
+      const point = getCurvePoint(values, t)
+      const distance = point.getDistance(strokePoint)
       if (distance < minDistance) {
         minDistance = distance
-        loc = new CurveLocation(curves[i], t)
-        nearest = pt
+        location = new CurveLocation(curve, t)
+        nearest = point
       }
     }
     // Note that paths need at least two segments to have an actual
@@ -272,32 +261,31 @@ export function hitTestPath(
       path._hasStrokeProfile() &&
       path._getStrokeOutline()
     )
-    if (loc && outline) {
+    if (location && outline) {
       if (
         !outline.contains(strokePoint) &&
         // The outline of a path with curves has curves too:
         !isCloseEnough(outline.getNearestPoint(strokePoint)!, tolerancePadding)
       ) {
-        loc = null
+        location = null
       }
-    } else if (loc) {
+    } else if (location) {
       // Now see if we're on a segment, and if so, check for its
       // stroke join / cap first. If not, do a normal radius check
       // for round strokes.
-      const { time } = loc
+      const { time } = location
       if (time === 0 || time === 1 && numSegments > 1) {
-        if (!checkSegmentStroke(loc.segment, strokeRadius)) {
-          loc = null
+        if (!checkSegmentStroke(location.segment, strokeRadius)) {
+          location = null
         }
       } else if (!isCloseEnough(nearest, strokePadding)) {
-        loc = null
+        location = null
       }
     }
     // If we have miter joins, we may not be done yet, since they can be
     // longer than the radius. Check for each segment within reach now.
-    if (!loc && !outline && join === 'miter' && numSegments > 1) {
-      for (i = 0; i < numSegments; i++) {
-        const segment = segments[i]
+    if (!location && !outline && join === 'miter' && numSegments > 1) {
+      for (const segment of segments) {
         if (
           (
             strokePoint.getDistance(segment._point.transform(strokeSpace)) <=
@@ -305,27 +293,24 @@ export function hitTestPath(
           ) &&
           checkSegmentStroke(segment, strokeRadius)
         ) {
-          loc = segment.location
+          location = segment.location
           break
         }
       }
     }
   }
-  // Don't process loc yet, as we also need to query for stroke after fill
-  // in some cases. Simply skip fill query if we already have a matching
-  // stroke. If we have a loc and no stroke then it's a result for fill.
-  res =
+  // Skip the fill query if we already have a matching stroke. A location
+  // without a stroke is a result for the fill:
+  const result =
     (
-      !loc && hitFill && path._contains(point) ||
-      loc && !hitStroke && !hitCurves
+      !location && hitFill && path._contains(point) ||
+      location && !hitStroke && !hitCurves
     )
       ? new HitResult('fill', path)
-      : loc
+      : location
         ? new HitResult(hitStroke ? 'stroke' : 'curve', path, {
-            location: loc,
-            // It's fine performance wise to read the point
-            // again since it was already calculated before.
-            point: loc.point
+            location,
+            point: location.point
           })
         : null
   if (hits) {
@@ -336,10 +321,10 @@ export function hitTestPath(
         hit1.point!.getDistance(point) - hit2.point!.getDistance(point)
       )
     )
-    if (res) {
-      hits.push(res)
+    if (result) {
+      hits.push(result)
     }
     return hits
   }
-  return res
+  return result
 }

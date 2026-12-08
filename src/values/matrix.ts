@@ -59,15 +59,15 @@ export function appendMatrix(v: MatrixValues, m: MatrixValues) {
   const c1 = v[2]
   const d1 = v[3]
   const a2 = m[0]
-  const b2 = m[2]
-  const c2 = m[1]
+  const b2 = m[1]
+  const c2 = m[2]
   const d2 = m[3]
   const tx2 = m[4]
   const ty2 = m[5]
-  v[0] = a2 * a1 + c2 * c1
-  v[2] = b2 * a1 + d2 * c1
-  v[1] = a2 * b1 + c2 * d1
-  v[3] = b2 * b1 + d2 * d1
+  v[0] = a2 * a1 + b2 * c1
+  v[2] = c2 * a1 + d2 * c1
+  v[1] = a2 * b1 + b2 * d1
+  v[3] = c2 * b1 + d2 * d1
   v[4] += tx2 * a1 + ty2 * c1
   v[5] += tx2 * b1 + ty2 * d1
 }
@@ -81,17 +81,17 @@ export function prependMatrix(v: MatrixValues, m: MatrixValues) {
   const tx1 = v[4]
   const ty1 = v[5]
   const a2 = m[0]
-  const b2 = m[2]
-  const c2 = m[1]
+  const b2 = m[1]
+  const c2 = m[2]
   const d2 = m[3]
   const tx2 = m[4]
   const ty2 = m[5]
-  v[0] = a2 * a1 + b2 * b1
-  v[2] = a2 * c1 + b2 * d1
-  v[1] = c2 * a1 + d2 * b1
-  v[3] = c2 * c1 + d2 * d1
-  v[4] = a2 * tx1 + b2 * ty1 + tx2
-  v[5] = c2 * tx1 + d2 * ty1 + ty2
+  v[0] = a2 * a1 + c2 * b1
+  v[2] = a2 * c1 + c2 * d1
+  v[1] = b2 * a1 + d2 * b1
+  v[3] = b2 * c1 + d2 * d1
+  v[4] = a2 * tx1 + c2 * ty1 + tx2
+  v[5] = b2 * tx1 + d2 * ty1 + ty2
 }
 
 export function translateMatrix(v: MatrixValues, x: number, y: number) {

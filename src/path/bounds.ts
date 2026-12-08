@@ -70,10 +70,7 @@ export function getSegmentBounds(
         roots
       )
     }
-    // Swap coordinate buffers.
-    const tmp = prevCoords
-    prevCoords = coords
-    coords = tmp
+    ;[prevCoords, coords] = [coords, prevCoords]
   }
 
   for (let i = 1, l = segments.length; i < l; i++) {
@@ -115,8 +112,7 @@ export function getSegmentStrokeBounds(
   // further down
   const joinBounds = new Rectangle(new Size(strokePadding).multiply(2))
 
-  // helper function that is passed to addBevelJoin() and addSquareCap()
-  // to handle the point transformations.
+  // Collect the points of addBevelJoin() and addSquareCap():
   function addPoint(point: Point) {
     bounds = bounds.include(point)
   }
@@ -126,7 +122,7 @@ export function getSegmentStrokeBounds(
     bounds = bounds.unite(joinBounds)
   }
 
-  function addJoin(segment: Segment, join: StrokeJoin) {
+  function addJoin(segment: Segment) {
     // When both handles are set in a segment and they are collinear,
     // the join setting is ignored and round is always used.
     if (join === 'round' || segment.isSmooth()) {
@@ -139,7 +135,7 @@ export function getSegmentStrokeBounds(
     }
   }
 
-  function addCap(segment: Segment, cap: StrokeCap) {
+  function addCap(segment: Segment) {
     if (cap === 'round') {
       addRound(segment)
     } else {
@@ -151,15 +147,15 @@ export function getSegmentStrokeBounds(
   const length = segments.length - (closed ? 0 : 1)
   if (length > 0) {
     for (let i = 1; i < length; i++) {
-      addJoin(segments[i], join)
+      addJoin(segments[i])
     }
     if (closed) {
       // Go back to the beginning
-      addJoin(segments[0], join)
+      addJoin(segments[0])
     } else {
       // Handle caps on open paths
-      addCap(segments[0], cap)
-      addCap(segments.at(-1)!, cap)
+      addCap(segments[0])
+      addCap(segments.at(-1)!)
     }
   }
   return bounds
@@ -227,13 +223,13 @@ export function addSquareCap(
   // Style#strokeScaling.
   let point = segment._point.transform(matrix)
   // Caps lie at the ends of curves:
-  const loc = segment.location!
-  const { time } = loc
+  const location = segment.location!
+  const { time } = location
   // Checking the time for 0 is to see whether this is the first or
   // the last segment of the open path, in order to determine in which
   // direction to flip the normal.
   const vector = getStrokeNormal(
-    loc.curve,
+    location.curve!,
     time,
     time === 0 ? radius : -radius,
     matrix,
@@ -268,6 +264,7 @@ export function getSegmentHandleBounds(
 ): Rectangle {
   // If there are no segments, return "empty" rectangle, as getBounds().
   if (!segments.length) return new Rectangle()
+  const { min, max } = Math
   const { style } = path
   const stroke = options.stroke && style.hasStroke()
   let strokePadding: number[] | undefined
@@ -280,7 +277,7 @@ export function getSegmentHandleBounds(
       joinRadius = strokeRadius * style.miterLimit
     }
     if (style.strokeCap === 'square') {
-      joinRadius = Math.max(joinRadius, strokeRadius * Math.SQRT2)
+      joinRadius = max(joinRadius, strokeRadius * Math.SQRT2)
     }
     strokePadding = Matrix._getCircleExtents(strokeRadius, strokeMatrix)
     joinPadding = Matrix._getCircleExtents(joinRadius, strokeMatrix)
@@ -290,8 +287,7 @@ export function getSegmentHandleBounds(
   let x2 = -x1
   let y1 = x1
   let y2 = x2
-  for (let i = 0, l = segments.length; i < l; i++) {
-    const segment = segments[i]
+  for (const segment of segments) {
     segment._transformCoordinates(matrix, coords)
     for (let j = 0; j < 6; j += 2) {
       // Use different padding for points or handles
@@ -300,22 +296,10 @@ export function getSegmentHandleBounds(
       const paddingY = padding?.[1] ?? 0
       const x = coords[j]
       const y = coords[j + 1]
-      const xn = x - paddingX
-      const xx = x + paddingX
-      const yn = y - paddingY
-      const yx = y + paddingY
-      if (xn < x1) {
-        x1 = xn
-      }
-      if (xx > x2) {
-        x2 = xx
-      }
-      if (yn < y1) {
-        y1 = yn
-      }
-      if (yx > y2) {
-        y2 = yx
-      }
+      x1 = min(x1, x - paddingX)
+      x2 = max(x2, x + paddingX)
+      y1 = min(y1, y - paddingY)
+      y2 = max(y2, y + paddingY)
     }
   }
   return new Rectangle(x1, y1, x2 - x1, y2 - y1)

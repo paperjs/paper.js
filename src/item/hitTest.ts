@@ -21,7 +21,7 @@ import {
 } from '../internal.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { Rectangle } from '../basic/Rectangle.ts'
-import type { Path } from '../path/Path.ts'
+import type { PathItem } from '../path/PathItem.ts'
 import type { Item } from './Item.ts'
 import type { Project } from './Project.ts'
 import type { HitTestOptions, HitType } from './HitResult.ts'
@@ -264,11 +264,11 @@ export function intersectsItem(
   // Checks whether a point of any of the path's sub-paths lies inside
   // the other path, which then contains it, as the outlines don't cross:
   function contains(
-    path: Item, matrix: Matrix,
-    other: Item, otherMatrix: Matrix
+    path: PathItem, matrix: Matrix,
+    other: PathItem, otherMatrix: Matrix
   ) {
-    for (const child of path._children ?? [path]) {
-      const segment = (child as Path)._segments[0]
+    for (const child of path._getPaths()) {
+      const segment = child._segments[0]
       const point = (
         segment &&
         otherMatrix._inverseTransform(matrix._transformPoint(segment._point))
