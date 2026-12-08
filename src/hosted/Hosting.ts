@@ -835,12 +835,12 @@ export class DocumentHosting implements Hosting {
 
 // The host of the project, if it has one:
 function getHost(project: Project | null): Host | undefined {
-  return (project?._hosting as DocumentHosting | null | undefined)?.host
+  return getHosting(project)?.host
 }
 
-// The hosting of the project of an item that is still with its host:
-function getHosting(item: Item): DocumentHosting {
-  return item._project._hosting as DocumentHosting
+// Projects only get their hosting from a host document:
+export function getHosting(project: Project | null): DocumentHosting | null {
+  return project?._hosting as DocumentHosting | null
 }
 
 // Loading and invalidating items isn't a change of the document, so we keep
@@ -885,12 +885,12 @@ function defineLoader(
 ) {
   Object.defineProperty(shell, name, {
     get() {
-      getHosting(this)[load](this)
+      getHosting(this._project)![load](this)
       return this[name]
     },
     set(value) {
       if (!isLoading) {
-        getHosting(this)[load](this)
+        getHosting(this._project)![load](this)
       }
       defineValue(this, name, value)
     },
@@ -976,7 +976,7 @@ function getShell(ctor: new (...args: any[]) => Item): Item {
         noInternal?: boolean
       ) {
         if (this._hostBounds) {
-          this._bounds = getHosting(this).getBoundsCache(this)
+          this._bounds = getHosting(this._project)!.getBoundsCache(this)
           this._hostBounds = false
         }
         return proto._getCachedBounds.call(this, matrix, options, noInternal)
@@ -1005,12 +1005,12 @@ function getShell(ctor: new (...args: any[]) => Item): Item {
       // Scripts change data in place, which no item notices, see
       // DocumentHosting#watchData():
       get data(): Record<string, any> {
-        getHosting(this).watchData(this)
+        getHosting(this._project)!.watchData(this)
         return Reflect.get(proto, 'data', this)
       },
 
       set data(data: Record<string, any>) {
-        getHosting(this).watchData(this)
+        getHosting(this._project)!.watchData(this)
         Reflect.set(proto, 'data', data, this)
       },
 
@@ -1216,7 +1216,7 @@ inject(Project.prototype, {
   },
 
   get host(): Host | null {
-    return (this._hosting as DocumentHosting | null)?.host ?? null
+    return getHost(this) ?? null
   },
 
   set host(host: Host) {
@@ -1227,8 +1227,7 @@ inject(Project.prototype, {
   },
 
   getItemByKey(this: Project, key: number): Item | null {
-    const hosting = this._hosting as DocumentHosting | null
-    return hosting?.getItemByKey(key) ?? null
+    return getHosting(this)?.getItemByKey(key) ?? null
   },
 
   hasDrawHandlers(this: Project): boolean {
@@ -1241,7 +1240,7 @@ inject(Project.prototype, {
   },
 
   invalidate(this: Project, columns: HostColumns) {
-    const hosting = this._hosting as DocumentHosting | null
+    const hosting = getHosting(this)
     if (!hosting) {
       throw new Error('Unable to invalidate a project without a host.')
     }
@@ -1257,7 +1256,7 @@ inject(Item.prototype, {
   },
 
   set key(key: number) {
-    const hosting = this._project?._hosting as DocumentHosting | null
+    const hosting = getHosting(this._project)
     if (!hosting) {
       throw new Error('Unable to set a key in a project without a host.')
     }
@@ -1271,7 +1270,7 @@ inject(ItemDefinition.prototype, {
   },
 
   set key(key: string) {
-    const hosting = this.project._hosting as DocumentHosting | null
+    const hosting = getHosting(this.project)
     if (!hosting) {
       throw new Error('Unable to set a key in a project without a host.')
     }
