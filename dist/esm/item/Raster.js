@@ -744,7 +744,7 @@ export const raster = {
         rasterizeItem
     }
 };
-// Read the image, canvas, element id, size or source that a raster is created
+// Reads the image, canvas, element id, size or source that a raster is created
 // from as its props. Without any, it gets an empty image to load into later:
 function getRasterProps(source) {
     const object = typeof source === 'string'

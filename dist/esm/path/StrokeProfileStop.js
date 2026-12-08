@@ -84,13 +84,13 @@ export class StrokeProfileStop extends Base {
         }
         return serialize(props, options, true, dictionary);
     }
-    // Attach the stop to the profile of the path, at the index of its offset
+    // Attaches the stop to the profile of the path, at the index of its offset
     // if it has none yet, see StrokeProfile:
     _attach(path, profile) {
         this._index ??= profile.getIndexAt(this.#offset);
         this._path = path;
     }
-    // Detach the stop from its path, keeping its offset:
+    // Detaches the stop from its path, keeping its offset:
     _detach() {
         this.#offset = this.offset;
         this._index = this._path = null;

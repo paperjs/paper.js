@@ -55,7 +55,7 @@ export class PathFlattener extends Base {
         const segments = path._segments;
         let segment1 = segments[0];
         let segment2;
-        // Iterate through all curves and compute the parts for each of them,
+        // Iterates through all curves and computes the parts for each of them,
         // by recursively calling computeParts().
         function addCurve(segment1, segment2) {
             const curve = getCurveValues(segment1, segment2, matrix);
@@ -148,27 +148,27 @@ export class PathFlattener extends Base {
         // If we're still here, return last one
         return { index: parts.at(-1).index, time: 1 };
     }
-    // The point of the path at the offset:
+    // Returns the point of the path at the offset:
     getPointAt(offset) {
         return this.#evaluate(offset, getCurvePoint);
     }
-    // The normalized tangent of the path at the offset:
+    // Returns the normalized tangent of the path at the offset:
     getTangentAt(offset) {
         return this.#evaluate(offset, getCurveTangent);
     }
-    // The normal of the path at the offset:
+    // Returns the normal of the path at the offset:
     getNormalAt(offset) {
         return this.#evaluate(offset, getCurveNormal);
     }
-    // The weighted tangent of the path at the offset:
+    // Returns the weighted tangent of the path at the offset:
     getWeightedTangentAt(offset) {
         return this.#evaluate(offset, getWeightedCurveTangent);
     }
-    // The weighted normal of the path at the offset:
+    // Returns the weighted normal of the path at the offset:
     getWeightedNormalAt(offset) {
         return this.#evaluate(offset, getWeightedCurveNormal);
     }
-    // The curvature of the path at the offset:
+    // Returns the curvature of the path at the offset:
     getCurvatureAt(offset) {
         return this.#evaluate(offset, getCurvature);
     }

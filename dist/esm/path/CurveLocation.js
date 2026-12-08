@@ -453,7 +453,7 @@ export class CurveLocation extends Base {
     get curvature() {
         return this.#evaluate(getCurvature);
     }
-    // Evaluate the curve at the location's curve-time:
+    // Evaluates the curve at the location's curve-time:
     #evaluate(evaluate) {
         const { curve, time } = this;
         return time != null && curve ? evaluate(curve.values, time) : null;

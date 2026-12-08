@@ -41,7 +41,7 @@ export class StrokeProfile {
         });
         this.sort();
     }
-    // The index of the stop at the offset: the index of the segment
+    // Returns the index of the stop at the offset: the index of the segment
     // before it plus the fraction of the arc length to the next segment.
     // Offsets wrap around closed paths, and stay within open ones:
     getIndexAt(offset) {
@@ -79,7 +79,7 @@ export class StrokeProfile {
     sort() {
         this._stops.sort((a, b) => a._index - b._index);
     }
-    // Keep the stops that the callback returns true for, and let go of the
+    // Keeps the stops that the callback returns true for, and lets go of the
     // others:
     filter(callback) {
         const path = this.#path;
@@ -91,7 +91,7 @@ export class StrokeProfile {
         }
         path._changed(Change.STROKE);
     }
-    // Let go of the stops that aren't among the given ones, which keep their
+    // Lets go of the stops that aren't among the given ones, which keep their
     // offsets:
     release(stops) {
         for (const stop of this._stops) {
@@ -100,7 +100,7 @@ export class StrokeProfile {
             }
         }
     }
-    // Move the stops after segments were inserted at the index, keeping the
+    // Moves the stops after segments were inserted at the index, keeping the
     // ones on the curve that the segments divide at the same fraction of its
     // length, see Path#_add():
     insert(index, amount) {
@@ -127,7 +127,7 @@ export class StrokeProfile {
             this.sort();
         }
     }
-    // Move the stops before the segments from start to end are removed,
+    // Moves the stops before the segments from start to end are removed,
     // keeping the ones between the segments that remain around them at the
     // same fraction of the length there, which becomes one curve. The ones
     // beyond the new ends of open paths go. See Path#removeSegments():
@@ -175,7 +175,7 @@ export class StrokeProfile {
         }
         this.sort();
     }
-    // Move the stops after the segments were reversed, see Path#reverse():
+    // Moves the stops after the segments were reversed, see Path#reverse():
     reverse() {
         const path = this.#path;
         const count = path._segments.length;
@@ -280,7 +280,7 @@ export function getStrokeProfilePart(path) {
 export function setStrokeProfileRuns(path, runs) {
     const closed = path._closed;
     const fallbacks = getPenFallbacks(runs);
-    // Whether the second run goes on where the first one ends:
+    // Checks whether the second run goes on where the first one ends:
     const isContinued = (run1, run2) => {
         const { part, reversed } = run1;
         const gap = reversed
@@ -353,7 +353,7 @@ export function setStrokeProfileRuns(path, runs) {
         ? entries
         : null;
 }
-// The stops of the path as { offset, width, aspect, angle, smooth }
+// Returns the stops of the path as { offset, width, aspect, angle, smooth }
 // entries in order:
 export function getStrokeProfileEntries(path) {
     return (path._strokeProfile?._stops ?? []).map(stop => ({
@@ -364,7 +364,7 @@ export function getStrokeProfileEntries(path) {
         smooth: stop.smooth
     }));
 }
-// The index at the fraction of the length of the curves from the
+// Returns the index at the fraction of the length of the curves from the
 // one at start on, wrapping around closed paths:
 function getSpanIndex(path, start, count, fraction) {
     const { curves } = path;

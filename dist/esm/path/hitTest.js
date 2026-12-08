@@ -69,7 +69,7 @@ export function hitTestPath(path, point, options, viewMatrix, strokeMatrix) {
         // no stroke, in which case radius = 0 and we will test for stroke
         // locations to extend the fill area by tolerance.
     }
-    // Check a point where the stroke is measured, see strokeSpace:
+    // Checks a point where the stroke is measured, see strokeSpace:
     function isCloseEnough(point, padding) {
         return strokePoint.subtract(point).divide(padding).length <= 1;
     }
@@ -94,7 +94,7 @@ export function hitTestPath(path, point, options, viewMatrix, strokeMatrix) {
             options.handles && (checkSegmentPoint(segment, segment._handleIn, 'handle-in') ||
             checkSegmentPoint(segment, segment._handleOut, 'handle-out'))));
     }
-    // Get the tangent where the curve meets the segment, looking past
+    // Returns the tangent where the curve meets the segment, looking past
     // curves without length, which have no direction:
     function getJoinTangent(curve, forward) {
         for (let i = 0; curve && i < numSegments; i++) {

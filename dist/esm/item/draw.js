@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 import { Color, CompoundPath, DrawEvent, Group, ItemSelection, Matrix, Point, Rectangle, Size, blend, clamp, getCanvas, getContext, nativeBlendModes, releaseCanvas } from "../internal.js";
-// Set the styles of path-like items on the canvas context, also for text,
+// Sets the styles of path-like items on the canvas context, also for text,
 // which passes the style of each of its runs:
 export function setStyles(item, ctx, param, viewMatrix, strokeMatrix, style = item._style) {
     // We can access internal properties since we're only using this on
@@ -46,7 +46,7 @@ export function setStyles(item, ctx, param, viewMatrix, strokeMatrix, style = it
         setShadow(item, ctx, param, viewMatrix);
     }
 }
-// Fill and stroke the path defined on the canvas context, shared by Path,
+// Fills and strokes the path defined on the canvas context, shared by Path,
 // CompoundPath and Shape:
 export function paintItem(item, ctx, param, viewMatrix, strokeMatrix) {
     const style = item._style;
@@ -101,7 +101,7 @@ export function setShadow(item, ctx, param, viewMatrix) {
     ctx.shadowOffsetX = offset.x;
     ctx.shadowOffsetY = offset.y;
 }
-// Add the geometry of the item, or of what its effects make of it, to the
+// Adds the geometry of the item, or of what its effects make of it, to the
 // current path of the context, through its matrix: the context's
 // transformation, or, for strokes that don't scale, the matrix that the
 // coordinates of its parent are transformed with. Items that aren't drawn add
@@ -121,7 +121,7 @@ export function drawGeometry(item, ctx, parentMatrix) {
         }
     }
 }
-// Clip the context with the geometry of the item, unless the item isn't drawn:
+// Clips the context with the geometry of the item, unless the item isn't drawn:
 export function clipToGeometry(item, ctx) {
     if (isDrawn(item)) {
         ctx.beginPath();
@@ -130,7 +130,7 @@ export function clipToGeometry(item, ctx) {
         ctx.clip(item.fillRule);
     }
 }
-// Add the rectangle to the current path of the context, through the matrix
+// Adds the rectangle to the current path of the context, through the matrix
 // if there is one:
 export function drawRectangle(ctx, rect, matrix) {
     if (matrix) {
@@ -413,7 +413,7 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
         param.offset = prevOffset;
     }
 }
-// Check the _updateVersion of the item to see if it got drawn in the draw
+// Checks the _updateVersion of the item to see if it got drawn in the draw
 // loop. If the version is out of sync, the item is either not in the scene
 // graph anymore or is invisible:
 export function isItemUpdated(item, updateVersion) {

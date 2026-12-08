@@ -54,7 +54,7 @@ const sideSamples = 16;
 const fitPoints = 8;
 // The part of half the tolerance from which isThin() takes a point as thick:
 const thickRatio = 0.99;
-// The angle in radians by which the tangent of the curve with the
+// Returns the angle in radians by which the tangent of the curve with the
 // values v turns from t1 to t2, in total across its inflections:
 export function getTurn(v, t1, t2) {
     const times = [t1].concat(getInflections(v).filter(t => t > t1 && t < t2), t2);
@@ -64,7 +64,7 @@ export function getTurn(v, t1, t2) {
     }
     return turn * PI / 180;
 }
-// The times where the offsets on either side of the curve have a
+// Returns the times where the offsets on either side of the curve have a
 // cusp, where its radius of curvature equals the radius. Between the
 // extrema and the inflections of the curvature, its magnitude changes
 // monotonically, so each of these intervals holds at most one:
@@ -88,7 +88,7 @@ export function getCuspTimes(v, radius) {
     }
     return cusps;
 }
-// The first and second derivative of the curve with the values v at
+// Returns the first and second derivative of the curve with the values v at
 // t, their cross product, the squared speed, and the numerator of the change
 // of its curvature, which is zero where the curvature has its extrema. They
 // are numbers, as finding these extrema evaluates them a lot:
@@ -116,7 +116,7 @@ function getCurvatureChange(v, t) {
             length2 * (dx * 6 * ay - dy * 6 * ax))
     };
 }
-// The center of curvature of the curve with the values v at t, its
+// Returns the center of curvature of the curve with the values v at t, its
 // derivative, and its radius. With the derivatives d1, d2, d3 of the curve,
 // the center lies at p + perp(d1) * |d1|² / (d1 × d2), and moves along
 // perp(d1):
@@ -130,7 +130,7 @@ function getEvoluteAt(v, t) {
         radius: length2 * sqrt(length2) / cross
     };
 }
-// The times where the curvature of the curve has its extrema:
+// Returns the times where the curvature of the curve has its extrema:
 export function getCurvatureExtrema(v) {
     const times = [];
     function f(t) {
@@ -147,17 +147,17 @@ export function getCurvatureExtrema(v) {
     }
     return times;
 }
-// A side that starts at the point, to add its curves to:
+// Returns a side that starts at the point, to add its curves to:
 export function createSide(point) {
     return [[[point.x, point.y], [0, 0], [0, 0]]];
 }
-// Add the curve with the given handles to the point to the side:
+// Adds the curve with the given handles to the point to the side:
 export function addCurve(side, handle1, point, handle2) {
     // Sides start with a point, see createSide():
     side.at(-1)[2] = [handle1.x, handle1.y];
     side.push([[point.x, point.y], [handle2.x, handle2.y], [0, 0]]);
 }
-// The segments around the area between the two sides:
+// Returns the segments around the area between the two sides:
 export function joinSides(side1, side2) {
     const segments = [...side1];
     for (let i = side2.length - 1; i >= 0; i--) {
@@ -166,7 +166,7 @@ export function joinSides(side1, side2) {
     }
     return segments;
 }
-// The side fitted with cubics to the points that the function
+// Returns the side fitted with cubics to the points that the function
 // returns from t0 to t1, in the directions of their derivatives at the ends,
 // by least squares, and subdivided while they are off by more than the
 // tolerance:
@@ -186,7 +186,7 @@ export function fitSide(evaluate, t0, t1, tolerance) {
         }
         return samples;
     }
-    // The direction in which the side moves at the sample, along its
+    // Returns the direction in which the side moves at the sample, along its
     // derivative, which may point either way, as the next sample tells.
     // Where the derivative holds no direction, as at the cusps of the side,
     // we find it right beside the sample, within the fit:
@@ -351,7 +351,7 @@ export function fitSide(evaluate, t0, t1, tolerance) {
     fit(t0, t1, first, 0);
     return side;
 }
-// The segments of the evolute of the curve with the values v, the
+// Returns the segments of the evolute of the curve with the values v, the
 // curve of its centers of curvature, fitted with cubic Hermite curves
 // between its cusps. Where the centers lie beyond the inner offset, or on
 // the other side, the inner side doesn't sweep backwards, and the evolute
@@ -409,7 +409,7 @@ export function getEvolute(v, inner, tolerance) {
     }
     return side;
 }
-// The segments of the offset of the curve with the values v:
+// Returns the segments of the offset of the curve with the values v:
 export function getOffsetSegments(v, offset, tolerance) {
     if (isStraightCurve(v)) {
         // Along the normals at the ends, as the joins and caps use them:
@@ -424,8 +424,8 @@ export function getOffsetSegments(v, offset, tolerance) {
         return offsetCubic(v, -offset, tolerance);
     }
 }
-// The offset of a cubic Bézier curve after kurbo's offset_cubic(), by Raph
-// Levien and the Linebender contributors (Apache-2.0 OR MIT):
+// Returns the offset of a cubic Bézier curve after kurbo's offset_cubic(), by
+// Raph Levien and the Linebender contributors (Apache-2.0 OR MIT):
 // https://github.com/linebender/kurbo/blob/main/kurbo/src/offset.rs
 // Each part is drawn as an arc, refined by least squares, and subdivided
 // while its error exceeds the tolerance, first at the cusps of the offset.
@@ -466,7 +466,7 @@ function offsetCubic(v, d, tolerance) {
         const w2 = t * t;
         return new Point(w0 * q0.x + w1 * q1.x + w2 * q2.x, w0 * q0.y + w1 * q1.y + w2 * q2.y);
     }
-    // The curvature times the offset plus one, which is zero where the
+    // Returns the curvature times the offset plus one, which is zero where the
     // offset has a cusp:
     function getCusp(t) {
         const ds2 = derive(t).dot(derive(t));
@@ -476,7 +476,7 @@ function offsetCubic(v, d, tolerance) {
         const length = max(tangent.length, EPSILON);
         return y / (length * length * length) + 1;
     }
-    // The offset curve of the part from t0 to t1, with the handles of the
+    // Returns the offset curve of the part from t0 to t1, with the handles of the
     // offset drawn as an arc that a and b adjust:
     function getOffsetCurve(part, a, b) {
         const s = (part.t1 - part.t0) / 3;
@@ -491,8 +491,8 @@ function offsetCubic(v, d, tolerance) {
             end
         ];
     }
-    // The error of the offset curve, at the points on it whose normals meet
-    // the curve at the times in ts, which a Newton step refines. It is
+    // Returns the error of the offset curve, at the points on it whose normals
+    // meet the curve at the times in ts, which a Newton step refines. It is
     // called a lot, so we calculate with coordinates, not points:
     function getError(part, points, ts) {
         let error = 0;
@@ -537,7 +537,7 @@ function offsetCubic(v, d, tolerance) {
         }
         return { squared: error, normals, vectors };
     }
-    // Adjust a and b to minimize the least squares error, mostly normal to
+    // Adjusts a and b to minimize the least squares error, mostly normal to
     // the offset, with a little of the error along it blended in:
     function refine(part, a, b, error) {
         let aa = 0;
@@ -566,7 +566,7 @@ function offsetCubic(v, d, tolerance) {
             b - idet * (aa * bc - ac * ab)
         ];
     }
-    // Find the time in t0..t1 where the tangent points along `tangent`,
+    // Finds the time in t0..t1 where the tangent points along `tangent`,
     // with `force` returning the end with the smaller derivative if there
     // isn't exactly one:
     function getTimeWithTangent(utan0, t0, t1, tangent, force) {
@@ -592,8 +592,8 @@ function offsetCubic(v, d, tolerance) {
                         getNormal(utan0, 1)
         };
     }
-    // Where to subdivide: in the middle if its tangent is balanced between
-    // the ends', otherwise at the tangent that bisects them, or with an
+    // Returns where to subdivide: in the middle if its tangent is balanced
+    // between the ends', otherwise at the tangent that bisects them, or with an
     // inflection, at half of the total turning:
     function getSubdivision(part) {
         const t = (part.t0 + part.t1) / 2;
@@ -713,7 +713,7 @@ function offsetCubic(v, d, tolerance) {
     });
     return side;
 }
-// The times of the inflections of the curve:
+// Returns the times of the inflections of the curve:
 export function getInflections(v) {
     const p0 = new Point(v[0], v[1]);
     const p1 = new Point(v[2], v[3]);
@@ -726,7 +726,7 @@ export function getInflections(v) {
     const count = solveQuadratic(b.cross(c), a.cross(c), a.cross(b), roots, 0, 1);
     return count > 0 ? roots.slice(0, count) : [];
 }
-// Lengthen handles shorter than the dimension to it, towards the next
+// Lengthens handles shorter than the dimension to it, towards the next
 // control point, so that the curve's derivative doesn't vanish at its ends,
 // and hooks too short to see don't turn its joins and caps (after kurbo's
 // CubicBez::regularize()):
@@ -757,7 +757,7 @@ export function regularize(v, dimension) {
     }
     return [p0.x, p0.y, p1.x, p1.y, p2.x, p2.y, p3.x, p3.y];
 }
-// Nudge the handles of a curve with a cusp within it, where its derivative
+// Nudges the handles of a curve with a cusp within it, where its derivative
 // vanishes, so that its curvature stays finite (kurbo's regularize_cusp()):
 export function regularizeCusp(v, dimension) {
     const p0 = new Point(v[0], v[1]);
@@ -826,12 +826,12 @@ export function regularizeCusp(v, dimension) {
     }
     return [p0.x, p0.y, p1.x, p1.y, p2.x, p2.y, p3.x, p3.y];
 }
-// Whether the side moves at the sample, so that its derivative holds its
+// Checks whether the side moves at the sample, so that its derivative holds its
 // direction there, and not only rounding:
 function hasDirection({ derivative }) {
     return derivative.length > GEOMETRIC_EPSILON;
 }
-// Check that the region is thin on average, and also where it may taper,
+// Checks that the region is thin on average, and also where it may taper,
 // looking half the tolerance inside the middle of each curve, on the
 // side that unite() leaves inside. Points that lie that far from the
 // outline, within rounding, are thick:

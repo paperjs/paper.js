@@ -74,17 +74,17 @@ export declare function getEpsilon(magnitude: number, epsilon?: number): number;
 export declare function isZero(value: number): boolean;
 export declare function isMachineZero(value: number): boolean;
 /**
- * Adaptive Gauss-Kronrod Numerical Integration, to the tolerance
- * relative to the integral.
+ * Integrates through adaptive Gauss-Kronrod numerical integration, to the
+ * tolerance relative to the integral.
  */
 export declare function integrate(f: (x: number) => number, a: number, b: number, tolerance: number): number;
 /**
- * Gauss-Legendre Numerical Integration with 7 points, for integrands
- * that are known to be smooth enough for it.
+ * Integrates through Gauss-Legendre numerical integration with 7 points, for
+ * integrands that are known to be smooth enough for it.
  */
 export declare function gauss(f: (x: number) => number, a: number, b: number): number;
 /**
- * Root finding using Newton-Raphson Method combined with Bisection.
+ * Finds a root through the Newton-Raphson method combined with bisection.
  */
 export declare function findRoot(f: (x: number) => number, df: (x: number) => number, x: number, a: number, b: number, n: number, tolerance: number): number;
 /**
@@ -104,7 +104,7 @@ export declare function findRoot(f: (x: number) => number, df: (x: number) => nu
  */
 export declare function findSignChange(f: (x: number) => number, a: number, b: number, fa: number, fb: number, tolerance: number): number;
 /**
- * Solve a quadratic equation in a numerically robust manner;
+ * Solves a quadratic equation in a numerically robust manner;
  * given a quadratic equation ax² + bx + c = 0, find the values of x.
  *
  * References:
@@ -127,7 +127,7 @@ export declare function findSignChange(f: (x: number) => number, a: number, b: n
  */
 export declare function solveQuadratic(a: number, b: number, c: number, roots: number[], min?: number, max?: number): number;
 /**
- * Solve a cubic equation, using numerically stable methods,
+ * Solves a cubic equation, using numerically stable methods,
  * given an equation of the form ax³ + bx² + cx + d = 0.
  *
  * This algorithm avoids the trigonometric/inverse trigonometric

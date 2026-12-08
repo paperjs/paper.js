@@ -201,7 +201,7 @@ var paper = (function() {
 //#endregion
 //#region src/util/list.ts
 /**
-	* Utility function for pushing a large amount of items to an array.
+	* Pushes a large amount of items to an array.
 	*/
 	function push(list, items) {
 		const itemsLength = items.length;
@@ -214,7 +214,7 @@ var paper = (function() {
 		return list;
 	}
 	/**
-	* Utility function for adding and removing items from a list of which each
+	* Adds and removes items from a list of which each
 	* entry keeps a reference to its index in the list in the private _index
 	* property. Used for PaperScope#projects and Item#children.
 	*/
@@ -237,7 +237,7 @@ var paper = (function() {
 		}
 	}
 	/**
-	* Utility function for looking up items of a list by name, as in
+	* Looks up items of a list by name, as in
 	* `list[name]`. The first item with a name wins, the others wait in the
 	* `named` lookup to take over when it is removed. Used for Item#children and
 	* Path#segments.
@@ -459,16 +459,16 @@ var paper = (function() {
 		return value >= -112e-18 && value <= 112e-18;
 	}
 	/**
-	* Adaptive Gauss-Kronrod Numerical Integration, to the tolerance
-	* relative to the integral.
+	* Integrates through adaptive Gauss-Kronrod numerical integration, to the
+	* tolerance relative to the integral.
 	*/
 	function integrate(f, a, b, tolerance) {
 		const estimate = getKronrod(f, a, b);
 		return refineIntegral(f, a, b, estimate, abs$13(estimate[0]) * tolerance);
 	}
 	/**
-	* Gauss-Legendre Numerical Integration with 7 points, for integrands
-	* that are known to be smooth enough for it.
+	* Integrates through Gauss-Legendre numerical integration with 7 points, for
+	* integrands that are known to be smooth enough for it.
 	*/
 	function gauss(f, a, b) {
 		const A = (b - a) * .5;
@@ -481,7 +481,7 @@ var paper = (function() {
 		return A * gauss;
 	}
 	/**
-	* Root finding using Newton-Raphson Method combined with Bisection.
+	* Finds a root through the Newton-Raphson method combined with bisection.
 	*/
 	function findRoot$1(f, df, x, a, b, n, tolerance) {
 		for (let i = 0; i < n; i++) {
@@ -541,7 +541,7 @@ var paper = (function() {
 		return (a + b) / 2;
 	}
 	/**
-	* Solve a quadratic equation in a numerically robust manner;
+	* Solves a quadratic equation in a numerically robust manner;
 	* given a quadratic equation ax² + bx + c = 0, find the values of x.
 	*
 	* References:
@@ -598,7 +598,7 @@ var paper = (function() {
 		return count;
 	}
 	/**
-	* Solve a cubic equation, using numerically stable methods,
+	* Solves a cubic equation, using numerically stable methods,
 	* given an equation of the form ax³ + bx² + cx + d = 0.
 	*
 	* This algorithm avoids the trigonometric/inverse trigonometric
@@ -1702,8 +1702,8 @@ var paper = (function() {
 			return count === void 0 ? this._transformPoint(Point.from(src, dst)) : this._transformCoordinates(src, dst, count);
 		}
 		/**
-		* A faster version of transform that only takes one point and does not
-		* attempt to convert it.
+		* Transforms one point, faster than transform(), without attempting to
+		* convert it.
 		*/
 		_transformPoint(point, dest) {
 			return transformPoint(this._values, point, dest);
@@ -9565,7 +9565,7 @@ var paper = (function() {
 			return canvasGradient;
 		}
 		/**
-		* Transform the gradient or pattern color by the specified matrix.
+		* Transforms the gradient or pattern color by the specified matrix.
 		* Radial gradients become ellipses, see {@link #aspect}, and the
 		* stripes of linear gradients keep running across them, also when the
 		* matrix scales unevenly or shears. Pattern colors transform their
@@ -11099,7 +11099,7 @@ var paper = (function() {
 			return [this.className, props];
 		}
 		/**
-		* Private notifier that is called whenever a change occurs in this item or
+		* Called whenever a change occurs in this item or
 		* its sub-elements, such as Segments, Curves, Styles, etc.
 		*
 		* @param flags describes what exactly has changed
@@ -11460,7 +11460,7 @@ var paper = (function() {
 			this.translate(Point.from(point).subtract(this.position));
 		}
 		/**
-		* Internal method used to calculate position either from pivot point or
+		* Calculates the position either from pivot point or
 		* bounds.
 		*
 		* @param bounds if provided, these bounds are used instead of calling
@@ -11545,7 +11545,7 @@ var paper = (function() {
 			return this.getBounds(matrix, { stroke: true });
 		}
 		/**
-		* Protected method used in all the bounds getters. It loops through all the
+		* Calculates the bounds for all the bounds getters. It loops through all the
 		* children, gets their bounds and finds the bounds around all of them.
 		* Subclasses override it to define calculations for the various required
 		* bounding types.
@@ -12055,8 +12055,8 @@ var paper = (function() {
 			return item === this || item && this.className === item.className && this._style.equals(item._style) && this._matrix.equals(item._matrix) && this._locked === item._locked && this._visible === item._visible && this._blendMode === item._blendMode && this._opacity === item._opacity && this._clipMask === item._clipMask && this._guide === item._guide && equals(this._textWrap, item._textWrap) && this._equals(item) || false;
 		}
 		/**
-		* The part of #equals() that subclasses override. When it is called, item
-		* is always defined, of the same class as `this` and has equal general
+		* Performs the part of #equals() that subclasses override. When it is called,
+		* item is always defined, of the same class as `this` and has equal general
 		* state attributes such as matrix, style, opacity, etc.
 		*/
 		_equals(item) {
@@ -12399,7 +12399,7 @@ var paper = (function() {
 			return matchItem(this, name, compare);
 		}
 		/**
-		* Fetch the descendants (children or children of children) of this item
+		* Fetches the descendants (children or children of children) of this item
 		* that match the properties in the specified object. Extended matching is
 		* possible by providing a compare function or regular expression. Matching
 		* points, colors only work as a comparison of the full object, not partial
@@ -12437,7 +12437,7 @@ var paper = (function() {
 			return getItems(this, options, this._matrix);
 		}
 		/**
-		* Fetch the first descendant (child or child of child) of this item
+		* Fetches the first descendant (child or child of child) of this item
 		* that matches the properties in the specified object.
 		* Extended matching is possible by providing a compare function or
 		* regular expression. Matching points, colors only work as a comparison
@@ -13130,7 +13130,7 @@ var paper = (function() {
 			return this._matrix._transformPoint(Point.from(point, y));
 		}
 		/**
-		* Transform the item so that its {@link #bounds} are centered in the
+		* Transforms the item so that its {@link #bounds} are centered in the
 		* specified rectangle and fitted to it as described by `fit`.
 		*
 		* @param rectangle the rectangle to fit the item into
@@ -13296,7 +13296,7 @@ var paper = (function() {
 		}
 		/**
 		*
-		* Tween item to a state.
+		* Tweens the item to a state.
 		*
 		* @param to the state at the end of the tweening
 		* @param options the options or the duration
@@ -13308,7 +13308,7 @@ var paper = (function() {
 		}
 		/**
 		*
-		* Tween item from a state to its state before the tweening.
+		* Tweens the item from a state to its state before the tweening.
 		*
 		* @param from the state at the start of the tweening
 		* @param options the options or the duration
@@ -16005,7 +16005,7 @@ var paper = (function() {
 		}
 		/**
 		*
-		* Fetch items contained within the project whose properties match the
+		* Fetches items contained within the project whose properties match the
 		* criteria in the specified object.
 		*
 		* Extended matching of properties is possible by providing a comparator
@@ -16246,7 +16246,7 @@ var paper = (function() {
 			return getItems(this, options);
 		}
 		/**
-		* Fetch the first item contained within the project whose properties
+		* Fetches the first item contained within the project whose properties
 		* match the criteria in the specified object.
 		* Extended matching is possible by providing a compare function or
 		* regular expression. Matching points, colors only work as a comparison
@@ -17057,7 +17057,7 @@ var paper = (function() {
 		item.transform(new Matrix().translate(rect.center.subtract(getStrokeBounds(sx, sy).center)).append(getMatrix(sx, sy)));
 	}
 	/**
-	* Set up a boundsCache structure that keeps track of items that keep
+	* Sets up a boundsCache structure that keeps track of items that keep
 	* cached bounds that depend on an item. We store this in the parent,
 	* for multiple reasons:
 	* The parent receives CHILDREN change notifications for when its
@@ -25158,7 +25158,7 @@ var paper = (function() {
 			this._matrix.set(matrix);
 		}
 		/**
-		* Transform the view.
+		* Transforms the view.
 		*
 		* @param matrix the matrix by which the view shall be transformed
 		*/
@@ -25187,7 +25187,7 @@ var paper = (function() {
 			this.transform(createTransform("skew", value, ver, center, this.center));
 		}
 		/**
-		* Transform the view so that the specified rectangle is centered in it
+		* Transforms the view so that the specified rectangle is centered in it
 		* and fitted to it as described by `fit`, keeping the view's rotation and
 		* mirroring.
 		*
@@ -25339,7 +25339,7 @@ var paper = (function() {
 			updateFocus();
 		}
 		/**
-		* Clear the focus that the views share, as each view's input keeps the
+		* Clears the focus that the views share, as each view's input keeps the
 		* rest of the state of the events. Made for tests, to start each with a
 		* fresh state.
 		*
@@ -26595,7 +26595,7 @@ var paper = (function() {
 			});
 		}
 		/**
-		* Start tweening.
+		* Starts tweening.
 		*
 		* @example {@paperscript}
 		* // Manually start tweening.
@@ -26617,7 +26617,7 @@ var paper = (function() {
 			return this;
 		}
 		/**
-		* Stop tweening.
+		* Stops tweening.
 		*
 		* @example {@paperscript}
 		* // Stop a tween before it completes.

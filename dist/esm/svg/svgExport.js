@@ -469,8 +469,8 @@ function exportText(item, options) {
     const node = createSvgElement('text', attrs, options.formatter);
     const story = item._story;
     const lines = item._getLayout();
-    // A <tspan> with the attributes of the paragraph's or the run's styles
-    // that are mixed in the text, and so not on the <text> itself:
+    // Creates a <tspan> with the attributes of the paragraph's or the run's
+    // styles that are mixed in the text, and so not on the <text> itself:
     function createSpan(content, style, attributes, isParagraph) {
         const spanAttrs = { ...attributes };
         for (const entry of Object.values(svgStyles)) {
@@ -493,7 +493,7 @@ function exportText(item, options) {
         }
         return span;
     }
-    // The line's content, in <tspan> elements for runs of mixed styles,
+    // Returns the line's content, in <tspan> elements for runs of mixed styles,
     // or as text, if they share them all:
     function addRuns(parent, line) {
         const runs = [];
@@ -588,7 +588,7 @@ const cssBlendModes = new Set([
     'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference',
     'exclusion', 'hue', 'saturation', 'color', 'luminosity'
 ]);
-// Set the attributes of the style entry with its value, or its CSS style:
+// Sets the attributes of the style entry with its value, or its CSS style:
 function setAttributes(attrs, style, entry, value, options) {
     const { type, attribute } = entry;
     if (type === 'color' && value != null) {
@@ -790,7 +790,7 @@ function createOptions(options) {
         elementMatrix: new Matrix()
     };
 }
-// Export the items in an svg root element, sized to the bounds and
+// Exports the items in an svg root element, sized to the bounds and
 // transformed by the matrix of the options:
 function exportRoot(items, view, bounds, options) {
     const mx = options.matrix || bounds === 'view' && view._matrix;

@@ -97,7 +97,7 @@ export class Project extends PaperScopeItem {
             this._hosting?.changed(item);
         }
     }
-    // Log the changes of items and definitions, each once with its flags
+    // Logs the changes of items and definitions, each once with its flags
     // combined, as `{ item, flags }` or `{ definition, flags }`:
     _logChange(name, object, flags) {
         const changes = this._changes;
@@ -419,8 +419,8 @@ export class Project extends PaperScopeItem {
             return null;
         }
     }
-    // The same as Item#_insertItem(), so either can own items in #copyTo() and
-    // through _getOwner() in the Item#insert*() methods. Items other than
+    // Does the same as Item#_insertItem(), so either can own items in #copyTo()
+    // and through _getOwner() in the Item#insert*() methods. Items other than
     // layers go into the active layer, or a new one:
     _insertItem(index, item) {
         return (this.insertLayer(index, item) ||
@@ -502,7 +502,7 @@ export class Project extends PaperScopeItem {
     }
     /**
      *
-     * Fetch items contained within the project whose properties match the
+     * Fetches items contained within the project whose properties match the
      * criteria in the specified object.
      *
      * Extended matching of properties is possible by providing a comparator
@@ -743,7 +743,7 @@ export class Project extends PaperScopeItem {
         return getItems(this, options);
     }
     /**
-     * Fetch the first item contained within the project whose properties
+     * Fetches the first item contained within the project whose properties
      * match the criteria in the specified object.
      * Extended matching is possible by providing a compare function or
      * regular expression. Matching points, colors only work as a comparison

@@ -35,7 +35,7 @@ const unaryOperators = {
 // Use very short name for the binary operator (__$__) as well as the
 // unary operator ($__), as operations will be replaced with them.
 // The underscores stand for the values, and the $ for the operators.
-// Binary Operator Handler
+// Handles binary operators
 function __$__(left, operator, right) {
     if (isOperand(left)) {
         const result = left[binaryOperators[operator]](right);
@@ -61,15 +61,15 @@ function __$__(left, operator, right) {
             return left != right;
     }
 }
-// Compound assignment of a property, which evaluates the object and the
-// key only once, e.g. for `array[index()] += 1`. Postfix updates such as
-// `array[index()]++` return the old value:
+// Performs the compound assignment of a property, which evaluates the object
+// and the key only once, e.g. for `array[index()] += 1`. Postfix updates such
+// as `array[index()]++` return the old value:
 function __$assign__(object, key, operator, value, postfix) {
     const old = object[key];
     const result = (object[key] = __$__(old, operator, value));
     return postfix ? old : result;
 }
-// Unary Operator Handler
+// Handles unary operators
 function $__(operator, value) {
     if (isOperand(value)) {
         const method = unaryOperators[operator];
@@ -116,7 +116,7 @@ export function compile(code, options) {
     // Track code insertions so their differences can be added to the
     // original offsets.
     let insertions = [];
-    // Convert an original offset to the one in the current state of the
+    // Converts an original offset to the one in the current state of the
     // modified code.
     function getOffset(offset) {
         // Add the changes of all replacements that end before this
@@ -129,15 +129,15 @@ export function compile(code, options) {
         }
         return current;
     }
-    // Get the node's code as a string, taking insertions into account.
+    // Returns the node's code as a string, taking insertions into account.
     function getCode(node) {
         return code.substring(getOffset(node.range[0]), getOffset(node.range[1]));
     }
-    // Get the code between two nodes, e.g. an operator and white-space.
+    // Returns the code between two nodes, e.g. an operator and white-space.
     function getBetween(left, right) {
         return code.substring(getOffset(left.range[1]), getOffset(right.range[0]));
     }
-    // Replace the node's code with a new version and keep the insertions'
+    // Replaces the node's code with a new version and keeps the insertions'
     // information up-to-date. Each insertion holds the original range of
     // the replaced code and the change in length, so the order of the
     // replacements doesn't matter. A replacement of code that contains
@@ -391,7 +391,7 @@ export function compile(code, options) {
     // inserts, so execute() knows which globals and handlers the code uses:
     const identifiers = new Set();
     let createsTool = false;
-    // Walk the AST recursively and replace the code of certain nodes:
+    // Walks the AST recursively and replaces the code of certain nodes:
     function walkAST(node, parent) {
         if (node) {
             const isFunction = /Function/.test(node.type);
@@ -685,7 +685,7 @@ export function execute(code, scope, options) {
     const func = options.evaluate
         ? options.evaluate(source, compiled.url)
         : (0, eval)(source);
-    // Install the 'global' tool and view handlers:
+    // Installs the 'global' tool and view handlers:
     function install(exports) {
         const obj = exports ?? {};
         for (const key of toolHandlers) {
@@ -813,8 +813,8 @@ function isOperand(value) {
         value instanceof Size ||
         value instanceof Color);
 }
-// Whether the identifier is the name of a property, which code doesn't refer
-// to as a variable: `b` in `a.b`, `{ b: 1 }` and `class { b() {} }`:
+// Checks whether the identifier is the name of a property, which code doesn't
+// refer to as a variable: `b` in `a.b`, `{ b: 1 }` and `class { b() {} }`:
 function isPropertyName(node, parent) {
     return (!!parent &&
         !parent.computed && (parent.type === 'MemberExpression' && parent.property === node ||

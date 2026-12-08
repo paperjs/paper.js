@@ -40,7 +40,7 @@ export class TextItem extends Item {
         const paragraphs = story._paragraphs;
         const keys = story._paragraphKeys;
         const itemKeys = story._itemKeys;
-        // Style values that differ from the defaults, serialized with the
+        // Returns style values that differ from the defaults, serialized with the
         // item's options and dictionary, where gradients go:
         function serializeValue(json, style, key) {
             const value = style._get(key);
@@ -288,20 +288,20 @@ export class TextItem extends Item {
         const [start, end] = this._getVisibleRange();
         return new TextRange(this._story, start, end);
     }
-    // The part of the story that the item shows, as [start, end], from where
-    // the items before it end to where its layout ends:
+    // Returns the part of the story that the item shows, as [start, end], from
+    // where the items before it end to where its layout ends:
     _getVisibleRange() {
         this._getLayout();
         return [this._getStart(), this._visibleEnd];
     }
-    // The layout of the text, see #_layOut(), kept until the text changes. A
-    // host that lays out its texts gives it, as its document shows it:
+    // Returns the layout of the text, see #_layOut(), kept until the text
+    // changes. A host that lays out its texts gives it, as its document shows it:
     _getLayout() {
         return (this._layout ??= (this._project?._hosting?.layOut(this) ??
             this._layOut()));
     }
-    // The lines of the text, as measureLine() makes them, and where the visible
-    // part of the story ends, as _visibleEnd:
+    // Returns the lines of the text, as measureLine() makes them, and where the
+    // visible part of the story ends, as _visibleEnd:
     // @overridable
     _layOut() {
         return [];
@@ -331,7 +331,7 @@ export class TextItem extends Item {
     _drawGeometry(ctx, matrix) {
         drawRectangle(ctx, this.internalBounds, matrix);
     }
-    // Draw the pieces of the text's layout, see #_getLayout(), each in its
+    // Draws the pieces of the text's layout, see #_getLayout(), each in its
     // style, at its place and angle:
     _draw(ctx, param, viewMatrix) {
         if (this._story._content) {
@@ -490,7 +490,7 @@ export class TextItem extends Item {
     get letters() {
         return this._story.letters;
     }
-    // Set a field of the layout and notify of the change, for PathText and
+    // Sets a field of the layout and notifies of the change, for PathText and
     // AreaText. Not #private, as hosted shells skip the constructor:
     _setLayoutField(key, value) {
         this[key] = value;
@@ -516,7 +516,7 @@ export class TextItem extends Item {
         });
     }
 }
-// Give the text class the fields of its layout with their defaults, which
+// Gives the text class the fields of its layout with their defaults, which
 // its prototype, copyContent() and serialization share:
 export function defineLayoutFields(ctor, fields) {
     const proto = ctor.prototype;

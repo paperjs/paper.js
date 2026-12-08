@@ -105,7 +105,7 @@ export function findBoundsCollisions(boundsA, boundsB, tolerance = 0, sweepVerti
     const allBounds = isSame ? boundsA : boundsA.concat(boundsB);
     const lengthA = boundsA.length;
     const lengthAll = allBounds.length;
-    // Binary search for the rightmost of multiple same entries:
+    // Finds the rightmost of multiple same entries through binary search:
     // https://en.wikipedia.org/wiki/Binary_search_algorithm#Procedure_for_finding_the_rightmost_element
     function binarySearch(indices, coord, value) {
         let low = 0;

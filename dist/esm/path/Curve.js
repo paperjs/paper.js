@@ -909,7 +909,7 @@ export class Curve extends Base {
         registerClasses({ Curve: this });
     }
 }
-// Add the intersections of the two curves with their values to the
+// Adds the intersections of the two curves with their values to the
 // locations, or those of the first curve with itself: as two locations that
 // are linked to each other, merged with the one that is there already at the
 // same place. The filter leaves out the ones it rejects.
@@ -933,8 +933,8 @@ function addIntersections(locations, include, curve1, v1, curve2, v2) {
         }
     }
 }
-// The values of the curve between two segments, transformed by the matrix
-// if one is given, and without the handles if it is to be straight.
+// Returns the values of the curve between two segments, transformed by the
+// matrix if one is given, and without the handles if it is to be straight.
 export function getCurveValues(segment1, segment2, matrix, straight) {
     const p1 = segment1._point;
     const h1 = segment1._handleOut;
@@ -961,14 +961,14 @@ export function getCurveValues(segment1, segment2, matrix, straight) {
     }
     return values;
 }
-// The curve-time of an offset on the curve, or of a location on it, as
+// Returns the curve-time of an offset on the curve, or of a location on it, as
 // well as of objects that act like locations:
 function getLocationTime(curve, location) {
     return location?.curve === curve
         ? location.time
         : curve.getTimeAt(location);
 }
-// Evaluate the curve at the location, if it lies on the curve, see
+// Evaluates the curve at the location, if it lies on the curve, see
 // Curve#getPointAt():
 function evaluateAt(curve, location, evaluate) {
     const time = getLocationTime(curve, location);

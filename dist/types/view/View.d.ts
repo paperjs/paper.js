@@ -206,7 +206,7 @@ export declare class View extends Emitter {
     get matrix(): Matrix;
     set matrix(matrix: Matrix | number[]);
     /**
-     * Transform the view.
+     * Transforms the view.
      *
      * @param matrix the matrix by which the view shall be transformed
      */
@@ -277,7 +277,7 @@ export declare class View extends Emitter {
      */
     skew(hor: number, ver: number, center?: PointLike): void;
     /**
-     * Transform the view so that the specified rectangle is centered in it
+     * Transforms the view so that the specified rectangle is centered in it
      * and fitted to it as described by `fit`, keeping the view's rotation and
      * mirroring.
      *
@@ -391,7 +391,7 @@ export declare class View extends Emitter {
      */
     static updateFocus(): void;
     /**
-     * Clear the focus that the views share, as each view's input keeps the
+     * Clears the focus that the views share, as each view's input keeps the
      * rest of the state of the events. Made for tests, to start each with a
      * fresh state.
      *
@@ -610,7 +610,7 @@ export interface View {
     on<K extends EventType<this>>(type: K, func: EventHandler<this, K>): this;
     on(type: string, func: Handler): this;
     /**
-     * Attach one or more event handlers to the view.
+     * Attaches one or more event handlers to the view.
      *
      * @param param an object literal containing one or more of the
      *     following properties: {@values frame, resize}
@@ -635,7 +635,7 @@ export interface View {
     once<K extends EventType<this>>(type: K, func: EventHandler<this, K>): this;
     once(type: string, func: Handler): this;
     /**
-     * Detach an event handler from the view.
+     * Detaches an event handler from the view.
      *
      * @param type the event type: {@values 'frame', 'resize',
      *     'mousedown', 'mouseup', 'mousedrag', 'click', 'doubleclick',
@@ -666,7 +666,7 @@ export interface View {
      */
     off(type: string, func?: Handler): this;
     /**
-     * Detach one or more event handlers from the view.
+     * Detaches one or more event handlers from the view.
      *
      * @param param an object literal containing one or more of the
      *     following properties: {@values frame, resize}
@@ -674,7 +674,7 @@ export interface View {
      */
     off(param: EventHandlers<this, Handler>): this;
     /**
-     * Emit an event on the view.
+     * Emits an event on the view.
      *
      * @param type the event type: {@values 'frame', 'resize',
      *     'mousedown', 'mouseup', 'mousedrag', 'click', 'doubleclick',
@@ -685,7 +685,7 @@ export interface View {
      */
     emit(type: string, event?: unknown): boolean;
     /**
-     * Check if the view has one or more event handlers of the specified type.
+     * Checks if the view has one or more event handlers of the specified type.
      *
      * @param type the event type: {@values 'frame', 'resize',
      *     'mousedown', 'mouseup', 'mousedrag', 'click', 'doubleclick',

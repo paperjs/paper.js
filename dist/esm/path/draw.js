@@ -33,7 +33,7 @@ export function drawPathSelection(path, ctx, matrix) {
     // segmentSize is null by default, which falls back on handleSize:
     drawHandles(ctx, path._segments, matrix, handleSize, segmentSize ?? handleSize);
 }
-// Read _x / _y of segment points directly, avoiding their getters:
+// Reads _x / _y of segment points directly, avoiding their getters:
 function drawHandles(ctx, segments, matrix, handleSize, segmentSize) {
     // Only draw the handles and segments whose size is positive.
     const handleHalf = handleSize / 2;

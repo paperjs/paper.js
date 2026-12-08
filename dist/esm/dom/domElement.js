@@ -94,11 +94,11 @@ function getViewportBounds(element) {
     const view = element.ownerDocument.defaultView;
     return new Rectangle(0, 0, view.innerWidth, view.innerHeight);
 }
-// Whether the element is invisible (display: none, ...).
+// Checks whether the element is invisible (display: none, ...).
 function isInvisible(element) {
     return getSize(element).equals(new Size(0, 0));
 }
-// The attribute of the element, or its 'data-paper-' version, e.g.
+// Returns the attribute of the element, or its 'data-paper-' version, e.g.
 // 'canvas' or 'data-paper-canvas':
 export function getPaperAttribute(element, name) {
     return (element.getAttribute(name) ||

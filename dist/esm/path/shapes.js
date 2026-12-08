@@ -83,7 +83,7 @@ export function createStarPath(...args) {
     });
     return createPath(segments, true, props);
 }
-// Read the arguments by their names, from the single plain object of the
+// Reads the arguments by their names, from the single plain object of the
 // named form or by their positions:
 function getNamedArguments(args, names) {
     return args.length === 1 && isPlainObject(args[0])
@@ -100,7 +100,8 @@ function createPath(segments, closed, { insert, project, parent, ...props }) {
     // defined (e.g. #clockwise)
     return path.set(props);
 }
-// The shape item that has the path's geometry, or null, see Path#toShape():
+// Creates the shape item that has the path's geometry, or null, see
+// Path#toShape():
 export function createShape(path, insert) {
     if (!path._closed)
         return null;

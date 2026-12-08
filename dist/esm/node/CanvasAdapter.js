@@ -124,7 +124,7 @@ export class CanvasAdapter {
         return image;
     }
 }
-// Fall back on PNG for the types that the encoder doesn't support, as browsers
+// Falls back on PNG for the types that the encoder doesn't support, as browsers
 // do:
 function getFormat(type = '') {
     const format = /^image\/(jpeg|webp)$/.exec(type)?.[1];

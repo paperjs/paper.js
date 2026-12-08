@@ -135,14 +135,15 @@ export function readSVGPath(data, builder) {
  */
 export function parseSVGPath(data) {
     const paths = [];
-    // The path that the commands continue, which needs a move command first:
+    // Returns the path that the commands continue, which needs a move command
+    // first:
     const getPath = () => {
         const path = paths.at(-1);
         if (!path)
             throw new Error('Use a moveTo() command first');
         return path;
     };
-    // The last segment, which the commands continue from:
+    // Returns the last segment, which the commands continue from:
     const getCurrent = () => getPath().segments.at(-1);
     const add = (segments) => {
         getPath().segments.push(...segments);

@@ -39,7 +39,8 @@ export class TextStory extends Base {
     get textItems() {
         return this._items.slice();
     }
-    // A copy of the story's content and styles, for the text items `items`:
+    // Returns a copy of the story's content and styles, for the text items
+    // `items`:
     _clone(items) {
         const story = new TextStory(items);
         story._content = this._content;
@@ -50,7 +51,7 @@ export class TextStory extends Base {
         story._paragraphs = this._paragraphs.map(style => new Style(style, story));
         return story;
     }
-    // Join the content and styles of the story `other` onto the end of this
+    // Joins the content and styles of the story `other` onto the end of this
     // one. The paragraph they meet in keeps this one's style:
     _append(other) {
         const runs = other._runs.map(run => ({
@@ -61,7 +62,7 @@ export class TextStory extends Base {
         this.#setRuns(this._runs.concat(runs), runs[0]);
         this._paragraphs = this._paragraphs.concat(other._paragraphs.slice(1).map(style => new Style(style, this)));
     }
-    // Take the content from `start` on out of the story, into a new one for
+    // Takes the content from `start` on out of the story, into a new one for
     // the text items `items`. The paragraph it breaks continues in both:
     _extract(start, items) {
         const rest = this._clone(items);
@@ -159,8 +160,8 @@ export class TextStory extends Base {
         this._content = old.slice(0, from) + text + old.slice(to);
         this._changed(Change.CONTENT);
     }
-    // The paragraph that `pos` is in: its style, and where it starts and ends,
-    // before its line break:
+    // Returns the paragraph that `pos` is in: its style, and where it starts and
+    // ends, before its line break:
     _getParagraph(pos) {
         const content = this._content;
         const before = content.slice(0, pos);
@@ -172,16 +173,16 @@ export class TextStory extends Base {
             end: end >= 0 ? pos + end : content.length
         };
     }
-    // The number of line breaks in content, where its paragraphs end:
+    // Returns the number of line breaks in content, where its paragraphs end:
     #countBreaks(content) {
         return content.split(lineBreak).length - 1;
     }
-    // Drop the empty runs, but keep `fallback` when all of them are:
+    // Drops the empty runs, but keeps `fallback` when all of them are:
     #setRuns(runs, fallback) {
         runs = runs.filter(run => run.length > 0);
         this._runs = runs.length ? runs : [fallback];
     }
-    // Split the run at `index`, and return the index of the run that starts
+    // Splits the run at `index`, and returns the index of the run that starts
     // there:
     #split(index) {
         const runs = this._runs;
@@ -201,8 +202,8 @@ export class TextStory extends Base {
         }
         return runs.length;
     }
-    // The styles that the range from start to end stands for: those of the
-    // paragraphs it touches, or of its runs, split at its ends for `setting`.
+    // Returns the styles that the range from start to end stands for: those of
+    // the paragraphs it touches, or of its runs, split at its ends for `setting`.
     _getRangeStyles(key, start, end, setting) {
         const runs = this._runs;
         if (key in this._itemKeys) {
@@ -265,7 +266,7 @@ export class TextStory extends Base {
         }), { length: 0, style: new Style(null, this) });
         this._changed(Change.CONTENT);
     }
-    // The runs, with the neighbors that share a style joined:
+    // Returns the runs, with the neighbors that share a style joined:
     _getRuns() {
         const runs = this._runs;
         const joined = [];
@@ -323,7 +324,7 @@ export class TextStory extends Base {
     get letters() {
         return this.#segment('grapheme', /[\s\S]/g);
     }
-    // The letters for laying out, kept until the content changes:
+    // Returns the letters for laying out, kept until the content changes:
     _getLetters() {
         if (this.#lettersOf !== this._content) {
             this.#letters = this.letters;

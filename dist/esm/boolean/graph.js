@@ -76,7 +76,7 @@ export function traceGraph(operands, operator) {
         return (!!halfEdges[index].face.isInside &&
             !halfEdges[index ^ 1].face.isInside);
     }
-    // The curve times along a half-edge, and if the next one continues
+    // Returns the curve times along a half-edge, and if the next one continues
     // it along the same curve:
     function getTimes(index) {
         const { edge } = halfEdges[index];
@@ -127,13 +127,13 @@ export function traceGraph(operands, operator) {
     }
     return paths;
 }
-// Whether the windings fill the operand by its fill rule:
+// Checks whether the windings fill the operand by its fill rule:
 export function isFilled(graph, windings, operand) {
     const winding = windings[operand];
     return graph.nonZeros[operand] ? !!winding : !!(winding & 1);
 }
-// The segments along the pieces, from the start of the first one to the end
-// of the last one, with the pieces of the same curve that follow each other
+// Returns the segments along the pieces, from the start of the first one to the
+// end of the last one, with the pieces of the same curve that follow each other
 // joined back into one part of it, and these parts:
 export function joinPieces(graph, pieces) {
     const segments = [];
@@ -166,7 +166,7 @@ export function joinPieces(graph, pieces) {
     }
     return { segments, parts };
 }
-// Read the curves of the operands' paths as their values, each with its
+// Reads the curves of the operands' paths as their values, each with its
 // neighbors and where it comes from, along with the fill rules, and the
 // distance under which points count as the same:
 function readCurves(operands) {
@@ -219,7 +219,7 @@ function readCurves(operands) {
     const epsilon = getEpsilon(max(abs(left), abs(right), abs(top), abs(bottom)), topLeft.getDistance(bottomRight) * GEOMETRIC_EPSILON);
     return { curves, values, nonZeros, epsilon };
 }
-// Cut the curves at their ends and at all intersections, including
+// Cuts the curves at their ends and at all intersections, including
 // those within the same operand and the ends of overlaps:
 function cutCurves(graph, points) {
     const { curves, values, epsilon } = graph;
@@ -286,7 +286,7 @@ function cutCurves(graph, points) {
     }
     return collisions;
 }
-// Merge points closer than epsilon into vertices, through union-find
+// Merges points closer than epsilon into vertices, through union-find
 // on the points sorted by x. A vertex takes the position of a curve end
 // if it has one, so the operands' own vertices stay where they are:
 function mergeVertices(graph, points, collisions) {
@@ -314,7 +314,7 @@ function mergeVertices(graph, points, collisions) {
     // The last curve that tested each vertex in getHotPixels(), to test
     // each only once per curve:
     let marks;
-    // The vertices that may cut curve i, as the ones within 2 epsilon of
+    // Returns the vertices that may cut curve i, as the ones within 2 epsilon of
     // its bounds, since its pieces stay within epsilon of it. Each vertex
     // lies on a curve that it cuts, so we find it among the cuts of the
     // curves whose bounds come that close:
@@ -335,15 +335,15 @@ function mergeVertices(graph, points, collisions) {
         }
         return hotPixels.sort((a, b) => a - b);
     }
-    // The pieces of a curve that a vertex may cut, as the ones that don't
+    // Checks whether a vertex may cut the piece of a curve, as one that doesn't
     // end in it, and whose bounds contain it:
     function isNearPiece(piece, index, vertex) {
         return (getVertex(points, piece.cut1.point) !== index &&
             getVertex(points, piece.cut2.point) !== index &&
             isInBounds(piece.bounds, vertex.x, vertex.y));
     }
-    // Whether the cut's point moved to its vertex by more than epsilon in a
-    // merge. A piece whose ends moved less passes within epsilon of all the
+    // Checks whether the cut's point moved to its vertex by more than epsilon in
+    // a merge. A piece whose ends moved less passes within epsilon of all the
     // vertices that it moved over:
     function isMoved({ point }) {
         const vertex = graph.vertices[getVertex(points, point)];
@@ -351,7 +351,7 @@ function mergeVertices(graph, points, collisions) {
         const dy = vertex.y - ys[point];
         return dx * dx + dy * dy > epsilon * epsilon;
     }
-    // Whether the piece passed over the point as it moved to its vertices:
+    // Checks whether the piece passed over the point as it moved to its vertices:
     function isPassed({ values: v, part }, point) {
         return (!!part &&
             getSide(v, point, epsilon) * getSide(part, point, epsilon) < 0);
@@ -412,7 +412,7 @@ function mergeVertices(graph, points, collisions) {
             }
         }
     }
-    // Merge the vertices that pieces shorter than 4 epsilon join: As
+    // Merges the vertices that pieces shorter than 4 epsilon join: As
     // the hot pixels reach 2 epsilon, the order of the edges around such
     // vertices can't be told apart. Merged vertices span up to about 5
     // epsilon, the precision of the result. Return true if it merged
@@ -464,7 +464,7 @@ function mergeVertices(graph, points, collisions) {
         }
     } while (mergeShortPieces());
 }
-// Create the edges between the vertices along each curve, with the
+// Creates the edges between the vertices along each curve, with the
 // change in winding of each operand when crossing them from right to
 // left. Coincident pieces become one edge that adds up their changes:
 function createEdges(graph, points) {
@@ -486,7 +486,7 @@ function createEdges(graph, points) {
         }
         return times[0] < times[2] ? 1 : -1;
     }
-    // Add the edge, or merge it into one that it coincides with, and return
+    // Adds the edge, or merges it into one that it coincides with, and returns
     // the index of the edge that it became:
     function addEdge(edge) {
         // Look up the edges between the same vertices by the first one:
@@ -546,14 +546,14 @@ function createEdges(graph, points) {
         }
     }
 }
-// Sort the half-edges leaving each vertex by angle. Edge i has the
+// Sorts the half-edges leaving each vertex by angle. Edge i has the
 // half-edges 2 * i, leaving from its start, and 2 * i + 1, leaving
 // from its end. Their angles are measured to points a short distance
 // along them, where tangent curves already separate, but no other
 // vertex is reached yet:
 function sortHalfEdges(graph) {
     const { vertices, edges, halfEdges, epsilon } = graph;
-    // The point at the distance along the half-edge. Straight edges keep
+    // Returns the point at the distance along the half-edge. Straight edges keep
     // their handles at their ends, so their times don't run evenly:
     function getPointAt(halfEdge, distance) {
         const v = halfEdge.values;
@@ -565,17 +565,16 @@ function sortHalfEdges(graph) {
             ? new Point(v[0] + (v[6] - v[0]) * t, v[1] + (v[7] - v[1]) * t)
             : getCurvePoint(v, getCurveTimeAt(v, distance));
     }
-    // Half-edges that leave a vertex tangentially and can't be told apart
-    // where their angles are measured: Tell on which side of the first one
-    // the second one runs, half way along the shorter one, as they don't
-    // cross before they end, or return 0 if it doesn't run alongside the
-    // first one there:
+    // Half-edges that leave a vertex tangentially and can't be told apart where
+    // their angles are measured: Tells on which side of the first one the second
+    // one runs, half way along the shorter one, as they don't cross before they
+    // end, or returns 0 if it doesn't run alongside the first one there:
     function getOrder(halfEdge1, halfEdge2) {
         const point = getPointAt(halfEdge2, min(halfEdge1.edge.length, halfEdge2.edge.length) / 2);
         return -getSide(halfEdge1.values, point, epsilon);
     }
-    // The range of angles of a half-edge's control polygon, which contains
-    // all directions in which it leaves its vertex, or null if the range
+    // Returns the range of angles of a half-edge's control polygon, which
+    // contains all directions in which it leaves its vertex, or null if the range
     // isn't within a half-plane:
     function getDirections(v) {
         const angles = [];
@@ -602,7 +601,7 @@ function sortHalfEdges(graph) {
             }
             : null;
     }
-    // Sort the half-edges by their ranges of directions and return true,
+    // Sorts the half-edges by their ranges of directions and returns true,
     // if these are apart far enough that the points where their angles
     // are measured below lie over 2 epsilon apart: These points lie within
     // the ranges, at least half the shortest chord along the half-edges,
@@ -710,7 +709,7 @@ function sortHalfEdges(graph) {
         halfEdges[i].next = outgoing[(position || outgoing.length) - 1];
     }
 }
-// Collect the faces, each on the left of its half-edges, and their
+// Collects the faces, each on the left of its half-edges, and their
 // signed areas, which are negative for the outside of each connected
 // component of the graph:
 function collectFaces(graph) {
@@ -735,7 +734,7 @@ function collectFaces(graph) {
         }
     }
 }
-// Propagate the windings from the outside of each connected
+// Propagates the windings from the outside of each connected
 // component of the graph across its edges. A component that lies
 // within others gets the windings of its outside from a ray cast
 // against their edges:
@@ -826,8 +825,8 @@ function propagateWindings(graph) {
         }
     }
 }
-// The place where a curve is hit by another one, as the index of the curve
-// with the time and the point on it. At the end of a curve, that is the
+// Returns the place where a curve is hit by another one, as the index of the
+// curve with the time and the point on it. At the end of a curve, that is the
 // start of the next one, where its segment lies:
 function getHit(graph, curve, time) {
     if (time >= 1 - CURVETIME_EPSILON && curve.next) {
@@ -855,7 +854,7 @@ function getRoot(parents, i) {
 function getVertex(points, point) {
     return points.vertexIndices[getRoot(points.parents, point)];
 }
-// Create the vertices of the points as they are merged so far, each at the
+// Creates the vertices of the points as they are merged so far, each at the
 // position of a curve end if it has one:
 function createVertices(graph, points) {
     const { xs, ys, isEnds, parents } = points;
@@ -877,13 +876,13 @@ function createVertices(graph, points) {
     points.vertexIndices = vertexIndices;
     graph.vertices = vertices;
 }
-// The piece of curve i between two cuts, with its ends moved to their
+// Returns the piece of curve i between two cuts, with its ends moved to their
 // vertices, along with their handles:
 function getPiece(graph, points, i, cut1, cut2) {
     return getPart(graph.values[i], graph.curves[i].hasHandles, cut1.time, cut2.time, graph.vertices[getVertex(points, cut1.point)], graph.vertices[getVertex(points, cut2.point)]);
 }
 /*
- * The part of the curve values v between the curve times, with its
+ * Returns the part of the curve values v between the curve times, with its
  * ends moved to the given points, along with their handles. Straight
  * curves remain straight.
  */
@@ -918,15 +917,16 @@ function getPart(v, hasHandles, time1, time2, point1, point2) {
     }
     return part;
 }
-// The side of the curve that the point lies on, as the sign of its distance,
-// or 0 beyond the curve's ends:
+// Returns the side of the curve that the point lies on, as the sign of its
+// distance, or 0 beyond the curve's ends:
 function getSide(v, point, epsilon) {
     const t = getNearestCurveTime(v, point, epsilon);
     return t > 0 && t < 1
         ? Math.sign(getCurveTangent(v, t).cross(point.subtract(getCurvePoint(v, t))))
         : 0;
 }
-// Whether the point lies within the bounds, as [left, top, right, bottom]:
+// Checks whether the point lies within the bounds, as [left, top, right,
+// bottom]:
 function isInBounds(bounds, x, y) {
     return (x >= bounds[0] &&
         x <= bounds[2] &&

@@ -281,8 +281,8 @@ export declare class Matrix extends Base {
      */
     transform(src: number[], dst: number[], count: number): number[];
     /**
-     * A faster version of transform that only takes one point and does not
-     * attempt to convert it.
+     * Transforms one point, faster than transform(), without attempting to
+     * convert it.
      */
     _transformPoint(point: Point, dest?: Point): Point;
     _transformCoordinates(src: number[], dst: number[], count: number): number[];

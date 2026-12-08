@@ -73,7 +73,7 @@ export function getSegmentStrokeBounds(segments, closed, path, matrix, options) 
     // Create a rectangle of padding size, used for union with bounds
     // further down
     const joinBounds = new Rectangle(new Size(strokePadding).multiply(2));
-    // Collect the points of addBevelJoin() and addSquareCap():
+    // Collects the points of addBevelJoin() and addSquareCap():
     function addPoint(point) {
         bounds = bounds.include(point);
     }

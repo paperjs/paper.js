@@ -291,7 +291,7 @@ export class Path extends PathItem {
         }
         return true;
     }
-    // Add segments without checks, keeping the curves list in sync if it was
+    // Adds segments without checks, keeping the curves list in sync if it was
     // requested already:
     _add(segs, index, moved) {
         const segments = this._segments;
@@ -360,7 +360,7 @@ export class Path extends PathItem {
         this._changed(Change.SEGMENTS);
         return segs;
     }
-    // Adjust the segments of the curves around inserted or removed segments:
+    // Adjusts the segments of the curves around inserted or removed segments:
     _adjustCurves(start, end) {
         const segments = this._segments;
         // Only called once the curves exist:
@@ -386,7 +386,8 @@ export class Path extends PathItem {
             next._changed();
         }
     }
-    // The amount of curves by the amount of segments and the closed state:
+    // Returns the amount of curves by the amount of segments and the closed
+    // state:
     _countCurves() {
         const { length } = this._segments;
         // Reduce length by one if it's an open path:
@@ -1652,14 +1653,14 @@ function readSegments(list, start = 0, end = list.length) {
     }
     return segments;
 }
-// Get the current segment, which needs a moveTo() command first:
+// Returns the current segment, which needs a moveTo() command first:
 function getCurrentSegment(path) {
     const segment = path._segments.at(-1);
     if (!segment)
         throw new Error('Use a moveTo() command first');
     return segment;
 }
-// The points of a curve command, passed as points, or as their
+// Returns the points of a curve command, passed as points, or as their
 // coordinates as canvas takes them, e.g. cubicCurveTo(x1, y1, x2, y2, x, y):
 export function getCommandPoints(args, count) {
     if (typeof args[0] === 'number') {
@@ -1674,7 +1675,7 @@ export function getCommandPoints(args, count) {
     }
     return args.map(arg => Point.from(arg));
 }
-// Add the segments of an arc that starts at the current segment, which
+// Adds the segments of an arc that starts at the current segment, which
 // receives the handle of the first of them.
 function addArc(path, [first, ...segments]) {
     if (first) {

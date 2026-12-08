@@ -29,7 +29,7 @@ export function getRegion(item) {
         paths: item._getPaths().map(getPathValues)
     };
 }
-// The region as a path item: a path, or a compound path of several:
+// Returns the region as a path item: a path, or a compound path of several:
 export function createPathItem({ paths, fillRule }) {
     const create = ({ segments, closed }) => new Path({ segments, closed, insert: false });
     const item = paths.length === 1

@@ -431,7 +431,7 @@ export declare class Color extends Base {
     _getEllipseMatrix(matrix: Matrix | null | undefined, strokeMatrix: Matrix | null | undefined): Matrix | null;
     toCanvasStyle(ctx: CanvasRenderingContext2D, matrix?: Matrix | null, strokeMatrix?: Matrix | null, isEllipse?: boolean): string | CanvasGradient | CanvasPattern;
     /**
-     * Transform the gradient or pattern color by the specified matrix.
+     * Transforms the gradient or pattern color by the specified matrix.
      * Radial gradients become ellipses, see {@link #aspect}, and the
      * stripes of linear gradients keep running across them, also when the
      * matrix scales unevenly or shears. Pattern colors transform their

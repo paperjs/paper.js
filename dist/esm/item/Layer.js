@@ -48,7 +48,7 @@ export class Layer extends Group {
     _hitTestSelf() {
         return null;
     }
-    // Have the layer's area texts lay out again, after adding the item to
+    // Has the layer's area texts lay out again, after adding the item to
     // the ones that they wrap around, or removing it, see Item#textWrap:
     _updateTextWrap(item, remove) {
         if (item) {

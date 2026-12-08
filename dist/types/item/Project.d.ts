@@ -288,7 +288,7 @@ export declare class Project extends PaperScopeItem {
     _hitTest(point: Point, options: HitTestOptions, viewMatrix?: Matrix | null): HitResult | null;
     /**
      *
-     * Fetch items contained within the project whose properties match the
+     * Fetches items contained within the project whose properties match the
      * criteria in the specified object.
      *
      * Extended matching of properties is possible by providing a comparator
@@ -527,7 +527,7 @@ export declare class Project extends PaperScopeItem {
      */
     getItems(options?: MatchOptions | ((item: Item) => boolean)): Item[];
     /**
-     * Fetch the first item contained within the project whose properties
+     * Fetches the first item contained within the project whose properties
      * match the criteria in the specified object.
      * Extended matching is possible by providing a compare function or
      * regular expression. Matching points, colors only work as a comparison

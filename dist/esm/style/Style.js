@@ -103,7 +103,7 @@ for (const key in groupStyleDefaults) {
         flags[key] = Change.GEOMETRY;
     }
 }
-// Inject style getters and setters into the Item class, which redirect calls
+// Injects style getters and setters into the Item class, which redirect calls
 // to the linked style object.
 export function defineStyleAccessors(ctor) {
     for (const key of Style.keys) {
@@ -232,7 +232,8 @@ export class Style extends Base {
             this.set(style);
         }
     }
-    // The value that all styles share for key, or undefined if they differ:
+    // Returns the value that all styles share for key, or undefined if they
+    // differ:
     static merge(styles, key) {
         const value = styles[0]?._get(key);
         return styles.slice(1).every(style => equals(style._get(key), value))
@@ -343,7 +344,7 @@ export class Style extends Base {
         }
         return value;
     }
-    // Transform the gradients and patterns among the style's own fill and
+    // Transforms the gradients and patterns among the style's own fill and
     // stroke colors, see Item#transform():
     _transformColors(matrix, options) {
         for (const key of ['fillColor', 'strokeColor']) {
@@ -425,7 +426,7 @@ export class Style extends Base {
     get view() {
         return this.#project.view;
     }
-    // The font as canvas takes it:
+    // Returns the font as canvas takes it:
     _getCanvasFont() {
         let fontSize = this.fontSize;
         const { fontStyle } = this;
@@ -450,20 +451,20 @@ export class Style extends Base {
             (/[a-z]/i.test(fontSize + '') ? ' ' : 'px ') +
             families.join(', '));
     }
-    // The letter tracking as canvas takes it: in thousandths of an em, which
-    // canvas resolves through the font of the context:
+    // Returns the letter tracking as canvas takes it: in thousandths of an em,
+    // which canvas resolves through the font of the context:
     _getCanvasLetterSpacing() {
         return `${this.letterTracking / 1000}em`;
     }
-    // The font size in pixels, which it can be given in other units:
+    // Returns the font size in pixels, which it can be given in other units:
     _getFontSize() {
         const fontSize = this.fontSize;
         return /pt|em|%|px/.test(fontSize)
             ? getPixelSize(this.view, fontSize)
             : fontSize;
     }
-    // The line height in pixels: automatic ('auto', 1.2, or another factor) of
-    // the font size, or fixed, with units as the font size takes them:
+    // Returns the line height in pixels: automatic ('auto', 1.2, or another
+    // factor) of the font size, or fixed, with units as the font size takes them:
     _getLineHeight() {
         const { lineHeight } = this;
         return lineHeight === 'auto'

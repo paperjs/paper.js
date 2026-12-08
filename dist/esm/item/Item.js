@@ -134,7 +134,7 @@ export class Item extends Emitter {
             });
         }
     }
-    // Set up the item's content, but leave its identity, parent and matrix
+    // Sets up the item's content, but leaves its identity, parent and matrix
     // alone, as hosted loading calls this too, see Project#host.
     // @overridable
     _initializeContent(project) {
@@ -142,7 +142,7 @@ export class Item extends Emitter {
         this._applyMatrix = this._canApplyMatrix && getScope().settings.applyMatrix;
         this._style = new Style(this._getCurrentStyle(project), this, project);
     }
-    // The style a new item takes: the project's current style, see
+    // Returns the style a new item takes: the project's current style, see
     // Project#currentStyle.
     _getCurrentStyle(project) {
         // A host gives the style of the content that it loads, see paper/hosted:
@@ -176,7 +176,7 @@ export class Item extends Emitter {
         return [this.className, props];
     }
     /**
-     * Private notifier that is called whenever a change occurs in this item or
+     * Called whenever a change occurs in this item or
      * its sub-elements, such as Segments, Curves, Styles, etc.
      *
      * @param flags describes what exactly has changed
@@ -244,8 +244,9 @@ export class Item extends Emitter {
             symbol._changed(flags);
         }
     }
-    // The item that the changes of this item are logged for: itself, or the
-    // parent that doesn't show it as a child, as a text doesn't show its path.
+    // Returns the item that the changes of this item are logged for: itself, or
+    // the parent that doesn't show it as a child, as a text doesn't show its
+    // path.
     _getChangeOwner() {
         const parent = this._parent;
         return parent && !parent.children ? parent._getChangeOwner() : this;
@@ -398,18 +399,19 @@ export class Item extends Emitter {
         // style.
         this.style.set(style);
     }
-    // The style fields that the item serializes and compares, see #_serialize():
+    // Returns the style fields that the item serializes and compares, see
+    // #_serialize():
     // @overridable
     _getStyleFields() {
         return this._style._defaults;
     }
-    // The defaults of the item's style:
+    // Returns the defaults of the item's style:
     // @overridable
     _getStyleDefaults() {
         return itemStyleDefaults;
     }
-    // The styles that the item's style stands for, merged when read and set on
-    // all when written, see Style.merge() and Style#_set().
+    // Returns the styles that the item's style stands for, merged when read and
+    // set on all when written, see Style.merge() and Style#_set().
     // @overridable
     _getStyles(style, key, setting) {
         // None for plain items: their style is their own.
@@ -636,7 +638,7 @@ export class Item extends Emitter {
         this.translate(Point.from(point).subtract(this.position));
     }
     /**
-     * Internal method used to calculate position either from pivot point or
+     * Calculates the position either from pivot point or
      * bounds.
      *
      * @param bounds if provided, these bounds are used instead of calling
@@ -745,7 +747,7 @@ export class Item extends Emitter {
         return this.getBounds(matrix, { stroke: true });
     }
     /**
-     * Protected method used in all the bounds getters. It loops through all the
+     * Calculates the bounds for all the bounds getters. It loops through all the
      * children, gets their bounds and finds the bounds around all of them.
      * Subclasses override it to define calculations for the various required
      * bounding types.
@@ -951,7 +953,7 @@ export class Item extends Emitter {
             this._changed(Change.MATRIX);
         }
     }
-    // Bake the item's matrix into its content, if it can, see Matrix#apply():
+    // Bakes the item's matrix into its content, if it can, see Matrix#apply():
     _bakeMatrix(recursively, setApplyMatrix) {
         transformItem(this, null, { recursively, setApplyMatrix });
         return this._matrix.isIdentity();
@@ -1065,7 +1067,7 @@ export class Item extends Emitter {
             ? getFeature('effects').getEffectOutput(this)
             : null;
     }
-    // Apply the visible effects to the art in turn, and return what they make
+    // Applies the visible effects to the art in turn, and returns what they make
     // of it, or null if none applied:
     _applyEffects(art) {
         let output = null;
@@ -1140,7 +1142,7 @@ export class Item extends Emitter {
     get scope() {
         return this._project._scope;
     }
-    // Call _installEvents() on all children too, see Emitter#_installEvents().
+    // Calls _installEvents() on all children too, see Emitter#_installEvents().
     _installEvents(install) {
         super._installEvents(install);
         // Keep the project's selection and the layer's text wraps in sync with
@@ -1349,8 +1351,8 @@ export class Item extends Emitter {
             false);
     }
     /**
-     * The part of #equals() that subclasses override. When it is called, item
-     * is always defined, of the same class as `this` and has equal general
+     * Performs the part of #equals() that subclasses override. When it is called,
+     * item is always defined, of the same class as `this` and has equal general
      * state attributes such as matrix, style, opacity, etc.
      */
     _equals(item) {
@@ -1661,7 +1663,7 @@ export class Item extends Emitter {
     isInside(rect) {
         return Rectangle.from(rect).contains(this.getBounds());
     }
-    // The item as a path, its bounds by default, see Shape and PathItem:
+    // Returns the item as a path, its bounds by default, see Shape and PathItem:
     _asPathItem() {
         // Keep the matrix unapplied, so getIntersections() can override it:
         return Path.rectangle({
@@ -1775,7 +1777,7 @@ export class Item extends Emitter {
         return matchItem(this, name, compare);
     }
     /**
-     * Fetch the descendants (children or children of children) of this item
+     * Fetches the descendants (children or children of children) of this item
      * that match the properties in the specified object. Extended matching is
      * possible by providing a compare function or regular expression. Matching
      * points, colors only work as a comparison of the full object, not partial
@@ -1813,7 +1815,7 @@ export class Item extends Emitter {
         return getItems(this, options, this._matrix);
     }
     /**
-     * Fetch the first descendant (child or child of child) of this item
+     * Fetches the first descendant (child or child of child) of this item
      * that matches the properties in the specified object.
      * Extended matching is possible by providing a compare function or
      * regular expression. Matching points, colors only work as a comparison
@@ -2404,7 +2406,7 @@ export class Item extends Emitter {
      * defined in such a way, e.g. if one is a descendant of the other.
      */
     _getOrder(item) {
-        // Produce a list of ancestors, starting with the root and ending with
+        // Produces a list of ancestors, starting with the root and ending with
         // the actual element as the last entry.
         function getList(item) {
             const list = [];
@@ -2631,7 +2633,7 @@ export class Item extends Emitter {
         return this._matrix._transformPoint(Point.from(point, y));
     }
     /**
-     * Transform the item so that its {@link #bounds} are centered in the
+     * Transforms the item so that its {@link #bounds} are centered in the
      * specified rectangle and fitted to it as described by `fit`.
      *
      * @param rectangle the rectangle to fit the item into
@@ -2804,7 +2806,7 @@ export class Item extends Emitter {
     }
     /**
      *
-     * Tween item to a state.
+     * Tweens the item to a state.
      *
      * @param to the state at the end of the tweening
      * @param options the options or the duration
@@ -2816,7 +2818,7 @@ export class Item extends Emitter {
     }
     /**
      *
-     * Tween item from a state to its state before the tweening.
+     * Tweens the item from a state to its state before the tweening.
      *
      * @param from the state at the start of the tweening
      * @param options the options or the duration
@@ -3163,7 +3165,7 @@ export class Item extends Emitter {
     removeOnUp() {
         return this.removeOn({ up: true });
     }
-    // Set the attribute and notify of the change, if it changes. Not
+    // Sets the attribute and notifies of the change, if it changes. Not
     // #private, as hosted shells skip the constructor, see Hosting:
     _setAttribute(key, value, flags) {
         if (value !== this[key]) {
@@ -3281,7 +3283,7 @@ export class Item extends Emitter {
 export function importJSON(json) {
     return importJSONInto(json);
 }
-// Import JSON data into the target if it is of the class of the data's root,
+// Imports JSON data into the target if it is of the class of the data's root,
 // see Item#importJSON() and Project#importJSON(). References of the form
 // `['@key']` go to resolve(key):
 export function importJSONInto(json, target, resolve) {
@@ -3318,7 +3320,7 @@ export function importJSONInto(json, target, resolve) {
         return new ctor(...args);
     }, resolve);
 }
-// Count the classes and the inserted items with draw handlers, for hosts
+// Counts the classes and the inserted items with draw handlers, for hosts
 // that draw the items themselves, see Project#hasDrawHandlers():
 function countDrawHandlers(item, sign) {
     if (item === item.constructor.prototype) {

@@ -20,7 +20,7 @@ const { abs } = Math;
 // The divisor of the radius that gives the distance within which a segment
 // lies on the line of a cap:
 const capPrecision = 1e4;
-// The region grown by the distance, or shrunk where it is negative,
+// Returns the region grown by the distance, or shrunk where it is negative,
 // united with the outline of its paths' strokes, or without it:
 export function offsetRegion(region, distance, { join = 'miter', miterLimit = 10 } = {}) {
     if (distance) {
@@ -61,7 +61,7 @@ export function offsetPath(path, distance, { join = 'miter', miterLimit = 10 } =
     ];
     const tolerance = radius / capPrecision;
     const paths = [];
-    // The location on the path nearest to the point, with its point, its
+    // Returns the location on the path nearest to the point, with its point, its
     // normal and its offset along the path, as PathItem#getNearestLocation()
     // finds it:
     const getNearestLocation = (point) => {
@@ -116,7 +116,7 @@ export function offsetPath(path, distance, { join = 'miter', miterLimit = 10 } =
             return point.subtract(location.point).dot(location.normal) * distance > 0;
         }
     };
-    // Add the run of curves between the segments, along the path:
+    // Adds the run of curves between the segments, along the path:
     const addRun = (run) => {
         const [start] = run;
         const end = run.at(-1);

@@ -312,7 +312,7 @@ export class View extends Emitter {
             }
         }
     }
-    // Fire the 'frame' event on #frameItems:
+    // Fires the 'frame' event on #frameItems:
     #handleFrameItems(event) {
         for (const [item, entry] of this.#frameItems) {
             item.emit('frame', {
@@ -525,7 +525,7 @@ export class View extends Emitter {
         this._matrix.set(matrix);
     }
     /**
-     * Transform the view.
+     * Transforms the view.
      *
      * @param matrix the matrix by which the view shall be transformed
      */
@@ -554,7 +554,7 @@ export class View extends Emitter {
         this.transform(createTransform('skew', value, ver, center, this.center));
     }
     /**
-     * Transform the view so that the specified rectangle is centered in it
+     * Transforms the view so that the specified rectangle is centered in it
      * and fitted to it as described by `fit`, keeping the view's rotation and
      * mirroring.
      *
@@ -730,7 +730,7 @@ export class View extends Emitter {
         updateFocus();
     }
     /**
-     * Clear the focus that the views share, as each view's input keeps the
+     * Clears the focus that the views share, as each view's input keeps the
      * rest of the state of the events. Made for tests, to start each with a
      * fresh state.
      *

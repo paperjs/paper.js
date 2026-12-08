@@ -93,12 +93,12 @@ export class DocumentHosting {
     whileLoading(callback) {
         whileLoading(this.project, callback);
     }
-    // Import the host's JSON, resolving its references to the definitions
+    // Imports the host's JSON, resolving its references to the definitions
     // that the host shares between items, see Project#host:
     importJSON(json, target) {
         return importJSONInto(json, target, key => this.getDefinition(key));
     }
-    // Create or reuse the items that the host's columns describe, as the
+    // Creates or reuses the items that the host's columns describe, as the
     // children of owner, an item or the project:
     setChildren(owner, columns) {
         const { project, itemsByKey } = this;
@@ -138,7 +138,7 @@ export class DocumentHosting {
             }
         }
     }
-    // Register the key that the host gave a new item or definition, once:
+    // Registers the key that the host gave a new item or definition, once:
     setKey(object, key) {
         if (object._key != null) {
             throw new Error(`Unable to change the key of ${object instanceof Item ? 'an item' : 'a definition'}.`);
@@ -180,7 +180,7 @@ export class DocumentHosting {
         }
         return isNewHost;
     }
-    // Copy once the item is in the new project, which logs the change, as part
+    // Copies once the item is in the new project, which logs the change, as part
     // of its insertion. Linked text brings a copy of its story along, which
     // flows on through the items that stay:
     arrive(item, project) {
@@ -220,7 +220,8 @@ export class DocumentHosting {
             (this.dataItems ??= new Set()).add(item);
         }
     }
-    // Also the data that scripts changed in place, which takeChanges() logs:
+    // Also checks the data that scripts changed in place, which takeChanges()
+    // logs:
     hasChanges() {
         const { project } = this;
         return (!!project._changes &&
@@ -285,16 +286,17 @@ export class DocumentHosting {
         }
         return definition;
     }
-    // The host's definitions of the given class, followed by the new ones:
+    // Returns the host's definitions of the given class, followed by the new
+    // ones:
     getDefinitions(ctor) {
         const keys = this.host.getDefinitionKeys(ctor.prototype.className);
         return keys
             .map(key => this.getDefinition(key))
             .concat(this.getNewDefinitions().filter((definition) => definition instanceof ctor));
     }
-    // The new definitions that the changed items use, which the host doesn't
-    // have yet: those without a key, nested ones first. Items that are still
-    // shells use only the host's:
+    // Returns the new definitions that the changed items use, which the host
+    // doesn't have yet: those without a key, nested ones first. Items that are
+    // still shells use only the host's:
     getNewDefinitions() {
         const changes = this.project._changes ?? [];
         const definitions = [];
@@ -327,7 +329,7 @@ export class DocumentHosting {
         }
         return definitions;
     }
-    // Reload a definition into the same object, so the colors and symbol
+    // Reloads a definition into the same object, so the colors and symbol
     // items that use it change along with it. One that the host no longer
     // has is emptied, and draws nothing:
     reloadDefinition(definition) {
@@ -359,7 +361,7 @@ export class DocumentHosting {
     load(item) {
         this.whileLoading(() => this.loadContent(item));
     }
-    // Load the content in place, while loading. Also used for items that a
+    // Loads the content in place, while loading. Also used for items that a
     // script created and keyed, which have no shell accessors:
     loadContent(item) {
         const { project } = this;
@@ -393,7 +395,7 @@ export class DocumentHosting {
         const columns = this.host.getChildren(item._key);
         this.whileLoading(() => this.setChildren(item, columns));
     }
-    // Load the pixels after the content, which would reset them otherwise, in
+    // Loads the pixels after the content, which would reset them otherwise, in
     // the form of the host's canvas:
     loadPixels(raster) {
         if (raster._shell) {
@@ -408,7 +410,7 @@ export class DocumentHosting {
             raster._setImage(canvas);
         });
     }
-    // Embed the linked image of a raster in the host's document, see
+    // Embeds the linked image of a raster in the host's document, see
     // Raster#embed(). Rasters that the host doesn't know yet embed by
     // themselves:
     embed(raster) {
@@ -482,7 +484,7 @@ export class DocumentHosting {
             }
             : null;
     }
-    // Reload loaded children right away, so the ones that remain stay
+    // Reloads loaded children right away, so the ones that remain stay
     // inserted for the scripts that hold them, also the layers of the project.
     // Only called by #invalidate(), while loading:
     reloadChildren(owner) {
@@ -547,8 +549,8 @@ export class DocumentHosting {
         }
         return bounds;
     }
-    // The host's layout of the text as the script holds it, also before the
-    // host has its changes: the lines with their pieces, which take what
+    // Returns the host's layout of the text as the script holds it, also before
+    // the host has its changes: the lines with their pieces, which take what
     // drawing needs from the styles of the story's runs, see getTextSetting(),
     // and their content from the story, see Project#host. Paper.js lays out
     // text where the host doesn't:
@@ -676,7 +678,7 @@ export class DocumentHosting {
         });
     }
 }
-// The host of the project, if it has one:
+// Returns the host of the project, if it has one:
 function getHost(project) {
     return getHosting(project)?.host;
 }
@@ -732,7 +734,7 @@ function defineLoader(shell, name, load) {
         configurable: true
     });
 }
-// The prototypes of the items that are still with the host, by class,
+// Returns the prototypes of the items that are still with the host, by class,
 // whose content fields load on first access:
 function getShell(ctor) {
     const proto = ctor?.prototype;
@@ -796,7 +798,7 @@ function getShell(ctor) {
             });
         }
         inject(shell, {
-            // Fill the bounds cache from the host boxes, until the item or
+            // Fills the bounds cache from the host boxes, until the item or
             // one of its descendants changes and Paper.js measures it itself:
             _getCachedBounds(matrix, options, noInternal) {
                 if (this._hostBounds) {
@@ -846,7 +848,7 @@ function getShell(ctor) {
     }
     return shell;
 }
-// Set the fields that the host's columns describe for item i.
+// Sets the fields that the host's columns describe for item i.
 function setRecord(item, columns, i) {
     const flags = columns.flags[i];
     const [a, b, c, d, tx, ty] = columns.matrices?.[i] ?? [1, 0, 0, 1, 0, 0];
@@ -865,12 +867,12 @@ function setRecord(item, columns, i) {
     item._bounds = undefined;
     item._hostBounds = true;
 }
-// The data as it exports, see Item#_serialize(), where none is the same as
-// an empty object:
+// Returns the data as it exports, see Item#_serialize(), where none is the same
+// as an empty object:
 function getDataJSON(item) {
     return JSON.stringify(serialize(item._data ?? {}, null, false));
 }
-// Mark the change of a container whose children changed in order other
+// Marks the change of a container whose children changed in order other
 // than by items inserted and removed, which the changes of their items
 // don't tell the host, see Project#takeChanges(). The mark goes with the
 // change, as containers outside the document aren't logged:
@@ -881,8 +883,8 @@ function setReordered(item) {
         change.reordered = true;
     }
 }
-// Whether the item comes from a project with another host. Only their own
-// host draws host items, so they can't enter the project of another one:
+// Checks whether the item comes from a project with another host. Only their
+// own host draws host items, so they can't enter the project of another one:
 function isFromOtherHost(item, from, project) {
     const host = getHost(from);
     const isOther = !!host && host !== getHost(project);
@@ -904,7 +906,7 @@ function whileEntering(callback) {
         definitionCopies = copies;
     }
 }
-// The pattern colors of an item, with those of the runs of its text.
+// Returns the pattern colors of an item, with those of the runs of its text.
 // Linked text shares its runs with the other items of its story:
 function getPatternColors(item) {
     const styles = [item._style];

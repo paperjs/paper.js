@@ -16,7 +16,7 @@ import { equals } from "../util/object.js";
 // The values of the pen, with their defaults where no stop sets them:
 export const penDefaults = { width: 1, aspect: 1, angle: 0 };
 export const penKeys = Object.keys(penDefaults);
-// The pens of the entries all along a path of the length: at its
+// Returns the pens of the entries all along a path of the length: at its
 // ends and at the offsets of the entries, where the curves of the values
 // change, see outlineStroke():
 export function getProfilePens(entries, length, closed) {
@@ -58,7 +58,7 @@ export function getProfilePens(entries, length, closed) {
         }
     };
 }
-// The value of the stops, the entries that set it, at the offset,
+// Returns the value of the stops, the entries that set it, at the offset,
 // with its first and second derivatives along the path, as [value, d1, d2],
 // or null if none sets it. Between two stops, it follows the cubic with
 // their values and slopes, see StrokeProfileStop#smooth. It wraps around the
@@ -68,7 +68,7 @@ function getValue(stops, key, offset, length, closed, after) {
     const count = stops.length;
     const epsilon = GEOMETRIC_EPSILON;
     let index = -1;
-    // The stop at the index, also beyond the ends of closed paths:
+    // Returns the stop at the index, also beyond the ends of closed paths:
     const getStop = (index) => {
         const turns = Math.floor(index / count);
         const stop = stops[index - turns * count];
@@ -78,8 +78,8 @@ function getValue(stops, key, offset, length, closed, after) {
             smooth: stop.smooth !== false
         };
     };
-    // The slope at the stop, towards the next stop or the previous one. The
-    // value passes through a smooth stop at a slant where it rises or falls
+    // Returns the slope at the stop, towards the next stop or the previous one.
+    // The value passes through a smooth stop at a slant where it rises or falls
     // through it, with the slope that keeps it between the stops on either side
     // (Fritsch-Carlson). It is flat where it turns at the stop, and where the
     // stops end or step there. Other stops lead straight on to the other stop:
@@ -139,7 +139,7 @@ function getValue(stops, key, offset, length, closed, after) {
     }
     return null;
 }
-// The values of the entries at the offset, as an entry:
+// Returns the values of the entries at the offset, as an entry:
 export function getPenAt(entries, offset, length, closed, after) {
     const values = { offset };
     const stops = getStops(entries);
@@ -149,7 +149,7 @@ export function getPenAt(entries, offset, length, closed, after) {
     }
     return values;
 }
-// The entries from one offset to another, relative to the first,
+// Returns the entries from one offset to another, relative to the first,
 // wrapping around closed paths. Where the part ends within the path, its
 // values there are added as entries, so that the part keeps them, with
 // the fallbacks for the ones that it doesn't set. These entries are as
@@ -187,7 +187,7 @@ export function getProfileEntries(entries, from, to, length, closed, hasStart, h
     }
     return part;
 }
-// The defaults of the values that any of the runs' profiles sets.
+// Returns the defaults of the values that any of the runs' profiles sets.
 // Where runs meet, they stand for these values in the ones that don't set
 // them:
 export function getPenFallbacks(runs) {
@@ -203,15 +203,15 @@ export function getPenFallbacks(runs) {
     }
     return fallbacks;
 }
-// Set the values that the entry doesn't set to the fallbacks, where these
-// have them, and return it:
+// Sets the values that the entry doesn't set to the fallbacks, where these
+// have them, and returns it:
 export function setPenFallbacks(entry, fallbacks) {
     for (const key of penKeys) {
         entry[key] ??= fallbacks[key] ?? null;
     }
     return entry;
 }
-// The entries that set each value:
+// Returns the entries that set each value:
 function getStops(entries) {
     const stops = {};
     for (const key of penKeys) {

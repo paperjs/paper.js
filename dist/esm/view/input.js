@@ -40,7 +40,7 @@ export class ViewInput {
     constructor(view) {
         this.#view = view;
     }
-    // Handle mouse events, and delegate them to items and tools:
+    // Handles mouse events, and delegates them to items and tools:
     handleMouseEvent(type, event, point, dispatched) {
         const { itemEvents } = this;
         // Look up hitItems, which tells us whether a given native mouse
@@ -53,7 +53,7 @@ export class ViewInput {
         const responds = (type) => (itemEvents.virtual[type] ||
             this.#view.responds(type) ||
             tool?.responds(type));
-        // Whether the press needs its default prevented for the events
+        // Checks whether the press needs its default prevented for the events
         // that follow it: the view's or the tool's mouseup, or those of the
         // hit item and its ancestors. Presses elsewhere are left to the
         // browser, so touches can scroll the page (#1930):
@@ -217,7 +217,7 @@ export class ViewInput {
             event.preventDefault();
         }
     }
-    // Emit the event on the object and its parents, and return whether it was
+    // Emits the event on the object and its parents, and returns whether it was
     // stopped:
     #emitMouseEvent(obj, type, event, point, prevPoint, stopItem, target) {
         let mouseEvent;
@@ -249,7 +249,7 @@ export class ViewInput {
         }
         return false;
     }
-    // Emit the event on the drag item, the hit item and the view:
+    // Emits the event on the drag item, the hit item and the view:
     #emitMouseEvents(hitItem, type, event, point, prevPoint) {
         const dragItem = this.#dragItem;
         // Before handling events, process removeOn() calls for cleanup.
@@ -305,7 +305,7 @@ export class ViewInput {
         virtual[type] = (virtual[type] || 0) + sign;
     }
 }
-// The point in project coordinates at the offset from the top left
+// Returns the point in project coordinates at the offset from the top left
 // of the view's element on screen:
 export function getOffsetPoint(view, offset) {
     // Only views with elements receive the events of pointers:
@@ -424,7 +424,7 @@ export const viewEvents = {
         }
     }
 };
-// Install the DOM's listeners that all views share, with the first one that
+// Installs the DOM's listeners that all views share, with the first one that
 // handles input:
 export function installEvents() {
     if (!isInstalled) {
@@ -454,7 +454,7 @@ export function updateFocus() {
         }
     }
 }
-// A stand-in for the DOM event in View#dispatchMouseEvent() and
+// Stands in for the DOM event in View#dispatchMouseEvent() and
 // View#dispatchKeyEvent(), with what the handling reads from it. Hosts can
 // pass the state of the modifier keys, see Key.modifiers:
 export function createEvent(type, options, view) {
@@ -481,7 +481,7 @@ export function createEvent(type, options, view) {
         stopPropagation() { }
     };
 }
-// Clear the focus that the views share, see View._resetState():
+// Clears the focus that the views share, see View._resetState():
 export function resetFocus() {
     View._focused = prevFocus = tempFocus = null;
 }

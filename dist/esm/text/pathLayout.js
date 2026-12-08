@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 import { PathFlattener, clamp, getJustificationSide, getJustifiedOffset, measureLine, mirrorPieces } from "../internal.js";
-// The layout of the story's part that fits along the path, see
+// Returns the layout of the story's part that fits along the path, see
 // measureLine(): one line of letters, each turned to the path where its
 // middle sits, found by flatteners that walk the paths one after the
 // other:

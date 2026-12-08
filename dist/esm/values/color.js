@@ -18,7 +18,7 @@ export const colorTypes = {
     gradient: ['gradient', 'origin', 'destination', 'highlight', 'aspect'],
     pattern: ['pattern', 'matrix']
 };
-// Convert the components of a color of one type to another:
+// Converts the components of a color of one type to another:
 export function convertColor(type, components, toType) {
     const converter = converters[`${type}-${toType}`];
     return type === toType
@@ -28,8 +28,8 @@ export function convertColor(type, components, toType) {
             : // Convert to and from rgb if no direct converter exists
                 converters[`rgb-${toType}`](...converters[`${type}-rgb`](...components));
 }
-// Parse a color in CSS hex, rgb() or hsl() syntax, with any alpha as its fourth
-// component, or null for other strings such as names:
+// Parses a color in CSS hex, rgb() or hsl() syntax, with any alpha as its
+// fourth component, or null for other strings such as names:
 export function parseCSSColor(string) {
     let match = (string.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})([\da-f]{2})?$/i) ||
         string.match(/^#([\da-f])([\da-f])([\da-f])([\da-f])?$/i));
@@ -92,7 +92,7 @@ const hsbIndices = [
     [3, 1, 0], // 4
     [0, 1, 2] // 5
 ];
-// The hue of the RGB components in degrees, from their maximum and its
+// Returns the hue of the RGB components in degrees, from their maximum and its
 // distance to their minimum:
 function getHue(r, g, b, max, delta) {
     return delta === 0

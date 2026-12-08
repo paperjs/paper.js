@@ -313,7 +313,7 @@ export class Matrix extends Base {
         const det = v[0] * v[3] - v[2] * v[1];
         return !!det && !isNaN(det) && isFinite(v[4]) && isFinite(v[5]);
     }
-    // The geometric mean of the scale factors, as used for strokes:
+    // Returns the geometric mean of the scale factors, as used for strokes:
     _getMeanScale() {
         const v = this._values;
         return Math.sqrt(Math.abs(v[0] * v[3] - v[1] * v[2]));
@@ -333,8 +333,8 @@ export class Matrix extends Base {
             : this._transformCoordinates(src, dst, count);
     }
     /**
-     * A faster version of transform that only takes one point and does not
-     * attempt to convert it.
+     * Transforms one point, faster than transform(), without attempting to
+     * convert it.
      */
     _transformPoint(point, dest) {
         return transformPoint(this._values, point, dest);
@@ -568,14 +568,14 @@ export class Matrix extends Base {
         registerClasses({ Matrix: this });
     }
 }
-// A new matrix, scaled, sheared or skewed around the center, or else the
-// origin. The methods also take their two factors as numbers:
+// Returns a new matrix, scaled, sheared or skewed around the center, or else
+// the origin. The methods also take their two factors as numbers:
 export function createTransform(key, value, ver, center, origin) {
     const [factors, at] = getFactors(value, ver, center);
     return new Matrix()[key](factors, at ?? origin);
 }
-// The factors of a scale, shear or skew, given as a point or as two numbers,
-// and the center that follows them:
+// Returns the factors of a scale, shear or skew, given as a point or as two
+// numbers, and the center that follows them:
 export function getFactors(arg0, arg1, arg2) {
     return typeof arg1 === 'number'
         ? [Point.coerce(arg0, arg1), arg2]

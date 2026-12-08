@@ -138,7 +138,7 @@ export function getStrokeMatrix(item, matrix, options) {
 // scales, relative to them, that it estimates the derivatives from:
 const maxSolverSteps = 16;
 const derivativeStep = 1e-6;
-// Scale and move the item so that its stroke bounds become the rectangle:
+// Scales and moves the item so that its stroke bounds become the rectangle:
 export function setStrokeBounds(item, rect) {
     const bounds = item.getBounds();
     const { center } = bounds;
@@ -157,8 +157,8 @@ export function setStrokeBounds(item, rect) {
     let sx = 1;
     let sy = 1;
     const getMatrix = (sx, sy) => new Matrix().scale(signX * sx, signY * sy, center);
-    // The stroke bounds that the item would have when scaled by sx and sy,
-    // without transforming it. The strokes of items that apply the scaling
+    // Returns the stroke bounds that the item would have when scaled by sx and
+    // sy, without transforming it. The strokes of items that apply the scaling
     // to their content keep their width, see getStrokeMatrix():
     const getStrokeBounds = (sx, sy) => {
         const matrix = getMatrix(sx, sy);
@@ -207,7 +207,7 @@ export function setStrokeBounds(item, rect) {
         .append(getMatrix(sx, sy)));
 }
 /**
- * Set up a boundsCache structure that keeps track of items that keep
+ * Sets up a boundsCache structure that keeps track of items that keep
  * cached bounds that depend on an item. We store this in the parent,
  * for multiple reasons:
  * The parent receives CHILDREN change notifications for when its
@@ -292,7 +292,7 @@ export function getCombinedBounds(items, matrix, options, global) {
         nonscaling
     };
 }
-// Unite the bounds with the item's own shadow, which canvas casts in the
+// Unites the bounds with the item's own shadow, which canvas casts in the
 // item's coordinates, and blurs up to three standard deviations of half its
 // shadowBlur each, see setShadow() in draw.ts:
 function uniteShadow(item, rect, matrix) {

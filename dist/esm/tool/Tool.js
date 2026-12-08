@@ -135,7 +135,7 @@ export class Tool extends PaperScopeItem {
     set fixedDistance(distance) {
         this.#minDistance = this.#maxDistance = distance;
     }
-    // Return true if at least one event handler was called:
+    // Returns true if at least one event handler was called:
     _handleMouseEvent(type, event, point) {
         // Update global reference to this scope.
         this._scope.activate();
@@ -156,7 +156,7 @@ export class Tool extends PaperScopeItem {
         const velocity = !isDown && this._point && elapsed > 0
             ? point.subtract(this._point).divide(elapsed)
             : new Point();
-        // Update the tool's state, respecting minDistance and maxDistance by
+        // Updates the tool's state, respecting minDistance and maxDistance by
         // interpolating "fake" events along the moved distance. Return true as
         // long as events should be fired, false when the target is reached:
         const update = (minDistance, maxDistance) => {

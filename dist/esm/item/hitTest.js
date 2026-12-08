@@ -20,7 +20,7 @@ export function hitTestAll(owner, point, options) {
     owner._hitTest(Point.from(point), Object.assign(Object.create(HitResult.getOptions(options)), { all }));
     return all;
 }
-// Hit-test the children of the item or project, from the top down:
+// Hit-tests the children of the item or project, from the top down:
 export function hitTestChildren(owner, point, options, viewMatrix, exclude) {
     const children = owner._children;
     if (children) {
@@ -38,7 +38,7 @@ export function hitTestChildren(owner, point, options, viewMatrix, exclude) {
     }
     return null;
 }
-// The hit-test of a single item and its children, see Item#_hitTest():
+// Hit-tests a single item and its children, see Item#_hitTest():
 export function hitTestItem(item, point, options, parentViewMatrix) {
     // Shells of hosted items are rejected by their bounds below, as
     // checking for emptiness would load them:
@@ -172,7 +172,7 @@ export function intersectsItem(item1, item2, matrix) {
     const path2 = item2._asPathItem();
     const matrix1 = path1._matrix;
     const matrix2 = matrix ?? path2._matrix;
-    // Check whether a point of any of the path's sub-paths lies inside
+    // Checks whether a point of any of the path's sub-paths lies inside
     // the other path, which then contains it, as the outlines don't cross:
     function contains(path, matrix, other, otherMatrix) {
         for (const child of path._getPaths()) {

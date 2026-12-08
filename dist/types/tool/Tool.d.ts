@@ -299,7 +299,7 @@ export interface Tool {
     on<K extends EventType<this>>(type: K, func: EventHandler<this, K>): this;
     on(type: string, func: Handler): this;
     /**
-     * Attach one or more event handlers to the tool.
+     * Attaches one or more event handlers to the tool.
      *
      * @param param an object literal containing one or more of the
      *     following properties: {@values mousedown, mouseup, mousedrag,
@@ -310,7 +310,7 @@ export interface Tool {
     once<K extends EventType<this>>(type: K, func: EventHandler<this, K>): this;
     once(type: string, func: Handler): this;
     /**
-     * Detach an event handler from the tool.
+     * Detaches an event handler from the tool.
      *
      * @param type the event type: {@values 'mousedown', 'mouseup',
      *     'mousedrag', 'mousemove', 'keydown', 'keyup'}
@@ -319,7 +319,7 @@ export interface Tool {
      */
     off(type: string, func?: Handler): this;
     /**
-     * Detach one or more event handlers from the tool.
+     * Detaches one or more event handlers from the tool.
      *
      * @param param an object literal containing one or more of the
      *     following properties: {@values mousedown, mouseup, mousedrag,
@@ -328,7 +328,7 @@ export interface Tool {
      */
     off(param: EventHandlers<this, Handler>): this;
     /**
-     * Emit an event on the tool.
+     * Emits an event on the tool.
      *
      * @param type the event type: {@values 'mousedown', 'mouseup',
      *     'mousedrag', 'mousemove', 'keydown', 'keyup'}
@@ -338,7 +338,7 @@ export interface Tool {
      */
     emit(type: string, event?: unknown): boolean;
     /**
-     * Check if the tool has one or more event handlers of the specified type.
+     * Checks if the tool has one or more event handlers of the specified type.
      *
      * @param type the event type: {@values 'mousedown', 'mouseup',
      *     'mousedrag', 'mousemove', 'keydown', 'keyup'}

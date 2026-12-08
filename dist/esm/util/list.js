@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 /**
- * Utility function for pushing a large amount of items to an array.
+ * Pushes a large amount of items to an array.
  */
 export function push(list, items) {
     const itemsLength = items.length;
@@ -31,7 +31,7 @@ export function push(list, items) {
     return list;
 }
 /**
- * Utility function for adding and removing items from a list of which each
+ * Adds and removes items from a list of which each
  * entry keeps a reference to its index in the list in the private _index
  * property. Used for PaperScope#projects and Item#children.
  */
@@ -71,7 +71,7 @@ export function splice(list, items, index, remove) {
     }
 }
 /**
- * Utility function for looking up items of a list by name, as in
+ * Looks up items of a list by name, as in
  * `list[name]`. The first item with a name wins, the others wait in the
  * `named` lookup to take over when it is removed. Used for Item#children and
  * Path#segments.

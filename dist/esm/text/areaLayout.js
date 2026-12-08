@@ -14,8 +14,8 @@ const { abs, max, min } = Math;
 // The precisions that lines are balanced and vertically aligned to:
 const balancePrecision = 0.5;
 const alignPrecision = 0.01;
-// The layout of the story's part that fits the area, see measureLine(): its
-// lines, broken between words to fit the area's width where each sits,
+// Returns the layout of the story's part that fits the area, see measureLine():
+// its lines, broken between words to fit the area's width where each sits,
 // filling the regions of its rows and columns one after the other, each
 // line moving down by its own line height and the space between
 // paragraphs, aligned by its paragraph's justification and indents, and
@@ -29,7 +29,7 @@ export function layOutArea(areaText) {
     // vertically:
     const offsets = regions.map(() => 0);
     let state;
-    // Lay out the paragraph from `state`, each line's room narrowed by
+    // Lays out the paragraph from `state`, each line's room narrowed by
     // `getCut(index)` to break it, see breakLine():
     const lay = (getCut) => {
         let { pos, region, y } = state;
@@ -95,7 +95,7 @@ export function layOutArea(areaText) {
             }
         };
     };
-    // Find where `isAbove(value)` turns true for values from 0 to `high`,
+    // Finds where `isAbove(value)` turns true for values from 0 to `high`,
     // as the values on either side of it, to `precision`:
     const search = (high, precision, isAbove) => {
         let low = 0;
@@ -113,7 +113,7 @@ export function layOutArea(areaText) {
     // Narrower lines change nothing as long as they keep the paragraph
     // whole, and its number of lines:
     const keeps = (attempt, count) => attempt.isComplete && attempt.lines.length === count;
-    // Narrow the lines from index `from` on as far as they keep the
+    // Narrows the lines from index `from` on as far as they keep the
     // paragraph, which evens them out:
     const balance = (count, from) => {
         const cutFrom = (cut) => (index) => index >= from ? cut : 0;
@@ -121,7 +121,7 @@ export function layOutArea(areaText) {
         const [cut] = search(widest, balancePrecision, cut => !keeps(lay(cutFrom(cut)), count));
         return cut > 0 && lay(cutFrom(cut));
     };
-    // Lay out all the paragraphs, one after the other, from where the text
+    // Lays out all the paragraphs, one after the other, from where the text
     // starts:
     const layAll = () => {
         const layout = [];
@@ -158,7 +158,7 @@ export function layOutArea(areaText) {
         } while (match);
         return layout;
     };
-    // The region's last line, and the room below it:
+    // Returns the region's last line, and the room below it:
     const getLast = (layout, region) => {
         for (let i = layout.length - 1; i >= 0; i--) {
             const line = layout[i];
@@ -181,7 +181,7 @@ export function layOutArea(areaText) {
             const last = getLast(layout, r);
             if (last && last.free > 0) {
                 const { end } = last.line;
-                // The room below the lines laid out from `offset` down, beyond
+                // Returns the room below the lines laid out from `offset` down, beyond
                 // what's wanted, or null if the region then shows less:
                 const getExcess = (offset) => {
                     offsets[r] = offset;
@@ -205,7 +205,7 @@ export function layOutArea(areaText) {
     areaText._visibleEnd = state.pos;
     return layout;
 }
-// The regions that the area is divided into by its inset, rows and
+// Returns the regions that the area is divided into by its inset, rows and
 // columns, in the order the text fills them:
 function getRegions(areaText) {
     const path = areaText.textPath;
@@ -225,8 +225,8 @@ function getRegions(areaText) {
     }
     return regions;
 }
-// The spans of the line at `baseline` in the region, from left to right:
-// where the area holds all of the line's band, from its ascent to its
+// Returns the spans of the line at `baseline` in the region, from left to
+// right: where the area holds all of the line's band, from its ascent to its
 // descent, without the text wraps, or only within them when inverted:
 function getSpans(areaText, region, baseline, line, wraps) {
     const top = baseline - line.ascent;
@@ -268,8 +268,8 @@ function getSpans(areaText, region, baseline, line, wraps) {
             [stretch[1], last[1]]
         ]);
     }, [[-Infinity, Infinity]]));
-    // The stretches inside the paths along the horizontal at `y`, pairing the
-    // crossings of each:
+    // Returns the stretches inside the paths along the horizontal at `y`, pairing
+    // the crossings of each:
     const inside = (paths, y) => {
         const stretches = [];
         for (const path of paths) {
@@ -314,7 +314,7 @@ function getSpans(areaText, region, baseline, line, wraps) {
     }
     return spans;
 }
-// The items above the text in its layer that push it aside, see
+// Returns the items above the text in its layer that push it aside, see
 // Item#textWrap, each with its options and its outline as paths in the
 // text's coordinates: a path's own, a group's children's, or a clip
 // group's clip path, and the bounds of anything else:
@@ -364,8 +364,8 @@ function getTextWraps(areaText) {
     }
     return wraps;
 }
-// Break the line from `start` at the last word, or soft hyphen, that fits
-// the room, and place it by the paragraph's justification and indents.
+// Breaks the line from `start` at the last word, or soft hyphen, that fits
+// the room, and places it by the paragraph's justification and indents.
 // Spaces at its end hang outside the room. If not even the first word
 // fits, it takes the line alone if `canForce`, else there's no line:
 function breakLine(areaText, start, paragraph, isFirst, room, cut, canForce) {
@@ -380,8 +380,8 @@ function breakLine(areaText, start, paragraph, isFirst, room, cut, canForce) {
     const text = content.slice(start, paragraph.end);
     const ends = [];
     let match;
-    // The line up to `end` without its trailing spaces, with a hyphen where
-    // it ends at a soft hyphen, in the font of the letter before:
+    // Returns the line up to `end` without its trailing spaces, with a hyphen
+    // where it ends at a soft hyphen, in the font of the letter before:
     const measure = (end) => {
         const line = measureLine(areaText, start, start + content.slice(start, end).replace(/\s+$/, '').length, direction);
         if (content[end - 1] === '\u00ad') {

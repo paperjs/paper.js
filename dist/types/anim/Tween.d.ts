@@ -60,7 +60,7 @@ export declare class Tween extends Emitter {
      */
     then<T = object>(callback?: ((object: object) => T | PromiseLike<T>) | null): Promise<T>;
     /**
-     * Start tweening.
+     * Starts tweening.
      *
      * @example {@paperscript}
      * // Manually start tweening.
@@ -77,7 +77,7 @@ export declare class Tween extends Emitter {
      */
     start(): this;
     /**
-     * Stop tweening.
+     * Stops tweening.
      *
      * @example {@paperscript}
      * // Stop a tween before it completes.

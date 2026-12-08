@@ -517,7 +517,7 @@ export class Segment extends Base {
      */
     interpolate(from, to, factor) {
         const u = 1 - factor;
-        // Set the coordinates without notifying, as we do so once after:
+        // Sets the coordinates without notifying, as we do so once after:
         const interpolate = (point, point1, point2) => {
             point._x = u * point1._x + factor * point2._x;
             point._y = u * point1._y + factor * point2._y;

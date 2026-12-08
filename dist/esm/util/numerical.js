@@ -30,7 +30,7 @@ const gaussWeights = [
 ];
 // Math short-cuts for often used methods and values
 const { abs, sqrt, pow, log2, max, round, ceil, cbrt } = Math;
-// The 15-point Gauss-Kronrod estimate of the integral of f from a to b,
+// Returns the 15-point Gauss-Kronrod estimate of the integral of f from a to b,
 // and of its error, by the difference to the Gauss rule within:
 function getKronrod(f, a, b) {
     const A = (b - a) * 0.5;
@@ -48,7 +48,7 @@ function getKronrod(f, a, b) {
     }
     return [A * kronrod, abs(A * (kronrod - gauss))];
 }
-// Halve the range until the estimates' errors stay within the tolerance,
+// Halves the range until the estimates' errors stay within the tolerance,
 // or the halves can't be told apart anymore:
 function refineIntegral(f, a, b, estimate, tolerance) {
     const m = (a + b) * 0.5;
@@ -183,16 +183,16 @@ export function isMachineZero(value) {
     return value >= -MACHINE_EPSILON && value <= MACHINE_EPSILON;
 }
 /**
- * Adaptive Gauss-Kronrod Numerical Integration, to the tolerance
- * relative to the integral.
+ * Integrates through adaptive Gauss-Kronrod numerical integration, to the
+ * tolerance relative to the integral.
  */
 export function integrate(f, a, b, tolerance) {
     const estimate = getKronrod(f, a, b);
     return refineIntegral(f, a, b, estimate, abs(estimate[0]) * tolerance);
 }
 /**
- * Gauss-Legendre Numerical Integration with 7 points, for integrands
- * that are known to be smooth enough for it.
+ * Integrates through Gauss-Legendre numerical integration with 7 points, for
+ * integrands that are known to be smooth enough for it.
  */
 export function gauss(f, a, b) {
     const A = (b - a) * 0.5;
@@ -205,7 +205,7 @@ export function gauss(f, a, b) {
     return A * gauss;
 }
 /**
- * Root finding using Newton-Raphson Method combined with Bisection.
+ * Finds a root through the Newton-Raphson method combined with bisection.
  */
 export function findRoot(f, df, x, a, b, n, tolerance) {
     for (let i = 0; i < n; i++) {
@@ -290,7 +290,7 @@ export function findSignChange(f, a, b, fa, fb, tolerance) {
     return (a + b) / 2;
 }
 /**
- * Solve a quadratic equation in a numerically robust manner;
+ * Solves a quadratic equation in a numerically robust manner;
  * given a quadratic equation ax² + bx + c = 0, find the values of x.
  *
  * References:
@@ -366,7 +366,7 @@ export function solveQuadratic(a, b, c, roots, min = -Infinity, max = Infinity) 
     return count;
 }
 /**
- * Solve a cubic equation, using numerically stable methods,
+ * Solves a cubic equation, using numerically stable methods,
  * given an equation of the form ax³ + bx² + cx + d = 0.
  *
  * This algorithm avoids the trigonometric/inverse trigonometric
@@ -570,7 +570,7 @@ export function solveQuartic(a, b, c, d, e, roots, min = -Infinity, max = Infini
  */
 export function solveBernstein(coefficients, errors, roots, width) {
     let count = 0;
-    // Split the coefficients at the middle through the algorithm of
+    // Splits the coefficients at the middle through the algorithm of
     // de Casteljau, and their errors with them, plus the rounding of
     // each step:
     function subdivide(values, bounds) {

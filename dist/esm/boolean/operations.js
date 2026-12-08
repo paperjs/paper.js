@@ -23,14 +23,14 @@ export const booleanOperators = {
     subtract: (inside1, inside2) => inside1 && !inside2,
     exclude: (inside1, inside2) => inside1 !== inside2
 };
-// Unite the regions. The first one is united with the union of the others,
+// Unites the regions. The first one is united with the union of the others,
 // and resolved on its own if it is the only one. Between the steps, the results
 // are reduced as path items are:
 export function uniteRegions(regions) {
     const [first, ...others] = regions;
     return unite(first, others.length ? combineBalanced(others, unite, getRegionBounds) : null);
 }
-// Exclude the regions from each other: Resolved on its own, each region fills
+// Excludes the regions from each other: Resolved on its own, each region fills
 // where its winding is odd, so together they fill where an odd number of them
 // do, as one region with the even-odd rule:
 export function excludeRegions(regions) {
@@ -40,7 +40,7 @@ export function excludeRegions(regions) {
         fillRule: regions[0].fillRule
     };
 }
-// Combine the values pairwise in a balanced tree, so that each step only
+// Combines the values pairwise in a balanced tree, so that each step only
 // meets results of similar size. With their bounds, the values are split
 // along the longer side of the bounds of them all, so each step combines
 // values that lie close to each other:
@@ -67,15 +67,15 @@ export function combineBalanced(values, combine, getBounds) {
         return { value, bounds, center: bounds?.center };
     }));
 }
-// Subtract the second region from the first one:
+// Subtracts the second region from the first one:
 export function subtractRegions(region1, region2) {
     return traceRegions(region1, region2, booleanOperators.subtract);
 }
-// Unite the two regions, or resolve the first one on its own:
+// Unites the two regions, or resolves the first one on its own:
 function unite(region1, region2) {
     return traceRegions(region1, region2, booleanOperators.unite);
 }
-// Trace the areas of the regions that the operator includes, reducing them
+// Traces the areas of the regions that the operator includes, reducing them
 // before and the result after, as path items are, and leaving out paths
 // without an area:
 export function traceRegions(region1, region2, operator) {

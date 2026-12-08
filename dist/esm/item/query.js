@@ -102,7 +102,7 @@ export function getItems(owner, options, matrix, firstOnly) {
     collect(owner, matrix);
     return items;
 }
-// Match against objects in a nested manner, as for Item#data:
+// Matches against objects in a nested manner, as for Item#data:
 function matchObject(obj1, obj2) {
     for (const key in obj1) {
         if (Object.hasOwn(obj1, key)) {

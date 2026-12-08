@@ -23,8 +23,8 @@ function parseLength(value) {
     const unit = /(in|pt|pc|cm|mm)\s*$/.exec(value);
     return parseFloat(value) * (unit ? units[unit[1]] : 1);
 }
-// The length of the attribute. Of a sequence of numbers, parseFloat() reads
-// the first one, which is enough:
+// Returns the length of the attribute. Of a sequence of numbers, parseFloat()
+// reads the first one, which is enough:
 function getValue(node, options, name, allowNull, allowPercent, defaultValue) {
     const value = getSvgAttribute(node, name) || defaultValue;
     const res = value == null ? (allowNull ? null : 0) : parseLength(value);
@@ -50,7 +50,7 @@ function getSize(node, options, nameWidth, nameHeight, allowNull, allowPercent) 
         ? null
         : new Size(width, height);
 }
-// Convert a string attribute value to the given type:
+// Converts a string attribute value to the given type:
 function convertValue(value, type, lookup, options) {
     return value === 'none'
         ? null
@@ -542,7 +542,7 @@ function applyOpacity(item, value, name) {
 }
 // The primitives that svgExport writes for a shadow after its blur:
 const shadowPrimitives = 'feOffset,feFlood,feComposite,feComposite';
-// The shadow of a <filter> with the primitives that svgExport writes for
+// Reads the shadow of a <filter> with the primitives that svgExport writes for
 // it, and only these, or null for any other filter:
 function getFilterShadow(filter) {
     const nodes = Array.from(filter?.children ?? []);
@@ -565,7 +565,7 @@ function getFilterShadow(filter) {
         offset: new Point(parseFloat(offset.getAttribute('dx') ?? '') || 0, parseFloat(offset.getAttribute('dy') ?? '') || 0)
     };
 }
-// The shadow of a single CSS drop-shadow(), with its color before or
+// Reads the shadow of a single CSS drop-shadow(), with its color before or
 // after its lengths, of which its blur radius equals the shadow blur:
 function getCssShadow(value) {
     const match = value.match(/^\s*drop-shadow\((.*)\)\s*$/);
@@ -822,7 +822,7 @@ function getDefinition(value, options) {
     }
     return res;
 }
-// The element's data: its data-* attributes with camelized names,
+// Returns the element's data: its data-* attributes with camelized names,
 // as in `dataset`, merged with Paper.js's own JSON in data-paper-data:
 function getData(node) {
     let data = null;
@@ -836,7 +836,7 @@ function getData(node) {
     }
     return json ? Object.assign(data ?? {}, JSON.parse(json)) : data;
 }
-// Restore the names and data of segments as svgExport stores them, unless
+// Restores the names and data of segments as svgExport stores them, unless
 // another editor changed the path so that their indices don't fit anymore:
 function setSegmentsData(item, node) {
     const json = node.getAttribute('data-paper-segments');
@@ -857,7 +857,7 @@ function setSegmentsData(item, node) {
         }
     }
 }
-// Restore the item that svgExport wrote as what its effects and stroke profile
+// Restores the item that svgExport wrote as what its effects and stroke profile
 // draw, from its JSON, unless another editor changed what it wrote since:
 function restoreItem(node) {
     const json = node.getAttribute('data-paper-item');
@@ -1000,7 +1000,7 @@ function importNode(node, options, isRoot) {
     }
     return item;
 }
-// Take the layers out of the group imported for an svg root, with its
+// Takes the layers out of the group imported for an svg root, with its
 // transformation. Other content goes into a layer of its own, below them:
 function takeLayers(root) {
     let layers = null;
@@ -1031,7 +1031,7 @@ function takeLayers(root) {
     }
     return layers;
 }
-// The children of a group, without the clip of an svg root's viewBox:
+// Returns the children of a group, without the clip of an svg root's viewBox:
 function getContent(group) {
     return group._children.filter(child => !child.clipMask);
 }

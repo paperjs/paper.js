@@ -17,7 +17,7 @@ import { ANGULAR_EPSILON, EPSILON, KAPPA, isZero } from "../util/numerical.js";
 import { Line } from "../basic/Line.js";
 import { Point } from "../basic/Point.js";
 import { createMatrix, inverseTransformPoint, rotateMatrix, scaleMatrix, transformPoint, translateMatrix } from "./matrix.js";
-// The arc from `from` through `through` to `to`.
+// Returns the arc from `from` through `through` to `to`.
 export function createArcThrough(from, through, to) {
     // Intersect the perpendicular bisectors of (from, through) and
     // (through, to) to get the center:
@@ -56,12 +56,12 @@ export function createArcThrough(from, through, to) {
         throw new Error('Cannot create an arc with the given arguments');
     }
 }
-// The arc of `angle` degrees around `center`.
+// Returns the arc of `angle` degrees around `center`.
 export function createArcAround(from, center, angle) {
     const to = center.add(from.subtract(center).rotate(angle));
     return getArc(from, to, center, angle);
 }
-// The arc to `to` that continues in the direction of `tangent`.
+// Returns the arc to `to` that continues in the direction of `tangent`.
 export function createArcTowards(from, tangent, to) {
     const normal = tangent.rotate(90);
     const vector = to.subtract(from);
@@ -84,8 +84,8 @@ export function createArcTowards(from, tangent, to) {
         throw new Error('Cannot create an arc with the given arguments');
     }
 }
-// The arc of an ellipse of the given radius, rotated by `rotation` degrees,
-// as the arcs of SVG path data describe it. See:
+// Returns the arc of an ellipse of the given radius, rotated by `rotation`
+// degrees, as the arcs of SVG path data describe it. See:
 // https://www.w3.org/TR/SVG/implnote.html#ArcImplementationNotes
 export function createEllipticArc(from, to, radius, rotation, clockwise, large) {
     const { abs, sqrt } = Math;
@@ -152,7 +152,7 @@ const circle = [
     [[-1, 0], [0, KAPPA], [0, -KAPPA]],
     [[0, -1], [-KAPPA, 0], [KAPPA, 0]]
 ];
-// The whole ellipse around `center`.
+// Returns the whole ellipse around `center`.
 export function createEllipse({ x, y }, { width, height }) {
     return circle.map(([[px, py], [inX, inY], [outX, outY]]) => [
         [x + px * width, y + py * height],
@@ -160,8 +160,8 @@ export function createEllipse({ x, y }, { width, height }) {
         [outX * width, outY * height]
     ]);
 }
-// The rectangle with its corners rounded by the radius, from its top left,
-// as SVG converts rectangles, so that dashes start there too (#601):
+// Returns the rectangle with its corners rounded by the radius, from its top
+// left, as SVG converts rectangles, so that dashes start there too (#601):
 export function createRectangle({ left, top, right, bottom, width, height }, radius) {
     if (radius.isZero()) {
         return [
@@ -188,8 +188,8 @@ export function createRectangle({ left, top, right, bottom, width, height }, rad
         ];
     }
 }
-// The arc of `extent` degrees around `center`, or on the ellipse that the
-// values of `matrix` map the unit circle to.
+// Returns the arc of `extent` degrees around `center`, or on the ellipse that
+// the values of `matrix` map the unit circle to.
 function getArc(from, to, center, extent, matrix) {
     const { abs, ceil, cos, sin, PI } = Math;
     // One curve per 90 degrees, without letting small imprecisions add one:

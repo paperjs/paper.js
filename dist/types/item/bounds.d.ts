@@ -24,7 +24,7 @@ export declare function getBoundsCacheKey(options: InternalBoundsOptions, intern
 export declare function getStrokeMatrix(item: Item, matrix: Matrix | null | undefined, options?: InternalBoundsOptions): Matrix | null;
 export declare function setStrokeBounds(item: Item, rect: Rectangle): void;
 /**
- * Set up a boundsCache structure that keeps track of items that keep
+ * Sets up a boundsCache structure that keeps track of items that keep
  * cached bounds that depend on an item. We store this in the parent,
  * for multiple reasons:
  * The parent receives CHILDREN change notifications for when its

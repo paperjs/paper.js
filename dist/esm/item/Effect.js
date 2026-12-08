@@ -199,7 +199,7 @@ function getEffects() {
     }
     return effectsByType;
 }
-// The effects of Paper.js, see Item#effects:
+// Registers the effects of Paper.js, see Item#effects:
 function registerEffects() {
     // The offset of the paths, see PathItem#offset():
     new Effect({
@@ -236,7 +236,7 @@ function registerEffects() {
         }
     });
 }
-// Apply the function to the paths in the art, and return the art with the
+// Applies the function to the paths in the art, and returns the art with the
 // paths replaced by what it returns:
 function applyToPaths(art, func) {
     if (art instanceof PathItem) {

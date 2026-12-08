@@ -19,7 +19,7 @@
  */
 import { CompoundPath, EPSILON, Item, Path, createPathItem, getFeature, getPathValues, getRegion, getRegionBounds, getScope, getStrokeProfilePart, setStrokeProfileRuns, transformItem } from "../internal.js";
 const { abs } = Math;
-// A copy of the path item in its own coordinates, without its matrix,
+// Returns a copy of the path item in its own coordinates, without its matrix,
 // and without curves of zero length, which have no directions for joins and
 // caps:
 export function getLocalCopy(item) {
@@ -27,7 +27,7 @@ export function getLocalCopy(item) {
     copy.matrix.reset();
     return copy.reduce();
 }
-// A copy of the path item with all its matrices applied to its
+// Returns a copy of the path item with all its matrices applied to its
 // geometry, and without curves of zero length:
 export function getAppliedCopy(item, options) {
     const copy = item.clone({ insert: false }).reduce(options);
@@ -112,7 +112,7 @@ export function createResult(paths, simplify, path1, path2, options) {
     result = result.reduce({ simplify });
     return placeResult(path1, result, options, [path2 ?? []].flat());
 }
-// Insert the result unless the options say otherwise, above the item or
+// Inserts the result unless the options say otherwise, above the item or
 // whichever of the others that are its siblings appears furthest up in the
 // stack, with the item's attributes:
 export function placeResult(item, result, options, others = []) {

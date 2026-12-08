@@ -106,7 +106,7 @@ export class PatternDefinition extends ItemDefinition {
             return serialize(json, options, false, dictionary);
         });
     }
-    // The options of the pattern's tiles, as its constructor takes them:
+    // Returns the options of the pattern's tiles, as its constructor takes them:
     _getOptions() {
         return {
             size: this.#size,
@@ -236,7 +236,7 @@ export class PatternDefinition extends ItemDefinition {
             this._item.equals(pattern._item) &&
             equals(this._getOptions(), pattern._getOptions())));
     }
-    // Create a CanvasPattern of the tiles, placed through the matrix from the
+    // Returns a CanvasPattern of the tiles, placed through the matrix from the
     // pattern's coordinates to those of the context. The tiles are drawn at
     // the context's resolution, rounded up to quarter octaves, so that items
     // at nearby scales share them. See Color#toCanvasStyle():
@@ -292,7 +292,7 @@ export class PatternDefinition extends ItemDefinition {
         pattern.setTransform(transform);
         return pattern;
     }
-    // The rectangle that the pattern repeats in as a whole, and the
+    // Returns the rectangle that the pattern repeats in as a whole, and the
     // matrix that places the tiles of the columns and rows in it. Patterns whose
     // tiles have no area have none:
     _getRepeat() {
@@ -311,7 +311,7 @@ export class PatternDefinition extends ItemDefinition {
             matrix: new Matrix(width, height * columnShift / columns, width * rowShift / rows, height, 0, 0)
         };
     }
-    // The offsets of the tiles whose items reach into the rectangle with
+    // Returns the offsets of the tiles whose items reach into the rectangle with
     // what they draw, in the order in which they are drawn, see #rightInFront.
     _getOffsets(rect) {
         const offsets = [];
@@ -340,7 +340,7 @@ export class PatternDefinition extends ItemDefinition {
         }
         return offsets;
     }
-    // Copies of the item as the tiles that cover the bounds, placed
+    // Returns copies of the item as the tiles that cover the bounds, placed
     // through the matrix as a pattern color places them, see Item#expand():
     _getTiles(bounds, matrix) {
         const inverse = matrix.inverted();
@@ -366,7 +366,7 @@ export class PatternDefinition extends ItemDefinition {
             : new PatternDefinition(pattern);
     }
 }
-// Get the closest fraction to the value, with a denominator of up to
+// Returns the closest fraction to the value, with a denominator of up to
 // maxDenominator, as its numerator and denominator:
 function getFraction(value) {
     let fraction = [0, 1];

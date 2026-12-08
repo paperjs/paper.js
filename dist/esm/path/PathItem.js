@@ -361,7 +361,8 @@ export class PathItem extends Item {
         }
         return false;
     }
-    // The graph of a boolean operation, to check its planarity in the tests:
+    // Returns the graph of a boolean operation, to check its planarity in the
+    // tests:
     static _createGraph(path1, path2) {
         const { createGraph } = getFeature('boolean');
         return createGraph(getOperands(path1, path2).map(getRegion));
@@ -710,7 +711,7 @@ export class PathItem extends Item {
         });
     }
 }
-// The path data of the item's paths, at the precision that SVG export
+// Returns the path data of the item's paths, at the precision that SVG export
 // writes it with:
 export function getPathData(item, precision) {
     const formatter = new Formatter(precision);
@@ -719,7 +720,7 @@ export function getPathData(item, precision) {
         .map(({ _segments: segments, _closed: closed }) => writeSVGPath(segments.length, closed, (index, coords) => segments[index]._transformCoordinates(null, coords), formatter))
         .join('');
 }
-// The dashes of the paths as open paths, see getPathDashes(), or the
+// Returns the dashes of the paths as open paths, see getPathDashes(), or the
 // paths themselves if the pattern leaves them as they are. The dashes keep
 // the parts of the stroke profiles of their paths:
 function getDashes(paths, dashArray, dashOffset) {

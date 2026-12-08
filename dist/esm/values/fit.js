@@ -20,7 +20,8 @@ const subtract = ([x1, y1], [x2, y2]) => [x1 - x2, y1 - y2];
 const multiply = ([x, y], f) => [x * f, y * f];
 const dot = ([x1, y1], [x2, y2]) => x1 * x2 + y1 * y2;
 const getDistance = ([x1, y1], [x2, y2]) => Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1));
-// The vector scaled to the length, or the zero vector where it has none:
+// Returns the vector scaled to the length, or the zero vector where it has
+// none:
 const normalize = (vector, length) => {
     const current = Math.sqrt(vector[0] * vector[0] + vector[1] * vector[1]);
     return multiply(vector, current !== 0 ? length / current : 0);
@@ -62,7 +63,7 @@ export function fitCurves(points, closed, tolerance, tangent1, tangent2) {
 // them, and the default tolerance of fitRange():
 const maxReparameterizations = 4;
 const defaultTolerance = 2.5;
-// Fit a cubic curve to the points from first to last, and split them where
+// Fits a cubic curve to the points from first to last, and splits them where
 // it can't, recursively:
 function fitCubic(points, segments, error, first, last, tangent1, tangent2) {
     // Use heuristic if region only has two points in it
@@ -109,7 +110,7 @@ function addCurve(segments, curve) {
     segments.at(-1)[2] = subtract(curve[1], curve[0]);
     segments.push([curve[3], subtract(curve[2], curve[3]), [0, 0]]);
 }
-// Use least-squares method to find Bezier control points for region.
+// Uses least-squares method to find Bezier control points for region.
 function generateBezier(points, first, last, uPrime, tangent1, tangent2) {
     const { abs } = Math;
     const point1 = points[first];
@@ -190,7 +191,7 @@ function generateBezier(points, first, last, uPrime, tangent1, tangent2) {
         point2
     ];
 }
-// Given set of points and their parameterization, try to find
+// Given set of points and their parameterization, tries to find
 // a better parameterization.
 function reparameterize(points, first, last, u, curve) {
     for (let i = first; i <= last; i++) {
@@ -204,7 +205,7 @@ function reparameterize(points, first, last, u, curve) {
     }
     return true;
 }
-// Use Newton-Raphson iteration to find better root.
+// Uses Newton-Raphson iteration to find better root.
 function findRoot(curve, point, u) {
     const curve1 = [];
     const curve2 = [];
@@ -225,7 +226,7 @@ function findRoot(curve, point, u) {
     // u = u - f(u) / f'(u)
     return isMachineZero(df) ? u : u - dot(diff, pt1) / df;
 }
-// Evaluate a bezier curve at a particular parameter value
+// Evaluates a bezier curve at a particular parameter value
 function evaluate(degree, curve, t) {
     const tmp = curve.slice();
     // Triangle computation
@@ -236,7 +237,7 @@ function evaluate(degree, curve, t) {
     }
     return tmp[0];
 }
-// Assign parameter values to digitized points
+// Assigns parameter values to digitized points
 // using relative distances between points.
 function chordLengthParameterize(points, first, last) {
     const u = [0];
@@ -248,7 +249,7 @@ function chordLengthParameterize(points, first, last) {
     }
     return u;
 }
-// Find the maximum squared distance of digitized points to fitted curve.
+// Finds the maximum squared distance of digitized points to fitted curve.
 function findMaxError(points, first, last, curve, u) {
     let index = Math.floor((last - first + 1) / 2);
     let maxDistance = 0;

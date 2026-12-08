@@ -90,8 +90,8 @@ export class SymbolItem extends Item {
         const item = this._parent ? this._createEmbedded() : null;
         return item && this.replaceWith(item) ? item : null;
     }
-    // The copy of the definition's item that replaces the symbol item, see
-    // #embed() and Item#expand():
+    // Returns the copy of the definition's item that replaces the symbol item,
+    // see #embed() and Item#expand():
     _createEmbedded() {
         const item = this._definition._item.clone(false);
         // The copy takes the values that its content took from the symbol item:

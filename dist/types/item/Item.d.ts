@@ -173,7 +173,7 @@ export declare class Item extends Emitter {
     _getCurrentStyle(project: Project): Style | null;
     _serialize(options: JSONOptions, dictionary: JSONDictionary): any[];
     /**
-     * Private notifier that is called whenever a change occurs in this item or
+     * Called whenever a change occurs in this item or
      * its sub-elements, such as Segments, Curves, Styles, etc.
      *
      * @param flags describes what exactly has changed
@@ -452,7 +452,7 @@ export declare class Item extends Emitter {
     get position(): SelectablePoint;
     set position(point: PointLike);
     /**
-     * Internal method used to calculate position either from pivot point or
+     * Calculates the position either from pivot point or
      * bounds.
      *
      * @param bounds if provided, these bounds are used instead of calling
@@ -525,7 +525,7 @@ export declare class Item extends Emitter {
      */
     getStrokeBounds(matrix?: Matrix | null): Rectangle;
     /**
-     * Protected method used in all the bounds getters. It loops through all the
+     * Calculates the bounds for all the bounds getters. It loops through all the
      * children, gets their bounds and finds the bounds around all of them.
      * Subclasses override it to define calculations for the various required
      * bounding types.
@@ -863,8 +863,8 @@ export declare class Item extends Emitter {
     set index(index: number);
     equals(item: Item): boolean;
     /**
-     * The part of #equals() that subclasses override. When it is called, item
-     * is always defined, of the same class as `this` and has equal general
+     * Performs the part of #equals() that subclasses override. When it is called,
+     * item is always defined, of the same class as `this` and has equal general
      * state attributes such as matrix, style, opacity, etc.
      */
     _equals(item: any): boolean;
@@ -1157,7 +1157,7 @@ export declare class Item extends Emitter {
      */
     matches(name: string, compare: unknown): boolean;
     /**
-     * Fetch the descendants (children or children of children) of this item
+     * Fetches the descendants (children or children of children) of this item
      * that match the properties in the specified object. Extended matching is
      * possible by providing a compare function or regular expression. Matching
      * points, colors only work as a comparison of the full object, not partial
@@ -1193,7 +1193,7 @@ export declare class Item extends Emitter {
      */
     getItems(options?: MatchOptions | ((item: Item) => boolean)): Item[];
     /**
-     * Fetch the first descendant (child or child of child) of this item
+     * Fetches the first descendant (child or child of child) of this item
      * that matches the properties in the specified object.
      * Extended matching is possible by providing a compare function or
      * regular expression. Matching points, colors only work as a comparison
@@ -1683,7 +1683,7 @@ export declare class Item extends Emitter {
      */
     localToParent(point: PointLike | number, y?: number): Point;
     /**
-     * Transform the item so that its {@link #bounds} are centered in the
+     * Transforms the item so that its {@link #bounds} are centered in the
      * specified rectangle and fitted to it as described by `fit`.
      *
      * @param rectangle the rectangle to fit the item into
@@ -1846,7 +1846,7 @@ export declare class Item extends Emitter {
      */
     tween(from: object | null, to: object | null, options: TweenOptions | number): Tween;
     /**
-     * Tween item to a state.
+     * Tweens the item to a state.
      *
      * @param to the state at the end of the tweening
      * @param options the options or the duration
@@ -1870,7 +1870,7 @@ export declare class Item extends Emitter {
      */
     tween(to: object, options: TweenOptions | number): Tween;
     /**
-     * Tween item.
+     * Tweens the item.
      *
      * @param options the options or the duration
      *
@@ -1896,7 +1896,7 @@ export declare class Item extends Emitter {
     tween(options: TweenOptions | number): Tween;
     /**
      *
-     * Tween item to a state.
+     * Tweens the item to a state.
      *
      * @param to the state at the end of the tweening
      * @param options the options or the duration
@@ -1906,7 +1906,7 @@ export declare class Item extends Emitter {
     tweenTo(to: object, options: TweenOptions | number): Tween;
     /**
      *
-     * Tween item from a state to its state before the tweening.
+     * Tweens the item from a state to its state before the tweening.
      *
      * @param from the state at the start of the tweening
      * @param options the options or the duration
@@ -2866,7 +2866,7 @@ export interface Item extends ItemStyleProperties {
     once<K extends EventType<this>>(type: K, func: EventHandler<this, K>): this;
     once(type: string, func: Handler): this;
     /**
-     * Detach an event handler from the item.
+     * Detaches an event handler from the item.
      *
      * @param type the type of event: {@values 'frame', 'mousedown',
      *     'mouseup', 'mousedrag', 'click', 'doubleclick', 'mousemove',
@@ -2877,7 +2877,7 @@ export interface Item extends ItemStyleProperties {
      */
     off(type: string, func?: Handler): this;
     /**
-     * Detach one or more event handlers from the item.
+     * Detaches one or more event handlers from the item.
      *
      * @param object an object containing one or more of the following
      *     properties: {@values frame, mousedown, mouseup, mousedrag, click,
@@ -2887,7 +2887,7 @@ export interface Item extends ItemStyleProperties {
      */
     off(object: EventHandlers<this, Handler>): this;
     /**
-     * Emit an event on the item.
+     * Emits an event on the item.
      *
      * @param type the type of event: {@values 'frame', 'mousedown',
      *     'mouseup', 'mousedrag', 'click', 'doubleclick', 'mousemove',
@@ -2898,7 +2898,7 @@ export interface Item extends ItemStyleProperties {
      */
     emit(type: string, event?: unknown, ...args: unknown[]): boolean;
     /**
-     * Check if the item has one or more event handlers of the specified type.
+     * Checks if the item has one or more event handlers of the specified type.
      *
      * @param type the type of event: {@values 'frame', 'mousedown',
      *     'mouseup', 'mousedrag', 'click', 'doubleclick', 'mousemove',

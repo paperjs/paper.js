@@ -121,7 +121,7 @@ export class Emitter extends Base {
         }
         return false;
     }
-    // Collect the object's own handlers and then the ones of its prototypes, in
+    // Collects the object's own handlers and then the ones of its prototypes, in
     // a new list that changes caused by on / off won't affect. Not private, as
     // hosted shells of items are created without the constructor:
     _getHandlers(type) {
@@ -150,7 +150,7 @@ export class Emitter extends Base {
             }
         }
     }
-    // Attach and detach handlers for all objects of the class and its
+    // Attaches and detaches handlers for all objects of the class and its
     // subclasses, for the event types that declare `classLevel: true`:
     static on(type, func) {
         this.prototype.on(type, func);

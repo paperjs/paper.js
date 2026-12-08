@@ -204,7 +204,7 @@ export class Tween extends Emitter {
         });
     }
     /**
-     * Start tweening.
+     * Starts tweening.
      *
      * @example {@paperscript}
      * // Manually start tweening.
@@ -226,7 +226,7 @@ export class Tween extends Emitter {
         return this;
     }
     /**
-     * Stop tweening.
+     * Stops tweening.
      *
      * @example {@paperscript}
      * // Stop a tween before it completes.

@@ -28,7 +28,7 @@ export class Sweep {
         this.path = path;
         this.stroke = stroke;
     }
-    // The areas that the stroke sweeps along the path:
+    // Returns the areas that the stroke sweeps along the path:
     sweep() {
         const { closed } = this.path;
         const { tolerance, cap } = this.stroke;

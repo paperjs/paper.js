@@ -39,8 +39,8 @@ export class PointText extends TextItem {
     set point(point) {
         this.translate(Point.from(point).subtract(this._matrix.translation));
     }
-    // The lines of the text as canvas lays them out, see measureLine(): one per
-    // paragraph, each moving down by its own line height from the first
+    // Returns the lines of the text as canvas lays them out, see measureLine():
+    // one per paragraph, each moving down by its own line height from the first
     // baseline at 0, and by the space between its paragraph and the one
     // before, aligned by its paragraph's justification and indents:
     // @override

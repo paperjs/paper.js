@@ -351,7 +351,7 @@ export class CompoundPath extends PathItem {
         });
     }
 }
-// Get the current path, which needs a moveTo() command first:
+// Returns the current path, which needs a moveTo() command first:
 function getCurrentPath(compoundPath) {
     const path = compoundPath._children.at(-1);
     if (!path)

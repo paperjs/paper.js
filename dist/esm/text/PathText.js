@@ -40,7 +40,7 @@ export class PathText extends TextItem {
     _layOut() {
         return layOutPath(this);
     }
-    // The letters' boxes, turned with them:
+    // Returns the letters' boxes, turned with them:
     _getBounds(matrix /* , options */) {
         const { pieces } = this._getLayout()[0];
         let bounds = null;
