@@ -18,6 +18,7 @@ import {
   Rectangle,
   getTextWidth,
   indentRoom,
+  lineBreak,
   measureLine,
   placeLine
 } from '../internal.ts'
@@ -202,11 +203,9 @@ export function layOutArea(areaText: AreaText): TextLine[] {
       }
       layout.push(...result.lines)
       state = result.state
-      // On to the next paragraph, after its line break:
-      match = (
-        result.isComplete &&
-        /^(\r\n|\n|\r)/.exec(content.slice(state.pos))
-      )
+      // On to the next paragraph, after the line break that a complete one
+      // ends at:
+      match = result.isComplete && lineBreak.exec(content.slice(state.pos))
       if (match) {
         state.pos += match[0].length
       }

@@ -289,15 +289,7 @@ export function placeLine(
   if (direction === 'rtl') {
     mirrorPieces(line.pieces, line.width)
   }
-  shiftLine(
-    line,
-    side === 'right'
-      ? right - line.width
-      : side === 'center'
-        ? (left + right - line.width) / 2
-        : left,
-    0
-  )
+  shiftLine(line, getJustifiedOffset(side, left, right, line.width), 0)
 }
 
 // Spreads the line's extra width between its words, by moving each piece
@@ -399,4 +391,19 @@ export function getJustificationSide(
         ? 'left'
         : 'right'
       : justification
+}
+
+// Where something `width` wide starts between `left` and `right`, aligned
+// to the justification `side`:
+export function getJustifiedOffset(
+  side: string,
+  left: number,
+  right: number,
+  width: number
+): number {
+  return side === 'right'
+    ? right - width
+    : side === 'center'
+      ? (left + right - width) / 2
+      : left
 }

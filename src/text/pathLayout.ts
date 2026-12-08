@@ -14,6 +14,7 @@ import {
   PathFlattener,
   clamp,
   getJustificationSide,
+  getJustifiedOffset,
   measureLine,
   mirrorPieces
 } from '../internal.ts'
@@ -77,12 +78,7 @@ export function layOutPath(pathText: PathText): TextLine[] {
     paragraph.justification,
     paragraph.direction
   )
-  const offset =
-    side === 'right'
-      ? to - width
-      : side === 'center'
-        ? from + (to - from - width) / 2
-        : from
+  const offset = getJustifiedOffset(side, from, to, width)
   const alignment = pathText._alignment
   const below =
     alignment === 'ascender'
