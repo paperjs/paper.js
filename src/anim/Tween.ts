@@ -442,7 +442,7 @@ export class Tween extends Emitter {
   #setProperty(path: string[], value: any) {
     const destination = this.#getProperty(path, 1)
     if (destination) {
-      destination[path[path.length - 1]] = value
+      destination[path.at(-1)!] = value
     }
   }
 

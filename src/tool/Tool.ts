@@ -92,7 +92,6 @@ export class Tool extends PaperScopeItem {
   _downCount = -1
   #minDistance: number | null = null
   #maxDistance: number | null = null
-  #eventInterval: number | null = null
   #time: number | undefined
   // Not set until the first repeat, which clearInterval() accepts too:
   #timer!: ReturnType<typeof setInterval>
@@ -172,13 +171,7 @@ export class Tool extends PaperScopeItem {
    * // is held:
    * tool.eventInterval = 100;
    */
-  get eventInterval(): number | null {
-    return this.#eventInterval
-  }
-
-  set eventInterval(interval: number | null) {
-    this.#eventInterval = interval
-  }
+  eventInterval: number | null = null
 
   /**
    * The fixed distance between the mouse drag events, by setting
@@ -195,11 +188,7 @@ export class Tool extends PaperScopeItem {
     this.#minDistance = this.#maxDistance = distance
   }
 
-  /**
-   * Private method to handle tool-events.
-   *
-   * @return {@true if at least one event handler was called}.
-   */
+  // Return true if at least one event handler was called:
   _handleMouseEvent(
     type: ToolEventType,
     event: PointerEvent,
@@ -226,17 +215,15 @@ export class Tool extends PaperScopeItem {
         ? point.subtract(this._point).divide(elapsed)
         : new Point()
 
-    // Updates the internal tool state, taking into account minDistance and
-    // maxDistance and interpolating "fake" events along the moved distance
-    // to respect their settings, if necessary.
-    // Returns true as long as events should be fired, false when the target
-    // is reached.
+    // Update the tool's state, respecting minDistance and maxDistance by
+    // interpolating "fake" events along the moved distance. Return true as
+    // long as events should be fired, false when the target is reached:
     const update = (
       minDistance?: number | null,
       maxDistance?: number | null
     ) => {
       let current = point
-      // Set toolPoint to the  previous point for moves or downPoint
+      // Set toolPoint to the previous point for moves or downPoint
       // for clicks, so mouseup has a delta spanning over the full
       // drag. Use the current point if this is the first mousedown,
       // so there's always a delta.
@@ -293,7 +280,7 @@ export class Tool extends PaperScopeItem {
     } else if (mouse.down) {
       update()
       emit()
-      const interval = this.#eventInterval
+      const interval = this.eventInterval
       if (interval && interval > 0) {
         // Repeat mousedrag at the last point while the mouse is held,
         // until the mouse is released or another tool takes over:
