@@ -46,6 +46,7 @@ import type { SymbolItem } from '../item/SymbolItem.ts'
 import type { Path } from '../path/Path.ts'
 import type { CompoundPath } from '../path/CompoundPath.ts'
 import type { TextItem } from '../text/TextItem.ts'
+import type { TextLine } from '../text/layout.ts'
 import type { Color } from '../style/Color.ts'
 import type { Style } from '../style/Style.ts'
 import type { View } from '../view/View.ts'
@@ -63,7 +64,7 @@ export type SVGExportOptions = {
   processNode?: (arg: { item: Item; node: SVGElement }) => SVGElement | void
 }
 
-// The options of an export with its state, see setOptions():
+// The options of an export with its state, see createOptions():
 type Options = SVGExportOptions & {
   isInSymbol?: boolean
   formatter: Formatter
@@ -374,7 +375,7 @@ function exportGradient(color: Color, options: Options): string {
   let gradientNode = getDefinition(color, 'color', options)
   if (!gradientNode) {
     const { gradient, origin, destination } = color
-    const radial = gradient._radial
+    const { radial } = gradient
     let attrs: Attributes
     if (radial) {
       const { aspect } = color
@@ -419,12 +420,11 @@ function exportGradient(color: Color, options: Options): string {
       attrs,
       options.formatter
     )
-    const stops = gradient._stops
-    for (let i = 0, l = stops.length; i < l; i++) {
-      const { _color: stopColor, _offset: offset } = stops[i]
+    const { stops } = gradient
+    for (const [i, { color: stopColor, offset }] of stops.entries()) {
       const { alpha } = stopColor
       attrs = {
-        'offset': offset ?? i / (l - 1),
+        'offset': offset ?? i / (stops.length - 1),
         'stop-color': stopColor.toCSS(true)
       }
       // See applyStyle for an explanation of why there are separated
@@ -573,7 +573,7 @@ function exportText(item: TextItem, options: Options): SVGElement {
   // that are mixed in the text, and so not on the <text> itself:
   function createSpan(
     content: string | null,
-    style: any,
+    style: Style,
     attributes: Attributes | null,
     isParagraph: boolean
   ) {
@@ -584,7 +584,7 @@ function exportText(item: TextItem, options: Options): SVGElement {
         (property in story._paragraphKeys) === isParagraph &&
         (item as Record<string, any>)[property] === undefined
       ) {
-        const value = style[property]
+        const value = style._get(property)
         if (value !== undefined) {
           setAttributes(spanAttrs, [], entry, value, options)
         }
@@ -603,7 +603,7 @@ function exportText(item: TextItem, options: Options): SVGElement {
 
   // The line's content, in <tspan> elements for runs of mixed styles,
   // or as text, if they share them all:
-  function addRuns(parent: SVGElement, line: any) {
+  function addRuns(parent: SVGElement, line: TextLine) {
     const runs: { content: string; style: Style }[] = []
     for (const piece of line.pieces) {
       const last = runs.at(-1)
@@ -613,12 +613,12 @@ function exportText(item: TextItem, options: Options): SVGElement {
         runs.push({ content: piece.content, style: piece.style })
       }
     }
-    const isMixed = runs.some(
-      run => createSpan(null, run.style, null, false).attributes.length > 0
+    const spans = runs.map(run =>
+      createSpan(run.content, run.style, null, false)
     )
-    if (isMixed) {
-      for (const run of runs) {
-        parent.appendChild(createSpan(run.content, run.style, null, false))
+    if (spans.some(span => span.attributes.length > 0)) {
+      for (const span of spans) {
+        parent.appendChild(span)
       }
     } else {
       parent.textContent = runs.map(run => run.content).join('')
@@ -949,7 +949,7 @@ function exportSVG(item: Item, options: Options, isRoot?: boolean): SVGElement {
 
 // Each export keeps its state in its own copy of the options, so that exports
 // can run inside others, e.g. from processNode():
-function setOptions(options?: SVGExportOptions): Options {
+function createOptions(options?: SVGExportOptions): Options {
   return {
     ...options,
     formatter: new Formatter(options?.precision),
@@ -1009,7 +1009,7 @@ export function exportItemSVG(
   item: Item,
   exportOptions?: SVGExportOptions
 ): SVGElement | string {
-  const options = setOptions(exportOptions)
+  const options = createOptions(exportOptions)
   const { bounds } = options
   return bounds || options.matrix
     ? exportRoot([item], item.view, bounds, options)
@@ -1020,11 +1020,11 @@ export function exportProjectSVG(
   project: Project,
   exportOptions?: SVGExportOptions
 ): SVGElement | string {
-  const options = setOptions(exportOptions)
+  const options = createOptions(exportOptions)
   return exportRoot(
     project._children,
     project.view,
-    options.bounds !== undefined ? options.bounds : 'view',
+    options.bounds ?? 'view',
     options
   )
 }

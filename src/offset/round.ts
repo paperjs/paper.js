@@ -35,7 +35,7 @@ import {
 import { Sweep } from './sweep.ts'
 import type { CurveParts, Part } from './sweep.ts'
 
-const { abs } = Math
+const { abs, max, PI } = Math
 
 export class RoundSweep extends Sweep {
   // Makes segments smooth that are so within the tolerance, which moves the
@@ -50,14 +50,14 @@ export class RoundSweep extends Sweep {
       if (!handleIn.isZero() && !handleOut.isZero()) {
         const angle = (
           abs(handleOut.getDirectedAngle(handleIn.negate())) *
-          Math.PI /
+          PI /
           180
         )
         const lengthIn = handleIn.length
         const lengthOut = handleOut.length
         if (
           angle && (
-            angle * Math.max(radius, lengthIn, lengthOut) <
+            angle * max(radius, lengthIn, lengthOut) <
             tolerance
           )
         ) {
@@ -88,10 +88,7 @@ export class RoundSweep extends Sweep {
       return {
         parts,
         start: points[1].subtract(points[0]).normalize(),
-        end: points
-          .at(-1)!
-          .subtract(points[points.length - 2])
-          .normalize()
+        end: points.at(-1)!.subtract(points.at(-2)!).normalize()
       }
     } else {
       const times = getCuspTimes(v, this.stroke.radius).concat(1)

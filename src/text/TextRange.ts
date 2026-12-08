@@ -196,7 +196,7 @@ export class TextRange extends Base {
     return this.#getWithin(this._story.letters)
   }
 
-  // Returns the ranges of the story within this range, clipped to it. An
+  // The ranges of the story within this range, clipped to it. An
   // empty range is within it where this range holds its place:
   #getWithin(ranges: TextRange[]): TextRange[] {
     const start = this._start

@@ -12,6 +12,7 @@
 
 import { getContext, releaseCanvas } from '../internal.ts'
 import type { View } from '../view/View.ts'
+import type { Direction } from '../style/Style.ts'
 
 // Text is measured with a canvas context: the view's own, or one from the
 // canvas provider, which also works in workers with an OffscreenCanvas.
@@ -32,7 +33,7 @@ export function getTextWidth(
   font: string,
   text: string,
   letterSpacing: string,
-  direction?: string
+  direction: Direction = 'ltr'
 ): number {
   return measure(
     view,
@@ -40,7 +41,7 @@ export function getTextWidth(
     ctx => {
       ctx.letterSpacing = letterSpacing
       // Shaping can differ by direction, as with mirrored brackets:
-      ctx.direction = (direction || 'ltr') as CanvasDirection
+      ctx.direction = direction
       return ctx.measureText(text).width
     },
     0

@@ -32,10 +32,9 @@ export class GradientStop extends Base {
     registerClasses({ GradientStop: this })
   }
 
-  // Set by its setter, which the constructor calls:
-  _color!: Color
-  // undefined until the gradient spreads the stops without one:
-  _offset: number | null | undefined
+  #color!: Color
+  // null or undefined where the gradient spreads its stops evenly:
+  #offset: number | null | undefined
   _owner: Gradient | undefined
 
   /**
@@ -54,39 +53,30 @@ export class GradientStop extends Base {
    * @param stop the value describing the gradient stop
    */
   constructor(stop: GradientStopLike)
-  constructor(arg0?: GradientStopLike, arg1?: number | null) {
+  constructor(stop?: GradientStopLike, offset?: number | null) {
     super()
-    let color = arg0 as ColorLike | undefined
-    let offset = arg1
-    if (typeof arg0 === 'object' && arg1 === undefined) {
-      // Make sure the first entry in the array is not a number, in which
-      // case the whole array would be a color, and the assignments would
-      // already have occurred correctly above.
-      if (Array.isArray(arg0) && typeof arg0[0] !== 'number') {
-        // ([color, offset])
-        color = arg0[0]
-        offset = arg0[1]
-      } else if ('color' in arg0 || 'offset' in arg0) {
-        // (stop)
-        const stop = arg0 as { color?: ColorLike; offset?: number }
-        color = stop.color
-        offset = stop.offset
-      }
-    }
-    this.color = color ?? 'black'
-    this.offset = offset
+    const [color, value] =
+      typeof stop !== 'object' || offset !== undefined
+        ? [stop, offset] // (color, offset)
+        : Array.isArray(stop) && typeof stop[0] !== 'number'
+          ? stop // [color, offset], as arrays of numbers are colors
+          : 'color' in stop || 'offset' in stop
+            ? [stop.color, stop.offset] // { color, offset }
+            : [stop]
+    this.color = (color as ColorLike | undefined) ?? 'black'
+    this.offset = value
   }
 
   /**
    * @return a copy of the gradient-stop
    */
   clone(): GradientStop {
-    return new GradientStop(this._color.clone(), this._offset)
+    return new GradientStop(this.#color.clone(), this.#offset)
   }
 
   _serialize(options: JSONOptions, dictionary: JSONDictionary) {
-    const color = this._color
-    const offset = this._offset
+    const color = this.#color
+    const offset = this.#offset
     return serialize(
       offset == null ? [color] : [color, offset],
       options,
@@ -95,9 +85,6 @@ export class GradientStop extends Base {
     )
   }
 
-  /**
-   * Called by various setters whenever a value changes
-   */
   _changed() {
     // Notify the gradient that uses this stop about the change, so it can
     // notify its gradient colors, which in turn will notify the items they
@@ -143,11 +130,11 @@ export class GradientStop extends Base {
    */
   get offset(): number {
     // Typed as set, as it is for the stops of gradients:
-    return this._offset!
+    return this.#offset!
   }
 
   set offset(offset: number | null | undefined) {
-    this._offset = offset
+    this.#offset = offset
     this._changed()
   }
 
@@ -187,13 +174,13 @@ export class GradientStop extends Base {
    * }
    */
   get color(): Color {
-    return this._color
+    return this.#color
   }
 
   set color(color: ColorLike) {
     // Clear old color owner before setting new one:
-    Color._setOwner(this._color, null)
-    this._color = Color._setOwner(Color.from(color), this, 'color')
+    Color._setOwner(this.#color, null)
+    this.#color = Color._setOwner(Color.from(color), this, 'color')
     this._changed()
   }
 
@@ -207,9 +194,9 @@ export class GradientStop extends Base {
     return (
       stop === this || (
         stop instanceof GradientStop &&
-        this._color.equals(stop._color) &&
+        this.#color.equals(stop.#color) &&
         // Both null and undefined mean an automatic offset:
-        (this._offset ?? null) === (stop._offset ?? null)
+        (this.#offset ?? null) === (stop.#offset ?? null)
       )
     )
   }

@@ -18,8 +18,10 @@ import {
   getTextWidth
 } from '../internal.ts'
 import type { TextItem } from './TextItem.ts'
-import type { Style } from '../style/Style.ts'
+import type { Direction, Justification, Style } from '../style/Style.ts'
 import type { TextRange } from './TextRange.ts'
+
+const { max, min } = Math
 
 // How a style sets its letters, see getTextSetting():
 export type TextSetting = {
@@ -72,7 +74,7 @@ export function measureLine(
   item: TextItem,
   start: number,
   end: number,
-  direction: string,
+  direction: Direction,
   byLetter?: boolean
 ): TextLine {
   const { view } = item
@@ -136,11 +138,11 @@ export function measureLine(
     total += width
   }
 
-  for (let i = 0, l = runs.length, pos = 0; i < l; i++) {
-    const run = runs[i]
+  let pos = 0
+  for (const run of runs) {
     const next = pos + run.length
-    const from = Math.max(pos, start)
-    const to = Math.min(next, end)
+    const from = max(pos, start)
+    const to = min(next, end)
     // An empty line takes its line height from the run it's in:
     if (from < to || start === end && from === to && !lineHeight) {
       const { style } = run
@@ -168,9 +170,9 @@ export function measureLine(
       } else {
         add(piece, content.slice(from, to), from, to, 0)
       }
-      lineHeight = Math.max(lineHeight, piece.lineHeight)
-      ascent = Math.max(ascent, piece.ascent - piece.y)
-      descent = Math.max(descent, piece.descent + piece.y)
+      lineHeight = max(lineHeight, piece.lineHeight)
+      ascent = max(ascent, piece.ascent - piece.y)
+      descent = max(descent, piece.descent + piece.y)
     }
     pos = next
   }
@@ -202,13 +204,10 @@ export function getTextSetting(item: TextItem, style: Style): TextSetting {
   // The font's metrics, kept until the text changes, as its layout, or
   // guessed from its size without them:
   const cache = (item._fontMetrics ??= {})
-  const metrics = (
-    cache[font] ||
-    (cache[font] = getFontMetrics(item.view, font) || {
-      ascent: fallbackAscent * size,
-      descent: fallbackDescent * size
-    })
-  )
+  const metrics = (cache[font] ??= getFontMetrics(item.view, font) ?? {
+    ascent: fallbackAscent * size,
+    descent: fallbackDescent * size
+  })
   return {
     style,
     font,
@@ -298,7 +297,7 @@ function justifyLine(
   item: TextItem,
   line: TextLine,
   width: number,
-  direction: string
+  direction: Direction
 ) {
   const { pieces } = line
   const content = item._story._content
@@ -314,18 +313,16 @@ function justifyLine(
     const extra = (width - line.width) / spaces
     let moved = 0
     const result: TextPiece[] = []
-    for (let i = 0, l = pieces.length; i < l; i++) {
+    for (const piece of pieces) {
       // Split pieces at their spaces, so each word can move. Pieces
       // without any, as a soft hyphen's, move whole:
-      const piece = pieces[i]
       const parts = piece.content.split(/(\s+)/)
       let from = piece.start
       let { x } = piece
       if (parts.length === 1) {
         result.push({ ...piece, x: x + moved })
       } else {
-        for (let j = 0, m = parts.length; j < m; j++) {
-          const part = parts[j]
+        for (const part of parts) {
           if (part) {
             const advance = measureLine(
               item,
@@ -359,8 +356,7 @@ function justifyLine(
 // Places the pieces of a line as wide as `width`, laid out from the left
 // in reading order, from the right, as right-to-left paragraphs read:
 export function mirrorPieces(pieces: TextPiece[], width: number) {
-  for (let i = 0, l = pieces.length; i < l; i++) {
-    const piece = pieces[i]
+  for (const piece of pieces) {
     piece.x = width - piece.x - piece.width
   }
 }
@@ -370,17 +366,17 @@ function shiftLine(line: TextLine, x: number, y: number) {
   const { pieces } = line
   line.x = (line.x || 0) + x
   line.y += y
-  for (let i = 0, l = pieces.length; i < l; i++) {
-    pieces[i].x += x
+  for (const piece of pieces) {
+    piece.x += x
   }
 }
 
 // Where lines align by `justification`, 'start' and 'end' resolved by the
 // paragraph's `direction`:
 export function getJustificationSide(
-  justification: string,
-  direction: string
-): string {
+  justification: Justification,
+  direction: Direction
+): Exclude<Justification, 'start' | 'end'> {
   const isRightToLeft = direction === 'rtl'
   return justification === 'start'
     ? isRightToLeft
@@ -396,7 +392,7 @@ export function getJustificationSide(
 // Where something `width` wide starts between `left` and `right`, aligned
 // to the justification `side`:
 export function getJustifiedOffset(
-  side: string,
+  side: Exclude<Justification, 'start' | 'end'>,
   left: number,
   right: number,
   width: number

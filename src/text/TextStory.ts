@@ -110,9 +110,8 @@ export class TextStory extends Base {
 
   // Changes to the story change the text items it flows through:
   _changed(flags: number) {
-    const items = this._items
-    for (let i = 0, l = items.length; i < l; i++) {
-      items[i]._changed(flags)
+    for (const item of this._items) {
+      item._changed(flags)
     }
   }
 
@@ -191,10 +190,7 @@ export class TextStory extends Base {
     const removed = this.#countBreaks(old.slice(from, to))
     const added = this.#countBreaks(text)
     const style = paragraphs[first]
-    const inserted: Style[] = []
-    for (let k = 0; k < added; k++) {
-      inserted.push(new Style(style, this))
-    }
+    const inserted = Array.from({ length: added }, () => new Style(style, this))
     paragraphs.splice(first + 1, removed, ...inserted)
     this._content = old.slice(0, from) + text + old.slice(to)
     this._changed(Change.CONTENT)
@@ -272,8 +268,8 @@ export class TextStory extends Base {
       const from = start < end ? start : Math.max(0, start - 1)
       const to = start < end ? end : from + 1
       const styles: Style[] = []
-      for (let i = 0, l = runs.length, pos = 0; i < l; i++) {
-        const run = runs[i]
+      let pos = 0
+      for (const run of runs) {
         const next = pos + run.length
         if (from < next && to > pos) {
           styles.push(run.style)
@@ -406,10 +402,7 @@ export class TextStory extends Base {
       const segments = new Segmenter(undefined, { granularity }).segment(
         content
       )
-      const iterator = segments[Symbol.iterator]()
-      let step
-      while (!(step = iterator.next()).done) {
-        const segment = step.value
+      for (const segment of segments) {
         if (granularity !== 'word' || segment.isWordLike) {
           ranges.push(
             new TextRange(

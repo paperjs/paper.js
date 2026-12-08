@@ -61,8 +61,7 @@ export function layOutPath(pathText: PathText): TextLine[] {
   let width = 0
   // 1. The letters that fit, each spaced on from the one before, from the
   // right in a right-to-left first paragraph:
-  for (let i = 0, l = letters.length; i < l; i++) {
-    const piece = letters[i]
+  for (const piece of letters) {
     if (width + piece.width > to - from) break
     piece.x = width
     pieces.push(piece)
@@ -88,8 +87,7 @@ export function layOutPath(pathText: PathText): TextLine[] {
         : alignment === 'center'
           ? (measured.ascent - measured.descent) / 2
           : 0
-  for (let i = 0, l = pieces.length; i < l; i++) {
-    const piece = pieces[i]
+  for (const piece of pieces) {
     let middle = offset + piece.x + piece.width / 2
     let index = 0
     while (index < lengths.length - 1 && middle > lengths[index]) {

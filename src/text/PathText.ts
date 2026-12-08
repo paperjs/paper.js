@@ -94,8 +94,7 @@ export class PathText extends TextItem {
   _getBounds(matrix: Matrix | null /* , options */): Rectangle {
     const { pieces } = this._getLayout()[0]
     let bounds: Rectangle | null = null
-    for (let i = 0, l = pieces.length; i < l; i++) {
-      const piece = pieces[i]
+    for (const piece of pieces) {
       let rect = getTextBox(piece, piece.dx ?? 0, 0)
       const local = new Matrix()
         .translate(piece.x, piece.y)

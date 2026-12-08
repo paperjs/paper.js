@@ -46,7 +46,7 @@ import type {
   SegmentValues
 } from '../values/index.ts'
 
-const { abs } = Math
+const { abs, atan2, cos, max, min, PI, sin, sqrt } = Math
 
 // The deepest that subdivision goes when fitting the sides of strips, the
 // evolutes of tight turns and the offsets of curves, where more pieces would
@@ -70,7 +70,7 @@ const offsetBlend = 1e-3
 // How often the fit of a side and the offset of a part are refined:
 const fitIterations = 4
 const maxRefinements = 2
-const cos30 = Math.cos(Math.PI / 6)
+const cos30 = cos(PI / 6)
 // The squared error of refinements that produce invalid values:
 const invalidError = 1e12
 // How much less the tangent in the middle may turn from one end than from
@@ -108,7 +108,7 @@ type CubicPart = {
   depth: number
 }
 
-// Returns the angle in radians by which the tangent of the curve with the
+// The angle in radians by which the tangent of the curve with the
 // values v turns from t1 to t2, in total across its inflections:
 export function getTurn(v: CurveValues, t1: number, t2: number): number {
   const times = [t1].concat(
@@ -123,10 +123,10 @@ export function getTurn(v: CurveValues, t1: number, t2: number): number {
       )
     )
   }
-  return turn * Math.PI / 180
+  return turn * PI / 180
 }
 
-// Returns the times where the offsets on either side of the curve have a
+// The times where the offsets on either side of the curve have a
 // cusp, where its radius of curvature equals the radius. Between the
 // extrema and the inflections of the curvature, its magnitude changes
 // monotonically, so each of these intervals holds at most one:
@@ -153,7 +153,7 @@ export function getCuspTimes(v: CurveValues, radius: number): number[] {
   return cusps
 }
 
-// Returns the first and second derivative of the curve with the values v at
+// The first and second derivative of the curve with the values v at
 // t, their cross product, the squared speed, and the numerator of the change
 // of its curvature, which is zero where the curvature has its extrema. They
 // are numbers, as finding these extrema evaluates them a lot:
@@ -184,7 +184,7 @@ function getCurvatureChange(v: CurveValues, t: number) {
   }
 }
 
-// Returns the center of curvature of the curve with the values v at t, its
+// The center of curvature of the curve with the values v at t, its
 // derivative, and its radius. With the derivatives d1, d2, d3 of the curve,
 // the center lies at p + perp(d1) * |d1|² / (d1 × d2), and moves along
 // perp(d1):
@@ -195,11 +195,11 @@ function getEvoluteAt(v: CurveValues, t: number): EvolutePoint {
     point: getCurvePoint(v, t).add(perp.multiply(length2 / cross)),
     derivative: perp.multiply(change / (cross * cross)),
     // The signed radius of curvature, along perp(d1):
-    radius: length2 * Math.sqrt(length2) / cross
+    radius: length2 * sqrt(length2) / cross
   }
 }
 
-// Returns the times where the curvature of the curve has its extrema:
+// The times where the curvature of the curve has its extrema:
 export function getCurvatureExtrema(v: CurveValues): number[] {
   const times: number[] = []
 
@@ -219,7 +219,7 @@ export function getCurvatureExtrema(v: CurveValues): number[] {
   return times
 }
 
-// Returns a side that starts at the point, to add its curves to:
+// A side that starts at the point, to add its curves to:
 export function createSide(point: Point): Side {
   return [[[point.x, point.y], [0, 0], [0, 0]]]
 }
@@ -236,7 +236,7 @@ export function addCurve(
   side.push([[point.x, point.y], [handle2.x, handle2.y], [0, 0]])
 }
 
-// Returns the segments around the area between the two sides:
+// The segments around the area between the two sides:
 export function joinSides(side1: Side, side2: Side): SegmentValues[] {
   const segments = [...side1]
   for (let i = side2.length - 1; i >= 0; i--) {
@@ -246,7 +246,7 @@ export function joinSides(side1: Side, side2: Side): SegmentValues[] {
   return segments
 }
 
-// Returns the side fitted with cubics to the points that the function
+// The side fitted with cubics to the points that the function
 // returns from t0 to t1, in the directions of their derivatives at the ends,
 // by least squares, and subdivided while they are off by more than the
 // tolerance:
@@ -393,7 +393,7 @@ export function fitSide(
       for (let i = 2; i < sideSamples; i += 2) {
         const { point } = samples[i]
         const time = refineNearestCurveTime(c, point, times[i])
-        error = Math.max(error, point.getDistance(getCurvePoint(c, time)))
+        error = max(error, point.getDistance(getCurvePoint(c, time)))
         times[i] = time
       }
       if (error <= tolerance) break
@@ -406,13 +406,13 @@ export function fitSide(
           point,
           (times[i - 1] + times[i + 1]) / 2
         )
-        error = Math.max(error, point.getDistance(getCurvePoint(c, time)))
+        error = max(error, point.getDistance(getCurvePoint(c, time)))
         times[i] = time
       }
       // Where the cubic passes the samples in another order, it folds back
       // between them, and misses the side by up to their distance:
       if (times[i] < times[i - 1]) {
-        error = Math.max(error, point.getDistance(samples[i - 1].point))
+        error = max(error, point.getDistance(samples[i - 1].point))
       }
     }
     // Where the side turns by more than 30° between two samples, they don't
@@ -421,7 +421,7 @@ export function fitSide(
       const tangent1 = tangents[i - 1]
       const tangent2 = tangents[i]
       if (tangent1 && tangent2 && abs(tangent1.dot(tangent2)) < cos30) {
-        error = Math.max(
+        error = max(
           error,
           samples[i].point.getDistance(samples[i - 1].point)
         )
@@ -430,11 +430,11 @@ export function fitSide(
     // Where the samples pass most of the way between two of them, the side
     // moves faster than they tell, and the cubic may swing away from the
     // line between them:
-    if (gap > Math.max(total / 2, tolerance)) {
+    if (gap > max(total / 2, tolerance)) {
       const from = samples[index - 1].point
       const to = samples[index].point
       const point = getCurvePoint(c, (times[index - 1] + times[index]) / 2)
-      error = Math.max(
+      error = max(
         error,
         Line.getDistance(from.x, from.y, to.x, to.y, point.x, point.y)
       )
@@ -465,7 +465,7 @@ export function fitSide(
   return side
 }
 
-// Returns the segments of the evolute of the curve with the values v, the
+// The segments of the evolute of the curve with the values v, the
 // curve of its centers of curvature, fitted with cubic Hermite curves
 // between its cusps. Where the centers lie beyond the inner offset, or on
 // the other side, the inner side doesn't sweep backwards, and the evolute
@@ -538,7 +538,7 @@ export function getEvolute(
   return side
 }
 
-// Returns the segments of the offset of the curve with the values v:
+// The segments of the offset of the curve with the values v:
 export function getOffsetSegments(
   v: CurveValues,
   offset: number,
@@ -559,7 +559,7 @@ export function getOffsetSegments(
     return side
   } else {
     // Paper.js's normals point the other way than those of the method
-    // below, see getUnitNormal():
+    // below, see getNormal():
     return offsetCubic(v, -offset, tolerance)
   }
 }
@@ -589,7 +589,7 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
   const c2 = 2 * d * (q2xq1 - q2xq0 + q1xq0)
   const utan0 = getCurveTangent(c, 0)
   const utan1 = getCurveTangent(c, 1)
-  const side = createSide(p0.add(getUnitNormal(utan0, d)))
+  const side = createSide(p0.add(getNormal(utan0, d)))
   // The Bézier weights of the points of the least squares fit:
   const weights: number[] = []
   for (let i = 0; i < fitPoints; i++) {
@@ -597,12 +597,8 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
     weights.push(3 * (1 - t) * (1 - t) * t)
   }
 
-  function getUnitNormal(utan: Point, length: number): Point {
-    return new Point(-utan.y, utan.x).multiply(length)
-  }
-
-  function evaluate(t: number): Point {
-    return getCurvePoint(c, t)
+  function getNormal(tangent: Point, length: number): Point {
+    return new Point(-tangent.y, tangent.x).multiply(length)
   }
 
   function derive(t: number): Point {
@@ -620,11 +616,11 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
   // offset has a cusp:
   function getCusp(t: number): number {
     const ds2 = derive(t).dot(derive(t))
-    return ((c2 * t + c1) * t + c0) / (ds2 * Math.sqrt(ds2)) + 1
+    return ((c2 * t + c1) * t + c0) / (ds2 * sqrt(ds2)) + 1
   }
 
   function getEndCusp(tangent: Point, y: number): number {
-    const length = Math.max(tangent.length, EPSILON)
+    const length = max(tangent.length, EPSILON)
     return y / (length * length * length) + 1
   }
 
@@ -632,8 +628,8 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
   // offset drawn as an arc that a and b adjust:
   function getOffsetCurve(part: CubicPart, a: number, b: number): Point[] {
     const s = (part.t1 - part.t0) / 3
-    const start = evaluate(part.t0).add(getUnitNormal(part.utan0, d))
-    const end = evaluate(part.t1).add(getUnitNormal(part.utan1, d))
+    const start = getCurvePoint(c, part.t0).add(getNormal(part.utan0, d))
+    const end = getCurvePoint(c, part.t1).add(getNormal(part.utan1, d))
     const l0 = s * derive(part.t0).length + a * d
     const l1 = s * derive(part.t1).length - b * d
     return [
@@ -680,15 +676,15 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
         (y3 - y2) * ta * ta
       )
       let t = ts[i]
-      let point = evaluate(t)
+      let point = getCurvePoint(c, t)
       const derivative = derive(t)
       t += (
         (tx * (px - point.x) + ty * (py - point.y)) /
         (tx * derivative.x + ty * derivative.y)
       )
       t = ts[i] = clamp(t, part.t0, part.t1)
-      point = evaluate(t)
-      const length = Math.sqrt(tx * tx + ty * ty)
+      point = getCurvePoint(c, t)
+      const length = sqrt(tx * tx + ty * ty)
       const nx = -ty / length * sign
       const ny = tx / length * sign
       const vx = px - point.x - nx * d
@@ -696,7 +692,7 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
       const squared = vx * vx + vy * vy
       normals.push(new Point(nx, ny))
       vectors.push(new Point(vx, vy))
-      error = Math.max(error, isFinite(squared) ? squared : invalidError)
+      error = max(error, isFinite(squared) ? squared : invalidError)
     }
     return { squared: error, normals, vectors }
   }
@@ -709,7 +705,6 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
     b: number,
     error: { normals: Point[]; vectors: Point[] }
   ): [number, number] {
-    const blend = offsetBlend
     let aa = 0
     let ab = 0
     let ac = 0
@@ -724,11 +719,11 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
       const at = weights[i] * part.utan0.cross(n)
       const bn = weights[fitPoints - 1 - i] * part.utan1.dot(n)
       const bt = weights[fitPoints - 1 - i] * part.utan1.cross(n)
-      aa += an * an + blend * at * at
-      ab += an * bn + blend * at * bt
-      ac += an * cn + blend * at * ct
-      bb += bn * bn + blend * bt * bt
-      bc += bn * cn + blend * bt * ct
+      aa += an * an + offsetBlend * at * at
+      ab += an * bn + offsetBlend * at * bt
+      ac += an * cn + offsetBlend * at * ct
+      bb += bn * bn + offsetBlend * bt * bt
+      bc += bn * cn + offsetBlend * bt * ct
     }
     const idet = 1 / (d * (aa * bb - ab * ab))
     return [
@@ -773,7 +768,7 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
           : tangent.dot(tangent) >= EPSILON
             ? tangent.normalize()
             : // A U-turn: pick a direction.
-              getUnitNormal(utan0, 1)
+              getNormal(utan0, 1)
     }
   }
 
@@ -787,7 +782,7 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
     const x1 = abs(part.utan1.cross(q))
     if (x0 > minBalance * x1 && x1 > minBalance * x0)
       return { t, utan: q.normalize() }
-    const chord = evaluate(part.t1).subtract(evaluate(part.t0))
+    const chord = getCurvePoint(c, part.t1).subtract(getCurvePoint(c, part.t0))
     if (chord.cross(part.utan0) * chord.cross(part.utan1) < 0) {
       const split = getTimeWithTangent(
         part.utan0,
@@ -800,9 +795,7 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
     }
     const tangents = [part.utan0]
     const ts = [part.t0]
-    const inflections = getInflections(c)
-    for (let i = 0; i < inflections.length; i++) {
-      const ti = inflections[i]
+    for (const ti of getInflections(c)) {
       if (ti > part.t0 && ti < part.t1) {
         tangents.push(derive(ti))
         ts.push(ti)
@@ -813,7 +806,7 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
     const angles: number[] = []
     let sum = 0
     for (let i = 0; i < tangents.length - 1; i++) {
-      const angle = Math.atan2(
+      const angle = atan2(
         tangents[i].cross(tangents[i + 1]),
         tangents[i].dot(tangents[i + 1])
       )
@@ -828,7 +821,7 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
     }
     const base = tangents[j]
     const turn = angles[j] < 0 ? -target : target
-    const tangent = base.rotate(turn * 180 / Math.PI)
+    const tangent = base.rotate(turn * 180 / PI)
     // With `force`, there always is a time:
     return getTimeWithTangent(
       j ? base.normalize() : part.utan0,
@@ -882,11 +875,11 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
       return
     }
     // The arc from the normal at the start to the one at the end:
-    const angle = Math.atan2(
+    const angle = atan2(
       part.utan1.cross(part.utan0),
       part.utan1.dot(part.utan0)
     )
-    let a = 2 / 3 / (1 + Math.cos(angle / 2)) * 2 * Math.sin(angle / 2)
+    let a = 2 / 3 / (1 + cos(angle / 2)) * 2 * sin(angle / 2)
     let b = -a
     const dt = (part.t1 - part.t0) / (fitPoints + 1)
     const ts: number[] = []
@@ -1098,7 +1091,7 @@ export function isThin({ paths }: RegionValues, tolerance: number): boolean {
       for (const other of curves) {
         // Without a tolerance, there always is a winding:
         winding += getCurveRayWinding(other, inside)!
-        distance = Math.min(
+        distance = min(
           distance,
           inside.getDistance(
             getCurvePoint(other, getNearestCurveTime(other, inside))

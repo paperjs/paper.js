@@ -100,12 +100,7 @@ export function outline(
   }: OutlineOptions = {}
 ): RegionValues {
   const strokes = paths.flatMap((path): StrokePath | StrokePath[] => {
-    const { closed } = path
-    // Stops are smooth unless they say otherwise, as StrokeProfileStop:
-    const profile = path.profile?.map(stop => ({
-      ...stop,
-      smooth: stop.smooth !== false
-    }))
+    const { closed, profile } = path
     const dashes = getPathDashes(path, dashArray, dashOffset)
     if (!profile) return dashes ? dashes.map(dash => dash.path) : path
     const length = getPathLength(path)

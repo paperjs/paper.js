@@ -29,6 +29,10 @@ import type { Style } from '../style/Style.ts'
 
 // An item that pushes the text aside, with its outline, see getTextWraps():
 type TextWrap = { paths: PathItem[]; offset: number; invert: boolean }
+// A stretch of a horizontal line, from its left to its right:
+type Stretch = [left: number, right: number]
+
+const { abs, max, min } = Math
 
 // The precisions that lines are balanced and vertically aligned to:
 const balancePrecision = 0.5
@@ -56,7 +60,7 @@ export function layOutArea(areaText: AreaText): TextLine[] {
   }
 
   // Lays out the paragraph from `state`, each line's room narrowed by
-  // `getCut(index)` to break it, see #_breakLine():
+  // `getCut(index)` to break it, see breakLine():
   const lay = (getCut?: (index: number) => number) => {
     let { pos, region, y } = state
     const paragraph = story._getParagraph(pos)
@@ -64,7 +68,7 @@ export function layOutArea(areaText: AreaText): TextLine[] {
     // The space between paragraphs, once, unless at the top:
     let space =
       pos === paragraph.start && y !== null
-        ? Math.max(state.spaceAfter, style.spaceBefore)
+        ? max(state.spaceAfter, style.spaceBefore)
         : 0
     const result: TextLine[] = []
     let isComplete = false
@@ -74,7 +78,7 @@ export function layOutArea(areaText: AreaText): TextLine[] {
       const next = measureLine(
         areaText,
         pos,
-        Math.min(pos + 1, paragraph.end),
+        min(pos + 1, paragraph.end),
         style.direction
       )
       const baseline =
@@ -89,14 +93,14 @@ export function layOutArea(areaText: AreaText): TextLine[] {
         y = null
         continue
       }
-      // Fill the spans at areaText height in reading order, each as far as it
+      // Fill the spans at this height in reading order, each as far as it
       // goes, then go on further down:
       const spans = getSpans(areaText, bounds, baseline, next, wraps)
       if (style.direction === 'rtl') {
         spans.reverse()
       }
-      for (let i = 0, l = spans.length; i < l && !isComplete; i++) {
-        const span = spans[i]
+      for (const span of spans) {
+        if (isComplete) break
         const line = breakLine(
           areaText,
           pos,
@@ -165,7 +169,7 @@ export function layOutArea(areaText: AreaText): TextLine[] {
     const cutFrom = (cut: number) => (index: number) =>
       index >= from ? cut : 0
     const widest = regions.reduce(
-      (width, bounds) => Math.max(width, bounds.width),
+      (width, bounds) => max(width, bounds.width),
       0
     )
     const [cut] = search(
@@ -195,10 +199,10 @@ export function layOutArea(areaText: AreaText): TextLine[] {
           result = balance(count, 0) || result
         } else if (
           wrap === 'paragraph' &&
-          lines[count - 1].width < lines[count - 2].width / 3
+          lines.at(-1)!.width < lines.at(-2)!.width / 3
         ) {
           // Balance the last four lines, if the last one is short:
-          result = balance(count, Math.max(0, count - 4)) || result
+          result = balance(count, max(0, count - 4)) || result
         }
       }
       layout.push(...result.lines)
@@ -250,7 +254,7 @@ export function layOutArea(areaText: AreaText): TextLine[] {
         const excess = getExcess(
           align === 'center' ? last.free / 2 : last.free
         )
-        if (excess === null || Math.abs(excess) > alignPrecision) {
+        if (excess === null || abs(excess) > alignPrecision) {
           offsets[r] = search(last.free, alignPrecision, offset => {
             const excess = getExcess(offset)
             return excess === null || excess < 0
@@ -272,8 +276,8 @@ function getRegions(areaText: AreaText): Rectangle[] {
   if (path) {
     const bounds = path.bounds.expand(-2 * areaText._inset)
     const gutter = areaText._gutter
-    const rows = Math.max(1, areaText._rows)
-    const columns = Math.max(1, areaText._columns)
+    const rows = max(1, areaText._rows)
+    const columns = max(1, areaText._columns)
     const width = (bounds.width - gutter * (columns - 1)) / columns
     const height = (bounds.height - gutter * (rows - 1)) / rows
     for (let row = 0; row < rows; row++) {
@@ -300,31 +304,30 @@ function getSpans(
   region: Rectangle,
   baseline: number,
   line: TextLine,
-  wraps: any[]
-): number[][] {
+  wraps: TextWrap[]
+): Stretch[] {
   const top = baseline - line.ascent
   const bottom = baseline + line.descent
   const middle = (top + bottom) / 2
-  const unite = (stretches1: number[][], stretches2: number[][]) => {
+  const unite = (stretches1: Stretch[], stretches2: Stretch[]) => {
     const all = stretches1.concat(stretches2).sort((a, b) => a[0] - b[0])
-    const result: number[][] = []
-    for (let i = 0, l = all.length; i < l; i++) {
+    const result: Stretch[] = []
+    for (const stretch of all) {
       const last = result.at(-1)
-      const stretch = all[i]
       if (last && stretch[0] <= last[1]) {
-        last[1] = Math.max(last[1], stretch[1])
+        last[1] = max(last[1], stretch[1])
       } else {
-        result.push(stretch.slice())
+        result.push([...stretch])
       }
     }
     return result
   }
-  const intersect = (stretches1: number[][], stretches2: number[][]) => {
-    const result: number[][] = []
-    for (let i = 0, l = stretches1.length; i < l; i++) {
-      for (let j = 0, m = stretches2.length; j < m; j++) {
-        const left = Math.max(stretches1[i][0], stretches2[j][0])
-        const right = Math.min(stretches1[i][1], stretches2[j][1])
+  const intersect = (stretches1: Stretch[], stretches2: Stretch[]) => {
+    const result: Stretch[] = []
+    for (const [left1, right1] of stretches1) {
+      for (const [left2, right2] of stretches2) {
+        const left = max(left1, left2)
+        const right = min(right1, right2)
         if (right > left) {
           result.push([left, right])
         }
@@ -332,10 +335,10 @@ function getSpans(
     }
     return result
   }
-  const subtract = (stretches1: number[][], stretches2: number[][]) =>
+  const subtract = (stretches1: Stretch[], stretches2: Stretch[]) =>
     intersect(
       stretches1,
-      stretches2.reduce(
+      stretches2.reduce<Stretch[]>(
         // What's outside the stretches, from left to right:
         (outside, stretch) => {
           const last = outside.pop()!
@@ -350,9 +353,8 @@ function getSpans(
   // The stretches inside the paths along the horizontal at `y`, pairing the
   // crossings of each:
   const inside = (paths: PathItem[], y: number) => {
-    const stretches: number[][] = []
-    for (let i = 0, l = paths.length; i < l; i++) {
-      const path = paths[i]
+    const stretches: Stretch[] = []
+    for (const path of paths) {
       const { bounds } = path
       const xs = path
         .getIntersections(
@@ -371,26 +373,25 @@ function getSpans(
     return unite(stretches, [])
   }
   // The area must hold all of the band:
-  let spans = [top, middle, bottom].reduce(
+  let spans = [top, middle, bottom].reduce<Stretch[]>(
     // Only area texts with paths lay out:
     (spans, y) => intersect(spans, inside([areaText.textPath!], y)),
     [[region.left, region.right]]
   )
-  for (let i = 0, l = wraps.length; i < l; i++) {
+  for (const { offset, invert, paths } of wraps) {
     // A text wrap keeps its offset all around, so look at it from as far
     // above and below the band, and widen or narrow it as much:
-    const { offset, invert, paths } = wraps[i]
     const ys = [top - offset, top, middle, bottom, bottom + offset]
     const covered = ys
-      .reduce((covered, y) => {
+      .reduce<Stretch[] | null>((covered, y) => {
         const stretches = inside(paths, y)
         return covered
           ? invert
             ? intersect(covered, stretches)
             : unite(covered, stretches)
           : stretches
-      }, null)
-      .map((stretch: number[]) =>
+      }, null)!
+      .map((stretch): Stretch =>
         invert
           ? [stretch[0] + offset, stretch[1] - offset]
           : [stretch[0] - offset, stretch[1] + offset]
@@ -430,9 +431,9 @@ function getTextWraps(areaText: AreaText): TextWrap[] {
     } else if (item instanceof Group) {
       const clipItem = item._getClipItem()
       const children = clipItem ? [clipItem] : item._children
-      for (let i = 0, l = children.length; i < l; i++) {
-        if (children[i]._visible) {
-          getOutline(children[i], paths)
+      for (const child of children) {
+        if (child._visible) {
+          getOutline(child, paths)
         }
       }
     } else {
@@ -464,7 +465,7 @@ function breakLine(
   start: number,
   paragraph: { style: Style; start: number; end: number },
   isFirst: boolean,
-  room: number[],
+  room: Stretch,
   cut: number,
   canForce: boolean
 ): TextLine | null {
@@ -524,7 +525,7 @@ function breakLine(
     low = high
     high = 2 * high + 1
   }
-  high = Math.min(high, ends.length)
+  high = min(high, ends.length)
   while (high - low > 1) {
     const middle = (low + high) >> 1
     if (fits(middle)) {

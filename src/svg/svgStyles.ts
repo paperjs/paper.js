@@ -50,16 +50,14 @@ const entries: Record<
       true: 'none',
       false: 'non-scaling-stroke'
     },
-    function (item, value) {
-      // no inheritance, only applies to graphical elements
-      return (
-        !value && ( // false, meaning non-scaling-stroke
-          item instanceof PathItem ||
-          item instanceof Shape ||
-          item instanceof TextItem
-        )
+    // Not inherited, so only on graphical elements, if non-scaling:
+    (item, value) => (
+      !value && (
+        item instanceof PathItem ||
+        item instanceof Shape ||
+        item instanceof TextItem
       )
-    }
+    )
   ],
   miterLimit: ['stroke-miterlimit', 'number'],
   dashArray: ['stroke-dasharray', 'array'],
@@ -88,17 +86,13 @@ const entries: Record<
     'opacity',
     'number',
     null,
-    function (item, value) {
-      return value !== 1
-    }
+    (item, value) => value !== 1
   ],
   blendMode: [
     'mix-blend-mode',
     'style',
     null,
-    function (item, value) {
-      return value !== 'normal'
-    }
+    (item, value) => value !== 'normal'
   ]
 }
 
