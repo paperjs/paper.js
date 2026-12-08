@@ -216,7 +216,7 @@ export class Point extends Base {
   }
 
   /**
-   * Internal helper function to directly set the underlying properties.
+   * Sets the underlying properties directly.
    *
    * Convention regarding {@link #set()} VS {@link #_set()}:
    *
@@ -1000,10 +1000,9 @@ export class Point extends Base {
     x1: number, y1: number,
     x2: number, y2: number
   ): boolean {
-    // NOTE: We use normalized vectors so that the epsilon comparison is
-    // reliable. We could instead scale the epsilon based on the vector
-    // length. But instead of normalizing the vectors before calculating
-    // the cross product, we can scale the epsilon accordingly.
+    // NOTE: Scale the epsilon by the lengths of the vectors, so that the
+    // comparison is as reliable as with normalized vectors, without
+    // normalizing them first.
     return (
       Math.abs(x1 * y2 - y1 * x2) <=
       Math.sqrt((x1 * x1 + y1 * y1) * (x2 * x2 + y2 * y2)) *

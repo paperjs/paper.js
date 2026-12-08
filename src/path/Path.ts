@@ -758,7 +758,6 @@ export class Path extends PathItem {
         this._strokeProfile.filter(stop => stop._index! <= last)
       }
       this._closed = isClosed
-      // Update _curves length
       if (this._curves) {
         const length = (this._curves.length = this._countCurves())
         // If we were closing this path, we need to add a new curve now
@@ -1473,8 +1472,7 @@ export class Path extends PathItem {
         // If the path is closed, open it and move the segments round,
         // otherwise create two paths.
         this.closed = false
-        // Just have path point to this. The moving around of segments
-        // will happen below.
+        // Have path point to this. The segments move around below.
         path = this
       } else {
         path = new Path(Item.NO_INSERT)
@@ -1625,7 +1623,7 @@ export class Path extends PathItem {
     }
     // If the first and last segment touch, close the resulting path and
     // merge the end segments. Also do this if no path argument was provided
-    // in which cases the path is joined with itself only if its ends touch.
+    // in which case the path is joined with itself only if its ends touch.
     const first = this.firstSegment
     const last = this.lastSegment
     if (first !== last && first._point.isClose(last._point, tolerance)) {
@@ -1672,7 +1670,7 @@ export class Path extends PathItem {
     const tolerance = simplify ? GEOMETRIC_EPSILON : 0
     for (let i = curves.length - 1; i >= 0; i--) {
       const curve = curves[i]
-      // When simplifying, compare curves with isCollinear() will remove
+      // When simplifying, comparing curves with isCollinear() removes
       // any collinear neighboring curves regardless of their orientation.
       // This serves as a reliable way to remove linear overlaps but only
       // as long as the lines are truly overlapping.
@@ -1818,13 +1816,13 @@ export class Path extends PathItem {
           return curve.getLocationAt(offset - start)
         }
       }
-      // It may be that through imprecision of getLength, that the end of
-      // the last curve was missed:
+      // Through imprecision of getLength(), the end of the last curve may
+      // have been missed:
       if (curves.length > 0 && offset <= this.length) {
         return new CurveLocation(curves.at(-1)!, 1)
       }
     } else if (offset instanceof CurveLocation && offset.path === this) {
-      // offset is already a CurveLocation on this path, just return it.
+      // The offset is already a CurveLocation on this path.
       return offset
     }
     return null
@@ -1901,7 +1899,7 @@ export class Path extends PathItem {
   }
 
   lineTo(point: PointLike | number, y?: number): this {
-    // Let's not be picky about calling moveTo() first:
+    // Don't be picky about calling moveTo() first:
     this._add([new Segment(Point.from(point, y))])
     return this
   }
@@ -2479,7 +2477,7 @@ function getCurrentSegment(path: Path): Segment {
   return segment
 }
 
-// Returns the points of a curve command, passed as points, or as their
+// The points of a curve command, passed as points, or as their
 // coordinates as canvas takes them, e.g. cubicCurveTo(x1, y1, x2, y2, x, y):
 export function getCommandPoints(
   args: (PointLike | number)[],
@@ -2498,7 +2496,7 @@ export function getCommandPoints(
   return args.map(arg => Point.from(arg))
 }
 
-// Adds the segments of an arc that starts at the current segment, which
+// Add the segments of an arc that starts at the current segment, which
 // receives the handle of the first of them.
 function addArc(path: Path, [first, ...segments]: SegmentValues[]) {
   if (first) {

@@ -52,7 +52,7 @@ export function transformItem<T extends Item>(
   if (!transformMatrix && !applyMatrix) {
     return item
   }
-  // Simply prepend the internal matrix with the passed one:
+  // Prepend the internal matrix with the passed one:
   if (transformMatrix) {
     // Keep a backup of the last valid state before the matrix becomes
     // non-invertible. This is then used again in the bounds setter to
@@ -89,8 +89,7 @@ export function transformItem<T extends Item>(
     // Reset the internal matrix to the identity transformation if
     // it was possible to apply it, but do not notify owner of change.
     resetMatrix(_matrix._values)
-    // Set the internal _applyMatrix flag to true if we're told to
-    // do so
+    // Set the internal _applyMatrix flag to true if we're told to do so
     if (setApplyMatrix && item._canApplyMatrix) {
       item._applyMatrix = true
     }

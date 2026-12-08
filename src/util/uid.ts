@@ -22,7 +22,7 @@ const nextIdsByName: Record<string, number> = {}
  */
 export function getUID(name?: string): number {
   if (name) {
-    // Use one UID pool per given constructor
+    // Use one UID pool per given name:
     nextIdsByName[name] ??= 1
     return nextIdsByName[name]++
   } else {

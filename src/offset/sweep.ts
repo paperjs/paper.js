@@ -138,7 +138,7 @@ export abstract class Sweep<P extends Part = Part> {
 
   abstract addPart(part: P): void
 
-  // Adds the turn where the straight runs of a curve reverse:
+  // Add the turn where the straight runs of a curve reverse:
   abstract addTurn(part1: P, part2: P): void
 
   // @overridable
@@ -146,10 +146,10 @@ export abstract class Sweep<P extends Part = Part> {
     // Only pens that change along the path have stops.
   }
 
-  // Adds the join between the curves, unless they continue each other:
+  // Add the join between the curves, unless they continue each other:
   abstract addJoin(curve1: CurveParts<P>, curve2: CurveParts<P>): void
 
-  // Adds the cap at the start or the end of the curve, in the direction of
+  // Add the cap at the start or the end of the curve, in the direction of
   // the tangent:
   abstract addCap(curve: CurveParts<P>, atEnd: boolean, tangent: Point): void
 

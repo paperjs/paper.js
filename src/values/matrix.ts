@@ -26,7 +26,7 @@ export type MatrixValues = [
   ty: number
 ]
 
-// Returns the values of the matrix that transforms nothing:
+// The values of the matrix that transforms nothing:
 export function createMatrix(): MatrixValues {
   return [1, 0, 0, 1, 0, 0]
 }
@@ -52,7 +52,7 @@ export function resetMatrix(v: MatrixValues) {
   setMatrix(v, 1, 0, 0, 1, 0, 0)
 }
 
-// Multiplies the values by those of m, as (v) * (m):
+// Multiply the values by those of m, as (v) * (m):
 export function appendMatrix(v: MatrixValues, m: MatrixValues) {
   const a1 = v[0]
   const b1 = v[1]
@@ -72,7 +72,7 @@ export function appendMatrix(v: MatrixValues, m: MatrixValues) {
   v[5] += tx2 * b1 + ty2 * d1
 }
 
-// Multiplies the values by those of m from the other side, as (m) * (v):
+// Multiply the values by those of m from the other side, as (m) * (v):
 export function prependMatrix(v: MatrixValues, m: MatrixValues) {
   const a1 = v[0]
   const b1 = v[1]
@@ -115,7 +115,7 @@ export function shearMatrix(v: MatrixValues, x: number, y: number) {
   v[3] += x * b
 }
 
-// Rotates by the angle in degrees, around the point (x, y):
+// Rotate by the angle in degrees, around the point (x, y):
 export function rotateMatrix(v: MatrixValues, angle: number, x = 0, y = 0) {
   angle *= Math.PI / 180
   const cos = Math.cos(angle)
@@ -134,7 +134,7 @@ export function rotateMatrix(v: MatrixValues, angle: number, x = 0, y = 0) {
   v[5] += tx * b + ty * d
 }
 
-// Transforms the point, into `dest` if given, see Point#_set():
+// Transform the point, into `dest` if given, see Point#_set():
 export function transformPoint(
   v: MatrixValues,
   { x, y }: Point,
@@ -146,7 +146,7 @@ export function transformPoint(
   )
 }
 
-// Inverts the values, for values that can be inverted:
+// Invert the values, for values that can be inverted:
 export function invertMatrix(v: MatrixValues) {
   const a = v[0]
   const b = v[1]
@@ -166,7 +166,7 @@ export function invertMatrix(v: MatrixValues) {
   )
 }
 
-// Transforms the point back, for values that can be inverted:
+// Transform the point back, for values that can be inverted:
 export function inverseTransformPoint(v: MatrixValues, point: Point): Point {
   const a = v[0]
   const b = v[1]

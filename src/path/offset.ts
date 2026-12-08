@@ -121,7 +121,7 @@ export function outlinePathItem(
   return result
 }
 
-// Returns the path with its stroke outlined next to its fill, as filled areas
+// The path with its stroke outlined next to its fill, as filled areas
 // following its stroke profile, see the outline effect and Item#expand():
 export function expandStroke(path: PathItem): Item {
   if (path.hasStroke()) {
@@ -148,7 +148,7 @@ export function getStrokeOutline(item: PathItem): PathItem {
   })
 }
 
-// Outlines the strokes of the paths of the path item, a copy, cut into their
+// Outline the strokes of the paths of the path item, a copy, cut into their
 // dashes first, see outline() of paper/offset:
 function outlinePaths(item: PathItem, options: OutlineOptions): PathItem {
   const region = getFeature('offset').outline(
@@ -163,7 +163,7 @@ function outlinePaths(item: PathItem, options: OutlineOptions): PathItem {
   ).reduce() as PathItem
 }
 
-// Takes the stroke profiles off the paths, as their stops with the points
+// Take the stroke profiles off the paths, as their stops with the points
 // and normals of the paths there:
 function takeProfileStops(paths: Path[]): ProfileStop[] {
   const stops: ProfileStop[] = []
@@ -178,7 +178,7 @@ function takeProfileStops(paths: Path[]): ProfileStop[] {
   return stops
 }
 
-// Sets the stroke profiles of the paths of an offset at the distance, from
+// Set the stroke profiles of the paths of an offset at the distance, from
 // the stops of the paths that were offset: each along its normal, on either
 // side, as closed paths are offset to the side that they are oriented to,
 // at the nearest point of the offset. That is also where the stops of

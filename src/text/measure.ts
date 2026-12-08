@@ -18,7 +18,7 @@ import type { Direction } from '../style/Style.ts'
 // canvas provider, which also works in workers with an OffscreenCanvas.
 // Without either, sizes are read as pixels, and text has no width.
 
-// Converts a CSS size, in any unit, to pixels:
+// Convert a CSS size, in any unit, to pixels:
 export function getPixelSize(view: View, size: string): number {
   return measure(
     view,
@@ -73,8 +73,8 @@ export function getFontMetrics(
   )
 }
 
-// Measures with the font set on the view's context, or on one borrowed from
-// the canvas provider, and leaves the context as it was:
+// Measure with the font set on the view's context, or on one borrowed from
+// the canvas provider, and leave the context as it was:
 function measure<T>(
   view: View,
   font: string,

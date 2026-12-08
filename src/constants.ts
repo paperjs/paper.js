@@ -135,7 +135,7 @@ export const ItemSelection = {
   STROKE_BOUNDS: 8
 }
 
-// Path#_segmentSelection is the addition of all segment's states, and is
+// Path#_segmentSelection is the addition of all segments' states, and is
 // compared with SegmentSelection.ALL, the combination of all
 // SegmentSelection values to see if all segments are fully selected.
 export const SegmentSelection = {

@@ -185,7 +185,7 @@ export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
     }
     const roots: Contact[] = []
 
-    // Adds the side at the root φ of f(φ), with the change of φ along the
+    // Add the side at the root φ of f(φ), with the change of φ along the
     // length that keeps it there, for the derivative of its point:
     const addRoot = (phi: number) => {
       const c = cos(phi)

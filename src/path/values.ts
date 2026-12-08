@@ -38,7 +38,7 @@ export function getRegion(item: PathItem): RegionValues {
   }
 }
 
-// Returns the region as a path item: a path, or a compound path of several:
+// The region as a path item: a path, or a compound path of several:
 export function createPathItem({ paths, fillRule }: RegionValues): PathItem {
   const create = ({ segments, closed }: PathValues) =>
     new Path({ segments, closed, insert: false })

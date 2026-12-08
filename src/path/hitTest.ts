@@ -101,7 +101,7 @@ export function hitTestPath(
     // locations to extend the fill area by tolerance.
   }
 
-  // Checks a point where the stroke is measured, see strokeSpace:
+  // Check a point where the stroke is measured, see strokeSpace:
   function isCloseEnough(point: Point, padding: Size) {
     return strokePoint.subtract(point).divide(padding).length <= 1
   }
@@ -209,8 +209,8 @@ export function hitTestPath(
       // See if the above produced an area to check for
       if (!area.isEmpty()) {
         // Also use stroke check with tolerancePadding if the point
-        // is not inside the area itself, to use test caps and joins
-        // with same tolerance.
+        // is not inside the area itself, to test caps and joins
+        // with the same tolerance.
         return (
           area.contains(strokePoint) ||
           isCloseEnough(area.getNearestPoint(strokePoint)!, tolerancePadding)
@@ -270,7 +270,7 @@ export function hitTestPath(
         location = null
       }
     } else if (location) {
-      // Now see if we're on a segment, and if so, check for its
+      // See if we're on a segment, and if so, check for its
       // stroke join / cap first. If not, do a normal radius check
       // for round strokes.
       const { time } = location

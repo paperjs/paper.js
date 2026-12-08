@@ -127,8 +127,7 @@ export class Rectangle extends Base {
    * @param rectangle
    */
   constructor(rectangle?: Rectangle)
-  // Any of the forms above, as Rectangle.from() reads them, for the types
-  // only:
+  // Any of the forms above, as Rectangle.from() reads them, for the types only:
   constructor(
     rect: RectangleLike | PointLike | number,
     y?: PointLike | SizeLike | number,
@@ -1053,7 +1052,7 @@ export class LinkedRectangle extends Rectangle {
   }
 }
 
-// Moves the side of the rectangle that lies at the fraction of its width or
+// Move the side of the rectangle that lies at the fraction of its width or
 // height, keeping the opposite side, or the whole rectangle at its center:
 function setSide(
   rect: Rectangle,
@@ -1079,7 +1078,7 @@ const pointKeys = Object.entries({
   ...corners
 }).map(([key, [fx, fy]]) => [key, fx, fy] as const)
 
-// Reads an object that describes a rectangle through any of its properties,
+// Read an object that describes a rectangle through any of its properties,
 // in any order: per axis, two of its start, center, end and length do.
 function readObject(obj: any): [number, number, number, number] {
   // The values at the start, center and end of each axis:
@@ -1098,7 +1097,7 @@ function readObject(obj: any): [number, number, number, number] {
   return [x, y, width, height]
 }
 
-// Returns the start and length of an axis from two of its start, center, end
+// Get the start and length of an axis from two of its start, center, end
 // and length:
 function readAxis(
   [start, center, end]: number[],

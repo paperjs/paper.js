@@ -157,7 +157,7 @@ export function offsetPath(
     }
   }
 
-  // Adds the run of curves between the segments, along the path:
+  // Add the run of curves between the segments, along the path:
   const addRun = (run: SegmentValues[]) => {
     const [start] = run
     const end = run.at(-1)!

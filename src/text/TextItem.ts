@@ -59,7 +59,7 @@ export class TextItem extends Item {
   // The fields of the layout that a subclass adds, see defineLayoutFields():
   declare _layoutFields: Record<string, unknown> | undefined
   // The internals of text items aren't private, as hosted shells are created
-  // without the constructor, see Item#_loadContent().
+  // without the constructor, see DocumentHosting#loadContent().
   declare _orientation: TextOrientation
   declare _story: TextStory
   declare _layout: TextLine[] | null
@@ -385,7 +385,6 @@ export class TextItem extends Item {
   // part of the story ends, as _visibleEnd:
   // @overridable
   _layOut(): TextLine[] {
-    // To be overridden in sub-classes.
     return []
   }
 
@@ -602,7 +601,7 @@ export class TextItem extends Item {
     return this._story.letters
   }
 
-  // Sets a field of the layout and notifies of the change, for PathText and
+  // Set a field of the layout and notify of the change, for PathText and
   // AreaText. Not #private, as hosted shells skip the constructor:
   _setLayoutField<K extends keyof this>(key: K, value: this[K]) {
     this[key] = value
@@ -634,7 +633,7 @@ export class TextItem extends Item {
 // defineStyleAccessors():
 export interface TextItem extends TextStyleProperties {}
 
-// Gives the text class the fields of its layout with their defaults, which
+// Give the text class the fields of its layout with their defaults, which
 // its prototype, copyContent() and serialization share:
 export function defineLayoutFields(
   ctor: { prototype: TextItem },

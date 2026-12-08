@@ -96,7 +96,7 @@ export function parseCSSColor(string: string): [ColorSpace, number[]] | null {
   return [type, components]
 }
 
-// For hsb-rgb conversion, used to lookup the right parameters in the values
+// For hsb-rgb conversion, used to look up the right parameters in the values
 // array.
 const hsbIndices = [
   [0, 3, 1], // 0

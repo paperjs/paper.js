@@ -106,7 +106,7 @@ export function smoothPath(path: Path, options: PathSmoothOptions = {}) {
   }
 }
 
-// Resolves the `from` and `to` options of smoothPath() and simplifyPath()
+// Resolve the `from` and `to` options of smoothPath() and simplifyPath()
 // to indices: segments by theirs, and curves by their first segment for
 // `from` and their last one for `to`, so that the range includes them:
 function getIndices(

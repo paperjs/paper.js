@@ -161,8 +161,7 @@ function createPath(
   return path.set(props)
 }
 
-// Creates the shape item that has the path's geometry, or null, see
-// Path#toShape():
+// The shape item that has the path's geometry, or null, see Path#toShape():
 export function createShape(path: Path, insert?: boolean): Shape | null {
   if (!path._closed) return null
 

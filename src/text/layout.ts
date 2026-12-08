@@ -63,7 +63,7 @@ export type TextLine = {
   region?: number
 }
 
-// Lays the story out from `start` to `end` along a straight baseline from
+// Lay the story out from `start` to `end` along a straight baseline from
 // x = 0: the pieces of its runs, each with its style, place and extent,
 // the width, and the line height, the largest of the runs'. Neighboring
 // pieces of one font are measured as one string, so each advance holds the
@@ -114,7 +114,7 @@ export function measureLine(
     return groupWidth - before
   }
 
-  // Adds the piece of `text`, from `from` to `to` in the story, with
+  // Add the piece of `text`, from `from` to `to` in the story, with
   // `extra` space after it:
   function add(
     piece: TextSetting,
@@ -265,7 +265,7 @@ export function indentRoom(
   ]
 }
 
-// Places the line in the room by the paragraph's justification, by its
+// Place the line in the room by the paragraph's justification, by its
 // justificationLast on the last line of a justified paragraph:
 export function placeLine(
   item: TextItem,
@@ -291,7 +291,7 @@ export function placeLine(
   shiftLine(line, getJustifiedOffset(side, left, right, line.width), 0)
 }
 
-// Spreads the line's extra width between its words, by moving each piece
+// Spread the line's extra width between its words, by moving each piece
 // by the spaces before it:
 function justifyLine(
   item: TextItem,
@@ -353,7 +353,7 @@ function justifyLine(
   }
 }
 
-// Places the pieces of a line as wide as `width`, laid out from the left
+// Place the pieces of a line as wide as `width`, laid out from the left
 // in reading order, from the right, as right-to-left paragraphs read:
 export function mirrorPieces(pieces: TextPiece[], width: number) {
   for (const piece of pieces) {
@@ -361,7 +361,7 @@ export function mirrorPieces(pieces: TextPiece[], width: number) {
   }
 }
 
-// Moves the line, and its pieces, by `x` and `y`:
+// Move the line, and its pieces, by `x` and `y`:
 function shiftLine(line: TextLine, x: number, y: number) {
   const { pieces } = line
   line.x = (line.x || 0) + x

@@ -111,7 +111,7 @@ export function hitTestItem(
       pointMatrix.prepended(item.view._matrix)
   // Calculate the transformed padding as 2D size that describes the
   // transformed tolerance circle / ellipse. Make sure it's never 0
-  // since we're using it for division (see checkBounds()).
+  // since we're using it for division (see checkPoint()).
   // HitResult.getOptions() sets the tolerance:
   const tolerance = Math.max(options.tolerance!, EPSILON)
   // Hit-tests are performed in the item's local coordinate space,
@@ -251,7 +251,7 @@ export function intersectsItem(
   const matrix1 = path1._matrix
   const matrix2 = matrix ?? path2._matrix
 
-  // Checks whether a point of any of the path's sub-paths lies inside
+  // Check whether a point of any of the path's sub-paths lies inside
   // the other path, which then contains it, as the outlines don't cross:
   function contains(
     path: PathItem, matrix: Matrix,

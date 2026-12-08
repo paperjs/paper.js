@@ -109,7 +109,7 @@ export class Layer extends Group {
     return null
   }
 
-  // Has the layer's area texts lay out again, after adding the item to
+  // Have the layer's area texts lay out again, after adding the item to
   // the ones that they wrap around, or removing it, see Item#textWrap:
   _updateTextWrap(item?: Item, remove?: boolean) {
     if (item) {

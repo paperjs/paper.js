@@ -320,9 +320,9 @@ export function isFilled(
   return graph.nonZeros[operand] ? !!winding : !!(winding & 1)
 }
 
-// Returns the segments along the pieces, from the start of the first one to the
-// end of the last one, with the pieces of the same curve that follow each
-// other joined back into one part of it, and these parts:
+// The segments along the pieces, from the start of the first one to the end
+// of the last one, with the pieces of the same curve that follow each other
+// joined back into one part of it, and these parts:
 export function joinPieces(graph: Graph, pieces: Piece[]) {
   const segments: SegmentValues[] = []
   const parts: { curve: number; time1: number; time2: number }[] = []
@@ -675,7 +675,7 @@ function mergeVertices(graph: Graph, points: Points, collisions: number[][]) {
   // Merge the vertices that pieces shorter than 4 epsilon join: As
   // the hot pixels reach 2 epsilon, the order of the edges around such
   // vertices can't be told apart. Merged vertices span up to about 5
-  // epsilon, the precision of the result. Returns true if it merged
+  // epsilon, the precision of the result. Return true if it merged
   // any, as moving vertices can bring pieces within epsilon of others:
   function mergeShortPieces(): boolean {
     const pieces: number[][] = []
@@ -751,7 +751,7 @@ function createEdges(graph: Graph, points: Points) {
     return times[0] < times[2] ? 1 : -1
   }
 
-  // Adds the edge, or merges it into one that it coincides with, and returns
+  // Add the edge, or merge it into one that it coincides with, and return
   // the index of the edge that it became:
   function addEdge(edge: Edge): number {
     // Look up the edges between the same vertices by the first one:
@@ -1216,7 +1216,7 @@ function getPiece(
 }
 
 /*
- * Returns the part of the curve values v between the curve times, with its
+ * The part of the curve values v between the curve times, with its
  * ends moved to the given points, along with their handles. Straight
  * curves remain straight.
  */

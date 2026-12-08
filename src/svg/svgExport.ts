@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 
-// The functionality needed to convert a Paper.js DOM to a SVG DOM.
+// The functionality needed to convert a Paper.js DOM to an SVG DOM.
 
 import {
   Formatter,

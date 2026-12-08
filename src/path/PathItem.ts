@@ -86,7 +86,7 @@ export type QuadraticCoordinates = [
 
 /**
  * The PathItem class is the base for any items that describe paths and
- * offer standardised methods for drawing and path manipulation, such as
+ * offer standardized methods for drawing and path manipulation, such as
  * {@link Path} and {@link CompoundPath}.
  */
 export abstract class PathItem extends Item {
@@ -329,7 +329,7 @@ export abstract class PathItem extends Item {
     _returnFirst?: boolean
   ): CurveLocation[] {
     // NOTE: For self-intersection, path is null. This means you can also
-    // just call path.getIntersections() without an argument to get self
+    // call path.getIntersections() without an argument to get self
     // intersections.
     // NOTE: The hidden argument _matrix is used internally to override the
     // passed path's transformation matrix.
@@ -506,8 +506,8 @@ export abstract class PathItem extends Item {
    *
    * - `'asymmetric'` is based on the same principle as `'continuous'` but
    *     uses different factors so that the result is asymmetric. This used to
-   *     the only method available until v0.10.0, and is currently still the
-   *     default when no method is specified, for reasons of backward
+   *     be the only method available until v0.10.0, and is currently still
+   *     the default when no method is specified, for reasons of backward
    *     compatibility. It will eventually be removed.
    *
    * - `'catmull-rom'` uses the Catmull-Rom spline to smooth the segment.
@@ -1656,7 +1656,7 @@ export abstract class PathItem extends Item {
   }
 }
 
-// Returns the path data of the item's paths, at the precision that SVG export
+// The path data of the item's paths, at the precision that SVG export
 // writes it with:
 export function getPathData(item: PathItem, precision?: number): string {
   const formatter = new Formatter(precision)
@@ -1673,7 +1673,7 @@ export function getPathData(item: PathItem, precision?: number): string {
     .join('')
 }
 
-// Returns the dashes of the paths as open paths, see getPathDashes(), or the
+// The dashes of the paths as open paths, see getPathDashes(), or the
 // paths themselves if the pattern leaves them as they are. The dashes keep
 // the parts of the stroke profiles of their paths:
 function getDashes(

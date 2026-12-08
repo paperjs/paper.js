@@ -40,7 +40,8 @@ export type PathBuilder = {
  * Reads the SVG path data into the commands of the builder.
  *
  * @param data the path data
- * @param builder receives the commands, a path item or createPathBuilder()
+ * @param builder receives the commands, a path item or the builder of
+ *     parseSVGPath()
  */
 export function readSVGPath(data: string, builder: PathBuilder) {
   // First split the path data into parts of command-coordinates pairs

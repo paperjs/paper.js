@@ -38,8 +38,7 @@ export class CanvasView extends View {
   /**
    * Creates a view object that wraps a canvas element.
    *
-   * @param canvas the Canvas object that this view should
-   *     wrap
+   * @param canvas the Canvas object that this view should wrap
    */
   constructor(project: Project, canvas: HTMLCanvasElement)
   /**
@@ -49,7 +48,6 @@ export class CanvasView extends View {
    */
   constructor(project: Project, size: SizeLike)
   constructor(project: Project, canvas: HTMLCanvasElement | SizeLike) {
-    // Handle canvas argument
     let element: HTMLCanvasElement
     // Canvas views are only created with a window, see View.create():
     if (canvas instanceof getWindow()!.HTMLCanvasElement) {

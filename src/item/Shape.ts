@@ -580,8 +580,8 @@ function createShape(
   return new Shape({ ...props, type, size, radius }, point)
 }
 
-// Returns the center of the quarter corner ellipse for rounded rectangle, if
-// the point lies within its bounding box.
+// The center of the quarter corner ellipse of a rounded rectangle, if the
+// point lies within its bounding box.
 function getCornerCenter(shape: Shape, point: Point): Point | undefined {
   const radius = shape._radius as Size
   if (!radius.isZero()) {
@@ -601,7 +601,7 @@ function getCornerCenter(shape: Shape, point: Point): Point | undefined {
   }
 }
 
-// Draws the closed outline of the segments, transformed by the matrix if there
+// Draw the closed outline of the segments, transformed by the matrix if there
 // is one:
 function drawSegments(
   ctx: CanvasRenderingContext2D,

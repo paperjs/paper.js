@@ -51,7 +51,7 @@ function getKronrod(f: (x: number) => number, a: number, b: number): number[] {
   return [A * kronrod, abs(A * (kronrod - gauss))]
 }
 
-// Halves the range until the estimates' errors stay within the tolerance,
+// Halve the range until the estimates' errors stay within the tolerance,
 // or the halves can't be told apart anymore:
 function refineIntegral(
   f: (x: number) => number,
@@ -179,7 +179,7 @@ export const TRIGONOMETRIC_EPSILON = 1e-8
 export const ANGULAR_EPSILON = 1e-5
 
 /**
- * Kappa is the value which which to scale the curve handles when
+ * Kappa is the value by which to scale the curve handles when
  * drawing a circle with bezier curves.
  *
  * http://whizkidtech.redprince.net/bezier/circle/kappa/
@@ -420,7 +420,7 @@ export function solveQuadratic(
  * given an equation of the form ax³ + bx² + cx + d = 0.
  *
  * This algorithm avoids the trigonometric/inverse trigonometric
- * calculations required by the "Italins"' formula. Cardano's method
+ * calculations required by the "Italians'" formula. Cardano's method
  * works well enough for exact computations, this method takes a
  * numerical approach where the double precision error bound is kept
  * very low.
@@ -654,7 +654,7 @@ export function solveBernstein(
 ): number {
   let count = 0
 
-  // Splits the coefficients at the middle through the algorithm of
+  // Split the coefficients at the middle through the algorithm of
   // de Casteljau, and their errors with them, plus the rounding of
   // each step:
   function subdivide(values: number[], bounds: number[]) {

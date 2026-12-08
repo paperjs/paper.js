@@ -97,7 +97,7 @@ export type Host = {
 
 type Definition = SymbolDefinition | PatternDefinition
 
-// The fields that #_load() fills in, by the class that defines them:
+// The fields that #loadContent() fills in, by the class that defines them:
 const contentFields: [Function, string[]][] = [
   [
     Item,
@@ -131,11 +131,11 @@ const contentFields: [Function, string[]][] = [
     ]
   ]
 ]
-// The fields that #_loadChildren() fills in on containers of hosted
-// items, those with _hasChildren:
+// The fields that #loadChildren() fills in on containers of hosted items,
+// those with _hasChildren:
 const childrenFields = ['_children', '_namedChildren']
-// The fields that #_loadPixels() fills in on rasters from the host's
-// image, after their content:
+// The fields that #loadPixels() fills in on rasters from the host's image,
+// after their content:
 const pixelFields = ['_image', '_canvas', '_context']
 // The host boxes per item: bounds, strokeBounds and roughBounds.
 const boxSize = 12
@@ -183,7 +183,7 @@ export class DocumentHosting implements Hosting {
     whileLoading(this.project, callback)
   }
 
-  // Imports the host's JSON, resolving its references to the definitions
+  // Import the host's JSON, resolving its references to the definitions
   // that the host shares between items, see Project#host:
   importJSON(json: any[] | string, target?: Item) {
     return importJSONInto(json, target, key => this.getDefinition(key))
@@ -452,7 +452,7 @@ export class DocumentHosting implements Hosting {
     return definitions
   }
 
-  // Reloads a definition into the same object, so the colors and symbol
+  // Reload a definition into the same object, so the colors and symbol
   // items that use it change along with it. One that the host no longer
   // has is emptied, and draws nothing:
   reloadDefinition(definition: Definition) {
@@ -825,7 +825,7 @@ export class DocumentHosting implements Hosting {
           project._updateSelection(item)
         }
       }
-      // What loads again right away, see TextItem#_unload():
+      // What loads again right away, see #unload():
       for (const reload of reloads) {
         reload()
       }
@@ -1044,7 +1044,7 @@ function setRecord(item: Item, columns: HostColumns, i: number) {
     (flags & recordFlags.selected ? ItemSelection.ITEM : 0)
   )
   setMatrix(item._matrix._values, a, b, c, d, tx, ty)
-  // Without boxes, the item asks for them, see #_getHostBounds():
+  // Without boxes, the item asks for them, see DocumentHosting#getBounds():
   item._boxes = columns.boxes ?? undefined
   item._boxIndex = i * boxSize
   item._bounds = undefined
@@ -1057,7 +1057,7 @@ function getDataJSON(item: Item): string {
   return JSON.stringify(serialize(item._data ?? {}, null, false))
 }
 
-// Marks the change of a container whose children changed in order other
+// Mark the change of a container whose children changed in order other
 // than by items inserted and removed, which the changes of their items
 // don't tell the host, see Project#takeChanges(). The mark goes with the
 // change, as containers outside the document aren't logged:

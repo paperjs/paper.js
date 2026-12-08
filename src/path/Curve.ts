@@ -1113,7 +1113,7 @@ export class Curve extends Base {
   }
 }
 
-// Adds the intersections of the two curves with their values to the
+// Add the intersections of the two curves with their values to the
 // locations, or those of the first curve with itself: as two locations that
 // are linked to each other, merged with the one that is there already at the
 // same place. The filter leaves out the ones it rejects.
@@ -1180,7 +1180,7 @@ export function getCurveValues(
   return values
 }
 
-// Returns the curve-time of an offset on the curve, or of a location on it, as
+// The curve-time of an offset on the curve, or of a location on it, as
 // well as of objects that act like locations:
 function getLocationTime(curve: Curve, location: number | CurveLocation) {
   return (location as CurveLocation)?.curve === curve
@@ -1188,7 +1188,7 @@ function getLocationTime(curve: Curve, location: number | CurveLocation) {
     : curve.getTimeAt(location as number)
 }
 
-// Evaluates the curve at the location, if it lies on the curve, see
+// Evaluate the curve at the location, if it lies on the curve, see
 // Curve#getPointAt():
 function evaluateAt<T>(
   curve: Curve,

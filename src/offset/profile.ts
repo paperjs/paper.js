@@ -121,8 +121,8 @@ export class ProfileSweep extends Sweep<PenPart> {
 
   // Curves that reverse along their line become straight parts between the
   // reversals, where the pen turns as it is. Each part keeps its offset along
-  // the path, and the length of its curve, measured once for getOffset() and
-  // getTime(). Straight parts get handles, as the contacts need a derivative:
+  // the path, and the length of its curve, measured once for #getOffset() and
+  // #getTime(). Straight parts get handles, as the contacts need a derivative:
   // @override
   splitCurve(
     v: CurveValues,
@@ -132,7 +132,7 @@ export class ProfileSweep extends Sweep<PenPart> {
   ) {
     const parts: PenPart[] = []
     if (points.length > 2) {
-      // The runs share the curve's length along the path, see getOffset():
+      // The runs share the curve's length along the path, see #getOffset():
       let total = 0
       for (let i = 1, l = points.length; i < l; i++) {
         total += points[i - 1].getDistance(points[i])
@@ -176,7 +176,7 @@ export class ProfileSweep extends Sweep<PenPart> {
     }
   }
 
-  // Adds the areas that the pen sweeps along the part, split at the spans
+  // Add the areas that the pen sweeps along the part, split at the spans
   // that it crosses:
   // @override
   addPart(part: PenPart) {
@@ -255,7 +255,7 @@ export class ProfileSweep extends Sweep<PenPart> {
   }
 
   // The time on the part at the offset along the path, the inverse of
-  // getOffset():
+  // #getOffset():
   #getTime(part: PenPart, offset: number): number {
     const start = part.offset
     return offset <= start
@@ -292,10 +292,10 @@ export class ProfileSweep extends Sweep<PenPart> {
     )
   }
 
-  // Adds the strips that the pen sweeps along the curve from ta to tb within
+  // Add the strips that the pen sweeps along the curve from ta to tb within
   // the span, between the paths of its contacts, see getContacts(), split at
   // the times of getSplits(). Strips that fold over sweep beyond their inner
-  // edge, see addFold():
+  // edge, see #addFold():
   #addPiece(part: PenPart, span: Span, ta: number, tb: number) {
     const { tolerance } = this.stroke
     const { v } = part
@@ -341,7 +341,7 @@ export class ProfileSweep extends Sweep<PenPart> {
         )
       }
     }
-    // Moves the start of the side where a sliver left out ends to where it
+    // Move the start of the side where a sliver left out ends to where it
     // starts, so that it meets the strip before the sliver:
     const moveStart = (side: Side) => {
       const [{ x, y }] = getSliverSide(this.#slivers, new Point(side[0][0]))
@@ -376,7 +376,7 @@ export class ProfileSweep extends Sweep<PenPart> {
     }
   }
 
-  // Adds the strip j of the piece between the sides, from t0 to t1, that
+  // Add the strip j of the piece between the sides, from t0 to t1, that
   // folds over, as its ends move in opposite directions. It sweeps beyond
   // its inner edge, so we split it into two areas at the points that stand
   // still across it, as RoundSweep#addPart() does at the evolute (Nehab).
@@ -438,7 +438,7 @@ export class ProfileSweep extends Sweep<PenPart> {
     }
   }
 
-  // Adds the pens where the spans meet and the pen changes abruptly, as the
+  // Add the pens where the spans meet and the pen changes abruptly, as the
   // sides jump there, except at steps, which end the parts straight across, as
   // butt caps do. Where the pen changes smoothly, the parts meet in the same
   // points:
@@ -495,7 +495,7 @@ export class ProfileSweep extends Sweep<PenPart> {
     }
   }
 
-  // Adds the join at the start of the second curve, on the outer side of
+  // Add the join at the start of the second curve, on the outer side of
   // their turn. Round joins are the part of the pen that the parts leave
   // uncovered, the others connect its sides there:
   // @override
@@ -746,7 +746,7 @@ export class ProfileSweep extends Sweep<PenPart> {
     }
   }
 
-  // Adds the pen at the point, with points where the strips touch it, see
+  // Add the pen at the point, with points where the strips touch it, see
   // getPenSegments(), if it has an area:
   #addPen(point: Point, pen: Pen, strips?: Strip[]) {
     const segments = getPenSegments(point, pen, strips)
@@ -755,7 +755,7 @@ export class ProfileSweep extends Sweep<PenPart> {
     }
   }
 
-  // Adds the strip between the two sides, resolved. A sliver thinner than
+  // Add the strip between the two sides, resolved. A sliver thinner than
   // the tolerance only adds points so close to the others' that the union
   // can't tell them apart, but without it, the strips around it miss each
   // other by its width. So we only leave it out where it is short enough

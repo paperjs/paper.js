@@ -105,8 +105,7 @@ export class Gradient extends Base {
    * @param object the object describing the gradient's properties
    */
   constructor(object: Exclude<GradientLike, Gradient | GradientStopLike[]>)
-  // Any of the forms above, as Gradient.from() reads them, for the types
-  // only:
+  // Any of the forms above, as Gradient.from() reads them, for the types only:
   constructor(gradient: Exclude<GradientLike, Gradient>)
   constructor(stops?: any, radial?: boolean | null) {
     super()

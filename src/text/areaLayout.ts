@@ -59,7 +59,7 @@ export function layOutArea(areaText: AreaText): TextLine[] {
     spaceAfter: number
   }
 
-  // Lays out the paragraph from `state`, each line's room narrowed by
+  // Lay out the paragraph from `state`, each line's room narrowed by
   // `getCut(index)` to break it, see breakLine():
   const lay = (getCut?: (index: number) => number) => {
     let { pos, region, y } = state
@@ -137,7 +137,7 @@ export function layOutArea(areaText: AreaText): TextLine[] {
     }
   }
 
-  // Finds where `isAbove(value)` turns true for values from 0 to `high`,
+  // Find where `isAbove(value)` turns true for values from 0 to `high`,
   // as the values on either side of it, to `precision`:
   const search = (
     high: number,
@@ -163,7 +163,7 @@ export function layOutArea(areaText: AreaText): TextLine[] {
     count: number
   ) => attempt.isComplete && attempt.lines.length === count
 
-  // Narrows the lines from index `from` on as far as they keep the
+  // Narrow the lines from index `from` on as far as they keep the
   // paragraph, which evens them out:
   const balance = (count: number, from: number) => {
     const cutFrom = (cut: number) => (index: number) =>
@@ -178,7 +178,7 @@ export function layOutArea(areaText: AreaText): TextLine[] {
     return cut > 0 && lay(cutFrom(cut))
   }
 
-  // Lays out all the paragraphs, one after the other, from where the text
+  // Lay out all the paragraphs, one after the other, from where the text
   // starts:
   const layAll = () => {
     const layout: TextLine[] = []
@@ -456,8 +456,8 @@ function getTextWraps(areaText: AreaText): TextWrap[] {
   return wraps
 }
 
-// Breaks the line from `start` at the last word, or soft hyphen, that fits
-// the room, and places it by the paragraph's justification and indents.
+// Break the line from `start` at the last word, or soft hyphen, that fits
+// the room, and place it by the paragraph's justification and indents.
 // Spaces at its end hang outside the room. If not even the first word
 // fits, it takes the line alone if `canForce`, else there's no line:
 function breakLine(

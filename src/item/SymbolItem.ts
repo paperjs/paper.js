@@ -143,7 +143,7 @@ export class SymbolItem extends Item {
   ): HitResult | null {
     // We need to call definition item hit test with `options.all = false`,
     // as otherwise it would populate the array with its own matches.
-    // Instead we want only returning one match per symbol-item, see #1680
+    // Instead we want only one match per symbol-item, see #1680.
     // The filters apply to the symbol-item, not to the definition's items:
     const res = withInheritedStyle(this._style, () =>
       this._definition._item._hitTest(
@@ -193,8 +193,8 @@ export class SymbolItem extends Item {
     return item && this.replaceWith(item) ? item : null
   }
 
-  // Returns the copy of the definition's item that replaces the symbol item,
-  // see #embed() and Item#expand():
+  // The copy of the definition's item that replaces the symbol item, see
+  // #embed() and Item#expand():
   _createEmbedded(): Item {
     const item = this._definition._item.clone(false)
     // The copy takes the values that its content took from the symbol item:

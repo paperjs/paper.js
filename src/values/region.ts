@@ -25,7 +25,7 @@ export type FillRule = 'nonzero' | 'evenodd'
 // The paths that are filled as one, by their fill rule:
 export type RegionValues = { paths: PathValues[]; fillRule: FillRule }
 
-// Returns the region of one closed path with the segments:
+// The region of one closed path with the segments:
 export function createRegion(segments: PathValues['segments']): RegionValues {
   return { paths: [{ segments, closed: true }], fillRule: 'nonzero' }
 }
@@ -50,7 +50,7 @@ export function containsPoint(
   return !!(fillRule === 'evenodd' ? total & 1 : total)
 }
 
-// Returns the bounds of the region, as those of a path item with its paths:
+// The bounds of the region, as those of a path item with its paths:
 export function getRegionBounds({
   paths
 }: Pick<RegionValues, 'paths'>): Rectangle {
@@ -80,8 +80,8 @@ export function getRegionBounds({
   return bounds ?? new Rectangle()
 }
 
-// Returns the region with its paths reduced, see reducePath(), and without
-// the paths that are empty then:
+// The region with its paths reduced, see reducePath(), and without the paths
+// that are empty then:
 export function reduceRegion({ paths, fillRule }: RegionValues): RegionValues {
   return {
     fillRule,

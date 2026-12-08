@@ -38,7 +38,7 @@ import type { CurveParts, Part } from './sweep.ts'
 const { abs, max, PI } = Math
 
 export class RoundSweep extends Sweep {
-  // Makes segments smooth that are so within the tolerance, which moves the
+  // Make segments smooth that are so within the tolerance, which moves the
   // curves less than it, as their joins would only add slivers, and their
   // parts' corners lie too close to tell apart:
   // @override
@@ -126,7 +126,7 @@ export class RoundSweep extends Sweep {
     )
   }
 
-  // Adds the area between the offsets of the part. Where it turns more
+  // Add the area between the offsets of the part. Where it turns more
   // tightly than the radius, the inner side sweeps backwards beyond the
   // evolute, so we split it there into two areas (Nehab):
   // @override
@@ -161,7 +161,7 @@ export class RoundSweep extends Sweep {
     this.#addSector(p2, normal.negate(), normal, tangent.negate())
   }
 
-  // Adds the join at the start of the second curve, between their
+  // Add the join at the start of the second curve, between their
   // directions, on the outer side of their turn:
   // @override
   addJoin({ end: tangent1 }: CurveParts<Part>, curve2: CurveParts<Part>) {
@@ -242,7 +242,7 @@ export class RoundSweep extends Sweep {
     }
   }
 
-  // Adds a round join or cap as the sector of the circle between the
+  // Add a round join or cap as the sector of the circle between the
   // normals, which ends where the sides of the parts do, instead of crossing
   // them at shallow angles as a whole circle would:
   #addSector(point: Point, normal1: Point, normal2: Point, direction: Point) {

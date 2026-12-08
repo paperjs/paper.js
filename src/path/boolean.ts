@@ -54,7 +54,7 @@ export type BooleanOptions = {
 
 const { abs } = Math
 
-// Returns a copy of the path item in its own coordinates, without its matrix,
+// A copy of the path item in its own coordinates, without its matrix,
 // and without curves of zero length, which have no directions for joins and
 // caps:
 export function getLocalCopy(item: PathItem): PathItem {
@@ -63,7 +63,7 @@ export function getLocalCopy(item: PathItem): PathItem {
   return copy.reduce() as PathItem
 }
 
-// Returns a copy of the path item with all its matrices applied to its
+// A copy of the path item with all its matrices applied to its
 // geometry, and without curves of zero length:
 export function getAppliedCopy(
   item: PathItem,
@@ -162,7 +162,7 @@ export function createResult(
 ): PathItem {
   let result = new CompoundPath(Item.NO_INSERT) as PathItem
   result.addChildren(paths)
-  // See if the item can be reduced to just a simple Path.
+  // See if the item can be reduced to a simple Path.
   result = result.reduce({ simplify }) as PathItem
   return placeResult(
     path1,
@@ -172,7 +172,7 @@ export function createResult(
   )
 }
 
-// Inserts the result unless the options say otherwise, above the item or
+// Insert the result unless the options say otherwise, above the item or
 // whichever of the others that are its siblings appears furthest up in the
 // stack, with the item's attributes:
 export function placeResult<T extends Item>(

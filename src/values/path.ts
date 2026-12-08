@@ -44,8 +44,8 @@ export type PathValues = {
 
 const zero = [0, 0]
 
-// Returns the segments of the path as their points with both handles, from
-// any of their forms:
+// The segments of the path as their points with both handles, from any of
+// their forms:
 export function getPathSegments({ segments }: PathValues): SegmentValues[] {
   return segments.map(segment => {
     const [point, handleIn, handleOut] = segment as number[][]
@@ -60,8 +60,8 @@ export function getPathSegments({ segments }: PathValues): SegmentValues[] {
   })
 }
 
-// Returns the values of the curve between the two segments, or of the
-// straight line between their points:
+// The values of the curve between the two segments, or of the straight line
+// between their points:
 export function getCurve(
   [[x1, y1], , [h1x, h1y]]: SegmentValues,
   [[x2, y2], [h2x, h2y]]: SegmentValues,
@@ -85,8 +85,8 @@ export function hasHandles(
   )
 }
 
-// Returns the values of the curves of the path, and of the straight line
-// that closes an open one, as filling it does:
+// The values of the curves of the path, and of the straight line that closes an
+// open one, as filling it does:
 export function getPathCurves(path: PathValues): CurveValues[] {
   const segments = getPathSegments(path)
   return segments.map((segment, i) => {
@@ -99,8 +99,8 @@ export function getPathCurves(path: PathValues): CurveValues[] {
   })
 }
 
-// Returns the values of the curves of the path as its stroke follows them,
-// without closing open paths:
+// The values of the curves of the path as its stroke follows them, without
+// closing open paths:
 export function getStrokeCurves(path: PathValues): CurveValues[] {
   const segments = getPathSegments(path)
   const { length } = segments
@@ -111,7 +111,7 @@ export function getStrokeCurves(path: PathValues): CurveValues[] {
   return curves
 }
 
-// Returns the length of the path, without the line that closes an open one:
+// The length of the path, without the line that closes an open one:
 export function getPathLength(path: PathValues): number {
   return getStrokeCurves(path).reduce((sum, v) => sum + getCurveLength(v), 0)
 }
@@ -119,10 +119,10 @@ export function getPathLength(path: PathValues): number {
 // A dash of a path: an open path, from one offset along the path to another:
 export type PathDash = { path: PathValues; from: number; to: number }
 
-// Returns the dashes of the path as the canvas draws them, or null if the
-// pattern leaves the path as it is, without lengths: the pattern starts at
-// the dash offset before the path, and an odd number of lengths repeats to
-// alternate dashes and gaps. The path is cut in one pass along its curves:
+// The dashes of the path as the canvas draws them, or null if the pattern
+// leaves the path as it is, without lengths: the pattern starts at the dash
+// offset before the path, and an odd number of lengths repeats to alternate
+// dashes and gaps. The path is cut in one pass along its curves:
 export function getPathDashes(
   path: PathValues,
   dashArray: number[],
@@ -186,7 +186,7 @@ export function getPathDashes(
   return dashes
 }
 
-// Returns the area of the path, as Path#area does:
+// The area of the path, as Path#area does:
 export function getPathArea(path: PathValues): number {
   let area = 0
   for (const v of getPathCurves(path)) {
@@ -195,7 +195,7 @@ export function getPathArea(path: PathValues): number {
   return area
 }
 
-// Returns the path reduced as Path#reduce() does it with the simplify option:
+// The path reduced as Path#reduce() does it with the simplify option:
 // without the straight curves that have no length, or that continue along
 // the line of the next one:
 export function reducePath(path: PathValues): PathValues {

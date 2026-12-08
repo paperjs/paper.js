@@ -108,7 +108,7 @@ export class Emitter extends Base {
           // Delete handlers entry again, so responds() returns false.
           delete this._callbacks[type]
         } else if (index !== -1) {
-          // Just remove this one handler
+          // Remove only this handler
           handlers.splice(index, 1)
         }
       }
@@ -126,7 +126,6 @@ export class Emitter extends Base {
 
   emit(type: string, event?: unknown, ...args: unknown[]): boolean
   emit(type: string, event?: any, ...args: any[]): boolean {
-    // Return true if any events were emitted, false otherwise.
     const handlers = this._getHandlers(type)
     if (!handlers.length) return false
     // Set the current target to `this` if the event object defines #target
@@ -140,7 +139,6 @@ export class Emitter extends Base {
         // If the handler returns false, prevent the default behavior and stop
         // propagation of the event by calling stop()
         event?.stop?.()
-        // Stop propagation right now!
         break
       }
     }
