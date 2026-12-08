@@ -1,3 +1,9 @@
+/**
+ * The entry of the core library: the classes, and the first scope, which the
+ * classes are installed on, as `paper`.
+ *
+ * @module paper
+ */
 import * as core from './core.ts';
 type Members = Omit<typeof core, 'registerClasses' | 'use' | 'effects' | 'raster' | 'tween'> & {
     readonly document: Document | null;

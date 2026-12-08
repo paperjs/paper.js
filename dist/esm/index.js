@@ -9,8 +9,12 @@
  *
  * All rights reserved.
  */
-// The entry of the core library: the classes, and the first scope, which the
-// classes are installed on, as `paper`.
+/**
+ * The entry of the core library: the classes, and the first scope, which the
+ * classes are installed on, as `paper`.
+ *
+ * @module paper
+ */
 import * as core from "./core.js";
 import { PaperScope, getDocument, getWindow, inject } from "./internal.js";
 import { boolean } from "./boolean/index.js";

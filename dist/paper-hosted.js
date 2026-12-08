@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Dec 8 21:22:15 2026 +0100
+ * Date: Tue Dec 8 22:24:47 2026 +0100
  *
  ***
  *
@@ -29036,6 +29036,12 @@ var paper = (function() {
 
 //#endregion
 //#region src/index.ts
+/**
+	* The entry of the core library: the classes, and the first scope, which the
+	* classes are installed on, as `paper`.
+	*
+	* @module paper
+	*/
 	use$1(boolean, offset, svg, effects$1, raster$1, tween$1);
 	const { registerClasses, use, effects, raster, tween, ...classes } = core_exports;
 	const members = {
