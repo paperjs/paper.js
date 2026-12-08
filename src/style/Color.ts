@@ -640,7 +640,8 @@ export class Color extends Base {
     // empty components. Parsing also clones the points and the matrix of
     // other colors:
     if (this.#type === 'gradient') {
-      this.#components[0]?._removeOwner(this)
+      const gradient = this.#components[0] as Gradient | undefined
+      gradient?._removeOwner(this)
     }
     const components: any[] = (this.#components = [])
     for (const [i, parser] of componentParsers[type].entries()) {
