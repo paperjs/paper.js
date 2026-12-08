@@ -23,7 +23,7 @@ import { uniteRegions } from "../boolean/operations.js";
 import { addCurve, createSide, fitRatio, fitSide, getCurvatureExtrema, getInflections, getTurn, handleRatio, isThin, joinSides, regularizeCusp } from "./curves.js";
 import { createPen, full, getAngle, getAxes, getContacts, getPenArc, getPenSegments, getStripWidth, wrapAngle } from "./pen.js";
 import { Sweep } from "./sweep.js";
-const { abs, atan2, ceil, cos, max, min, PI, sin } = Math;
+const { abs, acos, atan2, ceil, cos, max, min, PI, sin } = Math;
 // The angle on the pen, about 20°, by which the ends of strips jump where
 // pairs of them appear and vanish again between samples, see isClose():
 const maxStripMove = 0.35;
@@ -367,14 +367,13 @@ export class ProfileSweep extends Sweep {
             const pen1 = this.#getSpanPen(span1, part1.offset + part1.length);
             const slivers = part1.slivers ?? [];
             if (join === 'round') {
-                // Where the pen steps, or turns faster than it moves, so that the
-                // parts end in more than one strip, it stays whole:
+                // Where the pen turns faster than it moves, so that the parts end in
+                // more than one strip, it stays whole:
                 if (sides1 &&
                     sides2 &&
-                    isSamePen(pen1, pen) &&
                     strips1.length === 1 &&
                     strips2.length === 1) {
-                    this.#addRoundJoin(point, pen, sides1, sides2, tangent1, tangent2, slivers);
+                    this.#addRoundJoin(point, pen1, pen, sides1, sides2, tangent1, tangent2, slivers);
                 }
                 else {
                     this.#addPen(point, pen, strips1.concat(strips2));
@@ -428,79 +427,105 @@ export class ProfileSweep extends Sweep {
                 this.addPolygon(points.concat(side2, getPoint(sides2[k], pen, phi2), inner2));
             }
         }
-        else if (!isMeeting(strips1, strips2) &&
-            !isStep(this.#pens.offsets, offset)) {
+        else {
+            // Closed paths start before they end, so their first part can't start
+            // where the slivers left out at the end of the last part do:
+            if (this.path.closed && !offset) {
+                this.areas.push(...(part1.slivers ?? []).map(({ strip }) => strip));
+            }
             // Where their parts don't meet, the pen covers the seam between them,
             // except at steps, which end the parts straight across:
-            this.#addPen(point, pen, strips1.concat(strips2));
+            if (!isMeeting(strips1, strips2) &&
+                !isStep(this.#pens.offsets, offset)) {
+                this.#addPen(point, pen, strips1.concat(strips2));
+            }
         }
     }
-    // Adds the round join at the point: the arcs of the pen that lie ahead of
-    // where the first part ends across it, and behind where the second one
-    // starts, which neither part covers. They are closed along the ends of the
-    // parts, from where the slivers left out at the end of the first part
-    // start:
-    #addRoundJoin(point, pen, sides1, sides2, tangent1, tangent2, slivers) {
-        const { radius, tolerance } = this.stroke;
-        const widening = tolerance / radius;
-        const axes = getAxes(pen);
-        // Returns the arc between the sides that faces the direction:
-        const getArc = (sides, direction) => {
-            const facing = atan2(pen.b * direction.dot(axes[1]), pen.a * direction.dot(axes[0]));
-            const sweep = wrapAngle(sides[1].phi - sides[0].phi);
-            return wrapAngle(facing - sides[0].phi) < sweep
-                ? { from: sides[0], to: sides[1], sweep }
-                : { from: sides[1], to: sides[0], sweep: full - sweep };
+    // Adds the round join at the point: the part of the pen that the parts
+    // leave uncovered, ahead of the line across it where the first one ends,
+    // and behind the one where the second one starts. Where the pen steps
+    // there, the pen before covers the first half of the turn and the one
+    // after the second. The join reaches beyond these lines by the tolerance,
+    // to overlap the parts instead of meeting them in seams, and adds the
+    // slivers left out at the end of the first part:
+    #addRoundJoin(point, pen1, pen2, sides1, sides2, tangent1, tangent2, slivers) {
+        const { tolerance } = this.stroke;
+        // The half-plane ahead of the line through the point, moved back by the
+        // tolerance:
+        const getHalfPlane = (point, normal) => ({
+            point: point.subtract(normal.multiply(tolerance)),
+            normal
+        });
+        // The half-plane ahead of the line between the sides in the direction:
+        const getEnd = ([side1, side2], direction) => {
+            const { x, y } = side2.point.subtract(side1.point);
+            const normal = new Point(-y, x).normalize();
+            return getHalfPlane(side1.point, normal.dot(direction) < 0 ? normal.negate() : normal);
         };
-        const arc1 = getArc(sides1, tangent1);
-        const arc2 = getArc(sides2, tangent2.negate());
-        // Where the arcs overlap, from the start of the first one:
-        const pieces = [];
-        const shift = wrapAngle(arc2.from.phi - arc1.from.phi);
-        for (const start of [shift - full, shift]) {
-            const from = max(start, 0);
-            const to = min(start + arc2.sweep, arc1.sweep);
-            if (to > from) {
-                pieces.push({
-                    from: start > 0 ? arc2.from : arc1.from,
-                    to: start + arc2.sweep < arc1.sweep ? arc2.to : arc1.to,
-                    phi: wrapAngle(arc1.from.phi) + from,
-                    sweep: to - from
+        const end = getEnd(sides1, tangent1);
+        const start = getEnd(sides2, tangent2.negate());
+        if (isSamePen(pen1, pen2)) {
+            this.#addPenWithin(point, pen2, [end, start]);
+        }
+        else {
+            // Across the middle of the turn, or along hairpins:
+            const middle = tangent1.add(tangent2);
+            const normal = isZero(middle.length)
+                ? new Point(-tangent1.y, tangent1.x)
+                : middle.normalize();
+            this.#addPenWithin(point, pen1, [
+                end,
+                getHalfPlane(point, normal.negate())
+            ]);
+            this.#addPenWithin(point, pen2, [getHalfPlane(point, normal), start]);
+        }
+        this.areas.push(...slivers.map(({ strip }) => strip));
+    }
+    // Adds the part of the pen at the point that lies within the half-planes,
+    // from the arcs of the pen within each of them, in angles on the circle
+    // that the pen's matrix maps, see getPenArc():
+    #addPenWithin(point, pen, planes) {
+        const axes = getAxes(pen);
+        const arcs = [];
+        for (const plane of planes) {
+            const normal = new Point(pen.a * plane.normal.dot(axes[0]), pen.b * plane.normal.dot(axes[1]));
+            const distance = (plane.point.subtract(point).dot(plane.normal) /
+                normal.length);
+            // Half-planes that hold all of the pen leave it whole:
+            if (distance > -1) {
+                const angle = acos(min(distance, 1));
+                arcs.push({
+                    phi: atan2(normal.y, normal.x) - angle,
+                    sweep: 2 * angle,
+                    from: plane,
+                    to: plane
                 });
             }
         }
-        const isFirst = (side) => sides1.includes(side);
-        const getOther = (side) => isFirst(side)
-            ? sides1[1 - sides1.indexOf(side)]
-            : sides2[1 - sides2.indexOf(side)];
-        const segments = [];
-        // Adds the end of a part, or where its sliver starts, within the part by
-        // the tolerance, so that the join overlaps it instead of meeting it in
-        // a seam:
-        const addEnd = (side) => {
-            const { x, y } = isFirst(side)
-                ? getSliverSide(slivers, side.point)[0].subtract(tangent1.multiply(tolerance))
-                : side.point.add(tangent2.multiply(tolerance));
-            segments.push([x, y]);
-        };
-        pieces.forEach((piece, i) => {
-            addEnd(piece.from);
-            segments.push(...getPenArc(point, pen, [
-                piece.phi - widening,
-                piece.phi,
-                piece.phi + piece.sweep,
-                piece.phi + piece.sweep + widening
-            ]));
-            addEnd(piece.to);
-            // Arcs that end on different parts are closed across both:
-            const next = pieces[(i + 1) % pieces.length];
-            if (isFirst(piece.to) !== isFirst(next.from)) {
-                addEnd(getOther(piece.to));
-                addEnd(getOther(next.from));
+        if (arcs.length) {
+            const [first, ...rest] = arcs;
+            const pieces = rest.reduce(intersectArcs, first.sweep > 0 ? [first] : []);
+            const segments = [];
+            pieces.forEach((piece, i) => {
+                segments.push(...getPenArc(point, pen, [piece.phi, piece.phi + piece.sweep]));
+                // Pieces that end on different half-planes meet where their lines
+                // cross:
+                const next = pieces[(i + 1) % pieces.length];
+                if (piece.to !== next.from) {
+                    const { point: point1, normal: normal1 } = piece.to;
+                    const { point: point2, normal: normal2 } = next.from;
+                    const corner = Line.intersect(point1.x, point1.y, -normal1.y, normal1.x, point2.x, point2.y, -normal2.y, normal2.x, true, true, true);
+                    if (corner) {
+                        segments.push([corner.x, corner.y]);
+                    }
+                }
+            });
+            if (segments.length) {
+                this.addArea(segments);
             }
-        });
-        if (segments.length) {
-            this.addArea(segments);
+        }
+        else {
+            this.#addPen(point, pen);
         }
     }
     // Round caps are the pen, square ones extend its sides as far as it
@@ -804,4 +829,24 @@ function getStillPoint(strip, hasStarted) {
         point: point.add(vector.multiply(factor)),
         derivative: hasStarted && factor > 0 && factor < 1 ? vector : new Point()
     };
+}
+// Returns the pieces of the arcs that lie within the arc:
+function intersectArcs(arcs, arc) {
+    const pieces = [];
+    for (const { phi, sweep, from, to } of arcs) {
+        const shift = wrapAngle(arc.phi - phi);
+        for (const start of [shift - full, shift]) {
+            const begin = max(start, 0);
+            const end = min(start + arc.sweep, sweep);
+            if (end > begin) {
+                pieces.push({
+                    phi: phi + begin,
+                    sweep: end - begin,
+                    from: start > 0 ? arc.from : from,
+                    to: start + arc.sweep < sweep ? arc.to : to
+                });
+            }
+        }
+    }
+    return pieces;
 }
