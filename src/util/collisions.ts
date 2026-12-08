@@ -10,6 +10,8 @@
  * All rights reserved.
  */
 
+import { getCurveControlBounds } from '../values/curve.ts'
+import type { CurveValues } from '../values/curve.ts'
 import type { Rectangle } from '../basic/Rectangle.ts'
 
 // The bounds as [x0, y0, x1, y1]:
@@ -75,24 +77,12 @@ export function findItemBoundsCollisions(
  *     curves1 an array of the indexes of colliding bounds in curves2
  */
 export function findCurveBoundsCollisions(
-  curves1: number[][],
-  curves2?: number[][],
+  curves1: CurveValues[],
+  curves2?: CurveValues[],
   tolerance?: number
 ): number[][] {
-  function getBounds(curves: number[][]): Bounds[] {
-    const { min, max } = Math
-    const bounds = new Array(curves.length)
-    for (let i = 0; i < curves.length; i++) {
-      const v = curves[i]
-      bounds[i] = [
-        min(v[0], v[2], v[4], v[6]),
-        min(v[1], v[3], v[5], v[7]),
-        max(v[0], v[2], v[4], v[6]),
-        max(v[1], v[3], v[5], v[7])
-      ]
-    }
-    return bounds
-  }
+  const getBounds = (curves: CurveValues[]): Bounds[] =>
+    curves.map(v => getCurveControlBounds(v))
 
   const bounds1 = getBounds(curves1)
   const bounds2 =

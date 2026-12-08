@@ -25,6 +25,7 @@ import {
   findCurveBoundsCollisions,
   getCurvature,
   getCurveArea,
+  getCurveControlBounds,
   getCurveIntersections,
   getCurveLength,
   getCurveNormal,
@@ -633,11 +634,7 @@ export class Curve extends Base {
   get handleBounds(): Rectangle {
     // Unlike getSegmentHandleBounds(), only include the curve's own handles,
     // not the outer handles of its two segments.
-    const v = this.values
-    const x1 = Math.min(v[0], v[2], v[4], v[6])
-    const y1 = Math.min(v[1], v[3], v[5], v[7])
-    const x2 = Math.max(v[0], v[2], v[4], v[6])
-    const y2 = Math.max(v[1], v[3], v[5], v[7])
+    const [x1, y1, x2, y2] = getCurveControlBounds(this.values)
     return new Rectangle(x1, y1, x2 - x1, y2 - y1)
   }
 
