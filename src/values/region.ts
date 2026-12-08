@@ -33,7 +33,7 @@ export function createRegion(segments: PathValues['segments']): RegionValues {
 // Points closer to an outline than this lie on it, and are contained:
 const outlineTolerance = 1e-9
 
-// Whether the area that the curves enclose by the fill rule contains the
+// Checks whether the area that the curves enclose by the fill rule contains the
 // point, which it also does on the curves. Open paths count with the lines
 // that close them among their curves, as getPathCurves() returns them:
 export function containsPoint(
@@ -80,8 +80,8 @@ export function getRegionBounds({
   return bounds ?? new Rectangle()
 }
 
-// Returns the region with its paths reduced, see reducePath(), and without
-// the paths that are empty then:
+// Returns the region with its paths reduced, see reducePath(), and without the
+// paths that are empty then:
 export function reduceRegion({ paths, fillRule }: RegionValues): RegionValues {
   return {
     fillRule,

@@ -108,7 +108,7 @@ type CubicPart = {
   depth: number
 }
 
-// The angle in radians by which the tangent of the curve with the
+// Returns the angle in radians by which the tangent of the curve with the
 // values v turns from t1 to t2, in total across its inflections:
 export function getTurn(v: CurveValues, t1: number, t2: number): number {
   const times = [t1].concat(
@@ -126,7 +126,7 @@ export function getTurn(v: CurveValues, t1: number, t2: number): number {
   return turn * PI / 180
 }
 
-// The times where the offsets on either side of the curve have a
+// Returns the times where the offsets on either side of the curve have a
 // cusp, where its radius of curvature equals the radius. Between the
 // extrema and the inflections of the curvature, its magnitude changes
 // monotonically, so each of these intervals holds at most one:
@@ -153,7 +153,7 @@ export function getCuspTimes(v: CurveValues, radius: number): number[] {
   return cusps
 }
 
-// The first and second derivative of the curve with the values v at
+// Returns the first and second derivative of the curve with the values v at
 // t, their cross product, the squared speed, and the numerator of the change
 // of its curvature, which is zero where the curvature has its extrema. They
 // are numbers, as finding these extrema evaluates them a lot:
@@ -184,7 +184,7 @@ function getCurvatureChange(v: CurveValues, t: number) {
   }
 }
 
-// The center of curvature of the curve with the values v at t, its
+// Returns the center of curvature of the curve with the values v at t, its
 // derivative, and its radius. With the derivatives d1, d2, d3 of the curve,
 // the center lies at p + perp(d1) * |d1|² / (d1 × d2), and moves along
 // perp(d1):
@@ -199,7 +199,7 @@ function getEvoluteAt(v: CurveValues, t: number): EvolutePoint {
   }
 }
 
-// The times where the curvature of the curve has its extrema:
+// Returns the times where the curvature of the curve has its extrema:
 export function getCurvatureExtrema(v: CurveValues): number[] {
   const times: number[] = []
 
@@ -219,7 +219,7 @@ export function getCurvatureExtrema(v: CurveValues): number[] {
   return times
 }
 
-// A side that starts at the point, to add its curves to:
+// Returns a side that starts at the point, to add its curves to:
 export function createSide(point: Point): Side {
   return [[[point.x, point.y], [0, 0], [0, 0]]]
 }
@@ -236,7 +236,7 @@ export function addCurve(
   side.push([[point.x, point.y], [handle2.x, handle2.y], [0, 0]])
 }
 
-// The segments around the area between the two sides:
+// Returns the segments around the area between the two sides:
 export function joinSides(side1: Side, side2: Side): SegmentValues[] {
   const segments = [...side1]
   for (let i = side2.length - 1; i >= 0; i--) {
@@ -246,7 +246,7 @@ export function joinSides(side1: Side, side2: Side): SegmentValues[] {
   return segments
 }
 
-// The side fitted with cubics to the points that the function
+// Returns the side fitted with cubics to the points that the function
 // returns from t0 to t1, in the directions of their derivatives at the ends,
 // by least squares, and subdivided while they are off by more than the
 // tolerance:
@@ -275,7 +275,7 @@ export function fitSide(
     return samples
   }
 
-  // The direction in which the side moves at the sample, along its
+  // Returns the direction in which the side moves at the sample, along its
   // derivative, which may point either way, as the next sample tells.
   // Where the derivative holds no direction, as at the cusps of the side,
   // we find it right beside the sample, within the fit:
@@ -465,7 +465,7 @@ export function fitSide(
   return side
 }
 
-// The segments of the evolute of the curve with the values v, the
+// Returns the segments of the evolute of the curve with the values v, the
 // curve of its centers of curvature, fitted with cubic Hermite curves
 // between its cusps. Where the centers lie beyond the inner offset, or on
 // the other side, the inner side doesn't sweep backwards, and the evolute
@@ -538,7 +538,7 @@ export function getEvolute(
   return side
 }
 
-// The segments of the offset of the curve with the values v:
+// Returns the segments of the offset of the curve with the values v:
 export function getOffsetSegments(
   v: CurveValues,
   offset: number,
@@ -564,8 +564,8 @@ export function getOffsetSegments(
   }
 }
 
-// The offset of a cubic Bézier curve after kurbo's offset_cubic(), by Raph
-// Levien and the Linebender contributors (Apache-2.0 OR MIT):
+// Returns the offset of a cubic Bézier curve after kurbo's offset_cubic(), by
+// Raph Levien and the Linebender contributors (Apache-2.0 OR MIT):
 // https://github.com/linebender/kurbo/blob/main/kurbo/src/offset.rs
 // Each part is drawn as an arc, refined by least squares, and subdivided
 // while its error exceeds the tolerance, first at the cusps of the offset.
@@ -612,7 +612,7 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
     )
   }
 
-  // The curvature times the offset plus one, which is zero where the
+  // Returns the curvature times the offset plus one, which is zero where the
   // offset has a cusp:
   function getCusp(t: number): number {
     const ds2 = derive(t).dot(derive(t))
@@ -624,7 +624,7 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
     return y / (length * length * length) + 1
   }
 
-  // The offset curve of the part from t0 to t1, with the handles of the
+  // Returns the offset curve of the part from t0 to t1, with the handles of the
   // offset drawn as an arc that a and b adjust:
   function getOffsetCurve(part: CubicPart, a: number, b: number): Point[] {
     const s = (part.t1 - part.t0) / 3
@@ -640,8 +640,8 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
     ]
   }
 
-  // The error of the offset curve, at the points on it whose normals meet
-  // the curve at the times in ts, which a Newton step refines. It is
+  // Returns the error of the offset curve, at the points on it whose normals
+  // meet the curve at the times in ts, which a Newton step refines. It is
   // called a lot, so we calculate with coordinates, not points:
   function getError(
     part: CubicPart,
@@ -772,8 +772,8 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
     }
   }
 
-  // Where to subdivide: in the middle if its tangent is balanced between
-  // the ends', otherwise at the tangent that bisects them, or with an
+  // Returns where to subdivide: in the middle if its tangent is balanced
+  // between the ends', otherwise at the tangent that bisects them, or with an
   // inflection, at half of the total turning:
   function getSubdivision(part: CubicPart): { t: number; utan: Point } {
     const t = (part.t0 + part.t1) / 2
@@ -933,7 +933,7 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
   return side
 }
 
-// The times of the inflections of the curve:
+// Returns the times of the inflections of the curve:
 export function getInflections(v: CurveValues): number[] {
   const p0 = new Point(v[0], v[1])
   const p1 = new Point(v[2], v[3])
@@ -1061,7 +1061,7 @@ export function regularizeCusp(
   return [p0.x, p0.y, p1.x, p1.y, p2.x, p2.y, p3.x, p3.y]
 }
 
-// Whether the side moves at the sample, so that its derivative holds its
+// Checks whether the side moves at the sample, so that its derivative holds its
 // direction there, and not only rounding:
 function hasDirection({ derivative }: SidePoint): boolean {
   return derivative.length > GEOMETRIC_EPSILON

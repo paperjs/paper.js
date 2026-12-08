@@ -26,7 +26,7 @@ export const colorTypes: Record<ColorType, string[]> = {
   pattern: ['pattern', 'matrix']
 }
 
-// Convert the components of a color of one type to another:
+// Converts the components of a color of one type to another:
 export function convertColor(
   type: ColorType,
   components: any[],
@@ -41,8 +41,8 @@ export function convertColor(
         converters[`rgb-${toType}`](...converters[`${type}-rgb`](...components))
 }
 
-// Parse a color in CSS hex, rgb() or hsl() syntax, with any alpha as its fourth
-// component, or null for other strings such as names:
+// Parses a color in CSS hex, rgb() or hsl() syntax, with any alpha as its
+// fourth component, or null for other strings such as names:
 export function parseCSSColor(string: string): [ColorSpace, number[]] | null {
   let match = (
     string.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})([\da-f]{2})?$/i) ||
@@ -96,7 +96,7 @@ export function parseCSSColor(string: string): [ColorSpace, number[]] | null {
   return [type, components]
 }
 
-// For hsb-rgb conversion, used to lookup the right parameters in the values
+// For hsb-rgb conversion, used to look up the right parameters in the values
 // array.
 const hsbIndices = [
   [0, 3, 1], // 0
@@ -107,7 +107,7 @@ const hsbIndices = [
   [0, 1, 2] // 5
 ]
 
-// The hue of the RGB components in degrees, from their maximum and its
+// Returns the hue of the RGB components in degrees, from their maximum and its
 // distance to their minimum:
 function getHue(r: number, g: number, b: number, max: number, delta: number) {
   return delta === 0

@@ -241,9 +241,9 @@ function getEffects(): Record<string, Effect> {
   return effectsByType
 }
 
-// The effects of Paper.js, see Item#effects:
+// Registers the effects of Paper.js, see Item#effects:
 function registerEffects() {
-  // Offsets the paths, see PathItem#offset():
+  // The offset of the paths, see PathItem#offset():
   new Effect({
     type: 'offset',
     label: 'Offset Path',
@@ -272,8 +272,8 @@ function registerEffects() {
     }
   })
 
-  // Outlines the strokes of the paths as filled areas next to their fills,
-  // following their stroke profiles, see PathItem#outline():
+  // The outline of the strokes of the paths as filled areas next to their
+  // fills, following their stroke profiles, see PathItem#outline():
   new Effect({
     type: 'outline',
     label: 'Outline Stroke',

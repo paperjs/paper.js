@@ -41,7 +41,7 @@ const { abs } = Math
 // lies on the line of a cap:
 const capPrecision = 1e4
 
-// The region grown by the distance, or shrunk where it is negative,
+// Returns the region grown by the distance, or shrunk where it is negative,
 // united with the outline of its paths' strokes, or without it:
 export function offsetRegion(
   region: RegionValues,
@@ -96,7 +96,7 @@ export function offsetPath(
   const tolerance = radius / capPrecision
   const paths: PathValues[] = []
 
-  // The location on the path nearest to the point, with its point, its
+  // Returns the location on the path nearest to the point, with its point, its
   // normal and its offset along the path, as PathItem#getNearestLocation()
   // finds it:
   const getNearestLocation = (point: Point) => {

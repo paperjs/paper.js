@@ -26,9 +26,8 @@ export type ExpandOptions = {
   fills?: boolean
 }
 
-// Returns what replaces the item, expanded into plain items that draw the
-// same, or the item itself, with its children expanded in place. See
-// Item#expand():
+// Returns what replaces the item, expanded into plain items that draw the same,
+// or the item itself, with its children expanded in place, see Item#expand():
 export function expandItem(item: Item, options: ExpandOptions): Item {
   const { strokes, fills } = options
   let result = item

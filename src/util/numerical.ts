@@ -32,7 +32,7 @@ const gaussWeights = [
 
 // Math short-cuts for often used methods and values
 const { abs, sqrt, pow, log2, max, round, ceil, cbrt } = Math
-// The 15-point Gauss-Kronrod estimate of the integral of f from a to b,
+// Returns the 15-point Gauss-Kronrod estimate of the integral of f from a to b,
 // and of its error, by the difference to the Gauss rule within:
 function getKronrod(f: (x: number) => number, a: number, b: number): number[] {
   const A = (b - a) * 0.5
@@ -179,7 +179,7 @@ export const TRIGONOMETRIC_EPSILON = 1e-8
 export const ANGULAR_EPSILON = 1e-5
 
 /**
- * Kappa is the value which which to scale the curve handles when
+ * Kappa is the value by which to scale the curve handles when
  * drawing a circle with bezier curves.
  *
  * http://whizkidtech.redprince.net/bezier/circle/kappa/
@@ -210,8 +210,8 @@ export function isMachineZero(value: number): boolean {
 }
 
 /**
- * Adaptive Gauss-Kronrod Numerical Integration, to the tolerance
- * relative to the integral.
+ * Integrates through adaptive Gauss-Kronrod numerical integration, to the
+ * tolerance relative to the integral.
  */
 export function integrate(
   f: (x: number) => number,
@@ -224,8 +224,8 @@ export function integrate(
 }
 
 /**
- * Gauss-Legendre Numerical Integration with 7 points, for integrands
- * that are known to be smooth enough for it.
+ * Integrates through Gauss-Legendre numerical integration with 7 points, for
+ * integrands that are known to be smooth enough for it.
  */
 export function gauss(f: (x: number) => number, a: number, b: number): number {
   const A = (b - a) * 0.5
@@ -239,7 +239,7 @@ export function gauss(f: (x: number) => number, a: number, b: number): number {
 }
 
 /**
- * Root finding using Newton-Raphson Method combined with Bisection.
+ * Finds a root through the Newton-Raphson method combined with bisection.
  */
 export function findRoot(
   f: (x: number) => number, df: (x: number) => number,
@@ -336,7 +336,7 @@ export function findSignChange(
 }
 
 /**
- * Solve a quadratic equation in a numerically robust manner;
+ * Solves a quadratic equation in a numerically robust manner;
  * given a quadratic equation ax² + bx + c = 0, find the values of x.
  *
  * References:
@@ -416,11 +416,11 @@ export function solveQuadratic(
 }
 
 /**
- * Solve a cubic equation, using numerically stable methods,
+ * Solves a cubic equation, using numerically stable methods,
  * given an equation of the form ax³ + bx² + cx + d = 0.
  *
  * This algorithm avoids the trigonometric/inverse trigonometric
- * calculations required by the "Italins"' formula. Cardano's method
+ * calculations required by the "Italians'" formula. Cardano's method
  * works well enough for exact computations, this method takes a
  * numerical approach where the double precision error bound is kept
  * very low.

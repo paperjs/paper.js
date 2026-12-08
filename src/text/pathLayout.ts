@@ -21,7 +21,7 @@ import {
 import type { PathText } from './PathText.ts'
 import type { TextLine, TextPiece } from './layout.ts'
 
-// The layout of the story's part that fits along the path, see
+// Returns the layout of the story's part that fits along the path, see
 // measureLine(): one line of letters, each turned to the path where its
 // middle sits, found by flatteners that walk the paths one after the
 // other:

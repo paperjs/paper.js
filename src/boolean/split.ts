@@ -42,8 +42,8 @@ export function splitGraph(
 ): SplitPiece[] {
   const graph = createGraph([{ paths }, region])
   const { curves, values, pieces, halfEdges } = graph
-  // The side of the outline that a piece lies on, by how many of its sides
-  // are inside the region: 2 inside, 0 outside, or 1 along it:
+  // Returns the side of the outline that a piece lies on, by how many of its
+  // sides are inside the region: 2 inside, 0 outside, or 1 along it:
   const getSide = ({ edge }: Piece) =>
     [2 * edge, 2 * edge + 1].filter(index =>
       // The faces of the graph have their windings:

@@ -92,7 +92,7 @@ export function measureLine(
   let groupWidth = 0
   let previous: TextPiece | null = null
 
-  // The advance of `text` after the group measured so far:
+  // Returns the advance of `text` after the group measured so far:
   function advance(piece: TextSetting, text: string): number {
     if (
       !(
@@ -193,7 +193,7 @@ export function measureLine(
 const fallbackAscent = 0.75
 const fallbackDescent = 0.25
 
-// How a style sets its letters: its canvas font and tracking, its size,
+// Returns how a style sets its letters: its canvas font and tracking, its size,
 // the font's ascent and descent and the line height, how far it moves them
 // from the baseline, its scaling and rotation:
 export function getTextSetting(item: TextItem, style: Style): TextSetting {
@@ -228,8 +228,8 @@ export function getTextSetting(item: TextItem, style: Style): TextSetting {
   }
 }
 
-// The box of a line or a piece with its baseline at `x`, `y`: as high as
-// its line height, which leaves the same leading above its ascent as
+// Returns the box of a line or a piece with its baseline at `x`, `y`: as high
+// as its line height, which leaves the same leading above its ascent as
 // below its descent:
 export function getTextBox(
   entry: TextLine | TextPiece,
@@ -245,8 +245,8 @@ export function getTextBox(
   )
 }
 
-// The room between `left` and `right` that the paragraph's indents leave
-// a line, with the first line's indent on its first:
+// Returns the room between `left` and `right` that the paragraph's indents
+// leave a line, with the first line's indent on its first:
 export function indentRoom(
   paragraph: Style,
   isFirst: boolean,
@@ -371,8 +371,8 @@ function shiftLine(line: TextLine, x: number, y: number) {
   }
 }
 
-// Where lines align by `justification`, 'start' and 'end' resolved by the
-// paragraph's `direction`:
+// Returns where lines align by `justification`, 'start' and 'end' resolved by
+// the paragraph's `direction`:
 export function getJustificationSide(
   justification: Justification,
   direction: Direction
@@ -389,8 +389,8 @@ export function getJustificationSide(
       : justification
 }
 
-// Where something `width` wide starts between `left` and `right`, aligned
-// to the justification `side`:
+// Returns where something `width` wide starts between `left` and `right`,
+// aligned to the justification `side`:
 export function getJustifiedOffset(
   side: Exclude<Justification, 'start' | 'end'>,
   left: number,

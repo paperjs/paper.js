@@ -121,8 +121,8 @@ export class ProfileSweep extends Sweep<PenPart> {
 
   // Curves that reverse along their line become straight parts between the
   // reversals, where the pen turns as it is. Each part keeps its offset along
-  // the path, and the length of its curve, measured once for getOffset() and
-  // getTime(). Straight parts get handles, as the contacts need a derivative:
+  // the path, and the length of its curve, measured once for #getOffset() and
+  // #getTime(). Straight parts get handles, as the contacts need a derivative:
   // @override
   splitCurve(
     v: CurveValues,
@@ -132,7 +132,7 @@ export class ProfileSweep extends Sweep<PenPart> {
   ) {
     const parts: PenPart[] = []
     if (points.length > 2) {
-      // The runs share the curve's length along the path, see getOffset():
+      // The runs share the curve's length along the path, see #getOffset():
       let total = 0
       for (let i = 1, l = points.length; i < l; i++) {
         total += points[i - 1].getDistance(points[i])
@@ -226,14 +226,14 @@ export class ProfileSweep extends Sweep<PenPart> {
     }
   }
 
-  // The pen at the offset. Where a step lies there, `after` picks the side
-  // after it:
+  // Returns the pen at the offset. Where a step lies there, `after` picks the
+  // side after it:
   #getPen(offset: number, after: boolean): Pen {
     return createPen(this.#pens.getValues(offset, after), this.stroke.radius)
   }
 
-  // The pen of the span at the offset within it, also where rounding took
-  // the offset beyond its ends, and onto the other side of a step there:
+  // Returns the pen of the span at the offset within it, also where rounding
+  // took the offset beyond its ends, and onto the other side of a step there:
   #getSpanPen(span: Span, offset: number): Pen {
     const { end } = span
     return offset < end
@@ -241,7 +241,7 @@ export class ProfileSweep extends Sweep<PenPart> {
       : this.#getPen(end, false)
   }
 
-  // The offset along the path at the time on the part. Regularizing can
+  // Returns the offset along the path at the time on the part. Regularizing can
   // make its curve a little longer or shorter than the part is along the
   // path, so we scale its lengths, and the parts meet at the same offsets,
   // with the same pens:
@@ -254,8 +254,8 @@ export class ProfileSweep extends Sweep<PenPart> {
     )
   }
 
-  // The time on the part at the offset along the path, the inverse of
-  // getOffset():
+  // Returns the time on the part at the offset along the path, the inverse of
+  // #getOffset():
   #getTime(part: PenPart, offset: number): number {
     const start = part.offset
     return offset <= start
@@ -271,8 +271,8 @@ export class ProfileSweep extends Sweep<PenPart> {
           )!
   }
 
-  // The span at the offset, or the one before it where they meet. Before
-  // the start of closed paths lies their end:
+  // Returns the span at the offset, or the one before it where they meet.
+  // Before the start of closed paths lies their end:
   #getSpan(offset: number, after?: boolean): Span {
     const spans = this.#spans
     const at = this.path.closed && !after && !offset ? this.length : offset
@@ -282,8 +282,8 @@ export class ProfileSweep extends Sweep<PenPart> {
     )
   }
 
-  // Where the pen at the time on the part touches the edge of the area that
-  // it sweeps, see getContacts():
+  // Returns where the pen at the time on the part touches the edge of the area
+  // that it sweeps, see getContacts():
   getContacts(part: PenPart, t: number, span: Span): Contacts {
     return getContacts(
       part.v,
@@ -295,7 +295,7 @@ export class ProfileSweep extends Sweep<PenPart> {
   // Adds the strips that the pen sweeps along the curve from ta to tb within
   // the span, between the paths of its contacts, see getContacts(), split at
   // the times of getSplits(). Strips that fold over sweep beyond their inner
-  // edge, see addFold():
+  // edge, see #addFold():
   #addPiece(part: PenPart, span: Span, ta: number, tb: number) {
     const { tolerance } = this.stroke
     const { v } = part
@@ -562,7 +562,7 @@ export class ProfileSweep extends Sweep<PenPart> {
             .dot(ahead)
           return side.phi + (along > 0 ? widening : -widening)
         }
-        // The point at the angle on the pen that touches the side:
+        // Returns the point at the angle on the pen that touches the side:
         const getPoint = (side: Contact, pen: Pen, phi: number): Point => {
           const axes = getAxes(pen)
           return side.point
@@ -630,7 +630,7 @@ export class ProfileSweep extends Sweep<PenPart> {
     const { radius, tolerance } = this.stroke
     const widening = tolerance / radius
     const axes = getAxes(pen)
-    // The arc between the sides that faces the direction:
+    // Returns the arc between the sides that faces the direction:
     const getArc = (sides: Contact[], direction: Point) => {
       const facing = atan2(
         pen.b * direction.dot(axes[1]),
@@ -808,7 +808,7 @@ class Piece {
     return strips
   }
 
-  // The curve's point, for the sides where a change between the samples
+  // Returns the curve's point, for the sides where a change between the samples
   // took their strip away, as it lies within the pen too. The sides reach
   // it in directions of their own:
   getCenter(t: number): SidePoint {
@@ -819,7 +819,7 @@ class Piece {
     return this.getStrips(t)[j]?.[end] ?? this.getCenter(t)
   }
 
-  // The side along the points that the function returns from t0 to t1:
+  // Returns the side along the points that the function returns from t0 to t1:
   getSide(evaluate: (t: number) => SidePoint, t0: number, t1: number): Side {
     if (this.#isStraight) {
       const zero = new Point()
@@ -832,7 +832,7 @@ class Piece {
   }
 }
 
-// The side of one of the slivers that ends at the point, from its
+// Returns the side of one of the slivers that ends at the point, from its
 // start, or only the point:
 function getSliverSide(slivers: Sliver[], point: Point): Point[] {
   for (const { sides } of slivers) {
@@ -843,7 +843,7 @@ function getSliverSide(slivers: Sliver[], point: Point): Point[] {
   return [point]
 }
 
-// The times between the first and the last sample where the strips
+// Returns the times between the first and the last sample where the strips
 // of getStrips() change, in order: twice the same time where a strip folds
 // over, and the times right before and after where strips appear, vanish or
 // trade places, with the strips on both sides. The samples only need to be
@@ -938,7 +938,7 @@ function getSplits(
   return splits.sort((a, b) => a[0] - b[0])
 }
 
-// The strip between the two sides, resolved. Between two lines, it is a
+// Returns the strip between the two sides, resolved. Between two lines, it is a
 // quadrilateral, which only needs its orientation if neither its sides nor
 // its ends cross:
 function createStrip(side1: Side, side2: Side): RegionValues {
@@ -964,7 +964,7 @@ function createStrip(side1: Side, side2: Side): RegionValues {
   return uniteRegions([region])
 }
 
-// Whether the side is one line, without handles:
+// Checks whether the side is one line, without handles:
 function isLine(side: Side): boolean {
   return (
     side.length === 2 &&
@@ -984,12 +984,12 @@ function createPart(
   return { v, offset, length, curveLength: getCurveLength(v) }
 }
 
-// Whether two of the pens' offsets lie at the offset, as a step:
+// Checks whether two of the pens' offsets lie at the offset, as a step:
 function isStep(offsets: number[], offset: number): boolean {
   return offsets.indexOf(offset) !== offsets.lastIndexOf(offset)
 }
 
-// Whether the ends of the strips meet those of the strips after them:
+// Checks whether the ends of the strips meet those of the strips after them:
 function isMeeting(strips1: Strip[], strips2: Strip[]): boolean {
   return (
     strips1.length === strips2.length &&
@@ -1002,13 +1002,13 @@ function isMeeting(strips1: Strip[], strips2: Strip[]): boolean {
   )
 }
 
-// Whether the pens have the same size and angle:
+// Checks whether the pens have the same size and angle:
 function isSamePen(pen1: Pen, pen2: Pen): boolean {
   return pen1.a === pen2.a && pen1.b === pen2.b && pen1.angle === pen2.angle
 }
 
-// Whether the pen is the same at two offsets and doesn't change at either,
-// and so not between them:
+// Checks whether the pen is the same at two offsets and doesn't change at
+// either, and so not between them:
 function isConstant(pen1: Pen, pen2: Pen): boolean {
   const isSteady = (pen: Pen) => (
     !pen.da &&
@@ -1027,7 +1027,7 @@ function isConstant(pen1: Pen, pen2: Pen): boolean {
   )
 }
 
-// The motions of the strip's ends across the line between them:
+// Returns the motions of the strip's ends across the line between them:
 function getMotions(strip: Strip): [number, number] {
   const vector = strip.to.point.subtract(strip.from.point)
   const normal = new Point(-vector.y, vector.x)
@@ -1037,7 +1037,7 @@ function getMotions(strip: Strip): [number, number] {
   ]
 }
 
-// Whether the fitted side moves away from where it starts by
+// Checks whether the fitted side moves away from where it starts by
 // more than the tolerance, with the handles that bound it:
 function isMoving(side: Side, tolerance: number): boolean {
   const point = new Point(side[0][0])
@@ -1050,7 +1050,7 @@ function isMoving(side: Side, tolerance: number): boolean {
   )
 }
 
-// Whether the strips are the same ones as before, in the same
+// Checks whether the strips are the same ones as before, in the same
 // order, by the angles on the pen where they start:
 function isSame(strips: Strip[], before: Strip[]): boolean {
   return (
@@ -1066,9 +1066,9 @@ function isSame(strips: Strip[], before: Strip[]): boolean {
   )
 }
 
-// Whether the ends of the same strips moved less than maxStripMove on the
-// pen, and less than half the width of narrow strips, which can jump without
-// moving that far:
+// Checks whether the ends of the same strips moved less than maxStripMove on
+// the pen, and less than half the width of narrow strips, which can jump
+// without moving that far:
 function isClose(strips: Strip[], before: Strip[]): boolean {
   return strips.every((strip, i) => {
     const other = before[i]
@@ -1083,7 +1083,7 @@ function isClose(strips: Strip[], before: Strip[]): boolean {
   })
 }
 
-// The point that stands still across the strip, where its ends'
+// Returns the point that stands still across the strip, where its ends'
 // motions cancel. It moves along the strip once it `hasStarted`, except at
 // the ends, which it leaves in a turn:
 function getStillPoint(strip: Strip, hasStarted: boolean): SidePoint {

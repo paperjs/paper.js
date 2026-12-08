@@ -114,7 +114,8 @@ export class Size extends Base {
    * console.log(size.height); // 50
    */
   constructor(point: Point)
-  // Any of the forms above, as Size.from() reads them, for the types only:
+  // Takes any of the forms above, as Size.from() reads them, for the types
+  // only:
   constructor(size: SizeLike | number, height?: number)
   constructor(width?: SizeLike | number, height?: number) {
     super()

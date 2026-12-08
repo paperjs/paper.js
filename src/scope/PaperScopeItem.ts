@@ -65,8 +65,8 @@ export class PaperScopeItem extends Emitter {
     return this._scope
   }
 
-  // The scope, by the names of its list of these items and its reference to
-  // the active one:
+  // Returns the scope, by the names of its list of these items and its
+  // reference to the active one:
   #getLists(): Record<string, any> {
     return this._scope
   }

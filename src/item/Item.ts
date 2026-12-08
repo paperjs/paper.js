@@ -309,8 +309,8 @@ export class Item extends Emitter {
     }
     matrix._owner = this
     this._initializeContent(project)
-    // Do not add to the project if it's an internal path,  or if
-    // props.insert  or settings.insertItems is false.
+    // Do not add to the project if it's an internal path, or if
+    // props.insert or settings.insertItems is false.
     if (
       internal ||
       insert === false ||
@@ -332,7 +332,7 @@ export class Item extends Emitter {
     }
   }
 
-  // Set up the item's content, but leave its identity, parent and matrix
+  // Sets up the item's content, but leaves its identity, parent and matrix
   // alone, as hosted loading calls this too, see Project#host.
   // @overridable
   _initializeContent(project: Project) {
@@ -341,7 +341,7 @@ export class Item extends Emitter {
     this._style = new Style(this._getCurrentStyle(project), this, project)
   }
 
-  // The style a new item takes: the project's current style, see
+  // Returns the style a new item takes: the project's current style, see
   // Project#currentStyle.
   _getCurrentStyle(project: Project): Style | null {
     // A host gives the style of the content that it loads, see paper/hosted:
@@ -382,7 +382,7 @@ export class Item extends Emitter {
   }
 
   /**
-   * Private notifier that is called whenever a change occurs in this item or
+   * Called whenever a change occurs in this item or
    * its sub-elements, such as Segments, Curves, Styles, etc.
    *
    * @param flags describes what exactly has changed
@@ -405,7 +405,7 @@ export class Item extends Emitter {
     if (cacheParent && flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) {
       // Clear cached bounds of all items that this item contributes to.
       // We call this on the parent, since the information is cached on
-      // the parent, see getBounds().
+      // the parent, see updateBoundsCache().
       clearBoundsCache(cacheParent)
     }
     if (flags & ChangeFlag.CHILDREN) {
@@ -450,8 +450,9 @@ export class Item extends Emitter {
     }
   }
 
-  // The item that the changes of this item are logged for: itself, or the
-  // parent that doesn't show it as a child, as a text doesn't show its path.
+  // Returns the item that the changes of this item are logged for: itself, or
+  // the parent that doesn't show it as a child, as a text doesn't show its
+  // path.
   _getChangeOwner(): Item {
     const parent = this._parent
     return parent && !parent.children ? parent._getChangeOwner() : this
@@ -649,20 +650,21 @@ export class Item extends Emitter {
     this.style.set(style)
   }
 
-  // The style fields that the item serializes and compares, see #_serialize():
+  // Returns the style fields that the item serializes and compares, see
+  // #_serialize():
   // @overridable
   _getStyleFields(): Record<string, any> | null {
     return this._style._defaults
   }
 
-  // The defaults of the item's style:
+  // Returns the defaults of the item's style:
   // @overridable
   _getStyleDefaults(): Record<string, any> {
     return itemStyleDefaults
   }
 
-  // The styles that the item's style stands for, merged when read and set on
-  // all when written, see Style.merge() and Style#_set().
+  // Returns the styles that the item's style stands for, merged when read and
+  // set on all when written, see Style.merge() and Style#_set().
   // @overridable
   _getStyles(style?: Style, key?: string, setting?: boolean): Style[] | null {
     // None for plain items: their style is their own.
@@ -911,7 +913,7 @@ export class Item extends Emitter {
   }
 
   /**
-   * Internal method used to calculate position either from pivot point or
+   * Calculates the position either from pivot point or
    * bounds.
    *
    * @param bounds if provided, these bounds are used instead of calling
@@ -979,7 +981,7 @@ export class Item extends Emitter {
     // scaled, so keep its scaling at 1 to keep the matrix invertible:
     if (rect.width !== bounds.width || rect.height !== bounds.height) {
       // If a previous transformation resulted in a non-invertible matrix,
-      // Restore to the last revertible matrix stored in _backup, and get
+      // restore to the last revertible matrix stored in _backup, and get
       // the bounds again. That way, we can prevent collapsing to 0-size.
       if (!_matrix.isInvertible()) {
         _matrix.set(
@@ -995,7 +997,7 @@ export class Item extends Emitter {
     // Translate to bounds center:
     center = bounds.center
     matrix.translate(-center.x, -center.y)
-    // Now execute the transformation
+    // Execute the transformation
     this.transform(matrix)
   }
 
@@ -1066,7 +1068,7 @@ export class Item extends Emitter {
   }
 
   /**
-   * Protected method used in all the bounds getters. It loops through all the
+   * Calculates the bounds for all the bounds getters. It loops through all the
    * children, gets their bounds and finds the bounds around all of them.
    * Subclasses override it to define calculations for the various required
    * bounding types.
@@ -1084,7 +1086,7 @@ export class Item extends Emitter {
       return new Rectangle()
     }
     // Call updateBoundsCache() even when the group only holds empty /
-    // invisible items), so future changes in these items will cause right
+    // invisible items, so future changes in these items will cause right
     // handling of _boundsCache.
     updateBoundsCache(this, options.cacheItem)
     return getCombinedBounds(children, matrix, options)
@@ -1223,9 +1225,8 @@ export class Item extends Emitter {
   }
 
   set matrix(matrix: Matrix | number[]) {
-    // Use Matrix#set() to easily copy over values.
-    // NOTE: calling set() also calls #_changed() for us, and this also
-    // handles _applyMatrix for us.
+    // Matrix#set() copies the values and calls #_matrixChanged(), which also
+    // handles _applyMatrix:
     this._matrix.set(matrix)
   }
 
@@ -1294,7 +1295,7 @@ export class Item extends Emitter {
     }
   }
 
-  // Bake the item's matrix into its content, if it can, see Matrix#apply():
+  // Bakes the item's matrix into its content, if it can, see Matrix#apply():
   _bakeMatrix(recursively: boolean, setApplyMatrix?: boolean): boolean {
     transformItem(this, null, { recursively, setApplyMatrix })
     return this._matrix.isIdentity()
@@ -1418,7 +1419,7 @@ export class Item extends Emitter {
       : null
   }
 
-  // Apply the visible effects to the art in turn, and return what they make
+  // Applies the visible effects to the art in turn, and returns what they make
   // of it, or null if none applied:
   _applyEffects(art: Item): Item | null {
     let output: Item | null = null
@@ -1502,8 +1503,7 @@ export class Item extends Emitter {
     return this._project._scope
   }
 
-  // Overrides Emitter#_installEvents to also call _installEvents on all
-  // children.
+  // Calls _installEvents() on all children too, see Emitter#_installEvents().
   _installEvents(install: boolean) {
     super._installEvents(install)
     // Keep the project's selection and the layer's text wraps in sync with
@@ -1587,8 +1587,8 @@ export class Item extends Emitter {
   }
 
   /**
-   * Private helper to return the owner, either the parent, or the project
-   * for top-level layers. See Layer#_getOwner()
+   * Returns the owner, either the parent, or the project for top-level
+   * layers. See Layer#_getOwner()
    */
   _getOwner(): Item | Project | null {
     return this._parent
@@ -1730,9 +1730,9 @@ export class Item extends Emitter {
   }
 
   /**
-   * A private helper for #equals(), to be overridden in sub-classes. When it
-   * is called, item is always defined, of the same class as `this` and has
-   * equal general state attributes such as matrix, style, opacity, etc.
+   * Performs the part of #equals() that subclasses override. When it is called,
+   * item is always defined, of the same class as `this` and has equal general
+   * state attributes such as matrix, style, opacity, etc.
    */
   _equals(item: any): boolean {
     return equals(this._children, item._children)
@@ -1791,7 +1791,7 @@ export class Item extends Emitter {
     if (children) {
       copy.copyAttributes(this)
     }
-    // Only copy content if we don't have children or if we're ask to create
+    // Only copy content if we don't have children or if we're asked to create
     // a deep clone, which is the default.
     if (!children || deep) {
       copy.copyContent(this)
@@ -2026,7 +2026,6 @@ export class Item extends Emitter {
    * @param point the point to check for
    */
   contains(point: PointLike | number, y?: number): boolean {
-    // See CompoundPath#_contains() for the reason for !!
     const matrix = this._matrix
     return (
       matrix.isInvertible() &&
@@ -2059,9 +2058,8 @@ export class Item extends Emitter {
     return Rectangle.from(rect).contains(this.getBounds())
   }
 
-  // The item as a path, its bounds by default, see Shape and PathItem:
+  // Returns the item as a path, its bounds by default, see Shape and PathItem:
   _asPathItem(): PathItem {
-    // Creates a temporary rectangular path item with this item's bounds.
     // Keep the matrix unapplied, so getIntersections() can override it:
     return Path.rectangle({
       rectangle: this.internalBounds,
@@ -2226,7 +2224,7 @@ export class Item extends Emitter {
   }
 
   /**
-   * Fetch the descendants (children or children of children) of this item
+   * Fetches the descendants (children or children of children) of this item
    * that match the properties in the specified object. Extended matching is
    * possible by providing a compare function or regular expression. Matching
    * points, colors only work as a comparison of the full object, not partial
@@ -2265,7 +2263,7 @@ export class Item extends Emitter {
   }
 
   /**
-   * Fetch the first descendant (child or child of child) of this item
+   * Fetches the first descendant (child or child of child) of this item
    * that matches the properties in the specified object.
    * Extended matching is possible by providing a compare function or
    * regular expression. Matching points, colors only work as a comparison
@@ -2533,7 +2531,7 @@ export class Item extends Emitter {
     const children = this._children
     if (children && items.length) {
       // We need to clone items because it may be an Item#children array.
-      // Also, we're removing elements if they don't match _type.
+      // Also, we're removing invalid elements from it.
       const list = Array.from(items)
       // Remove the items from their parents first, since they might be
       // inserted into their own parents, affecting indices.
@@ -2591,12 +2589,10 @@ export class Item extends Emitter {
   }
 
   /**
-   * Private helper method used by {@link #insertAbove(item)} and
-   * {@link #insertBelow(item)}, to insert this item in relation to a
-   * specified other item.
+   * Inserts this item in relation to a specified other item, for
+   * {@link #insertAbove(item)} and {@link #insertBelow(item)}.
    *
-   * @param item the item in relation to which which it should be
-   *     inserted
+   * @param item the item in relation to which it should be inserted
    * @param offset the offset at which the item should be inserted
    * @return the inserted item, or `null` if inserting was not possible
    */
@@ -2926,7 +2922,7 @@ export class Item extends Emitter {
    * defined in such a way, e.g. if one is a descendant of the other.
    */
   _getOrder(item: Item): number {
-    // Produce a list of ancestors, starting with the root and ending with
+    // Produces a list of ancestors, starting with the root and ending with
     // the actual element as the last entry.
     function getList(item: Item | null) {
       const list: Item[] = []
@@ -3058,7 +3054,7 @@ export class Item extends Emitter {
   isGroupedWith(item: Item): boolean {
     let parent = this._parent
     while (parent) {
-      // Find group parents. Check for parent._parent, since don't want
+      // Find group parents. Check for parent._parent, since we don't want
       // top level layers, because they also inherit from Group
       if (
         parent._parent &&
@@ -3176,7 +3172,7 @@ export class Item extends Emitter {
   }
 
   /**
-   * Transform the item so that its {@link #bounds} are centered in the
+   * Transforms the item so that its {@link #bounds} are centered in the
    * specified rectangle and fitted to it as described by `fit`.
    *
    * @param rectangle the rectangle to fit the item into
@@ -3390,7 +3386,7 @@ export class Item extends Emitter {
     options: TweenOptions | number
   ): Tween
   /**
-   * Tween item to a state.
+   * Tweens the item to a state.
    *
    * @param to the state at the end of the tweening
    * @param options the options or the duration
@@ -3414,7 +3410,7 @@ export class Item extends Emitter {
    */
   tween(to: object, options: TweenOptions | number): Tween
   /**
-   * Tween item.
+   * Tweens the item.
    *
    * @param options the options or the duration
    *
@@ -3468,7 +3464,7 @@ export class Item extends Emitter {
 
   /**
    *
-   * Tween item to a state.
+   * Tweens the item to a state.
    *
    * @param to the state at the end of the tweening
    * @param options the options or the duration
@@ -3481,7 +3477,7 @@ export class Item extends Emitter {
 
   /**
    *
-   * Tween item from a state to its state before the tweening.
+   * Tweens the item from a state to its state before the tweening.
    *
    * @param from the state at the start of the tweening
    * @param options the options or the duration
@@ -3987,7 +3983,7 @@ export class Item extends Emitter {
     return this.removeOn({ up: true })
   }
 
-  // Set the attribute and notify of the change, if it changes. Not
+  // Sets the attribute and notifies of the change, if it changes. Not
   // #private, as hosted shells skip the constructor, see Hosting:
   _setAttribute<
     K extends '_locked' | '_visible' | '_blendMode' | '_opacity' | '_guide'
@@ -4004,7 +4000,7 @@ export class Item extends Emitter {
       _name: null,
       _effects: null,
       // All items apply their matrix by default.
-      // Exceptions are Raster, SymbolItem, Clip and Shape.
+      // Exceptions are Raster, SymbolItem, TextItem and Shape.
       _applyMatrix: true,
       _canApplyMatrix: true,
       _canScaleStroke: false,
@@ -4658,7 +4654,7 @@ export interface Item extends ItemStyleProperties {
   once(type: string, func: Handler): this
 
   /**
-   * Detach an event handler from the item.
+   * Detaches an event handler from the item.
    *
    * @param type the type of event: {@values 'frame', 'mousedown',
    *     'mouseup', 'mousedrag', 'click', 'doubleclick', 'mousemove',
@@ -4669,7 +4665,7 @@ export interface Item extends ItemStyleProperties {
    */
   off(type: string, func?: Handler): this
   /**
-   * Detach one or more event handlers from the item.
+   * Detaches one or more event handlers from the item.
    *
    * @param object an object containing one or more of the following
    *     properties: {@values frame, mousedown, mouseup, mousedrag, click,
@@ -4680,7 +4676,7 @@ export interface Item extends ItemStyleProperties {
   off(object: EventHandlers<this, Handler>): this
 
   /**
-   * Emit an event on the item.
+   * Emits an event on the item.
    *
    * @param type the type of event: {@values 'frame', 'mousedown',
    *     'mouseup', 'mousedrag', 'click', 'doubleclick', 'mousemove',
@@ -4692,7 +4688,7 @@ export interface Item extends ItemStyleProperties {
   emit(type: string, event?: unknown, ...args: unknown[]): boolean
 
   /**
-   * Check if the item has one or more event handlers of the specified type.
+   * Checks if the item has one or more event handlers of the specified type.
    *
    * @param type the type of event: {@values 'frame', 'mousedown',
    *     'mouseup', 'mousedrag', 'click', 'doubleclick', 'mousemove',
@@ -4732,7 +4728,7 @@ export function importJSON(json: string | unknown[]): unknown {
   return importJSONInto(json)
 }
 
-// Import JSON data into the target if it is of the class of the data's root,
+// Imports JSON data into the target if it is of the class of the data's root,
 // see Item#importJSON() and Project#importJSON(). References of the form
 // `['@key']` go to resolve(key):
 export function importJSONInto(
@@ -4777,7 +4773,7 @@ export function importJSONInto(
   )
 }
 
-// Count the classes and the inserted items with draw handlers, for hosts
+// Counts the classes and the inserted items with draw handlers, for hosts
 // that draw the items themselves, see Project#hasDrawHandlers():
 function countDrawHandlers(item: Item, sign: number) {
   if (item === item.constructor.prototype) {

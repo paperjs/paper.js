@@ -140,7 +140,7 @@ export function hitTestPath(
     )
   }
 
-  // Get the tangent where the curve meets the segment, looking past
+  // Returns the tangent where the curve meets the segment, looking past
   // curves without length, which have no direction:
   function getJoinTangent(curve: Curve | null, forward: boolean) {
     for (let i = 0; curve && i < numSegments; i++) {
@@ -209,8 +209,8 @@ export function hitTestPath(
       // See if the above produced an area to check for
       if (!area.isEmpty()) {
         // Also use stroke check with tolerancePadding if the point
-        // is not inside the area itself, to use test caps and joins
-        // with same tolerance.
+        // is not inside the area itself, to test caps and joins
+        // with the same tolerance.
         return (
           area.contains(strokePoint) ||
           isCloseEnough(area.getNearestPoint(strokePoint)!, tolerancePadding)
@@ -270,7 +270,7 @@ export function hitTestPath(
         location = null
       }
     } else if (location) {
-      // Now see if we're on a segment, and if so, check for its
+      // See if we're on a segment, and if so, check for its
       // stroke join / cap first. If not, do a normal radius check
       // for round strokes.
       const { time } = location

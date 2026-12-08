@@ -463,8 +463,7 @@ export class Matrix extends Base {
   }
 
   /**
-   * A private helper function to create a clone of this matrix, without the
-   * translation factored in.
+   * Creates a clone of this matrix, without the translation factored in.
    *
    * @return a clone of this matrix, with {@link #tx} and {@link #ty}
    * set to `0`.
@@ -505,7 +504,7 @@ export class Matrix extends Base {
     return !!det && !isNaN(det) && isFinite(v[4]) && isFinite(v[5])
   }
 
-  // The geometric mean of the scale factors, as used for strokes:
+  // Returns the geometric mean of the scale factors, as used for strokes:
   _getMeanScale(): number {
     const v = this._values
     return Math.sqrt(Math.abs(v[0] * v[3] - v[1] * v[2]))
@@ -551,8 +550,8 @@ export class Matrix extends Base {
   }
 
   /**
-   * A faster version of transform that only takes one point and does not
-   * attempt to convert it.
+   * Transforms one point, faster than transform(), without attempting to
+   * convert it.
    */
   _transformPoint(point: Point, dest?: Point): Point {
     return transformPoint(this._values, point, dest)

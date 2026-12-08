@@ -580,7 +580,7 @@ function createShape(
   return new Shape({ ...props, type, size, radius }, point)
 }
 
-// Returns the center of the quarter corner ellipse for rounded rectangle, if
+// Returns the center of the quarter corner ellipse of a rounded rectangle, if
 // the point lies within its bounding box.
 function getCornerCenter(shape: Shape, point: Point): Point | undefined {
   const radius = shape._radius as Size

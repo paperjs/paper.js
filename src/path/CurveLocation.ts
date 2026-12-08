@@ -343,7 +343,7 @@ export class CurveLocation extends Base {
       const p1 = c1._path
       const p2 = c2._path
       if (p1 === p2) {
-        // instead of comparing curve-time, compare the actual offsets
+        // Instead of comparing curve-time, compare the actual offsets
         // of both locations to determine if they're in the same spot,
         // taking into account the wrapping around path ends. This is
         // necessary to avoid issues with CURVETIME_EPSILON imprecisions.
@@ -457,7 +457,7 @@ export class CurveLocation extends Base {
       // If we reach the beginning/end of the list, also compare with the
       // location at the other end, as paths are circular lists.
       // NOTE: When merging, the locations array will only contain
-      // locations on the same path, so it is fine that check for the end
+      // locations on the same path, so it is fine to check for the end
       // to address circularity. See PathItem#getIntersections()
       for (let i = index + dir; i >= -1 && i <= length; i += dir) {
         // Wrap the index around, to match the other ends:
@@ -473,7 +473,7 @@ export class CurveLocation extends Base {
       const m = (l + r) >>> 1
       const location2 = locations[m]
       // See if the two locations are actually the same, and merge if
-      // they are. If they aren't check the other neighbors with search()
+      // they are. If they aren't, check the other neighbors with search()
       const found = (
         merge && (
           location.equals(location2)
@@ -499,7 +499,7 @@ export class CurveLocation extends Base {
           ? // Sort by path id to group all locs on same path.
             path1.id - path2.id
           : // Sort by both index and time on the same path. The two values
-            // added together provides a convenient sorting index.
+            // added together provide a convenient sorting index.
             location.index! +
             location.time -
             (location2.index! + location2.time)

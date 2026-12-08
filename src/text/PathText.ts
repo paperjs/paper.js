@@ -90,7 +90,7 @@ export class PathText extends TextItem {
     return layOutPath(this)
   }
 
-  // The letters' boxes, turned with them:
+  // Returns the letters' boxes, turned with them:
   _getBounds(matrix: Matrix | null /* , options */): Rectangle {
     const { pieces } = this._getLayout()[0]
     let bounds: Rectangle | null = null

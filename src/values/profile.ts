@@ -130,7 +130,7 @@ function getValue(
   const epsilon = GEOMETRIC_EPSILON
   let index = -1
 
-  // The stop at the index, also beyond the ends of closed paths:
+  // Returns the stop at the index, also beyond the ends of closed paths:
   const getStop = (index: number) => {
     const turns = Math.floor(index / count)
     const stop = stops[index - turns * count]
@@ -141,8 +141,8 @@ function getValue(
     }
   }
 
-  // The slope at the stop, towards the next stop or the previous one. The
-  // value passes through a smooth stop at a slant where it rises or falls
+  // Returns the slope at the stop, towards the next stop or the previous one.
+  // The value passes through a smooth stop at a slant where it rises or falls
   // through it, with the slope that keeps it between the stops on either side
   // (Fritsch-Carlson). It is flat where it turns at the stop, and where the
   // stops end or step there. Other stops lead straight on to the other stop:

@@ -86,7 +86,7 @@ export type QuadraticCoordinates = [
 
 /**
  * The PathItem class is the base for any items that describe paths and
- * offer standardised methods for drawing and path manipulation, such as
+ * offer standardized methods for drawing and path manipulation, such as
  * {@link Path} and {@link CompoundPath}.
  */
 export abstract class PathItem extends Item {
@@ -206,13 +206,13 @@ export abstract class PathItem extends Item {
     readSVGPath(data, this)
   }
 
-  // Whether the path item draws its stroke as the outline of the stroke
+  // Checks whether the path item draws its stroke as the outline of the stroke
   // profiles of its paths:
   abstract _hasStrokeProfile(): boolean
 
-  // The outline of the path item's stroke in its own coordinates, with its
-  // dashes. With a stroke profile, the stroke is drawn, bound and hit-tested
-  // with it:
+  // Returns the outline of the path item's stroke in its own coordinates, with
+  // its dashes. With a stroke profile, the stroke is drawn, bound and
+  // hit-tested with it:
   abstract _getStrokeOutline(): PathItem
 
   // Path items with a stroke profile draw their stroke as its outline, filled
@@ -329,7 +329,7 @@ export abstract class PathItem extends Item {
     _returnFirst?: boolean
   ): CurveLocation[] {
     // NOTE: For self-intersection, path is null. This means you can also
-    // just call path.getIntersections() without an argument to get self
+    // call path.getIntersections() without an argument to get self
     // intersections.
     // NOTE: The hidden argument _matrix is used internally to override the
     // passed path's transformation matrix.
@@ -506,8 +506,8 @@ export abstract class PathItem extends Item {
    *
    * - `'asymmetric'` is based on the same principle as `'continuous'` but
    *     uses different factors so that the result is asymmetric. This used to
-   *     the only method available until v0.10.0, and is currently still the
-   *     default when no method is specified, for reasons of backward
+   *     be the only method available until v0.10.0, and is currently still
+   *     the default when no method is specified, for reasons of backward
    *     compatibility. It will eventually be removed.
    *
    * - `'catmull-rom'` uses the Catmull-Rom spline to smooth the segment.
@@ -1271,10 +1271,12 @@ export abstract class PathItem extends Item {
   abstract quadraticCurveBy(handle: PointLike, to: PointLike): this
   abstract quadraticCurveBy(...coordinates: QuadraticCoordinates): this
 
-  // The paths of the item: the path itself, or a compound path's children:
+  // Returns the paths of the item: the path itself, or a compound path's
+  // children:
   abstract _getPaths(): Path[]
 
-  // The graph of a boolean operation, to check its planarity in the tests:
+  // Returns the graph of a boolean operation, to check its planarity in the
+  // tests:
   static _createGraph(path1: PathItem, path2?: PathItem): Graph {
     const { createGraph } = getFeature('boolean')
     return createGraph(getOperands(path1, path2).map(getRegion))

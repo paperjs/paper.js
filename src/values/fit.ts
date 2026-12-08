@@ -27,7 +27,8 @@ const multiply = ([x, y]: Vector, f: number) => [x * f, y * f]
 const dot = ([x1, y1]: Vector, [x2, y2]: Vector) => x1 * x2 + y1 * y2
 const getDistance = ([x1, y1]: Vector, [x2, y2]: Vector) =>
   Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1))
-// The vector scaled to the length, or the zero vector where it has none:
+// Returns the vector scaled to the length, or the zero vector where it has
+// none:
 const normalize = (vector: Vector, length: number) => {
   const current = Math.sqrt(vector[0] * vector[0] + vector[1] * vector[1])
   return multiply(vector, current !== 0 ? length / current : 0)
@@ -86,8 +87,8 @@ export function fitCurves(
 const maxReparameterizations = 4
 const defaultTolerance = 2.5
 
-// Fits a cubic curve to the points from first to last, and splits them
-// where it can't, recursively:
+// Fits a cubic curve to the points from first to last, and splits them where
+// it can't, recursively:
 function fitCubic(
   points: Vector[],
   segments: SegmentValues[],
@@ -126,7 +127,7 @@ function fitCubic(
       tangent1,
       tangent2
     )
-    //  Find max deviation of points to fitted curve
+    // Find max deviation of points to fitted curve
     const max = findMaxError(points, first, last, curve, uPrime)
     if (max.error < error && parametersInOrder) {
       addCurve(segments, curve)
@@ -157,7 +158,7 @@ function addCurve(segments: SegmentValues[], curve: Vector[]) {
   segments.push([curve[3], subtract(curve[2], curve[3]), [0, 0]])
 }
 
-// Use least-squares method to find Bezier control points for region.
+// Uses least-squares method to find Bezier control points for region.
 function generateBezier(
   points: Vector[],
   first: number,
@@ -200,7 +201,7 @@ function generateBezier(
   let alpha1: number
   let alpha2: number
   if (abs(detC0C1) > EPSILON) {
-    // Kramer's rule
+    // Cramer's rule
     const detC0X = C[0][0] * X[1] - C[1][0] * X[0]
     const detXC1 = X[0] * C[1][1] - X[1] * C[0][1]
     // Derive alpha values
@@ -216,7 +217,7 @@ function generateBezier(
 
   // If alpha negative, use the Wu/Barsky heuristic (see text)
   // (if alpha is 0, you get coincident control points that lead to
-  // divide by zero in any subsequent NewtonRaphsonRootFind() call.
+  // divide by zero in any subsequent findRoot() call.
   const segmentLength = getDistance(point2, point1)
   const eps = EPSILON * segmentLength
   let handle1: Vector | null = null
@@ -253,7 +254,7 @@ function generateBezier(
   ]
 }
 
-// Given set of points and their parameterization, try to find
+// Given set of points and their parameterization, tries to find
 // a better parameterization.
 function reparameterize(
   points: Vector[],
@@ -273,7 +274,7 @@ function reparameterize(
   return true
 }
 
-// Use Newton-Raphson iteration to find better root.
+// Uses Newton-Raphson iteration to find better root.
 function findRoot(curve: Vector[], point: Vector, u: number): number {
   const curve1: Vector[] = []
   const curve2: Vector[] = []
@@ -295,7 +296,7 @@ function findRoot(curve: Vector[], point: Vector, u: number): number {
   return isMachineZero(df) ? u : u - dot(diff, pt1) / df
 }
 
-// Evaluate a bezier curve at a particular parameter value
+// Evaluates a bezier curve at a particular parameter value
 function evaluate(degree: number, curve: Vector[], t: number): Vector {
   const tmp = curve.slice()
   // Triangle computation
@@ -307,7 +308,7 @@ function evaluate(degree: number, curve: Vector[], t: number): Vector {
   return tmp[0]
 }
 
-// Assign parameter values to digitized points
+// Assigns parameter values to digitized points
 // using relative distances between points.
 function chordLengthParameterize(
   points: Vector[],
@@ -324,7 +325,7 @@ function chordLengthParameterize(
   return u
 }
 
-// Find the maximum squared distance of digitized points to fitted curve.
+// Finds the maximum squared distance of digitized points to fitted curve.
 function findMaxError(
   points: Vector[],
   first: number,

@@ -108,7 +108,7 @@ export class Emitter extends Base {
           // Delete handlers entry again, so responds() returns false.
           delete this._callbacks[type]
         } else if (index !== -1) {
-          // Just remove this one handler
+          // Remove only this handler
           handlers.splice(index, 1)
         }
       }
@@ -126,7 +126,6 @@ export class Emitter extends Base {
 
   emit(type: string, event?: unknown, ...args: unknown[]): boolean
   emit(type: string, event?: any, ...args: any[]): boolean {
-    // Return true if any events were emitted, false otherwise.
     const handlers = this._getHandlers(type)
     if (!handlers.length) return false
     // Set the current target to `this` if the event object defines #target
@@ -140,7 +139,6 @@ export class Emitter extends Base {
         // If the handler returns false, prevent the default behavior and stop
         // propagation of the event by calling stop()
         event?.stop?.()
-        // Stop propagation right now!
         break
       }
     }
@@ -169,7 +167,7 @@ export class Emitter extends Base {
     return false
   }
 
-  // Collect the object's own handlers and then the ones of its prototypes, in
+  // Collects the object's own handlers and then the ones of its prototypes, in
   // a new list that changes caused by on / off won't affect. Not private, as
   // hosted shells of items are created without the constructor:
   _getHandlers(type: string): Handler[] {
@@ -200,7 +198,7 @@ export class Emitter extends Base {
     }
   }
 
-  // Attach and detach handlers for all objects of the class and its
+  // Attaches and detaches handlers for all objects of the class and its
   // subclasses, for the event types that declare `classLevel: true`:
   static on(type: string | Record<string, Handler>, func?: Handler) {
     this.prototype.on(type, func)

@@ -49,7 +49,7 @@ export function hitTestAll(
   return all
 }
 
-// Hit-test the children of the item or project, from the top down:
+// Hit-tests the children of the item or project, from the top down:
 export function hitTestChildren(
   owner: Item | Project,
   point: Point,
@@ -76,7 +76,7 @@ export function hitTestChildren(
   return null
 }
 
-// The hit-test of a single item and its children, see Item#_hitTest():
+// Hit-tests a single item and its children, see Item#_hitTest():
 export function hitTestItem(
   item: Item,
   point: Point,
@@ -111,7 +111,7 @@ export function hitTestItem(
       pointMatrix.prepended(item.view._matrix)
   // Calculate the transformed padding as 2D size that describes the
   // transformed tolerance circle / ellipse. Make sure it's never 0
-  // since we're using it for division (see checkBounds()).
+  // since we're using it for division (see checkPoint()).
   // HitResult.getOptions() sets the tolerance:
   const tolerance = Math.max(options.tolerance!, EPSILON)
   // Hit-tests are performed in the item's local coordinate space,

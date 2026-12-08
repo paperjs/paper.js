@@ -44,12 +44,12 @@ export type CurveValues = [
   y2: number
 ]
 
-// Whether the curve appears as a straight line, see Curve#isStraight():
+// Checks whether the curve appears as a straight line, see Curve#isStraight():
 export function isStraightCurve(v: CurveValues): boolean {
   return testHandles(hasStraightHandles, v)
 }
 
-// Whether the curve is parametrically linear, see Curve#isLinear():
+// Checks whether the curve is parametrically linear, see Curve#isLinear():
 export function isLinearCurve(v: CurveValues): boolean {
   return testHandles(hasLinearHandles, v)
 }
@@ -183,8 +183,8 @@ export function getCurvePart(
     : v
 }
 
-// Whether the curve is flat enough: it appears as a straight line, and its
-// curve-time is linear enough, within the flatness as the largest error:
+// Checks whether the curve is flat enough: it appears as a straight line, and
+// its curve-time is linear enough, within the flatness as the largest error:
 export function isFlatCurve(v: CurveValues, flatness: number): boolean {
   // Thanks to Kaspar Fischer and Roger Willcocks for the following:
   // http://hcklbrrfnn.files.wordpress.com/2012/08/bez.pdf
@@ -337,8 +337,8 @@ export function classifyCurve(v: CurveValues): {
 
 export function getCurveLength(v: CurveValues, a = 0, b = 1): number {
   if (isStraightCurve(v)) {
-    // Sub-divide the linear curve at a and b, so we can simply
-    // calculate the Pythagorean Theorem to get the range's length.
+    // Sub-divide the linear curve at a and b, so we can calculate the
+    // Pythagorean Theorem to get the range's length.
     let c = v
     if (b < 1) {
       c = subdivideCurve(c, b)[0] // left
@@ -365,8 +365,7 @@ export function getCurveTimeAt(
   start = offset < 0 ? 1 : 0
 ): number | null {
   if (offset === 0) return start
-  // See if we're going forward or backward, and handle cases
-  // differently
+  // See if we're going forward or backward, and handle cases differently
   const forward = offset > 0
   const a = forward ? start : 0
   const b = forward ? 1 : start
@@ -387,7 +386,7 @@ export function getCurveTimeAt(
   // bring us closer:
   const guess = offset / rangeLength
   let length = 0
-  // Iteratively calculate curve range lengths, and add them up.
+  // Iteratively calculates curve range lengths, and adds them up.
   // This is much faster than not modifying start and calculating
   // total length each time.
   function f(t: number) {
@@ -396,7 +395,7 @@ export function getCurveTimeAt(
     start = t
     return length - offset
   }
-  // Start with out initial guess for x.
+  // Start with our initial guess for x.
   // NOTE: guess is a negative value when looking backwards.
   // Newton's method converges quadratically, so once its steps are
   // within the curve-time precision, the last one gets it exact:
@@ -633,9 +632,9 @@ export function getCurvature(v: CurveValues, t: number): number {
   return evaluate(v, t, 'curvature', false).x
 }
 
-// Returns the times of the peaks of the curve, the roots of the dot product
-// of its first and second derivative. Peaks share some qualities of
-// curvature extrema, but are cheaper to compute, see:
+// Returns the times of the peaks of the curve, the roots of the dot product of
+// its first and second derivative. Peaks share some qualities of curvature
+// extrema, but are cheaper to compute, see:
 // https://math.stackexchange.com/questions/1954845/bezier-curvature-extrema
 export function getCurvePeaks(v: CurveValues): number[] {
   const c = getCoefficients(v)
@@ -697,8 +696,8 @@ export function getCurveReversals(v: CurveValues, tolerance: number): number[] {
   return count > 0 ? roots.slice(0, count).sort((a, b) => a - b) : []
 }
 
-// Returns the times where the curve is tangential to the tangent, at most
-// two, including those at its start and end:
+// Returns the times where the curve is tangential to the tangent, at most two,
+// including those at its start and end:
 export function getCurveTimesWithTangent(
   v: CurveValues,
   tangent: Point
@@ -748,8 +747,8 @@ export function getCurveTimesWithTangent(
   return times
 }
 
-// Returns the bounds of the curve's control points as
-// [left, top, right, bottom], grown by the padding on all sides:
+// Returns the bounds of the curve's control points as [left, top, right,
+// bottom], grown by the padding on all sides:
 export function getCurveControlBounds(v: CurveValues, padding = 0): number[] {
   return [
     min(v[0], v[2], v[4], v[6]) - padding,
@@ -771,7 +770,7 @@ export function addCurveBounds(
   max: number[],
   roots: number[]
 ) {
-  // Code ported and further optimised from:
+  // Code ported and further optimized from:
   // http://blog.hackers-cafe.net/2009/06/how-to-calculate-bezier-curves-bounding.html
   function add(value: number, padding: number) {
     const left = value - padding
@@ -799,11 +798,11 @@ export function addCurveBounds(
     v3 > maxPad
   ) {
     if (v1 < v0 !== v1 < v3 && v2 < v0 !== v2 < v3) {
-      // If the values of a curve are sorted, the extrema are simply
-      // the start and end point.
+      // If the values of a curve are sorted, the extrema are the start and
+      // end point.
       // Only add strokeWidth to bounds for points which lie within 0
       // < t < 1. The corner cases for cap and join are handled in
-      // getStrokeBounds()
+      // getSegmentStrokeBounds()
       add(v0, 0)
       add(v3, 0)
     } else {
@@ -816,7 +815,7 @@ export function addCurveBounds(
       const count = solveQuadratic(a, b, c, roots)
       // Add some tolerance for good roots, as t = 0, 1 are added
       // separately anyhow, and we don't want joins to be added
-      // with radii in getStrokeBounds()
+      // with radii in getSegmentStrokeBounds()
       const tMin = CURVETIME_EPSILON
       const tMax = 1 - tMin
       // See above for an explanation of padding = 0 here:
@@ -840,13 +839,13 @@ export function addCurveBounds(
   }
 }
 
-// Returns the winding of the point against the curve, as the sum of its
-// parts that cross a ray from the point in x-direction, upwards as +1 and
-// downwards as -1. It tells which path lies inside which. A part counts from
-// its lower end up to, but without its upper one, so that the parts that
-// meet on the ray count once where they cross it, and cancel where they only
-// touch it. With a tolerance, a point on the curve within it has no winding,
-// and null is returned:
+// Returns the winding of the point against the curve, as the sum of its parts
+// that cross a ray from the point in x-direction, upwards as +1 and downwards
+// as -1. It tells which path lies inside which. A part counts from its lower
+// end up to, but without its upper one, so that the parts that meet on the ray
+// count once where they cross it, and cancel where they only touch it. With a
+// tolerance, a point on the curve within it has no winding, and null is
+// returned:
 export function getCurveRayWinding(
   v: CurveValues,
   point: Point,
@@ -902,8 +901,8 @@ export function getCurveRayWinding(
   return winding
 }
 
-// Calls a test of the handles with the coordinates of the curve's points
-// and their handles:
+// Calls a test of the handles with the coordinates of the curve's points and
+// their handles:
 function testHandles(test: typeof hasStraightHandles, v: CurveValues) {
   const x1 = v[0]
   const y1 = v[1]
@@ -917,8 +916,8 @@ function testHandles(test: typeof hasStraightHandles, v: CurveValues) {
   )
 }
 
-// The tests for Curve#isStraight() and #isLinear() by the coordinates of the
-// points and their handles, which Curve passes from its segments without
+// Tests the handles for Curve#isStraight() and #isLinear() by the coordinates
+// of the points and their handles, which Curve passes from its segments without
 // creating points or arrays, as these are called a lot:
 export function hasStraightHandles(
   x1: number, y1: number,
@@ -992,7 +991,7 @@ function getLengthIntegrand(d: number[]): (t: number) => number {
 // the derivative by, to tell whether the speed is steady:
 const speedRatioSquared = 0.01
 
-// The length of the curve with the derivative coefficients that
+// Returns the length of the curve with the derivative coefficients that
 // getDerivativeCoefficients() returns and the speed ds between the times a
 // and b. Near cusps, the speed bends too sharply where it turns for the
 // integration to follow, so we integrate it separately on both sides there:
@@ -1179,7 +1178,7 @@ function evaluate(
         x = x2 - x1
         y = y2 - y1
       }
-      // Now normalize x & y
+      // Normalize x & y
       const length = sqrt(x * x + y * y)
       if (length) {
         x /= length
@@ -1199,6 +1198,6 @@ function evaluate(
       y = 0
     }
   }
-  // The normal is simply the rotated tangent:
+  // The normal is the rotated tangent:
   return kind === 'normal' ? new Point(y, -x) : new Point(x, y)
 }

@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 
-// The functionality needed to convert a SVG DOM to a Paper.js DOM.
+// The functionality needed to convert an SVG DOM to a Paper.js DOM.
 
 import {
   Color,
@@ -98,8 +98,8 @@ function parseLength(value: string): number {
   return parseFloat(value) * (unit ? units[unit[1]] : 1)
 }
 
-// The length of the attribute. Of a sequence of numbers, parseFloat() reads
-// the first one, which is enough:
+// Returns the length of the attribute. Of a sequence of numbers, parseFloat()
+// reads the first one, which is enough:
 function getValue(
   node: Element,
   options: Options,
@@ -111,7 +111,7 @@ function getValue(
   const value = getSvgAttribute(node, name) || defaultValue
   const res: any = value == null ? (allowNull ? null : 0) : parseLength(value)
   // Support for dimensions in percentage of the root size. If root-size
-  // is not set (e.g. during <defs>), just scale the percentage value to
+  // is not set (e.g. during <defs>), scale the percentage value to
   // 0..1, as required by gradients with gradientUnits="objectBoundingBox"
   return value && /%\s*$/.test(value)
     ? res /
@@ -199,7 +199,7 @@ function getSize(
     : new Size(width, height)
 }
 
-// Converts a string attribute value to the specified type
+// Converts a string attribute value to the given type:
 function convertValue(
   value: string,
   type: string,
@@ -284,8 +284,7 @@ function importGroup(
       }
     }
     item.addChildren(children)
-    // Clip paths are reduced (unboxed) and their attributes applied at the
-    // end.
+    // Clip paths are reduced (unboxed) and their attributes applied at the end.
     if (isClip) {
       item = applyAttributes(item.reduce(), node, options, isRoot)
       if (
@@ -544,8 +543,8 @@ const importers: Record<string, Importer> = {
 
   // https://www.w3.org/TR/SVG/struct.html#UseElement
   'use'(node, type, options) {
-    // Note the namespaced xlink:href attribute is just called href
-    // as a property on node.
+    // The namespaced xlink:href attribute is called href as a property on
+    // node.
     const id = (getSvgAttribute(node, 'href') ?? '').substring(1)
     const definition = getDefinitionById(id, options)
     const point = getPoint(node, options)
@@ -796,8 +795,8 @@ function applyOpacity(item: any, value: string, name: string) {
 // The primitives that svgExport writes for a shadow after its blur:
 const shadowPrimitives = 'feOffset,feFlood,feComposite,feComposite'
 
-// Reads a shadow from a <filter> with the primitives that svgExport writes
-// for it, and only these, or returns null for any other filter:
+// Reads the shadow of a <filter> with the primitives that svgExport writes for
+// it, and only these, or null for any other filter:
 function getFilterShadow(filter: Element | null) {
   const nodes = Array.from(filter?.children ?? [])
   const names = nodes.map(node => node.nodeName).join()
@@ -825,7 +824,7 @@ function getFilterShadow(filter: Element | null) {
   }
 }
 
-// Reads a shadow from a single CSS drop-shadow(), with its color before or
+// Reads the shadow of a single CSS drop-shadow(), with its color before or
 // after its lengths, of which its blur radius equals the shadow blur:
 function getCssShadow(value: string) {
   const match = value.match(/^\s*drop-shadow\((.*)\)\s*$/)
@@ -948,8 +947,7 @@ Object.assign(attributes, {
   },
 
   'letter-spacing'(item, value) {
-    // Convert to letter tracking, in thousandths of an em. 'normal' is
-    // 0:
+    // Convert to letter tracking, in thousandths of an em. 'normal' is 0:
     if ('letterTracking' in item) {
       const amount = parseFloat(value) || 0
       item.letterTracking = (
@@ -994,8 +992,7 @@ Object.assign(attributes, {
     let group: Item | undefined
     let matrix: Matrix | undefined
     if (item instanceof Group) {
-      // This is either a top-level svg node, or the container for a
-      // symbol.
+      // This is either a top-level svg node, or the container for a symbol.
       const scale = size?.divide(rect.size) ?? 1
       matrix = new Matrix().scale(scale).translate(rect.point.negate())
       group = item
@@ -1104,7 +1101,7 @@ function getDefinitionById(id: string, options: Options): any {
 }
 
 function getDefinitionId(value: string): string | undefined {
-  // When url() comes from a style property, '#'' seems to be missing on
+  // When url() comes from a style property, '#' seems to be missing on
   // WebKit. We also get variations of quotes or no quotes, single or
   // double, so handle it all with one regular expression:
   const match = value?.match(/\((?:["'#]*)([^"')]+)/)
@@ -1130,7 +1127,7 @@ function getDefinition(value: string, options: Options): any {
   return res
 }
 
-// The element's data: its data-* attributes with camelized names,
+// Returns the element's data: its data-* attributes with camelized names,
 // as in `dataset`, merged with Paper.js's own JSON in data-paper-data:
 function getData(node: Element): Record<string, any> | null {
   let data: Record<string, any> | null = null
@@ -1145,7 +1142,7 @@ function getData(node: Element): Record<string, any> | null {
   return json ? Object.assign(data ?? {}, JSON.parse(json)) : data
 }
 
-// Restore the names and data of segments as svgExport stores them, unless
+// Restores the names and data of segments as svgExport stores them, unless
 // another editor changed the path so that their indices don't fit anymore:
 function setSegmentsData(item: PathItem, node: Element) {
   const json = node.getAttribute('data-paper-segments')
@@ -1167,7 +1164,7 @@ function setSegmentsData(item: PathItem, node: Element) {
   }
 }
 
-// Restore the item that svgExport wrote as what its effects and stroke profile
+// Restores the item that svgExport wrote as what its effects and stroke profile
 // draw, from its JSON, unless another editor changed what it wrote since:
 function restoreItem(node: Element): Item | null {
   const json = node.getAttribute('data-paper-item')
@@ -1223,7 +1220,7 @@ function importNode(node: Element, options: Options, isRoot?: boolean): any {
   if (isRoot && isElement) {
     // Set rootSize to view size, as getSize() may refer to it (#1242).
     options.rootSize = getScope().view.size
-    // Now set rootSize to the root element size, and fall-back to view.
+    // Then set it to the root element's size, falling back to the view's.
     options.rootSize = (
       getSize(node, options, null, null, true) ??
       options.rootSize
@@ -1314,7 +1311,7 @@ function importNode(node: Element, options: Options, isRoot?: boolean): any {
       }
     }
   }
-  // Now if settings.applyMatrix was set, apply recursively and set
+  // If settings.applyMatrix is set, apply recursively and set
   // #applyMatrix = true on the item and all children.
   if (isRoot && item && (options.applyMatrix ?? applyMatrix)) {
     item.matrix.apply(true, true)
@@ -1322,7 +1319,7 @@ function importNode(node: Element, options: Options, isRoot?: boolean): any {
   return item
 }
 
-// Take the layers out of the group imported for an svg root, with its
+// Takes the layers out of the group imported for an svg root, with its
 // transformation. Other content goes into a layer of its own, below them:
 function takeLayers(root: Item): Layer[] | null {
   let layers: Layer[] | null = null
@@ -1354,7 +1351,7 @@ function takeLayers(root: Item): Layer[] | null {
   return layers
 }
 
-// The children of a group, without the clip of an svg root's viewBox:
+// Returns the children of a group, without the clip of an svg root's viewBox:
 function getContent(group: Group): Item[] {
   return group._children.filter(child => !child.clipMask)
 }

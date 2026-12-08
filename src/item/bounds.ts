@@ -139,7 +139,7 @@ export function getBoundsCacheKey(
 }
 
 /**
- * Returns to correct matrix to use to transform stroke related geometries
+ * Returns the correct matrix to use to transform stroke related geometries
  * when calculating bounds: the item's matrix if {@link Item#strokeScaling} is
  * `true`, otherwise the parent's inverted view matrix. The returned matrix
  * is always shiftless, meaning its translation vector is reset to zero.
@@ -203,9 +203,9 @@ export function setStrokeBounds(item: Item, rect: Rectangle) {
   const getMatrix = (sx: number, sy: number) =>
     new Matrix().scale(signX * sx, signY * sy, center)
 
-  // Returns the stroke bounds that the item would have when scaled by sx
-  // and sy, without transforming it. The strokes of items that apply the
-  // scaling to their content keep their width, see getStrokeMatrix():
+  // Returns the stroke bounds that the item would have when scaled by sx and
+  // sy, without transforming it. The strokes of items that apply the scaling
+  // to their content keep their width, see getStrokeMatrix():
   const getStrokeBounds = (sx: number, sy: number) => {
     const matrix = getMatrix(sx, sy)
     return getItemBounds(item, matrix.appended(item._matrix), {
@@ -257,7 +257,7 @@ export function setStrokeBounds(item: Item, rect: Rectangle) {
 }
 
 /**
- * Set up a boundsCache structure that keeps track of items that keep
+ * Sets up a boundsCache structure that keeps track of items that keep
  * cached bounds that depend on an item. We store this in the parent,
  * for multiple reasons:
  * The parent receives CHILDREN change notifications for when its
@@ -283,7 +283,7 @@ export function updateBoundsCache(parent: any, item?: Item) {
  * @private
  */
 export function clearBoundsCache(item: any) {
-  // Clear the position as well, since it's depending on bounds.
+  // Clear the position as well, since it depends on bounds.
   const cache = item._boundsCache
   if (cache) {
     // Erase cache before looping, to prevent circular recursion.
@@ -324,7 +324,7 @@ export function getCombinedBounds(
   const opts = options ?? {}
   for (const item of items) {
     // Item is handled if it is visible and not recursively empty.
-    // This avoid errors with nested empty groups (#1467).
+    // This avoids errors with nested empty groups (#1467).
     if (item._visible && !item.isEmpty(true)) {
       // Pass true for noInternal, since even when getting
       // internal bounds for this item, we need to apply the

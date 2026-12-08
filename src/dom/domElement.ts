@@ -57,7 +57,7 @@ export function getInsets(element: Element, start?: boolean): Size {
  * @private
  */
 export function isInView(element: Element): boolean {
-  // See if the viewport bounds intersect with the windows rectangle
+  // See if the viewport bounds intersect with the window's rectangle
   // which always starts at 0, 0
   return (
     !isInvisible(element) &&
@@ -115,7 +115,7 @@ function getViewportBounds(element: Element): Rectangle {
   return new Rectangle(0, 0, view.innerWidth, view.innerHeight)
 }
 
-// Checks if element is invisible (display: none, ...).
+// Checks whether the element is invisible (display: none, ...).
 function isInvisible(element: Element): boolean {
   return getSize(element).equals(new Size(0, 0))
 }

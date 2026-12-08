@@ -134,7 +134,7 @@ export function blend(
   // Leave all modes but our own to canvas:
   if (!process) {
     dstContext.save()
-    // Reset transformations, since we're blitting and pixel scale and with a
+    // Reset transformations, since we're blitting at pixel scale and with a
     // given offset.
     dstContext.setTransform(1, 0, 0, 1, 0, 0)
     dstContext.globalAlpha = alpha

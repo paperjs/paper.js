@@ -70,7 +70,8 @@ export class HostItem extends Item {
   }
 }
 
-// The bounds that the host gives, also of items outside a hosted project:
+// Returns the bounds that the host gives, also of items outside a hosted
+// project:
 function getHostBounds(item: HostItem, options: BoundsOptions): Rectangle {
   return getHosting(item._project)?.getBounds(item, options) ?? new Rectangle()
 }

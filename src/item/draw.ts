@@ -45,7 +45,7 @@ export type DrawParam = {
   dontShadow?: boolean
 }
 
-// Set the styles of path-like items on the canvas context, also for text,
+// Sets the styles of path-like items on the canvas context, also for text,
 // which passes the style of each of its runs:
 export function setStyles(
   item: Item,
@@ -91,7 +91,7 @@ export function setStyles(
   }
 }
 
-// Fill and stroke the path defined on the canvas context, shared by Path,
+// Fills and strokes the path defined on the canvas context, shared by Path,
 // CompoundPath and Shape:
 export function paintItem(
   item: Item,
@@ -183,8 +183,7 @@ export function drawGeometry(
   }
 }
 
-// Clips the context with the geometry of the item, unless the item isn't
-// drawn:
+// Clips the context with the geometry of the item, unless the item isn't drawn:
 export function clipToGeometry(item: Item, ctx: CanvasRenderingContext2D) {
   if (isDrawn(item)) {
     ctx.beginPath()
@@ -223,11 +222,11 @@ export function drawItem(
   param: DrawParam,
   parentStrokeMatrix?: Matrix | null
 ) {
-  // Each time the project gets drawn, it's _updateVersion is increased.
+  // Each time the project gets drawn, its _updateVersion is increased.
   // Keep the _updateVersion of drawn items in sync, so we have an easy
   // way to know for which selected items we need to draw selection info.
   item._updateVersion = item._project._updateVersion
-  // Now bail out if no actual drawing is required.
+  // Bail out if no actual drawing is required.
   if (!item._visible || item._opacity === 0) {
     return
   }
@@ -269,7 +268,7 @@ export function drawItem(
   // first, since otherwise their stroke is drawn half transparent
   // over their fill.
   // Exclude Raster items since they never draw a stroke and handle
-  // opacity by themselves (they also don't call _setStyles)
+  // opacity by themselves (they also don't call setStyles())
   const blendMode = item._blendMode
   const opacity = clamp(item._opacity, 0, 1)
   const normalBlend = blendMode === 'normal'
@@ -345,7 +344,7 @@ export function drawItem(
       )
     )
     if (bounds.width <= 0 || bounds.height <= 0) {
-      // Item won't be drawn so its global matrix need to be removed
+      // Item won't be drawn so its global matrix needs to be removed
       // from the stack (#1561).
       matrices.pop()
       return
@@ -523,7 +522,7 @@ export function drawItem(
   }
 }
 
-// Check the _updateVersion of the item to see if it got drawn in the draw
+// Checks the _updateVersion of the item to see if it got drawn in the draw
 // loop. If the version is out of sync, the item is either not in the scene
 // graph anymore or is invisible:
 export function isItemUpdated(item: Item, updateVersion: number): boolean {

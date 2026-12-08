@@ -134,7 +134,7 @@ export function getItems(
   return items
 }
 
-// Match against objects in a nested manner, as for Item#data:
+// Matches against objects in a nested manner, as for Item#data:
 function matchObject(
   obj1: Record<string, any>,
   obj2: Record<string, any>

@@ -68,7 +68,7 @@ export abstract class Sweep<P extends Part = Part> {
     this.stroke = stroke
   }
 
-  // The areas that the stroke sweeps along the path:
+  // Returns the areas that the stroke sweeps along the path:
   sweep(): RegionValues[] {
     const { closed } = this.path
     const { tolerance, cap } = this.stroke
@@ -126,7 +126,7 @@ export abstract class Sweep<P extends Part = Part> {
     return getPathSegments(this.path)
   }
 
-  // The parts of the curve with the values v, from the offset along
+  // Returns the parts of the curve with the values v, from the offset along
   // the path, and its directions at its ends. `points` holds the ends of the
   // curve, and the points where it reverses between straight runs:
   abstract splitCurve(

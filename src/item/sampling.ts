@@ -40,7 +40,7 @@ export function getAverageColor(
   const ctx = (sampleContext ??= getContext(new Size(sampleSize))!)
   ctx.clearRect(0, 0, sampleSize + 1, sampleSize + 1)
   ctx.save()
-  // Scale the context so that the bounds ends up at the given sample size
+  // Scale the context so that the bounds end up at the given sample size
   const matrix = new Matrix()
     .scale(width / bounds.width, height / bounds.height)
     .translate(-bounds.x, -bounds.y)
@@ -49,7 +49,7 @@ export function getAverageColor(
   if (path) {
     clipToGeometry(path, ctx)
   }
-  // Now draw the image clipped into it.
+  // Draw the image clipped into it.
   raster._matrix.applyToContext(ctx)
   const { element } = raster
   const size = raster._size

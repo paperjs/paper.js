@@ -60,7 +60,8 @@ export class TextStory extends Base {
     return this._items.slice()
   }
 
-  // A copy of the story's content and styles, for the text items `items`:
+  // Returns a copy of the story's content and styles, for the text items
+  // `items`:
   _clone(items: TextItem[]): TextStory {
     const story = new TextStory(items)
     story._content = this._content
@@ -197,8 +198,8 @@ export class TextStory extends Base {
     this._changed(Change.CONTENT)
   }
 
-  // The paragraph that `pos` is in: its style, and where it starts and ends,
-  // before its line break:
+  // Returns the paragraph that `pos` is in: its style, and where it starts and
+  // ends, before its line break:
   _getParagraph(pos: number): { style: Style; start: number; end: number } {
     const content = this._content
     const before = content.slice(0, pos)
@@ -211,12 +212,12 @@ export class TextStory extends Base {
     }
   }
 
-  // The number of line breaks in content, where its paragraphs end:
+  // Returns the number of line breaks in content, where its paragraphs end:
   #countBreaks(content: string): number {
     return content.split(lineBreak).length - 1
   }
 
-  // Drop the empty runs, but keep `fallback` when all of them are:
+  // Drops the empty runs, but keeps `fallback` when all of them are:
   #setRuns(runs: TextStory['_runs'], fallback: TextStory['_runs'][number]) {
     runs = runs.filter(run => run.length > 0)
     this._runs = runs.length ? runs : [fallback]
@@ -242,8 +243,8 @@ export class TextStory extends Base {
     return runs.length
   }
 
-  // The styles that the range from start to end stands for: those of the
-  // paragraphs it touches, or of its runs, split at its ends for `setting`.
+  // Returns the styles that the range from start to end stands for: those of
+  // the paragraphs it touches, or of its runs, split at its ends for `setting`.
   _getRangeStyles(
     key: string,
     start: number,
@@ -319,7 +320,7 @@ export class TextStory extends Base {
     this._changed(Change.CONTENT)
   }
 
-  // The runs, with the neighbors that share a style joined:
+  // Returns the runs, with the neighbors that share a style joined:
   _getRuns(): { start: number; end: number; style: Style }[] {
     const runs = this._runs
     const joined: { start: number; end: number; style: Style }[] = []
@@ -386,7 +387,7 @@ export class TextStory extends Base {
     return this.#segment('grapheme', /[\s\S]/g)
   }
 
-  // The letters for laying out, kept until the content changes:
+  // Returns the letters for laying out, kept until the content changes:
   _getLetters(): TextRange[] {
     if (this.#lettersOf !== this._content) {
       this.#letters = this.letters

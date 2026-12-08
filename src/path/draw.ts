@@ -49,7 +49,7 @@ export function drawPathSelection(
 ) {
   ctx.beginPath()
   drawSegments(ctx, path, matrix)
-  // Now stroke it and draw its handles:
+  // Stroke it and draw its handles:
   ctx.stroke()
   const { handleSize, segmentSize } = path._project!._scope.settings
   // segmentSize is null by default, which falls back on handleSize:
@@ -62,7 +62,7 @@ export function drawPathSelection(
   )
 }
 
-// Read _x / _y of segment points directly, avoiding their getters:
+// Reads _x / _y of segment points directly, avoiding their getters:
 function drawHandles(
   ctx: CanvasRenderingContext2D,
   segments: Segment[],

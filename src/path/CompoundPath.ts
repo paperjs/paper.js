@@ -165,7 +165,7 @@ export class CompoundPath extends PathItem {
     }
     // Perform some conversions depending on the type of item passed:
     // Convert array-notation to paths, and expand compound-paths in the
-    // items list by adding their children to the it replacing their parent.
+    // items list by adding their children to the list, replacing their parent.
     for (let i = list.length - 1; i >= 0; i--) {
       const item = list[i]
       // Clone the list array before modifying it, as it may be a passed
@@ -530,7 +530,7 @@ export class CompoundPath extends PathItem {
   }
 }
 
-// Get the current path, which needs a moveTo() command first:
+// Returns the current path, which needs a moveTo() command first:
 function getCurrentPath(compoundPath: CompoundPath): Path {
   const path = compoundPath._children.at(-1)
   if (!path) throw new Error('Use a moveTo() command first')

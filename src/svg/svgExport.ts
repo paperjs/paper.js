@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 
-// The functionality needed to convert a Paper.js DOM to a SVG DOM.
+// The functionality needed to convert a Paper.js DOM to an SVG DOM.
 
 import {
   Formatter,
@@ -569,8 +569,8 @@ function exportText(item: TextItem, options: Options): SVGElement {
   const story = item._story
   const lines = item._getLayout()
 
-  // A <tspan> with the attributes of the paragraph's or the run's styles
-  // that are mixed in the text, and so not on the <text> itself:
+  // Creates a <tspan> with the attributes of the paragraph's or the run's
+  // styles that are mixed in the text, and so not on the <text> itself:
   function createSpan(
     content: string | null,
     style: Style,
@@ -601,7 +601,7 @@ function exportText(item: TextItem, options: Options): SVGElement {
     return span
   }
 
-  // The line's content, in <tspan> elements for runs of mixed styles,
+  // Returns the line's content, in <tspan> elements for runs of mixed styles,
   // or as text, if they share them all:
   function addRuns(parent: SVGElement, line: TextLine) {
     const runs: { content: string; style: Style }[] = []
@@ -717,7 +717,7 @@ const cssBlendModes = new Set([
   'exclusion', 'hue', 'saturation', 'color', 'luminosity'
 ])
 
-// Set the attributes of the style entry with its value, or its CSS style:
+// Sets the attributes of the style entry with its value, or its CSS style:
 function setAttributes(
   attrs: Attributes,
   style: string[],
@@ -964,7 +964,7 @@ function createOptions(options?: SVGExportOptions): Options {
   }
 }
 
-// Export the items in an svg root element, sized to the bounds and
+// Exports the items in an svg root element, sized to the bounds and
 // transformed by the matrix of the options:
 function exportRoot(
   items: Item[],

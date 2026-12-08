@@ -65,7 +65,7 @@ export const full = 2 * PI
 // The steps that findRoot() takes at most to refine a contact's angle:
 const rootIterations = 32
 
-// The angle on the pen that the strip covers:
+// Returns the angle on the pen that the strip covers:
 export function getStripWidth({
   from,
   to
@@ -73,12 +73,12 @@ export function getStripWidth({
   return wrapAngle(to.phi - from.phi) || full
 }
 
-// The angle within a full turn from 0:
+// Returns the angle within a full turn from 0:
 export function wrapAngle(angle: number): number {
   return (angle % full + full) % full
 }
 
-// The angle between two angles, up to half a turn:
+// Returns the angle between two angles, up to half a turn:
 export function getAngle(phi1: number, phi2: number): number {
   const angle = wrapAngle(phi1 - phi2)
   return min(angle, full - angle)
@@ -106,7 +106,7 @@ for (let i = 0; i < penAngleCount; i++) {
   })
 }
 
-// The pen with the values at the radius of the stroke, as the half
+// Returns the pen with the values at the radius of the stroke, as the half
 // axes of its ellipse and its angle in radians, with their first and second
 // derivatives along the path. As the product of the width and the aspect, b
 // changes with both:
@@ -135,14 +135,14 @@ export function createPen(
   }
 }
 
-// The axes of the pen's ellipse:
+// Returns the axes of the pen's ellipse:
 export function getAxes(pen: Pen): [Point, Point] {
   const c = cos(pen.angle)
   const s = sin(pen.angle)
   return [new Point(c, s), new Point(-s, c)]
 }
 
-// The points where the pen at the time on the curve touches the edge
+// Returns the points where the pen at the time on the curve touches the edge
 // of the area that it sweeps, with their derivatives along the length. On
 // the pen p + a cos(φ) e1 + b sin(φ) e2, they lie at the roots of f(φ), where
 // its motion runs along its edge. The arcs between them where f(φ) > 0 move
@@ -333,7 +333,7 @@ export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
   return contacts
 }
 
-// The segments of the pen at the point, with points at the angles
+// Returns the segments of the pen at the point, with points at the angles
 // where the sides of the strips that end and start there touch it, so that
 // it meets them there instead of crossing them at shallow angles, as the
 // pen's ellipse drawn with points at its axes would. A pen without an area
@@ -369,14 +369,14 @@ export function getPenSegments(
   }
 }
 
-// The segments of the arc of the pen at the point that runs through
+// Returns the segments of the arc of the pen at the point that runs through
 // the angles, which follow each other in one direction around it:
 export function getPenArc(
   point: Point,
   pen: Pen,
   angles: number[]
 ): SegmentValues[] {
-  // The point on the unit circle, which the pen's matrix maps:
+  // Returns the point on the unit circle, which the pen's matrix maps:
   function getPoint(phi: number): Point {
     return new Point(cos(phi), sin(phi))
   }

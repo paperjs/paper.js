@@ -59,7 +59,7 @@ export class TextItem extends Item {
   // The fields of the layout that a subclass adds, see defineLayoutFields():
   declare _layoutFields: Record<string, unknown> | undefined
   // The internals of text items aren't private, as hosted shells are created
-  // without the constructor, see Item#_loadContent().
+  // without the constructor, see DocumentHosting#loadContent().
   declare _orientation: TextOrientation
   declare _story: TextStory
   declare _layout: TextLine[] | null
@@ -87,7 +87,7 @@ export class TextItem extends Item {
     const keys = story._paragraphKeys
     const itemKeys = story._itemKeys
 
-    // Style values that differ from the defaults, serialized with the
+    // Returns style values that differ from the defaults, serialized with the
     // item's options and dictionary, where gradients go:
     function serializeValue(json: any, style: Style, key: string) {
       const value = style._get(key)
@@ -365,15 +365,15 @@ export class TextItem extends Item {
     return new TextRange(this._story, start, end)
   }
 
-  // The part of the story that the item shows, as [start, end], from where
-  // the items before it end to where its layout ends:
+  // Returns the part of the story that the item shows, as [start, end], from
+  // where the items before it end to where its layout ends:
   _getVisibleRange(): [number, number] {
     this._getLayout()
     return [this._getStart(), this._visibleEnd]
   }
 
-  // The layout of the text, see #_layOut(), kept until the text changes. A
-  // host that lays out its texts gives it, as its document shows it:
+  // Returns the layout of the text, see #_layOut(), kept until the text
+  // changes. A host that lays out its texts gives it, as its document shows it:
   _getLayout(): TextLine[] {
     return (this._layout ??= (
       this._project?._hosting?.layOut(this) ??
@@ -381,11 +381,10 @@ export class TextItem extends Item {
     ))
   }
 
-  // The lines of the text, as measureLine() makes them, and where the visible
-  // part of the story ends, as _visibleEnd:
+  // Returns the lines of the text, as measureLine() makes them, and where the
+  // visible part of the story ends, as _visibleEnd:
   // @overridable
   _layOut(): TextLine[] {
-    // To be overridden in sub-classes.
     return []
   }
 
@@ -421,7 +420,7 @@ export class TextItem extends Item {
     drawRectangle(ctx, this.internalBounds, matrix)
   }
 
-  // Draw the pieces of the text's layout, see #_getLayout(), each in its
+  // Draws the pieces of the text's layout, see #_getLayout(), each in its
   // style, at its place and angle:
   _draw(ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix) {
     if (this._story._content) {

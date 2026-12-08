@@ -176,8 +176,8 @@ function transformGradient(components: any[], dest: any[], matrix: Matrix) {
   return dest
 }
 
-// The matrix that stretches the circle of an elliptical radial gradient into
-// its ellipse, around its origin and along its axis:
+// Returns the matrix that stretches the circle of an elliptical radial gradient
+// into its ellipse, around its origin and along its axis:
 function getEllipseMatrix(components: any[]): Matrix | null {
   const aspect = components[4]
   if (components[0].radial && aspect !== 1) {
@@ -193,7 +193,7 @@ function getEllipseMatrix(components: any[]): Matrix | null {
   return null
 }
 
-// Parse a color passed in any of the forms that the Color constructors take
+// Parses a color passed in any of the forms that the Color constructors take
 // into its type, its unparsed component values and its alpha:
 function parseColor(
   args: any[]
@@ -233,8 +233,7 @@ function parseColor(
               ? 'gray'
               : 'rgb'
     values = [...colorTypes[type].map(name => arg[name]), arg.alpha]
-    // Allow implicit definition of gradients through stops / radial
-    // properties:
+    // Allow implicit definition of gradients through stops / radial properties:
     if (type === 'gradient' && values[0] == null && 'stops' in arg) {
       values[0] = { stops: arg.stops, radial: arg.radial }
     }
@@ -589,7 +588,8 @@ export class Color extends Base {
     matrix?: Matrix | null,
     alpha?: number
   )
-  // Any of the forms above, as Color.from() reads them, for the types only:
+  // Takes any of the forms above, as Color.from() reads them, for the types
+  // only:
   constructor(color?: ColorLike)
   /**
    * Creates a color of the given type from its components, followed by the
@@ -832,8 +832,8 @@ export class Color extends Base {
         : `rgb(${red},${green},${blue})`
   }
 
-  // Get the components of a gradient color in the coordinates it's drawn in,
-  // see getCanvasTransform():
+  // Returns the components of a gradient color in the coordinates it's drawn
+  // in, see getCanvasTransform():
   #getCanvasComponents(
     matrix: Matrix | null | undefined,
     strokeMatrix: Matrix | null | undefined
@@ -845,8 +845,8 @@ export class Color extends Base {
       : components
   }
 
-  // Elliptical radial gradients are drawn through a matrix, as canvas only
-  // draws circles. See paintItem():
+  // Returns the matrix that elliptical radial gradients are drawn through, as
+  // canvas only draws circles, or null for other colors. See paintItem():
   _getEllipseMatrix(
     matrix: Matrix | null | undefined,
     strokeMatrix: Matrix | null | undefined
@@ -932,7 +932,7 @@ export class Color extends Base {
   }
 
   /**
-   * Transform the gradient or pattern color by the specified matrix.
+   * Transforms the gradient or pattern color by the specified matrix.
    * Radial gradients become ellipses, see {@link #aspect}, and the
    * stripes of linear gradients keep running across them, also when the
    * matrix scales unevenly or shears. Pattern colors transform their
@@ -1147,8 +1147,8 @@ export class Color extends Base {
     return this.#operate(color, (a, b) => a / b)
   }
 
-  // Apply the operator to the components of this color and those of the
-  // other, converted to this color's type:
+  // Returns a new color of the operator applied to the components of this color
+  // and those of the other, converted to this color's type:
   #operate(color: ColorLike, operator: (a: number, b: number) => number) {
     const other = Color.from(color)
     const type = this.#type
@@ -1164,7 +1164,7 @@ export class Color extends Base {
     )
   }
 
-  // Create a color from components that need no parsing:
+  // Creates a color from components that need no parsing:
   static #create(
     type: ColorType,
     components: any[],

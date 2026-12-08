@@ -41,8 +41,7 @@ export class SegmentPoint extends Point {
       x = point[0]
       y = point[1]
     } else if (point != null) {
-      // So we don't have to modify the point argument which would cause
-      // deoptimization:
+      // Don't modify the point argument, which would cause deoptimization:
       let pt: any = point
       // If not Point-like already, read a Point from it
       if ((x = pt.x) === undefined) {

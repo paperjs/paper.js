@@ -80,8 +80,8 @@ export class EffectInstance extends Base {
     this.#linkedParameters = null
   }
 
-  // Returns the plain object that items create the instance from, with a
-  // copy of its parameters:
+  // Returns the plain object that items create the instance from, with a copy
+  // of its parameters:
   _getProps(): EffectInstanceProps {
     const props: EffectInstanceProps = {
       type: this.#type,

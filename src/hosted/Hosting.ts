@@ -97,7 +97,7 @@ export type Host = {
 
 type Definition = SymbolDefinition | PatternDefinition
 
-// The fields that #_load() fills in, by the class that defines them:
+// The fields that #loadContent() fills in, by the class that defines them:
 const contentFields: [Function, string[]][] = [
   [
     Item,
@@ -131,11 +131,11 @@ const contentFields: [Function, string[]][] = [
     ]
   ]
 ]
-// The fields that #_loadChildren() fills in on containers of hosted
-// items, those with _hasChildren:
+// The fields that #loadChildren() fills in on containers of hosted items,
+// those with _hasChildren:
 const childrenFields = ['_children', '_namedChildren']
-// The fields that #_loadPixels() fills in on rasters from the host's
-// image, after their content:
+// The fields that #loadPixels() fills in on rasters from the host's image,
+// after their content:
 const pixelFields = ['_image', '_canvas', '_context']
 // The host boxes per item: bounds, strokeBounds and roughBounds.
 const boxSize = 12
@@ -189,7 +189,7 @@ export class DocumentHosting implements Hosting {
     return importJSONInto(json, target, key => this.getDefinition(key))
   }
 
-  // Create or reuse the items that the host's columns describe, as the
+  // Creates or reuses the items that the host's columns describe, as the
   // children of owner, an item or the project:
   setChildren(owner: Item | Project, columns: HostColumns) {
     const { project, itemsByKey } = this
@@ -230,7 +230,7 @@ export class DocumentHosting implements Hosting {
     }
   }
 
-  // Register the key that the host gave a new item or definition, once:
+  // Registers the key that the host gave a new item or definition, once:
   setKey(object: Item | Definition, key: number | string) {
     if (object._key != null) {
       throw new Error(
@@ -279,7 +279,7 @@ export class DocumentHosting implements Hosting {
     return isNewHost
   }
 
-  // Copy once the item is in the new project, which logs the change, as part
+  // Copies once the item is in the new project, which logs the change, as part
   // of its insertion. Linked text brings a copy of its story along, which
   // flows on through the items that stay:
   arrive(item: Item, project: Project) {
@@ -324,7 +324,8 @@ export class DocumentHosting implements Hosting {
     }
   }
 
-  // Also the data that scripts changed in place, which takeChanges() logs:
+  // Also checks the data that scripts changed in place, which takeChanges()
+  // logs:
   hasChanges(): boolean {
     const { project } = this
     return (
@@ -401,7 +402,8 @@ export class DocumentHosting implements Hosting {
     return definition
   }
 
-  // The host's definitions of the given class, followed by the new ones:
+  // Returns the host's definitions of the given class, followed by the new
+  // ones:
   getDefinitions<T extends Definition>(ctor: new (...args: any[]) => T): T[] {
     const keys = this.host.getDefinitionKeys(ctor.prototype.className)
     return keys
@@ -413,9 +415,9 @@ export class DocumentHosting implements Hosting {
       )
   }
 
-  // The new definitions that the changed items use, which the host doesn't
-  // have yet: those without a key, nested ones first. Items that are still
-  // shells use only the host's:
+  // Returns the new definitions that the changed items use, which the host
+  // doesn't have yet: those without a key, nested ones first. Items that are
+  // still shells use only the host's:
   getNewDefinitions(): Definition[] {
     const changes = this.project._changes ?? []
     const definitions: Definition[] = []
@@ -489,7 +491,7 @@ export class DocumentHosting implements Hosting {
     this.whileLoading(() => this.loadContent(item))
   }
 
-  // Load the content in place, while loading. Also used for items that a
+  // Loads the content in place, while loading. Also used for items that a
   // script created and keyed, which have no shell accessors:
   loadContent(item: Item) {
     const { project } = this
@@ -525,7 +527,7 @@ export class DocumentHosting implements Hosting {
     this.whileLoading(() => this.setChildren(item, columns))
   }
 
-  // Load the pixels after the content, which would reset them otherwise, in
+  // Loads the pixels after the content, which would reset them otherwise, in
   // the form of the host's canvas:
   loadPixels(raster: Raster) {
     if (raster._shell) {
@@ -541,7 +543,7 @@ export class DocumentHosting implements Hosting {
     })
   }
 
-  // Embed the linked image of a raster in the host's document, see
+  // Embeds the linked image of a raster in the host's document, see
   // Raster#embed(). Rasters that the host doesn't know yet embed by
   // themselves:
   embed(raster: Raster) {
@@ -622,7 +624,7 @@ export class DocumentHosting implements Hosting {
       : null
   }
 
-  // Reload loaded children right away, so the ones that remain stay
+  // Reloads loaded children right away, so the ones that remain stay
   // inserted for the scripts that hold them, also the layers of the project.
   // Only called by #invalidate(), while loading:
   reloadChildren(owner: Item | Project) {
@@ -689,8 +691,8 @@ export class DocumentHosting implements Hosting {
     return bounds
   }
 
-  // The host's layout of the text as the script holds it, also before the
-  // host has its changes: the lines with their pieces, which take what
+  // Returns the host's layout of the text as the script holds it, also before
+  // the host has its changes: the lines with their pieces, which take what
   // drawing needs from the styles of the story's runs, see getTextSetting(),
   // and their content from the story, see Project#host. Paper.js lays out
   // text where the host doesn't:
@@ -825,7 +827,7 @@ export class DocumentHosting implements Hosting {
           project._updateSelection(item)
         }
       }
-      // What loads again right away, see TextItem#_unload():
+      // What loads again right away, see #unload():
       for (const reload of reloads) {
         reload()
       }
@@ -833,7 +835,7 @@ export class DocumentHosting implements Hosting {
   }
 }
 
-// The host of the project, if it has one:
+// Returns the host of the project, if it has one:
 function getHost(project: Project | null): Host | undefined {
   return getHosting(project)?.host
 }
@@ -898,7 +900,7 @@ function defineLoader(
   })
 }
 
-// The prototypes of the items that are still with the host, by class,
+// Returns the prototypes of the items that are still with the host, by class,
 // whose content fields load on first access:
 function getShell(ctor: new (...args: any[]) => Item): Item {
   const proto = ctor?.prototype
@@ -967,7 +969,7 @@ function getShell(ctor: new (...args: any[]) => Item): Item {
       })
     }
     inject(shell, {
-      // Fill the bounds cache from the host boxes, until the item or
+      // Fills the bounds cache from the host boxes, until the item or
       // one of its descendants changes and Paper.js measures it itself:
       _getCachedBounds(
         this: Item,
@@ -1029,7 +1031,7 @@ function getShell(ctor: new (...args: any[]) => Item): Item {
   return shell
 }
 
-// Set the fields that the host's columns describe for item i.
+// Sets the fields that the host's columns describe for item i.
 function setRecord(item: Item, columns: HostColumns, i: number) {
   const flags = columns.flags[i]
   const [a, b, c, d, tx, ty] = columns.matrices?.[i] ?? [1, 0, 0, 1, 0, 0]
@@ -1044,15 +1046,15 @@ function setRecord(item: Item, columns: HostColumns, i: number) {
     (flags & recordFlags.selected ? ItemSelection.ITEM : 0)
   )
   setMatrix(item._matrix._values, a, b, c, d, tx, ty)
-  // Without boxes, the item asks for them, see #_getHostBounds():
+  // Without boxes, the item asks for them, see DocumentHosting#getBounds():
   item._boxes = columns.boxes ?? undefined
   item._boxIndex = i * boxSize
   item._bounds = undefined
   item._hostBounds = true
 }
 
-// The data as it exports, see Item#_serialize(), where none is the same as
-// an empty object:
+// Returns the data as it exports, see Item#_serialize(), where none is the same
+// as an empty object:
 function getDataJSON(item: Item): string {
   return JSON.stringify(serialize(item._data ?? {}, null, false))
 }
@@ -1069,8 +1071,8 @@ function setReordered(item: Item | null) {
   }
 }
 
-// Whether the item comes from a project with another host. Only their own
-// host draws host items, so they can't enter the project of another one:
+// Checks whether the item comes from a project with another host. Only their
+// own host draws host items, so they can't enter the project of another one:
 function isFromOtherHost(item: Item, from: Project | null, project: Project) {
   const host = getHost(from)
   const isOther = !!host && host !== getHost(project)
@@ -1095,7 +1097,7 @@ function whileEntering<T>(callback: () => T): T {
   }
 }
 
-// The pattern colors of an item, with those of the runs of its text.
+// Returns the pattern colors of an item, with those of the runs of its text.
 // Linked text shares its runs with the other items of its story:
 function getPatternColors(item: Item): Color[] {
   const styles = [item._style]

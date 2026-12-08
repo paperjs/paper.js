@@ -42,7 +42,7 @@ export function isCrossing(location: CurveLocation): boolean {
   // If the intersection is in the middle of both paths, it is either a
   // tangent or a crossing, no need for the detailed corner check below:
   if (t1Inside && t2Inside) return !location.isTouching()
-  // Now get the references to the 4 curves involved in the intersection:
+  // Get the references to the 4 curves involved in the intersection:
   // - c1 & c2 are the curves on the first intersecting path, left and
   //   right of the intersection.
   // - c3 & c4 are the same for the second intersecting path.

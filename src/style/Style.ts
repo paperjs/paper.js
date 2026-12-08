@@ -83,7 +83,7 @@ export const itemStyleDefaults = {
   selectedColor: null
 }
 
-// Defaults for Group, Layer and Project (anything item that allows nesting
+// Defaults for Group, Layer and Project (any item that allows nesting
 // needs to be able to pass down text styles as well):
 export const groupStyleDefaults = {
   ...itemStyleDefaults,
@@ -169,7 +169,7 @@ interface StyleOwner {
   _getStyleDefaults(): Record<string, any>
 }
 
-// Inject style getters and setters into the Item class, which redirect calls
+// Injects style getters and setters into the Item class, which redirect calls
 // to the linked style object.
 export function defineStyleAccessors(ctor: { prototype: { _style: Style } }) {
   for (const key of Style.keys) {
@@ -308,7 +308,8 @@ export class Style extends Base {
     }
   }
 
-  // The value that all styles share for key, or undefined if they differ:
+  // Returns the value that all styles share for key, or undefined if they
+  // differ:
   static merge(styles: Style[], key: string): unknown {
     const value = styles[0]?._get(key)
     return styles.slice(1).every(style => equals(style._get(key), value))
@@ -318,7 +319,7 @@ export class Style extends Base {
 
   set(style: Style | Props<Style>): this {
     // If the passed style object is also a Style, clone its cloneable fields
-    // rather than simply copying them.
+    // rather than copying them.
     const isStyle = style instanceof Style
     // Use the other style's _values object for iteration
     const values: Record<string, any> = isStyle ? style._values : style
@@ -411,8 +412,7 @@ export class Style extends Base {
       } else {
         const ctor = isColor ? Color : key === 'shadowOffset' ? Point : null
         if (ctor && value != null && value.constructor !== ctor) {
-          // Convert to a Color / Point, and store the result of the
-          // conversion.
+          // Convert to a Color / Point, and store the result of the conversion.
           this._values[key] = value = new ctor(value)
         }
       }
@@ -528,7 +528,7 @@ export class Style extends Base {
     return this.#project.view
   }
 
-  // The font as canvas takes it:
+  // Returns the font as canvas takes it:
   _getCanvasFont(): string {
     let fontSize = this.fontSize as any
     const { fontStyle } = this
@@ -556,13 +556,13 @@ export class Style extends Base {
     )
   }
 
-  // The letter tracking as canvas takes it: in thousandths of an em, which
-  // canvas resolves through the font of the context:
+  // Returns the letter tracking as canvas takes it: in thousandths of an em,
+  // which canvas resolves through the font of the context:
   _getCanvasLetterSpacing(): string {
     return `${this.letterTracking / 1000}em`
   }
 
-  // The font size in pixels, which it can be given in other units:
+  // Returns the font size in pixels, which it can be given in other units:
   _getFontSize(): number {
     const fontSize = this.fontSize as any
     return /pt|em|%|px/.test(fontSize)
@@ -570,8 +570,8 @@ export class Style extends Base {
       : fontSize
   }
 
-  // The line height in pixels: automatic ('auto', 1.2, or another factor) of
-  // the font size, or fixed, with units as the font size takes them:
+  // Returns the line height in pixels: automatic ('auto', 1.2, or another
+  // factor) of the font size, or fixed, with units as the font size takes them:
   _getLineHeight(): number {
     const { lineHeight } = this
     return lineHeight === 'auto'

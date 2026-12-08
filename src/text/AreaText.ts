@@ -172,7 +172,7 @@ export class AreaText extends TextItem {
     return this
   }
 
-  // Lay out again when the layer's text wraps change:
+  // Lays out again when the layer's text wraps change:
   // @override
   _getLayout(): TextLine[] {
     const { layer } = this

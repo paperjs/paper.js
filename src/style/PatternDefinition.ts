@@ -152,7 +152,7 @@ export class PatternDefinition extends ItemDefinition {
     })
   }
 
-  // The options of the pattern's tiles, as its constructor takes them:
+  // Returns the options of the pattern's tiles, as its constructor takes them:
   _getOptions() {
     return {
       size: this.#size,
@@ -304,7 +304,7 @@ export class PatternDefinition extends ItemDefinition {
     )
   }
 
-  // Create a CanvasPattern of the tiles, placed through the matrix from the
+  // Returns a CanvasPattern of the tiles, placed through the matrix from the
   // pattern's coordinates to those of the context. The tiles are drawn at
   // the context's resolution, rounded up to quarter octaves, so that items
   // at nearby scales share them. See Color#toCanvasStyle():
@@ -370,7 +370,7 @@ export class PatternDefinition extends ItemDefinition {
     return pattern
   }
 
-  // The rectangle that the pattern repeats in as a whole, and the
+  // Returns the rectangle that the pattern repeats in as a whole, and the
   // matrix that places the tiles of the columns and rows in it. Patterns whose
   // tiles have no area have none:
   _getRepeat(): { bounds: Rectangle; matrix: Matrix } | null {
@@ -396,7 +396,7 @@ export class PatternDefinition extends ItemDefinition {
     }
   }
 
-  // The offsets of the tiles whose items reach into the rectangle with
+  // Returns the offsets of the tiles whose items reach into the rectangle with
   // what they draw, in the order in which they are drawn, see #rightInFront.
   _getOffsets(rect: Rectangle): Point[] {
     const offsets: Point[] = []
@@ -434,7 +434,7 @@ export class PatternDefinition extends ItemDefinition {
     return offsets
   }
 
-  // Copies of the item as the tiles that cover the bounds, placed
+  // Returns copies of the item as the tiles that cover the bounds, placed
   // through the matrix as a pattern color places them, see Item#expand():
   _getTiles(bounds: Rectangle, matrix: Matrix): Group {
     const inverse = matrix.inverted()
@@ -485,7 +485,7 @@ export interface PatternDefinition {
   set item(item: Item)
 }
 
-// Get the closest fraction to the value, with a denominator of up to
+// Returns the closest fraction to the value, with a denominator of up to
 // maxDenominator, as its numerator and denominator:
 function getFraction(value: number): [number, number] {
   let fraction: [number, number] = [0, 1]

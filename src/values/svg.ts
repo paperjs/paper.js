@@ -40,7 +40,8 @@ export type PathBuilder = {
  * Reads the SVG path data into the commands of the builder.
  *
  * @param data the path data
- * @param builder receives the commands, a path item or createPathBuilder()
+ * @param builder receives the commands, a path item or the builder of
+ *     parseSVGPath()
  */
 export function readSVGPath(data: string, builder: PathBuilder) {
   // First split the path data into parts of command-coordinates pairs
@@ -182,14 +183,15 @@ export function readSVGPath(data: string, builder: PathBuilder) {
 export function parseSVGPath(data: string): PathValues[] {
   const paths: { segments: SegmentValues[]; closed: boolean }[] = []
 
-  // The path that the commands continue, which needs a move command first:
+  // Returns the path that the commands continue, which needs a move command
+  // first:
   const getPath = () => {
     const path = paths.at(-1)
     if (!path) throw new Error('Use a moveTo() command first')
     return path
   }
 
-  // The last segment, which the commands continue from:
+  // Returns the last segment, which the commands continue from:
   const getCurrent = () => getPath().segments.at(-1)!
 
   const add = (segments: SegmentValues[]) => {

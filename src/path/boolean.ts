@@ -162,7 +162,7 @@ export function createResult(
 ): PathItem {
   let result = new CompoundPath(Item.NO_INSERT) as PathItem
   result.addChildren(paths)
-  // See if the item can be reduced to just a simple Path.
+  // See if the item can be reduced to a simple Path.
   result = result.reduce({ simplify }) as PathItem
   return placeResult(
     path1,

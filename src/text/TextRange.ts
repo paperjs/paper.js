@@ -139,7 +139,7 @@ export class TextRange extends Base {
     this._story._changed(flags)
   }
 
-  // The range's content and its style properties that differ from the
+  // Returns the range's content and its style properties that differ from the
   // defaults, and that it has throughout:
   toJSON(): Record<string, any> {
     const style = this._style
@@ -196,7 +196,7 @@ export class TextRange extends Base {
     return this.#getWithin(this._story.letters)
   }
 
-  // The ranges of the story within this range, clipped to it. An
+  // Returns the ranges of the story within this range, clipped to it. An
   // empty range is within it where this range holds its place:
   #getWithin(ranges: TextRange[]): TextRange[] {
     const start = this._start

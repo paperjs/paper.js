@@ -251,7 +251,7 @@ export class Tween extends Emitter {
   }
 
   /**
-   * Start tweening.
+   * Starts tweening.
    *
    * @example {@paperscript}
    * // Manually start tweening.
@@ -274,7 +274,7 @@ export class Tween extends Emitter {
   }
 
   /**
-   * Stop tweening.
+   * Stops tweening.
    *
    * @example {@paperscript}
    * // Stop a tween before it completes.
@@ -358,7 +358,7 @@ export class Tween extends Emitter {
       if (state) {
         const resolved = this.#resolveValue(current, state[key])
         // Temporarily set the resolved value, so we can retrieve the
-        // coerced value from paper's internal magic.
+        // value that the property coerces it to.
         this.#setProperty(path, resolved)
         value = this.#getProperty(path)
         // Clone the value if possible to prevent future changes.

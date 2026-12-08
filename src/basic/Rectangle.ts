@@ -127,7 +127,7 @@ export class Rectangle extends Base {
    * @param rectangle
    */
   constructor(rectangle?: Rectangle)
-  // Any of the forms above, as Rectangle.from() reads them, for the types
+  // Takes any of the forms above, as Rectangle.from() reads them, for the types
   // only:
   constructor(
     rect: RectangleLike | PointLike | number,

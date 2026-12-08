@@ -96,7 +96,7 @@ export class Project extends PaperScopeItem {
   _selectionCount = 0
   // See Project#hasDrawHandlers():
   _drawCount = 0
-  // See Item#draw() for an explanation of _updateVersion
+  // See drawItem() in draw.ts for an explanation of _updateVersion
   _updateVersion = 0
   // Counts the changes that make all buffers stale, as no item reports them,
   // see Group#buffered:
@@ -155,7 +155,7 @@ export class Project extends PaperScopeItem {
   }
 
   /**
-   * Private notifier that is called whenever a change occurs in the project.
+   * Called whenever a change occurs in the project.
    *
    * @param flags describes what exactly has changed
    * @param item the item that has caused the change
@@ -164,7 +164,7 @@ export class Project extends PaperScopeItem {
     if (flags & ChangeFlag.APPEARANCE) {
       const view = this._view
       if (view) {
-        // Never draw changes right away. Simply mark view as "dirty"
+        // Never draw changes right away. Mark view as "dirty"
         // and request an update through view.requestUpdate().
         view._needsUpdate = true
         if (!view._requested && view._autoUpdate) {
@@ -527,8 +527,8 @@ export class Project extends PaperScopeItem {
     }
   }
 
-  // The same as Item#_insertItem(), so either can own items in #copyTo() and
-  // through _getOwner() in the Item#insert*() methods. Items other than
+  // Does the same as Item#_insertItem(), so either can own items in #copyTo()
+  // and through _getOwner() in the Item#insert*() methods. Items other than
   // layers go into the active layer, or a new one:
   _insertItem(index: number | undefined, item: Item): Item | null {
     return (
@@ -622,7 +622,7 @@ export class Project extends PaperScopeItem {
 
   /**
    *
-   * Fetch items contained within the project whose properties match the
+   * Fetches items contained within the project whose properties match the
    * criteria in the specified object.
    *
    * Extended matching of properties is possible by providing a comparator
@@ -864,7 +864,7 @@ export class Project extends PaperScopeItem {
   }
 
   /**
-   * Fetch the first item contained within the project whose properties
+   * Fetches the first item contained within the project whose properties
    * match the criteria in the specified object.
    * Extended matching is possible by providing a compare function or
    * regular expression. Matching points, colors only work as a comparison

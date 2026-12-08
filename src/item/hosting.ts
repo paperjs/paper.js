@@ -30,14 +30,14 @@ export interface Hosting {
   changed(item: Item): void
   reordered(item: Item): void
   layOut(item: TextItem): TextLine[] | null
-  // Embed the linked image of a raster, see Raster#linked:
+  // Embeds the linked image of a raster, see Raster#linked:
   embed(raster: Raster): void
   hasChanges(): boolean
   takeChanges(take: () => ProjectChange[] | null): ProjectChange[] | null
   getDefinitions<T extends SymbolDefinition | PatternDefinition>(
     ctor: new (...args: any[]) => T
   ): T[]
-  // The definition that JSON refers to as `['@key']`:
+  // Returns the definition that JSON refers to as `['@key']`:
   getDefinition(key: string): SymbolDefinition | PatternDefinition
   draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number): void
 }

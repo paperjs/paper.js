@@ -93,7 +93,7 @@ export class PathFlattener extends Base {
     let segment1 = segments[0]
     let segment2: Segment | undefined
 
-    // Iterate through all curves and compute the parts for each of them,
+    // Iterates through all curves and computes the parts for each of them,
     // by recursively calling computeParts().
     function addCurve(segment1: Segment, segment2: Segment) {
       const curve = getCurveValues(segment1, segment2, matrix)
@@ -170,10 +170,9 @@ export class PathFlattener extends Base {
       if (part.offset >= offset) {
         // Found the right part, remember current position
         this.#index = i
-        // Now get the previous part so we can linearly interpolate
-        // the curve parameter
+        // Get the previous part to linearly interpolate the curve parameter
         const previous = parts[i - 1]
-        // Make sure we only use the previous parameter value if its
+        // Make sure we only use the previous parameter value if it's
         // for the same curve, by checking index. Use 0 otherwise.
         const previousTime = previous?.index === part.index ? previous.time : 0
         const previousOffset = previous?.offset ?? 0
@@ -200,32 +199,32 @@ export class PathFlattener extends Base {
     return { index: parts.at(-1)!.index, time: 1 }
   }
 
-  // The point of the path at the offset:
+  // Returns the point of the path at the offset:
   getPointAt(offset: number): Point {
     return this.#evaluate(offset, getCurvePoint)
   }
 
-  // The normalized tangent of the path at the offset:
+  // Returns the normalized tangent of the path at the offset:
   getTangentAt(offset: number): Point {
     return this.#evaluate(offset, getCurveTangent)
   }
 
-  // The normal of the path at the offset:
+  // Returns the normal of the path at the offset:
   getNormalAt(offset: number): Point {
     return this.#evaluate(offset, getCurveNormal)
   }
 
-  // The weighted tangent of the path at the offset:
+  // Returns the weighted tangent of the path at the offset:
   getWeightedTangentAt(offset: number): Point {
     return this.#evaluate(offset, getWeightedCurveTangent)
   }
 
-  // The weighted normal of the path at the offset:
+  // Returns the weighted normal of the path at the offset:
   getWeightedNormalAt(offset: number): Point {
     return this.#evaluate(offset, getWeightedCurveNormal)
   }
 
-  // The curvature of the path at the offset:
+  // Returns the curvature of the path at the offset:
   getCurvatureAt(offset: number): number {
     return this.#evaluate(offset, getCurvature)
   }

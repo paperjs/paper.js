@@ -334,7 +334,7 @@ export class View extends Emitter {
       requestFrame(() => {
         this._requested = false
         // Only handle the frame and request the next one if we don't
-        // need to stop, e.g.  due to a call to pause(), or a request
+        // need to stop, e.g. due to a call to pause(), or a request
         // for a single redraw.
         if (this.#animate) {
           // Request next update before handling the current frame
@@ -414,13 +414,13 @@ export class View extends Emitter {
     } else {
       items.delete(item)
       if (!items.size) {
-        // If this is the last one, just stop animating straight away.
+        // If this is the last one, stop animating straight away.
         this.off('frame', this.#handleFrameItems)
       }
     }
   }
 
-  // Fire the 'frame' event on #frameItems:
+  // Fires the 'frame' event on #frameItems:
   #handleFrameItems(event: FrameEvent) {
     for (const [item, entry] of this.#frameItems) {
       item.emit('frame', {
@@ -658,13 +658,12 @@ export class View extends Emitter {
   }
 
   set matrix(matrix: Matrix | number[]) {
-    // Use Matrix#set() to easily copy over values.
-    // NOTE: calling set() also calls #_changed() for us.
+    // Matrix#set() copies the values and calls #_matrixChanged():
     this._matrix.set(matrix)
   }
 
   /**
-   * Transform the view.
+   * Transforms the view.
    *
    * @param matrix the matrix by which the view shall be transformed
    */
@@ -765,7 +764,7 @@ export class View extends Emitter {
   }
 
   /**
-   * Transform the view so that the specified rectangle is centered in it
+   * Transforms the view so that the specified rectangle is centered in it
    * and fitted to it as described by `fit`, keeping the view's rotation and
    * mirroring.
    *
@@ -967,7 +966,7 @@ export class View extends Emitter {
   }
 
   /**
-   * Clear the focus that the views share, as each view's input keeps the
+   * Clears the focus that the views share, as each view's input keeps the
    * rest of the state of the events. Made for tests, to start each with a
    * fresh state.
    *
@@ -1218,7 +1217,7 @@ export interface View {
   on<K extends EventType<this>>(type: K, func: EventHandler<this, K>): this
   on(type: string, func: Handler): this
   /**
-   * Attach one or more event handlers to the view.
+   * Attaches one or more event handlers to the view.
    *
    * @param param an object literal containing one or more of the
    *     following properties: {@values frame, resize}
@@ -1244,7 +1243,7 @@ export interface View {
   once(type: string, func: Handler): this
 
   /**
-   * Detach an event handler from the view.
+   * Detaches an event handler from the view.
    *
    * @param type the event type: {@values 'frame', 'resize',
    *     'mousedown', 'mouseup', 'mousedrag', 'click', 'doubleclick',
@@ -1275,7 +1274,7 @@ export interface View {
    */
   off(type: string, func?: Handler): this
   /**
-   * Detach one or more event handlers from the view.
+   * Detaches one or more event handlers from the view.
    *
    * @param param an object literal containing one or more of the
    *     following properties: {@values frame, resize}
@@ -1284,7 +1283,7 @@ export interface View {
   off(param: EventHandlers<this, Handler>): this
 
   /**
-   * Emit an event on the view.
+   * Emits an event on the view.
    *
    * @param type the event type: {@values 'frame', 'resize',
    *     'mousedown', 'mouseup', 'mousedrag', 'click', 'doubleclick',
@@ -1296,7 +1295,7 @@ export interface View {
   emit(type: string, event?: unknown): boolean
 
   /**
-   * Check if the view has one or more event handlers of the specified type.
+   * Checks if the view has one or more event handlers of the specified type.
    *
    * @param type the event type: {@values 'frame', 'resize',
    *     'mousedown', 'mouseup', 'mousedrag', 'click', 'doubleclick',

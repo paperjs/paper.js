@@ -346,7 +346,7 @@ export function setStrokeProfileRuns(path: Path, runs: ProfileRun[]) {
   const closed = path._closed
   const fallbacks = getPenFallbacks(runs)
 
-  // Whether the second run goes on where the first one ends:
+  // Checks whether the second run goes on where the first one ends:
   const isContinued = (run1: ProfileRun, run2: ProfileRun) => {
     const { part, reversed } = run1
     const gap = reversed

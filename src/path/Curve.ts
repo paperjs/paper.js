@@ -1146,8 +1146,8 @@ function addIntersections(
   }
 }
 
-// The values of the curve between two segments, transformed by the matrix
-// if one is given, and without the handles if it is to be straight.
+// Returns the values of the curve between two segments, transformed by the
+// matrix if one is given, and without the handles if it is to be straight.
 export function getCurveValues(
   segment1: Segment,
   segment2: Segment,

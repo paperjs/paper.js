@@ -135,7 +135,7 @@ export function createStarPath(...args: any[]): Path {
   return createPath(segments, true, props)
 }
 
-// Read the arguments by their names, from the single plain object of the
+// Reads the arguments by their names, from the single plain object of the
 // named form or by their positions:
 function getNamedArguments(
   args: any[],

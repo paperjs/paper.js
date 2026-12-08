@@ -44,8 +44,8 @@ export type PathValues = {
 
 const zero = [0, 0]
 
-// Returns the segments of the path as their points with both handles, from
-// any of their forms:
+// Returns the segments of the path as their points with both handles, from any
+// of their forms:
 export function getPathSegments({ segments }: PathValues): SegmentValues[] {
   return segments.map(segment => {
     const [point, handleIn, handleOut] = segment as number[][]
@@ -60,8 +60,8 @@ export function getPathSegments({ segments }: PathValues): SegmentValues[] {
   })
 }
 
-// Returns the values of the curve between the two segments, or of the
-// straight line between their points:
+// Returns the values of the curve between the two segments, or of the straight
+// line between their points:
 export function getCurve(
   [[x1, y1], , [h1x, h1y]]: SegmentValues,
   [[x2, y2], [h2x, h2y]]: SegmentValues,
@@ -72,7 +72,7 @@ export function getCurve(
     : [x1, y1, x1 + h1x, y1 + h1y, x2 + h2x, y2 + h2y, x2, y2]
 }
 
-// Whether the curve between the two segments has handles:
+// Checks whether the curve between the two segments has handles:
 export function hasHandles(
   [, , handle1]: SegmentValues,
   [, handle2]: SegmentValues
@@ -85,8 +85,8 @@ export function hasHandles(
   )
 }
 
-// Returns the values of the curves of the path, and of the straight line
-// that closes an open one, as filling it does:
+// Returns the values of the curves of the path, and of the straight line that
+// closes an open one, as filling it does:
 export function getPathCurves(path: PathValues): CurveValues[] {
   const segments = getPathSegments(path)
   return segments.map((segment, i) => {
@@ -120,8 +120,8 @@ export function getPathLength(path: PathValues): number {
 export type PathDash = { path: PathValues; from: number; to: number }
 
 // Returns the dashes of the path as the canvas draws them, or null if the
-// pattern leaves the path as it is, without lengths: the pattern starts at
-// the dash offset before the path, and an odd number of lengths repeats to
+// pattern leaves the path as it is, without lengths: the pattern starts at the
+// dash offset before the path, and an odd number of lengths repeats to
 // alternate dashes and gaps. The path is cut in one pass along its curves:
 export function getPathDashes(
   path: PathValues,
@@ -141,8 +141,8 @@ export function getPathDashes(
 
   const getDash = (i: number) => dashArray[((i % count) + count) % count]
 
-  // The curve and its time at the offset, walking on from the last one, as
-  // the offsets only grow:
+  // Returns the curve and its time at the offset, walking on from the last one,
+  // as the offsets only grow:
   const getLocation = (offset: number) => {
     while (index < curves.length - 1 && start + lengths[index] < offset) {
       start += lengths[index++]
@@ -228,7 +228,7 @@ export function reducePath(path: PathValues): PathValues {
   return { segments: list, closed }
 }
 
-// Whether the curve at the index is a straight line along the vector:
+// Checks whether the curve at the index is a straight line along the vector:
 function isCollinear(
   list: SegmentValues[],
   x: number,
