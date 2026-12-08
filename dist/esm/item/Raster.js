@@ -560,8 +560,7 @@ export class Raster extends Item {
     getPixel(point, y) {
         const { x, y: top } = Point.from(point, y);
         const { data } = this._getContext().getImageData(x, top, 1, 1);
-        // Alpha is separate now:
-        return new Color('rgb', [data[0] / 255, data[1] / 255, data[2] / 255], data[3] / 255);
+        return new Color(Array.from(data, value => value / 255));
     }
     setPixel(point, y, color) {
         const hasCoordinates = typeof point === 'number';

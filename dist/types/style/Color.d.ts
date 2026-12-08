@@ -1,11 +1,10 @@
 import { Base, Gradient, Matrix, PatternDefinition, Point } from '../internal.ts';
+import type { ColorSpace, ColorType } from '../values/color.ts';
 import type { PointLike } from '../basic/Point.ts';
 import type { Item } from '../item/Item.ts';
 import type { GradientLike } from './Gradient.ts';
 import type { GradientStopLike } from './GradientStop.ts';
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
-export type ColorSpace = 'rgb' | 'gray' | 'hsb' | 'hsl';
-export type ColorType = ColorSpace | 'gradient' | 'pattern';
 /**
  * What a color can be passed as, where a function takes one: a color, a CSS
  * string, a gray value, an array of components, or an object describing the
@@ -233,6 +232,7 @@ export declare class Color extends Base {
      * @param destination the destination point of the gradient
      * @param highlight the highlight point of a radial gradient
      * @param [aspect=1] the aspect of a radial gradient, see {@link #aspect}
+     * @param alpha the alpha of the color as a value between `0` and `1`
      *
      * @example {@paperscript height=200}
      * // Applying a linear gradient color containing evenly distributed
@@ -295,7 +295,7 @@ export declare class Color extends Base {
      * // Set the fill color of the path to the gradient color:
      * path.fillColor = gradientColor;
      */
-    constructor(gradient: Gradient, origin: PointLike, destination: PointLike, highlight?: PointLike | null, aspect?: number);
+    constructor(gradient: Gradient, origin: PointLike, destination: PointLike, highlight?: PointLike | null, aspect?: number, alpha?: number);
     /**
      * Creates a pattern Color object, which repeats the tiles of the
      * pattern, placed by the matrix in the item's coordinates. As with
@@ -304,6 +304,7 @@ export declare class Color extends Base {
      * @param pattern the pattern whose tiles the color repeats
      * @param matrix the matrix that places the tiles in the item's
      *     coordinates
+     * @param alpha the alpha of the color as a value between `0` and `1`
      *
      * @example {@paperscript height=200}
      * // Filling a rectangle with a dotted pattern, and stroking it with
@@ -325,7 +326,7 @@ export declare class Color extends Base {
      * path.fillColor = new Color(pattern);
      * path.strokeColor = new Color(pattern, new Matrix().rotate(45));
      */
-    constructor(pattern: PatternDefinition, matrix?: Matrix | null);
+    constructor(pattern: PatternDefinition, matrix?: Matrix | null, alpha?: number);
     constructor(color?: ColorLike);
     /**
      * Creates a color of the given type from its components, followed by the

@@ -12,6 +12,7 @@
 // The geometry that needs no items: the functions on the values of curves,
 // segments, paths, regions and matrices.
 export * from "./arcs.js";
+export * from "./color.js";
 export * from "./curve.js";
 export * from "./fit.js";
 export * from "./intersections.js";

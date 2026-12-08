@@ -1,4 +1,5 @@
 export * from './arcs.ts';
+export * from './color.ts';
 export * from './curve.ts';
 export * from './fit.ts';
 export * from './intersections.ts';

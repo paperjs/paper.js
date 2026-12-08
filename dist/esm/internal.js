@@ -45,6 +45,10 @@ export * from "./net/http.js";
 export * from "./style/Color.js";
 export * from "./style/GradientStop.js";
 export * from "./style/Gradient.js";
+// Style creates its default Color at load, which parseColor() checks against
+// PatternDefinition:
+export * from "./item/ItemDefinition.js";
+export * from "./style/PatternDefinition.js";
 export * from "./style/Style.js";
 export * from "./scope/PaperScope.js";
 export * from "./scope/PaperScopeItem.js";
@@ -54,10 +58,8 @@ export * from "./item/Layer.js";
 export * from "./item/Shape.js";
 export * from "./item/Raster.js";
 export * from "./item/sampling.js";
-export * from "./item/ItemDefinition.js";
 export * from "./item/SymbolDefinition.js";
 export * from "./item/SymbolItem.js";
-export * from "./style/PatternDefinition.js";
 export * from "./item/HitResult.js";
 export * from "./item/EffectInstance.js";
 export * from "./item/Effect.js";

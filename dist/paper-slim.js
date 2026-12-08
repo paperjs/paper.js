@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Dec 8 22:24:47 2026 +0100
+ * Date: Tue Dec 8 22:14:13 2026 +0100
  */
 var paper = (function() {
 
@@ -4676,6 +4676,208 @@ var paper = (function() {
 	}
 
 //#endregion
+//#region src/values/color.ts
+	const colorTypes = {
+		gray: ["gray"],
+		rgb: [
+			"red",
+			"green",
+			"blue"
+		],
+		hsb: [
+			"hue",
+			"saturation",
+			"brightness"
+		],
+		hsl: [
+			"hue",
+			"saturation",
+			"lightness"
+		],
+		gradient: [
+			"gradient",
+			"origin",
+			"destination",
+			"highlight",
+			"aspect"
+		],
+		pattern: ["pattern", "matrix"]
+	};
+	function convertColor(type, components, toType) {
+		const converter = converters[`${type}-${toType}`];
+		return type === toType ? components.slice() : converter ? converter(...components) : converters[`rgb-${toType}`](...converters[`${type}-rgb`](...components));
+	}
+	function parseCSSColor(string) {
+		let match = string.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})([\da-f]{2})?$/i) || string.match(/^#([\da-f])([\da-f])([\da-f])([\da-f])?$/i);
+		let type = "rgb";
+		let components;
+		if (match) {
+			const amount = match[4] ? 4 : 3;
+			components = new Array(amount);
+			for (let i = 0; i < amount; i++) {
+				const value = match[i + 1];
+				components[i] = parseInt(value.length === 1 ? value + value : value, 16) / 255;
+			}
+		} else if (match = string.match(/^(rgb|hsl)a?\((.*)\)$/)) {
+			type = match[1];
+			const parts = match[2].trim().split(/[,\s]+/g);
+			const isHSL = type === "hsl";
+			components = [];
+			for (let i = 0, l = Math.min(parts.length, 4); i < l; i++) {
+				const part = parts[i];
+				let value = parseFloat(part);
+				if (isHSL) {
+					if (i === 0) {
+						const unit = part.match(/([a-z]*)$/)[1];
+						value *= {
+							turn: 360,
+							rad: 180 / Math.PI,
+							grad: .9
+						}[unit] || 1;
+					} else if (i < 3) value /= 100;
+				} else if (i < 3) value /= /%$/.test(part) ? 100 : 255;
+				components[i] = value;
+			}
+		} else return null;
+		return [type, components];
+	}
+	const hsbIndices = [
+		[
+			0,
+			3,
+			1
+		],
+		[
+			2,
+			0,
+			1
+		],
+		[
+			1,
+			0,
+			3
+		],
+		[
+			1,
+			2,
+			0
+		],
+		[
+			3,
+			1,
+			0
+		],
+		[
+			0,
+			1,
+			2
+		]
+	];
+	function getHue(r, g, b, max, delta) {
+		return delta === 0 ? 0 : 60 * (max === r ? (g - b) / delta + (g < b ? 6 : 0) : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4);
+	}
+	const converters = {
+		"rgb-hsb"(r, g, b) {
+			const max = Math.max(r, g, b);
+			const delta = max - Math.min(r, g, b);
+			return [
+				getHue(r, g, b, max, delta),
+				max === 0 ? 0 : delta / max,
+				max
+			];
+		},
+		"hsb-rgb"(h, s, b) {
+			h = (h / 60 % 6 + 6) % 6;
+			const i = Math.floor(h);
+			const f = h - i;
+			const indices = hsbIndices[i];
+			const v = [
+				b,
+				b * (1 - s),
+				b * (1 - s * f),
+				b * (1 - s * (1 - f))
+			];
+			return [
+				v[indices[0]],
+				v[indices[1]],
+				v[indices[2]]
+			];
+		},
+		"rgb-hsl"(r, g, b) {
+			const max = Math.max(r, g, b);
+			const min = Math.min(r, g, b);
+			const delta = max - min;
+			const achromatic = delta === 0;
+			const h = getHue(r, g, b, max, delta);
+			const l = (max + min) / 2;
+			return [
+				h,
+				achromatic ? 0 : l < .5 ? delta / (max + min) : delta / (2 - max - min),
+				l
+			];
+		},
+		"hsl-rgb"(h, s, l) {
+			h = (h / 360 % 1 + 1) % 1;
+			if (s === 0) return [
+				l,
+				l,
+				l
+			];
+			const t3s = [
+				h + 1 / 3,
+				h,
+				h - 1 / 3
+			];
+			const t2 = l < .5 ? l * (1 + s) : l + s - l * s;
+			const t1 = 2 * l - t2;
+			const c = [];
+			for (let i = 0; i < 3; i++) {
+				let t3 = t3s[i];
+				if (t3 < 0) t3 += 1;
+				if (t3 > 1) t3 -= 1;
+				c[i] = 6 * t3 < 1 ? t1 + (t2 - t1) * 6 * t3 : 2 * t3 < 1 ? t2 : 3 * t3 < 2 ? t1 + (t2 - t1) * (2 / 3 - t3) * 6 : t1;
+			}
+			return c;
+		},
+		"rgb-gray"(r, g, b) {
+			return [r * .2989 + g * .587 + b * .114];
+		},
+		"gray-rgb"(g) {
+			return [
+				g,
+				g,
+				g
+			];
+		},
+		"gray-hsb"(g) {
+			return [
+				0,
+				0,
+				g
+			];
+		},
+		"gray-hsl"(g) {
+			return [
+				0,
+				0,
+				g
+			];
+		},
+		"gradient-rgb"() {
+			return [];
+		},
+		"rgb-gradient"() {
+			return [];
+		},
+		"pattern-rgb"() {
+			return [];
+		},
+		"rgb-pattern"() {
+			return [];
+		}
+	};
+
+//#endregion
 //#region src/values/smooth.ts
 /**
 	* Returns the segments with the handles of those from `from` to `to`
@@ -8983,40 +9185,7 @@ var paper = (function() {
 //#endregion
 //#region src/style/Color.ts
 	const highlightInset = .1;
-	const types = {
-		gray: ["gray"],
-		rgb: [
-			"red",
-			"green",
-			"blue"
-		],
-		hsb: [
-			"hue",
-			"saturation",
-			"brightness"
-		],
-		hsl: [
-			"hue",
-			"saturation",
-			"lightness"
-		],
-		gradient: [
-			"gradient",
-			"origin",
-			"destination",
-			"highlight",
-			"aspect"
-		],
-		pattern: ["pattern", "matrix"]
-	};
 	const componentParsers = {};
-	const namedColors = { transparent: [
-		0,
-		0,
-		0,
-		0
-	] };
-	let colorCtx;
 	function getCanvasTransform(matrix, strokeMatrix) {
 		const inverse = matrix?.inverted();
 		return strokeMatrix && inverse ? strokeMatrix.appended(inverse) : strokeMatrix ?? inverse ?? null;
@@ -9075,202 +9244,77 @@ var paper = (function() {
 		}
 		return null;
 	}
-	function fromCSS(string) {
-		let match = string.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})([\da-f]{2})?$/i) || string.match(/^#([\da-f])([\da-f])([\da-f])([\da-f])?$/i);
-		let type = "rgb";
-		let components;
-		if (match) {
-			const amount = match[4] ? 4 : 3;
-			components = new Array(amount);
-			for (let i = 0; i < amount; i++) {
-				const value = match[i + 1];
-				components[i] = parseInt(value.length === 1 ? value + value : value, 16) / 255;
+	function parseColor(args) {
+		let [arg] = args;
+		if (Array.isArray(arg)) {
+			args = arg;
+			arg = args[0];
+		}
+		let type;
+		let values = args;
+		if (typeof arg === "string" && arg in colorTypes) {
+			type = arg;
+			values = args.slice(1);
+			arg = values[0];
+		}
+		if (arg instanceof Color) {
+			type = arg.type;
+			values = arg.components;
+		} else if (typeof arg === "string") [type, values] = parseCSSColor(arg) ?? ["rgb", getNamedColor(arg)];
+		else if (isPlainObject(arg)) {
+			type = "hue" in arg ? "lightness" in arg ? "hsl" : "hsb" : "gradient" in arg || "stops" in arg || "radial" in arg ? "gradient" : "pattern" in arg ? "pattern" : "gray" in arg ? "gray" : "rgb";
+			values = [...colorTypes[type].map((name) => arg[name]), arg.alpha];
+			if (type === "gradient" && values[0] == null && "stops" in arg) values[0] = {
+				stops: arg.stops,
+				radial: arg.radial
+			};
+		} else if (arg instanceof Gradient) type = "gradient";
+		else if (arg instanceof PatternDefinition) type = "pattern";
+		else {
+			values = typeof arg === "number" ? values : arg?.length != null ? arg : [];
+			type ??= values.length && values.length < 3 ? "gray" : "rgb";
+		}
+		return [
+			type,
+			values,
+			values[colorTypes[type].length]
+		];
+	}
+	const namedColors = { transparent: [
+		0,
+		0,
+		0,
+		0
+	] };
+	let colorCtx;
+	function getNamedColor(name) {
+		let color = namedColors[name];
+		if (!color) {
+			if (!colorCtx) {
+				colorCtx = getContext({
+					width: 1,
+					height: 1
+				}, { willReadFrequently: true });
+				if (colorCtx) colorCtx.globalCompositeOperation = "copy";
 			}
-		} else if (match = string.match(/^(rgb|hsl)a?\((.*)\)$/)) {
-			type = match[1];
-			const parts = match[2].trim().split(/[,\s]+/g);
-			const isHSL = type === "hsl";
-			components = [];
-			for (let i = 0, l = Math.min(parts.length, 4); i < l; i++) {
-				const part = parts[i];
-				let value = parseFloat(part);
-				if (isHSL) {
-					if (i === 0) {
-						const unit = part.match(/([a-z]*)$/)[1];
-						value *= {
-							turn: 360,
-							rad: 180 / Math.PI,
-							grad: .9
-						}[unit] || 1;
-					} else if (i < 3) value /= 100;
-				} else if (i < 3) value /= /%$/.test(part) ? 100 : 255;
-				components[i] = value;
-			}
-		} else {
-			let color = namedColors[string];
-			if (!color) {
-				if (!colorCtx) {
-					colorCtx = getContext({
-						width: 1,
-						height: 1
-					}, { willReadFrequently: true });
-					if (colorCtx) colorCtx.globalCompositeOperation = "copy";
-				}
-				if (colorCtx) {
-					colorCtx.fillStyle = "rgba(0,0,0,0)";
-					colorCtx.fillStyle = string;
-					colorCtx.fillRect(0, 0, 1, 1);
-					const { data } = colorCtx.getImageData(0, 0, 1, 1);
-					color = namedColors[string] = [
-						data[0] / 255,
-						data[1] / 255,
-						data[2] / 255
-					];
-				} else color = [
-					0,
-					0,
-					0
+			if (colorCtx) {
+				colorCtx.fillStyle = "rgba(0,0,0,0)";
+				colorCtx.fillStyle = name;
+				colorCtx.fillRect(0, 0, 1, 1);
+				const { data } = colorCtx.getImageData(0, 0, 1, 1);
+				color = namedColors[name] = [
+					data[0] / 255,
+					data[1] / 255,
+					data[2] / 255
 				];
-			}
-			components = color.slice();
+			} else color = [
+				0,
+				0,
+				0
+			];
 		}
-		return [type, components];
+		return color;
 	}
-	const hsbIndices = [
-		[
-			0,
-			3,
-			1
-		],
-		[
-			2,
-			0,
-			1
-		],
-		[
-			1,
-			0,
-			3
-		],
-		[
-			1,
-			2,
-			0
-		],
-		[
-			3,
-			1,
-			0
-		],
-		[
-			0,
-			1,
-			2
-		]
-	];
-	function getHue(r, g, b, max, delta) {
-		return delta === 0 ? 0 : 60 * (max === r ? (g - b) / delta + (g < b ? 6 : 0) : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4);
-	}
-	const converters = {
-		"rgb-hsb"(r, g, b) {
-			const max = Math.max(r, g, b);
-			const delta = max - Math.min(r, g, b);
-			return [
-				getHue(r, g, b, max, delta),
-				max === 0 ? 0 : delta / max,
-				max
-			];
-		},
-		"hsb-rgb"(h, s, b) {
-			h = (h / 60 % 6 + 6) % 6;
-			const i = Math.floor(h);
-			const f = h - i;
-			const indices = hsbIndices[i];
-			const v = [
-				b,
-				b * (1 - s),
-				b * (1 - s * f),
-				b * (1 - s * (1 - f))
-			];
-			return [
-				v[indices[0]],
-				v[indices[1]],
-				v[indices[2]]
-			];
-		},
-		"rgb-hsl"(r, g, b) {
-			const max = Math.max(r, g, b);
-			const min = Math.min(r, g, b);
-			const delta = max - min;
-			const achromatic = delta === 0;
-			const h = getHue(r, g, b, max, delta);
-			const l = (max + min) / 2;
-			return [
-				h,
-				achromatic ? 0 : l < .5 ? delta / (max + min) : delta / (2 - max - min),
-				l
-			];
-		},
-		"hsl-rgb"(h, s, l) {
-			h = (h / 360 % 1 + 1) % 1;
-			if (s === 0) return [
-				l,
-				l,
-				l
-			];
-			const t3s = [
-				h + 1 / 3,
-				h,
-				h - 1 / 3
-			];
-			const t2 = l < .5 ? l * (1 + s) : l + s - l * s;
-			const t1 = 2 * l - t2;
-			const c = [];
-			for (let i = 0; i < 3; i++) {
-				let t3 = t3s[i];
-				if (t3 < 0) t3 += 1;
-				if (t3 > 1) t3 -= 1;
-				c[i] = 6 * t3 < 1 ? t1 + (t2 - t1) * 6 * t3 : 2 * t3 < 1 ? t2 : 3 * t3 < 2 ? t1 + (t2 - t1) * (2 / 3 - t3) * 6 : t1;
-			}
-			return c;
-		},
-		"rgb-gray"(r, g, b) {
-			return [r * .2989 + g * .587 + b * .114];
-		},
-		"gray-rgb"(g) {
-			return [
-				g,
-				g,
-				g
-			];
-		},
-		"gray-hsb"(g) {
-			return [
-				0,
-				0,
-				g
-			];
-		},
-		"gray-hsl"(g) {
-			return [
-				0,
-				0,
-				g
-			];
-		},
-		"gradient-rgb"() {
-			return [];
-		},
-		"rgb-gradient"() {
-			return [];
-		},
-		"pattern-rgb"() {
-			return [];
-		},
-		"rgb-pattern"() {
-			return [];
-		}
-	};
 	/**
 	* All properties and functions that expect color values in the form
 	* of instances of Color objects, also accept named colors and hex values as
@@ -9311,81 +9355,13 @@ var paper = (function() {
 			this.set(...args);
 		}
 		set(...args) {
-			let [arg] = args;
-			if (Array.isArray(arg)) {
-				args = arg;
-				arg = args[0];
+			const [type, values, alpha] = parseColor(args);
+			const components = this.#components = [];
+			for (const [i, parser] of componentParsers[type].entries()) {
+				const value = parser.call(this, values[i]);
+				if (value != null) components[i] = value;
 			}
-			let type;
-			let components;
-			let alpha;
-			let values;
-			let argType = arg != null && typeof arg;
-			if (argType === "string" && arg in types) {
-				type = arg;
-				arg = args[1];
-				if (Array.isArray(arg)) {
-					components = arg;
-					alpha = args[2];
-				} else {
-					args = args.slice(1);
-					argType = typeof arg;
-				}
-			}
-			if (!components) {
-				values = argType === "number" ? args : argType === "object" && arg.length != null ? arg : null;
-				if (values) {
-					type ??= values.length >= 3 ? "rgb" : "gray";
-					const { length } = types[type];
-					alpha = values[length];
-					if (values.length > length) values = values.slice(0, length);
-				} else if (argType === "string") {
-					[type, components] = fromCSS(arg);
-					if (components.length === 4) {
-						alpha = components[3];
-						components.length--;
-					}
-				} else if (argType === "object") {
-					if (arg.constructor === Color) {
-						type = arg.#type;
-						components = arg.#components.slice();
-						alpha = arg.#alpha;
-						if (type === "gradient") for (let i = 1; i < 4; i++) components[i] = components[i]?.clone();
-						else if (type === "pattern") components[1] = components[1].clone();
-					} else if (arg.constructor === Gradient) {
-						type = "gradient";
-						values = args;
-					} else if (arg.constructor === PatternDefinition) {
-						type = "pattern";
-						values = args;
-					} else {
-						type = "hue" in arg ? "lightness" in arg ? "hsl" : "hsb" : "gradient" in arg || "stops" in arg || "radial" in arg ? "gradient" : "pattern" in arg ? "pattern" : "gray" in arg ? "gray" : "rgb";
-						const properties = types[type];
-						const parsers = componentParsers[type];
-						this.#components = components = [];
-						for (let i = 0, l = properties.length; i < l; i++) {
-							let value = arg[properties[i]];
-							if (value == null && !i && type === "gradient" && "stops" in arg) value = {
-								stops: arg.stops,
-								radial: arg.radial
-							};
-							value = parsers[i].call(this, value);
-							if (value != null) components[i] = value;
-						}
-						alpha = arg.alpha;
-					}
-				}
-			}
-			this.#type = type || "rgb";
-			if (!components) {
-				this.#components = components = [];
-				const parsers = componentParsers[this.#type];
-				for (let i = 0, l = parsers.length; i < l; i++) {
-					const value = parsers[i].call(this, values?.[i]);
-					if (value != null) components[i] = value;
-				}
-			}
-			this.#components = components;
+			this.#type = type;
 			this.#alpha = alpha;
 			return this;
 		}
@@ -9405,9 +9381,7 @@ var paper = (function() {
 			}
 		}
 		_convert(type) {
-			const components = this.#components;
-			const converter = converters[`${this.#type}-${type}`];
-			return this.#type === type ? components.slice() : converter ? converter(...components) : converters[`rgb-${type}`](...converters[`${this.#type}-rgb`](...components));
+			return convertColor(this.#type, this.#components, type);
 		}
 		/**
 		* Converts the color to another type.
@@ -9417,7 +9391,7 @@ var paper = (function() {
 		* @return the converted color as a new instance
 		*/
 		convert(type) {
-			return new Color(type, this._convert(type), this.#alpha);
+			return Color.#create(type, this._convert(type), this.#alpha);
 		}
 		/**
 		* The type of the color as a string.
@@ -9496,7 +9470,7 @@ var paper = (function() {
 		* @return a string representation of the color
 		*/
 		toString() {
-			const properties = types[this.#type];
+			const properties = colorTypes[this.#type];
 			const parts = [];
 			const isObject = /^(gradient|pattern)$/.test(this.#type);
 			const { instance } = Formatter;
@@ -9627,11 +9601,18 @@ var paper = (function() {
 			const components1 = this.#components;
 			const components2 = other._convert(type);
 			for (let i = 0, l = components1.length; i < l; i++) components2[i] = operator(components1[i], components2[i]);
-			return new Color(type, components2, this.#alpha != null ? operator(this.#alpha, other.alpha) : null);
+			return Color.#create(type, components2, this.#alpha != null ? operator(this.#alpha, other.alpha) : null);
+		}
+		static #create(type, components, alpha) {
+			const color = new Color();
+			color.#type = type;
+			color.#components = components;
+			color.#alpha = alpha;
+			return color;
 		}
 		static {
 			registerClasses$1({ Color: this });
-			for (const [type, names] of Object.entries(types)) {
+			for (const [type, names] of Object.entries(colorTypes)) {
 				componentParsers[type] = [];
 				for (const [index, name] of names.entries()) {
 					const hasOverlap = /^(hue|saturation)$/.test(name);
@@ -9935,6 +9916,374 @@ var paper = (function() {
 			return gradient instanceof Gradient ? gradient : new Gradient(gradient);
 		}
 	};
+
+//#endregion
+//#region src/item/ItemDefinition.ts
+	var ItemDefinition = class extends Base {
+		_id;
+		_item;
+		project;
+		constructor() {
+			super();
+			this._id = getUID();
+			this.project = getScope().project;
+		}
+		/**
+		* Sets the properties of the passed object on the definition.
+		*
+		* @param props the properties to set
+		*/
+		set(props) {
+			return Object.assign(this, props);
+		}
+		_changed(flags) {
+			const { project } = this;
+			if (flags & ChangeFlag.GEOMETRY) clearBoundsCache(this);
+			if (flags & ChangeFlag.APPEARANCE) {
+				project._bufferVersion++;
+				project._changed(flags);
+			}
+			project._logChange("definition", this, flags);
+		}
+		get name() {
+			return this._name;
+		}
+		set name(name) {
+			if (this._key != null) throw new Error("Unable to rename a definition of the host.");
+			this._name = name || null;
+			this._changed(Change.ATTRIBUTE);
+		}
+		_serialize(options, dictionary) {
+			return this._key != null ? ["@" + this._key] : this._serializeDefinition(options, dictionary);
+		}
+		_serializeDefinition(options, dictionary) {}
+		get item() {
+			return this._item;
+		}
+		set item(item) {
+			this._setItem(item);
+		}
+		_setItem(item) {
+			if (item._symbol) item = item.clone();
+			if (this._item) this._item._symbol = null;
+			this._item = item;
+			item.remove();
+			item.selected = false;
+			item._symbol = this;
+			this._changed(Change.GEOMETRY);
+		}
+		static {
+			this.prototype._name = null;
+		}
+	};
+
+//#endregion
+//#region src/style/PatternDefinition.ts
+	const { abs: abs$3, ceil, floor, hypot, log2, max: max$2, round } = Math;
+	const levelsPerOctave = 4;
+	const maxDenominator = 24;
+	/**
+	* A pattern definition repeats an item as the tile of pattern colors, which
+	* fill and stroke items with it, see {@link Color#pattern}: a {@link Raster}
+	* for image patterns, or any other item for vector patterns. As with symbol
+	* definitions, the item is removed from the scene graph, and all pattern
+	* colors that use the pattern share it, so they change along with it.
+	*
+	* @classexample {@paperscript height=200}
+	* // A dotted pattern, filling and stroking a circle:
+	* var dot = Path.circle({
+	*     center: [5, 5],
+	*     radius: 3,
+	*     fillColor: 'red'
+	* });
+	*
+	* // Repeat the dot every 10 points, and every 12 points in the stroke's
+	* // pattern, with 2 points of spacing:
+	* var pattern = new PatternDefinition(dot, {
+	*     size: [10, 10]
+	* });
+	* var spaced = new PatternDefinition(dot.clone(), {
+	*     size: [10, 10],
+	*     spacing: 2
+	* });
+	*
+	* var circle = Path.circle({
+	*     center: view.center,
+	*     radius: 70,
+	*     fillColor: { pattern: pattern },
+	*     strokeColor: {
+	*         pattern: spaced,
+	*         matrix: new Matrix().rotate(45)
+	*     },
+	*     strokeWidth: 20
+	* });
+	*/
+	var PatternDefinition = class PatternDefinition extends ItemDefinition {
+		static {
+			registerClasses$1({ PatternDefinition: this });
+		}
+		#size = null;
+		#spacing = null;
+		#pitch = new Size(1, 1);
+		#shift = new Point();
+		#rightInFront = false;
+		#bottomInFront = false;
+		#canvases = {};
+		/**
+		* Creates a pattern definition.
+		*
+		* @param item the item to repeat, which is removed from the scene graph and
+		*     becomes the pattern's tile content
+		* @param options the tiles, their arrangement and the name of the pattern
+		* @option [options.size] {Size} the size of the tiles without their spacing,
+		*     that of the item's bounds by default
+		* @option [options.spacing] {Size} the gap between the tiles
+		* @option [options.pitch=[1, 1]] {Size} the distance between the columns and
+		*     between the rows, in tiles
+		* @option [options.shift=[0, 0]] {Point} the shift of each row or of each
+		*     column, in tiles
+		* @option [options.rightInFront=false] {Boolean} whether the tiles on the
+		*     right lie over those on their left
+		* @option [options.bottomInFront=false] {Boolean} whether the rows lie over
+		*     the rows above them
+		* @option [options.name] {String} the name of the pattern
+		*/
+		constructor(item, options) {
+			super();
+			if (item) this._setItem(item);
+			if (options) this.set(options);
+		}
+		_serializeDefinition(options, dictionary) {
+			return dictionary.add(this, () => {
+				const json = [this._item];
+				const defaults = new PatternDefinition()._getOptions();
+				const props = Object.fromEntries(Object.entries(this._getOptions()).filter(([key, value]) => !equals(value, defaults[key])));
+				if (this._name) props.name = this._name;
+				if (Object.keys(props).length) json.push(props);
+				return serialize(json, options, false, dictionary);
+			});
+		}
+		_getOptions() {
+			return {
+				size: this.#size,
+				spacing: this.#spacing,
+				pitch: this.#pitch,
+				shift: this.#shift,
+				rightInFront: this.#rightInFront,
+				bottomInFront: this.#bottomInFront
+			};
+		}
+		_changed(flags) {
+			super._changed(flags);
+			if (flags & ChangeFlag.APPEARANCE) this.#canvases = {};
+		}
+		/**
+		* The size of the tiles, without their {@link #spacing}. The item isn't
+		* clipped by its tile: parts that reach beyond it lie over the tiles around
+		* it, see {@link #rightInFront} and {@link #bottomInFront}.
+		*
+		* @default the size of the bounds of the pattern's item
+		*/
+		get size() {
+			return this.#size ?? this._item.bounds.size;
+		}
+		set size(size) {
+			this.#size = size == null ? null : new Size(size);
+			this._changed(Change.STYLE);
+		}
+		/**
+		* The gap between the tiles, horizontally and vertically, e.g. to leave
+		* space around the item while the tiles follow its size. Negative values
+		* move the tiles into each other.
+		*
+		* @default null
+		*/
+		get spacing() {
+			return this.#spacing;
+		}
+		set spacing(spacing) {
+			this.#spacing = spacing == null ? null : new Size(spacing);
+			this._changed(Change.STYLE);
+		}
+		/**
+		* The distance between the columns and between the rows of tiles, in tiles
+		* with their spacing, e.g. `[0.75, 1]` for the columns of hexagons, which
+		* lie a quarter into each other.
+		*
+		* @default [1, 1]
+		*/
+		get pitch() {
+			return this.#pitch;
+		}
+		set pitch(pitch) {
+			this.#pitch = new Size(pitch);
+			this._changed(Change.STYLE);
+		}
+		/**
+		* The shift of each row of tiles against the row above it, as `x`, or of
+		* each column against the column to its left, as `y`, in tiles with their
+		* spacing, e.g. `[0.5, 0]` for the rows of a brick wall, and `[0, 0.5]`
+		* for the columns of hexagons. Only rows or columns can be shifted, not
+		* both. Shifts are taken to the closest fractions of the distance between
+		* the columns or rows, with denominators of up to 24.
+		*
+		* @default [0, 0]
+		*/
+		get shift() {
+			return this.#shift;
+		}
+		set shift(shift) {
+			const point = new Point(shift);
+			if (point.x && point.y) throw new Error(`Invalid shift: '${point}', rows and columns can't both be shifted.`);
+			this.#shift = point;
+			this._changed(Change.STYLE);
+		}
+		/**
+		* Specifies whether the tiles on the right lie over the tiles on their left
+		* where the item reaches beyond its tile, or below them. Tiles are drawn row
+		* by row, and the tiles that columns shift down by less than a row, as
+		* hexagons do, stay in the row of their height.
+		*
+		* @default false
+		*/
+		get rightInFront() {
+			return this.#rightInFront;
+		}
+		set rightInFront(rightInFront) {
+			this.#rightInFront = rightInFront;
+			this._changed(Change.STYLE);
+		}
+		/**
+		* Specifies whether the rows of tiles lie over the rows above them where
+		* the item reaches beyond its tile, or below them, see
+		* {@link #rightInFront}.
+		*
+		* @default false
+		*/
+		get bottomInFront() {
+			return this.#bottomInFront;
+		}
+		set bottomInFront(bottomInFront) {
+			this.#bottomInFront = bottomInFront;
+			this._changed(Change.STYLE);
+		}
+		/**
+		* Returns a copy of the pattern, with a copy of its item and its name.
+		*/
+		clone() {
+			return new PatternDefinition(this._item.clone(false), {
+				...this._getOptions(),
+				name: this._name
+			});
+		}
+		/**
+		* Checks whether the pattern is equal to the supplied pattern.
+		*
+		* @param pattern the pattern to compare with
+		* @return {@true if they are equal}
+		*/
+		equals(pattern) {
+			return pattern === this || pattern instanceof PatternDefinition && this._item.equals(pattern._item) && equals(this._getOptions(), pattern._getOptions());
+		}
+		_toCanvasStyle(ctx, matrix) {
+			const transform = ctx.getTransform();
+			const device = new Matrix(transform.a, transform.b, transform.c, transform.d, 0, 0).append(matrix);
+			const scale = max$2(hypot(device.a, device.b), hypot(device.c, device.d));
+			const level = ceil(log2(scale) * levelsPerOctave - EPSILON);
+			const repeat = this._getRepeat();
+			if (!repeat) return "rgba(0,0,0,0)";
+			const { bounds } = repeat;
+			const size = bounds.size.multiply(2 ** (level / levelsPerOctave)).ceil();
+			let canvas = this.#canvases[level];
+			if (!canvas) {
+				const OffscreenCanvas = getWindow()?.OffscreenCanvas;
+				canvas = this.#canvases[level] = OffscreenCanvas ? new OffscreenCanvas(size.width, size.height) : getCanvas(size);
+				const tileCtx = canvas.getContext("2d");
+				const tileMatrix = new Matrix().scale(size.divide(bounds.size)).translate(bounds.point.negate());
+				for (const offset of this._getOffsets(bounds)) {
+					const matrix = tileMatrix.appended(new Matrix().translate(offset));
+					tileCtx.save();
+					matrix.applyToContext(tileCtx);
+					drawItem(this._item, tileCtx, {
+						matrices: [matrix],
+						updateMatrix: false
+					});
+					tileCtx.restore();
+				}
+			}
+			const pattern = ctx.createPattern(canvas, "repeat");
+			const placement = matrix.appended(new Matrix().translate(bounds.point).scale(bounds.size.divide(size)));
+			transform.a = placement.a;
+			transform.b = placement.b;
+			transform.c = placement.c;
+			transform.d = placement.d;
+			transform.e = placement.tx;
+			transform.f = placement.ty;
+			pattern.setTransform(transform);
+			return pattern;
+		}
+		_getRepeat() {
+			const { size, spacing } = this;
+			const { width, height } = (spacing ? size.add(spacing) : size).multiply(this.#pitch);
+			if (!(width > 0 && height > 0)) return null;
+			const [rowShift, rows] = getFraction(this.#shift.x / this.#pitch.width);
+			const [columnShift, columns] = getFraction(this.#shift.y / this.#pitch.height);
+			return {
+				bounds: new Rectangle(0, 0, width * columns, height * rows),
+				matrix: new Matrix(width, height * columnShift / columns, width * rowShift / rows, height, 0, 0)
+			};
+		}
+		_getOffsets(rect) {
+			const offsets = [];
+			const repeat = this._getRepeat();
+			const bounds = this._item.previewBounds;
+			if (repeat && !bounds.isEmpty()) {
+				const { matrix } = repeat;
+				const area = new Rectangle(rect.topLeft.subtract(bounds.bottomRight).add(GEOMETRIC_EPSILON), rect.bottomRight.subtract(bounds.topLeft).subtract(GEOMETRIC_EPSILON));
+				const range = matrix.inverted()._transformBounds(area);
+				for (let y = floor(range.top); y <= ceil(range.bottom); y++) for (let x = floor(range.left); x <= ceil(range.right); x++) {
+					const offset = matrix._transformPoint(new Point(x, y));
+					if (area.contains(offset)) offsets.push(offset);
+				}
+				const getRow = (offset) => floor(offset.y / matrix.d + GEOMETRIC_EPSILON);
+				const rowOrder = this.#bottomInFront ? 1 : -1;
+				const columnOrder = this.#rightInFront ? 1 : -1;
+				offsets.sort((a, b) => (getRow(a) - getRow(b)) * rowOrder || (a.x - b.x) * columnOrder);
+			}
+			return offsets;
+		}
+		_getTiles(bounds, matrix) {
+			const inverse = matrix.inverted();
+			const tiles = new Group({ insert: false });
+			if (inverse) {
+				for (const offset of this._getOffsets(inverse._transformBounds(bounds))) tiles.addChild(this._item.clone(false).translate(offset));
+				tiles.transform(matrix);
+			}
+			return tiles;
+		}
+		/**
+		* Returns the passed pattern if it is one already, or else a new pattern
+		* that repeats the passed item.
+		*
+		* @param pattern the pattern, or the item to repeat
+		*/
+		static from(pattern) {
+			return pattern instanceof PatternDefinition ? pattern : new PatternDefinition(pattern);
+		}
+	};
+	function getFraction(value) {
+		let fraction = [0, 1];
+		let closest = Infinity;
+		for (let denominator = 1; denominator <= maxDenominator; denominator++) {
+			const numerator = round(value * denominator);
+			const distance = abs$3(value - numerator / denominator);
+			if (distance < closest - 1e-12) {
+				fraction = [numerator, denominator];
+				closest = distance;
+			}
+		}
+		return fraction;
+	}
 
 //#endregion
 //#region src/style/Style.ts
@@ -14373,11 +14722,7 @@ var paper = (function() {
 		getPixel(point, y) {
 			const { x, y: top } = Point.from(point, y);
 			const { data } = this._getContext().getImageData(x, top, 1, 1);
-			return new Color("rgb", [
-				data[0] / 255,
-				data[1] / 255,
-				data[2] / 255
-			], data[3] / 255);
+			return new Color(Array.from(data, (value) => value / 255));
 		}
 		setPixel(point, y, color) {
 			const hasCoordinates = typeof point === "number";
@@ -14575,66 +14920,6 @@ var paper = (function() {
 	}
 
 //#endregion
-//#region src/item/ItemDefinition.ts
-	var ItemDefinition = class extends Base {
-		_id;
-		_item;
-		project;
-		constructor() {
-			super();
-			this._id = getUID();
-			this.project = getScope().project;
-		}
-		/**
-		* Sets the properties of the passed object on the definition.
-		*
-		* @param props the properties to set
-		*/
-		set(props) {
-			return Object.assign(this, props);
-		}
-		_changed(flags) {
-			const { project } = this;
-			if (flags & ChangeFlag.GEOMETRY) clearBoundsCache(this);
-			if (flags & ChangeFlag.APPEARANCE) {
-				project._bufferVersion++;
-				project._changed(flags);
-			}
-			project._logChange("definition", this, flags);
-		}
-		get name() {
-			return this._name;
-		}
-		set name(name) {
-			if (this._key != null) throw new Error("Unable to rename a definition of the host.");
-			this._name = name || null;
-			this._changed(Change.ATTRIBUTE);
-		}
-		_serialize(options, dictionary) {
-			return this._key != null ? ["@" + this._key] : this._serializeDefinition(options, dictionary);
-		}
-		_serializeDefinition(options, dictionary) {}
-		get item() {
-			return this._item;
-		}
-		set item(item) {
-			this._setItem(item);
-		}
-		_setItem(item) {
-			if (item._symbol) item = item.clone();
-			if (this._item) this._item._symbol = null;
-			this._item = item;
-			item.remove();
-			item.selected = false;
-			item._symbol = this;
-			this._changed(Change.GEOMETRY);
-		}
-		static {
-			this.prototype._name = null;
-		}
-	};
-
-//#endregion
 //#region src/item/SymbolDefinition.ts
 /**
 	* Symbols allow you to place multiple instances of an item in your project.
@@ -14772,314 +15057,6 @@ var paper = (function() {
 			});
 		}
 	};
-
-//#endregion
-//#region src/style/PatternDefinition.ts
-	const { abs: abs$3, ceil, floor, hypot, log2, max: max$2, round } = Math;
-	const levelsPerOctave = 4;
-	const maxDenominator = 24;
-	/**
-	* A pattern definition repeats an item as the tile of pattern colors, which
-	* fill and stroke items with it, see {@link Color#pattern}: a {@link Raster}
-	* for image patterns, or any other item for vector patterns. As with symbol
-	* definitions, the item is removed from the scene graph, and all pattern
-	* colors that use the pattern share it, so they change along with it.
-	*
-	* @classexample {@paperscript height=200}
-	* // A dotted pattern, filling and stroking a circle:
-	* var dot = Path.circle({
-	*     center: [5, 5],
-	*     radius: 3,
-	*     fillColor: 'red'
-	* });
-	*
-	* // Repeat the dot every 10 points, and every 12 points in the stroke's
-	* // pattern, with 2 points of spacing:
-	* var pattern = new PatternDefinition(dot, {
-	*     size: [10, 10]
-	* });
-	* var spaced = new PatternDefinition(dot.clone(), {
-	*     size: [10, 10],
-	*     spacing: 2
-	* });
-	*
-	* var circle = Path.circle({
-	*     center: view.center,
-	*     radius: 70,
-	*     fillColor: { pattern: pattern },
-	*     strokeColor: {
-	*         pattern: spaced,
-	*         matrix: new Matrix().rotate(45)
-	*     },
-	*     strokeWidth: 20
-	* });
-	*/
-	var PatternDefinition = class PatternDefinition extends ItemDefinition {
-		static {
-			registerClasses$1({ PatternDefinition: this });
-		}
-		#size = null;
-		#spacing = null;
-		#pitch = new Size(1, 1);
-		#shift = new Point();
-		#rightInFront = false;
-		#bottomInFront = false;
-		#canvases = {};
-		/**
-		* Creates a pattern definition.
-		*
-		* @param item the item to repeat, which is removed from the scene graph and
-		*     becomes the pattern's tile content
-		* @param options the tiles, their arrangement and the name of the pattern
-		* @option [options.size] {Size} the size of the tiles without their spacing,
-		*     that of the item's bounds by default
-		* @option [options.spacing] {Size} the gap between the tiles
-		* @option [options.pitch=[1, 1]] {Size} the distance between the columns and
-		*     between the rows, in tiles
-		* @option [options.shift=[0, 0]] {Point} the shift of each row or of each
-		*     column, in tiles
-		* @option [options.rightInFront=false] {Boolean} whether the tiles on the
-		*     right lie over those on their left
-		* @option [options.bottomInFront=false] {Boolean} whether the rows lie over
-		*     the rows above them
-		* @option [options.name] {String} the name of the pattern
-		*/
-		constructor(item, options) {
-			super();
-			if (item) this._setItem(item);
-			if (options) this.set(options);
-		}
-		_serializeDefinition(options, dictionary) {
-			return dictionary.add(this, () => {
-				const json = [this._item];
-				const defaults = new PatternDefinition()._getOptions();
-				const props = Object.fromEntries(Object.entries(this._getOptions()).filter(([key, value]) => !equals(value, defaults[key])));
-				if (this._name) props.name = this._name;
-				if (Object.keys(props).length) json.push(props);
-				return serialize(json, options, false, dictionary);
-			});
-		}
-		_getOptions() {
-			return {
-				size: this.#size,
-				spacing: this.#spacing,
-				pitch: this.#pitch,
-				shift: this.#shift,
-				rightInFront: this.#rightInFront,
-				bottomInFront: this.#bottomInFront
-			};
-		}
-		_changed(flags) {
-			super._changed(flags);
-			if (flags & ChangeFlag.APPEARANCE) this.#canvases = {};
-		}
-		/**
-		* The size of the tiles, without their {@link #spacing}. The item isn't
-		* clipped by its tile: parts that reach beyond it lie over the tiles around
-		* it, see {@link #rightInFront} and {@link #bottomInFront}.
-		*
-		* @default the size of the bounds of the pattern's item
-		*/
-		get size() {
-			return this.#size ?? this._item.bounds.size;
-		}
-		set size(size) {
-			this.#size = size == null ? null : new Size(size);
-			this._changed(Change.STYLE);
-		}
-		/**
-		* The gap between the tiles, horizontally and vertically, e.g. to leave
-		* space around the item while the tiles follow its size. Negative values
-		* move the tiles into each other.
-		*
-		* @default null
-		*/
-		get spacing() {
-			return this.#spacing;
-		}
-		set spacing(spacing) {
-			this.#spacing = spacing == null ? null : new Size(spacing);
-			this._changed(Change.STYLE);
-		}
-		/**
-		* The distance between the columns and between the rows of tiles, in tiles
-		* with their spacing, e.g. `[0.75, 1]` for the columns of hexagons, which
-		* lie a quarter into each other.
-		*
-		* @default [1, 1]
-		*/
-		get pitch() {
-			return this.#pitch;
-		}
-		set pitch(pitch) {
-			this.#pitch = new Size(pitch);
-			this._changed(Change.STYLE);
-		}
-		/**
-		* The shift of each row of tiles against the row above it, as `x`, or of
-		* each column against the column to its left, as `y`, in tiles with their
-		* spacing, e.g. `[0.5, 0]` for the rows of a brick wall, and `[0, 0.5]`
-		* for the columns of hexagons. Only rows or columns can be shifted, not
-		* both. Shifts are taken to the closest fractions of the distance between
-		* the columns or rows, with denominators of up to 24.
-		*
-		* @default [0, 0]
-		*/
-		get shift() {
-			return this.#shift;
-		}
-		set shift(shift) {
-			const point = new Point(shift);
-			if (point.x && point.y) throw new Error(`Invalid shift: '${point}', rows and columns can't both be shifted.`);
-			this.#shift = point;
-			this._changed(Change.STYLE);
-		}
-		/**
-		* Specifies whether the tiles on the right lie over the tiles on their left
-		* where the item reaches beyond its tile, or below them. Tiles are drawn row
-		* by row, and the tiles that columns shift down by less than a row, as
-		* hexagons do, stay in the row of their height.
-		*
-		* @default false
-		*/
-		get rightInFront() {
-			return this.#rightInFront;
-		}
-		set rightInFront(rightInFront) {
-			this.#rightInFront = rightInFront;
-			this._changed(Change.STYLE);
-		}
-		/**
-		* Specifies whether the rows of tiles lie over the rows above them where
-		* the item reaches beyond its tile, or below them, see
-		* {@link #rightInFront}.
-		*
-		* @default false
-		*/
-		get bottomInFront() {
-			return this.#bottomInFront;
-		}
-		set bottomInFront(bottomInFront) {
-			this.#bottomInFront = bottomInFront;
-			this._changed(Change.STYLE);
-		}
-		/**
-		* Returns a copy of the pattern, with a copy of its item and its name.
-		*/
-		clone() {
-			return new PatternDefinition(this._item.clone(false), {
-				...this._getOptions(),
-				name: this._name
-			});
-		}
-		/**
-		* Checks whether the pattern is equal to the supplied pattern.
-		*
-		* @param pattern the pattern to compare with
-		* @return {@true if they are equal}
-		*/
-		equals(pattern) {
-			return pattern === this || pattern instanceof PatternDefinition && this._item.equals(pattern._item) && equals(this._getOptions(), pattern._getOptions());
-		}
-		_toCanvasStyle(ctx, matrix) {
-			const transform = ctx.getTransform();
-			const device = new Matrix(transform.a, transform.b, transform.c, transform.d, 0, 0).append(matrix);
-			const scale = max$2(hypot(device.a, device.b), hypot(device.c, device.d));
-			const level = ceil(log2(scale) * levelsPerOctave - EPSILON);
-			const repeat = this._getRepeat();
-			if (!repeat) return "rgba(0,0,0,0)";
-			const { bounds } = repeat;
-			const size = bounds.size.multiply(2 ** (level / levelsPerOctave)).ceil();
-			let canvas = this.#canvases[level];
-			if (!canvas) {
-				const OffscreenCanvas = getWindow()?.OffscreenCanvas;
-				canvas = this.#canvases[level] = OffscreenCanvas ? new OffscreenCanvas(size.width, size.height) : getCanvas(size);
-				const tileCtx = canvas.getContext("2d");
-				const tileMatrix = new Matrix().scale(size.divide(bounds.size)).translate(bounds.point.negate());
-				for (const offset of this._getOffsets(bounds)) {
-					const matrix = tileMatrix.appended(new Matrix().translate(offset));
-					tileCtx.save();
-					matrix.applyToContext(tileCtx);
-					drawItem(this._item, tileCtx, {
-						matrices: [matrix],
-						updateMatrix: false
-					});
-					tileCtx.restore();
-				}
-			}
-			const pattern = ctx.createPattern(canvas, "repeat");
-			const placement = matrix.appended(new Matrix().translate(bounds.point).scale(bounds.size.divide(size)));
-			transform.a = placement.a;
-			transform.b = placement.b;
-			transform.c = placement.c;
-			transform.d = placement.d;
-			transform.e = placement.tx;
-			transform.f = placement.ty;
-			pattern.setTransform(transform);
-			return pattern;
-		}
-		_getRepeat() {
-			const { size, spacing } = this;
-			const { width, height } = (spacing ? size.add(spacing) : size).multiply(this.#pitch);
-			if (!(width > 0 && height > 0)) return null;
-			const [rowShift, rows] = getFraction(this.#shift.x / this.#pitch.width);
-			const [columnShift, columns] = getFraction(this.#shift.y / this.#pitch.height);
-			return {
-				bounds: new Rectangle(0, 0, width * columns, height * rows),
-				matrix: new Matrix(width, height * columnShift / columns, width * rowShift / rows, height, 0, 0)
-			};
-		}
-		_getOffsets(rect) {
-			const offsets = [];
-			const repeat = this._getRepeat();
-			const bounds = this._item.previewBounds;
-			if (repeat && !bounds.isEmpty()) {
-				const { matrix } = repeat;
-				const area = new Rectangle(rect.topLeft.subtract(bounds.bottomRight).add(GEOMETRIC_EPSILON), rect.bottomRight.subtract(bounds.topLeft).subtract(GEOMETRIC_EPSILON));
-				const range = matrix.inverted()._transformBounds(area);
-				for (let y = floor(range.top); y <= ceil(range.bottom); y++) for (let x = floor(range.left); x <= ceil(range.right); x++) {
-					const offset = matrix._transformPoint(new Point(x, y));
-					if (area.contains(offset)) offsets.push(offset);
-				}
-				const getRow = (offset) => floor(offset.y / matrix.d + GEOMETRIC_EPSILON);
-				const rowOrder = this.#bottomInFront ? 1 : -1;
-				const columnOrder = this.#rightInFront ? 1 : -1;
-				offsets.sort((a, b) => (getRow(a) - getRow(b)) * rowOrder || (a.x - b.x) * columnOrder);
-			}
-			return offsets;
-		}
-		_getTiles(bounds, matrix) {
-			const inverse = matrix.inverted();
-			const tiles = new Group({ insert: false });
-			if (inverse) {
-				for (const offset of this._getOffsets(inverse._transformBounds(bounds))) tiles.addChild(this._item.clone(false).translate(offset));
-				tiles.transform(matrix);
-			}
-			return tiles;
-		}
-		/**
-		* Returns the passed pattern if it is one already, or else a new pattern
-		* that repeats the passed item.
-		*
-		* @param pattern the pattern, or the item to repeat
-		*/
-		static from(pattern) {
-			return pattern instanceof PatternDefinition ? pattern : new PatternDefinition(pattern);
-		}
-	};
-	function getFraction(value) {
-		let fraction = [0, 1];
-		let closest = Infinity;
-		for (let denominator = 1; denominator <= maxDenominator; denominator++) {
-			const numerator = round(value * denominator);
-			const distance = abs$3(value - numerator / denominator);
-			if (distance < closest - 1e-12) {
-				fraction = [numerator, denominator];
-				closest = distance;
-			}
-		}
-		return fraction;
-	}
 
 //#endregion
 //#region src/item/HitResult.ts
