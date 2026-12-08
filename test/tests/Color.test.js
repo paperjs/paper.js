@@ -618,4 +618,23 @@ describe('Color', () => {
       false
     )
   })
+
+  test('Color#set() releases the gradient that it replaces', () => {
+    const gradient = new Gradient(['red', 'blue'])
+    const path = Path.rectangle({
+      point: [0, 0],
+      size: [50, 50],
+      fillColor: { gradient, origin: [0, 0], destination: [50, 0] }
+    })
+    const { view } = paper
+    path.fillColor.set(new Gradient(['white', 'black']), [0, 0], [50, 0])
+    view.update()
+    gradient.radial = true
+    equals(view.update(), false, 'by another gradient')
+    path.fillColor.set(gradient, [0, 0], [50, 0])
+    path.fillColor.set('black')
+    view.update()
+    gradient.radial = false
+    equals(view.update(), false, 'by another type')
+  })
 })

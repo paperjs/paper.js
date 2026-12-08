@@ -393,4 +393,13 @@ describe('Rectangle', () => {
       new Rectangle(0, 0, 4, 2)
     )
   })
+
+  test('Only the position of items can be selected', () => {
+    const rectangle = new Rectangle(0, 0, 10, 10)
+    rectangle.center.selected = true
+    equals(rectangle.center.selected, false, 'not points of rectangles')
+    const path = Path.rectangle(rectangle)
+    path.position.selected = true
+    equals(path.position.selected, true, 'the position of items')
+  })
 })

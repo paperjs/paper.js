@@ -297,4 +297,11 @@ describe('PathText', () => {
     equals(ascender > baseline && descender < baseline, true, 'ascender')
     equals(center > baseline && center < ascender, true, 'center')
   })
+
+  test('Stroke bounds pad the letters by half the stroke width', () => {
+    const text = createPathText([0, 0], [200, 0], 'Abc')
+    const { bounds } = text
+    text.set({ strokeColor: 'black', strokeWidth: 4 })
+    equals(text.strokeBounds, bounds.expand(4))
+  })
 })

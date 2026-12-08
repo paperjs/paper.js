@@ -24,6 +24,7 @@ import type { ItemProps } from '../item/props.ts'
 import type { TextLine } from './layout.ts'
 import type { PathItem } from '../path/PathItem.ts'
 import type { Project } from '../item/Project.ts'
+import type { BoundsOptions } from '../item/Item.ts'
 import type { TextOrientation } from './TextItem.ts'
 
 // The parts of the letters that can sit on the path:
@@ -91,11 +92,12 @@ export class PathText extends TextItem {
   }
 
   // Returns the letters' boxes, turned with them:
-  _getBounds(matrix: Matrix | null /* , options */): Rectangle {
+  _getBounds(matrix: Matrix | null, options: BoundsOptions): Rectangle {
     const { pieces } = this._getLayout()[0]
+    const strokeWidth = this._getStrokeWidth(options)
     let bounds: Rectangle | null = null
     for (const piece of pieces) {
-      let rect = getTextBox(piece, piece.dx ?? 0, 0)
+      let rect = getTextBox(piece, piece.dx ?? 0, 0).expand(strokeWidth)
       const local = new Matrix()
         .translate(piece.x, piece.y)
         .rotate(piece.rotation)

@@ -287,7 +287,25 @@ export class Shape extends Item {
   }
 
   set type(type: ShapeType) {
+    const { _type: current, _size: size } = this
     this._type = type
+    // Convert the radius of existing shapes: circles take the average of
+    // width and height as in #size, ellipses half the size, and rectangles
+    // the radius as corners:
+    if (size && type !== current) {
+      const { width, height } = size
+      if (type === 'circle') {
+        const radius = (width + height) / 4
+        size._set(radius * 2, radius * 2)
+        this._radius = radius
+      } else {
+        this._radius =
+          type === 'ellipse'
+            ? new Size(width / 2, height / 2)
+            : Size.coerce(this._radius)
+      }
+      this._changed(Change.GEOMETRY)
+    }
   }
 
   /**

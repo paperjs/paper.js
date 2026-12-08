@@ -68,7 +68,8 @@ export function serialize(
   const isRoot = !dictionary
   let res: any
   if (isRoot) {
-    options.formatter = new Formatter(options.precision)
+    // Leave the caller's options untouched:
+    options = { ...options, formatter: new Formatter(options.precision) }
     // Create a simple dictionary object that handles all the storing and
     // retrieving of dictionary definitions and references, e.g. for symbols
     // and gradients. Items that want to support this need to define globally
