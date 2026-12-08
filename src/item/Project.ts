@@ -526,28 +526,19 @@ export class Project extends PaperScopeItem {
     }
   }
 
-  // Project#_insertItem() and Item#_insertItem() are helper functions called
-  // in Item#copyTo(), and through _getOwner() in the various Item#insert*()
-  // methods. They are called the same to facilitate so duck-typing.
-  _insertItem(
-    index: number | undefined,
-    item: Item,
-    _created?: boolean
-  ): Item | null {
-    const res = (
+  // The same as Item#_insertItem(), so either can own items in #copyTo() and
+  // through _getOwner() in the Item#insert*() methods. Items other than
+  // layers go into the active layer, or a new one:
+  _insertItem(index: number | undefined, item: Item): Item | null {
+    return (
       this.insertLayer(index, item as Layer) ||
       // Anything else than layers needs to be added to a layer first.
       // If none exists yet, create one now, then add the item to it.
       (
-        this._activeLayer || // _created = true
-        (this._insertItem(undefined, new Layer(Item.NO_INSERT), true) as Layer)
+        this._activeLayer ||
+        (this._insertItem(undefined, new Layer(Item.NO_INSERT)) as Layer)
       ).insertChild(index, item)
     )
-    // If a layer was newly created, also activate it.
-    if (_created && res instanceof Layer) {
-      res.activate()
-    }
-    return res
   }
 
   /**

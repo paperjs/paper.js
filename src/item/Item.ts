@@ -318,7 +318,7 @@ export class Item extends Emitter {
     ) {
       this._setProject(project)
     } else {
-      ;(parent || project)._insertItem(undefined, this, true) // _created = true
+      ;(parent || project)._insertItem(undefined, this)
     }
     // Filter out Item.*INSERT before set(), for performance reasons.
     if (hasProps && props !== Item.NO_INSERT && props !== Item.INSERT) {
@@ -2568,11 +2568,7 @@ export class Item extends Emitter {
 
   // Internal alias, so both Project and Item can be used in #copyTo(), and
   // through _getOwner() in the various Item#insert*() methods.
-  _insertItem(
-    index: number | undefined,
-    item: Item,
-    _created?: boolean
-  ): Item | null {
+  _insertItem(index: number | undefined, item: Item): Item | null {
     return this.insertChild(index, item)
   }
 

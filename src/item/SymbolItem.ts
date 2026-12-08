@@ -151,8 +151,7 @@ export class SymbolItem extends Item {
         Object.assign(Object.create(options), {
           all: false,
           match: null,
-          class: null,
-          type: null
+          class: null
         }),
         viewMatrix
       )

@@ -369,14 +369,13 @@ export class Group extends Item {
     // A group is hit wherever one of its children is hit, as in Illustrator.
     // Without filters or the collecting of all hits, the children were
     // already tested without result:
-    if (options.match || options.class || options.type || options.all) {
+    if (options.match || options.class || options.all) {
       const res = this._hitTestChildren(
         point,
         Object.assign(Object.create(options), {
           all: null,
           match: null,
-          class: null,
-          type: null
+          class: null
         }),
         viewMatrix
       )
