@@ -10,7 +10,6 @@
  * All rights reserved.
  */
 import { HitResult, Item, Rectangle, registerClasses } from "../internal.js";
-import { getHosting } from "./Hosting.js";
 /**
  * A HostItem represents a node of a host document that has no counterpart in
  * Paper.js. Its bounds come from the host, it draws nothing, and only its
@@ -56,5 +55,6 @@ export class HostItem extends Item {
 }
 // The bounds that the host gives, also of items outside a hosted project:
 function getHostBounds(item, options) {
-    return getHosting(item._project)?.getBounds(item, options) ?? new Rectangle();
+    const hosting = item._project?._hosting;
+    return hosting?.getBounds(item, options) ?? new Rectangle();
 }

@@ -75,7 +75,6 @@ export declare class DocumentHosting implements Hosting {
     draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number): void;
     invalidate(columns: HostColumns): void;
 }
-export declare function getHosting(project: Project | null): DocumentHosting | null;
 declare function whileEntering<T>(callback: () => T): T;
 /**
  * The hosting of projects by host documents, see Project#host, which the

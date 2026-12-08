@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Dec 8 20:15:43 2026 +0100
+ * Date: Tue Dec 8 20:21:44 2026 +0100
  *
  ***
  *
@@ -4435,7 +4435,7 @@ var paper = (function() {
 			else {
 				const entry = this.constructor.events?.[type];
 				if (this === this.constructor.prototype && !entry?.classLevel) throw new Error(`Unsupported class-level event: '${type}'.`);
-				const callbacks = getOwn(this, "_callbacks") ?? (this._callbacks = {});
+				const callbacks = this._callbacks = Object.hasOwn(this, "_callbacks") && this._callbacks || {};
 				const handlers = callbacks[type] ??= [];
 				if (!handlers.includes(func)) {
 					handlers.push(func);
@@ -4447,7 +4447,7 @@ var paper = (function() {
 		off(type, func) {
 			if (typeof type !== "string") for (const [key, value] of Object.entries(type)) this.off(key, value);
 			else {
-				const handlers = getOwn(this, "_callbacks")?.[type];
+				const handlers = Object.hasOwn(this, "_callbacks") && this._callbacks[type];
 				if (handlers) {
 					const index = func ? handlers.indexOf(func) : -1;
 					if (!func || index !== -1 && handlers.length === 1) {
@@ -4478,23 +4478,24 @@ var paper = (function() {
 			return true;
 		}
 		responds(type) {
-			if (this._callbacks) {
-				if (getOwn(this, "_callbacks")?.[type]) return true;
-				for (let obj = this.constructor.prototype; obj?._callbacks; obj = Object.getPrototypeOf(obj)) if (getOwn(obj, "_callbacks")?.[type]) return true;
+			const callbacks = this._callbacks;
+			if (callbacks) {
+				if (Object.hasOwn(this, "_callbacks") && callbacks[type]) return true;
+				for (let obj = this.constructor.prototype; obj?._callbacks; obj = Object.getPrototypeOf(obj)) if (Object.hasOwn(obj, "_callbacks") && obj._callbacks[type]) return true;
 			}
 			return false;
 		}
 		_getHandlers(type) {
 			const handlers = [];
 			for (let obj = this; obj; obj = Object.getPrototypeOf(obj)) {
-				const callbacks = getOwn(obj, "_callbacks")?.[type];
+				const callbacks = Object.hasOwn(obj, "_callbacks") && obj._callbacks[type];
 				if (callbacks) handlers.push(...callbacks);
 			}
 			return handlers;
 		}
 		_installEvents(install) {
 			const { events } = this.constructor;
-			const callbacks = getOwn(this, "_callbacks");
+			const callbacks = Object.hasOwn(this, "_callbacks") && this._callbacks;
 			const key = install ? "install" : "uninstall";
 			if (events && callbacks) {
 				for (const [type, handlers] of Object.entries(callbacks)) if (handlers.length > 0) {
@@ -4527,13 +4528,13 @@ var paper = (function() {
 			events[type] = entry;
 			inject(ctor.prototype, {
 				get [name]() {
-					return getOwn(this, "_handlers")?.[type] || null;
+					return Object.hasOwn(this, "_handlers") && this._handlers[type] || null;
 				},
 				set [name](func) {
 					const previous = Reflect.get(this, name);
 					if (previous) this.off(type, previous);
 					if (func) this.on(type, func);
-					const handlers = getOwn(this, "_handlers") ?? (this._handlers = {});
+					const handlers = this._handlers = Object.hasOwn(this, "_handlers") && this._handlers || {};
 					handlers[type] = func;
 				}
 			});
@@ -4547,9 +4548,6 @@ var paper = (function() {
 			});
 		}
 		ctor.events = events;
-	}
-	function getOwn(obj, key) {
-		return Object.hasOwn(obj, key) ? obj[key] : null;
 	}
 
 //#endregion
@@ -23800,7 +23798,7 @@ var paper = (function() {
 		const [left, right] = room;
 		if (side === "justify") justifyLine(item, line, right - left, direction);
 		if (direction === "rtl") mirrorPieces(line.pieces, line.width);
-		shiftLine(line, getJustifiedOffset(side, left, right, line.width), 0);
+		shiftLine(line, side === "right" ? right - line.width : side === "center" ? (left + right - line.width) / 2 : left, 0);
 	}
 	function justifyLine(item, line, width, direction) {
 		const { pieces } = line;
@@ -23855,9 +23853,6 @@ var paper = (function() {
 	function getJustificationSide(justification, direction) {
 		const isRightToLeft = direction === "rtl";
 		return justification === "start" ? isRightToLeft ? "right" : "left" : justification === "end" ? isRightToLeft ? "left" : "right" : justification;
-	}
-	function getJustifiedOffset(side, left, right, width) {
-		return side === "right" ? right - width : side === "center" ? (left + right - width) / 2 : left;
 	}
 
 //#endregion
@@ -23953,7 +23948,7 @@ var paper = (function() {
 				}
 				layout.push(...result.lines);
 				state = result.state;
-				match = result.isComplete && lineBreak$1.exec(content.slice(state.pos));
+				match = result.isComplete && /^(\r\n|\n|\r)/.exec(content.slice(state.pos));
 				if (match) state.pos += match[0].length;
 			} while (match);
 			return layout;
@@ -24183,7 +24178,7 @@ var paper = (function() {
 		width -= pieces.length ? spacing : 0;
 		if (paragraph.direction === "rtl") mirrorPieces(pieces, width);
 		const side = getJustificationSide(paragraph.justification, paragraph.direction);
-		const offset = getJustifiedOffset(side, from, to, width);
+		const offset = side === "right" ? to - width : side === "center" ? from + (to - from - width) / 2 : from;
 		const alignment = pathText._alignment;
 		const below = alignment === "ascender" ? measured.ascent : alignment === "descender" ? -measured.descent : alignment === "center" ? (measured.ascent - measured.descent) / 2 : 0;
 		for (let i = 0, l = pieces.length; i < l; i++) {
@@ -24527,8 +24522,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/text/TextStory.ts
-	const lineBreak$1 = /\r\n|\n|\r/;
-	/**
+/**
 	* The text of one or more linked {@link TextItem}s, which it flows through in
 	* order: its content, kept in runs of characters that share a style, and the
 	* styles of its paragraphs. A text item that isn't linked has a story of its
@@ -24573,7 +24567,8 @@ var paper = (function() {
 				style: new Style(run.style, this)
 			}));
 			this._content += other._content;
-			this.#setRuns(this._runs.concat(runs), runs[0]);
+			this._runs = this._runs.concat(runs).filter((run) => run.length > 0);
+			if (!this._runs.length) this._runs = [runs[0]];
 			this._paragraphs = this._paragraphs.concat(other._paragraphs.slice(1).map((style) => new Style(style, this)));
 		}
 		_extract(start, items) {
@@ -24658,7 +24653,8 @@ var paper = (function() {
 				length: text.length,
 				style: new Style(source, this)
 			});
-			this.#setRuns(runs, runs[i]);
+			this._runs = runs.filter((run) => run.length > 0);
+			if (!this._runs.length) this._runs = [runs[i]];
 			const first = this.#countBreaks(old.slice(0, from));
 			const removed = this.#countBreaks(old.slice(from, to));
 			const added = this.#countBreaks(text);
@@ -24672,20 +24668,16 @@ var paper = (function() {
 		_getParagraph(pos) {
 			const content = this._content;
 			const before = content.slice(0, pos);
-			const parts = before.split(lineBreak$1);
-			const end = content.slice(pos).search(lineBreak$1);
+			const start = /(\r\n|\n|\r)[^\r\n]*$/.exec(before);
+			const end = /\r\n|\n|\r/.exec(content.slice(pos));
 			return {
-				style: this._paragraphs[parts.length - 1],
-				start: before.length - parts.at(-1).length,
-				end: end >= 0 ? pos + end : content.length
+				style: this._paragraphs[this.#countBreaks(before)],
+				start: start ? start.index + start[1].length : 0,
+				end: end ? pos + end.index : content.length
 			};
 		}
 		#countBreaks(content) {
-			return content.split(lineBreak$1).length - 1;
-		}
-		#setRuns(runs, fallback) {
-			runs = runs.filter((run) => run.length > 0);
-			this._runs = runs.length ? runs : [fallback];
+			return content.match(/\r\n|\n|\r/g)?.length ?? 0;
 		}
 		#split(index) {
 			const runs = this._runs;
@@ -24749,17 +24741,18 @@ var paper = (function() {
 		set runs(runs) {
 			const objects = runs.map((run) => run instanceof TextRange ? run.toJSON() : run);
 			this.content = objects.map((run) => run.content || "").join("");
-			this.#setRuns(objects.map((run) => {
+			this._runs = objects.map((run) => {
 				const style = new Style(this._runs[0].style, this);
 				style.set(run);
 				return {
 					length: (run.content || "").length,
 					style
 				};
-			}), {
+			}).filter((run) => run.length > 0);
+			if (!this._runs.length) this._runs = [{
 				length: 0,
 				style: new Style(null, this)
-			});
+			}];
 			this._changed(Change.CONTENT);
 		}
 		_getRuns() {
@@ -24786,9 +24779,11 @@ var paper = (function() {
 		*/
 		get paragraphs() {
 			const ranges = [];
+			const breaks = /\r\n|\n|\r/g;
 			const content = this._content;
 			let start = 0;
-			for (const match of content.matchAll(new RegExp(lineBreak$1, "g"))) {
+			let match;
+			while (match = breaks.exec(content)) {
 				ranges.push(new TextRange(this, start, match.index));
 				start = match.index + match[0].length;
 			}
@@ -27442,16 +27437,12 @@ var paper = (function() {
 		attrs.overflow = "visible";
 		return createSvgElement("use", attrs, options.formatter);
 	}
-	function getElementColor(color, options) {
+	function exportGradient(color, options) {
 		const inverse = options.elementMatrix.inverted();
 		if (inverse && !inverse.isIdentity()) {
 			color = color.clone();
 			color.transform(inverse);
 		}
-		return color;
-	}
-	function exportGradient(color, options) {
-		color = getElementColor(color, options);
 		let gradientNode = getDefinition$1(color, "color", options);
 		if (!gradientNode) {
 			const { gradient, origin, destination } = color;
@@ -27488,7 +27479,7 @@ var paper = (function() {
 				const { _color: stopColor, _offset: offset } = stops[i];
 				const { alpha } = stopColor;
 				attrs = {
-					"offset": offset ?? i / (l - 1),
+					"offset": offset == null ? i / (l - 1) : offset,
 					"stop-color": stopColor.toCSS(true)
 				};
 				if (alpha < 1) attrs["stop-opacity"] = alpha;
@@ -27500,7 +27491,11 @@ var paper = (function() {
 	}
 	function exportPattern(color, options) {
 		const matrix = options.elementMatrix;
-		color = getElementColor(color, options);
+		const inverse = matrix.inverted();
+		if (inverse && !inverse.isIdentity()) {
+			color = color.clone();
+			color.transform(inverse);
+		}
 		let patternNode = getDefinition$1(color, "pattern", options);
 		if (!patternNode) {
 			const { pattern } = color;
@@ -27616,7 +27611,7 @@ var paper = (function() {
 				const paragraph = story._getParagraph(line.start).style;
 				const side = getJustificationSide(paragraph.justification, paragraph.direction);
 				const span = createSpan(null, paragraph, {
-					x: attrs.x + line.x + getJustifiedOffset(side, 0, line.width, 0),
+					x: attrs.x + line.x + (side === "right" ? line.width : side === "center" ? line.width / 2 : 0),
 					y: attrs.y + line.y
 				}, true);
 				addRuns(span, line);

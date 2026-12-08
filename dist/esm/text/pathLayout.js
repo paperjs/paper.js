@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { PathFlattener, clamp, getJustificationSide, getJustifiedOffset, measureLine, mirrorPieces } from "../internal.js";
+import { PathFlattener, clamp, getJustificationSide, measureLine, mirrorPieces } from "../internal.js";
 // The layout of the story's part that fits along the path, see
 // measureLine(): one line of letters, each turned to the path where its
 // middle sits, found by flatteners that walk the paths one after the
@@ -50,7 +50,11 @@ export function layOutPath(pathText) {
     // 2. Placed along the paths by the first paragraph's justification, with
     // the part of the letters that sits on them:
     const side = getJustificationSide(paragraph.justification, paragraph.direction);
-    const offset = getJustifiedOffset(side, from, to, width);
+    const offset = side === 'right'
+        ? to - width
+        : side === 'center'
+            ? from + (to - from - width) / 2
+            : from;
     const alignment = pathText._alignment;
     const below = alignment === 'ascender'
         ? measured.ascent

@@ -1,7 +1,6 @@
 import { Base, Style, TextRange } from '../internal.ts';
 import type { TextItem } from './TextItem.ts';
 import type { TextRangeProps } from './TextRange.ts';
-export declare const lineBreak: RegExp;
 /**
  * The text of one or more linked {@link TextItem}s, which it flows through in
  * order: its content, kept in runs of characters that share a style, and the
