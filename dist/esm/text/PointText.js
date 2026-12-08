@@ -68,22 +68,11 @@ export class PointText extends TextItem {
     _getBounds(matrix, options) {
         const lines = this._getLayout();
         let rect = new Rectangle();
-        let strokeWidth = 0;
         for (const [i, line] of lines.entries()) {
             const box = getTextBox(line, line.x, line.y);
             rect = i ? rect.unite(box) : box;
-            for (const { style } of line.pieces) {
-                if (style.hasStroke()) {
-                    strokeWidth = Math.max(strokeWidth, style.strokeWidth);
-                }
-            }
         }
-        // The glyph outlines aren't known, so add half the stroke width all
-        // around, before transforming as strokes of text always scale. Sharp
-        // miter joins can stick out further.
-        if (options.stroke && strokeWidth) {
-            rect = rect.expand(strokeWidth);
-        }
+        rect = rect.expand(this._getStrokeWidth(options));
         return matrix?._transformBounds(rect, rect) ?? rect;
     }
 }

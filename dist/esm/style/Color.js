@@ -246,9 +246,12 @@ export class Color extends Base {
     }
     set(...args) {
         const [type, values, alpha] = parseColor(args);
-        // Parse the values into new components, which also clones the points and
-        // the matrix of other colors. The gradient parser reads the components,
-        // so set them first:
+        // Release the old gradient, as the gradient parser only sees the new,
+        // empty components. Parsing also clones the points and the matrix of
+        // other colors:
+        if (this.#type === 'gradient') {
+            this.#components[0]?._removeOwner(this);
+        }
         const components = (this.#components = []);
         for (const [i, parser] of componentParsers[type].entries()) {
             const value = parser.call(this, values[i]);

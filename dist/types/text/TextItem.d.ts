@@ -1,6 +1,7 @@
 import { HitResult, Item, Point, Style, TextRange, TextStory } from '../internal.ts';
 import type { Matrix } from '../basic/Matrix.ts';
 import type { Project } from '../item/Project.ts';
+import type { BoundsOptions } from '../item/Item.ts';
 import type { PathItem } from '../path/PathItem.ts';
 import type { TextStyleProperties } from '../style/Style.ts';
 import type { DrawParam } from '../item/draw.ts';
@@ -101,6 +102,7 @@ export declare class TextItem extends Item {
     _getLayout(): TextLine[];
     _layOut(): TextLine[];
     _getStart(): number;
+    _getStrokeWidth(options: BoundsOptions): number;
     isEmpty(): boolean;
     /**
      * The lines of the text, as its layout breaks them: each a range of its

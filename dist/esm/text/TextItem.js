@@ -309,6 +309,23 @@ export class TextItem extends Item {
     _getStart() {
         return this.previousTextItem?._getVisibleRange()[1] ?? 0;
     }
+    // Returns the widest stroke of the layout, by which stroke bounds pad the
+    // letters' boxes, half of it all around, as the glyph outlines aren't
+    // known. Pad before transforming, as strokes of text always scale. Sharp
+    // miter joins can stick out further:
+    _getStrokeWidth(options) {
+        let width = 0;
+        if (options.stroke) {
+            for (const { pieces } of this._getLayout()) {
+                for (const { style } of pieces) {
+                    if (style.hasStroke()) {
+                        width = Math.max(width, style.strokeWidth);
+                    }
+                }
+            }
+        }
+        return width;
+    }
     isEmpty() {
         return !this._story._content;
     }

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 00:31:13 2026 +0100
+ * Date: Wed Dec 9 00:17:57 2026 +0100
  */
 var paper = (function() {
 
@@ -237,6 +237,13 @@ var paper = (function() {
 	function addNamed(list, named, name, item) {
 		(named[name] ??= []).push(item);
 		if (!(name in list)) list[name] = item;
+	}
+	/**
+	* Rejects names consisting only of numbers, which would clash with the indices
+	* of the list that addNamed() adds them to.
+	*/
+	function checkName(name) {
+		if (name === +name + "") throw new Error("Names consisting only of numbers are not supported.");
 	}
 	/**
 	* Removes the named reference to an item added by addNamed().
@@ -877,7 +884,10 @@ var paper = (function() {
 		const isRoot = !dictionary;
 		let res;
 		if (isRoot) {
-			options.formatter = new Formatter(options.precision);
+			options = {
+				...options,
+				formatter: new Formatter(options.precision)
+			};
 			dictionary = {
 				length: 0,
 				definitions: {},
@@ -2472,8 +2482,7 @@ var paper = (function() {
 			return !!(this.#owner._selection & this.#getSelection());
 		}
 		set selected(selected) {
-			const owner = this.#owner;
-			if (owner._changeSelection) owner._changeSelection(this.#getSelection(), selected);
+			this.#owner._changeSelection(this.#getSelection(), selected);
 		}
 		#getSelection() {
 			return this.#key === "strokeBounds" ? ItemSelection.STROKE_BOUNDS : ItemSelection.BOUNDS;
@@ -3195,13 +3204,10 @@ var paper = (function() {
 			this.#owner[this.#key] = this;
 		}
 		get selected() {
-			return !!(this.#owner._selection & this.#getSelection());
+			return this.#key === "position" && !!(this.#owner._selection & ItemSelection.POSITION);
 		}
 		set selected(selected) {
-			this.#owner._changeSelection(this.#getSelection(), selected);
-		}
-		#getSelection() {
-			return this.#key === "position" ? ItemSelection.POSITION : 0;
+			if (this.#key === "position") this.#owner._changeSelection(ItemSelection.POSITION, selected);
 		}
 	};
 
@@ -9403,6 +9409,7 @@ var paper = (function() {
 		}
 		set(...args) {
 			const [type, values, alpha] = parseColor(args);
+			if (this.#type === "gradient") this.#components[0]?._removeOwner(this);
 			const components = this.#components = [];
 			for (const [i, parser] of componentParsers[type].entries()) {
 				const value = parser.call(this, values[i]);
@@ -11196,8 +11203,8 @@ var paper = (function() {
 			return this._name ?? null;
 		}
 		set name(name) {
+			checkName(name);
 			if (this._name) this._removeNamed();
-			if (name === +name + "") throw new Error("Names consisting only of numbers are not supported.");
 			const owner = this._getOwner();
 			if (name && owner) addNamed(owner._children, owner._namedChildren, name, this);
 			this._name = name || void 0;
@@ -14129,7 +14136,17 @@ var paper = (function() {
 			return this._type;
 		}
 		set type(type) {
+			const { _type: current, _size: size } = this;
 			this._type = type;
+			if (size && type !== current) {
+				const { width, height } = size;
+				if (type === "circle") {
+					const radius = (width + height) / 4;
+					size._set(radius * 2, radius * 2);
+					this._radius = radius;
+				} else this._radius = type === "ellipse" ? new Size(width / 2, height / 2) : Size.coerce(this._radius);
+				this._changed(Change.GEOMETRY);
+			}
 		}
 		/**
 		* The size of the shape.
@@ -17493,10 +17510,10 @@ var paper = (function() {
 			return this._name;
 		}
 		set name(name) {
+			checkName(name);
 			const path = this._path;
 			const named = path?._namedSegments;
 			if (this._name && named) removeNamed(path._segments, named, this._name, this);
-			if (name === +name + "") throw new Error("Names consisting only of numbers are not supported.");
 			if (name && path) addNamed(path._segments, named || (path._namedSegments = {}), name, this);
 			this._name = name || null;
 		}
@@ -17981,9 +17998,9 @@ var paper = (function() {
 		* The segment of the curve which is closer to the described location.
 		*/
 		get segment() {
+			const curve = this.curve;
 			let segment = this.#segment;
 			if (!segment) {
-				const curve = this.curve;
 				const { time } = this;
 				if (time === 0) segment = curve._segment1;
 				else if (time === 1) segment = curve._segment2;
@@ -23231,6 +23248,13 @@ var paper = (function() {
 		_getStart() {
 			return this.previousTextItem?._getVisibleRange()[1] ?? 0;
 		}
+		_getStrokeWidth(options) {
+			let width = 0;
+			if (options.stroke) {
+				for (const { pieces } of this._getLayout()) for (const { style } of pieces) if (style.hasStroke()) width = Math.max(width, style.strokeWidth);
+			}
+			return width;
+		}
 		isEmpty() {
 			return !this._story._content;
 		}
@@ -23835,6 +23859,7 @@ var paper = (function() {
 		const { layer } = areaText;
 		const items = layer?._textWrapItems;
 		const toText = areaText._getGlobalMatrix().inverted();
+		if (!toText) return [];
 		const wraps = [];
 		const isShown = (item) => {
 			for (; item && item !== layer; item = item._parent) if (!item._visible) return false;
@@ -24019,13 +24044,11 @@ var paper = (function() {
 		_getBounds(matrix, options) {
 			const lines = this._getLayout();
 			let rect = new Rectangle();
-			let strokeWidth = 0;
 			for (const [i, line] of lines.entries()) {
 				const box = getTextBox(line, line.x, line.y);
 				rect = i ? rect.unite(box) : box;
-				for (const { style } of line.pieces) if (style.hasStroke()) strokeWidth = Math.max(strokeWidth, style.strokeWidth);
 			}
-			if (options.stroke && strokeWidth) rect = rect.expand(strokeWidth);
+			rect = rect.expand(this._getStrokeWidth(options));
 			return matrix?._transformBounds(rect, rect) ?? rect;
 		}
 	};
@@ -24062,11 +24085,12 @@ var paper = (function() {
 		_layOut() {
 			return layOutPath(this);
 		}
-		_getBounds(matrix) {
+		_getBounds(matrix, options) {
 			const { pieces } = this._getLayout()[0];
+			const strokeWidth = this._getStrokeWidth(options);
 			let bounds = null;
 			for (const piece of pieces) {
-				let rect = getTextBox(piece, piece.dx ?? 0, 0);
+				let rect = getTextBox(piece, piece.dx ?? 0, 0).expand(strokeWidth);
 				const local = new Matrix().translate(piece.x, piece.y).rotate(piece.rotation);
 				if (matrix) local.prepend(matrix);
 				rect = local._transformBounds(rect, rect);

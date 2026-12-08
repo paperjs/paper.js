@@ -624,10 +624,7 @@ export class LinkedRectangle extends Rectangle {
         return !!(this.#owner._selection & this.#getSelection());
     }
     set selected(selected) {
-        const owner = this.#owner;
-        if (owner._changeSelection) {
-            owner._changeSelection(this.#getSelection(), selected);
-        }
+        this.#owner._changeSelection(this.#getSelection(), selected);
     }
     #getSelection() {
         return this.#key === 'strokeBounds'

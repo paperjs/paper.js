@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Base, Change, CurveLocation, SegmentPoint, SegmentSelection, addNamed, clone, equals, getSmoothHandles, registerClasses, removeNamed, serialize } from "../internal.js";
+import { Base, Change, CurveLocation, SegmentPoint, SegmentSelection, addNamed, checkName, clone, equals, getSmoothHandles, registerClasses, removeNamed, serialize } from "../internal.js";
 /**
  * The Segment object represents the points of a path through which its
  * {@link Curve} objects pass. The segments of a path can be accessed through
@@ -136,6 +136,7 @@ export class Segment extends Base {
         return this._name;
     }
     set name(name) {
+        checkName(name);
         // Keep the name lookup on the path's segments list in sync, as
         // Item#name does on the children list. Paths only create it once a
         // segment has a name:
@@ -143,9 +144,6 @@ export class Segment extends Base {
         const named = path?._namedSegments;
         if (this._name && named) {
             removeNamed(path._segments, named, this._name, this);
-        }
-        if (name === +name + '') {
-            throw new Error('Names consisting only of numbers are not supported.');
         }
         if (name && path) {
             addNamed(path._segments, named || (path._namedSegments = {}), name, this);

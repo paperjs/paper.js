@@ -41,11 +41,12 @@ export class PathText extends TextItem {
         return layOutPath(this);
     }
     // Returns the letters' boxes, turned with them:
-    _getBounds(matrix /* , options */) {
+    _getBounds(matrix, options) {
         const { pieces } = this._getLayout()[0];
+        const strokeWidth = this._getStrokeWidth(options);
         let bounds = null;
         for (const piece of pieces) {
-            let rect = getTextBox(piece, piece.dx ?? 0, 0);
+            let rect = getTextBox(piece, piece.dx ?? 0, 0).expand(strokeWidth);
             const local = new Matrix()
                 .translate(piece.x, piece.y)
                 .rotate(piece.rotation);

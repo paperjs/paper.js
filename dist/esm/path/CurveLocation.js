@@ -94,10 +94,10 @@ export class CurveLocation extends Base {
      * The segment of the curve which is closer to the described location.
      */
     get segment() {
-        // Request curve first, so #segment gets invalidated if it's out of sync
+        // Request curve first, so #segment gets invalidated if it's out of sync:
+        const curve = this.curve;
         let segment = this.#segment;
         if (!segment) {
-            const curve = this.curve;
             const { time } = this;
             if (time === 0) {
                 segment = curve._segment1;

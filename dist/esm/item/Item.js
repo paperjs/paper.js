@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, ChangeFlag, CompoundPath, Emitter, Group, HitResult, ItemSelection, Layer, LinkedPoint, LinkedRectangle, Matrix, Path, Point, Rectangle, Size, Style, addNamed, clearBoundsCache, clone, createTransform, defineEvents, defineStyleAccessors, deserialize, equals, expandItem, exportJSON, findFeature, getCachedBounds, getCombinedBounds, getFeature, getItemBounds, getItems, getScope, getUID, hitTest, hitTestAll, hitTestChildren, hitTestItem, intersectsItem, isPlainObject, isZero, itemStyleDefaults, matchItem, registerClasses, removeNamed, serialize, setMatrix, setStrokeBounds, splice, transformItem, updateBoundsCache } from "../internal.js";
+import { Change, ChangeFlag, CompoundPath, Emitter, Group, HitResult, ItemSelection, Layer, LinkedPoint, LinkedRectangle, Matrix, Path, Point, Rectangle, Size, Style, addNamed, checkName, clearBoundsCache, clone, createTransform, defineEvents, defineStyleAccessors, deserialize, equals, expandItem, exportJSON, findFeature, getCachedBounds, getCombinedBounds, getFeature, getItemBounds, getItems, getScope, getUID, hitTest, hitTestAll, hitTestChildren, hitTestItem, intersectsItem, isPlainObject, isZero, itemStyleDefaults, matchItem, registerClasses, removeNamed, serialize, setMatrix, setStrokeBounds, splice, transformItem, updateBoundsCache } from "../internal.js";
 /**
  * The Item type allows you to access and modify the items in Paper.js
  * projects. Its functionality is inherited by different project item types
@@ -318,15 +318,11 @@ export class Item extends Emitter {
         // NOTE: Don't check if the name has changed and bail out if it has not,
         // because the setter is used internally also to update internal
         // structures when an item is moved from one parent to another.
+        checkName(name);
         // If the item already had a name, remove the reference to it from the
         // parent's children object:
         if (this._name) {
             this._removeNamed();
-        }
-        // See if the name is a simple number, which we cannot support due to
-        // the named lookup on the children array.
-        if (name === +name + '') {
-            throw new Error('Names consisting only of numbers are not supported.');
         }
         const owner = this._getOwner();
         if (name && owner) {

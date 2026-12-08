@@ -724,13 +724,14 @@ export class LinkedPoint extends Point {
         this.#y = y;
         this.#owner[this.#key] = this;
     }
+    // Only an item's position can be selected:
     get selected() {
-        return !!(this.#owner._selection & this.#getSelection());
+        return (this.#key === 'position' &&
+            !!(this.#owner._selection & ItemSelection.POSITION));
     }
     set selected(selected) {
-        this.#owner._changeSelection(this.#getSelection(), selected);
-    }
-    #getSelection() {
-        return this.#key === 'position' ? ItemSelection.POSITION : 0;
+        if (this.#key === 'position') {
+            this.#owner._changeSelection(ItemSelection.POSITION, selected);
+        }
     }
 }

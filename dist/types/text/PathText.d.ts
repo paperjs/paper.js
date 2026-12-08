@@ -3,6 +3,7 @@ import type { ItemProps } from '../item/props.ts';
 import type { TextLine } from './layout.ts';
 import type { PathItem } from '../path/PathItem.ts';
 import type { Project } from '../item/Project.ts';
+import type { BoundsOptions } from '../item/Item.ts';
 import type { TextOrientation } from './TextItem.ts';
 export type PathTextAlignment = 'baseline' | 'ascender' | 'descender' | 'center';
 /**
@@ -44,7 +45,7 @@ export declare class PathText extends TextItem {
     constructor(object: ItemProps<PathText>);
     _initializeContent(project: Project): void;
     _layOut(): TextLine[];
-    _getBounds(matrix: Matrix | null): Rectangle;
+    _getBounds(matrix: Matrix | null, options: BoundsOptions): Rectangle;
     /**
      * The length along the path where the text starts.
      *

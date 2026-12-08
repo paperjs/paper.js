@@ -18,6 +18,11 @@ export declare function splice<T extends {
  */
 export declare function addNamed<T>(list: Record<string, any>, named: Record<string, T[]>, name: string, item: T): void;
 /**
+ * Rejects names consisting only of numbers, which would clash with the indices
+ * of the list that addNamed() adds them to.
+ */
+export declare function checkName(name: string | null): void;
+/**
  * Removes the named reference to an item added by addNamed().
  */
 export declare function removeNamed<T>(list: Record<string, any>, named: Record<string, T[]>, name: any, item: T): void;

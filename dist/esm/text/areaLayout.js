@@ -323,6 +323,8 @@ function getTextWraps(areaText) {
     const items = layer?._textWrapItems;
     // Texts scaled to nothing show nothing to wrap:
     const toText = areaText._getGlobalMatrix().inverted();
+    if (!toText)
+        return [];
     const wraps = [];
     const isShown = (item) => {
         for (; item && item !== layer; item = item._parent) {
