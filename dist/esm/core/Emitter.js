@@ -69,7 +69,7 @@ export class Emitter extends Base {
                     delete this._callbacks[type];
                 }
                 else if (index !== -1) {
-                    // Just remove this one handler
+                    // Remove only this handler
                     handlers.splice(index, 1);
                 }
             }
@@ -84,7 +84,6 @@ export class Emitter extends Base {
         return this.on(type, handler);
     }
     emit(type, event, ...args) {
-        // Return true if any events were emitted, false otherwise.
         const handlers = this._getHandlers(type);
         if (!handlers.length)
             return false;
@@ -99,7 +98,6 @@ export class Emitter extends Base {
                 // If the handler returns false, prevent the default behavior and stop
                 // propagation of the event by calling stop()
                 event?.stop?.();
-                // Stop propagation right now!
                 break;
             }
         }

@@ -112,7 +112,7 @@ export function getContacts(v, t, pen) {
             return k2 * c - k1 * s + 2 * (k4 * (c * c - s * s) - k3 * 2 * s * c);
         };
         const roots = [];
-        // Adds the side at the root φ of f(φ), with the change of φ along the
+        // Add the side at the root φ of f(φ), with the change of φ along the
         // length that keeps it there, for the derivative of its point:
         const addRoot = (phi) => {
             const c = cos(phi);

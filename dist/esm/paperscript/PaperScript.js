@@ -33,8 +33,8 @@ const unaryOperators = {
     '+': null
 };
 // Use very short name for the binary operator (__$__) as well as the
-// unary operator ($__), as operations will be replaced with then.
-// The underscores stands for the values, and the $ for the operators.
+// unary operator ($__), as operations will be replaced with them.
+// The underscores stand for the values, and the $ for the operators.
 // Binary Operator Handler
 function __$__(left, operator, right) {
     if (isOperand(left)) {
@@ -409,8 +409,8 @@ export function compile(code, options) {
                         }
                     }
                     else if (value && typeof value === 'object') {
-                        // Don't use isPlainObject() for these since
-                        // Acorn.js uses its own internal prototypes now.
+                        // Don't use isPlainObject() for these, since
+                        // Acorn.js uses its own internal prototypes.
                         walkAST(value, node);
                     }
                 }
@@ -611,7 +611,7 @@ export function execute(code, scope, options) {
     // injecting a code line that defines them as variables. They are
     // exported again at the end of the function.
     const handlers = ['onFrame', 'onResize'].concat(toolHandlers, options.handlerNames || []);
-    // compile a list of parameter names for all variables that need to
+    // Compile a list of parameter names for all variables that need to
     // appear as globals inside the script. At the same time, also
     // collect their values, so we can pass them on as arguments in the
     // function call.
@@ -685,7 +685,7 @@ export function execute(code, scope, options) {
     const func = options.evaluate
         ? options.evaluate(source, compiled.url)
         : (0, eval)(source);
-    // Install the 'global' tool and view handlers, and we're done!
+    // Install the 'global' tool and view handlers:
     function install(exports) {
         const obj = exports ?? {};
         for (const key of toolHandlers) {
@@ -752,16 +752,10 @@ function loadAll() {
 // so they execute in the order of the script tags, see loadScript():
 let queue = null;
 function loadScript(script) {
-    // Only load this script if it not loaded already.
+    // Only load this script if it isn't loaded already.
     // Support both text/paperscript and text/x-paperscript:
     if (/^text\/(?:x-|)paperscript$/.test(script.type) &&
         getPaperAttribute(script, 'ignore') !== 'true') {
-        // Produce a new PaperScope for this script now. Scopes are cheap so
-        // let's not worry about the initial one that was already created.
-        // Define an id for each PaperScript, so its scope can be retrieved
-        // through PaperScope.get().
-        // If a canvas id is provided, pass it on to the PaperScope so a
-        // project is created for it now.
         const canvasId = getPaperAttribute(script, 'canvas');
         const canvas = getDocument().getElementById(canvasId ?? '');
         // To avoid possible duplicate browser requests for PaperScript

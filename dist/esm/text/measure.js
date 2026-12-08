@@ -13,7 +13,7 @@ import { getContext, releaseCanvas } from "../internal.js";
 // Text is measured with a canvas context: the view's own, or one from the
 // canvas provider, which also works in workers with an OffscreenCanvas.
 // Without either, sizes are read as pixels, and text has no width.
-// Converts a CSS size, in any unit, to pixels:
+// Convert a CSS size, in any unit, to pixels:
 export function getPixelSize(view, size) {
     return measure(view, `${size} serif`, ctx => parseFloat(ctx.font), parseFloat(size));
 }
@@ -37,8 +37,8 @@ export function getFontMetrics(view, font) {
         return ascent !== undefined ? { ascent, descent: descent } : null;
     }, null);
 }
-// Measures with the font set on the view's context, or on one borrowed from
-// the canvas provider, and leaves the context as it was:
+// Measure with the font set on the view's context, or on one borrowed from
+// the canvas provider, and leave the context as it was:
 function measure(view, font, callback, fallback) {
     const ctx = view._context ?? getContext({ width: 1, height: 1 });
     if (ctx) {

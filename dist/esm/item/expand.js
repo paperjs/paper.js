@@ -10,9 +10,8 @@
  * All rights reserved.
  */
 import { CompoundPath, Group, Layer, PathItem, Shape, SymbolItem, expandStroke } from "../internal.js";
-// Returns what replaces the item, expanded into plain items that draw the
-// same, or the item itself, with its children expanded in place. See
-// Item#expand():
+// What replaces the item, expanded into plain items that draw the same, or
+// the item itself, with its children expanded in place, see Item#expand():
 export function expandItem(item, options) {
     const { strokes, fills } = options;
     let result = item;
@@ -56,8 +55,8 @@ export function expandItem(item, options) {
     }
     return item;
 }
-// Returns a copy of the output of the item's effects, in the item's place and
-// with its appearance, to replace it, or null if it has none. SVG export writes
+// A copy of the output of the item's effects, in the item's place and with
+// its appearance, to replace it, or null if it has none. SVG export writes
 // it, too:
 export function getEffectReplacement(item) {
     const output = item.getEffectOutput()?.clone({ insert: false });
@@ -67,7 +66,7 @@ export function getEffectReplacement(item) {
     }
     return output ?? null;
 }
-// Returns the pattern fill of the path as the pattern's tiles, clipped by the
+// The pattern fill of the path as the pattern's tiles, clipped by the
 // path, below the path for its stroke:
 function expandFill(path) {
     // Only called for pattern fills:

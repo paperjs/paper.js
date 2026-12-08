@@ -19,7 +19,7 @@ import { getCurveControlBounds } from "../values/curve.js";
  *
  * @param items1 Array of items for which collisions should be
  *     found.
- * @param items2 Array of items  that the first array should be
+ * @param items2 Array of items that the first array should be
  *     compared with. If not provided, collisions between items within
  *     the first array will be returned.
  * @param tolerance If provided, the tolerance will be added to
@@ -85,9 +85,8 @@ export function findCurveBoundsCollisions(curves1, curves2, tolerance) {
  * in ascending order.
  *
  * If the second bounds array parameter is null, collisions between bounds
- * within the first bounds array will be found. In this case the indexed
+ * within the first bounds array will be found. In this case the indices
  * returned for each bounds will not contain the bounds' own index.
- *
  *
  * @param boundsA Array of bounds objects for which collisions
  *     should be found.
@@ -106,8 +105,7 @@ export function findBoundsCollisions(boundsA, boundsB, tolerance = 0, sweepVerti
     const allBounds = isSame ? boundsA : boundsA.concat(boundsB);
     const lengthA = boundsA.length;
     const lengthAll = allBounds.length;
-    // Binary search utility function.
-    // For multiple same entries, this returns the rightmost entry.
+    // Binary search for the rightmost of multiple same entries:
     // https://en.wikipedia.org/wiki/Binary_search_algorithm#Procedure_for_finding_the_rightmost_element
     function binarySearch(indices, coord, value) {
         let low = 0;
@@ -130,8 +128,7 @@ export function findBoundsCollisions(boundsA, boundsB, tolerance = 0, sweepVerti
     const pri1 = pri0 + 2;
     const sec0 = sweepVertical ? 0 : 1;
     const sec1 = sec0 + 2;
-    // Create array with all indices sorted by lower boundary on primary
-    // axis.
+    // Create array with all indices sorted by lower boundary on primary axis.
     const allIndicesByPri0 = Array.from(allBounds, (_, i) => i);
     allIndicesByPri0.sort((i1, i2) => allBounds[i1][pri0] - allBounds[i2][pri0]);
     // Sweep along primary axis. Indices of active bounds are kept in an
@@ -147,7 +144,7 @@ export function findBoundsCollisions(boundsA, boundsB, tolerance = 0, sweepVerti
         const isCurrentB = isSame || !isCurrentA;
         const currentCollisions = isCurrentA ? [] : null;
         if (activeIndicesByPri1.length) {
-            // remove (prune) indices that are no longer active.
+            // Remove (prune) indices that are no longer active.
             const pruneCount = binarySearch(activeIndicesByPri1, pri1, currentBounds[pri0] - tolerance) + 1;
             activeIndicesByPri1.splice(0, pruneCount);
             // Add collisions for current index.

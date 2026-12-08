@@ -132,9 +132,9 @@ export function isFilled(graph, windings, operand) {
     const winding = windings[operand];
     return graph.nonZeros[operand] ? !!winding : !!(winding & 1);
 }
-// Returns the segments along the pieces, from the start of the first one to the
-// end of the last one, with the pieces of the same curve that follow each
-// other joined back into one part of it, and these parts:
+// The segments along the pieces, from the start of the first one to the end
+// of the last one, with the pieces of the same curve that follow each other
+// joined back into one part of it, and these parts:
 export function joinPieces(graph, pieces) {
     const segments = [];
     const parts = [];
@@ -415,7 +415,7 @@ function mergeVertices(graph, points, collisions) {
     // Merge the vertices that pieces shorter than 4 epsilon join: As
     // the hot pixels reach 2 epsilon, the order of the edges around such
     // vertices can't be told apart. Merged vertices span up to about 5
-    // epsilon, the precision of the result. Returns true if it merged
+    // epsilon, the precision of the result. Return true if it merged
     // any, as moving vertices can bring pieces within epsilon of others:
     function mergeShortPieces() {
         const pieces = [];
@@ -486,7 +486,7 @@ function createEdges(graph, points) {
         }
         return times[0] < times[2] ? 1 : -1;
     }
-    // Adds the edge, or merges it into one that it coincides with, and returns
+    // Add the edge, or merge it into one that it coincides with, and return
     // the index of the edge that it became:
     function addEdge(edge) {
         // Look up the edges between the same vertices by the first one:
@@ -883,7 +883,7 @@ function getPiece(graph, points, i, cut1, cut2) {
     return getPart(graph.values[i], graph.curves[i].hasHandles, cut1.time, cut2.time, graph.vertices[getVertex(points, cut1.point)], graph.vertices[getVertex(points, cut2.point)]);
 }
 /*
- * Returns the part of the curve values v between the curve times, with its
+ * The part of the curve values v between the curve times, with its
  * ends moved to the given points, along with their handles. Straight
  * curves remain straight.
  */

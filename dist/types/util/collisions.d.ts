@@ -9,7 +9,7 @@ type Bounds = number[];
  *
  * @param items1 Array of items for which collisions should be
  *     found.
- * @param items2 Array of items  that the first array should be
+ * @param items2 Array of items that the first array should be
  *     compared with. If not provided, collisions between items within
  *     the first array will be returned.
  * @param tolerance If provided, the tolerance will be added to
@@ -58,9 +58,8 @@ export declare function findCurveBoundsCollisions(curves1: CurveValues[], curves
  * in ascending order.
  *
  * If the second bounds array parameter is null, collisions between bounds
- * within the first bounds array will be found. In this case the indexed
+ * within the first bounds array will be found. In this case the indices
  * returned for each bounds will not contain the bounds' own index.
- *
  *
  * @param boundsA Array of bounds objects for which collisions
  *     should be found.

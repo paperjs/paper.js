@@ -29,7 +29,7 @@ export function layOutArea(areaText) {
     // vertically:
     const offsets = regions.map(() => 0);
     let state;
-    // Lays out the paragraph from `state`, each line's room narrowed by
+    // Lay out the paragraph from `state`, each line's room narrowed by
     // `getCut(index)` to break it, see breakLine():
     const lay = (getCut) => {
         let { pos, region, y } = state;
@@ -95,7 +95,7 @@ export function layOutArea(areaText) {
             }
         };
     };
-    // Finds where `isAbove(value)` turns true for values from 0 to `high`,
+    // Find where `isAbove(value)` turns true for values from 0 to `high`,
     // as the values on either side of it, to `precision`:
     const search = (high, precision, isAbove) => {
         let low = 0;
@@ -113,7 +113,7 @@ export function layOutArea(areaText) {
     // Narrower lines change nothing as long as they keep the paragraph
     // whole, and its number of lines:
     const keeps = (attempt, count) => attempt.isComplete && attempt.lines.length === count;
-    // Narrows the lines from index `from` on as far as they keep the
+    // Narrow the lines from index `from` on as far as they keep the
     // paragraph, which evens them out:
     const balance = (count, from) => {
         const cutFrom = (cut) => (index) => index >= from ? cut : 0;
@@ -121,7 +121,7 @@ export function layOutArea(areaText) {
         const [cut] = search(widest, balancePrecision, cut => !keeps(lay(cutFrom(cut)), count));
         return cut > 0 && lay(cutFrom(cut));
     };
-    // Lays out all the paragraphs, one after the other, from where the text
+    // Lay out all the paragraphs, one after the other, from where the text
     // starts:
     const layAll = () => {
         const layout = [];
@@ -364,8 +364,8 @@ function getTextWraps(areaText) {
     }
     return wraps;
 }
-// Breaks the line from `start` at the last word, or soft hyphen, that fits
-// the room, and places it by the paragraph's justification and indents.
+// Break the line from `start` at the last word, or soft hyphen, that fits
+// the room, and place it by the paragraph's justification and indents.
 // Spaces at its end hang outside the room. If not even the first word
 // fits, it takes the line alone if `canForce`, else there's no line:
 function breakLine(areaText, start, paragraph, isFirst, room, cut, canForce) {

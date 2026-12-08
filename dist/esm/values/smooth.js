@@ -32,8 +32,7 @@ export function smoothSegments(segments, closed, options = {}) {
         // https://www.particleincell.com/2012/bezier-splines/
         //
         // We use different parameters for the two supported smooth methods
-        // that use this algorithm: continuous and asymmetric. asymmetric
-        // was the only approach available in v0.9.25 & below.
+        // that use this algorithm: continuous and asymmetric.
         const asymmetric = type === 'asymmetric';
         const { min } = Math;
         const amount = to - from + 1;
@@ -49,7 +48,7 @@ export function smoothSegments(segments, closed, options = {}) {
             paddingLeft = min(1, from);
             paddingRight = min(1, length - to - 1);
         }
-        // Set up the knots array now, taking the paddings into account.
+        // Set up the knots array, taking the paddings into account.
         n += paddingLeft + paddingRight;
         if (n <= 1)
             return result;
@@ -108,7 +107,7 @@ export function smoothSegments(segments, closed, options = {}) {
         }
         px[n] = (3 * knots[n][0] - px[n_1]) / 2;
         py[n] = (3 * knots[n][1] - py[n_1]) / 2;
-        // Now update the segments
+        // Update the segments
         for (let i = paddingLeft, max = n - paddingRight, j = from; i <= max; i++, j++) {
             const segment = get(j);
             const [sx, sy] = segment[0];
@@ -155,7 +154,7 @@ export function getSmoothHandles(p0, p1, p2, { type, factor }, isFirst, isLast) 
     const d2 = Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1));
     const handles = {};
     if (!type || type === 'catmull-rom') {
-        // Implementation of by Catmull-Rom splines with factor parameter
+        // Implementation of Catmull-Rom splines with factor parameter
         // based on work by @nicholaswmin:
         // https://github.com/nicholaswmin/VectorTests
         // Using these factors produces different types of splines:

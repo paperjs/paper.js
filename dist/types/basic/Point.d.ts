@@ -173,7 +173,7 @@ export declare class Point extends Base {
      */
     set(point?: PointLike | number, y?: number): this;
     /**
-     * Internal helper function to directly set the underlying properties.
+     * Sets the underlying properties directly.
      *
      * Convention regarding {@link #set()} VS {@link #_set()}:
      *

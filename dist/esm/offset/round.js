@@ -20,7 +20,7 @@ import { getCuspTimes, getEvolute, getOffsetSegments, getTurn, joinSides } from 
 import { Sweep } from "./sweep.js";
 const { abs, max, PI } = Math;
 export class RoundSweep extends Sweep {
-    // Makes segments smooth that are so within the tolerance, which moves the
+    // Make segments smooth that are so within the tolerance, which moves the
     // curves less than it, as their joins would only add slivers, and their
     // parts' corners lie too close to tell apart:
     // @override
@@ -90,7 +90,7 @@ export class RoundSweep extends Sweep {
         return (getTurn(v, t1, t2) * radius < tolerance && (abs(getCurvature(v, (t1 + t2) / 2)) * radius > 1 ||
             getCurveLength(v, t1, t2) < tolerance));
     }
-    // Adds the area between the offsets of the part. Where it turns more
+    // Add the area between the offsets of the part. Where it turns more
     // tightly than the radius, the inner side sweeps backwards beyond the
     // evolute, so we split it there into two areas (Nehab):
     // @override
@@ -119,7 +119,7 @@ export class RoundSweep extends Sweep {
         this.#addSector(p2, normal, normal.negate(), tangent);
         this.#addSector(p2, normal.negate(), normal, tangent.negate());
     }
-    // Adds the join at the start of the second curve, between their
+    // Add the join at the start of the second curve, between their
     // directions, on the outer side of their turn:
     // @override
     addJoin({ end: tangent1 }, curve2) {
@@ -198,7 +198,7 @@ export class RoundSweep extends Sweep {
             this.addArea([[left, top], [right, top], [right, bottom], [left, bottom]]);
         }
     }
-    // Adds a round join or cap as the sector of the circle between the
+    // Add a round join or cap as the sector of the circle between the
     // normals, which ends where the sides of the parts do, instead of crossing
     // them at shallow angles as a whole circle would:
     #addSector(point, normal1, normal2, direction) {

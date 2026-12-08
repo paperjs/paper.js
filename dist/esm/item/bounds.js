@@ -106,7 +106,7 @@ export function getBoundsCacheKey(options, internal) {
     ].join('');
 }
 /**
- * Returns to correct matrix to use to transform stroke related geometries
+ * Returns the correct matrix to use to transform stroke related geometries
  * when calculating bounds: the item's matrix if {@link Item#strokeScaling} is
  * `true`, otherwise the parent's inverted view matrix. The returned matrix
  * is always shiftless, meaning its translation vector is reset to zero.
@@ -138,7 +138,7 @@ export function getStrokeMatrix(item, matrix, options) {
 // scales, relative to them, that it estimates the derivatives from:
 const maxSolverSteps = 16;
 const derivativeStep = 1e-6;
-// Scales and moves the item so that its stroke bounds become the rectangle:
+// Scale and move the item so that its stroke bounds become the rectangle:
 export function setStrokeBounds(item, rect) {
     const bounds = item.getBounds();
     const { center } = bounds;
@@ -157,9 +157,9 @@ export function setStrokeBounds(item, rect) {
     let sx = 1;
     let sy = 1;
     const getMatrix = (sx, sy) => new Matrix().scale(signX * sx, signY * sy, center);
-    // Returns the stroke bounds that the item would have when scaled by sx
-    // and sy, without transforming it. The strokes of items that apply the
-    // scaling to their content keep their width, see getStrokeMatrix():
+    // The stroke bounds that the item would have when scaled by sx and sy,
+    // without transforming it. The strokes of items that apply the scaling
+    // to their content keep their width, see getStrokeMatrix():
     const getStrokeBounds = (sx, sy) => {
         const matrix = getMatrix(sx, sy);
         return getItemBounds(item, matrix.appended(item._matrix), {
@@ -232,7 +232,7 @@ export function updateBoundsCache(parent, item) {
  * @private
  */
 export function clearBoundsCache(item) {
-    // Clear the position as well, since it's depending on bounds.
+    // Clear the position as well, since it depends on bounds.
     const cache = item._boundsCache;
     if (cache) {
         // Erase cache before looping, to prevent circular recursion.
@@ -267,7 +267,7 @@ export function getCombinedBounds(items, matrix, options, global) {
     const opts = options ?? {};
     for (const item of items) {
         // Item is handled if it is visible and not recursively empty.
-        // This avoid errors with nested empty groups (#1467).
+        // This avoids errors with nested empty groups (#1467).
         if (item._visible && !item.isEmpty(true)) {
             // Pass true for noInternal, since even when getting
             // internal bounds for this item, we need to apply the
@@ -292,7 +292,7 @@ export function getCombinedBounds(items, matrix, options, global) {
         nonscaling
     };
 }
-// Unites the bounds with the item's own shadow, which canvas casts in the
+// Unite the bounds with the item's own shadow, which canvas casts in the
 // item's coordinates, and blurs up to three standard deviations of half its
 // shadowBlur each, see setShadow() in draw.ts:
 function uniteShadow(item, rect, matrix) {

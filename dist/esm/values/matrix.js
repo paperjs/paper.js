@@ -14,7 +14,7 @@
 // read the values by their indices: Destructuring them is several times
 // slower here.
 import { Point } from "../basic/Point.js";
-// Returns the values of the matrix that transforms nothing:
+// The values of the matrix that transforms nothing:
 export function createMatrix() {
     return [1, 0, 0, 1, 0, 0];
 }
@@ -29,7 +29,7 @@ export function setMatrix(v, a, b, c, d, tx, ty) {
 export function resetMatrix(v) {
     setMatrix(v, 1, 0, 0, 1, 0, 0);
 }
-// Multiplies the values by those of m, as (v) * (m):
+// Multiply the values by those of m, as (v) * (m):
 export function appendMatrix(v, m) {
     const a1 = v[0];
     const b1 = v[1];
@@ -48,7 +48,7 @@ export function appendMatrix(v, m) {
     v[4] += tx2 * a1 + ty2 * c1;
     v[5] += tx2 * b1 + ty2 * d1;
 }
-// Multiplies the values by those of m from the other side, as (m) * (v):
+// Multiply the values by those of m from the other side, as (m) * (v):
 export function prependMatrix(v, m) {
     const a1 = v[0];
     const b1 = v[1];
@@ -87,7 +87,7 @@ export function shearMatrix(v, x, y) {
     v[2] += x * a;
     v[3] += x * b;
 }
-// Rotates by the angle in degrees, around the point (x, y):
+// Rotate by the angle in degrees, around the point (x, y):
 export function rotateMatrix(v, angle, x = 0, y = 0) {
     angle *= Math.PI / 180;
     const cos = Math.cos(angle);
@@ -105,11 +105,11 @@ export function rotateMatrix(v, angle, x = 0, y = 0) {
     v[4] += tx * a + ty * c;
     v[5] += tx * b + ty * d;
 }
-// Transforms the point, into `dest` if given, see Point#_set():
+// Transform the point, into `dest` if given, see Point#_set():
 export function transformPoint(v, { x, y }, dest) {
     return (dest ?? new Point())._set(x * v[0] + y * v[2] + v[4], x * v[1] + y * v[3] + v[5]);
 }
-// Inverts the values, for values that can be inverted:
+// Invert the values, for values that can be inverted:
 export function invertMatrix(v) {
     const a = v[0];
     const b = v[1];
@@ -120,7 +120,7 @@ export function invertMatrix(v) {
     const det = a * d - b * c;
     setMatrix(v, d / det, -b / det, -c / det, a / det, (c * ty - d * tx) / det, (b * tx - a * ty) / det);
 }
-// Transforms the point back, for values that can be inverted:
+// Transform the point back, for values that can be inverted:
 export function inverseTransformPoint(v, point) {
     const a = v[0];
     const b = v[1];

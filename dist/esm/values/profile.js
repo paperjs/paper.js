@@ -16,7 +16,7 @@ import { equals } from "../util/object.js";
 // The values of the pen, with their defaults where no stop sets them:
 export const penDefaults = { width: 1, aspect: 1, angle: 0 };
 export const penKeys = Object.keys(penDefaults);
-// Returns the pens of the entries all along a path of the length: at its
+// The pens of the entries all along a path of the length: at its
 // ends and at the offsets of the entries, where the curves of the values
 // change, see outlineStroke():
 export function getProfilePens(entries, length, closed) {
@@ -58,7 +58,7 @@ export function getProfilePens(entries, length, closed) {
         }
     };
 }
-// Returns the value of the stops, the entries that set it, at the offset,
+// The value of the stops, the entries that set it, at the offset,
 // with its first and second derivatives along the path, as [value, d1, d2],
 // or null if none sets it. Between two stops, it follows the cubic with
 // their values and slopes, see StrokeProfileStop#smooth. It wraps around the
@@ -139,7 +139,7 @@ function getValue(stops, key, offset, length, closed, after) {
     }
     return null;
 }
-// Returns the values of the entries at the offset, as an entry:
+// The values of the entries at the offset, as an entry:
 export function getPenAt(entries, offset, length, closed, after) {
     const values = { offset };
     const stops = getStops(entries);
@@ -149,7 +149,7 @@ export function getPenAt(entries, offset, length, closed, after) {
     }
     return values;
 }
-// Returns the entries from one offset to another, relative to the first,
+// The entries from one offset to another, relative to the first,
 // wrapping around closed paths. Where the part ends within the path, its
 // values there are added as entries, so that the part keeps them, with
 // the fallbacks for the ones that it doesn't set. These entries are as
@@ -187,7 +187,7 @@ export function getProfileEntries(entries, from, to, length, closed, hasStart, h
     }
     return part;
 }
-// Returns the defaults of the values that any of the runs' profiles sets.
+// The defaults of the values that any of the runs' profiles sets.
 // Where runs meet, they stand for these values in the ones that don't set
 // them:
 export function getPenFallbacks(runs) {
@@ -203,15 +203,15 @@ export function getPenFallbacks(runs) {
     }
     return fallbacks;
 }
-// Sets the values that the entry doesn't set to the fallbacks, where these
-// have them, and returns it:
+// Set the values that the entry doesn't set to the fallbacks, where these
+// have them, and return it:
 export function setPenFallbacks(entry, fallbacks) {
     for (const key of penKeys) {
         entry[key] ??= fallbacks[key] ?? null;
     }
     return entry;
 }
-// Returns the entries that set each value:
+// The entries that set each value:
 function getStops(entries) {
     const stops = {};
     for (const key of penKeys) {

@@ -83,7 +83,7 @@ export class ItemDefinition extends Base {
             this._item._symbol = null;
         }
         this._item = item;
-        // Remove item from DOM, as it's embedded in the definition now.
+        // Remove item from the scene graph, as it's embedded in the definition now.
         item.remove();
         item.selected = false;
         item._symbol = this;

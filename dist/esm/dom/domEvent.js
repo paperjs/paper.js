@@ -80,7 +80,7 @@ export function requestFrame(callback) {
     }
 }
 function handleCallbacks() {
-    // Make a local references to the current callbacks array and set callbacks
+    // Make a local reference to the current callbacks array and set callbacks
     // to a new empty array, so it can collect the functions for the new
     // requests.
     const functions = callbacks;
@@ -89,7 +89,7 @@ function handleCallbacks() {
     for (const callback of functions) {
         callback();
     }
-    // Now see if the above calls have collected new callbacks. Keep requesting
+    // See if the above calls have collected new callbacks. Keep requesting
     // new frames as long as we have callbacks.
     const window = getWindow();
     isRequested = !!window?.requestAnimationFrame && callbacks.length > 0;

@@ -10,8 +10,7 @@ export declare class CanvasView extends View {
     /**
      * Creates a view object that wraps a canvas element.
      *
-     * @param canvas the Canvas object that this view should
-     *     wrap
+     * @param canvas the Canvas object that this view should wrap
      */
     constructor(project: Project, canvas: HTMLCanvasElement);
     /**

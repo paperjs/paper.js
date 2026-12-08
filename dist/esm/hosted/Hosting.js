@@ -11,7 +11,7 @@
  */
 import { AreaText, Change, ChangeFlag, CompoundPath, DrawEvent, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SymbolDefinition, SymbolItem, TextItem, addNamed, clearBoundsCache, drawSelection, getBoundsCacheKey, getClass, getTextSetting, getScope, getUID, importJSONInto, inject, serialize, setMatrix } from "../internal.js";
 import { HostItem } from "./HostItem.js";
-// The fields that #_load() fills in, by the class that defines them:
+// The fields that #loadContent() fills in, by the class that defines them:
 const contentFields = [
     [
         Item,
@@ -45,11 +45,11 @@ const contentFields = [
         ]
     ]
 ];
-// The fields that #_loadChildren() fills in on containers of hosted
-// items, those with _hasChildren:
+// The fields that #loadChildren() fills in on containers of hosted items,
+// those with _hasChildren:
 const childrenFields = ['_children', '_namedChildren'];
-// The fields that #_loadPixels() fills in on rasters from the host's
-// image, after their content:
+// The fields that #loadPixels() fills in on rasters from the host's image,
+// after their content:
 const pixelFields = ['_image', '_canvas', '_context'];
 // The host boxes per item: bounds, strokeBounds and roughBounds.
 const boxSize = 12;
@@ -93,7 +93,7 @@ export class DocumentHosting {
     whileLoading(callback) {
         whileLoading(this.project, callback);
     }
-    // Imports the host's JSON, resolving its references to the definitions
+    // Import the host's JSON, resolving its references to the definitions
     // that the host shares between items, see Project#host:
     importJSON(json, target) {
         return importJSONInto(json, target, key => this.getDefinition(key));
@@ -327,7 +327,7 @@ export class DocumentHosting {
         }
         return definitions;
     }
-    // Reloads a definition into the same object, so the colors and symbol
+    // Reload a definition into the same object, so the colors and symbol
     // items that use it change along with it. One that the host no longer
     // has is emptied, and draws nothing:
     reloadDefinition(definition) {
@@ -669,7 +669,7 @@ export class DocumentHosting {
                     project._updateSelection(item);
                 }
             }
-            // What loads again right away, see TextItem#_unload():
+            // What loads again right away, see #unload():
             for (const reload of reloads) {
                 reload();
             }
@@ -859,7 +859,7 @@ function setRecord(item, columns, i) {
     item._selection = ((item._selection & ~ItemSelection.ITEM) |
         (flags & recordFlags.selected ? ItemSelection.ITEM : 0));
     setMatrix(item._matrix._values, a, b, c, d, tx, ty);
-    // Without boxes, the item asks for them, see #_getHostBounds():
+    // Without boxes, the item asks for them, see DocumentHosting#getBounds():
     item._boxes = columns.boxes ?? undefined;
     item._boxIndex = i * boxSize;
     item._bounds = undefined;
@@ -870,7 +870,7 @@ function setRecord(item, columns, i) {
 function getDataJSON(item) {
     return JSON.stringify(serialize(item._data ?? {}, null, false));
 }
-// Marks the change of a container whose children changed in order other
+// Mark the change of a container whose children changed in order other
 // than by items inserted and removed, which the changes of their items
 // don't tell the host, see Project#takeChanges(). The mark goes with the
 // change, as containers outside the document aren't logged:

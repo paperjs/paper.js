@@ -126,10 +126,9 @@ export class PathFlattener extends Base {
             if (part.offset >= offset) {
                 // Found the right part, remember current position
                 this.#index = i;
-                // Now get the previous part so we can linearly interpolate
-                // the curve parameter
+                // Get the previous part to linearly interpolate the curve parameter
                 const previous = parts[i - 1];
-                // Make sure we only use the previous parameter value if its
+                // Make sure we only use the previous parameter value if it's
                 // for the same curve, by checking index. Use 0 otherwise.
                 const previousTime = previous?.index === part.index ? previous.time : 0;
                 const previousOffset = previous?.offset ?? 0;

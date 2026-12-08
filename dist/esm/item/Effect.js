@@ -201,7 +201,7 @@ function getEffects() {
 }
 // The effects of Paper.js, see Item#effects:
 function registerEffects() {
-    // Offsets the paths, see PathItem#offset():
+    // The offset of the paths, see PathItem#offset():
     new Effect({
         type: 'offset',
         label: 'Offset Path',
@@ -226,8 +226,8 @@ function registerEffects() {
             return applyToPaths(event.art, path => path.offset(distance, { join, miterLimit, insert: false }));
         }
     });
-    // Outlines the strokes of the paths as filled areas next to their fills,
-    // following their stroke profiles, see PathItem#outline():
+    // The outline of the strokes of the paths as filled areas next to their
+    // fills, following their stroke profiles, see PathItem#outline():
     new Effect({
         type: 'outline',
         label: 'Outline Stroke',
@@ -236,7 +236,7 @@ function registerEffects() {
         }
     });
 }
-// Applies the function to the paths in the art, and returns the art with the
+// Apply the function to the paths in the art, and return the art with the
 // paths replaced by what it returns:
 function applyToPaths(art, func) {
     if (art instanceof PathItem) {

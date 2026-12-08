@@ -31,7 +31,7 @@ export const itemStyleDefaults = {
     // Selection
     selectedColor: null
 };
-// Defaults for Group, Layer and Project (anything item that allows nesting
+// Defaults for Group, Layer and Project (any item that allows nesting
 // needs to be able to pass down text styles as well):
 export const groupStyleDefaults = {
     ...itemStyleDefaults,
@@ -241,7 +241,7 @@ export class Style extends Base {
     }
     set(style) {
         // If the passed style object is also a Style, clone its cloneable fields
-        // rather than simply copying them.
+        // rather than copying them.
         const isStyle = style instanceof Style;
         // Use the other style's _values object for iteration
         const values = isStyle ? style._values : style;
@@ -330,8 +330,7 @@ export class Style extends Base {
             else {
                 const ctor = isColor ? Color : key === 'shadowOffset' ? Point : null;
                 if (ctor && value != null && value.constructor !== ctor) {
-                    // Convert to a Color / Point, and store the result of the
-                    // conversion.
+                    // Convert to a Color / Point, and store the result of the conversion.
                     this._values[key] = value = new ctor(value);
                 }
             }
@@ -344,7 +343,7 @@ export class Style extends Base {
         }
         return value;
     }
-    // Transforms the gradients and patterns among the style's own fill and
+    // Transform the gradients and patterns among the style's own fill and
     // stroke colors, see Item#transform():
     _transformColors(matrix, options) {
         for (const key of ['fillColor', 'strokeColor']) {

@@ -88,8 +88,7 @@ export class Segment extends Base {
             return [props];
         }
         else {
-            // If it is has no handles, only serialize point, otherwise handles
-            // too.
+            // If it has no handles, only serialize point, otherwise handles too.
             const obj = selection || this.hasHandles()
                 ? [point, this._handleIn, this._handleOut]
                 : point;

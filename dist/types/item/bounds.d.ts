@@ -14,7 +14,7 @@ export declare function getCachedBounds(item: Item, matrix: Matrix | null | unde
 };
 export declare function getBoundsCacheKey(options: InternalBoundsOptions, internal?: boolean): string;
 /**
- * Returns to correct matrix to use to transform stroke related geometries
+ * Returns the correct matrix to use to transform stroke related geometries
  * when calculating bounds: the item's matrix if {@link Item#strokeScaling} is
  * `true`, otherwise the parent's inverted view matrix. The returned matrix
  * is always shiftless, meaning its translation vector is reset to zero.

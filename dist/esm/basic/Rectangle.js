@@ -663,7 +663,7 @@ export class LinkedRectangle extends Rectangle {
         }
     }
 }
-// Moves the side of the rectangle that lies at the fraction of its width or
+// Move the side of the rectangle that lies at the fraction of its width or
 // height, keeping the opposite side, or the whole rectangle at its center:
 function setSide(rect, key, size, fraction, value) {
     if (fraction === 0.5) {
@@ -683,7 +683,7 @@ const pointKeys = Object.entries({
     center: [0.5, 0.5],
     ...corners
 }).map(([key, [fx, fy]]) => [key, fx, fy]);
-// Reads an object that describes a rectangle through any of its properties,
+// Read an object that describes a rectangle through any of its properties,
 // in any order: per axis, two of its start, center, end and length do.
 function readObject(obj) {
     // The values at the start, center and end of each axis:
@@ -701,7 +701,7 @@ function readObject(obj) {
     const [y, height] = readAxis(ys, obj.height ?? size?.height);
     return [x, y, width, height];
 }
-// Returns the start and length of an axis from two of its start, center, end
+// Get the start and length of an axis from two of its start, center, end
 // and length:
 function readAxis([start, center, end], length) {
     length ??=

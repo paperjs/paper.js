@@ -11,7 +11,7 @@
  */
 import { Color, Matrix, Size, clipToGeometry, getContext } from "../internal.js";
 let sampleContext = null;
-// Returns the average color of the raster within the bounds, and within the
+// The average color of the raster within the bounds, and within the
 // path if there is one, see Raster#getAverageColor():
 export function getAverageColor(raster, bounds, path) {
     // Use a sample size of max 32 x 32 pixels, into which the path is scaled
@@ -24,7 +24,7 @@ export function getAverageColor(raster, bounds, path) {
     const ctx = (sampleContext ??= getContext(new Size(sampleSize)));
     ctx.clearRect(0, 0, sampleSize + 1, sampleSize + 1);
     ctx.save();
-    // Scale the context so that the bounds ends up at the given sample size
+    // Scale the context so that the bounds end up at the given sample size
     const matrix = new Matrix()
         .scale(width / bounds.width, height / bounds.height)
         .translate(-bounds.x, -bounds.y);
@@ -33,7 +33,7 @@ export function getAverageColor(raster, bounds, path) {
     if (path) {
         clipToGeometry(path, ctx);
     }
-    // Now draw the image clipped into it.
+    // Draw the image clipped into it.
     raster._matrix.applyToContext(ctx);
     const { element } = raster;
     const size = raster._size;

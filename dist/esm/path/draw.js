@@ -27,7 +27,7 @@ export function drawPathGeometry(path, ctx, matrix) {
 export function drawPathSelection(path, ctx, matrix) {
     ctx.beginPath();
     drawSegments(ctx, path, matrix);
-    // Now stroke it and draw its handles:
+    // Stroke it and draw its handles:
     ctx.stroke();
     const { handleSize, segmentSize } = path._project._scope.settings;
     // segmentSize is null by default, which falls back on handleSize:

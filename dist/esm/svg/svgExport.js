@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-// The functionality needed to convert a Paper.js DOM to a SVG DOM.
+// The functionality needed to convert a Paper.js DOM to an SVG DOM.
 import { Formatter, Group, Item, Layer, Matrix, Point, PointText, Project, Rectangle, Shape, createSvgElement, getEffectReplacement, getGeometryHash, equals, getCombinedBounds, getDocument, getPathData, getJustificationSide, getJustifiedOffset, getUID, isZero, setSvgAttributes, svgNamespace, svgStyles, xlinkNamespace } from "../internal.js";
 function getTransform(matrix, options, coordinates, center) {
     const attrs = {};

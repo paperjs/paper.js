@@ -119,13 +119,12 @@ export function deserialize(json, create, resolve, _data, _setDictionary, _isRoo
         json?.length &&
         json[0][0] === 'dictionary');
     // A _data side-car to deserialize that can hold any kind of 'global' data
-    // across a deserialization. It's currently only used to hold dictionary
-    // definitions.
+    // across a deserialization. It holds the dictionary definitions.
     _data ??= {};
     if (Array.isArray(json)) {
         // See if it's a serialized type. If so, the rest of the array are the
-        // arguments to the constructor. Either way, we simply deserialize all
-        // elements of the array.
+        // arguments to the constructor. Either way, deserialize all elements of
+        // the array.
         const name = json[0];
         // Handle stored dictionary specially, since we need to keep a lookup
         // table to retrieve referenced items from.
@@ -149,7 +148,8 @@ export function deserialize(json, create, resolve, _data, _setDictionary, _isRoo
         if (ctor) {
             // Create serialized type and pass collected arguments to constructor().
             // If a create method is provided, handle our own creation. This is used
-            // in #importJSON() to pass on insert = false to all items except layers.
+            // in importJSONInto() to pass on insert = false to all items except
+            // layers.
             res = create ? create(ctor, res, isFirst || _isRoot) : new ctor(...res);
         }
     }

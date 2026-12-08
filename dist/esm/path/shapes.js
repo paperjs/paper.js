@@ -100,8 +100,7 @@ function createPath(segments, closed, { insert, project, parent, ...props }) {
     // defined (e.g. #clockwise)
     return path.set(props);
 }
-// Creates the shape item that has the path's geometry, or null, see
-// Path#toShape():
+// The shape item that has the path's geometry, or null, see Path#toShape():
 export function createShape(path, insert) {
     if (!path._closed)
         return null;

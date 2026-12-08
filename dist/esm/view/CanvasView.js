@@ -18,7 +18,6 @@ export class CanvasView extends View {
         registerClasses({ CanvasView: this });
     }
     constructor(project, canvas) {
-        // Handle canvas argument
         let element;
         // Canvas views are only created with a window, see View.create():
         if (canvas instanceof getWindow().HTMLCanvasElement) {

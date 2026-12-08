@@ -66,9 +66,9 @@ export function getEffectOutput(item) {
     }
     return output;
 }
-// Returns a copy of the item for its effects to apply to, in its own
-// coordinates, with the effects of its content expanded and without its own.
-// Drawing the item applies its opacity and blend mode, so the copy has none:
+// A copy of the item for its effects to apply to, in its own coordinates,
+// with the effects of its content expanded and without its own. Drawing the
+// item applies its opacity and blend mode, so the copy has none:
 export function getEffectArt(item) {
     const art = item.clone({ insert: false });
     art.effects = null;

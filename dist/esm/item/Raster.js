@@ -74,7 +74,7 @@ export class Raster extends Item {
             }
             else {
                 // 0-width / height dimensions do not require the creation of an
-                // internal canvas. Just reflect the size for now.
+                // internal canvas, so only reflect the size.
                 if (this._canvas) {
                     releaseCanvas(this._canvas);
                 }
@@ -228,7 +228,7 @@ export class Raster extends Item {
         this._setImage(image);
         if (this._loaded) {
             // Emit load event with a delay, so behavior is the same as when it's
-            // actually loaded and we give the code time to install event.
+            // actually loaded, and the code has time to install its handlers.
             setTimeout(emit, 0);
         }
         else if (image) {
@@ -278,7 +278,7 @@ export class Raster extends Item {
             this._loaded = true;
         }
         else {
-            // A Image object
+            // An Image object
             this._image = image;
             this._canvas = null;
             this._loaded = !!(image && image.src && image.complete);
@@ -657,11 +657,11 @@ export class Raster extends Item {
         if (element && element.width > 0 && element.height > 0) {
             // Only draw if image is not empty (#1320).
             // Handle opacity for Rasters separately from the rest, since Rasters
-            // never draw a stroke. See Item#draw().
+            // never draw a stroke. See drawItem() in draw.ts.
             ctx.globalAlpha = clamp(this._opacity, 0, 1);
             // Call setStyles() to make sure shadow is drawn (#1437).
             setStyles(this, ctx, param, viewMatrix);
-            // `Raster#smoothing` controlls both the `imageSmoothingQuality` and
+            // `Raster#smoothing` controls both the `imageSmoothingQuality` and
             // `imageSmoothingEnabled` canvas context properties:
             const smoothing = this._smoothing;
             if (smoothing === 'off') {
@@ -744,7 +744,7 @@ export const raster = {
         rasterizeItem
     }
 };
-// Reads the image, canvas, element id, size or source that a raster is created
+// Read the image, canvas, element id, size or source that a raster is created
 // from as its props. Without any, it gets an empty image to load into later:
 function getRasterProps(source) {
     const object = typeof source === 'string'

@@ -12,7 +12,7 @@
 import { Rectangle } from "../basic/Rectangle.js";
 import { addCurveBounds, getCurveRayWinding } from "./curve.js";
 import { getPathSegments, getStrokeCurves, reducePath } from "./path.js";
-// Returns the region of one closed path with the segments:
+// The region of one closed path with the segments:
 export function createRegion(segments) {
     return { paths: [{ segments, closed: true }], fillRule: 'nonzero' };
 }
@@ -31,7 +31,7 @@ export function containsPoint(curves, fillRule, point) {
     }
     return !!(fillRule === 'evenodd' ? total & 1 : total);
 }
-// Returns the bounds of the region, as those of a path item with its paths:
+// The bounds of the region, as those of a path item with its paths:
 export function getRegionBounds({ paths }) {
     const roots = new Array(2);
     let bounds = null;
@@ -51,8 +51,8 @@ export function getRegionBounds({ paths }) {
     }
     return bounds ?? new Rectangle();
 }
-// Returns the region with its paths reduced, see reducePath(), and without
-// the paths that are empty then:
+// The region with its paths reduced, see reducePath(), and without the paths
+// that are empty then:
 export function reduceRegion({ paths, fillRule }) {
     return {
         fillRule,

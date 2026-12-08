@@ -129,8 +129,7 @@ export class ToolEvent extends PointerEvent {
         this.#count = this.tool[this.#getCountName()] = count;
     }
     #getCountName() {
-        // Use downCount for both mouse down and up, since the count is the
-        // same.
+        // Use downCount for both mouse down and up, since the count is the same.
         return /^mouse(down|up)$/.test(this.type) ? '_downCount' : '_moveCount';
     }
     /**

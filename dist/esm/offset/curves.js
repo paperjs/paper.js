@@ -151,7 +151,7 @@ export function getCurvatureExtrema(v) {
 export function createSide(point) {
     return [[[point.x, point.y], [0, 0], [0, 0]]];
 }
-// Adds the curve with the given handles to the point to the side:
+// Add the curve with the given handles to the point to the side:
 export function addCurve(side, handle1, point, handle2) {
     // Sides start with a point, see createSide():
     side.at(-1)[2] = [handle1.x, handle1.y];
@@ -537,7 +537,7 @@ function offsetCubic(v, d, tolerance) {
         }
         return { squared: error, normals, vectors };
     }
-    // Adjusts a and b to minimize the least squares error, mostly normal to
+    // Adjust a and b to minimize the least squares error, mostly normal to
     // the offset, with a little of the error along it blended in:
     function refine(part, a, b, error) {
         let aa = 0;
@@ -566,7 +566,7 @@ function offsetCubic(v, d, tolerance) {
             b - idet * (aa * bc - ac * ab)
         ];
     }
-    // Finds the time in t0..t1 where the tangent points along `tangent`,
+    // Find the time in t0..t1 where the tangent points along `tangent`,
     // with `force` returning the end with the smaller derivative if there
     // isn't exactly one:
     function getTimeWithTangent(utan0, t0, t1, tangent, force) {
@@ -726,7 +726,7 @@ export function getInflections(v) {
     const count = solveQuadratic(b.cross(c), a.cross(c), a.cross(b), roots, 0, 1);
     return count > 0 ? roots.slice(0, count) : [];
 }
-// Lengthens handles shorter than the dimension to it, towards the next
+// Lengthen handles shorter than the dimension to it, towards the next
 // control point, so that the curve's derivative doesn't vanish at its ends,
 // and hooks too short to see don't turn its joins and caps (after kurbo's
 // CubicBez::regularize()):
@@ -757,7 +757,7 @@ export function regularize(v, dimension) {
     }
     return [p0.x, p0.y, p1.x, p1.y, p2.x, p2.y, p3.x, p3.y];
 }
-// Nudges the handles of a curve with a cusp within it, where its derivative
+// Nudge the handles of a curve with a cusp within it, where its derivative
 // vanishes, so that its curvature stays finite (kurbo's regularize_cusp()):
 export function regularizeCusp(v, dimension) {
     const p0 = new Point(v[0], v[1]);
@@ -831,7 +831,7 @@ export function regularizeCusp(v, dimension) {
 function hasDirection({ derivative }) {
     return derivative.length > GEOMETRIC_EPSILON;
 }
-// Checks that the region is thin on average, and also where it may taper,
+// Check that the region is thin on average, and also where it may taper,
 // looking half the tolerance inside the middle of each curve, on the
 // side that unite() leaves inside. Points that lie that far from the
 // outline, within rounding, are thick:

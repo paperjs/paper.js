@@ -53,7 +53,7 @@ export declare const TRIGONOMETRIC_EPSILON = 1e-8;
  */
 export declare const ANGULAR_EPSILON = 0.00001;
 /**
- * Kappa is the value which which to scale the curve handles when
+ * Kappa is the value by which to scale the curve handles when
  * drawing a circle with bezier curves.
  *
  * http://whizkidtech.redprince.net/bezier/circle/kappa/
@@ -131,7 +131,7 @@ export declare function solveQuadratic(a: number, b: number, c: number, roots: n
  * given an equation of the form ax³ + bx² + cx + d = 0.
  *
  * This algorithm avoids the trigonometric/inverse trigonometric
- * calculations required by the "Italins"' formula. Cardano's method
+ * calculations required by the "Italians'" formula. Cardano's method
  * works well enough for exact computations, this method takes a
  * numerical approach where the double precision error bound is kept
  * very low.

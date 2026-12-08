@@ -44,7 +44,7 @@ export function outlineStroke(paths, radius, join, cap, miterLimit) {
         ? removeHairlines(uniteRegions(areas), tolerance)
         : { paths: [], fillRule: 'nonzero' };
 }
-// Removes the contours of no area that the union keeps where the edges of the
+// Remove the contours of no area that the union keeps where the edges of the
 // areas lie within the tolerance of each other without meeting, as at the
 // ends of folds in stroke profiles: paths thinner than the tolerance, and
 // spikes, where a path runs out and back along itself:

@@ -101,7 +101,7 @@ export function setShadow(item, ctx, param, viewMatrix) {
     ctx.shadowOffsetX = offset.x;
     ctx.shadowOffsetY = offset.y;
 }
-// Adds the geometry of the item, or of what its effects make of it, to the
+// Add the geometry of the item, or of what its effects make of it, to the
 // current path of the context, through its matrix: the context's
 // transformation, or, for strokes that don't scale, the matrix that the
 // coordinates of its parent are transformed with. Items that aren't drawn add
@@ -121,8 +121,7 @@ export function drawGeometry(item, ctx, parentMatrix) {
         }
     }
 }
-// Clips the context with the geometry of the item, unless the item isn't
-// drawn:
+// Clip the context with the geometry of the item, unless the item isn't drawn:
 export function clipToGeometry(item, ctx) {
     if (isDrawn(item)) {
         ctx.beginPath();
@@ -131,7 +130,7 @@ export function clipToGeometry(item, ctx) {
         ctx.clip(item.fillRule);
     }
 }
-// Adds the rectangle to the current path of the context, through the matrix
+// Add the rectangle to the current path of the context, through the matrix
 // if there is one:
 export function drawRectangle(ctx, rect, matrix) {
     if (matrix) {
@@ -150,11 +149,11 @@ function isDrawn(item) {
     return item._visible && item._opacity !== 0 && item._matrix.isInvertible();
 }
 export function drawItem(item, ctx, param, parentStrokeMatrix) {
-    // Each time the project gets drawn, it's _updateVersion is increased.
+    // Each time the project gets drawn, its _updateVersion is increased.
     // Keep the _updateVersion of drawn items in sync, so we have an easy
     // way to know for which selected items we need to draw selection info.
     item._updateVersion = item._project._updateVersion;
-    // Now bail out if no actual drawing is required.
+    // Bail out if no actual drawing is required.
     if (!item._visible || item._opacity === 0) {
         return;
     }
@@ -193,7 +192,7 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
     // first, since otherwise their stroke is drawn half transparent
     // over their fill.
     // Exclude Raster items since they never draw a stroke and handle
-    // opacity by themselves (they also don't call _setStyles)
+    // opacity by themselves (they also don't call setStyles())
     const blendMode = item._blendMode;
     const opacity = clamp(item._opacity, 0, 1);
     const normalBlend = blendMode === 'normal';
@@ -253,7 +252,7 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
         const { canvas } = ctx;
         bounds = bounds.intersect(new Rectangle(new Point(param.offset), new Size(canvas.width, canvas.height).divide(pixelRatio)));
         if (bounds.width <= 0 || bounds.height <= 0) {
-            // Item won't be drawn so its global matrix need to be removed
+            // Item won't be drawn so its global matrix needs to be removed
             // from the stack (#1561).
             matrices.pop();
             return;

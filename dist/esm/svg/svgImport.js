@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-// The functionality needed to convert a SVG DOM to a Paper.js DOM.
+// The functionality needed to convert an SVG DOM to a Paper.js DOM.
 import { Color, Gradient, GradientStop, Group, Item, Layer, Matrix, Path, PathItem, PatternDefinition, Point, PointText, Project, Raster, Rectangle, Shape, Size, Style, SymbolDefinition, SymbolItem, camelize, clamp, createSvgElement, fetchText, getDocument, getGeometryHash, getScope, getStyles, getSvgAttribute, getWindow, importJSON, svgStyles } from "../internal.js";
 // The absolute units of CSS in px:
 const units = {
@@ -29,7 +29,7 @@ function getValue(node, options, name, allowNull, allowPercent, defaultValue) {
     const value = getSvgAttribute(node, name) || defaultValue;
     const res = value == null ? (allowNull ? null : 0) : parseLength(value);
     // Support for dimensions in percentage of the root size. If root-size
-    // is not set (e.g. during <defs>), just scale the percentage value to
+    // is not set (e.g. during <defs>), scale the percentage value to
     // 0..1, as required by gradients with gradientUnits="objectBoundingBox"
     return value && /%\s*$/.test(value)
         ? res /
@@ -50,7 +50,7 @@ function getSize(node, options, nameWidth, nameHeight, allowNull, allowPercent) 
         ? null
         : new Size(width, height);
 }
-// Converts a string attribute value to the specified type
+// Convert a string attribute value to the given type:
 function convertValue(value, type, lookup, options) {
     return value === 'none'
         ? null
@@ -118,8 +118,7 @@ function importGroup(node, type, options, isRoot) {
             }
         }
         item.addChildren(children);
-        // Clip paths are reduced (unboxed) and their attributes applied at the
-        // end.
+        // Clip paths are reduced (unboxed) and their attributes applied at the end.
         if (isClip) {
             item = applyAttributes(item.reduce(), node, options, isRoot);
             if (type === 'mask' &&
@@ -328,8 +327,8 @@ const importers = {
     'defs': importGroup,
     // https://www.w3.org/TR/SVG/struct.html#UseElement
     'use'(node, type, options) {
-        // Note the namespaced xlink:href attribute is just called href
-        // as a property on node.
+        // The namespaced xlink:href attribute is called href as a property on
+        // node.
         const id = (getSvgAttribute(node, 'href') ?? '').substring(1);
         const definition = getDefinitionById(id, options);
         const point = getPoint(node, options);
@@ -543,8 +542,8 @@ function applyOpacity(item, value, name) {
 }
 // The primitives that svgExport writes for a shadow after its blur:
 const shadowPrimitives = 'feOffset,feFlood,feComposite,feComposite';
-// Reads a shadow from a <filter> with the primitives that svgExport writes
-// for it, and only these, or returns null for any other filter:
+// The shadow of a <filter> with the primitives that svgExport writes for
+// it, and only these, or null for any other filter:
 function getFilterShadow(filter) {
     const nodes = Array.from(filter?.children ?? []);
     const names = nodes.map(node => node.nodeName).join();
@@ -566,7 +565,7 @@ function getFilterShadow(filter) {
         offset: new Point(parseFloat(offset.getAttribute('dx') ?? '') || 0, parseFloat(offset.getAttribute('dy') ?? '') || 0)
     };
 }
-// Reads a shadow from a single CSS drop-shadow(), with its color before or
+// The shadow of a single CSS drop-shadow(), with its color before or
 // after its lengths, of which its blur radius equals the shadow blur:
 function getCssShadow(value) {
     const match = value.match(/^\s*drop-shadow\((.*)\)\s*$/);
@@ -666,8 +665,7 @@ Object.assign(attributes, {
         }
     },
     'letter-spacing'(item, value) {
-        // Convert to letter tracking, in thousandths of an em. 'normal' is
-        // 0:
+        // Convert to letter tracking, in thousandths of an em. 'normal' is 0:
         if ('letterTracking' in item) {
             const amount = parseFloat(value) || 0;
             item.letterTracking = (1000 * (/em$/.test(value)
@@ -704,8 +702,7 @@ Object.assign(attributes, {
         let group;
         let matrix;
         if (item instanceof Group) {
-            // This is either a top-level svg node, or the container for a
-            // symbol.
+            // This is either a top-level svg node, or the container for a symbol.
             const scale = size?.divide(rect.size) ?? 1;
             matrix = new Matrix().scale(scale).translate(rect.point.negate());
             group = item;
@@ -801,7 +798,7 @@ function getDefinitionById(id, options) {
     return options.definitions[id];
 }
 function getDefinitionId(value) {
-    // When url() comes from a style property, '#'' seems to be missing on
+    // When url() comes from a style property, '#' seems to be missing on
     // WebKit. We also get variations of quotes or no quotes, single or
     // double, so handle it all with one regular expression:
     const match = value?.match(/\((?:["'#]*)([^"')]+)/);
@@ -910,7 +907,7 @@ function importNode(node, options, isRoot) {
     if (isRoot && isElement) {
         // Set rootSize to view size, as getSize() may refer to it (#1242).
         options.rootSize = getScope().view.size;
-        // Now set rootSize to the root element size, and fall-back to view.
+        // Then set it to the root element's size, falling back to the view's.
         options.rootSize = (getSize(node, options, null, null, true) ??
             options.rootSize);
         // We need to move the SVG node to a live document, so default
@@ -996,7 +993,7 @@ function importNode(node, options, isRoot) {
             }
         }
     }
-    // Now if settings.applyMatrix was set, apply recursively and set
+    // If settings.applyMatrix is set, apply recursively and set
     // #applyMatrix = true on the item and all children.
     if (isRoot && item && (options.applyMatrix ?? applyMatrix)) {
         item.matrix.apply(true, true);

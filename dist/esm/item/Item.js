@@ -112,8 +112,8 @@ export class Item extends Emitter {
         }
         matrix._owner = this;
         this._initializeContent(project);
-        // Do not add to the project if it's an internal path,  or if
-        // props.insert  or settings.insertItems is false.
+        // Do not add to the project if it's an internal path, or if
+        // props.insert or settings.insertItems is false.
         if (internal ||
             insert === false ||
             !settings.insertItems && insert !== true) {
@@ -200,7 +200,7 @@ export class Item extends Emitter {
         if (cacheParent && flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) {
             // Clear cached bounds of all items that this item contributes to.
             // We call this on the parent, since the information is cached on
-            // the parent, see getBounds().
+            // the parent, see updateBoundsCache().
             clearBoundsCache(cacheParent);
         }
         if (flags & ChangeFlag.CHILDREN) {
@@ -701,7 +701,7 @@ export class Item extends Emitter {
         // scaled, so keep its scaling at 1 to keep the matrix invertible:
         if (rect.width !== bounds.width || rect.height !== bounds.height) {
             // If a previous transformation resulted in a non-invertible matrix,
-            // Restore to the last revertible matrix stored in _backup, and get
+            // restore to the last revertible matrix stored in _backup, and get
             // the bounds again. That way, we can prevent collapsing to 0-size.
             if (!_matrix.isInvertible()) {
                 _matrix.set(_matrix._backup ?? new Matrix().translate(_matrix.translation));
@@ -712,7 +712,7 @@ export class Item extends Emitter {
         // Translate to bounds center:
         center = bounds.center;
         matrix.translate(-center.x, -center.y);
-        // Now execute the transformation
+        // Execute the transformation
         this.transform(matrix);
     }
     /**
@@ -760,7 +760,7 @@ export class Item extends Emitter {
             return new Rectangle();
         }
         // Call updateBoundsCache() even when the group only holds empty /
-        // invisible items), so future changes in these items will cause right
+        // invisible items, so future changes in these items will cause right
         // handling of _boundsCache.
         updateBoundsCache(this, options.cacheItem);
         return getCombinedBounds(children, matrix, options);
@@ -887,9 +887,8 @@ export class Item extends Emitter {
         return this._matrix;
     }
     set matrix(matrix) {
-        // Use Matrix#set() to easily copy over values.
-        // NOTE: calling set() also calls #_changed() for us, and this also
-        // handles _applyMatrix for us.
+        // Matrix#set() copies the values and calls #_matrixChanged(), which also
+        // handles _applyMatrix:
         this._matrix.set(matrix);
     }
     /**
@@ -1141,8 +1140,7 @@ export class Item extends Emitter {
     get scope() {
         return this._project._scope;
     }
-    // Overrides Emitter#_installEvents to also call _installEvents on all
-    // children.
+    // Call _installEvents() on all children too, see Emitter#_installEvents().
     _installEvents(install) {
         super._installEvents(install);
         // Keep the project's selection and the layer's text wraps in sync with
@@ -1222,8 +1220,8 @@ export class Item extends Emitter {
         item.addChild(this);
     }
     /**
-     * Private helper to return the owner, either the parent, or the project
-     * for top-level layers. See Layer#_getOwner()
+     * Returns the owner, either the parent, or the project for top-level
+     * layers. See Layer#_getOwner()
      */
     _getOwner() {
         return this._parent;
@@ -1351,9 +1349,9 @@ export class Item extends Emitter {
             false);
     }
     /**
-     * A private helper for #equals(), to be overridden in sub-classes. When it
-     * is called, item is always defined, of the same class as `this` and has
-     * equal general state attributes such as matrix, style, opacity, etc.
+     * The part of #equals() that subclasses override. When it is called, item
+     * is always defined, of the same class as `this` and has equal general
+     * state attributes such as matrix, style, opacity, etc.
      */
     _equals(item) {
         return equals(this._children, item._children);
@@ -1409,7 +1407,7 @@ export class Item extends Emitter {
         if (children) {
             copy.copyAttributes(this);
         }
-        // Only copy content if we don't have children or if we're ask to create
+        // Only copy content if we don't have children or if we're asked to create
         // a deep clone, which is the default.
         if (!children || deep) {
             copy.copyContent(this);
@@ -1636,7 +1634,6 @@ export class Item extends Emitter {
      * @param point the point to check for
      */
     contains(point, y) {
-        // See CompoundPath#_contains() for the reason for !!
         const matrix = this._matrix;
         return (matrix.isInvertible() &&
             !!this._contains(matrix._inverseTransform(Point.from(point, y))));
@@ -1666,7 +1663,6 @@ export class Item extends Emitter {
     }
     // The item as a path, its bounds by default, see Shape and PathItem:
     _asPathItem() {
-        // Creates a temporary rectangular path item with this item's bounds.
         // Keep the matrix unapplied, so getIntersections() can override it:
         return Path.rectangle({
             rectangle: this.internalBounds,
@@ -2061,7 +2057,7 @@ export class Item extends Emitter {
         const children = this._children;
         if (children && items.length) {
             // We need to clone items because it may be an Item#children array.
-            // Also, we're removing elements if they don't match _type.
+            // Also, we're removing invalid elements from it.
             const list = Array.from(items);
             // Remove the items from their parents first, since they might be
             // inserted into their own parents, affecting indices.
@@ -2116,12 +2112,10 @@ export class Item extends Emitter {
         return this.insertChild(index, item);
     }
     /**
-     * Private helper method used by {@link #insertAbove(item)} and
-     * {@link #insertBelow(item)}, to insert this item in relation to a
-     * specified other item.
+     * Inserts this item in relation to a specified other item, for
+     * {@link #insertAbove(item)} and {@link #insertBelow(item)}.
      *
-     * @param item the item in relation to which which it should be
-     *     inserted
+     * @param item the item in relation to which it should be inserted
      * @param offset the offset at which the item should be inserted
      * @return the inserted item, or `null` if inserting was not possible
      */
@@ -2532,7 +2526,7 @@ export class Item extends Emitter {
     isGroupedWith(item) {
         let parent = this._parent;
         while (parent) {
-            // Find group parents. Check for parent._parent, since don't want
+            // Find group parents. Check for parent._parent, since we don't want
             // top level layers, because they also inherit from Group
             if (parent._parent &&
                 (parent instanceof Group || parent instanceof CompoundPath) &&
@@ -3183,7 +3177,7 @@ export class Item extends Emitter {
             _name: null,
             _effects: null,
             // All items apply their matrix by default.
-            // Exceptions are Raster, SymbolItem, Clip and Shape.
+            // Exceptions are Raster, SymbolItem, TextItem and Shape.
             _applyMatrix: true,
             _canApplyMatrix: true,
             _canScaleStroke: false,

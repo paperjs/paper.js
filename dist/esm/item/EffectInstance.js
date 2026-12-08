@@ -34,13 +34,13 @@ export class EffectInstance extends Base {
         this._item = this._index = null;
         this.#setParameters(props.parameters);
     }
-    // Takes the parameters as they are, with the defaults of the effect for
+    // Take the parameters as they are, with the defaults of the effect for
     // the ones that they don't set:
     #setParameters(parameters) {
         this._parameters = { ...parameters };
         this.#setEffect(Effect.get(this.#type));
     }
-    // Binds the instance to its effect, with the declared parameters as
+    // Bind the instance to its effect, with the declared parameters as
     // properties, and their defaults:
     #setEffect(effect) {
         if (effect) {
@@ -55,8 +55,8 @@ export class EffectInstance extends Base {
         this.#effect = effect;
         this.#linkedParameters = null;
     }
-    // Returns the plain object that items create the instance from, with a
-    // copy of its parameters:
+    // The plain object that items create the instance from, with a copy of
+    // its parameters:
     _getProps() {
         const props = {
             type: this.#type,

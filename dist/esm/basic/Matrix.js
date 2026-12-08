@@ -278,8 +278,7 @@ export class Matrix extends Base {
         return this.clone().invert();
     }
     /**
-     * A private helper function to create a clone of this matrix, without the
-     * translation factored in.
+     * Creates a clone of this matrix, without the translation factored in.
      *
      * @return a clone of this matrix, with {@link #tx} and {@link #ty}
      * set to `0`.
@@ -569,14 +568,14 @@ export class Matrix extends Base {
         registerClasses({ Matrix: this });
     }
 }
-// Returns a new matrix, scaled, sheared or skewed around the center, or else
-// the origin. The methods also take their two factors as numbers:
+// A new matrix, scaled, sheared or skewed around the center, or else the
+// origin. The methods also take their two factors as numbers:
 export function createTransform(key, value, ver, center, origin) {
     const [factors, at] = getFactors(value, ver, center);
     return new Matrix()[key](factors, at ?? origin);
 }
-// Returns the factors of a scale, shear or skew, given as a point or as two
-// numbers, and the center that follows them:
+// The factors of a scale, shear or skew, given as a point or as two numbers,
+// and the center that follows them:
 export function getFactors(arg0, arg1, arg2) {
     return typeof arg1 === 'number'
         ? [Point.coerce(arg0, arg1), arg2]

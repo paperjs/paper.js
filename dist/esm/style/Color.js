@@ -24,7 +24,7 @@ function getCanvasTransform(matrix, strokeMatrix) {
         ? strokeMatrix.appended(inverse)
         : strokeMatrix ?? inverse ?? null;
 }
-// Transforms the origin, destination, highlight and aspect of the gradient
+// Transform the origin, destination, highlight and aspect of the gradient
 // color's components into those of `dest`, which may be the components
 // themselves, exactly for any matrix.
 function transformGradient(components, dest, matrix) {
@@ -147,8 +147,7 @@ function parseColor(args) {
                             ? 'gray'
                             : 'rgb';
         values = [...colorTypes[type].map(name => arg[name]), arg.alpha];
-        // Allow implicit definition of gradients through stops / radial
-        // properties:
+        // Allow implicit definition of gradients through stops / radial properties:
         if (type === 'gradient' && values[0] == null && 'stops' in arg) {
             values[0] = { stops: arg.stops, radial: arg.radial };
         }

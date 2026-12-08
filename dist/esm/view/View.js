@@ -236,7 +236,7 @@ export class View extends Emitter {
             requestFrame(() => {
                 this._requested = false;
                 // Only handle the frame and request the next one if we don't
-                // need to stop, e.g.  due to a call to pause(), or a request
+                // need to stop, e.g. due to a call to pause(), or a request
                 // for a single redraw.
                 if (this.#animate) {
                     // Request next update before handling the current frame
@@ -307,7 +307,7 @@ export class View extends Emitter {
         else {
             items.delete(item);
             if (!items.size) {
-                // If this is the last one, just stop animating straight away.
+                // If this is the last one, stop animating straight away.
                 this.off('frame', this.#handleFrameItems);
             }
         }
@@ -521,8 +521,7 @@ export class View extends Emitter {
         return this._matrix;
     }
     set matrix(matrix) {
-        // Use Matrix#set() to easily copy over values.
-        // NOTE: calling set() also calls #_changed() for us.
+        // Matrix#set() copies the values and calls #_matrixChanged():
         this._matrix.set(matrix);
     }
     /**

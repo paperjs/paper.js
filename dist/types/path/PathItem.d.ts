@@ -31,7 +31,7 @@ export type QuadraticCoordinates = [
 ];
 /**
  * The PathItem class is the base for any items that describe paths and
- * offer standardised methods for drawing and path manipulation, such as
+ * offer standardized methods for drawing and path manipulation, such as
  * {@link Path} and {@link CompoundPath}.
  */
 export declare abstract class PathItem extends Item {
@@ -251,8 +251,8 @@ export declare abstract class PathItem extends Item {
      *
      * - `'asymmetric'` is based on the same principle as `'continuous'` but
      *     uses different factors so that the result is asymmetric. This used to
-     *     the only method available until v0.10.0, and is currently still the
-     *     default when no method is specified, for reasons of backward
+     *     be the only method available until v0.10.0, and is currently still
+     *     the default when no method is specified, for reasons of backward
      *     compatibility. It will eventually be removed.
      *
      * - `'catmull-rom'` uses the Catmull-Rom spline to smooth the segment.

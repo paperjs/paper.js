@@ -116,7 +116,7 @@ export function offsetPath(path, distance, { join = 'miter', miterLimit = 10 } =
             return point.subtract(location.point).dot(location.normal) * distance > 0;
         }
     };
-    // Adds the run of curves between the segments, along the path:
+    // Add the run of curves between the segments, along the path:
     const addRun = (run) => {
         const [start] = run;
         const end = run.at(-1);

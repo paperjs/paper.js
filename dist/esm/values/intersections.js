@@ -18,8 +18,7 @@ import { Point } from "../basic/Point.js";
 import { Line } from "../basic/Line.js";
 import { classifyCurve, getCurveControlBounds, getCurvePart, getCurvePoint, getCurveTimeAt, getCurveTimeOf, isStraightCurve, solveCurve, subdivideCurve } from "./curve.js";
 const { abs, max, min, sqrt } = Math;
-// Returns the intersections of the two curves, and the ends of their
-// overlaps:
+// The intersections of the two curves, and the ends of their overlaps:
 export function getCurveIntersections(v1, v2, options) {
     const { sharesStart, sharesEnd, tolerance } = options ?? {};
     const pair = {
@@ -43,7 +42,7 @@ export function getCurveIntersections(v1, v2, options) {
         minX1 - boundsEpsilon < maxX2 &&
         maxY1 + boundsEpsilon > minY2 &&
         minY1 - boundsEpsilon < maxY2) {
-        // Now detect and handle overlaps:
+        // Detect and handle overlaps:
         const overlaps = getCurveOverlaps(v1, v2, tolerance);
         if (overlaps) {
             for (const [t1, t2] of overlaps) {
@@ -62,7 +61,7 @@ export function getCurveIntersections(v1, v2, options) {
                 ? tolerance
                 : undefined;
             // Determine the correct intersection method based on whether
-            // one or curves are straight lines:
+            // one or both curves are straight lines:
             if (straight) {
                 isFound = addLineIntersection(v1, v2, pair, lineTolerance);
             }
@@ -75,7 +74,7 @@ export function getCurveIntersections(v1, v2, options) {
             }
             // Handle the special case where the start- / end-points of one
             // curve lie on the other curve, within the tolerance if one is
-            // passed, but only if haven't found a line-line intersection
+            // passed, but only if we haven't found a line-line intersection
             // already: #805#issuecomment-148503018
             if (!isFound) {
                 const endEpsilon = tolerance || epsilon;
@@ -106,8 +105,8 @@ export function getCurveIntersections(v1, v2, options) {
     }
     return pair.intersections;
 }
-// Returns the intersection of the curve with itself, if it has a loop. A
-// curve that is closed, as the only one of its path, starts where it ends:
+// The intersection of the curve with itself, if it has a loop. A curve that is
+// closed, as the only one of its path, starts where it ends:
 export function getCurveSelfIntersection(v, isClosed) {
     const pair = {
         v1: v,
@@ -125,11 +124,11 @@ export function getCurveSelfIntersection(v, isClosed) {
     }
     return pair.intersections;
 }
-// Returns the two pairs of times where the curves start and end to overlap,
-// if they do, based on work by iconexperience in #648:
+// The two pairs of times where the curves start and end to overlap, if they do,
+// based on work by iconexperience in #648:
 export function getCurveOverlaps(v1, v2, tolerance) {
     // Linear curves can only overlap if they are collinear. Instead of
-    // using the #isCollinear() check, we pick the longer of the two curves
+    // using the Point#isCollinear() check, we pick the longer of the two curves
     // treated as lines, and see how far the starting and end points of the
     // other line are from this line (assumed as an infinite line). But even
     // if the curves are not straight, they might just have tiny handles
@@ -217,8 +216,8 @@ export function getCurveOverlaps(v1, v2, tolerance) {
     }
     return pairs;
 }
-// Adds the intersection of the two curves at their times, unless it is the
-// end that neighboring curves share, and returns whether it did. With
+// Add the intersection of the two curves at their times, unless it is the
+// end that neighboring curves share, and return whether it did. With
 // `flip`, the times are those of the second curve and the first:
 function addLocation(pair, time1, time2, flip, overlap) {
     const t1 = flip ? time2 : time1;
@@ -305,8 +304,8 @@ function addCurveIntersections(v1, v2, pair, flip, recursion, tMin, tMax, uMin, 
     const q3x = v2[6];
     const q3y = v2[7];
     const { getSignedDistance } = Line;
-    // Calculate the fat-line L for Q is the baseline l and two
-    // offsets which completely encloses the curve P.
+    // The fat line of Q: its baseline through the ends, and the distances of
+    // its handles from it, between which the curve lies:
     const d1 = getSignedDistance(q0x, q0y, q3x, q3y, v2[2], v2[3]);
     const d2 = getSignedDistance(q0x, q0y, q3x, q3y, v2[4], v2[5]);
     const factor = d1 * d2 > 0 ? 3 / 4 : 4 / 9;
@@ -355,7 +354,7 @@ function addCurveIntersections(v1, v2, pair, flip, recursion, tMin, tMax, uMin, 
         const uDiff = uMax - uMin;
         if (tMaxClip - tMinClip > maxClipped) {
             // With a tolerance, crossings within it of the shared end of
-            // neighbouring curves merge into it: cut off the parts of both
+            // neighboring curves merge into it: cut off the parts of both
             // pieces within it by arc length, and clip the rest again.
             // Otherwise, find the intersections of the pieces where
             // clipping stalls through the implicit form of v2, unless they
@@ -426,13 +425,13 @@ function addCurveIntersections(v1, v2, pair, flip, recursion, tMin, tMax, uMin, 
         }
     }
 }
-// Adds the intersections of the piece v1 with the piece v2 as the roots of
+// Add the intersections of the piece v1 with the piece v2 as the roots of
 // the implicit form of v2, f(x, y) = 0, along v1: f(v1(t)) is a polynomial
 // in Bernstein form, of degree 9, or 6 if v2 is a quadratic curve. Its
 // roots are isolated by subdivision, and where the curves are within the
 // tolerance of each other along a part of v1 shorter than it, the part
 // counts as one intersection. The implicit curve extends beyond v2, so
-// only roots on v2 itself are kept. Returns false if f(v1(t)) vanishes,
+// only roots on v2 itself are kept. Return false if f(v1(t)) vanishes,
 // as both lie on the same implicit curve, or if its errors leave more
 // roots than its degree allows. See: Sederberg T. - "Computer
 // Aided Geometric Design", chapter 17 on implicitization.
@@ -546,7 +545,7 @@ for (let i = 1; i <= 9; i++) {
     row.push(1);
     binomials.push(row);
 }
-// Multiplies polynomials in Bernstein form:
+// Multiply polynomials in Bernstein form:
 function multiply(a, b) {
     const u = MACHINE_EPSILON;
     const m = a.coefficients.length - 1;
@@ -671,7 +670,7 @@ function getConvexHull(dq0, dq1, dq2, dq3) {
     // Flip hull if dist1 is negative or if it is zero and dist2 is negative
     return (dist1 || dist2) < 0 ? hull.reverse() : hull;
 }
-// Clips the convex-hull, returning the curve-time where it enters the range
+// Clip the convex-hull, returning the curve-time where it enters the range
 // between dMin and dMax, or null if it doesn't:
 function clipConvexHull(hullTop, hullBottom, dMin, dMax) {
     if (hullTop[0][1] < dMin) {
@@ -800,7 +799,7 @@ export function compareCurves(curves1, curves2) {
             break;
         }
     }
-    // Now loop through both curve arrays, find their overlaps, verify that
+    // Loop through both curve arrays, find their overlaps, verify that
     // they keep joining, and see if we end back at the start on both paths.
     v2 = curves2[pos2];
     let start2 = null;

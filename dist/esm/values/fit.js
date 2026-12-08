@@ -62,8 +62,8 @@ export function fitCurves(points, closed, tolerance, tangent1, tangent2) {
 // them, and the default tolerance of fitRange():
 const maxReparameterizations = 4;
 const defaultTolerance = 2.5;
-// Fits a cubic curve to the points from first to last, and splits them
-// where it can't, recursively:
+// Fit a cubic curve to the points from first to last, and split them where
+// it can't, recursively:
 function fitCubic(points, segments, error, first, last, tangent1, tangent2) {
     // Use heuristic if region only has two points in it
     if (last - first === 1) {
@@ -87,7 +87,7 @@ function fitCubic(points, segments, error, first, last, tangent1, tangent2) {
     // Fit the curve, and again after each reparameterization:
     for (let i = 0; i <= maxReparameterizations; i++) {
         const curve = generateBezier(points, first, last, uPrime, tangent1, tangent2);
-        //  Find max deviation of points to fitted curve
+        // Find max deviation of points to fitted curve
         const max = findMaxError(points, first, last, curve, uPrime);
         if (max.error < error && parametersInOrder) {
             addCurve(segments, curve);
@@ -140,7 +140,7 @@ function generateBezier(points, first, last, uPrime, tangent1, tangent2) {
     let alpha1;
     let alpha2;
     if (abs(detC0C1) > EPSILON) {
-        // Kramer's rule
+        // Cramer's rule
         const detC0X = C[0][0] * X[1] - C[1][0] * X[0];
         const detXC1 = X[0] * C[1][1] - X[1] * C[0][1];
         // Derive alpha values
@@ -156,7 +156,7 @@ function generateBezier(points, first, last, uPrime, tangent1, tangent2) {
     }
     // If alpha negative, use the Wu/Barsky heuristic (see text)
     // (if alpha is 0, you get coincident control points that lead to
-    // divide by zero in any subsequent NewtonRaphsonRootFind() call.
+    // divide by zero in any subsequent findRoot() call.
     const segmentLength = getDistance(point2, point1);
     const eps = EPSILON * segmentLength;
     let handle1 = null;

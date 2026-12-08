@@ -21,7 +21,7 @@ import { Curve, Line, Matrix, Point, Rectangle, Segment, Size, addCurveBounds, g
  */
 export function getSegmentBounds(segments, closed, path, matrix, options, strokePadding) {
     const first = segments[0];
-    // If there are no segments, return "empty" rectangle, just like groups,
+    // If there are no segments, return "empty" rectangle, like groups,
     // since #bounds is assumed to never return null.
     if (!first)
         return new Rectangle();
@@ -37,7 +37,7 @@ export function getSegmentBounds(segments, closed, path, matrix, options, stroke
             addCurveBounds(prevCoords[i], // prev.point
             prevCoords[i + 4], // prev.handleOut
             coords[i + 2], // segment.handleIn
-            coords[i], // segment.point,
+            coords[i], // segment.point
             i, strokePadding?.[i] ?? 0, min, max, roots);
         }
         ;
@@ -119,7 +119,7 @@ export function getSegmentStrokeBounds(segments, closed, path, matrix, options) 
     return bounds;
 }
 export function addBevelJoin(segment, join, radius, miterLimit, matrix, strokeMatrix, addPoint, isArea) {
-    // Handles both 'bevel' and 'miter' joins, as they share a lot of code,
+    // Handle both 'bevel' and 'miter' joins, as they share a lot of code,
     // using different matrices to transform segment points and stroke
     // vectors to support Style#strokeScaling. The join is constructed
     // where the stroke is drawn, see getStrokeNormal(), and its vectors
@@ -152,7 +152,7 @@ export function addBevelJoin(segment, join, radius, miterLimit, matrix, strokeMa
     addPoint(point.add(normal2.transform(strokeMatrix)));
 }
 export function addSquareCap(segment, cap, radius, matrix, strokeMatrix, addPoint, isArea) {
-    // Handles both 'square' and 'butt' caps, as they share a lot of code.
+    // Handle both 'square' and 'butt' caps, as they share a lot of code.
     // Calculate the corner points of butt and square caps, using different
     // matrices to transform segment points and stroke vectors to support
     // Style#strokeScaling.

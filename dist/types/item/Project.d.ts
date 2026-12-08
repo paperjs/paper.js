@@ -80,7 +80,7 @@ export declare class Project extends PaperScopeItem {
     constructor(element?: HTMLCanvasElement | string | SizeLike);
     _serialize(options: JSONOptions, dictionary: JSONDictionary): any;
     /**
-     * Private notifier that is called whenever a change occurs in the project.
+     * Called whenever a change occurs in the project.
      *
      * @param flags describes what exactly has changed
      * @param item the item that has caused the change

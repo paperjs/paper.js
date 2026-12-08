@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Dec 8 23:28:24 2026 +0100
+ * Date: Tue Dec 8 23:34:47 2026 +0100
  *
  ***
  *
@@ -432,7 +432,7 @@ var paper = (function() {
 	*/
 	const ANGULAR_EPSILON = 1e-5;
 	/**
-	* Kappa is the value which which to scale the curve handles when
+	* Kappa is the value by which to scale the curve handles when
 	* drawing a circle with bezier curves.
 	*
 	* http://whizkidtech.redprince.net/bezier/circle/kappa/
@@ -602,7 +602,7 @@ var paper = (function() {
 	* given an equation of the form ax³ + bx² + cx + d = 0.
 	*
 	* This algorithm avoids the trigonometric/inverse trigonometric
-	* calculations required by the "Italins"' formula. Cardano's method
+	* calculations required by the "Italians'" formula. Cardano's method
 	* works well enough for exact computations, this method takes a
 	* numerical approach where the double precision error bound is kept
 	* very low.
@@ -1658,8 +1658,7 @@ var paper = (function() {
 			return this.clone().invert();
 		}
 		/**
-		* A private helper function to create a clone of this matrix, without the
-		* translation factored in.
+		* Creates a clone of this matrix, without the translation factored in.
 		*
 		* @return a clone of this matrix, with {@link #tx} and {@link #ty}
 		* set to `0`.
@@ -2614,7 +2613,7 @@ var paper = (function() {
 			return this;
 		}
 		/**
-		* Internal helper function to directly set the underlying properties.
+		* Sets the underlying properties directly.
 		*
 		* Convention regarding {@link #set()} VS {@link #_set()}:
 		*
@@ -4094,7 +4093,7 @@ var paper = (function() {
 	*
 	* @param items1 Array of items for which collisions should be
 	*     found.
-	* @param items2 Array of items  that the first array should be
+	* @param items2 Array of items that the first array should be
 	*     compared with. If not provided, collisions between items within
 	*     the first array will be returned.
 	* @param tolerance If provided, the tolerance will be added to
@@ -4159,9 +4158,8 @@ var paper = (function() {
 	* in ascending order.
 	*
 	* If the second bounds array parameter is null, collisions between bounds
-	* within the first bounds array will be found. In this case the indexed
+	* within the first bounds array will be found. In this case the indices
 	* returned for each bounds will not contain the bounds' own index.
-	*
 	*
 	* @param boundsA Array of bounds objects for which collisions
 	*     should be found.
@@ -6101,7 +6099,8 @@ var paper = (function() {
 	* Reads the SVG path data into the commands of the builder.
 	*
 	* @param data the path data
-	* @param builder receives the commands, a path item or createPathBuilder()
+	* @param builder receives the commands, a path item or the builder of
+	*     parseSVGPath()
 	*/
 	function readSVGPath(data, builder) {
 		const parts = data?.match(/[mlhvcsqtaz][^mlhvcsqtaz]*/gi);
@@ -10714,7 +10713,7 @@ var paper = (function() {
 	* works for classes, but not for objects like {@link PaperScope#project}, since
 	* they are not updated in the injected scope if scopes are switched.
 	*
-	* The global {@link paper} object is simply a reference to the currently active
+	* The global {@link paper} object is a reference to the currently active
 	* `PaperScope`.
 	*/
 	var PaperScope = class PaperScope extends Base {
@@ -11947,8 +11946,8 @@ var paper = (function() {
 			item.addChild(this);
 		}
 		/**
-		* Private helper to return the owner, either the parent, or the project
-		* for top-level layers. See Layer#_getOwner()
+		* Returns the owner, either the parent, or the project for top-level
+		* layers. See Layer#_getOwner()
 		*/
 		_getOwner() {
 			return this._parent;
@@ -12059,9 +12058,9 @@ var paper = (function() {
 			return item === this || item && this.className === item.className && this._style.equals(item._style) && this._matrix.equals(item._matrix) && this._locked === item._locked && this._visible === item._visible && this._blendMode === item._blendMode && this._opacity === item._opacity && this._clipMask === item._clipMask && this._guide === item._guide && equals(this._textWrap, item._textWrap) && this._equals(item) || false;
 		}
 		/**
-		* A private helper for #equals(), to be overridden in sub-classes. When it
-		* is called, item is always defined, of the same class as `this` and has
-		* equal general state attributes such as matrix, style, opacity, etc.
+		* The part of #equals() that subclasses override. When it is called, item
+		* is always defined, of the same class as `this` and has equal general
+		* state attributes such as matrix, style, opacity, etc.
 		*/
 		_equals(item) {
 			return equals(this._children, item._children);
@@ -12698,12 +12697,10 @@ var paper = (function() {
 			return this.insertChild(index, item);
 		}
 		/**
-		* Private helper method used by {@link #insertAbove(item)} and
-		* {@link #insertBelow(item)}, to insert this item in relation to a
-		* specified other item.
+		* Inserts this item in relation to a specified other item, for
+		* {@link #insertAbove(item)} and {@link #insertBelow(item)}.
 		*
-		* @param item the item in relation to which which it should be
-		*     inserted
+		* @param item the item in relation to which it should be inserted
 		* @param offset the offset at which the item should be inserted
 		* @return the inserted item, or `null` if inserting was not possible
 		*/
@@ -15648,7 +15645,7 @@ var paper = (function() {
 			return serialize(this._children, options, true, dictionary);
 		}
 		/**
-		* Private notifier that is called whenever a change occurs in the project.
+		* Called whenever a change occurs in the project.
 		*
 		* @param flags describes what exactly has changed
 		* @param item the item that has caused the change
@@ -16994,7 +16991,7 @@ var paper = (function() {
 		].join("");
 	}
 	/**
-	* Returns to correct matrix to use to transform stroke related geometries
+	* Returns the correct matrix to use to transform stroke related geometries
 	* when calculating bounds: the item's matrix if {@link Item#strokeScaling} is
 	* `true`, otherwise the parent's inverted view matrix. The returned matrix
 	* is always shiftless, meaning its translation vector is reset to zero.
@@ -19301,7 +19298,7 @@ var paper = (function() {
 //#region src/path/PathItem.ts
 /**
 	* The PathItem class is the base for any items that describe paths and
-	* offer standardised methods for drawing and path manipulation, such as
+	* offer standardized methods for drawing and path manipulation, such as
 	* {@link Path} and {@link CompoundPath}.
 	*/
 	var PathItem = class extends Item {

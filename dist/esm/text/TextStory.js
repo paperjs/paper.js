@@ -50,7 +50,7 @@ export class TextStory extends Base {
         story._paragraphs = this._paragraphs.map(style => new Style(style, story));
         return story;
     }
-    // Joins the content and styles of the story `other` onto the end of this
+    // Join the content and styles of the story `other` onto the end of this
     // one. The paragraph they meet in keeps this one's style:
     _append(other) {
         const runs = other._runs.map(run => ({
@@ -61,7 +61,7 @@ export class TextStory extends Base {
         this.#setRuns(this._runs.concat(runs), runs[0]);
         this._paragraphs = this._paragraphs.concat(other._paragraphs.slice(1).map(style => new Style(style, this)));
     }
-    // Takes the content from `start` on out of the story, into a new one for
+    // Take the content from `start` on out of the story, into a new one for
     // the text items `items`. The paragraph it breaks continues in both:
     _extract(start, items) {
         const rest = this._clone(items);
@@ -181,7 +181,7 @@ export class TextStory extends Base {
         runs = runs.filter(run => run.length > 0);
         this._runs = runs.length ? runs : [fallback];
     }
-    // Splits the run at `index`, and returns the index of the run that starts
+    // Split the run at `index`, and return the index of the run that starts
     // there:
     #split(index) {
         const runs = this._runs;

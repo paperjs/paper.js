@@ -235,8 +235,7 @@ export declare class Matrix extends Base {
      */
     inverted(): Matrix | null;
     /**
-     * A private helper function to create a clone of this matrix, without the
-     * translation factored in.
+     * Creates a clone of this matrix, without the translation factored in.
      *
      * @return a clone of this matrix, with {@link #tx} and {@link #ty}
      * set to `0`.

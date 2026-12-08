@@ -43,7 +43,7 @@ let agent;
  * works for classes, but not for objects like {@link PaperScope#project}, since
  * they are not updated in the injected scope if scopes are switched.
  *
- * The global {@link paper} object is simply a reference to the currently active
+ * The global {@link paper} object is a reference to the currently active
  * `PaperScope`.
  */
 export class PaperScope extends Base {
@@ -258,7 +258,7 @@ export class PaperScope extends Base {
 export function getAgent() {
     if (!agent) {
         const user = (globalThis.navigator?.userAgent || '').toLowerCase();
-        // Detect basic platforms, only mac internally required for now.
+        // Detect basic platforms, of which only mac is required internally.
         const os = (/(darwin|win|mac|linux|freebsd|sunos)/.exec(user) ?? [])[0];
         const platform = os === 'darwin' ? 'mac' : os;
         agent = { platform };

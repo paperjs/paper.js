@@ -20,7 +20,7 @@ const nextIdsByName = {};
  */
 export function getUID(name) {
     if (name) {
-        // Use one UID pool per given constructor
+        // Use one UID pool per given name:
         nextIdsByName[name] ??= 1;
         return nextIdsByName[name]++;
     }

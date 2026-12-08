@@ -774,8 +774,8 @@ export declare class Item extends Emitter {
     get parent(): Item | null;
     set parent(item: Item);
     /**
-     * Private helper to return the owner, either the parent, or the project
-     * for top-level layers. See Layer#_getOwner()
+     * Returns the owner, either the parent, or the project for top-level
+     * layers. See Layer#_getOwner()
      */
     _getOwner(): Item | Project | null;
     /**
@@ -863,9 +863,9 @@ export declare class Item extends Emitter {
     set index(index: number);
     equals(item: Item): boolean;
     /**
-     * A private helper for #equals(), to be overridden in sub-classes. When it
-     * is called, item is always defined, of the same class as `this` and has
-     * equal general state attributes such as matrix, style, opacity, etc.
+     * The part of #equals() that subclasses override. When it is called, item
+     * is always defined, of the same class as `this` and has equal general
+     * state attributes such as matrix, style, opacity, etc.
      */
     _equals(item: any): boolean;
     /**
@@ -1383,12 +1383,10 @@ export declare class Item extends Emitter {
     _insertChildren(index: number | undefined, items: Item[]): Item[] | null;
     _insertItem(index: number | undefined, item: Item): Item | null;
     /**
-     * Private helper method used by {@link #insertAbove(item)} and
-     * {@link #insertBelow(item)}, to insert this item in relation to a
-     * specified other item.
+     * Inserts this item in relation to a specified other item, for
+     * {@link #insertAbove(item)} and {@link #insertBelow(item)}.
      *
-     * @param item the item in relation to which which it should be
-     *     inserted
+     * @param item the item in relation to which it should be inserted
      * @param offset the offset at which the item should be inserted
      * @return the inserted item, or `null` if inserting was not possible
      */
