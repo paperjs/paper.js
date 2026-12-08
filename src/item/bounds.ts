@@ -273,19 +273,8 @@ export function setStrokeBounds(item: Item, rect: Rectangle) {
  */
 export function updateBoundsCache(parent: any, item?: Item) {
   if (parent && item) {
-    // Set-up the parent's boundsCache structure if it does not
-    // exist yet and add the item to it.
-    const { id } = item
-    const ref = (parent._boundsCache ??= {
-      // Use a hash-table for ids and an array for the list,
-      // so we can keep track of items that were added already
-      ids: {},
-      list: []
-    })
-    if (!ref.ids[id]) {
-      ref.list.push(item)
-      ref.ids[id] = item
-    }
+    parent._boundsCache ??= new Set()
+    parent._boundsCache.add(item)
   }
 }
 
@@ -302,7 +291,7 @@ export function clearBoundsCache(item: any) {
   if (cache) {
     // Erase cache before looping, to prevent circular recursion.
     item._bounds = item._position = item._boundsCache = undefined
-    for (const other of cache.list) {
+    for (const other of cache) {
       if (other !== item) {
         other._bounds = other._position = undefined
         // We need to recursively call clearBoundsCache(), as

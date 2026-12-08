@@ -372,22 +372,16 @@ export class Project extends PaperScopeItem {
     if (this._hosting) {
       return this._hosting.getDefinitions(SymbolDefinition)
     }
-    const definitions: SymbolDefinition[] = []
-    const ids: Record<number, boolean> = {}
+    const definitions = new Set<SymbolDefinition>()
     this.getItems({
       class: SymbolItem,
       match(item: Item) {
         // The class only matches symbol items:
-        const definition = (item as SymbolItem)._definition
-        const id = definition._id
-        if (!ids[id]) {
-          ids[id] = true
-          definitions.push(definition)
-        }
+        definitions.add((item as SymbolItem)._definition)
         return false // No need to collect them.
       }
     })
-    return definitions
+    return [...definitions]
   }
 
   /**
@@ -398,23 +392,21 @@ export class Project extends PaperScopeItem {
     if (this._hosting) {
       return this._hosting.getDefinitions(PatternDefinition)
     }
-    const definitions: PatternDefinition[] = []
-    const ids: Record<number, boolean> = {}
+    const definitions = new Set<PatternDefinition>()
     this.getItems({
       match(item: Item) {
         const style = item._style
         for (const key of ['fillColor', 'strokeColor']) {
           const color = style._get(key, true)
           const definition = color?.type === 'pattern' && color.pattern
-          if (definition && !ids[definition._id]) {
-            ids[definition._id] = true
-            definitions.push(definition)
+          if (definition) {
+            definitions.add(definition)
           }
         }
         return false // No need to collect them.
       }
     })
-    return definitions
+    return [...definitions]
   }
 
   /**

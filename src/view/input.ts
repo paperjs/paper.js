@@ -19,7 +19,6 @@ import {
   Size,
   View,
   addEvents,
-  defineEvents,
   getDocument,
   getInsets,
   getSize,
@@ -100,7 +99,7 @@ export class ViewInput {
         return true
       }
       for (let item: Item | null = hitItem; item; item = item._parent) {
-        for (const key in itemEventsMap.mouseup) {
+        for (const key of itemEventsMap.mouseup) {
           if (item.responds(key)) {
             return true
           }
@@ -447,8 +446,8 @@ export class ViewInput {
     // change the event counters now according to itemEventsMap
     // (defined in the code further below).
     const { native, virtual } = this.itemEvents
-    for (const key in itemEventsMap) {
-      native[key] = (native[key] || 0) + (itemEventsMap[key][type] || 0) * sign
+    for (const [key, types] of Object.entries(itemEventsMap)) {
+      native[key] = (native[key] || 0) + (types.includes(type) ? sign : 0)
     }
     // Also update the count of virtual events installed.
     virtual[type] = (virtual[type] || 0) + sign
@@ -478,13 +477,9 @@ export function getOffsetPoint(view: View, offset: Point): Point {
 // the DOM's events:
 export const views: View[] = []
 export const viewsByElement = new WeakMap<Element, View>()
-// Whether installEvents() has defined the events, and added the DOM's
-// listeners for input, which the views that handle it share:
+// Whether installEvents() has added the DOM's listeners for input, which the
+// views that handle it share:
 let isInstalled = false
-let hasInputEvents = false
-// The DOM's events, which installEvents() sets up, on the elements of the
-// views that handle input:
-export let viewEvents: Record<string, Listener> = {}
 let prevFocus: View | null
 let tempFocus: View | null
 
@@ -502,126 +497,103 @@ const fallbacks: { [type in MouseEventType]?: MouseEventType } = {
 // Lookup defining which native events are required by which item events.
 // Required by code that is counting the amount of required natives events.
 // The mapping is native -> virtual.
-const itemEventsMap: Record<string, Record<string, number>> = {
+const itemEventsMap: Record<string, string[]> = {
   // mouseup too, as the press needs the item for needsUp():
-  mousedown: {
-    mousedown: 1,
-    mouseup: 1,
-    mousedrag: 1,
-    click: 1,
-    doubleclick: 1
+  mousedown: ['mousedown', 'mouseup', 'mousedrag', 'click', 'doubleclick'],
+  mouseup: ['mouseup', 'mousedrag', 'click', 'doubleclick'],
+  mousemove: ['mousedrag', 'mousemove', 'mouseenter', 'mouseleave']
+}
+
+// The DOM's events on the elements of the views that handle input.
+// Pointer events cover mice, touches and pens alike, and only the primary
+// pointer is handled: the mouse, a pen, or the first touch.
+export const viewEvents: Record<string, Listener> = {
+  'pointerdown'(event: PointerEvent) {
+    if (event.isPrimary && !View._focused?._input.dragging) {
+      // Get the view from the event, and store a reference to the view
+      // that should receive keyboard input.
+      const view = (View._focused = getView(event))
+      view._input.dragging = true
+      // Capture the pointer, to receive its moves and the end of the
+      // drag outside of the view too. Events that scripts dispatch
+      // have no pointer to capture:
+      if (event.isTrusted) {
+        view._element!.setPointerCapture(event.pointerId)
+      }
+      view._input.handleMouseEvent('mousedown', event)
+      view._input.isPrevented = event.defaultPrevented
+    }
   },
-  mouseup: {
-    mouseup: 1,
-    mousedrag: 1,
-    click: 1,
-    doubleclick: 1
+
+  'pointermove'(event: PointerEvent) {
+    if (event.isPrimary) {
+      const view = getView(event)
+      if (View._focused?._input.dragging) {
+        View._focused._input.handleMouseEvent('mousemove', event)
+      } else if (!event.buttons || view === View._focused) {
+        // Presses that started elsewhere don't switch views as they
+        // move over this one.
+        if (view !== View._focused) {
+          // Temporarily focus this view without making it sticky,
+          // so Key events are handled too during the mouse over.
+          prevFocus ??= View._focused
+          View._focused = tempFocus = view
+        }
+        view._input.handleMouseEvent('mousemove', event)
+      }
+    }
   },
-  mousemove: {
-    mousedrag: 1,
-    mousemove: 1,
-    mouseenter: 1,
-    mouseleave: 1
+
+  'pointerleave'(event: PointerEvent) {
+    if (event.isPrimary && !View._focused?._input.dragging) {
+      // When the pointer leaves the view, handle one last move, to
+      // give items the chance to receive a mouseleave, etc. Touches
+      // leave by ending, where they were last:
+      const view = getView(event)
+      view._input.handleMouseEvent(
+        'mousemove',
+        event,
+        event.pointerType === 'touch' ? view._input.lastPoint : undefined
+      )
+      if (tempFocus === view) {
+        // Clear temporary focus again and switch back to previous
+        // focus but only if it is still valid (still in the DOM).
+        View._focused = prevFocus?.isInserted() ? prevFocus : null
+        prevFocus = null
+        updateFocus()
+      }
+    }
+  },
+
+  'pointerup pointercancel'(event: PointerEvent) {
+    const view = View._focused
+    if (event.isPrimary && view?._input.dragging) {
+      // Pointers that are cancelled, such as touches that browsers
+      // take over to scroll the page, report no position:
+      view._input.handleMouseEvent(
+        'mouseup',
+        event,
+        event.type === 'pointercancel' ? view._input.lastPoint : undefined
+      )
+      view._input.dragging = false
+    }
+  },
+
+  // Browsers decide whether a touch scrolls the page before they send
+  // its pointer events, unless its touchstart is prevented, which
+  // comes after the pointerdown. Do so where the press was (#1930):
+  'touchstart'(event: TouchEvent) {
+    if (View._focused?._input.isPrevented && event.cancelable) {
+      event.preventDefault()
+    }
   }
 }
 
-// Declare the item events of views, which come from Item, and the listeners
-// for the DOM's events, once, with the first view. Install the ones that all
-// views share with the first one that handles input:
-export function installEvents(hasInput: boolean) {
+// Install the DOM's listeners that all views share, with the first one that
+// handles input:
+export function installEvents() {
   if (!isInstalled) {
     isInstalled = true
-    defineEvents(
-      View,
-      Object.fromEntries(Item._itemHandlers.map(name => [name, {}]))
-    )
-    // Pointer events cover mice, touches and pens alike. They are installed
-    // on the elements of the views, as defined by viewEvents, and only the
-    // primary pointer is handled: the mouse, a pen, or the first touch.
-    viewEvents = {
-      'pointerdown'(event: PointerEvent) {
-        if (event.isPrimary && !View._focused?._input.dragging) {
-          // Get the view from the event, and store a reference to the view
-          // that should receive keyboard input.
-          const view = (View._focused = getView(event))
-          view._input.dragging = true
-          // Capture the pointer, to receive its moves and the end of the
-          // drag outside of the view too. Events that scripts dispatch
-          // have no pointer to capture:
-          if (event.isTrusted) {
-            view._element!.setPointerCapture(event.pointerId)
-          }
-          view._input.handleMouseEvent('mousedown', event)
-          view._input.isPrevented = event.defaultPrevented
-        }
-      },
-
-      'pointermove'(event: PointerEvent) {
-        if (event.isPrimary) {
-          const view = getView(event)
-          if (View._focused?._input.dragging) {
-            View._focused._input.handleMouseEvent('mousemove', event)
-          } else if (!event.buttons || view === View._focused) {
-            // Presses that started elsewhere don't switch views as they
-            // move over this one.
-            if (view !== View._focused) {
-              // Temporarily focus this view without making it sticky,
-              // so Key events are handled too during the mouse over.
-              prevFocus ??= View._focused
-              View._focused = tempFocus = view
-            }
-            view._input.handleMouseEvent('mousemove', event)
-          }
-        }
-      },
-
-      'pointerleave'(event: PointerEvent) {
-        if (event.isPrimary && !View._focused?._input.dragging) {
-          // When the pointer leaves the view, handle one last move, to
-          // give items the chance to receive a mouseleave, etc. Touches
-          // leave by ending, where they were last:
-          const view = getView(event)
-          view._input.handleMouseEvent(
-            'mousemove',
-            event,
-            event.pointerType === 'touch' ? view._input.lastPoint : undefined
-          )
-          if (tempFocus === view) {
-            // Clear temporary focus again and switch back to previous
-            // focus but only if it is still valid (still in the DOM).
-            View._focused = prevFocus?.isInserted() ? prevFocus : null
-            prevFocus = null
-            updateFocus()
-          }
-        }
-      },
-
-      'pointerup pointercancel'(event: PointerEvent) {
-        const view = View._focused
-        if (event.isPrimary && view?._input.dragging) {
-          // Pointers that are cancelled, such as touches that browsers
-          // take over to scroll the page, report no position:
-          view._input.handleMouseEvent(
-            'mouseup',
-            event,
-            event.type === 'pointercancel' ? view._input.lastPoint : undefined
-          )
-          view._input.dragging = false
-        }
-      },
-
-      // Browsers decide whether a touch scrolls the page before they send
-      // its pointer events, unless its touchstart is prevented, which
-      // comes after the pointerdown. Do so where the press was (#1930):
-      'touchstart'(event: TouchEvent) {
-        if (View._focused?._input.isPrevented && event.cancelable) {
-          event.preventDefault()
-        }
-      }
-    }
-  }
-  if (hasInput && !hasInputEvents) {
-    hasInputEvents = true
     installKeyEvents()
     addEvents(getDocument()!, {
       scroll: updateFocus
