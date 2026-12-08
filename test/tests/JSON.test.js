@@ -438,4 +438,10 @@ describe('JSON', () => {
     group.importJSON('["Group",{}]')
     equals(group.children.length, 0, 'group children')
   })
+
+  test('exportJSON() leaves its options untouched', () => {
+    const options = { precision: 2 }
+    new Path([0, 0], [10, 10]).exportJSON(options)
+    equals(Object.keys(options), ['precision'])
+  })
 })

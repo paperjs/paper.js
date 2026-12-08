@@ -96,6 +96,16 @@ export function addNamed<T>(
 }
 
 /**
+ * Rejects names consisting only of numbers, which would clash with the indices
+ * of the list that addNamed() adds them to.
+ */
+export function checkName(name: string | null) {
+  if (name === +name! + '') {
+    throw new Error('Names consisting only of numbers are not supported.')
+  }
+}
+
+/**
  * Removes the named reference to an item added by addNamed().
  */
 export function removeNamed<T>(

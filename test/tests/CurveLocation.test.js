@@ -69,4 +69,12 @@ describe('CurveLocation', () => {
     const location = line.getLocationAt(10)
     equals([location.isCrossing(), location.isTouching()], [false, false])
   })
+
+  test('CurveLocation#segment follows changes of the path', () => {
+    const path = new Path([0, 0], [100, 0], [100, 100])
+    const location = path.getLocationAt(30)
+    equals(location.segment === path.firstSegment, true)
+    path.insert(1, [20, 0])
+    equals(location.segment === path.segments[1], true)
+  })
 })

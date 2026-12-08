@@ -190,4 +190,23 @@ describe('Shape', () => {
       'ellipses'
     )
   })
+
+  test('Shape#type converts the radius and changes the geometry', () => {
+    const shape = Shape.circle({ center: [0, 0], radius: 10 })
+    shape.type = 'rectangle'
+    equals([shape.size, shape.radius], [new Size(20, 20), new Size(10, 10)])
+    const rectangle = Shape.rectangle({ point: [0, 0], size: [20, 40] })
+    const ellipse = Shape.ellipse({ point: [0, 0], size: [20, 40] })
+    rectangle.rotate(45, [10, 20])
+    ellipse.rotate(45, [10, 20])
+    equals(rectangle.bounds.equals(ellipse.bounds), false)
+    rectangle.type = 'ellipse'
+    equals(
+      [rectangle.radius, rectangle.bounds],
+      [new Size(10, 20), ellipse.bounds]
+    )
+    // Circles take the average of width and height, as with #size:
+    rectangle.type = 'circle'
+    equals([rectangle.size, rectangle.radius], [new Size(30, 30), 15])
+  })
 })

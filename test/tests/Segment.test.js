@@ -248,4 +248,13 @@ describe('Segment', () => {
     equals(segment.reverse() === segment, true)
     equals(segment.handleIn, new Point(3, 4))
   })
+
+  test('segment.name keeps the old name when it rejects a new one', () => {
+    const path = new Path([10, 10], [50, 10])
+    path.firstSegment.name = 'start'
+    expect(() => {
+      path.firstSegment.name = '1'
+    }).toThrow('Names consisting only of numbers are not supported.')
+    equals(path.segments.start === path.firstSegment, true)
+  })
 })

@@ -30,6 +30,7 @@ import {
 } from '../internal.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 import type { Project } from '../item/Project.ts'
+import type { BoundsOptions } from '../item/Item.ts'
 import type { PathItem } from '../path/PathItem.ts'
 import type { TextStyleProperties } from '../style/Style.ts'
 import type { DrawParam } from '../item/draw.ts'
@@ -390,6 +391,24 @@ export class TextItem extends Item {
 
   _getStart(): number {
     return this.previousTextItem?._getVisibleRange()[1] ?? 0
+  }
+
+  // Returns the widest stroke of the layout, by which stroke bounds pad the
+  // letters' boxes, half of it all around, as the glyph outlines aren't
+  // known. Pad before transforming, as strokes of text always scale. Sharp
+  // miter joins can stick out further:
+  _getStrokeWidth(options: BoundsOptions): number {
+    let width = 0
+    if (options.stroke) {
+      for (const { pieces } of this._getLayout()) {
+        for (const { style } of pieces) {
+          if (style.hasStroke()) {
+            width = Math.max(width, style.strokeWidth)
+          }
+        }
+      }
+    }
+    return width
   }
 
   isEmpty(): boolean {

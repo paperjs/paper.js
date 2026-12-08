@@ -1008,10 +1008,7 @@ export class LinkedRectangle extends Rectangle {
   }
 
   set selected(selected: boolean) {
-    const owner = this.#owner
-    if (owner._changeSelection) {
-      owner._changeSelection(this.#getSelection(), selected)
-    }
+    this.#owner._changeSelection(this.#getSelection(), selected)
   }
 
   #getSelection(): number {

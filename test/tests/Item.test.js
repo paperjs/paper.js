@@ -2276,4 +2276,12 @@ describe('Item', () => {
     path.emit('custom')
     equals(calls, ['custom', 'other', 'once'])
   })
+
+  test('item.name keeps the old name when it rejects a new one', () => {
+    const path = new Path({ name: 'path' })
+    expect(() => {
+      path.name = '1'
+    }).toThrow('Names consisting only of numbers are not supported.')
+    equals(path.parent.children.path === path, true)
+  })
 })

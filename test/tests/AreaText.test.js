@@ -648,4 +648,11 @@ describe('AreaText', () => {
       'every line within the circle'
     )
   })
+
+  test('textWrap: a text scaled to nothing has nothing to wrap', () => {
+    const text = createAreaText(new Rectangle(0, 0, 200, 300), words)
+    Path.rectangle({ rectangle: [60, 40, 80, 60], textWrap: true })
+    text.scale(0)
+    equals(text.lines.length > 0, true)
+  })
 })

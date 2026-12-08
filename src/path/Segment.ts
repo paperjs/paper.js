@@ -17,6 +17,7 @@ import {
   SegmentPoint,
   SegmentSelection,
   addNamed,
+  checkName,
   clone,
   equals,
   getSmoothHandles,
@@ -251,6 +252,7 @@ export class Segment extends Base {
   }
 
   set name(name: string | null) {
+    checkName(name)
     // Keep the name lookup on the path's segments list in sync, as
     // Item#name does on the children list. Paths only create it once a
     // segment has a name:
@@ -258,9 +260,6 @@ export class Segment extends Base {
     const named = path?._namedSegments
     if (this._name && named) {
       removeNamed(path._segments, named, this._name, this)
-    }
-    if (name === +name! + '') {
-      throw new Error('Names consisting only of numbers are not supported.')
     }
     if (name && path) {
       addNamed(
