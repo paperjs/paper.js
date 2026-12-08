@@ -13,7 +13,6 @@
 // The functionality needed to convert a SVG DOM to a Paper.js DOM.
 
 import {
-  Base,
   Color,
   Gradient,
   GradientStop,
@@ -44,6 +43,7 @@ import {
   getStyles,
   getSvgAttribute,
   getWindow,
+  importJSON,
   svgStyles
 } from '../internal.ts'
 
@@ -1174,7 +1174,7 @@ function restoreItem(node: Element): Item | null {
   if (json) {
     const { check, item } = JSON.parse(json)
     if (check === getGeometryHash(node)) {
-      return Base.importJSON(item) as Item
+      return importJSON(item) as Item
     }
   }
   return null

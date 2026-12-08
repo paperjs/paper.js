@@ -11,7 +11,6 @@
  */
 
 import {
-  Base,
   Change,
   ChangeFlag,
   CompoundPath,
@@ -37,6 +36,7 @@ import {
   deserialize,
   equals,
   expandItem,
+  exportJSON,
   findFeature,
   getCachedBounds,
   getCombinedBounds,
@@ -2284,6 +2284,24 @@ export class Item extends Emitter {
   }
 
   /**
+   * {@grouptitle Importing / Exporting JSON and SVG}
+   *
+   * Exports (serializes) the item with its content and child items to a JSON
+   * data object or string.
+   *
+   * @option [options.asString=true] {Boolean} whether the JSON is returned as
+   *     an `Object` or a `String`
+   * @option [options.precision=5] {Number} the amount of fractional digits in
+   *     numbers used in JSON data
+   *
+   * @param [options] the serialization options
+   * @return the exported JSON data
+   */
+  exportJSON(options?: ExportJSONOptions): string | unknown[] {
+    return exportJSON(this, options)
+  }
+
+  /**
    * Imports (deserializes) the stored JSON data into this item. If the data
    * describes an item of the same class or a parent class of the item, the
    * data is imported into the item itself. If not, the imported item is added
@@ -2321,7 +2339,7 @@ export class Item extends Emitter {
     // it as a child (this won't be successful on some classes, returning
     // null).
     const hosting = this._project._hosting
-    const result = importJSON(
+    const result = importJSONInto(
       data,
       this,
       hosting && (key => hosting.getDefinition(key))
@@ -4688,22 +4706,6 @@ export interface Item extends ItemStyleProperties {
    */
   responds(type: string): boolean
 
-  /**
-   * {@grouptitle Importing / Exporting JSON and SVG}
-   *
-   * Exports (serializes) the item with its content and child items to a JSON
-   * data string.
-   *
-   * @option [options.asString=true] {Boolean} whether the JSON is returned as
-   *     an `Object` or a `String`
-   * @option [options.precision=5] {Number} the amount of fractional digits in
-   *     numbers used in JSON data
-   *
-   * @param [options] the serialization options
-   * @return the exported JSON data
-   */
-  exportJSON(options?: ExportJSONOptions): string | unknown[]
-
   // Implemented by the subclasses that draw content and selections, and that
   // have a geometry to clip with or to add to a compound path, see
   // drawGeometry():
@@ -4722,13 +4724,22 @@ export interface Item extends ItemStyleProperties {
 }
 
 /**
- * Imports (deserializes) JSON data, into the target if it is of the class
- * of the data's root, see Item#importJSON() and Project#importJSON().
- * References of the form `['@key']` go to resolve(key).
+ * Imports (deserializes) the JSON data of a value that `exportJSON()`,
+ * {@link Item#exportJSON(options)} or {@link Project#exportJSON(options)}
+ * exported. Items are created without being inserted, except for layers,
+ * which go into the active project.
  *
- * @private
+ * @param json the JSON data to import
+ * @return the imported value
  */
-export function importJSON(
+export function importJSON(json: string | unknown[]): unknown {
+  return importJSONInto(json)
+}
+
+// Import JSON data into the target if it is of the class of the data's root,
+// see Item#importJSON() and Project#importJSON(). References of the form
+// `['@key']` go to resolve(key):
+export function importJSONInto(
   json: string | any[],
   target?: Item | null,
   resolve?: ((key: string) => any) | null
@@ -4769,10 +4780,6 @@ export function importJSON(
     resolve
   )
 }
-
-// Values of any kind import through Base, which can't do it on its own, as the
-// items among them are created without being inserted:
-Base.importJSON = (json: string | unknown[]) => importJSON(json)
 
 // Count the classes and the inserted items with draw handlers, for hosts
 // that draw the items themselves, see Project#hasDrawHandlers():

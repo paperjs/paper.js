@@ -27,6 +27,7 @@ import {
   defineEvents,
   drawItem,
   drawSelection,
+  exportJSON,
   findFeature,
   getCanvas,
   getFeature,
@@ -34,7 +35,7 @@ import {
   hitTest,
   hitTestAll,
   hitTestChildren,
-  importJSON,
+  importJSONInto,
   registerClasses,
   serialize,
   splice
@@ -890,6 +891,24 @@ export class Project extends PaperScopeItem {
   }
 
   /**
+   * {@grouptitle Importing / Exporting JSON and SVG}
+   *
+   * Exports (serializes) the project with all its layers and child items to a
+   * JSON data object or string.
+   *
+   * @option [options.asString=true] {Boolean} whether the JSON is returned as
+   *     an `Object` or a `String`
+   * @option [options.precision=5] {Number} the amount of fractional digits in
+   *     numbers used in JSON data
+   *
+   * @param [options] the serialization options
+   * @return the exported JSON data
+   */
+  exportJSON(options?: ExportJSONOptions): string | unknown[] {
+    return exportJSON(this, options)
+  }
+
+  /**
    * Imports (deserializes) the stored JSON data into the project.
    * Note that the project is not cleared first. You can call
    * {@link Project#clear()} to do so. In hosted projects, references to the
@@ -905,7 +924,7 @@ export class Project extends PaperScopeItem {
     // it's empty.
     const layer = this._activeLayer
     const hosting = this._hosting
-    return importJSON(
+    return importJSONInto(
       json,
       layer?.isEmpty() ? layer : null,
       hosting && (key => hosting.getDefinition(key))
@@ -1199,20 +1218,4 @@ export interface Project {
    * @readonly
    */
   get scope(): PaperScope
-
-  /**
-   * {@grouptitle Importing / Exporting JSON and SVG}
-   *
-   * Exports (serializes) the project with all its layers and child items to a
-   * JSON data object or string.
-   *
-   * @option [options.asString=true] {Boolean} whether the JSON is returned as
-   *     an `Object` or a `String`
-   * @option [options.precision=5] {Number} the amount of fractional digits in
-   *     numbers used in JSON data
-   *
-   * @param [options] the serialization options
-   * @return the exported JSON data
-   */
-  exportJSON(options?: ExportJSONOptions): string | unknown[]
 }
