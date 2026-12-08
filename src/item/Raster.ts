@@ -191,13 +191,13 @@ export class Raster extends Item {
     this._setSize(size)
   }
 
-  _setSize(value: SizeLike, _clear?: boolean) {
+  _setSize(value: SizeLike, clear?: boolean) {
     this._assertEmbedded()
     const size = Size.from(value)
     if (!size.equals(this._size)) {
       // NOTE: this._size could be null
       if (size.width > 0 && size.height > 0) {
-        const element = !_clear && this.element
+        const element = !clear && this.element
         const canvas = getCanvas(size) as HTMLCanvasElement
         // Draw the element onto the new canvas before #_setImage() releases
         // the old one, which frees its pixels:
@@ -216,7 +216,7 @@ export class Raster extends Item {
         }
         this._size = size.clone()
       }
-    } else if (_clear) {
+    } else if (clear) {
       // We can reuse the canvas, but need to clear it.
       this.clear()
     }
@@ -492,13 +492,12 @@ export class Raster extends Item {
     this._context = context
   }
 
-  _getContext(_change?: boolean): CanvasRenderingContext2D {
+  _getContext(forChange?: boolean): CanvasRenderingContext2D {
     // The pixels of images that taint canvases can't be reached:
     this._context ??= this.canvas!.getContext('2d')!
-    // Support a hidden parameter that indicates if the context will be used
-    // to change the Raster object. We can notify such changes ahead since
-    // they are only used afterwards for redrawing.
-    if (_change) {
+    // Notify changes to the Raster object ahead, since they are only used
+    // afterwards for redrawing.
+    if (forChange) {
       this._assertEmbedded()
       // Also set _image to null since the Raster stops representing it.
       // NOTE: This should theoretically be in our own _changed() handler
@@ -537,7 +536,7 @@ export class Raster extends Item {
   }
 
   set source(source: string) {
-    // Hosts without a document may provide the Image class, as 0.17 used:
+    // Hosts without a document may provide the Image class:
     const document = getDocument()
     const image = document
       ? document.createElement('img')
@@ -731,10 +730,7 @@ export class Raster extends Item {
         bounds = new Rectangle(x - 0.5, y - 0.5, 1, 1)
       }
     }
-    if (!bounds) {
-      return null
-    }
-    return getAverageColor(this, bounds, path)
+    return bounds ? getAverageColor(this, bounds, path) : null
   }
 
   /**
@@ -937,7 +933,6 @@ export class Raster extends Item {
   }
 }
 
-// The members defined at runtime rather than in the class body:
 // NOTE: Documentation is in Item#rasterize()
 export function rasterizeItem(
   item: Item,

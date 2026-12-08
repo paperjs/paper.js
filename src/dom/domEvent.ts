@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 
-import { Point, getDocument, getOffset, getWindow } from '../internal.ts'
+import { Point, getOffset, getWindow } from '../internal.ts'
 
 type Listener = (event: any) => void
 
@@ -26,7 +26,7 @@ let timer: ReturnType<typeof setInterval> | null = null
  * @private
  */
 export function addEvents(
-  element: EventTarget,
+  element: EventTarget | null,
   events: Record<string, Listener>
 ) {
   // Do not fail if element is not defined, that way we can keep the code that
@@ -46,7 +46,7 @@ export function addEvents(
  * @private
  */
 export function removeEvents(
-  element: EventTarget,
+  element: EventTarget | null,
   events: Record<string, Listener>
 ) {
   // See addEvents() for an explanation of this check:
@@ -68,12 +68,10 @@ export function getEventOffset(
   event: MouseEvent,
   target?: Element | null
 ): Point {
-  const { documentElement } = getDocument()!
   // Remove target offsets from page coordinates
-  return new Point(
-    event.pageX || event.clientX + documentElement.scrollLeft,
-    event.pageY || event.clientY + documentElement.scrollTop
-  ).subtract(getOffset(target || (event.target as Element)))
+  return new Point(event.pageX, event.pageY).subtract(
+    getOffset(target || (event.target as Element))
+  )
 }
 
 /**

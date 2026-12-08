@@ -55,17 +55,15 @@ export function hitTestChildren(
   point: Point,
   options: HitTestOptions,
   viewMatrix?: Matrix | null,
-  _exclude?: Item | null
+  exclude?: Item | null
 ): HitResult | null {
-  // NOTE: _exclude is only used in Group#_hitTestChildren()
-  // to exclude #clipItem
   const children = owner._children
   if (children) {
     // Loop backwards, so items that get drawn last are tested first.
     for (let i = children.length - 1; i >= 0; i--) {
       const child = children[i]
       const res = (
-        child !== _exclude &&
+        child !== exclude &&
         child._hitTest(point, options, viewMatrix)
       )
       // Only return the found result if we're not asked to collect
@@ -156,17 +154,9 @@ export function hitTestItem(
     // Path#_hitTestSelf() returns a list of all its hits when we're
     // collecting them, see hitTestAll():
     if (Array.isArray(hit)) {
-      let first: HitResult | null = null
-      for (const entry of hit) {
-        const res = filter(entry)
-        first = first || res
-      }
-      return first
+      return hit.map(filter).find(Boolean) ?? null
     }
-    let result = hit
-    if (result && match && !match(result)) {
-      result = null
-    }
+    const result = hit && (!match || match(hit)) ? hit : null
     // If we're collecting all matches, add it to options.all, with its
     // point in project coordinates, as it won't be returned through the
     // ancestors that transform it below:

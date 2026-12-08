@@ -23,7 +23,7 @@ let display = true
  * @private
  */
 export function setEnvironment(
-  environment: Window & typeof globalThis,
+  environment: (Window & typeof globalThis) | null,
   hasDisplay = true
 ) {
   document = environment?.document ?? null

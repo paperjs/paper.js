@@ -50,17 +50,18 @@ export type BlendMode =
   | 'xor'
 
 const { min, max, abs } = Math
+// The channels of the source, backdrop and destination:
 let sr: number
 let sg: number
 let sb: number
-let sa: number // source
+let sa: number
 let br: number
 let bg: number
 let bb: number
-let ba: number // backdrop
+let ba: number
 let dr: number
 let dg: number
-let db: number // destination
+let db: number
 
 // Emulate Paper.js's own blend modes, which canvas doesn't have:
 const modes: Record<string, () => void> = {

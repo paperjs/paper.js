@@ -235,7 +235,7 @@ export function drawItem(
   // and pushing / popping as we go along.
   const { matrices } = param
   const matrix = item._matrix
-  const parentMatrix = matrices[matrices.length - 1]
+  const parentMatrix = matrices.at(-1)!
   const globalMatrix = parentMatrix.appended(matrix)
   // If the item is not invertible, do not draw it. It appears to be a
   // good idea generally to not draw in such circumstances, e.g. SVG
@@ -415,7 +415,7 @@ export function drawItem(
   const event =
     item.responds('draw') && !isFresh
       ? new DrawEvent({
-          item: item,
+          item,
           context: ctx,
           matrix: viewMatrix.clone(),
           pixelRatio,
@@ -529,7 +529,7 @@ export function drawItem(
 export function isItemUpdated(item: Item, updateVersion: number): boolean {
   const parent = item._parent
   // For compound-paths, use the _updateVersion of the parent, because the
-  // shape gets drawn at once at might get cached (e.g. Path2D soon).
+  // shape gets drawn at once and might get cached.
   if (parent instanceof CompoundPath) {
     return isItemUpdated(parent, updateVersion)
   }
@@ -561,16 +561,13 @@ export function drawSelection(
   handlersOnly?: boolean
 ) {
   const selection = item._selection
-  let itemSelected: number | boolean = selection & ItemSelection.ITEM
+  const itemSelected = selection & ItemSelection.ITEM
   const boundsSelected = (
     selection & ItemSelection.BOUNDS ||
     itemSelected && item._selectBounds
   )
   const strokeBoundsSelected = selection & ItemSelection.STROKE_BOUNDS
   const positionSelected = selection & ItemSelection.POSITION
-  if (!item._drawSelected) {
-    itemSelected = false
-  }
   // Items of symbol definitions are drawn too, but aren't inserted:
   if (selection && isItemUpdated(item, updateVersion) && item.isInserted()) {
     // Allow definition of selected color on a per item and per
@@ -579,14 +576,14 @@ export function drawSelection(
       item._style._get('selectedColor', true) ||
       item.layer?._style._get('selectedColor', true)
     )
-    const mx = matrix.appended(item._getGlobalMatrix(true))
+    const mx = matrix.appended(item._getGlobalMatrix())
     const half = size / 2
     ctx.strokeStyle = ctx.fillStyle = color
       ? color.toCanvasStyle(ctx)
       : '#009dec'
     if (item.responds('drawselection')) {
       const event = new DrawEvent({
-        item: item,
+        item,
         context: ctx,
         matrix: mx.clone(),
         size,
@@ -626,17 +623,13 @@ export function drawSelection(
       }
     }
     const drawBounds = (bounds: Rectangle) => {
-      const coords = mx._transformCorners(bounds)
-      // Now draw a rectangle that connects the transformed
-      // bounds corners, and draw the corners.
+      // Draw the transformed bounds, and squares on their corners:
       ctx.beginPath()
-      for (let i = 0; i < 8; i++) {
-        ctx[!i ? 'moveTo' : 'lineTo'](coords[i], coords[++i])
-      }
-      ctx.closePath()
+      drawRectangle(ctx, bounds, mx)
       ctx.stroke()
-      for (let i = 0; i < 8; i++) {
-        ctx.fillRect(coords[i] - half, coords[++i] - half, size, size)
+      const coords = mx._transformCorners(bounds)
+      for (let i = 0; i < 8; i += 2) {
+        ctx.fillRect(coords[i] - half, coords[i + 1] - half, size, size)
       }
     }
     if (boundsSelected) {

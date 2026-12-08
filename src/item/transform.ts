@@ -27,11 +27,10 @@ export function transformItem<T extends Item>(
   options?: InternalTransformOptions
 ): T {
   const { _matrix } = item
-  const recursively = options?.recursively
-  const setApplyMatrix = options?.setApplyMatrix
+  const { recursively, setApplyMatrix, isDirect, strokes } = options ?? {}
   // Content that was drawn through a matrix so far has to look the same
   // once the matrix is applied to it, so its strokes scale along:
-  const isKept = !options?.isDirect && !_matrix.isIdentity()
+  const isKept = !isDirect && !_matrix.isIdentity()
   const transformMatrix = matrix && !matrix.isIdentity()
   // If no matrix is provided, or the matrix is the identity, we might
   // still have some work to do: setApplyMatrix or recursively.
@@ -78,7 +77,7 @@ export function transformItem<T extends Item>(
     applyMatrix &&
     (applyMatrix = item._transformContent(
       _matrix,
-      isKept && !options?.strokes ? { ...options, strokes: true } : options
+      isKept && !strokes ? { ...options, strokes: true } : options
     ))
   ) {
     // Pivot is provided in the parent's coordinate system, so transform
@@ -133,8 +132,8 @@ export function transformItem<T extends Item>(
       ) {
         delete bounds[key]
       } else if (applyMatrix || !cache.internal) {
-        // If these are internal bounds, only transform them if item
-        // item applied its matrix.
+        // If these are internal bounds, only transform them if the item
+        // applied its matrix.
         const { rect } = cache
         matrix._transformBounds(rect, rect)
       }
@@ -142,7 +141,7 @@ export function transformItem<T extends Item>(
     item._bounds = bounds
     item._boundsCache = boundsCache
     // If we have cached bounds, try to determine _position as its
-    // center. Use _boundsOptions do get the cached default bounds.
+    // center. Use _boundsOptions to get the cached default bounds.
     const cached = bounds[getBoundsCacheKey(item._boundsOptions ?? {})]
     if (cached) {
       // use this method to handle pivot case (see #1503)

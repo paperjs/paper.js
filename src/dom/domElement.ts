@@ -18,9 +18,7 @@ export function getStyles(
 ): CSSStyleDeclaration | undefined {
   // If element is a document (nodeType == 9), use it directly
   const document =
-    element && element.nodeType !== 9
-      ? element.ownerDocument
-      : (element as Document)
+    element.nodeType !== 9 ? element.ownerDocument : (element as Document)
   const view = document?.defaultView
   return view?.getComputedStyle(element as Element, '')
 }
