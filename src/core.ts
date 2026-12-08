@@ -64,6 +64,8 @@ export {
   Numerical,
   PaperScope,
   registerClasses,
+  exportJSON,
+  importJSON,
   use,
   effects,
   raster,
@@ -94,6 +96,7 @@ export type { ShapeType } from './item/Shape.ts'
 export type { HitTestOptions, HitType } from './item/HitResult.ts'
 export type { FrameEvent } from './view/View.ts'
 export type { ItemProps, Props } from './item/props.ts'
+export type { ExportJSONOptions } from './core/serialization.ts'
 export type { SVGExportOptions } from './svg/svgExport.ts'
 export type { SVGImportOptions } from './svg/svgImport.ts'
 export type { TextOrientation } from './text/TextItem.ts'

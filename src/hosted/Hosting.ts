@@ -40,7 +40,7 @@ import {
   getTextSetting,
   getScope,
   getUID,
-  importJSON,
+  importJSONInto,
   inject,
   serialize,
   setMatrix
@@ -186,7 +186,7 @@ export class DocumentHosting implements Hosting {
   // Imports the host's JSON, resolving its references to the definitions
   // that the host shares between items, see Project#host:
   importJSON(json: any[] | string, target?: Item) {
-    return importJSON(json, target, key => this.getDefinition(key))
+    return importJSONInto(json, target, key => this.getDefinition(key))
   }
 
   // Create or reuse the items that the host's columns describe, as the

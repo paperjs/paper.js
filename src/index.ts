@@ -25,8 +25,8 @@ import { svg } from './svg/index.ts'
 // The full library has all the features that paper/core leaves to use():
 core.use(boolean, offset, svg, core.effects, core.raster, core.tween)
 
-// Make the classes and namespaces properties of every scope, enumerable for
-// PaperScope#install() and PaperScript, which enumerate them:
+// Make the classes, namespaces and functions properties of every scope,
+// enumerable for PaperScope#install() and PaperScript, which enumerate them:
 type Members = Omit<
   typeof core,
   'registerClasses' | 'use' | 'effects' | 'raster' | 'tween'

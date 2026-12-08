@@ -12,7 +12,6 @@
 
 import { describe } from 'vitest'
 import paper, {
-  Base,
   Color,
   CompoundPath,
   Gradient,
@@ -25,7 +24,9 @@ import paper, {
   Rectangle,
   Shape,
   Size,
-  SymbolDefinition
+  SymbolDefinition,
+  exportJSON,
+  importJSON
 } from 'paper'
 import { equals, test } from '../helpers.js'
 
@@ -38,33 +39,39 @@ describe('JSON', () => {
     equals(project, project2, null, { dontShareProject: true })
   }
 
-  test('Base.exportJSON() and Base.importJSON() of plain values', () => {
+  test('exportJSON() and importJSON() of plain values', () => {
     const value = {
       point: new Point(1, 2),
       color: new Color('red'),
       list: [new Size(3, 4)],
       count: 5
     }
-    const json = Base.exportJSON(value)
+    const json = exportJSON(value)
     // The same as what JSON.stringify() gives:
     equals(json, JSON.stringify(value))
-    const imported = Base.importJSON(json)
+    const imported = importJSON(json)
     equals(imported.point, value.point)
     equals(imported.color, value.color)
     equals(imported.list[0], value.list[0])
     equals(imported.count, 5)
   })
 
-  test('Base.importJSON() of an item creates it without inserting it', () => {
+  test('importJSON() of an item creates it without inserting it', () => {
     const layer = paper.project.activeLayer
     const path = Path.circle({ center: [50, 50], radius: 10 })
-    const json = Base.exportJSON(path)
+    const json = exportJSON(path)
     const count = layer.children.length
-    const imported = Base.importJSON(json)
+    const imported = importJSON(json)
     equals(imported.className, 'Path')
     equals(imported.parent, null)
     equals(layer.children.length, count)
     equals(imported.bounds, path.bounds)
+  })
+
+  test('JSON.stringify() of items and values', () => {
+    const path = Path.circle({ center: [50, 50], radius: 10 })
+    equals(JSON.stringify(path), path.exportJSON())
+    equals(JSON.stringify(new Point(1, 2)), '["Point",1,2]')
   })
 
   test('Circles', () => {
@@ -228,7 +235,7 @@ describe('JSON', () => {
       Path.rectangle({ point: [0, 0], size: [10, 10] })
     )
     // Without a name, the definition writes only its item:
-    equals(definition.exportJSON({ asString: false }).length, 2)
+    equals(exportJSON(definition, { asString: false }).length, 2)
     const item = new Project().importJSON(
       definition.place([100, 100]).exportJSON()
     )
@@ -335,7 +342,7 @@ describe('JSON', () => {
       }
     })
 
-    const json = path.fillColor.exportJSON(),
+    const json = exportJSON(path.fillColor),
       id = path.fillColor.gradient._id,
       str = (
         '[["dictionary",{"#' +
