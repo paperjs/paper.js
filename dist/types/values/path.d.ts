@@ -12,6 +12,7 @@ export type PathValues = {
 };
 export declare function getPathSegments({ segments }: PathValues): SegmentValues[];
 export declare function getCurve([[x1, y1], , [h1x, h1y]]: SegmentValues, [[x2, y2], [h2x, h2y]]: SegmentValues, straight?: boolean): CurveValues;
+export declare function reverseSegments(segments: SegmentValues[]): SegmentValues[];
 export declare function hasHandles([, , handle1]: SegmentValues, [, handle2]: SegmentValues): boolean;
 export declare function getPathCurves(path: PathValues): CurveValues[];
 export declare function getStrokeCurves(path: PathValues): CurveValues[];

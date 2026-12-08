@@ -348,7 +348,7 @@ export declare class Color extends Base {
     set(...values: (ColorLike | ColorComponent | PointLike | undefined)[]): this;
     _serialize(options: JSONOptions, dictionary: JSONDictionary): any;
     _changed(): void;
-    _convert(type: ColorType): any[];
+    _convert(type: ColorType): number[];
     /**
      * Converts the color to another type.
      *

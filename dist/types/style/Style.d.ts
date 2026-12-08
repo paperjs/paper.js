@@ -246,7 +246,8 @@ export declare class Style extends Base {
      *
      * @param style
      */
-    constructor(style?: Style | Props<Style> | null, _owner?: StyleOwner | null, _project?: Project);
+    constructor(style?: Style | Props<Style> | null);
+    static _create(style: Style | null, owner: StyleOwner | null, project?: Project): Style;
     static merge(styles: Style[], key: string): unknown;
     set(style: Style | Props<Style>): this;
     _set(key: string, value: any): void;
@@ -580,7 +581,7 @@ export interface TextStyleProperties {
      *
      * @default null
      */
-    fontVariations: Record<string, number>;
+    fontVariations: Record<string, number> | null;
     /**
      * How far the letters move up from the baseline, in pixels.
      *

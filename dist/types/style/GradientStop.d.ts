@@ -38,7 +38,8 @@ export declare class GradientStop extends Base {
     _serialize(options: JSONOptions, dictionary: JSONDictionary): any;
     _changed(): void;
     /**
-     * The ramp-point of the gradient stop as a value between `0` and `1`.
+     * The ramp-point of the gradient stop as a value between `0` and `1`, or
+     * `null` or `undefined` where the gradient spreads its stops evenly.
      *
      * @example {@paperscript height=300}
      * // Animating a gradient's ramp points:
@@ -73,7 +74,7 @@ export declare class GradientStop extends Base {
      *     redStop.offset = Math.sin(event.time * 3) * 0.1 + 0.3;
      * }
      */
-    get offset(): number;
+    get offset(): number | null | undefined;
     set offset(offset: number | null | undefined);
     /**
      * The color of the gradient stop.

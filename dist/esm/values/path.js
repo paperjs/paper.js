@@ -38,6 +38,16 @@ export function getCurve([[x1, y1], , [h1x, h1y]], [[x2, y2], [h2x, h2y]], strai
         ? [x1, y1, x1, y1, x2, y2, x2, y2]
         : [x1, y1, x1 + h1x, y1 + h1y, x2 + h2x, y2 + h2y, x2, y2];
 }
+// Returns the segments in reverse order, with their handles swapped:
+export function reverseSegments(segments) {
+    return segments
+        .map(([point, handleIn, handleOut]) => [
+        point,
+        handleOut,
+        handleIn
+    ])
+        .reverse();
+}
 // Checks whether the curve between the two segments has handles:
 export function hasHandles([, , handle1], [, handle2]) {
     return !(isZero(handle1[0]) &&

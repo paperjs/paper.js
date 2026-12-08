@@ -140,7 +140,7 @@ export class Item extends Emitter {
     _initializeContent(project) {
         // Inherit the applyMatrix setting from settings.applyMatrix
         this._applyMatrix = this._canApplyMatrix && getScope().settings.applyMatrix;
-        this._style = new Style(this._getCurrentStyle(project), this, project);
+        this._style = Style._create(this._getCurrentStyle(project), this, project);
     }
     // Returns the style a new item takes: the project's current style, see
     // Project#currentStyle.

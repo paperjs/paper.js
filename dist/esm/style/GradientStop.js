@@ -51,7 +51,8 @@ export class GradientStop extends Base {
         this._owner?._changed();
     }
     /**
-     * The ramp-point of the gradient stop as a value between `0` and `1`.
+     * The ramp-point of the gradient stop as a value between `0` and `1`, or
+     * `null` or `undefined` where the gradient spreads its stops evenly.
      *
      * @example {@paperscript height=300}
      * // Animating a gradient's ramp points:
@@ -87,7 +88,6 @@ export class GradientStop extends Base {
      * }
      */
     get offset() {
-        // Typed as set, as it is for the stops of gradients:
         return this.#offset;
     }
     set offset(offset) {
@@ -134,7 +134,9 @@ export class GradientStop extends Base {
     }
     set color(color) {
         // Clear old color owner before setting new one:
-        Color._setOwner(this.#color, null);
+        if (this.#color) {
+            Color._setOwner(this.#color, null);
+        }
         this.#color = Color._setOwner(Color.from(color), this, 'color');
         this._changed();
     }

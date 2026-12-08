@@ -16,7 +16,7 @@ type PenPart = Part & {
     offset: number;
     length: number;
     curveLength: number;
-    slivers?: Sliver[];
+    slivers: Sliver[];
 };
 export declare class ProfileSweep extends Sweep<PenPart> {
     #private;

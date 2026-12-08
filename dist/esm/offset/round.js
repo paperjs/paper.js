@@ -18,7 +18,7 @@ import { Size } from "../basic/Size.js";
 import { createArcThrough, createEllipse, getCurvature, getCurveLength, getCurvePart, getCurveTangent } from "../values/index.js";
 import { getCuspTimes, getEvolute, getOffsetSegments, getTurn, joinSides } from "./curves.js";
 import { Sweep } from "./sweep.js";
-const { abs, max, PI } = Math;
+const { abs, cos, max, PI } = Math;
 export class RoundSweep extends Sweep {
     // Makes segments smooth that are so within the tolerance, which moves the
     // curves less than it, as their joins would only add slivers, and their
@@ -142,7 +142,7 @@ export class RoundSweep extends Sweep {
             const widening = (tolerance /
                 radius *
                 180 /
-                Math.PI *
+                PI *
                 (angle < 0 ? -1 : 1));
             const outer1 = normal1.rotate(-widening);
             const outer2 = normal2.rotate(widening);
@@ -155,7 +155,7 @@ export class RoundSweep extends Sweep {
                 this.#addSector(point, outer1, outer2, direction);
             }
             else {
-                const length = radius / Math.cos(abs(angle) * Math.PI / 360);
+                const length = radius / cos(abs(angle) * PI / 360);
                 const points = [point, point.add(outer1), point.add(normal1)];
                 if (join === 'miter' && length <= miterLimit * radius) {
                     points.push(point.add(direction.normalize(length)));

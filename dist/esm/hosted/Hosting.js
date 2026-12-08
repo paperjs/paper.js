@@ -1011,7 +1011,7 @@ inject(Project.prototype, {
         return this._currentTextStyle;
     },
     set currentTextStyle(style) {
-        this._currentTextStyle ??= new Style(null, null, this);
+        this._currentTextStyle ??= Style._create(null, null, this);
         this._currentTextStyle.set(style);
     },
     get host() {

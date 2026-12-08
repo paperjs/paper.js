@@ -24,6 +24,7 @@ import { getCurve, getPathSegments, isStraightCurve } from "../values/index.js";
 import { ProfileSweep } from "./profile.js";
 import { RoundSweep } from "./round.js";
 import { isThin } from "./curves.js";
+const { max, min } = Math;
 // The largest error of the offsets, and of their radius for small ones:
 const errorThreshold = 0.1;
 const errorRatio = 0.01;
@@ -31,7 +32,7 @@ const errorRatio = 0.01;
 // that their pens sweep, see Sweep. The curves are split into parts that
 // each sweep in one direction, so that no opposite windings cancel.
 export function outlineStroke(paths, radius, join, cap, miterLimit) {
-    const tolerance = Math.min(errorThreshold, radius * errorRatio);
+    const tolerance = min(errorThreshold, radius * errorRatio);
     const stroke = { radius, tolerance, join, cap, miterLimit };
     const areas = [];
     for (const path of paths) {
@@ -79,8 +80,8 @@ function removeSpikes(segments, tolerance) {
             // handle out of the one after it:
             const [point, handleIn] = result[previous];
             result[previous] = [point, handleIn, result[next][2]];
-            result.splice(Math.max(i, next), 1);
-            result.splice(Math.min(i, next), 1);
+            result.splice(max(i, next), 1);
+            result.splice(min(i, next), 1);
             i = 0;
         }
         else {

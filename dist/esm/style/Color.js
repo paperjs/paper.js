@@ -11,6 +11,7 @@
  */
 var _a;
 import { Base, Change, EPSILON, Formatter, Gradient, Matrix, PatternDefinition, Point, clamp, colorTypes, convertColor, equals, getContext, inject, isPlainObject, parseCSSColor, registerClasses, serialize } from "../internal.js";
+const { abs, min, random, round } = Math;
 // How far inside the radius the highlight of a radial gradient is kept:
 const highlightInset = 0.1;
 // Parsers of values for setters, by type and property
@@ -50,14 +51,14 @@ function transformGradient(components, dest, matrix) {
             const pLength = p.length;
             const qLength = q.length;
             let major = (pLength + qLength) / 2;
-            const minor = Math.abs(pLength - qLength) / 2;
+            const minor = abs(pLength - qLength) / 2;
             let axis = u.normalize();
             aspect = 1;
             // Without either part, the ellipse is a circle:
-            if (Math.min(pLength, qLength) > EPSILON * major) {
+            if (min(pLength, qLength) > EPSILON * major) {
                 axis = new Point({ angle: (p.angle + q.angle) / 2, length: 1 });
                 // Take the axis closest to the mapped one:
-                if (Math.abs(axis.cross(u)) > Math.abs(axis.dot(u))) {
+                if (abs(axis.cross(u)) > abs(axis.dot(u))) {
                     axis = axis.rotate(90);
                     aspect = major / minor;
                     major = minor;
@@ -85,7 +86,7 @@ function transformGradient(components, dest, matrix) {
     dest[1] = (dest[1] ?? new Point())._set(start.x, start.y);
     dest[2] = (dest[2] ?? new Point())._set(start.x + vector.x, start.y + vector.y);
     if (highlight) {
-        dest[3] = matrix._transformPoint(highlight, dest[3]);
+        dest[3] = matrix._transformPoint(highlight, dest[3] ?? undefined);
     }
     dest[4] = aspect;
     return dest;
@@ -250,7 +251,8 @@ export class Color extends Base {
         // empty components. Parsing also clones the points and the matrix of
         // other colors:
         if (this.#type === 'gradient') {
-            this.#components[0]?._removeOwner(this);
+            const gradient = this.#components[0];
+            gradient?._removeOwner(this);
         }
         const components = (this.#components = []);
         for (const [i, parser] of componentParsers[type].entries()) {
@@ -396,10 +398,10 @@ export class Color extends Base {
         // Gradients and patterns have objects among their components:
         const isObject = /^(gradient|pattern)$/.test(this.#type);
         const { instance } = Formatter;
-        for (let i = 0, l = properties.length; i < l; i++) {
+        for (const [i, name] of properties.entries()) {
             const value = this.#components[i];
             if (value != null) {
-                parts.push(`${properties[i]}: ${isObject ? value : instance.number(value)}`);
+                parts.push(`${name}: ${isObject ? value : instance.number(value)}`);
             }
         }
         if (this.#alpha != null) {
@@ -415,7 +417,7 @@ export class Color extends Base {
      * @return a CSS string representation of the color
      */
     toCSS(hex) {
-        const convert = (value) => Math.round(clamp(value, 0, 1) * 255);
+        const convert = (value) => round(clamp(value, 0, 1) * 255);
         const [red, green, blue] = this._convert('rgb').map(convert);
         const alpha = hex || this.#alpha == null ? 1 : this.#alpha;
         return hex
@@ -490,7 +492,7 @@ export class Color extends Base {
         const { stops } = gradient;
         for (const [i, stop] of stops.entries()) {
             // Spread stops without an offset evenly:
-            canvasGradient.addColorStop(stop.offset ?? i / (stops.length - 1), stop.color.toCanvasStyle());
+            canvasGradient.addColorStop(stop.offset ?? i / (stops.length - 1), stop.color.toCSS());
         }
         if (isCacheable) {
             this._canvasStyle = canvasGradient;
@@ -507,13 +509,14 @@ export class Color extends Base {
      * @param matrix the matrix to transform the color by
      */
     transform(matrix) {
-        const components = this.#components;
         if (this.#type === 'gradient') {
+            const components = this.#components;
             transformGradient(components, components, matrix);
             this._changed();
         }
         else if (this.#type === 'pattern') {
-            components[1].prepend(matrix);
+            ;
+            this.#components[1].prepend(matrix);
             this._changed();
         }
     }
@@ -538,19 +541,16 @@ export class Color extends Base {
      * circle.fillColor = Color.random();
      */
     static random() {
-        const { random } = Math;
         return new _a(random(), random(), random());
     }
     static _setOwner(color, owner, key) {
-        if (color) {
-            // Clone color if owner changes:
-            if (color.#owner && owner && color.#owner !== owner) {
-                color = color.clone();
-            }
-            if (!color.#owner !== !owner) {
-                color.#owner = owner ?? null;
-                color.#key = key ?? null;
-            }
+        // Clone color if owner changes:
+        if (color.#owner && owner && color.#owner !== owner) {
+            color = color.clone();
+        }
+        if (!color.#owner !== !owner) {
+            color.#owner = owner ?? null;
+            color.#key = key ?? null;
         }
         return color;
     }
@@ -573,8 +573,8 @@ export class Color extends Base {
         const type = this.#type;
         const components1 = this.#components;
         const components2 = other._convert(type);
-        for (let i = 0, l = components1.length; i < l; i++) {
-            components2[i] = operator(components1[i], components2[i]);
+        for (const [i, value] of components1.entries()) {
+            components2[i] = operator(value, components2[i]);
         }
         return _a.#create(type, components2, this.#alpha != null ? operator(this.#alpha, other.alpha) : null);
     }

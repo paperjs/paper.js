@@ -67,7 +67,7 @@ export class Gradient extends Base {
     #stops;
     #radial;
     // The gradient colors that use this gradient:
-    #owners = [];
+    #owners = new Set();
     constructor(stops, radial) {
         super();
         // Use UID here since Gradients are exported through dictionary.add().
@@ -96,13 +96,10 @@ export class Gradient extends Base {
     }
     // Called by Color#gradient's setter, to pass on _changed() notifications:
     _addOwner(color) {
-        this.#owners.push(color);
+        this.#owners.add(color);
     }
     _removeOwner(color) {
-        const index = this.#owners.indexOf(color);
-        if (index !== -1) {
-            this.#owners.splice(index, 1);
-        }
+        this.#owners.delete(color);
     }
     /**
      * @return a copy of the gradient

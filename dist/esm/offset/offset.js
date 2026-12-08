@@ -13,7 +13,7 @@
 // of their strokes, see outlineStroke().
 import { CURVETIME_EPSILON } from "../util/numerical.js";
 import { Point } from "../basic/Point.js";
-import { getCurve, getCurveLength, getCurveNormal, getCurvePoint, getNearestCurveTime, getPathSegments, getStrokeCurves, hasHandles } from "../values/index.js";
+import { getCurve, getCurveLength, getCurveNormal, getCurvePoint, getNearestCurveTime, getPathSegments, getStrokeCurves, hasHandles, reverseSegments } from "../values/index.js";
 import { subtractRegions, uniteRegions } from "../boolean/operations.js";
 import { outlineStroke } from "./outline.js";
 const { abs } = Math;
@@ -125,15 +125,12 @@ export function offsetPath(path, distance, { join = 'miter', miterLimit = 10 } =
             ...run.slice(1, -1),
             [end[0], end[1], [0, 0]]
         ];
-        if (getNearestLocation(new Point(start[0])).offset >
-            getNearestLocation(new Point(end[0])).offset) {
-            segments.reverse();
-            for (let i = 0, l = segments.length; i < l; i++) {
-                const [point, handleIn, handleOut] = segments[i];
-                segments[i] = [point, handleOut, handleIn];
-            }
-        }
-        paths.push({ segments, closed: false });
+        const isReversed = (getNearestLocation(new Point(start[0])).offset >
+            getNearestLocation(new Point(end[0])).offset);
+        paths.push({
+            segments: isReversed ? reverseSegments(segments) : segments,
+            closed: false
+        });
     };
     for (const contour of outline.paths) {
         const segments = getPathSegments(contour);

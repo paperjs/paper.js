@@ -308,8 +308,7 @@ export class ProfileSweep extends Sweep {
         const { length, parts } = this;
         const { closed } = this.path;
         const { offsets } = this.#pens;
-        for (let i = 0, l = offsets.length; i < l; i++) {
-            const offset = offsets[i];
+        for (const offset of offsets) {
             if (!isStep(offsets, offset) &&
                 (closed ? offset < length : offset > 0 && offset < length)) {
                 const pen = this.#getPen(offset, true);
@@ -365,7 +364,7 @@ export class ProfileSweep extends Sweep {
             const sides1 = contacts1.sides;
             const sides2 = contacts2.sides;
             const pen1 = this.#getSpanPen(span1, part1.offset + part1.length);
-            const slivers = part1.slivers ?? [];
+            const { slivers } = part1;
             if (join === 'round') {
                 // Where the pen turns faster than it moves, so that the parts end in
                 // more than one strip, it stays whole:
@@ -440,7 +439,7 @@ export class ProfileSweep extends Sweep {
             // Closed paths start before they end, so their first part can't start
             // where the slivers left out at the end of the last part do:
             if (this.path.closed && !offset) {
-                this.areas.push(...(part1.slivers ?? []).map(({ strip }) => strip));
+                this.areas.push(...part1.slivers.map(({ strip }) => strip));
             }
             // Where their parts don't meet, the pen covers the seam between them,
             // except at steps, which end the parts straight across:
@@ -515,7 +514,7 @@ export class ProfileSweep extends Sweep {
             const [first, ...rest] = arcs;
             const pieces = rest.reduce(intersectArcs, first.sweep > 0 ? [first] : []);
             const segments = [];
-            pieces.forEach((piece, i) => {
+            for (const [i, piece] of pieces.entries()) {
                 segments.push(...getPenArc(point, pen, [piece.phi, piece.phi + piece.sweep]));
                 // Pieces that end on different half-planes meet where their lines
                 // cross:
@@ -528,7 +527,7 @@ export class ProfileSweep extends Sweep {
                         segments.push([corner.x, corner.y]);
                     }
                 }
-            });
+            }
             if (segments.length) {
                 this.addArea(segments);
             }
@@ -554,7 +553,7 @@ export class ProfileSweep extends Sweep {
         else if (cap === 'square') {
             const { sides } = this.getContacts(part, t, span);
             // From where the slivers left out at the end of the part start:
-            const slivers = atEnd ? part.slivers ?? [] : [];
+            const slivers = atEnd ? part.slivers : [];
             if (sides) {
                 const axes = getAxes(pen);
                 const reach = new Point(pen.a * tangent.dot(axes[0]), pen.b * tangent.dot(axes[1])).length;
@@ -571,7 +570,7 @@ export class ProfileSweep extends Sweep {
         }
         else if (atEnd) {
             // Nothing covers the slivers left out before a butt cap:
-            this.areas.push(...(part.slivers ?? []).map(({ strip }) => strip));
+            this.areas.push(...part.slivers.map(({ strip }) => strip));
         }
     }
     // Adds the pen at the point, with points where the strips touch it, see
@@ -759,7 +758,7 @@ function isLine(side) {
         side.every(([, handleIn, handleOut]) => (!handleIn[0] && !handleIn[1] && !handleOut[0] && !handleOut[1])));
 }
 function createPart(v, offset, length) {
-    return { v, offset, length, curveLength: getCurveLength(v) };
+    return { v, offset, length, curveLength: getCurveLength(v), slivers: [] };
 }
 // Checks whether two of the pens' offsets lie at the offset, as a step:
 function isStep(offsets, offset) {
@@ -784,11 +783,7 @@ function isConstant(pen1, pen2) {
         !pen.dda &&
         !pen.ddb &&
         !pen.ddAngle);
-    return (pen1.a === pen2.a &&
-        pen1.b === pen2.b &&
-        pen1.angle === pen2.angle &&
-        isSteady(pen1) &&
-        isSteady(pen2));
+    return isSamePen(pen1, pen2) && isSteady(pen1) && isSteady(pen2);
 }
 // Returns the motions of the strip's ends across the line between them:
 function getMotions(strip) {

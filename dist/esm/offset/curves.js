@@ -18,7 +18,7 @@
 import { EPSILON, GEOMETRIC_EPSILON, clamp, findSignChange, solveQuadratic } from "../util/numerical.js";
 import { Line } from "../basic/Line.js";
 import { Point } from "../basic/Point.js";
-import { getCurvature, getCurveArea, getCurveLength, getCurveNormal, getCurvePoint, getCurveRayWinding, getCurveTangent, getNearestCurveTime, getPathCurves, getWeightedCurveTangent, isStraightCurve, refineNearestCurveTime } from "../values/index.js";
+import { getCurvature, getCurveArea, getCurveLength, getCurveNormal, getCurvePoint, getCurveRayWinding, getCurveTangent, getNearestCurveTime, getPathCurves, getWeightedCurveTangent, isStraightCurve, refineNearestCurveTime, reverseSegments } from "../values/index.js";
 const { abs, atan2, cos, max, min, PI, sin, sqrt } = Math;
 // The deepest that subdivision goes when fitting the sides of strips, the
 // evolutes of tight turns and the offsets of curves, where more pieces would
@@ -159,12 +159,7 @@ export function addCurve(side, handle1, point, handle2) {
 }
 // Returns the segments around the area between the two sides:
 export function joinSides(side1, side2) {
-    const segments = [...side1];
-    for (let i = side2.length - 1; i >= 0; i--) {
-        const [point, handleIn, handleOut] = side2[i];
-        segments.push([point, handleOut, handleIn]);
-    }
-    return segments;
+    return [...side1, ...reverseSegments(side2)];
 }
 // Returns the side fitted with cubics to the points that the function
 // returns from t0 to t1, in the directions of their derivatives at the ends,
@@ -401,10 +396,10 @@ export function getEvolute(v, inner, tolerance) {
             addCurve(side, h0, e1.point, h1);
         }
     }
-    for (let i = 0, l = times.length; i < l; i++) {
-        const e1 = evaluate(times[i]);
-        fit(t0, e0, times[i], e1, 0);
-        t0 = times[i];
+    for (const t1 of times) {
+        const e1 = evaluate(t1);
+        fit(t0, e0, t1, e1, 0);
+        t0 = t1;
         e0 = e1;
     }
     return side;

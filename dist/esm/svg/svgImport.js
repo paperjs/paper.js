@@ -314,7 +314,7 @@ const importers = {
         // from no style at all:
         const { project } = getScope();
         const style = project._currentStyle;
-        project._currentStyle = new Style(null, null, project);
+        project._currentStyle = new Style();
         try {
             // Symbols are no clip paths or definitions, which have no groups:
             return new SymbolDefinition(importGroup(node, type, options, isRoot));

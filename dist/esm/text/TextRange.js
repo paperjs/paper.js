@@ -41,7 +41,7 @@ export class TextRange extends Base {
         this._story = story;
         this._start = clamp(start, 0, length);
         this._end = clamp(end, this._start, length);
-        this._style = new Style(null, this);
+        this._style = Style._create(null, this);
     }
     /**
      * Sets the properties of the passed object literal on the range, e.g. its

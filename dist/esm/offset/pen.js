@@ -175,7 +175,8 @@ export function getContacts(v, t, pen) {
             const k4r = -k3 * pole.sin2 + k4 * pole.cos2;
             const phis = [];
             const start = atan2(-pole.sin, -pole.cos);
-            for (let i = 0, l = solveQuartic(k5 + k3r - k1r, 2 * k2r - 4 * k4r, 2 * k5 - 6 * k3r, 2 * k2r + 4 * k4r, k1r + k3r + k5, phis); i < l; i++) {
+            const count = solveQuartic(k5 + k3r - k1r, 2 * k2r - 4 * k4r, 2 * k5 - 6 * k3r, 2 * k2r + 4 * k4r, k1r + k3r + k5, phis);
+            for (let i = 0; i < count; i++) {
                 phis[i] = start + 2 * atan(phis[i]);
             }
             phis.sort((phi1, phi2) => phi1 - phi2);
