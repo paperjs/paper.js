@@ -76,9 +76,7 @@ export function getEffectArt(item) {
     art.opacity = 1;
     art.blendMode = 'normal';
     function expand(source, copy) {
-        const children = source._children;
-        for (let i = 0, l = children ? children.length : 0; i < l; i++) {
-            const child = children[i];
+        for (const [i, child] of (source._children ?? []).entries()) {
             let output = getEffectOutput(child);
             if (output) {
                 output = output.clone({ insert: false });
@@ -98,7 +96,7 @@ export function getPreviewBounds(item, matrix) {
     const output = getEffectOutput(item);
     const children = item._children;
     // Without effects in it, it's the item's own:
-    if (output || children && hasEffects(item)) {
+    if (output || children && containsEffects(item)) {
         let bounds = null;
         if (output) {
             bounds = output.getBounds({ stroke: true, shadow: true });
@@ -117,8 +115,6 @@ export function getPreviewBounds(item, matrix) {
     }
     return item.getBounds(matrix, { stroke: true, shadow: true });
 }
-// Returns whether the item or its content have visible effects:
-function hasEffects(item) {
-    return (item._hasEffects() ||
-        !!item._children?.some(child => hasEffects(child)));
+function containsEffects(item) {
+    return item._hasEffects() || !!item._children?.some(containsEffects);
 }

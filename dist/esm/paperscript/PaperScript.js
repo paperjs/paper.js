@@ -116,7 +116,7 @@ export function compile(code, options) {
     // Track code insertions so their differences can be added to the
     // original offsets.
     let insertions = [];
-    // Converts an original offset to the one in the current state of the
+    // Convert an original offset to the one in the current state of the
     // modified code.
     function getOffset(offset) {
         // Add the changes of all replacements that end before this
@@ -129,15 +129,15 @@ export function compile(code, options) {
         }
         return current;
     }
-    // Returns the node's code as a string, taking insertions into account.
+    // Get the node's code as a string, taking insertions into account.
     function getCode(node) {
         return code.substring(getOffset(node.range[0]), getOffset(node.range[1]));
     }
-    // Returns the code between two nodes, e.g. an operator and white-space.
+    // Get the code between two nodes, e.g. an operator and white-space.
     function getBetween(left, right) {
         return code.substring(getOffset(left.range[1]), getOffset(right.range[0]));
     }
-    // Replaces the node's code with a new version and keeps insertions
+    // Replace the node's code with a new version and keep the insertions'
     // information up-to-date. Each insertion holds the original range of
     // the replaced code and the change in length, so the order of the
     // replacements doesn't matter. A replacement of code that contains
@@ -208,7 +208,7 @@ export function compile(code, options) {
                         // statements and before the end of sequences:
                         const isUsed = (isUpdate &&
                             !(parentType === 'ExpressionStatement' || (parentType === 'SequenceExpression' &&
-                                node !== parent.expressions[parent.expressions.length - 1])));
+                                node !== parent.expressions.at(-1))));
                         // Postfix updates (a++, a--) result in the old
                         // value, see #691, #1450:
                         const isPostfix = isUsed && !node.prefix;
@@ -391,28 +391,27 @@ export function compile(code, options) {
     // inserts, so execute() knows which globals and handlers the code uses:
     const identifiers = new Set();
     let createsTool = false;
-    // Recursively walks the AST and replaces the code of certain nodes
-    function walkAST(node, parent, paperFeatures) {
+    // Walk the AST recursively and replace the code of certain nodes:
+    function walkAST(node, parent) {
         if (node) {
             const isFunction = /Function/.test(node.type);
             if (isFunction) {
                 functions++;
             }
-            // The easiest way to walk through the whole AST is to simply
-            // loop over each property of the node and filter out fields we
-            // don't need to consider...
+            // Walk through the whole AST by looping over each property of the
+            // node, except for the fields we don't need to consider:
             for (const key in node) {
                 if (key !== 'range' && key !== 'loc') {
                     const value = node[key];
                     if (Array.isArray(value)) {
                         for (const child of value) {
-                            walkAST(child, node, paperFeatures);
+                            walkAST(child, node);
                         }
                     }
                     else if (value && typeof value === 'object') {
                         // Don't use isPlainObject() for these since
                         // Acorn.js uses its own internal prototypes now.
-                        walkAST(value, node, paperFeatures);
+                        walkAST(value, node);
                     }
                 }
             }
@@ -440,7 +439,7 @@ export function compile(code, options) {
         }
     }
     // Source-map support:
-    // Encodes a Variable Length Quantity as a Base64 string.
+    // Encode a Variable Length Quantity as a Base64 string.
     // See: https://www.html5rocks.com/en/tutorials/developertools/sourcemaps/
     function encodeVLQ(value) {
         let result = '';
@@ -515,7 +514,7 @@ export function compile(code, options) {
             }
             throw error;
         }
-        walkAST(ast, null, paperFeatures);
+        walkAST(ast, null);
         // Mark ES modules like Babel and TypeScript do, so importers can
         // tell their default export from CommonJS-style exports. Added on
         // a new line at the end, so the lines before keep their numbers:
@@ -805,7 +804,6 @@ function loadScript(script) {
             }));
         }
         else {
-            // We can simply get the code form the script tag.
             execute(script.innerHTML, scope, options);
         }
         // Mark script as loaded now.

@@ -1,6 +1,6 @@
 import { Matrix, Rectangle } from '../internal.ts';
-import type { BoundsOptions, Item } from './Item.ts';
-export declare function getItemBounds(item: Item, matrix?: Matrix | BoundsOptions | null, options?: BoundsOptions): Rectangle;
+import type { InternalBoundsOptions, Item } from './Item.ts';
+export declare function getItemBounds(item: Item, matrix?: Matrix | InternalBoundsOptions | null, options?: InternalBoundsOptions): Rectangle;
 /**
  * Deals with the calling of _getBounds(), recursive matrix concatenation and
  * all the caching, behind Item#_getCachedBounds(), which hosted shells
@@ -8,11 +8,11 @@ export declare function getItemBounds(item: Item, matrix?: Matrix | BoundsOption
  *
  * @private
  */
-export declare function getCachedBounds(item: Item, matrix: Matrix | null | undefined, options: BoundsOptions, noInternal?: boolean): {
+export declare function getCachedBounds(item: Item, matrix: Matrix | null | undefined, options: InternalBoundsOptions, noInternal?: boolean): {
     rect: Rectangle;
     nonscaling: boolean;
 };
-export declare function getBoundsCacheKey(options: BoundsOptions, internal?: boolean): string;
+export declare function getBoundsCacheKey(options: InternalBoundsOptions, internal?: boolean): string;
 /**
  * Returns to correct matrix to use to transform stroke related geometries
  * when calculating bounds: the item's matrix if {@link Item#strokeScaling} is
@@ -21,7 +21,7 @@ export declare function getBoundsCacheKey(options: BoundsOptions, internal?: boo
  *
  * @private
  */
-export declare function getStrokeMatrix(item: Item, matrix: Matrix | null | undefined, options?: BoundsOptions): Matrix | null;
+export declare function getStrokeMatrix(item: Item, matrix: Matrix | null | undefined, options?: InternalBoundsOptions): Matrix | null;
 export declare function setStrokeBounds(item: Item, rect: Rectangle): void;
 /**
  * Set up a boundsCache structure that keeps track of items that keep
@@ -50,7 +50,7 @@ export declare function clearBoundsCache(item: any): void;
  *
  * @private
  */
-export declare function getCombinedBounds(items: Item[], matrix: Matrix | null, options?: BoundsOptions, global?: boolean): {
+export declare function getCombinedBounds(items: Item[], matrix: Matrix | null, options?: InternalBoundsOptions, global?: boolean): {
     rect: Rectangle;
     nonscaling: boolean;
 };

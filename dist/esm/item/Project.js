@@ -29,22 +29,22 @@ import { Change, ChangeFlag, Item, ItemSelection, Layer, Matrix, PaperScopeItem,
  * {@link PaperScope#projects} variable.
  */
 export class Project extends PaperScopeItem {
-    _children;
-    _namedChildren;
-    _activeLayer;
+    _children = [];
+    _namedChildren = {};
+    _activeLayer = null;
     _currentStyle;
     // The project's hosting by a host document, see #host:
     _hosting = null;
     _view;
-    _selectionItems;
-    _selectionCount;
+    _selectionItems = {};
+    _selectionCount = 0;
     // See Project#hasDrawHandlers():
-    _drawCount;
+    _drawCount = 0;
     // See Item#draw() for an explanation of _updateVersion
-    _updateVersion;
+    _updateVersion = 0;
     // Counts the changes that make all buffers stale, as no item reports them,
     // see Group#buffered:
-    _bufferVersion;
+    _bufferVersion = 0;
     /**
      * Creates a Paper.js project containing one empty {@link Layer}, referenced
      * by {@link Project#activeLayer}.
@@ -58,28 +58,17 @@ export class Project extends PaperScopeItem {
      */
     constructor(element) {
         // Activate straight away by passing true to PaperScopeItem constructor,
-        // so paper.project is set, as required by Layer and DoumentView
-        // constructors.
+        // so paper.project is set, as required by Layer constructors.
         super(true);
-        this._children = [];
-        this._namedChildren = {};
-        this._activeLayer = null;
         this._currentStyle = new Style(null, null, this);
         // If no view is provided, we create a 1x1 px canvas view just so we
         // have something to do size calculations with.
         // (e.g. PointText#_getBounds)
         this._view = View.create(this, element ?? getCanvas({ width: 1, height: 1 }));
-        this._selectionItems = {};
-        this._selectionCount = 0;
-        this._drawCount = 0;
-        this._updateVersion = 0;
-        this._bufferVersion = 0;
     }
     _serialize(options, dictionary) {
-        // Just serialize layers to an array for now, they will be unserialized
-        // into the active project automatically. We might want to add proper
-        // project serialization later, but deserialization of a layers array
-        // will always work.
+        // Serialize the layers as an array, which deserializes into the active
+        // project.
         return serialize(this._children, options, true, dictionary);
     }
     /**
@@ -755,7 +744,7 @@ export class Project extends PaperScopeItem {
      *  items[i].fillColor = 'red';
      * }
      */
-    getItems(options) {
+    getItems(options = {}) {
         return getItems(this, options);
     }
     /**
@@ -967,9 +956,9 @@ export class Project extends PaperScopeItem {
             }
         }
     }
-    // Views pass themselves as _view, to draw buffered groups through their
+    // Views pass themselves as view, to draw buffered groups through their
     // buffers, see Group#buffered:
-    draw(ctx, matrix, pixelRatio, _view) {
+    draw(ctx, matrix, pixelRatio, view) {
         // The host draws the items, so hosted projects only call the draw
         // handlers, see #host:
         if (this._hosting) {
@@ -985,7 +974,7 @@ export class Project extends PaperScopeItem {
         const param = {
             offset: new Point(0, 0),
             pixelRatio,
-            view: _view,
+            view,
             viewMatrix: matrix.isIdentity() ? null : matrix,
             matrices: [new Matrix()], // Start with the identity matrix.
             // Tell the drawing routine that we want to keep _globalMatrix up to

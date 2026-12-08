@@ -1,4 +1,3 @@
-import { Base } from '../internal.ts';
 import type { Item } from '../item/Item.ts';
 import type { Matrix } from '../basic/Matrix.ts';
 import type { Color } from '../style/Color.ts';
@@ -8,7 +7,7 @@ import type { View } from '../view/View.ts';
  * handlers {@link Item#onDraw} and {@link Item#onDrawSelection}, which
  * describe its fields.
  */
-export declare class DrawEvent extends Base {
+export declare class DrawEvent {
     item: Item;
     context: CanvasRenderingContext2D;
     matrix: Matrix;

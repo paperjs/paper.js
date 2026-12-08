@@ -28,6 +28,7 @@ export class CanvasAdapter {
             // and convert the window's image sources and image data to those of
             // @napi-rs/canvas, once:
             const { ImageData } = window;
+            const wrapImageData = ({ data, width, height }) => new ImageData(data, width, height);
             const { drawImage, createPattern, createImageData, getImageData, putImageData } = context;
             Object.defineProperty(context, 'canvas', { value: canvas });
             Object.assign(context, {
@@ -41,14 +42,8 @@ export class CanvasAdapter {
                     const source = this.#getSource(image);
                     return source ? createPattern.call(context, source, repetition) : null;
                 },
-                createImageData: (...args) => {
-                    const { data, width, height } = Reflect.apply(createImageData, context, args);
-                    return new ImageData(data, width, height);
-                },
-                getImageData: (...args) => {
-                    const { data, width, height } = Reflect.apply(getImageData, context, args);
-                    return new ImageData(data, width, height);
-                },
+                createImageData: (...args) => wrapImageData(Reflect.apply(createImageData, context, args)),
+                getImageData: (...args) => wrapImageData(Reflect.apply(getImageData, context, args)),
                 putImageData: (imageData, ...args) => {
                     const { data, width, height } = imageData;
                     Reflect.apply(putImageData, context, [

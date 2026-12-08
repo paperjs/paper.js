@@ -9,8 +9,8 @@ export declare class Formatter {
      */
     constructor(precision?: number);
     /**
-     * Utility function for rendering numbers as strings at a precision of
-     * up to the amount of fractional digits.
+     * Rounds numbers to a precision of up to the amount of fractional digits,
+     * for rendering them as strings.
      *
      * @param value the number to be converted to a string
      */

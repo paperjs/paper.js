@@ -24,7 +24,6 @@ export declare class ToolEvent extends Event {
      * The tool that fired the event.
      */
     tool: Tool;
-    constructor(tool: Tool, type: ToolEventType, event: PointerEvent);
     /**
      * The position of the mouse in project coordinates when the event was
      * fired.
@@ -40,20 +39,36 @@ export declare class ToolEvent extends Event {
      *     console.log(event.point);
      * }
      */
-    get point(): Point;
-    set point(point: Point);
+    point: Point;
     /**
      * The position of the mouse in project coordinates when the previous
      * event was fired.
      */
-    get lastPoint(): Point;
-    set lastPoint(lastPoint: Point);
+    lastPoint: Point;
     /**
      * The position of the mouse in project coordinates when the mouse button
      * was last clicked.
      */
-    get downPoint(): Point | null;
-    set downPoint(downPoint: Point);
+    downPoint: Point | null;
+    /**
+     * The velocity of the mouse, in points per second: the distance it moved
+     * since the last tool event, divided by the time between them, so it
+     * points in the direction of the move, and its length is the speed. It
+     * stays even when the system misses a mouse report. The events that
+     * {@link Tool#maxDistance} adds along one move share its velocity, and the
+     * repeats of {@link Tool#eventInterval} have none. On mousedown, and when
+     * no time passed, it's zero.
+     */
+    velocity: Point;
+    /**
+     * The time since the last tool event, in seconds, measured between the
+     * reports of the mouse as {@link #velocity} is: the events that
+     * {@link Tool#maxDistance} adds along one move share it, and the repeats
+     * of {@link Tool#eventInterval} have the interval. It's zero on the first
+     * event.
+     */
+    elapsed: number;
+    constructor(tool: Tool, type: ToolEventType, event: PointerEvent);
     /**
      * The point in the middle between {@link #lastPoint} and
      * {@link #point}. This is a useful position to use when creating
@@ -69,26 +84,6 @@ export declare class ToolEvent extends Event {
      */
     get delta(): Point;
     set delta(delta: Point);
-    /**
-     * The velocity of the mouse, in points per second: the distance it moved
-     * since the last tool event, divided by the time between them, so it
-     * points in the direction of the move, and its length is the speed. It
-     * stays even when the system misses a mouse report. The events that
-     * {@link Tool#maxDistance} adds along one move share its velocity, and the
-     * repeats of {@link Tool#eventInterval} have none. On mousedown, and when
-     * no time passed, it's zero.
-     */
-    get velocity(): Point;
-    set velocity(velocity: Point);
-    /**
-     * The time since the last tool event, in seconds, measured between the
-     * reports of the mouse as {@link #velocity} is: the events that
-     * {@link Tool#maxDistance} adds along one move share it, and the repeats
-     * of {@link Tool#eventInterval} have the interval. It's zero on the first
-     * event.
-     */
-    get elapsed(): number;
-    set elapsed(elapsed: number);
     /**
      * The number of times the mouse event was fired.
      */

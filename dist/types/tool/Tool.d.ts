@@ -87,8 +87,7 @@ export declare class Tool extends PaperScopeItem {
      * // is held:
      * tool.eventInterval = 100;
      */
-    get eventInterval(): number | null;
-    set eventInterval(interval: number | null);
+    eventInterval: number | null;
     /**
      * The fixed distance between the mouse drag events, by setting
      * {@link #minDistance} and {@link #maxDistance} to the same value, or
@@ -98,11 +97,6 @@ export declare class Tool extends PaperScopeItem {
      */
     get fixedDistance(): number | null;
     set fixedDistance(distance: number | null);
-    /**
-     * Private method to handle tool-events.
-     *
-     * @return {@true if at least one event handler was called}.
-     */
     _handleMouseEvent(type: ToolEventType, event: PointerEvent, point: Point, mouse: Record<string, boolean>): boolean;
 }
 export interface Tool {

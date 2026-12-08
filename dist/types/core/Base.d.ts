@@ -1,3 +1,4 @@
+import type { ExportJSONOptions } from './serialization.ts';
 /**
  * @private
  */
@@ -14,10 +15,7 @@ export declare class Base {
      * @param options the serialization options
      * @return the exported JSON data
      */
-    exportJSON(options?: {
-        asString?: boolean;
-        precision?: number;
-    }): string | unknown[];
+    exportJSON(options?: ExportJSONOptions): string | unknown[];
     toJSON(): any;
     /**
      * Exports (serializes) a value to a JSON data object or string, also one
@@ -33,10 +31,7 @@ export declare class Base {
      * @param options the serialization options
      * @return the exported JSON data
      */
-    static exportJSON(value: unknown, options?: {
-        asString?: boolean;
-        precision?: number;
-    }): string | unknown[];
+    static exportJSON(value: unknown, options?: ExportJSONOptions): string | unknown[];
     /**
      * Imports (deserializes) the JSON data of a value that
      * {@link Base.exportJSON(value, options)} or {@link #exportJSON(options)}

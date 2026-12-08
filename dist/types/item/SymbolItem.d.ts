@@ -1,13 +1,11 @@
 import { Item, SymbolDefinition } from '../internal.ts';
 import type { ItemProps } from './props.ts';
-import type { PointLike } from '../basic/Point.ts';
-import type { Point } from '../basic/Point.ts';
+import type { Point, PointLike } from '../basic/Point.ts';
 import type { Matrix } from '../basic/Matrix.ts';
 import type { Rectangle } from '../basic/Rectangle.ts';
 import type { BoundsOptions } from './Item.ts';
-import type { HitResult } from './HitResult.ts';
+import type { HitResult, HitTestOptions } from './HitResult.ts';
 import type { DrawParam } from './draw.ts';
-import type { HitTestOptions } from './HitResult.ts';
 /**
  * A symbol item represents an instance of a symbol which has been placed in a
  * Paper.js project. All instances share the symbol's definition, which they

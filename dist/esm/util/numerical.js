@@ -29,7 +29,7 @@ const gaussWeights = [
     0.2797053914892766679014678, 0.1294849661688696932706114
 ];
 // Math short-cuts for often used methods and values
-const { abs, sqrt, pow, log2 } = Math;
+const { abs, sqrt, pow, log2, max, round, ceil, cbrt } = Math;
 // The 15-point Gauss-Kronrod estimate of the integral of f from a to b,
 // and of its error, by the difference to the Gauss rule within:
 function getKronrod(f, a, b) {
@@ -105,9 +105,9 @@ function getNormalizationFactor(...values) {
     // that all the bits in the mantissa remain unchanged.
     // Use the infinity norm (max(sum(abs(a)…)) to determine the appropriate
     // scale factor. See @hkrish in #1087#issuecomment-231526156
-    const norm = Math.max(...values);
+    const norm = max(...values);
     return norm && (norm < minNorm || norm > maxNorm)
-        ? pow(2, -Math.round(log2(norm)))
+        ? pow(2, -round(log2(norm)))
         : 0;
 }
 /**
@@ -170,7 +170,7 @@ export const KAPPA = 4 * (sqrt(2) - 1) / 3;
  * (#1940).
  */
 export function getEpsilon(magnitude, epsilon) {
-    return Math.max(EPSILON, magnitude * 4 * MACHINE_EPSILON, epsilon || 0);
+    return max(EPSILON, magnitude * 4 * MACHINE_EPSILON, epsilon || 0);
 }
 /**
  * Checks if the value is 0, within a tolerance defined by
@@ -254,9 +254,9 @@ export function findRoot(f, df, x, a, b, n, tolerance) {
 export function findSignChange(f, a, b, fa, fb, tolerance) {
     // Search for the change from negative to positive values:
     const sign = fa < 0 ? 1 : -1;
-    const steps = Math.max(Math.ceil(log2((b - a) / tolerance)) - 1, 0);
+    const steps = max(ceil(log2((b - a) / tolerance)) - 1, 0);
     // Bound the steps to those of bisection plus one:
-    let scaled = tolerance * Math.pow(2, steps + 1);
+    let scaled = tolerance * pow(2, steps + 1);
     const k1 = 0.2 / (b - a);
     fa *= sign;
     fb *= sign;
@@ -311,7 +311,7 @@ export function findSignChange(f, a, b, fa, fb, tolerance) {
  *
  * @author Harikrishnan Gopalakrishnan <hari.exeption@gmail.com>
  */
-export function solveQuadratic(a, b, c, roots, min, max) {
+export function solveQuadratic(a, b, c, roots, min = -Infinity, max = Infinity) {
     let x1;
     let x2 = Infinity;
     if (abs(a) < EPSILON) {
@@ -352,17 +352,16 @@ export function solveQuadratic(a, b, c, roots, min, max) {
         }
     }
     let count = 0;
-    const boundless = min == null || max == null;
     // We need to include EPSILON in the comparisons with min / max,
     // as some solutions are ever so lightly out of bounds.
-    if (isFinite(x1) &&
-        (boundless || x1 > min - EPSILON && x1 < max + EPSILON)) {
-        roots[count++] = boundless ? x1 : clamp(x1, min, max);
+    if (isFinite(x1) && x1 > min - EPSILON && x1 < max + EPSILON) {
+        roots[count++] = clamp(x1, min, max);
     }
     if (x2 !== x1 &&
         isFinite(x2) &&
-        (boundless || x2 > min - EPSILON && x2 < max + EPSILON)) {
-        roots[count++] = boundless ? x2 : clamp(x2, min, max);
+        x2 > min - EPSILON &&
+        x2 < max + EPSILON) {
+        roots[count++] = clamp(x2, min, max);
     }
     return count;
 }
@@ -397,7 +396,7 @@ export function solveQuadratic(a, b, c, roots, min, max) {
  *
  * @author Harikrishnan Gopalakrishnan <hari.exeption@gmail.com>
  */
-export function solveCubic(a, b, c, d, roots, min, max) {
+export function solveCubic(a, b, c, d, roots, min = -Infinity, max = Infinity) {
     const f = getNormalizationFactor(abs(a), abs(b), abs(c), abs(d));
     let x;
     let b1;
@@ -461,11 +460,11 @@ export function solveCubic(a, b, c, d, roots, min, max) {
     }
     // The cubic has been deflated to a quadratic.
     let count = solveQuadratic(a, b1, c2, roots, min, max);
-    const boundless = min == null || max == null;
     if (isFinite(x) &&
         (count === 0 || count > 0 && x !== roots[0] && x !== roots[1]) &&
-        (boundless || x > min - EPSILON && x < max + EPSILON)) {
-        roots[count++] = boundless ? x : clamp(x, min, max);
+        x > min - EPSILON &&
+        x < max + EPSILON) {
+        roots[count++] = clamp(x, min, max);
     }
     return count;
 }
@@ -486,7 +485,7 @@ export function solveCubic(a, b, c, d, roots, min, max) {
  * @return the number of real roots found, or -1 if there are
  * infinite solutions
  */
-export function solveQuartic(a, b, c, d, e, roots, min, max) {
+export function solveQuartic(a, b, c, d, e, roots, min = -Infinity, max = Infinity) {
     if (abs(a) < EPSILON * Math.max(abs(b), abs(c), abs(d), abs(e))) {
         return solveCubic(b, c, d, e, roots, min, max);
     }
@@ -496,7 +495,7 @@ export function solveQuartic(a, b, c, d, e, roots, min, max) {
     e /= a;
     // Scale x by the magnitude of the roots, so that the coefficients compare
     // with the same tolerances whatever their units:
-    const scale = Math.max(abs(b), sqrt(abs(c)), Math.cbrt(abs(d)), sqrt(sqrt(abs(e))));
+    const scale = Math.max(abs(b), sqrt(abs(c)), cbrt(abs(d)), sqrt(sqrt(abs(e))));
     const xs = [];
     if (scale) {
         b /= scale;
@@ -538,7 +537,6 @@ export function solveQuartic(a, b, c, d, e, roots, min, max) {
         xs.push(0);
     }
     let count = 0;
-    const boundless = min == null || max == null;
     for (let x of xs) {
         for (let i = 0; i < 3; i++) {
             const slope = ((4 * x + 3 * b) * x + 2 * c) * x + d;
@@ -547,8 +545,8 @@ export function solveQuartic(a, b, c, d, e, roots, min, max) {
             }
         }
         x *= scale;
-        if (boundless || x > min - EPSILON && x < max + EPSILON) {
-            roots[count++] = boundless ? x : clamp(x, min, max);
+        if (x > min - EPSILON && x < max + EPSILON) {
+            roots[count++] = clamp(x, min, max);
         }
     }
     return count;

@@ -135,9 +135,6 @@ export declare class View extends Emitter {
      */
     get viewSize(): Size;
     set viewSize(size: SizeLike);
-    /**
-     * Private method, overridden in CanvasView for HiDPI support.
-     */
     _setElementSize(width: number, height: number): void;
     /**
      * The bounds of the currently visible area in project coordinates.
@@ -394,8 +391,8 @@ export declare class View extends Emitter {
     static updateFocus(): void;
     /**
      * Clear the focus that the views share, as each view's input keeps the
-     * rest of the state of the events. Made for testing purpose, to have a way to start
-     * with a fresh state before each test.
+     * rest of the state of the events. Made for tests, to start each with a
+     * fresh state.
      *
      * @private
      */

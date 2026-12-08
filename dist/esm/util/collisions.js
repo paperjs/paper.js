@@ -102,8 +102,8 @@ export function findCurveBoundsCollisions(curves1, curves2, tolerance) {
  *     boundsA an array of the indexes of colliding bounds in boundsB
  */
 export function findBoundsCollisions(boundsA, boundsB, tolerance = 0, sweepVertical) {
-    const self = !boundsB || boundsA === boundsB;
-    const allBounds = self ? boundsA : boundsA.concat(boundsB);
+    const isSame = !boundsB || boundsA === boundsB;
+    const allBounds = isSame ? boundsA : boundsA.concat(boundsB);
     const lengthA = boundsA.length;
     const lengthAll = allBounds.length;
     // Binary search utility function.
@@ -132,10 +132,7 @@ export function findBoundsCollisions(boundsA, boundsB, tolerance = 0, sweepVerti
     const sec1 = sec0 + 2;
     // Create array with all indices sorted by lower boundary on primary
     // axis.
-    const allIndicesByPri0 = new Array(lengthAll);
-    for (let i = 0; i < lengthAll; i++) {
-        allIndicesByPri0[i] = i;
-    }
+    const allIndicesByPri0 = Array.from(allBounds, (_, i) => i);
     allIndicesByPri0.sort((i1, i2) => allBounds[i1][pri0] - allBounds[i2][pri0]);
     // Sweep along primary axis. Indices of active bounds are kept in an
     // array sorted by higher boundary on primary axis.
@@ -145,9 +142,9 @@ export function findBoundsCollisions(boundsA, boundsB, tolerance = 0, sweepVerti
         const currentIndex = allIndicesByPri0[i];
         const currentBounds = allBounds[currentIndex];
         // The original index in boundsA or boundsB:
-        const originalIndex = self ? currentIndex : currentIndex - lengthA;
+        const originalIndex = isSame ? currentIndex : currentIndex - lengthA;
         const isCurrentA = currentIndex < lengthA;
-        const isCurrentB = self || !isCurrentA;
+        const isCurrentB = isSame || !isCurrentA;
         const currentCollisions = isCurrentA ? [] : null;
         if (activeIndicesByPri1.length) {
             // remove (prune) indices that are no longer active.
@@ -160,7 +157,7 @@ export function findBoundsCollisions(boundsA, boundsB, tolerance = 0, sweepVerti
                 const activeIndex = activeIndicesByPri1[j];
                 const activeBounds = allBounds[activeIndex];
                 const isActiveA = activeIndex < lengthA;
-                const isActiveB = self || activeIndex >= lengthA;
+                const isActiveB = isSame || activeIndex >= lengthA;
                 // Check secondary axis bounds.
                 if ((isCurrentA && isActiveB ||
                     isCurrentB && isActiveA) &&
@@ -169,7 +166,7 @@ export function findBoundsCollisions(boundsA, boundsB, tolerance = 0, sweepVerti
                     // Add current index to collisions of active
                     // indices and vice versa.
                     if (currentCollisions && isActiveB) {
-                        currentCollisions.push(self ? activeIndex : activeIndex - lengthA);
+                        currentCollisions.push(isSame ? activeIndex : activeIndex - lengthA);
                     }
                     if (isCurrentB && isActiveA) {
                         allCollisions[activeIndex].push(originalIndex);

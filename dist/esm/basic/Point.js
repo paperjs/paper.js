@@ -144,7 +144,7 @@ export class Point extends Base {
         return Math.sqrt(this.x * this.x + this.y * this.y);
     }
     set length(length) {
-        // Whenever chaining both x & y, use #_set() instead of direct
+        // Whenever chaining both x & y, use _set() instead of direct
         // assignment, so LinkedPoint does not report changes twice.
         if (this.isZero()) {
             const angle = this.#angle || 0;
@@ -152,10 +152,9 @@ export class Point extends Base {
         }
         else {
             const scale = length / this.length;
-            // Force calculation of angle now, so it will be preserved even when
-            // x and y are 0
+            // Keep the angle, so it is preserved even when x and y become 0:
             if (isZero(scale)) {
-                this.angle;
+                this.#angle = Math.atan2(this.y, this.x);
             }
             this._set(this.x * scale, this.y * scale);
         }
@@ -188,7 +187,7 @@ export class Point extends Base {
         this.#angle = angle;
         if (!this.isZero()) {
             const { length } = this;
-            // Use #_set() instead of direct assignment of x/y, so LinkedPoint
+            // Use _set() instead of direct assignment of x/y, so LinkedPoint
             // does not report changes twice.
             this._set(Math.cos(angle) * length, Math.sin(angle) * length);
         }
@@ -218,7 +217,7 @@ export class Point extends Base {
         }
         else {
             const a = this.dot(other) / div;
-            return Math.acos(a < -1 ? -1 : a > 1 ? 1 : a);
+            return Math.acos(clamp(a, -1, 1));
         }
     }
     /**

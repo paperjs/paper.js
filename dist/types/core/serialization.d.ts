@@ -1,7 +1,9 @@
 import { Formatter } from '../util/Formatter.ts';
-export type JSONOptions = {
+export type ExportJSONOptions = {
     asString?: boolean;
     precision?: number;
+};
+export type JSONOptions = ExportJSONOptions & {
     formatter: Formatter;
 };
 export type JSONDictionary = {
@@ -38,7 +40,4 @@ export declare function serialize(obj: any, options?: Partial<JSONOptions> | nul
  * `resolve(key)`, for definitions that the importer provides.
  */
 export declare function deserialize(json: any, create?: (ctor: any, args: any[], isRoot: boolean) => any, resolve?: ((key: string) => any) | null, _data?: any, _setDictionary?: boolean, _isRoot?: boolean): any;
-export declare function exportJSON(obj: any, options?: {
-    asString?: boolean;
-    precision?: number;
-}): any;
+export declare function exportJSON(obj: any, options?: ExportJSONOptions): any;

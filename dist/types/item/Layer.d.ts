@@ -58,10 +58,6 @@ export declare class Layer extends Group {
      * @param children the items that will be added to the newly created layer
      */
     constructor(...children: Item[]);
-    /**
-     * Private helper to return the owner, either the parent, or the project
-     * for top-level layers, if they are inserted in it.
-     */
     _getOwner(): Item | Project | null;
     isInserted(): boolean;
     /**

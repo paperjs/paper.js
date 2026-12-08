@@ -90,18 +90,19 @@ export class Item extends Emitter {
             this._children = [];
             this._namedChildren = {};
         }
-        // Define this Item's unique id. But allow the creation of internally
-        // used paths with no ids.
         const hasProps = isPlainObject(props);
+        const { insert, parent } = hasProps ? props : {};
         const internal = hasProps && props.internal === true;
         const matrix = (this._matrix = new Matrix());
         // Allow setting another project than the currently active one.
-        const project = hasProps && props.project || getScope().project;
-        const { settings } = getScope();
+        const { project: activeProject, settings } = getScope();
+        const project = hasProps && props.project || activeProject;
         if (!project) {
             throw new Error('Unable to create an item without a project. ' +
                 'Call paper.setup() or create a Project first.');
         }
+        // Define this Item's unique id. But allow the creation of internally
+        // used paths with no ids.
         this._id = internal ? null : getUID();
         this._parent = this._index = null;
         // Handle matrix before everything else, to avoid issues with
@@ -114,14 +115,13 @@ export class Item extends Emitter {
         // Do not add to the project if it's an internal path,  or if
         // props.insert  or settings.insertItems is false.
         if (internal ||
-            hasProps && props.insert === false ||
-            !settings.insertItems && !(hasProps && props.insert === true)) {
+            insert === false ||
+            !settings.insertItems && insert !== true) {
             this._setProject(project);
         }
         else {
             ;
-            (hasProps && props.parent || project)
-                ._insertItem(undefined, this, true); // _created = true
+            (parent || project)._insertItem(undefined, this, true); // _created = true
         }
         // Filter out Item.*INSERT before set(), for performance reasons.
         if (hasProps && props !== Item.NO_INSERT && props !== Item.INSERT) {
@@ -262,7 +262,7 @@ export class Item extends Emitter {
                     self[key] = value;
                 }
             }
-            for (const key of Object.keys(props)) {
+            for (const key in props) {
                 const value = props[key];
                 if (value !== undefined &&
                     !(exclude && key in exclude) &&
@@ -394,8 +394,8 @@ export class Item extends Emitter {
         return this._style;
     }
     set style(style) {
-        // Don't access _style directly so the style getter can be overridden for
-        // CompoundPaths.
+        // Don't access _style directly, so Path can return its compound path's
+        // style.
         this.style.set(style);
     }
     // The style fields that the item serializes and compares, see #_serialize():
@@ -496,14 +496,8 @@ export class Item extends Emitter {
      * path.selected = true; // Select the path
      */
     get selected() {
-        if (this._selectChildren) {
-            for (const child of this._children) {
-                if (child.selected) {
-                    return true;
-                }
-            }
-        }
-        return !!(this._selection & ItemSelection.ITEM);
+        return (this._selectChildren && this._children.some(child => child.selected) ||
+            !!(this._selection & ItemSelection.ITEM));
     }
     set selected(selected) {
         if (this._selectChildren) {
@@ -519,17 +513,10 @@ export class Item extends Emitter {
      */
     get fullySelected() {
         const children = this._children;
-        const selected = !!(this._selection & ItemSelection.ITEM);
-        if (children && selected) {
-            for (const child of children) {
-                if (!child.fullySelected) {
-                    return false;
-                }
-            }
-            return true;
-        }
         // If there are no children, this is the same as #selected
-        return selected;
+        const selected = !!(this._selection & ItemSelection.ITEM);
+        return (selected &&
+            (!children || children.every(child => child.fullySelected)));
     }
     set fullySelected(selected) {
         const children = this._children;
@@ -766,11 +753,10 @@ export class Item extends Emitter {
     _getBounds(matrix, options) {
         // NOTE: We cannot cache these results here, since we do not get
         // _changed() notifications here for changing geometry in children.
-        // But cacheName is used in sub-classes such as SymbolItem and Raster.
         const children = this._children;
         // NOTE: Empty items have empty bounds at 0, 0, which combined
         // bounds leave out:
-        if (!children || !children.length) {
+        if (!children?.length) {
             return new Rectangle();
         }
         // Call updateBoundsCache() even when the group only holds empty /
@@ -779,10 +765,7 @@ export class Item extends Emitter {
         updateBoundsCache(this, options.cacheItem);
         return getCombinedBounds(children, matrix, options);
     }
-    /**
-     * Private method that deals with the calling of _getBounds, recursive
-     * matrix concatenation and handles all the complicated caching mechanisms.
-     */
+    // @overridable, see getCachedBounds()
     _getCachedBounds(matrix, options, noInternal) {
         return getCachedBounds(this, matrix, options, noInternal);
     }
@@ -827,7 +810,7 @@ export class Item extends Emitter {
     }
     set rotation(rotation) {
         const current = this.rotation;
-        if (current != null && rotation != null) {
+        if (rotation != null) {
             // Preserve the cached _decomposed values over rotation, and only
             // update the rotation property on it.
             // Reading the rotation decomposed the matrix:
@@ -915,11 +898,10 @@ export class Item extends Emitter {
      * zooming and panning are not factored in.
      */
     get globalMatrix() {
-        return this._getGlobalMatrix();
+        return this._getGlobalMatrix().clone();
     }
-    _getGlobalMatrix(_dontClone) {
-        const parent = this._parent;
-        const parentMatrix = parent?._getGlobalMatrix(true);
+    _getGlobalMatrix() {
+        const parentMatrix = this._parent?._getGlobalMatrix();
         let matrix = this._globalMatrix;
         // The cached matrix is only valid if it was built from the parent's
         // current global matrix, which is replaced whenever it changes.
@@ -930,7 +912,7 @@ export class Item extends Emitter {
             }
             this._parentGlobalMatrix = parentMatrix;
         }
-        return _dontClone ? matrix : matrix.clone();
+        return matrix;
     }
     /**
      * The item's global matrix in relation to the view coordinate space. This
@@ -970,7 +952,7 @@ export class Item extends Emitter {
             this._changed(Change.MATRIX);
         }
     }
-    // Bakes the item's matrix into its content, if it can, see Matrix#apply():
+    // Bake the item's matrix into its content, if it can, see Matrix#apply():
     _bakeMatrix(recursively, setApplyMatrix) {
         transformItem(this, null, { recursively, setApplyMatrix });
         return this._matrix.isIdentity();
@@ -1068,7 +1050,6 @@ export class Item extends Emitter {
     removeEffects(start = 0, end) {
         return findFeature('effects')?.removeEffects(this, start, end) ?? [];
     }
-    // Returns whether any of the item's effects are visible:
     _hasEffects() {
         return !!this._effects?.some(instance => instance._visible);
     }
@@ -1085,7 +1066,7 @@ export class Item extends Emitter {
             ? getFeature('effects').getEffectOutput(this)
             : null;
     }
-    // Applies the visible effects to the art in turn, and returns what they make
+    // Apply the visible effects to the art in turn, and return what they make
     // of it, or null if none applied:
     _applyEffects(art) {
         let output = null;
@@ -1324,7 +1305,7 @@ export class Item extends Emitter {
      * accessing `item.children[item.children.length - 1]`.
      */
     get lastChild() {
-        return this._children?.[this._children.length - 1] ?? null;
+        return this._children?.at(-1) ?? null;
     }
     /**
      * The next item on the same level as this item.
@@ -1410,7 +1391,7 @@ export class Item extends Emitter {
      */
     clone(options) {
         // Copies of a host's items share the copies of its definitions:
-        return this._project?._hosting
+        return this._project._hosting
             ? getFeature('hosted').whileEntering(() => this._clone(options))
             : this._clone(options);
     }
@@ -1485,10 +1466,11 @@ export class Item extends Emitter {
         // Only copy over these fields if they are actually defined in 'source',
         // meaning the default value has been overwritten (default is on
         // prototype).
+        const self = this;
+        const other = source;
         for (const key of this._attributes) {
             if (Object.hasOwn(source, key)) {
-                ;
-                this[key] = source[key];
+                self[key] = other[key];
             }
         }
         // Copy the values of the matrix, without notifying this item:
@@ -1518,7 +1500,7 @@ export class Item extends Emitter {
         this.effects = effects?.map(instance => instance._getProps()) ?? null;
         // Copies of a host's items in another project use copies of its
         // definitions, see paper/hosted:
-        source._project?._hosting?.copied(this, this._project);
+        source._project._hosting?.copied(this, this._project);
     }
     // Takes on the appearance of the item that this one replaces, combined with
     // its own, see SymbolItem#embed() and #expand(). Both items' opacities and
@@ -1673,7 +1655,6 @@ export class Item extends Emitter {
         // for anything else we need to override #contains()
         return point.isInside(this.internalBounds);
     }
-    // TEST:
     /**
      * Checks whether the item's bounds lie fully inside the given rectangle.
      *
@@ -1779,8 +1760,8 @@ export class Item extends Emitter {
     hitTestAll(point, options) {
         return hitTestAll(this, point, options);
     }
-    _hitTestChildren(point, options, viewMatrix, _exclude) {
-        return hitTestChildren(this, point, options, viewMatrix, _exclude);
+    _hitTestChildren(point, options, viewMatrix, exclude) {
+        return hitTestChildren(this, point, options, viewMatrix, exclude);
     }
     _hitTest(point, options, parentViewMatrix) {
         return hitTestItem(this, point, options, parentViewMatrix);
@@ -1832,7 +1813,7 @@ export class Item extends Emitter {
      *     own descendants
      * @see #matches(options)
      */
-    getItems(options) {
+    getItems(options = {}) {
         return getItems(this, options, this._matrix);
     }
     /**
@@ -1891,8 +1872,8 @@ export class Item extends Emitter {
         // it as a child (this won't be successful on some classes, returning
         // null).
         const hosting = this._project._hosting;
-        const res = importJSON(data, this, hosting && (key => hosting.getDefinition(key)));
-        return res !== this ? this.addChild(res) : res;
+        const result = importJSON(data, this, hosting && (key => hosting.getDefinition(key)));
+        return result !== this ? this.addChild(result) : result;
     }
     /**
      * Exports the item with its content and child items as an SVG DOM. With
@@ -2027,8 +2008,8 @@ export class Item extends Emitter {
      * @return the inserted item, or `null` if inserting was not possible
      */
     insertChild(index, item) {
-        const res = item ? this.insertChildren(index, [item]) : null;
-        return res?.[0] ?? null;
+        const result = item ? this.insertChildren(index, [item]) : null;
+        return result?.[0] ?? null;
     }
     /**
      * Adds the specified items as children of this item at the end of its
@@ -2061,7 +2042,7 @@ export class Item extends Emitter {
     }
     _insertChildren(index, items) {
         const children = this._children;
-        if (children && items?.length > 0) {
+        if (children && items.length) {
             // We need to clone items because it may be an Item#children array.
             // Also, we're removing elements if they don't match _type.
             const list = Array.from(items);
@@ -2296,14 +2277,12 @@ export class Item extends Emitter {
      * @return {@true if the item was replaced}
      */
     replaceWith(...items) {
-        let ok = items[0];
-        for (let i = 0, l = items.length; i < l && ok; i++) {
-            ok = items[i] && items[i].insertBelow(this);
-        }
-        if (ok) {
+        const isReplaced = (items.length > 0 &&
+            items.every(item => item?.insertBelow(this)));
+        if (isReplaced) {
             this.remove();
         }
-        return !!ok;
+        return isReplaced;
     }
     removeChildren(start = 0, end) {
         const children = this._children;
@@ -2342,11 +2321,11 @@ export class Item extends Emitter {
         if (children) {
             children.reverse();
             // Adjust indices
-            for (let i = 0, l = children.length; i < l; i++) {
-                children[i]._index = i;
+            for (const [i, child] of children.entries()) {
+                child._index = i;
             }
             this._changed(Change.CHILDREN);
-            this._project?._hosting?.reordered(this);
+            this._project._hosting?.reordered(this);
         }
     }
     /**
@@ -2361,17 +2340,10 @@ export class Item extends Emitter {
      */
     isEmpty(recursively) {
         const children = this._children;
-        const numChildren = children?.length ?? 0;
-        if (recursively) {
-            // In recursive check, item is empty if all its children are empty.
-            for (let i = 0; i < numChildren; i++) {
-                if (!children[i].isEmpty(recursively)) {
-                    return false;
-                }
-            }
-            return true;
-        }
-        return !numChildren;
+        // In recursive check, item is empty if all its children are empty.
+        return recursively
+            ? !children || children.every(child => child.isEmpty(true))
+            : !children?.length;
     }
     /**
      * Checks whether the item is editable.
@@ -2421,8 +2393,8 @@ export class Item extends Emitter {
      * defined in such a way, e.g. if one is a descendant of the other.
      */
     _getOrder(item) {
-        // Private method that produces a list of ancestors, starting with the
-        // root and ending with the actual element as the last entry.
+        // Produce a list of ancestors, starting with the root and ending with
+        // the actual element as the last entry.
         function getList(item) {
             const list = [];
             for (; item; item = item._parent) {
@@ -2449,7 +2421,7 @@ export class Item extends Emitter {
      * @return {@true if it has one or more children}
      */
     hasChildren() {
-        return this._children?.length > 0;
+        return !!this._children?.length;
     }
     /**
      * Checks whether the item and all its parents are inserted into scene graph
@@ -2615,7 +2587,7 @@ export class Item extends Emitter {
      */
     globalToLocal(point, y) {
         // Only items scaled to nothing have no inverse:
-        return this._getGlobalMatrix(true)._inverseTransform(Point.from(point, y));
+        return this._getGlobalMatrix()._inverseTransform(Point.from(point, y));
     }
     /**
      * Converts the specified point from the item's own local coordinate space
@@ -2625,7 +2597,7 @@ export class Item extends Emitter {
      * @return the transformed point as a new instance
      */
     localToGlobal(point, y) {
-        return this._getGlobalMatrix(true)._transformPoint(Point.from(point, y));
+        return this._getGlobalMatrix()._transformPoint(Point.from(point, y));
     }
     /**
      * Converts the specified point from the parent's coordinate space to
@@ -2732,11 +2704,9 @@ export class Item extends Emitter {
         }
         else {
             const ratios = [hor, ver].filter(isScaling);
-            const scale = !ratios.length
-                ? 1
-                : fit === 'cover'
-                    ? Math.max(...ratios)
-                    : Math.min(...ratios);
+            const scale = ratios.length
+                ? (fit === 'cover' ? Math.max : Math.min)(...ratios)
+                : 1;
             size = bounds.size.multiply(scale);
         }
         const fitted = new Rectangle(new Point(), size);
@@ -3182,7 +3152,7 @@ export class Item extends Emitter {
     removeOnUp() {
         return this.removeOn({ up: true });
     }
-    // Sets the attribute and notifies of the change, if it changes. Not
+    // Set the attribute and notify of the change, if it changes. Not
     // #private, as hosted shells skip the constructor, see Hosting:
     _setAttribute(key, value, flags) {
         if (value !== this[key]) {
@@ -3322,9 +3292,9 @@ export function importJSON(json, target, resolve) {
         if (useTarget) {
             // When reusing an object, initialize it through #set() instead of
             // the constructor. Clear target to only use it once:
-            const obj = target;
+            const item = target;
             target = null;
-            return obj.set(args[0], args[1]);
+            return item.set(args[0], args[1]);
         }
         return new ctor(...args);
     }, resolve);

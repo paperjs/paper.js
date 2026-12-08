@@ -227,8 +227,7 @@ export class Group extends Item {
     _hitTestChildren(point, options, viewMatrix) {
         const clipItem = this._getClipItem();
         return !clipItem || clipItem.contains(point)
-            ? // Pass clipItem for hidden _exclude parameter
-                super._hitTestChildren(point, options, viewMatrix, clipItem)
+            ? super._hitTestChildren(point, options, viewMatrix, clipItem)
             : null;
     }
     _hitTestSelf(point, options, viewMatrix) {

@@ -5,6 +5,6 @@ import type { Project } from './Project.ts';
 import type { HitTestOptions } from './HitResult.ts';
 export declare function hitTest(owner: Item | Project, point: PointLike, options?: HitTestOptions): HitResult | null;
 export declare function hitTestAll(owner: Item | Project, point: PointLike, options?: HitTestOptions): HitResult[];
-export declare function hitTestChildren(owner: Item | Project, point: Point, options: HitTestOptions, viewMatrix?: Matrix | null, _exclude?: Item | null): HitResult | null;
+export declare function hitTestChildren(owner: Item | Project, point: Point, options: HitTestOptions, viewMatrix?: Matrix | null, exclude?: Item | null): HitResult | null;
 export declare function hitTestItem(item: Item, point: Point, options: HitTestOptions, parentViewMatrix?: Matrix | null): HitResult | null;
 export declare function intersectsItem(item1: Item, item2: Item, matrix?: Matrix | null): boolean;

@@ -6,13 +6,13 @@ type Listener = (event: any) => void;
  *
  * @private
  */
-export declare function addEvents(element: EventTarget, events: Record<string, Listener>): void;
+export declare function addEvents(element: EventTarget | null, events: Record<string, Listener>): void;
 /**
  * Removes the listeners that {@link addEvents()} added.
  *
  * @private
  */
-export declare function removeEvents(element: EventTarget, events: Record<string, Listener>): void;
+export declare function removeEvents(element: EventTarget | null, events: Record<string, Listener>): void;
 /**
  * Returns the position of the event in the coordinates of its target element.
  *

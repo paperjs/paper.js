@@ -3,12 +3,11 @@ import type { PointLike } from '../basic/Point.ts';
 import type { Hosting } from './hosting.ts';
 import type { SizeLike } from '../basic/Size.ts';
 import type { PaperScope } from '../scope/PaperScope.ts';
-import type { HitResult } from './HitResult.ts';
-import type { HitTestOptions } from './HitResult.ts';
+import type { HitResult, HitTestOptions } from './HitResult.ts';
 import type { SVGExportOptions } from '../svg/svgExport.ts';
 import type { SVGImportOptions } from '../svg/svgImport.ts';
 import type { MatchOptions } from './query.ts';
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
+import type { ExportJSONOptions, JSONDictionary, JSONOptions } from '../core/serialization.ts';
 import type { EventHandler, EventType } from '../core/Emitter.ts';
 type Handler = (this: Project, previous?: Project | null) => void;
 export type ProjectChange = {
@@ -526,7 +525,7 @@ export declare class Project extends PaperScopeItem {
      *  items[i].fillColor = 'red';
      * }
      */
-    getItems(options: MatchOptions | ((item: Item) => boolean)): Item[];
+    getItems(options?: MatchOptions | ((item: Item) => boolean)): Item[];
     /**
      * Fetch the first item contained within the project whose properties
      * match the criteria in the specified object.
@@ -697,7 +696,7 @@ export declare class Project extends PaperScopeItem {
      */
     loadSVG(source: string | File, options?: SVGImportOptions): Promise<Item | Layer[] | null>;
     removeOn(type: string): void;
-    draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number, _view?: View): void;
+    draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number, view?: View): void;
 }
 export interface Project {
     /**
@@ -745,9 +744,6 @@ export interface Project {
      * @param [options] the serialization options
      * @return the exported JSON data
      */
-    exportJSON(options?: {
-        asString?: boolean;
-        precision?: number;
-    }): string | unknown[];
+    exportJSON(options?: ExportJSONOptions): string | unknown[];
 }
 export {};

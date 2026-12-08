@@ -11,4 +11,4 @@ export type MatchOptions = {
     [name: string]: unknown;
 };
 export declare function matchItem(item: Item, name: any, compare?: any): boolean;
-export declare function getItems(owner: Item | Project, options: Record<string, any> | ((item: Item) => boolean), matrix?: Matrix | null, firstOnly?: boolean): Item[];
+export declare function getItems(owner: Item | Project, options: MatchOptions | ((item: Item) => boolean), matrix?: Matrix | null, firstOnly?: boolean): Item[];

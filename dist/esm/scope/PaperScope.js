@@ -173,7 +173,7 @@ export class PaperScope extends Base {
         // native Event, MouseEvent and Symbol (#1832). Use for…in, since we also
         // want to enumerate over fields on PaperScope.prototype, e.g. all classes:
         for (const key in this) {
-            if (!/^_/.test(key) && this[key] && !(key in scope)) {
+            if (!key.startsWith('_') && this[key] && !(key in scope)) {
                 scope[key] = this[key];
             }
         }
@@ -192,7 +192,6 @@ export class PaperScope extends Base {
         this.activate();
         // Create an empty project for the scope.
         this.project = new Project(element);
-        // This is needed in PaperScript.load().
         return this;
     }
     /**

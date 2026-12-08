@@ -20,11 +20,11 @@ export class Formatter {
      */
     constructor(precision = 5) {
         this.precision = precision;
-        this.multiplier = Math.pow(10, precision);
+        this.multiplier = 10 ** precision;
     }
     /**
-     * Utility function for rendering numbers as strings at a precision of
-     * up to the amount of fractional digits.
+     * Rounds numbers to a precision of up to the amount of fractional digits,
+     * for rendering them as strings.
      *
      * @param value the number to be converted to a string
      */
@@ -37,20 +37,18 @@ export class Formatter {
             ? Math.round(value * this.multiplier) / this.multiplier
             : value;
     }
-    pair(value1, value2, separator) {
-        return this.number(value1) + (separator || ',') + this.number(value2);
+    pair(value1, value2, separator = ',') {
+        return this.number(value1) + separator + this.number(value2);
     }
     point(point, separator) {
-        return this.number(point.x) + (separator || ',') + this.number(point.y);
+        return this.pair(point.x, point.y, separator);
     }
     size(size, separator) {
-        return (this.number(size.width) +
-            (separator || ',') +
-            this.number(size.height));
+        return this.pair(size.width, size.height, separator);
     }
-    rectangle(rectangle, separator) {
+    rectangle(rectangle, separator = ',') {
         return (this.point(rectangle, separator) +
-            (separator || ',') +
+            separator +
             this.size(rectangle, separator));
     }
     static instance = new Formatter();

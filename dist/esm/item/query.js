@@ -60,30 +60,18 @@ export function matchItem(item, name, compare) {
 // The owner is an item, or the project with its layers as children:
 export function getItems(owner, options, matrix, firstOnly) {
     const items = [];
-    const obj = typeof options === 'object' && options;
-    const overlapping = obj && obj.overlapping;
-    const inside = obj && obj.inside;
-    const recursive = !obj || obj.recursive !== false;
+    const { recursive, inside, overlapping, ...rest } = typeof options === 'function' ? { match: options } : options;
     // If overlapping is set, we also perform the inside check:
     const bounds = overlapping || inside;
     const rect = bounds && Rectangle.from(bounds);
     const path = overlapping && Path.rectangle({ rectangle: rect, insert: false });
-    if (obj) {
-        // Match against a copy of the options without these special properties,
-        // or values that are undefined:
-        options = {};
-        for (const [key, value] of Object.entries(obj)) {
-            if (value !== undefined &&
-                !/^(recursive|inside|overlapping)$/.test(key)) {
-                options[key] = value;
-            }
-        }
-    }
+    // Match against the other criteria, leaving out undefined ones:
+    const criteria = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined));
     const collect = (item, matrix) => {
         const transform = rect ? (matrix ?? new Matrix()) : null;
         for (const child of item._children ?? []) {
             const childMatrix = transform?.appended(child._matrix);
-            let add = true;
+            let isIncluded = true;
             if (rect) {
                 const bounds = child.getBounds(childMatrix);
                 // Regardless of the setting of inside / overlapping, if the
@@ -91,24 +79,19 @@ export function getItems(owner, options, matrix, firstOnly) {
                 if (!rect.intersects(bounds)) {
                     continue;
                 }
-                if (!(rect.contains(bounds) || (
-                // First check the bounds, if the rect is fully
-                // contained, we are always overlapping, and don't
-                // need to perform further checks, otherwise perform
-                // a proper #intersects() check:
-                overlapping &&
-                    path.intersects(child, childMatrix)))) {
-                    add = false;
-                }
+                // If the rect fully contains the bounds, we are always overlapping,
+                // otherwise perform a proper #intersects() check:
+                isIncluded = (rect.contains(bounds) ||
+                    !!path?.intersects(child, childMatrix));
             }
-            if (add && matchItem(child, options)) {
+            if (isIncluded && matchItem(child, criteria)) {
                 items.push(child);
                 if (firstOnly) {
                     break;
                 }
             }
             // Only into the children that the item shows:
-            if (recursive && child.children) {
+            if (recursive !== false && child.children) {
                 collect(child, childMatrix);
             }
             if (firstOnly && items.length > 0) {

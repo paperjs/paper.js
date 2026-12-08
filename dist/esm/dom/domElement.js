@@ -12,9 +12,7 @@
 import { Rectangle, Size, getDocument } from "../internal.js";
 export function getStyles(element) {
     // If element is a document (nodeType == 9), use it directly
-    const document = element && element.nodeType !== 9
-        ? element.ownerDocument
-        : element;
+    const document = element.nodeType !== 9 ? element.ownerDocument : element;
     const view = document?.defaultView;
     return view?.getComputedStyle(element, '');
 }

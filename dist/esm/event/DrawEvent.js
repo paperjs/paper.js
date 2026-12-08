@@ -9,19 +9,18 @@
  *
  * All rights reserved.
  */
-import { Base, registerClasses } from "../internal.js";
+import { registerClasses } from "../internal.js";
 /**
  * The DrawEvent object is received by the {@link Item}'s drawing
  * handlers {@link Item#onDraw} and {@link Item#onDrawSelection}, which
  * describe its fields.
  */
-export class DrawEvent extends Base {
+export class DrawEvent {
     static {
         registerClasses({ DrawEvent: this });
     }
     prevented = false;
     constructor(props) {
-        super();
         Object.assign(this, props);
     }
     /**

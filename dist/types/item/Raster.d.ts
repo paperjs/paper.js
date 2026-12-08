@@ -104,7 +104,7 @@ export declare class Raster extends Item {
      */
     get size(): Size;
     set size(size: SizeLike);
-    _setSize(value: SizeLike, _clear?: boolean): void;
+    _setSize(value: SizeLike, clear?: boolean): void;
     /**
      * The width of the raster in pixels.
      */
@@ -196,7 +196,7 @@ export declare class Raster extends Item {
      */
     get context(): CanvasRenderingContext2D;
     set context(context: CanvasRenderingContext2D);
-    _getContext(_change?: boolean): CanvasRenderingContext2D;
+    _getContext(forChange?: boolean): CanvasRenderingContext2D;
     /**
      * The source of the raster, which can be set using a string describing the
      * URL to load the image from, or a data url. Reading this property will

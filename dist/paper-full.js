@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Dec 8 21:15:28 2026 +0100
+ * Date: Tue Dec 8 21:12:04 2026 +0100
  *
  ***
  *
@@ -330,7 +330,7 @@ var paper = (function() {
 		.27970539148927664,
 		.1294849661688697
 	];
-	const { abs: abs$11, sqrt: sqrt$1, pow, log2: log2$1 } = Math;
+	const { abs: abs$11, sqrt: sqrt$1, pow, log2: log2$1, max: max$8, round: round$1, ceil: ceil$3, cbrt } = Math;
 	function getKronrod(f, a, b) {
 		const A = (b - a) * .5;
 		const B = A + a;
@@ -383,8 +383,8 @@ var paper = (function() {
 	const minNorm = 1e-8;
 	const maxNorm = 1e8;
 	function getNormalizationFactor(...values) {
-		const norm = Math.max(...values);
-		return norm && (norm < minNorm || norm > maxNorm) ? pow(2, -Math.round(log2$1(norm))) : 0;
+		const norm = max$8(...values);
+		return norm && (norm < minNorm || norm > maxNorm) ? pow(2, -round$1(log2$1(norm))) : 0;
 	}
 	/**
 	* A very small absolute value used to check if a value is very close to
@@ -446,7 +446,7 @@ var paper = (function() {
 	* (#1940).
 	*/
 	function getEpsilon(magnitude, epsilon) {
-		return Math.max(EPSILON, magnitude * 4 * MACHINE_EPSILON, epsilon || 0);
+		return max$8(EPSILON, magnitude * 4 * MACHINE_EPSILON, epsilon || 0);
 	}
 	/**
 	* Checks if the value is 0, within a tolerance defined by
@@ -515,8 +515,8 @@ var paper = (function() {
 	*/
 	function findSignChange(f, a, b, fa, fb, tolerance) {
 		const sign = fa < 0 ? 1 : -1;
-		const steps = Math.max(Math.ceil(log2$1((b - a) / tolerance)) - 1, 0);
-		let scaled = tolerance * Math.pow(2, steps + 1);
+		const steps = max$8(ceil$3(log2$1((b - a) / tolerance)) - 1, 0);
+		let scaled = tolerance * pow(2, steps + 1);
 		const k1 = .2 / (b - a);
 		fa *= sign;
 		fb *= sign;
@@ -562,7 +562,7 @@ var paper = (function() {
 	*
 	* @author Harikrishnan Gopalakrishnan <hari.exeption@gmail.com>
 	*/
-	function solveQuadratic(a, b, c, roots, min, max) {
+	function solveQuadratic(a, b, c, roots, min = -Infinity, max = Infinity) {
 		let x1;
 		let x2 = Infinity;
 		if (abs$11(a) < 1e-12) {
@@ -593,9 +593,8 @@ var paper = (function() {
 			}
 		}
 		let count = 0;
-		const boundless = min == null || max == null;
-		if (isFinite(x1) && (boundless || x1 > min - 1e-12 && x1 < max + 1e-12)) roots[count++] = boundless ? x1 : clamp(x1, min, max);
-		if (x2 !== x1 && isFinite(x2) && (boundless || x2 > min - 1e-12 && x2 < max + 1e-12)) roots[count++] = boundless ? x2 : clamp(x2, min, max);
+		if (isFinite(x1) && x1 > min - 1e-12 && x1 < max + 1e-12) roots[count++] = clamp(x1, min, max);
+		if (x2 !== x1 && isFinite(x2) && x2 > min - 1e-12 && x2 < max + 1e-12) roots[count++] = clamp(x2, min, max);
 		return count;
 	}
 	/**
@@ -629,7 +628,7 @@ var paper = (function() {
 	*
 	* @author Harikrishnan Gopalakrishnan <hari.exeption@gmail.com>
 	*/
-	function solveCubic(a, b, c, d, roots, min, max) {
+	function solveCubic(a, b, c, d, roots, min = -Infinity, max = Infinity) {
 		const f = getNormalizationFactor(abs$11(a), abs$11(b), abs$11(c), abs$11(d));
 		let x;
 		let b1;
@@ -679,8 +678,7 @@ var paper = (function() {
 			}
 		}
 		let count = solveQuadratic(a, b1, c2, roots, min, max);
-		const boundless = min == null || max == null;
-		if (isFinite(x) && (count === 0 || count > 0 && x !== roots[0] && x !== roots[1]) && (boundless || x > min - 1e-12 && x < max + 1e-12)) roots[count++] = boundless ? x : clamp(x, min, max);
+		if (isFinite(x) && (count === 0 || count > 0 && x !== roots[0] && x !== roots[1]) && x > min - 1e-12 && x < max + 1e-12) roots[count++] = clamp(x, min, max);
 		return count;
 	}
 	/**
@@ -700,13 +698,13 @@ var paper = (function() {
 	* @return the number of real roots found, or -1 if there are
 	* infinite solutions
 	*/
-	function solveQuartic(a, b, c, d, e, roots, min, max) {
+	function solveQuartic(a, b, c, d, e, roots, min = -Infinity, max = Infinity) {
 		if (abs$11(a) < 1e-12 * Math.max(abs$11(b), abs$11(c), abs$11(d), abs$11(e))) return solveCubic(b, c, d, e, roots, min, max);
 		b /= a;
 		c /= a;
 		d /= a;
 		e /= a;
-		const scale = Math.max(abs$11(b), sqrt$1(abs$11(c)), Math.cbrt(abs$11(d)), sqrt$1(sqrt$1(abs$11(e))));
+		const scale = Math.max(abs$11(b), sqrt$1(abs$11(c)), cbrt(abs$11(d)), sqrt$1(sqrt$1(abs$11(e))));
 		const xs = [];
 		if (scale) {
 			b /= scale;
@@ -729,14 +727,13 @@ var paper = (function() {
 			}
 		} else xs.push(0);
 		let count = 0;
-		const boundless = min == null || max == null;
 		for (let x of xs) {
 			for (let i = 0; i < 3; i++) {
 				const slope = ((4 * x + 3 * b) * x + 2 * c) * x + d;
 				if (slope) x -= ((((x + b) * x + c) * x + d) * x + e) / slope;
 			}
 			x *= scale;
-			if (boundless || x > min - 1e-12 && x < max + 1e-12) roots[count++] = boundless ? x : clamp(x, min, max);
+			if (x > min - 1e-12 && x < max + 1e-12) roots[count++] = clamp(x, min, max);
 		}
 		return count;
 	}
@@ -836,28 +833,28 @@ var paper = (function() {
 		*/
 		constructor(precision = 5) {
 			this.precision = precision;
-			this.multiplier = Math.pow(10, precision);
+			this.multiplier = 10 ** precision;
 		}
 		/**
-		* Utility function for rendering numbers as strings at a precision of
-		* up to the amount of fractional digits.
+		* Rounds numbers to a precision of up to the amount of fractional digits,
+		* for rendering them as strings.
 		*
 		* @param value the number to be converted to a string
 		*/
 		number(value) {
 			return this.precision < 16 ? Math.round(value * this.multiplier) / this.multiplier : value;
 		}
-		pair(value1, value2, separator) {
-			return this.number(value1) + (separator || ",") + this.number(value2);
+		pair(value1, value2, separator = ",") {
+			return this.number(value1) + separator + this.number(value2);
 		}
 		point(point, separator) {
-			return this.number(point.x) + (separator || ",") + this.number(point.y);
+			return this.pair(point.x, point.y, separator);
 		}
 		size(size, separator) {
-			return this.number(size.width) + (separator || ",") + this.number(size.height);
+			return this.pair(size.width, size.height, separator);
 		}
-		rectangle(rectangle, separator) {
-			return this.point(rectangle, separator) + (separator || ",") + this.size(rectangle, separator);
+		rectangle(rectangle, separator = ",") {
+			return this.point(rectangle, separator) + separator + this.size(rectangle, separator);
 		}
 		static instance = new Formatter();
 	};
@@ -2582,60 +2579,6 @@ var paper = (function() {
 		start ??= end !== void 0 ? end - length : center !== void 0 ? center - length / 2 : 0;
 		return [start, length];
 	}
-	/**
-	* Tells whether the first of several arguments describes a rectangle, rather
-	* than the point of (point, size) or (from, to): an array of four values, or
-	* an object with both `x` and `width`.
-	*
-	* @private
-	*/
-	function isRectangle(value) {
-		return Array.isArray(value) ? value.length === 4 : value.x !== void 0 && value.width !== void 0;
-	}
-	/**
-	* Reads the rectangle that a named object describes, through its `rectangle`
-	* or through any of the rectangle's properties, and returns it with the
-	* object's other properties, for set(), as the Path and Shape factories use it.
-	*
-	* @private
-	*/
-	function readRectangle(object) {
-		const { rectangle, ...rest } = object;
-		if (rectangle) return [Rectangle.from(rectangle), rest];
-		else {
-			const supported = new Rectangle();
-			const values = {};
-			const props = {};
-			for (const [key, value] of Object.entries(rest)) if (key in supported || key === "from" || key === "to") values[key] = value;
-			else props[key] = value;
-			return [new Rectangle(values), props];
-		}
-	}
-	/**
-	* Reads the center and radius of an ellipse from a named object, either from
-	* its `center` and `radius`, or from the rectangle that it describes, see
-	* readRectangle(), and returns them with the object's other properties, for
-	* set(), as the Path and Shape factories use it.
-	*
-	* @private
-	*/
-	function readEllipse(object) {
-		if (object.radius != null) {
-			const { center, radius, ...props } = object;
-			return {
-				center: Point.from(center),
-				radius: Size.from(radius),
-				props
-			};
-		} else {
-			const [rect, props] = readRectangle(object);
-			return {
-				center: rect.center.clone(),
-				radius: rect.size.divide(2),
-				props
-			};
-		}
-	}
 
 //#endregion
 //#region src/basic/Point.ts
@@ -2753,7 +2696,7 @@ var paper = (function() {
 				this._set(Math.cos(angle) * length, Math.sin(angle) * length);
 			} else {
 				const scale = length / this.length;
-				if (isZero(scale)) this.angle;
+				if (isZero(scale)) this.#angle = Math.atan2(this.y, this.x);
 				this._set(this.x * scale, this.y * scale);
 			}
 		}
@@ -2802,7 +2745,7 @@ var paper = (function() {
 			if (isZero(div)) return NaN;
 			else {
 				const a = this.dot(other) / div;
-				return Math.acos(a < -1 ? -1 : a > 1 ? 1 : a);
+				return Math.acos(clamp(a, -1, 1));
 			}
 		}
 		/**
@@ -3454,7 +3397,7 @@ var paper = (function() {
 				const uMin = -EPSILON;
 				const uMax = 1 + EPSILON;
 				if ((isInfinite1 || uMin < u1 && u1 < uMax) && (isInfinite2 || uMin < u2 && u2 < uMax)) {
-					if (!isInfinite1) u1 = u1 <= 0 ? 0 : u1 >= 1 ? 1 : u1;
+					if (!isInfinite1) u1 = clamp(u1, 0, 1);
 					return new Point(p1x + u1 * v1x, p1y + u1 * v1y);
 				}
 			}
@@ -4258,8 +4201,8 @@ var paper = (function() {
 	*     boundsA an array of the indexes of colliding bounds in boundsB
 	*/
 	function findBoundsCollisions(boundsA, boundsB, tolerance = 0, sweepVertical) {
-		const self = !boundsB || boundsA === boundsB;
-		const allBounds = self ? boundsA : boundsA.concat(boundsB);
+		const isSame = !boundsB || boundsA === boundsB;
+		const allBounds = isSame ? boundsA : boundsA.concat(boundsB);
 		const lengthA = boundsA.length;
 		const lengthAll = allBounds.length;
 		function binarySearch(indices, coord, value) {
@@ -4276,17 +4219,16 @@ var paper = (function() {
 		const pri1 = pri0 + 2;
 		const sec0 = sweepVertical ? 0 : 1;
 		const sec1 = sec0 + 2;
-		const allIndicesByPri0 = new Array(lengthAll);
-		for (let i = 0; i < lengthAll; i++) allIndicesByPri0[i] = i;
+		const allIndicesByPri0 = Array.from(allBounds, (_, i) => i);
 		allIndicesByPri0.sort((i1, i2) => allBounds[i1][pri0] - allBounds[i2][pri0]);
 		const activeIndicesByPri1 = [];
 		const allCollisions = new Array(lengthA);
 		for (let i = 0; i < lengthAll; i++) {
 			const currentIndex = allIndicesByPri0[i];
 			const currentBounds = allBounds[currentIndex];
-			const originalIndex = self ? currentIndex : currentIndex - lengthA;
+			const originalIndex = isSame ? currentIndex : currentIndex - lengthA;
 			const isCurrentA = currentIndex < lengthA;
-			const isCurrentB = self || !isCurrentA;
+			const isCurrentB = isSame || !isCurrentA;
 			const currentCollisions = isCurrentA ? [] : null;
 			if (activeIndicesByPri1.length) {
 				const pruneCount = binarySearch(activeIndicesByPri1, pri1, currentBounds[pri0] - tolerance) + 1;
@@ -4297,9 +4239,9 @@ var paper = (function() {
 					const activeIndex = activeIndicesByPri1[j];
 					const activeBounds = allBounds[activeIndex];
 					const isActiveA = activeIndex < lengthA;
-					const isActiveB = self || activeIndex >= lengthA;
+					const isActiveB = isSame || activeIndex >= lengthA;
 					if ((isCurrentA && isActiveB || isCurrentB && isActiveA) && currentSec1 >= activeBounds[sec0] - tolerance && currentSec0 <= activeBounds[sec1] + tolerance) {
-						if (currentCollisions && isActiveB) currentCollisions.push(self ? activeIndex : activeIndex - lengthA);
+						if (currentCollisions && isActiveB) currentCollisions.push(isSame ? activeIndex : activeIndex - lengthA);
 						if (isCurrentB && isActiveA) allCollisions[activeIndex].push(originalIndex);
 					}
 				}
@@ -8952,7 +8894,7 @@ var paper = (function() {
 //#endregion
 //#region src/dom/domElement.ts
 	function getStyles(element) {
-		return ((element && element.nodeType !== 9 ? element.ownerDocument : element)?.defaultView)?.getComputedStyle(element, "");
+		return ((element.nodeType !== 9 ? element.ownerDocument : element)?.defaultView)?.getComputedStyle(element, "");
 	}
 	function getOffset(element, viewport) {
 		return getBounds(element, viewport).point;
@@ -9056,8 +8998,7 @@ var paper = (function() {
 	* @private
 	*/
 	function getEventOffset(event, target) {
-		const { documentElement } = getDocument();
-		return new Point(event.pageX || event.clientX + documentElement.scrollLeft, event.pageY || event.clientY + documentElement.scrollTop).subtract(getOffset(target || event.target));
+		return new Point(event.pageX, event.pageY).subtract(getOffset(target || event.target));
 	}
 	/**
 	* Calls the callback in the next animation frame, or where there are none,
@@ -10568,7 +10509,7 @@ var paper = (function() {
 				configurable: true,
 				get: () => this[key]
 			});
-			for (const key in this) if (!/^_/.test(key) && this[key] && !(key in scope)) scope[key] = this[key];
+			for (const key in this) if (!key.startsWith("_") && this[key] && !(key in scope)) scope[key] = this[key];
 		}
 		/**
 		* Sets up an empty project for us. If a canvas is provided, it also creates
@@ -10796,18 +10737,19 @@ var paper = (function() {
 				this._namedChildren = {};
 			}
 			const hasProps = isPlainObject(props);
+			const { insert, parent } = hasProps ? props : {};
 			const internal = hasProps && props.internal === true;
 			const matrix = this._matrix = new Matrix();
-			const project = hasProps && props.project || getScope().project;
-			const { settings } = getScope();
+			const { project: activeProject, settings } = getScope();
+			const project = hasProps && props.project || activeProject;
 			if (!project) throw new Error("Unable to create an item without a project. Call paper.setup() or create a Project first.");
 			this._id = internal ? null : getUID();
 			this._parent = this._index = null;
 			if (point) matrix.translate(point);
 			matrix._owner = this;
 			this._initializeContent(project);
-			if (internal || hasProps && props.insert === false || !settings.insertItems && !(hasProps && props.insert === true)) this._setProject(project);
-			else (hasProps && props.parent || project)._insertItem(void 0, this, true);
+			if (internal || insert === false || !settings.insertItems && insert !== true) this._setProject(project);
+			else (parent || project)._insertItem(void 0, this, true);
 			if (hasProps && props !== Item.NO_INSERT && props !== Item.INSERT) this.set(props, {
 				internal: true,
 				insert: true,
@@ -10874,7 +10816,7 @@ var paper = (function() {
 					const value = props[key];
 					if (value !== void 0 && !(exclude && key in exclude)) self[key] = value;
 				}
-				for (const key of Object.keys(props)) {
+				for (const key in props) {
 					const value = props[key];
 					if (value !== void 0 && !(exclude && key in exclude) && !prioritize.includes(key)) self[key] = value;
 				}
@@ -11076,10 +11018,7 @@ var paper = (function() {
 		* path.selected = true; // Select the path
 		*/
 		get selected() {
-			if (this._selectChildren) {
-				for (const child of this._children) if (child.selected) return true;
-			}
-			return !!(this._selection & ItemSelection.ITEM);
+			return this._selectChildren && this._children.some((child) => child.selected) || !!(this._selection & ItemSelection.ITEM);
 		}
 		set selected(selected) {
 			if (this._selectChildren) for (const child of this._children) child.selected = selected;
@@ -11091,12 +11030,7 @@ var paper = (function() {
 		*/
 		get fullySelected() {
 			const children = this._children;
-			const selected = !!(this._selection & ItemSelection.ITEM);
-			if (children && selected) {
-				for (const child of children) if (!child.fullySelected) return false;
-				return true;
-			}
-			return selected;
+			return !!(this._selection & ItemSelection.ITEM) && (!children || children.every((child) => child.fullySelected));
 		}
 		set fullySelected(selected) {
 			const children = this._children;
@@ -11298,14 +11232,10 @@ var paper = (function() {
 		*/
 		_getBounds(matrix, options) {
 			const children = this._children;
-			if (!children || !children.length) return new Rectangle();
+			if (!children?.length) return new Rectangle();
 			updateBoundsCache(this, options.cacheItem);
 			return getCombinedBounds(children, matrix, options);
 		}
-		/**
-		* Private method that deals with the calling of _getBounds, recursive
-		* matrix concatenation and handles all the complicated caching mechanisms.
-		*/
 		_getCachedBounds(matrix, options, noInternal) {
 			return getCachedBounds(this, matrix, options, noInternal);
 		}
@@ -11344,7 +11274,7 @@ var paper = (function() {
 		}
 		set rotation(rotation) {
 			const current = this.rotation;
-			if (current != null && rotation != null) {
+			if (rotation != null) {
 				const decomposed = this._decomposed;
 				this.rotate(rotation - current);
 				if (decomposed) {
@@ -11407,17 +11337,17 @@ var paper = (function() {
 		* zooming and panning are not factored in.
 		*/
 		get globalMatrix() {
-			return this._getGlobalMatrix();
+			return this._getGlobalMatrix().clone();
 		}
-		_getGlobalMatrix(_dontClone) {
-			const parentMatrix = this._parent?._getGlobalMatrix(true);
+		_getGlobalMatrix() {
+			const parentMatrix = this._parent?._getGlobalMatrix();
 			let matrix = this._globalMatrix;
 			if (!matrix || this._parentGlobalMatrix !== parentMatrix) {
 				matrix = this._globalMatrix = this._matrix.clone();
 				if (parentMatrix) matrix.prepend(parentMatrix);
 				this._parentGlobalMatrix = parentMatrix;
 			}
-			return _dontClone ? matrix : matrix.clone();
+			return matrix;
 		}
 		/**
 		* The item's global matrix in relation to the view coordinate space. This
@@ -11776,7 +11706,7 @@ var paper = (function() {
 		* accessing `item.children[item.children.length - 1]`.
 		*/
 		get lastChild() {
-			return this._children?.[this._children.length - 1] ?? null;
+			return this._children?.at(-1) ?? null;
 		}
 		/**
 		* The next item on the same level as this item.
@@ -11844,7 +11774,7 @@ var paper = (function() {
 		* }
 		*/
 		clone(options) {
-			return this._project?._hosting ? getFeature("hosted").whileEntering(() => this._clone(options)) : this._clone(options);
+			return this._project._hosting ? getFeature("hosted").whileEntering(() => this._clone(options)) : this._clone(options);
 		}
 		_clone(options) {
 			const copy = new this.constructor(Item.NO_INSERT);
@@ -11886,7 +11816,9 @@ var paper = (function() {
 		*/
 		copyAttributes(source, excludeMatrix) {
 			this.style = source._style;
-			for (const key of this._attributes) if (Object.hasOwn(source, key)) this[key] = source[key];
+			const self = this;
+			const other = source;
+			for (const key of this._attributes) if (Object.hasOwn(source, key)) self[key] = other[key];
 			if (!excludeMatrix) setMatrix(this._matrix._values, ...source._matrix._values);
 			this.applyMatrix = source._applyMatrix;
 			this.pivot = source.pivot;
@@ -11897,7 +11829,7 @@ var paper = (function() {
 			this._data = data ? clone(data) : null;
 			if (name) this.name = name;
 			this.effects = effects?.map((instance) => instance._getProps()) ?? null;
-			source._project?._hosting?.copied(this, this._project);
+			source._project._hosting?.copied(this, this._project);
 		}
 		_combineAppearance(item) {
 			this.opacity = this._opacity * item._opacity;
@@ -12134,8 +12066,8 @@ var paper = (function() {
 		hitTestAll(point, options) {
 			return hitTestAll(this, point, options);
 		}
-		_hitTestChildren(point, options, viewMatrix, _exclude) {
-			return hitTestChildren(this, point, options, viewMatrix, _exclude);
+		_hitTestChildren(point, options, viewMatrix, exclude) {
+			return hitTestChildren(this, point, options, viewMatrix, exclude);
 		}
 		_hitTest(point, options, parentViewMatrix) {
 			return hitTestItem(this, point, options, parentViewMatrix);
@@ -12181,7 +12113,7 @@ var paper = (function() {
 		*     own descendants
 		* @see #matches(options)
 		*/
-		getItems(options) {
+		getItems(options = {}) {
 			return getItems(this, options, this._matrix);
 		}
 		/**
@@ -12229,8 +12161,8 @@ var paper = (function() {
 				this.set(defaults);
 			}
 			const hosting = this._project._hosting;
-			const res = importJSON(data, this, hosting && ((key) => hosting.getDefinition(key)));
-			return res !== this ? this.addChild(res) : res;
+			const result = importJSON(data, this, hosting && ((key) => hosting.getDefinition(key)));
+			return result !== this ? this.addChild(result) : result;
 		}
 		/**
 		* Exports the item with its content and child items as an SVG DOM. With
@@ -12394,7 +12326,7 @@ var paper = (function() {
 		}
 		_insertChildren(index, items) {
 			const children = this._children;
-			if (children && items?.length > 0) {
+			if (children && items.length) {
 				const list = Array.from(items);
 				const inserted = /* @__PURE__ */ new Set();
 				for (let i = list.length - 1; i >= 0; i--) {
@@ -12567,10 +12499,9 @@ var paper = (function() {
 		* @return {@true if the item was replaced}
 		*/
 		replaceWith(...items) {
-			let ok = items[0];
-			for (let i = 0, l = items.length; i < l && ok; i++) ok = items[i] && items[i].insertBelow(this);
-			if (ok) this.remove();
-			return !!ok;
+			const isReplaced = items.length > 0 && items.every((item) => item?.insertBelow(this));
+			if (isReplaced) this.remove();
+			return isReplaced;
 		}
 		removeChildren(start = 0, end) {
 			const children = this._children;
@@ -12596,9 +12527,9 @@ var paper = (function() {
 			const children = this._children;
 			if (children) {
 				children.reverse();
-				for (let i = 0, l = children.length; i < l; i++) children[i]._index = i;
+				for (const [i, child] of children.entries()) child._index = i;
 				this._changed(Change.CHILDREN);
-				this._project?._hosting?.reordered(this);
+				this._project._hosting?.reordered(this);
 			}
 		}
 		/**
@@ -12613,12 +12544,7 @@ var paper = (function() {
 		*/
 		isEmpty(recursively) {
 			const children = this._children;
-			const numChildren = children?.length ?? 0;
-			if (recursively) {
-				for (let i = 0; i < numChildren; i++) if (!children[i].isEmpty(recursively)) return false;
-				return true;
-			}
-			return !numChildren;
+			return recursively ? !children || children.every((child) => child.isEmpty(true)) : !children?.length;
 		}
 		/**
 		* Checks whether the item is editable.
@@ -12684,7 +12610,7 @@ var paper = (function() {
 		* @return {@true if it has one or more children}
 		*/
 		hasChildren() {
-			return this._children?.length > 0;
+			return !!this._children?.length;
 		}
 		/**
 		* Checks whether the item and all its parents are inserted into scene graph
@@ -12836,7 +12762,7 @@ var paper = (function() {
 		* @return the transformed point as a new instance
 		*/
 		globalToLocal(point, y) {
-			return this._getGlobalMatrix(true)._inverseTransform(Point.from(point, y));
+			return this._getGlobalMatrix()._inverseTransform(Point.from(point, y));
 		}
 		/**
 		* Converts the specified point from the item's own local coordinate space
@@ -12846,7 +12772,7 @@ var paper = (function() {
 		* @return the transformed point as a new instance
 		*/
 		localToGlobal(point, y) {
-			return this._getGlobalMatrix(true)._transformPoint(Point.from(point, y));
+			return this._getGlobalMatrix()._transformPoint(Point.from(point, y));
 		}
 		/**
 		* Converts the specified point from the parent's coordinate space to
@@ -12949,7 +12875,7 @@ var paper = (function() {
 			if (fit === "fill") size = new Size(isScaling(hor) ? rect.width : bounds.width, isScaling(ver) ? rect.height : bounds.height);
 			else {
 				const ratios = [hor, ver].filter(isScaling);
-				const scale = !ratios.length ? 1 : fit === "cover" ? Math.max(...ratios) : Math.min(...ratios);
+				const scale = ratios.length ? (fit === "cover" ? Math.max : Math.min)(...ratios) : 1;
 				size = bounds.size.multiply(scale);
 			}
 			const fitted = new Rectangle(new Point(), size);
@@ -13502,9 +13428,9 @@ var paper = (function() {
 				}
 			}
 			if (useTarget) {
-				const obj = target;
+				const item = target;
 				target = null;
-				return obj.set(args[0], args[1]);
+				return item.set(args[0], args[1]);
 			}
 			return new ctor(...args);
 		}, resolve);
@@ -13765,10 +13691,6 @@ var paper = (function() {
 		constructor(...args) {
 			super(...args);
 		}
-		/**
-		* Private helper to return the owner, either the parent, or the project
-		* for top-level layers, if they are inserted in it.
-		*/
 		_getOwner() {
 			return this._parent || (this._index != null ? this._project : null);
 		}
@@ -13926,8 +13848,9 @@ var paper = (function() {
 		*/
 		toPath(insert) {
 			const path = this._asPathItem();
-			if (getScope().settings.applyMatrix) path.applyMatrix = true;
-			if (insert !== void 0 ? insert : getScope().settings.insertItems) path.insertAbove(this);
+			const { settings } = getScope();
+			if (settings.applyMatrix) path.applyMatrix = true;
+			if (insert ?? settings.insertItems) path.insertAbove(this);
 			return path;
 		}
 		toShape(insert) {
@@ -13959,7 +13882,7 @@ var paper = (function() {
 			if (!matrix && isCircle) ctx.arc(0, 0, radius, 0, Math.PI * 2, true);
 			else {
 				const { width, height } = this._size;
-				const size = isCircle ? new Size(radius, radius) : radius;
+				const size = isCircle ? new Size(radius) : radius;
 				if (!matrix && type === "rectangle" && size.isZero()) ctx.rect(-width / 2, -height / 2, width, height);
 				else drawSegments$1(ctx, type === "rectangle" ? createRectangle(new Rectangle(-width / 2, -height / 2, width, height), size) : createEllipse(new Point(), size), matrix);
 			}
@@ -13986,7 +13909,7 @@ var paper = (function() {
 			if (this._type === "rectangle") {
 				const center = getCornerCenter(this, point);
 				return center ? point.subtract(center).divide(this._radius).length <= 1 : super._contains(point);
-			} else return point.divide(this.size).length <= .5;
+			} else return point.divide(this._size).length <= .5;
 		}
 		_hitTestSelf(point, options, viewMatrix, strokeMatrix) {
 			const hit = this._asPathItem()._hitTestSelf(point, Object.assign(Object.create(options), {
@@ -14097,12 +14020,12 @@ var paper = (function() {
 		set size(size) {
 			this._setSize(size);
 		}
-		_setSize(value, _clear) {
+		_setSize(value, clear) {
 			this._assertEmbedded();
 			const size = Size.from(value);
 			if (!size.equals(this._size)) {
 				if (size.width > 0 && size.height > 0) {
-					const element = !_clear && this.element;
+					const element = !clear && this.element;
 					const canvas = getCanvas(size);
 					if (element) canvas.getContext("2d").drawImage(element, 0, 0, size.width, size.height);
 					this._setImage(canvas);
@@ -14110,7 +14033,7 @@ var paper = (function() {
 					if (this._canvas) releaseCanvas(this._canvas);
 					this._size = size.clone();
 				}
-			} else if (_clear) this.clear();
+			} else if (clear) this.clear();
 		}
 		/**
 		* The width of the raster in pixels.
@@ -14319,9 +14242,9 @@ var paper = (function() {
 			this._assertEmbedded();
 			this._context = context;
 		}
-		_getContext(_change) {
+		_getContext(forChange) {
 			this._context ??= this.canvas.getContext("2d");
-			if (_change) {
+			if (forChange) {
 				this._assertEmbedded();
 				this._image = null;
 				this._changed(Change.PIXELS);
@@ -14508,8 +14431,7 @@ var paper = (function() {
 					bounds = new Rectangle(x - .5, y - .5, 1, 1);
 				}
 			}
-			if (!bounds) return null;
-			return getAverageColor(this, bounds, path);
+			return bounds ? getAverageColor(this, bounds, path) : null;
 		}
 		getPixel(point, y) {
 			const { x, y: top } = Point.from(point, y);
@@ -14687,9 +14609,8 @@ var paper = (function() {
 		const sampleSize = 32;
 		const width = Math.min(bounds.width, sampleSize);
 		const height = Math.min(bounds.height, sampleSize);
-		let ctx = sampleContext;
-		if (!ctx) ctx = sampleContext = getContext(new Size(sampleSize));
-		else ctx.clearRect(0, 0, 33, 33);
+		const ctx = sampleContext ??= getContext(new Size(sampleSize));
+		ctx.clearRect(0, 0, 33, 33);
 		ctx.save();
 		new Matrix().scale(width / bounds.width, height / bounds.height).translate(-bounds.x, -bounds.y).applyToContext(ctx);
 		if (path) clipToGeometry(path, ctx);
@@ -14713,8 +14634,7 @@ var paper = (function() {
 			channels[1] += pixels[i + 1] * alpha;
 			channels[2] += pixels[i + 2] * alpha;
 		}
-		for (let i = 0; i < 3; i++) channels[i] /= total;
-		return total ? new Color(channels) : null;
+		return total ? new Color(channels.map((channel) => channel / total)) : null;
 	}
 
 //#endregion
@@ -15723,17 +15643,17 @@ var paper = (function() {
 	* {@link PaperScope#projects} variable.
 	*/
 	var Project = class extends PaperScopeItem {
-		_children;
-		_namedChildren;
-		_activeLayer;
+		_children = [];
+		_namedChildren = {};
+		_activeLayer = null;
 		_currentStyle;
 		_hosting = null;
 		_view;
-		_selectionItems;
-		_selectionCount;
-		_drawCount;
-		_updateVersion;
-		_bufferVersion;
+		_selectionItems = {};
+		_selectionCount = 0;
+		_drawCount = 0;
+		_updateVersion = 0;
+		_bufferVersion = 0;
 		/**
 		* Creates a Paper.js project containing one empty {@link Layer}, referenced
 		* by {@link Project#activeLayer}.
@@ -15747,19 +15667,11 @@ var paper = (function() {
 		*/
 		constructor(element) {
 			super(true);
-			this._children = [];
-			this._namedChildren = {};
-			this._activeLayer = null;
 			this._currentStyle = new Style(null, null, this);
 			this._view = View.create(this, element ?? getCanvas({
 				width: 1,
 				height: 1
 			}));
-			this._selectionItems = {};
-			this._selectionCount = 0;
-			this._drawCount = 0;
-			this._updateVersion = 0;
-			this._bufferVersion = 0;
 		}
 		_serialize(options, dictionary) {
 			return serialize(this._children, options, true, dictionary);
@@ -16367,7 +16279,7 @@ var paper = (function() {
 		*  items[i].fillColor = 'red';
 		* }
 		*/
-		getItems(options) {
+		getItems(options = {}) {
 			return getItems(this, options);
 		}
 		/**
@@ -16568,7 +16480,7 @@ var paper = (function() {
 				}
 			}
 		}
-		draw(ctx, matrix, pixelRatio, _view) {
+		draw(ctx, matrix, pixelRatio, view) {
 			if (this._hosting) return this._hosting.draw(ctx, matrix, pixelRatio);
 			this._updateVersion++;
 			ctx.save();
@@ -16576,7 +16488,7 @@ var paper = (function() {
 			const param = {
 				offset: new Point(0, 0),
 				pixelRatio,
-				view: _view,
+				view,
 				viewMatrix: matrix.isIdentity() ? null : matrix,
 				matrices: [new Matrix()],
 				updateMatrix: true
@@ -16632,35 +16544,29 @@ var paper = (function() {
 	}
 	function getItems(owner, options, matrix, firstOnly) {
 		const items = [];
-		const obj = typeof options === "object" && options;
-		const overlapping = obj && obj.overlapping;
-		const inside = obj && obj.inside;
-		const recursive = !obj || obj.recursive !== false;
+		const { recursive, inside, overlapping, ...rest } = typeof options === "function" ? { match: options } : options;
 		const bounds = overlapping || inside;
 		const rect = bounds && Rectangle.from(bounds);
 		const path = overlapping && Path.rectangle({
 			rectangle: rect,
 			insert: false
 		});
-		if (obj) {
-			options = {};
-			for (const [key, value] of Object.entries(obj)) if (value !== void 0 && !/^(recursive|inside|overlapping)$/.test(key)) options[key] = value;
-		}
+		const criteria = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== void 0));
 		const collect = (item, matrix) => {
 			const transform = rect ? matrix ?? new Matrix() : null;
 			for (const child of item._children ?? []) {
 				const childMatrix = transform?.appended(child._matrix);
-				let add = true;
+				let isIncluded = true;
 				if (rect) {
 					const bounds = child.getBounds(childMatrix);
 					if (!rect.intersects(bounds)) continue;
-					if (!(rect.contains(bounds) || overlapping && path.intersects(child, childMatrix))) add = false;
+					isIncluded = rect.contains(bounds) || !!path?.intersects(child, childMatrix);
 				}
-				if (add && matchItem(child, options)) {
+				if (isIncluded && matchItem(child, criteria)) {
 					items.push(child);
 					if (firstOnly) break;
 				}
-				if (recursive && child.children) collect(child, childMatrix);
+				if (recursive !== false && child.children) collect(child, childMatrix);
 				if (firstOnly && items.length > 0) break;
 			}
 		};
@@ -16688,11 +16594,11 @@ var paper = (function() {
 		owner._hitTest(Point.from(point), Object.assign(Object.create(HitResult.getOptions(options)), { all }));
 		return all;
 	}
-	function hitTestChildren(owner, point, options, viewMatrix, _exclude) {
+	function hitTestChildren(owner, point, options, viewMatrix, exclude) {
 		const children = owner._children;
 		if (children) for (let i = children.length - 1; i >= 0; i--) {
 			const child = children[i];
-			const res = child !== _exclude && child._hitTest(point, options, viewMatrix);
+			const res = child !== exclude && child._hitTest(point, options, viewMatrix);
 			if (res && !options.all) return res;
 		}
 		return null;
@@ -16715,16 +16621,8 @@ var paper = (function() {
 		let bounds;
 		let res = null;
 		const filter = (hit) => {
-			if (Array.isArray(hit)) {
-				let first = null;
-				for (const entry of hit) {
-					const res = filter(entry);
-					first = first || res;
-				}
-				return first;
-			}
-			let result = hit;
-			if (result && match && !match(result)) result = null;
+			if (Array.isArray(hit)) return hit.map(filter).find(Boolean) ?? null;
+			const result = hit && (!match || match(hit)) ? hit : null;
 			if (result && options.all) {
 				if (result.point) result.point = item.globalMatrix.transform(result.point);
 				options.all.push(result);
@@ -16863,7 +16761,7 @@ var paper = (function() {
 		if (!item._visible || item._opacity === 0) return;
 		const { matrices } = param;
 		const matrix = item._matrix;
-		const parentMatrix = matrices[matrices.length - 1];
+		const parentMatrix = matrices.at(-1);
 		const globalMatrix = parentMatrix.appended(matrix);
 		if (!globalMatrix.isInvertible()) return;
 		const viewMatrix = param.viewMatrix ? param.viewMatrix.appended(globalMatrix) : globalMatrix;
@@ -16983,14 +16881,13 @@ var paper = (function() {
 	}
 	function drawSelection(item, ctx, matrix, size, selectionItems, updateVersion, handlersOnly) {
 		const selection = item._selection;
-		let itemSelected = selection & ItemSelection.ITEM;
+		const itemSelected = selection & ItemSelection.ITEM;
 		const boundsSelected = selection & ItemSelection.BOUNDS || itemSelected && item._selectBounds;
 		const strokeBoundsSelected = selection & ItemSelection.STROKE_BOUNDS;
 		const positionSelected = selection & ItemSelection.POSITION;
-		if (!item._drawSelected) itemSelected = false;
 		if (selection && isItemUpdated(item, updateVersion) && item.isInserted()) {
 			const color = item._style._get("selectedColor", true) || item.layer?._style._get("selectedColor", true);
-			const mx = matrix.appended(item._getGlobalMatrix(true));
+			const mx = matrix.appended(item._getGlobalMatrix());
 			const half = size / 2;
 			ctx.strokeStyle = ctx.fillStyle = color ? color.toCanvasStyle(ctx) : "#009dec";
 			if (item.responds("drawselection")) {
@@ -17030,12 +16927,11 @@ var paper = (function() {
 				}
 			}
 			const drawBounds = (bounds) => {
-				const coords = mx._transformCorners(bounds);
 				ctx.beginPath();
-				for (let i = 0; i < 8; i++) ctx[!i ? "moveTo" : "lineTo"](coords[i], coords[++i]);
-				ctx.closePath();
+				drawRectangle(ctx, bounds, mx);
 				ctx.stroke();
-				for (let i = 0; i < 8; i++) ctx.fillRect(coords[i] - half, coords[++i] - half, size, size);
+				const coords = mx._transformCorners(bounds);
+				for (let i = 0; i < 8; i += 2) ctx.fillRect(coords[i] - half, coords[i + 1] - half, size, size);
 			};
 			if (boundsSelected) drawBounds(item.internalBounds);
 			if (strokeBoundsSelected) drawBounds(item.getBounds({
@@ -17149,7 +17045,7 @@ var paper = (function() {
 		const getMatrix = (sx, sy) => new Matrix().scale(signX * sx, signY * sy, center);
 		const getStrokeBounds = (sx, sy) => {
 			const matrix = getMatrix(sx, sy);
-			return item.getBounds(matrix.appended(item._matrix), {
+			return getItemBounds(item, matrix.appended(item._matrix), {
 				stroke: true,
 				transform: {
 					matrix,
@@ -17229,7 +17125,7 @@ var paper = (function() {
 		let nonscaling = false;
 		const opts = options ?? {};
 		for (const item of items) if (item._visible && !item.isEmpty(true)) {
-			const bounds = item._getCachedBounds(global ? item._getGlobalMatrix(true) : matrix?.appended(item._matrix) ?? null, opts, true);
+			const bounds = item._getCachedBounds(global ? item._getGlobalMatrix() : matrix?.appended(item._matrix) ?? null, opts, true);
 			const { rect } = bounds;
 			x1 = Math.min(rect.x, x1);
 			y1 = Math.min(rect.y, y1);
@@ -17256,9 +17152,8 @@ var paper = (function() {
 //#region src/item/transform.ts
 	function transformItem(item, matrix, options) {
 		const { _matrix } = item;
-		const recursively = options?.recursively;
-		const setApplyMatrix = options?.setApplyMatrix;
-		const isKept = !options?.isDirect && !_matrix.isIdentity();
+		const { recursively, setApplyMatrix, isDirect, strokes } = options ?? {};
+		const isKept = !isDirect && !_matrix.isIdentity();
 		const transformMatrix = matrix && !matrix.isIdentity();
 		let applyMatrix = setApplyMatrix && item._canApplyMatrix || item._applyMatrix && (transformMatrix || !_matrix.isIdentity() || recursively && item._children);
 		if (!transformMatrix && !applyMatrix) return item;
@@ -17267,7 +17162,7 @@ var paper = (function() {
 			prependMatrix(_matrix._values, matrix._values);
 			item._style._transformColors(matrix, options);
 		}
-		if (applyMatrix && (applyMatrix = item._transformContent(_matrix, isKept && !options?.strokes ? {
+		if (applyMatrix && (applyMatrix = item._transformContent(_matrix, isKept && !strokes ? {
 			...options,
 			strokes: true
 		} : options))) {
@@ -17351,9 +17246,7 @@ var paper = (function() {
 		art.opacity = 1;
 		art.blendMode = "normal";
 		function expand(source, copy) {
-			const children = source._children;
-			for (let i = 0, l = children ? children.length : 0; i < l; i++) {
-				const child = children[i];
+			for (const [i, child] of (source._children ?? []).entries()) {
 				let output = getEffectOutput(child);
 				if (output) {
 					output = output.clone({ insert: false });
@@ -17368,7 +17261,7 @@ var paper = (function() {
 	function getPreviewBounds(item, matrix) {
 		const output = getEffectOutput(item);
 		const children = item._children;
-		if (output || children && hasEffects(item)) {
+		if (output || children && containsEffects(item)) {
 			let bounds = null;
 			if (output) bounds = output.getBounds({
 				stroke: true,
@@ -17385,8 +17278,8 @@ var paper = (function() {
 			shadow: true
 		});
 	}
-	function hasEffects(item) {
-		return item._hasEffects() || !!item._children?.some((child) => hasEffects(child));
+	function containsEffects(item) {
+		return item._hasEffects() || !!item._children?.some(containsEffects);
 	}
 
 //#endregion
@@ -22612,8 +22505,7 @@ var paper = (function() {
 		return createPath(createRectangle(rect, radius).map((segment) => new Segment(...segment)), true, props);
 	}
 	function createEllipsePath(rectangle) {
-		const object = isPlainObject(rectangle) ? rectangle : { rectangle };
-		const { center, radius, props } = readEllipse(object);
+		const { center, radius, props } = readEllipse(isPlainObject(rectangle) ? rectangle : { rectangle });
 		return createPath(createEllipse(center, radius).map((segment) => new Segment(...segment)), true, props);
 	}
 	function createArcPath(...args) {
@@ -22740,6 +22632,60 @@ var paper = (function() {
 			return shape;
 		}
 		return null;
+	}
+	/**
+	* Tells whether the first of several arguments describes a rectangle, rather
+	* than the point of (point, size) or (from, to): an array of four values, or
+	* an object with both `x` and `width`.
+	*
+	* @private
+	*/
+	function isRectangle(value) {
+		return Array.isArray(value) ? value.length === 4 : value.x !== void 0 && value.width !== void 0;
+	}
+	/**
+	* Reads the rectangle that a named object describes, through its `rectangle`
+	* or through any of the rectangle's properties, and returns it with the
+	* object's other properties, for set(), as the Path and Shape factories use it.
+	*
+	* @private
+	*/
+	function readRectangle(object) {
+		const { rectangle, ...rest } = object;
+		if (rectangle) return [Rectangle.from(rectangle), rest];
+		else {
+			const supported = new Rectangle();
+			const values = {};
+			const props = {};
+			for (const [key, value] of Object.entries(rest)) if (key in supported || key === "from" || key === "to") values[key] = value;
+			else props[key] = value;
+			return [new Rectangle(values), props];
+		}
+	}
+	/**
+	* Reads the center and radius of an ellipse from a named object, either from
+	* its `center` and `radius`, or from the rectangle that it describes, see
+	* readRectangle(), and returns them with the object's other properties, for
+	* set(), as the Path and Shape factories use it.
+	*
+	* @private
+	*/
+	function readEllipse(object) {
+		if (object.radius != null) {
+			const { center, radius, ...props } = object;
+			return {
+				center: Point.from(center),
+				radius: Size.from(radius),
+				props
+			};
+		} else {
+			const [rect, props] = readRectangle(object);
+			return {
+				center: rect.center.clone(),
+				radius: rect.size.divide(2),
+				props
+			};
+		}
 	}
 
 //#endregion
@@ -23979,14 +23925,14 @@ var paper = (function() {
 	function getTextWraps(areaText) {
 		const { layer } = areaText;
 		const items = layer?._textWrapItems;
-		const toText = areaText._getGlobalMatrix(true).inverted();
+		const toText = areaText._getGlobalMatrix().inverted();
 		const wraps = [];
 		const isShown = (item) => {
 			for (; item && item !== layer; item = item._parent) if (!item._visible) return false;
 			return true;
 		};
 		const getOutline = (item, paths) => {
-			const matrix = toText.appended(item._parent._getGlobalMatrix(true));
+			const matrix = toText.appended(item._parent._getGlobalMatrix());
 			if (item instanceof PathItem) {
 				const path = item.clone({
 					insert: false,
@@ -24956,8 +24902,7 @@ var paper = (function() {
 		#stats;
 		#bounds;
 		#decomposed;
-		#frameItems = {};
-		#frameItemCount = 0;
+		#frameItems = /* @__PURE__ */ new Map();
 		#animate = false;
 		#time = 0;
 		#count = 0;
@@ -25038,7 +24983,7 @@ var paper = (function() {
 			this._element = this._project = null;
 			this.off("frame");
 			this.#animate = false;
-			this.#frameItems = {};
+			this.#frameItems.clear();
 			return true;
 		}
 		/**
@@ -25118,19 +25063,18 @@ var paper = (function() {
 		_animateItem(item, animate) {
 			const items = this.#frameItems;
 			if (animate) {
-				items[item.id] = {
-					item,
+				items.set(item, {
 					time: 0,
 					count: 0
-				};
-				if (++this.#frameItemCount === 1) this.on("frame", this.#handleFrameItems);
+				});
+				if (items.size === 1) this.on("frame", this.#handleFrameItems);
 			} else {
-				delete items[item.id];
-				if (--this.#frameItemCount === 0) this.off("frame", this.#handleFrameItems);
+				items.delete(item);
+				if (!items.size) this.off("frame", this.#handleFrameItems);
 			}
 		}
 		#handleFrameItems(event) {
-			for (const entry of Object.values(this.#frameItems)) entry.item.emit("frame", {
+			for (const [item, entry] of this.#frameItems) item.emit("frame", {
 				...event,
 				time: entry.time += event.delta,
 				count: entry.count++
@@ -25199,9 +25143,6 @@ var paper = (function() {
 			});
 			if (this._autoUpdate) this.update();
 		}
-		/**
-		* Private method, overridden in CanvasView for HiDPI support.
-		*/
 		_setElementSize(width, height) {
 			const element = this._element;
 			if (element) {
@@ -25292,7 +25233,7 @@ var paper = (function() {
 		}
 		set rotation(rotation) {
 			const current = this.rotation;
-			if (current != null && rotation != null) this._matrix.prepend(new Matrix().rotate(rotation - current, this.projectToView(this.center)));
+			this._matrix.prepend(new Matrix().rotate(rotation - current, this.projectToView(this.center)));
 		}
 		/**
 		* The current scale factor of the view, as described by its
@@ -25305,11 +25246,9 @@ var paper = (function() {
 			return new LinkedPoint(scaling.x, scaling.y, this, "scaling");
 		}
 		set scaling(scaling) {
-			if (scaling != null) {
-				const current = this.scaling;
-				const { x, y } = Point.coerce(scaling);
-				this.scale(x / current.x, y / current.y);
-			}
+			const current = this.scaling;
+			const { x, y } = Point.coerce(scaling);
+			this.scale(x / current.x, y / current.y);
 		}
 		/**
 		* The view's transformation matrix, defining the view onto the project's
@@ -25504,8 +25443,8 @@ var paper = (function() {
 		}
 		/**
 		* Clear the focus that the views share, as each view's input keeps the
-		* rest of the state of the events. Made for testing purpose, to have a way to start
-		* with a fresh state before each test.
+		* rest of the state of the events. Made for tests, to start each with a
+		* fresh state.
 		*
 		* @private
 		*/
@@ -26067,13 +26006,12 @@ var paper = (function() {
 	* handlers {@link Item#onDraw} and {@link Item#onDrawSelection}, which
 	* describe its fields.
 	*/
-	var DrawEvent = class extends Base {
+	var DrawEvent = class {
 		static {
 			registerClasses$1({ DrawEvent: this });
 		}
 		prevented = false;
 		constructor(props) {
-			super();
 			Object.assign(this, props);
 		}
 		/**
@@ -26262,26 +26200,6 @@ var paper = (function() {
 		* The tool that fired the event.
 		*/
 		tool;
-		#point;
-		#lastPoint;
-		#downPoint;
-		#middlePoint;
-		#delta;
-		#velocity;
-		#elapsed;
-		#count;
-		#item = null;
-		constructor(tool, type, event) {
-			super(event);
-			this.tool = tool;
-			this.type = type;
-			this.#point = tool._point?.clone() ?? null;
-			this.#lastPoint = tool._lastPoint?.clone() ?? null;
-			this.#downPoint = tool._downPoint?.clone() ?? null;
-			this.#velocity = tool._velocity?.clone() ?? new Point();
-			this.#elapsed = tool._elapsed ?? 0;
-			this.#count = tool[this.#getCountName()];
-		}
 		/**
 		* The position of the mouse in project coordinates when the event was
 		* fired.
@@ -26297,31 +26215,49 @@ var paper = (function() {
 		*     console.log(event.point);
 		* }
 		*/
-		get point() {
-			return this.#point;
-		}
-		set point(point) {
-			this.#point = point;
-		}
+		point;
 		/**
 		* The position of the mouse in project coordinates when the previous
 		* event was fired.
 		*/
-		get lastPoint() {
-			return this.#lastPoint;
-		}
-		set lastPoint(lastPoint) {
-			this.#lastPoint = lastPoint;
-		}
+		lastPoint;
 		/**
 		* The position of the mouse in project coordinates when the mouse button
 		* was last clicked.
 		*/
-		get downPoint() {
-			return this.#downPoint;
-		}
-		set downPoint(downPoint) {
-			this.#downPoint = downPoint;
+		downPoint;
+		/**
+		* The velocity of the mouse, in points per second: the distance it moved
+		* since the last tool event, divided by the time between them, so it
+		* points in the direction of the move, and its length is the speed. It
+		* stays even when the system misses a mouse report. The events that
+		* {@link Tool#maxDistance} adds along one move share its velocity, and the
+		* repeats of {@link Tool#eventInterval} have none. On mousedown, and when
+		* no time passed, it's zero.
+		*/
+		velocity;
+		/**
+		* The time since the last tool event, in seconds, measured between the
+		* reports of the mouse as {@link #velocity} is: the events that
+		* {@link Tool#maxDistance} adds along one move share it, and the repeats
+		* of {@link Tool#eventInterval} have the interval. It's zero on the first
+		* event.
+		*/
+		elapsed;
+		#count;
+		#middlePoint;
+		#delta;
+		#item = null;
+		constructor(tool, type, event) {
+			super(event);
+			this.tool = tool;
+			this.type = type;
+			this.point = tool._point?.clone() ?? null;
+			this.lastPoint = tool._lastPoint?.clone() ?? null;
+			this.downPoint = tool._downPoint?.clone() ?? null;
+			this.velocity = tool._velocity?.clone() ?? new Point();
+			this.elapsed = tool._elapsed ?? 0;
+			this.#count = tool[this.#getCountName()];
 		}
 		/**
 		* The point in the middle between {@link #lastPoint} and
@@ -26330,8 +26266,8 @@ var paper = (function() {
 		* {@link #delta}.
 		*/
 		get middlePoint() {
-			const lastPoint = this.#lastPoint;
-			return this.#middlePoint ?? (lastPoint && this.#point.add(lastPoint).divide(2));
+			const { lastPoint } = this;
+			return this.#middlePoint ?? (lastPoint && this.point.add(lastPoint).divide(2));
 		}
 		set middlePoint(middlePoint) {
 			this.#middlePoint = middlePoint;
@@ -26342,39 +26278,11 @@ var paper = (function() {
 		* difference to the mousedown position is returned.
 		*/
 		get delta() {
-			const lastPoint = this.#lastPoint;
-			return this.#delta ?? (lastPoint && this.#point.subtract(lastPoint));
+			const { lastPoint } = this;
+			return this.#delta ?? (lastPoint && this.point.subtract(lastPoint));
 		}
 		set delta(delta) {
 			this.#delta = delta;
-		}
-		/**
-		* The velocity of the mouse, in points per second: the distance it moved
-		* since the last tool event, divided by the time between them, so it
-		* points in the direction of the move, and its length is the speed. It
-		* stays even when the system misses a mouse report. The events that
-		* {@link Tool#maxDistance} adds along one move share its velocity, and the
-		* repeats of {@link Tool#eventInterval} have none. On mousedown, and when
-		* no time passed, it's zero.
-		*/
-		get velocity() {
-			return this.#velocity;
-		}
-		set velocity(velocity) {
-			this.#velocity = velocity;
-		}
-		/**
-		* The time since the last tool event, in seconds, measured between the
-		* reports of the mouse as {@link #velocity} is: the events that
-		* {@link Tool#maxDistance} adds along one move share it, and the repeats
-		* of {@link Tool#eventInterval} have the interval. It's zero on the first
-		* event.
-		*/
-		get elapsed() {
-			return this.#elapsed;
-		}
-		set elapsed(elapsed) {
-			this.#elapsed = elapsed;
 		}
 		/**
 		* The number of times the mouse event was fired.
@@ -26495,7 +26403,6 @@ var paper = (function() {
 		_downCount = -1;
 		#minDistance = null;
 		#maxDistance = null;
-		#eventInterval = null;
 		#time;
 		#timer;
 		/**
@@ -26555,12 +26462,7 @@ var paper = (function() {
 		* // is held:
 		* tool.eventInterval = 100;
 		*/
-		get eventInterval() {
-			return this.#eventInterval;
-		}
-		set eventInterval(interval) {
-			this.#eventInterval = interval;
-		}
+		eventInterval = null;
 		/**
 		* The fixed distance between the mouse drag events, by setting
 		* {@link #minDistance} and {@link #maxDistance} to the same value, or
@@ -26574,11 +26476,6 @@ var paper = (function() {
 		set fixedDistance(distance) {
 			this.#minDistance = this.#maxDistance = distance;
 		}
-		/**
-		* Private method to handle tool-events.
-		*
-		* @return {@true if at least one event handler was called}.
-		*/
 		_handleMouseEvent(type, event, point, mouse) {
 			this._scope.activate();
 			if (mouse.drag && !this.responds(type)) type = "mousemove";
@@ -26625,7 +26522,7 @@ var paper = (function() {
 			} else if (mouse.down) {
 				update();
 				emit();
-				const interval = this.#eventInterval;
+				const interval = this.eventInterval;
 				if (interval && interval > 0) {
 					clearInterval(this.#timer);
 					this.#timer = setInterval(() => {
@@ -26969,7 +26866,7 @@ var paper = (function() {
 		}
 		#setProperty(path, value) {
 			const destination = this.#getProperty(path, 1);
-			if (destination) destination[path[path.length - 1]] = value;
+			if (destination) destination[path.at(-1)] = value;
 		}
 		static {
 			registerClasses$1({ Tween: this });
@@ -33719,7 +33616,7 @@ var paper = (function() {
 							const left = getCode(target);
 							const right = isUpdate ? "1" : getCode(node.right);
 							const operator = node.operator[0];
-							const isUsed = isUpdate && !(parentType === "ExpressionStatement" || parentType === "SequenceExpression" && node !== parent.expressions[parent.expressions.length - 1]);
+							const isUsed = isUpdate && !(parentType === "ExpressionStatement" || parentType === "SequenceExpression" && node !== parent.expressions.at(-1));
 							const isPostfix = isUsed && !node.prefix;
 							const member = target.type === "MemberExpression" && target.object.type !== "Super" && target.property.type !== "PrivateIdentifier";
 							let exp = member ? `__$assign__(${getCode(target.object)}, ${target.computed ? getCode(target.property) : JSON.stringify(target.property.name)}, "${operator}", ${right}${isPostfix ? ", true" : ""})` : `${left} = __$__(${left}, "${operator}", ${right})`;
@@ -33818,14 +33715,14 @@ var paper = (function() {
 		let isAsync = false;
 		const identifiers = /* @__PURE__ */ new Set();
 		let createsTool = false;
-		function walkAST(node, parent, paperFeatures) {
+		function walkAST(node, parent) {
 			if (node) {
 				const isFunction = /Function/.test(node.type);
 				if (isFunction) functions++;
 				for (const key in node) if (key !== "range" && key !== "loc") {
 					const value = node[key];
-					if (Array.isArray(value)) for (const child of value) walkAST(child, node, paperFeatures);
-					else if (value && typeof value === "object") walkAST(value, node, paperFeatures);
+					if (Array.isArray(value)) for (const child of value) walkAST(child, node);
+					else if (value && typeof value === "object") walkAST(value, node);
 				}
 				if (isFunction) functions--;
 				if (node.type === "Identifier" && !isPropertyName(node, parent)) identifiers.add(node.name);
@@ -33888,7 +33785,7 @@ var paper = (function() {
 				}
 				throw error;
 			}
-			walkAST(ast, null, paperFeatures);
+			walkAST(ast, null);
 			if (isModule) code += "\nObject.defineProperty(module.exports, \"__esModule\", { value: true });";
 		}
 		if (map && (sourceMaps === "inline" || sourceMaps === "both")) code += "\n//# sourceMappingURL=data:application/json;base64," + btoa(unescape(encodeURIComponent(JSON.stringify(map))));

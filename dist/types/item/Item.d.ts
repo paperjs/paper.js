@@ -23,7 +23,7 @@ import type { ItemProps } from './props.ts';
 import type { SVGExportOptions } from '../svg/svgExport.ts';
 import type { SVGImportOptions } from '../svg/svgImport.ts';
 import type { MatchOptions } from './query.ts';
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
+import type { ExportJSONOptions, JSONDictionary, JSONOptions } from '../core/serialization.ts';
 export type Handler<T = Item, E = any> = {
     handle(this: T, event: E, ...args: any[]): any;
 }['handle'];
@@ -55,6 +55,8 @@ export type BoundsOptions = {
     handle?: boolean;
     shadow?: boolean;
     internal?: boolean;
+};
+export type InternalBoundsOptions = BoundsOptions & {
     cacheItem?: Item;
     transform?: {
         matrix: Matrix;
@@ -528,15 +530,11 @@ export declare class Item extends Emitter {
      * Subclasses override it to define calculations for the various required
      * bounding types.
      */
-    _getBounds(matrix: Matrix | null, options: BoundsOptions): Rectangle | {
+    _getBounds(matrix: Matrix | null, options: InternalBoundsOptions): Rectangle | {
         rect: Rectangle;
         nonscaling: boolean;
     };
-    /**
-     * Private method that deals with the calling of _getBounds, recursive
-     * matrix concatenation and handles all the complicated caching mechanisms.
-     */
-    _getCachedBounds(matrix: Matrix | null, options: BoundsOptions, noInternal?: boolean): {
+    _getCachedBounds(matrix: Matrix | null, options: InternalBoundsOptions, noInternal?: boolean): {
         rect: Rectangle;
         nonscaling: boolean;
     };
@@ -589,7 +587,7 @@ export declare class Item extends Emitter {
      * zooming and panning are not factored in.
      */
     get globalMatrix(): Matrix;
-    _getGlobalMatrix(_dontClone?: boolean): Matrix;
+    _getGlobalMatrix(): Matrix;
     /**
      * The item's global matrix in relation to the view coordinate space. This
      * means that the view's transformations resulting from zooming and panning
@@ -1124,7 +1122,7 @@ export declare class Item extends Emitter {
      * @see #hitTest(point[, options])
      */
     hitTestAll(point: PointLike, options?: HitTestOptions): HitResult[];
-    _hitTestChildren(point: Point, options: HitTestOptions, viewMatrix?: Matrix | null, _exclude?: Item | null): HitResult | null;
+    _hitTestChildren(point: Point, options: HitTestOptions, viewMatrix?: Matrix | null, exclude?: Item | null): HitResult | null;
     _hitTest(point: Point, options: HitTestOptions, parentViewMatrix?: Matrix | null): HitResult | null;
     _hitTestSelf(point: Point, options: HitTestOptions, _viewMatrix?: Matrix | null, _strokeMatrix?: Matrix | null): HitResult | HitResult[] | null;
     /**
@@ -1193,7 +1191,7 @@ export declare class Item extends Emitter {
      *     own descendants
      * @see #matches(options)
      */
-    getItems(options: MatchOptions | ((item: Item) => boolean)): Item[];
+    getItems(options?: MatchOptions | ((item: Item) => boolean)): Item[];
     /**
      * Fetch the first descendant (child or child of child) of this item
      * that matches the properties in the specified object.
@@ -2910,10 +2908,7 @@ export interface Item extends ItemStyleProperties {
      * @param [options] the serialization options
      * @return the exported JSON data
      */
-    exportJSON(options?: {
-        asString?: boolean;
-        precision?: number;
-    }): string | unknown[];
+    exportJSON(options?: ExportJSONOptions): string | unknown[];
     _draw(ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix, strokeMatrix?: Matrix | null): void;
     _drawGeometry?(ctx: CanvasRenderingContext2D, matrix: Matrix | null): void;
     _drawSelected?(ctx: CanvasRenderingContext2D, matrix: Matrix, selectionItems: Record<string, Item>): void;

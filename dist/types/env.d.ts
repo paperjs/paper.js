@@ -4,7 +4,7 @@
  *
  * @private
  */
-export declare function setEnvironment(environment: Window & typeof globalThis, hasDisplay?: boolean): void;
+export declare function setEnvironment(environment: (Window & typeof globalThis) | null, hasDisplay?: boolean): void;
 /**
  * Returns the window that Paper.js draws in, or null in workers.
  *

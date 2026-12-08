@@ -10,17 +10,18 @@
  * All rights reserved.
  */
 const { min, max, abs } = Math;
+// The channels of the source, backdrop and destination:
 let sr;
 let sg;
 let sb;
-let sa; // source
+let sa;
 let br;
 let bg;
 let bb;
-let ba; // backdrop
+let ba;
 let dr;
 let dg;
-let db; // destination
+let db;
 // Emulate Paper.js's own blend modes, which canvas doesn't have:
 const modes = {
     'add'() {

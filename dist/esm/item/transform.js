@@ -14,11 +14,10 @@ import { Change, getBoundsCacheKey, prependMatrix, resetMatrix } from "../intern
 // item's own to its content where the flags ask for it:
 export function transformItem(item, matrix, options) {
     const { _matrix } = item;
-    const recursively = options?.recursively;
-    const setApplyMatrix = options?.setApplyMatrix;
+    const { recursively, setApplyMatrix, isDirect, strokes } = options ?? {};
     // Content that was drawn through a matrix so far has to look the same
     // once the matrix is applied to it, so its strokes scale along:
-    const isKept = !options?.isDirect && !_matrix.isIdentity();
+    const isKept = !isDirect && !_matrix.isIdentity();
     const transformMatrix = matrix && !matrix.isIdentity();
     // If no matrix is provided, or the matrix is the identity, we might
     // still have some work to do: setApplyMatrix or recursively.
@@ -56,7 +55,7 @@ export function transformItem(item, matrix, options) {
     // Application is not possible on Raster, PointText, SymbolItem, since
     // the matrix is where the actual transformation state is stored.
     if (applyMatrix &&
-        (applyMatrix = item._transformContent(_matrix, isKept && !options?.strokes ? { ...options, strokes: true } : options))) {
+        (applyMatrix = item._transformContent(_matrix, isKept && !strokes ? { ...options, strokes: true } : options))) {
         // Pivot is provided in the parent's coordinate system, so transform
         // it along too.
         const pivot = item._pivot;
@@ -102,8 +101,8 @@ export function transformItem(item, matrix, options) {
                 delete bounds[key];
             }
             else if (applyMatrix || !cache.internal) {
-                // If these are internal bounds, only transform them if item
-                // item applied its matrix.
+                // If these are internal bounds, only transform them if the item
+                // applied its matrix.
                 const { rect } = cache;
                 matrix._transformBounds(rect, rect);
             }
@@ -111,7 +110,7 @@ export function transformItem(item, matrix, options) {
         item._bounds = bounds;
         item._boundsCache = boundsCache;
         // If we have cached bounds, try to determine _position as its
-        // center. Use _boundsOptions do get the cached default bounds.
+        // center. Use _boundsOptions to get the cached default bounds.
         const cached = bounds[getBoundsCacheKey(item._boundsOptions ?? {})];
         if (cached) {
             // use this method to handle pivot case (see #1503)

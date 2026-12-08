@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Point, getDocument, getOffset, getWindow } from "../internal.js";
+import { Point, getOffset, getWindow } from "../internal.js";
 // The callbacks for the next frame, see requestFrame():
 let callbacks = [];
 let isRequested = false;
@@ -52,9 +52,8 @@ export function removeEvents(element, events) {
  * @private
  */
 export function getEventOffset(event, target) {
-    const { documentElement } = getDocument();
     // Remove target offsets from page coordinates
-    return new Point(event.pageX || event.clientX + documentElement.scrollLeft, event.pageY || event.clientY + documentElement.scrollTop).subtract(getOffset(target || event.target));
+    return new Point(event.pageX, event.pageY).subtract(getOffset(target || event.target));
 }
 /**
  * Calls the callback in the next animation frame, or where there are none,

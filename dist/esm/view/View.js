@@ -57,8 +57,7 @@ export class View extends Emitter {
     #bounds;
     #decomposed;
     // Items that need the onFrame handler called on them
-    #frameItems = {};
-    #frameItemCount = 0;
+    #frameItems = new Map();
     #animate = false;
     #time = 0;
     #count = 0;
@@ -192,7 +191,7 @@ export class View extends Emitter {
         // handlers receive no more events:
         this.off('frame');
         this.#animate = false;
-        this.#frameItems = {};
+        this.#frameItems.clear();
         return true;
     }
     /**
@@ -302,28 +301,23 @@ export class View extends Emitter {
     _animateItem(item, animate) {
         const items = this.#frameItems;
         if (animate) {
-            items[item.id] = {
-                item,
-                // Additional information for the event callback
-                time: 0,
-                count: 0
-            };
-            if (++this.#frameItemCount === 1) {
+            items.set(item, { time: 0, count: 0 });
+            if (items.size === 1) {
                 this.on('frame', this.#handleFrameItems);
             }
         }
         else {
-            delete items[item.id];
-            if (--this.#frameItemCount === 0) {
+            items.delete(item);
+            if (!items.size) {
                 // If this is the last one, just stop animating straight away.
                 this.off('frame', this.#handleFrameItems);
             }
         }
     }
-    // Handles #frameItems and fires the 'frame' event on them.
+    // Fire the 'frame' event on #frameItems:
     #handleFrameItems(event) {
-        for (const entry of Object.values(this.#frameItems)) {
-            entry.item.emit('frame', {
+        for (const [item, entry] of this.#frameItems) {
+            item.emit('frame', {
                 ...event,
                 // Time since first call of frame() in seconds:
                 time: (entry.time += event.delta),
@@ -399,9 +393,7 @@ export class View extends Emitter {
             this.update();
         }
     }
-    /**
-     * Private method, overridden in CanvasView for HiDPI support.
-     */
+    // @overridable
     _setElementSize(width, height) {
         const element = this._element;
         if (element) {
@@ -503,12 +495,10 @@ export class View extends Emitter {
         return this.#decompose().rotation;
     }
     set rotation(rotation) {
+        // Rotate around the center in view coordinates, so the rotation
+        // adds to the decomposed one, also on mirrored views (#1893):
         const current = this.rotation;
-        if (current != null && rotation != null) {
-            // Rotate around the center in view coordinates, so the rotation
-            // adds to the decomposed one, also on mirrored views (#1893):
-            this._matrix.prepend(new Matrix().rotate(rotation - current, this.projectToView(this.center)));
-        }
+        this._matrix.prepend(new Matrix().rotate(rotation - current, this.projectToView(this.center)));
     }
     /**
      * The current scale factor of the view, as described by its
@@ -521,11 +511,9 @@ export class View extends Emitter {
         return new LinkedPoint(scaling.x, scaling.y, this, 'scaling');
     }
     set scaling(scaling) {
-        if (scaling != null) {
-            const current = this.scaling;
-            const { x, y } = Point.coerce(scaling);
-            this.scale(x / current.x, y / current.y);
-        }
+        const current = this.scaling;
+        const { x, y } = Point.coerce(scaling);
+        this.scale(x / current.x, y / current.y);
     }
     /**
      * The view's transformation matrix, defining the view onto the project's
@@ -733,8 +721,7 @@ export class View extends Emitter {
         const canvas = document && typeof element === 'string'
             ? document.getElementById(element)
             : element;
-        // Factory to provide the right View subclass for a given element.
-        // Produces only canvas views, or View items for workers, for now:
+        // Canvas views, or plain views for workers without a window:
         const ctor = getWindow() ? View._canvasView ?? CanvasView : View;
         return new ctor(project, canvas);
     }
@@ -747,8 +734,8 @@ export class View extends Emitter {
     }
     /**
      * Clear the focus that the views share, as each view's input keeps the
-     * rest of the state of the events. Made for testing purpose, to have a way to start
-     * with a fresh state before each test.
+     * rest of the state of the events. Made for tests, to start each with a
+     * fresh state.
      *
      * @private
      */

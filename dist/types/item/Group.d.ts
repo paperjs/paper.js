@@ -4,10 +4,9 @@ import type { Point } from '../basic/Point.ts';
 import type { Matrix } from '../basic/Matrix.ts';
 import type { Rectangle } from '../basic/Rectangle.ts';
 import type { Style, TextStyleProperties } from '../style/Style.ts';
-import type { HitResult } from './HitResult.ts';
+import type { HitResult, HitTestOptions } from './HitResult.ts';
 import type { DrawParam } from './draw.ts';
 import type { BoundsOptions } from './Item.ts';
-import type { HitTestOptions } from './HitResult.ts';
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
 /**
  * A Group is a collection of items. When you transform a Group, its children

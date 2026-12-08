@@ -25,31 +25,6 @@ export class ToolEvent extends Event {
      * The tool that fired the event.
      */
     tool;
-    // The values of the tool when it fired the event, as the tool changes
-    // them with the next one, and the values that scripts set:
-    #point;
-    #lastPoint;
-    #downPoint;
-    #middlePoint;
-    #delta;
-    #velocity;
-    #elapsed;
-    #count;
-    // Have ToolEvent#item fall back to returning null, not undefined.
-    #item = null;
-    constructor(tool, type, event) {
-        super(event);
-        this.tool = tool;
-        this.type = type;
-        // The tool sets its points before it fires most events, but not
-        // before the first click or the first move into the view:
-        this.#point = tool._point?.clone() ?? null;
-        this.#lastPoint = tool._lastPoint?.clone() ?? null;
-        this.#downPoint = tool._downPoint?.clone() ?? null;
-        this.#velocity = tool._velocity?.clone() ?? new Point();
-        this.#elapsed = tool._elapsed ?? 0;
-        this.#count = tool[this.#getCountName()];
-    }
     /**
      * The position of the mouse in project coordinates when the event was
      * fired.
@@ -65,31 +40,53 @@ export class ToolEvent extends Event {
      *     console.log(event.point);
      * }
      */
-    get point() {
-        return this.#point;
-    }
-    set point(point) {
-        this.#point = point;
-    }
+    point;
     /**
      * The position of the mouse in project coordinates when the previous
      * event was fired.
      */
-    get lastPoint() {
-        return this.#lastPoint;
-    }
-    set lastPoint(lastPoint) {
-        this.#lastPoint = lastPoint;
-    }
+    lastPoint;
     /**
      * The position of the mouse in project coordinates when the mouse button
      * was last clicked.
      */
-    get downPoint() {
-        return this.#downPoint;
-    }
-    set downPoint(downPoint) {
-        this.#downPoint = downPoint;
+    downPoint;
+    /**
+     * The velocity of the mouse, in points per second: the distance it moved
+     * since the last tool event, divided by the time between them, so it
+     * points in the direction of the move, and its length is the speed. It
+     * stays even when the system misses a mouse report. The events that
+     * {@link Tool#maxDistance} adds along one move share its velocity, and the
+     * repeats of {@link Tool#eventInterval} have none. On mousedown, and when
+     * no time passed, it's zero.
+     */
+    velocity;
+    /**
+     * The time since the last tool event, in seconds, measured between the
+     * reports of the mouse as {@link #velocity} is: the events that
+     * {@link Tool#maxDistance} adds along one move share it, and the repeats
+     * of {@link Tool#eventInterval} have the interval. It's zero on the first
+     * event.
+     */
+    elapsed;
+    #count;
+    // What scripts set to override the computed values:
+    #middlePoint;
+    #delta;
+    // Have ToolEvent#item fall back to returning null, not undefined.
+    #item = null;
+    constructor(tool, type, event) {
+        super(event);
+        this.tool = tool;
+        this.type = type;
+        // The tool sets its points before it fires most events, but not
+        // before the first click or the first move into the view:
+        this.point = tool._point?.clone() ?? null;
+        this.lastPoint = tool._lastPoint?.clone() ?? null;
+        this.downPoint = tool._downPoint?.clone() ?? null;
+        this.velocity = tool._velocity?.clone() ?? new Point();
+        this.elapsed = tool._elapsed ?? 0;
+        this.#count = tool[this.#getCountName()];
     }
     /**
      * The point in the middle between {@link #lastPoint} and
@@ -100,9 +97,9 @@ export class ToolEvent extends Event {
     get middlePoint() {
         // Calculated each time unless set, as delta is, and null before the
         // tool has a last point:
-        const lastPoint = this.#lastPoint;
+        const { lastPoint } = this;
         return (this.#middlePoint ??
-            (lastPoint && this.#point.add(lastPoint).divide(2)));
+            (lastPoint && this.point.add(lastPoint).divide(2)));
     }
     set middlePoint(middlePoint) {
         this.#middlePoint = middlePoint;
@@ -115,39 +112,11 @@ export class ToolEvent extends Event {
     get delta() {
         // Calculated each time unless set, so scripts can change the result
         // without changing the points:
-        const lastPoint = this.#lastPoint;
-        return this.#delta ?? (lastPoint && this.#point.subtract(lastPoint));
+        const { lastPoint } = this;
+        return this.#delta ?? (lastPoint && this.point.subtract(lastPoint));
     }
     set delta(delta) {
         this.#delta = delta;
-    }
-    /**
-     * The velocity of the mouse, in points per second: the distance it moved
-     * since the last tool event, divided by the time between them, so it
-     * points in the direction of the move, and its length is the speed. It
-     * stays even when the system misses a mouse report. The events that
-     * {@link Tool#maxDistance} adds along one move share its velocity, and the
-     * repeats of {@link Tool#eventInterval} have none. On mousedown, and when
-     * no time passed, it's zero.
-     */
-    get velocity() {
-        return this.#velocity;
-    }
-    set velocity(velocity) {
-        this.#velocity = velocity;
-    }
-    /**
-     * The time since the last tool event, in seconds, measured between the
-     * reports of the mouse as {@link #velocity} is: the events that
-     * {@link Tool#maxDistance} adds along one move share it, and the repeats
-     * of {@link Tool#eventInterval} have the interval. It's zero on the first
-     * event.
-     */
-    get elapsed() {
-        return this.#elapsed;
-    }
-    set elapsed(elapsed) {
-        this.#elapsed = elapsed;
     }
     /**
      * The number of times the mouse event was fired.

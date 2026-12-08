@@ -22,10 +22,7 @@ export class Layer extends Group {
     constructor(...args) {
         super(...args);
     }
-    /**
-     * Private helper to return the owner, either the parent, or the project
-     * for top-level layers, if they are inserted in it.
-     */
+    // The owner of top-level layers is the project, if they are inserted in it:
     _getOwner() {
         return this._parent || (this._index != null ? this._project : null);
     }

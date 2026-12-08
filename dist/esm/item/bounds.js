@@ -164,9 +164,9 @@ export function setStrokeBounds(item, rect) {
     // scaling to their content keep their width, see getStrokeMatrix():
     const getStrokeBounds = (sx, sy) => {
         const matrix = getMatrix(sx, sy);
-        return item.getBounds(matrix.appended(item._matrix), {
+        return getItemBounds(item, matrix.appended(item._matrix), {
             stroke: true,
-            transform: { matrix, item: item }
+            transform: { matrix, item }
         });
     };
     // Under non-uniform scaling, the extent of the stroke changes with the
@@ -275,7 +275,7 @@ export function getCombinedBounds(items, matrix, options, global) {
             // internal bounds for this item, we need to apply the
             // matrices to its children.
             const bounds = item._getCachedBounds(global
-                ? item._getGlobalMatrix(true)
+                ? item._getGlobalMatrix()
                 : (matrix?.appended(item._matrix) ?? null), opts, true);
             const { rect } = bounds;
             x1 = Math.min(rect.x, x1);

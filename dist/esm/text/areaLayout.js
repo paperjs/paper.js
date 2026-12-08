@@ -322,7 +322,7 @@ function getTextWraps(areaText) {
     const { layer } = areaText;
     const items = layer?._textWrapItems;
     // Texts scaled to nothing show nothing to wrap:
-    const toText = areaText._getGlobalMatrix(true).inverted();
+    const toText = areaText._getGlobalMatrix().inverted();
     const wraps = [];
     const isShown = (item) => {
         for (; item && item !== layer; item = item._parent) {
@@ -333,7 +333,7 @@ function getTextWraps(areaText) {
     };
     const getOutline = (item, paths) => {
         // The wraps are in the text's layer, below it:
-        const matrix = toText.appended(item._parent._getGlobalMatrix(true));
+        const matrix = toText.appended(item._parent._getGlobalMatrix());
         if (item instanceof PathItem) {
             const path = item.clone({ insert: false, deep: true });
             path.transform(matrix);
