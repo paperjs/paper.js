@@ -793,7 +793,7 @@ export class Path extends PathItem {
 
   // Add segments without checks, keeping the curves list in sync if it was
   // requested already:
-  _add(segs: Segment[] & { _curves?: Curve[] }, index?: number): Segment[] {
+  _add(segs: Segment[], index?: number, moved?: Curve[]): Segment[] {
     const segments = this._segments
     const curves = this._curves
     const amount = segs.length
@@ -841,10 +841,10 @@ export class Path extends PathItem {
         index > 0 && index + amount - 1 === total ? index - 1 : index
       let insert = start
       const end = Math.min(start + amount, total)
-      if (segs._curves) {
-        // Reuse removed curves.
-        curves.splice(start, 0, ...segs._curves)
-        insert += segs._curves.length
+      if (moved) {
+        // Reuse curves moved from another path.
+        curves.splice(start, 0, ...moved)
+        insert += moved.length
       }
       // Insert new curves, but do not initialize their segments yet,
       // since #_adjustCurves() handles all that for us.
@@ -1154,13 +1154,7 @@ export class Path extends PathItem {
    * path.selected = true;
    */
   removeSegments(from: number, to?: number): Segment[]
-  /** @internal */
-  removeSegments(from: number, to?: number, _includeCurves?: boolean): Segment[]
-  removeSegments(
-    from = 0,
-    to = this._segments.length,
-    _includeCurves?: boolean
-  ): Segment[] & { _curves?: Curve[] } {
+  removeSegments(from = 0, to = this._segments.length): Segment[] {
     // On closed paths, wrap around from the end to the beginning:
     if (from > to && this._closed) {
       return this.removeSegments(from).concat(this.removeSegments(0, to))
@@ -1172,10 +1166,7 @@ export class Path extends PathItem {
     }
     // Moving the stroke profile may have created the curves:
     let curves = this._curves
-    const removed: Segment[] & { _curves?: Curve[] } = segments.splice(
-      from,
-      to - from
-    )
+    const removed = segments.splice(from, to - from)
     const amount = removed.length
     if (!amount) return removed
     // Update selection state accordingly
@@ -1205,12 +1196,6 @@ export class Path extends PathItem {
       // Unlink the removed curves from the path.
       for (const curve of curves) {
         curve._path = null
-      }
-      // Return the removed curves as well, if we're asked to include
-      // them, but exclude the first curve, since that's shared with the
-      // previous segment and does not connect the returned segments.
-      if (_includeCurves) {
-        removed._curves = curves.slice(1)
       }
       // Adjust segments for the curves before and after the removed ones
       this._adjustCurves(index, index)
@@ -1479,11 +1464,10 @@ export class Path extends PathItem {
         curves[index++].divideAtTime(time)
       }
       // Create the new path with the segments to the right of given
-      // curve-time, which are removed from the current path. Pass true
-      // for includeCurves, since we want to preserve and move them to
-      // the new path through _add(), allowing us to have CurveLocation
-      // keep the connection to the new path through moved curves.
-      const segs = this.removeSegments(index, this._segments.length, true)
+      // curve-time, which are removed from the current path. Closed paths
+      // stay the same path and reuse their curves through _add():
+      const moved = curves.slice(index + 1)
+      const segs = this.removeSegments(index, this._segments.length)
       let path: Path
       if (this._closed) {
         // If the path is closed, open it and move the segments round,
@@ -1497,7 +1481,7 @@ export class Path extends PathItem {
         path.insertAbove(this)
         path.copyAttributes(this)
       }
-      path._add(segs, 0)
+      path._add(segs, 0, moved)
       // Add dividing segment again. In case of a closed path, that's the
       // beginning segment again at the end, since we opened it.
       this.addSegment(segs[0])

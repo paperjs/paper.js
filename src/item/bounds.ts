@@ -100,17 +100,14 @@ export function getCachedBounds(
     transform,
     isIntermediate ? { ...options, cacheItem: item } : options
   )
-  // Support two versions of _getBounds(): One that directly returns a
-  // Rectangle, and one that returns a bounds object with nonscaling.
-  let rect = res instanceof Rectangle ? res : res.rect
+  // _getBounds() returns either a Rectangle or { rect, nonscaling }:
+  let { rect, nonscaling = false } =
+    res instanceof Rectangle ? { rect: res } : res
   if (options.shadow) {
     rect = uniteShadow(item, rect, transform)
   }
   const style = item._style
-  const nonscaling = (
-    !(res instanceof Rectangle) && res.nonscaling ||
-    style.hasStroke() && !style.strokeScaling
-  )
+  nonscaling ||= style.hasStroke() && !style.strokeScaling
   // If we can cache the result, update the _bounds cache structure
   // before returning
   if (cacheKey) {
