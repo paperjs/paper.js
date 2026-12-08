@@ -887,6 +887,55 @@ describe('PathItem#offset() and #outline()', () => {
     equals(short.outline({ insert: false }).area, area, 'round join', {
       tolerance: 100
     })
+    // Also where the pen changes along the parts, which adds only the
+    // segment of the pen between the arc and the bevel join:
+    const changing = join =>
+      new Path({
+        segments: [
+          [0, 0],
+          [100, 0],
+          [100 + 20 * Math.cos(1), 20 * Math.sin(1)]
+        ],
+        strokeWidth: 120,
+        strokeJoin: join,
+        strokeCap: 'butt',
+        strokeProfile: [
+          { offset: 0, width: 1 },
+          { offset: 120, width: 0.9 }
+        ],
+        insert: false
+      }).outline({ insert: false }).area
+    const radius = 60 * (1 - 0.1 * 100 / 120)
+    equals(
+      changing('round') - changing('bevel'),
+      radius ** 2 / 2 * (1 - Math.sin(1)),
+      'round join of a changing pen',
+      { tolerance: 10 }
+    )
+    // Round joins overlap the parts instead of meeting them along their
+    // ends, which left a slit into the stroke at this sharp corner:
+    const cornered = new Path({
+      segments: [[[26703, 28284], [0, 0], [6548, -7558]], [15231, 16971]],
+      closed: true,
+      strokeWidth: 11411.52,
+      strokeJoin: 'round',
+      insert: false
+    })
+    const thin = cornered.clone({ insert: false })
+    thin.strokeWidth *= 0.05
+    const corneredPlain = thin.outline({ insert: false })
+    cornered.strokeProfile = [{ offset: 0, width: 0.05 }]
+    equals(
+      Math.max(
+        ...cornered
+          .outline({ insert: false })
+          .curves.map(({ point1 }) =>
+            corneredPlain.getNearestPoint(point1).getDistance(point1)
+          )
+      ) < 1,
+      true,
+      'round join at a sharp corner'
+    )
     // A curve that starts without a handle folds its strip at once, which
     // left a hairline behind the butt cap:
     const sudden = new Path({
