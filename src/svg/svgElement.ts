@@ -24,7 +24,7 @@ const attributeNamespace: Record<string, string> = {
   'xlink': xmlnsNamespace,
   // Only the xmlns attribute needs the trailing slash. See #984
   'xmlns': xmlnsNamespace + '/',
-  // IE needs the xmlns namespace when setting 'xmlns:xlink'. See #984
+  // Declaring a prefix needs the xmlns namespace too, see #984:
   'xmlns:xlink': xmlnsNamespace + '/'
 }
 

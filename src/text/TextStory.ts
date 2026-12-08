@@ -25,6 +25,18 @@ import type { TextRangeProps } from './TextRange.ts'
 // The line breaks that end paragraphs:
 export const lineBreak = /\r\n|\n|\r/
 
+// The style properties of whole paragraphs, and of the text items themselves.
+// All others are those of the characters, kept in runs:
+export const paragraphKeys = new Set([
+  'justification', 'justificationLast', 'justificationRanges', 'indentStart',
+  'indentEnd', 'indentFirstLine', 'spaceBefore', 'spaceAfter', 'hyphenation',
+  'lineWrap', 'tabStops', 'direction'
+])
+export const itemKeys = new Set([
+  'fillRule', 'strokeScaling', 'shadowColor', 'shadowBlur', 'shadowOffset',
+  'selectedColor'
+])
+
 /**
  * The text of one or more linked {@link TextItem}s, which it flows through in
  * order: its content, kept in runs of characters that share a style, and the
@@ -32,11 +44,6 @@ export const lineBreak = /\r\n|\n|\r/
  * own.
  */
 export class TextStory extends Base {
-  // The style properties of whole paragraphs, and of the text items
-  // themselves. All others are those of the characters, kept in runs:
-  declare _paragraphKeys: Record<string, boolean>
-  declare _itemKeys: Record<string, boolean>
-
   _content: string
   _runs: { length: number; style: Style }[]
   _paragraphs: Style[]
@@ -176,7 +183,7 @@ export class TextStory extends Base {
     const { length } = old
     const runs = this._runs
     const paragraphs = this._paragraphs
-    const text = '' + content
+    const text = String(content)
     const from = clamp(range.start, 0, length)
     const to = clamp(range.end, from, length)
     // 1. The runs: the new content becomes one, between the split runs.
@@ -256,9 +263,9 @@ export class TextStory extends Base {
     setting?: boolean
   ): Style[] {
     const runs = this._runs
-    if (key in this._itemKeys) {
+    if (itemKeys.has(key)) {
       return []
-    } else if (key in this._paragraphKeys) {
+    } else if (paragraphKeys.has(key)) {
       const content = this._content
       const first = this.#countBreaks(content.slice(0, start))
       const last = this.#countBreaks(
@@ -358,7 +365,6 @@ export class TextStory extends Base {
 
   set paragraphs(paragraphs: (TextRange | TextRangeProps)[]) {
     const styles = this._paragraphs
-    const keys = this._paragraphKeys
     for (
       let i = 0, l = Math.min(paragraphs.length, styles.length);
       i < l;
@@ -366,7 +372,7 @@ export class TextStory extends Base {
     ) {
       const paragraph = paragraphs[i]
       const style = styles[i]
-      for (const key in keys) {
+      for (const key of paragraphKeys) {
         const value = (paragraph as Record<string, any>)[key]
         if (value !== undefined) {
           style._set(key, value)
@@ -432,29 +438,5 @@ export class TextStory extends Base {
 
   static {
     registerClasses({ TextStory: this })
-    Object.assign(this.prototype, {
-      _paragraphKeys: {
-        justification: true,
-        justificationLast: true,
-        justificationRanges: true,
-        indentStart: true,
-        indentEnd: true,
-        indentFirstLine: true,
-        spaceBefore: true,
-        spaceAfter: true,
-        hyphenation: true,
-        lineWrap: true,
-        tabStops: true,
-        direction: true
-      },
-      _itemKeys: {
-        fillRule: true,
-        strokeScaling: true,
-        shadowColor: true,
-        shadowBlur: true,
-        shadowOffset: true,
-        selectedColor: true
-      }
-    })
   }
 }

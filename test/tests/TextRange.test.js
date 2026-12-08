@@ -17,6 +17,7 @@ import {
   getPixelSize,
   getTextWidth
 } from '../../src/text/measure.ts'
+import { paragraphKeys } from '../../src/text/TextStory.ts'
 import { equals, test, testFontFamily } from '../helpers.js'
 
 describe('TextRange', () => {
@@ -524,16 +525,15 @@ describe('TextRange', () => {
       word.fillColor = i % 2 ? 'red' : 'blue'
     })
     text.getRange(0, 3).underline = true
-    const keys = text.story._paragraphKeys,
-      runs = text.runs.map(run => {
-        const json = run.toJSON()
-        delete json.start
-        delete json.end
-        for (const key in keys) {
-          delete json[key]
-        }
-        return json
-      })
+    const runs = text.runs.map(run => {
+      const json = run.toJSON()
+      delete json.start
+      delete json.end
+      for (const key of paragraphKeys) {
+        delete json[key]
+      }
+      return json
+    })
     equals(
       JSON.stringify(JSON.parse(text.exportJSON())[1].runs),
       JSON.stringify(runs),

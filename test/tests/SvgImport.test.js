@@ -69,6 +69,17 @@ describe('SvgImport', () => {
     equals(getColor(items[2]), new Color(0, 0, 0, 1), 'black')
   })
 
+  test('Import vector-effect as strokeScaling', () => {
+    const getStrokeScaling = effect =>
+      paper.project.importSVG(
+        `<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0L10 10" stroke="red" vector-effect="${
+          effect
+        }"/></svg>`
+      ).firstChild.strokeScaling
+    equals(getStrokeScaling('non-scaling-stroke'), false, 'non-scaling-stroke')
+    equals(getStrokeScaling('none'), true, 'none')
+  })
+
   test('Import SVG line', () => {
     const attrs = {
       x1: 5,

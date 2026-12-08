@@ -45,7 +45,8 @@ export type TextPiece = TextSetting & {
   start: number
   end: number
   x: number
-  dx?: number
+  // The offset of the letters from x, see layOutPath():
+  dx: number
   width: number
 }
 
@@ -132,6 +133,7 @@ export function measureLine(
         start: from,
         end: to,
         x: total,
+        dx: 0,
         width
       })
     )
@@ -364,7 +366,7 @@ export function mirrorPieces(pieces: TextPiece[], width: number) {
 // Moves the line, and its pieces, by `x` and `y`:
 function shiftLine(line: TextLine, x: number, y: number) {
   const { pieces } = line
-  line.x = (line.x || 0) + x
+  line.x += x
   line.y += y
   for (const piece of pieces) {
     piece.x += x

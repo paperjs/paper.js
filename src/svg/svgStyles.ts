@@ -13,6 +13,17 @@
 import { PathItem, Shape, TextItem } from '../internal.ts'
 import type { Item } from '../item/Item.ts'
 
+export type SvgStyleType =
+  | 'string'
+  | 'number'
+  | 'color'
+  | 'array'
+  | 'lookup'
+  | 'order'
+  | 'font'
+  | 'tracking'
+  | 'style'
+
 /**
  * How a style property of Paper.js maps to an SVG attribute.
  *
@@ -20,12 +31,12 @@ import type { Item } from '../item/Item.ts'
  */
 export interface SvgStyle {
   // The type of the value, which says how it's converted:
-  type: string
+  type: SvgStyleType
   property: string
   attribute: string
   // The SVG values of a 'lookup' type by the Paper.js values, and back:
   toSVG: Record<string, string> | null
-  fromSVG: Record<string, string> | null
+  fromSVG: Record<string, string | boolean> | null
   // Whether the value is exported, for properties that aren't inherited:
   exportFilter: ((item: Item, value: any) => boolean) | null
 }
@@ -33,7 +44,12 @@ export interface SvgStyle {
 // The entries: [attribute, type, lookup, exportFilter]
 const entries: Record<
   string,
-  [string, string, (Record<string, string> | null)?, SvgStyle['exportFilter']?]
+  [
+    string,
+    SvgStyleType,
+    (Record<string, string> | null)?,
+    SvgStyle['exportFilter']?
+  ]
 > = {
   // Fill
   fillColor: ['fill', 'color'],
@@ -112,7 +128,11 @@ for (const [property, entry] of Object.entries(entries)) {
     toSVG: lookup ?? null,
     fromSVG: lookup
       ? Object.fromEntries(
-          Object.entries(lookup).map(([name, value]) => [value, name])
+          // Object keys are strings, so turn those of booleans back:
+          Object.entries(lookup).map(([name, value]) => [
+            value,
+            name === 'true' ? true : name === 'false' ? false : name
+          ])
         )
       : null,
     exportFilter: exportFilter ?? null

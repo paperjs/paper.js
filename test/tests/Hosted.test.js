@@ -34,6 +34,7 @@ import paper, {
   TextItem,
   registerClasses
 } from 'paper/hosted'
+import { itemKeys } from '../../src/text/TextStory.ts'
 import { equals, test, testFontFamily } from '../helpers.js'
 
 describe('Hosted', () => {
@@ -175,7 +176,7 @@ describe('Hosted', () => {
         return (
           /^(content|runs|paragraphs)$/.test(name) || (
             name in node.style._defaults &&
-            !(name in node.story._itemKeys)
+            !itemKeys.has(name)
           )
         )
       },
@@ -1256,6 +1257,24 @@ describe('Hosted', () => {
     // Without a host record, a HostItem has empty bounds, whatever its
     // children are:
     equals(blend.bounds, new Rectangle())
+  })
+
+  test('HostItem exports to SVG as nothing', () => {
+    // SVG has no element for host items, so they're left out, also where
+    // they're the only content:
+    const item = new HostItem(),
+      symbol = new SymbolItem(new SymbolDefinition(new HostItem()))
+    equals(item.exportSVG(), null, 'on its own')
+    equals(
+      item.exportSVG({ bounds: 'view' }).childNodes.length,
+      0,
+      'with bounds'
+    )
+    equals(
+      symbol.exportSVG().querySelector('symbol').childNodes.length,
+      0,
+      'in a symbol'
+    )
   })
 
   // A host document with text, whose host lays it out as Paper.js does in the

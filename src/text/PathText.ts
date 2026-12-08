@@ -97,7 +97,7 @@ export class PathText extends TextItem {
     const strokeWidth = this._getStrokeWidth(options)
     let bounds: Rectangle | null = null
     for (const piece of pieces) {
-      let rect = getTextBox(piece, piece.dx ?? 0, 0).expand(strokeWidth)
+      let rect = getTextBox(piece, piece.dx, 0).expand(strokeWidth)
       const local = new Matrix()
         .translate(piece.x, piece.y)
         .rotate(piece.rotation)
