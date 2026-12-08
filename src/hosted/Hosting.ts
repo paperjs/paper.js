@@ -189,7 +189,7 @@ export class DocumentHosting implements Hosting {
     return importJSON(json, target, key => this.getDefinition(key))
   }
 
-  // Creates or reuses the items that the host's columns describe, as the
+  // Create or reuse the items that the host's columns describe, as the
   // children of owner, an item or the project:
   setChildren(owner: Item | Project, columns: HostColumns) {
     const { project, itemsByKey } = this
@@ -230,7 +230,7 @@ export class DocumentHosting implements Hosting {
     }
   }
 
-  // Registers the key that the host gave a new item or definition, once:
+  // Register the key that the host gave a new item or definition, once:
   setKey(object: Item | Definition, key: number | string) {
     if (object._key != null) {
       throw new Error(
@@ -704,8 +704,7 @@ export class DocumentHosting implements Hosting {
     // own, which it can lay out without the JSON:
     const json =
       item._key != null && !item._edited ? null : (item.exportJSON() as string)
-    // Only called for hosts that lay out texts:
-    const layout = this.host.layOut!(json, item._getStart(), item._key)
+    const layout = this.host.layOut(json, item._getStart(), item._key)
     item._visibleEnd = layout.end
     return layout.lines.map(line => {
       line.pieces = line.pieces.map(placed => {
@@ -1030,7 +1029,7 @@ function getShell(ctor: new (...args: any[]) => Item): Item {
   return shell
 }
 
-// Sets the fields that the host's columns describe for item i.
+// Set the fields that the host's columns describe for item i.
 function setRecord(item: Item, columns: HostColumns, i: number) {
   const flags = columns.flags[i]
   const [a, b, c, d, tx, ty] = columns.matrices?.[i] ?? [1, 0, 0, 1, 0, 0]

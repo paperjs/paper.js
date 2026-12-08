@@ -64,7 +64,7 @@ export class CanvasView extends View {
       }
       element = getCanvas(size) as HTMLCanvasElement
     }
-    // Save context right away, and restore in #remove(). Also restore() and
+    // Save context right away, and restore in remove(). Also restore() and
     // save() again in _setElementSize() to prevent accumulation of scaling.
     element.getContext('2d')!.save()
     super(project, element)
