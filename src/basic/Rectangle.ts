@@ -17,6 +17,7 @@ import { Base } from '../core/Base.ts'
 import { registerClasses } from '../core/serialization.ts'
 import { LinkedPoint, Point } from './Point.ts'
 import { LinkedSize, Size } from './Size.ts'
+import { getFactors } from './Matrix.ts'
 import type { PointLike } from './Point.ts'
 import type { SizeLike } from './Size.ts'
 
@@ -738,10 +739,8 @@ export class Rectangle extends Base {
     arg1?: PointLike | number,
     arg2?: PointLike
   ): Rectangle {
-    const hasVer = typeof arg1 === 'number'
-    const { x: sx, y: sy } = Point.coerce(arg0, hasVer ? arg1 : undefined)
-    const center = (hasVer ? arg2 : arg1) ?? this.center
-    const { x: cx, y: cy } = Point.from(center)
+    const [{ x: sx, y: sy }, center] = getFactors(arg0, arg1, arg2)
+    const { x: cx, y: cy } = Point.from(center ?? this.center)
     const { left, top, right, bottom } = this
     // Scale the corners from the center, which also normalizes the
     // rectangle for negative amounts:

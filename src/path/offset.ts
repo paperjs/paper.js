@@ -27,7 +27,6 @@ import {
   placeResult
 } from '../internal.ts'
 import type { Item } from '../item/Item.ts'
-import type { Style } from '../style/Style.ts'
 import type { StrokeProfileStop } from './StrokeProfileStop.ts'
 import type { PathItem } from './PathItem.ts'
 import type { OffsetOptions } from '../offset/offset.ts'
@@ -104,9 +103,9 @@ export function outlinePathItem(
         ? getLocalCopy(item)
         : getAppliedCopy(item),
       {
-        strokeWidth: width ?? style.strokeWidth,
-        strokeJoin: join ?? style.strokeJoin,
-        strokeCap: cap ?? style.strokeCap,
+        width: width ?? style.strokeWidth,
+        join: join ?? style.strokeJoin,
+        cap: cap ?? style.strokeCap,
         miterLimit: miterLimit ?? style.miterLimit,
         dashArray: dashArray ?? style.dashArray,
         dashOffset: dashOffset ?? style.dashOffset
@@ -138,36 +137,26 @@ export function expandStroke(path: PathItem): Item {
 
 export function getStrokeOutline(item: PathItem): PathItem {
   // The style of the compound path, for its children:
-  return outlinePaths(getLocalCopy(item), item.style)
+  const { style } = item
+  return outlinePaths(getLocalCopy(item), {
+    width: style.strokeWidth,
+    join: style.strokeJoin,
+    cap: style.strokeCap,
+    miterLimit: style.miterLimit,
+    dashArray: style.dashArray,
+    dashOffset: style.dashOffset
+  })
 }
 
-// Outlines the strokes of the paths of the path item, a copy, with the style,
-// cut into their dashes first, see outline() of paper/offset:
-function outlinePaths(
-  item: PathItem,
-  style: Pick<
-    Style,
-    | 'strokeWidth'
-    | 'strokeJoin'
-    | 'strokeCap'
-    | 'miterLimit'
-    | 'dashArray'
-    | 'dashOffset'
-  >
-): PathItem {
+// Outlines the strokes of the paths of the path item, a copy, cut into their
+// dashes first, see outline() of paper/offset:
+function outlinePaths(item: PathItem, options: OutlineOptions): PathItem {
   const region = getFeature('offset').outline(
     item._getPaths().map(path => ({
       ...getPathValues(path),
       profile: path._strokeProfile ? getStrokeProfileEntries(path) : undefined
     })),
-    {
-      width: style.strokeWidth,
-      join: style.strokeJoin,
-      cap: style.strokeCap,
-      miterLimit: style.miterLimit,
-      dashArray: style.dashArray,
-      dashOffset: style.dashOffset
-    }
+    options
   )
   return (
     region.paths.length ? createPathItem(region) : new Path({ insert: false })

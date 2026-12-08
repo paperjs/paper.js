@@ -228,7 +228,7 @@ export function traceBoolean(
     for (let i = 0, l = items.length; i < l; i++) {
       compound.addChildren(
         tracePaths(
-          [closePaths(getAppliedCopy(items[i], { simplify: true }))],
+          [getOperand(items[i])],
           booleanOperators.unite
         )
       )
@@ -271,9 +271,7 @@ function combinePaths(
         // becomes an item:
         createPathItem(
           combineBalanced(
-            list.map(path =>
-              getRegion(closePaths(getAppliedCopy(path, { simplify: true })))
-            ),
+            list.map(path => getRegion(getOperand(path))),
             (region1: RegionValues, region2: RegionValues) =>
               traceRegions(region1, region2, booleanOperators[combination]),
             isUnite ? getRegionBounds : undefined
@@ -394,9 +392,9 @@ export function getOperands(
   path1: PathItem,
   path2?: PathItem | null
 ): PathItem[] {
-  const operands = [closePaths(getAppliedCopy(path1, { simplify: true }))]
-  if (path2) {
-    operands.push(closePaths(getAppliedCopy(path2, { simplify: true })))
-  }
-  return operands
+  return path2 ? [getOperand(path1), getOperand(path2)] : [getOperand(path1)]
+}
+
+function getOperand(item: PathItem): PathItem {
+  return closePaths(getAppliedCopy(item, { simplify: true }))
 }

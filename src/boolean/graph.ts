@@ -26,6 +26,7 @@ import { Point } from '../basic/Point.ts'
 import {
   getCurve,
   getCurveArea,
+  getCurveControlBounds,
   getCurveIntersections,
   getCurveLength,
   getCurvePart,
@@ -553,11 +554,7 @@ function mergeVertices(graph: Graph, points: Points, collisions: number[][]) {
   // lies on a curve that it cuts, so we find it among the cuts of the
   // curves whose bounds come that close:
   function getHotPixels(i: number): number[] {
-    const v = values[i]
-    const left = min(v[0], v[2], v[4], v[6]) - 2 * epsilon
-    const top = min(v[1], v[3], v[5], v[7]) - 2 * epsilon
-    const right = max(v[0], v[2], v[4], v[6]) + 2 * epsilon
-    const bottom = max(v[1], v[3], v[5], v[7]) + 2 * epsilon
+    const bounds = getCurveControlBounds(values[i], 2 * epsilon)
     const indices = collisions[i]
     const hotPixels: number[] = []
     for (let j = 0, k = indices.length; j < k; j++) {
@@ -567,12 +564,7 @@ function mergeVertices(graph: Graph, points: Points, collisions: number[][]) {
         if (marks[index] !== i) {
           const vertex = graph.vertices[index]
           marks[index] = i
-          if (
-            vertex.x >= left &&
-            vertex.x <= right &&
-            vertex.y >= top &&
-            vertex.y <= bottom
-          ) {
+          if (isInBounds(bounds, vertex.x, vertex.y)) {
             hotPixels.push(index)
           }
         }
@@ -600,15 +592,10 @@ function mergeVertices(graph: Graph, points: Points, collisions: number[][]) {
     index: number,
     vertex: Vertex
   ): boolean {
-    const [left, top, right, bottom] = piece.bounds
-    const { x, y } = vertex
     return (
       getVertex(points, piece.cut1.point) !== index &&
       getVertex(points, piece.cut2.point) !== index &&
-      x >= left &&
-      x <= right &&
-      y >= top &&
-      y <= bottom
+      isInBounds(piece.bounds, vertex.x, vertex.y)
     )
   }
 
@@ -1290,4 +1277,14 @@ function getSide(v: CurveValues, point: Point, epsilon: number): number {
         getCurveTangent(v, t).cross(point.subtract(getCurvePoint(v, t)))
       )
     : 0
+}
+
+// Whether the point lies within the bounds, as [left, top, right, bottom]:
+function isInBounds(bounds: number[], x: number, y: number): boolean {
+  return (
+    x >= bounds[0] &&
+    x <= bounds[2] &&
+    y >= bounds[1] &&
+    y <= bounds[3]
+  )
 }

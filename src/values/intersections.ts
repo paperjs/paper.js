@@ -26,6 +26,7 @@ import { Point } from '../basic/Point.ts'
 import { Line } from '../basic/Line.ts'
 import {
   classifyCurve,
+  getCurveControlBounds,
   getCurvePart,
   getCurvePoint,
   getCurveTimeAt,
@@ -81,15 +82,9 @@ export function getCurveIntersections(
     tolerance,
     calls: 0
   }
-  const { min, max, abs } = Math
-  const minX1 = min(v1[0], v1[2], v1[4], v1[6])
-  const maxX1 = max(v1[0], v1[2], v1[4], v1[6])
-  const minY1 = min(v1[1], v1[3], v1[5], v1[7])
-  const maxY1 = max(v1[1], v1[3], v1[5], v1[7])
-  const minX2 = min(v2[0], v2[2], v2[4], v2[6])
-  const maxX2 = max(v2[0], v2[2], v2[4], v2[6])
-  const minY2 = min(v2[1], v2[3], v2[5], v2[7])
-  const maxY2 = max(v2[1], v2[3], v2[5], v2[7])
+  const { max, abs } = Math
+  const [minX1, minY1, maxX1, maxY1] = getCurveControlBounds(v1)
+  const [minX2, minY2, maxX2, maxY2] = getCurveControlBounds(v2)
   // Bounds that only touch need a tolerance, also at large
   // coordinates:
   const epsilon = getEpsilon(
