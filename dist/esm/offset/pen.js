@@ -16,7 +16,7 @@ import { EPSILON, GEOMETRIC_EPSILON, findRoot, isZero, solveQuartic } from "../u
 import { Point } from "../basic/Point.js";
 import { createArcThrough, createMatrix, getCurvature, getCurvePoint, getCurveTangent, rotateMatrix, scaleMatrix, transformPoint, translateMatrix } from "../values/index.js";
 const { abs, acos, atan, atan2, ceil, cos, hypot, min, PI, sin } = Math;
-const full = 2 * PI;
+export const full = 2 * PI;
 // The steps that findRoot() takes at most to refine a contact's angle:
 const rootIterations = 32;
 // The angle on the pen that the strip covers:

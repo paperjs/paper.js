@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Dec 8 23:24:05 2026 +0100
+ * Date: Tue Dec 8 23:28:24 2026 +0100
  *
  ***
  *
@@ -7092,7 +7092,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/offset/curves.ts
-	const { abs: abs$9, atan2: atan2$1, cos: cos$2, max: max$6, min: min$5, PI: PI$3, sin: sin$2, sqrt } = Math;
+	const { abs: abs$9, atan2: atan2$2, cos: cos$2, max: max$6, min: min$5, PI: PI$3, sin: sin$2, sqrt } = Math;
 	const maxSideDepth = 12;
 	const maxEvoluteDepth = 8;
 	const maxOffsetDepth = 16;
@@ -7540,7 +7540,7 @@ var paper = (function() {
 			const angles = [];
 			let sum = 0;
 			for (let i = 0; i < tangents.length - 1; i++) {
-				const angle = atan2$1(tangents[i].cross(tangents[i + 1]), tangents[i].dot(tangents[i + 1]));
+				const angle = atan2$2(tangents[i].cross(tangents[i + 1]), tangents[i].dot(tangents[i + 1]));
 				sum += abs$9(angle);
 				angles.push(angle);
 			}
@@ -7581,7 +7581,7 @@ var paper = (function() {
 				subdivide(part, t, derive(t).normalize(), part.cusp0 < 0 ? -EPSILON : EPSILON, part.cusp1 < 0 ? -EPSILON : EPSILON);
 				return;
 			}
-			const angle = atan2$1(part.utan1.cross(part.utan0), part.utan1.dot(part.utan0));
+			const angle = atan2$2(part.utan1.cross(part.utan0), part.utan1.dot(part.utan0));
 			let a = 2 / 3 / (1 + cos$2(angle / 2)) * 2 * sin$2(angle / 2);
 			let b = -a;
 			const dt = (part.t1 - part.t0) / 9;
@@ -7747,7 +7747,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/offset/pen.ts
-	const { abs: abs$8, acos, atan, atan2, ceil: ceil$2, cos: cos$1, hypot: hypot$1, min: min$4, PI: PI$2, sin: sin$1 } = Math;
+	const { abs: abs$8, acos, atan, atan2: atan2$1, ceil: ceil$2, cos: cos$1, hypot: hypot$1, min: min$4, PI: PI$2, sin: sin$1 } = Math;
 	const full = 2 * PI$2;
 	const rootIterations = 32;
 	function getStripWidth({ from, to }) {
@@ -7841,7 +7841,7 @@ var paper = (function() {
 			if (isZero(k3) && isZero(k4)) {
 				const cosine = -k5 / hypot$1(k1, k2);
 				if (abs$8(cosine) < 1) {
-					const peak = atan2(k2, k1);
+					const peak = atan2$1(k2, k1);
 					const angle = acos(cosine);
 					addRoot(peak - angle);
 					addRoot(peak + angle);
@@ -7861,7 +7861,7 @@ var paper = (function() {
 				const k3r = k3 * pole.cos2 + k4 * pole.sin2;
 				const k4r = -k3 * pole.sin2 + k4 * pole.cos2;
 				const phis = [];
-				const start = atan2(-pole.sin, -pole.cos);
+				const start = atan2$1(-pole.sin, -pole.cos);
 				for (let i = 0, l = solveQuartic(k5 + k3r - k1r, 2 * k2r - 4 * k4r, 2 * k5 - 6 * k3r, 2 * k2r + 4 * k4r, k1r + k3r + k5, phis); i < l; i++) phis[i] = start + 2 * atan(phis[i]);
 				phis.sort((phi1, phi2) => phi1 - phi2);
 				const middles = [];
@@ -8028,7 +8028,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/offset/profile.ts
-	const { abs: abs$7, ceil: ceil$1, cos, max: max$5, min: min$3, PI: PI$1, sin } = Math;
+	const { abs: abs$7, atan2, ceil: ceil$1, cos, max: max$5, min: min$3, PI: PI$1, sin } = Math;
 	const maxStripMove = .35;
 	const minSamples = 16;
 	const maxSampleTurn = PI$1 / 18;
@@ -8226,12 +8226,15 @@ var paper = (function() {
 			const strips1 = contacts1.strips;
 			const strips2 = contacts2.strips;
 			if (!isZero(cross) || tangent1.dot(tangent2) < 0) {
-				const k = cross > 0 ? 1 : 0;
 				const sides1 = contacts1.sides;
 				const sides2 = contacts2.sides;
 				const pen1 = this.#getSpanPen(span1, part1.offset + part1.length);
-				const hasArc = join === "round" && isConstant(pen1, pen);
-				if (sides1 && sides2 && (hasArc || join !== "round")) {
+				const slivers = part1.slivers ?? [];
+				if (join === "round") {
+					if (sides1 && sides2 && isSamePen(pen1, pen) && strips1.length === 1 && strips2.length === 1) this.#addRoundJoin(point, pen, sides1, sides2, tangent1, tangent2, slivers);
+					else this.#addPen(point, pen, strips1.concat(strips2));
+				} else if (sides1 && sides2) {
+					const k = cross > 0 ? 1 : 0;
 					const widening = tolerance / radius;
 					const widen = (side, pen, ahead) => {
 						const axes = getAxes(pen);
@@ -8246,42 +8249,78 @@ var paper = (function() {
 					const side2 = sides2[k].point;
 					const phi1 = widen(sides1[k], pen1, tangent1.negate());
 					const phi2 = widen(sides2[k], pen, tangent2);
-					const slivers = part1.slivers ?? [];
 					const inner1 = getSliverSide(slivers, sides1[1 - k].point)[0];
 					const inner2 = sides2[1 - k].point;
 					const ends1 = getSliverSide(slivers, side1);
-					if (hasArc) {
-						const direction = phi1 > sides1[k].phi ? -1 : 1;
-						const turn = getArcAngle(sides1[k].phi, sides2[k].phi, direction);
-						const end = sides1[k].phi + direction * turn;
-						const arc = getPenArc(point, pen, [
-							phi1,
-							sides1[k].phi,
-							end,
-							end + direction * widening
-						]);
-						this.addArea([
-							[inner1.x, inner1.y],
-							...ends1.slice(0, -1).map(({ x, y }) => [x, y]),
-							...arc,
-							[inner2.x, inner2.y]
-						]);
-					} else {
-						const points = [
-							inner1,
-							getPoint(sides1[k], pen1, phi1),
-							...ends1
-						];
-						if (join === "miter") {
-							const direction1 = sides1[k].derivative.normalize();
-							const direction2 = sides2[k].derivative.normalize();
-							const miter = Line.intersect(side1.x, side1.y, direction1.x, direction1.y, side2.x, side2.y, direction2.x, direction2.y, true, true, true);
-							if (miter && miter.getDistance(point) <= miterLimit * pen.a) points.push(miter);
-						}
-						this.addPolygon(points.concat(side2, getPoint(sides2[k], pen, phi2), inner2));
+					const points = [
+						inner1,
+						getPoint(sides1[k], pen1, phi1),
+						...ends1
+					];
+					if (join === "miter") {
+						const direction1 = sides1[k].derivative.normalize();
+						const direction2 = sides2[k].derivative.normalize();
+						const miter = Line.intersect(side1.x, side1.y, direction1.x, direction1.y, side2.x, side2.y, direction2.x, direction2.y, true, true, true);
+						if (miter && miter.getDistance(point) <= miterLimit * pen.a) points.push(miter);
 					}
-				} else if (join === "round") this.#addPen(point, pen, strips1.concat(strips2));
+					this.addPolygon(points.concat(side2, getPoint(sides2[k], pen, phi2), inner2));
+				}
 			} else if (!isMeeting(strips1, strips2) && !isStep(this.#pens.offsets, offset)) this.#addPen(point, pen, strips1.concat(strips2));
+		}
+		#addRoundJoin(point, pen, sides1, sides2, tangent1, tangent2, slivers) {
+			const { radius, tolerance } = this.stroke;
+			const widening = tolerance / radius;
+			const axes = getAxes(pen);
+			const getArc = (sides, direction) => {
+				const facing = atan2(pen.b * direction.dot(axes[1]), pen.a * direction.dot(axes[0]));
+				const sweep = wrapAngle(sides[1].phi - sides[0].phi);
+				return wrapAngle(facing - sides[0].phi) < sweep ? {
+					from: sides[0],
+					to: sides[1],
+					sweep
+				} : {
+					from: sides[1],
+					to: sides[0],
+					sweep: full - sweep
+				};
+			};
+			const arc1 = getArc(sides1, tangent1);
+			const arc2 = getArc(sides2, tangent2.negate());
+			const pieces = [];
+			const shift = wrapAngle(arc2.from.phi - arc1.from.phi);
+			for (const start of [shift - full, shift]) {
+				const from = max$5(start, 0);
+				const to = min$3(start + arc2.sweep, arc1.sweep);
+				if (to > from) pieces.push({
+					from: start > 0 ? arc2.from : arc1.from,
+					to: start + arc2.sweep < arc1.sweep ? arc2.to : arc1.to,
+					phi: wrapAngle(arc1.from.phi) + from,
+					sweep: to - from
+				});
+			}
+			const isFirst = (side) => sides1.includes(side);
+			const getOther = (side) => isFirst(side) ? sides1[1 - sides1.indexOf(side)] : sides2[1 - sides2.indexOf(side)];
+			const segments = [];
+			const addEnd = (side) => {
+				const { x, y } = isFirst(side) ? getSliverSide(slivers, side.point)[0].subtract(tangent1.multiply(tolerance)) : side.point.add(tangent2.multiply(tolerance));
+				segments.push([x, y]);
+			};
+			pieces.forEach((piece, i) => {
+				addEnd(piece.from);
+				segments.push(...getPenArc(point, pen, [
+					piece.phi - widening,
+					piece.phi,
+					piece.phi + piece.sweep,
+					piece.phi + piece.sweep + widening
+				]));
+				addEnd(piece.to);
+				const next = pieces[(i + 1) % pieces.length];
+				if (isFirst(piece.to) !== isFirst(next.from)) {
+					addEnd(getOther(piece.to));
+					addEnd(getOther(next.from));
+				}
+			});
+			if (segments.length) this.addArea(segments);
 		}
 		addCap(curve, atEnd, tangent) {
 			const { cap } = this.stroke;
@@ -8455,6 +8494,9 @@ var paper = (function() {
 	function isMeeting(strips1, strips2) {
 		return strips1.length === strips2.length && strips1.every(({ from, to }, i) => from.point.isClose(strips2[i].from.point, 1e-7) && to.point.isClose(strips2[i].to.point, 1e-7));
 	}
+	function isSamePen(pen1, pen2) {
+		return pen1.a === pen2.a && pen1.b === pen2.b && pen1.angle === pen2.angle;
+	}
 	function isConstant(pen1, pen2) {
 		const isSteady = (pen) => !pen.da && !pen.db && !pen.dAngle && !pen.dda && !pen.ddb && !pen.ddAngle;
 		return pen1.a === pen2.a && pen1.b === pen2.b && pen1.angle === pen2.angle && isSteady(pen1) && isSteady(pen2);
@@ -8487,9 +8529,6 @@ var paper = (function() {
 			point: point.add(vector.multiply(factor)),
 			derivative: hasStarted && factor > 0 && factor < 1 ? vector : new Point()
 		};
-	}
-	function getArcAngle(phi1, phi2, direction) {
-		return wrapAngle(direction * (phi2 - phi1) + PI$1 / 2) - PI$1 / 2;
 	}
 
 //#endregion
