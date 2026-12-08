@@ -359,6 +359,8 @@ export class ProfileSweep extends Sweep<PenPart> {
       const strips =
         t1 - t0 > GEOMETRIC_EPSILON ? piece.getStrips((t0 + t1) / 2) : []
       const slivers: Sliver[] = []
+      const froms: Side[] = []
+      const tos: Side[] = []
       for (let j = 0, m = strips.length; j < m; j++) {
         const motions = getMotions(strips[j])
         const from = piece.getSide(t => piece.getEnd(t, j, 'from'), t0, t1)
@@ -366,6 +368,8 @@ export class ProfileSweep extends Sweep<PenPart> {
         const starts = [new Point(from[0][0]), new Point(to[0][0])]
         moveStart(from)
         moveStart(to)
+        froms.push(from)
+        tos.push(to)
         // Strips whose ends stand still sweep nothing, and the
         // points that stand still across them are only noise:
         if (
@@ -376,6 +380,21 @@ export class ProfileSweep extends Sweep<PenPart> {
         } else {
           this.#addStrip(from, to, slivers)
         }
+      }
+      // Between several strips lies the middle of the pen, the polygon
+      // through their ends. It covers what it covers at the start, and what
+      // its edges sweep, which are the strips and the bands between the end
+      // of one and the start of the next around the pen:
+      if (strips.length > 1) {
+        const order = getAngularOrder(strips)
+        const points: Point[] = []
+        order.forEach((j, i) => {
+          points.push(new Point(froms[j][0][0]), new Point(tos[j][0][0]))
+          this.areas.push(
+            createStrip(tos[j], froms[order[(i + 1) % order.length]])
+          )
+        })
+        this.addPolygon(points)
       }
       this.#slivers = slivers
     }
@@ -528,20 +547,14 @@ export class ProfileSweep extends Sweep<PenPart> {
       const pen1 = this.#getSpanPen(span1, part1.offset + part1.length)
       const slivers = part1.slivers ?? []
       if (join === 'round') {
-        // Where the pen turns faster than it moves, so that the parts end in
-        // more than one strip, it stays whole:
-        if (
-          sides1 &&
-          sides2 &&
-          strips1.length === 1 &&
-          strips2.length === 1
-        ) {
+        // Where the parts sweep nothing there, the pen stays whole:
+        if (strips1.length && strips2.length) {
           this.#addRoundJoin(
             point,
             pen1,
             pen,
-            sides1,
-            sides2,
+            strips1,
+            strips2,
             tangent1,
             tangent2,
             slivers
@@ -626,18 +639,18 @@ export class ProfileSweep extends Sweep<PenPart> {
   }
 
   // Adds the round join at the point: the part of the pen that the parts
-  // leave uncovered, ahead of the line across it where the first one ends,
-  // and behind the one where the second one starts. Where the pen steps
-  // there, the pen before covers the first half of the turn and the one
-  // after the second. The join reaches beyond these lines by the tolerance,
+  // leave uncovered, ahead of the lines across it where the strips of the
+  // first one end, and behind those where the strips of the second one
+  // start. Where the pen steps there, the pen before covers the first half
+  // of the turn and the one after the second. The join reaches beyond these lines by the tolerance,
   // to overlap the parts instead of meeting them in seams, and adds the
   // slivers left out at the end of the first part:
   #addRoundJoin(
     point: Point,
     pen1: Pen,
     pen2: Pen,
-    sides1: Contact[],
-    sides2: Contact[],
+    strips1: Strip[],
+    strips2: Strip[],
     tangent1: Point,
     tangent2: Point,
     slivers: Sliver[]
@@ -649,30 +662,50 @@ export class ProfileSweep extends Sweep<PenPart> {
       point: point.subtract(normal.multiply(tolerance)),
       normal
     })
-    // The half-plane ahead of the line between the sides in the direction:
-    const getEnd = ([side1, side2]: Contact[], direction: Point) => {
-      const { x, y } = side2.point.subtract(side1.point)
+    // The half-plane beyond the line between the contacts, on the side of
+    // the arc of the pen from the first to the second:
+    const getCap = (pen: Pen, from: Contact, to: Contact) => {
+      const { x, y } = to.point.subtract(from.point)
       const normal = new Point(-y, x).normalize()
+      const [axis1, axis2] = getAxes(pen)
+      const phi = from.phi + wrapAngle(to.phi - from.phi) / 2
+      const arc = axis1
+        .multiply(pen.a * (cos(phi) - cos(from.phi)))
+        .add(axis2.multiply(pen.b * (sin(phi) - sin(from.phi))))
       return getHalfPlane(
-        side1.point,
-        normal.dot(direction) < 0 ? normal.negate() : normal
+        from.point,
+        arc.dot(normal) > 0 ? normal : normal.negate()
       )
     }
-    const end = getEnd(sides1, tangent1)
-    const start = getEnd(sides2, tangent2.negate())
+    // The first part leaves the caps over the arcs that its strips sweep
+    // uncovered, the second one those over the arcs between its strips,
+    // which it sweeps backwards:
+    const caps1 = strips1.map(({ from, to }) => getCap(pen1, from, to))
+    const sorted = getAngularOrder(strips2).map(j => strips2[j])
+    const caps2 = sorted.map(({ to }, i) =>
+      getCap(pen2, to, sorted[(i + 1) % sorted.length].from)
+    )
     if (isSamePen(pen1, pen2)) {
-      this.#addPenWithin(point, pen2, [end, start])
+      for (const cap1 of caps1) {
+        for (const cap2 of caps2) {
+          this.#addPenWithin(point, pen2, [cap1, cap2])
+        }
+      }
     } else {
       // Across the middle of the turn, or along hairpins:
       const middle = tangent1.add(tangent2)
       const normal = isZero(middle.length)
         ? new Point(-tangent1.y, tangent1.x)
         : middle.normalize()
-      this.#addPenWithin(point, pen1, [
-        end,
-        getHalfPlane(point, normal.negate())
-      ])
-      this.#addPenWithin(point, pen2, [getHalfPlane(point, normal), start])
+      for (const cap1 of caps1) {
+        this.#addPenWithin(point, pen1, [
+          cap1,
+          getHalfPlane(point, normal.negate())
+        ])
+      }
+      for (const cap2 of caps2) {
+        this.#addPenWithin(point, pen2, [getHalfPlane(point, normal), cap2])
+      }
     }
     this.areas.push(...slivers.map(({ strip }) => strip))
   }
@@ -1151,4 +1184,12 @@ function intersectArcs(arcs: PenArc[], arc: PenArc): PenArc[] {
     }
   }
   return pieces
+}
+
+// Returns the indices of the strips in the order of their starts around the
+// pen:
+function getAngularOrder(strips: Strip[]): number[] {
+  return [...strips.keys()].sort(
+    (i, j) => wrapAngle(strips[i].from.phi) - wrapAngle(strips[j].from.phi)
+  )
 }
