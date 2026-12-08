@@ -1,12 +1,3 @@
-import {
-  View,
-  addEvents,
-  camelize,
-  getDocument,
-  getAgent,
-  getWindow,
-  hyphenate
-} from '../internal.ts'
 /*
  * Paper.js - The Swiss Army Knife of Vector Graphics Scripting.
  * http://paperjs.org/
@@ -18,6 +9,17 @@ import {
  *
  * All rights reserved.
  */
+
+import {
+  View,
+  addEvents,
+  camelize,
+  getDocument,
+  getAgent,
+  getWindow,
+  hyphenate
+} from '../internal.ts'
+import type { KeyEventType } from './KeyEvent.ts'
 
 /**
  * The state of the keyboard modifiers, see {@link Key.modifiers} and
@@ -149,14 +151,15 @@ export function installKeyEvents() {
         // The key of a character is the character, with the modifiers
         // applied, and keys that type none have names, see getKey():
         const { key } = event
-        handleKey(true, getKey(event), isCharacter(key) ? key : null, event)
+        const character = isCharacter(key) ? key : null
+        handleKey('keydown', getKey(event), character, event)
       },
 
       keyup(event: KeyboardEvent) {
         const key = getKey(event)
         const character = charMap.get(key)
         if (character != null) {
-          handleKey(false, key, character, event)
+          handleKey('keyup', key, character, event)
         }
       }
     })
@@ -165,7 +168,7 @@ export function installKeyEvents() {
       blur(event: FocusEvent) {
         // Emit key-up events for all currently pressed keys.
         for (const [key, character] of charMap) {
-          handleKey(false, key, character, event)
+          handleKey('keyup', key, character, event)
         }
       }
     })
@@ -179,12 +182,13 @@ export function installKeyEvents() {
  * @private
  */
 export function handleKey(
-  down: boolean,
+  type: KeyEventType,
   key: string,
   character: string | null,
   event: Event,
   view?: View | null
 ) {
+  const isDown = type === 'keydown'
   // View#dispatchKeyEvent() passes its view. For the DOM's key events, the
   // focused view may have been hidden since the last mouse event, while
   // another one became visible (#1953), and only visible views get them:
@@ -198,13 +202,13 @@ export function handleKey(
   // The keydown handler and View#dispatchKeyEvent() can leave out the
   // character, which keyup takes from keydown, as the DOM's keyup does:
   if (character == null) {
-    character = down
+    character = isDown
       ? charLookup[key] || (isCharacter(key) ? key : '')
       : charMap.get(key) || ''
   }
   // Link the key from keydown with its character, so keyup
   // can retrieve the character again.
-  if (down) {
+  if (isDown) {
     charMap.set(key, character)
   } else {
     charMap.delete(key)
@@ -212,35 +216,30 @@ export function handleKey(
   // Detect modifiers and mark them as pressed / released
   const name = !isCharacter(key) && camelize(key)
   if (name && name in modifiers) {
-    ;(modifiers as Record<string, any>)[name] = down
+    ;(modifiers as Record<string, any>)[name] = isDown
     if (name === 'meta' && getAgent().mac) {
       // Fix a strange behavior on Mac where no keyup events are
       // received for any keys pressed while the meta key is down.
       // Keep track of the normal keys being pressed and trigger keyup
       // events for all these keys when meta is released:
-      if (down) {
+      if (isDown) {
         metaFixMap = new Map()
       } else {
         for (const [pressed, character] of metaFixMap ?? []) {
           // Make sure it wasn't released already in the meantime:
           if (charMap.has(pressed)) {
-            handleKey(false, pressed, character, event, view)
+            handleKey('keyup', pressed, character, event, view)
           }
         }
         metaFixMap = null
       }
     }
-  } else if (down && metaFixMap) {
+  } else if (isDown && metaFixMap) {
     // A normal key, add it to metaFixMap if that's defined.
     metaFixMap.set(key, character)
   }
   if (view) {
-    view._input.handleKeyEvent(
-      down ? 'keydown' : 'keyup',
-      event,
-      key,
-      character
-    )
+    view._input.handleKeyEvent(type, event, key, character)
   }
 }
 

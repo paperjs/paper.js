@@ -80,7 +80,7 @@ type ToolProps = Partial<
  * }
  */
 export class Tool extends PaperScopeItem {
-  // The state of the mouse that ToolEvent reads, set by #_handleMouseEvent()
+  // The state of the mouse that ToolEvent reads, set by _handleMouseEvent()
   // before it emits any:
   _point!: Point
   _lastPoint!: Point
@@ -192,17 +192,17 @@ export class Tool extends PaperScopeItem {
   _handleMouseEvent(
     type: ToolEventType,
     event: PointerEvent,
-    point: Point,
-    mouse: Record<string, boolean>
+    point: Point
   ): boolean {
     // Update global reference to this scope.
     this._scope.activate()
+    const isDown = type === 'mousedown'
+    const isMove = type === 'mousemove' || type === 'mousedrag'
     // If there is no mousedrag event installed, fall back to mousemove,
     // with which we share the actual event handling code anyhow.
-    if (mouse.drag && !this.responds(type)) {
+    if (type === 'mousedrag' && !this.responds(type)) {
       type = 'mousemove'
     }
-    const move = mouse.move || mouse.drag
     const responds = this.responds(type)
     let called = false
     // The time and velocity since the last tool event, in seconds and
@@ -211,7 +211,7 @@ export class Tool extends PaperScopeItem {
     const time = event.timeStamp / 1000
     const elapsed = this.#time != null ? time - this.#time : 0
     const velocity =
-      !mouse.down && this._point && elapsed > 0
+      !isDown && this._point && elapsed > 0
         ? point.subtract(this._point).divide(elapsed)
         : new Point()
 
@@ -227,8 +227,8 @@ export class Tool extends PaperScopeItem {
       // for clicks, so mouseup has a delta spanning over the full
       // drag. Use the current point if this is the first mousedown,
       // so there's always a delta.
-      const toolPoint = move ? this._point : this._downPoint ?? current
-      if (move) {
+      const toolPoint = isMove ? this._point : this._downPoint ?? current
+      if (isMove) {
         // After first move event was emitted, tool._moveCount = 0, so
         // we need to include 0 in this check.
         if (this._moveCount >= 0 && current.equals(toolPoint)) {
@@ -255,7 +255,7 @@ export class Tool extends PaperScopeItem {
       this._velocity = velocity
       this._elapsed = elapsed
       this.#time = time
-      if (mouse.down) {
+      if (isDown) {
         this._moveCount = -1
         this._downPoint = current
         this._downCount++
@@ -269,7 +269,7 @@ export class Tool extends PaperScopeItem {
       }
     }
 
-    if (mouse.enter || mouse.leave) {
+    if (type === 'mouseenter' || type === 'mouseleave') {
       // Entering and leaving the view are no moves of their own: they are
       // reported at their point, and leave the tool's state as it is.
       if (responds) {
@@ -277,7 +277,7 @@ export class Tool extends PaperScopeItem {
         toolEvent.point = point
         called = this.emit(type, toolEvent)
       }
-    } else if (mouse.down) {
+    } else if (isDown) {
       update()
       emit()
       const interval = this.eventInterval
@@ -301,7 +301,7 @@ export class Tool extends PaperScopeItem {
           }
         }, interval)
       }
-    } else if (mouse.up) {
+    } else if (type === 'mouseup') {
       clearInterval(this.#timer)
       update(null, this.#maxDistance)
       emit()
