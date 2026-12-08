@@ -19,7 +19,8 @@ import paper, {
   Point,
   Project,
   Size,
-  Tool
+  Tool,
+  registerClasses
 } from 'paper'
 import {
   equals,
@@ -608,6 +609,23 @@ describe.skipIf(isNodeContext)('Interactions', () => {
     })
     triggerPointerEvent('pointerup', new Point(10, 10))
     equals(log, ['0 1 pen 0.25', '0 1 pen 0.25'])
+    tool.remove()
+  })
+
+  test('ToolEvent#item of an item in a subclass of Group', () => {
+    class Card extends Group {}
+    registerClasses({ Card })
+    const card = new Card([
+      Path.rectangle({ point: [0, 0], size: [10, 10], fillColor: 'red' })
+    ])
+    const tool = new Tool()
+    let item = null
+    tool.onMouseDown = event => {
+      item = event.item
+    }
+    triggerPointerEvent('pointerdown', new Point(5, 5))
+    triggerPointerEvent('pointerup', new Point(5, 5))
+    equals(item, card)
     tool.remove()
   })
 

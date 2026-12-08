@@ -14,7 +14,9 @@ import {
   Base,
   Change,
   ChangeFlag,
+  CompoundPath,
   Emitter,
+  Group,
   HitResult,
   ItemSelection,
   Layer,
@@ -3061,7 +3063,7 @@ export class Item extends Emitter {
       // top level layers, because they also inherit from Group
       if (
         parent._parent &&
-        /^(Group|Layer|CompoundPath)$/.test(parent.className) &&
+        (parent instanceof Group || parent instanceof CompoundPath) &&
         item.isDescendant(parent)
       ) {
         return true
