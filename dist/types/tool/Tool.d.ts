@@ -97,7 +97,7 @@ export declare class Tool extends PaperScopeItem {
      */
     get fixedDistance(): number | null;
     set fixedDistance(distance: number | null);
-    _handleMouseEvent(type: ToolEventType, event: PointerEvent, point: Point, mouse: Record<string, boolean>): boolean;
+    _handleMouseEvent(type: ToolEventType, event: PointerEvent, point: Point): boolean;
 }
 export interface Tool {
     /**

@@ -89,12 +89,10 @@ export class View extends Emitter {
             if (this._hasInput) {
                 installEvents();
                 addEvents(canvas, viewEvents);
-                // Borrowed from Hammer.js:
-                const none = 'none';
                 setPrefixed(canvas.style, {
-                    userDrag: none,
-                    userSelect: none,
-                    touchCallout: none,
+                    userDrag: 'none',
+                    userSelect: 'none',
+                    touchCallout: 'none',
                     tapHighlightColor: 'rgba(0,0,0,0)'
                 });
             }
@@ -380,17 +378,17 @@ export class View extends Emitter {
     set viewSize(size) {
         const viewSize = Size.from(size);
         const delta = viewSize.subtract(this._viewSize);
-        if (delta.isZero())
-            return;
-        this._setElementSize(viewSize.width, viewSize.height);
-        this._viewSize.set(viewSize);
-        this._changed();
-        // Emit resize event on any size changes.
-        this.emit('resize', { size: viewSize, delta });
-        if (this._autoUpdate) {
-            // Update right away, don't wait for the next animation frame as
-            // otherwise the view would flicker during resizes, see #1126
-            this.update();
+        if (!delta.isZero()) {
+            this._setElementSize(viewSize.width, viewSize.height);
+            this._viewSize.set(viewSize);
+            this._changed();
+            // Emit resize event on any size changes.
+            this.emit('resize', { size: viewSize, delta });
+            if (this._autoUpdate) {
+                // Update right away, don't wait for the next animation frame as
+                // otherwise the view would flicker during resizes, see #1126
+                this.update();
+            }
         }
     }
     // @overridable
@@ -710,7 +708,7 @@ export class View extends Emitter {
             throw new Error(`Unknown key event type: '${type}'.`);
         }
         const event = createEvent(type, options || {}, this);
-        handleKey(type === 'keydown', key, options?.character ?? null, event, this);
+        handleKey(type, key, options?.character ?? null, event, this);
         return event.defaultPrevented;
     }
     // The class of the views of canvases, where an entry has its own, as

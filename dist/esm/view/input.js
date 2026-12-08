@@ -37,7 +37,7 @@ export class ViewInput {
     #dragItem = null;
     #clickItem = null;
     #clickTime = null;
-    #dblClick = false;
+    #isDoubleClick = false;
     constructor(view) {
         this.#view = view;
     }
@@ -49,6 +49,7 @@ export class ViewInput {
         // to the virtual value (e.g. mousemove -> mousedrag):
         const hitItems = itemEvents.native[type];
         const nativeMove = type === 'mousemove';
+        const isDown = type === 'mousedown';
         const { tool } = this.#view.scope;
         const responds = (type) => (itemEvents.virtual[type] ||
             this.#view.responds(type) ||
@@ -118,50 +119,47 @@ export class ViewInput {
         const hitItem = hit?.item ?? null;
         // Keep track if view event should be handled, so we can use it
         // to decide if tool._handleMouseEvent() shall be called after.
-        let handle = false;
-        // Create a simple lookup object to quickly check for different
-        // mouse event types.
-        const mouse = { [type.slice(5)]: true };
+        let shouldHandleTool = false;
         // Handle mouseenter / leave between items and views first.
         if (hitItems && hitItem !== this.#overItem) {
             if (this.#overItem) {
-                this.#emitMouseEvent(this.#overItem, null, 'mouseleave', event, point);
+                this.#emitMouseEvent(this.#overItem, 'mouseleave', event, point);
             }
             if (hitItem) {
-                this.#emitMouseEvent(hitItem, null, 'mouseenter', event, point);
+                this.#emitMouseEvent(hitItem, 'mouseenter', event, point);
             }
             this.#overItem = hitItem;
         }
         // Handle mouseenter / leave on the view.
         const hasCrossed = this.#wasInView !== inView;
         if (hasCrossed) {
-            this.#emitMouseEvent(this.#view, null, inView ? 'mouseenter' : 'mouseleave', event, point);
-            handle = true; // To include the leaving move.
+            this.#emitMouseEvent(this.#view, inView ? 'mouseenter' : 'mouseleave', event, point);
+            shouldHandleTool = true; // To include the leaving move.
         }
         // Now handle the mousemove / mousedrag event.
         // Always call the view's mouse handlers first, as required by
         // CanvasView, and then handle the active tool after, if any.
         // mousedrag is allowed to leave the view and still triggers events,
         // but do not trigger two subsequent even with the same location.
-        if ((inView || mouse.drag) && !point.equals(this.lastPoint)) {
+        if ((inView || type === 'mousedrag') && !point.equals(this.lastPoint)) {
             // Handle mousemove even if this is not actually a mousemove
             // event but the mouse has moved since the last event.
             this.#emitMouseEvents(hitItem, nativeMove ? type : 'mousemove', event, point, this.lastPoint);
-            handle = true;
+            shouldHandleTool = true;
         }
         this.#wasInView = inView;
         // Now handle mousedown / mouseup
         // We emit mousedown only when in the view, and mouseup regardless,
         // as long as the mousedown event was inside.
-        if (mouse.down && inView || mouse.up && this.#downPoint) {
+        if (isDown && inView || type === 'mouseup' && this.#downPoint) {
             this.#emitMouseEvents(hitItem, type, event, point, this.#downPoint);
-            if (mouse.down) {
+            if (isDown) {
                 // See if we're clicking again on the same item, within the
                 // double-click time and distance, measured from mousedown
                 // to mousedown like native dblclick events, but not for a
                 // third click:
                 const time = Date.now();
-                this.#dblClick = (!this.#dblClick &&
+                this.#isDoubleClick = (!this.#isDoubleClick &&
                     hitItem === this.#clickItem &&
                     time - this.#clickTime < doubleClickTime &&
                     point.getDistance(this.#downPoint) < doubleClickDistance);
@@ -181,31 +179,30 @@ export class ViewInput {
                 }
                 this.#downPoint = point;
             }
-            else if (mouse.up) {
+            else {
                 // Emulate click / doubleclick, but only on the hit-item,
                 // not the view.
                 if (!this.#prevented && hitItem === this.#downItem) {
-                    this.#emitMouseEvents(hitItem, this.#dblClick ? 'doubleclick' : 'click', event, point, this.#downPoint);
+                    this.#emitMouseEvents(hitItem, this.#isDoubleClick ? 'doubleclick' : 'click', event, point, this.#downPoint);
                 }
                 this.#downItem = this.#dragItem = null;
             }
-            handle = true;
+            shouldHandleTool = true;
         }
         this.lastPoint = point;
         // Now finally call the tool events, but filter mouse move events
         // to only be fired if we're inside the view or if we just left it.
         // Prevent default if at least one handler was called, and none of
         // them enforces default, to prevent scrolling on touch devices.
-        if (handle && tool) {
+        if (shouldHandleTool && tool) {
             // The tool enters the view before its move there, and leaves it after
             // the move that left:
             if (hasCrossed && inView) {
-                tool._handleMouseEvent('mouseenter', event, point, { enter: true });
+                tool._handleMouseEvent('mouseenter', event, point);
             }
-            this.#called = (tool._handleMouseEvent(type, event, point, mouse) ||
-                this.#called);
+            this.#called = tool._handleMouseEvent(type, event, point) || this.#called;
             if (hasCrossed && !inView) {
-                tool._handleMouseEvent('mouseleave', event, point, { leave: true });
+                tool._handleMouseEvent('mouseleave', event, point);
             }
         }
         // Now call `preventDefault()`, if any of these conditions are met:
@@ -218,17 +215,16 @@ export class ViewInput {
         // inertia on mobile) so trying to prevent default in those case
         // would result in no effect and an error.
         if (event.cancelable !== false &&
-            (this.#called && !mouse.move || mouse.down && needsUp(hitItem))) {
+            (this.#called && type !== 'mousemove' || isDown && needsUp(hitItem))) {
             event.preventDefault();
         }
     }
     // Emit the event on the object and its parents, and return whether it was
     // stopped:
-    #emitMouseEvent(obj, target, type, event, point, prevPoint, stopItem) {
-        let stopped = false;
+    #emitMouseEvent(obj, type, event, point, prevPoint, stopItem, target) {
         let mouseEvent;
-        // Returns true if the event was stopped, false otherwise.
         const emit = (obj, type) => {
+            const fallback = fallbacks[type];
             if (obj.responds(type)) {
                 // Only produce the event object if we really need it, and then
                 // reuse it if we're bubbling.
@@ -237,35 +233,27 @@ export class ViewInput {
                 prevPoint ? point.subtract(prevPoint) : null);
                 if (obj.emit(type, mouseEvent)) {
                     this.#called = true;
-                    if (mouseEvent.prevented) {
-                        this.#prevented = true;
-                    }
-                    // Bail out if propagation is stopped
-                    if (mouseEvent.stopped) {
-                        return (stopped = true);
-                    }
+                    this.#prevented ||= mouseEvent.prevented;
+                    return mouseEvent.stopped;
                 }
             }
-            else {
-                const fallback = fallbacks[type];
-                if (fallback) {
-                    return emit(obj, fallback);
-                }
+            else if (fallback) {
+                return emit(obj, fallback);
             }
             return false;
         };
         // Bubble up the parents and emit this event until we're told to stop.
         while (obj && obj !== stopItem) {
             if (emit(obj, type)) {
-                break;
+                return true;
             }
-            obj = obj._parent;
+            obj = obj instanceof Item ? obj._parent : null;
         }
-        return stopped;
+        return false;
     }
-    // Emit the event on the drag item, the hit item and the view, and return
-    // whether it was stopped:
+    // Emit the event on the drag item, the hit item and the view:
     #emitMouseEvents(hitItem, type, event, point, prevPoint) {
+        const dragItem = this.#dragItem;
         // Before handling events, process removeOn() calls for cleanup.
         // NOTE: As soon as there is one event handler receiving mousedrag
         // events, non of the removeOnMove() items will be removed while the
@@ -275,19 +263,19 @@ export class ViewInput {
         // following calls to #emitMouseEvent() have called a handler, and if
         // and of the handlers called event.preventDefault()
         this.#prevented = this.#called = false;
-        // First handle the drag-item and its parents, through bubbling.
-        return ((this.#dragItem &&
-            this.#emitMouseEvent(this.#dragItem, null, type, event, point, prevPoint)) ||
-            // Next handle the hit-item, if it's different from the drag-item
-            // and not a descendant of it (in which case it would already have
-            // received an event in the call above). Translate mousedrag to
-            // mousemove, since drag is handled above.
-            (hitItem &&
-                hitItem !== this.#dragItem &&
-                !hitItem.isDescendant(this.#dragItem) &&
-                this.#emitMouseEvent(hitItem, null, type === 'mousedrag' ? 'mousemove' : type, event, point, prevPoint, this.#dragItem)) ||
-            // Lastly handle the mouse events on the view, if we're still here.
-            this.#emitMouseEvent(this.#view, this.#dragItem || hitItem || this.#view, type, event, point, prevPoint));
+        if (
+        // First handle the drag-item and its parents, through bubbling...
+        !this.#emitMouseEvent(dragItem, type, event, point, prevPoint) &&
+            // ...then the hit-item, unless it is the drag-item or a descendant of
+            // it, which received the event above already. Translate mousedrag to
+            // mousemove, since drag is handled above:
+            (!hitItem ||
+                hitItem === dragItem ||
+                hitItem.isDescendant(dragItem) ||
+                !this.#emitMouseEvent(hitItem, type === 'mousedrag' ? 'mousemove' : type, event, point, prevPoint, dragItem))) {
+            // ...and lastly the view, if we're still here:
+            this.#emitMouseEvent(this.#view, type, event, point, prevPoint, null, dragItem || hitItem || this.#view);
+        }
     }
     handleKeyEvent(type, event, key, character) {
         const { scope } = this.#view;
@@ -310,8 +298,7 @@ export class ViewInput {
     }
     countItemEvent(type, sign) {
         // If the view requires counting of installed mouse events,
-        // change the event counters now according to itemEventsMap
-        // (defined in the code further below).
+        // change the event counters now according to itemEventsMap:
         const { native, virtual } = this.itemEvents;
         for (const [key, types] of Object.entries(itemEventsMap)) {
             native[key] = (native[key] || 0) + (types.includes(type) ? sign : 0);
@@ -351,7 +338,7 @@ let tempFocus;
 // events along with "virtual" events such as mouseenter, mouseleave,
 // mousedrag, click, doubleclick, on both the hit-test item and the view,
 // with support for bubbling (event-propagation).
-// Event fallbacks for "virutal" events, e.g. if an item doesn't respond
+// Event fallbacks for "virtual" events, e.g. if an item doesn't respond
 // to doubleclick, fall back to click:
 const fallbacks = {
     doubleclick: 'click',

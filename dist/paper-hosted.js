@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Dec 8 22:05:52 2026 +0100
+ * Date: Tue Dec 8 23:24:05 2026 +0100
  *
  ***
  *
@@ -24787,11 +24787,10 @@ var paper = (function() {
 				if (this._hasInput) {
 					installEvents();
 					addEvents(canvas, viewEvents);
-					const none = "none";
 					setPrefixed(canvas.style, {
-						userDrag: none,
-						userSelect: none,
-						touchCallout: none,
+						userDrag: "none",
+						userSelect: "none",
+						touchCallout: "none",
 						tapHighlightColor: "rgba(0,0,0,0)"
 					});
 				}
@@ -24997,15 +24996,16 @@ var paper = (function() {
 		set viewSize(size) {
 			const viewSize = Size.from(size);
 			const delta = viewSize.subtract(this._viewSize);
-			if (delta.isZero()) return;
-			this._setElementSize(viewSize.width, viewSize.height);
-			this._viewSize.set(viewSize);
-			this._changed();
-			this.emit("resize", {
-				size: viewSize,
-				delta
-			});
-			if (this._autoUpdate) this.update();
+			if (!delta.isZero()) {
+				this._setElementSize(viewSize.width, viewSize.height);
+				this._viewSize.set(viewSize);
+				this._changed();
+				this.emit("resize", {
+					size: viewSize,
+					delta
+				});
+				if (this._autoUpdate) this.update();
+			}
 		}
 		_setElementSize(width, height) {
 			const element = this._element;
@@ -25289,7 +25289,7 @@ var paper = (function() {
 		dispatchKeyEvent(type, key, options) {
 			if (!/^key(down|up)$/.test(type)) throw new Error(`Unknown key event type: '${type}'.`);
 			const event = createEvent(type, options || {}, this);
-			handleKey(type === "keydown", key, options?.character ?? null, event, this);
+			handleKey(type, key, options?.character ?? null, event, this);
 			return event.defaultPrevented;
 		}
 		static _canvasView;
@@ -25356,7 +25356,7 @@ var paper = (function() {
 		#dragItem = null;
 		#clickItem = null;
 		#clickTime = null;
-		#dblClick = false;
+		#isDoubleClick = false;
 		constructor(view) {
 			this.#view = view;
 		}
@@ -25364,6 +25364,7 @@ var paper = (function() {
 			const { itemEvents } = this;
 			const hitItems = itemEvents.native[type];
 			const nativeMove = type === "mousemove";
+			const isDown = type === "mousedown";
 			const { tool } = this.#view.scope;
 			const responds = (type) => itemEvents.virtual[type] || this.#view.responds(type) || tool?.responds(type);
 			const needsUp = (hitItem) => {
@@ -25386,28 +25387,27 @@ var paper = (function() {
 				fill: true,
 				stroke: true
 			}) : null)?.item ?? null;
-			let handle = false;
-			const mouse = { [type.slice(5)]: true };
+			let shouldHandleTool = false;
 			if (hitItems && hitItem !== this.#overItem) {
-				if (this.#overItem) this.#emitMouseEvent(this.#overItem, null, "mouseleave", event, point);
-				if (hitItem) this.#emitMouseEvent(hitItem, null, "mouseenter", event, point);
+				if (this.#overItem) this.#emitMouseEvent(this.#overItem, "mouseleave", event, point);
+				if (hitItem) this.#emitMouseEvent(hitItem, "mouseenter", event, point);
 				this.#overItem = hitItem;
 			}
 			const hasCrossed = this.#wasInView !== inView;
 			if (hasCrossed) {
-				this.#emitMouseEvent(this.#view, null, inView ? "mouseenter" : "mouseleave", event, point);
-				handle = true;
+				this.#emitMouseEvent(this.#view, inView ? "mouseenter" : "mouseleave", event, point);
+				shouldHandleTool = true;
 			}
-			if ((inView || mouse.drag) && !point.equals(this.lastPoint)) {
+			if ((inView || type === "mousedrag") && !point.equals(this.lastPoint)) {
 				this.#emitMouseEvents(hitItem, nativeMove ? type : "mousemove", event, point, this.lastPoint);
-				handle = true;
+				shouldHandleTool = true;
 			}
 			this.#wasInView = inView;
-			if (mouse.down && inView || mouse.up && this.#downPoint) {
+			if (isDown && inView || type === "mouseup" && this.#downPoint) {
 				this.#emitMouseEvents(hitItem, type, event, point, this.#downPoint);
-				if (mouse.down) {
+				if (isDown) {
 					const time = Date.now();
-					this.#dblClick = !this.#dblClick && hitItem === this.#clickItem && time - this.#clickTime < doubleClickTime && point.getDistance(this.#downPoint) < doubleClickDistance;
+					this.#isDoubleClick = !this.#isDoubleClick && hitItem === this.#clickItem && time - this.#clickTime < doubleClickTime && point.getDistance(this.#downPoint) < doubleClickDistance;
 					this.#downItem = this.#clickItem = hitItem;
 					this.#clickTime = time;
 					if (!this.#prevented && hitItem) {
@@ -25416,47 +25416,45 @@ var paper = (function() {
 						if (item) this.#dragItem = hitItem;
 					}
 					this.#downPoint = point;
-				} else if (mouse.up) {
-					if (!this.#prevented && hitItem === this.#downItem) this.#emitMouseEvents(hitItem, this.#dblClick ? "doubleclick" : "click", event, point, this.#downPoint);
+				} else {
+					if (!this.#prevented && hitItem === this.#downItem) this.#emitMouseEvents(hitItem, this.#isDoubleClick ? "doubleclick" : "click", event, point, this.#downPoint);
 					this.#downItem = this.#dragItem = null;
 				}
-				handle = true;
+				shouldHandleTool = true;
 			}
 			this.lastPoint = point;
-			if (handle && tool) {
-				if (hasCrossed && inView) tool._handleMouseEvent("mouseenter", event, point, { enter: true });
-				this.#called = tool._handleMouseEvent(type, event, point, mouse) || this.#called;
-				if (hasCrossed && !inView) tool._handleMouseEvent("mouseleave", event, point, { leave: true });
+			if (shouldHandleTool && tool) {
+				if (hasCrossed && inView) tool._handleMouseEvent("mouseenter", event, point);
+				this.#called = tool._handleMouseEvent(type, event, point) || this.#called;
+				if (hasCrossed && !inView) tool._handleMouseEvent("mouseleave", event, point);
 			}
-			if (event.cancelable !== false && (this.#called && !mouse.move || mouse.down && needsUp(hitItem))) event.preventDefault();
+			if (event.cancelable !== false && (this.#called && type !== "mousemove" || isDown && needsUp(hitItem))) event.preventDefault();
 		}
-		#emitMouseEvent(obj, target, type, event, point, prevPoint, stopItem) {
-			let stopped = false;
+		#emitMouseEvent(obj, type, event, point, prevPoint, stopItem, target) {
 			let mouseEvent;
 			const emit = (obj, type) => {
+				const fallback = fallbacks[type];
 				if (obj.responds(type)) {
 					mouseEvent ??= new MouseEvent(type, event, point, target || obj, prevPoint ? point.subtract(prevPoint) : null);
 					if (obj.emit(type, mouseEvent)) {
 						this.#called = true;
-						if (mouseEvent.prevented) this.#prevented = true;
-						if (mouseEvent.stopped) return stopped = true;
+						this.#prevented ||= mouseEvent.prevented;
+						return mouseEvent.stopped;
 					}
-				} else {
-					const fallback = fallbacks[type];
-					if (fallback) return emit(obj, fallback);
-				}
+				} else if (fallback) return emit(obj, fallback);
 				return false;
 			};
 			while (obj && obj !== stopItem) {
-				if (emit(obj, type)) break;
-				obj = obj._parent;
+				if (emit(obj, type)) return true;
+				obj = obj instanceof Item ? obj._parent : null;
 			}
-			return stopped;
+			return false;
 		}
 		#emitMouseEvents(hitItem, type, event, point, prevPoint) {
+			const dragItem = this.#dragItem;
 			this.#view._project.removeOn(type);
 			this.#prevented = this.#called = false;
-			return this.#dragItem && this.#emitMouseEvent(this.#dragItem, null, type, event, point, prevPoint) || hitItem && hitItem !== this.#dragItem && !hitItem.isDescendant(this.#dragItem) && this.#emitMouseEvent(hitItem, null, type === "mousedrag" ? "mousemove" : type, event, point, prevPoint, this.#dragItem) || this.#emitMouseEvent(this.#view, this.#dragItem || hitItem || this.#view, type, event, point, prevPoint);
+			if (!this.#emitMouseEvent(dragItem, type, event, point, prevPoint) && (!hitItem || hitItem === dragItem || hitItem.isDescendant(dragItem) || !this.#emitMouseEvent(hitItem, type === "mousedrag" ? "mousemove" : type, event, point, prevPoint, dragItem))) this.#emitMouseEvent(this.#view, type, event, point, prevPoint, null, dragItem || hitItem || this.#view);
 		}
 		handleKeyEvent(type, event, key, character) {
 			const { scope } = this.#view;
@@ -26002,16 +26000,17 @@ var paper = (function() {
 			addEvents(getDocument(), {
 				keydown(event) {
 					const { key } = event;
-					handleKey(true, getKey(event), isCharacter(key) ? key : null, event);
+					const character = isCharacter(key) ? key : null;
+					handleKey("keydown", getKey(event), character, event);
 				},
 				keyup(event) {
 					const key = getKey(event);
 					const character = charMap.get(key);
-					if (character != null) handleKey(false, key, character, event);
+					if (character != null) handleKey("keyup", key, character, event);
 				}
 			});
 			addEvents(getWindow(), { blur(event) {
-				for (const [key, character] of charMap) handleKey(false, key, character, event);
+				for (const [key, character] of charMap) handleKey("keyup", key, character, event);
 			} });
 		}
 	}
@@ -26021,27 +26020,28 @@ var paper = (function() {
 	*
 	* @private
 	*/
-	function handleKey(down, key, character, event, view) {
+	function handleKey(type, key, character, event, view) {
+		const isDown = type === "keydown";
 		if (!view) {
 			View.updateFocus();
 			view = View._focused;
 			if (view && !view.isVisible()) view = null;
 		}
-		if (character == null) character = down ? charLookup[key] || (isCharacter(key) ? key : "") : charMap.get(key) || "";
-		if (down) charMap.set(key, character);
+		if (character == null) character = isDown ? charLookup[key] || (isCharacter(key) ? key : "") : charMap.get(key) || "";
+		if (isDown) charMap.set(key, character);
 		else charMap.delete(key);
 		const name = !isCharacter(key) && camelize(key);
 		if (name && name in modifiers) {
-			modifiers[name] = down;
+			modifiers[name] = isDown;
 			if (name === "meta" && getAgent().mac) {
-				if (down) metaFixMap = /* @__PURE__ */ new Map();
+				if (isDown) metaFixMap = /* @__PURE__ */ new Map();
 				else {
-					for (const [pressed, character] of metaFixMap ?? []) if (charMap.has(pressed)) handleKey(false, pressed, character, event, view);
+					for (const [pressed, character] of metaFixMap ?? []) if (charMap.has(pressed)) handleKey("keyup", pressed, character, event, view);
 					metaFixMap = null;
 				}
 			}
-		} else if (down && metaFixMap) metaFixMap.set(key, character);
-		if (view) view._input.handleKeyEvent(down ? "keydown" : "keyup", event, key, character);
+		} else if (isDown && metaFixMap) metaFixMap.set(key, character);
+		if (view) view._input.handleKeyEvent(type, event, key, character);
 	}
 	function isCharacter(key) {
 		return /^.$/u.test(key);
@@ -26313,19 +26313,20 @@ var paper = (function() {
 		set fixedDistance(distance) {
 			this.#minDistance = this.#maxDistance = distance;
 		}
-		_handleMouseEvent(type, event, point, mouse) {
+		_handleMouseEvent(type, event, point) {
 			this._scope.activate();
-			if (mouse.drag && !this.responds(type)) type = "mousemove";
-			const move = mouse.move || mouse.drag;
+			const isDown = type === "mousedown";
+			const isMove = type === "mousemove" || type === "mousedrag";
+			if (type === "mousedrag" && !this.responds(type)) type = "mousemove";
 			const responds = this.responds(type);
 			let called = false;
 			const time = event.timeStamp / 1e3;
 			const elapsed = this.#time != null ? time - this.#time : 0;
-			const velocity = !mouse.down && this._point && elapsed > 0 ? point.subtract(this._point).divide(elapsed) : new Point();
+			const velocity = !isDown && this._point && elapsed > 0 ? point.subtract(this._point).divide(elapsed) : new Point();
 			const update = (minDistance, maxDistance) => {
 				let current = point;
-				const toolPoint = move ? this._point : this._downPoint ?? current;
-				if (move) {
+				const toolPoint = isMove ? this._point : this._downPoint ?? current;
+				if (isMove) {
 					if (this._moveCount >= 0 && current.equals(toolPoint)) return false;
 					if (toolPoint && (minDistance != null || maxDistance != null)) {
 						const vector = current.subtract(toolPoint);
@@ -26340,7 +26341,7 @@ var paper = (function() {
 				this._velocity = velocity;
 				this._elapsed = elapsed;
 				this.#time = time;
-				if (mouse.down) {
+				if (isDown) {
 					this._moveCount = -1;
 					this._downPoint = current;
 					this._downCount++;
@@ -26350,13 +26351,13 @@ var paper = (function() {
 			const emit = () => {
 				if (responds) called = this.emit(type, new ToolEvent(this, type, event)) || called;
 			};
-			if (mouse.enter || mouse.leave) {
+			if (type === "mouseenter" || type === "mouseleave") {
 				if (responds) {
 					const toolEvent = new ToolEvent(this, type, event);
 					toolEvent.point = point;
 					called = this.emit(type, toolEvent);
 				}
-			} else if (mouse.down) {
+			} else if (isDown) {
 				update();
 				emit();
 				const interval = this.eventInterval;
@@ -26373,7 +26374,7 @@ var paper = (function() {
 						} else clearInterval(this.#timer);
 					}, interval);
 				}
-			} else if (mouse.up) {
+			} else if (type === "mouseup") {
 				clearInterval(this.#timer);
 				update(null, this.#maxDistance);
 				emit();

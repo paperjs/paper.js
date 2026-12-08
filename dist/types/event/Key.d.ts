@@ -1,4 +1,5 @@
 import { View } from '../internal.ts';
+import type { KeyEventType } from './KeyEvent.ts';
 /**
  * The state of the keyboard modifiers, see {@link Key.modifiers} and
  * {@link Event#modifiers}.
@@ -79,4 +80,4 @@ export declare function installKeyEvents(): void;
  *
  * @private
  */
-export declare function handleKey(down: boolean, key: string, character: string | null, event: Event, view?: View | null): void;
+export declare function handleKey(type: KeyEventType, key: string, character: string | null, event: Event, view?: View | null): void;
