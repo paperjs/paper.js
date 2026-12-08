@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, ChangeFlag, Item, ItemSelection, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Style, SymbolDefinition, SymbolItem, View, defineEvents, drawItem, drawSelection, findFeature, getCanvas, getFeature, getItems, hitTest, hitTestAll, hitTestChildren, importJSON, registerClasses, serialize, splice } from "../internal.js";
+import { Change, ChangeFlag, Item, ItemSelection, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Style, SymbolDefinition, SymbolItem, View, defineEvents, drawItem, drawSelection, exportJSON, findFeature, getCanvas, getFeature, getItems, hitTest, hitTestAll, hitTestChildren, importJSONInto, registerClasses, serialize, splice } from "../internal.js";
 /**
  * A Project object in Paper.js is what usually is referred to as the document:
  * The top level object that holds all the items contained in the scene graph.
@@ -765,6 +765,23 @@ export class Project extends PaperScopeItem {
         return getItems(this, options, null, true)[0] ?? null;
     }
     /**
+     * {@grouptitle Importing / Exporting JSON and SVG}
+     *
+     * Exports (serializes) the project with all its layers and child items to a
+     * JSON data object or string.
+     *
+     * @option [options.asString=true] {Boolean} whether the JSON is returned as
+     *     an `Object` or a `String`
+     * @option [options.precision=5] {Number} the amount of fractional digits in
+     *     numbers used in JSON data
+     *
+     * @param [options] the serialization options
+     * @return the exported JSON data
+     */
+    exportJSON(options) {
+        return exportJSON(this, options);
+    }
+    /**
      * Imports (deserializes) the stored JSON data into the project.
      * Note that the project is not cleared first. You can call
      * {@link Project#clear()} to do so. In hosted projects, references to the
@@ -780,7 +797,7 @@ export class Project extends PaperScopeItem {
         // it's empty.
         const layer = this._activeLayer;
         const hosting = this._hosting;
-        return importJSON(json, layer?.isEmpty() ? layer : null, hosting && (key => hosting.getDefinition(key)));
+        return importJSONInto(json, layer?.isEmpty() ? layer : null, hosting && (key => hosting.getDefinition(key)));
     }
     /**
      * Exports the project with all its layers and child items as an SVG DOM,

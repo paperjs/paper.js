@@ -542,6 +542,21 @@ export declare class Project extends PaperScopeItem {
      */
     getItem(options: MatchOptions | ((item: Item) => boolean)): Item | null;
     /**
+     * {@grouptitle Importing / Exporting JSON and SVG}
+     *
+     * Exports (serializes) the project with all its layers and child items to a
+     * JSON data object or string.
+     *
+     * @option [options.asString=true] {Boolean} whether the JSON is returned as
+     *     an `Object` or a `String`
+     * @option [options.precision=5] {Number} the amount of fractional digits in
+     *     numbers used in JSON data
+     *
+     * @param [options] the serialization options
+     * @return the exported JSON data
+     */
+    exportJSON(options?: ExportJSONOptions): string | unknown[];
+    /**
      * Imports (deserializes) the stored JSON data into the project.
      * Note that the project is not cleared first. You can call
      * {@link Project#clear()} to do so. In hosted projects, references to the
@@ -730,20 +745,5 @@ export interface Project {
      * @readonly
      */
     get scope(): PaperScope;
-    /**
-     * {@grouptitle Importing / Exporting JSON and SVG}
-     *
-     * Exports (serializes) the project with all its layers and child items to a
-     * JSON data object or string.
-     *
-     * @option [options.asString=true] {Boolean} whether the JSON is returned as
-     *     an `Object` or a `String`
-     * @option [options.precision=5] {Number} the amount of fractional digits in
-     *     numbers used in JSON data
-     *
-     * @param [options] the serialization options
-     * @return the exported JSON data
-     */
-    exportJSON(options?: ExportJSONOptions): string | unknown[];
 }
 export {};

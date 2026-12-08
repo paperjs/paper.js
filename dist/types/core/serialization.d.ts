@@ -40,4 +40,17 @@ export declare function serialize(obj: any, options?: Partial<JSONOptions> | nul
  * `resolve(key)`, for definitions that the importer provides.
  */
 export declare function deserialize(json: any, create?: (ctor: any, args: any[], isRoot: boolean) => any, resolve?: ((key: string) => any) | null, _data?: any, _setDictionary?: boolean, _isRoot?: boolean): any;
-export declare function exportJSON(obj: any, options?: ExportJSONOptions): any;
+/**
+ * Exports (serializes) a value to a JSON data object or string: a Paper.js
+ * object, or a value that holds them, such as a plain object or an array.
+ *
+ * @option [options.asString=true] {Boolean} whether the JSON is returned as
+ *     an `Object` or a `String`
+ * @option [options.precision=5] {Number} the amount of fractional digits in
+ *     numbers used in JSON data
+ *
+ * @param value the value to export
+ * @param [options] the serialization options
+ * @return the exported JSON data
+ */
+export declare function exportJSON(value: unknown, options?: ExportJSONOptions): string | unknown[];

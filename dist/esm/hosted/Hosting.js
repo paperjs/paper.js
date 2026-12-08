@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { AreaText, Change, ChangeFlag, CompoundPath, DrawEvent, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SymbolDefinition, SymbolItem, TextItem, addNamed, clearBoundsCache, drawSelection, getBoundsCacheKey, getClass, getTextSetting, getScope, getUID, importJSON, inject, serialize, setMatrix } from "../internal.js";
+import { AreaText, Change, ChangeFlag, CompoundPath, DrawEvent, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SymbolDefinition, SymbolItem, TextItem, addNamed, clearBoundsCache, drawSelection, getBoundsCacheKey, getClass, getTextSetting, getScope, getUID, importJSONInto, inject, serialize, setMatrix } from "../internal.js";
 import { HostItem } from "./HostItem.js";
 // The fields that #_load() fills in, by the class that defines them:
 const contentFields = [
@@ -96,7 +96,7 @@ export class DocumentHosting {
     // Imports the host's JSON, resolving its references to the definitions
     // that the host shares between items, see Project#host:
     importJSON(json, target) {
-        return importJSON(json, target, key => this.getDefinition(key));
+        return importJSONInto(json, target, key => this.getDefinition(key));
     }
     // Create or reuse the items that the host's columns describe, as the
     // children of owner, an item or the project:

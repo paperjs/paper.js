@@ -168,7 +168,20 @@ export function deserialize(json, create, resolve, _data, _setDictionary, _isRoo
     // Filter out deserialized dictionary:
     return hasDictionary ? res[1] : res;
 }
-export function exportJSON(obj, options) {
-    const json = serialize(obj, options);
+/**
+ * Exports (serializes) a value to a JSON data object or string: a Paper.js
+ * object, or a value that holds them, such as a plain object or an array.
+ *
+ * @option [options.asString=true] {Boolean} whether the JSON is returned as
+ *     an `Object` or a `String`
+ * @option [options.precision=5] {Number} the amount of fractional digits in
+ *     numbers used in JSON data
+ *
+ * @param value the value to export
+ * @param [options] the serialization options
+ * @return the exported JSON data
+ */
+export function exportJSON(value, options) {
+    const json = serialize(value, options);
     return options?.asString === false ? json : JSON.stringify(json);
 }

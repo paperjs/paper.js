@@ -467,9 +467,7 @@ export declare class Path extends PathItem {
     set closed(closed: boolean);
     isEmpty(): boolean;
     _transformContent(matrix: Matrix, options?: TransformOptions): boolean;
-    _add(segs: Segment[] & {
-        _curves?: Curve[];
-    }, index?: number): Segment[];
+    _add(segs: Segment[], index?: number, moved?: Curve[]): Segment[];
     _adjustCurves(start: number, end: number): void;
     _countCurves(): number;
     /**

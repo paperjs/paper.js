@@ -1209,6 +1209,21 @@ export declare class Item extends Emitter {
      */
     getItem(options: MatchOptions | ((item: Item) => boolean)): Item | null;
     /**
+     * {@grouptitle Importing / Exporting JSON and SVG}
+     *
+     * Exports (serializes) the item with its content and child items to a JSON
+     * data object or string.
+     *
+     * @option [options.asString=true] {Boolean} whether the JSON is returned as
+     *     an `Object` or a `String`
+     * @option [options.precision=5] {Number} the amount of fractional digits in
+     *     numbers used in JSON data
+     *
+     * @param [options] the serialization options
+     * @return the exported JSON data
+     */
+    exportJSON(options?: ExportJSONOptions): string | unknown[];
+    /**
      * Imports (deserializes) the stored JSON data into this item. If the data
      * describes an item of the same class or a parent class of the item, the
      * data is imported into the item itself. If not, the imported item is added
@@ -2894,31 +2909,19 @@ export interface Item extends ItemStyleProperties {
      * the specified type}
      */
     responds(type: string): boolean;
-    /**
-     * {@grouptitle Importing / Exporting JSON and SVG}
-     *
-     * Exports (serializes) the item with its content and child items to a JSON
-     * data string.
-     *
-     * @option [options.asString=true] {Boolean} whether the JSON is returned as
-     *     an `Object` or a `String`
-     * @option [options.precision=5] {Number} the amount of fractional digits in
-     *     numbers used in JSON data
-     *
-     * @param [options] the serialization options
-     * @return the exported JSON data
-     */
-    exportJSON(options?: ExportJSONOptions): string | unknown[];
     _draw(ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix, strokeMatrix?: Matrix | null): void;
     _drawGeometry?(ctx: CanvasRenderingContext2D, matrix: Matrix | null): void;
     _drawSelected?(ctx: CanvasRenderingContext2D, matrix: Matrix, selectionItems: Record<string, Item>): void;
 }
 /**
- * Imports (deserializes) JSON data, into the target if it is of the class
- * of the data's root, see Item#importJSON() and Project#importJSON().
- * References of the form `['@key']` go to resolve(key).
+ * Imports (deserializes) the JSON data of a value that `exportJSON()`,
+ * {@link Item#exportJSON(options)} or {@link Project#exportJSON(options)}
+ * exported. Items are created without being inserted, except for layers,
+ * which go into the active project.
  *
- * @private
+ * @param json the JSON data to import
+ * @return the imported value
  */
-export declare function importJSON(json: string | any[], target?: Item | null, resolve?: ((key: string) => any) | null): any;
+export declare function importJSON(json: string | unknown[]): unknown;
+export declare function importJSONInto(json: string | any[], target?: Item | null, resolve?: ((key: string) => any) | null): any;
 export {};

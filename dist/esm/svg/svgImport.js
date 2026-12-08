@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 // The functionality needed to convert a SVG DOM to a Paper.js DOM.
-import { Base, Color, Gradient, GradientStop, Group, Item, Layer, Matrix, Path, PathItem, PatternDefinition, Point, PointText, Project, Raster, Rectangle, Shape, Size, Style, SymbolDefinition, SymbolItem, camelize, clamp, createSvgElement, fetchText, getDocument, getGeometryHash, getScope, getStyles, getSvgAttribute, getWindow, svgStyles } from "../internal.js";
+import { Color, Gradient, GradientStop, Group, Item, Layer, Matrix, Path, PathItem, PatternDefinition, Point, PointText, Project, Raster, Rectangle, Shape, Size, Style, SymbolDefinition, SymbolItem, camelize, clamp, createSvgElement, fetchText, getDocument, getGeometryHash, getScope, getStyles, getSvgAttribute, getWindow, importJSON, svgStyles } from "../internal.js";
 // The absolute units of CSS in px:
 const units = {
     in: 96,
@@ -867,7 +867,7 @@ function restoreItem(node) {
     if (json) {
         const { check, item } = JSON.parse(json);
         if (check === getGeometryHash(node)) {
-            return Base.importJSON(item);
+            return importJSON(item);
         }
     }
     return null;

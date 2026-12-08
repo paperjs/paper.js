@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Dec 8 22:14:13 2026 +0100
+ * Date: Tue Dec 8 22:15:57 2026 +0100
  *
  ***
  *
@@ -947,8 +947,21 @@ var paper = (function() {
 		}
 		return hasDictionary ? res[1] : res;
 	}
-	function exportJSON(obj, options) {
-		const json = serialize(obj, options);
+	/**
+	* Exports (serializes) a value to a JSON data object or string: a Paper.js
+	* object, or a value that holds them, such as a plain object or an array.
+	*
+	* @option [options.asString=true] {Boolean} whether the JSON is returned as
+	*     an `Object` or a `String`
+	* @option [options.precision=5] {Number} the amount of fractional digits in
+	*     numbers used in JSON data
+	*
+	* @param value the value to export
+	* @param [options] the serialization options
+	* @return the exported JSON data
+	*/
+	function exportJSON(value, options) {
+		const json = serialize(value, options);
 		return options?.asString === false ? json : JSON.stringify(json);
 	}
 
@@ -958,39 +971,8 @@ var paper = (function() {
 	* @private
 	*/
 	var Base = class {
-		/**
-		* Exports (serializes) this object to a JSON data object or string.
-		*
-		* @option [options.asString=true] {Boolean} whether the JSON is returned as
-		*     a `Object` or a `String`
-		* @option [options.precision=5] {Number} the amount of fractional digits in
-		*     numbers used in JSON data
-		*
-		* @param options the serialization options
-		* @return the exported JSON data
-		*/
-		exportJSON(options) {
-			return exportJSON(this, options);
-		}
 		toJSON() {
 			return serialize(this);
-		}
-		/**
-		* Exports (serializes) a value to a JSON data object or string, also one
-		* that holds Paper.js objects without being one, such as a plain object or
-		* an array, see {@link #exportJSON(options)}.
-		*
-		* @option [options.asString=true] {Boolean} whether the JSON is returned as
-		*     a `Object` or a `String`
-		* @option [options.precision=5] {Number} the amount of fractional digits in
-		*     numbers used in JSON data
-		*
-		* @param value the value to export
-		* @param options the serialization options
-		* @return the exported JSON data
-		*/
-		static exportJSON(value, options) {
-			return exportJSON(value, options);
 		}
 	};
 
@@ -3744,7 +3726,13 @@ var paper = (function() {
 		return minT;
 	}
 	function refineNearestCurveTime(v, point, t) {
-		const [ax, bx, cx, ay, by, cy] = getCoefficients(v);
+		const c = getCoefficients(v);
+		const ax = c[0];
+		const bx = c[1];
+		const cx = c[2];
+		const ay = c[3];
+		const by = c[4];
+		const cy = c[5];
 		const x0 = v[0] - point.x;
 		const y0 = v[1] - point.y;
 		return findRoot$1((t) => (((ax * t + bx) * t + cx) * t + x0) * ((3 * ax * t + 2 * bx) * t + cx) + (((ay * t + by) * t + cy) * t + y0) * ((3 * ay * t + 2 * by) * t + cy), (t) => {
@@ -3754,22 +3742,22 @@ var paper = (function() {
 		}, t, 0, 1, 2, EPSILON);
 	}
 	function getCurvePoint(v, t) {
-		return evaluate$1(v, t, 0, false);
+		return evaluate$1(v, t, "point", false);
 	}
 	function getCurveTangent(v, t) {
-		return evaluate$1(v, t, 1, true);
+		return evaluate$1(v, t, "tangent", true);
 	}
 	function getWeightedCurveTangent(v, t) {
-		return evaluate$1(v, t, 1, false);
+		return evaluate$1(v, t, "tangent", false);
 	}
 	function getCurveNormal(v, t) {
-		return evaluate$1(v, t, 2, true);
+		return evaluate$1(v, t, "normal", true);
 	}
 	function getWeightedCurveNormal(v, t) {
-		return evaluate$1(v, t, 2, false);
+		return evaluate$1(v, t, "normal", false);
 	}
 	function getCurvature(v, t) {
-		return evaluate$1(v, t, 3, false).x;
+		return evaluate$1(v, t, "curvature", false).x;
 	}
 	function getCurvePeaks(v) {
 		const c = getCoefficients(v);
@@ -4037,7 +4025,7 @@ var paper = (function() {
 	function getCoordinate(v0, v3, a, b, c, t) {
 		return t === 0 ? v0 : t === 1 ? v3 : ((a * t + b) * t + c) * t + v0;
 	}
-	function evaluate$1(v, t, type, normalized) {
+	function evaluate$1(v, t, kind, normalized) {
 		const x0 = v[0];
 		const y0 = v[1];
 		const x3 = v[6];
@@ -4055,7 +4043,7 @@ var paper = (function() {
 		let y2 = c[9];
 		let x;
 		let y;
-		if (type === 0) {
+		if (kind === "point") {
 			x = getCoordinate(x0, x3, ax, bx, cx, t);
 			y = getCoordinate(y0, y3, ay, by, cy, t);
 		} else {
@@ -4082,7 +4070,7 @@ var paper = (function() {
 					y /= length;
 				}
 			}
-			if (type === 3) {
+			if (kind === "curvature") {
 				x2 = 6 * ax * t + 2 * bx;
 				y2 = 6 * ay * t + 2 * by;
 				const d = Math.pow(x * x + y * y, 3 / 2);
@@ -4090,7 +4078,7 @@ var paper = (function() {
 				y = 0;
 			}
 		}
-		return type === 2 ? new Point(y, -x) : new Point(x, y);
+		return kind === "normal" ? new Point(y, -x) : new Point(x, y);
 	}
 
 //#endregion
@@ -12429,6 +12417,23 @@ var paper = (function() {
 			return getItems(this, options, this._matrix, true)[0] ?? null;
 		}
 		/**
+		* {@grouptitle Importing / Exporting JSON and SVG}
+		*
+		* Exports (serializes) the item with its content and child items to a JSON
+		* data object or string.
+		*
+		* @option [options.asString=true] {Boolean} whether the JSON is returned as
+		*     an `Object` or a `String`
+		* @option [options.precision=5] {Number} the amount of fractional digits in
+		*     numbers used in JSON data
+		*
+		* @param [options] the serialization options
+		* @return the exported JSON data
+		*/
+		exportJSON(options) {
+			return exportJSON(this, options);
+		}
+		/**
 		* Imports (deserializes) the stored JSON data into this item. If the data
 		* describes an item of the same class or a parent class of the item, the
 		* data is imported into the item itself. If not, the imported item is added
@@ -12455,7 +12460,7 @@ var paper = (function() {
 				this.set(defaults);
 			}
 			const hosting = this._project._hosting;
-			const result = importJSON(data, this, hosting && ((key) => hosting.getDefinition(key)));
+			const result = importJSONInto(data, this, hosting && ((key) => hosting.getDefinition(key)));
 			return result !== this ? this.addChild(result) : result;
 		}
 		/**
@@ -13703,13 +13708,18 @@ var paper = (function() {
 		}
 	};
 	/**
-	* Imports (deserializes) JSON data, into the target if it is of the class
-	* of the data's root, see Item#importJSON() and Project#importJSON().
-	* References of the form `['@key']` go to resolve(key).
+	* Imports (deserializes) the JSON data of a value that `exportJSON()`,
+	* {@link Item#exportJSON(options)} or {@link Project#exportJSON(options)}
+	* exported. Items are created without being inserted, except for layers,
+	* which go into the active project.
 	*
-	* @private
+	* @param json the JSON data to import
+	* @return the imported value
 	*/
-	function importJSON(json, target, resolve) {
+	function importJSON(json) {
+		return importJSONInto(json);
+	}
+	function importJSONInto(json, target, resolve) {
 		return deserialize(typeof json === "string" ? JSON.parse(json) : json, (ctor, args, isRoot) => {
 			const useTarget = isRoot && target?.constructor === ctor;
 			const isItem = ctor.prototype instanceof Item;
@@ -13729,7 +13739,6 @@ var paper = (function() {
 			return new ctor(...args);
 		}, resolve);
 	}
-	Base.importJSON = (json) => importJSON(json);
 	function countDrawHandlers(item, sign) {
 		if (item === item.constructor.prototype) Item._drawCount += sign;
 		else if (item.isInserted()) item._project._drawCount += sign;
@@ -16222,6 +16231,23 @@ var paper = (function() {
 			return getItems(this, options, null, true)[0] ?? null;
 		}
 		/**
+		* {@grouptitle Importing / Exporting JSON and SVG}
+		*
+		* Exports (serializes) the project with all its layers and child items to a
+		* JSON data object or string.
+		*
+		* @option [options.asString=true] {Boolean} whether the JSON is returned as
+		*     an `Object` or a `String`
+		* @option [options.precision=5] {Number} the amount of fractional digits in
+		*     numbers used in JSON data
+		*
+		* @param [options] the serialization options
+		* @return the exported JSON data
+		*/
+		exportJSON(options) {
+			return exportJSON(this, options);
+		}
+		/**
 		* Imports (deserializes) the stored JSON data into the project.
 		* Note that the project is not cleared first. You can call
 		* {@link Project#clear()} to do so. In hosted projects, references to the
@@ -16235,7 +16261,7 @@ var paper = (function() {
 			this.activate();
 			const layer = this._activeLayer;
 			const hosting = this._hosting;
-			return importJSON(json, layer?.isEmpty() ? layer : null, hosting && ((key) => hosting.getDefinition(key)));
+			return importJSONInto(json, layer?.isEmpty() ? layer : null, hosting && ((key) => hosting.getDefinition(key)));
 		}
 		/**
 		* Exports the project with all its layers and child items as an SVG DOM,
@@ -16902,10 +16928,10 @@ var paper = (function() {
 			...options,
 			cacheItem: item
 		} : options);
-		let rect = res instanceof Rectangle ? res : res.rect;
+		let { rect, nonscaling = false } = res instanceof Rectangle ? { rect: res } : res;
 		if (options.shadow) rect = uniteShadow(item, rect, transform);
 		const style = item._style;
-		const nonscaling = !(res instanceof Rectangle) && res.nonscaling || style.hasStroke() && !style.strokeScaling;
+		nonscaling ||= style.hasStroke() && !style.strokeScaling;
 		if (cacheKey) {
 			if (!bounds) item._bounds = bounds = {};
 			bounds[cacheKey] = {
@@ -20338,7 +20364,7 @@ var paper = (function() {
 			if (options?.strokes) this._scaleStroke(matrix);
 			return true;
 		}
-		_add(segs, index) {
+		_add(segs, index, moved) {
 			const segments = this._segments;
 			const curves = this._curves;
 			const amount = segs.length;
@@ -20362,9 +20388,9 @@ var paper = (function() {
 				const start = index > 0 && index + amount - 1 === total ? index - 1 : index;
 				let insert = start;
 				const end = Math.min(start + amount, total);
-				if (segs._curves) {
-					curves.splice(start, 0, ...segs._curves);
-					insert += segs._curves.length;
+				if (moved) {
+					curves.splice(start, 0, ...moved);
+					insert += moved.length;
 				}
 				for (let i = insert; i < end; i++) curves.splice(i, 0, new Curve(this, null, null));
 				this._adjustCurves(start, end);
@@ -20495,7 +20521,7 @@ var paper = (function() {
 		removeSegment(index) {
 			return this.removeSegments(index, index + 1)[0] ?? null;
 		}
-		removeSegments(from = 0, to = this._segments.length, _includeCurves) {
+		removeSegments(from = 0, to = this._segments.length) {
 			if (from > to && this._closed) return this.removeSegments(from).concat(this.removeSegments(0, to));
 			const segments = this._segments;
 			const count = segments.length;
@@ -20514,7 +20540,6 @@ var paper = (function() {
 				const index = from > 0 && to === count + (this._closed ? 1 : 0) ? from - 1 : from;
 				curves = curves.splice(index, amount);
 				for (const curve of curves) curve._path = null;
-				if (_includeCurves) removed._curves = curves.slice(1);
 				this._adjustCurves(index, index);
 			}
 			this._changed(Change.SEGMENTS);
@@ -20717,7 +20742,8 @@ var paper = (function() {
 				const cut = loc.offset;
 				const profile = this._strokeProfile && takeStrokeProfile(this);
 				if (time >= tMin) curves[index++].divideAtTime(time);
-				const segs = this.removeSegments(index, this._segments.length, true);
+				const moved = curves.slice(index + 1);
+				const segs = this.removeSegments(index, this._segments.length);
 				let path;
 				if (this._closed) {
 					this.closed = false;
@@ -20727,7 +20753,7 @@ var paper = (function() {
 					path.insertAbove(this);
 					path.copyAttributes(this);
 				}
-				path._add(segs, 0);
+				path._add(segs, 0, moved);
 				this.addSegment(segs[0]);
 				if (profile) {
 					const { length } = profile;
@@ -27953,7 +27979,7 @@ var paper = (function() {
 		const json = node.getAttribute("data-paper-item");
 		if (json) {
 			const { check, item } = JSON.parse(json);
-			if (check === getGeometryHash(node)) return Base.importJSON(item);
+			if (check === getGeometryHash(node)) return importJSON(item);
 		}
 		return null;
 	}
@@ -28144,6 +28170,8 @@ var paper = (function() {
 		Tween: () => Tween,
 		View: () => View,
 		effects: () => effects$1,
+		exportJSON: () => exportJSON,
+		importJSON: () => importJSON,
 		raster: () => raster$1,
 		registerClasses: () => registerClasses$1,
 		tween: () => tween$1,

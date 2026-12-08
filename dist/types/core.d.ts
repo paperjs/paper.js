@@ -1,4 +1,4 @@
-export { Point, Size, Rectangle, Matrix, Line, Project, Item, Group, Layer, Shape, Raster, SymbolItem, SymbolDefinition, HitResult, Effect, EffectInstance, Segment, Curve, CurveLocation, PathItem, Path, CompoundPath, StrokeProfileStop, PathFlattener, TextItem, PointText, PathText, AreaText, TextStory, TextRange, Color, Gradient, GradientStop, PatternDefinition, Style, View, CanvasView, Event, DrawEvent, KeyEvent, MouseEvent, Tool, ToolEvent, Tween, Base, ChangeFlag, Key, Numerical, PaperScope, registerClasses, use, effects, raster, tween } from './internal.ts';
+export { Point, Size, Rectangle, Matrix, Line, Project, Item, Group, Layer, Shape, Raster, SymbolItem, SymbolDefinition, HitResult, Effect, EffectInstance, Segment, Curve, CurveLocation, PathItem, Path, CompoundPath, StrokeProfileStop, PathFlattener, TextItem, PointText, PathText, AreaText, TextStory, TextRange, Color, Gradient, GradientStop, PatternDefinition, Style, View, CanvasView, Event, DrawEvent, KeyEvent, MouseEvent, Tool, ToolEvent, Tween, Base, ChangeFlag, Key, Numerical, PaperScope, registerClasses, exportJSON, importJSON, use, effects, raster, tween } from './internal.ts';
 export type { BlendMode } from './canvas/blendModes.ts';
 export type { SelectablePoint } from './basic/Point.ts';
 export type { SelectableRectangle } from './basic/Rectangle.ts';
@@ -11,6 +11,7 @@ export type { ShapeType } from './item/Shape.ts';
 export type { HitTestOptions, HitType } from './item/HitResult.ts';
 export type { FrameEvent } from './view/View.ts';
 export type { ItemProps, Props } from './item/props.ts';
+export type { ExportJSONOptions } from './core/serialization.ts';
 export type { SVGExportOptions } from './svg/svgExport.ts';
 export type { SVGImportOptions } from './svg/svgImport.ts';
 export type { TextOrientation } from './text/TextItem.ts';

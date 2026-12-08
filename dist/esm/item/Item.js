@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Base, Change, ChangeFlag, CompoundPath, Emitter, Group, HitResult, ItemSelection, Layer, LinkedPoint, LinkedRectangle, Matrix, Path, Point, Rectangle, Size, Style, addNamed, clearBoundsCache, clone, createTransform, defineEvents, defineStyleAccessors, deserialize, equals, expandItem, findFeature, getCachedBounds, getCombinedBounds, getFeature, getItemBounds, getItems, getScope, getUID, hitTest, hitTestAll, hitTestChildren, hitTestItem, intersectsItem, isPlainObject, isZero, itemStyleDefaults, matchItem, registerClasses, removeNamed, serialize, setMatrix, setStrokeBounds, splice, transformItem, updateBoundsCache } from "../internal.js";
+import { Change, ChangeFlag, CompoundPath, Emitter, Group, HitResult, ItemSelection, Layer, LinkedPoint, LinkedRectangle, Matrix, Path, Point, Rectangle, Size, Style, addNamed, clearBoundsCache, clone, createTransform, defineEvents, defineStyleAccessors, deserialize, equals, expandItem, exportJSON, findFeature, getCachedBounds, getCombinedBounds, getFeature, getItemBounds, getItems, getScope, getUID, hitTest, hitTestAll, hitTestChildren, hitTestItem, intersectsItem, isPlainObject, isZero, itemStyleDefaults, matchItem, registerClasses, removeNamed, serialize, setMatrix, setStrokeBounds, splice, transformItem, updateBoundsCache } from "../internal.js";
 /**
  * The Item type allows you to access and modify the items in Paper.js
  * projects. Its functionality is inherited by different project item types
@@ -1835,6 +1835,23 @@ export class Item extends Emitter {
         return getItems(this, options, this._matrix, true)[0] ?? null;
     }
     /**
+     * {@grouptitle Importing / Exporting JSON and SVG}
+     *
+     * Exports (serializes) the item with its content and child items to a JSON
+     * data object or string.
+     *
+     * @option [options.asString=true] {Boolean} whether the JSON is returned as
+     *     an `Object` or a `String`
+     * @option [options.precision=5] {Number} the amount of fractional digits in
+     *     numbers used in JSON data
+     *
+     * @param [options] the serialization options
+     * @return the exported JSON data
+     */
+    exportJSON(options) {
+        return exportJSON(this, options);
+    }
+    /**
      * Imports (deserializes) the stored JSON data into this item. If the data
      * describes an item of the same class or a parent class of the item, the
      * data is imported into the item itself. If not, the imported item is added
@@ -1872,7 +1889,7 @@ export class Item extends Emitter {
         // it as a child (this won't be successful on some classes, returning
         // null).
         const hosting = this._project._hosting;
-        const result = importJSON(data, this, hosting && (key => hosting.getDefinition(key)));
+        const result = importJSONInto(data, this, hosting && (key => hosting.getDefinition(key)));
         return result !== this ? this.addChild(result) : result;
     }
     /**
@@ -3259,13 +3276,21 @@ export class Item extends Emitter {
     }
 }
 /**
- * Imports (deserializes) JSON data, into the target if it is of the class
- * of the data's root, see Item#importJSON() and Project#importJSON().
- * References of the form `['@key']` go to resolve(key).
+ * Imports (deserializes) the JSON data of a value that `exportJSON()`,
+ * {@link Item#exportJSON(options)} or {@link Project#exportJSON(options)}
+ * exported. Items are created without being inserted, except for layers,
+ * which go into the active project.
  *
- * @private
+ * @param json the JSON data to import
+ * @return the imported value
  */
-export function importJSON(json, target, resolve) {
+export function importJSON(json) {
+    return importJSONInto(json);
+}
+// Import JSON data into the target if it is of the class of the data's root,
+// see Item#importJSON() and Project#importJSON(). References of the form
+// `['@key']` go to resolve(key):
+export function importJSONInto(json, target, resolve) {
     return deserialize(typeof json === 'string' ? JSON.parse(json) : json, 
     // Provide our own create function to handle target and insertion:
     (ctor, args, isRoot) => {
@@ -3299,9 +3324,6 @@ export function importJSON(json, target, resolve) {
         return new ctor(...args);
     }, resolve);
 }
-// Values of any kind import through Base, which can't do it on its own, as the
-// items among them are created without being inserted:
-Base.importJSON = (json) => importJSON(json);
 // Count the classes and the inserted items with draw handlers, for hosts
 // that draw the items themselves, see Project#hasDrawHandlers():
 function countDrawHandlers(item, sign) {

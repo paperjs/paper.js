@@ -463,7 +463,13 @@ export function getNearestCurveTime(v, point, tolerance) {
 // closely, by two steps of Newton's method on the distance's derivative.
 // Fitting calls it a lot, from times that are close already:
 export function refineNearestCurveTime(v, point, t) {
-    const [ax, bx, cx, ay, by, cy] = getCoefficients(v);
+    const c = getCoefficients(v);
+    const ax = c[0];
+    const bx = c[1];
+    const cx = c[2];
+    const ay = c[3];
+    const by = c[4];
+    const cy = c[5];
     const x0 = v[0] - point.x;
     const y0 = v[1] - point.y;
     return findRoot(t => ((((ax * t + bx) * t + cx) * t + x0) * ((3 * ax * t + 2 * bx) * t + cx) +
@@ -477,22 +483,22 @@ export function refineNearestCurveTime(v, point, t) {
     }, t, 0, 1, 2, EPSILON);
 }
 export function getCurvePoint(v, t) {
-    return evaluate(v, t, 0, false);
+    return evaluate(v, t, 'point', false);
 }
 export function getCurveTangent(v, t) {
-    return evaluate(v, t, 1, true);
+    return evaluate(v, t, 'tangent', true);
 }
 export function getWeightedCurveTangent(v, t) {
-    return evaluate(v, t, 1, false);
+    return evaluate(v, t, 'tangent', false);
 }
 export function getCurveNormal(v, t) {
-    return evaluate(v, t, 2, true);
+    return evaluate(v, t, 'normal', true);
 }
 export function getWeightedCurveNormal(v, t) {
-    return evaluate(v, t, 2, false);
+    return evaluate(v, t, 'normal', false);
 }
 export function getCurvature(v, t) {
-    return evaluate(v, t, 3, false).x;
+    return evaluate(v, t, 'curvature', false).x;
 }
 // Returns the times of the peaks of the curve, the roots of the dot product
 // of its first and second derivative. Peaks share some qualities of
@@ -855,6 +861,8 @@ function getPartLength(d, ds, a, b) {
     }
     return length;
 }
+// Callers read the coefficients by index, as destructuring them is a few
+// percent slower in getCurveLength() and getCurveTimeAt():
 function getCoefficients(v) {
     const x0 = v[0];
     const y0 = v[1];
@@ -895,7 +903,7 @@ function getCoordinate(v0, v3, a, b, c, t) {
     // handling at t === 0 / 1, to avoid imprecisions. See #960
     return t === 0 ? v0 : t === 1 ? v3 : ((a * t + b) * t + c) * t + v0;
 }
-function evaluate(v, t, type, normalized) {
+function evaluate(v, t, kind, normalized) {
     const x0 = v[0];
     const y0 = v[1];
     const x3 = v[6];
@@ -913,20 +921,13 @@ function evaluate(v, t, type, normalized) {
     let y2 = c[9];
     let x;
     let y;
-    if (type === 0) {
-        // type === 0: getCurvePoint()
+    if (kind === 'point') {
         x = getCoordinate(x0, x3, ax, bx, cx, t);
         y = getCoordinate(y0, y3, ay, by, cy, t);
     }
     else {
-        // type === 1: getCurveTangent()
-        // type === 2: getCurveNormal()
-        // type === 3: getCurvature()
         const tMin = CURVETIME_EPSILON;
         const tMax = 1 - tMin;
-        // 1: tangent, 1st derivative
-        // 2: normal, 1st derivative
-        // 3: curvature, 1st derivative & 2nd derivative
         // Prevent tangents and normals of length 0:
         // https://stackoverflow.com/questions/10506868/
         if (t < tMin) {
@@ -956,7 +957,7 @@ function evaluate(v, t, type, normalized) {
                 y /= length;
             }
         }
-        if (type === 3) {
+        if (kind === 'curvature') {
             // Calculate 2nd derivative, and curvature from there:
             // http://cagd.cs.byu.edu/~557/text/ch2.pdf page#31
             // k = |dx * d2y - dy * d2x| / (( dx^2 + dy^2 )^(3/2))
@@ -970,5 +971,5 @@ function evaluate(v, t, type, normalized) {
         }
     }
     // The normal is simply the rotated tangent:
-    return type === 2 ? new Point(y, -x) : new Point(x, y);
+    return kind === 'normal' ? new Point(y, -x) : new Point(x, y);
 }
