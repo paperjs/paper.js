@@ -19,27 +19,15 @@ const units = {
     cm: 96 / 2.54,
     mm: 96 / 25.4
 };
-// Define a couple of helper functions to easily read values from SVG
-// objects, dealing with baseVal, and item lists.
-// index is option, and if passed, causes a lookup in a list.
 function parseLength(value) {
     const unit = /(in|pt|pc|cm|mm)\s*$/.exec(value);
     return parseFloat(value) * (unit ? units[unit[1]] : 1);
 }
-function getValue(node, options, name, isString, allowNull, allowPercent, defaultValue) {
-    // Interpret value as number. Never return NaN, but 0 instead.
-    // If the value is a sequence of numbers, parseFloat will
-    // return the first occurring number, which is enough for now.
+// The length of the attribute. Of a sequence of numbers, parseFloat() reads
+// the first one, which is enough:
+function getValue(node, options, name, allowNull, allowPercent, defaultValue) {
     const value = getSvgAttribute(node, name) || defaultValue;
-    const res = value == null
-        ? allowNull
-            ? null
-            : isString
-                ? ''
-                : 0
-        : isString
-            ? value
-            : parseLength(value);
+    const res = value == null ? (allowNull ? null : 0) : parseLength(value);
     // Support for dimensions in percentage of the root size. If root-size
     // is not set (e.g. during <defs>), just scale the percentage value to
     // 0..1, as required by gradients with gradientUnits="objectBoundingBox"
@@ -51,13 +39,13 @@ function getValue(node, options, name, isString, allowNull, allowPercent, defaul
         : res;
 }
 function getPoint(node, options, nameX, nameY, allowNull, allowPercent, defaultX, defaultY) {
-    const x = getValue(node, options, nameX || 'x', false, allowNull, allowPercent, defaultX);
-    const y = getValue(node, options, nameY || 'y', false, allowNull, allowPercent, defaultY);
+    const x = getValue(node, options, nameX || 'x', allowNull, allowPercent, defaultX);
+    const y = getValue(node, options, nameY || 'y', allowNull, allowPercent, defaultY);
     return allowNull && (x == null || y == null) ? null : new Point(x, y);
 }
 function getSize(node, options, nameWidth, nameHeight, allowNull, allowPercent) {
-    const width = getValue(node, options, nameWidth || 'width', false, allowNull, allowPercent);
-    const height = getValue(node, options, nameHeight || 'height', false, allowNull, allowPercent);
+    const width = getValue(node, options, nameWidth || 'width', allowNull, allowPercent);
+    const height = getValue(node, options, nameHeight || 'height', allowNull, allowPercent);
     return allowNull && (width == null || height == null)
         ? null
         : new Size(width, height);
@@ -110,7 +98,7 @@ function importGroup(node, type, options, isRoot) {
     try {
         if (type === 'svg' && !isRoot) {
             // Percentages inside nested <svg> elements refer to their size:
-            options.rootSize = new Size(getValue(node, options, 'width', false, false, false, '100%'), getValue(node, options, 'height', false, false, false, '100%'));
+            options.rootSize = new Size(getValue(node, options, 'width', false, false, '100%'), getValue(node, options, 'height', false, false, '100%'));
         }
         if (isRoot) {
             // Import all defs first, since in SVG they can be in any location.
@@ -145,8 +133,7 @@ function importGroup(node, type, options, isRoot) {
         options.rootSize = parentSize;
     }
     if (isClip || isDefs) {
-        // We don't want the defs in the DOM. But we might want to use
-        // Symbols for them to save memory?
+        // We don't want the defs in the DOM:
         item.remove();
         return null;
     }
@@ -189,7 +176,7 @@ function importPath(node) {
     return PathItem.create(node.getAttribute('d') ?? '');
 }
 function importGradient(node, type, options) {
-    const id = (getValue(node, options, 'href', true) || '').substring(1);
+    const id = (getSvgAttribute(node, 'href') ?? '').substring(1);
     const definition = getDefinitionById(id, options);
     const radial = type === 'radialgradient';
     let gradient;
@@ -198,9 +185,9 @@ function importGradient(node, type, options) {
         // gradient object from there.
         gradient = definition.gradient;
         // Create a clone if radial setting is different:
-        if (gradient._radial !== radial) {
+        if (gradient.radial !== radial) {
             gradient = gradient.clone();
-            gradient._radial = radial;
+            gradient.radial = radial;
         }
     }
     else {
@@ -213,12 +200,11 @@ function importGradient(node, type, options) {
     let origin;
     let destination;
     let highlight = null;
-    const scaleToBounds = (getValue(node, options, 'gradientUnits', true) !==
-        'userSpaceOnUse');
+    const scaleToBounds = (getSvgAttribute(node, 'gradientUnits') !== 'userSpaceOnUse');
     // Allow percentages in all values if scaleToBounds is true:
     if (radial) {
         origin = getPoint(node, options, 'cx', 'cy', false, scaleToBounds, '50%', '50%');
-        destination = origin.add(getValue(node, options, 'r', false, false, scaleToBounds, '50%'), 0);
+        destination = origin.add(getValue(node, options, 'r', false, scaleToBounds, '50%'), 0);
         highlight = getPoint(node, options, 'fx', 'fy', true, scaleToBounds);
     }
     else {
@@ -237,7 +223,7 @@ function importPattern(node, type, options) {
     // which have no groups:
     const item = importGroup(node, type, options);
     const tile = new Rectangle(getPoint(node, options), getSize(node, options));
-    const viewBox = getValue(node, options, 'viewBox', true);
+    const viewBox = getSvgAttribute(node, 'viewBox');
     const matrix = new Matrix().translate(tile.point);
     if (viewBox) {
         const rect = new Rectangle(convertValue(viewBox, 'array'));
@@ -290,14 +276,14 @@ const importers = {
     'pattern': importPattern,
     // https://www.w3.org/TR/SVG/struct.html#ImageElement
     'image'(node, type, options) {
-        const source = getValue(node, options, 'href', true);
+        const source = getSvgAttribute(node, 'href') ?? '';
         // Untrusted SVG may link to local files or internal URLs:
         if (options.fetchImages === false && !/^data:/.test(source)) {
             return null;
         }
         const raster = new Raster({ crossOrigin: options.crossOrigin, source });
         // NOTE: 'slice' is treated as 'meet', as it requires clipping.
-        const align = (/none|x(Min|Mid|Max)Y(Min|Mid|Max)/.exec(getValue(node, options, 'preserveAspectRatio', true)) ||
+        const align = (/none|x(Min|Mid|Max)Y(Min|Mid|Max)/.exec(getSvgAttribute(node, 'preserveAspectRatio') ?? '') ||
             [null, 'Mid', 'Mid']);
         raster.on('load', () => {
             // Keep the image's own pixels, and scale it to the size given
@@ -344,7 +330,7 @@ const importers = {
     'use'(node, type, options) {
         // Note the namespaced xlink:href attribute is just called href
         // as a property on node.
-        const id = (getValue(node, options, 'href', true) || '').substring(1);
+        const id = (getSvgAttribute(node, 'href') ?? '').substring(1);
         const definition = getDefinitionById(id, options);
         const point = getPoint(node, options);
         let item = null;
@@ -389,8 +375,8 @@ const importers = {
     // https://www.w3.org/TR/SVG/shapes.html#RectElement
     'rect'(node, type, options) {
         // A missing rx or ry takes the value of the other one:
-        const rx = getValue(node, options, 'rx', false, true);
-        const ry = getValue(node, options, 'ry', false, true);
+        const rx = getValue(node, options, 'rx', true);
+        const ry = getValue(node, options, 'ry', true);
         return Shape.rectangle(new Rectangle(getPoint(node, options), getSize(node, options)), new Size(rx == null ? ry || 0 : rx, ry == null ? rx || 0 : ry));
     },
     // https://www.w3.org/TR/SVG/shapes.html#LineElement
@@ -499,17 +485,14 @@ function importText(node, type, options, isRoot) {
 function applyTransform(item, value, name, node) {
     if (item.transform) {
         // https://www.w3.org/TR/SVG/types.html#DataTypeTransformList
-        // Parse SVG transform string. First we split at /)\s*/, to separate
-        // commands
+        // Split into commands, each with its values after the '(':
         const transforms = (node.getAttribute(name) || '').split(/\)\s*/g);
         const matrix = new Matrix();
         for (const transform of transforms) {
             if (!transform)
                 break;
-            // Command come before the '(', values after
             const parts = transform.split(/\(\s*/);
             const command = parts[0].trim();
-            // Convert values to floats
             const v = parts[1].split(/[\s,]+/g).map(parseFloat);
             switch (command) {
                 case 'matrix':
@@ -597,13 +580,8 @@ function getCssShadow(value) {
         }
         : null;
 }
-// Create apply-functions for attributes, and merge in those for SVGStyles.
-// We need to define style attributes first, and merge in all others after,
-// since transform needs to be applied after fill color, as transformations
-// can affect gradient fills.
-// Use Object.assign() to control sequence of attributes and have all entries
-// in svgStyles (e.g. 'stroke') before the additional attributes below (e.g.
-// 'stroke-opacity'). See issue #694.
+// The appliers of the attributes, those of the styles first, as transforms
+// affect gradient fills, and 'stroke' comes before 'stroke-opacity' (#694):
 const attributes = {};
 // The attributes of styles that the content of groups inherits, and that of
 // <use> elements too, see importers.use:
@@ -706,8 +684,8 @@ Object.assign(attributes, {
     'stop-opacity'(item, value) {
         // https://www.w3.org/TR/SVG/pservers.html#StopOpacityProperty
         // NOTE: It is important that this is applied after stop-color!
-        if (item._color) {
-            item._color.alpha = parseFloat(value);
+        if (item instanceof GradientStop) {
+            item.color.alpha = parseFloat(value);
         }
     },
     'offset'(item, value) {
@@ -847,7 +825,7 @@ function getDefinition(value, options) {
     }
     return res;
 }
-// Returns the element's data: its data-* attributes with camelized names,
+// The element's data: its data-* attributes with camelized names,
 // as in `dataset`, merged with Paper.js's own JSON in data-paper-data:
 function getData(node) {
     let data = null;
@@ -1006,7 +984,7 @@ function importNode(node, options, isRoot) {
     }
     finally {
         if (container) {
-            //  After import, move things back to how they were:
+            // After import, move things back to how they were:
             container.parentNode.removeChild(container);
             if (parent) {
                 if (next) {
@@ -1043,7 +1021,7 @@ function takeLayers(root) {
         if (content.some(child => child instanceof Layer)) {
             group.removeChildren();
             const others = content.filter(child => !(child instanceof Layer));
-            layers = content.filter(child => child instanceof Layer);
+            layers = content.filter((child) => child instanceof Layer);
             if (others.length) {
                 layers.unshift(new Layer({ children: others, insert: false }));
             }

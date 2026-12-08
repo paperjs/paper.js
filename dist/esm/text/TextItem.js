@@ -124,11 +124,11 @@ export class TextItem extends Item {
     // @override
     _getStyles(style, key) {
         const story = this._story;
-        return !(key in story._itemKeys)
-            ? key in story._paragraphKeys
+        return key in story._itemKeys
+            ? null
+            : key in story._paragraphKeys
                 ? story._paragraphs
-                : story._runs.map(run => run.style)
-            : null;
+                : story._runs.map(run => run.style);
     }
     /**
      * The direction the text's lines run in: `'horizontal'`, or `'vertical'`
@@ -208,8 +208,8 @@ export class TextItem extends Item {
         const joined = other._items;
         story._append(other);
         items.splice(items.indexOf(this) + 1, 0, ...joined);
-        for (let i = 0, l = joined.length; i < l; i++) {
-            joined[i]._story = story;
+        for (const item of joined) {
+            item._story = story;
         }
         story._changed(Change.CONTENT);
         return true;
@@ -255,8 +255,8 @@ export class TextItem extends Item {
                 const start = items[at].visibleRange._start;
                 const moved = items.splice(at, items.length - at);
                 const rest = story._extract(start, moved);
-                for (let i = 0, l = moved.length; i < l; i++) {
-                    moved[i]._story = rest;
+                for (const item of moved) {
+                    item._story = rest;
                 }
                 story._changed(Change.CONTENT);
                 rest._changed(Change.CONTENT);
@@ -344,9 +344,7 @@ export class TextItem extends Item {
             // dashes by the scale (#1703):
             const scale = !this._style.strokeScaling && viewMatrix._getMeanScale();
             ctx.textAlign = 'left';
-            for (let i = 0, l = lines.length; i < l; i++) {
-                const line = lines[i];
-                const { pieces } = line;
+            for (const line of lines) {
                 // Canvas orders the letters within the pieces by their paragraph's
                 // direction, looked up once for all its lines:
                 if (!paragraph || line.start > paragraph.end) {
@@ -356,8 +354,7 @@ export class TextItem extends Item {
                         ctx.direction = direction;
                     }
                 }
-                for (let j = 0, m = pieces.length; j < m; j++) {
-                    const piece = pieces[j];
+                for (const piece of line.pieces) {
                     const { style, size } = piece;
                     const hasFill = style.hasFill();
                     const hasStroke = style.hasStroke();
@@ -410,11 +407,8 @@ export class TextItem extends Item {
             // The glyph outlines aren't known, so hit the letters' boxes, also
             // within the tolerance around them (#632):
             const lines = this._getLayout();
-            for (let i = 0, l = lines.length; i < l; i++) {
-                const line = lines[i];
-                const { pieces } = line;
-                for (let j = 0, m = pieces.length; j < m; j++) {
-                    const piece = pieces[j];
+            for (const line of lines) {
+                for (const piece of line.pieces) {
                     const local = point
                         .subtract(piece.x, line.y + piece.y)
                         .rotate(-piece.rotation);
@@ -498,7 +492,6 @@ export class TextItem extends Item {
     // Sets a field of the layout and notifies of the change, for PathText and
     // AreaText. Not #private, as hosted shells skip the constructor:
     _setLayoutField(key, value) {
-        ;
         this[key] = value;
         this._changed(Change.GEOMETRY);
     }

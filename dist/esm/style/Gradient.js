@@ -64,28 +64,17 @@ export class Gradient extends Base {
         registerClasses({ Gradient: this });
     }
     _id;
-    // Set by their setters, through set() or the constructor:
-    _stops;
-    _radial;
+    #stops;
+    #radial;
     // The gradient colors that use this gradient:
     #owners = [];
     constructor(stops, radial) {
         super();
         // Use UID here since Gradients are exported through dictionary.add().
         this._id = getUID();
-        if (stops && isPlainObject(stops)) {
-            this.set(stops);
-            // Erase arguments since we used the passed object instead.
-            stops = radial = null;
-        }
-        // As these values might already have been set in the set() call above,
-        // only initialize them if that hasn't happened yet.
-        if (this._stops == null) {
-            this.stops = stops || ['white', 'black'];
-        }
-        if (this._radial == null) {
-            this.radial = !!radial;
-        }
+        const props = isPlainObject(stops) ? stops : { stops, radial };
+        this.stops = props.stops ?? ['white', 'black'];
+        this.radial = !!props.radial;
     }
     /**
      * Sets the properties of the passed object literal on the gradient.
@@ -97,28 +86,18 @@ export class Gradient extends Base {
         return this;
     }
     _serialize(options, dictionary) {
-        return dictionary.add(this, () => serialize([this._stops, this._radial], options, true, dictionary));
+        return dictionary.add(this, () => serialize([this.#stops, this.#radial], options, true, dictionary));
     }
-    /**
-     * Called by various setters whenever a gradient value changes
-     */
     _changed() {
-        // Loop through the gradient-colors that use this gradient and notify
-        // them, so they can notify the items they belong to.
+        // Notify the gradient colors, so they can notify the items they belong to:
         for (const owner of this.#owners) {
             owner._changed();
         }
     }
-    /**
-     * Called by Color#gradient's setter.
-     * This is required to pass on _changed() notifications to the owners.
-     */
+    // Called by Color#gradient's setter, to pass on _changed() notifications:
     _addOwner(color) {
         this.#owners.push(color);
     }
-    /**
-     * Called by Color whenever this gradient stops being used.
-     */
     _removeOwner(color) {
         const index = this.#owners.indexOf(color);
         if (index !== -1) {
@@ -129,26 +108,26 @@ export class Gradient extends Base {
      * @return a copy of the gradient
      */
     clone() {
-        return new Gradient(this._stops.map(stop => stop.clone()), this._radial);
+        return new Gradient(this.#stops.map(stop => stop.clone()), this.#radial);
     }
     /**
      * The gradient stops on the gradient ramp.
      */
     get stops() {
-        return this._stops;
+        return this.#stops;
     }
     set stops(stops) {
         if (stops.length < 2) {
             throw new Error('Gradient stop list needs to contain at least two stops.');
         }
         // If this gradient already contains stops, first remove their owner.
-        if (this._stops) {
-            for (const stop of this._stops) {
+        if (this.#stops) {
+            for (const stop of this.#stops) {
                 stop._owner = undefined;
             }
         }
         // Copy the passed stops, and assign this gradient as their owner:
-        this._stops = stops.map(stop => {
+        this.#stops = stops.map(stop => {
             const copy = stop instanceof GradientStop
                 ? stop.clone()
                 : new GradientStop(stop);
@@ -161,10 +140,10 @@ export class Gradient extends Base {
      * Specifies whether the gradient is radial or linear.
      */
     get radial() {
-        return this._radial;
+        return this.#radial;
     }
     set radial(radial) {
-        this._radial = !!radial;
+        this.#radial = !!radial;
         this._changed();
     }
     /**
@@ -175,9 +154,9 @@ export class Gradient extends Base {
      */
     equals(gradient) {
         return (gradient === this || (gradient instanceof Gradient &&
-            this._radial === gradient._radial &&
-            this._stops.length === gradient._stops.length &&
-            this._stops.every((stop, index) => stop.equals(gradient._stops[index]))));
+            this.#radial === gradient.#radial &&
+            this.#stops.length === gradient.#stops.length &&
+            this.#stops.every((stop, index) => stop.equals(gradient.#stops[index]))));
     }
     /**
      * Returns the passed gradient if it is one already, or else a new gradient

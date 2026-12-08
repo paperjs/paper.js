@@ -27,7 +27,7 @@ import { isThin } from "./curves.js";
 // The largest error of the offsets, and of their radius for small ones:
 const errorThreshold = 0.1;
 const errorRatio = 0.01;
-// Returns the outline of the strokes of the paths, as the union of the areas
+// The outline of the strokes of the paths, as the union of the areas
 // that their pens sweep, see Sweep. The curves are split into parts that
 // each sweep in one direction, so that no opposite windings cancel.
 export function outlineStroke(paths, radius, join, cap, miterLimit) {
@@ -59,7 +59,7 @@ function removeHairlines({ paths, fillRule }, tolerance) {
     }
     return { paths: result, fillRule };
 }
-// Returns the segments of the closed path without its spikes: straight lines
+// The segments of the closed path without its spikes: straight lines
 // out to a tip beyond the tolerance and back within it, as the ends of strips
 // leave them. Curved pieces and shorter ones are left as they are:
 function removeSpikes(segments, tolerance) {

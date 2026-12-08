@@ -25,6 +25,7 @@ export type Strip = {
 };
 export declare function getStripWidth({ from, to }: Pick<Strip, 'from' | 'to'>): number;
 export declare function wrapAngle(angle: number): number;
+export declare function getAngle(phi1: number, phi2: number): number;
 export type Contacts = {
     sides: Contact[] | null;
     strips: Strip[];

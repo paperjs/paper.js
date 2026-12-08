@@ -61,8 +61,6 @@ export type GradientLike = Gradient | GradientStopLike[] | {
 export declare class Gradient extends Base {
     #private;
     _id: number;
-    _stops: GradientStop[];
-    _radial: boolean;
     /**
      * Creates a Gradient object from the given stops, white to black if there
      * are none.
@@ -86,18 +84,8 @@ export declare class Gradient extends Base {
      */
     set(props: Exclude<GradientLike, Gradient | GradientStopLike[]>): this;
     _serialize(options: JSONOptions, dictionary: JSONDictionary): [string];
-    /**
-     * Called by various setters whenever a gradient value changes
-     */
     _changed(): void;
-    /**
-     * Called by Color#gradient's setter.
-     * This is required to pass on _changed() notifications to the owners.
-     */
     _addOwner(color: Color): void;
-    /**
-     * Called by Color whenever this gradient stops being used.
-     */
     _removeOwner(color: Color): void;
     /**
      * @return a copy of the gradient

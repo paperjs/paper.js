@@ -292,7 +292,7 @@ function exportGradient(color, options) {
     let gradientNode = getDefinition(color, 'color', options);
     if (!gradientNode) {
         const { gradient, origin, destination } = color;
-        const radial = gradient._radial;
+        const { radial } = gradient;
         let attrs;
         if (radial) {
             const { aspect } = color;
@@ -332,12 +332,11 @@ function exportGradient(color, options) {
         }
         attrs.gradientUnits = 'userSpaceOnUse';
         gradientNode = createSvgElement(`${radial ? 'radial' : 'linear'}Gradient`, attrs, options.formatter);
-        const stops = gradient._stops;
-        for (let i = 0, l = stops.length; i < l; i++) {
-            const { _color: stopColor, _offset: offset } = stops[i];
+        const { stops } = gradient;
+        for (const [i, { color: stopColor, offset }] of stops.entries()) {
             const { alpha } = stopColor;
             attrs = {
-                'offset': offset ?? i / (l - 1),
+                'offset': offset ?? i / (stops.length - 1),
                 'stop-color': stopColor.toCSS(true)
             };
             // See applyStyle for an explanation of why there are separated
@@ -478,7 +477,7 @@ function exportText(item, options) {
             const { property } = entry;
             if ((property in story._paragraphKeys) === isParagraph &&
                 item[property] === undefined) {
-                const value = style[property];
+                const value = style._get(property);
                 if (value !== undefined) {
                     setAttributes(spanAttrs, [], entry, value, options);
                 }
@@ -507,10 +506,10 @@ function exportText(item, options) {
                 runs.push({ content: piece.content, style: piece.style });
             }
         }
-        const isMixed = runs.some(run => createSpan(null, run.style, null, false).attributes.length > 0);
-        if (isMixed) {
-            for (const run of runs) {
-                parent.appendChild(createSpan(run.content, run.style, null, false));
+        const spans = runs.map(run => createSpan(run.content, run.style, null, false));
+        if (spans.some(span => span.attributes.length > 0)) {
+            for (const span of spans) {
+                parent.appendChild(span);
             }
         }
         else {
@@ -777,7 +776,7 @@ function exportSVG(item, options, isRoot) {
 }
 // Each export keeps its state in its own copy of the options, so that exports
 // can run inside others, e.g. from processNode():
-function setOptions(options) {
+function createOptions(options) {
     return {
         ...options,
         formatter: new Formatter(options?.precision),
@@ -824,13 +823,13 @@ function exportRoot(items, view, bounds, options) {
     return exportDefinitions(node, options);
 }
 export function exportItemSVG(item, exportOptions) {
-    const options = setOptions(exportOptions);
+    const options = createOptions(exportOptions);
     const { bounds } = options;
     return bounds || options.matrix
         ? exportRoot([item], item.view, bounds, options)
         : exportDefinitions(exportSVG(item, options, true), options);
 }
 export function exportProjectSVG(project, exportOptions) {
-    const options = setOptions(exportOptions);
-    return exportRoot(project._children, project.view, options.bounds !== undefined ? options.bounds : 'view', options);
+    const options = createOptions(exportOptions);
+    return exportRoot(project._children, project.view, options.bounds ?? 'view', options);
 }

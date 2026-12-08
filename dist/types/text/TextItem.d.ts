@@ -154,7 +154,7 @@ export declare class TextItem extends Item {
      * The letters of the item's story, see {@link TextStory#letters}.
      */
     get letters(): TextRange[];
-    _setLayoutField(key: string, value: any): void;
+    _setLayoutField<K extends keyof this>(key: K, value: this[K]): void;
 }
 export interface TextItem extends TextStyleProperties {
 }

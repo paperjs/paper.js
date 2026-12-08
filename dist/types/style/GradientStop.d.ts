@@ -13,8 +13,7 @@ export type GradientStopLike = GradientStop | ColorLike | [ColorLike, number?] |
  * The GradientStop object.
  */
 export declare class GradientStop extends Base {
-    _color: Color;
-    _offset: number | null | undefined;
+    #private;
     _owner: Gradient | undefined;
     /**
      * Creates a GradientStop object.
@@ -37,9 +36,6 @@ export declare class GradientStop extends Base {
      */
     clone(): GradientStop;
     _serialize(options: JSONOptions, dictionary: JSONDictionary): any;
-    /**
-     * Called by various setters whenever a value changes
-     */
     _changed(): void;
     /**
      * The ramp-point of the gradient stop as a value between `0` and `1`.

@@ -234,17 +234,10 @@ export class Style extends Base {
     }
     // The value that all styles share for key, or undefined if they differ:
     static merge(styles, key) {
-        let value;
-        for (let i = 0; i < styles.length; i++) {
-            const other = styles[i][key];
-            if (!i) {
-                value = other;
-            }
-            else if (!equals(value, other)) {
-                return undefined;
-            }
-        }
-        return value;
+        const value = styles[0]?._get(key);
+        return styles.slice(1).every(style => equals(style._get(key), value))
+            ? value
+            : undefined;
     }
     set(style) {
         // If the passed style object is also a Style, clone its cloneable fields
@@ -276,8 +269,7 @@ export class Style extends Base {
         const styles = owner?._getStyles(this, key, true);
         if (styles) {
             for (const style of styles) {
-                ;
-                style[key] = value;
+                style._set(key, value);
             }
         }
         // Always store selectedColor in item _values to make sure that group
@@ -294,8 +286,6 @@ export class Style extends Base {
                         old._canvasStyle = null;
                     }
                     if (value instanceof Color) {
-                        // NOTE: If value is not a Color, it is only converted and cloned
-                        // in _get() further down.
                         value = Color._setOwner(value, owner, 
                         // Only provide a key for the owner to set the color again if the
                         // style is to be applied to the children:
@@ -348,9 +338,8 @@ export class Style extends Base {
         }
         if (value && isColor) {
             // Color._setOwner() may clone the color if it already has a different
-            // owner (e.g. resulting from `childValue` above). Only provide a key for
-            // the owner to set the color again if the style is to be applied to the
-            // children:
+            // owner. Only provide a key for the owner to set the color again if the
+            // style is to be applied to the children:
             value = Color._setOwner(value, owner, styles && key);
         }
         return value;
@@ -361,7 +350,7 @@ export class Style extends Base {
         for (const key of ['fillColor', 'strokeColor']) {
             const value = this._values[key];
             // Colors are stored as they are set, owned by the style's item, and
-            // descriptions of them become colors in #_get():
+            // descriptions of them become colors in _get():
             const color = value instanceof Color ? value : value && this._get(key, true);
             const type = color?.type;
             if (type === 'gradient' && options?.gradients !== false ||
@@ -427,8 +416,6 @@ export class Style extends Base {
      */
     hasShadow() {
         const color = this.shadowColor;
-        // In order to draw a shadow, we need either a shadow blur or an offset, or
-        // both.
         return (!!color &&
             color.alpha > 0 &&
             (this.shadowBlur > 0 || !this.shadowOffset.isZero()));

@@ -75,7 +75,7 @@ function getValue(stops, key, offset, length, closed, after) {
         return {
             offset: stop.offset + turns * length,
             value: stop[key],
-            smooth: stop.smooth
+            smooth: stop.smooth !== false
         };
     };
     // The slope at the stop, towards the next stop or the previous one. The
@@ -164,7 +164,7 @@ export function getProfileEntries(entries, from, to, length, closed, hasStart, h
                 stop = entry;
             }
         }
-        values.smooth = !!stop?.smooth;
+        values.smooth = !!stop && stop.smooth !== false;
         return values;
     };
     const part = [];

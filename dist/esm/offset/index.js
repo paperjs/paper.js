@@ -48,12 +48,7 @@ offset.feature = {
  */
 export function outline(paths, { width = 1, join = 'miter', cap = 'butt', miterLimit = 10, dashArray = [], dashOffset } = {}) {
     const strokes = paths.flatMap((path) => {
-        const { closed } = path;
-        // Stops are smooth unless they say otherwise, as StrokeProfileStop:
-        const profile = path.profile?.map(stop => ({
-            ...stop,
-            smooth: stop.smooth !== false
-        }));
+        const { closed, profile } = path;
         const dashes = getPathDashes(path, dashArray, dashOffset);
         if (!profile)
             return dashes ? dashes.map(dash => dash.path) : path;

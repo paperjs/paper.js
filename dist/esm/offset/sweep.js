@@ -28,7 +28,7 @@ export class Sweep {
         this.path = path;
         this.stroke = stroke;
     }
-    // Returns the areas that the stroke sweeps along the path:
+    // The areas that the stroke sweeps along the path:
     sweep() {
         const { closed } = this.path;
         const { tolerance, cap } = this.stroke;
@@ -51,13 +51,7 @@ export class Sweep {
             this.length += length;
         }
         const curves = this.#curves;
-        if (!this.length) {
-            // A dot, as caps only apply to open paths:
-            if (segments.length && !closed && cap !== 'butt') {
-                this.addDot(new Point(segments[0][0]));
-            }
-        }
-        else {
+        if (this.length) {
             for (const { parts, reverses } of curves) {
                 for (const part of parts) {
                     this.addPart(part);
@@ -80,6 +74,10 @@ export class Sweep {
                 this.addCap(first, false, first.start.negate());
                 this.addCap(last, true, last.end);
             }
+        }
+        else if (segments.length && !closed && cap !== 'butt') {
+            // A dot, as caps only apply to open paths:
+            this.addDot(new Point(segments[0][0]));
         }
         return this.areas;
     }

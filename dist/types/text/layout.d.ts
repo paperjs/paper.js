@@ -1,6 +1,6 @@
 import { Point, Rectangle } from '../internal.ts';
 import type { TextItem } from './TextItem.ts';
-import type { Style } from '../style/Style.ts';
+import type { Direction, Justification, Style } from '../style/Style.ts';
 export type TextSetting = {
     style: Style;
     font: string;
@@ -34,11 +34,11 @@ export type TextLine = {
     descent: number;
     region?: number;
 };
-export declare function measureLine(item: TextItem, start: number, end: number, direction: string, byLetter?: boolean): TextLine;
+export declare function measureLine(item: TextItem, start: number, end: number, direction: Direction, byLetter?: boolean): TextLine;
 export declare function getTextSetting(item: TextItem, style: Style): TextSetting;
 export declare function getTextBox(entry: TextLine | TextPiece, x: number, y: number): Rectangle;
 export declare function indentRoom(paragraph: Style, isFirst: boolean, left: number, right: number): [number, number];
 export declare function placeLine(item: TextItem, line: TextLine, paragraph: Style, isLast: boolean, room: [number, number]): void;
 export declare function mirrorPieces(pieces: TextPiece[], width: number): void;
-export declare function getJustificationSide(justification: string, direction: string): string;
-export declare function getJustifiedOffset(side: string, left: number, right: number, width: number): number;
+export declare function getJustificationSide(justification: Justification, direction: Direction): Exclude<Justification, 'start' | 'end'>;
+export declare function getJustifiedOffset(side: Exclude<Justification, 'start' | 'end'>, left: number, right: number, width: number): number;

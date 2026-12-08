@@ -17,11 +17,11 @@ import { getContext, releaseCanvas } from "../internal.js";
 export function getPixelSize(view, size) {
     return measure(view, `${size} serif`, ctx => parseFloat(ctx.font), parseFloat(size));
 }
-export function getTextWidth(view, font, text, letterSpacing, direction) {
+export function getTextWidth(view, font, text, letterSpacing, direction = 'ltr') {
     return measure(view, font, ctx => {
         ctx.letterSpacing = letterSpacing;
         // Shaping can differ by direction, as with mirrored brackets:
-        ctx.direction = (direction || 'ltr');
+        ctx.direction = direction;
         return ctx.measureText(text).width;
     }, 0);
 }

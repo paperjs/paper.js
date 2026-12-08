@@ -20,7 +20,7 @@ const { abs } = Math;
 // The divisor of the radius that gives the distance within which a segment
 // lies on the line of a cap:
 const capPrecision = 1e4;
-// Returns the region grown by the distance, or shrunk where it is negative,
+// The region grown by the distance, or shrunk where it is negative,
 // united with the outline of its paths' strokes, or without it:
 export function offsetRegion(region, distance, { join = 'miter', miterLimit = 10 } = {}) {
     if (distance) {
@@ -99,18 +99,13 @@ export function offsetPath(path, distance, { join = 'miter', miterLimit = 10 } =
         };
     };
     // The caps are the straight curves along the normals at the ends:
-    const isCap = (segment1, segment2) => {
-        if (!hasHandles(segment1, segment2)) {
-            for (const [point, normal] of caps) {
-                const vector1 = new Point(segment1[0]).subtract(point);
-                const vector2 = new Point(segment2[0]).subtract(point);
-                if (abs(vector1.cross(normal)) < tolerance &&
-                    abs(vector2.cross(normal)) < tolerance)
-                    return true;
-            }
-        }
-        return false;
-    };
+    const isCap = (segment1, segment2) => (!hasHandles(segment1, segment2) &&
+        caps.some(([point, normal]) => {
+            const vector1 = new Point(segment1[0]).subtract(point);
+            const vector2 = new Point(segment2[0]).subtract(point);
+            return (abs(vector1.cross(normal)) < tolerance &&
+                abs(vector2.cross(normal)) < tolerance);
+        }));
     const isOnSide = (segment1, segment2) => {
         if (isCap(segment1, segment2)) {
             return false;
