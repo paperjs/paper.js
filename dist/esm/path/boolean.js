@@ -38,11 +38,9 @@ export function getAppliedCopy(item, options) {
  * them does.
  */
 export function closePaths(item) {
-    const paths = item._getPaths();
-    for (let i = 0, l = paths.length; i < l; i++) {
-        const path = paths[i];
+    for (const path of item._getPaths()) {
         if (!path._closed && !path.isEmpty()) {
-            // Close with epsilon tolerance, to avoid tiny straight
+            // Close with epsilon tolerance, to avoid tiny straight curves
             // that would cause issues with intersection detection.
             // If the ends meet, this joins them and keeps the curve
             // that ends there. Only a new closing curve is straight
@@ -112,7 +110,7 @@ export function createResult(paths, simplify, path1, path2, options) {
     result.addChildren(paths);
     // See if the item can be reduced to just a simple Path.
     result = result.reduce({ simplify });
-    return placeResult(path1, result, options, [].concat(path2 ?? []));
+    return placeResult(path1, result, options, [path2 ?? []].flat());
 }
 // Inserts the result unless the options say otherwise, above the item or
 // whichever of the others that are its siblings appears furthest up in the
@@ -133,11 +131,10 @@ export function placeResult(item, result, options, others = []) {
     return result;
 }
 export function traceBoolean(path1, path2, operation, options) {
-    // Only support subtract and intersect operations when computing stroke
-    // based boolean operations (options.split = true).
+    // Only subtract and intersect split by strokes:
     if (options &&
         (options.trace === false || options.stroke) &&
-        /^(subtract|intersect)$/.test(operation)) {
+        (operation === 'subtract' || operation === 'intersect')) {
         return splitBoolean(path1, path2, operation, options);
     }
     const { booleanOperators } = getFeature('boolean');
@@ -149,11 +146,10 @@ export function traceBoolean(path1, path2, operation, options) {
         // Resolved on its own, each path fills where its winding is odd.
         // So together, they fill where an odd number of them do, as one
         // compound path with the even-odd rule:
-        const items = [path1].concat(path2);
         const compound = new CompoundPath(Item.NO_INSERT);
         compound.fillRule = 'evenodd';
-        for (let i = 0, l = items.length; i < l; i++) {
-            compound.addChildren(tracePaths([getOperand(items[i])], booleanOperators.unite));
+        for (const item of [path1, ...path2]) {
+            compound.addChildren(tracePaths([getOperand(item)], booleanOperators.unite));
         }
         paths = tracePaths([compound], booleanOperators.unite);
     }
@@ -167,7 +163,7 @@ export function traceBoolean(path1, path2, operation, options) {
  * with, see combineBalanced(). To subtract them, we subtract their union.
  */
 function combinePaths(paths, operation) {
-    const list = [].concat(paths ?? []);
+    const list = [paths ?? []].flat();
     const { booleanOperators, combineBalanced, traceRegions } = getFeature('boolean');
     // Besides those, only intersect combines several paths:
     const isUnite = operation === 'unite' || operation === 'subtract';
@@ -182,16 +178,17 @@ function combinePaths(paths, operation) {
                 createPathItem(combineBalanced(list.map(path => getRegion(getOperand(path))), (region1, region2) => traceRegions(region1, region2, booleanOperators[combination]), isUnite ? getRegionBounds : undefined));
 }
 export function splitBoolean(path1, path2, operation, options) {
-    const _path1 = getAppliedCopy(path1, { simplify: true });
+    const operand1 = getAppliedCopy(path1, { simplify: true });
     // Splitting needs a second path:
-    const _path2 = getAppliedCopy(combinePaths(path2, operation), {
+    const operand2 = getAppliedCopy(combinePaths(path2, operation), {
         simplify: true
     });
-    const sources = _path1._getPaths();
+    const sources = operand1._getPaths();
     const parts = {};
     const paths = [];
     const { splitGraph } = getFeature('boolean');
-    for (const piece of splitGraph(getRegion(_path1).paths, getRegion(_path2))) {
+    const pieces = splitGraph(getRegion(operand1).paths, getRegion(operand2));
+    for (const piece of pieces) {
         if (operation === 'divide' ||
             piece.isInside !== (operation === 'subtract')) {
             const source = sources[piece.source];

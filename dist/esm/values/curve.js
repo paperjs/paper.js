@@ -12,9 +12,10 @@
 // The functions on the values of a cubic Bézier curve: the coordinates of its
 // two points and of the two control points between them, as
 // Curve#values holds them. A straight line is one without handles.
-import { CURVETIME_EPSILON, EPSILON, GEOMETRIC_EPSILON, findRoot, gauss, getEpsilon, integrate, isZero, solveCubic, solveQuadratic } from "../util/numerical.js";
+import { CURVETIME_EPSILON, EPSILON, GEOMETRIC_EPSILON, clamp, findRoot, gauss, getEpsilon, integrate, isZero, solveCubic, solveQuadratic } from "../util/numerical.js";
 import { Point } from "../basic/Point.js";
 import { Line } from "../basic/Line.js";
+const { abs, max, min, sqrt } = Math;
 // Whether the curve appears as a straight line, see Curve#isStraight():
 export function isStraightCurve(v) {
     return testHandles(hasStraightHandles, v);
@@ -55,17 +56,14 @@ export function subdivideCurve(v, t = 0.5) {
         [x9, y9, x8, y8, x6, y6, x3, y3] // right
     ];
 }
-// Splits the curve into curves that are monotone in x-direction, or in
-// y-direction if dir is true. A curve that is monotone already is returned as
-// the only one:
-export function getMonoCurves(v, dir) {
+// Splits the curve into curves that are monotone in y-direction. A curve that
+// is monotone already is returned as the only one:
+export function getMonoCurves(v) {
     const curves = [];
-    // Determine the ordinate index in the curve values array.
-    const io = dir ? 0 : 1;
-    const o0 = v[io + 0];
-    const o1 = v[io + 2];
-    const o2 = v[io + 4];
-    const o3 = v[io + 6];
+    const o0 = v[1];
+    const o1 = v[3];
+    const o2 = v[5];
+    const o3 = v[7];
     if ((o0 >= o1) === (o1 >= o2) && (o1 >= o2) === (o2 >= o3) ||
         isStraightCurve(v)) {
         // Straight curves and curves with all involved points ordered
@@ -121,9 +119,8 @@ export function solveCurve(v, coord, val, roots, min, max) {
 export function getCurvePart(v, from, to) {
     const flip = from > to;
     if (flip) {
-        const tmp = from;
-        from = to;
-        to = tmp;
+        ;
+        [from, to] = [to, from];
     }
     if (from > 0) {
         v = subdivideCurve(v, from)[1]; // [1] right
@@ -154,7 +151,7 @@ export function isFlatCurve(v, flatness) {
     const uy = 3 * y1 - 2 * y0 - y3;
     const vx = 3 * x2 - 2 * x3 - x0;
     const vy = 3 * y2 - 2 * y3 - y0;
-    return (Math.max(ux * ux, vx * vx) + Math.max(uy * uy, vy * vy) <=
+    return (max(ux * ux, vx * vx) + max(uy * uy, vy * vy) <=
         16 * flatness * flatness);
 }
 export function getCurveArea(v) {
@@ -209,14 +206,13 @@ export function classifyCurve(v) {
     // Normalize the vector (d1, d2, d3) to keep error consistent,
     // but treat it as zero if it is within the rounding error of
     // the products of coordinates above, as for straight curves:
-    const l = Math.sqrt(d1 * d1 + d2 * d2 + d3 * d3);
-    const magnitude = Math.max(Math.abs(x0), Math.abs(y0), Math.abs(x1), Math.abs(y1), Math.abs(x2), Math.abs(y2), Math.abs(x3), Math.abs(y3));
+    const l = sqrt(d1 * d1 + d2 * d2 + d3 * d3);
+    const magnitude = max(abs(x0), abs(y0), abs(x1), abs(y1), abs(x2), abs(y2), abs(x3), abs(y3));
     const s = l > magnitude * getEpsilon(magnitude) ? 1 / l : 0;
-    const serpentine = 'serpentine'; // short-cut
     d1 *= s;
     d2 *= s;
     d3 *= s;
-    function type(type, t1, t2) {
+    function getResult(type, t1, t2) {
         // Roots at the ends, within the curve-time epsilon as in
         // getCurvePeaks(), are the ends themselves, not points inside the
         // curve, and would make isCrossing() sample at a zero
@@ -247,16 +243,16 @@ export function classifyCurve(v) {
     }
     if (isZero(d1)) {
         return isZero(d2)
-            ? type(isZero(d3) ? 'line' : 'quadratic') // 5. / 4.
-            : type(serpentine, d3 / (3 * d2)); // 3b.
+            ? getResult(isZero(d3) ? 'line' : 'quadratic') // 5. / 4.
+            : getResult('serpentine', d3 / (3 * d2)); // 3b.
     }
     const d = 3 * d2 * d2 - 4 * d1 * d3;
     if (isZero(d)) {
-        return type('cusp', d2 / (2 * d1)); // 3a.
+        return getResult('cusp', d2 / (2 * d1)); // 3a.
     }
-    const f1 = d > 0 ? Math.sqrt(d / 3) : Math.sqrt(-d);
+    const f1 = d > 0 ? sqrt(d / 3) : sqrt(-d);
     const f2 = 2 * d1;
-    return type(d > 0 ? serpentine : 'loop', // 1. / 2.
+    return getResult(d > 0 ? 'serpentine' : 'loop', // 1. / 2.
     (d2 + f1) / f2, (d2 - f1) / f2);
 }
 export function getCurveLength(v, a = 0, b = 1) {
@@ -274,7 +270,7 @@ export function getCurveLength(v, a = 0, b = 1) {
         // The length of straight curves can be calculated more easily.
         const dx = c[6] - c[0]; // x3 - x0
         const dy = c[7] - c[1]; // y3 - y0
-        return Math.sqrt(dx * dx + dy * dy);
+        return sqrt(dx * dx + dy * dy);
     }
     const d = getDerivativeCoefficients(getCoefficients(v));
     return getPartLength(d, getLengthIntegrand(d), a, b);
@@ -286,8 +282,6 @@ export function getCurveTimeAt(v, offset, start = offset < 0 ? 1 : 0) {
         return start;
     // See if we're going forward or backward, and handle cases
     // differently
-    const { abs } = Math;
-    const epsilon = EPSILON;
     const forward = offset > 0;
     const a = forward ? start : 0;
     const b = forward ? 1 : start;
@@ -297,11 +291,11 @@ export function getCurveTimeAt(v, offset, start = offset < 0 ? 1 : 0) {
     const ds = getLengthIntegrand(d);
     const rangeLength = getPartLength(d, ds, a, b);
     const diff = abs(offset) - rangeLength;
-    if (abs(diff) < epsilon) {
+    if (abs(diff) < EPSILON) {
         // Matched the end:
         return forward ? b : a;
     }
-    else if (diff > epsilon) {
+    else if (diff > EPSILON) {
         // We're out of bounds.
         return null;
     }
@@ -331,7 +325,6 @@ export function getCurveTimeOf(v, point, tolerance) {
     // from it, as the distance grows with the square of the time
     // there. At large coordinates, the epsilon can't be below their
     // resolution:
-    const { abs } = Math;
     const x0 = v[0];
     const y0 = v[1];
     const x3 = v[6];
@@ -339,11 +332,11 @@ export function getCurveTimeOf(v, point, tolerance) {
     const px = point.x;
     const py = point.y;
     const epsilon = (tolerance ||
-        getEpsilon(Math.max(abs(x0), abs(y0), abs(v[2]), abs(v[3]), abs(v[4]), abs(v[5]), abs(x3), abs(y3)), GEOMETRIC_EPSILON));
+        getEpsilon(max(abs(x0), abs(y0), abs(v[2]), abs(v[3]), abs(v[4]), abs(v[5]), abs(x3), abs(y3)), GEOMETRIC_EPSILON));
     function isClose(x, y) {
         const dx = x - px;
         const dy = y - py;
-        return Math.sqrt(dx * dx + dy * dy) <= epsilon;
+        return sqrt(dx * dx + dy * dy) <= epsilon;
     }
     if (isClose(x0, y0))
         return 0;
@@ -376,7 +369,7 @@ export function getCurveTimeOf(v, point, tolerance) {
             const dy = (3 * ay * t + 2 * by) * t + cy;
             const length2 = dx * dx + dy * dy;
             if (length2) {
-                t = Math.max(0, Math.min(1, t + ((px - x) * dx + (py - y) * dy) / length2));
+                t = clamp(t + ((px - x) * dx + (py - y) * dy) / length2, 0, 1);
                 if (isClose(getCoordinate(x0, x3, ax, bx, cx, t), getCoordinate(y0, y3, ay, by, cy, t)))
                     return t;
             }
@@ -535,14 +528,14 @@ export function getCurveReversals(v, tolerance) {
             dy = hy;
         }
     }
-    const length = Math.sqrt(dx * dx + dy * dy);
+    const length = sqrt(dx * dx + dy * dy);
     const o = [];
     if (!length)
         return [];
     for (let i = 0; i < 8; i += 2) {
         const x = v[i] - v[0];
         const y = v[i + 1] - v[1];
-        if (Math.abs(x * dy - y * dx) > tolerance * length)
+        if (abs(x * dy - y * dx) > tolerance * length)
             return [];
         // The control point's position along the line:
         o.push((x * dx + y * dy) / length);
@@ -568,7 +561,7 @@ export function getCurveTimesWithTangent(v, tangent) {
     const ty = normalized.y;
     let den = 2 * ax * ty - 2 * ay * tx;
     const times = [];
-    if (Math.abs(den) < CURVETIME_EPSILON) {
+    if (abs(den) < CURVETIME_EPSILON) {
         const num = cx * ty - cy * tx;
         den = bx * ty - by * tx;
         if (den !== 0) {
@@ -584,7 +577,7 @@ export function getCurveTimesWithTangent(v, tangent) {
             (by * by - 4 * ay * cy) * tx * tx);
         const k = bx * ty - by * tx;
         if (delta >= 0 && den !== 0) {
-            const d = Math.sqrt(delta);
+            const d = sqrt(delta);
             const t0 = -(k + d) / den;
             const t1 = (-k + d) / den;
             if (t0 >= 0 && t0 <= 1) {
@@ -600,7 +593,6 @@ export function getCurveTimesWithTangent(v, tangent) {
 // Returns the bounds of the curve's control points as
 // [left, top, right, bottom], grown by the padding on all sides:
 export function getCurveControlBounds(v, padding = 0) {
-    const { min, max } = Math;
     return [
         min(v[0], v[2], v[4], v[6]) - padding,
         min(v[1], v[3], v[5], v[7]) - padding,
@@ -684,7 +676,6 @@ export function addCurveBounds(v0, v1, v2, v3, coord, padding, min, max, roots) 
 // touch it. With a tolerance, a point on the curve within it has no winding,
 // and null is returned:
 export function getCurveRayWinding(v, point, tolerance) {
-    const { min, max, abs } = Math;
     let winding = 0;
     const { x, y } = point;
     const hasTolerance = tolerance != null;
@@ -692,10 +683,8 @@ export function getCurveRayWinding(v, point, tolerance) {
     if (y >= min(v[1], v[3], v[5], v[7]) &&
         y <= max(v[1], v[3], v[5], v[7]) &&
         x <= max(v[0], v[2], v[4], v[6]) + (tolerance || 0)) {
-        const monoCurves = getMonoCurves(v);
         const roots = [];
-        for (let i = 0, l = monoCurves.length; i < l; i++) {
-            const mv = monoCurves[i];
+        for (const mv of getMonoCurves(v)) {
             const x0 = mv[0];
             const y0 = mv[1];
             const x3 = mv[6];
@@ -751,23 +740,21 @@ export function hasStraightHandles(x1, y1, h1x, h1y, h2x, h2y, x2, y2) {
         return true;
     }
     else {
-        const { isCollinear } = Point;
         const vx = x2 - x1;
         const vy = y2 - y1;
         if (isZero(vx) && isZero(vy)) {
             // Zero-length line, with some handles defined.
             return false;
         }
-        else if (isCollinear(vx, vy, h1x, h1y) &&
-            isCollinear(vx, vy, h2x, h2y)) {
+        else if (Point.isCollinear(vx, vy, h1x, h1y) &&
+            Point.isCollinear(vx, vy, h2x, h2y)) {
             // Collinear handles: In addition to v.isCollinear(h) checks, we
             // need to measure the distance to the line, in order to be able
             // to use the same epsilon as in Curve#getTimeOf(), see #1066.
-            const { getDistance } = Line;
-            const epsilon = GEOMETRIC_EPSILON;
-            if ((getDistance(x1, y1, vx, vy, x1 + h1x, y1 + h1y, true) <
-                epsilon) && (getDistance(x1, y1, vx, vy, x2 + h2x, y2 + h2y, true) <
-                epsilon)) {
+            if (Line.getDistance(x1, y1, vx, vy, x1 + h1x, y1 + h1y, true) <
+                GEOMETRIC_EPSILON &&
+                Line.getDistance(x1, y1, vx, vy, x2 + h2x, y2 + h2y, true) <
+                    GEOMETRIC_EPSILON) {
                 // Project handles onto line to see if they are in range:
                 const div = vx * vx + vy * vy;
                 const s1 = (vx * h1x + vy * h1y) / div;
@@ -796,7 +783,7 @@ function getLengthIntegrand(d) {
         // Calculate quadratic equations of derivatives for x and y
         const dx = (ax * t + bx) * t + cx;
         const dy = (ay * t + by) * t + cy;
-        return Math.sqrt(dx * dx + dy * dy);
+        return sqrt(dx * dx + dy * dy);
     };
 }
 // The tenth, squared, that getPartLength() compares the control points of
@@ -815,7 +802,6 @@ function getPartLength(d, ds, a, b) {
     const ay = d[3];
     const by = d[4];
     const cy = d[5];
-    const tolerance = GEOMETRIC_EPSILON;
     // Between a and b, the derivative is a quadratic curve with these
     // control points, and its speed is at least its projection onto
     // their sum:
@@ -833,29 +819,29 @@ function getPartLength(d, ds, a, b) {
     const l0 = x0 * x0 + y0 * y0;
     const l1 = x1 * x1 + y1 * y1;
     const l2 = x2 * x2 + y2 * y2;
-    const max = l0 > l1 ? (l0 > l2 ? l0 : l2) : l1 > l2 ? l1 : l2;
+    const largest = max(l0, l1, l2);
     // Where the middle projection is at least a tenth of the largest
     // control point and the ones at the ends don't point backwards, the
     // speed can only get low at the ends, from where it grows steadily:
     if (p0 >= 0 &&
         p2 >= 0 &&
         p1 > 0 &&
-        p1 * p1 > speedRatioSquared * (sx * sx + sy * sy) * max) {
+        p1 * p1 > speedRatioSquared * (sx * sx + sy * sy) * largest) {
         // Where the control points also lie closer together than a tenth
         // of the lowest speed, the 7-point Gauss rule's error shrinks
         // with the seventh power of that ratio to within the tolerance:
-        const min = p0 < p1 ? (p0 < p2 ? p0 : p2) : p1 < p2 ? p1 : p2;
+        const smallest = min(p0, p1, p2);
         const d01 = (x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0);
         const d12 = (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1);
-        return ((d01 > d12 ? d01 : d12) * (sx * sx + sy * sy) <
-            speedRatioSquared * min * min)
+        return (max(d01, d12) * (sx * sx + sy * sy) <
+            speedRatioSquared * smallest * smallest)
             ? gauss(ds, a, b)
-            : integrate(ds, a, b, tolerance);
+            : integrate(ds, a, b, GEOMETRIC_EPSILON);
     }
     // The speed turns where the derivative is normal to its own
     // derivative:
     const times = [];
-    const count = Math.max(0, solveCubic(2 * (ax * ax + ay * ay), 3 * (ax * bx + ay * by), bx * bx + by * by + 2 * (ax * cx + ay * cy), bx * cx + by * cy, times, a, b));
+    const count = max(0, solveCubic(2 * (ax * ax + ay * ay), 3 * (ax * bx + ay * by), bx * bx + by * by + 2 * (ax * cx + ay * cy), bx * cx + by * cy, times, a, b));
     let length = 0;
     times.length = count;
     times.sort((t1, t2) => t1 - t2);
@@ -863,7 +849,7 @@ function getPartLength(d, ds, a, b) {
     for (let i = 0; i <= count; i++) {
         const t = times[i];
         if (t > a) {
-            length += integrate(ds, a, t, tolerance);
+            length += integrate(ds, a, t, GEOMETRIC_EPSILON);
             a = t;
         }
     }
@@ -964,7 +950,7 @@ function evaluate(v, t, type, normalized) {
                 y = y2 - y1;
             }
             // Now normalize x & y
-            const length = Math.sqrt(x * x + y * y);
+            const length = sqrt(x * x + y * y);
             if (length) {
                 x /= length;
                 y /= length;

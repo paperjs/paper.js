@@ -467,23 +467,10 @@ export declare class Path extends PathItem {
     set closed(closed: boolean);
     isEmpty(): boolean;
     _transformContent(matrix: Matrix, options?: TransformOptions): boolean;
-    /**
-     * Private method that adds segments to the segment list. It assumes that
-     * the passed object is an array of segments already and does not perform
-     * any checks. If a curves list was requested, it will be kept in sync with
-     * the segments list automatically.
-     */
     _add(segs: Segment[] & {
         _curves?: Curve[];
     }, index?: number): Segment[];
-    /**
-     * Adjusts segments of curves before and after inserted / removed segments.
-     */
     _adjustCurves(start: number, end: number): void;
-    /**
-     * Returns the amount of curves this path item is supposed to have, based
-     * on its amount of #segments and #closed state.
-     */
     _countCurves(): number;
     /**
      * Adds a segment to the end of the {@link #segments} array of this path.
@@ -1010,7 +997,7 @@ export declare class Path extends PathItem {
     quadraticCurveTo(handle: PointLike, to: PointLike): this;
     quadraticCurveTo(...coordinates: QuadraticCoordinates): this;
     curveTo(through: PointLike, to: PointLike, time?: number): this;
-    arcTo(to: PointLike, arg?: boolean | PointLike | SizeLike | number, rotation?: number, clockwise?: boolean | number, large?: boolean | number): this;
+    arcTo(to: PointLike, direction?: boolean | PointLike | SizeLike | number, rotation?: number, clockwise?: boolean | number, large?: boolean | number): this;
     arcAround(center: PointLike, angle: number): this;
     arcTowards(point: PointLike | number, y?: number): this;
     lineBy(point: PointLike | number, y?: number): this;
@@ -1019,7 +1006,7 @@ export declare class Path extends PathItem {
     cubicCurveBy(...coordinates: CubicCoordinates): this;
     quadraticCurveBy(handle: PointLike, to: PointLike): this;
     quadraticCurveBy(...coordinates: QuadraticCoordinates): this;
-    arcBy(point: PointLike, arg?: boolean | PointLike): this;
+    arcBy(point: PointLike, direction?: boolean | PointLike): this;
     closePath(tolerance?: number): this;
     _getBounds(matrix: Matrix | null, options: BoundsOptions): Rectangle;
     _getStrokeOutline(): PathItem;

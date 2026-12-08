@@ -40,10 +40,8 @@ export function getSegmentBounds(segments, closed, path, matrix, options, stroke
             coords[i], // segment.point,
             i, strokePadding?.[i] ?? 0, min, max, roots);
         }
-        // Swap coordinate buffers.
-        const tmp = prevCoords;
-        prevCoords = coords;
-        coords = tmp;
+        ;
+        [prevCoords, coords] = [coords, prevCoords];
     }
     for (let i = 1, l = segments.length; i < l; i++) {
         processSegment(segments[i]);
@@ -75,8 +73,7 @@ export function getSegmentStrokeBounds(segments, closed, path, matrix, options) 
     // Create a rectangle of padding size, used for union with bounds
     // further down
     const joinBounds = new Rectangle(new Size(strokePadding).multiply(2));
-    // helper function that is passed to addBevelJoin() and addSquareCap()
-    // to handle the point transformations.
+    // Collect the points of addBevelJoin() and addSquareCap():
     function addPoint(point) {
         bounds = bounds.include(point);
     }
@@ -84,7 +81,7 @@ export function getSegmentStrokeBounds(segments, closed, path, matrix, options) 
         joinBounds.center = segment._point.transform(matrix);
         bounds = bounds.unite(joinBounds);
     }
-    function addJoin(segment, join) {
+    function addJoin(segment) {
         // When both handles are set in a segment and they are collinear,
         // the join setting is ignored and round is always used.
         if (join === 'round' || segment.isSmooth()) {
@@ -95,7 +92,7 @@ export function getSegmentStrokeBounds(segments, closed, path, matrix, options) 
             addBevelJoin(segment, join, strokeRadius, miterLimit, matrix, strokeMatrix, addPoint);
         }
     }
-    function addCap(segment, cap) {
+    function addCap(segment) {
         if (cap === 'round') {
             addRound(segment);
         }
@@ -107,16 +104,16 @@ export function getSegmentStrokeBounds(segments, closed, path, matrix, options) 
     const length = segments.length - (closed ? 0 : 1);
     if (length > 0) {
         for (let i = 1; i < length; i++) {
-            addJoin(segments[i], join);
+            addJoin(segments[i]);
         }
         if (closed) {
             // Go back to the beginning
-            addJoin(segments[0], join);
+            addJoin(segments[0]);
         }
         else {
             // Handle caps on open paths
-            addCap(segments[0], cap);
-            addCap(segments.at(-1), cap);
+            addCap(segments[0]);
+            addCap(segments.at(-1));
         }
     }
     return bounds;
@@ -161,12 +158,12 @@ export function addSquareCap(segment, cap, radius, matrix, strokeMatrix, addPoin
     // Style#strokeScaling.
     let point = segment._point.transform(matrix);
     // Caps lie at the ends of curves:
-    const loc = segment.location;
-    const { time } = loc;
+    const location = segment.location;
+    const { time } = location;
     // Checking the time for 0 is to see whether this is the first or
     // the last segment of the open path, in order to determine in which
     // direction to flip the normal.
-    const vector = getStrokeNormal(loc.curve, time, time === 0 ? radius : -radius, matrix, strokeMatrix);
+    const vector = getStrokeNormal(location.curve, time, time === 0 ? radius : -radius, matrix, strokeMatrix);
     const normal = vector.transform(strokeMatrix);
     // For square caps, we need to step away from point in the direction of
     // the tangent, which is the normal rotated before transforming it, as
@@ -190,6 +187,7 @@ export function getSegmentHandleBounds(segments, closed, path, matrix, options) 
     // If there are no segments, return "empty" rectangle, as getBounds().
     if (!segments.length)
         return new Rectangle();
+    const { min, max } = Math;
     const { style } = path;
     const stroke = options.stroke && style.hasStroke();
     let strokePadding;
@@ -202,7 +200,7 @@ export function getSegmentHandleBounds(segments, closed, path, matrix, options) 
             joinRadius = strokeRadius * style.miterLimit;
         }
         if (style.strokeCap === 'square') {
-            joinRadius = Math.max(joinRadius, strokeRadius * Math.SQRT2);
+            joinRadius = max(joinRadius, strokeRadius * Math.SQRT2);
         }
         strokePadding = Matrix._getCircleExtents(strokeRadius, strokeMatrix);
         joinPadding = Matrix._getCircleExtents(joinRadius, strokeMatrix);
@@ -212,8 +210,7 @@ export function getSegmentHandleBounds(segments, closed, path, matrix, options) 
     let x2 = -x1;
     let y1 = x1;
     let y2 = x2;
-    for (let i = 0, l = segments.length; i < l; i++) {
-        const segment = segments[i];
+    for (const segment of segments) {
         segment._transformCoordinates(matrix, coords);
         for (let j = 0; j < 6; j += 2) {
             // Use different padding for points or handles
@@ -222,22 +219,10 @@ export function getSegmentHandleBounds(segments, closed, path, matrix, options) 
             const paddingY = padding?.[1] ?? 0;
             const x = coords[j];
             const y = coords[j + 1];
-            const xn = x - paddingX;
-            const xx = x + paddingX;
-            const yn = y - paddingY;
-            const yx = y + paddingY;
-            if (xn < x1) {
-                x1 = xn;
-            }
-            if (xx > x2) {
-                x2 = xx;
-            }
-            if (yn < y1) {
-                y1 = yn;
-            }
-            if (yx > y2) {
-                y2 = yx;
-            }
+            x1 = min(x1, x - paddingX);
+            x2 = max(x2, x + paddingX);
+            y1 = min(y1, y - paddingY);
+            y2 = max(y2, y + paddingY);
         }
     }
     return new Rectangle(x1, y1, x2 - x1, y2 - y1);

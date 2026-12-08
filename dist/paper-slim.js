@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Dec 8 21:12:04 2026 +0100
+ * Date: Tue Dec 8 21:22:15 2026 +0100
  */
 var paper = (function() {
 
@@ -322,7 +322,7 @@ var paper = (function() {
 		.27970539148927664,
 		.1294849661688697
 	];
-	const { abs: abs$11, sqrt: sqrt$1, pow, log2: log2$1, max: max$8, round: round$1, ceil: ceil$3, cbrt } = Math;
+	const { abs: abs$13, sqrt: sqrt$3, pow, log2: log2$1, max: max$10, round: round$1, ceil: ceil$3, cbrt } = Math;
 	function getKronrod(f, a, b) {
 		const A = (b - a) * .5;
 		const B = A + a;
@@ -335,7 +335,7 @@ var paper = (function() {
 			kronrod += kronrodWeights[i] * fx;
 			if (!(i & 1)) gauss += gaussWeights[i >> 1] * fx;
 		}
-		return [A * kronrod, abs$11(A * (kronrod - gauss))];
+		return [A * kronrod, abs$13(A * (kronrod - gauss))];
 	}
 	function refineIntegral(f, a, b, estimate, tolerance) {
 		const m = (a + b) * .5;
@@ -360,7 +360,7 @@ var paper = (function() {
 		}
 		let D = b * b - a * c;
 		const E = b * b + a * c;
-		if (abs$11(D) * 3 < E) {
+		if (abs$13(D) * 3 < E) {
 			const ad = split(a);
 			const bd = split(b);
 			const cd = split(c);
@@ -375,7 +375,7 @@ var paper = (function() {
 	const minNorm = 1e-8;
 	const maxNorm = 1e8;
 	function getNormalizationFactor(...values) {
-		const norm = max$8(...values);
+		const norm = max$10(...values);
 		return norm && (norm < minNorm || norm > maxNorm) ? pow(2, -round$1(log2$1(norm))) : 0;
 	}
 	/**
@@ -429,7 +429,7 @@ var paper = (function() {
 	*
 	* http://whizkidtech.redprince.net/bezier/circle/kappa/
 	*/
-	const KAPPA = 4 * (sqrt$1(2) - 1) / 3;
+	const KAPPA = 4 * (sqrt$3(2) - 1) / 3;
 	/**
 	* Returns the tolerance for comparing coordinates up to the given
 	* magnitude: EPSILON or the optional epsilon if larger, or
@@ -438,7 +438,7 @@ var paper = (function() {
 	* (#1940).
 	*/
 	function getEpsilon(magnitude, epsilon) {
-		return max$8(EPSILON, magnitude * 4 * MACHINE_EPSILON, epsilon || 0);
+		return max$10(EPSILON, magnitude * 4 * MACHINE_EPSILON, epsilon || 0);
 	}
 	/**
 	* Checks if the value is 0, within a tolerance defined by
@@ -456,7 +456,7 @@ var paper = (function() {
 	*/
 	function integrate(f, a, b, tolerance) {
 		const estimate = getKronrod(f, a, b);
-		return refineIntegral(f, a, b, estimate, abs$11(estimate[0]) * tolerance);
+		return refineIntegral(f, a, b, estimate, abs$13(estimate[0]) * tolerance);
 	}
 	/**
 	* Gauss-Legendre Numerical Integration with 7 points, for integrands
@@ -480,7 +480,7 @@ var paper = (function() {
 			const fx = f(x);
 			const dx = fx / df(x);
 			const nx = x - dx;
-			if (abs$11(dx) < tolerance) {
+			if (abs$13(dx) < tolerance) {
 				x = nx;
 				break;
 			}
@@ -507,7 +507,7 @@ var paper = (function() {
 	*/
 	function findSignChange(f, a, b, fa, fb, tolerance) {
 		const sign = fa < 0 ? 1 : -1;
-		const steps = max$8(ceil$3(log2$1((b - a) / tolerance)) - 1, 0);
+		const steps = max$10(ceil$3(log2$1((b - a) / tolerance)) - 1, 0);
 		let scaled = tolerance * pow(2, steps + 1);
 		const k1 = .2 / (b - a);
 		fa *= sign;
@@ -518,8 +518,8 @@ var paper = (function() {
 			const xf = (fb * a - fa * b) / (fb - fa);
 			const sigma = half - xf;
 			const delta = k1 * (b - a) * (b - a);
-			const xt = delta <= abs$11(sigma) ? xf + (sigma < 0 ? -delta : delta) : half;
-			const x = abs$11(xt - half) <= r ? xt : half - (sigma < 0 ? -r : r);
+			const xt = delta <= abs$13(sigma) ? xf + (sigma < 0 ? -delta : delta) : half;
+			const x = abs$13(xt - half) <= r ? xt : half - (sigma < 0 ? -r : r);
 			const fx = sign * f(x);
 			if (fx > 0) {
 				b = x;
@@ -557,14 +557,14 @@ var paper = (function() {
 	function solveQuadratic(a, b, c, roots, min = -Infinity, max = Infinity) {
 		let x1;
 		let x2 = Infinity;
-		if (abs$11(a) < 1e-12) {
-			if (abs$11(b) < 1e-12) return abs$11(c) < 1e-12 ? -1 : 0;
+		if (abs$13(a) < 1e-12) {
+			if (abs$13(b) < 1e-12) return abs$13(c) < 1e-12 ? -1 : 0;
 			x1 = -c / b;
 		} else {
 			b *= -.5;
 			let D = getDiscriminant(a, b, c);
-			if (D && abs$11(D) < 112e-18) {
-				const f = getNormalizationFactor(abs$11(a), abs$11(b), abs$11(c));
+			if (D && abs$13(D) < 112e-18) {
+				const f = getNormalizationFactor(abs$13(a), abs$13(b), abs$13(c));
 				if (f) {
 					a *= f;
 					b *= f;
@@ -573,7 +573,7 @@ var paper = (function() {
 				}
 			}
 			if (D >= -112e-18) {
-				const Q = D < 0 ? 0 : sqrt$1(D);
+				const Q = D < 0 ? 0 : sqrt$3(D);
 				const R = b + (b < 0 ? -Q : Q);
 				if (R === 0) {
 					x1 = c / a;
@@ -621,7 +621,7 @@ var paper = (function() {
 	* @author Harikrishnan Gopalakrishnan <hari.exeption@gmail.com>
 	*/
 	function solveCubic(a, b, c, d, roots, min = -Infinity, max = Infinity) {
-		const f = getNormalizationFactor(abs$11(a), abs$11(b), abs$11(c), abs$11(d));
+		const f = getNormalizationFactor(abs$13(a), abs$13(b), abs$13(c), abs$13(d));
 		let x;
 		let b1;
 		let c2;
@@ -641,29 +641,29 @@ var paper = (function() {
 			qd = (tmp + b1) * x + c2;
 			q = c2 * x + d;
 		}
-		if (abs$11(a) < 1e-12) {
+		if (abs$13(a) < 1e-12) {
 			a = b;
 			b1 = c;
 			c2 = d;
 			x = Infinity;
-		} else if (abs$11(d) < 1e-12) {
+		} else if (abs$13(d) < 1e-12) {
 			b1 = b;
 			c2 = c;
 			x = 0;
 		} else {
 			evaluate(-(b / a) / 3);
 			const t = q / a;
-			const r = pow(abs$11(t), 1 / 3);
+			const r = pow(abs$13(t), 1 / 3);
 			const s = t < 0 ? -1 : 1;
 			const td = -qd / a;
-			const rd = td > 0 ? 1.324717957244746 * Math.max(r, sqrt$1(td)) : r;
+			const rd = td > 0 ? 1.324717957244746 * Math.max(r, sqrt$3(td)) : r;
 			let x0 = x - s * rd;
 			if (x0 !== x) {
 				do {
 					evaluate(x0);
 					x0 = qd === 0 ? x : x - q / qd / 1.0000000000000002;
 				} while (s * x0 > s * x);
-				if (abs$11(a) * x * x > abs$11(d / x)) {
+				if (abs$13(a) * x * x > abs$13(d / x)) {
 					c2 = -d / x;
 					b1 = (c2 - c) / x;
 				}
@@ -691,12 +691,12 @@ var paper = (function() {
 	* infinite solutions
 	*/
 	function solveQuartic(a, b, c, d, e, roots, min = -Infinity, max = Infinity) {
-		if (abs$11(a) < 1e-12 * Math.max(abs$11(b), abs$11(c), abs$11(d), abs$11(e))) return solveCubic(b, c, d, e, roots, min, max);
+		if (abs$13(a) < 1e-12 * Math.max(abs$13(b), abs$13(c), abs$13(d), abs$13(e))) return solveCubic(b, c, d, e, roots, min, max);
 		b /= a;
 		c /= a;
 		d /= a;
 		e /= a;
-		const scale = Math.max(abs$11(b), sqrt$1(abs$11(c)), cbrt(abs$11(d)), sqrt$1(sqrt$1(abs$11(e))));
+		const scale = Math.max(abs$13(b), sqrt$3(abs$13(c)), cbrt(abs$13(d)), sqrt$3(sqrt$3(abs$13(e))));
 		const xs = [];
 		if (scale) {
 			b /= scale;
@@ -711,10 +711,10 @@ var paper = (function() {
 			let m = 0;
 			for (let i = 0, l = solveCubic(1, p, p * p / 4 - r, -q * q / 8, found); i < l; i++) m = Math.max(m, found[i]);
 			if (m > 0) {
-				const s = sqrt$1(2 * m);
+				const s = sqrt$3(2 * m);
 				for (const sign of [1, -1]) for (let i = 0, l = solveQuadratic(1, -sign * s, p / 2 + m + sign * q / (2 * s), found); i < l; i++) xs.push(found[i] - b / 4);
 			} else for (let i = 0, l = solveQuadratic(1, p, r, found); i < l; i++) if (found[i] > -1e-12) {
-				const y = sqrt$1(Math.max(found[i], 0));
+				const y = sqrt$3(Math.max(found[i], 0));
 				xs.push(y - b / 4, -y - b / 4);
 			}
 		} else xs.push(0);
@@ -762,7 +762,7 @@ var paper = (function() {
 				rightBounds.unshift(e[n - 1]);
 				for (let i = 0; i < n - 1; i++) {
 					v[i] = (v[i] + v[i + 1]) / 2;
-					e[i] = (e[i] + e[i + 1]) / 2 + MACHINE_EPSILON * abs$11(v[i]);
+					e[i] = (e[i] + e[i + 1]) / 2 + MACHINE_EPSILON * abs$13(v[i]);
 				}
 			}
 			return [
@@ -783,7 +783,7 @@ var paper = (function() {
 			let sign = 0;
 			for (let i = 0, l = values.length; i < l; i++) {
 				const value = values[i];
-				if (abs$11(value) <= bounds[i]) zeros++;
+				if (abs$13(value) <= bounds[i]) zeros++;
 				else {
 					const s = value > 0 ? 1 : -1;
 					if (sign && s !== sign) changes++;
@@ -1339,15 +1339,15 @@ var paper = (function() {
 		const c1 = v[2];
 		const d1 = v[3];
 		const a2 = m[0];
-		const b2 = m[2];
-		const c2 = m[1];
+		const b2 = m[1];
+		const c2 = m[2];
 		const d2 = m[3];
 		const tx2 = m[4];
 		const ty2 = m[5];
-		v[0] = a2 * a1 + c2 * c1;
-		v[2] = b2 * a1 + d2 * c1;
-		v[1] = a2 * b1 + c2 * d1;
-		v[3] = b2 * b1 + d2 * d1;
+		v[0] = a2 * a1 + b2 * c1;
+		v[2] = c2 * a1 + d2 * c1;
+		v[1] = a2 * b1 + b2 * d1;
+		v[3] = c2 * b1 + d2 * d1;
 		v[4] += tx2 * a1 + ty2 * c1;
 		v[5] += tx2 * b1 + ty2 * d1;
 	}
@@ -1359,17 +1359,17 @@ var paper = (function() {
 		const tx1 = v[4];
 		const ty1 = v[5];
 		const a2 = m[0];
-		const b2 = m[2];
-		const c2 = m[1];
+		const b2 = m[1];
+		const c2 = m[2];
 		const d2 = m[3];
 		const tx2 = m[4];
 		const ty2 = m[5];
-		v[0] = a2 * a1 + b2 * b1;
-		v[2] = a2 * c1 + b2 * d1;
-		v[1] = c2 * a1 + d2 * b1;
-		v[3] = c2 * c1 + d2 * d1;
-		v[4] = a2 * tx1 + b2 * ty1 + tx2;
-		v[5] = c2 * tx1 + d2 * ty1 + ty2;
+		v[0] = a2 * a1 + c2 * b1;
+		v[2] = a2 * c1 + c2 * d1;
+		v[1] = b2 * a1 + d2 * b1;
+		v[3] = b2 * c1 + d2 * d1;
+		v[4] = a2 * tx1 + c2 * ty1 + tx2;
+		v[5] = b2 * tx1 + d2 * ty1 + ty2;
 	}
 	function translateMatrix(v, x, y) {
 		v[4] += x * v[0] + y * v[2];
@@ -3425,6 +3425,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/values/curve.ts
+	const { abs: abs$12, max: max$9, min: min$8, sqrt: sqrt$2 } = Math;
 	function isStraightCurve(v) {
 		return testHandles(hasStraightHandles, v);
 	}
@@ -3470,13 +3471,12 @@ var paper = (function() {
 			y3
 		]];
 	}
-	function getMonoCurves(v, dir) {
+	function getMonoCurves(v) {
 		const curves = [];
-		const io = dir ? 0 : 1;
-		const o0 = v[io + 0];
-		const o1 = v[io + 2];
-		const o2 = v[io + 4];
-		const o3 = v[io + 6];
+		const o0 = v[1];
+		const o1 = v[3];
+		const o2 = v[5];
+		const o3 = v[7];
 		if (o0 >= o1 === o1 >= o2 && o1 >= o2 === o2 >= o3 || isStraightCurve(v)) curves.push(v);
 		else {
 			const a = 3 * (o1 - o2) - o0 + o3;
@@ -3518,11 +3518,7 @@ var paper = (function() {
 	}
 	function getCurvePart(v, from, to) {
 		const flip = from > to;
-		if (flip) {
-			const tmp = from;
-			from = to;
-			to = tmp;
-		}
+		if (flip) [from, to] = [to, from];
 		if (from > 0) v = subdivideCurve(v, from)[1];
 		if (to < 1) v = subdivideCurve(v, (to - from) / (1 - from))[0];
 		return flip ? [
@@ -3549,7 +3545,7 @@ var paper = (function() {
 		const uy = 3 * y1 - 2 * y0 - y3;
 		const vx = 3 * x2 - 2 * x3 - x0;
 		const vy = 3 * y2 - 2 * y3 - y0;
-		return Math.max(ux * ux, vx * vx) + Math.max(uy * uy, vy * vy) <= 16 * flatness * flatness;
+		return max$9(ux * ux, vx * vx) + max$9(uy * uy, vy * vy) <= 16 * flatness * flatness;
 	}
 	function getCurveArea(v) {
 		const x0 = v[0];
@@ -3576,14 +3572,13 @@ var paper = (function() {
 		let d3 = 3 * (x2 * (y1 - y0) + y2 * (x0 - x1) + x1 * y0 - y1 * x0);
 		let d2 = d3 - a2;
 		let d1 = d2 - a2 + a1;
-		const l = Math.sqrt(d1 * d1 + d2 * d2 + d3 * d3);
-		const magnitude = Math.max(Math.abs(x0), Math.abs(y0), Math.abs(x1), Math.abs(y1), Math.abs(x2), Math.abs(y2), Math.abs(x3), Math.abs(y3));
+		const l = sqrt$2(d1 * d1 + d2 * d2 + d3 * d3);
+		const magnitude = max$9(abs$12(x0), abs$12(y0), abs$12(x1), abs$12(y1), abs$12(x2), abs$12(y2), abs$12(x3), abs$12(y3));
 		const s = l > magnitude * getEpsilon(magnitude) ? 1 / l : 0;
-		const serpentine = "serpentine";
 		d1 *= s;
 		d2 *= s;
 		d3 *= s;
-		function type(type, t1, t2) {
+		function getResult(type, t1, t2) {
 			const tMin = CURVETIME_EPSILON;
 			const tMax = 1 - tMin;
 			const hasRoots = t1 !== void 0;
@@ -3598,12 +3593,12 @@ var paper = (function() {
 				roots: t1Ok && t2Ok ? t1 < t2 ? [t1, t2] : [t2, t1] : t1Ok ? [t1] : t2Ok ? [t2] : null
 			};
 		}
-		if (isZero(d1)) return isZero(d2) ? type(isZero(d3) ? "line" : "quadratic") : type(serpentine, d3 / (3 * d2));
+		if (isZero(d1)) return isZero(d2) ? getResult(isZero(d3) ? "line" : "quadratic") : getResult("serpentine", d3 / (3 * d2));
 		const d = 3 * d2 * d2 - 4 * d1 * d3;
-		if (isZero(d)) return type("cusp", d2 / (2 * d1));
-		const f1 = d > 0 ? Math.sqrt(d / 3) : Math.sqrt(-d);
+		if (isZero(d)) return getResult("cusp", d2 / (2 * d1));
+		const f1 = d > 0 ? sqrt$2(d / 3) : sqrt$2(-d);
 		const f2 = 2 * d1;
-		return type(d > 0 ? serpentine : "loop", (d2 + f1) / f2, (d2 - f1) / f2);
+		return getResult(d > 0 ? "serpentine" : "loop", (d2 + f1) / f2, (d2 - f1) / f2);
 	}
 	function getCurveLength(v, a = 0, b = 1) {
 		if (isStraightCurve(v)) {
@@ -3615,7 +3610,7 @@ var paper = (function() {
 			if (a > 0) c = subdivideCurve(c, a)[1];
 			const dx = c[6] - c[0];
 			const dy = c[7] - c[1];
-			return Math.sqrt(dx * dx + dy * dy);
+			return sqrt$2(dx * dx + dy * dy);
 		}
 		const d = getDerivativeCoefficients(getCoefficients(v));
 		return getPartLength(d, getLengthIntegrand(d), a, b);
@@ -3623,17 +3618,15 @@ var paper = (function() {
 	const rootIterations$1 = 32;
 	function getCurveTimeAt(v, offset, start = offset < 0 ? 1 : 0) {
 		if (offset === 0) return start;
-		const { abs } = Math;
-		const epsilon = EPSILON;
 		const forward = offset > 0;
 		const a = forward ? start : 0;
 		const b = forward ? 1 : start;
 		const d = getDerivativeCoefficients(getCoefficients(v));
 		const ds = getLengthIntegrand(d);
 		const rangeLength = getPartLength(d, ds, a, b);
-		const diff = abs(offset) - rangeLength;
-		if (abs(diff) < epsilon) return forward ? b : a;
-		else if (diff > epsilon) return null;
+		const diff = abs$12(offset) - rangeLength;
+		if (abs$12(diff) < 1e-12) return forward ? b : a;
+		else if (diff > 1e-12) return null;
 		const guess = offset / rangeLength;
 		let length = 0;
 		function f(t) {
@@ -3644,18 +3637,17 @@ var paper = (function() {
 		return findRoot$1(f, ds, start + guess, a, b, rootIterations$1, CURVETIME_EPSILON);
 	}
 	function getCurveTimeOf(v, point, tolerance) {
-		const { abs } = Math;
 		const x0 = v[0];
 		const y0 = v[1];
 		const x3 = v[6];
 		const y3 = v[7];
 		const px = point.x;
 		const py = point.y;
-		const epsilon = tolerance || getEpsilon(Math.max(abs(x0), abs(y0), abs(v[2]), abs(v[3]), abs(v[4]), abs(v[5]), abs(x3), abs(y3)), 1e-7);
+		const epsilon = tolerance || getEpsilon(max$9(abs$12(x0), abs$12(y0), abs$12(v[2]), abs$12(v[3]), abs$12(v[4]), abs$12(v[5]), abs$12(x3), abs$12(y3)), 1e-7);
 		function isClose(x, y) {
 			const dx = x - px;
 			const dy = y - py;
-			return Math.sqrt(dx * dx + dy * dy) <= epsilon;
+			return sqrt$2(dx * dx + dy * dy) <= epsilon;
 		}
 		if (isClose(x0, y0)) return 0;
 		if (isClose(x3, y3)) return 1;
@@ -3678,7 +3670,7 @@ var paper = (function() {
 				const dy = (3 * ay * t + 2 * by) * t + cy;
 				const length2 = dx * dx + dy * dy;
 				if (length2) {
-					t = Math.max(0, Math.min(1, t + ((px - x) * dx + (py - y) * dy) / length2));
+					t = clamp(t + ((px - x) * dx + (py - y) * dy) / length2, 0, 1);
 					if (isClose(getCoordinate(x0, x3, ax, bx, cx, t), getCoordinate(y0, y3, ay, by, cy, t))) return t;
 				}
 			}
@@ -3796,13 +3788,13 @@ var paper = (function() {
 				dy = hy;
 			}
 		}
-		const length = Math.sqrt(dx * dx + dy * dy);
+		const length = sqrt$2(dx * dx + dy * dy);
 		const o = [];
 		if (!length) return [];
 		for (let i = 0; i < 8; i += 2) {
 			const x = v[i] - v[0];
 			const y = v[i + 1] - v[1];
-			if (Math.abs(x * dy - y * dx) > tolerance * length) return [];
+			if (abs$12(x * dy - y * dx) > tolerance * length) return [];
 			o.push((x * dx + y * dy) / length);
 		}
 		const roots = [];
@@ -3822,7 +3814,7 @@ var paper = (function() {
 		const ty = normalized.y;
 		let den = 2 * ax * ty - 2 * ay * tx;
 		const times = [];
-		if (Math.abs(den) < 1e-8) {
+		if (abs$12(den) < 1e-8) {
 			const num = cx * ty - cy * tx;
 			den = bx * ty - by * tx;
 			if (den !== 0) {
@@ -3833,7 +3825,7 @@ var paper = (function() {
 			const delta = (bx * bx - 4 * ax * cx) * ty * ty + (-2 * bx * by + 4 * ay * cx + 4 * ax * cy) * tx * ty + (by * by - 4 * ay * cy) * tx * tx;
 			const k = bx * ty - by * tx;
 			if (delta >= 0 && den !== 0) {
-				const d = Math.sqrt(delta);
+				const d = sqrt$2(delta);
 				const t0 = -(k + d) / den;
 				const t1 = (-k + d) / den;
 				if (t0 >= 0 && t0 <= 1) times.push(t0);
@@ -3843,12 +3835,11 @@ var paper = (function() {
 		return times;
 	}
 	function getCurveControlBounds(v, padding = 0) {
-		const { min, max } = Math;
 		return [
-			min(v[0], v[2], v[4], v[6]) - padding,
-			min(v[1], v[3], v[5], v[7]) - padding,
-			max(v[0], v[2], v[4], v[6]) + padding,
-			max(v[1], v[3], v[5], v[7]) + padding
+			min$8(v[0], v[2], v[4], v[6]) - padding,
+			min$8(v[1], v[3], v[5], v[7]) - padding,
+			max$9(v[0], v[2], v[4], v[6]) + padding,
+			max$9(v[1], v[3], v[5], v[7]) + padding
 		];
 	}
 	function addCurveBounds(v0, v1, v2, v3, coord, padding, min, max, roots) {
@@ -3881,26 +3872,23 @@ var paper = (function() {
 		}
 	}
 	function getCurveRayWinding(v, point, tolerance) {
-		const { min, max, abs } = Math;
 		let winding = 0;
 		const { x, y } = point;
 		const hasTolerance = tolerance != null;
-		if (y >= min(v[1], v[3], v[5], v[7]) && y <= max(v[1], v[3], v[5], v[7]) && x <= max(v[0], v[2], v[4], v[6]) + (tolerance || 0)) {
-			const monoCurves = getMonoCurves(v);
+		if (y >= min$8(v[1], v[3], v[5], v[7]) && y <= max$9(v[1], v[3], v[5], v[7]) && x <= max$9(v[0], v[2], v[4], v[6]) + (tolerance || 0)) {
 			const roots = [];
-			for (let i = 0, l = monoCurves.length; i < l; i++) {
-				const mv = monoCurves[i];
+			for (const mv of getMonoCurves(v)) {
 				const x0 = mv[0];
 				const y0 = mv[1];
 				const x3 = mv[6];
 				const y3 = mv[7];
 				const dir = y0 < y3 ? 1 : y0 > y3 ? -1 : 0;
 				if (!dir) {
-					if (hasTolerance && y === y0 && x >= min(x0, x3) - tolerance && x <= max(x0, x3) + tolerance) return null;
-				} else if (y >= min(y0, y3) && y <= max(y0, y3)) {
-					const px = y === y0 ? x0 : y === y3 ? x3 : solveCurve(mv, 1, y, roots, 0, 1) > 0 ? getCurvePoint(mv, roots[0]).x : abs(y - y0) < abs(y - y3) ? x0 : x3;
-					if (hasTolerance && abs(px - x) <= tolerance) return null;
-					else if (px > x && y < max(y0, y3)) winding += dir;
+					if (hasTolerance && y === y0 && x >= min$8(x0, x3) - tolerance && x <= max$9(x0, x3) + tolerance) return null;
+				} else if (y >= min$8(y0, y3) && y <= max$9(y0, y3)) {
+					const px = y === y0 ? x0 : y === y3 ? x3 : solveCurve(mv, 1, y, roots, 0, 1) > 0 ? getCurvePoint(mv, roots[0]).x : abs$12(y - y0) < abs$12(y - y3) ? x0 : x3;
+					if (hasTolerance && abs$12(px - x) <= tolerance) return null;
+					else if (px > x && y < max$9(y0, y3)) winding += dir;
 				}
 			}
 		}
@@ -3916,14 +3904,11 @@ var paper = (function() {
 	function hasStraightHandles(x1, y1, h1x, h1y, h2x, h2y, x2, y2) {
 		if (isZero(h1x) && isZero(h1y) && isZero(h2x) && isZero(h2y)) return true;
 		else {
-			const { isCollinear } = Point;
 			const vx = x2 - x1;
 			const vy = y2 - y1;
 			if (isZero(vx) && isZero(vy)) return false;
-			else if (isCollinear(vx, vy, h1x, h1y) && isCollinear(vx, vy, h2x, h2y)) {
-				const { getDistance } = Line;
-				const epsilon = GEOMETRIC_EPSILON;
-				if (getDistance(x1, y1, vx, vy, x1 + h1x, y1 + h1y, true) < epsilon && getDistance(x1, y1, vx, vy, x2 + h2x, y2 + h2y, true) < epsilon) {
+			else if (Point.isCollinear(vx, vy, h1x, h1y) && Point.isCollinear(vx, vy, h2x, h2y)) {
+				if (Line.getDistance(x1, y1, vx, vy, x1 + h1x, y1 + h1y, true) < 1e-7 && Line.getDistance(x1, y1, vx, vy, x2 + h2x, y2 + h2y, true) < 1e-7) {
 					const div = vx * vx + vy * vy;
 					const s1 = (vx * h1x + vy * h1y) / div;
 					const s2 = (vx * h2x + vy * h2y) / div;
@@ -3948,7 +3933,7 @@ var paper = (function() {
 		return function(t) {
 			const dx = (ax * t + bx) * t + cx;
 			const dy = (ay * t + by) * t + cy;
-			return Math.sqrt(dx * dx + dy * dy);
+			return sqrt$2(dx * dx + dy * dy);
 		};
 	}
 	const speedRatioSquared = .01;
@@ -3960,7 +3945,6 @@ var paper = (function() {
 		const ay = d[3];
 		const by = d[4];
 		const cy = d[5];
-		const tolerance = GEOMETRIC_EPSILON;
 		const x0 = (ax * a + bx) * a + cx;
 		const y0 = (ay * a + by) * a + cy;
 		const x1 = ax * a * b + bx * (a + b) * .5 + cx;
@@ -3975,15 +3959,15 @@ var paper = (function() {
 		const l0 = x0 * x0 + y0 * y0;
 		const l1 = x1 * x1 + y1 * y1;
 		const l2 = x2 * x2 + y2 * y2;
-		const max = l0 > l1 ? l0 > l2 ? l0 : l2 : l1 > l2 ? l1 : l2;
-		if (p0 >= 0 && p2 >= 0 && p1 > 0 && p1 * p1 > speedRatioSquared * (sx * sx + sy * sy) * max) {
-			const min = p0 < p1 ? p0 < p2 ? p0 : p2 : p1 < p2 ? p1 : p2;
+		const largest = max$9(l0, l1, l2);
+		if (p0 >= 0 && p2 >= 0 && p1 > 0 && p1 * p1 > speedRatioSquared * (sx * sx + sy * sy) * largest) {
+			const smallest = min$8(p0, p1, p2);
 			const d01 = (x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0);
 			const d12 = (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1);
-			return (d01 > d12 ? d01 : d12) * (sx * sx + sy * sy) < speedRatioSquared * min * min ? gauss(ds, a, b) : integrate(ds, a, b, tolerance);
+			return max$9(d01, d12) * (sx * sx + sy * sy) < speedRatioSquared * smallest * smallest ? gauss(ds, a, b) : integrate(ds, a, b, GEOMETRIC_EPSILON);
 		}
 		const times = [];
-		const count = Math.max(0, solveCubic(2 * (ax * ax + ay * ay), 3 * (ax * bx + ay * by), bx * bx + by * by + 2 * (ax * cx + ay * cy), bx * cx + by * cy, times, a, b));
+		const count = max$9(0, solveCubic(2 * (ax * ax + ay * ay), 3 * (ax * bx + ay * by), bx * bx + by * by + 2 * (ax * cx + ay * cy), bx * cx + by * cy, times, a, b));
 		let length = 0;
 		times.length = count;
 		times.sort((t1, t2) => t1 - t2);
@@ -3991,7 +3975,7 @@ var paper = (function() {
 		for (let i = 0; i <= count; i++) {
 			const t = times[i];
 			if (t > a) {
-				length += integrate(ds, a, t, tolerance);
+				length += integrate(ds, a, t, GEOMETRIC_EPSILON);
 				a = t;
 			}
 		}
@@ -4084,7 +4068,7 @@ var paper = (function() {
 					x = x2 - x1;
 					y = y2 - y1;
 				}
-				const length = Math.sqrt(x * x + y * y);
+				const length = sqrt$2(x * x + y * y);
 				if (length) {
 					x /= length;
 					y /= length;
@@ -5055,6 +5039,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/values/intersections.ts
+	const { abs: abs$11, max: max$8, min: min$7, sqrt: sqrt$1 } = Math;
 	function getCurveIntersections(v1, v2, options) {
 		const { sharesStart, sharesEnd, tolerance } = options ?? {};
 		const pair = {
@@ -5066,17 +5051,13 @@ var paper = (function() {
 			tolerance,
 			calls: 0
 		};
-		const { max, abs } = Math;
 		const [minX1, minY1, maxX1, maxY1] = getCurveControlBounds(v1);
 		const [minX2, minY2, maxX2, maxY2] = getCurveControlBounds(v2);
-		const epsilon = getEpsilon(max(abs(minX1), abs(maxX1), abs(minY1), abs(maxY1), abs(minX2), abs(maxX2), abs(minY2), abs(maxY2)));
-		const boundsEpsilon = max(epsilon, tolerance || 1e-7);
+		const epsilon = getEpsilon(max$8(abs$11(minX1), abs$11(maxX1), abs$11(minY1), abs$11(maxY1), abs$11(minX2), abs$11(maxX2), abs$11(minY2), abs$11(maxY2)));
+		const boundsEpsilon = max$8(epsilon, tolerance || 1e-7);
 		if (maxX1 + boundsEpsilon > minX2 && minX1 - boundsEpsilon < maxX2 && maxY1 + boundsEpsilon > minY2 && minY1 - boundsEpsilon < maxY2) {
 			const overlaps = getCurveOverlaps(v1, v2, tolerance);
-			if (overlaps) for (let i = 0; i < 2; i++) {
-				const overlap = overlaps[i];
-				addLocation(pair, overlap[0], overlap[1], false, true);
-			}
+			if (overlaps) for (const [t1, t2] of overlaps) addLocation(pair, t1, t2, false, true);
 			else {
 				const straight1 = isStraightCurve(v1);
 				const straight2 = isStraightCurve(v2);
@@ -5126,9 +5107,7 @@ var paper = (function() {
 			const y = v[7] - v[1];
 			return x * x + y * y;
 		}
-		const { abs } = Math;
 		const { getDistance } = Line;
-		const timeEpsilon = CURVETIME_EPSILON;
 		const geometricEpsilon = tolerance || 1e-7;
 		let straight1 = isStraightCurve(v1);
 		let straight2 = isStraightCurve(v2);
@@ -5153,7 +5132,7 @@ var paper = (function() {
 			const t2 = getCurveTimeOf(v[i1], new Point(v[i2][t1 ? 6 : 0], v[i2][t1 ? 7 : 1]), geometricEpsilon);
 			if (t2 != null) {
 				const pair = i1 ? [t1, t2] : [t2, t1];
-				if (!pairs.length || abs(pair[0] - pairs[0][0]) > timeEpsilon && abs(pair[1] - pairs[0][1]) > timeEpsilon) pairs.push(pair);
+				if (!pairs.length || abs$11(pair[0] - pairs[0][0]) > 1e-8 && abs$11(pair[1] - pairs[0][1]) > 1e-8) pairs.push(pair);
 			}
 			if (i > 2 && !pairs.length) break;
 		}
@@ -5161,7 +5140,7 @@ var paper = (function() {
 		else if (!straightBoth) {
 			const o1 = getCurvePart(v1, pairs[0][0], pairs[1][0]);
 			const o2 = getCurvePart(v2, pairs[0][1], pairs[1][1]);
-			if (abs(o2[2] - o1[2]) > geometricEpsilon || abs(o2[3] - o1[3]) > geometricEpsilon || abs(o2[4] - o1[4]) > geometricEpsilon || abs(o2[5] - o1[5]) > geometricEpsilon) pairs = null;
+			if (abs$11(o2[2] - o1[2]) > geometricEpsilon || abs$11(o2[3] - o1[3]) > geometricEpsilon || abs$11(o2[4] - o1[4]) > geometricEpsilon || abs$11(o2[5] - o1[5]) > geometricEpsilon) pairs = null;
 		}
 		return pairs;
 	}
@@ -5182,7 +5161,7 @@ var paper = (function() {
 	}
 	function isSharedEnd({ v1, v2 }, t1, t2, index) {
 		const end = new Point(v1[index], v1[index + 1]);
-		const magnitude = Math.max(Math.abs(end.x), Math.abs(end.y));
+		const magnitude = max$8(abs$11(end.x), abs$11(end.y));
 		const epsilon = getEpsilon(magnitude, GEOMETRIC_EPSILON);
 		if (getCurvePoint(v1, t1).isClose(end, epsilon) && getCurvePoint(v2, t2).isClose(end, epsilon)) return true;
 		else {
@@ -5201,7 +5180,7 @@ var paper = (function() {
 		const { tolerance } = pair;
 		const dx = v2[6] - v2[0];
 		const dy = v2[7] - v2[1];
-		const magnitude = Math.max(Math.abs(v2[0]), Math.abs(v2[1]), Math.abs(v2[6]), Math.abs(v2[7]));
+		const magnitude = max$8(abs$11(v2[0]), abs$11(v2[1]), abs$11(v2[6]), abs$11(v2[7]));
 		if (Math.hypot(dx, dy) < pointEpsilon * magnitude) {
 			const t = getCurveTimeOf(v1, getCurvePoint(v2, .5));
 			if (t !== null) addLocation(pair, tMin + (tMax - tMin) * t, (uMin + uMax) / 2, flip);
@@ -5215,8 +5194,8 @@ var paper = (function() {
 		const d1 = getSignedDistance(q0x, q0y, q3x, q3y, v2[2], v2[3]);
 		const d2 = getSignedDistance(q0x, q0y, q3x, q3y, v2[4], v2[5]);
 		const factor = d1 * d2 > 0 ? 3 / 4 : 4 / 9;
-		const dMin = factor * Math.min(0, d1, d2);
-		const dMax = factor * Math.max(0, d1, d2);
+		const dMin = factor * min$7(0, d1, d2);
+		const dMax = factor * max$8(0, d1, d2);
 		const dp0 = getSignedDistance(q0x, q0y, q3x, q3y, v1[0], v1[1]);
 		const dp1 = getSignedDistance(q0x, q0y, q3x, q3y, v1[2], v1[3]);
 		const dp2 = getSignedDistance(q0x, q0y, q3x, q3y, v1[4], v1[5]);
@@ -5224,12 +5203,12 @@ var paper = (function() {
 		const [top, bottom] = getConvexHull(dp0, dp1, dp2, dp3);
 		const resolution = distanceEpsilon * magnitude;
 		const clip = (top, bottom) => clipConvexHull(top, bottom, dMin, dMax) ?? clipConvexHull(top, bottom, dMin - resolution, dMax + resolution);
-		let tMinClip;
-		let tMaxClip;
-		if (d1 === 0 && d2 === 0 && dp0 === 0 && dp1 === 0 && dp2 === 0 && dp3 === 0 || (tMinClip = clip(top, bottom)) == null || (tMaxClip = clip(top.reverse(), bottom.reverse())) == null) return;
+		const tMinClip = d1 === 0 && d2 === 0 && dp0 === 0 && dp1 === 0 && dp2 === 0 && dp3 === 0 ? null : clip(top, bottom);
+		const tMaxClip = tMinClip === null ? null : clip(top.reverse(), bottom.reverse());
+		if (tMinClip === null || tMaxClip === null) return;
 		let tMinNew = tMin + (tMax - tMin) * tMinClip;
 		let tMaxNew = tMin + (tMax - tMin) * tMaxClip;
-		if (Math.max(uMax - uMin, tMaxNew - tMinNew) < fatLineEpsilon) addLocation(pair, (tMinNew + tMaxNew) / 2, (uMin + uMax) / 2, flip);
+		if (max$8(uMax - uMin, tMaxNew - tMinNew) < fatLineEpsilon) addLocation(pair, (tMinNew + tMaxNew) / 2, (uMin + uMax) / 2, flip);
 		else {
 			v1 = getCurvePart(v1, tMinClip, tMaxClip);
 			const uDiff = uMax - uMin;
@@ -5278,21 +5257,21 @@ var paper = (function() {
 		const x0 = v2[0];
 		const y0 = v2[1];
 		let size = 0;
-		for (let i = 0; i < 8; i += 2) size = Math.max(size, Math.abs(v1[i] - x0), Math.abs(v1[i + 1] - y0), Math.abs(v2[i] - x0), Math.abs(v2[i + 1] - y0));
+		for (let i = 0; i < 8; i += 2) size = max$8(size, abs$11(v1[i] - x0), abs$11(v1[i + 1] - y0), abs$11(v2[i] - x0), abs$11(v2[i + 1] - y0));
 		if (size) {
 			const p = getLocalPoints(v1, x0, y0, size);
 			const q = getLocalPoints(v2, x0, y0, size);
 			const dx = v2[6] - 3 * (v2[4] - v2[2]) - x0;
 			const dy = v2[7] - 3 * (v2[5] - v2[3]) - y0;
-			const polynomial = 4 / 27 * Math.sqrt(dx * dx + dy * dy) <= tolerance ? getQuadraticImplicit(p, [
+			const polynomial = 4 / 27 * sqrt$1(dx * dx + dy * dy) <= tolerance ? getQuadraticImplicit(p, [
 				q[0],
 				getQuadraticHandle(q),
 				q[3]
 			]) : getCubicImplicit(p, q);
 			const roots = [];
 			let speed = 0;
-			for (let i = 0; i < 6; i += 2) speed = Math.max(speed, 3 * Math.sqrt(Math.pow(v1[i + 2] - v1[i], 2) + Math.pow(v1[i + 3] - v1[i + 1], 2)));
-			if (polynomial.coefficients.every((coefficient, i) => Math.abs(coefficient) <= polynomial.errors[i])) return false;
+			for (let i = 0; i < 6; i += 2) speed = max$8(speed, 3 * sqrt$1(Math.pow(v1[i + 2] - v1[i], 2) + Math.pow(v1[i + 3] - v1[i + 1], 2)));
+			if (polynomial.coefficients.every((coefficient, i) => abs$11(coefficient) <= polynomial.errors[i])) return false;
 			const count = solveBernstein(polynomial.coefficients, polynomial.errors, roots, speed ? tolerance / speed : 1);
 			if (count >= polynomial.coefficients.length) return false;
 			for (let i = 0; i < count; i++) {
@@ -5317,14 +5296,14 @@ var paper = (function() {
 			points.push({
 				x,
 				y,
-				ex: 2 * u * Math.abs(x),
-				ey: 2 * u * Math.abs(y)
+				ex: 2 * u * abs$11(x),
+				ey: 2 * u * abs$11(y)
 			});
 		}
 		return points;
 	}
 	function getProductError(a, ea, b, eb) {
-		return Math.abs(a) * eb + Math.abs(b) * ea + ea * eb + MACHINE_EPSILON * Math.abs(a * b);
+		return abs$11(a) * eb + abs$11(b) * ea + ea * eb + MACHINE_EPSILON * abs$11(a * b);
 	}
 	function getLinearFactor(p, q, i, j, factor) {
 		const u = MACHINE_EPSILON;
@@ -5336,12 +5315,12 @@ var paper = (function() {
 			const dy1 = q[j].y - r.y;
 			const dx2 = q[j].x - r.x;
 			const dy2 = q[i].y - r.y;
-			const error1 = getProductError(dx1, q[i].ex + r.ex + u * Math.abs(dx1), dy1, q[j].ey + r.ey + u * Math.abs(dy1));
-			const error2 = getProductError(dx2, q[j].ex + r.ex + u * Math.abs(dx2), dy2, q[i].ey + r.ey + u * Math.abs(dy2));
+			const error1 = getProductError(dx1, q[i].ex + r.ex + u * abs$11(dx1), dy1, q[j].ey + r.ey + u * abs$11(dy1));
+			const error2 = getProductError(dx2, q[j].ex + r.ex + u * abs$11(dx2), dy2, q[i].ey + r.ey + u * abs$11(dy2));
 			const difference = dx1 * dy1 - dx2 * dy2;
 			const value = factor * difference;
 			coefficients.push(value);
-			errors.push(factor * (error1 + error2 + u * Math.abs(difference)) + u * Math.abs(value));
+			errors.push(factor * (error1 + error2 + u * abs$11(difference)) + u * abs$11(value));
 		}
 		return {
 			coefficients,
@@ -5364,13 +5343,13 @@ var paper = (function() {
 		for (let k = 0; k <= m + n; k++) {
 			let sum = 0;
 			let error = 0;
-			for (let i = Math.max(0, k - n), l = Math.min(m, k); i <= l; i++) {
+			for (let i = max$8(0, k - n), l = min$7(m, k); i <= l; i++) {
 				const factor = binomials[m][i] * binomials[n][k - i] / binomials[m + n][k];
 				const a1 = a.coefficients[i];
 				const b1 = b.coefficients[k - i];
 				const term = factor * (a1 * b1);
 				sum += term;
-				error += factor * getProductError(a1, a.errors[i], b1, b.errors[k - i]) + u * (2 * Math.abs(term) + Math.abs(sum));
+				error += factor * getProductError(a1, a.errors[i], b1, b.errors[k - i]) + u * (2 * abs$11(term) + abs$11(sum));
 			}
 			coefficients.push(sum);
 			errors.push(error);
@@ -5386,7 +5365,7 @@ var paper = (function() {
 		for (let i = 0, l = a.coefficients.length; i < l; i++) {
 			const sum = a.coefficients[i] + sign * b.coefficients[i];
 			coefficients.push(sum);
-			errors.push(a.errors[i] + b.errors[i] + MACHINE_EPSILON * Math.abs(sum));
+			errors.push(a.errors[i] + b.errors[i] + MACHINE_EPSILON * abs$11(sum));
 		}
 		return {
 			coefficients,
@@ -5410,8 +5389,8 @@ var paper = (function() {
 		return {
 			x,
 			y,
-			ex: (3 * q[1].ex + q[0].ex) / 2 + 2 * u * Math.abs(x),
-			ey: (3 * q[1].ey + q[0].ey) / 2 + 2 * u * Math.abs(y)
+			ex: (3 * q[1].ex + q[0].ex) / 2 + 2 * u * abs$11(x),
+			ey: (3 * q[1].ey + q[0].ey) / 2 + 2 * u * abs$11(y)
 		};
 	}
 	function getQuadraticImplicit(p, q) {
@@ -5498,9 +5477,8 @@ var paper = (function() {
 			rv[i + 1] = x * sin + y * cos;
 		}
 		solveCurve(rv, 1, 0, roots, 0, 1);
-		const epsilon = GEOMETRIC_EPSILON;
-		if (Math.abs(rv[1]) < epsilon) roots.push(0);
-		if (Math.abs(rv[7]) < epsilon) roots.push(1);
+		if (abs$11(rv[1]) < 1e-7) roots.push(0);
+		if (abs$11(rv[7]) < 1e-7) roots.push(1);
 		return roots;
 	}
 	function addCurveLineIntersections(v1, v2, pair, flip, tolerance) {
@@ -5509,8 +5487,7 @@ var paper = (function() {
 		const x2 = v2[6];
 		const y2 = v2[7];
 		const roots = getCurveLineIntersections(v1, x1, y1, x2 - x1, y2 - y1);
-		for (let i = 0, l = roots.length; i < l; i++) {
-			const t1 = roots[i];
+		for (const t1 of roots) {
 			const p1 = getCurvePoint(v1, t1);
 			const t2 = getCurveTimeOf(v2, p1, tolerance);
 			if (t2 !== null) addLocation(pair, t1, t2, flip);
@@ -5539,22 +5516,20 @@ var paper = (function() {
 				break;
 			}
 		}
-		const { abs } = Math;
-		const epsilon = CURVETIME_EPSILON;
 		v2 = curves2[pos2];
 		let start2 = null;
 		while (v1 && v2) {
 			overlaps = getCurveOverlaps(v1, v2);
 			if (overlaps) {
 				const t1 = overlaps[0][0];
-				if (abs(t1 - end1) < epsilon) {
+				if (abs$11(t1 - end1) < 1e-8) {
 					end1 = overlaps[1][0];
 					if (end1 === 1) {
 						v1 = ++pos1 < length1 ? curves1[pos1] : null;
 						end1 = 0;
 					}
 					const t2 = overlaps[0][1];
-					if (abs(t2 - end2) < epsilon) {
+					if (abs$11(t2 - end2) < 1e-8) {
 						if (!start2) start2 = [pos2, t2];
 						end2 = overlaps[1][1];
 						if (end2 === 1) {
@@ -5902,14 +5877,10 @@ var paper = (function() {
 		let bounds = null;
 		for (const path of paths) {
 			const segments = getPathSegments(path);
-			const count = segments.length;
-			if (count) {
+			if (segments.length) {
 				const min = segments[0][0].slice();
 				const max = min.slice();
-				for (let i = 0, l = path.closed ? count : count - 1; i < l; i++) {
-					const v = getCurve(segments[i], segments[(i + 1) % count]);
-					for (let c = 0; c < 2; c++) addCurveBounds(v[c], v[c + 2], v[c + 4], v[c + 6], c, 0, min, max, roots);
-				}
+				for (const v of getStrokeCurves(path)) for (let c = 0; c < 2; c++) addCurveBounds(v[c], v[c + 2], v[c + 4], v[c + 6], c, 0, min, max, roots);
 				const rect = new Rectangle(min[0], min[1], max[0] - min[0], max[1] - min[1]);
 				bounds = bounds ? bounds.unite(rect) : rect;
 			}
@@ -6306,10 +6277,7 @@ var paper = (function() {
 		}
 		hits.sort((hit1, hit2) => hit1.index - hit2.index || hit1.time - hit2.time);
 		for (const { index, time, point } of hits) addCut(points, index, time, point, false);
-		for (let i = 0, l = curves.length; i < l; i++) {
-			const times = getCurveReversals(values[i], epsilon);
-			for (let j = 0, k = times.length; j < k; j++) addCut(points, i, times[j], getCurvePoint(values[i], times[j]), false);
-		}
+		for (let i = 0, l = curves.length; i < l; i++) for (const time of getCurveReversals(values[i], epsilon)) addCut(points, i, time, getCurvePoint(values[i], time), false);
 		return collisions;
 	}
 	function mergeVertices(graph, points, collisions) {
@@ -6333,17 +6301,13 @@ var paper = (function() {
 		let marks;
 		function getHotPixels(i) {
 			const bounds = getCurveControlBounds(values[i], 2 * epsilon);
-			const indices = collisions[i];
 			const hotPixels = [];
-			for (let j = 0, k = indices.length; j < k; j++) {
-				const list = cuts[indices[j]];
-				for (let m = 0, n = list.length; m < n; m++) {
-					const index = getVertex(points, list[m].point);
-					if (marks[index] !== i) {
-						const vertex = graph.vertices[index];
-						marks[index] = i;
-						if (isInBounds(bounds, vertex.x, vertex.y)) hotPixels.push(index);
-					}
+			for (const j of collisions[i]) for (const cut of cuts[j]) {
+				const index = getVertex(points, cut.point);
+				if (marks[index] !== i) {
+					const vertex = graph.vertices[index];
+					marks[index] = i;
+					if (isInBounds(bounds, vertex.x, vertex.y)) hotPixels.push(index);
 				}
 			}
 			return hotPixels.sort((a, b) => a - b);
@@ -6385,8 +6349,7 @@ var paper = (function() {
 				for (let j = 1, k = list.length; j < k; j++) addPiece(pieces, i, list[j - 1], list[j]);
 				while (pieces.length) {
 					const piece = pieces.pop();
-					for (let j = 0, k = candidates.length; j < k; j++) {
-						const index = candidates[j];
+					for (const index of candidates) {
 						const vertex = graph.vertices[index];
 						if (isNearPiece(piece, index, vertex)) {
 							const point = new Point(vertex.x, vertex.y);
@@ -6423,9 +6386,9 @@ var paper = (function() {
 					}
 				}
 			}
-			for (let i = 0, l = pieces.length; i < l; i++) {
-				const root1 = getRoot(parents, pieces[i][0]);
-				const root2 = getRoot(parents, pieces[i][1]);
+			for (const piece of pieces) {
+				const root1 = getRoot(parents, piece[0]);
+				const root2 = getRoot(parents, piece[1]);
 				if (root1 !== root2) {
 					parents[root1] = root2;
 					isMerged = true;
@@ -6459,12 +6422,12 @@ var paper = (function() {
 			const first = min$6(edge.from, edge.to);
 			const last = max$7(edge.from, edge.to);
 			const list = edgesByVertex[first] ??= [];
-			for (let i = 0, l = list.length; i < l; i++) {
-				const other = edges[list[i]];
+			for (const index of list) {
+				const other = edges[index];
 				const direction = max$7(other.from, other.to) === last && getCoincidence(other, edge);
 				if (direction) {
 					for (let j = 0; j < 2; j++) other.windings[j] += direction * edge.windings[j];
-					return list[i];
+					return index;
 				}
 			}
 			list.push(edges.length);
@@ -6540,8 +6503,8 @@ var paper = (function() {
 		}
 		function sortByDirections(outgoing) {
 			let distance = Infinity;
-			for (let j = 0, k = outgoing.length; j < k; j++) {
-				const halfEdge = halfEdges[outgoing[j]];
+			for (const index of outgoing) {
+				const halfEdge = halfEdges[index];
 				const v = halfEdge.values;
 				halfEdge.directions = getDirections(v);
 				if (!halfEdge.directions) return false;
@@ -6565,16 +6528,7 @@ var paper = (function() {
 		for (let i = 0, l = edges.length; i < l; i++) {
 			const edge = edges[i];
 			const v = edge.values;
-			edge.reversed = [
-				v[6],
-				v[7],
-				v[4],
-				v[5],
-				v[2],
-				v[3],
-				v[0],
-				v[1]
-			];
+			edge.reversed = getCurvePart(v, 1, 0);
 			halfEdges.push({
 				edge,
 				values: v,
@@ -6589,18 +6543,17 @@ var paper = (function() {
 			vertices[edge.from].outgoing.push(2 * i);
 			vertices[edge.to].outgoing.push(2 * i + 1);
 		}
-		for (let i = 0, l = vertices.length; i < l; i++) {
-			const vertex = vertices[i];
+		for (const vertex of vertices) {
 			const { outgoing } = vertex;
 			if (outgoing.length > 2 && !sortByDirections(outgoing)) {
 				let distance = Infinity;
-				for (let j = 0, k = outgoing.length; j < k; j++) {
-					const { edge } = halfEdges[outgoing[j]];
-					edge.length = edge.length || getCurveLength(edge.values);
+				for (const index of outgoing) {
+					const { edge } = halfEdges[index];
+					edge.length ||= getCurveLength(edge.values);
 					distance = min$6(distance, edge.length / 2);
 				}
-				for (let j = 0, k = outgoing.length; j < k; j++) {
-					const halfEdge = halfEdges[outgoing[j]];
+				for (const index of outgoing) {
+					const halfEdge = halfEdges[index];
 					const point = getPointAt(halfEdge, distance);
 					halfEdge.point = point;
 					halfEdge.angle = Math.atan2(point.y - vertex.y, point.x - vertex.x);
@@ -6616,8 +6569,8 @@ var paper = (function() {
 						start = angle;
 					}
 				}
-				for (let j = 0, k = outgoing.length; j < k; j++) {
-					const halfEdge = halfEdges[outgoing[j]];
+				for (const index of outgoing) {
+					const halfEdge = halfEdges[index];
 					halfEdge.angle = (halfEdge.angle - start + 2 * Math.PI) % (2 * Math.PI);
 				}
 				outgoing.sort((a, b) => {
@@ -6659,42 +6612,39 @@ var paper = (function() {
 		const components = [];
 		const rays = [];
 		const componentBounds = [];
-		for (let i = 0, l = faces.length; i < l; i++) {
-			const face = faces[i];
-			if (!face.component) {
-				const component = {
-					edges: [],
-					bounds: [
-						Infinity,
-						Infinity,
-						-Infinity,
-						-Infinity
-					],
-					outside: face
-				};
-				const list = [face];
-				face.component = component;
-				for (let j = 0; j < list.length; j++) {
-					const indices = list[j].halfEdges;
-					if (list[j].area < component.outside.area) component.outside = list[j];
-					for (let k = 0, n = indices.length; k < n; k++) {
-						const other = halfEdges[indices[k] ^ 1].face;
-						if (!other.component) {
-							other.component = component;
-							list.push(other);
-						}
+		for (const face of faces) if (!face.component) {
+			const component = {
+				edges: [],
+				bounds: [
+					Infinity,
+					Infinity,
+					-Infinity,
+					-Infinity
+				],
+				outside: face
+			};
+			const list = [face];
+			face.component = component;
+			for (let j = 0; j < list.length; j++) {
+				const indices = list[j].halfEdges;
+				if (list[j].area < component.outside.area) component.outside = list[j];
+				for (const index of indices) {
+					const other = halfEdges[index ^ 1].face;
+					if (!other.component) {
+						other.component = component;
+						list.push(other);
 					}
 				}
-				const vertex = vertices[halfEdges[component.outside.halfEdges[0]].from];
-				components.push(component);
-				rays.push([
-					vertex.x,
-					vertex.y,
-					Infinity,
-					vertex.y
-				]);
-				componentBounds.push(component.bounds);
 			}
+			const vertex = vertices[halfEdges[component.outside.halfEdges[0]].from];
+			components.push(component);
+			rays.push([
+				vertex.x,
+				vertex.y,
+				Infinity,
+				vertex.y
+			]);
+			componentBounds.push(component.bounds);
 		}
 		for (let i = 0, l = edges.length; i < l; i++) {
 			const edge = edges[i];
@@ -6713,22 +6663,17 @@ var paper = (function() {
 			const point = new Point(rays[i][0], rays[i][1]);
 			const indices = rayCollisions[i];
 			const windings = [0, 0];
-			for (let j = 0, k = indices.length; j < k; j++) if (indices[j] !== i) {
-				const list = components[indices[j]].edges;
-				for (let m = 0, n = list.length; m < n; m++) {
-					const edge = list[m];
-					const winding = getCurveRayWinding(edge.values, point);
-					windings[0] += winding * edge.windings[0];
-					windings[1] += winding * edge.windings[1];
-				}
+			for (const index of indices) if (index !== i) for (const edge of components[index].edges) {
+				const winding = getCurveRayWinding(edge.values, point);
+				windings[0] += winding * edge.windings[0];
+				windings[1] += winding * edge.windings[1];
 			}
 			outside.windings = windings;
 			const queue = [outside];
 			for (let j = 0; j < queue.length; j++) {
 				const face = queue[j];
 				const indices = face.halfEdges;
-				for (let k = 0, n = indices.length; k < n; k++) {
-					const index = indices[k];
+				for (const index of indices) {
 					const other = halfEdges[index ^ 1].face;
 					if (!other.windings) {
 						const edgeWindings = halfEdges[index].edge.windings;
@@ -6848,7 +6793,7 @@ var paper = (function() {
 		const getSide = ({ edge }) => [2 * edge, 2 * edge + 1].filter((index) => isFilled(graph, halfEdges[index].face.windings, 1)).length;
 		const result = [];
 		let index = 0;
-		paths.forEach((path, source) => {
+		for (const [source, path] of paths.entries()) {
 			const first = index;
 			while (curves[index]?.operand === 0 && curves[index].path === source) index++;
 			const offsets = [];
@@ -6872,8 +6817,8 @@ var paper = (function() {
 				stretches[0].pieces.unshift(...last.pieces);
 				stretches.pop();
 			}
+			const isWhole = stretches.length === 1;
 			for (const { side, pieces } of stretches) {
-				const isWhole = stretches.length === 1;
 				const [{ curve, time1 }] = pieces;
 				result.push({
 					...isWhole ? path : {
@@ -6886,7 +6831,7 @@ var paper = (function() {
 					isWhole
 				});
 			}
-		});
+		}
 		return result;
 	}
 
@@ -16651,7 +16596,7 @@ var paper = (function() {
 		const matrix1 = path1._matrix;
 		const matrix2 = matrix ?? path2._matrix;
 		function contains(path, matrix, other, otherMatrix) {
-			for (const child of path._children ?? [path]) {
+			for (const child of path._getPaths()) {
 				const segment = child._segments[0];
 				const point = segment && otherMatrix._inverseTransform(matrix._transformPoint(segment._point));
 				if (point && other._contains(point)) return true;
@@ -17468,10 +17413,9 @@ var paper = (function() {
 			if (path) {
 				const curves = path._curves;
 				const index = this._index;
-				let curve;
 				if (curves) {
-					if ((!point || point === this._point || point === this._handleIn) && (curve = index > 0 ? curves[index - 1] : path._closed ? curves[curves.length - 1] : null)) curve._changed();
-					if ((!point || point === this._point || point === this._handleOut) && (curve = curves[index])) curve._changed();
+					if (point !== this._handleOut && (index > 0 || path._closed)) curves.at(index - 1)?._changed();
+					if (point !== this._handleIn) curves[index]?._changed();
 				}
 				path._changed(Change.SEGMENTS);
 			}
@@ -17490,7 +17434,7 @@ var paper = (function() {
 		* console.log(path.segments['corner'].point); // { x: 50, y: 10 }
 		*/
 		get name() {
-			return this._name ?? null;
+			return this._name;
 		}
 		set name(name) {
 			const path = this._path;
@@ -17498,7 +17442,7 @@ var paper = (function() {
 			if (this._name && named) removeNamed(path._segments, named, this._name, this);
 			if (name === +name + "") throw new Error("Names consisting only of numbers are not supported.");
 			if (name && path) addNamed(path._segments, named || (path._namedSegments = {}), name, this);
-			this._name = name || void 0;
+			this._name = name || null;
 		}
 		/**
 		* A plain javascript object which can be used to store arbitrary data on
@@ -17634,13 +17578,13 @@ var paper = (function() {
 		* segment belongs to.
 		*/
 		get index() {
-			return this._index ?? null;
+			return this._index;
 		}
 		/**
 		* The path that the segment belongs to.
 		*/
 		get path() {
-			return this._path ?? null;
+			return this._path;
 		}
 		/**
 		* The curve that the segment belongs to. For the last segment of an open
@@ -17710,11 +17654,11 @@ var paper = (function() {
 		*
 		* @see PathItem#smooth([options])
 		*/
-		smooth(options, _first, _last) {
+		smooth(options = {}) {
 			const { previous, next } = this;
 			const { _x: x, _y: y } = this._point;
 			const getValues = (segment) => segment && [segment._point._x, segment._point._y];
-			const { handleIn, handleOut } = getSmoothHandles(getValues(previous), [x, y], getValues(next), options ?? {}, _first, _last);
+			const { handleIn, handleOut } = getSmoothHandles(getValues(previous), [x, y], getValues(next), options);
 			if (handleIn) this.handleIn = handleIn;
 			if (handleOut) this.handleOut = handleOut;
 		}
@@ -17744,8 +17688,7 @@ var paper = (function() {
 		* @return {@true if this is the last segment}
 		*/
 		isLast() {
-			const path = this._path;
-			return path && this._index === path._segments.length - 1 || false;
+			return this._path?._segments.at(-1) === this;
 		}
 		/**
 		* Reverses the {@link #handleIn} and {@link #handleOut} vectors of this
@@ -17827,10 +17770,9 @@ var paper = (function() {
 		*/
 		interpolate(from, to, factor) {
 			const u = 1 - factor;
-			const v = factor;
 			const interpolate = (point, point1, point2) => {
-				point._x = u * point1._x + v * point2._x;
-				point._y = u * point1._y + v * point2._y;
+				point._x = u * point1._x + factor * point2._x;
+				point._y = u * point1._y + factor * point2._y;
 			};
 			interpolate(this._point, from._point, to._point);
 			interpolate(this._handleIn, from._handleIn, to._handleIn);
@@ -17985,7 +17927,8 @@ var paper = (function() {
 		get segment() {
 			let segment = this.#segment;
 			if (!segment) {
-				const { curve, time } = this;
+				const curve = this.curve;
+				const { time } = this;
 				if (time === 0) segment = curve._segment1;
 				else if (time === 1) segment = curve._segment2;
 				else segment = curve.getPartLength(0, time) < curve.getPartLength(time, 1) ? curve._segment1 : curve._segment2;
@@ -18006,7 +17949,7 @@ var paper = (function() {
 					return curve;
 				}
 			};
-			return this.#curve || trySegment(this.#segment) || trySegment(this.#segment1) || trySegment(this.#segment2?.previous ?? null);
+			return this.#curve || trySegment(this.#segment) || trySegment(this.#segment1) || trySegment(this.#segment2?.previous ?? null) || null;
 		}
 		/**
 		* The path that this location is situated on.
@@ -18154,10 +18097,10 @@ var paper = (function() {
 		* @see #isCrossing()
 		*/
 		isTouching() {
-			const inter = this._intersection;
-			if (inter && this.tangent.isCollinear(inter.tangent)) {
+			const intersection = this._intersection;
+			if (intersection && this.tangent.isCollinear(intersection.tangent)) {
 				const curve1 = this.curve;
-				const curve2 = inter.curve;
+				const curve2 = intersection.curve;
 				return !(curve1.isStraight() && curve2.isStraight() && curve1.line.intersect(curve2.line));
 			}
 			return false;
@@ -18292,7 +18235,7 @@ var paper = (function() {
 			const { index, offset, width, aspect, angle, smooth } = object ?? {};
 			this._path = null;
 			this._index = index ?? null;
-			this.#offset = offset || 0;
+			this.#offset = offset ?? 0;
 			this.#width = width ?? null;
 			this.#aspect = aspect ?? null;
 			this.#angle = angle ?? null;
@@ -18424,7 +18367,7 @@ var paper = (function() {
 		* @return {@true if they are equal}
 		*/
 		equals(stop) {
-			return stop === this || stop instanceof StrokeProfileStop && this.#width === stop.#width && this.#aspect === stop.#aspect && this.#angle === stop.#angle && this.#smooth === stop.#smooth && (this._path ? this._index === stop._index : this.#offset === stop.#offset) || false;
+			return stop === this || stop instanceof StrokeProfileStop && this.#width === stop.#width && this.#aspect === stop.#aspect && this.#angle === stop.#angle && this.#smooth === stop.#smooth && (this._path ? this._index === stop._index : this.#offset === stop.#offset);
 		}
 		static {
 			registerClasses$1({ StrokeProfileStop: this });
@@ -18885,8 +18828,8 @@ var paper = (function() {
 		*     curve's length
 		* @return {@true if the curve is longer than the given epsilon}
 		*/
-		hasLength(epsilon) {
-			return (!this.point1.equals(this.point2) || this.hasHandles()) && this.length > (epsilon || 0);
+		hasLength(epsilon = 0) {
+			return (!this.point1.equals(this.point2) || this.hasHandles()) && this.length > epsilon;
 		}
 		/**
 		* Checks if the two curves describe straight lines that are
@@ -19040,27 +18983,23 @@ var paper = (function() {
 		* specified point
 		*/
 		getNearestPoint(point, y) {
-			return this.getNearestLocation(point, y)?.point ?? null;
+			return this.getNearestLocation(point, y).point;
 		}
 		static getIntersections(curves1, curves2, include, matrix1, matrix2, _returnFirst) {
 			const self = !curves2;
 			const others = curves2 ?? curves1;
-			const length1 = curves1.length;
-			const length2 = others.length;
-			const values1 = new Array(length1);
-			const values2 = self ? values1 : new Array(length2);
+			const getValues = (curves, matrix) => curves.map((curve) => getCurveValues(curve._segment1, curve._segment2, matrix));
+			const values1 = getValues(curves1, matrix1);
+			const values2 = self ? values1 : getValues(others, matrix2);
 			const locations = [];
-			for (let i = 0; i < length1; i++) values1[i] = getCurveValues(curves1[i]._segment1, curves1[i]._segment2, matrix1);
-			if (!self) for (let i = 0; i < length2; i++) values2[i] = getCurveValues(others[i]._segment1, others[i]._segment2, matrix2);
 			const boundsCollisions = findCurveBoundsCollisions(values1, values2, GEOMETRIC_EPSILON);
-			for (let index1 = 0; index1 < length1; index1++) {
+			for (let index1 = 0; index1 < curves1.length; index1++) {
 				const curve1 = curves1[index1];
 				const v1 = values1[index1];
 				if (self) addIntersections(locations, include, curve1, v1);
 				const collisions1 = boundsCollisions[index1];
-				if (collisions1) for (let j = 0; j < collisions1.length; j++) {
+				if (collisions1) for (const index2 of collisions1) {
 					if (_returnFirst && locations.length) return locations;
-					const index2 = collisions1[j];
 					if (!self || index2 > index1) addIntersections(locations, include, curve1, v1, others[index2], values2[index2]);
 				}
 			}
@@ -19577,33 +19516,18 @@ var paper = (function() {
 		* @return {@true if two paths describe the same shape}
 		*/
 		compare(path) {
-			let ok = false;
 			if (path) {
 				const paths1 = this._getPaths();
-				const paths2 = [...path._getPaths()];
-				const length1 = paths1.length;
-				const length2 = paths2.length;
-				const matched = [];
-				let count = 0;
-				ok = true;
-				const boundsOverlaps = findItemBoundsCollisions(paths1, paths2, GEOMETRIC_EPSILON);
-				for (let i1 = length1 - 1; i1 >= 0 && ok; i1--) {
-					const path1 = paths1[i1];
-					ok = false;
-					const pathBoundsOverlaps = boundsOverlaps[i1];
-					if (pathBoundsOverlaps) {
-						for (let i2 = pathBoundsOverlaps.length - 1; i2 >= 0 && !ok; i2--) if (path1.compare(paths2[pathBoundsOverlaps[i2]])) {
-							if (!matched[pathBoundsOverlaps[i2]]) {
-								matched[pathBoundsOverlaps[i2]] = true;
-								count++;
-							}
-							ok = true;
-						}
-					}
-				}
-				ok = ok && count === length2;
+				const paths2 = path._getPaths();
+				const overlaps = findItemBoundsCollisions(paths1, paths2, GEOMETRIC_EPSILON);
+				const matched = /* @__PURE__ */ new Set();
+				return paths1.every((path1, i) => {
+					const index = overlaps[i]?.find((j) => path1.compare(paths2[j]));
+					if (index !== void 0) matched.add(index);
+					return index !== void 0;
+				}) && matched.size === paths2.length;
 			}
-			return ok;
+			return false;
 		}
 		static _createGraph(path1, path2) {
 			const { createGraph } = getFeature("boolean");
@@ -19745,27 +19669,24 @@ var paper = (function() {
 			const children = this._children;
 			const paths = tracePaths([closePaths(this.clone(false))], (inside) => inside);
 			const { length } = paths;
-			let item;
 			if (length > 1 && children) {
 				if (paths !== children) this.children = paths;
-				item = this;
-			} else if (length === 1 && !children) {
-				const path = this;
-				if (paths[0] !== path) {
+				return this;
+			} else if (length === 1 && this instanceof Path) {
+				if (paths[0] !== this) {
 					const { entries } = takeStrokeProfile(paths[0]);
-					path.segments = paths[0].removeSegments();
-					path.strokeProfile = entries;
+					this.segments = paths[0].removeSegments();
+					this.strokeProfile = entries;
 				}
-				item = this;
-			}
-			if (!item) {
-				item = new CompoundPath(Item.NO_INSERT);
-				item.addChildren(paths);
-				item = item.reduce();
+				return this;
+			} else {
+				const compoundPath = new CompoundPath(Item.NO_INSERT);
+				compoundPath.addChildren(paths);
+				const item = compoundPath.reduce();
 				item.copyAttributes(this);
 				this.replaceWith(item);
+				return item;
 			}
-			return item;
 		}
 		/**
 		* Fixes the orientation of the sub-paths of a compound-path, by
@@ -19977,11 +19898,11 @@ var paper = (function() {
 			const path = this.#path;
 			const { length } = path;
 			offset = path._closed ? length ? (offset % length + length) % length : 0 : clamp(offset, 0, length);
-			const loc = path.getLocationAt(offset);
-			if (loc) {
-				const { time } = loc;
-				const curveLength = loc.curve.length;
-				return loc.index + (time < tMin || !curveLength ? 0 : time > tMax ? 1 : loc.curveOffset / curveLength);
+			const location = path.getLocationAt(offset);
+			if (location) {
+				const { time } = location;
+				const curveLength = location.curve.length;
+				return location.index + (time < tMin || !curveLength ? 0 : time > tMax ? 1 : location.curveOffset / curveLength);
 			}
 			return path.curves.length;
 		}
@@ -20148,7 +20069,7 @@ var paper = (function() {
 			const { part, reversed } = run1;
 			const gap = reversed ? run2.start + run2.length - run1.start : run1.start + run1.length - run2.start;
 			const epsilon = part ? GEOMETRIC_EPSILON * part.length : 0;
-			return part && run2.part === part && !run2.reversed === !reversed && (Math.abs(gap) < epsilon || part.closed && Math.abs(gap - part.length) < epsilon);
+			return !!part && run2.part === part && !run2.reversed === !reversed && (Math.abs(gap) < epsilon || part.closed && Math.abs(gap - part.length) < epsilon);
 		};
 		const joined = [];
 		for (const run of runs) {
@@ -20159,7 +20080,7 @@ var paper = (function() {
 			} else joined.push({ ...run });
 		}
 		const count = joined.length;
-		const isCyclic = closed && count > 0 && !!isContinued(joined[count - 1], joined[0]);
+		const isCyclic = closed && count > 0 && isContinued(joined.at(-1), joined[0]);
 		const entries = [];
 		let offset = 0;
 		for (let i = 0; i < count; i++) {
@@ -20287,7 +20208,7 @@ var paper = (function() {
 			if (flags & ChangeFlag.GEOMETRY) {
 				this._length = this._area = void 0;
 				if (flags & ChangeFlag.SEGMENTS) this._version++;
-				else if (this._curves) for (let i = 0, l = this._curves.length; i < l; i++) this._curves[i]._changed();
+				else if (this._curves) for (const curve of this._curves) curve._changed();
 			}
 			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) this._strokeOutline = void 0;
 		}
@@ -20364,7 +20285,7 @@ var paper = (function() {
 		* The last Segment contained within the path.
 		*/
 		get lastSegment() {
-			return this._segments[this._segments.length - 1];
+			return this._segments.at(-1);
 		}
 		/**
 		* The curves contained within the path.
@@ -20389,8 +20310,7 @@ var paper = (function() {
 		* The last Curve contained within the path.
 		*/
 		get lastCurve() {
-			const { curves } = this;
-			return curves[curves.length - 1];
+			return this.curves.at(-1);
 		}
 		/**
 		* Specifies whether the path is closed. If it is closed, Paper.js connects
@@ -20428,27 +20348,18 @@ var paper = (function() {
 			return !this._segments.length;
 		}
 		_transformContent(matrix, options) {
-			const segments = this._segments;
 			const coords = new Array(6);
-			for (let i = 0, l = segments.length; i < l; i++) segments[i]._transformCoordinates(matrix, coords, true);
+			for (const segment of this._segments) segment._transformCoordinates(matrix, coords, true);
 			if (options?.strokes) this._scaleStroke(matrix);
 			return true;
 		}
-		/**
-		* Private method that adds segments to the segment list. It assumes that
-		* the passed object is an array of segments already and does not perform
-		* any checks. If a curves list was requested, it will be kept in sync with
-		* the segments list automatically.
-		*/
 		_add(segs, index) {
-			let i;
-			let l;
 			const segments = this._segments;
 			const curves = this._curves;
 			const amount = segs.length;
 			const append = index == null;
 			index ??= segments.length;
-			for (i = 0; i < amount; i++) {
+			for (let i = 0; i < amount; i++) {
 				let segment = segs[i];
 				if (segment._path) segment = segs[i] = segment.clone();
 				segment._path = this;
@@ -20459,7 +20370,7 @@ var paper = (function() {
 			if (append) push(segments, segs);
 			else {
 				segments.splice(index, 0, ...segs);
-				for (i = index + amount, l = segments.length; i < l; i++) segments[i]._index = i;
+				for (let i = index + amount; i < segments.length; i++) segments[i]._index = i;
 			}
 			if (curves) {
 				const total = this._countCurves();
@@ -20470,49 +20381,43 @@ var paper = (function() {
 					curves.splice(start, 0, ...segs._curves);
 					insert += segs._curves.length;
 				}
-				for (i = insert; i < end; i++) curves.splice(i, 0, new Curve(this, null, null));
+				for (let i = insert; i < end; i++) curves.splice(i, 0, new Curve(this, null, null));
 				this._adjustCurves(start, end);
 			}
 			this._strokeProfile?.insert(index, amount);
 			this._changed(Change.SEGMENTS);
 			return segs;
 		}
-		/**
-		* Adjusts segments of curves before and after inserted / removed segments.
-		*/
 		_adjustCurves(start, end) {
 			const segments = this._segments;
 			const curves = this._curves;
-			let curve;
 			for (let i = start; i < end; i++) {
-				curve = curves[i];
+				const curve = curves[i];
 				curve._path = this;
 				curve._segment1 = segments[i];
 				curve._segment2 = segments[i + 1] ?? segments[0];
 				curve._changed();
 			}
-			if (curve = curves[this._closed && !start ? segments.length - 1 : start - 1]) {
-				curve._segment2 = segments[start] ?? segments[0];
-				curve._changed();
+			const previous = curves[this._closed && !start ? segments.length - 1 : start - 1];
+			if (previous) {
+				previous._segment2 = segments[start] ?? segments[0];
+				previous._changed();
 			}
-			if (curve = curves[end]) {
-				curve._segment1 = segments[end];
-				curve._changed();
+			const next = curves[end];
+			if (next) {
+				next._segment1 = segments[end];
+				next._changed();
 			}
 		}
-		/**
-		* Returns the amount of curves this path item is supposed to have, based
-		* on its amount of #segments and #closed state.
-		*/
 		_countCurves() {
 			const { length } = this._segments;
 			return !this._closed && length > 0 ? length - 1 : length;
 		}
 		add(...segments) {
-			return segments.length > 1 ? this._add(readSegments(segments)) : this._add([Segment.from(segments[0])])[0];
+			return segments.length > 1 ? this.addSegments(segments) : this.addSegment(segments[0]);
 		}
 		insert(index, ...segments) {
-			return segments.length > 1 ? this._add(readSegments(segments), index) : this._add([Segment.from(segments[0])], index)[0];
+			return segments.length > 1 ? this.insertSegments(index, segments) : this.insertSegment(index, segments[0]);
 		}
 		addSegment(segment) {
 			return this._add([Segment.from(segment)])[0];
@@ -20605,30 +20510,25 @@ var paper = (function() {
 		removeSegment(index) {
 			return this.removeSegments(index, index + 1)[0] ?? null;
 		}
-		removeSegments(from, to, _includeCurves) {
-			let i;
-			let l;
-			const start = from || 0;
-			const end = to !== void 0 ? to : this._segments.length;
-			if (start > end && this._closed) return this.removeSegments(start).concat(this.removeSegments(0, end));
+		removeSegments(from = 0, to = this._segments.length, _includeCurves) {
+			if (from > to && this._closed) return this.removeSegments(from).concat(this.removeSegments(0, to));
 			const segments = this._segments;
 			const count = segments.length;
-			if (this._strokeProfile && start < Math.min(end, count)) this._strokeProfile.remove(start, Math.min(end, count));
+			if (this._strokeProfile && from < Math.min(to, count)) this._strokeProfile.remove(from, Math.min(to, count));
 			let curves = this._curves;
-			const removed = segments.splice(start, end - start);
+			const removed = segments.splice(from, to - from);
 			const amount = removed.length;
 			if (!amount) return removed;
-			for (i = 0; i < amount; i++) {
-				const segment = removed[i];
+			for (const segment of removed) {
 				if (segment._selection) this._updateSelection(segment, segment._selection, 0);
 				if (segment._name) removeNamed(segments, this._namedSegments, segment._name, segment);
 				segment._index = segment._path = null;
 			}
-			for (i = start, l = segments.length; i < l; i++) segments[i]._index = i;
+			for (let i = from; i < segments.length; i++) segments[i]._index = i;
 			if (curves) {
-				const index = start > 0 && end === count + (this._closed ? 1 : 0) ? start - 1 : start;
+				const index = from > 0 && to === count + (this._closed ? 1 : 0) ? from - 1 : from;
 				curves = curves.splice(index, amount);
-				for (i = curves.length - 1; i >= 0; i--) curves[i]._path = null;
+				for (const curve of curves) curve._path = null;
 				if (_includeCurves) removed._curves = curves.slice(1);
 				this._adjustCurves(index, index);
 			}
@@ -20653,29 +20553,20 @@ var paper = (function() {
 		* @see Curve#hasHandles()
 		*/
 		hasHandles() {
-			const segments = this._segments;
-			for (let i = 0, l = segments.length; i < l; i++) if (segments[i].hasHandles()) return true;
-			return false;
+			return this._segments.some((segment) => segment.hasHandles());
 		}
 		/**
 		* Clears the path's handles by setting their coordinates to zero,
 		* turning the path into a polygon (or a polyline if it isn't closed).
 		*/
 		clearHandles() {
-			const segments = this._segments;
-			for (let i = 0, l = segments.length; i < l; i++) segments[i].clearHandles();
+			for (const segment of this._segments) segment.clearHandles();
 		}
 		/**
 		* The approximate length of the path.
 		*/
 		get length() {
-			if (this._length == null) {
-				const { curves } = this;
-				let length = 0;
-				for (let i = 0, l = curves.length; i < l; i++) length += curves[i].length;
-				this._length = length;
-			}
-			return this._length;
+			return this._length ??= this.curves.reduce((length, curve) => length + curve.length, 0);
 		}
 		/**
 		* The area that the path's geometry is covering. Self-intersecting paths
@@ -20950,8 +20841,7 @@ var paper = (function() {
 		* // Select the path to show that they have joined:
 		* path.selected = true;
 		*/
-		join(path, tolerance) {
-			const epsilon = tolerance || 0;
+		join(path, tolerance = 0) {
 			let parts = null;
 			if (path && path !== this) {
 				const segments = path._segments;
@@ -20959,18 +20849,18 @@ var paper = (function() {
 				let last2 = path.lastSegment;
 				if (!last2) return this;
 				if (this._strokeProfile || path._strokeProfile) parts = [takeStrokeProfile(this)];
-				if (last1?._point.isClose(last2._point, epsilon)) path.reverse();
+				if (last1?._point.isClose(last2._point, tolerance)) path.reverse();
 				const first2 = path.firstSegment;
-				if (last1?._point.isClose(first2._point, epsilon)) {
+				if (last1?._point.isClose(first2._point, tolerance)) {
 					if (parts) parts.push(takeStrokeProfile(path));
 					last1.handleOut = first2._handleOut;
 					this._add(segments.slice(1));
 				} else {
 					const first1 = this.firstSegment;
-					if (first1?._point.isClose(first2._point, epsilon)) path.reverse();
+					if (first1?._point.isClose(first2._point, tolerance)) path.reverse();
 					last2 = path.lastSegment;
 					if (parts) parts.push(takeStrokeProfile(path));
-					if (first1?._point.isClose(last2._point, epsilon)) {
+					if (first1?._point.isClose(last2._point, tolerance)) {
 						if (parts) parts.reverse();
 						first1.handleIn = last2._handleIn;
 						this._add(segments.slice(0, segments.length - 1), 0);
@@ -20981,7 +20871,7 @@ var paper = (function() {
 			}
 			const first = this.firstSegment;
 			const last = this.lastSegment;
-			if (first !== last && first._point.isClose(last._point, epsilon)) {
+			if (first !== last && first._point.isClose(last._point, tolerance)) {
 				if (!parts && this._strokeProfile) parts = [takeStrokeProfile(this)];
 				first.handleIn = last._handleIn;
 				last.remove();
@@ -21043,10 +20933,8 @@ var paper = (function() {
 		}
 		flatten(flatness) {
 			const { parts } = new PathFlattener(this, flatness, 256, true);
-			const { length } = parts;
-			const segments = [];
-			for (let i = 0; i < length; i++) segments.push(new Segment(parts[i].curve.slice(0, 2)));
-			if (!this._closed && length > 0) segments.push(new Segment(parts[length - 1].curve.slice(6)));
+			const segments = parts.map((part) => new Segment(part.curve.slice(0, 2)));
+			if (!this._closed && parts.length > 0) segments.push(new Segment(parts.at(-1).curve.slice(6)));
 			this.segments = segments;
 			return this;
 		}
@@ -21091,10 +20979,9 @@ var paper = (function() {
 		*/
 		getLocationOf(point, y) {
 			const target = Point.from(point, y);
-			const { curves } = this;
-			for (let i = 0, l = curves.length; i < l; i++) {
-				const loc = curves[i].getLocationOf(target);
-				if (loc) return loc;
+			for (const curve of this.curves) {
+				const location = curve.getLocationOf(target);
+				if (location) return location;
 			}
 			return null;
 		}
@@ -21120,13 +21007,12 @@ var paper = (function() {
 			if (typeof offset === "number") {
 				const { curves } = this;
 				let length = 0;
-				for (let i = 0, l = curves.length; i < l; i++) {
+				for (const curve of curves) {
 					const start = length;
-					const curve = curves[i];
 					length += curve.length;
 					if (length > offset) return curve.getLocationAt(offset - start);
 				}
-				if (curves.length > 0 && offset <= this.length) return new CurveLocation(curves[curves.length - 1], 1);
+				if (curves.length > 0 && offset <= this.length) return new CurveLocation(curves.at(-1), 1);
 			} else if (offset instanceof CurveLocation && offset.path === this) return offset;
 			return null;
 		}
@@ -21145,13 +21031,10 @@ var paper = (function() {
 			if (vector.isZero()) return [];
 			const offsets = [];
 			let curveStart = 0;
-			const { curves } = this;
-			for (let i = 0, l = curves.length; i < l; i++) {
-				const curve = curves[i];
-				const curveTimes = curve.getTimesWithTangent(vector);
-				for (let j = 0, m = curveTimes.length; j < m; j++) {
-					const offset = curveStart + curve.getOffsetAtTime(curveTimes[j]);
-					if (offsets.indexOf(offset) < 0) offsets.push(offset);
+			for (const curve of this.curves) {
+				for (const time of curve.getTimesWithTangent(vector)) {
+					const offset = curveStart + curve.getOffsetAtTime(time);
+					if (!offsets.includes(offset)) offsets.push(offset);
 				}
 				curveStart += curve.length;
 			}
@@ -21202,10 +21085,9 @@ var paper = (function() {
 			this.quadraticCurveTo(handle, end);
 			return this;
 		}
-		arcTo(to, arg, rotation, clockwise, large) {
+		arcTo(to, direction = true, rotation, clockwise, large) {
 			const from = getCurrentSegment(this)._point;
 			const end = Point.from(to);
-			const direction = arg !== void 0 ? arg : true;
 			if (typeof direction === "boolean") {
 				const middle = from.add(end).divide(2);
 				const through = middle.add(middle.subtract(from).rotate(direction ? -90 : 90));
@@ -21251,10 +21133,9 @@ var paper = (function() {
 			this.quadraticCurveTo(current.add(handle), current.add(to));
 			return this;
 		}
-		arcBy(point, arg) {
+		arcBy(point, direction = true) {
 			const current = getCurrentSegment(this)._point;
 			const to = current.add(point);
-			const direction = arg !== void 0 ? arg : true;
 			if (typeof direction === "boolean") this.arcTo(to, direction);
 			else this.arcTo(to, current.add(direction));
 			return this;
@@ -21609,14 +21490,10 @@ var paper = (function() {
 		for (let i = start; i < end; i++) segments[i - start] = Segment.from(list[i]);
 		return segments;
 	}
-	/**
-	* Helper method that returns the current segment and checks if a moveTo()
-	* command is required first.
-	*/
 	function getCurrentSegment(path) {
-		const segments = path._segments;
-		if (!segments.length) throw new Error("Use a moveTo() command first");
-		return segments[segments.length - 1];
+		const segment = path._segments.at(-1);
+		if (!segment) throw new Error("Use a moveTo() command first");
+		return segment;
 	}
 	function getCommandPoints(args, count) {
 		if (typeof args[0] === "number") {
@@ -21697,16 +21574,17 @@ var paper = (function() {
 				const path = children[i].reduce(options);
 				if (path.isEmpty()) path.remove();
 			}
-			if (!children.length) {
+			if (children.length) {
+				const item = super.reduce();
+				if (item !== this) item.copyAttributes(this, true);
+				return item;
+			} else {
 				const path = new Path(Item.NO_INSERT);
 				path.copyAttributes(this);
 				path.insertAbove(this);
 				this.remove();
 				return path;
 			}
-			const item = super.reduce();
-			if (item !== this) item.copyAttributes(this, true);
-			return item;
 		}
 		/**
 		* Specifies whether the compound-path is fully closed, meaning all its
@@ -21725,14 +21603,14 @@ var paper = (function() {
 		* calling {@link Path#firstSegment} on {@link Item#firstChild}.
 		*/
 		get firstSegment() {
-			return this.firstChild?.firstSegment ?? null;
+			return this._children[0]?.firstSegment ?? null;
 		}
 		/**
 		* The last Segment contained within the compound-path, a short-cut to
 		* calling {@link Path#lastSegment} on {@link Item#lastChild}.
 		*/
 		get lastSegment() {
-			return this.lastChild?.lastSegment ?? null;
+			return this._children.at(-1)?.lastSegment ?? null;
 		}
 		/**
 		* All the curves contained within the compound-path, from all its child
@@ -21748,14 +21626,14 @@ var paper = (function() {
 		* calling {@link Path#firstCurve} on {@link Item#firstChild}.
 		*/
 		get firstCurve() {
-			return this.firstChild?.firstCurve ?? null;
+			return this._children[0]?.firstCurve ?? null;
 		}
 		/**
 		* The last Curve contained within the compound-path, a short-cut to
 		* calling {@link Path#lastCurve} on {@link Item#lastChild}.
 		*/
 		get lastCurve() {
-			return this.lastChild?.lastCurve ?? null;
+			return this._children.at(-1)?.lastCurve ?? null;
 		}
 		/**
 		* The area that the compound-path's geometry is covering, calculated by
@@ -21807,71 +21685,71 @@ var paper = (function() {
 			}
 		}
 		moveTo(point, y) {
-			const current = getCurrentPath(this);
+			const current = this._children.at(-1);
 			const path = current?.isEmpty() ? current : new Path(Item.NO_INSERT);
 			if (path !== current) this.addChild(path);
 			path.moveTo(point, y);
 			return this;
 		}
 		moveBy(point, y) {
-			const last = getCurrentPath(this, true).lastSegment;
+			const last = getCurrentPath(this).lastSegment;
 			const vector = Point.from(point, y);
 			return this.moveTo(last ? vector.add(last._point) : vector);
 		}
 		closePath(tolerance) {
-			getCurrentPath(this, true).closePath(tolerance);
+			getCurrentPath(this).closePath(tolerance);
 			return this;
 		}
 		lineTo(point, y) {
-			getCurrentPath(this, true).lineTo(point, y);
+			getCurrentPath(this).lineTo(point, y);
 			return this;
 		}
 		cubicCurveTo(...args) {
 			const [handle1, handle2, to] = getCommandPoints(args, 3);
-			getCurrentPath(this, true).cubicCurveTo(handle1, handle2, to);
+			getCurrentPath(this).cubicCurveTo(handle1, handle2, to);
 			return this;
 		}
 		quadraticCurveTo(...args) {
 			const [handle, to] = getCommandPoints(args, 2);
-			getCurrentPath(this, true).quadraticCurveTo(handle, to);
+			getCurrentPath(this).quadraticCurveTo(handle, to);
 			return this;
 		}
 		curveTo(through, to, time) {
-			getCurrentPath(this, true).curveTo(through, to, time);
+			getCurrentPath(this).curveTo(through, to, time);
 			return this;
 		}
-		arcTo(to, arg, rotation, clockwise, large) {
-			getCurrentPath(this, true).arcTo(to, arg, rotation, clockwise, large);
+		arcTo(to, direction, rotation, clockwise, large) {
+			getCurrentPath(this).arcTo(to, direction, rotation, clockwise, large);
 			return this;
 		}
 		arcAround(center, angle) {
-			getCurrentPath(this, true).arcAround(center, angle);
+			getCurrentPath(this).arcAround(center, angle);
 			return this;
 		}
 		arcTowards(point, y) {
-			getCurrentPath(this, true).arcTowards(point, y);
+			getCurrentPath(this).arcTowards(point, y);
 			return this;
 		}
 		lineBy(point, y) {
-			getCurrentPath(this, true).lineBy(point, y);
+			getCurrentPath(this).lineBy(point, y);
 			return this;
 		}
 		curveBy(through, to, time) {
-			getCurrentPath(this, true).curveBy(through, to, time);
+			getCurrentPath(this).curveBy(through, to, time);
 			return this;
 		}
 		cubicCurveBy(...args) {
 			const [handle1, handle2, to] = getCommandPoints(args, 3);
-			getCurrentPath(this, true).cubicCurveBy(handle1, handle2, to);
+			getCurrentPath(this).cubicCurveBy(handle1, handle2, to);
 			return this;
 		}
 		quadraticCurveBy(...args) {
 			const [handle, to] = getCommandPoints(args, 2);
-			getCurrentPath(this, true).quadraticCurveBy(handle, to);
+			getCurrentPath(this).quadraticCurveBy(handle, to);
 			return this;
 		}
-		arcBy(point, arg) {
-			getCurrentPath(this, true).arcBy(point, arg);
+		arcBy(point, direction) {
+			getCurrentPath(this).arcBy(point, direction);
 			return this;
 		}
 		reverse() {
@@ -21899,14 +21777,10 @@ var paper = (function() {
 			} });
 		}
 	};
-	/**
-	* Helper method that returns the current path and checks if a moveTo()
-	* command is required first.
-	*/
-	function getCurrentPath(compoundPath, check) {
-		const children = compoundPath._children;
-		if (check && !children.length) throw new Error("Use a moveTo() command first");
-		return children[children.length - 1];
+	function getCurrentPath(compoundPath) {
+		const path = compoundPath._children.at(-1);
+		if (!path) throw new Error("Use a moveTo() command first");
+		return path;
 	}
 
 //#endregion
@@ -21925,16 +21799,12 @@ var paper = (function() {
 		});
 	}
 	function closePaths(item) {
-		const paths = item._getPaths();
-		for (let i = 0, l = paths.length; i < l; i++) {
-			const path = paths[i];
-			if (!path._closed && !path.isEmpty()) {
-				const count = path._segments.length;
-				path.closePath(EPSILON);
-				if (path._segments.length === count) {
-					path.firstSegment.handleIn = [0, 0];
-					path.lastSegment.handleOut = [0, 0];
-				}
+		for (const path of item._getPaths()) if (!path._closed && !path.isEmpty()) {
+			const count = path._segments.length;
+			path.closePath(EPSILON);
+			if (path._segments.length === count) {
+				path.firstSegment.handleIn = [0, 0];
+				path.lastSegment.handleOut = [0, 0];
 			}
 		}
 		return item;
@@ -21981,7 +21851,7 @@ var paper = (function() {
 		let result = new CompoundPath(Item.NO_INSERT);
 		result.addChildren(paths);
 		result = result.reduce({ simplify });
-		return placeResult(path1, result, options, [].concat(path2 ?? []));
+		return placeResult(path1, result, options, [path2 ?? []].flat());
 	}
 	function placeResult(item, result, options, others = []) {
 		const { insert = getScope().settings.insertItems } = options ?? {};
@@ -21994,33 +21864,33 @@ var paper = (function() {
 		return result;
 	}
 	function traceBoolean(path1, path2, operation, options) {
-		if (options && (options.trace === false || options.stroke) && /^(subtract|intersect)$/.test(operation)) return splitBoolean(path1, path2, operation, options);
+		if (options && (options.trace === false || options.stroke) && (operation === "subtract" || operation === "intersect")) return splitBoolean(path1, path2, operation, options);
 		const { booleanOperators } = getFeature("boolean");
 		let paths;
 		if (operation === "exclude" && Array.isArray(path2) && path2.length > 1) {
-			const items = [path1].concat(path2);
 			const compound = new CompoundPath(Item.NO_INSERT);
 			compound.fillRule = "evenodd";
-			for (let i = 0, l = items.length; i < l; i++) compound.addChildren(tracePaths([getOperand(items[i])], booleanOperators.unite));
+			for (const item of [path1, ...path2]) compound.addChildren(tracePaths([getOperand(item)], booleanOperators.unite));
 			paths = tracePaths([compound], booleanOperators.unite);
 		} else paths = tracePaths(getOperands(path1, combinePaths(path2, operation)), booleanOperators[operation]);
 		return createResult(paths, true, path1, path2, options);
 	}
 	function combinePaths(paths, operation) {
-		const list = [].concat(paths ?? []);
+		const list = [paths ?? []].flat();
 		const { booleanOperators, combineBalanced, traceRegions } = getFeature("boolean");
 		const isUnite = operation === "unite" || operation === "subtract";
 		const combination = isUnite ? "unite" : "intersect";
 		return list.length < 2 ? list[0] ?? null : list.some((item) => item._getPaths().some((path) => path._strokeProfile)) ? combineBalanced(list, (path1, path2) => traceBoolean(path1, path2, combination, { insert: false }), isUnite ? (path) => path.bounds : void 0) : createPathItem(combineBalanced(list.map((path) => getRegion(getOperand(path))), (region1, region2) => traceRegions(region1, region2, booleanOperators[combination]), isUnite ? getRegionBounds : void 0));
 	}
 	function splitBoolean(path1, path2, operation, options) {
-		const _path1 = getAppliedCopy(path1, { simplify: true });
-		const _path2 = getAppliedCopy(combinePaths(path2, operation), { simplify: true });
-		const sources = _path1._getPaths();
+		const operand1 = getAppliedCopy(path1, { simplify: true });
+		const operand2 = getAppliedCopy(combinePaths(path2, operation), { simplify: true });
+		const sources = operand1._getPaths();
 		const parts = {};
 		const paths = [];
 		const { splitGraph } = getFeature("boolean");
-		for (const piece of splitGraph(getRegion(_path1).paths, getRegion(_path2))) if (operation === "divide" || piece.isInside !== (operation === "subtract")) {
+		const pieces = splitGraph(getRegion(operand1).paths, getRegion(operand2));
+		for (const piece of pieces) if (operation === "divide" || piece.isInside !== (operation === "subtract")) {
 			const source = sources[piece.source];
 			if (piece.isWhole) paths.push(source);
 			else {
@@ -22117,14 +21987,18 @@ var paper = (function() {
 		return result;
 	}
 	function expandStroke(path) {
-		if (!path.hasStroke()) return path;
-		const outline = path.outline({ insert: false });
-		if (!path.hasFill()) return outline;
-		path.strokeColor = null;
-		return new Group({
-			children: [path, outline],
-			insert: false
-		});
+		if (path.hasStroke()) {
+			const outline = path.outline({ insert: false });
+			if (path.hasFill()) {
+				path.strokeColor = null;
+				return new Group({
+					children: [path, outline],
+					insert: false
+				});
+			}
+			return outline;
+		}
+		return path;
 	}
 	function getStrokeOutline(item) {
 		const { style } = item;
@@ -22163,12 +22037,12 @@ var paper = (function() {
 		const profiles = {};
 		for (const { stop, point, normal } of stops) {
 			const vector = normal.multiply(distance);
-			const loc1 = result.getNearestLocation(point.add(vector));
-			const loc2 = result.getNearestLocation(point.subtract(vector));
-			const loc = (loc1?.distance ?? Infinity) < (loc2?.distance ?? Infinity) ? loc1 : loc2 ?? loc1;
-			if (loc) {
-				stop.offset = loc.offset;
-				(profiles[loc.path.id] ??= []).push(stop);
+			const nearest1 = result.getNearestLocation(point.add(vector));
+			const nearest2 = result.getNearestLocation(point.subtract(vector));
+			const nearest = (nearest1?.distance ?? Infinity) < (nearest2?.distance ?? Infinity) ? nearest1 : nearest2 ?? nearest1;
+			if (nearest) {
+				stop.offset = nearest.offset;
+				(profiles[nearest.path.id] ??= []).push(stop);
 			}
 		}
 		for (const path of result._getPaths()) path.strokeProfile = profiles[path.id] ?? null;
@@ -22192,9 +22066,7 @@ var paper = (function() {
 		function processSegment(segment) {
 			segment._transformCoordinates(matrix, coords);
 			for (let i = 0; i < 2; i++) addCurveBounds(prevCoords[i], prevCoords[i + 4], coords[i + 2], coords[i], i, strokePadding?.[i] ?? 0, min, max, roots);
-			const tmp = prevCoords;
-			prevCoords = coords;
-			coords = tmp;
+			[prevCoords, coords] = [coords, prevCoords];
 		}
 		for (let i = 1, l = segments.length; i < l; i++) processSegment(segments[i]);
 		if (closed) processSegment(first);
@@ -22224,21 +22096,21 @@ var paper = (function() {
 			joinBounds.center = segment._point.transform(matrix);
 			bounds = bounds.unite(joinBounds);
 		}
-		function addJoin(segment, join) {
+		function addJoin(segment) {
 			if (join === "round" || segment.isSmooth()) addRound(segment);
 			else addBevelJoin(segment, join, strokeRadius, miterLimit, matrix, strokeMatrix, addPoint);
 		}
-		function addCap(segment, cap) {
+		function addCap(segment) {
 			if (cap === "round") addRound(segment);
 			else addSquareCap(segment, cap, strokeRadius, matrix, strokeMatrix, addPoint);
 		}
 		const length = segments.length - (closed ? 0 : 1);
 		if (length > 0) {
-			for (let i = 1; i < length; i++) addJoin(segments[i], join);
-			if (closed) addJoin(segments[0], join);
+			for (let i = 1; i < length; i++) addJoin(segments[i]);
+			if (closed) addJoin(segments[0]);
 			else {
-				addCap(segments[0], cap);
-				addCap(segments.at(-1), cap);
+				addCap(segments[0]);
+				addCap(segments.at(-1));
 			}
 		}
 		return bounds;
@@ -22264,9 +22136,9 @@ var paper = (function() {
 	}
 	function addSquareCap(segment, cap, radius, matrix, strokeMatrix, addPoint, isArea) {
 		let point = segment._point.transform(matrix);
-		const loc = segment.location;
-		const { time } = loc;
-		const vector = getStrokeNormal(loc.curve, time, time === 0 ? radius : -radius, matrix, strokeMatrix);
+		const location = segment.location;
+		const { time } = location;
+		const vector = getStrokeNormal(location.curve, time, time === 0 ? radius : -radius, matrix, strokeMatrix);
 		const normal = vector.transform(strokeMatrix);
 		if (cap === "square") {
 			if (isArea) {
@@ -22285,6 +22157,7 @@ var paper = (function() {
 	*/
 	function getSegmentHandleBounds(segments, closed, path, matrix, options) {
 		if (!segments.length) return new Rectangle();
+		const { min, max } = Math;
 		const { style } = path;
 		const stroke = options.stroke && style.hasStroke();
 		let strokePadding;
@@ -22294,7 +22167,7 @@ var paper = (function() {
 			const strokeRadius = style.strokeWidth / 2;
 			let joinRadius = strokeRadius;
 			if (style.strokeJoin === "miter") joinRadius = strokeRadius * style.miterLimit;
-			if (style.strokeCap === "square") joinRadius = Math.max(joinRadius, strokeRadius * Math.SQRT2);
+			if (style.strokeCap === "square") joinRadius = max(joinRadius, strokeRadius * Math.SQRT2);
 			strokePadding = Matrix._getCircleExtents(strokeRadius, strokeMatrix);
 			joinPadding = Matrix._getCircleExtents(joinRadius, strokeMatrix);
 		}
@@ -22303,22 +22176,18 @@ var paper = (function() {
 		let x2 = -x1;
 		let y1 = x1;
 		let y2 = x2;
-		for (let i = 0, l = segments.length; i < l; i++) {
-			segments[i]._transformCoordinates(matrix, coords);
+		for (const segment of segments) {
+			segment._transformCoordinates(matrix, coords);
 			for (let j = 0; j < 6; j += 2) {
 				const padding = !j ? joinPadding : strokePadding;
 				const paddingX = padding?.[0] ?? 0;
 				const paddingY = padding?.[1] ?? 0;
 				const x = coords[j];
 				const y = coords[j + 1];
-				const xn = x - paddingX;
-				const xx = x + paddingX;
-				const yn = y - paddingY;
-				const yx = y + paddingY;
-				if (xn < x1) x1 = xn;
-				if (xx > x2) x2 = xx;
-				if (yn < y1) y1 = yn;
-				if (yx > y2) y2 = yx;
+				x1 = min(x1, x - paddingX);
+				x2 = max(x2, x + paddingX);
+				y1 = min(y1, y - paddingY);
+				y2 = max(y2, y + paddingY);
 			}
 		}
 		return new Rectangle(x1, y1, x2 - x1, y2 - y1);
@@ -22345,8 +22214,6 @@ var paper = (function() {
 	* @private
 	*/
 	function hitTestPath(path, point, options, viewMatrix, strokeMatrix) {
-		let i;
-		let l;
 		const { style } = path;
 		const tolerance = options.tolerance;
 		const segments = path._segments;
@@ -22359,8 +22226,7 @@ var paper = (function() {
 		let join = "round";
 		let cap = "round";
 		let miterLimit = 0;
-		let loc = null;
-		let res;
+		let location = null;
 		const hits = options.all ? [] : null;
 		const hitStroke = options.stroke && style.hasStroke();
 		const hitFill = options.fill && !!style.fillColor;
@@ -22374,16 +22240,16 @@ var paper = (function() {
 				strokePadding = strokePadding.add(strokeRadius);
 			}
 		}
-		function isCloseEnough(pt, padding) {
-			return strokePoint.subtract(pt).divide(padding).length <= 1;
+		function isCloseEnough(point, padding) {
+			return strokePoint.subtract(point).divide(padding).length <= 1;
 		}
-		function checkSegmentPoint(seg, pt, name) {
+		function checkSegmentPoint(segment, pt, name) {
 			if (!options.selected || pt.selected) {
-				const anchor = seg._point;
+				const anchor = segment._point;
 				const point = pt === anchor ? pt : pt.add(anchor);
 				if (isCloseEnough(point.transform(strokeSpace), strokePadding)) {
 					const hit = new HitResult(name, path, {
-						segment: seg,
+						segment,
 						point
 					});
 					if (!hits) return hit;
@@ -22391,8 +22257,8 @@ var paper = (function() {
 				}
 			}
 		}
-		function checkSegmentPoints(seg, ends) {
-			return (ends || options.segments) && checkSegmentPoint(seg, seg._point, "segment") || !ends && options.handles && (checkSegmentPoint(seg, seg._handleIn, "handle-in") || checkSegmentPoint(seg, seg._handleOut, "handle-out"));
+		function checkSegmentPoints(segment, ends) {
+			return (ends || options.segments) && checkSegmentPoint(segment, segment._point, "segment") || !ends && options.handles && (checkSegmentPoint(segment, segment._handleIn, "handle-in") || checkSegmentPoint(segment, segment._handleOut, "handle-out"));
 		}
 		function getJoinTangent(curve, forward) {
 			for (let i = 0; curve && i < numSegments; i++) {
@@ -22417,60 +22283,57 @@ var paper = (function() {
 				const addToArea = (point) => area.add(point);
 				if (isJoin) addBevelJoin(segment, join, radius, miterLimit, strokeSpace, null, addToArea, true);
 				else addSquareCap(segment, cap, radius, strokeSpace, null, addToArea, true);
-				if (!area.isEmpty()) {
-					let loc;
-					return area.contains(strokePoint) || (loc = area.getNearestLocation(strokePoint)) && isCloseEnough(loc.point, tolerancePadding);
-				}
+				if (!area.isEmpty()) return area.contains(strokePoint) || isCloseEnough(area.getNearestPoint(strokePoint), tolerancePadding);
 			}
 		}
 		if (options.ends && !options.segments && !closed) {
-			if (res = checkSegmentPoints(segments[0], true) || checkSegmentPoints(segments[numSegments - 1], true)) return res;
-		} else if (options.segments || options.handles) {
-			for (i = 0; i < numSegments; i++) if (res = checkSegmentPoints(segments[i])) return res;
+			const hit = checkSegmentPoints(segments[0], true) || checkSegmentPoints(segments.at(-1), true);
+			if (hit) return hit;
+		} else if (options.segments || options.handles) for (const segment of segments) {
+			const hit = checkSegmentPoints(segment);
+			if (hit) return hit;
 		}
 		if (strokeRadius !== null) {
-			const { curves } = path;
 			let minDistance = Infinity;
 			let nearest;
-			for (i = 0, l = curves.length; i < l; i++) {
-				const { _segment1, _segment2 } = curves[i];
+			for (const curve of path.curves) {
+				const { _segment1, _segment2 } = curve;
 				const values = getCurveValues(_segment1, _segment2, strokeSpace);
 				const t = getNearestCurveTime(values, strokePoint);
-				const pt = getCurvePoint(values, t);
-				const distance = pt.getDistance(strokePoint);
+				const point = getCurvePoint(values, t);
+				const distance = point.getDistance(strokePoint);
 				if (distance < minDistance) {
 					minDistance = distance;
-					loc = new CurveLocation(curves[i], t);
-					nearest = pt;
+					location = new CurveLocation(curve, t);
+					nearest = point;
 				}
 			}
 			const outline = hitStroke && path._hasStrokeProfile() && path._getStrokeOutline();
-			if (loc && outline) {
-				if (!outline.contains(strokePoint) && !isCloseEnough(outline.getNearestPoint(strokePoint), tolerancePadding)) loc = null;
-			} else if (loc) {
-				const { time } = loc;
+			if (location && outline) {
+				if (!outline.contains(strokePoint) && !isCloseEnough(outline.getNearestPoint(strokePoint), tolerancePadding)) location = null;
+			} else if (location) {
+				const { time } = location;
 				if (time === 0 || time === 1 && numSegments > 1) {
-					if (!checkSegmentStroke(loc.segment, strokeRadius)) loc = null;
-				} else if (!isCloseEnough(nearest, strokePadding)) loc = null;
+					if (!checkSegmentStroke(location.segment, strokeRadius)) location = null;
+				} else if (!isCloseEnough(nearest, strokePadding)) location = null;
 			}
-			if (!loc && !outline && join === "miter" && numSegments > 1) for (i = 0; i < numSegments; i++) {
-				const segment = segments[i];
-				if (strokePoint.getDistance(segment._point.transform(strokeSpace)) <= miterLimit * strokeRadius && checkSegmentStroke(segment, strokeRadius)) {
-					loc = segment.location;
+			if (!location && !outline && join === "miter" && numSegments > 1) {
+				for (const segment of segments) if (strokePoint.getDistance(segment._point.transform(strokeSpace)) <= miterLimit * strokeRadius && checkSegmentStroke(segment, strokeRadius)) {
+					location = segment.location;
 					break;
 				}
 			}
 		}
-		res = !loc && hitFill && path._contains(point) || loc && !hitStroke && !hitCurves ? new HitResult("fill", path) : loc ? new HitResult(hitStroke ? "stroke" : "curve", path, {
-			location: loc,
-			point: loc.point
+		const result = !location && hitFill && path._contains(point) || location && !hitStroke && !hitCurves ? new HitResult("fill", path) : location ? new HitResult(hitStroke ? "stroke" : "curve", path, {
+			location,
+			point: location.point
 		}) : null;
 		if (hits) {
 			hits.sort((hit1, hit2) => hit1.point.getDistance(point) - hit2.point.getDistance(point));
-			if (res) hits.push(res);
+			if (result) hits.push(result);
 			return hits;
 		}
-		return res;
+		return result;
 	}
 
 //#endregion
@@ -22521,9 +22384,7 @@ var paper = (function() {
 		const step = -360 / sides;
 		const offset = sides % 2 ? 0 : -.5;
 		const vector = new Point(0, -radius);
-		const segments = new Array(sides);
-		for (let i = 0; i < sides; i++) segments[i] = new Segment(centerPoint.add(vector.rotate((i + offset) * step)));
-		return createPath(segments, true, props);
+		return createPath(Array.from({ length: sides }, (_, i) => new Segment(centerPoint.add(vector.rotate((i + offset) * step)))), true, props);
 	}
 	function createStarPath(...args) {
 		const { center, points, radius1, radius2, ...props } = getNamedArguments(args, [
@@ -22536,9 +22397,10 @@ var paper = (function() {
 		const count = points * 2;
 		const step = 360 / count;
 		const vector = new Point(0, -1);
-		const segments = new Array(count);
-		for (let i = 0; i < count; i++) segments[i] = new Segment(centerPoint.add(vector.rotate(step * i).multiply(i % 2 ? radius2 : radius1)));
-		return createPath(segments, true, props);
+		return createPath(Array.from({ length: count }, (_, i) => {
+			const point = vector.rotate(step * i).multiply(i % 2 ? radius2 : radius1);
+			return new Segment(centerPoint.add(point));
+		}), true, props);
 	}
 	function getNamedArguments(args, names) {
 		return args.length === 1 && isPlainObject(args[0]) ? args[0] : Object.fromEntries(names.map((name, index) => [name, args[index]]));
@@ -22578,12 +22440,11 @@ var paper = (function() {
 			const seg2 = seg1.next;
 			const handle1 = seg1._handleOut;
 			const handle2 = seg2._handleIn;
-			const kappa = KAPPA;
 			if (handle1.isOrthogonal(handle2)) {
 				const pt1 = seg1._point;
 				const pt2 = seg2._point;
 				const corner = Line.intersect(pt1.x, pt1.y, handle1.x, handle1.y, pt2.x, pt2.y, handle2.x, handle2.y, true, true, true);
-				return corner && isZero(handle1.length / corner.subtract(pt1).length - kappa) && isZero(handle2.length / corner.subtract(pt2).length - kappa);
+				return corner && isZero(handle1.length / corner.subtract(pt1).length - KAPPA) && isZero(handle2.length / corner.subtract(pt2).length - KAPPA);
 			}
 			return false;
 		}
@@ -22620,7 +22481,7 @@ var paper = (function() {
 			shape.rotate(topCenter.subtract(center).angle + 90, center);
 			shape._matrix.prepend(path._matrix);
 			shape.copyAttributes(path, true);
-			if (insert !== void 0 ? insert : getScope().settings.insertItems) shape.insertAbove(path);
+			if (insert ?? getScope().settings.insertItems) shape.insertAbove(path);
 			return shape;
 		}
 		return null;
@@ -22696,7 +22557,7 @@ var paper = (function() {
 		drawSegments(ctx, path, matrix);
 		ctx.stroke();
 		const { handleSize, segmentSize } = path._project._scope.settings;
-		drawHandles(ctx, path._segments, matrix, handleSize, segmentSize != null ? segmentSize : handleSize);
+		drawHandles(ctx, path._segments, matrix, handleSize, segmentSize ?? handleSize);
 	}
 	function drawHandles(ctx, segments, matrix, handleSize, segmentSize) {
 		const handleHalf = handleSize / 2;
@@ -22719,8 +22580,7 @@ var paper = (function() {
 				ctx.fill();
 			}
 		}
-		for (let i = 0, l = segments.length; i < l; i++) {
-			const segment = segments[i];
+		for (const segment of segments) {
 			const selection = segment._selection;
 			segment._transformCoordinates(matrix, coords);
 			pX = coords[0];
@@ -22740,7 +22600,6 @@ var paper = (function() {
 	}
 	function drawSegments(ctx, path, matrix) {
 		const segments = path._segments;
-		const { length } = segments;
 		const coords = new Array(6);
 		let first = true;
 		let curX;
@@ -22752,7 +22611,6 @@ var paper = (function() {
 		let outX;
 		let outY;
 		function drawSegment(segment) {
-			let handle;
 			if (matrix) {
 				segment._transformCoordinates(matrix, coords);
 				curX = coords[0];
@@ -22770,7 +22628,7 @@ var paper = (function() {
 					inX = coords[2];
 					inY = coords[3];
 				} else {
-					handle = segment._handleIn;
+					const handle = segment._handleIn;
 					inX = curX + handle._x;
 					inY = curY + handle._y;
 				}
@@ -22783,13 +22641,13 @@ var paper = (function() {
 				outX = coords[4];
 				outY = coords[5];
 			} else {
-				handle = segment._handleOut;
+				const handle = segment._handleOut;
 				outX = prevX + handle._x;
 				outY = prevY + handle._y;
 			}
 		}
-		for (let i = 0; i < length; i++) drawSegment(segments[i]);
-		if (path._closed && length > 0) drawSegment(segments[0]);
+		for (const segment of segments) drawSegment(segment);
+		if (path._closed && segments.length > 0) drawSegment(segments[0]);
 	}
 
 //#endregion
@@ -22798,38 +22656,39 @@ var paper = (function() {
 		const opts = typeof options === "number" ? { tolerance: options } : options ?? {};
 		const segments = path._segments;
 		const { length } = segments;
-		if (!length) return false;
-		const { fitted, from, to, loop } = fitRange(getSegmentValues(path), path._closed, {
-			tolerance: opts.tolerance,
-			...getIndices(path, opts)
-		});
-		const created = fitted.map(([point, handleIn, handleOut]) => new Segment(point, handleIn, handleOut));
-		const first = segments[from < 0 ? from + length : from];
-		const last = segments[to];
-		if (loop || !first.previous && !last.next) path.segments = created;
-		else {
-			const { fullySelected } = path;
-			if (from < 0) {
-				path.removeSegments(from + length);
-				path.removeSegments(0, to + 1);
-				path.addSegments(created);
-			} else {
-				path.removeSegments(from, to + 1);
-				path.insertSegments(from, created);
+		if (length) {
+			const { fitted, from, to, loop } = fitRange(getSegmentValues(path), path._closed, {
+				tolerance: opts.tolerance,
+				...getIndices(path, opts)
+			});
+			const created = fitted.map(([point, handleIn, handleOut]) => new Segment(point, handleIn, handleOut));
+			const first = segments[from < 0 ? from + length : from];
+			const last = segments[to];
+			if (loop || !first.previous && !last.next) path.segments = created;
+			else {
+				const { fullySelected } = path;
+				if (from < 0) {
+					path.removeSegments(from + length);
+					path.removeSegments(0, to + 1);
+					path.addSegments(created);
+				} else {
+					path.removeSegments(from, to + 1);
+					path.insertSegments(from, created);
+				}
+				if (fullySelected) path.fullySelected = true;
 			}
-			if (fullySelected) path.fullySelected = true;
+			return true;
 		}
-		return true;
+		return false;
 	}
-	function smoothPath(path, options) {
-		const opts = options ?? {};
+	function smoothPath(path, options = {}) {
 		const segments = path._segments;
 		const { length } = segments;
 		if (length) {
-			const indices = getIndices(path, opts);
+			const indices = getIndices(path, options);
 			const smoothed = smoothSegments(getSegmentValues(path), path._closed, {
-				type: opts.type,
-				factor: opts.factor,
+				type: options.type,
+				factor: options.factor,
 				...indices
 			});
 			const { from, to } = getRange(length, path._closed, indices.from, indices.to);
@@ -22895,10 +22754,10 @@ var paper = (function() {
 //#region src/path/crossing.ts
 	const lengthFraction = 1 / 32;
 	function isCrossing(location) {
-		const inter = location._intersection;
-		if (!inter) return false;
+		const intersection = location._intersection;
+		if (!intersection) return false;
 		const t1 = location.time;
-		const t2 = inter.time;
+		const t2 = intersection.time;
 		const tMin = CURVETIME_EPSILON;
 		const tMax = 1 - tMin;
 		const t1Inside = t1 >= tMin && t1 <= tMax;
@@ -22906,7 +22765,7 @@ var paper = (function() {
 		if (t1Inside && t2Inside) return !location.isTouching();
 		let c2 = location.curve;
 		const c1 = c2 && t1 < tMin ? c2.previous : c2;
-		let c4 = inter.curve;
+		let c4 = intersection.curve;
 		const c3 = c4 && t2 < tMin ? c4.previous : c4;
 		if (t1 > tMax) c2 = c2.next;
 		if (t2 > tMax) c4 = c4.next;
@@ -22916,7 +22775,7 @@ var paper = (function() {
 			const v = curve.values;
 			const roots = classifyCurve(v).roots ?? getCurvePeaks(v);
 			const count = roots.length;
-			const offset = getCurveLength(v, end && count ? roots[count - 1] : 0, !end && count ? roots[0] : 1);
+			const offset = getCurveLength(v, end && count ? roots.at(-1) : 0, !end && count ? roots[0] : 1);
 			offsets.push(count ? offset : offset * lengthFraction);
 		}
 		function isInRange(angle, min, max) {
@@ -22930,17 +22789,17 @@ var paper = (function() {
 			addOffsets(c3, true);
 			addOffsets(c4, false);
 		}
-		const pt = location.point;
+		const { point } = location;
 		const offset = Math.min(...offsets);
-		const v2 = t1Inside ? getCurveTangent(c2.values, t1) : c2.getPointAt(offset).subtract(pt);
-		const v1 = t1Inside ? v2.negate() : c1.getPointAt(-offset).subtract(pt);
-		const v4 = t2Inside ? getCurveTangent(c4.values, t2) : c4.getPointAt(offset).subtract(pt);
-		const v3 = t2Inside ? v4.negate() : c3.getPointAt(-offset).subtract(pt);
+		const v2 = t1Inside ? getCurveTangent(c2.values, t1) : c2.getPointAt(offset).subtract(point);
+		const v1 = t1Inside ? v2.negate() : c1.getPointAt(-offset).subtract(point);
+		const v4 = t2Inside ? getCurveTangent(c4.values, t2) : c4.getPointAt(offset).subtract(point);
+		const v3 = t2Inside ? v4.negate() : c3.getPointAt(-offset).subtract(point);
 		const a1 = v1.angle;
 		const a2 = v2.angle;
 		const a3 = v3.angle;
 		const a4 = v4.angle;
-		return !!(t1Inside ? isInRange(a1, a3, a4) !== isInRange(a2, a3, a4) && isInRange(a1, a4, a3) !== isInRange(a2, a4, a3) : isInRange(a3, a1, a2) !== isInRange(a4, a1, a2) && isInRange(a3, a2, a1) !== isInRange(a4, a2, a1));
+		return t1Inside ? isInRange(a1, a3, a4) !== isInRange(a2, a3, a4) && isInRange(a1, a4, a3) !== isInRange(a2, a4, a3) : isInRange(a3, a1, a2) !== isInRange(a4, a1, a2) && isInRange(a3, a2, a1) !== isInRange(a4, a2, a1);
 	}
 
 //#endregion
@@ -22976,12 +22835,12 @@ var paper = (function() {
 		*     coordinates without modifying the actual path.
 		* @return the newly created path flattener
 		*/
-		constructor(path, flatness, maxRecursion, ignoreStraight, matrix) {
+		constructor(path, flatness, maxRecursion = defaultRecursion, ignoreStraight, matrix) {
 			super();
 			const curves = [];
 			const parts = [];
 			let length = 0;
-			const minSpan = 1 / (maxRecursion || defaultRecursion);
+			const minSpan = 1 / maxRecursion;
 			const segments = path._segments;
 			let segment1 = segments[0];
 			let segment2;
@@ -23051,7 +22910,7 @@ var paper = (function() {
 				}
 			}
 			return {
-				index: parts[length - 1].index,
+				index: parts.at(-1).index,
 				time: 1
 			};
 		}

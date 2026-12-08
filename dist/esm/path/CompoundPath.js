@@ -95,7 +95,15 @@ export class CompoundPath extends PathItem {
                 path.remove();
             }
         }
-        if (!children.length) {
+        if (children.length) {
+            const item = super.reduce();
+            // A single child takes on the attributes that it was drawn with:
+            if (item !== this) {
+                item.copyAttributes(this, true);
+            }
+            return item;
+        }
+        else {
             // Replace with a simple empty Path
             const path = new Path(Item.NO_INSERT);
             path.copyAttributes(this);
@@ -103,12 +111,6 @@ export class CompoundPath extends PathItem {
             this.remove();
             return path;
         }
-        const item = super.reduce();
-        // A single child takes on the attributes that it was drawn with:
-        if (item !== this) {
-            item.copyAttributes(this, true);
-        }
-        return item;
     }
     /**
      * Specifies whether the compound-path is fully closed, meaning all its
@@ -129,16 +131,14 @@ export class CompoundPath extends PathItem {
      * calling {@link Path#firstSegment} on {@link Item#firstChild}.
      */
     get firstSegment() {
-        const first = this.firstChild;
-        return first?.firstSegment ?? null;
+        return this._children[0]?.firstSegment ?? null;
     }
     /**
      * The last Segment contained within the compound-path, a short-cut to
      * calling {@link Path#lastSegment} on {@link Item#lastChild}.
      */
     get lastSegment() {
-        const last = this.lastChild;
-        return last?.lastSegment ?? null;
+        return this._children.at(-1)?.lastSegment ?? null;
     }
     /**
      * All the curves contained within the compound-path, from all its child
@@ -156,16 +156,14 @@ export class CompoundPath extends PathItem {
      * calling {@link Path#firstCurve} on {@link Item#firstChild}.
      */
     get firstCurve() {
-        const first = this.firstChild;
-        return first?.firstCurve ?? null;
+        return this._children[0]?.firstCurve ?? null;
     }
     /**
      * The last Curve contained within the compound-path, a short-cut to
      * calling {@link Path#lastCurve} on {@link Item#lastChild}.
      */
     get lastCurve() {
-        const last = this.lastChild;
-        return last?.lastCurve ?? null;
+        return this._children.at(-1)?.lastCurve ?? null;
     }
     /**
      * The area that the compound-path's geometry is covering, calculated by
@@ -212,7 +210,7 @@ export class CompoundPath extends PathItem {
     }
     _hitTestChildren(point, options, viewMatrix) {
         return super._hitTestChildren(point, 
-        // If we're not specifically asked to returns paths through
+        // If we're not specifically asked to return paths through
         // options.class == Path, do not test children for fill, since a
         // compound path forms one shape.
         // Also support legacy format `type: 'path'`.
@@ -246,7 +244,7 @@ export class CompoundPath extends PathItem {
     // considered abstract methods of PathItem and need to be defined in all
     // implementing classes.
     moveTo(point, y) {
-        const current = getCurrentPath(this);
+        const current = this._children.at(-1);
         // Reuse current path if nothing was added yet
         const path = current?.isEmpty() ? current : new Path(Item.NO_INSERT);
         if (path !== current) {
@@ -256,65 +254,65 @@ export class CompoundPath extends PathItem {
         return this;
     }
     moveBy(point, y) {
-        const last = getCurrentPath(this, true).lastSegment;
+        const last = getCurrentPath(this).lastSegment;
         const vector = Point.from(point, y);
         return this.moveTo(last ? vector.add(last._point) : vector);
     }
     closePath(tolerance) {
-        getCurrentPath(this, true).closePath(tolerance);
+        getCurrentPath(this).closePath(tolerance);
         return this;
     }
     // Redirect all other drawing commands to the current path:
     lineTo(point, y) {
-        getCurrentPath(this, true).lineTo(point, y);
+        getCurrentPath(this).lineTo(point, y);
         return this;
     }
     cubicCurveTo(...args) {
         const [handle1, handle2, to] = getCommandPoints(args, 3);
-        getCurrentPath(this, true).cubicCurveTo(handle1, handle2, to);
+        getCurrentPath(this).cubicCurveTo(handle1, handle2, to);
         return this;
     }
     quadraticCurveTo(...args) {
         const [handle, to] = getCommandPoints(args, 2);
-        getCurrentPath(this, true).quadraticCurveTo(handle, to);
+        getCurrentPath(this).quadraticCurveTo(handle, to);
         return this;
     }
     curveTo(through, to, time) {
-        getCurrentPath(this, true).curveTo(through, to, time);
+        getCurrentPath(this).curveTo(through, to, time);
         return this;
     }
-    arcTo(to, arg, rotation, clockwise, large) {
-        getCurrentPath(this, true).arcTo(to, arg, rotation, clockwise, large);
+    arcTo(to, direction, rotation, clockwise, large) {
+        getCurrentPath(this).arcTo(to, direction, rotation, clockwise, large);
         return this;
     }
     arcAround(center, angle) {
-        getCurrentPath(this, true).arcAround(center, angle);
+        getCurrentPath(this).arcAround(center, angle);
         return this;
     }
     arcTowards(point, y) {
-        getCurrentPath(this, true).arcTowards(point, y);
+        getCurrentPath(this).arcTowards(point, y);
         return this;
     }
     lineBy(point, y) {
-        getCurrentPath(this, true).lineBy(point, y);
+        getCurrentPath(this).lineBy(point, y);
         return this;
     }
     curveBy(through, to, time) {
-        getCurrentPath(this, true).curveBy(through, to, time);
+        getCurrentPath(this).curveBy(through, to, time);
         return this;
     }
     cubicCurveBy(...args) {
         const [handle1, handle2, to] = getCommandPoints(args, 3);
-        getCurrentPath(this, true).cubicCurveBy(handle1, handle2, to);
+        getCurrentPath(this).cubicCurveBy(handle1, handle2, to);
         return this;
     }
     quadraticCurveBy(...args) {
         const [handle, to] = getCommandPoints(args, 2);
-        getCurrentPath(this, true).quadraticCurveBy(handle, to);
+        getCurrentPath(this).quadraticCurveBy(handle, to);
         return this;
     }
-    arcBy(point, arg) {
-        getCurrentPath(this, true).arcBy(point, arg);
+    arcBy(point, direction) {
+        getCurrentPath(this).arcBy(point, direction);
         return this;
     }
     // Forward these methods to the child paths:
@@ -354,14 +352,10 @@ export class CompoundPath extends PathItem {
         });
     }
 }
-/**
- * Helper method that returns the current path and checks if a moveTo()
- * command is required first.
- */
-function getCurrentPath(compoundPath, check) {
-    const children = compoundPath._children;
-    if (check && !children.length) {
+// Get the current path, which needs a moveTo() command first:
+function getCurrentPath(compoundPath) {
+    const path = compoundPath._children.at(-1);
+    if (!path)
         throw new Error('Use a moveTo() command first');
-    }
-    return children[children.length - 1];
+    return path;
 }

@@ -19,11 +19,11 @@ export function isCrossing(location) {
     // Implementation loosely based on work by Andy Finnell:
     // http://losingfight.com/blog/2011/07/09/how-to-implement-boolean-operations-on-bezier-paths-part-3/
     // https://bitbucket.org/andyfinnell/vectorboolean
-    const inter = location._intersection;
-    if (!inter)
+    const intersection = location._intersection;
+    if (!intersection)
         return false;
     const t1 = location.time;
-    const t2 = inter.time;
+    const t2 = intersection.time;
     const tMin = CURVETIME_EPSILON;
     const tMax = 1 - tMin;
     // t*Inside specifies if the found intersection is inside the curve.
@@ -42,7 +42,7 @@ export function isCrossing(location) {
     //   handled accordingly further down.
     let c2 = location.curve;
     const c1 = c2 && t1 < tMin ? c2.previous : c2;
-    let c4 = inter.curve;
+    let c4 = intersection.curve;
     const c3 = c4 && t2 < tMin ? c4.previous : c4;
     // If t1 / t2 are at the end, then step to the next curve.
     if (t1 > tMax) {
@@ -66,7 +66,7 @@ export function isCrossing(location) {
         const v = curve.values;
         const roots = classifyCurve(v).roots ?? getCurvePeaks(v);
         const count = roots.length;
-        const offset = getCurveLength(v, end && count ? roots[count - 1] : 0, !end && count ? roots[0] : 1);
+        const offset = getCurveLength(v, end && count ? roots.at(-1) : 0, !end && count ? roots[0] : 1);
         // When no root was found, the full length was calculated. Use a
         // fraction of it:
         offsets.push(count ? offset : offset * lengthFraction);
@@ -85,19 +85,18 @@ export function isCrossing(location) {
         addOffsets(c3, true);
         addOffsets(c4, false);
     }
-    const pt = location.point;
-    // Determined the shared unambiguous offset by the taking the
-    // shortest offsets on all involved curves that are unambiguous.
+    const { point } = location;
+    // The shared unambiguous offset is the shortest one on all curves:
     const offset = Math.min(...offsets);
     // The offset is within all four curves, so they have points there:
     const v2 = t1Inside
         ? getCurveTangent(c2.values, t1)
-        : c2.getPointAt(offset).subtract(pt);
-    const v1 = t1Inside ? v2.negate() : c1.getPointAt(-offset).subtract(pt);
+        : c2.getPointAt(offset).subtract(point);
+    const v1 = t1Inside ? v2.negate() : c1.getPointAt(-offset).subtract(point);
     const v4 = t2Inside
         ? getCurveTangent(c4.values, t2)
-        : c4.getPointAt(offset).subtract(pt);
-    const v3 = t2Inside ? v4.negate() : c3.getPointAt(-offset).subtract(pt);
+        : c4.getPointAt(offset).subtract(point);
+    const v3 = t2Inside ? v4.negate() : c3.getPointAt(-offset).subtract(point);
     const a1 = v1.angle;
     const a2 = v2.angle;
     const a3 = v3.angle;
@@ -106,9 +105,9 @@ export function isCrossing(location) {
     // If each pair of angles split the other two, then the edges cross.
     // Use t1Inside to decide which angle pair to check against.
     // If t1 is inside the curve, check against a3 & a4, otherwise a1 & a2.
-    return !!(t1Inside
+    return t1Inside
         ? (isInRange(a1, a3, a4) !== isInRange(a2, a3, a4)) &&
             (isInRange(a1, a4, a3) !== isInRange(a2, a4, a3))
         : (isInRange(a3, a1, a2) !== isInRange(a4, a1, a2)) &&
-            (isInRange(a3, a2, a1) !== isInRange(a4, a2, a1)));
+            (isInRange(a3, a2, a1) !== isInRange(a4, a2, a1));
 }

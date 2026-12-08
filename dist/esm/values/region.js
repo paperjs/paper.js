@@ -11,7 +11,7 @@
  */
 import { Rectangle } from "../basic/Rectangle.js";
 import { addCurveBounds, getCurveRayWinding } from "./curve.js";
-import { getCurve, getPathSegments, reducePath } from "./path.js";
+import { getPathSegments, getStrokeCurves, reducePath } from "./path.js";
 // Returns the region of one closed path with the segments:
 export function createRegion(segments) {
     return { paths: [{ segments, closed: true }], fillRule: 'nonzero' };
@@ -37,12 +37,10 @@ export function getRegionBounds({ paths }) {
     let bounds = null;
     for (const path of paths) {
         const segments = getPathSegments(path);
-        const count = segments.length;
-        if (count) {
+        if (segments.length) {
             const min = segments[0][0].slice();
             const max = min.slice();
-            for (let i = 0, l = path.closed ? count : count - 1; i < l; i++) {
-                const v = getCurve(segments[i], segments[(i + 1) % count]);
+            for (const v of getStrokeCurves(path)) {
                 for (let c = 0; c < 2; c++) {
                     addCurveBounds(v[c], v[c + 2], v[c + 4], v[c + 6], c, 0, min, max, roots);
                 }

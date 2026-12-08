@@ -51,7 +51,7 @@ export class StrokeProfileStop extends Base {
         const { index, offset, width, aspect, angle, smooth } = object ?? {};
         this._path = null;
         this._index = index ?? null;
-        this.#offset = offset || 0;
+        this.#offset = offset ?? 0;
         this.#width = width ?? null;
         this.#aspect = aspect ?? null;
         this.#angle = angle ?? null;
@@ -196,8 +196,7 @@ export class StrokeProfileStop extends Base {
             this.#angle === stop.#angle &&
             this.#smooth === stop.#smooth && (this._path
             ? this._index === stop._index
-            : this.#offset === stop.#offset)) ||
-            false);
+            : this.#offset === stop.#offset)));
     }
     static {
         registerClasses({ StrokeProfileStop: this });

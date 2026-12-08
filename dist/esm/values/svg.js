@@ -134,22 +134,23 @@ export function readSVGPath(data, builder) {
  */
 export function parseSVGPath(data) {
     const paths = [];
-    // The last segment, which the commands continue from:
-    const getCurrent = () => {
+    // The path that the commands continue, which needs a move command first:
+    const getPath = () => {
         const path = paths.at(-1);
         if (!path)
             throw new Error('Use a moveTo() command first');
-        return path.segments.at(-1);
+        return path;
     };
+    // The last segment, which the commands continue from:
+    const getCurrent = () => getPath().segments.at(-1);
     const add = (segments) => {
-        paths.at(-1).segments.push(...segments);
+        getPath().segments.push(...segments);
     };
     const builder = {
         moveTo({ x, y }) {
             paths.push({ segments: [[[x, y], [0, 0], [0, 0]]], closed: false });
         },
         lineTo({ x, y }) {
-            getCurrent();
             add([[[x, y], [0, 0], [0, 0]]]);
         },
         cubicCurveTo(handle1, handle2, to) {
@@ -173,9 +174,7 @@ export function parseSVGPath(data) {
         },
         closePath(tolerance) {
             // Merge the ends where they meet, as Path#join() does:
-            const path = paths.at(-1);
-            if (!path)
-                throw new Error('Use a moveTo() command first');
+            const path = getPath();
             const { segments } = path;
             const first = segments[0];
             const last = segments.at(-1);

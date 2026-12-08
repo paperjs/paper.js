@@ -516,9 +516,9 @@ export class Curve extends Base {
      *     curve's length
      * @return {@true if the curve is longer than the given epsilon}
      */
-    hasLength(epsilon) {
+    hasLength(epsilon = 0) {
         return ((!this.point1.equals(this.point2) || this.hasHandles()) &&
-            this.length > (epsilon || 0));
+            this.length > epsilon);
     }
     /**
      * Checks if the two curves describe straight lines that are
@@ -682,27 +682,17 @@ export class Curve extends Base {
      * specified point
      */
     getNearestPoint(point, y) {
-        const location = this.getNearestLocation(point, y);
-        return location?.point ?? null;
+        return this.getNearestLocation(point, y).point;
     }
     static getIntersections(curves1, curves2, include, matrix1, matrix2, _returnFirst) {
         const self = !curves2;
         const others = curves2 ?? curves1;
-        const length1 = curves1.length;
-        const length2 = others.length;
-        const values1 = new Array(length1);
-        const values2 = self ? values1 : new Array(length2);
+        const getValues = (curves, matrix) => curves.map(curve => getCurveValues(curve._segment1, curve._segment2, matrix));
+        const values1 = getValues(curves1, matrix1);
+        const values2 = self ? values1 : getValues(others, matrix2);
         const locations = [];
-        for (let i = 0; i < length1; i++) {
-            values1[i] = getCurveValues(curves1[i]._segment1, curves1[i]._segment2, matrix1);
-        }
-        if (!self) {
-            for (let i = 0; i < length2; i++) {
-                values2[i] = getCurveValues(others[i]._segment1, others[i]._segment2, matrix2);
-            }
-        }
         const boundsCollisions = findCurveBoundsCollisions(values1, values2, GEOMETRIC_EPSILON);
-        for (let index1 = 0; index1 < length1; index1++) {
+        for (let index1 = 0; index1 < curves1.length; index1++) {
             const curve1 = curves1[index1];
             const v1 = values1[index1];
             if (self) {
@@ -712,12 +702,11 @@ export class Curve extends Base {
             // Check for intersections with potentially intersecting curves.
             const collisions1 = boundsCollisions[index1];
             if (collisions1) {
-                for (let j = 0; j < collisions1.length; j++) {
+                for (const index2 of collisions1) {
                     // There might be already one location from the above
                     // self-intersection check:
                     if (_returnFirst && locations.length)
                         return locations;
-                    const index2 = collisions1[j];
                     if (!self || index2 > index1) {
                         addIntersections(locations, include, curve1, v1, others[index2], values2[index2]);
                     }

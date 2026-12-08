@@ -17,6 +17,7 @@ import { CURVETIME_EPSILON, GEOMETRIC_EPSILON, MACHINE_EPSILON, getEpsilon, isZe
 import { Point } from "../basic/Point.js";
 import { Line } from "../basic/Line.js";
 import { classifyCurve, getCurveControlBounds, getCurvePart, getCurvePoint, getCurveTimeAt, getCurveTimeOf, isStraightCurve, solveCurve, subdivideCurve } from "./curve.js";
+const { abs, max, min, sqrt } = Math;
 // Returns the intersections of the two curves, and the ends of their
 // overlaps:
 export function getCurveIntersections(v1, v2, options) {
@@ -30,7 +31,6 @@ export function getCurveIntersections(v1, v2, options) {
         tolerance,
         calls: 0
     };
-    const { max, abs } = Math;
     const [minX1, minY1, maxX1, maxY1] = getCurveControlBounds(v1);
     const [minX2, minY2, maxX2, maxY2] = getCurveControlBounds(v2);
     // Bounds that only touch need a tolerance, also at large
@@ -46,9 +46,8 @@ export function getCurveIntersections(v1, v2, options) {
         // Now detect and handle overlaps:
         const overlaps = getCurveOverlaps(v1, v2, tolerance);
         if (overlaps) {
-            for (let i = 0; i < 2; i++) {
-                const overlap = overlaps[i];
-                addLocation(pair, overlap[0], overlap[1], false, true);
+            for (const [t1, t2] of overlaps) {
+                addLocation(pair, t1, t2, false, true);
             }
         }
         else {
@@ -140,9 +139,7 @@ export function getCurveOverlaps(v1, v2, tolerance) {
         const y = v[7] - v[1];
         return x * x + y * y;
     }
-    const { abs } = Math;
     const { getDistance } = Line;
-    const timeEpsilon = CURVETIME_EPSILON;
     const geometricEpsilon = tolerance || GEOMETRIC_EPSILON;
     let straight1 = isStraightCurve(v1);
     let straight2 = isStraightCurve(v2);
@@ -193,8 +190,8 @@ export function getCurveOverlaps(v1, v2, tolerance) {
             // If point is on curve
             const pair = i1 ? [t1, t2] : [t2, t1];
             // Filter out tiny overlaps.
-            if (!pairs.length || (abs(pair[0] - pairs[0][0]) > timeEpsilon &&
-                abs(pair[1] - pairs[0][1]) > timeEpsilon)) {
+            if (!pairs.length || (abs(pair[0] - pairs[0][0]) > CURVETIME_EPSILON &&
+                abs(pair[1] - pairs[0][1]) > CURVETIME_EPSILON)) {
                 pairs.push(pair);
             }
         }
@@ -257,7 +254,7 @@ function addLocation(pair, time1, time2, flip, overlap) {
 // one too, before its time:
 function isSharedEnd({ v1, v2 }, t1, t2, index) {
     const end = new Point(v1[index], v1[index + 1]);
-    const magnitude = Math.max(Math.abs(end.x), Math.abs(end.y));
+    const magnitude = max(abs(end.x), abs(end.y));
     const epsilon = getEpsilon(magnitude, GEOMETRIC_EPSILON);
     if (getCurvePoint(v1, t1).isClose(end, epsilon) &&
         getCurvePoint(v2, t2).isClose(end, epsilon)) {
@@ -294,7 +291,7 @@ function addCurveIntersections(v1, v2, pair, flip, recursion, tMin, tMax, uMin, 
     // the rounding of its ends turns it. Locate it on the first one as a point:
     const dx = v2[6] - v2[0];
     const dy = v2[7] - v2[1];
-    const magnitude = Math.max(Math.abs(v2[0]), Math.abs(v2[1]), Math.abs(v2[6]), Math.abs(v2[7]));
+    const magnitude = max(abs(v2[0]), abs(v2[1]), abs(v2[6]), abs(v2[7]));
     if (Math.hypot(dx, dy) < pointEpsilon * magnitude) {
         const t = getCurveTimeOf(v1, getCurvePoint(v2, 0.5));
         if (t !== null) {
@@ -313,8 +310,8 @@ function addCurveIntersections(v1, v2, pair, flip, recursion, tMin, tMax, uMin, 
     const d1 = getSignedDistance(q0x, q0y, q3x, q3y, v2[2], v2[3]);
     const d2 = getSignedDistance(q0x, q0y, q3x, q3y, v2[4], v2[5]);
     const factor = d1 * d2 > 0 ? 3 / 4 : 4 / 9;
-    const dMin = factor * Math.min(0, d1, d2);
-    const dMax = factor * Math.max(0, d1, d2);
+    const dMin = factor * min(0, d1, d2);
+    const dMax = factor * max(0, d1, d2);
     // Calculate non-parametric bezier curve D(ti, di(t)):
     // - di(t) is the distance of P from baseline l of the fat-line
     // - ti is equally spaced in [0, 1]
@@ -330,25 +327,23 @@ function addCurveIntersections(v1, v2, pair, flip, recursion, tMin, tMax, uMin, 
     const resolution = distanceEpsilon * magnitude;
     const clip = (top, bottom) => (clipConvexHull(top, bottom, dMin, dMax) ??
         clipConvexHull(top, bottom, dMin - resolution, dMax + resolution));
-    let tMinClip;
-    let tMaxClip;
-    // Stop iteration if all points and control points are collinear.
-    if ((d1 === 0 &&
+    // Stop iteration if all points and control points are collinear, or if
+    // clipping the convex-hull with dMin and dMax leaves no intersections:
+    const isCollinear = (d1 === 0 &&
         d2 === 0 &&
         dp0 === 0 &&
         dp1 === 0 &&
         dp2 === 0 &&
-        dp3 === 0) ||
-        // Clip convex-hull with dMin and dMax, taking into account that
-        // there will be no intersections if one of the results is null.
-        (tMinClip = clip(top, bottom)) == null ||
-        (tMaxClip = clip(top.reverse(), bottom.reverse())) == null)
+        dp3 === 0);
+    const tMinClip = isCollinear ? null : clip(top, bottom);
+    const tMaxClip = tMinClip === null ? null : clip(top.reverse(), bottom.reverse());
+    if (tMinClip === null || tMaxClip === null)
         return;
     // tMin and tMax are within the range (0, 1). Project it back to the
     // original parameter range for v2.
     let tMinNew = tMin + (tMax - tMin) * tMinClip;
     let tMaxNew = tMin + (tMax - tMin) * tMaxClip;
-    if (Math.max(uMax - uMin, tMaxNew - tMinNew) < fatLineEpsilon) {
+    if (max(uMax - uMin, tMaxNew - tMinNew) < fatLineEpsilon) {
         // We have isolated the intersection with sufficient precision
         const t = (tMinNew + tMaxNew) / 2;
         const u = (uMin + uMax) / 2;
@@ -448,7 +443,7 @@ function addImplicitIntersections(v1, v2, pair, flip, tMin, tMax, uMin, uMax) {
     const y0 = v2[1];
     let size = 0;
     for (let i = 0; i < 8; i += 2) {
-        size = Math.max(size, Math.abs(v1[i] - x0), Math.abs(v1[i + 1] - y0), Math.abs(v2[i] - x0), Math.abs(v2[i + 1] - y0));
+        size = max(size, abs(v1[i] - x0), abs(v1[i + 1] - y0), abs(v2[i] - x0), abs(v2[i + 1] - y0));
     }
     if (size) {
         // Work in coordinates relative to v2's start and size, to keep the
@@ -460,7 +455,7 @@ function addImplicitIntersections(v1, v2, pair, flip, tMin, tMax, uMin, uMax) {
         const q = getLocalPoints(v2, x0, y0, size);
         const dx = v2[6] - 3 * (v2[4] - v2[2]) - x0;
         const dy = v2[7] - 3 * (v2[5] - v2[3]) - y0;
-        const isQuadratic = (4 / 27 * Math.sqrt(dx * dx + dy * dy) <=
+        const isQuadratic = (4 / 27 * sqrt(dx * dx + dy * dy) <=
             tolerance);
         const polynomial = isQuadratic
             ? getQuadraticImplicit(p, [q[0], getQuadraticHandle(q), q[3]])
@@ -470,12 +465,13 @@ function addImplicitIntersections(v1, v2, pair, flip, tMin, tMax, uMin, uMax) {
         // The width in curve time along which v1 moves less than the
         // tolerance, from a bound of its speed:
         for (let i = 0; i < 6; i += 2) {
-            speed = Math.max(speed, 3 *
-                Math.sqrt(Math.pow(v1[i + 2] - v1[i], 2) +
+            speed = max(speed, 3 *
+                sqrt(Math.pow(v1[i + 2] - v1[i], 2) +
                     Math.pow(v1[i + 3] - v1[i + 1], 2)));
         }
-        if (polynomial.coefficients.every((coefficient, i) => Math.abs(coefficient) <= polynomial.errors[i]))
+        if (polynomial.coefficients.every((coefficient, i) => abs(coefficient) <= polynomial.errors[i])) {
             return false;
+        }
         const count = solveBernstein(polynomial.coefficients, polynomial.errors, roots, speed ? tolerance / speed : 1);
         // More roots than its degree mean that the errors swamp the
         // polynomial, e.g. for a piece of v2 much shorter than v1:
@@ -504,18 +500,18 @@ function getLocalPoints(v, x0, y0, size) {
         points.push({
             x,
             y,
-            ex: 2 * u * Math.abs(x),
-            ey: 2 * u * Math.abs(y)
+            ex: 2 * u * abs(x),
+            ey: 2 * u * abs(y)
         });
     }
     return points;
 }
 // The error of the product a * b, from the errors of its factors:
 function getProductError(a, ea, b, eb) {
-    return (Math.abs(a) * eb +
-        Math.abs(b) * ea +
+    return (abs(a) * eb +
+        abs(b) * ea +
         ea * eb +
-        MACHINE_EPSILON * Math.abs(a * b));
+        MACHINE_EPSILON * abs(a * b));
 }
 // The linear factors of the implicit forms, l(i, j)(x, y), as polynomials
 // along the cubic p in Bernstein form, which as they are linear in x and y
@@ -530,13 +526,13 @@ function getLinearFactor(p, q, i, j, factor) {
         const dy1 = q[j].y - r.y;
         const dx2 = q[j].x - r.x;
         const dy2 = q[i].y - r.y;
-        const error1 = getProductError(dx1, q[i].ex + r.ex + u * Math.abs(dx1), dy1, q[j].ey + r.ey + u * Math.abs(dy1));
-        const error2 = getProductError(dx2, q[j].ex + r.ex + u * Math.abs(dx2), dy2, q[i].ey + r.ey + u * Math.abs(dy2));
+        const error1 = getProductError(dx1, q[i].ex + r.ex + u * abs(dx1), dy1, q[j].ey + r.ey + u * abs(dy1));
+        const error2 = getProductError(dx2, q[j].ex + r.ex + u * abs(dx2), dy2, q[i].ey + r.ey + u * abs(dy2));
         const difference = dx1 * dy1 - dx2 * dy2;
         const value = factor * difference;
         coefficients.push(value);
-        errors.push(factor * (error1 + error2 + u * Math.abs(difference)) +
-            u * Math.abs(value));
+        errors.push(factor * (error1 + error2 + u * abs(difference)) +
+            u * abs(value));
     }
     return { coefficients, errors };
 }
@@ -560,7 +556,7 @@ function multiply(a, b) {
     for (let k = 0; k <= m + n; k++) {
         let sum = 0;
         let error = 0;
-        for (let i = Math.max(0, k - n), l = Math.min(m, k); i <= l; i++) {
+        for (let i = max(0, k - n), l = min(m, k); i <= l; i++) {
             const factor = (binomials[m][i] *
                 binomials[n][k - i] /
                 binomials[m + n][k]);
@@ -570,7 +566,7 @@ function multiply(a, b) {
             sum += term;
             // The factor's division, its product, and the sum:
             error += (factor * getProductError(a1, a.errors[i], b1, b.errors[k - i]) +
-                u * (2 * Math.abs(term) + Math.abs(sum)));
+                u * (2 * abs(term) + abs(sum)));
         }
         coefficients.push(sum);
         errors.push(error);
@@ -585,7 +581,7 @@ function add(a, b, sign) {
         coefficients.push(sum);
         errors.push(a.errors[i] +
             b.errors[i] +
-            MACHINE_EPSILON * Math.abs(sum));
+            MACHINE_EPSILON * abs(sum));
     }
     return { coefficients, errors };
 }
@@ -610,8 +606,8 @@ function getQuadraticHandle(q) {
     return {
         x,
         y,
-        ex: (3 * q[1].ex + q[0].ex) / 2 + 2 * u * Math.abs(x),
-        ey: (3 * q[1].ey + q[0].ey) / 2 + 2 * u * Math.abs(y)
+        ex: (3 * q[1].ex + q[0].ex) / 2 + 2 * u * abs(x),
+        ey: (3 * q[1].ey + q[0].ey) / 2 + 2 * u * abs(y)
     };
 }
 function getQuadraticImplicit(p, q) {
@@ -675,7 +671,8 @@ function getConvexHull(dq0, dq1, dq2, dq3) {
     // Flip hull if dist1 is negative or if it is zero and dist2 is negative
     return (dist1 || dist2) < 0 ? hull.reverse() : hull;
 }
-// Clips the convex-hull and returns [tMin, tMax] for the curve contained.
+// Clips the convex-hull, returning the curve-time where it enters the range
+// between dMin and dMax, or null if it doesn't:
 function clipConvexHull(hullTop, hullBottom, dMin, dMax) {
     if (hullTop[0][1] < dMin) {
         // Left of hull is below dMin, walk through the hull until it
@@ -709,10 +706,8 @@ function clipConvexHullPart(part, top, threshold) {
     // All points of hull are above / below the threshold
     return null;
 }
-// Intersections between curve and line becomes rather simple here mostly
-// because of Numerical class. We can rotate the curve and line so that the
-// line is on the X axis, and solve the implicit equations for the X axis
-// and the curve.
+// Rotate the curve and line so that the line is on the X axis, and solve the
+// implicit equations for the X axis and the curve:
 function getCurveLineIntersections(v, px, py, vx, vy) {
     if (isZero(vx) && isZero(vy)) {
         // Handle special case of a line with no direction as a point,
@@ -724,7 +719,6 @@ function getCurveLineIntersections(v, px, py, vx, vy) {
     const angle = Math.atan2(-vy, vx);
     const sin = Math.sin(angle);
     const cos = Math.cos(angle);
-    // (rlx1, rly1) = (0, 0)
     // Calculate the curve values of the rotated curve.
     const rv = [0, 0, 0, 0, 0, 0, 0, 0];
     const roots = [];
@@ -740,11 +734,10 @@ function getCurveLineIntersections(v, px, py, vx, vy) {
     // The ends of the curve are on the line if their rotated y is about 0,
     // even when the rounding of the rotation keeps solveCubic() from
     // finding them, e.g. as double roots at a zero-length handle (#1848):
-    const epsilon = GEOMETRIC_EPSILON;
-    if (Math.abs(rv[1]) < epsilon) {
+    if (abs(rv[1]) < GEOMETRIC_EPSILON) {
         roots.push(0);
     }
-    if (Math.abs(rv[7]) < epsilon) {
+    if (abs(rv[7]) < GEOMETRIC_EPSILON) {
         roots.push(1);
     }
     return roots;
@@ -758,17 +751,12 @@ function addCurveLineIntersections(v1, v2, pair, flip, tolerance) {
     const x2 = v2[6];
     const y2 = v2[7];
     const roots = getCurveLineIntersections(v1, x1, y1, x2 - x1, y2 - y1);
-    // NOTE: count could be -1 for infinite solutions, but that should only
-    // happen with lines, in which case we should not be here.
-    for (let i = 0, l = roots.length; i < l; i++) {
+    for (const t1 of roots) {
         // For each found solution on the rotated curve, get the point on
         // the real curve and with that the location on the line.
-        const t1 = roots[i];
         const p1 = getCurvePoint(v1, t1);
         const t2 = getCurveTimeOf(v2, p1, tolerance);
         if (t2 !== null) {
-            // Only use the time values if there was no recursion, and let
-            // addLocation() figure out the actual time values otherwise.
             addLocation(pair, t1, t2, flip);
         }
     }
@@ -814,8 +802,6 @@ export function compareCurves(curves1, curves2) {
     }
     // Now loop through both curve arrays, find their overlaps, verify that
     // they keep joining, and see if we end back at the start on both paths.
-    const { abs } = Math;
-    const epsilon = CURVETIME_EPSILON;
     v2 = curves2[pos2];
     let start2 = null;
     while (v1 && v2) {
@@ -823,7 +809,7 @@ export function compareCurves(curves1, curves2) {
         if (overlaps) {
             // Check that the overlaps are joining on curves1.
             const t1 = overlaps[0][0];
-            if (abs(t1 - end1) < epsilon) {
+            if (abs(t1 - end1) < CURVETIME_EPSILON) {
                 end1 = overlaps[1][0];
                 if (end1 === 1) {
                     // Skip to the next curve if we're at the end of the
@@ -833,7 +819,7 @@ export function compareCurves(curves1, curves2) {
                 }
                 // Check that the overlaps are joining on curves2.
                 const t2 = overlaps[0][1];
-                if (abs(t2 - end2) < epsilon) {
+                if (abs(t2 - end2) < CURVETIME_EPSILON) {
                     if (!start2) {
                         start2 = [pos2, t2];
                     }

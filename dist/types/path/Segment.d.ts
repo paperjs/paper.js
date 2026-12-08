@@ -33,7 +33,7 @@ export declare class Segment extends Base {
     _path: Path | null;
     _index: number | null;
     _selection: number;
-    _name: string | null | undefined;
+    _name: string | null;
     _data: object;
     /**
      * Creates a new Segment object.
@@ -249,7 +249,7 @@ export declare class Segment extends Base {
     smooth(options?: {
         type?: 'catmull-rom' | 'geometric';
         factor?: number;
-    }, _first?: boolean, _last?: boolean): void;
+    }): void;
     /**
      * The previous segment in the {@link Path#segments} array that the
      * segment belongs to. If the segment belongs to a closed path, the last

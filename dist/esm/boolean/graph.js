@@ -280,9 +280,8 @@ function cutCurves(graph, points) {
     // hot pixels of mergeVertices() cut the curves they overlap at the same
     // vertices:
     for (let i = 0, l = curves.length; i < l; i++) {
-        const times = getCurveReversals(values[i], epsilon);
-        for (let j = 0, k = times.length; j < k; j++) {
-            addCut(points, i, times[j], getCurvePoint(values[i], times[j]), false);
+        for (const time of getCurveReversals(values[i], epsilon)) {
+            addCut(points, i, time, getCurvePoint(values[i], time), false);
         }
     }
     return collisions;
@@ -315,23 +314,16 @@ function mergeVertices(graph, points, collisions) {
     // The last curve that tested each vertex in getHotPixels(), to test
     // each only once per curve:
     let marks;
-    // Cut the curves where they pass within epsilon of a vertex, the
-    // hot pixels of snap rounding. Moving the pieces to their vertices
-    // can bring them within epsilon of further ones, or carry them across
-    // them, so the pieces of each cut are tested again, until none passes
-    // a vertex. As cuts only use existing vertices, this ends:
     // The vertices that may cut curve i, as the ones within 2 epsilon of
     // its bounds, since its pieces stay within epsilon of it. Each vertex
     // lies on a curve that it cuts, so we find it among the cuts of the
     // curves whose bounds come that close:
     function getHotPixels(i) {
         const bounds = getCurveControlBounds(values[i], 2 * epsilon);
-        const indices = collisions[i];
         const hotPixels = [];
-        for (let j = 0, k = indices.length; j < k; j++) {
-            const list = cuts[indices[j]];
-            for (let m = 0, n = list.length; m < n; m++) {
-                const index = getVertex(points, list[m].point);
+        for (const j of collisions[i]) {
+            for (const cut of cuts[j]) {
+                const index = getVertex(points, cut.point);
                 if (marks[index] !== i) {
                     const vertex = graph.vertices[index];
                     marks[index] = i;
@@ -393,8 +385,7 @@ function mergeVertices(graph, points, collisions) {
             }
             while (pieces.length) {
                 const piece = pieces.pop();
-                for (let j = 0, k = candidates.length; j < k; j++) {
-                    const index = candidates[j];
+                for (const index of candidates) {
                     const vertex = graph.vertices[index];
                     if (isNearPiece(piece, index, vertex)) {
                         const point = new Point(vertex.x, vertex.y);
@@ -447,9 +438,9 @@ function mergeVertices(graph, points, collisions) {
                 }
             }
         }
-        for (let i = 0, l = pieces.length; i < l; i++) {
-            const root1 = getRoot(parents, pieces[i][0]);
-            const root2 = getRoot(parents, pieces[i][1]);
+        for (const piece of pieces) {
+            const root1 = getRoot(parents, piece[0]);
+            const root2 = getRoot(parents, piece[1]);
             if (root1 !== root2) {
                 parents[root1] = root2;
                 isMerged = true;
@@ -460,8 +451,12 @@ function mergeVertices(graph, points, collisions) {
         }
         return isMerged;
     }
-    // Cut at the hot pixels and merge, until no vertices move any more,
-    // which ends as each merge leaves fewer of them:
+    // Cut the curves where they pass within epsilon of a vertex, the hot
+    // pixels of snap rounding, and merge, until no vertices move any more.
+    // Moving the pieces to their vertices can bring them within epsilon of
+    // further ones, or carry them across them, so the pieces of each cut are
+    // tested again. As cuts only use existing vertices and each merge leaves
+    // fewer of them, this ends:
     do {
         marks = new Array(graph.vertices.length);
         for (let i = 0, l = curves.length; i < l; i++) {
@@ -498,15 +493,15 @@ function createEdges(graph, points) {
         const first = min(edge.from, edge.to);
         const last = max(edge.from, edge.to);
         const list = (edgesByVertex[first] ??= []);
-        for (let i = 0, l = list.length; i < l; i++) {
-            const other = edges[list[i]];
+        for (const index of list) {
+            const other = edges[index];
             const direction = (max(other.from, other.to) === last &&
                 getCoincidence(other, edge));
             if (direction) {
                 for (let j = 0; j < 2; j++) {
                     other.windings[j] += direction * edge.windings[j];
                 }
-                return list[i];
+                return index;
             }
         }
         list.push(edges.length);
@@ -614,8 +609,8 @@ function sortHalfEdges(graph) {
     // and so at least cos(width / 2) times that away from the vertex:
     function sortByDirections(outgoing) {
         let distance = Infinity;
-        for (let j = 0, k = outgoing.length; j < k; j++) {
-            const halfEdge = halfEdges[outgoing[j]];
+        for (const index of outgoing) {
+            const halfEdge = halfEdges[index];
             const v = halfEdge.values;
             halfEdge.directions = getDirections(v);
             if (!halfEdge.directions)
@@ -650,27 +645,26 @@ function sortHalfEdges(graph) {
     for (let i = 0, l = edges.length; i < l; i++) {
         const edge = edges[i];
         const v = edge.values;
-        edge.reversed = [v[6], v[7], v[4], v[5], v[2], v[3], v[0], v[1]];
+        edge.reversed = getCurvePart(v, 1, 0);
         // The other fields come in the steps after, see HalfEdge:
         halfEdges.push({ edge, values: v, from: edge.from, to: edge.to }, { edge, values: edge.reversed, from: edge.to, to: edge.from });
         vertices[edge.from].outgoing.push(2 * i);
         vertices[edge.to].outgoing.push(2 * i + 1);
     }
-    for (let i = 0, l = vertices.length; i < l; i++) {
-        const vertex = vertices[i];
+    for (const vertex of vertices) {
         const { outgoing } = vertex;
         // Up to two half-edges are in the same cyclic order either way,
         // and where their ranges of directions are apart far enough,
         // these give the order already:
         if (outgoing.length > 2 && !sortByDirections(outgoing)) {
             let distance = Infinity;
-            for (let j = 0, k = outgoing.length; j < k; j++) {
-                const { edge } = halfEdges[outgoing[j]];
-                edge.length = edge.length || getCurveLength(edge.values);
+            for (const index of outgoing) {
+                const { edge } = halfEdges[index];
+                edge.length ||= getCurveLength(edge.values);
                 distance = min(distance, edge.length / 2);
             }
-            for (let j = 0, k = outgoing.length; j < k; j++) {
-                const halfEdge = halfEdges[outgoing[j]];
+            for (const index of outgoing) {
+                const halfEdge = halfEdges[index];
                 const point = getPointAt(halfEdge, distance);
                 halfEdge.point = point;
                 halfEdge.angle = Math.atan2(point.y - vertex.y, point.x - vertex.x);
@@ -691,8 +685,8 @@ function sortHalfEdges(graph) {
                     start = angle;
                 }
             }
-            for (let j = 0, k = outgoing.length; j < k; j++) {
-                const halfEdge = halfEdges[outgoing[j]];
+            for (const index of outgoing) {
+                const halfEdge = halfEdges[index];
                 halfEdge.angle = (halfEdge.angle - start + 2 * Math.PI) % (2 * Math.PI);
             }
             outgoing.sort((a, b) => {
@@ -750,8 +744,7 @@ function propagateWindings(graph) {
     const components = [];
     const rays = [];
     const componentBounds = [];
-    for (let i = 0, l = faces.length; i < l; i++) {
-        const face = faces[i];
+    for (const face of faces) {
         if (!face.component) {
             const component = {
                 edges: [],
@@ -765,8 +758,8 @@ function propagateWindings(graph) {
                 if (list[j].area < component.outside.area) {
                     component.outside = list[j];
                 }
-                for (let k = 0, n = indices.length; k < n; k++) {
-                    const other = halfEdges[indices[k] ^ 1].face;
+                for (const index of indices) {
+                    const other = halfEdges[index ^ 1].face;
                     if (!other.component) {
                         other.component = component;
                         list.push(other);
@@ -799,11 +792,9 @@ function propagateWindings(graph) {
         const point = new Point(rays[i][0], rays[i][1]);
         const indices = rayCollisions[i];
         const windings = [0, 0];
-        for (let j = 0, k = indices.length; j < k; j++) {
-            if (indices[j] !== i) {
-                const list = components[indices[j]].edges;
-                for (let m = 0, n = list.length; m < n; m++) {
-                    const edge = list[m];
+        for (const index of indices) {
+            if (index !== i) {
+                for (const edge of components[index].edges) {
                     // Without a tolerance, there always is a winding:
                     const winding = getCurveRayWinding(edge.values, point);
                     windings[0] += winding * edge.windings[0];
@@ -816,8 +807,7 @@ function propagateWindings(graph) {
         for (let j = 0; j < queue.length; j++) {
             const face = queue[j];
             const indices = face.halfEdges;
-            for (let k = 0, n = indices.length; k < n; k++) {
-                const index = indices[k];
+            for (const index of indices) {
                 const other = halfEdges[index ^ 1].face;
                 if (!other.windings) {
                     // The face on the left of a half-edge has the higher

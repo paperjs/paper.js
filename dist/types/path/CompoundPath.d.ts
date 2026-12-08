@@ -166,7 +166,7 @@ export declare class CompoundPath extends PathItem {
     quadraticCurveTo(handle: PointLike, to: PointLike): this;
     quadraticCurveTo(...coordinates: QuadraticCoordinates): this;
     curveTo(through: PointLike, to: PointLike, time?: number): this;
-    arcTo(to: PointLike, arg?: boolean | PointLike | SizeLike | number, rotation?: number, clockwise?: boolean | number, large?: boolean | number): this;
+    arcTo(to: PointLike, direction?: boolean | PointLike | SizeLike | number, rotation?: number, clockwise?: boolean | number, large?: boolean | number): this;
     arcAround(center: PointLike, angle: number): this;
     arcTowards(point: PointLike | number, y?: number): this;
     lineBy(point: PointLike | number, y?: number): this;
@@ -175,7 +175,7 @@ export declare class CompoundPath extends PathItem {
     cubicCurveBy(...coordinates: CubicCoordinates): this;
     quadraticCurveBy(handle: PointLike, to: PointLike): this;
     quadraticCurveBy(...coordinates: QuadraticCoordinates): this;
-    arcBy(point: PointLike, arg?: boolean | PointLike): this;
+    arcBy(point: PointLike, direction?: boolean | PointLike): this;
     reverse(): this;
     flatten(flatness?: number): this;
     smooth(options?: PathSmoothOptions): this;

@@ -175,7 +175,7 @@ export function intersectsItem(item1, item2, matrix) {
     // Checks whether a point of any of the path's sub-paths lies inside
     // the other path, which then contains it, as the outlines don't cross:
     function contains(path, matrix, other, otherMatrix) {
-        for (const child of path._children ?? [path]) {
+        for (const child of path._getPaths()) {
             const segment = child._segments[0];
             const point = (segment &&
                 otherMatrix._inverseTransform(matrix._transformPoint(segment._point)));

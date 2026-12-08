@@ -35,7 +35,7 @@ export declare class CurveLocation extends Base {
     /**
      * The curve that this location belongs to.
      */
-    get curve(): Curve;
+    get curve(): Curve | null;
     /**
      * The path that this location is situated on.
      */

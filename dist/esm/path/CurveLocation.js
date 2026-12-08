@@ -97,7 +97,8 @@ export class CurveLocation extends Base {
         // Request curve first, so #segment gets invalidated if it's out of sync
         let segment = this.#segment;
         if (!segment) {
-            const { curve, time } = this;
+            const curve = this.curve;
+            const { time } = this;
             if (time === 0) {
                 segment = curve._segment1;
             }
@@ -142,7 +143,8 @@ export class CurveLocation extends Base {
         return (this.#curve ||
             trySegment(this.#segment) ||
             trySegment(this.#segment1) ||
-            trySegment(this.#segment2?.previous ?? null));
+            trySegment(this.#segment2?.previous ?? null) ||
+            null);
     }
     /**
      * The path that this location is situated on.
@@ -269,7 +271,7 @@ export class CurveLocation extends Base {
                 // instead of comparing curve-time, compare the actual offsets
                 // of both locations to determine if they're in the same spot,
                 // taking into account the wrapping around path ends. This is
-                // necessary to avoid issues wit CURVETIME_EPSILON imprecisions.
+                // necessary to avoid issues with CURVETIME_EPSILON imprecisions.
                 // The offsets differ at least by how far the points are apart,
                 // both ways around the path, so we only measure them if close:
                 const { abs } = Math;
@@ -280,7 +282,7 @@ export class CurveLocation extends Base {
                     ? abs(this.offset - location.offset)
                     : Infinity;
                 res = ((diff < epsilon || !!p1 && abs(p1.length - diff) < epsilon) &&
-                    // Compare the the other location, but prevent endless
+                    // Compare the other location, but prevent endless
                     // recursion by passing `true` for _ignoreOther.
                     (!i1 && !i2 || !!i1 && !!i2 && i1.equals(i2, true)));
             }
@@ -320,13 +322,13 @@ export class CurveLocation extends Base {
      * @see #isCrossing()
      */
     isTouching() {
-        const inter = this._intersection;
+        const intersection = this._intersection;
         // Intersections lie on their curves, so they have tangents:
-        if (inter && this.tangent.isCollinear(inter.tangent)) {
+        if (intersection && this.tangent.isCollinear(intersection.tangent)) {
             // Only consider two straight curves as touching if their lines
             // don't intersect.
             const curve1 = this.curve;
-            const curve2 = inter.curve;
+            const curve2 = intersection.curve;
             return !(curve1.isStraight() &&
                 curve2.isStraight() &&
                 curve1.line.intersect(curve2.line));
