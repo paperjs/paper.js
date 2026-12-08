@@ -46,6 +46,9 @@ import {
   importJSON,
   svgStyles
 } from '../internal.ts'
+import type { SvgStyleType } from './svgStyles.ts'
+import type { TextRange } from '../text/TextRange.ts'
+import type { BlendMode } from '../canvas/blendModes.ts'
 
 export type SVGImportOptions = {
   expandShapes?: boolean
@@ -56,33 +59,47 @@ export type SVGImportOptions = {
   processItem?: (arg: { item: Item; node: Element }) => Item | void
 }
 
+// What SVG elements are imported as, and what their attributes apply to:
+type Target = Item | SymbolDefinition | Color | GradientStop | TextRange
+// Colors that scale to the bounds of their items, see getDefinition():
+type ScaledColor = Color & { _scaleToBounds?: boolean }
+
 // The options of an import, with its state, see importSVG():
 type Options = SVGImportOptions & {
-  definitions: Record<string, any>
+  definitions: Record<string, Target>
   // The ids of the elements that <use> elements are importing, to skip
   // circular references, as SVG does:
-  used: Record<string, boolean>
+  used: Set<string>
   // The size that percentages refer to:
   rootSize?: Size
 }
-type Styles = { node: any; parent: any }
+// The computed styles of the node and of its parent, see getAttribute():
+type Styles = { node?: CSSStyleDeclaration; parent?: CSSStyleDeclaration }
 type Importer = (
   node: Element,
   type: string,
   options: Options,
   isRoot?: boolean
-) => any
+) => Item | null
 // NOTE: Parameter sequence for all apply*() functions is:
 // (item, value, name, node) rather than (item, node, name, value),
 // so we can omit the less likely parameters from right to left.
 type Applier = (
-  item: any,
-  value: any,
+  item: Target,
+  value: string,
   name: string,
   node: Element,
   styles: Styles,
   options: Options
-) => any
+) => Item | void
+// How lengths are read: `optional` ones are null when missing, and `relative`
+// percentages are fractions of 1 instead of parts of the root size, as
+// gradients with gradientUnits="objectBoundingBox" need them:
+type LengthOptions = {
+  optional?: boolean
+  relative?: boolean
+  fallback?: string
+}
 
 // The absolute units of CSS in px:
 const units: Record<string, number> = {
@@ -98,126 +115,104 @@ function parseLength(value: string): number {
   return parseFloat(value) * (unit ? units[unit[1]] : 1)
 }
 
-// Returns the length of the attribute. Of a sequence of numbers, parseFloat()
-// reads the first one, which is enough:
+// Returns the length of the attribute, or of the fallback where it's missing.
+// Of a sequence of numbers, parseFloat() reads the first one, which is enough:
 function getValue(
   node: Element,
   options: Options,
   name: string,
-  allowNull?: boolean,
-  allowPercent?: boolean,
-  defaultValue?: string
-): any {
-  const value = getSvgAttribute(node, name) || defaultValue
-  const res: any = value == null ? (allowNull ? null : 0) : parseLength(value)
-  // Support for dimensions in percentage of the root size. If root-size
-  // is not set (e.g. during <defs>), scale the percentage value to
-  // 0..1, as required by gradients with gradientUnits="objectBoundingBox"
+  read?: LengthOptions & { optional?: false }
+): number
+function getValue(
+  node: Element,
+  options: Options,
+  name: string,
+  read: LengthOptions
+): number | null
+function getValue(
+  node: Element,
+  options: Options,
+  name: string,
+  { optional, relative, fallback }: LengthOptions = {}
+): number | null {
+  const value = getSvgAttribute(node, name) || fallback
+  const length = value == null ? (optional ? null : 0) : parseLength(value)
   return value && /%\s*$/.test(value)
-    ? res /
+    ? length! /
       100 * (
-        allowPercent
+        relative
           ? 1
           : options.rootSize![/x|^width/.test(name) ? 'width' : 'height']
       )
-    : res
+    : length
 }
 
-// Only with allowNull, the point or size may be null:
 function getPoint(
   node: Element,
   options: Options,
-  nameX?: string,
-  nameY?: string,
-  allowNull?: false,
-  allowPercent?: boolean,
-  defaultX?: string,
-  defaultY?: string
+  names?: [string, string],
+  read?: LengthOptions & { optional?: false }
 ): Point
 function getPoint(
   node: Element,
   options: Options,
-  nameX: string,
-  nameY: string,
-  allowNull: boolean,
-  allowPercent?: boolean
+  names: [string, string],
+  read: LengthOptions
 ): Point | null
 function getPoint(
   node: Element,
   options: Options,
-  nameX?: string,
-  nameY?: string,
-  allowNull?: boolean,
-  allowPercent?: boolean,
-  defaultX?: string,
-  defaultY?: string
+  [nameX, nameY]: [string, string] = ['x', 'y'],
+  read: LengthOptions = {}
 ): Point | null {
-  const x = getValue(
-    node, options, nameX || 'x',
-    allowNull, allowPercent, defaultX
-  )
-  const y = getValue(
-    node, options, nameY || 'y',
-    allowNull, allowPercent, defaultY
-  )
-  return allowNull && (x == null || y == null) ? null : new Point(x, y)
+  const x = getValue(node, options, nameX, read)
+  const y = getValue(node, options, nameY, read)
+  return x == null || y == null ? null : new Point(x, y)
 }
 
 function getSize(
   node: Element,
   options: Options,
-  nameWidth?: string | null,
-  nameHeight?: string | null,
-  allowNull?: false,
-  allowPercent?: boolean
+  names?: [string, string],
+  read?: LengthOptions & { optional?: false }
 ): Size
 function getSize(
   node: Element,
   options: Options,
-  nameWidth: string | null,
-  nameHeight: string | null,
-  allowNull: boolean
+  names: [string, string],
+  read: LengthOptions
 ): Size | null
 function getSize(
   node: Element,
   options: Options,
-  nameWidth?: string | null,
-  nameHeight?: string | null,
-  allowNull?: boolean,
-  allowPercent?: boolean
+  [nameWidth, nameHeight]: [string, string] = ['width', 'height'],
+  read: LengthOptions = {}
 ): Size | null {
-  const width = getValue(
-    node, options, nameWidth || 'width',
-    allowNull, allowPercent
-  )
-  const height = getValue(
-    node, options, nameHeight || 'height',
-    allowNull, allowPercent
-  )
-  return allowNull && (width == null || height == null)
-    ? null
-    : new Size(width, height)
+  const width = getValue(node, options, nameWidth, read)
+  const height = getValue(node, options, nameHeight, read)
+  return width == null || height == null ? null : new Size(width, height)
 }
 
 // Converts a string attribute value to the given type:
 function convertValue(
   value: string,
-  type: string,
-  lookup?: Record<string, string> | null,
+  type: SvgStyleType,
+  lookup?: Record<string, string | boolean> | null,
   options?: Options
-): any {
-  return value === 'none'
-    ? null
-    : type === 'number'
-      ? parseLength(value)
-      : type === 'array'
-        ? value
+): unknown {
+  // Lookups have their own 'none', and that of dash arrays is an empty one:
+  return type === 'lookup'
+    ? lookup![value]
+    : value === 'none'
+      ? type === 'array'
+        ? []
+        : null
+      : type === 'number'
+        ? parseLength(value)
+        : type === 'array'
           ? value.split(/[\s,]+/g).map(parseLength)
-          : []
-        : type === 'color'
-          ? getDefinition(value, options!) || value
-          : type === 'lookup'
-            ? lookup![value]
+          : type === 'color'
+            ? getDefinition(value, options!) || value
             : // Only the order of fill and stroke matters, without markers:
               type === 'order'
               ? /^(markers\s+)?stroke\b/.test(value)
@@ -233,7 +228,7 @@ function importGroup(
   type: string,
   options: Options,
   isRoot?: boolean
-): Group | null {
+): Item | null {
   const isClip = type === 'clippath' || type === 'mask'
   const isDefs = type === 'defs'
   // The attributes of patterns describe their tiles, see
@@ -241,13 +236,13 @@ function importGroup(
   const isPattern = type === 'pattern'
   // Paper.js marks the groups of its layers, see svgExport:
   const ctor = node.hasAttribute('data-paper-layer') ? Layer : Group
-  let item = new ctor()
+  let item: Item = new ctor()
   const project = item._project
   const currentStyle = project._currentStyle
   const parentSize = options.rootSize
   const children: Item[] = []
   if (!isClip && !isDefs && !isPattern) {
-    item = applyAttributes(item, node, options, isRoot)
+    applyAttributes(item, node, options, isRoot)
     // Style on items needs to be handled differently than all other
     // items: We first apply the style to the item, then use it as the
     // project's currentStyle, so it is used as a default for the
@@ -260,8 +255,8 @@ function importGroup(
     if (type === 'svg' && !isRoot) {
       // Percentages inside nested <svg> elements refer to their size:
       options.rootSize = new Size(
-        getValue(node, options, 'width', false, false, '100%'),
-        getValue(node, options, 'height', false, false, '100%')
+        getValue(node, options, 'width', { fallback: '100%' }),
+        getValue(node, options, 'height', { fallback: '100%' })
       )
     }
     if (isRoot) {
@@ -273,12 +268,11 @@ function importGroup(
     }
     // Collect the children in an array and apply them all at once.
     for (const childNode of node.childNodes) {
-      let child: any
+      let child: Item | null
       if (
         childNode.nodeType === 1 &&
         !/^defs$/i.test(childNode.nodeName) &&
-        (child = importNode(childNode as Element, options, false)) &&
-        !(child instanceof SymbolDefinition)
+        (child = importNode(childNode as Element, options, false))
       ) {
         children.push(child)
       }
@@ -357,10 +351,10 @@ function importGradient(node: Element, type: string, options: Options): null {
   const definition = getDefinitionById(id, options)
   const radial = type === 'radialgradient'
   let gradient: Gradient
-  if (definition) {
+  if (definition instanceof Color) {
     // Gradients are always wrapped in a Color object, so get the
     // gradient object from there.
-    gradient = definition.gradient
+    gradient = definition.gradient!
     // Create a clone if radial setting is different:
     if (gradient.radial !== radial) {
       gradient = gradient.clone()
@@ -379,27 +373,21 @@ function importGradient(node: Element, type: string, options: Options): null {
   const scaleToBounds = (
     getSvgAttribute(node, 'gradientUnits') !== 'userSpaceOnUse'
   )
-  // Allow percentages in all values if scaleToBounds is true:
+  // Percentages are relative to the bounds if scaleToBounds is true:
+  const get = (name: string, fallback: string) =>
+    getValue(node, options, name, { relative: scaleToBounds, fallback })
   if (radial) {
-    origin = getPoint(
-      node, options, 'cx', 'cy',
-      false, scaleToBounds, '50%', '50%'
-    )
-    destination = origin.add(
-      getValue(node, options, 'r', false, scaleToBounds, '50%'), 0
-    )
-    highlight = getPoint(node, options, 'fx', 'fy', true, scaleToBounds)
+    origin = new Point(get('cx', '50%'), get('cy', '50%'))
+    destination = origin.add(get('r', '50%'), 0)
+    highlight = getPoint(node, options, ['fx', 'fy'], {
+      optional: true,
+      relative: scaleToBounds
+    })
   } else {
-    origin = getPoint(
-      node, options, 'x1', 'y1',
-      false, scaleToBounds, '0%', '0%'
-    )
-    destination = getPoint(
-      node, options, 'x2', 'y2',
-      false, scaleToBounds, '100%', '0%'
-    )
+    origin = new Point(get('x1', '0%'), get('y1', '0%'))
+    destination = new Point(get('x2', '100%'), get('y2', '0%'))
   }
-  const color = applyAttributes(
+  const color: ScaledColor = applyAttributes(
     new Color(gradient, origin, destination, highlight), node,
     options
   )
@@ -418,7 +406,7 @@ function importPattern(node: Element, type: string, options: Options): null {
   const viewBox = getSvgAttribute(node, 'viewBox')
   const matrix = new Matrix().translate(tile.point)
   if (viewBox) {
-    const rect = new Rectangle(convertValue(viewBox, 'array'))
+    const rect = new Rectangle(convertValue(viewBox, 'array') as number[])
     matrix
       .scale(tile.size.divide(rect.size))
       .translate(rect.point.negate())
@@ -445,35 +433,28 @@ function importPattern(node: Element, type: string, options: Options): null {
 // NOTE: All importers are lowercase, since some DOMs, such as jsdom, use
 // uppercase values for nodeName.
 const importers: Record<string, Importer> = {
-  '#document'(node, type, options, isRoot) {
-    for (const child of node.childNodes) {
-      if (child.nodeType === 1) {
-        return importNode(child as Element, options, isRoot)
-      }
-    }
-  },
   // https://www.w3.org/TR/SVG/struct.html#Groups
-  'g': importGroup,
+  g: importGroup,
   // https://www.w3.org/TR/SVG/struct.html#NewDocument
-  'svg': importGroup,
-  'clippath': importGroup,
+  svg: importGroup,
+  clippath: importGroup,
   // https://www.w3.org/TR/SVG/masking.html#Masking
-  'mask': importGroup,
+  mask: importGroup,
   // https://www.w3.org/TR/SVG/shapes.html#PolygonElement
-  'polygon': importPoly,
+  polygon: importPoly,
   // https://www.w3.org/TR/SVG/shapes.html#PolylineElement
-  'polyline': importPoly,
+  polyline: importPoly,
   // https://www.w3.org/TR/SVG/paths.html
-  'path': importPath,
+  path: importPath,
   // https://www.w3.org/TR/SVG/pservers.html#LinearGradients
-  'lineargradient': importGradient,
+  lineargradient: importGradient,
   // https://www.w3.org/TR/SVG/pservers.html#RadialGradients
-  'radialgradient': importGradient,
+  radialgradient: importGradient,
   // https://www.w3.org/TR/SVG/pservers.html#Patterns
-  'pattern': importPattern,
+  pattern: importPattern,
 
   // https://www.w3.org/TR/SVG/struct.html#ImageElement
-  'image'(node, type, options) {
+  image(node, type, options) {
     const source = getSvgAttribute(node, 'href') ?? ''
     // Untrusted SVG may link to local files or internal URLs:
     if (options.fetchImages === false && !/^data:/.test(source)) {
@@ -492,7 +473,10 @@ const importers: Record<string, Importer> = {
       // in SVG, instead of resampling it to that size. Without a
       // size, use the image's own, as browsers do (SVG 2):
       const imageSize = raster.size
-      let size = getSize(node, options, null, null, true) ?? imageSize
+      let size = (
+        getSize(node, options, ['width', 'height'], { optional: true }) ??
+        imageSize
+      )
       let point = getPoint(node, options)
       if (align[0] !== 'none') {
         // Scale uniformly, and align the image in its box:
@@ -523,28 +507,33 @@ const importers: Record<string, Importer> = {
   },
 
   // https://www.w3.org/TR/SVG/struct.html#SymbolElement
-  'symbol'(node, type, options, isRoot) {
+  symbol(node, type, options, isRoot) {
     // The content of a symbol takes the style of each <use> element that
     // places it, not of where it is defined, see Style#_get(), so it starts
     // from no style at all:
     const { project } = getScope()
     const style = project._currentStyle
     project._currentStyle = new Style()
+    let definition: SymbolDefinition
     try {
       // Symbols are no clip paths or definitions, which have no groups:
-      return new SymbolDefinition(importGroup(node, type, options, isRoot)!)
+      definition = new SymbolDefinition(
+        importGroup(node, type, options, isRoot)!
+      )
     } finally {
       project._currentStyle = style
     }
+    // As with gradients, the definition is only needed in definitions, which
+    // applyAttributes() adds it to:
+    applyAttributes(definition, node, options, isRoot)
+    return null
   },
 
   // https://www.w3.org/TR/SVG/struct.html#DefsElement
-  'defs': importGroup,
+  defs: importGroup,
 
   // https://www.w3.org/TR/SVG/struct.html#UseElement
-  'use'(node, type, options) {
-    // The namespaced xlink:href attribute is called href as a property on
-    // node.
+  use(node, type, options) {
     const id = (getSvgAttribute(node, 'href') ?? '').substring(1)
     const definition = getDefinitionById(id, options)
     const point = getPoint(node, options)
@@ -553,12 +542,12 @@ const importers: Record<string, Importer> = {
       // When placing symbols, we need to take both point and matrix
       // into account. place() does the right thing:
       item = definition.place(point)
-    } else if (definition && !options.used[id]) {
+    } else if (definition && !options.used.has(id)) {
       // Import other items again in place, as they inherit the styles
       // of the <use> element instead of where they are defined, as from
       // a <g>, see importGroup(), and keep their own. Rasters are only
       // positioned once their image has loaded, which clones would miss:
-      options.used[id] = true
+      options.used.add(id)
       const { project } = getScope()
       const currentStyle = project._currentStyle
       project._currentStyle = new Style(
@@ -566,38 +555,39 @@ const importers: Record<string, Importer> = {
       )
       try {
         // The definition was found by its element:
-        item = importNode(getElementById(id)!, options, false).translate(point)
+        item = importNode(getElementById(id)!, options, false)
+        item?.translate(point)
       } finally {
         project._currentStyle = currentStyle
-        delete options.used[id]
+        options.used.delete(id)
       }
     }
     return item
   },
 
   // https://www.w3.org/TR/SVG/shapes.html#InterfaceSVGCircleElement
-  'circle'(node, type, options) {
+  circle(node, type, options) {
     return Shape.circle(
-      getPoint(node, options, 'cx', 'cy'),
+      getPoint(node, options, ['cx', 'cy']),
       getValue(node, options, 'r')
     )
   },
 
   // https://www.w3.org/TR/SVG/shapes.html#InterfaceSVGEllipseElement
-  'ellipse'(node, type, options) {
+  ellipse(node, type, options) {
     // We only use object literal notation where the default one is not
     // supported (e.g. center / radius of Shape.ellipse()).
     return Shape.ellipse({
-      center: getPoint(node, options, 'cx', 'cy'),
-      radius: getSize(node, options, 'rx', 'ry')
+      center: getPoint(node, options, ['cx', 'cy']),
+      radius: getSize(node, options, ['rx', 'ry'])
     })
   },
 
   // https://www.w3.org/TR/SVG/shapes.html#RectElement
-  'rect'(node, type, options) {
+  rect(node, type, options) {
     // A missing rx or ry takes the value of the other one:
-    const rx = getValue(node, options, 'rx', true)
-    const ry = getValue(node, options, 'ry', true)
+    const rx = getValue(node, options, 'rx', { optional: true })
+    const ry = getValue(node, options, 'ry', { optional: true })
     return Shape.rectangle(
       new Rectangle(getPoint(node, options), getSize(node, options)),
       new Size(rx == null ? ry || 0 : rx, ry == null ? rx || 0 : ry)
@@ -605,18 +595,18 @@ const importers: Record<string, Importer> = {
   },
 
   // https://www.w3.org/TR/SVG/shapes.html#LineElement
-  'line'(node, type, options) {
+  line(node, type, options) {
     return Path.line(
-      getPoint(node, options, 'x1', 'y1'),
-      getPoint(node, options, 'x2', 'y2')
+      getPoint(node, options, ['x1', 'y1']),
+      getPoint(node, options, ['x2', 'y2'])
     )
   },
 
-  'text': importText,
+  text: importText,
 
   // https://www.w3.org/TR/SVG/struct.html#SwitchElement
   // Conditional attributes are ignored and all children are rendered.
-  'switch': importGroup
+  switch: importGroup
 }
 
 function importText(
@@ -629,7 +619,7 @@ function importText(
   // read, nor is lengthAdjust, and gradients on <tspan> elements aren't scaled
   // to the text's bounds:
   const text = new PointText(
-    getPoint(node, options).add(getPoint(node, options, 'dx', 'dy'))
+    getPoint(node, options).add(getPoint(node, options, ['dx', 'dy']))
   )
   // Lines are placed in <tspan> elements with their own y, as exported by
   // Paper.js and other editors:
@@ -641,7 +631,7 @@ function importText(
   // they hold, in the content of their line before it is trimmed:
   const spans: { node: Element; start: number; end: number }[] = []
   const addSpans = (parent: Element, position: number): number => {
-    for (const child of Array.from(parent.childNodes)) {
+    for (const child of parent.childNodes) {
       if (child.nodeType === 1) {
         const element = child as Element
         const span = /^tspan$/i.test(element.nodeName) && {
@@ -725,8 +715,13 @@ function importText(
 
 // Attributes and Styles
 
-function applyTransform(item: any, value: string, name: string, node: Element) {
-  if (item.transform) {
+function applyTransform(
+  item: Target,
+  value: string,
+  name: string,
+  node: Element
+) {
+  if ('transform' in item) {
     // https://www.w3.org/TR/SVG/types.html#DataTypeTransformList
     // Split into commands, each with its values after the '(':
     const transforms = (node.getAttribute(name) || '').split(/\)\s*/g)
@@ -762,7 +757,7 @@ function applyTransform(item: any, value: string, name: string, node: Element) {
 }
 
 function applyClipMask(
-  item: any,
+  item: Target,
   value: string,
   name: string,
   node: Element,
@@ -770,23 +765,26 @@ function applyClipMask(
   options: Options
 ) {
   // https://www.w3.org/TR/SVG/masking.html#ClipPathProperty
-  let clip = getDefinition(value, options)
-  if (clip) {
-    clip = clip.clone()
+  const definition = getDefinition(value, options)
+  if (definition instanceof Item) {
+    const clip = definition.clone()
     clip.clipMask = true
     // If item is already a group, move the clip-path inside
     if (item instanceof Group) {
       item.insertChild(0, clip)
     } else {
-      return new Group([clip, item])
+      return new Group([clip, item as Item])
     }
   }
 }
 
-function applyOpacity(item: any, value: string, name: string) {
+function applyOpacity(item: Target, value: string, name: string) {
   // https://www.w3.org/TR/SVG/painting.html#FillOpacityProperty
   // https://www.w3.org/TR/SVG/painting.html#StrokeOpacityProperty
-  const color = item[name === 'fill-opacity' ? 'fillColor' : 'strokeColor']
+  const color = (
+    'fillColor' in item &&
+    item[name === 'fill-opacity' ? 'fillColor' : 'strokeColor']
+  )
   if (color) {
     color.alpha = parseFloat(value)
   }
@@ -800,14 +798,12 @@ const shadowPrimitives = 'feOffset,feFlood,feComposite,feComposite'
 function getFilterShadow(filter: Element | null) {
   const nodes = Array.from(filter?.children ?? [])
   const names = nodes.map(node => node.nodeName).join()
-  const blur = (
-    names === `feGaussianBlur,${shadowPrimitives}` &&
-    nodes.shift()
-  )
-  if (!blur && names !== shadowPrimitives) {
+  const hasBlur = names === `feGaussianBlur,${shadowPrimitives}`
+  if (!hasBlur && names !== shadowPrimitives) {
     return null
   }
-  const [offset, flood] = nodes
+  const blur = hasBlur ? nodes[0] : null
+  const [offset, flood] = nodes.slice(hasBlur ? 1 : 0)
   const color = new Color(flood.getAttribute('flood-color') || 'black')
   const opacity = flood.getAttribute('flood-opacity')
   if (opacity) {
@@ -855,14 +851,16 @@ for (const entry of Object.values(svgStyles)) {
   }
   attributes[attribute] = function (item, value, name, node, styles, options) {
     if (property in item) {
-      item[property] = convertValue(value, type, fromSVG, options)
+      // The style properties are set by their names:
+      const values: Record<string, any> = item
+      values[property] = convertValue(value, type, fromSVG, options)
       if (type === 'color') {
         // Do not use result of convertValue() above, since calling
         // the setter will convert a color and clone it if necessary
-        const color = item[property]
+        const color: ScaledColor | null = values[property]
         // Emulate SVG's gradientUnits="objectBoundingBox"
         if (color?._scaleToBounds) {
-          const { bounds } = item
+          const { bounds } = item as Item
           color.transform(
             new Matrix().translate(bounds.point).scale(bounds.size)
           )
@@ -876,7 +874,7 @@ Object.assign(attributes, {
   'id'(item, value, name, node, styles, options) {
     options.definitions[value] = item
     // Item names can't consist only of numbers, see #1754:
-    if ('name' in item && value !== +value + '') {
+    if ('name' in item && value !== String(Number(value))) {
       item.name = value
     }
   },
@@ -899,9 +897,8 @@ Object.assign(attributes, {
   },
 
   'display'(item, value) {
-    // NOTE: 'none' gets translated to null in getAttribute()
     if ('visible' in item) {
-      item.visible = value !== null
+      item.visible = value !== 'none'
     }
   },
 
@@ -927,7 +924,7 @@ Object.assign(attributes, {
   // Paper.js's own blend modes, which CSS doesn't have, see svgExport:
   'data-paper-blend-mode'(item, value) {
     if ('blendMode' in item) {
-      item.blendMode = value
+      item.blendMode = value as BlendMode
     }
   },
 
@@ -954,7 +951,7 @@ Object.assign(attributes, {
         1000 * (
           /em$/.test(value)
             ? amount
-            : amount / parseFloat(item.fontSize)
+            : amount / parseFloat(`${item.fontSize}`)
         )
       )
     }
@@ -978,8 +975,7 @@ Object.assign(attributes, {
   'offset'(item, value) {
     // https://www.w3.org/TR/SVG/pservers.html#StopElementOffsetAttribute
     if ('offset' in item) {
-      const percent = value.match(/(.*)%$/)
-      item.offset = percent ? percent[1] / 100 : parseFloat(value)
+      item.offset = parseFloat(value) / (/%$/.test(value) ? 100 : 1)
     }
   },
 
@@ -987,8 +983,8 @@ Object.assign(attributes, {
     // https://www.w3.org/TR/SVG/coords.html#ViewBoxAttribute
     // viewBox will be applied both to the group that's created for the
     // content in SymbolDefinition#item, and the SymbolItem itself.
-    const rect = new Rectangle(convertValue(value, 'array'))
-    const size = getSize(node, options, null, null, true)
+    const rect = new Rectangle(convertValue(value, 'array') as number[])
+    const size = getSize(node, options, ['width', 'height'], { optional: true })
     let group: Item | undefined
     let matrix: Matrix | undefined
     if (item instanceof Group) {
@@ -1022,73 +1018,65 @@ Object.assign(attributes, {
   }
 } satisfies Record<string, Applier>)
 
-function getAttribute(node: any, name: string, styles: Styles) {
+function getAttribute(node: Element, name: string, styles: Styles) {
   // Inline styles override presentation attributes, as in CSS. After
   // them, see if the given attribute is defined, and finally, if there is
   // a style applied through CSS rules, filtering out inheritance from
   // their parents.
-  const style = camelize(name)
-  let value = node.style?.[style]
-  if (!value) {
-    const attr = node.attributes[name]
-    value = attr?.value
-    if (!value && node.style && styles.node[style] !== styles.parent[style]) {
-      value = styles.node[style]
+  const { style } = node as Partial<ElementCSSInlineStyle>
+  let value: string | null | undefined = (
+    style?.getPropertyValue(name) ||
+    node.getAttribute(name)
+  )
+  if (!value && style) {
+    const computed = styles.node?.getPropertyValue(name)
+    if (computed !== styles.parent?.getPropertyValue(name)) {
+      value = computed
     }
   }
-  // Return undefined if attribute is not defined, but null if it's
-  // defined as not set (e.g. fill / stroke).
-  return !value ? undefined : value === 'none' ? null : value
+  return value
 }
 
-/**
- * Converts various SVG styles and attributes into Paper.js styles and
- * attributes and applies them to the passed item.
- *
- * @param node an SVG node to read style and attributes from
- * @param item the item to apply the style and attributes to
- */
-function applyAttributes(
-  item: any,
+// Applies the SVG styles and attributes of the node to the item, which the
+// 'clip-path' attribute can wrap in a group:
+function applyAttributes<T extends Target>(
+  item: T,
   node: Element,
   options: Options,
   isRoot?: boolean,
   // Whether the item inherited the styles, which aren't set then:
   isInherited?: boolean
-): any {
+): T extends Item ? Item : T {
   // SVG attributes can be set both as styles and direct node
   // attributes, so we need to handle both.
   const parent = node.parentNode as Element
   const styles: Styles = {
-    node: getStyles(node) ?? {},
+    node: getStyles(node),
     // Do not check for inheritance if this is root, to make the
     // default SVG settings stick.
-    parent: !isRoot && getStyles(parent) || {}
+    parent: isRoot ? undefined : getStyles(parent)
   }
   // DOMs on Node.js, such as happy-dom and jsdom, don't compute SVG styles,
   // so start the root with SVG's initial fill, as it differs from the default
   // in Paper.js:
-  if (isRoot && !styles.node.fill && 'fillColor' in item) {
+  if (isRoot && !styles.node?.getPropertyValue('fill') && 'fillColor' in item) {
     item.fillColor = 'black'
   }
+  let result: Target = item
   for (const [name, apply] of Object.entries(attributes)) {
-    const value =
-      isInherited && inheritedAttributes.has(name)
-        ? undefined
-        : getAttribute(node, name, styles)
-    // 'clip-path' attribute returns a new item, support it here:
-    item = (
-      (
-        value !== undefined &&
-        apply(item, value, name, node, styles, options)
-      ) ||
-      item
+    const value = (
+      !(isInherited && inheritedAttributes.has(name)) &&
+      getAttribute(node, name, styles)
     )
+    // 'clip-path' attribute returns a new item, support it here:
+    if (value) {
+      result = apply(result, value, name, node, styles, options) || result
+    }
   }
-  return item
+  return result as T extends Item ? Item : T
 }
 
-function getDefinitionById(id: string, options: Options): any {
+function getDefinitionById(id: string, options: Options): Target | undefined {
   // Definitions can be referenced before they appear in the document,
   // so import them on demand, see #1146:
   if (id && !options.definitions[id]) {
@@ -1104,7 +1092,7 @@ function getDefinitionId(value: string): string | undefined {
   // When url() comes from a style property, '#' seems to be missing on
   // WebKit. We also get variations of quotes or no quotes, single or
   // double, so handle it all with one regular expression:
-  const match = value?.match(/\((?:["'#]*)([^"')]+)/)
+  const match = value.match(/\((?:["'#]*)([^"')]+)/)
   const name = match?.[1]
   const window = getWindow()
   return name && window
@@ -1114,17 +1102,20 @@ function getDefinitionId(value: string): string | undefined {
     : name
 }
 
-function getDefinition(value: string, options: Options): any {
+function getDefinition(value: string, options: Options): Target | undefined {
   const id = getDefinitionId(value)
-  let res = id && getDefinitionById(id, options)
+  const definition = id ? getDefinitionById(id, options) : undefined
   // Patch in support for SVG's gradientUnits="objectBoundingBox" through
-  // Color#_scaleToBounds
-  if (res?._scaleToBounds) {
-    // Always create a clone, so it can be transformed when used.
-    res = res.clone()
-    res._scaleToBounds = true
+  // Color#_scaleToBounds, with a clone that can be transformed when used:
+  if (
+    definition instanceof Color &&
+    (definition as ScaledColor)._scaleToBounds
+  ) {
+    const color: ScaledColor = definition.clone()
+    color._scaleToBounds = true
+    return color
   }
-  return res
+  return definition
 }
 
 // Returns the element's data: its data-* attributes with camelized names,
@@ -1210,19 +1201,22 @@ function getElementById(id: string): Element | null {
   return getSandbox().ownerDocument.getElementById(id)
 }
 
-function importNode(node: Element, options: Options, isRoot?: boolean): any {
+function importNode(
+  node: Element,
+  options: Options,
+  isRoot?: boolean
+): Item | null {
   // Some DOMs, such as jsdom, use uppercase values for nodeName:
   const type = node.nodeName.toLowerCase()
-  const isElement = type !== '#document'
   let container: SVGElement | undefined
   let parent: Node | null = null
   let next: Node | null = null
-  if (isRoot && isElement) {
+  if (isRoot) {
     // Set rootSize to view size, as getSize() may refer to it (#1242).
     options.rootSize = getScope().view.size
     // Then set it to the root element's size, falling back to the view's.
     options.rootSize = (
-      getSize(node, options, null, null, true) ??
+      getSize(node, options, ['width', 'height'], { optional: true }) ??
       options.rootSize
     )
     // We need to move the SVG node to a live document, so default
@@ -1247,7 +1241,7 @@ function importNode(node: Element, options: Options, isRoot?: boolean): any {
   const { settings } = getScope()
   const { applyMatrix, insertItems } = settings
   const importer = importers[type]
-  let item: any = null
+  let item: Item | null = null
   // Restore everything in `finally` blocks, so that a failing import
   // doesn't leave the node in the sandbox or the settings changed:
   try {
@@ -1255,7 +1249,7 @@ function importNode(node: Element, options: Options, isRoot?: boolean): any {
     settings.insertItems = false
     let restored: Item | null = null
     try {
-      restored = isElement ? restoreItem(node) : null
+      restored = restoreItem(node)
       item = restored ?? importer?.(node, type, options, isRoot) ?? null
     } finally {
       settings.insertItems = insertItems
@@ -1265,13 +1259,12 @@ function importNode(node: Element, options: Options, isRoot?: boolean): any {
     if (item && !restored) {
       // Restore segment names and data before attributes can wrap
       // the path in a clip group:
-      if (isElement && item instanceof PathItem) {
+      if (item instanceof PathItem) {
         setSegmentsData(item, node)
       }
-      // Do not apply attributes if this is a #document node.
-      // importGroup() and importText() apply them themselves, see there:
+      // importGroup() and importText() apply them themselves, see there.
       // A <use> of an element passed its styles on to it instead:
-      if (isElement && importer !== importGroup && importer !== importText) {
+      if (importer !== importGroup && importer !== importText) {
         item = applyAttributes(
           item,
           node,
@@ -1280,17 +1273,16 @@ function importNode(node: Element, options: Options, isRoot?: boolean): any {
           type === 'use' && !(item instanceof SymbolItem)
         )
       }
-      const data = isElement && getData(node)
+      const data = getData(node)
       if (data) {
         item._data = data
       }
     }
     if (item) {
       // Support processItem callback, to provide mechanism to handle
-      // special attributes (e.g. inkscape:transform-center). Skip
-      // #document nodes, as their item is their root element's:
+      // special attributes (e.g. inkscape:transform-center):
       const { processItem } = options
-      if (isElement && processItem) {
+      if (processItem) {
         item = processItem({ item, node }) || item
       }
       if (options.expandShapes && item instanceof Shape) {
@@ -1302,13 +1294,7 @@ function importNode(node: Element, options: Options, isRoot?: boolean): any {
     if (container) {
       // After import, move things back to how they were:
       container.parentNode!.removeChild(container)
-      if (parent) {
-        if (next) {
-          parent.insertBefore(node, next)
-        } else {
-          parent.appendChild(node)
-        }
-      }
+      parent?.insertBefore(node, next)
     }
   }
   // If settings.applyMatrix is set, apply recursively and set
@@ -1369,38 +1355,46 @@ export function importSVG(
     return null
   }
   // Each import keeps its state in its own copy of the options:
-  const importOptions: Options = { ...options, definitions: {}, used: {} }
+  const importOptions: Options = {
+    ...options,
+    definitions: {},
+    used: new Set()
+  }
   // Markup is parsed, other strings are the id of an element of the document,
   // using `[\s\S]` to also match the first tag on a later line:
-  let node: any = source
-  if (typeof source === 'string') {
-    node = /^[\s\S]*</.test(source)
-      ? new (getDocument()!.defaultView!.DOMParser)().parseFromString(
-          source.trim(),
-          'image/svg+xml'
-        )
-      : getDocument()!.getElementById(source)
-    if (!node) {
-      throw new Error(
-        `Unable to find the SVG element '${
-          source
-        }', use loadSVG() to load files.`
-      )
-    }
+  const node: Element | Document | null =
+    typeof source !== 'string'
+      ? source
+      : /^[\s\S]*</.test(source)
+        ? new (getDocument()!.defaultView!.DOMParser)().parseFromString(
+            source.trim(),
+            'image/svg+xml'
+          )
+        : getDocument()!.getElementById(source)
+  if (!node) {
+    throw new Error(
+      `Unable to find the SVG element '${
+        source
+      }', use loadSVG() to load files.`
+    )
   }
   if (!node.nodeName) {
-    throw new Error(`Unsupported SVG source: ${source}`)
+    throw new Error(`Unsupported SVG source: '${source}'.`)
   }
-  let item = importNode(node, importOptions, true)
+  // A parsed document is imported as its root element:
+  const item = importNode(
+    'documentElement' in node ? node.documentElement : node,
+    importOptions,
+    true
+  )
   // The layers of an SVG become the layers of the project importing it:
-  const layers = owner instanceof Project ? takeLayers(item) : null
-  item = layers || item
-  if (importOptions.insert !== false) {
+  const layers = item && owner instanceof Project ? takeLayers(item) : null
+  if (item && importOptions.insert !== false) {
     for (const child of layers || [item]) {
       owner._insertItem(undefined, child)
     }
   }
-  return item
+  return layers || item
 }
 
 // NOTE: Documentation is in Project#loadSVG()

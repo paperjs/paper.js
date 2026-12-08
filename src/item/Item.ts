@@ -2382,9 +2382,10 @@ export class Item extends Emitter {
    *
    * @param [options] the export options
    * @return the item converted to an SVG node or a `String`, depending on
-   *     `options.asString`
+   *     `options.asString`, or `null` for items that SVG has no element
+   *     for, such as {@link HostItem}
    */
-  exportSVG(options?: SVGExportOptions): SVGElement | string {
+  exportSVG(options?: SVGExportOptions): SVGElement | string | null {
     return getFeature('svg').exportItemSVG(this, options)
   }
 
