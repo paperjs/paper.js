@@ -865,6 +865,31 @@ describe('PathItem#offset() and #outline()', () => {
       'Path',
       'sliver before a square cap'
     )
+    // Where closed paths close smoothly, the slivers left out at the end are
+    // added, as the first part can't start where they do:
+    const closing = new Path({
+      segments: [
+        [[450.64579, 94.16747], [-9.17498, -2.4528], [9.17498, 2.4528]],
+        [[711.05569, 189.66125], [1.70443, 7.29173], [0, 0]]
+      ],
+      closed: true,
+      strokeWidth: 9.36,
+      insert: false
+    })
+    const closingPlain = closing.outline({ insert: false })
+    closing.strokeWidth = 72
+    closing.strokeProfile = [{ offset: 0, width: 0.13 }]
+    equals(
+      Math.max(
+        ...closing
+          .outline({ insert: false })
+          .curves.map(({ point1 }) =>
+            closingPlain.getNearestPoint(point1).getDistance(point1)
+          )
+      ) < 1,
+      true,
+      'sliver before a smooth closing joint'
+    )
     // Round joins are the pen's arc on the outer side of the turn, so that
     // they don't reach beyond butt caps closer than the pen is wide:
     const short = new Path({
@@ -910,6 +935,31 @@ describe('PathItem#offset() and #outline()', () => {
       changing('round') - changing('bevel'),
       radius ** 2 / 2 * (1 - Math.sin(1)),
       'round join of a changing pen',
+      { tolerance: 10 }
+    )
+    // Where the pen steps at the join, the pen before takes the first half
+    // of the turn, and the one after the second:
+    const stepped = join =>
+      new Path({
+        segments: [
+          [0, 0],
+          [100, 0],
+          [100 + 20 * Math.cos(1), 20 * Math.sin(1)]
+        ],
+        strokeWidth: 120,
+        strokeJoin: join,
+        strokeCap: 'butt',
+        strokeProfile: [
+          { offset: 0, width: 1 },
+          { offset: 100, width: 1 },
+          { offset: 100, width: 0.8 }
+        ],
+        insert: false
+      }).outline({ insert: false }).area
+    equals(
+      stepped('round') - stepped('bevel'),
+      (60 ** 2 + 48 ** 2) / 4 - 60 * 48 / 2 * Math.sin(1),
+      'round join of a pen that steps',
       { tolerance: 10 }
     )
     // Round joins overlap the parts instead of meeting them along their
