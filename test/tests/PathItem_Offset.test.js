@@ -890,6 +890,31 @@ describe('PathItem#offset() and #outline()', () => {
       true,
       'sliver before a smooth closing joint'
     )
+    // Where the pen turns faster than it moves, bevel and miter joins cover
+    // the middle of the pen between the strips of the parts, but not the gap
+    // that none of the pens reach:
+    const spinning = new Path({
+      segments: [[0, 0], [100, 0], [100 + 40 * Math.cos(1), 40 * Math.sin(1)]],
+      strokeWidth: 120,
+      strokeJoin: 'bevel',
+      strokeCap: 'butt',
+      insert: false
+    })
+    spinning.strokeProfile = [
+      { offset: 0, width: 1, aspect: 0.2, angle: 0 },
+      { offset: spinning.length, width: 1, aspect: 0.2, angle: 360 }
+    ]
+    const spinningOutline = spinning.outline({ insert: false })
+    equals(
+      spinningOutline.contains(new Point(116.8, -43)),
+      true,
+      'join between strips'
+    )
+    equals(
+      spinningOutline.contains(new Point(77.7, 15.6)),
+      false,
+      'gap that no pen reaches'
+    )
     // Round joins are the pen's arc on the outer side of the turn, so that
     // they don't reach beyond butt caps closer than the pen is wide:
     const short = new Path({
