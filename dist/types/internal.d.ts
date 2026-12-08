@@ -88,6 +88,7 @@ export * from './view/View.ts';
 export * from './view/input.ts';
 export * from './view/CanvasView.ts';
 export * from './event/Event.ts';
+export * from './event/PointerEvent.ts';
 export * from './event/MouseEvent.ts';
 export * from './event/KeyEvent.ts';
 export * from './event/DrawEvent.ts';

@@ -1,4 +1,4 @@
-import { Event, Point } from '../internal.ts';
+import { Point, PointerEvent } from '../internal.ts';
 import type { Item } from '../item/Item.ts';
 import type { Tool } from './Tool.ts';
 import type { MouseEventType } from '../event/MouseEvent.ts';
@@ -10,9 +10,8 @@ export type ToolEventType = Exclude<MouseEventType, 'click' | 'doubleclick'>;
  * object is the only parameter passed to these functions and contains
  * information about the mouse event.
  */
-export declare class ToolEvent extends Event {
+export declare class ToolEvent extends PointerEvent {
     #private;
-    event: PointerEvent;
     /**
      * The type of tool event.
      *
@@ -68,7 +67,7 @@ export declare class ToolEvent extends Event {
      * event.
      */
     elapsed: number;
-    constructor(tool: Tool, type: ToolEventType, event: PointerEvent);
+    constructor(tool: Tool, type: ToolEventType, event: globalThis.PointerEvent);
     /**
      * The point in the middle between {@link #lastPoint} and
      * {@link #point}. This is a useful position to use when creating
@@ -98,30 +97,6 @@ export declare class ToolEvent extends Event {
      */
     get item(): Item | null;
     set item(item: Item);
-    /**
-     * The button that the event is about: `0` for the main button, usually
-     * the left one, `1` for the middle and `2` for the secondary one, and
-     * `-1` for moves, during which no button changes.
-     */
-    get button(): number;
-    /**
-     * The buttons that are down during the event, as the sum of `1` for the
-     * main button, `2` for the secondary and `4` for the middle one.
-     * Touches and pens in contact count as the main button.
-     */
-    get buttons(): number;
-    /**
-     * The kind of pointer that caused the event.
-     *
-     * @values 'mouse', 'touch', 'pen'
-     */
-    get pointerType(): string;
-    /**
-     * The pressure of the pointer, between `0` and `1`. Pointers that
-     * don't measure it report `0.5` while a button is down or they are in
-     * contact, and `0` otherwise.
-     */
-    get pressure(): number;
     /**
      * @return a string representation of the tool event
      */

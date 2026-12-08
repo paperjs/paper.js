@@ -68,7 +68,8 @@ export declare class TextStory extends Base {
      * @param content the new content
      * @param start the index of the first character to replace, or the range
      *     to replace
-     * @param end the index after the last character to replace
+     * @param end the index after the last character to replace, or none to
+     *     insert at `start`
      */
     replace(content: string, start: number | {
         start: number;

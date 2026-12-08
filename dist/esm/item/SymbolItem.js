@@ -61,8 +61,7 @@ export class SymbolItem extends Item {
         const res = withInheritedStyle(this._style, () => this._definition._item._hitTest(point, Object.assign(Object.create(options), {
             all: false,
             match: null,
-            class: null,
-            type: null
+            class: null
         }), viewMatrix));
         if (res) {
             res.item = this;

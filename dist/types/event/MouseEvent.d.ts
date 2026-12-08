@@ -1,4 +1,4 @@
-import { Event } from '../internal.ts';
+import { PointerEvent } from '../internal.ts';
 import type { Point } from '../basic/Point.ts';
 import type { Item } from '../item/Item.ts';
 import type { View } from '../view/View.ts';
@@ -11,8 +11,7 @@ export type MouseEventType = 'mousedown' | 'mouseup' | 'mousedrag' | 'click' | '
  * {@link Item#onMouseLeave}. The MouseEvent object is the only parameter passed
  * to these functions and contains information about the mouse event.
  */
-export declare class MouseEvent<T extends Item | View = Item> extends Event {
-    event: PointerEvent;
+export declare class MouseEvent<T extends Item | View = Item> extends PointerEvent {
     /**
      * The type of mouse event.
      *
@@ -46,31 +45,7 @@ export declare class MouseEvent<T extends Item | View = Item> extends Event {
      * point, as for the first mousedown.
      */
     delta: Point | null;
-    constructor(type: MouseEventType, event: PointerEvent, point: Point, target: T, delta?: Point | null);
-    /**
-     * The button that the event is about: `0` for the main button, usually
-     * the left one, `1` for the middle and `2` for the secondary one, and
-     * `-1` for moves, during which no button changes.
-     */
-    get button(): number;
-    /**
-     * The buttons that are down during the event, as the sum of `1` for the
-     * main button, `2` for the secondary and `4` for the middle one.
-     * Touches and pens in contact count as the main button.
-     */
-    get buttons(): number;
-    /**
-     * The kind of pointer that caused the event.
-     *
-     * @values 'mouse', 'touch', 'pen'
-     */
-    get pointerType(): string;
-    /**
-     * The pressure of the pointer, between `0` and `1`. Pointers that
-     * don't measure it report `0.5` while a button is down or they are in
-     * contact, and `0` otherwise.
-     */
-    get pressure(): number;
+    constructor(type: MouseEventType, event: globalThis.PointerEvent, point: Point, target: T, delta?: Point | null);
     /**
      * @return a string representation of the mouse event
      */

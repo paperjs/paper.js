@@ -12,7 +12,6 @@ export type HitType = 'segment' | 'handle-in' | 'handle-out' | 'curve' | 'stroke
 export type HitTestOptions = {
     tolerance?: number;
     class?: abstract new (...args: any[]) => any;
-    type?: HitType | null;
     match?: (hit: HitResult) => boolean;
     fill?: boolean;
     stroke?: boolean;

@@ -21,6 +21,9 @@ import { Group, registerClasses } from "../internal.js";
 export class Layer extends Group {
     constructor(...args) {
         super(...args);
+        if (!this._parent && this.isInserted()) {
+            this.activate();
+        }
     }
     // The owner of top-level layers is the project, if they are inserted in it:
     _getOwner() {

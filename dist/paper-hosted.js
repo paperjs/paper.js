@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Dec 8 22:15:57 2026 +0100
+ * Date: Tue Dec 8 22:05:52 2026 +0100
  *
  ***
  *
@@ -11034,7 +11034,7 @@ var paper = (function() {
 			matrix._owner = this;
 			this._initializeContent(project);
 			if (internal || insert === false || !settings.insertItems && insert !== true) this._setProject(project);
-			else (parent || project)._insertItem(void 0, this, true);
+			else (parent || project)._insertItem(void 0, this);
 			if (hasProps && props !== Item.NO_INSERT && props !== Item.INSERT) this.set(props, {
 				internal: true,
 				insert: true,
@@ -12655,7 +12655,7 @@ var paper = (function() {
 			}
 			return null;
 		}
-		_insertItem(index, item, _created) {
+		_insertItem(index, item) {
 			return this.insertChild(index, item);
 		}
 		/**
@@ -13938,12 +13938,11 @@ var paper = (function() {
 			return !clipItem || clipItem.contains(point) ? super._hitTestChildren(point, options, viewMatrix, clipItem) : null;
 		}
 		_hitTestSelf(point, options, viewMatrix) {
-			if (options.match || options.class || options.type || options.all) {
+			if (options.match || options.class || options.all) {
 				const res = this._hitTestChildren(point, Object.assign(Object.create(options), {
 					all: null,
 					match: null,
-					class: null,
-					type: null
+					class: null
 				}), viewMatrix);
 				if (res) res.item = this;
 				return res;
@@ -13996,6 +13995,7 @@ var paper = (function() {
 	var Layer = class extends Group {
 		constructor(...args) {
 			super(...args);
+			if (!this._parent && this.isInserted()) this.activate();
 		}
 		_getOwner() {
 			return this._parent || (this._index != null ? this._project : null);
@@ -15028,8 +15028,7 @@ var paper = (function() {
 			const res = withInheritedStyle(this._style, () => this._definition._item._hitTest(point, Object.assign(Object.create(options), {
 				all: false,
 				match: null,
-				class: null,
-				type: null
+				class: null
 			}), viewMatrix));
 			if (res) res.item = this;
 			return res;
@@ -15154,7 +15153,6 @@ var paper = (function() {
 		*/
 		static getOptions(options) {
 			return {
-				type: null,
 				tolerance: getScope().settings.hitTolerance,
 				fill: !options,
 				stroke: !options,
@@ -15898,10 +15896,8 @@ var paper = (function() {
 				return layer;
 			} else return null;
 		}
-		_insertItem(index, item, _created) {
-			const res = this.insertLayer(index, item) || (this._activeLayer || this._insertItem(void 0, new Layer(Item.NO_INSERT), true)).insertChild(index, item);
-			if (_created && res instanceof Layer) res.activate();
-			return res;
+		_insertItem(index, item) {
+			return this.insertLayer(index, item) || (this._activeLayer || this._insertItem(void 0, new Layer(Item.NO_INSERT))).insertChild(index, item);
 		}
 		/**
 		* {@grouptitle Hit-testing, Fetching and Matching Items}
@@ -21680,7 +21676,7 @@ var paper = (function() {
 			return getStrokeOutline(this);
 		}
 		_hitTestChildren(point, options, viewMatrix) {
-			return super._hitTestChildren(point, options.class === Path || options.type === "path" ? options : Object.assign(Object.create(options), { fill: false }), viewMatrix);
+			return super._hitTestChildren(point, options.class === Path ? options : Object.assign(Object.create(options), { fill: false }), viewMatrix);
 		}
 		_draw(ctx, param, viewMatrix, strokeMatrix) {
 			if (this._children.length) {
@@ -23287,12 +23283,14 @@ var paper = (function() {
 			this._story.content = content;
 		}
 		/**
-		* Replaces the content from `start` to `end` of the item's story, see
-		* {@link TextStory#replace(content, start, end)}.
+		* Replaces the content from `start` to `end`, or of a range, of the item's
+		* story, see {@link TextStory#replace(content, start, end)}.
 		*
 		* @param content the new content
-		* @param start the index of the first character to replace
-		* @param end the index after the last character to replace
+		* @param start the index of the first character to replace, or the range
+		*     to replace
+		* @param end the index after the last character to replace, or none to
+		*     insert at `start`
 		*/
 		replace(content, start, end) {
 			this._story.replace(content, start, end);
@@ -24348,7 +24346,8 @@ var paper = (function() {
 		* @param content the new content
 		* @param start the index of the first character to replace, or the range
 		*     to replace
-		* @param end the index after the last character to replace
+		* @param end the index after the last character to replace, or none to
+		*     insert at `start`
 		*/
 		replace(content, start, end) {
 			const range = typeof start === "number" ? {
@@ -25744,45 +25743,8 @@ var paper = (function() {
 	};
 
 //#endregion
-//#region src/event/MouseEvent.ts
-/**
-	* The MouseEvent object is received by the {@link Item}'s mouse event
-	* handlers {@link Item#onMouseDown}, {@link Item#onMouseDrag},
-	* {@link Item#onMouseMove}, {@link Item#onMouseUp}, {@link Item#onClick},
-	* {@link Item#onDoubleClick}, {@link Item#onMouseEnter} and
-	* {@link Item#onMouseLeave}. The MouseEvent object is the only parameter passed
-	* to these functions and contains information about the mouse event.
-	*/
-	var MouseEvent = class extends Event {
-		static {
-			registerClasses$1({ MouseEvent: this });
-		}
-		/**
-		* The position of the mouse in project coordinates when the event was
-		* fired.
-		*/
-		point;
-		/**
-		* The item that dispatched the event, or the view for the events of views
-		* that hit no item. It is different from
-		* {@link #currentTarget} when the event handler is called during
-		* the bubbling phase of the event.
-		*/
-		target;
-		/**
-		* How far the mouse moved: since the previous event for moves and drags,
-		* since the mousedown for mouseup, click and doubleclick, and since the
-		* previous mousedown for mousedown, or `null` where there is no such
-		* point, as for the first mousedown.
-		*/
-		delta;
-		constructor(type, event, point, target, delta) {
-			super(event);
-			this.type = type;
-			this.point = point;
-			this.target = target;
-			this.delta = delta ?? null;
-		}
+//#region src/event/PointerEvent.ts
+	var PointerEvent = class extends Event {
 		/**
 		* The button that the event is about: `0` for the main button, usually
 		* the left one, `1` for the middle and `2` for the secondary one, and
@@ -25814,6 +25776,48 @@ var paper = (function() {
 		*/
 		get pressure() {
 			return this.event.pressure;
+		}
+	};
+
+//#endregion
+//#region src/event/MouseEvent.ts
+/**
+	* The MouseEvent object is received by the {@link Item}'s mouse event
+	* handlers {@link Item#onMouseDown}, {@link Item#onMouseDrag},
+	* {@link Item#onMouseMove}, {@link Item#onMouseUp}, {@link Item#onClick},
+	* {@link Item#onDoubleClick}, {@link Item#onMouseEnter} and
+	* {@link Item#onMouseLeave}. The MouseEvent object is the only parameter passed
+	* to these functions and contains information about the mouse event.
+	*/
+	var MouseEvent = class extends PointerEvent {
+		static {
+			registerClasses$1({ MouseEvent: this });
+		}
+		/**
+		* The position of the mouse in project coordinates when the event was
+		* fired.
+		*/
+		point;
+		/**
+		* The item that dispatched the event, or the view for the events of views
+		* that hit no item. It is different from
+		* {@link #currentTarget} when the event handler is called during
+		* the bubbling phase of the event.
+		*/
+		target;
+		/**
+		* How far the mouse moved: since the previous event for moves and drags,
+		* since the mousedown for mouseup, click and doubleclick, and since the
+		* previous mousedown for mousedown, or `null` where there is no such
+		* point, as for the first mousedown.
+		*/
+		delta;
+		constructor(type, event, point, target, delta) {
+			super(event);
+			this.type = type;
+			this.point = point;
+			this.target = target;
+			this.delta = delta ?? null;
 		}
 		/**
 		* @return a string representation of the mouse event
@@ -26057,7 +26061,7 @@ var paper = (function() {
 	* object is the only parameter passed to these functions and contains
 	* information about the mouse event.
 	*/
-	var ToolEvent = class extends Event {
+	var ToolEvent = class extends PointerEvent {
 		static {
 			registerClasses$1({ ToolEvent: this });
 		}
@@ -26185,38 +26189,6 @@ var paper = (function() {
 		}
 		set item(item) {
 			this.#item = item;
-		}
-		/**
-		* The button that the event is about: `0` for the main button, usually
-		* the left one, `1` for the middle and `2` for the secondary one, and
-		* `-1` for moves, during which no button changes.
-		*/
-		get button() {
-			return this.event.button;
-		}
-		/**
-		* The buttons that are down during the event, as the sum of `1` for the
-		* main button, `2` for the secondary and `4` for the middle one.
-		* Touches and pens in contact count as the main button.
-		*/
-		get buttons() {
-			return this.event.buttons;
-		}
-		/**
-		* The kind of pointer that caused the event.
-		*
-		* @values 'mouse', 'touch', 'pen'
-		*/
-		get pointerType() {
-			return this.event.pointerType;
-		}
-		/**
-		* The pressure of the pointer, between `0` and `1`. Pointers that
-		* don't measure it report `0.5` while a button is down or they are in
-		* contact, and `0` otherwise.
-		*/
-		get pressure() {
-			return this.event.pressure;
 		}
 		/**
 		* @return a string representation of the tool event

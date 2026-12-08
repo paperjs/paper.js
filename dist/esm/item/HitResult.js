@@ -93,9 +93,6 @@ export class HitResult extends Base {
      */
     static getOptions(options) {
         return {
-            // Type of item, for instanceof check: Group, Layer, Path, CompoundPath,
-            // Shape, Raster, SymbolItem, ...
-            type: null,
             tolerance: getScope().settings.hitTolerance,
             fill: !options,
             // Hit the curves of path items, taking into account the stroke width.

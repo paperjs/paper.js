@@ -104,6 +104,7 @@ export * from "./view/View.js";
 export * from "./view/input.js";
 export * from "./view/CanvasView.js";
 export * from "./event/Event.js";
+export * from "./event/PointerEvent.js";
 export * from "./event/MouseEvent.js";
 export * from "./event/KeyEvent.js";
 export * from "./event/DrawEvent.js";

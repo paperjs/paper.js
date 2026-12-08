@@ -1381,7 +1381,7 @@ export declare class Item extends Emitter {
      */
     insertChildren(index: number | undefined, items: Item[]): Item[] | null;
     _insertChildren(index: number | undefined, items: Item[]): Item[] | null;
-    _insertItem(index: number | undefined, item: Item, _created?: boolean): Item | null;
+    _insertItem(index: number | undefined, item: Item): Item | null;
     /**
      * Private helper method used by {@link #insertAbove(item)} and
      * {@link #insertBelow(item)}, to insert this item in relation to a
