@@ -112,6 +112,14 @@ describe('JSON', () => {
     testExportImportJSON(paper.project)
   })
 
+  test('Gradient colors with alpha', () => {
+    const path = Path.circle([100, 100], 40)
+    const gradient = new Gradient(['yellow', 'red'], true)
+    path.fillColor = new Color(gradient, path.position, path.bounds.rightCenter)
+    path.fillColor.alpha = 0.5
+    testExportImportJSON(paper.project)
+  })
+
   test('Group transform', () => {
     const circle1 = Path.circle([100, 100], 50)
     circle1.fillColor = 'red'
