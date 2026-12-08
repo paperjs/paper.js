@@ -71,10 +71,10 @@ export class Emitter extends Base {
         throw new Error(`Unsupported class-level event: '${type}'.`)
       }
       // Objects inherit the handlers of their prototypes, but keep their own:
-      const callbacks = (this._callbacks = (
-        Object.hasOwn(this, '_callbacks') &&
-        this._callbacks
-      ) || {})
+      const callbacks: Record<string, Handler[]> = (
+        getOwn(this, '_callbacks') ??
+        (this._callbacks = {})
+      )
       const handlers = (callbacks[type] ??= [])
       // The signatures of Item#on() require a handler with a type:
       if (!handlers.includes(func!)) {
@@ -97,10 +97,7 @@ export class Emitter extends Base {
         this.off(key, value)
       }
     } else {
-      const handlers = (
-        Object.hasOwn(this, '_callbacks') &&
-        this._callbacks[type]
-      )
+      const handlers = getOwn(this, '_callbacks')?.[type]
       if (handlers) {
         const index = func ? handlers.indexOf(func) : -1
         // See if this is the last handler that we're detaching (or if we are
@@ -158,13 +155,13 @@ export class Emitter extends Base {
     // only walk up its prototypes while there are handlers above:
     const callbacks = this._callbacks
     if (callbacks) {
-      if (Object.hasOwn(this, '_callbacks') && callbacks[type]) return true
+      if (getOwn(this, '_callbacks')?.[type]) return true
       for (
         let obj = this.constructor.prototype;
         obj?._callbacks;
         obj = Object.getPrototypeOf(obj)
       ) {
-        if (Object.hasOwn(obj, '_callbacks') && obj._callbacks[type]) {
+        if (getOwn(obj, '_callbacks')?.[type]) {
           return true
         }
       }
@@ -178,7 +175,7 @@ export class Emitter extends Base {
   _getHandlers(type: string): Handler[] {
     const handlers: Handler[] = []
     for (let obj = this; obj; obj = Object.getPrototypeOf(obj)) {
-      const callbacks = Object.hasOwn(obj, '_callbacks') && obj._callbacks[type]
+      const callbacks = getOwn(obj, '_callbacks')?.[type]
       if (callbacks) {
         handlers.push(...callbacks)
       }
@@ -189,7 +186,7 @@ export class Emitter extends Base {
   _installEvents(install: boolean) {
     // Only the object's own handlers, not the ones of its prototypes:
     const { events } = this.constructor as typeof Emitter
-    const callbacks = Object.hasOwn(this, '_callbacks') && this._callbacks
+    const callbacks = getOwn(this, '_callbacks')
     const key = install ? 'install' : 'uninstall'
     if (events && callbacks) {
       for (const [type, handlers] of Object.entries(callbacks)) {
@@ -237,7 +234,7 @@ export function defineEvents(
     inject(ctor.prototype, {
       get [name]() {
         // Only the object's own handler, not its prototype's:
-        return Object.hasOwn(this, '_handlers') && this._handlers[type] || null
+        return getOwn(this, '_handlers')?.[type] || null
       },
       set [name](func: Handler) {
         // Detach the previous handler, if there was one.
@@ -248,10 +245,7 @@ export function defineEvents(
         if (func) {
           this.on(type, func)
         }
-        const handlers = (this._handlers = (
-          Object.hasOwn(this, '_handlers') &&
-          this._handlers
-        ) || {})
+        const handlers = getOwn(this, '_handlers') ?? (this._handlers = {})
         handlers[type] = func
       }
     })
@@ -268,4 +262,10 @@ export function defineEvents(
     }
   }
   ctor.events = events
+}
+
+// Class-level handlers live on prototypes, which objects inherit from, so
+// read only the object's own:
+function getOwn<T, K extends keyof T>(obj: T, key: K): T[K] | null {
+  return Object.hasOwn(obj as object, key) ? obj[key] : null
 }

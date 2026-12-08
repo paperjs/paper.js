@@ -11,7 +11,7 @@
  */
 
 import { HitResult, Item, Rectangle, registerClasses } from '../internal.ts'
-import type { DocumentHosting } from './Hosting.ts'
+import { getHosting } from './Hosting.ts'
 import type { BoundsOptions } from '../item/Item.ts'
 import type { Project } from '../item/Project.ts'
 import type { Point } from '../basic/Point.ts'
@@ -72,6 +72,5 @@ export class HostItem extends Item {
 
 // The bounds that the host gives, also of items outside a hosted project:
 function getHostBounds(item: HostItem, options: BoundsOptions): Rectangle {
-  const hosting = item._project?._hosting as DocumentHosting | null
-  return hosting?.getBounds(item, options) ?? new Rectangle()
+  return getHosting(item._project)?.getBounds(item, options) ?? new Rectangle()
 }
