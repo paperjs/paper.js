@@ -16,7 +16,7 @@ import type { Point } from '../basic/Point.ts'
 import { Rectangle } from '../basic/Rectangle.ts'
 import { addCurveBounds, getCurveRayWinding } from './curve.ts'
 import type { CurveValues } from './curve.ts'
-import { getCurve, getPathSegments, reducePath } from './path.ts'
+import { getPathSegments, getStrokeCurves, reducePath } from './path.ts'
 import type { PathValues } from './path.ts'
 
 // The rule by which paths fill, as in canvas and SVG:
@@ -58,12 +58,10 @@ export function getRegionBounds({
   let bounds: Rectangle | null = null
   for (const path of paths) {
     const segments = getPathSegments(path)
-    const count = segments.length
-    if (count) {
+    if (segments.length) {
       const min = segments[0][0].slice()
       const max = min.slice()
-      for (let i = 0, l = path.closed ? count : count - 1; i < l; i++) {
-        const v = getCurve(segments[i], segments[(i + 1) % count])
+      for (const v of getStrokeCurves(path)) {
         for (let c = 0; c < 2; c++) {
           addCurveBounds(
             v[c], v[c + 2], v[c + 4], v[c + 6], c, 0, min, max, roots

@@ -143,7 +143,8 @@ export class CurveLocation extends Base {
     // Request curve first, so #segment gets invalidated if it's out of sync
     let segment = this.#segment
     if (!segment) {
-      const { curve, time } = this
+      const curve = this.curve!
+      const { time } = this
       if (time === 0) {
         segment = curve._segment1
       } else if (time === 1) {
@@ -166,7 +167,7 @@ export class CurveLocation extends Base {
   /**
    * The curve that this location belongs to.
    */
-  get curve(): Curve {
+  get curve(): Curve | null {
     const path = this.#path
     if (path && path._version !== this.#version) {
       // If the path's segments have changed, clear the cached time and
@@ -192,7 +193,8 @@ export class CurveLocation extends Base {
       this.#curve ||
       trySegment(this.#segment) ||
       trySegment(this.#segment1) ||
-      trySegment(this.#segment2?.previous ?? null)!
+      trySegment(this.#segment2?.previous ?? null) ||
+      null
     )
   }
 
@@ -264,7 +266,7 @@ export class CurveLocation extends Base {
     let offset = this.#curveOffset
     if (offset == null) {
       const { curve, time } = this
-      this.#curveOffset = offset = curve.getPartLength(0, time)
+      this.#curveOffset = offset = curve!.getPartLength(0, time)
     }
     return offset
   }
@@ -312,7 +314,7 @@ export class CurveLocation extends Base {
    */
   split(): Path | null {
     const { curve } = this
-    const path = curve._path
+    const path = curve!._path
     const res = curve?.splitAtTime(this.time) ?? null
     if (res) {
       // Set the segment to the end-segment of the path after splitting,
@@ -336,15 +338,15 @@ export class CurveLocation extends Base {
   equals(location: CurveLocation, _ignoreOther?: boolean): boolean {
     let res = this === location
     if (!res && location instanceof CurveLocation) {
-      const c1 = this.curve
-      const c2 = location.curve
+      const c1 = this.curve!
+      const c2 = location.curve!
       const p1 = c1._path
       const p2 = c2._path
       if (p1 === p2) {
         // instead of comparing curve-time, compare the actual offsets
         // of both locations to determine if they're in the same spot,
         // taking into account the wrapping around path ends. This is
-        // necessary to avoid issues wit CURVETIME_EPSILON imprecisions.
+        // necessary to avoid issues with CURVETIME_EPSILON imprecisions.
         // The offsets differ at least by how far the points are apart,
         // both ways around the path, so we only measure them if close:
         const { abs } = Math
@@ -356,7 +358,7 @@ export class CurveLocation extends Base {
           : Infinity
         res = (
           (diff < epsilon || !!p1 && abs(p1.length - diff) < epsilon) &&
-          // Compare the the other location, but prevent endless
+          // Compare the other location, but prevent endless
           // recursion by passing `true` for _ignoreOther.
           (!i1 && !i2 || !!i1 && !!i2 && i1.equals(i2, true))
         )
@@ -399,13 +401,13 @@ export class CurveLocation extends Base {
    * @see #isCrossing()
    */
   isTouching(): boolean {
-    const inter = this._intersection
+    const intersection = this._intersection
     // Intersections lie on their curves, so they have tangents:
-    if (inter && this.tangent!.isCollinear(inter.tangent!)) {
+    if (intersection && this.tangent!.isCollinear(intersection.tangent!)) {
       // Only consider two straight curves as touching if their lines
       // don't intersect.
-      const curve1 = this.curve
-      const curve2 = inter.curve
+      const curve1 = this.curve!
+      const curve2 = intersection.curve!
       return !(
         curve1.isStraight() &&
         curve2.isStraight() &&

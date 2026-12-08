@@ -186,8 +186,7 @@ export abstract class PathItem extends Item {
   }
 
   set clockwise(clockwise: boolean) {
-    // Only revers the path if its clockwise orientation is not the same
-    // as what it is now demanded to be.
+    // Only reverse the path if its orientation differs from the demanded one:
     if (this.clockwise !== !!clockwise) {
       this.reverse()
     }
@@ -759,40 +758,29 @@ export abstract class PathItem extends Item {
    * @return {@true if two paths describe the same shape}
    */
   compare(path: PathItem): boolean {
-    let ok = false
     if (path) {
       const paths1 = this._getPaths()
-      const paths2 = [...path._getPaths()]
-      const length1 = paths1.length
-      const length2 = paths2.length
-      const matched: boolean[] = []
-      let count = 0
-      ok = true
-      const boundsOverlaps = findItemBoundsCollisions(
+      const paths2 = path._getPaths()
+      const overlaps = findItemBoundsCollisions(
         paths1,
         paths2,
         GEOMETRIC_EPSILON
       )
-      for (let i1 = length1 - 1; i1 >= 0 && ok; i1--) {
-        const path1 = paths1[i1]
-        ok = false
-        const pathBoundsOverlaps = boundsOverlaps[i1]
-        if (pathBoundsOverlaps) {
-          for (let i2 = pathBoundsOverlaps.length - 1; i2 >= 0 && !ok; i2--) {
-            if (path1.compare(paths2[pathBoundsOverlaps[i2]])) {
-              if (!matched[pathBoundsOverlaps[i2]]) {
-                matched[pathBoundsOverlaps[i2]] = true
-                count++
-              }
-              ok = true
-            }
+      const matched = new Set<number>()
+      // Each path in paths1 needs to match one in paths2, and each path in
+      // paths2 needs to be matched at least once:
+      return (
+        paths1.every((path1, i) => {
+          const index = overlaps[i]?.find(j => path1.compare(paths2[j]))
+          if (index !== undefined) {
+            matched.add(index)
           }
-        }
-      }
-      // Each path in path2 needs to be matched at least once.
-      ok = ok && count === length2
+          return index !== undefined
+        }) &&
+        matched.size === paths2.length
+      )
     }
-    return ok
+    return false
   }
 
   /**
@@ -1455,32 +1443,29 @@ export abstract class PathItem extends Item {
     // current path / compound-path, if the amount of paths does not
     // require a conversion.
     const { length } = paths
-    let item: PathItem | undefined
     if (length > 1 && children) {
       if (paths !== children) {
         this.children = paths
       }
-      item = this
-    } else if (length === 1 && !children) {
-      const path = this as PathItem as Path
-      if (paths[0] !== path) {
+      return this
+    } else if (length === 1 && this instanceof Path) {
+      if (paths[0] !== this) {
         // With the stroke profile as traced, by its offsets:
         const { entries } = takeStrokeProfile(paths[0])
-        path.segments = paths[0].removeSegments()
-        path.strokeProfile = entries
+        this.segments = paths[0].removeSegments()
+        this.strokeProfile = entries
       }
-      item = this
-    }
-    // Otherwise create a new compound-path and see if we can reduce it,
-    // and attempt to replace this item with it.
-    if (!item) {
-      item = new CompoundPath(Item.NO_INSERT)
-      item.addChildren(paths)
-      item = item.reduce() as PathItem
+      return this
+    } else {
+      // Create a new compound-path, see if we can reduce it, and replace
+      // this item with it:
+      const compoundPath = new CompoundPath(Item.NO_INSERT)
+      compoundPath.addChildren(paths)
+      const item = compoundPath.reduce() as PathItem
       item.copyAttributes(this)
       this.replaceWith(item)
+      return item
     }
-    return item
   }
 
   /**
