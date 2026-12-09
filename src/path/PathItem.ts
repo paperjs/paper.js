@@ -1642,7 +1642,8 @@ export function getPathData(item: PathItem, precision?: number): string {
       writeSVGPath(
         segments.length,
         closed,
-        (index, coords) => segments[index]._getCoordinates(null, coords),
+        (index, coordinates) =>
+          segments[index]._getCoordinates(null, coordinates),
         formatter
       )
     )

@@ -47,7 +47,7 @@ export function readSVGPath(data: string, builder: PathBuilder) {
   // First split the path data into parts of command-coordinates pairs
   // Commands are any of these characters: mzlhvcsqta
   const parts = data.match(/[mlhvcsqtaz][^mlhvcsqtaz]*/gi)
-  let coords: string[] | null
+  let coordinates: string[] = []
   let relative = false
   let previous = ''
   let current = new Point()
@@ -63,20 +63,20 @@ export function readSVGPath(data: string, builder: PathBuilder) {
     'g'
   )
 
-  const getCoord = (index: number, coord: 'x' | 'y') => {
-    const value = +coords![index]
-    return relative ? value + current[coord] : value
-  }
+  const getCoordinate = (value: string, coordinate: 'x' | 'y') =>
+    relative ? +value + current[coordinate] : +value
 
   const getPoint = (index: number) =>
-    new Point(getCoord(index, 'x'), getCoord(index + 1, 'y'))
+    new Point(
+      getCoordinate(coordinates[index], 'x'),
+      getCoordinate(coordinates[index + 1], 'y')
+    )
 
   for (const part of parts ?? []) {
     const command = part[0]
     const lower = command.toLowerCase()
-    // Match all coordinate values
-    coords = part.match(numbers)
-    const length = coords?.length ?? 0
+    coordinates = part.match(numbers) ?? []
+    const { length } = coordinates
     relative = command === lower
     // Fix issues with z in the middle of SVG path data, not followed by
     // a m command, see #413:
@@ -99,10 +99,10 @@ export function readSVGPath(data: string, builder: PathBuilder) {
       }
       case 'h':
       case 'v': {
-        const coord = lower === 'h' ? 'x' : 'y'
-        current = current.clone() // Clone as we're going to modify it.
+        const coordinate = lower === 'h' ? 'x' : 'y'
+        current = current.clone()
         for (let i = 0; i < length; i++) {
-          current[coord] = getCoord(i, coord)
+          current[coordinate] = getCoordinate(coordinates[i], coordinate)
           builder.lineTo(current)
         }
         control = current
@@ -151,19 +151,22 @@ export function readSVGPath(data: string, builder: PathBuilder) {
         }
         break
       case 'a':
-        while ((coords = arcs.exec(part))) {
+        for (const match of part.matchAll(arcs)) {
+          const [, width, height, rotation, large, clockwise, x, y] = match
           builder.arcTo(
-            (current = getPoint(6)),
-            new Size(+coords[1], +coords[2]),
-            +coords[3],
-            coords[5] === '1',
-            coords[4] === '1'
+            (current = new Point(
+              getCoordinate(x, 'x'),
+              getCoordinate(y, 'y')
+            )),
+            new Size(+width, +height),
+            +rotation,
+            clockwise === '1',
+            large === '1'
           )
         }
         break
       case 'z':
-        // Merge first and last segment with EPSILON tolerance to address
-        // imprecisions in relative SVG data.
+        // Merge the ends within EPSILON, for imprecisions in relative data:
         builder.closePath(EPSILON)
         // Correctly handle relative m commands, see #1101:
         current = start
@@ -298,7 +301,7 @@ export function formatSVGPath(paths: PathValues[], precision?: number): string {
  *
  * @param count the amount of segments
  * @param closed whether the path is closed
- * @param getCoords fills the array with the coordinates of the segment at
+ * @param getCoordinates fills the array with the coordinates of the segment at
  *     the index: its point, its incoming and its outgoing handle
  * @param formatter formats the numbers
  * @return the path data
@@ -306,68 +309,56 @@ export function formatSVGPath(paths: PathValues[], precision?: number): string {
 export function writeSVGPath(
   count: number,
   closed: boolean,
-  getCoords: (index: number, coords: number[]) => void,
+  getCoordinates: (index: number, coordinates: number[]) => void,
   formatter: Formatter
 ): string {
-  const coords = new Array(6)
-  let first = true
-  let curX: number
-  let curY: number
-  let prevX: number
-  let prevY: number
-  let inX: number
-  let inY: number
+  const coordinates = new Array(6)
+  let previousX: number
+  let previousY: number
   let outX: number
   let outY: number
   const parts: string[] = []
 
-  function addSegment(index: number, skipLine?: boolean) {
-    getCoords(index, coords)
-    curX = coords[0]
-    curY = coords[1]
-    if (first) {
-      parts.push('M' + formatter.pair(curX, curY))
-      first = false
-    } else {
-      inX = coords[2]
-      inY = coords[3]
-      if (inX === curX && inY === curY && outX === prevX && outY === prevY) {
-        // l = relative lineto:
-        if (!skipLine) {
-          const dx = curX - prevX
-          const dy = curY - prevY
-          parts.push(
-            dx === 0
-              ? 'v' + formatter.number(dy)
-              : dy === 0
-                ? 'h' + formatter.number(dx)
-                : 'l' + formatter.pair(dx, dy)
-          )
-        }
-      } else {
-        // c = relative curveto:
-        parts.push(
-          'c' +
-          formatter.pair(outX - prevX, outY - prevY) +
+  // Returns the command that draws the segment at the index, relative to the
+  // previous one, or moves to it if it is the first:
+  const getCommand = (index: number) => {
+    getCoordinates(index, coordinates)
+    const x = coordinates[0]
+    const y = coordinates[1]
+    const inX = coordinates[2]
+    const inY = coordinates[3]
+    const dx = x - previousX
+    const dy = y - previousY
+    const command = !parts.length
+      ? 'M' + formatter.pair(x, y)
+      : inX === x && inY === y && outX === previousX && outY === previousY
+        ? dx === 0
+          ? 'v' + formatter.number(dy)
+          : dy === 0
+            ? 'h' + formatter.number(dx)
+            : 'l' + formatter.pair(dx, dy)
+        : 'c' +
+          formatter.pair(outX - previousX, outY - previousY) +
           ' ' +
-          formatter.pair(inX - prevX, inY - prevY) +
+          formatter.pair(inX - previousX, inY - previousY) +
           ' ' +
-          formatter.pair(curX - prevX, curY - prevY)
-        )
-      }
-    }
-    prevX = curX
-    prevY = curY
-    outX = coords[4]
-    outY = coords[5]
+          formatter.pair(dx, dy)
+    previousX = x
+    previousY = y
+    outX = coordinates[4]
+    outY = coordinates[5]
+    return command
   }
 
   for (let i = 0; i < count; i++) {
-    addSegment(i)
+    parts.push(getCommand(i))
   }
-  // Close path by drawing first segment again
+  // z draws the closing line, but a closing curve needs its command first:
   if (closed && count > 0) {
-    addSegment(0, true)
+    const command = getCommand(0)
+    if (command[0] === 'c') {
+      parts.push(command)
+    }
     parts.push('z')
   }
   return parts.join('')
