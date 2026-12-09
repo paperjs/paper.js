@@ -150,14 +150,15 @@ export class Line extends Base {
    * the ends of a line that isn't infinite lies on the side of the end it's
    * beyond, `-1` before its point and `1` after its second point.
    *
-   * @param point the point to check
+   * @param point the point to check, or its x-coordinate
+   * @param y the y-coordinate, with a number as the first argument
    * @return `-1`, `0` or `1`
    */
-  getSide(point: PointLike): number {
-    const { x, y } = Point.from(point)
+  getSide(point: PointLike | number, y?: number): number {
+    const other = Point.from(point, y)
     return Line.getSide(
       this.#px, this.#py, this.#vx, this.#vy,
-      x, y, true, this.#infinite
+      other.x, other.y, true, this.#infinite
     )
   }
 
@@ -166,7 +167,8 @@ export class Line extends Base {
    * from its nearest end for points beyond the ends of a line that isn't
    * infinite.
    *
-   * @param point the point to measure the distance of
+   * @param point the point to measure the distance of, or its x-coordinate
+   * @param y the y-coordinate, with a number as the first argument
    * @return the distance of the point from the line
    */
   getDistance(point: PointLike | number, y?: number): number {
@@ -191,7 +193,8 @@ export class Line extends Base {
    * {@link #getDistance(point)} measures it, positive on the side where
    * {@link #getSide(point)} returns `1` and negative where it returns `-1`.
    *
-   * @param point the point to measure the distance of
+   * @param point the point to measure the distance of, or its x-coordinate
+   * @param y the y-coordinate, with a number as the first argument
    * @return the signed distance of the point from the line
    */
   getSignedDistance(point: PointLike | number, y?: number): number {

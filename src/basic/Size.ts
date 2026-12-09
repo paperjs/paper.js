@@ -137,17 +137,14 @@ export class Size extends Base {
       this._set(size, typeof height === 'number' ? height : size)
     } else if (size === undefined || size === null) {
       this._set(0, 0)
+    } else if (Array.isArray(size)) {
+      this._set(+size[0], +(size.length > 1 ? size[1] : size[0]))
+    } else if ('width' in size) {
+      this._set(size.width || 0, size.height || 0)
+    } else if ('x' in size) {
+      this._set(size.x || 0, size.y || 0)
     } else {
-      const obj: any = size
-      if (Array.isArray(obj)) {
-        this._set(+obj[0], +(obj.length > 1 ? obj[1] : obj[0]))
-      } else if ('width' in obj) {
-        this._set(obj.width || 0, obj.height || 0)
-      } else if ('x' in obj) {
-        this._set(obj.x || 0, obj.y || 0)
-      } else {
-        this._set(0, 0)
-      }
+      this._set(0, 0)
     }
     return this
   }
@@ -563,7 +560,7 @@ export class Size extends Base {
    * @example
    * var size = new Size(10.2, 10.9);
    * var roundSize = size.round();
-   * console.log(roundSize); // {x: 10, y: 11}
+   * console.log(roundSize); // {width: 10, height: 11}
    */
   round(): Size {
     return new Size(round(this.width), round(this.height))
@@ -578,7 +575,7 @@ export class Size extends Base {
    * @example
    * var size = new Size(10.2, 10.9);
    * var ceilSize = size.ceil();
-   * console.log(ceilSize); // {x: 11, y: 11}
+   * console.log(ceilSize); // {width: 11, height: 11}
    */
   ceil(): Size {
     return new Size(ceil(this.width), ceil(this.height))
@@ -593,7 +590,7 @@ export class Size extends Base {
    * @example
    * var size = new Size(10.2, 10.9);
    * var floorSize = size.floor();
-   * console.log(floorSize); // {x: 10, y: 10}
+   * console.log(floorSize); // {width: 10, height: 10}
    */
   floor(): Size {
     return new Size(floor(this.width), floor(this.height))
@@ -608,7 +605,7 @@ export class Size extends Base {
    * @example
    * var size = new Size(-5, 10);
    * var absSize = size.abs();
-   * console.log(absSize); // {x: 5, y: 10}
+   * console.log(absSize); // {width: 5, height: 10}
    */
   abs(): Size {
     return new Size(abs(this.width), abs(this.height))

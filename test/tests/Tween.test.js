@@ -138,6 +138,13 @@ describe('Tween', () => {
     equals(path.position, new Point(25, 0))
   })
 
+  test('Tween with an unknown easing', () => {
+    const path = Path.circle({ center: [0, 0], radius: 10 })
+    expect(() =>
+      path.tween({ position: [100, 0] }, { duration: 1000, easing: 'easeIn' })
+    ).toThrow(`Unknown easing: 'easeIn'.`)
+  })
+
   test('Tween#update() with relative numbers', () => {
     const path = Path.circle({ center: [0, 0], radius: 10, opacity: 0.2 })
     path

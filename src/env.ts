@@ -10,11 +10,14 @@
  * All rights reserved.
  */
 
-// The window and document that Paper.js works with, resolved at first use:
-let isResolved = false
-let window: (Window & typeof globalThis) | null = null
-let document: Document | null = null
-let display = true
+// The window and document that Paper.js works with, and whether it shows what
+// Paper.js draws, resolved at first use:
+type Environment = {
+  window: (Window & typeof globalThis) | null
+  document: Document | null
+  display: boolean
+}
+let environment: Environment | undefined
 
 /**
  * Sets the window, and with it the document, that Paper.js works with, and
@@ -23,17 +26,17 @@ let display = true
  * @private
  */
 export function setEnvironment(
-  environment: (Window & typeof globalThis) | null,
+  window: (Window & typeof globalThis) | null,
   hasDisplay = true
-) {
-  document = environment?.document ?? null
-  // A DOM whose canvas has no 2D context, as jsdom without the canvas module in
-  // jest, can't draw either, so treat it like a worker as well (#1805):
-  window = document?.createElement('canvas').getContext('2d')
-    ? environment
-    : null
-  display = hasDisplay
-  isResolved = true
+): Environment {
+  const document = window?.document ?? null
+  return (environment = {
+    // A DOM whose canvas has no 2D context, as jsdom without the canvas module
+    // in jest, can't draw either, so treat it like a worker as well (#1805):
+    window: document?.createElement('canvas').getContext('2d') ? window : null,
+    document,
+    display: hasDisplay
+  })
 }
 
 /**
@@ -42,10 +45,7 @@ export function setEnvironment(
  * @private
  */
 export function getWindow(): (Window & typeof globalThis) | null {
-  if (!isResolved) {
-    setEnvironment(globalThis.window)
-  }
-  return window
+  return getEnvironment().window
 }
 
 /**
@@ -54,10 +54,7 @@ export function getWindow(): (Window & typeof globalThis) | null {
  * @private
  */
 export function getDocument(): Document | null {
-  if (!isResolved) {
-    setEnvironment(globalThis.window)
-  }
-  return document
+  return getEnvironment().document
 }
 
 /**
@@ -67,8 +64,9 @@ export function getDocument(): Document | null {
  * @private
  */
 export function hasDisplay(): boolean {
-  if (!isResolved) {
-    setEnvironment(globalThis.window)
-  }
-  return display
+  return getEnvironment().display
+}
+
+function getEnvironment(): Environment {
+  return environment ?? setEnvironment(globalThis.window)
 }

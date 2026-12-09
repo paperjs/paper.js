@@ -14,40 +14,16 @@ import type { Point } from '../basic/Point.ts'
 import type { Size } from '../basic/Size.ts'
 
 // The blend modes of items, see Item#blendMode:
-export type BlendMode =
-  | 'normal'
-  | 'multiply'
-  | 'screen'
-  | 'overlay'
-  | 'soft-light'
-  | 'hard-light'
-  | 'color-dodge'
-  | 'color-burn'
-  | 'darken'
-  | 'lighten'
-  | 'difference'
-  | 'exclusion'
-  | 'hue'
-  | 'saturation'
-  | 'luminosity'
-  | 'color'
-  | 'add'
-  | 'subtract'
-  | 'average'
-  | 'pin-light'
-  | 'negation'
-  | 'source-over'
-  | 'source-in'
-  | 'source-out'
-  | 'source-atop'
-  | 'destination-over'
-  | 'destination-in'
-  | 'destination-out'
-  | 'destination-atop'
-  | 'lighter'
-  | 'darker'
-  | 'copy'
-  | 'xor'
+const blendModes = [
+  'normal', 'multiply', 'screen', 'overlay', 'soft-light', 'hard-light',
+  'color-dodge', 'color-burn', 'darken', 'lighten', 'difference', 'exclusion',
+  'hue', 'saturation', 'luminosity', 'color', 'add', 'subtract', 'average',
+  'pin-light', 'negation', 'source-over', 'source-in', 'source-out',
+  'source-atop', 'destination-over', 'destination-in', 'destination-out',
+  'destination-atop', 'lighter', 'darker', 'copy', 'xor'
+] as const
+
+export type BlendMode = (typeof blendModes)[number]
 
 const { abs, min, max } = Math
 // The channels of the source, backdrop and destination:
@@ -64,7 +40,7 @@ let dg: number
 let db: number
 
 // Emulate Paper.js's own blend modes, which canvas doesn't have:
-const modes: Record<string, () => void> = {
+const modes: Partial<Record<BlendMode, () => void>> = {
   'add'() {
     dr = min(br + sr, 255)
     dg = min(bg + sg, 255)
@@ -103,17 +79,9 @@ const modes: Record<string, () => void> = {
  *
  * @private
  */
-export const nativeBlendModes: Record<string, boolean> = Object.fromEntries([
-  ...Object.keys(modes).map(mode => [mode, false]),
-  ...[
-    'source-over', 'source-in', 'source-out', 'source-atop',
-    'destination-over', 'destination-in', 'destination-out',
-    'destination-atop', 'lighter', 'darker', 'copy', 'xor',
-    'multiply', 'screen', 'overlay', 'soft-light', 'hard-light',
-    'color-dodge', 'color-burn', 'darken', 'lighten', 'difference',
-    'exclusion', 'hue', 'saturation', 'luminosity', 'color'
-  ].map(mode => [mode, true])
-])
+export const nativeBlendModes = Object.fromEntries(
+  blendModes.map(mode => [mode, !(mode in modes)])
+) as Record<BlendMode, boolean>
 
 /**
  * Composites the part of the source canvas that size covers onto the

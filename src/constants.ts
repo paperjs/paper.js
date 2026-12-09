@@ -135,6 +135,12 @@ export const ItemSelection = {
   STROKE_BOUNDS: 8
 }
 
+// The selection state of items, which their linked bounds and position change:
+export type Selectable = {
+  _selection: number
+  _changeSelection(flag: number, selected: boolean): void
+}
+
 // Path#_segmentSelection is the addition of all segments' states, and is
 // compared with SegmentSelection.ALL, the combination of all
 // SegmentSelection values to see if all segments are fully selected.

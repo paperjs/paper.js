@@ -1088,7 +1088,7 @@ function propagateWindings(graph: Graph) {
     b[2] = max(b[2], v[0], v[2], v[4], v[6])
     b[3] = max(b[3], v[1], v[3], v[5], v[7])
   }
-  const rayCollisions = findBoundsCollisions(rays, componentBounds, 0, true)
+  const rayCollisions = findBoundsCollisions(rays, componentBounds, 0, 'y')
   for (let i = 0, l = components.length; i < l; i++) {
     const { outside } = components[i]
     const point = new Point(rays[i][0], rays[i][1])

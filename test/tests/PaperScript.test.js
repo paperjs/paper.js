@@ -312,7 +312,7 @@ describe('PaperScript', () => {
       } catch (e) {
         message = e.message
       }
-      equals(message, 'Unable to find canvas with id "missing-canvas"')
+      equals(message, `Unable to find canvas with id 'missing-canvas'.`)
       scripts.forEach(script => document.body.removeChild(script))
       scope.remove()
       document.body.removeChild(canvas)

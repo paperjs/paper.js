@@ -20,6 +20,7 @@ import {
 import type { Tool } from '../tool/Tool.ts'
 import type { View } from '../view/View.ts'
 import type { SizeLike } from '../basic/Size.ts'
+import type { BlendMode } from '../canvas/blendModes.ts'
 import packageJson from '../../package.json' with { type: 'json' }
 
 /**
@@ -169,7 +170,7 @@ export class PaperScope extends Base {
    * An object containing properties that describe the support of various
    * features.
    */
-  get support(): { nativeBlendModes: Record<string, boolean> } {
+  get support(): { nativeBlendModes: Record<BlendMode, boolean> } {
     return { nativeBlendModes }
   }
 

@@ -16,9 +16,8 @@ import { equals, test } from '../helpers.js'
 
 describe('Matrix', () => {
   test('new Matrix() with unsupported parameters', () => {
-    const message = 'Unsupported matrix parameters'
-    expect(() => new Matrix(1, 2)).toThrow(message)
-    expect(() => new Matrix(1, 2, 3, 4, 5)).toThrow(message)
+    expect(() => new Matrix(1, 2)).toThrow(`Unsupported matrix: '1'.`)
+    expect(() => new Matrix(1, 2, 3, 4, 5)).toThrow(`Unsupported matrix: '1'.`)
     equals(new Matrix([1, 2, 3, 4, 5, 6]), new Matrix(1, 2, 3, 4, 5, 6))
   })
 

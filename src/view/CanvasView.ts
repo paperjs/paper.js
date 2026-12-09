@@ -90,7 +90,7 @@ export class CanvasView extends View {
       const { style } = element
       const insets =
         getStyles(element)!.boxSizing === 'border-box'
-          ? getInsets(element)
+          ? getInsets(element).total
           : new Size()
       style.width = `${width + insets.width}px`
       style.height = `${height + insets.height}px`

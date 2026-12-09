@@ -18,6 +18,8 @@ import { CanvasView, View, setEnvironment } from '../internal.ts'
 import { happyDom, napiCanvas } from './peers.ts'
 import { CanvasAdapter } from './CanvasAdapter.ts'
 
+const { round } = Math
+
 // Create the window to draw in. Its document lies in the working directory, so
 // relative URLs load files from there, through file: URLs, which happy-dom
 // can't load by itself:
@@ -151,7 +153,7 @@ export class NodeCanvasView extends CanvasView {
       onProgress?.({
         count,
         amount,
-        percentage: Math.round((count + 1) / amount * 10000) / 100,
+        percentage: round((count + 1) / amount * 10000) / 100,
         time: time - startTime,
         delta: time - lastTime
       })
