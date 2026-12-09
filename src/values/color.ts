@@ -16,6 +16,8 @@
 export type ColorSpace = 'rgb' | 'gray' | 'hsb' | 'hsl'
 export type ColorType = ColorSpace | 'gradient' | 'pattern'
 
+const { floor, min, max, PI } = Math
+
 // The names of the components of each color type, by their indices:
 export const colorTypes: Record<ColorType, string[]> = {
   gray: ['gray'],
@@ -64,7 +66,7 @@ export function parseCSSColor(string: string): [ColorSpace, number[]] | null {
     const parts = match[2].trim().split(/[,\s/]+/)
     const isHSL = type === 'hsl'
     components = []
-    for (let i = 0, l = Math.min(parts.length, 4); i < l; i++) {
+    for (let i = 0, l = min(parts.length, 4); i < l; i++) {
       const part = parts[i]
       // Use `parseFloat()` instead of `+value` to parse '\d+%' to float:
       let value = parseFloat(part)
@@ -74,7 +76,7 @@ export function parseCSSColor(string: string): [ColorSpace, number[]] | null {
         const unit = part.match(/([a-z]*)$/)![1]
         value *= {
           turn: 360,
-          rad: 180 / Math.PI,
+          rad: 180 / PI,
           grad: 0.9 // 360 / 400
         }[unit] || 1
       } else if (i < 3) {
@@ -91,8 +93,7 @@ export function parseCSSColor(string: string): [ColorSpace, number[]] | null {
   return [type, components]
 }
 
-// For hsb-rgb conversion, used to look up the right parameters in the values
-// array.
+// The indices into the values of hsb-rgb, by the sector of the hue:
 const hsbIndices = [
   [0, 3, 1], // 0
   [2, 0, 1], // 1
@@ -102,35 +103,40 @@ const hsbIndices = [
   [0, 1, 2] // 5
 ]
 
-// Returns the hue of the RGB components in degrees, from their maximum and its
-// distance to their minimum:
-function getHue(r: number, g: number, b: number, max: number, delta: number) {
+// Returns the hue of the RGB components in degrees, from their largest and its
+// distance to their smallest:
+function getHue(
+  r: number,
+  g: number,
+  b: number,
+  largest: number,
+  delta: number
+) {
   return delta === 0
     ? 0
     : 60 * (
-        max === r
+        largest === r
           ? (g - b) / delta + (g < b ? 6 : 0)
-          : max === g
+          : largest === g
             ? (b - r) / delta + 2
             : (r - g) / delta + 4
       )
 }
 
-// Calling convention for converters: The components are passed as an
-// arguments list, and returned as an array. alpha is left out, because the
-// conversion does not change it.
+// The converters take the components as arguments and return them as an array,
+// without alpha, which they don't change:
 const converters: Record<string, (...components: number[]) => number[]> = {
   'rgb-hsb'(r, g, b) {
-    const max = Math.max(r, g, b)
-    const min = Math.min(r, g, b)
-    const delta = max - min
-    return [getHue(r, g, b, max, delta), max === 0 ? 0 : delta / max, max]
+    // The value of HSV, which HSB calls brightness:
+    const v = max(r, g, b)
+    const delta = v - min(r, g, b)
+    return [getHue(r, g, b, v, delta), v === 0 ? 0 : delta / v, v]
   },
 
   'hsb-rgb'(h, s, b) {
-    // Scale h to 0..6 with modulo for negative values too
+    // Scale h to 0..6, wrapping negative values too:
     h = (((h / 60) % 6) + 6) % 6
-    const i = Math.floor(h) // 0..5
+    const i = floor(h) // 0..5
     const f = h - i
     const indices = hsbIndices[i]
     const v = [
@@ -145,22 +151,22 @@ const converters: Record<string, (...components: number[]) => number[]> = {
   // HSL code is based on:
   // http://mjijackson.com/2008/02/rgb-to-hsl-and-rgb-to-hsv-color-model-conversion-algorithms-in-javascript
   'rgb-hsl'(r, g, b) {
-    const max = Math.max(r, g, b)
-    const min = Math.min(r, g, b)
-    const delta = max - min
-    const achromatic = delta === 0
-    const h = getHue(r, g, b, max, delta)
-    const l = (max + min) / 2
-    const s = achromatic
-      ? 0
-      : l < 0.5
-        ? delta / (max + min)
-        : delta / (2 - max - min)
+    const largest = max(r, g, b)
+    const smallest = min(r, g, b)
+    const delta = largest - smallest
+    const h = getHue(r, g, b, largest, delta)
+    const l = (largest + smallest) / 2
+    const s =
+      delta === 0
+        ? 0
+        : l < 0.5
+          ? delta / (largest + smallest)
+          : delta / (2 - largest - smallest)
     return [h, s, l]
   },
 
   'hsl-rgb'(h, s, l) {
-    // Scale h to 0..1 with modulo for negative values too
+    // Scale h to 0..1, wrapping negative values too:
     h = (((h / 360) % 1) + 1) % 1
     if (s === 0) {
       return [l, l, l]

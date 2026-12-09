@@ -475,7 +475,7 @@ function addCurveIntersections(
   let tMinNew = tMin + (tMax - tMin) * tMinClip
   let tMaxNew = tMin + (tMax - tMin) * tMaxClip
   if (max(uMax - uMin, tMaxNew - tMinNew) < fatLineEpsilon) {
-    // We have isolated the intersection with sufficient precision
+    // The intersection is isolated precisely enough:
     const t = (tMinNew + tMaxNew) / 2
     const u = (uMin + uMax) / 2
     addLocation(pair, t, u, flip)
@@ -535,7 +535,7 @@ function addCurveIntersections(
           tMinNew, tMaxNew, uMin, uMax
         )
       )) {
-        // Subdivide the curve which has converged the least.
+        // Subdivide the curve that has converged the least:
         if (tMaxNew - tMinNew > uDiff) {
           const parts = subdivideCurve(v1, 0.5)
           const t = (tMinNew + tMaxNew) / 2
@@ -561,18 +561,16 @@ function addCurveIntersections(
         }
       }
     } else {
-      // Iterate
-      // For some unclear reason we need to check against uDiff === 0
-      // here, to prevent a regression from happening, see #1638.
-      // Maybe @iconexperience could shed some light on this.
+      // Also clip again at uDiff === 0, which prevents the regression of
+      // #1638, for reasons not yet understood:
       if (uDiff === 0 || uDiff >= fatLineEpsilon) {
         addCurveIntersections(
           v2, v1, pair, !flip,
           recursion, uMin, uMax, tMinNew, tMaxNew
         )
       } else {
-        // The interval on the other curve is already tight enough,
-        // therefore we keep iterating on the same curve.
+        // The interval on the other curve is tight enough already: keep
+        // clipping this one:
         addCurveIntersections(
           v1, v2, pair, flip,
           recursion, tMinNew, tMaxNew, uMin, uMax
@@ -857,18 +855,11 @@ function getQuadraticImplicit(p: LocalPoint[], q: LocalPoint[]): Polynomial {
   return add(multiply(l21, l10), multiply(l20, l20), -1)
 }
 
-// Calculates the convex hull for the non-parametric bezier curve D(ti, di(t))
-// The ti is equally spaced across [0..1] — [0, 1/3, 2/3, 1] for
-// di(t), [dq0, dq1, dq2, dq3] respectively. In other words our CVs for the
-// curve are already sorted in the X axis in the increasing order.
-// Calculating convex-hull is much easier than a set of arbitrary points.
-//
-// The convex-hull is returned as two parts [TOP, BOTTOM]:
-// (both are in a coordinate space where y increases upwards with origin at
-// bottom-left)
-// TOP: The part that lies above the 'median' (line connecting end points of
-// the curve)
-// BOTTOM: The part that lies below the median.
+// Returns the convex hull of the non-parametric curve D(ti, di(t)), with the ti
+// at [0, 1/3, 2/3, 1] for [dq0, dq1, dq2, dq3]. As its control points are
+// sorted along x already, the hull is easy to find. It has two parts, in a
+// space where y grows upwards: the top above the line through the ends of the
+// curve, and the bottom below it:
 function getConvexHull(
   dq0: number,
   dq1: number,
@@ -879,40 +870,33 @@ function getConvexHull(
   const p1 = [1 / 3, dq1]
   const p2 = [2 / 3, dq2]
   const p3 = [1, dq3]
-  // Find vertical signed distance of p1 and p2 from line [p0, p3]
-  const dist1 = dq1 - (2 * dq0 + dq3) / 3
-  const dist2 = dq2 - (dq0 + 2 * dq3) / 3
+  // The signed vertical distances of p1 and p2 from the line [p0, p3]:
+  const distance1 = dq1 - (2 * dq0 + dq3) / 3
+  const distance2 = dq2 - (dq0 + 2 * dq3) / 3
   let hull: number[][][]
-  // Check if p1 and p2 are on the opposite side of the line [p0, p3]
-  if (dist1 * dist2 < 0) {
-    // p1 and p2 lie on different sides of [p0, p3]. The hull is a
-    // quadrilateral and line [p0, p3] is NOT part of the hull so we are
-    // pretty much done here. The top part includes p1, we will reverse
-    // it later if that is not the case.
+  if (distance1 * distance2 < 0) {
+    // p1 and p2 lie on opposite sides of [p0, p3], so the hull is a
+    // quadrilateral without it. Put p1 on top, the end reverses if wrong:
     hull = [[p0, p1, p3], [p0, p2, p3]]
   } else {
-    // p1 and p2 lie on the same sides of [p0, p3]. The hull can be a
-    // triangle or a quadrilateral and line [p0, p3] is part of the
-    // hull. Check if the hull is a triangle or a quadrilateral. We have
-    // a triangle if the vertical distance of one of the middle points
-    // (p1, p2) is equal or less than half the vertical distance of the
-    // other middle point.
-    const distRatio = dist1 / dist2
+    // p1 and p2 lie on the same side of [p0, p3], so it is part of the hull,
+    // which is a triangle if one of them is at most half as far from it as
+    // the other:
+    const ratio = distance1 / distance2
     hull = [
-      // p2 is inside, the hull is a triangle.
-      distRatio >= 2
+      // p2 is inside, the hull is a triangle:
+      ratio >= 2
         ? [p0, p1, p3]
-        : // p1 is inside, the hull is a triangle.
-          distRatio <= 0.5
+        : // p1 is inside, the hull is a triangle:
+          ratio <= 0.5
           ? [p0, p2, p3]
-          : // Hull is a quadrilateral, we need all lines in correct order.
+          : // The hull is a quadrilateral, with all lines in order:
             [p0, p1, p2, p3],
-      // Line [p0, p3] is part of the hull.
       [p0, p3]
     ]
   }
-  // Flip hull if dist1 is negative or if it is zero and dist2 is negative
-  return (dist1 || dist2) < 0 ? hull.reverse() : hull
+  // Reverse the parts if p1 lies below the line, or on it and p2 below:
+  return (distance1 || distance2) < 0 ? hull.reverse() : hull
 }
 
 // Clips the convex-hull, returning the curve-time where it enters the range
