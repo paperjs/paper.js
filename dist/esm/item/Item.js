@@ -406,7 +406,7 @@ export class Item extends Emitter {
         return itemStyleDefaults;
     }
     // Returns the styles that the item's style stands for, merged when read and
-    // set on all when written, see Style.merge() and Style#_set().
+    // set on all when written, see Style#_get() and Style#_set().
     // @overridable
     _getStyles(key) {
         // None for plain items: their style is their own.

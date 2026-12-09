@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 02:25:48 2026 +0100
+ * Date: Wed Dec 9 02:28:31 2026 +0100
  */
 var paper = (function() {
 
@@ -9357,7 +9357,7 @@ var paper = (function() {
 				if (value != null) components[i] = value;
 			}
 			this.#type = type;
-			this.#alpha = alpha;
+			this.alpha = alpha;
 			return this;
 		}
 		_serialize(options, dictionary) {
@@ -9486,8 +9486,8 @@ var paper = (function() {
 		toCSS(hex) {
 			const convert = (value) => round$1(clamp(value, 0, 1) * 255);
 			const [red, green, blue] = this._convert("rgb").map(convert);
-			const alpha = hex || this.#alpha == null ? 1 : this.#alpha;
-			return hex ? "#" + ((1 << 24) + (red << 16) + (green << 8) + blue).toString(16).slice(1) : alpha < 1 ? `rgba(${red},${green},${blue},${alpha < 0 ? 0 : alpha})` : `rgb(${red},${green},${blue})`;
+			const { alpha } = this;
+			return hex ? "#" + ((1 << 24) + (red << 16) + (green << 8) + blue).toString(16).slice(1) : alpha < 1 ? `rgba(${red},${green},${blue},${alpha})` : `rgb(${red},${green},${blue})`;
 		}
 		#getCanvasComponents(matrix, strokeMatrix) {
 			const components = this.#components;
@@ -9497,7 +9497,7 @@ var paper = (function() {
 		_getEllipseMatrix(matrix, strokeMatrix) {
 			return this.#type === "gradient" ? getEllipseMatrix(this.#getCanvasComponents(matrix, strokeMatrix)) : null;
 		}
-		toCanvasStyle(ctx, matrix, strokeMatrix, ellipse) {
+		_toCanvasStyle(ctx, matrix, strokeMatrix, ellipse) {
 			if (this.#type === "pattern") {
 				const transform = getCanvasTransform(matrix, strokeMatrix);
 				const placement = this.#components[1];
@@ -9599,7 +9599,7 @@ var paper = (function() {
 			const color = new Color();
 			color.#type = type;
 			color.#components = components;
-			color.#alpha = alpha;
+			color.alpha = alpha;
 			return color;
 		}
 		static {
@@ -9617,7 +9617,7 @@ var paper = (function() {
 							gradient?._addOwner(this);
 						}
 						return gradient;
-					} : name === "aspect" ? (value) => value == null ? 1 : +value : (value) => value == null && name === "highlight" ? null : new Point(value) : type === "pattern" ? name === "pattern" ? (value) => value == null ? null : PatternDefinition.from(value) : (value) => value ? new Matrix(value) : new Matrix() : (value) => value == null || isNaN(value) ? 0 : +value;
+					} : name === "aspect" ? (value) => Number(value ?? 1) : (value) => value == null && name === "highlight" ? null : new Point(value) : type === "pattern" ? name === "pattern" ? (value) => value == null ? null : PatternDefinition.from(value) : (value) => value ? new Matrix(value) : new Matrix() : (value) => Number(value) || 0;
 					componentParsers[type][index] = parser;
 					inject(this.prototype, {
 						get [name]() {
@@ -9753,7 +9753,7 @@ var paper = (function() {
 		}
 		set color(color) {
 			if (this.#color) Color._setOwner(this.#color, null);
-			this.#color = Color._setOwner(Color.from(color), this, "color");
+			this.#color = Color._setOwner(Color.from(color), this);
 			this._changed();
 		}
 		/**
@@ -10482,10 +10482,6 @@ var paper = (function() {
 			created._defaults = owner?._getStyleDefaults() ?? groupStyleDefaults;
 			return style ? created.set(style) : created;
 		}
-		static merge(styles, key) {
-			const value = styles[0]?._get(key);
-			return styles.slice(1).every((style) => equals(style._get(key), value)) ? value : void 0;
-		}
 		set(style) {
 			const isStyle = style instanceof Style;
 			const values = isStyle ? style._values : style;
@@ -10518,7 +10514,7 @@ var paper = (function() {
 			const owner = this.#owner;
 			const styles = owner?._getStyles(key);
 			if (styles) {
-				const value = Style.merge(styles, key);
+				const value = getMergedValue(styles, key);
 				return value && colorKeys.has(key) ? Color._setOwner(value, owner, key) : value;
 			} else return this._getOwn(key);
 		}
@@ -10549,18 +10545,12 @@ var paper = (function() {
 			}
 		}
 		equals(style) {
-			function compare(style1, style2, secondary) {
-				const values1 = style1._values;
-				const values2 = style2._values;
-				const defaults2 = style2._defaults;
-				for (const key of Object.keys(values1)) {
-					const value1 = values1[key];
-					const value2 = values2[key];
-					if (!(secondary && key in values2) && !equals(value1, value2 === void 0 ? defaults2[key] : value2)) return false;
-				}
-				return true;
-			}
-			return style === this || style instanceof Style && compare(this, style) && compare(style, this, true);
+			const isEqual = (style1, style2, key) => {
+				const value2 = style2._values[key];
+				return equals(style1._values[key], value2 === void 0 ? style2._defaults[key] : value2);
+			};
+			const { _values: values } = this;
+			return style === this || style instanceof Style && Object.keys(values).every((key) => isEqual(this, style, key)) && Object.keys(style._values).every((key) => key in values || isEqual(style, this, key));
 		}
 		_dispose() {
 			for (const key of colorKeys) {
@@ -10638,6 +10628,10 @@ var paper = (function() {
 	};
 	function hasUnit(size) {
 		return isNaN(+size);
+	}
+	function getMergedValue(styles, key) {
+		const value = styles[0]?._get(key);
+		return styles.slice(1).every((style) => equals(style._get(key), value)) ? value : void 0;
 	}
 
 //#endregion
@@ -16608,9 +16602,9 @@ var paper = (function() {
 	const { PI: PI$3 } = Math;
 	function setStyles(item, ctx, param, viewMatrix, strokeMatrix, style = item._style) {
 		const matrix = item._matrix;
-		if (style.hasFill()) ctx.fillStyle = style.fillColor.toCanvasStyle(ctx, matrix, strokeMatrix);
+		if (style.hasFill()) ctx.fillStyle = style.fillColor._toCanvasStyle(ctx, matrix, strokeMatrix);
 		if (style.hasStroke()) {
-			ctx.strokeStyle = style.strokeColor.toCanvasStyle(ctx, matrix, strokeMatrix);
+			ctx.strokeStyle = style.strokeColor._toCanvasStyle(ctx, matrix, strokeMatrix);
 			ctx.lineWidth = style.strokeWidth;
 			const { strokeJoin, strokeCap, miterLimit, dashArray } = style;
 			if (strokeJoin) ctx.lineJoin = strokeJoin;
@@ -16640,7 +16634,7 @@ var paper = (function() {
 				if (ellipse) {
 					ctx.save();
 					ellipse.applyToContext(ctx);
-					ctx.fillStyle = fillColor.toCanvasStyle(ctx, item._matrix, strokeMatrix, ellipse);
+					ctx.fillStyle = fillColor._toCanvasStyle(ctx, item._matrix, strokeMatrix, ellipse);
 				}
 				ctx.fill(style.fillRule);
 				if (ellipse) ctx.restore();
@@ -16655,7 +16649,7 @@ var paper = (function() {
 		const mx = viewMatrix._shiftless().prepend(new Matrix().scale(pixelRatio, pixelRatio));
 		const blur = mx.transform(new Point(style.shadowBlur, 0));
 		const offset = mx.transform(item.shadowOffset);
-		ctx.shadowColor = style.shadowColor.toCanvasStyle(ctx);
+		ctx.shadowColor = style.shadowColor._toCanvasStyle(ctx);
 		ctx.shadowBlur = blur.length;
 		ctx.shadowOffsetX = offset.x;
 		ctx.shadowOffsetY = offset.y;
@@ -16817,7 +16811,7 @@ var paper = (function() {
 	function emitDrawSelection(item, ctx, matrix, size, updateVersion) {
 		if (item._selection && isItemUpdated(item, updateVersion) && item.isInserted()) {
 			const color = item._style._getOwn("selectedColor") || item.layer?._style._getOwn("selectedColor");
-			ctx.strokeStyle = ctx.fillStyle = color ? color.toCanvasStyle(ctx) : "#009dec";
+			ctx.strokeStyle = ctx.fillStyle = color ? color._toCanvasStyle(ctx) : "#009dec";
 			const event = item.responds("drawselection") ? new DrawEvent({
 				item,
 				context: ctx,

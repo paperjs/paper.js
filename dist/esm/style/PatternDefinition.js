@@ -239,7 +239,7 @@ export class PatternDefinition extends ItemDefinition {
     // Returns a CanvasPattern of the tiles, placed through the matrix from the
     // pattern's coordinates to those of the context. The tiles are drawn at
     // the context's resolution, rounded up to quarter octaves, so that items
-    // at nearby scales share them. See Color#toCanvasStyle():
+    // at nearby scales share them. See Color#_toCanvasStyle():
     _toCanvasStyle(ctx, matrix) {
         const transform = ctx.getTransform();
         const device = new Matrix(transform.a, transform.b, transform.c, transform.d, 0, 0).append(matrix);

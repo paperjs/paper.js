@@ -64,7 +64,7 @@ export declare class PatternDefinition extends ItemDefinition {
     constructor(item?: Item, options?: {
         size?: SizeLike | null;
         spacing?: SizeLike | number | null;
-        pitch?: SizeLike;
+        pitch?: SizeLike | number;
         shift?: PointLike;
         rightInFront?: boolean;
         bottomInFront?: boolean;

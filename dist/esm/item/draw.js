@@ -20,10 +20,10 @@ export function setStyles(item, ctx, param, viewMatrix, strokeMatrix, style = it
     const matrix = item._matrix;
     // hasFill() and hasStroke() ensure their colors:
     if (style.hasFill()) {
-        ctx.fillStyle = style.fillColor.toCanvasStyle(ctx, matrix, strokeMatrix);
+        ctx.fillStyle = style.fillColor._toCanvasStyle(ctx, matrix, strokeMatrix);
     }
     if (style.hasStroke()) {
-        ctx.strokeStyle = style.strokeColor.toCanvasStyle(ctx, matrix, strokeMatrix);
+        ctx.strokeStyle = style.strokeColor._toCanvasStyle(ctx, matrix, strokeMatrix);
         ctx.lineWidth = style.strokeWidth;
         const { strokeJoin, strokeCap, miterLimit, dashArray } = style;
         if (strokeJoin) {
@@ -64,13 +64,13 @@ export function paintItem(item, ctx, param, viewMatrix, strokeMatrix) {
         }
         if (hasFill) {
             // Elliptical radial gradients are drawn as circles, through
-            // the matrix that stretches them, see Color#toCanvasStyle():
+            // the matrix that stretches them, see Color#_toCanvasStyle():
             const fillColor = style.fillColor;
             const ellipse = fillColor._getEllipseMatrix(item._matrix, strokeMatrix);
             if (ellipse) {
                 ctx.save();
                 ellipse.applyToContext(ctx);
-                ctx.fillStyle = fillColor.toCanvasStyle(ctx, item._matrix, strokeMatrix, ellipse);
+                ctx.fillStyle = fillColor._toCanvasStyle(ctx, item._matrix, strokeMatrix, ellipse);
             }
             ctx.fill(style.fillRule);
             if (ellipse) {
@@ -97,7 +97,7 @@ export function setShadow(item, ctx, param, viewMatrix) {
     const blur = mx.transform(new Point(style.shadowBlur, 0));
     const offset = mx.transform(item.shadowOffset);
     // Only items with shadows draw them, see hasShadow():
-    ctx.shadowColor = style.shadowColor.toCanvasStyle(ctx);
+    ctx.shadowColor = style.shadowColor._toCanvasStyle(ctx);
     ctx.shadowBlur = blur.length;
     ctx.shadowOffsetX = offset.x;
     ctx.shadowOffsetY = offset.y;
@@ -449,7 +449,7 @@ export function emitDrawSelection(item, ctx, matrix, size, updateVersion) {
         const color = (item._style._getOwn('selectedColor') ||
             item.layer?._style._getOwn('selectedColor'));
         ctx.strokeStyle = ctx.fillStyle = color
-            ? color.toCanvasStyle(ctx)
+            ? color._toCanvasStyle(ctx)
             : '#009dec';
         const event = item.responds('drawselection')
             ? new DrawEvent({

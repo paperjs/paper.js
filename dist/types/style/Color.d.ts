@@ -4,6 +4,7 @@ import type { PointLike } from '../basic/Point.ts';
 import type { Item } from '../item/Item.ts';
 import type { GradientLike } from './Gradient.ts';
 import type { GradientStopLike } from './GradientStop.ts';
+import type { StyleKey } from './Style.ts';
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
 /**
  * What a color can be passed as, where a function takes one: a color, a CSS
@@ -44,7 +45,7 @@ type ColorProps = {
     alpha?: number;
 };
 type ColorComponent = number | Gradient | Point | PatternDefinition | Matrix | null;
-interface ColorOwner {
+interface ColorOwner extends Partial<Record<StyleKey, unknown>> {
     _changed(flags: number): void;
 }
 /**
@@ -97,7 +98,7 @@ export declare class Color extends Base {
      * // with a radius of 30:
      * var circle = Path.circle(new Point(80, 50), 30);
      *
-     * // 100% red, 0% blue, 50% blue:
+     * // 100% red, 0% green, 50% blue:
      * circle.fillColor = new Color(1, 0, 0.5);
      */
     constructor(red: number, green: number, blue: number, alpha?: number);
@@ -116,7 +117,7 @@ export declare class Color extends Base {
      * // with a radius of 30:
      * var circle = Path.circle(new Point(80, 50), 30);
      *
-     * // Create a GrayColor with 50% gray:
+     * // Create a gray color with 50% gray:
      * circle.fillColor = new Color(0.5);
      */
     constructor(gray: number, alpha?: number);
@@ -429,7 +430,7 @@ export declare class Color extends Base {
      */
     toCSS(hex?: boolean): string;
     _getEllipseMatrix(matrix: Matrix | null | undefined, strokeMatrix: Matrix | null | undefined): Matrix | null;
-    toCanvasStyle(ctx: CanvasRenderingContext2D, matrix?: Matrix | null, strokeMatrix?: Matrix | null, ellipse?: Matrix | null): string | CanvasGradient | CanvasPattern;
+    _toCanvasStyle(ctx: CanvasRenderingContext2D, matrix?: Matrix | null, strokeMatrix?: Matrix | null, ellipse?: Matrix | null): string | CanvasGradient | CanvasPattern;
     /**
      * Transforms the gradient or pattern color by the specified matrix.
      * Radial gradients become ellipses, see {@link #aspect}, and the
@@ -459,7 +460,7 @@ export declare class Color extends Base {
      * circle.fillColor = Color.random();
      */
     static random(): Color;
-    static _setOwner(color: Color, owner: ColorOwner | null | undefined, key?: string | null): Color;
+    static _setOwner(color: Color, owner: ColorOwner | null | undefined, key?: StyleKey | null): Color;
     /**
      * Returns the addition of the supplied value to all components of
      * the color as a new color.

@@ -110,6 +110,7 @@ function getEllipseMatrix(components) {
 // Parses a color passed in any of the forms that the Color constructors take
 // into its type, its unparsed component values and its alpha:
 function parseColor(args) {
+    // The first argument can be any of the forms:
     let [arg] = args;
     // If first argument is an array, replace arguments with it.
     if (Array.isArray(arg)) {
@@ -262,7 +263,7 @@ export class Color extends Base {
             }
         }
         this.#type = type;
-        this.#alpha = alpha;
+        this.alpha = alpha;
         return this;
     }
     _serialize(options, dictionary) {
@@ -289,7 +290,6 @@ export class Color extends Base {
         const owner = this.#owner;
         if (owner) {
             if (this.#key) {
-                ;
                 owner[this.#key] = this;
             }
             else {
@@ -422,12 +422,12 @@ export class Color extends Base {
     toCSS(hex) {
         const convert = (value) => round(clamp(value, 0, 1) * 255);
         const [red, green, blue] = this._convert('rgb').map(convert);
-        const alpha = hex || this.#alpha == null ? 1 : this.#alpha;
+        const { alpha } = this;
         return hex
             ? '#' +
                 ((1 << 24) + (red << 16) + (green << 8) + blue).toString(16).slice(1)
             : alpha < 1
-                ? `rgba(${red},${green},${blue},${alpha < 0 ? 0 : alpha})`
+                ? `rgba(${red},${green},${blue},${alpha})`
                 : `rgb(${red},${green},${blue})`;
     }
     // Returns the components of a gradient color in the coordinates it's drawn
@@ -450,7 +450,7 @@ export class Color extends Base {
     // radial gradient as the circle to draw through it. Strokes and text can't
     // be drawn through a matrix without distorting them, so they draw such
     // gradients as circles.
-    toCanvasStyle(ctx, matrix, strokeMatrix, ellipse) {
+    _toCanvasStyle(ctx, matrix, strokeMatrix, ellipse) {
         // Patterns are drawn at the resolution of the context, which changes
         // without notifying the color, so they aren't cached. They are placed in
         // the coordinates of the item's parent, as gradients:
@@ -585,7 +585,7 @@ export class Color extends Base {
         const color = new _a();
         color.#type = type;
         color.#components = components;
-        color.#alpha = alpha;
+        color.alpha = alpha;
         return color;
     }
     static {
@@ -615,19 +615,20 @@ export class Color extends Base {
                         }
                         : name === 'aspect'
                             ? // The aspect of radial gradients, 1 for circles:
-                                (value) => (value == null ? 1 : +value)
+                                (value) => Number(value ?? 1)
                             : // The point properties of gradient colors:
                                 (value) => value == null && name === 'highlight'
                                     ? null
                                     : new Point(value)
                     : type === 'pattern'
                         ? name === 'pattern'
-                            ? (value) => value == null ? null : PatternDefinition.from(value)
+                            ? (value) => value == null
+                                ? null
+                                : PatternDefinition.from(value)
                             : // The matrix that places the tiles, a copy:
-                                (value) => (value ? new Matrix(value) : new Matrix())
-                        : // Numbers aren't clamped here, only when producing CSS.
-                            // NOTE: isNaN(null) is false, while isNaN(undefined) is true.
-                            (value) => (value == null || isNaN(value) ? 0 : +value);
+                                (value) => value ? new Matrix(value) : new Matrix()
+                        : // Numbers aren't clamped here, only when producing CSS:
+                            (value) => Number(value) || 0;
                 componentParsers[type][index] = parser;
                 inject(this.prototype, {
                     get [name]() {

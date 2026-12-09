@@ -249,7 +249,6 @@ export declare class Style extends Base {
      */
     constructor(style?: Style | Props<Style> | null);
     static _create(style: Style | null, owner: StyleOwner | null, project?: Project): Style;
-    static merge(styles: Style[], key: StyleKey): unknown;
     set(style: Style | Props<Style>): this;
     _set(key: StyleKey, value: unknown): void;
     _get<K extends StyleKey>(key: K): StyleProperties[K];
@@ -358,9 +357,9 @@ export interface ItemStyleProperties {
      * line2.strokeCap = 'square';
      *
      * // Make another copy and set its stroke cap to be butt:
-     * var line2 = line.clone();
-     * line2.position.y += 100;
-     * line2.strokeCap = 'butt';
+     * var line3 = line.clone();
+     * line3.position.y += 100;
+     * line3.strokeCap = 'butt';
      */
     strokeCap: StrokeCap;
     /**
@@ -464,8 +463,7 @@ export interface ItemStyleProperties {
     get fillColor(): Color | null;
     set fillColor(color: ColorLike | null);
     /**
-     * The fill-rule with which the shape gets filled. Please note that only
-     * modern browsers support fill-rules other than `'nonzero'`.
+     * The fill-rule with which the shape gets filled.
      *
      * @values 'nonzero', 'evenodd'
      * @default 'nonzero'
@@ -502,7 +500,7 @@ export interface ItemStyleProperties {
     /**
      * The shadow's offset.
      *
-     * @default 0
+     * @default [0, 0]
      */
     get shadowOffset(): Point;
     set shadowOffset(point: PointLike);

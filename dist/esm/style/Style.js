@@ -242,14 +242,6 @@ export class Style extends Base {
         created._defaults = owner?._getStyleDefaults() ?? groupStyleDefaults;
         return style ? created.set(style) : created;
     }
-    // Returns the value that all styles share for key, or undefined if they
-    // differ:
-    static merge(styles, key) {
-        const value = styles[0]?._get(key);
-        return styles.slice(1).every(style => equals(style._get(key), value))
-            ? value
-            : undefined;
-    }
     set(style) {
         // If the passed style object is also a Style, clone its cloneable fields
         // rather than copying them.
@@ -315,7 +307,7 @@ export class Style extends Base {
         const owner = this.#owner;
         const styles = owner?._getStyles(key);
         if (styles) {
-            const value = Style.merge(styles, key);
+            const value = getMergedValue(styles, key);
             // Color._setOwner() may clone the color if it already has a different
             // owner. Provide the key for the owner to set the color again on the
             // children:
@@ -372,26 +364,17 @@ export class Style extends Base {
         }
     }
     equals(style) {
-        // Since we're dealing with defaults, loop through style values in both
-        // objects and compare with default fall-back. But in the secondary pass
-        // only check against keys that weren't already in the first object:
-        function compare(style1, style2, secondary) {
-            const values1 = style1._values;
-            const values2 = style2._values;
-            const defaults2 = style2._defaults;
-            for (const key of Object.keys(values1)) {
-                const value1 = values1[key];
-                const value2 = values2[key];
-                if (!(secondary && key in values2) &&
-                    !equals(value1, value2 === undefined ? defaults2[key] : value2)) {
-                    return false;
-                }
-            }
-            return true;
-        }
+        // Since we're dealing with defaults, compare the values set in either
+        // style with those of the other, falling back on its defaults:
+        const isEqual = (style1, style2, key) => {
+            const value2 = style2._values[key];
+            return equals(style1._values[key], value2 === undefined ? style2._defaults[key] : value2);
+        };
+        const { _values: values } = this;
         return (style === this || (style instanceof Style &&
-            compare(this, style) &&
-            compare(style, this, true)));
+            Object.keys(values).every(key => isEqual(this, style, key)) &&
+            // Only compare the keys that this style doesn't set itself:
+            Object.keys(style._values).every(key => key in values || isEqual(style, this, key))));
     }
     _dispose() {
         for (const key of colorKeys) {
@@ -497,4 +480,12 @@ export class Style extends Base {
 // Checks whether the font size has a unit, as a string that isn't a number:
 function hasUnit(size) {
     return isNaN(+size);
+}
+// Returns the value that all styles share for key, or undefined if they
+// differ:
+function getMergedValue(styles, key) {
+    const value = styles[0]?._get(key);
+    return styles.slice(1).every(style => equals(style._get(key), value))
+        ? value
+        : undefined;
 }
