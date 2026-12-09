@@ -83,7 +83,7 @@ export declare class TextItem extends Item {
      * @param [which='both'] `'both'`, `'before'` or `'after'`
      * @return {@true if the text item was unlinked}
      */
-    unlink(which?: 'both' | 'before' | 'after'): boolean;
+    unlink(which?: 'both' | 'before' | 'after' | null): boolean;
     /**
      * The text item after this one in its story, if any.
      */

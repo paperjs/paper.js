@@ -39,8 +39,12 @@ export declare function measureLine(item: TextItem, start: number, end: number, 
 }): TextLine;
 export declare function getTextSetting(item: TextItem, style: Style): TextSetting;
 export declare function getTextBox(entry: TextLine | TextPiece, x: number, y: number): Rectangle;
-export declare function indentRoom(paragraph: Style, isFirst: boolean, left: number, right: number): [number, number];
-export declare function placeLine(item: TextItem, line: TextLine, paragraph: Style, isLast: boolean, room: [number, number]): void;
+export declare function indentRoom(paragraph: Style, left: number, right: number, { isFirst }: {
+    isFirst: boolean;
+}): [number, number];
+export declare function placeLine(item: TextItem, line: TextLine, paragraph: Style, room: [number, number], { isLast }: {
+    isLast: boolean;
+}): void;
 export declare function mirrorPieces(pieces: TextPiece[], width: number): void;
 export declare function getJustificationSide(justification: Justification, direction: Direction): Exclude<Justification, 'start' | 'end'>;
 export declare function getJustifiedOffset(side: Exclude<Justification, 'start' | 'end'>, left: number, right: number, width: number): number;

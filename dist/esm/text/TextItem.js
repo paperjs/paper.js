@@ -41,10 +41,10 @@ export class TextItem extends Item {
         const paragraphs = story._paragraphs;
         // Adds the style values that differ from the defaults, serialized with the
         // item's options and dictionary, where gradients go:
-        function serializeValue(json, style, key) {
+        function serializeValue(values, style, key) {
             const value = style._get(key);
             if (value !== undefined && !equals(value, style._defaults[key])) {
-                json[key] = serialize(value, options, false, dictionary);
+                values[key] = serialize(value, options, false, dictionary);
             }
         }
         if (runs.length > 1) {

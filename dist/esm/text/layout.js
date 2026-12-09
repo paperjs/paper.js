@@ -153,7 +153,7 @@ export function getTextBox(entry, x, y) {
 }
 // Returns the room between `left` and `right` that the paragraph's indents
 // leave a line, with the first line's indent on its first:
-export function indentRoom(paragraph, isFirst, left, right) {
+export function indentRoom(paragraph, left, right, { isFirst }) {
     const isRightToLeft = paragraph.direction === 'rtl';
     const start = (paragraph.indentStart +
         (isFirst ? paragraph.indentFirstLine : 0));
@@ -165,7 +165,7 @@ export function indentRoom(paragraph, isFirst, left, right) {
 }
 // Places the line in the room by the paragraph's justification, by its
 // justificationLast on the last line of a justified paragraph:
-export function placeLine(item, line, paragraph, isLast, room) {
+export function placeLine(item, line, paragraph, room, { isLast }) {
     const { justification, justificationLast, direction } = paragraph;
     const side = getJustificationSide(justification === 'justify' && isLast && justificationLast !== 'justify'
         ? justificationLast
@@ -189,9 +189,7 @@ export function placeLine(item, line, paragraph, isLast, room) {
 function justifyLine(item, line, width, direction) {
     const { pieces } = line;
     const content = item._story._content;
-    const spaces = (content
-        .slice(pieces.length ? pieces[0].start : 0, pieces.length ? pieces.at(-1).end : 0)
-        .match(/\s+/g) ?? []).length;
+    const spaces = content.slice(line.start, line.end).match(/\s+/g)?.length ?? 0;
     if (spaces && width > line.width) {
         const extra = (width - line.width) / spaces;
         let moved = 0;

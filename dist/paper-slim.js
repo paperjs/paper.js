@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 02:22:59 2026 +0100
+ * Date: Wed Dec 9 02:25:48 2026 +0100
  */
 var paper = (function() {
 
@@ -22963,9 +22963,9 @@ var paper = (function() {
 			const content = story._content;
 			const runs = story._getRuns();
 			const paragraphs = story._paragraphs;
-			function serializeValue(json, style, key) {
+			function serializeValue(values, style, key) {
 				const value = style._get(key);
-				if (value !== void 0 && !equals(value, style._defaults[key])) json[key] = serialize(value, options, false, dictionary);
+				if (value !== void 0 && !equals(value, style._defaults[key])) values[key] = serialize(value, options, false, dictionary);
 			}
 			if (runs.length > 1) {
 				props.runs = runs.map((run) => {
@@ -23509,13 +23509,13 @@ var paper = (function() {
 		const leading = (entry.lineHeight - entry.ascent - entry.descent) / 2;
 		return new Rectangle(x, y - entry.ascent - leading, entry.width, entry.lineHeight);
 	}
-	function indentRoom(paragraph, isFirst, left, right) {
+	function indentRoom(paragraph, left, right, { isFirst }) {
 		const isRightToLeft = paragraph.direction === "rtl";
 		const start = paragraph.indentStart + (isFirst ? paragraph.indentFirstLine : 0);
 		const end = paragraph.indentEnd;
 		return [left + (isRightToLeft ? end : start), right - (isRightToLeft ? start : end)];
 	}
-	function placeLine(item, line, paragraph, isLast, room) {
+	function placeLine(item, line, paragraph, room, { isLast }) {
 		const { justification, justificationLast, direction } = paragraph;
 		const side = getJustificationSide(justification === "justify" && isLast && justificationLast !== "justify" ? justificationLast : justification, direction);
 		const [left, right] = room;
@@ -23527,7 +23527,7 @@ var paper = (function() {
 	}
 	function justifyLine(item, line, width, direction) {
 		const { pieces } = line;
-		const spaces = (item._story._content.slice(pieces.length ? pieces[0].start : 0, pieces.length ? pieces.at(-1).end : 0).match(/\s+/g) ?? []).length;
+		const spaces = item._story._content.slice(line.start, line.end).match(/\s+/g)?.length ?? 0;
 		if (spaces && width > line.width) {
 			const extra = (width - line.width) / spaces;
 			let moved = 0;
@@ -23611,7 +23611,7 @@ var paper = (function() {
 				if (style.direction === "rtl") spans.reverse();
 				for (const span of spans) {
 					if (isComplete) break;
-					const line = breakLine(areaText, pos, paragraph, pos === paragraph.start, span, getCut?.(result.length) ?? 0, span[1] - span[0] >= bounds.width - GEOMETRIC_EPSILON);
+					const line = breakLine(areaText, pos, paragraph, span, getCut?.(result.length) ?? 0, { canForce: span[1] - span[0] >= bounds.width - GEOMETRIC_EPSILON });
 					if (line) {
 						line.y = baseline;
 						line.region = region;
@@ -23812,11 +23812,11 @@ var paper = (function() {
 		}
 		return wraps;
 	}
-	function breakLine(areaText, start, paragraph, isFirst, room, cut, canForce) {
+	function breakLine(areaText, start, paragraph, room, cut, { canForce }) {
 		const content = areaText._story._content;
 		const { style } = paragraph;
 		const { direction } = style;
-		const indented = indentRoom(style, isFirst, room[0], room[1]);
+		const indented = indentRoom(style, room[0], room[1], { isFirst: start === paragraph.start });
 		const words = style.hyphenation === "none" ? /\S+\s*|\s+/g : /[^\s\u00ad]*\u00ad|\S+\s*|\s+/g;
 		const text = content.slice(start, paragraph.end);
 		const ends = [];
@@ -23859,7 +23859,7 @@ var paper = (function() {
 			end = ends[0];
 		}
 		const line = measure(end);
-		placeLine(areaText, line, style, end === paragraph.end, indented);
+		placeLine(areaText, line, style, indented, { isLast: end === paragraph.end });
 		line.end = end;
 		return line;
 	}
@@ -23952,7 +23952,8 @@ var paper = (function() {
 				if (i > 0) y += line.lineHeight + max$4(spaceAfter, paragraph.spaceBefore);
 				spaceAfter = paragraph.spaceAfter;
 				line.y = y;
-				placeLine(this, line, paragraph, true, indentRoom(paragraph, true, 0, 0));
+				const room = indentRoom(paragraph, 0, 0, { isFirst: true });
+				placeLine(this, line, paragraph, room, { isLast: true });
 				lines.push(line);
 			}
 			this._visibleEnd = length;
@@ -27390,8 +27391,7 @@ var paper = (function() {
 		};
 	}
 	function exportRoot(items, view, bounds, options) {
-		const mx = options.matrix || bounds === "view" && view._matrix;
-		const matrix = mx ? new Matrix(mx) : null;
+		const matrix = options.matrix || bounds === "view" && view._matrix || null;
 		const rect = bounds === "view" ? new Rectangle([0, 0], view.viewSize) : bounds === "content" ? getCombinedBounds(items, (item) => matrix?.appended(item._matrix) ?? null, { stroke: true }).rect : bounds && Rectangle.from(bounds);
 		const attrs = {
 			"version": "1.1",
@@ -27950,11 +27950,11 @@ var paper = (function() {
 			sandbox.setAttribute("sandbox", "allow-same-origin");
 			sandbox.style.cssText = "position: absolute; visibility: hidden; width: 0; height: 0; border: 0";
 			document.body.appendChild(sandbox);
-			const doc = sandbox.contentDocument;
-			const meta = doc.createElement("meta");
+			const sandboxDocument = sandbox.contentDocument;
+			const meta = sandboxDocument.createElement("meta");
 			meta.httpEquiv = "Content-Security-Policy";
 			meta.content = "default-src 'none'; style-src 'unsafe-inline'";
-			doc.head.appendChild(meta);
+			sandboxDocument.head.appendChild(meta);
 		}
 		return sandbox.contentDocument.body;
 	}

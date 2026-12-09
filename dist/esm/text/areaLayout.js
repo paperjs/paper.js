@@ -66,10 +66,11 @@ export function layOutArea(areaText) {
             for (const span of spans) {
                 if (isComplete)
                     break;
-                const line = breakLine(areaText, pos, paragraph, pos === paragraph.start, span, getCut?.(result.length) ?? 0, 
-                // A word too wide for any line takes one of its own where
-                // nothing narrows the region:
-                span[1] - span[0] >= bounds.width - GEOMETRIC_EPSILON);
+                const line = breakLine(areaText, pos, paragraph, span, getCut?.(result.length) ?? 0, {
+                    // A word too wide for any line takes one of its own where
+                    // nothing narrows the region:
+                    canForce: span[1] - span[0] >= bounds.width - GEOMETRIC_EPSILON
+                });
                 if (line) {
                     line.y = baseline;
                     line.region = region;
@@ -355,11 +356,13 @@ function getTextWraps(areaText) {
 // the room, and places it by the paragraph's justification and indents.
 // Spaces at its end hang outside the room. If not even the first word
 // fits, it takes the line alone if `canForce`, else there's no line:
-function breakLine(areaText, start, paragraph, isFirst, room, cut, canForce) {
+function breakLine(areaText, start, paragraph, room, cut, { canForce }) {
     const content = areaText._story._content;
     const { style } = paragraph;
     const { direction } = style;
-    const indented = indentRoom(style, isFirst, room[0], room[1]);
+    const indented = indentRoom(style, room[0], room[1], {
+        isFirst: start === paragraph.start
+    });
     // Soft hyphens are breaks, unless hyphenation is 'none':
     const words = style.hyphenation === 'none'
         ? /\S+\s*|\s+/g
@@ -419,7 +422,7 @@ function breakLine(areaText, start, paragraph, isFirst, room, cut, canForce) {
         end = ends[0];
     }
     const line = measure(end);
-    placeLine(areaText, line, style, end === paragraph.end, indented);
+    placeLine(areaText, line, style, indented, { isLast: end === paragraph.end });
     line.end = end;
     return line;
 }

@@ -630,7 +630,7 @@ function setAttributes(attrs, style, entry, value, options) {
                         ? exportGradient(value, options)
                         : value.pattern
                             ? exportPattern(value, options)
-                            : // true for noAlpha, see above
+                            : // Hex, without the alpha, which goes into *-opacity:
                                 value.toCSS(true)
                     : type === 'array'
                         ? value.join(',')
@@ -785,8 +785,7 @@ function createOptions(options) {
 // Exports the items in an svg root element, sized to the bounds and
 // transformed by the matrix of the options:
 function exportRoot(items, view, bounds, options) {
-    const mx = options.matrix || bounds === 'view' && view._matrix;
-    const matrix = mx ? new Matrix(mx) : null;
+    const matrix = options.matrix || bounds === 'view' && view._matrix || null;
     const rect = bounds === 'view'
         ? new Rectangle([0, 0], view.viewSize)
         : bounds === 'content'
@@ -804,8 +803,7 @@ function exportRoot(items, view, bounds, options) {
     }
     const node = createSvgElement('svg', attrs, options.formatter);
     let parent = node;
-    // If the view has a transformation, wrap all items in a group with
-    // that transformation applied to.
+    // Wrap all items in a group with the matrix as its transformation:
     if (matrix && !matrix.isIdentity()) {
         parent = node.appendChild(createSvgElement('g', getTransform(matrix, options), options.formatter));
     }
