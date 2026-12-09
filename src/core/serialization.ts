@@ -211,8 +211,13 @@ export function deserialize(
  */
 export function exportJSON(
   value: unknown,
+  options?: ExportJSONOptions & { asString?: true }
+): string
+export function exportJSON(
+  value: unknown,
   options?: ExportJSONOptions
-): string | unknown[] {
+): unknown
+export function exportJSON(value: unknown, options?: ExportJSONOptions) {
   const json = serialize(value, options)
   return options?.asString === false ? json : JSON.stringify(json)
 }

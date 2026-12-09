@@ -215,8 +215,8 @@ export class ViewInput {
     }
     this.#wasInView = inView
     // Handle mousedown / mouseup
-    // We emit mousedown only when in the view, and mouseup regardless,
-    // as long as the mousedown event was inside.
+    // We emit mousedown only when in the view, and mouseup anywhere after
+    // a press, as #downPoint is kept across presses for MouseEvent#delta.
     if (isDown && inView || type === 'mouseup' && this.#downPoint) {
       this.#emitMouseEvents(hitItem, type, event, point, this.#downPoint)
       if (isDown) {
@@ -224,15 +224,14 @@ export class ViewInput {
         // double-click time and distance, measured from mousedown
         // to mousedown like native dblclick events, but not for a
         // third click:
-        const time = Date.now()
         this.#isDoubleClick = (
           !this.#isDoubleClick &&
           hitItem === this.#clickItem &&
-          time - this.#clickTime! < doubleClickTime &&
+          event.timeStamp - this.#clickTime! < doubleClickTime &&
           point.getDistance(this.#downPoint!) < doubleClickDistance
         )
         this.#downItem = this.#clickItem = hitItem
-        this.#clickTime = time
+        this.#clickTime = event.timeStamp
         // Only start dragging if the mousedown event has not
         // prevented the default, and if the hitItem or any of its
         // parents actually respond to mousedrag events.

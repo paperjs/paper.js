@@ -19,7 +19,7 @@ import type { tween } from '../anim/Tween.ts'
 import type { hosted } from '../hosted/Hosting.ts'
 
 // The optional features of the library, which use() adds. The `paper` entry
-// adds them all, `paper/core` none:
+// adds all but `hosted`, `paper/core` none:
 type Features = {
   boolean: typeof boolean.feature
   offset: typeof offset.feature
@@ -34,7 +34,7 @@ type Feature = Features[keyof Features]
 
 const features: Partial<Features> = {}
 
-// The entries of the features that `paper/core` exports itself, for the
+// The entry that exports each feature where it isn't named after it, for the
 // error when one is missing, see getFeature():
 const entries: Partial<Record<keyof Features, string>> = {
   effects: 'core',
@@ -46,7 +46,7 @@ const entries: Partial<Record<keyof Features, string>> = {
 /**
  * Adds the features to the library that `paper/core` leaves out, e.g.
  * `use(boolean)` with `boolean` from `paper/boolean` for the boolean
- * operations of path items. The `paper` entry adds all of them.
+ * operations of path items. The `paper` entry adds all but `hosted`.
  *
  * @param list the features to add
  */

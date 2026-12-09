@@ -183,3 +183,15 @@ new Point(0, 0).selected = true
 // @ts-expect-error: not a rectangle that can be selected
 new Rectangle(0, 0, 10, 10).selected = true
 console.log(position)
+
+// exportJSON() returns a string, unless asked for the data:
+const json: string = path.exportJSON()
+const data: unknown[] = path.exportJSON({ asString: false })
+const value: string = paper.exportJSON({ a: 1 })
+// @ts-expect-error: not a string
+const object: string = paper.exportJSON({ a: 1 }, { asString: false })
+// Options with any asString still type-check:
+const asString: boolean = Math.random() > 0.5
+const either: string | unknown[] = path.exportJSON({ asString })
+const anything: unknown = paper.exportJSON({ a: 1 }, { asString })
+console.log(json, data, value, object, either, anything)

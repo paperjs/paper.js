@@ -2176,6 +2176,17 @@ describe('Item', () => {
     equals(path.fillColor.origin, new Point(0, 0), 'applyMatrix: false')
   })
 
+  test('Canvases asked for with settings are new (CanvasProvider)', () => {
+    // A released canvas already has its context, without the settings:
+    const released = CanvasProvider.getCanvas({ width: 1, height: 1 })
+    CanvasProvider.releaseCanvas(released)
+    const canvas = CanvasProvider.getCanvas(
+      { width: 1, height: 1 },
+      { willReadFrequently: true }
+    )
+    equals(canvas !== released, true)
+  })
+
   test('Released canvases free their pixels (CanvasProvider)', () => {
     // Keeping released canvases at their size kept their pixels allocated
     // for the life of the page:
