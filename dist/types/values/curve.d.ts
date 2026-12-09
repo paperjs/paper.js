@@ -13,7 +13,7 @@ export declare function isStraightCurve(v: CurveValues): boolean;
 export declare function isLinearCurve(v: CurveValues): boolean;
 export declare function subdivideCurve(v: CurveValues, t?: number): [CurveValues, CurveValues];
 export declare function getMonoCurves(v: CurveValues): CurveValues[];
-export declare function solveCurve(v: CurveValues, coord: number, val: number, roots: number[], min?: number, max?: number): number;
+export declare function solveCurve(v: CurveValues, coordinate: number, value: number, roots: number[], min?: number, max?: number): number;
 export declare function getCurvePart(v: CurveValues, from: number, to: number): CurveValues;
 export declare function isFlatCurve(v: CurveValues, flatness: number): boolean;
 export declare function getCurveArea(v: CurveValues): number;

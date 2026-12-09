@@ -34,21 +34,19 @@ export function smoothSegments(segments, closed, options = {}) {
         //
         // We use different parameters for the two supported smooth methods
         // that use this algorithm: continuous and asymmetric.
-        const asymmetric = type === 'asymmetric';
+        const isAsymmetric = type === 'asymmetric';
         const amount = to - from + 1;
         let n = amount - 1;
-        // Overlap by up to 4 points on closed paths since a current
-        // segment is affected by its 4 neighbors on both sides (?).
+        // Overlap loops by up to 4 points, as each segment is affected by its 4
+        // neighbors on both sides:
         const padding = loop ? min(amount, 4) : 1;
         let paddingLeft = padding;
         let paddingRight = padding;
         if (!closed) {
-            // If the path is open and a range is defined, try using a
-            // padding of 1 on either side.
+            // Pad open paths by 1 where the range leaves room for it:
             paddingLeft = min(1, from);
             paddingRight = min(1, length - to - 1);
         }
-        // Set up the knots array, taking the paddings into account.
         n += paddingLeft + paddingRight;
         if (n <= 1)
             return { smoothed: result, from, to };
@@ -80,34 +78,32 @@ export function smoothSegments(segments, closed, options = {}) {
         let x = knots[0][0] + 2 * knots[1][0];
         let y = knots[0][1] + 2 * knots[1][1];
         let f = 2;
-        const n_1 = n - 1;
         const rx = [x];
         const ry = [y];
         const rf = [f];
         const px = [];
         const py = [];
-        // Solve with the Thomas algorithm
+        // Solve the tridiagonal system with the Thomas algorithm:
         for (let i = 1; i < n; i++) {
-            const internal = i < n_1;
-            //  internal--(I)  asymmetric--(R) (R)--continuous
-            const a = internal ? 1 : asymmetric ? 1 : 2;
-            const b = internal ? 4 : asymmetric ? 2 : 7;
-            const u = internal ? 4 : asymmetric ? 3 : 8;
-            const v = internal ? 2 : asymmetric ? 0 : 1;
+            const isInternal = i < n - 1;
+            const a = isInternal ? 1 : isAsymmetric ? 1 : 2;
+            const b = isInternal ? 4 : isAsymmetric ? 2 : 7;
+            const u = isInternal ? 4 : isAsymmetric ? 3 : 8;
+            const v = isInternal ? 2 : isAsymmetric ? 0 : 1;
             const m = a / f;
             f = rf[i] = b - m;
             x = rx[i] = u * knots[i][0] + v * knots[i + 1][0] - m * x;
             y = ry[i] = u * knots[i][1] + v * knots[i + 1][1] - m * y;
         }
-        px[n_1] = rx[n_1] / rf[n_1];
-        py[n_1] = ry[n_1] / rf[n_1];
+        px[n - 1] = rx[n - 1] / rf[n - 1];
+        py[n - 1] = ry[n - 1] / rf[n - 1];
         for (let i = n - 2; i >= 0; i--) {
             px[i] = (rx[i] - px[i + 1]) / rf[i];
             py[i] = (ry[i] - py[i + 1]) / rf[i];
         }
-        px[n] = (3 * knots[n][0] - px[n_1]) / 2;
-        py[n] = (3 * knots[n][1] - py[n_1]) / 2;
-        // Update the segments
+        px[n] = (3 * knots[n][0] - px[n - 1]) / 2;
+        py[n] = (3 * knots[n][1] - py[n - 1]) / 2;
+        // Set the handles, except the outer ones at the ends of the range:
         for (let i = paddingLeft, max = n - paddingRight, j = from; i <= max; i++, j++) {
             const segment = get(j);
             const [sx, sy] = segment[0];
@@ -163,29 +159,29 @@ export function getSmoothHandles(p0, p1, p2, { type, factor }) {
         //      intersections
         // 1.0: the chordal Catmull-Rom spline
         const a = factor ?? 0.5;
-        const d1_a = d1 ** a;
-        const d1_2a = d1_a * d1_a;
-        const d2_a = d2 ** a;
-        const d2_2a = d2_a * d2_a;
+        const d1a = d1 ** a;
+        const d1aSquared = d1a * d1a;
+        const d2a = d2 ** a;
+        const d2aSquared = d2a * d2a;
         if (p0) {
-            const A = 2 * d2_2a + 3 * d2_a * d1_a + d1_2a;
-            const N = 3 * d2_a * (d2_a + d1_a);
+            const A = 2 * d2aSquared + 3 * d2a * d1a + d1aSquared;
+            const N = 3 * d2a * (d2a + d1a);
             handles.handleIn =
                 N !== 0
                     ? [
-                        (d2_2a * x0 + A * x1 - d1_2a * x2) / N - x1,
-                        (d2_2a * y0 + A * y1 - d1_2a * y2) / N - y1
+                        (d2aSquared * x0 + A * x1 - d1aSquared * x2) / N - x1,
+                        (d2aSquared * y0 + A * y1 - d1aSquared * y2) / N - y1
                     ]
                     : [0, 0];
         }
         if (p2) {
-            const A = 2 * d1_2a + 3 * d1_a * d2_a + d2_2a;
-            const N = 3 * d1_a * (d1_a + d2_a);
+            const A = 2 * d1aSquared + 3 * d1a * d2a + d2aSquared;
+            const N = 3 * d1a * (d1a + d2a);
             handles.handleOut =
                 N !== 0
                     ? [
-                        (d1_2a * x2 + A * x1 - d2_2a * x0) / N - x1,
-                        (d1_2a * y2 + A * y1 - d2_2a * y0) / N - y1
+                        (d1aSquared * x2 + A * x1 - d2aSquared * x0) / N - x1,
+                        (d1aSquared * y2 + A * y1 - d2aSquared * y0) / N - y1
                     ]
                     : [0, 0];
         }
