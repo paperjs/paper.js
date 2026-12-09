@@ -29,6 +29,7 @@ import paper, {
   Raster,
   Rectangle,
   Size,
+  SwatchDefinition,
   SymbolDefinition,
   SymbolItem,
   TextItem,
@@ -123,6 +124,9 @@ describe('Hosted', () => {
             if (node[name]?.type === 'pattern') {
               json[1][name][1] = host.getReference(node[name].pattern)
             }
+            if (node[name]?.swatch) {
+              json[1][name][1] = host.getReference(node[name].swatch)
+            }
           }
           if (node instanceof SymbolItem) {
             json[1].definition = host.getReference(node.definition)
@@ -191,18 +195,28 @@ describe('Hosted', () => {
         // The JSON form of the definition and its item:
         return JSON.parse(
           JSON.stringify(
-            definition instanceof PatternDefinition
+            definition instanceof SwatchDefinition
               ? [
-                  'PatternDefinition',
-                  definition.item,
+                  'SwatchDefinition',
                   {
-                    size: definition.size,
-                    spacing: definition.spacing,
-                    shift: definition.shift,
-                    name
+                    color: definition.color.components,
+                    name,
+                    global: definition.global,
+                    spot: definition.spot
                   }
                 ]
-              : ['SymbolDefinition', definition.item, { name }]
+              : definition instanceof PatternDefinition
+                ? [
+                    'PatternDefinition',
+                    definition.item,
+                    {
+                      size: definition.size,
+                      spacing: definition.spacing,
+                      shift: definition.shift,
+                      name
+                    }
+                  ]
+                : ['SymbolDefinition', definition.item, { name }]
           )
         )
       },
@@ -1955,6 +1969,148 @@ describe('Hosted', () => {
     equals(star.definition.item.isEmpty(), true, 'emptied')
     equals(getPixel(first, 2, 2).alpha, 0, 'drawing nothing')
   })
+  // A document whose items refer to a red swatch, one of them with a tint:
+  function createHostedSwatches() {
+    const document = new Project()
+    new Layer({ name: 'art' })
+    const swatch = new SwatchDefinition({ color: 'red', name: 'Ink' })
+    for (const [name, x, tint] of [
+      ['first', 0],
+      ['second', 50],
+      ['tinted', 100, 0.5]
+    ]) {
+      Path.rectangle({
+        point: [x, 0],
+        size: [40, 40],
+        fillColor: { swatch, tint },
+        name
+      })
+    }
+    const host = createHost(document)
+    host.definitions.set('swatch/Ink', swatch)
+    const project = new Project()
+    project.host = host
+    return { project, host, swatch }
+  }
+
+  test('Items share the swatches of the host', () => {
+    const res = createHostedSwatches(),
+      { first, second, tinted } = res.project.layers[0].children
+    res.host.takeCalls()
+    const { swatch } = first.fillColor
+    equals(swatch instanceof SwatchDefinition, true)
+    equals(swatch.key, 'swatch/Ink')
+    equals(second.fillColor.swatch === swatch, true, 'one definition')
+    equals(tinted.fillColor.swatch === swatch, true)
+    equals(first.fillColor, new Color(1, 0, 0))
+    equals(tinted.fillColor, new Color(1, 0.5, 0.5), 'with its tint')
+    equals(
+      res.host.takeCalls().filter(call => call[0] === 'getDefinition'),
+      [['getDefinition', 'swatch/Ink']],
+      'loaded once'
+    )
+    equals(res.project.swatchDefinitions, [swatch])
+    equals(first.exportJSON({ asString: false })[1].fillColor, [
+      'swatch',
+      ['@swatch/Ink']
+    ])
+    equals(tinted.exportJSON({ asString: false })[1].fillColor, [
+      'swatch',
+      ['@swatch/Ink'],
+      0.5
+    ])
+  })
+
+  test(`takeChanges() lists the changes of the host's swatches`, () => {
+    const res = createHostedSwatches(),
+      { project } = res,
+      { first } = project.layers[0].children
+    const { swatch } = first.fillColor
+    project.trackChanges = true
+    swatch.color = 'blue'
+    const changes = project.takeChanges()
+    // Not those of the items that refer to it, which the host repaints:
+    equals(changes.length, 1)
+    equals(changes[0].definition === swatch, true)
+    equals(!!(changes[0].flags & ChangeFlag.STYLE), true)
+    equals(first.fillColor, new Color(0, 0, 1))
+    equals(getPixel(first, 5, 5), blue, 'drawn anew')
+  })
+
+  test('invalidate() reloads swatches into the same objects', () => {
+    const res = createHostedSwatches(),
+      { first, tinted } = res.project.layers[0].children
+    const { swatch } = first.fillColor
+    res.swatch.color = 'blue'
+    res.project.invalidate({ definitions: ['swatch/Ink'] })
+    equals(first.fillColor.swatch === swatch, true, 'the same swatch')
+    equals(first.fillColor, new Color(0, 0, 1))
+    equals(tinted.fillColor, new Color(0.5, 0.5, 1))
+  })
+
+  test('Colors take the color of swatches that are not global', () => {
+    const res = createHostedSwatches(),
+      { first, second } = res.project.layers[0].children
+    const { swatch } = first.fillColor
+    // Turning global off makes the colors that refer to it their own:
+    res.swatch.global = false
+    res.project.invalidate({ definitions: ['swatch/Ink'] })
+    equals(swatch.global, false)
+    equals(first.fillColor.swatch, null)
+    equals(first.fillColor, new Color(1, 0, 0), 'keeping its color')
+    second.fillColor = { swatch }
+    equals(second.fillColor.swatch, null)
+    equals(second.fillColor, new Color(1, 0, 0))
+  })
+
+  test('takeChanges() lists the new swatches that items use first', () => {
+    const res = createHostedSwatches(),
+      { project } = res
+    project.trackChanges = true
+    const swatch = new SwatchDefinition({ color: 'green', name: 'Leaf' })
+    swatch.spot = true
+    // Swatches that no inserted item uses aren't the host's:
+    new SwatchDefinition({ color: 'blue' })
+    const path = Path.rectangle({
+      point: [0, 0],
+      size: [10, 10],
+      fillColor: { swatch },
+      parent: project.layers[0]
+    })
+    const changes = project.takeChanges()
+    equals(changes[0].definition === swatch, true, 'the new one first')
+    equals(!!(changes[0].flags & ChangeFlag.INSERTION), true)
+    equals(
+      changes.slice(1).every(change => change.item),
+      true
+    )
+    equals(
+      changes.some(change => change.item === path),
+      true
+    )
+    // New swatches are written out whole, with their flags:
+    const [[, definitions]] = path.exportJSON({ asString: false })
+    equals(Object.values(definitions), [
+      ['SwatchDefinition', { color: [0, 0.50196, 0], name: 'Leaf', spot: true }]
+    ])
+  })
+
+  test('Items that move to another host use copies of its swatches', () => {
+    const from = createHostedSwatches(),
+      to = createHostedProject(),
+      { first, tinted } = from.project.layers[0].children,
+      { swatch } = first.fillColor
+    swatch.spot = true
+    to.project.layers[0].addChildren([first, tinted])
+    const copy = first.fillColor.swatch
+    equals(copy !== swatch && copy.key === null, true, 'a copy')
+    equals(tinted.fillColor.swatch === copy, true, 'one copy for both')
+    equals(copy.name, 'Ink')
+    equals(copy.spot, true, 'with its flags')
+    equals(tinted.fillColor, new Color(1, 0.5, 0.5), 'and the tint')
+    equals(swatch.key, 'swatch/Ink', 'the old project keeps its own')
+  })
+
   test('Symbol items without a definition move to another host', () => {
     const from = createHostedProject()
     const to = createHostedProject()

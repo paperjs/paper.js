@@ -50,7 +50,8 @@ const sidebar = {
     'Color',
     'Gradient',
     'GradientStop',
-    'PatternDefinition'
+    'PatternDefinition',
+    'SwatchDefinition'
   ],
   'Effects': ['Effect', 'EffectInstance'],
   'Animation': ['Tween'],

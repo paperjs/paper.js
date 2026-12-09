@@ -10,7 +10,13 @@
  * All rights reserved.
  */
 
-import { Base, Color, registerClasses, serialize } from '../internal.ts'
+import {
+  Base,
+  Color,
+  isPlainObject,
+  registerClasses,
+  serialize
+} from '../internal.ts'
 import type { ColorLike } from './Color.ts'
 import type { Gradient } from './Gradient.ts'
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
@@ -60,8 +66,11 @@ export class GradientStop extends Base {
         ? [stop, offset] // (color, offset)
         : Array.isArray(stop) && typeof stop[0] !== 'number'
           ? stop // [color, offset], as arrays of numbers are colors
-          : 'color' in stop || 'offset' in stop
-            ? [stop.color, stop.offset] // { color, offset }
+          : (
+                stop instanceof GradientStop ||
+                isPlainObject(stop) && ('color' in stop || 'offset' in stop)
+              )
+            ? [(stop as GradientStop).color, (stop as GradientStop).offset]
             : [stop]
     this.color = (color as ColorLike | undefined) ?? 'black'
     this.offset = value

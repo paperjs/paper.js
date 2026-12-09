@@ -12,7 +12,8 @@ import paper, {
   Project,
   Raster,
   Rectangle,
-  Segment
+  Segment,
+  SwatchDefinition
 } from 'paper'
 import type {
   BlendMode,
@@ -149,6 +150,11 @@ console.log(path.curves[0].classify().type === 'wave')
 path.fillColor = { hue: 90, saturation: 1, brightness: 1 }
 // @ts-expect-error: not a component
 path.fillColor = { cyan: 1 }
+// Or a swatch that they refer to:
+const ink = new SwatchDefinition({ color: 'red', name: 'Ink' })
+path.fillColor = { swatch: ink, tint: 0.5 }
+const swatch: SwatchDefinition | null | undefined = path.fillColor?.swatch
+console.log(swatch, paper.project.swatchDefinitions)
 new Curve(path.firstSegment!, path.lastSegment!)
 // @ts-expect-error: curves of paths are created by the paths
 new Curve(path, path.firstSegment!, path.lastSegment!)
