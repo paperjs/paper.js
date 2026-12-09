@@ -10,6 +10,7 @@
  * All rights reserved.
  */
 import { PaperScopeItem, Point, ToolEvent, defineEvents, registerClasses } from "../internal.js";
+const { min } = Math;
 /**
  * The Tool object refers to a script that the user can interact with by
  * using the mouse and keyboard and can be accessed through the global
@@ -181,7 +182,7 @@ export class Tool extends PaperScopeItem {
                     // Produce a new point on the way to point if point is
                     // further away than maxDistance
                     if (maxDistance) {
-                        current = toolPoint.add(vector.normalize(Math.min(distance, maxDistance)));
+                        current = toolPoint.add(vector.normalize(min(distance, maxDistance)));
                     }
                 }
                 this._moveCount++;

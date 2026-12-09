@@ -68,10 +68,9 @@ export declare function findCurveBoundsCollisions(curves1: CurveValues[], curves
  *     the first array will be returned.
  * @param tolerance If provided, the tolerance will be added to
  *     all sides of each bounds when checking for collisions.
- * @param sweepVertical If true, the sweep is performed along
- *     the y-axis.
+ * @param axis The axis to sweep along, `'x'` by default.
  * @return Array containing for the bounds at the same index in
  *     boundsA an array of the indexes of colliding bounds in boundsB
  */
-export declare function findBoundsCollisions(boundsA: Bounds[], boundsB?: Bounds[], tolerance?: number, sweepVertical?: boolean): number[][];
+export declare function findBoundsCollisions(boundsA: Bounds[], boundsB?: Bounds[], tolerance?: number, axis?: 'x' | 'y'): number[][];
 export {};

@@ -7,7 +7,6 @@ export type JSONOptions = ExportJSONOptions & {
     formatter: Formatter;
 };
 export type JSONDictionary = {
-    length: number;
     definitions: Record<string, unknown[]>;
     references: Record<string, [string]>;
     add(item: {
@@ -24,12 +23,12 @@ export type JSONDictionary = {
  * @param classesByName the classes to register, by name
  */
 export declare function registerClasses(classesByName: Record<string, abstract new (...args: any[]) => any>): void;
-export declare function getClass(name: string): new (...args: any[]) => any;
+export declare function getClass(name: string): (new (...args: any[]) => any) | undefined;
 /**
  * Serializes the passed object into a format that can be passed to
  * `JSON.stringify()` for JSON serialization.
  */
-export declare function serialize(obj: any, options?: Partial<JSONOptions> | null, compact?: boolean, dictionary?: JSONDictionary): any;
+export declare function serialize(object: any, options?: Partial<JSONOptions> | null, compact?: boolean, dictionary?: JSONDictionary): any;
 /**
  * Deserializes from parsed JSON data. A simple convention is followed: Array
  * values with a string at the first position are links to deserializable

@@ -44,7 +44,6 @@ export declare class DocumentHosting implements Hosting {
     definitionsByKey: Record<string, Definition>;
     dataItems: Set<Item> | null;
     constructor(project: Project, host: Host);
-    whileLoading(callback: () => void): void;
     importJSON(json: any[] | string, target?: Item): any;
     setChildren(owner: Item | Project, columns: HostColumns): void;
     setKey(object: Item | Definition, key: number | string): void;

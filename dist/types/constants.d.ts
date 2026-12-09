@@ -104,6 +104,10 @@ export declare const ItemSelection: {
     POSITION: number;
     STROKE_BOUNDS: number;
 };
+export type Selectable = {
+    _selection: number;
+    _changeSelection(flag: number, selected: boolean): void;
+};
 export declare const SegmentSelection: {
     POINT: number;
     HANDLE_IN: number;

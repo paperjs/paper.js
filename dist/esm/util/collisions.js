@@ -95,12 +95,11 @@ export function findCurveBoundsCollisions(curves1, curves2, tolerance) {
  *     the first array will be returned.
  * @param tolerance If provided, the tolerance will be added to
  *     all sides of each bounds when checking for collisions.
- * @param sweepVertical If true, the sweep is performed along
- *     the y-axis.
+ * @param axis The axis to sweep along, `'x'` by default.
  * @return Array containing for the bounds at the same index in
  *     boundsA an array of the indexes of colliding bounds in boundsB
  */
-export function findBoundsCollisions(boundsA, boundsB, tolerance = 0, sweepVertical) {
+export function findBoundsCollisions(boundsA, boundsB, tolerance = 0, axis = 'x') {
     const isSame = !boundsB || boundsA === boundsB;
     const allBounds = isSame ? boundsA : boundsA.concat(boundsB);
     const lengthA = boundsA.length;
@@ -121,12 +120,10 @@ export function findBoundsCollisions(boundsA, boundsB, tolerance = 0, sweepVerti
         }
         return low - 1;
     }
-    // Set coordinates for primary and secondary axis depending on sweep
-    // direction. By default we sweep in horizontal direction, which
-    // means x is the primary axis.
-    const pri0 = sweepVertical ? 1 : 0;
+    // The primary axis is the one we sweep along:
+    const pri0 = axis === 'y' ? 1 : 0;
     const pri1 = pri0 + 2;
-    const sec0 = sweepVertical ? 0 : 1;
+    const sec0 = 1 - pri0;
     const sec1 = sec0 + 2;
     // Create array with all indices sorted by lower boundary on primary axis.
     const allIndicesByPri0 = Array.from(allBounds, (_, i) => i);
@@ -191,7 +188,7 @@ export function findBoundsCollisions(boundsA, boundsB, tolerance = 0, sweepVerti
     }
     // Sort collision indices in ascending order.
     for (const collisions of allCollisions) {
-        collisions?.sort((i1, i2) => i1 - i2);
+        collisions.sort((i1, i2) => i1 - i2);
     }
     return allCollisions;
 }

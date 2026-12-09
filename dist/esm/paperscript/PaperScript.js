@@ -15,7 +15,8 @@
  * @module PaperScript
  */
 import * as acorn from 'acorn';
-import { Color, PaperScope, Point, Size, Tool, View, fetchText, getDocument, getPaperAttribute, getWindow, hasPaperAttribute } from "../internal.js";
+import { Color, PaperScope, Point, Size, Tool, fetchText, getDocument, getPaperAttribute, getWindow, hasPaperAttribute, updateFocus } from "../internal.js";
+const { abs } = Math;
 // Operators to overload, with the methods of Point, Size and Color that
 // implement them:
 const binaryOperators = {
@@ -444,7 +445,7 @@ export function compile(code, options) {
     function encodeVLQ(value) {
         let result = '';
         const base64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-        value = (Math.abs(value) << 1) + (value < 0 ? 1 : 0);
+        value = (abs(value) << 1) + (value < 0 ? 1 : 0);
         while (value || !result) {
             let next = value & (32 - 1);
             value >>= 5;
@@ -466,7 +467,7 @@ export function compile(code, options) {
     let map;
     if (sourceMaps) {
         const window = getWindow();
-        if (window && url && !window.location.href.indexOf(url)) {
+        if (window && url && window.location.href.startsWith(url)) {
             // If the code stems from the actual html page, determine the
             // offset of inlined code.
             const html = getDocument().documentElement.innerHTML;
@@ -722,7 +723,7 @@ export function execute(code, scope, options) {
     const exports = func?.apply(scope, args);
     // Focus handling only exists in the browser, not in web workers:
     if (getWindow()) {
-        View.updateFocus();
+        updateFocus();
     }
     // Async functions return a Promise of the exports:
     return compiled.async ? exports.then(install) : install(exports);
@@ -766,7 +767,7 @@ function loadScript(script) {
         const src = script.src || script.getAttribute('data-src');
         const scopeAttribute = 'data-paper-scope';
         if (!canvas) {
-            throw new Error(`Unable to find canvas with id "${canvasId}"`);
+            throw new Error(`Unable to find canvas with id '${canvasId}'.`);
         }
         // See if there already is a scope for this canvas and reuse it, to
         // support multiple scripts per canvas. Otherwise create a new one.

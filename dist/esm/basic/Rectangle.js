@@ -409,13 +409,6 @@ export class Rectangle extends Base {
      * rectangle that contains both the original rectangle and the specified
      * point.
      *
-     * After adding a point, a call to {@link #contains(point)} with the added
-     * point as an argument does not necessarily return `true`. The {@link
-     * Rectangle#contains(point)} method does not return `true` for points on
-     * the right or bottom edges of a rectangle. Therefore, if the added point
-     * falls on the left or bottom edge of the enlarged rectangle, {@link
-     * Rectangle#contains(point)} returns `false` for that point.
-     *
      * @param point
      * @return the smallest rectangle that contains both the
      * original rectangle and the specified point

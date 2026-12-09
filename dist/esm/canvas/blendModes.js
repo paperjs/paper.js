@@ -9,6 +9,15 @@
  *
  * All rights reserved.
  */
+// The blend modes of items, see Item#blendMode:
+const blendModes = [
+    'normal', 'multiply', 'screen', 'overlay', 'soft-light', 'hard-light',
+    'color-dodge', 'color-burn', 'darken', 'lighten', 'difference', 'exclusion',
+    'hue', 'saturation', 'luminosity', 'color', 'add', 'subtract', 'average',
+    'pin-light', 'negation', 'source-over', 'source-in', 'source-out',
+    'source-atop', 'destination-over', 'destination-in', 'destination-out',
+    'destination-atop', 'lighter', 'darker', 'copy', 'xor'
+];
 const { abs, min, max } = Math;
 // The channels of the source, backdrop and destination:
 let sr;
@@ -57,17 +66,7 @@ const modes = {
  *
  * @private
  */
-export const nativeBlendModes = Object.fromEntries([
-    ...Object.keys(modes).map(mode => [mode, false]),
-    ...[
-        'source-over', 'source-in', 'source-out', 'source-atop',
-        'destination-over', 'destination-in', 'destination-out',
-        'destination-atop', 'lighter', 'darker', 'copy', 'xor',
-        'multiply', 'screen', 'overlay', 'soft-light', 'hard-light',
-        'color-dodge', 'color-burn', 'darken', 'lighten', 'difference',
-        'exclusion', 'hue', 'saturation', 'luminosity', 'color'
-    ].map(mode => [mode, true])
-]);
+export const nativeBlendModes = Object.fromEntries(blendModes.map(mode => [mode, !(mode in modes)]));
 /**
  * Composites the part of the source canvas that size covers onto the
  * destination at the offset, with the blend mode and alpha.

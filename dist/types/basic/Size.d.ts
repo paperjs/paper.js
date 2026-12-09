@@ -415,7 +415,7 @@ export declare class Size extends Base {
      * @example
      * var size = new Size(10.2, 10.9);
      * var roundSize = size.round();
-     * console.log(roundSize); // {x: 10, y: 11}
+     * console.log(roundSize); // {width: 10, height: 11}
      */
     round(): Size;
     /**
@@ -427,7 +427,7 @@ export declare class Size extends Base {
      * @example
      * var size = new Size(10.2, 10.9);
      * var ceilSize = size.ceil();
-     * console.log(ceilSize); // {x: 11, y: 11}
+     * console.log(ceilSize); // {width: 11, height: 11}
      */
     ceil(): Size;
     /**
@@ -439,7 +439,7 @@ export declare class Size extends Base {
      * @example
      * var size = new Size(10.2, 10.9);
      * var floorSize = size.floor();
-     * console.log(floorSize); // {x: 10, y: 10}
+     * console.log(floorSize); // {width: 10, height: 10}
      */
     floor(): Size;
     /**
@@ -451,7 +451,7 @@ export declare class Size extends Base {
      * @example
      * var size = new Size(-5, 10);
      * var absSize = size.abs();
-     * console.log(absSize); // {x: 5, y: 10}
+     * console.log(absSize); // {width: 5, height: 10}
      */
     abs(): Size;
 }

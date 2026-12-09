@@ -9,26 +9,22 @@
  *
  * All rights reserved.
  */
-// The window and document that Paper.js works with, resolved at first use:
-let isResolved = false;
-let window = null;
-let document = null;
-let display = true;
+let environment;
 /**
  * Sets the window, and with it the document, that Paper.js works with, and
  * whether it shows what Paper.js draws.
  *
  * @private
  */
-export function setEnvironment(environment, hasDisplay = true) {
-    document = environment?.document ?? null;
-    // A DOM whose canvas has no 2D context, as jsdom without the canvas module in
-    // jest, can't draw either, so treat it like a worker as well (#1805):
-    window = document?.createElement('canvas').getContext('2d')
-        ? environment
-        : null;
-    display = hasDisplay;
-    isResolved = true;
+export function setEnvironment(window, hasDisplay = true) {
+    const document = window?.document ?? null;
+    return (environment = {
+        // A DOM whose canvas has no 2D context, as jsdom without the canvas module
+        // in jest, can't draw either, so treat it like a worker as well (#1805):
+        window: document?.createElement('canvas').getContext('2d') ? window : null,
+        document,
+        display: hasDisplay
+    });
 }
 /**
  * Returns the window that Paper.js draws in, or null in workers.
@@ -36,10 +32,7 @@ export function setEnvironment(environment, hasDisplay = true) {
  * @private
  */
 export function getWindow() {
-    if (!isResolved) {
-        setEnvironment(globalThis.window);
-    }
-    return window;
+    return getEnvironment().window;
 }
 /**
  * Returns the document that Paper.js creates elements in, if there is one.
@@ -47,10 +40,7 @@ export function getWindow() {
  * @private
  */
 export function getDocument() {
-    if (!isResolved) {
-        setEnvironment(globalThis.window);
-    }
-    return document;
+    return getEnvironment().document;
 }
 /**
  * Returns whether the window shows what Paper.js draws, so that views update
@@ -59,8 +49,8 @@ export function getDocument() {
  * @private
  */
 export function hasDisplay() {
-    if (!isResolved) {
-        setEnvironment(globalThis.window);
-    }
-    return display;
+    return getEnvironment().display;
+}
+function getEnvironment() {
+    return environment ?? setEnvironment(globalThis.window);
 }

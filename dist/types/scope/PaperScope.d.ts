@@ -2,6 +2,7 @@ import { Base, Project } from '../internal.ts';
 import type { Tool } from '../tool/Tool.ts';
 import type { View } from '../view/View.ts';
 import type { SizeLike } from '../basic/Size.ts';
+import type { BlendMode } from '../canvas/blendModes.ts';
 /**
  * The currently active scope, which PaperScope#activate() sets.
  */
@@ -109,7 +110,7 @@ export declare class PaperScope extends Base {
      * features.
      */
     get support(): {
-        nativeBlendModes: Record<string, boolean>;
+        nativeBlendModes: Record<BlendMode, boolean>;
     };
     /**
      * The platform and browser that Paper.js runs in, detected from the user

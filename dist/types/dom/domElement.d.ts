@@ -1,15 +1,18 @@
 import { Size } from '../internal.ts';
 import type { Point } from '../basic/Point.ts';
 export declare function getStyles(element: Element | Document): CSSStyleDeclaration | undefined;
-export declare function getOffset(element: Element, viewport?: boolean): Point;
+export declare function getOffset(element: Element): Point;
 export declare function getSize(element: Element): Size;
 /**
- * Returns the horizontal and vertical sums of the element's padding
- * and border widths, or with `start`, only the left and top ones.
+ * Returns the element's padding and border widths: `start` on the left and
+ * top, and `total` as the horizontal and vertical sums.
  *
  * @private
  */
-export declare function getInsets(element: Element, start?: boolean): Size;
+export declare function getInsets(element: Element): {
+    start: Size;
+    total: Size;
+};
 /**
  * Checks if element is visible in current viewport.
  *

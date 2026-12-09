@@ -34,10 +34,10 @@ export function getClass(name) {
  * Serializes the passed object into a format that can be passed to
  * `JSON.stringify()` for JSON serialization.
  */
-export function serialize(obj, options, compact, dictionary) {
+export function serialize(object, options, compact, dictionary) {
     options ??= {};
     const isRoot = !dictionary;
-    let res;
+    let result;
     if (isRoot) {
         // Leave the caller's options untouched:
         options = { ...options, formatter: new Formatter(options.precision) };
@@ -46,63 +46,61 @@ export function serialize(obj, options, compact, dictionary) {
         // and gradients. Items that want to support this need to define globally
         // unique _id attribute.
         dictionary = {
-            length: 0,
             definitions: {},
             references: {},
             add(item, create) {
                 // See if we have reference entry with the given id already. If not,
-                // call create on the item to allow it to create the definition, then
+                // call create() to let the item create the definition, then
                 // store the reference to it and return it.
                 const id = '#' + item._id;
-                let ref = this.references[id];
-                if (!ref) {
-                    this.length++;
-                    const res = create.call(item);
+                let reference = this.references[id];
+                if (!reference) {
+                    const definition = create();
                     const name = item.className;
                     // Also automatically insert class for dictionary entries.
-                    if (name && res[0] !== name) {
-                        res.unshift(name);
+                    if (name && definition[0] !== name) {
+                        definition.unshift(name);
                     }
-                    this.definitions[id] = res;
-                    ref = this.references[id] = [id];
+                    this.definitions[id] = definition;
+                    reference = this.references[id] = [id];
                 }
-                return ref;
+                return reference;
             }
         };
     }
-    if (obj?._serialize) {
-        res = obj._serialize(options, dictionary);
+    if (object?._serialize) {
+        result = object._serialize(options, dictionary);
         // If we don't serialize to compact form (meaning no type identifier), see
         // if _serialize didn't already add the class, e.g. for classes that do not
         // support compact form.
-        const name = obj.className;
+        const name = object.className;
         // Enforce class names on root level, except if the class explicitly asks
         // to be serialized in compact form (Project).
         if (name &&
-            !obj._compactSerialize &&
+            !object._compactSerialize &&
             (isRoot || !compact) &&
-            res[0] !== name) {
-            res.unshift(name);
+            result[0] !== name) {
+            result.unshift(name);
         }
     }
-    else if (Array.isArray(obj)) {
-        res = obj.map(value => serialize(value, options, compact, dictionary));
+    else if (Array.isArray(object)) {
+        result = object.map(value => serialize(value, options, compact, dictionary));
     }
-    else if (isPlainObject(obj)) {
-        res = {};
-        for (const [key, value] of Object.entries(obj)) {
-            res[key] = serialize(value, options, compact, dictionary);
+    else if (isPlainObject(object)) {
+        result = {};
+        for (const [key, value] of Object.entries(object)) {
+            result[key] = serialize(value, options, compact, dictionary);
         }
     }
-    else if (typeof obj === 'number') {
-        res = options.formatter.number(obj);
+    else if (typeof object === 'number') {
+        result = options.formatter.number(object);
     }
     else {
-        res = obj;
+        result = object;
     }
-    return isRoot && dictionary.length > 0
-        ? [['dictionary', dictionary.definitions], res]
-        : res;
+    return isRoot && Object.keys(dictionary.definitions).length > 0
+        ? [['dictionary', dictionary.definitions], result]
+        : result;
 }
 /**
  * Deserializes from parsed JSON data. A simple convention is followed: Array

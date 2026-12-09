@@ -81,7 +81,7 @@ export class View extends Emitter {
                         // element.width / height, because they would appear 0.
                         // Reading the attributes should still work.
                         new Size(getSizeAttribute('width'), getSizeAttribute('height'))
-                    : size.subtract(getInsets(canvas));
+                    : size.subtract(getInsets(canvas).total);
             };
             // Options that the canvas's attributes switch off, such as hidpi="off":
             const isOff = (name) => /^(off|false)$/.test(getPaperAttribute(canvas, name) ?? '');
@@ -716,9 +716,13 @@ export class View extends Emitter {
     static _canvasView;
     static create(project, element) {
         const document = getDocument();
-        const canvas = document && typeof element === 'string'
-            ? document.getElementById(element)
-            : element;
+        let canvas = element;
+        if (document && typeof element === 'string') {
+            canvas = document.getElementById(element);
+            if (!canvas) {
+                throw new Error(`Unable to find canvas with id '${element}'.`);
+            }
+        }
         // Canvas views, or plain views for workers without a window:
         const ctor = getWindow() ? View._canvasView ?? CanvasView : View;
         return new ctor(project, canvas);

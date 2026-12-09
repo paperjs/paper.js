@@ -79,7 +79,7 @@ export class Matrix extends Base {
             this._set(a[0], a[1], a[2], a[3], a[4], a[5]);
         }
         else {
-            throw new Error('Unsupported matrix parameters');
+            throw new Error(`Unsupported matrix: '${a}'.`);
         }
         return this;
     }

@@ -290,7 +290,7 @@ export class ViewInput {
         };
         // Call the onKeyDown or onKeyUp handler if present
         emit(this.#view);
-        if (tool?.responds(type)) {
+        if (tool) {
             emit(tool);
         }
     }
@@ -316,10 +316,11 @@ export function getOffsetPoint(view, offset) {
     // aren't rendered have no size to map from:
     if (!size.isZero()) {
         const cssSize = new Size(element.offsetWidth, element.offsetHeight);
+        const { start, total } = getInsets(element);
         offset = offset
             .multiply(cssSize.divide(size))
-            .subtract(getInsets(element, true))
-            .multiply(view.viewSize.divide(cssSize.subtract(getInsets(element))));
+            .subtract(start)
+            .multiply(view.viewSize.divide(cssSize.subtract(total)));
     }
     return view.viewToProject(offset);
 }

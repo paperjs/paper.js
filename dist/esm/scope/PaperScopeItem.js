@@ -24,11 +24,9 @@ export class PaperScopeItem extends Emitter {
     constructor(activate) {
         super();
         // Store reference to the currently active global paper scope:
-        this._scope = getScope();
-        const scope = this.#getLists();
-        // Push it onto this._scope[this._list] and set _index:
+        const scope = (this._scope = getScope());
         this._index = scope[this._list].push(this) - 1;
-        // If the project has no active reference, activate this one
+        // If the scope has no active item of this kind, activate this one:
         if (activate || !scope[this._reference]) {
             this.activate();
         }
@@ -36,7 +34,7 @@ export class PaperScopeItem extends Emitter {
     activate() {
         if (this._index == null)
             return false;
-        const scope = this.#getLists();
+        const scope = this._scope;
         const previous = scope[this._reference];
         if (previous && previous !== this) {
             previous.emit('deactivate');
@@ -46,20 +44,16 @@ export class PaperScopeItem extends Emitter {
         return true;
     }
     isActive() {
-        return this.#getLists()[this._reference] === this;
+        const scope = this._scope;
+        return scope[this._reference] === this;
     }
     get scope() {
-        return this._scope;
-    }
-    // Returns the scope, by the names of its list of these items and its
-    // reference to the active one:
-    #getLists() {
         return this._scope;
     }
     remove() {
         if (this._index == null)
             return false;
-        const scope = this.#getLists();
+        const scope = this._scope;
         splice(scope[this._list], null, this._index, 1);
         // Clear the active reference if it was pointing to this:
         if (scope[this._reference] === this) {
