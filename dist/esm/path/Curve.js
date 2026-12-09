@@ -249,9 +249,10 @@ export class Curve extends Base {
      * @return {@true if this is the last curve}
      */
     isLast() {
+        // Counted from the segments, as the path drops its curves when they
+        // change, e.g. in reverse():
         const path = this._path;
-        return (path && this._segment1._index === path._curves.length - 1 ||
-            false);
+        return !!path && this._segment1._index === path._countCurves() - 1;
     }
     /**
      * Specifies whether the points and handles of the curve are selected.

@@ -376,7 +376,9 @@ export declare class Color extends Base {
      */
     convert(type: ColorSpace): Color;
     /**
-     * The type of the color as a string.
+     * The type of the color as a string. Setting it converts the color to
+     * one of the color spaces `'rgb'`, `'gray'`, `'hsb'` and `'hsl'`, as
+     * {@link #convert(type)} does.
      *
      * @values 'rgb', 'gray', 'hsb', 'hsl', 'gradient', 'pattern'
      *
@@ -385,7 +387,7 @@ export declare class Color extends Base {
      * console.log(color.type); // 'rgb'
      */
     get type(): ColorType;
-    set type(type: ColorType);
+    set type(type: ColorSpace);
     /**
      * The color components that define the color, including the alpha value
      * if defined.

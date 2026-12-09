@@ -1332,6 +1332,7 @@ export class Item extends Emitter {
             this._clipMask === item._clipMask &&
             this._guide === item._guide &&
             equals(this._textWrap, item._textWrap) &&
+            equals(this.effects, item.effects) &&
             this._equals(item)) ||
             false);
     }

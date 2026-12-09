@@ -457,7 +457,8 @@ export class PathItem extends Item {
     /**
      * Resolves all crossings of a path item by splitting the path or
      * compound-path in each self-intersection and tracing the result.
-     * If possible, the existing path / compound-path is modified if the
+     * It traces the area that the path item fills, so open paths come out
+     * closed. If possible, the existing path / compound-path is modified if the
      * amount of resulting paths allows so, otherwise a new path /
      * compound-path is created, replacing the current one.
      *

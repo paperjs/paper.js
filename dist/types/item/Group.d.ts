@@ -131,8 +131,10 @@ export declare class Group extends Item {
     get clipped(): boolean;
     set clipped(clipped: boolean);
     /**
-     * Replaces the group with its children, which keep their appearance: the
+     * Replaces the group with its children, which keep their place: the
      * group's matrix is applied to them, and its clipping mask is released.
+     * The group's own appearance, its opacity, blend mode and effects, goes
+     * with it.
      *
      * @return the children, or `null` if the group has no parent
      */

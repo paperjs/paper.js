@@ -419,7 +419,9 @@ export class Color extends Base {
         return _a.#create(type, this._convert(type), this.#alpha);
     }
     /**
-     * The type of the color as a string.
+     * The type of the color as a string. Setting it converts the color to
+     * one of the color spaces `'rgb'`, `'gray'`, `'hsb'` and `'hsl'`, as
+     * {@link #convert(type)} does.
      *
      * @values 'rgb', 'gray', 'hsb', 'hsl', 'gradient', 'pattern'
      *

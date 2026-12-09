@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 15:25:35 2026 +0100
+ * Date: Wed Dec 9 16:36:29 2026 +0100
  *
  ***
  *
@@ -4372,8 +4372,9 @@ var paper = (function() {
 		}
 		once(type, func) {
 			const handler = function(...args) {
-				func.apply(this, args);
+				const result = func.apply(this, args);
 				this.off(type, handler);
+				return result;
 			};
 			return this.on(type, handler);
 		}
@@ -9596,7 +9597,9 @@ var paper = (function() {
 			return Color.#create(type, this._convert(type), this.#alpha);
 		}
 		/**
-		* The type of the color as a string.
+		* The type of the color as a string. Setting it converts the color to
+		* one of the color spaces `'rgb'`, `'gray'`, `'hsb'` and `'hsl'`, as
+		* {@link #convert(type)} does.
 		*
 		* @values 'rgb', 'gray', 'hsb', 'hsl', 'gradient', 'pattern'
 		*
@@ -12388,7 +12391,7 @@ var paper = (function() {
 			if (children) parent.insertChildren(index in children ? index : void 0, [this]);
 		}
 		equals(item) {
-			return item === this || item && this.className === item.className && this._style.equals(item._style) && this._matrix.equals(item._matrix) && this._locked === item._locked && this._visible === item._visible && this._blendMode === item._blendMode && this._opacity === item._opacity && this._clipMask === item._clipMask && this._guide === item._guide && equals(this._textWrap, item._textWrap) && this._equals(item) || false;
+			return item === this || item && this.className === item.className && this._style.equals(item._style) && this._matrix.equals(item._matrix) && this._locked === item._locked && this._visible === item._visible && this._blendMode === item._blendMode && this._opacity === item._opacity && this._clipMask === item._clipMask && this._guide === item._guide && equals(this._textWrap, item._textWrap) && equals(this.effects, item.effects) && this._equals(item) || false;
 		}
 		/**
 		* Performs the part of #equals() that subclasses override. When it is called,
@@ -14159,8 +14162,10 @@ var paper = (function() {
 			if (child) child.clipMask = clipped;
 		}
 		/**
-		* Replaces the group with its children, which keep their appearance: the
+		* Replaces the group with its children, which keep their place: the
 		* group's matrix is applied to them, and its clipping mask is released.
+		* The group's own appearance, its opacity, blend mode and effects, goes
+		* with it.
 		*
 		* @return the children, or `null` if the group has no parent
 		*/
@@ -19000,7 +19005,7 @@ var paper = (function() {
 		*/
 		isLast() {
 			const path = this._path;
-			return path && this._segment1._index === path._curves.length - 1 || false;
+			return !!path && this._segment1._index === path._countCurves() - 1;
 		}
 		/**
 		* Specifies whether the points and handles of the curve are selected.
@@ -20052,7 +20057,8 @@ var paper = (function() {
 		/**
 		* Resolves all crossings of a path item by splitting the path or
 		* compound-path in each self-intersection and tracing the result.
-		* If possible, the existing path / compound-path is modified if the
+		* It traces the area that the path item fills, so open paths come out
+		* closed. If possible, the existing path / compound-path is modified if the
 		* amount of resulting paths allows so, otherwise a new path /
 		* compound-path is created, replacing the current one.
 		*
@@ -24249,6 +24255,7 @@ var paper = (function() {
 					insert: false,
 					deep: true
 				});
+				path.applyMatrix = true;
 				path.transform(matrix);
 				paths.push(path);
 			} else if (item instanceof Group) {
@@ -28152,8 +28159,7 @@ var paper = (function() {
 		let offset = 0;
 		for (const line of lines) {
 			const lineText = line.textContent ?? "";
-			const trimmed = lineText.trim();
-			const from = lineText.length - lineText.trimStart().length;
+			const { content: lineContent, positions } = getLineContent(lineText);
 			const count = spans.length;
 			if (line !== node) spans.push({
 				node: line,
@@ -28163,11 +28169,11 @@ var paper = (function() {
 			addSpans(line, 0);
 			for (let i = count; i < spans.length; i++) {
 				const span = spans[i];
-				span.start = offset + clamp(span.start - from, 0, trimmed.length);
-				span.end = offset + clamp(span.end - from, 0, trimmed.length);
+				span.start = offset + positions[span.start];
+				span.end = offset + positions[span.end];
 			}
-			contents.push(trimmed);
-			offset += trimmed.length + 1;
+			contents.push(lineContent);
+			offset += lineContent.length + 1;
 		}
 		const content = contents.join("\n");
 		text.content = content;
@@ -28188,6 +28194,28 @@ var paper = (function() {
 			if (lines.includes(span) || !(span.hasAttribute("x") || span.hasAttribute("y"))) applyRotation(span, start, end);
 		}
 		return item;
+	}
+	function getLineContent(text) {
+		let content = "";
+		const positions = [];
+		const take = (end, isKept) => {
+			for (let i = positions.length; i < end; i++) {
+				positions.push(content.length);
+				if (isKept) content += text[i];
+			}
+		};
+		for (const { 0: space, index } of text.matchAll(/\s*\n\s*|^\s+|\s+$/g)) {
+			const end = index + space.length;
+			take(index, true);
+			take(end, false);
+			if (index > 0 && end < text.length) content += " ";
+		}
+		take(text.length, true);
+		positions.push(content.length);
+		return {
+			content,
+			positions
+		};
 	}
 	function applyTransform(item, value, name, node) {
 		if ("transform" in item) {
@@ -34972,7 +35000,8 @@ var paper = (function() {
 	* it resolves.
 	*
 	* @option options.url {String} the url of the source, for source-map
-	*     generation
+	*     generation and the loaders below. Compiled code keeps the url it was
+	*     compiled with
 	* @option options.source {String} the source to be used for the source-
 	*     mapping, in case the code that's passed in has already been mingled.
 	* @option options.handlerNames {String[]} the names of further global
@@ -34980,11 +35009,11 @@ var paper = (function() {
 	*     handlers, for hosts that call them themselves
 	* @option options.evaluate {Function} the evaluator for hosts that
 	*     evaluate code their own way: called with the source of a function
-	*     expression and `options.url`, and returning the function, e.g. by
+	*     expression and the url of the code, and returning the function, e.g. by
 	*     evaluating the source as a script of that url
 	* @option options.importModule {Function} the loader for static `import`
-	*     statements, called with the specifier as written, the `options.url`
-	*     of the importing script, and the import attributes as an object,
+	*     statements, called with the specifier as written, the url of the
+	*     importing code, and the import attributes as an object,
 	*     e.g. `{ type: 'paperscript' }` for `import x from 'm' with { type:
 	*     'paperscript' }`, or `undefined` without them, and returning the
 	*     module's exports, e.g. the result of executing it. Modules with ES
@@ -35022,7 +35051,8 @@ var paper = (function() {
 				args.push(values[key]);
 			}
 		}
-		const { importModule, url } = options;
+		const { importModule } = options;
+		const { url } = compiled;
 		function __$import__(specifier, as, attributes) {
 			if (!importModule) throw new Error(`Unable to import '${specifier}': no loader was passed to PaperScript.execute().`);
 			const exports = importModule(specifier, url, attributes);

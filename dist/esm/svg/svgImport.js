@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 // The functionality needed to convert an SVG DOM to a Paper.js DOM.
-import { Color, Gradient, GradientStop, Group, Item, Layer, Matrix, Path, PathItem, PatternDefinition, Point, PointText, Project, Raster, Rectangle, Shape, Size, Style, SymbolDefinition, SymbolItem, camelize, clamp, createSvgElement, fetchText, getDocument, getGeometryHash, getScope, getStyles, getSvgAttribute, getWindow, importJSON, isPlainObject, svgStyles, transformItem } from "../internal.js";
+import { Color, Gradient, GradientStop, Group, Item, Layer, Matrix, Path, PathItem, PatternDefinition, Point, PointText, Project, Raster, Rectangle, Shape, Size, Style, SymbolDefinition, SymbolItem, camelize, createSvgElement, fetchText, getDocument, getGeometryHash, getScope, getStyles, getSvgAttribute, getWindow, importJSON, isPlainObject, svgStyles, transformItem } from "../internal.js";
 const { min, max } = Math;
 // The absolute units of CSS in px:
 const units = {
@@ -371,7 +371,7 @@ function importText(node, type, options) {
     const lineNodes = Array.from(node.children).filter(child => /^tspan$/i.test(child.nodeName) && child.hasAttribute('y'));
     const lines = lineNodes.length > 1 ? lineNodes : [node];
     // The <tspan> elements, outer ones first, with the part of the content that
-    // they hold, in the content of their line before it is trimmed:
+    // they hold, in the text of their line, see getLineContent():
     const spans = [];
     const addSpans = (parent, position) => {
         for (const child of parent.childNodes) {
@@ -400,8 +400,7 @@ function importText(node, type, options) {
     let offset = 0;
     for (const line of lines) {
         const lineText = line.textContent ?? '';
-        const trimmed = lineText.trim();
-        const from = lineText.length - lineText.trimStart().length;
+        const { content: lineContent, positions } = getLineContent(lineText);
         const count = spans.length;
         // A line's own <tspan> holds the styles of its paragraph:
         if (line !== node) {
@@ -410,11 +409,11 @@ function importText(node, type, options) {
         addSpans(line, 0);
         for (let i = count; i < spans.length; i++) {
             const span = spans[i];
-            span.start = offset + clamp(span.start - from, 0, trimmed.length);
-            span.end = offset + clamp(span.end - from, 0, trimmed.length);
+            span.start = offset + positions[span.start];
+            span.end = offset + positions[span.end];
         }
-        contents.push(trimmed);
-        offset += trimmed.length + 1;
+        contents.push(lineContent);
+        offset += lineContent.length + 1;
     }
     const content = contents.join('\n');
     text.content = content;
@@ -453,6 +452,34 @@ function importText(node, type, options) {
         }
     }
     return item;
+}
+// SVG leaves out the white space at the start and the end of a line, and
+// renders line breaks with the white space around them as one space, as
+// between the elements of pretty-printed SVG. Returns the content of the line,
+// with the positions in it of those in the text:
+function getLineContent(text) {
+    let content = '';
+    const positions = [];
+    // Takes the text up to `end` into the content, or leaves it out:
+    const take = (end, isKept) => {
+        for (let i = positions.length; i < end; i++) {
+            positions.push(content.length);
+            if (isKept) {
+                content += text[i];
+            }
+        }
+    };
+    for (const { 0: space, index } of text.matchAll(/\s*\n\s*|^\s+|\s+$/g)) {
+        const end = index + space.length;
+        take(index, true);
+        take(end, false);
+        if (index > 0 && end < text.length) {
+            content += ' ';
+        }
+    }
+    take(text.length, true);
+    positions.push(content.length);
+    return { content, positions };
 }
 // Attributes and Styles
 function applyTransform(item, value, name, node) {
