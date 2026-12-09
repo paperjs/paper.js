@@ -28,7 +28,12 @@ import type { ItemProps } from '../item/props.ts'
 import type { HitResult } from '../item/HitResult.ts'
 import type { Project } from '../item/Project.ts'
 import type { PointLike } from '../basic/Point.ts'
-import type { CubicCoordinates, QuadraticCoordinates } from './PathItem.ts'
+import type {
+  ArcByArguments,
+  ArcToArguments,
+  CubicCoordinates,
+  QuadraticCoordinates
+} from './PathItem.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 import type { Segment, SegmentLike } from './Segment.ts'
@@ -435,14 +440,18 @@ export class CompoundPath extends PathItem {
     return this
   }
 
+  arcTo(through: PointLike, to: PointLike): this
+  arcTo(to: PointLike, clockwise?: boolean): this
   arcTo(
     to: PointLike,
-    direction?: boolean | PointLike | SizeLike | number,
-    rotation?: number,
-    clockwise?: boolean | number,
-    large?: boolean | number
-  ): this {
-    getCurrentPath(this).arcTo(to, direction, rotation, clockwise, large)
+    radius: SizeLike | number,
+    rotation: number,
+    clockwise: boolean,
+    large: boolean
+  ): this
+  arcTo(...args: ArcToArguments): this {
+    // The arguments fit one of the forms, which TypeScript can't pick:
+    getCurrentPath(this).arcTo(...(args as [PointLike]))
     return this
   }
 
@@ -482,9 +491,40 @@ export class CompoundPath extends PathItem {
     return this
   }
 
-  arcBy(point: PointLike, direction?: boolean | PointLike): this {
-    getCurrentPath(this).arcBy(point, direction)
+  arcBy(through: PointLike, to: PointLike): this
+  arcBy(to: PointLike, clockwise?: boolean): this
+  arcBy(...args: ArcByArguments): this {
+    // The arguments fit one of the forms, which TypeScript can't pick:
+    getCurrentPath(this).arcBy(...(args as [PointLike]))
     return this
+  }
+
+  // NOTE: Documentation is in PathItem#interpolate()
+  interpolate(from: CompoundPath, to: CompoundPath, factor: number) {
+    const children = this._children
+    const childrenFrom = from._children
+    const childrenTo = to._children
+    if (
+      !childrenFrom ||
+      !childrenTo ||
+      childrenFrom.length !== childrenTo.length
+    ) {
+      throw new Error(
+        `Invalid operands in interpolate() call: '${from}', '${to}'.`
+      )
+    }
+    const current = children.length
+    const { length } = childrenTo
+    if (current < length) {
+      for (let i = current; i < length; i++) {
+        this.addChild(new Path(Item.NO_INSERT))
+      }
+    } else if (current > length) {
+      this.removeChildren(length, current)
+    }
+    for (let i = 0; i < length; i++) {
+      children[i].interpolate(childrenFrom[i], childrenTo[i], factor)
+    }
   }
 
   // Forward these methods to the child paths:
@@ -512,11 +552,11 @@ export class CompoundPath extends PathItem {
 
   // NOTE: Documentation is in PathItem
   simplify(options?: PathSimplifyOptions | number): boolean {
-    let res = false
+    let result = false
     for (const child of this._children) {
-      res = child.simplify(options) || res
+      result = child.simplify(options) || result
     }
-    return res
+    return result
   }
 
   static {

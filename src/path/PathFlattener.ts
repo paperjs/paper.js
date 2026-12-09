@@ -45,6 +45,8 @@ interface Part {
 const defaultFlatness = 0.25
 const defaultRecursion = 32
 
+const { sqrt } = Math
+
 /**
  * @private
  */
@@ -63,24 +65,32 @@ export class PathFlattener extends Base {
    * curvature in path offset space.
    *
    * @param path the path to create the flattener for
-   * @param [flatness=0.25] the maximum error allowed for the
-   *     straight lines to deviate from the original curves
-   * @param [maxRecursion=32] the maximum amount of recursion in
-   *     curve subdivision when mapping offsets to curve parameters
-   * @param [ignoreStraight=false] if only interested in the result
-   *     of the sub-division (e.g. for path flattening), passing `true` will
-   *     protect straight curves from being subdivided for curve-time
-   *     translation
-   * @param [matrix] the matrix by which to transform the path's
-   *     coordinates without modifying the actual path.
-   * @return the newly created path flattener
+   * @param [options] the options of the flattener
+   * @option [options.flatness=0.25] {Number} the maximum error allowed for
+   *     the straight lines to deviate from the original curves
+   * @option [options.maxRecursion=32] {Number} the maximum amount of
+   *     recursion in curve subdivision when mapping offsets to curve
+   *     parameters
+   * @option [options.ignoreStraight=false] {Boolean} if only interested in
+   *     the result of the sub-division (e.g. for path flattening), passing
+   *     `true` will protect straight curves from being subdivided for
+   *     curve-time translation
+   * @option [options.matrix] {Matrix} the matrix by which to transform the
+   *     path's coordinates without modifying the actual path
    */
   constructor(
     path: Path,
-    flatness?: number,
-    maxRecursion = defaultRecursion,
-    ignoreStraight?: boolean,
-    matrix?: Matrix | null
+    {
+      flatness = defaultFlatness,
+      maxRecursion = defaultRecursion,
+      ignoreStraight = false,
+      matrix
+    }: {
+      flatness?: number
+      maxRecursion?: number
+      ignoreStraight?: boolean
+      matrix?: Matrix | null
+    } = {}
   ) {
     super()
     // Instead of relying on path.curves, we only use segments here and
@@ -109,7 +119,7 @@ export class PathFlattener extends Base {
       if (
         (t2 - t1) > minSpan &&
         !(ignoreStraight && isStraightCurve(curve)) &&
-        !isFlatCurve(curve, flatness || defaultFlatness)
+        !isFlatCurve(curve, flatness)
       ) {
         const halves = subdivideCurve(curve, 0.5)
         const tMid = (t1 + t2) / 2
@@ -120,7 +130,7 @@ export class PathFlattener extends Base {
         // The length of the curve as a line, with sqrt() as hypot() is slower:
         const dx = curve[6] - curve[0]
         const dy = curve[7] - curve[1]
-        const distance = Math.sqrt(dx * dx + dy * dy)
+        const distance = sqrt(dx * dx + dy * dy)
         if (distance > 0) {
           length += distance
           parts.push({

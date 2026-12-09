@@ -11,7 +11,6 @@
  */
 
 import {
-  Change,
   CompoundPath,
   Curve,
   Formatter,
@@ -20,7 +19,6 @@ import {
   Item,
   Path,
   Point,
-  Segment,
   closePaths,
   containsPoint,
   createResult,
@@ -34,7 +32,6 @@ import {
   getPathDashes,
   getPathValues,
   getRegion,
-  interpolateStrokeProfiles,
   isPlainObject,
   offsetPathItem,
   outlinePathItem,
@@ -85,6 +82,20 @@ export type QuadraticCoordinates = [
   x: number,
   y: number
 ]
+// The arguments of the arc commands, one list for each of their forms:
+export type ArcToArguments =
+  | [through: PointLike, to: PointLike]
+  | [to: PointLike, clockwise?: boolean]
+  | [
+      to: PointLike,
+      radius: SizeLike | number,
+      rotation: number,
+      clockwise: boolean,
+      large: boolean
+    ]
+export type ArcByArguments =
+  | [through: PointLike, to: PointLike]
+  | [to: PointLike, clockwise?: boolean]
 
 /**
  * The PathItem class is the base for any items that describe paths and
@@ -165,8 +176,7 @@ export abstract class PathItem extends Item {
         /z\s*\S+/i.test(data)
       )
     }
-    const ctor = compound ? CompoundPath : Path
-    return new ctor(arg)
+    return compound ? new CompoundPath(arg) : new Path(arg)
   }
 
   _asPathItem(): PathItem {
@@ -712,41 +722,7 @@ export abstract class PathItem extends Item {
    * @param factor the interpolation coefficient, typically between
    *     `0` and `1`, but extrapolation is possible too
    */
-  interpolate(from: PathItem, to: PathItem, factor: number) {
-    const isPath = !this._children
-    const name = isPath ? '_segments' : '_children'
-    const itemsFrom = (from as Record<string, any>)[name]
-    const itemsTo = (to as Record<string, any>)[name]
-    const self = this as Record<string, any>
-    const items = self[name]
-    if (!itemsFrom || !itemsTo || itemsFrom.length !== itemsTo.length) {
-      throw new Error(`Invalid operands in interpolate() call: ${from}, ${to}`)
-    }
-    // Blend the profiles before the segments, in case one of the paths is
-    // this one:
-    const profile = isPath
-      ? interpolateStrokeProfiles(from as Path, to as Path, factor)
-      : null
-    const current = items.length
-    const { length } = itemsTo
-    if (current < length) {
-      for (let i = current; i < length; i++) {
-        self[isPath ? 'add' : 'addChild'](
-          isPath ? new Segment() : new Path(Item.NO_INSERT)
-        )
-      }
-    } else if (current > length) {
-      self[isPath ? 'removeSegments' : 'removeChildren'](length, current)
-    }
-    for (let i = 0; i < length; i++) {
-      items[i].interpolate(itemsFrom[i], itemsTo[i], factor)
-    }
-    if (isPath) {
-      this.closed = from.closed
-      ;(this as PathItem as Path).strokeProfile = profile
-      this._changed(Change.GEOMETRY)
-    }
-  }
+  abstract interpolate(from: PathItem, to: PathItem, factor: number): void
 
   /**
    * Compares the geometry of two paths to see if they describe the same
@@ -1428,7 +1404,7 @@ export abstract class PathItem extends Item {
         )
   }
 
-  /*
+  /**
    * Resolves all crossings of a path item by splitting the path or
    * compound-path in each self-intersection and tracing the result.
    * If possible, the existing path / compound-path is modified if the
@@ -1447,17 +1423,13 @@ export abstract class PathItem extends Item {
     // require a conversion.
     const { length } = paths
     if (length > 1 && children) {
-      if (paths !== children) {
-        this.children = paths
-      }
+      this.children = paths
       return this
     } else if (length === 1 && this instanceof Path) {
-      if (paths[0] !== this) {
-        // With the stroke profile as traced, by its offsets:
-        const { entries } = takeStrokeProfile(paths[0])
-        this.segments = paths[0].removeSegments()
-        this.strokeProfile = entries
-      }
+      // With the stroke profile as traced, by its offsets:
+      const { entries } = takeStrokeProfile(paths[0])
+      this.segments = paths[0].removeSegments()
+      this.strokeProfile = entries
       return this
     } else {
       // Create a new compound-path, see if we can reduce it, and replace
@@ -1624,18 +1596,19 @@ export abstract class PathItem extends Item {
     // As in outline(), dashes that scale are cut in the item's own
     // coordinates, and the group keeps the item's matrix, as the item does:
     const isScaling = this.strokeScaling
-    const path = isScaling
-      ? getLocalCopy(this)
-      : getAppliedCopy(this)
-    let result = new Group({
-      children: getDashes(
-        path._getPaths(),
-        options?.dashArray ?? this.dashArray,
-        options?.dashOffset ?? this.dashOffset
-      ),
-      insert: false
-    })
-    result = placeResult(this, result, options)
+    const path = isScaling ? getLocalCopy(this) : getAppliedCopy(this)
+    const result = placeResult(
+      this,
+      new Group({
+        children: getDashes(
+          path._getPaths(),
+          options?.dashArray ?? this.dashArray,
+          options?.dashOffset ?? this.dashOffset
+        ),
+        insert: false
+      }),
+      options
+    )
     result.dashArray = []
     if (isScaling) {
       result.transform(this._matrix)
@@ -1669,7 +1642,7 @@ export function getPathData(item: PathItem, precision?: number): string {
       writeSVGPath(
         segments.length,
         closed,
-        (index, coords) => segments[index]._transformCoordinates(null, coords),
+        (index, coords) => segments[index]._getCoordinates(null, coords),
         formatter
       )
     )

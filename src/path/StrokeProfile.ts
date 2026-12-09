@@ -134,7 +134,7 @@ export class StrokeProfile {
   // Lets go of the stops that aren't among the given ones, which keep their
   // offsets:
   release(stops: StrokeProfileStop[]) {
-    for (const stop of this._stops as StrokeProfileStop[]) {
+    for (const stop of this._stops) {
       if (!stops.includes(stop)) {
         stop._detach()
       }

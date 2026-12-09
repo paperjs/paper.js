@@ -140,9 +140,14 @@ console.log(path.curves[0].classify().type === 'wave')
 path.fillColor = { hue: 90, saturation: 1, brightness: 1 }
 // @ts-expect-error: not a component
 path.fillColor = { cyan: 1 }
-new Curve(path.firstSegment, path.lastSegment)
+new Curve(path.firstSegment!, path.lastSegment!)
 // @ts-expect-error: curves of paths are created by the paths
-new Curve(path, path.firstSegment, path.lastSegment)
+new Curve(path, path.firstSegment!, path.lastSegment!)
+// Arcs take one of their documented forms, also on compound paths:
+path.arcTo([10, 10], [20, 0]).arcBy([10, 10], false)
+new CompoundPath({}).arcTo([10, 10], [20, 20], 30, true, false)
+// @ts-expect-error: a radius needs the rotation and flags
+path.arcTo([10, 10], 20)
 // Queries take their options and the properties to match:
 paper.project.getItems({ class: Path, recursive: true, name: 'path' })
 // @ts-expect-error: not a boolean

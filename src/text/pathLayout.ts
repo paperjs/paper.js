@@ -32,13 +32,10 @@ export function layOutPath(pathText: PathText): TextLine[] {
   const flatteners = (path?._getPaths() ?? []).map(
     child =>
       // In the text's coordinates, through the compound path's matrix too:
-      new PathFlattener(
-        child,
-        undefined,
-        undefined,
-        false,
-        child === path ? path._matrix : path!._matrix.appended(child._matrix)
-      )
+      new PathFlattener(child, {
+        matrix:
+          child === path ? path._matrix : path!._matrix.appended(child._matrix)
+      })
   )
   const lengths = flatteners.map(flattener => flattener.length)
   const length = lengths.reduce((sum, length) => sum + length, 0)

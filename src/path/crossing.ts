@@ -25,6 +25,8 @@ import type { CurveLocation } from './CurveLocation.ts'
 // was determined to work well:
 const lengthFraction = 1 / 32
 
+const { min } = Math
+
 // NOTE: Documentation is in CurveLocation#isCrossing()
 export function isCrossing(location: CurveLocation): boolean {
   // Implementation loosely based on work by Andy Finnell:
@@ -49,17 +51,14 @@ export function isCrossing(location: CurveLocation): boolean {
   // - If the intersection is in the middle of the curve (t*Inside), then
   //   both values point to the same curve, and the curve-time is to be
   //   handled accordingly further down.
-  let c2: Curve | null = location.curve
-  const c1 = c2 && t1 < tMin ? c2.previous : c2
-  let c4: Curve | null = intersection.curve
-  const c3 = c4 && t2 < tMin ? c4.previous : c4
-  // If t1 / t2 are at the end, then step to the next curve.
-  if (t1 > tMax) {
-    c2 = c2!.next
-  }
-  if (t2 > tMax) {
-    c4 = c4!.next
-  }
+  // - If t1 / t2 are at the end, step to the next curve. Open paths have
+  //   no previous and next curves at their ends.
+  const curve1 = location.curve!
+  const curve2 = intersection.curve!
+  const c1 = t1 < tMin ? curve1.previous : curve1
+  const c2 = t1 > tMax ? curve1.next : curve1
+  const c3 = t2 < tMin ? curve2.previous : curve2
+  const c4 = t2 > tMax ? curve2.next : curve2
   if (!c1 || !c2 || !c3 || !c4) return false
 
   // Calculate unambiguous angles for all 4 tangents at the intersection:
@@ -87,11 +86,11 @@ export function isCrossing(location: CurveLocation): boolean {
     offsets.push(count ? offset : offset * lengthFraction)
   }
 
-  function isInRange(angle: number, min: number, max: number) {
-    return min < max
-      ? angle > min && angle < max
-      : // min > max: the range wraps around -180 / 180 degrees
-        angle > min || angle < max
+  function isInRange(angle: number, from: number, to: number) {
+    return from < to
+      ? angle > from && angle < to
+      : // from > to: the range wraps around -180 / 180 degrees
+        angle > from || angle < to
   }
 
   if (!t1Inside) {
@@ -104,7 +103,7 @@ export function isCrossing(location: CurveLocation): boolean {
   }
   const { point } = location
   // The shared unambiguous offset is the shortest one on all curves:
-  const offset = Math.min(...offsets)
+  const offset = min(...offsets)
   // The offset is within all four curves, so they have points there:
   const v2 = t1Inside
     ? getCurveTangent(c2.values, t1)
