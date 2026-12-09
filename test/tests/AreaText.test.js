@@ -95,6 +95,36 @@ describe('AreaText', () => {
     equals(last.bounds.width < 100, true)
   })
 
+  test('Justified lines move white space across pieces once', () => {
+    // Returns the x positions of the pieces of the justified text:
+    const getPositions = (content, setUp) => {
+      const text = createAreaText(new Rectangle(0, 0, 200, 400), content)
+      setUp(text)
+      text.justification = 'justify'
+      const svg = text.exportSVG({ asString: true })
+      const pieces = svg.matchAll(/<tspan x="([\d.]+)" y="12"(?! text-anchor)/g)
+      return [...pieces].map(match => +match[1])
+    }
+    // With letterKerning, each letter is a piece, and so is each space:
+    const kern = text => {
+      text.letterKerning = 0
+    }
+    equals(
+      getPositions('one two  three four five six seven eight', kern).at(-1),
+      getPositions('one two three four five six seven eight', kern).at(-1),
+      'the last letter of a line with a double space'
+    )
+    // A fill color splits the runs between two spaces, without moving any:
+    const content = 'Text  in an area breaks into lines that fit'
+    equals(
+      getPositions(content, text => {
+        text.getRange(0, 5).fillColor = 'red'
+      }),
+      getPositions(content, () => {}),
+      'the words of a line with runs split between its spaces'
+    )
+  })
+
   test('Justified uppercase text keeps its words where uppercasing grows them', () => {
     const createText = (content, letterCase) => {
       const text = createAreaText(new Rectangle(0, 0, 150, 400), content)

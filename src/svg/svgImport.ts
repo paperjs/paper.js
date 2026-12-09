@@ -947,33 +947,23 @@ Object.assign(attributes, {
 
   'viewBox'(item, value, name, node, styles, options) {
     // https://www.w3.org/TR/SVG/coords.html#ViewBoxAttribute
-    const rect = new Rectangle(convertValue(value, 'array') as number[])
-    const size = getSize(node, options, ['width', 'height'], { optional: true })
-    let group: Item | undefined
-    let matrix: Matrix | undefined
+    // This is either a top-level svg node, or the container for a symbol:
     if (item instanceof Group) {
-      // This is either a top-level svg node, or the container for a symbol.
-      const scale = size?.divide(rect.size) ?? 1
-      matrix = new Matrix().scale(scale).translate(rect.point.negate())
-      group = item
-    } else if (item instanceof SymbolDefinition) {
-      // The definition's group is transformed already, but can only be
-      // clipped once its children are added, see importGroup():
-      if (size) {
-        rect.size = size
-      }
-      group = item._item
-    }
-    if (group) {
+      const rect = new Rectangle(convertValue(value, 'array') as number[])
+      const size = getSize(node, options, ['width', 'height'], {
+        optional: true
+      })
       if (getAttribute(node, 'overflow', styles) !== 'visible') {
         // Clip the group to the viewBox:
         const clip = Shape.rectangle(rect)
         clip.clipMask = true
-        group.addChild(clip)
+        item.addChild(clip)
       }
-      if (matrix) {
-        group.transform(matrix)
-      }
+      item.transform(
+        new Matrix()
+          .scale(size?.divide(rect.size) ?? 1)
+          .translate(rect.point.negate())
+      )
     }
   }
 } satisfies Record<string, Applier>)
