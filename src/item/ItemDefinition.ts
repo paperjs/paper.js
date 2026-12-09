@@ -29,6 +29,11 @@ export class ItemDefinition extends Base {
   declare _name: string | null
   // The key of the host's definition, see paper/hosted:
   declare _key: string | null | undefined
+  // The bounds cache of the items that draw the definition, see
+  // updateBoundsCache():
+  declare _boundsCache?: Set<Item>
+  declare _bounds: Item['_bounds']
+  declare _position: Item['_position']
   _id: number
   // Set by the constructors of the subclasses:
   _item!: Item

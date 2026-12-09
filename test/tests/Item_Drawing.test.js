@@ -18,6 +18,7 @@ import paper, {
   Matrix,
   Path,
   Point,
+  Raster,
   Rectangle,
   SymbolDefinition,
   registerClasses
@@ -501,5 +502,15 @@ describe('Item Drawing', () => {
       )
       group.remove()
     }
+  })
+
+  test('Rasters apply their opacity once with blend modes of our own', () => {
+    const raster = new Raster({ size: [10, 10], position: [5, 5] })
+    raster.context.fillStyle = 'white'
+    raster.context.fillRect(0, 0, 10, 10)
+    raster.opacity = 0.5
+    raster.blendMode = 'add'
+    paper.view.update(true)
+    equals(getViewPixel(5, 5).alpha, 0.5, null, { tolerance: 0.01 })
   })
 })

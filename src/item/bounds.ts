@@ -19,6 +19,7 @@ import {
   isInheritingStyle
 } from '../internal.ts'
 import type { InternalBoundsOptions, Item } from './Item.ts'
+import type { ItemDefinition } from './ItemDefinition.ts'
 
 const { abs, min, max } = Math
 
@@ -270,7 +271,10 @@ export function setStrokeBounds(item: Item, rect: Rectangle) {
  *
  * @private
  */
-export function updateBoundsCache(parent: any, item?: Item) {
+export function updateBoundsCache(
+  parent: Item | ItemDefinition | null | undefined,
+  item?: Item
+) {
   if (parent && item) {
     parent._boundsCache ??= new Set()
     parent._boundsCache.add(item)
@@ -284,7 +288,7 @@ export function updateBoundsCache(parent: any, item?: Item) {
  *
  * @private
  */
-export function clearBoundsCache(item: any) {
+export function clearBoundsCache(item: Item | ItemDefinition) {
   // Clear the position as well, since it depends on bounds.
   const cache = item._boundsCache
   if (cache) {

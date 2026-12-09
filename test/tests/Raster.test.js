@@ -503,8 +503,10 @@ describe('Raster', () => {
 
   test('Raster#size can be empty', () => {
     const raster = createHalves()
+    equals(raster.bounds, new Rectangle(0, 0, 10, 10))
     raster.size = [0, 10]
     equals([raster.size, raster.width], [new Size(0, 10), 0])
+    equals(raster.bounds, new Rectangle(5, 0, 0, 10), 'bounds')
   })
 
   test('Raster#equals() compares the content, and #loaded', () => {

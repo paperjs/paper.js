@@ -534,12 +534,7 @@ export class Project extends PaperScopeItem {
   _insertItem<T extends Item>(index: number | undefined, item: T): T | null {
     return (
       this.insertLayer(index, item as Item as Layer) ||
-      // Anything else than layers needs to be added to a layer first.
-      // If none exists yet, create one now, then add the item to it.
-      (
-        this._activeLayer ||
-        this._insertItem(undefined, new Layer(Item.NO_INSERT))!
-      ).insertChild(index, item)
+      this.activeLayer.insertChild(index, item)
     ) as T | null
   }
 
@@ -1133,8 +1128,7 @@ export class Project extends PaperScopeItem {
       viewMatrix: matrix.isIdentity() ? null : matrix,
       matrices: [new Matrix()], // Start with the identity matrix.
       // Tell the drawing routine that we want to keep _globalMatrix up to
-      // date. Item#rasterize() and Raster#getAverageColor() should not set
-      // this.
+      // date. Item#rasterize() should not set this.
       updateMatrix: true
     }
     for (const child of this._children) {
