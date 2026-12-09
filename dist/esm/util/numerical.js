@@ -250,7 +250,7 @@ export function findSignChange(f, a, b, fa, fb, tolerance) {
  * @author Harikrishnan Gopalakrishnan <hari.exeption@gmail.com>
  */
 export function solveQuadratic(a, b, c, roots, min = -Infinity, max = Infinity) {
-    let x1;
+    let x1 = Infinity;
     let x2 = Infinity;
     if (abs(a) < EPSILON) {
         // This could just be a linear equation

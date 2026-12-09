@@ -69,8 +69,8 @@ export declare class Tool extends PaperScopeItem {
     get minDistance(): number | null;
     set minDistance(minDistance: number | null);
     /**
-     * The maximum distance the mouse has to drag before firing the onMouseDrag
-     * event, since the last onMouseDrag event.
+     * The maximum distance between two onMouseDrag events: longer moves fire
+     * several events along the way.
      */
     get maxDistance(): number | null;
     set maxDistance(maxDistance: number | null);

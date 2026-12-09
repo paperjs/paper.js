@@ -35,7 +35,7 @@ export class ViewInput {
     #overItem = null;
     #dragItem = null;
     #clickItem = null;
-    #clickTime = null;
+    #clickTime = 0;
     #isDoubleClick = false;
     constructor(view) {
         this.#view = view;
@@ -164,7 +164,8 @@ export class ViewInput {
                 // double-click time and distance, measured from mousedown
                 // to mousedown like native dblclick events, but not for a
                 // third click:
-                this.#isDoubleClick = (!this.#isDoubleClick &&
+                this.#isDoubleClick = (!!this.#downPoint &&
+                    !this.#isDoubleClick &&
                     hitItem === this.#clickItem &&
                     event.timeStamp - this.#clickTime < doubleClickTime &&
                     point.getDistance(this.#downPoint) < doubleClickDistance);

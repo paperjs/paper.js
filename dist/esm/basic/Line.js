@@ -11,7 +11,7 @@
  */
 import { EPSILON, clamp, isMachineZero } from "../util/numerical.js";
 import { Base } from "../core/Base.js";
-import { registerClasses } from "../core/serialization.js";
+import { registerClasses, serialize } from "../core/serialization.js";
 import { Point } from "./Point.js";
 const { abs, hypot, sqrt } = Math;
 /**
@@ -167,6 +167,10 @@ export class Line extends Base {
      */
     toString() {
         return `{ point: ${this.point}, vector: ${this.vector}${this.#infinite ? ', infinite: true' : ''} }`;
+    }
+    _serialize(options, dictionary) {
+        const { point, vector, infinite } = this;
+        return serialize([{ point, vector, infinite }], options, true, dictionary);
     }
     /** @private */
     static intersect(p1x, p1y, v1x, v1y, p2x, p2y, v2x, v2y, asVector, isInfinite1, isInfinite2) {

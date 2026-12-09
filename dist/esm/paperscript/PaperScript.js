@@ -665,12 +665,14 @@ export function execute(code, scope, options) {
     for (const key in internals) {
         expose(internals, key);
     }
-    // Expose the enumerable properties of the scope too. The inherited classes
-    // don't shadow existing globals, such as the native Event, MouseEvent and
-    // Symbol, as PaperScope#install() doesn't either, but fields set on the
-    // scope itself do, e.g. a console that a host provides:
+    // Expose the enumerable properties of the scope too, except the ones above,
+    // such as its paper and tool. The inherited classes don't shadow existing
+    // globals, such as the native Event, MouseEvent and Symbol, as
+    // PaperScope#install() doesn't either, but fields set on the scope itself
+    // do, e.g. a console that a host provides:
     for (const key in scope) {
         if (!/^_/.test(key) &&
+            !(key in internals) &&
             (!(key in globalThis) || Object.hasOwn(scope, key))) {
             expose(scope, key);
         }

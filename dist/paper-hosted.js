@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 03:17:11 2026 +0100
+ * Date: Wed Dec 9 03:17:55 2026 +0100
  *
  ***
  *
@@ -540,7 +540,7 @@ var paper = (function() {
 	* @author Harikrishnan Gopalakrishnan <hari.exeption@gmail.com>
 	*/
 	function solveQuadratic(a, b, c, roots, min = -Infinity, max = Infinity) {
-		let x1;
+		let x1 = Infinity;
 		let x2 = Infinity;
 		if (abs$28(a) < 1e-12) {
 			if (abs$28(b) < 1e-12) return abs$28(c) < 1e-12 ? -1 : 0;
@@ -1549,10 +1549,12 @@ var paper = (function() {
 		*
 		* @param recursively controls whether to apply
 		*     transformations recursively on children
+		* @param setApplyMatrix controls whether to also set
+		*     {@link Item#applyMatrix} to `true` on the items it is applied to
 		* @return {@true if the matrix was applied}
 		*/
-		apply(recursively = true, _setApplyMatrix) {
-			return !!this._owner?._bakeMatrix?.(recursively, _setApplyMatrix);
+		apply(recursively = true, setApplyMatrix) {
+			return !!this._owner?._bakeMatrix?.(recursively, setApplyMatrix);
 		}
 		translate(arg0, arg1) {
 			const { x, y } = Point.coerce(arg0, arg1);
@@ -3363,6 +3365,14 @@ var paper = (function() {
 		*/
 		toString() {
 			return `{ point: ${this.point}, vector: ${this.vector}${this.#infinite ? ", infinite: true" : ""} }`;
+		}
+		_serialize(options, dictionary) {
+			const { point, vector, infinite } = this;
+			return serialize([{
+				point,
+				vector,
+				infinite
+			}], options, true, dictionary);
 		}
 		/** @private */
 		static intersect(p1x, p1y, v1x, v1y, p2x, p2y, v2x, v2y, asVector, isInfinite1, isInfinite2) {
@@ -25325,7 +25335,7 @@ var paper = (function() {
 		#overItem = null;
 		#dragItem = null;
 		#clickItem = null;
-		#clickTime = null;
+		#clickTime = 0;
 		#isDoubleClick = false;
 		constructor(view) {
 			this.#view = view;
@@ -25381,7 +25391,7 @@ var paper = (function() {
 			if (isDown && inView || type === "mouseup" && this.#downPoint) {
 				this.#emitMouseEvents(hitItem, type, event, point, this.#downPoint);
 				if (isDown) {
-					this.#isDoubleClick = !this.#isDoubleClick && hitItem === this.#clickItem && event.timeStamp - this.#clickTime < doubleClickTime && point.getDistance(this.#downPoint) < doubleClickDistance;
+					this.#isDoubleClick = !!this.#downPoint && !this.#isDoubleClick && hitItem === this.#clickItem && event.timeStamp - this.#clickTime < doubleClickTime && point.getDistance(this.#downPoint) < doubleClickDistance;
 					this.#downItem = this.#clickItem = hitItem;
 					this.#clickTime = event.timeStamp;
 					if (!this.#prevented && hitItem) {
@@ -26264,8 +26274,8 @@ var paper = (function() {
 			if (minDistance != null && this.#maxDistance != null && minDistance > this.#maxDistance) this.#maxDistance = minDistance;
 		}
 		/**
-		* The maximum distance the mouse has to drag before firing the onMouseDrag
-		* event, since the last onMouseDrag event.
+		* The maximum distance between two onMouseDrag events: longer moves fire
+		* several events along the way.
 		*/
 		get maxDistance() {
 			return this.#maxDistance;
@@ -34494,7 +34504,7 @@ var paper = (function() {
 			tool
 		};
 		for (const key in internals) expose(internals, key);
-		for (const key in scope) if (!/^_/.test(key) && (!(key in globalThis) || Object.hasOwn(scope, key))) expose(scope, key);
+		for (const key in scope) if (!/^_/.test(key) && !(key in internals) && (!(key in globalThis) || Object.hasOwn(scope, key))) expose(scope, key);
 		body = "var module = { exports: {} }; " + body;
 		for (const key of handlers) if (identifiers.has(key)) {
 			params.push(key);
