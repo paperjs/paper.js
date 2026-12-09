@@ -26,6 +26,7 @@ import {
   Size,
   ViewInput,
   addEvents,
+  addView,
   createEvent,
   createTransform,
   defineEvents,
@@ -39,18 +40,15 @@ import {
   getWindow,
   handleKey,
   hasPaperAttribute,
-  installEvents,
   isInserted,
   isInView,
   registerClasses,
   removeEvents,
+  removeView,
   requestFrame,
   resetFocus,
   setPrefixed,
-  updateFocus,
-  viewEvents,
-  views,
-  viewsByElement
+  updateFocus
 } from '../internal.ts'
 import type { EventHandler, EventHandlers, EventType } from '../core/Emitter.ts'
 import type { PointLike } from '../basic/Point.ts'
@@ -115,9 +113,6 @@ export type FrameEvent = { delta: number; time: number; count: number }
  * {@link #dispatchMouseEvent()} work as before.
  */
 export class View extends Emitter {
-  // The view that receives keyboard input:
-  static _focused: View | null = null
-
   // Removed views have no project:
   _project: Project | null
   // Views in workers have no element:
@@ -130,7 +125,7 @@ export class View extends Emitter {
   _autoUpdate: boolean
   _needsUpdate = false
   _requested = false
-  // Whether the view handles the user's input, see installEvents():
+  // Whether the view handles the user's input, see addView():
   _hasInput = false
   // The state of the pointer and the handling of the input, see input.ts:
   _input = new ViewInput(this)
@@ -178,8 +173,6 @@ export class View extends Emitter {
       // Handle the user's input, unless the canvas says input="off":
       this._hasInput = !isOff('input')
       if (this._hasInput) {
-        installEvents()
-        addEvents(canvas, viewEvents)
         setPrefixed(canvas.style, {
           userDrag: 'none',
           userSelect: 'none',
@@ -237,17 +230,9 @@ export class View extends Emitter {
     // We also need this call here for HiDPI support.
     this._setElementSize(size.width, size.height)
     this._viewSize = size
-    // Keep track of views internally, and find them from their elements:
-    views.push(this)
-    if (this._element) {
-      viewsByElement.set(this._element, this)
-    }
+    addView(this)
     this._matrix = new Matrix()
     this._matrix._owner = this
-    // Make sure the first view is focused for keyboard input straight away
-    if (this._hasInput) {
-      View._focused ??= this
-    }
     // Without a display, as on Node.js, views don't update by themselves:
     this._autoUpdate = hasDisplay()
   }
@@ -259,23 +244,11 @@ export class View extends Emitter {
     if (!this._project) {
       return false
     }
-    // Clear focus if removed view had it
-    if (View._focused === this) {
-      View._focused = null
-    }
-    // Remove view from internal structures
-    views.splice(views.indexOf(this), 1)
-    if (this._element) {
-      viewsByElement.delete(this._element)
-    }
+    removeView(this)
     // Unlink from project
     const project = this._project
     if (project._view === this) {
       project._view = null
-    }
-    // Uninstall event handlers again for this view.
-    if (this._element) {
-      removeEvents(this._element, viewEvents)
     }
     if (this.#windowEvents) {
       removeEvents(getWindow(), this.#windowEvents)
@@ -894,15 +867,7 @@ export class View extends Emitter {
       throw new Error(`Unknown mouse event type: '${type}'.`)
     }
     const event = createEvent(type, options || {}, this)
-    // Track presses and drags as the DOM events do:
-    if (type === 'mousedown') {
-      View._focused = this
-      this._input.dragging = true
-    }
-    this._input.handleMouseEvent(type, event, new Point(point), true)
-    if (type === 'mouseup') {
-      this._input.dragging = false
-    }
+    this._input.handleMouseEvent(type, event, new Point(point))
     return event.defaultPrevented
   }
 
@@ -958,8 +923,8 @@ export class View extends Emitter {
       }
     }
     // Canvas views, or plain views for workers without a window:
-    const ctor = getWindow() ? View._canvasView ?? CanvasView : View
-    return new ctor(project, canvas as HTMLCanvasElement | SizeLike)
+    const ViewClass = getWindow() ? View._canvasView ?? CanvasView : View
+    return new ViewClass(project, canvas as HTMLCanvasElement | SizeLike)
   }
 
   /**

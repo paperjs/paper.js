@@ -194,8 +194,7 @@ export function handleKey(
   // focused view may have been hidden since the last mouse event, while
   // another one became visible (#1953), and only visible views get them:
   if (!view) {
-    updateFocus()
-    view = View._focused
+    view = updateFocus()
     if (view && !view.isVisible()) {
       view = null
     }

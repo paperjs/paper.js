@@ -75,6 +75,13 @@ export type HostColumns = {
 }
 
 /**
+ * The records of changed host nodes for {@link Project#invalidate()}, which may
+ * hold only definitions or layers.
+ */
+export type ChangedColumns =
+  HostColumns | Pick<HostColumns, 'definitions' | 'layers'>
+
+/**
  * The host document that a project's items come from, see
  * {@link Project#host}.
  */
@@ -784,11 +791,9 @@ export class DocumentHosting implements Hosting {
     }
   }
 
-  invalidate(columns: HostColumns) {
+  invalidate(columns: ChangedColumns) {
     const { project, itemsByKey, definitionsByKey } = this
-    const keys = columns.keys ?? []
     const definitionKeys = columns.definitions ?? []
-    const names = columns.names ?? {}
     const reloads: (() => void)[] = []
     whileLoading(this.project, () => {
       for (const key of definitionKeys) {
@@ -800,27 +805,31 @@ export class DocumentHosting implements Hosting {
       if (columns.layers) {
         this.reloadChildren(project)
       }
-      for (let i = 0, l = keys.length; i < l; i++) {
-        const item = itemsByKey[keys[i]]
-        const flags = columns.flags[i]
-        if (item) {
-          const reload = flags & recordFlags.content ? this.unload(item) : null
-          if (reload) {
-            reloads.push(reload)
+      if ('keys' in columns) {
+        const { keys, names = {} } = columns
+        for (let i = 0, l = keys.length; i < l; i++) {
+          const item = itemsByKey[keys[i]]
+          const flags = columns.flags[i]
+          if (item) {
+            const reload =
+              flags & recordFlags.content ? this.unload(item) : null
+            if (reload) {
+              reloads.push(reload)
+            }
+            if (flags & recordFlags.children) {
+              this.reloadChildren(item)
+            }
+            if ((names[i] || null) !== item._name) {
+              item.name = names[i] || null
+            }
+            if (item._parent) {
+              clearBoundsCache(item._parent)
+            }
+            clearBoundsCache(item)
+            setRecord(item, columns, i)
+            item._globalMatrix = item._position = undefined
+            project._updateSelection(item)
           }
-          if (flags & recordFlags.children) {
-            this.reloadChildren(item)
-          }
-          if ((names[i] || null) !== item._name) {
-            item.name = names[i] || null
-          }
-          if (item._parent) {
-            clearBoundsCache(item._parent)
-          }
-          clearBoundsCache(item)
-          setRecord(item, columns, i)
-          item._globalMatrix = item._position = undefined
-          project._updateSelection(item)
         }
       }
       // What loads again right away, see #unload():
@@ -1241,7 +1250,7 @@ inject(Project.prototype, {
     )
   },
 
-  invalidate(this: Project, columns: HostColumns) {
+  invalidate(this: Project, columns: ChangedColumns) {
     const hosting = getHosting(this)
     if (!hosting) {
       throw new Error('Unable to invalidate a project without a host.')
@@ -1471,7 +1480,7 @@ declare module '../item/Project.ts' {
      *
      * @param columns the records of the changed nodes
      */
-    invalidate(columns: HostColumns): void
+    invalidate(columns: ChangedColumns): void
   }
 }
 

@@ -13,22 +13,19 @@
 import { Rectangle, Size, getDocument } from '../internal.ts'
 import type { Point } from '../basic/Point.ts'
 
-export function getStyles(
-  element: Element | Document
-): CSSStyleDeclaration | undefined {
-  // If element is a document (nodeType == 9), use it directly
-  const document =
-    element.nodeType !== 9 ? element.ownerDocument : (element as Document)
-  const view = document?.defaultView
-  return view?.getComputedStyle(element as Element, '')
+// Returns the element's computed styles, unless its document has no window,
+// as parsed ones don't:
+export function getStyles(element: Element): CSSStyleDeclaration | undefined {
+  return element.ownerDocument.defaultView?.getComputedStyle(element)
 }
 
 export function getOffset(element: Element): Point {
-  return getBounds(element).point
+  const { scrollX, scrollY } = element.ownerDocument.defaultView!
+  return getBounds(element).point.add(scrollX, scrollY)
 }
 
 export function getSize(element: Element): Size {
-  return getBounds(element, true).size
+  return getBounds(element).size
 }
 
 /**
@@ -57,7 +54,7 @@ export function getInsets(element: Element): { start: Size; total: Size } {
  */
 export function isInView(element: Element): boolean {
   // See if the visible element's bounds intersect with the viewport:
-  const bounds = getBounds(element, true)
+  const bounds = getBounds(element)
   const { innerWidth, innerHeight } = element.ownerDocument.defaultView!
   return (
     !bounds.size.isZero() &&
@@ -98,16 +95,10 @@ export function setPrefixed(
   }
 }
 
-function getBounds(element: Element, viewport?: boolean): Rectangle {
-  const rect = element.getBoundingClientRect()
-  let x = rect.left
-  let y = rect.top
-  if (!viewport) {
-    const view = element.ownerDocument.defaultView!
-    x += view.scrollX
-    y += view.scrollY
-  }
-  return new Rectangle(x, y, rect.width, rect.height)
+// Returns the element's bounds in the viewport:
+function getBounds(element: Element): Rectangle {
+  const { left, top, width, height } = element.getBoundingClientRect()
+  return new Rectangle(left, top, width, height)
 }
 
 // Returns the attribute of the element, or its 'data-paper-' version, e.g.

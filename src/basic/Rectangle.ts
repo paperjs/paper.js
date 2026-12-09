@@ -171,57 +171,45 @@ export class Rectangle extends Base {
       // new Rectangle(), new Rectangle(null)
       this._set(0, 0, 0, 0)
     } else if (y !== undefined) {
-      // Look at the next value to see whether it's a size or a point.
-      const next: any = y
-      if (next && next.x !== undefined) {
+      // Look at the next value to see whether it's a size or a point:
+      if (y && typeof y === 'object' && 'x' in y) {
         // new Rectangle(from, to)
-        this.#setFromTo(rect as PointLike, next)
+        this.#setFromTo(rect as PointLike, y)
       } else {
         // new Rectangle(point, size)
         const point = Point.from(rect as PointLike)
-        const size = Size.from(next)
+        const size = Size.from(y as SizeLike)
         this._set(point.x, point.y, size.width, size.height)
       }
+    } else if (Array.isArray(rect)) {
+      this._set(rect[0], rect[1], rect[2], rect[3])
+    } else if (rect instanceof Rectangle) {
+      this._set(rect.x, rect.y, rect.width, rect.height)
+    } else if ('from' in rect || 'to' in rect) {
+      // new Rectangle({ from, to }), with a size of 0 without `to`
+      const { from, to } = rect as { from: PointLike; to?: PointLike }
+      this.#setFromTo(from, to ?? from)
     } else {
-      // This can either be an array, or an object literal.
-      const obj: any = rect
-      if (Array.isArray(obj)) {
-        this._set(obj[0], obj[1], obj[2], obj[3])
-      } else if (
-        obj instanceof Rectangle || (
-          obj.x !== undefined &&
-          obj.y !== undefined &&
-          obj.width !== undefined &&
-          obj.height !== undefined
-        )
-      ) {
-        // Another rectangle, or an object with all of its fields:
-        this._set(obj.x, obj.y, obj.width, obj.height)
-      } else if (obj.from !== undefined || obj.to !== undefined) {
-        // new Rectangle({ from, to }), with a size of 0 without `to`
-        this.#setFromTo(obj.from, obj.to ?? obj.from)
-      } else {
-        // An object that describes the rectangle through any of its
-        // properties, such as `{ x, y, width, height }`, a size, or
-        // `{ right: 100, width: 50 }`:
-        this._set(...readObject(obj))
-      }
+      // An object that describes the rectangle through any of its
+      // properties, such as `{ x, y, width, height }`, a size, or
+      // `{ right: 100, width: 50 }`:
+      this._set(...readObject(rect))
     }
     return this
   }
 
-  #setFromTo(arg0: PointLike, arg1: PointLike) {
-    let { x, y } = Point.from(arg0)
-    const to = Point.from(arg1)
-    let width = to.x - x
-    let height = to.y - y
+  #setFromTo(from: PointLike, to: PointLike) {
+    let { x, y } = Point.from(from)
+    const end = Point.from(to)
+    let width = end.x - x
+    let height = end.y - y
     // Check if horizontal or vertical order needs to be reversed.
     if (width < 0) {
-      x = to.x
+      x = end.x
       width = -width
     }
     if (height < 0) {
-      y = to.y
+      y = end.y
       height = -height
     }
     this._set(x, y, width, height)
@@ -498,10 +486,9 @@ export class Rectangle extends Base {
   ): boolean {
     // Detect rectangles either by checking for 'width' on the passed object
     // or by looking at the amount of values passed, as numbers or an array:
-    const obj: any = arg
     return (
-      obj?.width !== undefined ||
-      Array.isArray(obj) && obj.length === 4 ||
+      !!arg && typeof arg === 'object' && 'width' in arg ||
+      Array.isArray(arg) && arg.length === 4 ||
       width !== undefined
     )
       ? this.#containsRectangle(Rectangle.from(arg, y, width, height))
