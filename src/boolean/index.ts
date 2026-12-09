@@ -69,7 +69,11 @@ export type { PathValues, RegionValues } from '../values/index.ts'
  * @return the region that they cover together
  */
 export function unite(regions: RegionValues[]): RegionValues {
-  return uniteRegions(regions)
+  if (regions.length) {
+    return uniteRegions(regions)
+  } else {
+    throw new TypeError('Invalid regions: none to unite.')
+  }
 }
 
 /**
@@ -83,8 +87,11 @@ export function subtract(
   region: RegionValues,
   others: RegionValues | RegionValues[]
 ): RegionValues {
+  const list = toList(others)
   // The union of the others, as path items subtract it:
-  return subtractRegions(region, uniteRegions(toList(others)))
+  return list.length
+    ? subtractRegions(region, uniteRegions(list))
+    : uniteRegions([region])
 }
 
 /**
@@ -98,10 +105,14 @@ export function intersect(
   region: RegionValues,
   others: RegionValues | RegionValues[]
 ): RegionValues {
-  return toList(others).reduce(
-    (result, other) => traceRegions(result, other, booleanOperators.intersect),
-    region
-  )
+  const list = toList(others)
+  return list.length
+    ? list.reduce(
+        (result, other) =>
+          traceRegions(result, other, booleanOperators.intersect),
+        region
+      )
+    : uniteRegions([region])
 }
 
 /**
@@ -116,14 +127,11 @@ export function exclude(
   others: RegionValues | RegionValues[]
 ): RegionValues {
   const list = toList(others)
-  // Several others at once, as path items exclude them:
+  // Several others at once, as path items exclude them, and the region
+  // resolved on its own without any:
   return list.length > 1
     ? excludeRegions([region, ...list])
-    : list.reduce(
-        (result, other) =>
-          traceRegions(result, other, booleanOperators.exclude),
-        region
-      )
+    : traceRegions(region, list[0] ?? null, booleanOperators.exclude)
 }
 
 /**
