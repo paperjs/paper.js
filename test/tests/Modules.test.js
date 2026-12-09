@@ -61,6 +61,15 @@ describe('paper/boolean and paper/offset', () => {
     equals(excluded.fillRule, 'nonzero', 'with the fill rule of the region')
   })
 
+  test('Empty regions far from the origin', () => {
+    // An empty region doesn't widen the tolerance with its bounds at the
+    // origin, which would merge small regions far from it away:
+    const small = square(1e5, 1e5, 0.01)
+    const empty = { paths: [], fillRule: 'nonzero' }
+    equals(getTotalArea(subtract(small, empty)), 1e-4)
+    equals(getTotalArea(unite([empty, small])), 1e-4)
+  })
+
   test('contains()', () => {
     equals(contains(a, [50, 50]), true)
     equals(contains(a, [150, 50]), false)

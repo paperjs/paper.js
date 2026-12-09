@@ -66,21 +66,18 @@ export function subdivideCurve(
   const y2 = v[5]
   const x3 = v[6]
   const y3 = v[7]
-  // Triangle computation, with loops unrolled.
+  // De Casteljau's algorithm, unrolled: from 4 points to 3, 2 and 1:
   const u = 1 - t
-  // Interpolate from 4 to 3 points
   const x4 = u * x0 + t * x1
   const y4 = u * y0 + t * y1
   const x5 = u * x1 + t * x2
   const y5 = u * y1 + t * y2
   const x6 = u * x2 + t * x3
   const y6 = u * y2 + t * y3
-  // Interpolate from 3 to 2 points
   const x7 = u * x4 + t * x5
   const y7 = u * y4 + t * y5
   const x8 = u * x5 + t * x6
   const y8 = u * y5 + t * y6
-  // Interpolate from 2 points to 1 point
   const x9 = u * x7 + t * x8
   const y9 = u * y7 + t * y8
   // We now have all the values we need to build the sub-curves:
@@ -131,32 +128,32 @@ export function getMonoCurves(v: CurveValues): CurveValues[] {
   return curves
 }
 
-// Converts from the point coordinates (p0, p1, p2, p3) for one axis to
-// the polynomial coefficients and solves the polynomial for val
+// Solves the curve for the value in one coordinate, through the polynomial
+// coefficients of its points there, and returns the number of roots:
 export function solveCurve(
   v: CurveValues,
-  coord: number,
-  val: number,
+  coordinate: number,
+  value: number,
   roots: number[],
   min?: number,
   max?: number
 ): number {
-  const v0 = v[coord]
-  const v1 = v[coord + 2]
-  const v2 = v[coord + 4]
-  const v3 = v[coord + 6]
-  let res = 0
-  // If val is outside the curve values, no solution is possible.
-  if (!(
-    v0 < val && v3 < val && v1 < val && v2 < val ||
-    v0 > val && v3 > val && v1 > val && v2 > val
-  )) {
+  const v0 = v[coordinate]
+  const v1 = v[coordinate + 2]
+  const v2 = v[coordinate + 4]
+  const v3 = v[coordinate + 6]
+  // There is no solution if all points lie on one side of the value:
+  if (
+    v0 < value && v3 < value && v1 < value && v2 < value ||
+    v0 > value && v3 > value && v1 > value && v2 > value
+  ) {
+    return 0
+  } else {
     const c = 3 * (v1 - v0)
     const b = 3 * (v2 - v1) - c
     const a = v3 - v0 - c - b
-    res = solveCubic(a, b, c, v0 - val, roots, min, max)
+    return solveCubic(a, b, c, v0 - value, roots, min, max)
   }
-  return res
 }
 
 // Returns the part of the curve between the two times, reversed if the first
@@ -470,8 +467,9 @@ export function getCurveTimeOf(
             getCoordinate(x0, x3, ax, bx, cx, t),
             getCoordinate(y0, y3, ay, by, cy, t)
           )
-        )
+        ) {
           return t
+        }
       }
     }
   }

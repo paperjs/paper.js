@@ -48,7 +48,6 @@ import type {
   RegionValues,
   SegmentValues
 } from '../values/index.ts'
-import type { Rectangle } from '../basic/Rectangle.ts'
 import type { FillRule } from '../values/region.ts'
 
 // A path of the result, with the part of an operand's curve that each of its
@@ -374,14 +373,10 @@ function readCurves(
   const curves: GraphCurve[] = []
   const values: CurveValues[] = []
   const nonZeros: boolean[] = []
-  let bounds: Rectangle | null = null
   for (let i = 0, l = operands.length; i < l; i++) {
     const operand = operands[i]
     const { paths } = operand
     nonZeros.push(operand.fillRule === 'nonzero')
-    bounds = bounds
-      ? bounds.unite(getRegionBounds(operand))
-      : getRegionBounds(operand)
     for (let j = 0, k = paths.length; j < k; j++) {
       // Open paths of regions are filled as if closed by a straight line:
       const isClosing = !paths[j].closed && !!operand.fillRule
@@ -413,8 +408,9 @@ function readCurves(
       }
     }
   }
-  // There is at least one operand:
-  const { left, right, top, bottom, topLeft, bottomRight } = bounds!
+  const { left, right, top, bottom, topLeft, bottomRight } = getRegionBounds({
+    paths: operands.flatMap(({ paths }) => paths)
+  })
   // Points closer than epsilon are one vertex. It is relative to the size
   // of the operands, but not below the resolution of their coordinates:
   const epsilon = getEpsilon(
@@ -615,19 +611,11 @@ function mergeVertices(graph: Graph, points: Points, collisions: number[][]) {
       isMoved(cut1) || isMoved(cut2)
         ? getCurvePart(values[i], cut1.time, cut2.time)
         : null
-    const p = part ?? v
-    pieces.push({
-      values: v,
-      part,
-      bounds: [
-        min(v[0], v[2], v[4], v[6], p[0], p[2], p[4], p[6]) - epsilon,
-        min(v[1], v[3], v[5], v[7], p[1], p[3], p[5], p[7]) - epsilon,
-        max(v[0], v[2], v[4], v[6], p[0], p[2], p[4], p[6]) + epsilon,
-        max(v[1], v[3], v[5], v[7], p[1], p[3], p[5], p[7]) + epsilon
-      ],
-      cut1,
-      cut2
-    })
+    const bounds = getCurveControlBounds(v, epsilon)
+    if (part) {
+      uniteBounds(bounds, getCurveControlBounds(part, epsilon))
+    }
+    pieces.push({ values: v, part, bounds, cut1, cut2 })
   }
 
   function cutAtHotPixels(i: number) {
@@ -1078,15 +1066,10 @@ function propagateWindings(graph: Graph) {
   // only against the components whose bounds it reaches:
   for (let i = 0, l = edges.length; i < l; i++) {
     const edge = edges[i]
-    const v = edge.values
     // All faces belong to components now:
     const component = halfEdges[2 * i].face.component!
-    const b = component.bounds
     component.edges.push(edge)
-    b[0] = min(b[0], v[0], v[2], v[4], v[6])
-    b[1] = min(b[1], v[1], v[3], v[5], v[7])
-    b[2] = max(b[2], v[0], v[2], v[4], v[6])
-    b[3] = max(b[3], v[1], v[3], v[5], v[7])
+    uniteBounds(component.bounds, getCurveControlBounds(edge.values))
   }
   const rayCollisions = findBoundsCollisions(rays, componentBounds, 0, 'y')
   for (let i = 0, l = components.length; i < l; i++) {
@@ -1271,4 +1254,13 @@ function isInBounds(bounds: number[], x: number, y: number): boolean {
     y >= bounds[1] &&
     y <= bounds[3]
   )
+}
+
+// Grows the bounds to include the other bounds, both as [left, top, right,
+// bottom]:
+function uniteBounds(bounds: number[], other: number[]) {
+  bounds[0] = min(bounds[0], other[0])
+  bounds[1] = min(bounds[1], other[1])
+  bounds[2] = max(bounds[2], other[2])
+  bounds[3] = max(bounds[3], other[3])
 }

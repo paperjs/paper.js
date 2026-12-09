@@ -100,7 +100,8 @@ function fitCubic(
   tangent1: Vector,
   tangent2: Vector
 ) {
-  // Use heuristic if region only has two points in it
+  // Two points need no fitting: put the handles a third of their distance
+  // out along the tangents:
   if (last - first === 1) {
     const point1 = points[first]
     const point2 = points[last]
@@ -113,7 +114,6 @@ function fitCubic(
     ])
     return
   }
-  // Parameterize points, and attempt to fit curve
   const uPrime = chordLengthParameterize(points, first, last)
   let maxError = max(error, error * error)
   // Set in the first iteration at least:
@@ -129,19 +129,18 @@ function fitCubic(
       tangent1,
       tangent2
     )
-    // Find max deviation of points to fitted curve
     const deviation = findMaxError(points, first, last, curve, uPrime)
     if (deviation.error < error && parametersInOrder) {
       addCurve(segments, curve)
       return
     }
     split = deviation.index
-    // If error not too large, try reparameterization and iteration
+    // Stop reparameterizing once the error no longer shrinks:
     if (deviation.error >= maxError) break
     parametersInOrder = reparameterize(points, first, last, uPrime, curve)
     maxError = deviation.error
   }
-  // Fitting failed -- split at max error point and fit recursively
+  // Split at the point of the largest error, and fit both sides:
   const tangentCenter = subtract(points[split - 1], points[split + 1])
   fitCubic(points, segments, error, first, split, tangent1, tangentCenter)
   fitCubic(
@@ -160,7 +159,8 @@ function addCurve(segments: SegmentValues[], curve: Vector[]) {
   segments.push([curve[3], subtract(curve[2], curve[3]), [0, 0]])
 }
 
-// Uses least-squares method to find Bezier control points for region.
+// Returns the curve from the first to the last point that fits the points in
+// between best, by the least squares method:
 function generateBezier(
   points: Vector[],
   first: number,
@@ -171,10 +171,9 @@ function generateBezier(
 ): Vector[] {
   const point1 = points[first]
   const point2 = points[last]
-  // Create the C and X matrices
+  // Sum up the normal equations of the two alphas, the lengths of the handles:
   const C = [[0, 0], [0, 0]]
   const X = [0, 0]
-
   for (let i = 0, l = last - first + 1; i < l; i++) {
     const u = uPrime[i]
     const t = 1 - u
@@ -185,7 +184,7 @@ function generateBezier(
     const b3 = u * u * u
     const a1 = normalize(tangent1, b1)
     const a2 = normalize(tangent2, b2)
-    const tmp = subtract(
+    const remainder = subtract(
       subtract(points[first + i], multiply(point1, b0 + b1)),
       multiply(point2, b2 + b3)
     )
@@ -193,60 +192,48 @@ function generateBezier(
     C[0][1] += dot(a1, a2)
     C[1][0] = C[0][1]
     C[1][1] += dot(a2, a2)
-    X[0] += dot(a1, tmp)
-    X[1] += dot(a2, tmp)
+    X[0] += dot(a1, remainder)
+    X[1] += dot(a2, remainder)
   }
-
-  // Compute the determinants of C and X
   const detC0C1 = C[0][0] * C[1][1] - C[1][0] * C[0][1]
   let alpha1: number
   let alpha2: number
   if (abs(detC0C1) > EPSILON) {
-    // Cramer's rule
+    // Solve for the alphas by Cramer's rule:
     const detC0X = C[0][0] * X[1] - C[1][0] * X[0]
     const detXC1 = X[0] * C[1][1] - X[1] * C[0][1]
-    // Derive alpha values
     alpha1 = detXC1 / detC0C1
     alpha2 = detC0X / detC0C1
   } else {
-    // Matrix is under-determined, try assuming alpha1 == alpha2
+    // Assume equal alphas where the matrix is singular:
     const c0 = C[0][0] + C[0][1]
     const c1 = C[1][0] + C[1][1]
     alpha1 = alpha2 =
       abs(c0) > EPSILON ? X[0] / c0 : abs(c1) > EPSILON ? X[1] / c1 : 0
   }
-
-  // If alpha negative, use the Wu/Barsky heuristic (see text)
-  // (if alpha is 0, you get coincident control points that lead to
-  // divide by zero in any subsequent findRoot() call.
+  // Fall back on the Wu/Barsky heuristic for alphas that are negative or close
+  // to 0, as these make coincident control points that divide by zero in
+  // findRoot(), and fit again after splitting if needed:
   const segmentLength = getDistance(point2, point1)
-  const eps = EPSILON * segmentLength
+  const epsilon = EPSILON * segmentLength
   let handle1: Vector | null = null
   let handle2: Vector | null = null
-  if (alpha1 < eps || alpha2 < eps) {
-    // fall back on standard (probably inaccurate) formula,
-    // and subdivide further if needed.
+  if (alpha1 < epsilon || alpha2 < epsilon) {
     alpha1 = alpha2 = segmentLength / 3
   } else {
-    // Check if the found control points are in the right order when
-    // projected onto the line through point1 and point2.
+    // The handles are out of order if their projections onto the line
+    // through the points cross:
     const line = subtract(point2, point1)
-    // Control points 1 and 2 are positioned an alpha distance out
-    // on the tangent vectors, left and right, respectively
     handle1 = normalize(tangent1, alpha1)
     handle2 = normalize(tangent2, alpha2)
     if (
       dot(handle1, line) - dot(handle2, line) >
       segmentLength * segmentLength
     ) {
-      // Fall back to the Wu/Barsky heuristic above.
       alpha1 = alpha2 = segmentLength / 3
-      handle1 = handle2 = null // Force recalculation
+      handle1 = handle2 = null
     }
   }
-
-  // First and last control points of the Bezier curve are
-  // positioned exactly at the first and last data points
   return [
     point1,
     add(point1, handle1 ?? normalize(tangent1, alpha1)),
@@ -255,8 +242,8 @@ function generateBezier(
   ]
 }
 
-// Given set of points and their parameterization, tries to find
-// a better parameterization.
+// Improves the parameters of the points on the curve, and returns whether they
+// are still in order, as the points would be fitted in the wrong order else:
 function reparameterize(
   points: Vector[],
   first: number,
@@ -267,50 +254,45 @@ function reparameterize(
   for (let i = first; i <= last; i++) {
     u[i - first] = findRoot(curve, points[i], u[i - first])
   }
-  // Detect if the new parameterization has reordered the points.
-  // In that case, we would fit the points of the path in the wrong order.
   for (let i = 1, l = u.length; i < l; i++) {
     if (u[i] <= u[i - 1]) return false
   }
   return true
 }
 
-// Uses Newton-Raphson iteration to find better root.
+// Returns the parameter of the curve's point nearest to the point, improved
+// from u by one Newton-Raphson step on f(u) = (Q(u) - P) · Q'(u):
 function findRoot(curve: Vector[], point: Vector, u: number): number {
+  // The control points of Q' and Q'':
   const curve1: Vector[] = []
   const curve2: Vector[] = []
-  // Generate control vertices for Q'
   for (let i = 0; i <= 2; i++) {
     curve1[i] = multiply(subtract(curve[i + 1], curve[i]), 3)
   }
-  // Generate control vertices for Q''
   for (let i = 0; i <= 1; i++) {
     curve2[i] = multiply(subtract(curve1[i + 1], curve1[i]), 2)
   }
-  // Compute Q(u), Q'(u) and Q''(u)
-  const pt = evaluate(3, curve, u)
-  const pt1 = evaluate(2, curve1, u)
-  const pt2 = evaluate(1, curve2, u)
-  const diff = subtract(pt, point)
-  const df = dot(pt1, pt1) + dot(diff, pt2)
-  // u = u - f(u) / f'(u)
-  return isMachineZero(df) ? u : u - dot(diff, pt1) / df
+  const q1 = evaluate(2, curve1, u)
+  const q2 = evaluate(1, curve2, u)
+  const difference = subtract(evaluate(3, curve, u), point)
+  const slope = dot(q1, q1) + dot(difference, q2)
+  return isMachineZero(slope) ? u : u - dot(difference, q1) / slope
 }
 
-// Evaluates a bezier curve at a particular parameter value
+// Returns the point of the curve of the degree at t, by de Casteljau's
+// algorithm:
 function evaluate(degree: number, curve: Vector[], t: number): Vector {
-  const tmp = curve.slice()
-  // Triangle computation
+  const points = curve.slice()
   for (let i = 1; i <= degree; i++) {
     for (let j = 0; j <= degree - i; j++) {
-      tmp[j] = add(multiply(tmp[j], 1 - t), multiply(tmp[j + 1], t))
+      points[j] = add(multiply(points[j], 1 - t), multiply(points[j + 1], t))
     }
   }
-  return tmp[0]
+  return points[0]
 }
 
-// Assigns parameter values to digitized points
-// using relative distances between points.
+// Returns the parameters of the points, by their distances along the polyline
+// through them, relative to its length:
 function chordLengthParameterize(
   points: Vector[],
   first: number,
@@ -326,7 +308,8 @@ function chordLengthParameterize(
   return u
 }
 
-// Finds the maximum squared distance of digitized points to fitted curve.
+// Returns the largest squared distance of the points to the curve, and the
+// index of its point:
 function findMaxError(
   points: Vector[],
   first: number,
@@ -338,7 +321,7 @@ function findMaxError(
   let maxDistance = 0
   for (let i = first + 1; i < last; i++) {
     const [x, y] = subtract(evaluate(3, curve, u[i - first]), points[i])
-    const distance = x * x + y * y // squared
+    const distance = x * x + y * y
     if (distance >= maxDistance) {
       maxDistance = distance
       index = i
@@ -371,13 +354,12 @@ export function fitRange(
   // handles:
   const getTangent = ([x, y]: Vector, hasNeighbor: boolean) =>
     !loop && hasNeighbor && (x || y) ? [-x, -y] : undefined
+  const range =
+    from < 0
+      ? segments.slice(from).concat(segments.slice(0, to + 1))
+      : segments.slice(from, to + 1)
   const fitted = fitCurves(
-    (
-      from < 0
-        ? segments.slice(from).concat(segments.slice(0, to + 1))
-        : segments.slice(from, to + 1)
-
-    ).map(([point]) => point),
+    range.map(([point]) => point),
     loop,
     options.tolerance || defaultTolerance,
     getTangent(handleIn, hasPrevious),
