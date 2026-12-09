@@ -864,7 +864,7 @@ export class Raster extends Item {
   _hitTestSelf(point: Point): HitResult | null {
     return this._contains(point)
       ? new HitResult('pixel', this, {
-          offset: point.add(this._size.divide(2)).round()
+          offset: point.add(this._size.divide(2)).floor()
         })
       : null
   }
