@@ -11,7 +11,7 @@
  */
 
 import { describe } from 'vitest'
-import { Item } from 'paper'
+import { Item, Path } from 'paper'
 import { equals, test } from '../helpers.js'
 
 describe('Emitter', () => {
@@ -84,6 +84,21 @@ describe('Emitter', () => {
     emitter.off('custom', handler)
     emitter.emit('custom')
     equals(() => called === 1, true)
+  })
+
+  test('off() detaches the on… handlers too', () => {
+    const path = new Path()
+    const handler = () => {}
+    const other = () => {}
+    path.onMouseDown = handler
+    path.on('mousedown', other)
+    path.off('mousedown', other)
+    equals(() => path.onMouseDown === handler, true)
+    path.off('mousedown', handler)
+    equals(() => path.onMouseDown, null)
+    path.onMouseDown = handler
+    path.off('mousedown')
+    equals(() => path.onMouseDown, null)
   })
 
   test('emit()', () => {

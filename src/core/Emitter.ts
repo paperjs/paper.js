@@ -112,6 +112,11 @@ export class Emitter extends Base {
           handlers.splice(index, 1)
         }
       }
+      // Detaching the handler of the on… property clears the property too:
+      const properties = getOwn(this, '_handlers')
+      if (!func || properties?.[type] === func) {
+        delete properties?.[type]
+      }
     }
     return this
   }

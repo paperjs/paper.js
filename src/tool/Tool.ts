@@ -96,7 +96,8 @@ export class Tool extends PaperScopeItem {
   #minDistance: number | null = null
   #maxDistance: number | null = null
   #time: number | undefined
-  // Not set until the first repeat, which clearInterval() accepts too:
+  // Unset until a press repeats. clearInterval() takes that, but the Node
+  // types that tsc sees through happy-dom don't say so:
   #timer!: ReturnType<typeof setInterval>
 
   /**
@@ -164,8 +165,9 @@ export class Tool extends PaperScopeItem {
    * The interval in milliseconds at which the onMouseDrag event fires again
    * while the mouse button is held, also when the mouse doesn't move. The
    * repeated events are at the last point, with a zero
-   * {@link ToolEvent#delta}. `null`, the default, or anything up to 0 turns
-   * it off.
+   * {@link ToolEvent#delta}, and report the native event of the press, so
+   * their {@link ToolEvent#time} and {@link ToolEvent#button} are the
+   * press's. `null`, the default, or anything up to 0 turns it off.
    *
    * @default null
    *
