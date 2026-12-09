@@ -84,14 +84,13 @@ const entries: Record<
   fontWeight: ['font-weight', 'font'],
   fontSize: ['font-size', 'number'],
   letterTracking: ['letter-spacing', 'tracking'],
-  // The later of the justifications that share an anchor are imported:
+  // Exported by the side they resolve to, see setAttributes(), and the later
+  // of the justifications that share an anchor are imported:
   justification: [
     'text-anchor',
     'lookup',
     {
       justify: 'start',
-      start: 'start',
-      end: 'end',
       left: 'start',
       center: 'middle',
       right: 'end'

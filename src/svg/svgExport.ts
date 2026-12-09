@@ -48,7 +48,7 @@ import type { CompoundPath } from '../path/CompoundPath.ts'
 import type { TextItem } from '../text/TextItem.ts'
 import type { TextLine } from '../text/layout.ts'
 import type { Color } from '../style/Color.ts'
-import type { Style, StyleKey } from '../style/Style.ts'
+import type { Direction, Style, StyleKey } from '../style/Style.ts'
 import type { View } from '../view/View.ts'
 
 export type SVGExportOptions = {
@@ -590,7 +590,14 @@ function exportText(item: TextItem, options: Options): SVGElement {
       ) {
         const value = style._get(property)
         if (value !== undefined) {
-          setAttributes(spanAttrs, [], entry, value, options)
+          setAttributes(
+            spanAttrs,
+            [],
+            entry,
+            value,
+            style._get('direction'),
+            options
+          )
         }
       }
     }
@@ -714,15 +721,22 @@ const cssBlendModes = new Set([
   'exclusion', 'hue', 'saturation', 'color', 'luminosity'
 ])
 
-// Sets the attributes of the style entry with its value, or its CSS style:
+// Sets the attributes of the style entry with its value, or its CSS style.
+// The direction resolves justifications to their side, as SVG anchors text in
+// its left-to-right base direction without `direction`, which we leave out:
+// scripts mixed with right-to-left ones can order differently there.
 function setAttributes(
   attrs: Attributes,
   style: string[],
   entry: SvgStyle,
   value: any,
+  direction: Direction,
   options: Options
 ) {
   const { type, attribute } = entry
+  if (entry.property === 'justification') {
+    value = getJustificationSide(value, direction)
+  }
   if (type === 'color' && value != null) {
     // Support for css-style rgba() values is not in SVG 1.1, so
     // separate the alpha value of colors with alpha into the
@@ -822,7 +836,7 @@ function applyStyle(
               !equals(parentStyle[property], value)
       )
     ) {
-      setAttributes(attrs, style, entry, value, options)
+      setAttributes(attrs, style, entry, value, values.direction, options)
     }
   }
 

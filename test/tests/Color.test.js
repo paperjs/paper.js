@@ -658,6 +658,16 @@ describe('Color', () => {
     equals(() => item.strokeColor !== undefined, true)
   })
 
+  test('Color#type converts the colors of group children', () => {
+    const group = new Group(new Path(), new Path())
+    group.fillColor = 'red'
+    group.fillColor.type = 'gray'
+    equals(
+      group.children.map(child => child.fillColor.type),
+      ['gray', 'gray']
+    )
+  })
+
   test('Gradient stops without offsets spread evenly', () => {
     const gradient = new Gradient([{ color: 'red' }, { color: 'blue' }])
     equals(gradient.equals(new Gradient(['red', 'blue'])), true)

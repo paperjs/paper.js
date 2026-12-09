@@ -1566,6 +1566,27 @@ describe('SvgExport', () => {
     equals(imported.lastChild.justification, 'right', 'imported as before')
   })
 
+  test('Export SVG right-to-left text anchored by its side', () => {
+    const text = new PointText({
+      point: [10, 20],
+      content: 'One',
+      direction: 'rtl'
+    })
+    equals(text.exportSVG().getAttribute('text-anchor'), 'end', 'start')
+    text.justification = 'left'
+    equals(text.exportSVG().getAttribute('text-anchor'), 'start', 'left')
+    text.content = 'One\nTwo'
+    text.justification = 'start'
+    text.paragraphs[1].justification = 'end'
+    equals(
+      Array.from(text.exportSVG().childNodes, child =>
+        child.getAttribute('text-anchor')
+      ),
+      ['end', 'start'],
+      'lines with mixed justifications'
+    )
+  })
+
   test('Export SVG text with mixed styles', () => {
     function getSpans(node) {
       return Array.from(node.childNodes, child => [
