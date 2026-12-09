@@ -4,22 +4,20 @@
 #### Related issues
 
 <!--
-Please list related issues and discussion by using the following syntax:
+List related issues with one of these keywords. "Closes" also closes the
+issue when the pull request is merged:
 
-- Relates to #49
-  (to reference issues in the Objection.js repository)
-- Relates to https://github.com/tgriesser/knex/issues/100
-  (to reference issues in a related repository)
+- Closes #1234
+- Relates to #1234
 -->
 
-- Relates to <link_to_referenced_issue>
+- Relates to #
 
 ### Checklist
 
 <!--
-- Please mark your choice with an "x" (i.e. [x], see
-  https://github.com/blog/1375-task-lists-in-gfm-issues-pulls-comments)
-- PR's without test coverage will be closed.
+Mark each done item with an "x", as in [x]. Pull requests without tests for
+their changes may be closed.
 -->
 
 - [ ] New tests added or existing tests modified to cover all changes
