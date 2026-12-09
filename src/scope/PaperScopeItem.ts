@@ -32,7 +32,7 @@ export class PaperScopeItem extends Emitter {
   declare _list: 'projects' | 'tools'
   declare _reference: 'project' | 'tool'
   declare _scope: PaperScope
-  declare _index: number | undefined
+  declare _index: number | null
 
   /**
    * Creates a PaperScopeItem object.

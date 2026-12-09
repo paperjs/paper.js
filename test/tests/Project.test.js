@@ -54,6 +54,7 @@ describe('Project', () => {
     equals(first.scope, paper)
     equals(first.activate(), false)
     equals(first.isActive(), false)
+    equals(first.index, null)
   })
 
   test('Project.onActivate and Project.onDeactivate', () => {

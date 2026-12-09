@@ -18,7 +18,8 @@ import {
   splice
 } from '../internal.ts'
 import type { Rectangle } from '../basic/Rectangle.ts'
-import type { EffectProps, Item } from './Item.ts'
+import type { EffectInstanceProps } from './EffectInstance.ts'
+import type { Item } from './Item.ts'
 
 /**
  * The live effects of items, for `use(effects)` with `paper/core`, see the
@@ -39,7 +40,7 @@ export const effects = {
 export function insertEffects(
   item: Item,
   index: number,
-  effects: EffectProps[]
+  effects: EffectInstanceProps[]
 ): EffectInstance[] {
   const list = (item._effects ??= [])
   const inserted = effects.map(effect => {

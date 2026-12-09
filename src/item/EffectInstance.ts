@@ -21,7 +21,7 @@ import {
 import type { Item } from './Item.ts'
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
-type EffectInstanceProps = {
+export type EffectInstanceProps = {
   type: string
   parameters?: Record<string, unknown>
   visible?: boolean
