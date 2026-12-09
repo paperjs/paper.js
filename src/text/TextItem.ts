@@ -34,7 +34,7 @@ import type { Matrix } from '../basic/Matrix.ts'
 import type { Project } from '../item/Project.ts'
 import type { BoundsOptions } from '../item/Item.ts'
 import type { PathItem } from '../path/PathItem.ts'
-import type { TextStyleProperties } from '../style/Style.ts'
+import type { StyleKey, TextStyleProperties } from '../style/Style.ts'
 import type { DrawParam } from '../item/draw.ts'
 import type { HitTestOptions } from '../item/HitResult.ts'
 import type { TextLine } from './layout.ts'
@@ -93,7 +93,7 @@ export class TextItem extends Item {
 
     // Adds the style values that differ from the defaults, serialized with the
     // item's options and dictionary, where gradients go:
-    function serializeValue(json: any, style: Style, key: string) {
+    function serializeValue(json: any, style: Style, key: StyleKey) {
       const value = style._get(key)
       if (value !== undefined && !equals(value, style._defaults[key])) {
         json[key] = serialize(value, options, false, dictionary)
@@ -108,7 +108,7 @@ export class TextItem extends Item {
         const { style } = run
         const values = style._values
         const json = { content: content.slice(run.start, run.end) }
-        for (const key in style._defaults) {
+        for (const key of Style.keys) {
           if (
             key in values &&
             !(paragraphKeys.has(key) || itemKeys.has(key))
@@ -184,7 +184,7 @@ export class TextItem extends Item {
   // The text's own style stands for its story's runs' and paragraphs'
   // styles, and keeps only the properties of the text item itself:
   // @override
-  _getStyles(style: Style, key: string): Style[] | null {
+  _getStyles(style: Style, key: StyleKey): Style[] | null {
     const story = this._story
     return itemKeys.has(key)
       ? null

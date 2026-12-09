@@ -367,12 +367,12 @@ function uniteShadow(
   const style = item._style
   if (
     item._castsShadow &&
-    style._get('shadowColor', true) &&
+    style._getOwn('shadowColor') &&
     !item.isEmpty()
   ) {
     const mx = matrix?._shiftless() ?? new Matrix()
-    const offset = mx.transform(style._get('shadowOffset', true))
-    const blur = mx.transform(new Point(style._get('shadowBlur', true), 0))
+    const offset = mx.transform(style._getOwn('shadowOffset'))
+    const blur = mx.transform(new Point(style._getOwn('shadowBlur'), 0))
     return rect.unite(
       new Rectangle(rect.point.add(offset), rect.size).expand(blur.length * 3)
     )

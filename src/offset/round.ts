@@ -209,11 +209,12 @@ export class RoundSweep extends Sweep {
   }
 
   // @override
-  addCap({ curve }: CurveParts<Part>, atEnd: boolean, tangent: Point) {
+  addCap({ curve }: CurveParts<Part>, at: 'start' | 'end', tangent: Point) {
     const { radius, cap } = this.stroke
-    const point = atEnd
-      ? new Point(curve[6], curve[7])
-      : new Point(curve[0], curve[1])
+    const point =
+      at === 'end'
+        ? new Point(curve[6], curve[7])
+        : new Point(curve[0], curve[1])
     const normal = new Point(-tangent.y, tangent.x).multiply(radius)
     if (cap === 'round') {
       this.#addSector(point, normal, normal.negate(), tangent)

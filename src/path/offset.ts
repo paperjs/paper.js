@@ -46,7 +46,7 @@ export function offsetPathItem(
   distance: number,
   options?: PathOffsetOptions | null
 ): PathItem {
-  const { offsetRegion, offsetPath } = getFeature('offset')
+  const { offset, offsetPath } = getFeature('offset')
   const path = getAppliedCopy(item)
   const paths = path._getPaths()
   // The offset lies at the distance all along, whatever the stroke profiles
@@ -58,7 +58,7 @@ export function offsetPathItem(
   } else if (item._children || (item as Path)._closed) {
     // Closed and compound paths grow or shrink by the distance:
     result = createPathItem(
-      offsetRegion(getRegion(path), distance, options ?? {})
+      offset(getRegion(path), distance, options ?? {})
     ).reduce() as PathItem
   } else {
     // Open paths move to the side of their normals:

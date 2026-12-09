@@ -26,6 +26,7 @@ import type { TextStory } from './TextStory.ts'
 import type { Props } from '../item/props.ts'
 import type {
   ItemStyleProperties,
+  StyleKey,
   TextStyleProperties
 } from '../style/Style.ts'
 
@@ -133,7 +134,7 @@ export class TextRange extends Base {
 
   // The range's style stands for those of the text's runs and paragraphs
   // that it covers, see Style.merge() and Style#_set():
-  _getStyles(style: Style, key: string, setting?: boolean): Style[] {
+  _getStyles(style: Style, key: StyleKey, setting?: boolean): Style[] {
     return this._story._getRangeStyles(key, this._start, this._end, setting)
   }
 
@@ -151,7 +152,7 @@ export class TextRange extends Base {
       end: this._end,
       content: this.content
     }
-    for (const key in defaults) {
+    for (const key of Style.keys) {
       const value = style._get(key)
       if (value !== undefined && !equals(value, defaults[key])) {
         json[key] = serialize(value)

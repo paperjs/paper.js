@@ -135,7 +135,7 @@ export const baselinePositions = {
 // The automatic line height, of the font size:
 const autoLineHeight = 1.2
 
-const flags: Record<string, number> = {
+const flags: StyleValues<number> = {
   strokeWidth: Change.STROKE,
   strokeCap: Change.STROKE,
   strokeJoin: Change.STROKE,
@@ -150,7 +150,11 @@ const flags: Record<string, number> = {
   shadowBlur: Change.STROKE,
   shadowOffset: Change.STROKE
 }
-for (const key in groupStyleDefaults) {
+const styleKeys = Object.keys(groupStyleDefaults) as StyleKey[]
+// The keys of the color properties, which _getOwn() converts to colors:
+const colorKeys = new Set(styleKeys.filter(key => key.endsWith('Color')))
+
+for (const key of styleKeys) {
   // All text properties but the decorations change the layout:
   if (
     !(key in itemStyleDefaults) &&
@@ -165,8 +169,8 @@ for (const key in groupStyleDefaults) {
 interface StyleOwner {
   _project?: Project
   _changed(flags: number): void
-  _getStyles(style: Style, key: string, setting?: boolean): Style[] | null
-  _getStyleDefaults(): Record<string, any>
+  _getStyles(style: Style, key: StyleKey, setting?: boolean): Style[] | null
+  _getStyleDefaults(): StyleValues
 }
 
 // Injects style getters and setters into the Item class, which redirect calls
@@ -277,11 +281,11 @@ export class Style extends Base {
    *
    * @private
    */
-  static keys = Object.keys(groupStyleDefaults)
+  static keys = styleKeys
 
   // We keep values in a separate object that we can iterate over.
-  _values: Record<string, any> = {}
-  _defaults: Record<string, any> = groupStyleDefaults
+  _values: StyleValues = {}
+  _defaults: StyleValues = groupStyleDefaults
   #owner: StyleOwner | null = null
   #project: Project
 
@@ -318,7 +322,7 @@ export class Style extends Base {
 
   // Returns the value that all styles share for key, or undefined if they
   // differ:
-  static merge(styles: Style[], key: string): unknown {
+  static merge(styles: Style[], key: StyleKey): unknown {
     const value = styles[0]?._get(key)
     return styles.slice(1).every(style => equals(style._get(key), value))
       ? value
@@ -351,7 +355,7 @@ export class Style extends Base {
   //   _values.
   // - Color values are not stored as converted colors immediately. The raw
   //   value is stored, and conversion only happens in _get().
-  _set(key: string, value: any) {
+  _set(key: StyleKey, value: unknown) {
     const owner = this.#owner
     // The styles the owner stands for, as a Group its children's:
     const styles = owner?._getStyles(this, key, true)
@@ -366,7 +370,7 @@ export class Style extends Base {
     if ((key === 'selectedColor' || !styles) && key in this._defaults) {
       const old = this._values[key]
       if (old !== value) {
-        if (/Color$/.test(key)) {
+        if (colorKeys.has(key)) {
           // The old value may be a native string or other color description
           // that wasn't coerced to a color object yet
           if (old instanceof Color) {
@@ -393,15 +397,31 @@ export class Style extends Base {
     }
   }
 
-  _get(key: string, dontMerge?: boolean): any {
-    let value: any
+  _get<K extends StyleKey>(key: K): StyleProperties[K]
+  _get(key: StyleKey): any {
     const owner = this.#owner
     const styles = owner?._getStyles(this, key)
-    const isColor = /Color$/.test(key)
-    // If true is passed for dontMerge, don't merge children styles.
-    if (styles && !dontMerge) {
-      value = Style.merge(styles, key)
-    } else if (key in this._defaults) {
+    if (styles) {
+      const value: any = Style.merge(styles, key)
+      // Color._setOwner() may clone the color if it already has a different
+      // owner. Provide the key for the owner to set the color again on the
+      // children:
+      return value && colorKeys.has(key)
+        ? Color._setOwner(value, owner, key)
+        : value
+    } else {
+      return this._getOwn(key)
+    }
+  }
+
+  // Returns the style's own value, without merging those of the styles that
+  // its owner stands for, as a Group its children's:
+  _getOwn<K extends StyleKey>(key: K): StyleProperties[K]
+  _getOwn(key: StyleKey): any {
+    let value: any
+    const owner = this.#owner
+    const isColor = colorKeys.has(key)
+    if (key in this._defaults) {
       value = this._values[key]
       if (value === undefined) {
         // An unset value comes from the symbol items around the style, if
@@ -425,24 +445,20 @@ export class Style extends Base {
         }
       }
     }
-    if (value && isColor) {
-      // Color._setOwner() may clone the color if it already has a different
-      // owner. Only provide a key for the owner to set the color again if the
-      // style is to be applied to the children:
-      value = Color._setOwner(value, owner, styles && key)
-    }
-    return value
+    // Color._setOwner() may clone the color if it already has a different
+    // owner:
+    return value && isColor ? Color._setOwner(value, owner) : value
   }
 
   // Transforms the gradients and patterns among the style's own fill and
   // stroke colors, see Item#transform():
   _transformColors(matrix: Matrix, options?: TransformOptions) {
-    for (const key of ['fillColor', 'strokeColor']) {
+    for (const key of ['fillColor', 'strokeColor'] as const) {
       const value = this._values[key]
       // Colors are stored as they are set, owned by the style's item, and
       // descriptions of them become colors in _get():
       const color: Color | null =
-        value instanceof Color ? value : value && this._get(key, true)
+        value instanceof Color ? value : value && this._getOwn(key)
       const type = color?.type
       if (
         type === 'gradient' && options?.gradients !== false ||
@@ -454,7 +470,7 @@ export class Style extends Base {
   }
 
   equals(style: Style | null | undefined): boolean
-  equals(style: any): boolean {
+  equals(style: unknown): boolean {
     // Since we're dealing with defaults, loop through style values in both
     // objects and compare with default fall-back. But in the secondary pass
     // only check against keys that weren't already in the first object:
@@ -462,7 +478,7 @@ export class Style extends Base {
       const values1 = style1._values
       const values2 = style2._values
       const defaults2 = style2._defaults
-      for (const key in values1) {
+      for (const key of Object.keys(values1) as StyleKey[]) {
         const value1 = values1[key]
         const value2 = values2[key]
         if (
@@ -940,7 +956,7 @@ export interface TextStyleProperties {
    *
    * @default 1
    */
-  letterScaling: number | number[]
+  letterScaling: number | PointLike
 
   /**
    * The rotation of each letter about its origin on the baseline, in degrees.
@@ -1113,6 +1129,11 @@ export interface TextStyleProperties {
 
 // The members defined at runtime rather than in the class body:
 export interface Style extends ItemStyleProperties, TextStyleProperties {}
+
+export type StyleProperties = ItemStyleProperties & TextStyleProperties
+export type StyleKey = keyof StyleProperties
+// The values that a style keeps, as they were set:
+type StyleValues<T = any> = Partial<Record<StyleKey, T>>
 
 // Checks whether the font size has a unit, as a string that isn't a number:
 function hasUnit(size: number | string): size is string {

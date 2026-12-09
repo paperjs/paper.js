@@ -12,7 +12,8 @@
 
 import { describe } from 'vitest'
 import { outlineStroke } from '../../src/offset/outline.ts'
-import { offsetPath, offsetRegion } from '../../src/offset/offset.ts'
+import { offset } from '../../src/offset/index.ts'
+import { offsetPath } from '../../src/offset/offset.ts'
 import { getPathArea } from '../../src/values/path.ts'
 import { getRegionBounds } from '../../src/values/region.ts'
 import { equals, test } from '../helpers.js'
@@ -84,7 +85,7 @@ describe('Stroke outline', () => {
     equals(outlineStroke([], 10, 'miter', 'butt', 10).paths, [])
   })
 
-  test('offsetRegion() of a square', () => {
+  test('offset() of a square', () => {
     const square = {
       paths: [
         {
@@ -94,13 +95,13 @@ describe('Stroke outline', () => {
       ],
       fillRule: 'nonzero'
     }
-    const grown = offsetRegion(square, 10, 'miter', 10)
+    const grown = offset(square, 10)
     equals(getRect(grown), [-10, -10, 120, 120])
     equals(Math.abs(getPathArea(grown.paths[0])), 120 * 120)
-    const shrunk = offsetRegion(square, -10, 'miter', 10)
+    const shrunk = offset(square, -10)
     equals(getRect(shrunk), [10, 10, 80, 80])
     equals(Math.abs(getPathArea(shrunk.paths[0])), 80 * 80)
-    equals(offsetRegion(square, 0, 'miter', 10), square, 'without a distance')
+    equals(offset(square, 0), square, 'without a distance')
   })
 
   test('offsetPath() of a line', () => {
