@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 09:46:36 2026 +0100
+ * Date: Wed Dec 9 09:54:51 2026 +0100
  *
  ***
  *
@@ -8607,8 +8607,10 @@ var paper = (function() {
 			if (abs$15(curvature) * radius > 1) {
 				const inner = curvature > 0 ? -radius : radius;
 				const evolute = getEvolute(v, inner, tolerance);
-				this.addArea(joinSides(getOffsetSegments(v, -inner, tolerance), evolute));
-				this.addArea(joinSides(getOffsetSegments(v, inner, tolerance), evolute));
+				for (const distance of [-inner, inner]) {
+					const area = createRegion(joinSides(getOffsetSegments(v, distance, tolerance), evolute));
+					if (!isThin(area, tolerance)) this.areas.push(area);
+				}
 			} else this.addArea(joinSides(getOffsetSegments(v, radius, tolerance), getOffsetSegments(v, -radius, tolerance)));
 		}
 		addTurn({ v }) {

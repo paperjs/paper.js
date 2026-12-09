@@ -15,8 +15,8 @@
 import { GEOMETRIC_EPSILON, isZero } from "../util/numerical.js";
 import { Point } from "../basic/Point.js";
 import { Size } from "../basic/Size.js";
-import { createArcThrough, createEllipse, getCurvature, getCurveLength, getCurvePart, getCurveTangent } from "../values/index.js";
-import { getCuspTimes, getEvolute, getOffsetSegments, getTurn, joinSides } from "./curves.js";
+import { createArcThrough, createEllipse, createRegion, getCurvature, getCurveLength, getCurvePart, getCurveTangent } from "../values/index.js";
+import { getCuspTimes, getEvolute, getOffsetSegments, getTurn, isThin, joinSides } from "./curves.js";
 import { Sweep } from "./sweep.js";
 const { abs, cos, max, PI } = Math;
 export class RoundSweep extends Sweep {
@@ -101,8 +101,14 @@ export class RoundSweep extends Sweep {
             // The centers of curvature lie against the normals:
             const inner = curvature > 0 ? -radius : radius;
             const evolute = getEvolute(v, inner, tolerance);
-            this.addArea(joinSides(getOffsetSegments(v, -inner, tolerance), evolute));
-            this.addArea(joinSides(getOffsetSegments(v, inner, tolerance), evolute));
+            for (const distance of [-inner, inner]) {
+                // Where the offset's cusps lie close together, the area between the
+                // inner side and the evolute has no size, and only confuses the union:
+                const area = createRegion(joinSides(getOffsetSegments(v, distance, tolerance), evolute));
+                if (!isThin(area, tolerance)) {
+                    this.areas.push(area);
+                }
+            }
         }
         else {
             this.addArea(joinSides(getOffsetSegments(v, radius, tolerance), getOffsetSegments(v, -radius, tolerance)));
