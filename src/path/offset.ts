@@ -106,14 +106,19 @@ export function outlinePathItem(
   return result
 }
 
-// Returns the path with its stroke outlined next to its fill, as filled areas
-// following its stroke profile, see the outline effect and Item#expand():
-export function expandStroke(path: PathItem): Item {
+// Returns the path with its stroke outlined next to its fill in its paint
+// order, as filled areas following its stroke profile, see the outline effect,
+// Item#expand() and PathItem#_applyEffects(), which passes its kept outline:
+export function expandStroke(path: PathItem, outline?: PathItem): Item {
   if (path.hasStroke()) {
-    const outline = path.outline({ insert: false })
+    outline ??= path.outline({ insert: false })
     if (path.hasFill()) {
       path.strokeColor = null
-      return new Group({ children: [path, outline], insert: false })
+      return new Group({
+        children:
+          path.paintOrder === 'stroke' ? [outline, path] : [path, outline],
+        insert: false
+      })
     }
     return outline
   }

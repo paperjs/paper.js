@@ -100,6 +100,21 @@ describe('Item#expand()', () => {
     expected.remove()
   })
 
+  test('Outlines strokes below fills in their paint order', () => {
+    const path = Path.rectangle({
+      rectangle: [10, 10, 80, 80],
+      fillColor: 'yellow',
+      strokeColor: 'black',
+      strokeWidth: 10,
+      paintOrder: 'stroke'
+    })
+    const result = path.expand({ strokes: true })
+    equals(
+      result.children.map(child => child.fillColor.toCSS(true)),
+      ['#000000', '#ffff00']
+    )
+  })
+
   test('Expands pattern fills into their tiles, clipped by the path', () => {
     const dot = Path.circle({ center: [5, 5], radius: 3, fillColor: 'red' })
     const pattern = new PatternDefinition(dot, {
