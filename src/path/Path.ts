@@ -1823,10 +1823,10 @@ export class Path extends PathItem {
   _hitTestSelf(
     point: Point,
     options: HitTestOptions,
-    viewMatrix: Matrix | null | undefined,
+    _viewMatrix: Matrix | null | undefined,
     strokeMatrix: Matrix | null | undefined
   ): HitResult | HitResult[] | null {
-    return hitTestPath(this, point, options, viewMatrix, strokeMatrix)
+    return hitTestPath(this, point, options, strokeMatrix)
   }
 
   /**

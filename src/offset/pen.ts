@@ -18,6 +18,7 @@ import {
   GEOMETRIC_EPSILON,
   findRoot,
   isZero,
+  modulo,
   solveQuartic
 } from '../util/numerical.ts'
 import { Point } from '../basic/Point.ts'
@@ -70,17 +71,12 @@ export function getStripWidth({
   from,
   to
 }: Pick<Strip, 'from' | 'to'>): number {
-  return wrapAngle(to.phi - from.phi) || full
-}
-
-// Returns the angle within a full turn from 0:
-export function wrapAngle(angle: number): number {
-  return (angle % full + full) % full
+  return modulo(to.phi - from.phi, full) || full
 }
 
 // Returns the angle between two angles, up to half a turn:
 export function getAngle(phi1: number, phi2: number): number {
-  const angle = wrapAngle(phi1 - phi2)
+  const angle = modulo(phi1 - phi2, full)
   return min(angle, full - angle)
 }
 
@@ -345,7 +341,7 @@ export function getPenSegments(
     const angles: number[] = []
     for (const { from, to } of strips ?? []) {
       for (const phi of [from.phi, to.phi]) {
-        angles.push(wrapAngle(phi))
+        angles.push(modulo(phi, full))
       }
     }
     angles.sort((a, b) => a - b)

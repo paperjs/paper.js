@@ -10,6 +10,7 @@
  * All rights reserved.
  */
 
+import { modulo } from '../util/numerical.ts'
 import type { SegmentValues } from './path.ts'
 
 const { min, sqrt } = Math
@@ -264,7 +265,7 @@ export function getRange(
       index >= 0
         ? index
         : closed
-          ? (index % length + length) % length
+          ? modulo(index, length)
           : index + length,
       length - 1
     )

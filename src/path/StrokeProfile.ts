@@ -19,6 +19,7 @@ import {
   getPenAt,
   getPenFallbacks,
   getProfileEntries,
+  modulo,
   penDefaults,
   penKeys,
   setPenFallbacks
@@ -82,7 +83,7 @@ export class StrokeProfile {
     const { length } = path
     offset = path._closed
       ? length
-        ? (offset % length + length) % length
+        ? modulo(offset, length)
         : 0
       : clamp(offset, 0, length)
     const location = path.getLocationAt(offset)

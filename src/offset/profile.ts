@@ -21,7 +21,8 @@ import {
   GEOMETRIC_EPSILON,
   clamp,
   findSignChange,
-  isZero
+  isZero,
+  modulo
 } from '../util/numerical.ts'
 import { Line } from '../basic/Line.ts'
 import { Point } from '../basic/Point.ts'
@@ -60,8 +61,7 @@ import {
   getContacts,
   getPenArc,
   getPenSegments,
-  getStripWidth,
-  wrapAngle
+  getStripWidth
 } from './pen.ts'
 import type { Contact, Contacts, Pen, Strip } from './pen.ts'
 import { Sweep } from './sweep.ts'
@@ -611,7 +611,9 @@ export class ProfileSweep extends Sweep<PenPart> {
           if (strips.length > 1) {
             this.addPolygon(
               [...strips]
-                .sort((a, b) => wrapAngle(a.from.phi) - wrapAngle(b.from.phi))
+                .sort(
+                  (a, b) => modulo(a.from.phi, full) - modulo(b.from.phi, full)
+                )
                 .flatMap(({ from, to }) => [from.point, to.point])
             )
           }
@@ -1133,7 +1135,7 @@ function getStillPoint(strip: Strip, hasStarted: boolean): SidePoint {
 function intersectArcs(arcs: PenArc[], arc: PenArc): PenArc[] {
   const pieces: PenArc[] = []
   for (const { phi, sweep, from, to } of arcs) {
-    const shift = wrapAngle(arc.phi - phi)
+    const shift = modulo(arc.phi - phi, full)
     for (const start of [shift - full, shift]) {
       const begin = max(start, 0)
       const end = min(start + arc.sweep, sweep)

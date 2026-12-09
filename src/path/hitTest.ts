@@ -41,7 +41,6 @@ export function hitTestPath(
   path: Path,
   point: Point,
   options: HitTestOptions,
-  viewMatrix: Matrix | null | undefined,
   strokeMatrix: Matrix | null | undefined
 ): HitResult | HitResult[] | null {
   const { style } = path
