@@ -32,7 +32,8 @@ export function layOutPath(pathText) {
     const spacing = pathText._spacing;
     const paragraph = story._getParagraph(start).style;
     const measured = measureLine(pathText, start, story._content.length, paragraph.direction, { byLetter: true });
-    const letters = measured.pieces;
+    // Without a path, no letters fit, not even those without width:
+    const letters = flatteners.length ? measured.pieces : [];
     const pieces = [];
     let width = 0;
     // 1. The letters that fit, each spaced on from the one before, from the

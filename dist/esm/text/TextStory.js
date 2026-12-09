@@ -279,8 +279,7 @@ export class TextStory extends Base {
         this.content = objects.map(run => run.content || '').join('');
         this.#setRuns(objects.map(run => {
             // Style#set() takes only the style properties, not the content:
-            const style = Style._create(this._runs[0].style, this);
-            style.set(run);
+            const style = Style._create(null, this).set(run);
             return { length: (run.content || '').length, style };
         }), { length: 0, style: Style._create(null, this) });
         this._changed(Change.CONTENT);

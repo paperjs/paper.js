@@ -460,9 +460,9 @@ export class Style extends Base {
         const { lineHeight } = this;
         return lineHeight === 'auto'
             ? autoLineHeight * this._getFontSize()
-            : typeof lineHeight === 'string'
+            : hasUnit(lineHeight)
                 ? getPixelSize(this.view, lineHeight)
-                : lineHeight * this._getFontSize();
+                : +lineHeight * this._getFontSize();
     }
     static {
         registerClasses({ Style: this });
@@ -479,7 +479,7 @@ export class Style extends Base {
         }
     }
 }
-// Checks whether the font size has a unit, as a string that isn't a number:
+// Checks whether a size has a unit, as a string that isn't a number:
 function hasUnit(size) {
     return isNaN(+size);
 }

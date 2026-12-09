@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 03:41:50 2026 +0100
+ * Date: Wed Dec 9 03:49:18 2026 +0100
  *
  ***
  *
@@ -10629,7 +10629,7 @@ var paper = (function() {
 		}
 		_getLineHeight() {
 			const { lineHeight } = this;
-			return lineHeight === "auto" ? autoLineHeight * this._getFontSize() : typeof lineHeight === "string" ? getPixelSize(this.view, lineHeight) : lineHeight * this._getFontSize();
+			return lineHeight === "auto" ? autoLineHeight * this._getFontSize() : hasUnit(lineHeight) ? getPixelSize(this.view, lineHeight) : +lineHeight * this._getFontSize();
 		}
 		static {
 			registerClasses$1({ Style: this });
@@ -23866,7 +23866,7 @@ var paper = (function() {
 		const spacing = pathText._spacing;
 		const paragraph = story._getParagraph(start).style;
 		const measured = measureLine(pathText, start, story._content.length, paragraph.direction, { byLetter: true });
-		const letters = measured.pieces;
+		const letters = flatteners.length ? measured.pieces : [];
 		const pieces = [];
 		let width = 0;
 		for (const piece of letters) {
@@ -24459,8 +24459,7 @@ var paper = (function() {
 			const objects = runs.map((run) => run instanceof TextRange ? run.toJSON() : run);
 			this.content = objects.map((run) => run.content || "").join("");
 			this.#setRuns(objects.map((run) => {
-				const style = Style._create(this._runs[0].style, this);
-				style.set(run);
+				const style = Style._create(null, this).set(run);
 				return {
 					length: (run.content || "").length,
 					style
