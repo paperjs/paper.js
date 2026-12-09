@@ -23,7 +23,7 @@ export const itemStyleDefaults = {
     miterLimit: 10,
     dashOffset: 0,
     dashArray: [],
-    dashAlign: 'exact',
+    dashAlignment: 'exact',
     paintOrder: 'fill',
     // Shadows
     shadowColor: null,
@@ -88,7 +88,7 @@ const flags = {
     // The dashes of strokes are their geometry too, see PathItem#dash():
     dashArray: Change.STROKE,
     dashOffset: Change.STROKE,
-    dashAlign: Change.STROKE,
+    dashAlignment: Change.STROKE,
     // strokeScaling can change the coordinates of cached path items
     strokeScaling: Change.STROKE | Change.GEOMETRY,
     miterLimit: Change.STROKE,

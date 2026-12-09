@@ -57,10 +57,10 @@ offset.feature = {
  *     {@link PathItem#outline()}
  * @return the region of the outline
  */
-export function outline(paths, { width = 1, join = 'miter', cap = 'butt', miterLimit = 10, dashArray = [], dashOffset, dashAlign } = {}) {
+export function outline(paths, { width = 1, join = 'miter', cap = 'butt', miterLimit = 10, dashArray = [], dashOffset, dashAlignment } = {}) {
     const strokes = paths.flatMap((path) => {
         const { closed, profile } = path;
-        const dashes = getPathDashes(path, dashArray, dashOffset, dashAlign);
+        const dashes = getPathDashes(path, dashArray, dashOffset, dashAlignment);
         if (!profile)
             return dashes ? dashes.map(dash => dash.path) : path;
         const part = { entries: profile, length: getPathLength(path), closed };

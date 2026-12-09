@@ -62,4 +62,4 @@ export declare namespace offset {
  *     {@link PathItem#outline()}
  * @return the region of the outline
  */
-export declare function outline(paths: ProfilePath[], { width, join, cap, miterLimit, dashArray, dashOffset, dashAlign }?: OutlineOptions): RegionValues;
+export declare function outline(paths: ProfilePath[], { width, join, cap, miterLimit, dashArray, dashOffset, dashAlignment }?: OutlineOptions): RegionValues;

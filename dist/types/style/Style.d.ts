@@ -7,7 +7,7 @@ import type { Project } from '../item/Project.ts';
 import type { Props } from '../item/props.ts';
 import type { View } from '../view/View.ts';
 import type { FillRule } from '../values/region.ts';
-import type { DashAlign, StrokeCap, StrokeJoin } from '../values/path.ts';
+import type { DashAlignment, StrokeCap, StrokeJoin } from '../values/path.ts';
 export type PaintOrder = 'fill' | 'stroke';
 export type FontStyle = 'normal' | 'italic' | 'oblique';
 export type BaselinePosition = 'normal' | 'superscript' | 'subscript';
@@ -37,7 +37,7 @@ export declare const itemStyleDefaults: {
     miterLimit: number;
     dashOffset: number;
     dashArray: never[];
-    dashAlign: string;
+    dashAlignment: string;
     paintOrder: string;
     shadowColor: null;
     shadowBlur: number;
@@ -83,7 +83,7 @@ export declare const groupStyleDefaults: {
     miterLimit: number;
     dashOffset: number;
     dashArray: never[];
-    dashAlign: string;
+    dashAlignment: string;
     paintOrder: string;
     shadowColor: null;
     shadowBlur: number;
@@ -129,7 +129,7 @@ export declare const textStyleDefaults: {
     miterLimit: number;
     dashOffset: number;
     dashArray: never[];
-    dashAlign: string;
+    dashAlignment: string;
     paintOrder: string;
     shadowColor: null;
     shadowBlur: number;
@@ -442,11 +442,11 @@ export interface ItemStyleProperties {
      * });
      *
      * // Centre a dash on each corner:
-     * path.dashAlign = 'corners';
+     * path.dashAlignment = 'corners';
      *
      * @default 'exact'
      */
-    dashAlign: DashAlign;
+    dashAlignment: DashAlignment;
     /**
      * The miter limit of the stroke.
      * When two line segments meet at a sharp angle and miter joins have been

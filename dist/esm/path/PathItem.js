@@ -578,8 +578,8 @@ export class PathItem extends Item {
      *     the stroke's dashes and gaps
      * @option [options.dashOffset=this.dashOffset] {Number} the offset of
      *     the dashes
-     * @option [options.dashAlign=this.dashAlign] {String} how the dashes
-     *     sit along the stroke: {@values 'exact', 'corners'}
+     * @option [options.dashAlignment=this.dashAlignment] {String} how the
+     *     dashes sit along the stroke: {@values 'exact', 'corners'}
      * @option [options.insert=true] {Boolean} whether the resulting item
      *     should be inserted back into the scene graph, above this path
      *
@@ -602,7 +602,7 @@ export class PathItem extends Item {
     /**
      * Cuts the stroke of the path item into its dashes, as the canvas draws
      * them with the {@link Style#dashArray}, {@link Style#dashOffset} and
-     * {@link Style#dashAlign} of the path item or those of the options, and
+     * {@link Style#dashAlignment} of the path item or those of the options, and
      * returns them as a new group of open paths with the path item's style,
      * without its dash pattern. The pattern starts over on each path of a
      * compound path, a dash that runs through the start of a closed path is
@@ -614,8 +614,8 @@ export class PathItem extends Item {
      *     the dashes and the gaps between them
      * @option [options.dashOffset=this.dashOffset] {Number} the offset
      *     into the pattern at which the dashes start
-     * @option [options.dashAlign=this.dashAlign] {String} how the dashes
-     *     sit along the stroke: {@values 'exact', 'corners'}
+     * @option [options.dashAlignment=this.dashAlignment] {String} how the
+     *     dashes sit along the stroke: {@values 'exact', 'corners'}
      * @option [options.insert=true] {Boolean} whether the resulting group
      *     should be inserted back into the scene graph, above this path
      *     item
@@ -645,7 +645,7 @@ export class PathItem extends Item {
         const isScaling = this.strokeScaling;
         const path = isScaling ? getLocalCopy(this) : getAppliedCopy(this);
         const result = placeResult(this, new Group({
-            children: getDashes(path._getPaths(), options?.dashArray ?? this.dashArray, options?.dashOffset ?? this.dashOffset, options?.dashAlign ?? this.dashAlign),
+            children: getDashes(path._getPaths(), options?.dashArray ?? this.dashArray, options?.dashOffset ?? this.dashOffset, options?.dashAlignment ?? this.dashAlignment),
             insert: false
         }), options);
         result.dashArray = [];
@@ -692,9 +692,9 @@ export function interpolateParts(from, to, factor, [parts, partsFrom, partsTo], 
 // Returns the dashes of the paths as open paths, see getPathDashes(), or the
 // paths themselves if the pattern leaves them as they are. The dashes keep
 // the parts of the stroke profiles of their paths:
-function getDashes(paths, dashArray, dashOffset, dashAlign) {
+function getDashes(paths, dashArray, dashOffset, dashAlignment) {
     return paths.flatMap(path => {
-        const dashes = getPathDashes(getPathValues(path), dashArray, dashOffset, dashAlign);
+        const dashes = getPathDashes(getPathValues(path), dashArray, dashOffset, dashAlignment);
         if (!dashes)
             return path;
         const profile = path._strokeProfile && takeStrokeProfile(path);

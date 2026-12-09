@@ -71,6 +71,7 @@ export declare class Layer extends Group {
      * console.log(project.activeLayer == firstLayer); // true
      */
     activate(): void;
+    _insertAt(item: Item, offset: number): this | null;
     _hitTestSelf(): null;
     _updateTextWrap(item?: Item, remove?: boolean): void;
 }

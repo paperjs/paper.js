@@ -82,9 +82,9 @@ export function getPathLength(path) {
 // Returns the pattern that dashes the path in the alignment: for 'corners',
 // one list of lengths along the whole path, with the offset that starts it
 // where the path starts:
-export function getDashPattern(path, dashArray, dashOffset = 0, dashAlign = 'exact') {
+export function getDashPattern(path, dashArray, dashOffset = 0, dashAlignment = 'exact') {
     // Curves without length have no direction to turn from:
-    const curves = dashAlign === 'corners' && isDashing(dashArray)
+    const curves = dashAlignment === 'corners' && isDashing(dashArray)
         ? getStrokeCurves(path)
             .map(v => ({ v, length: getCurveLength(v) }))
             .filter(({ length }) => length > GEOMETRIC_EPSILON)

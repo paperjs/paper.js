@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 14:32:12 2026 +0100
+ * Date: Wed Dec 9 15:20:19 2026 +0100
  *
  ***
  *
@@ -5818,8 +5818,8 @@ var paper = (function() {
 	function getPathLength(path) {
 		return getStrokeCurves(path).reduce((sum, v) => sum + getCurveLength(v), 0);
 	}
-	function getDashPattern(path, dashArray, dashOffset = 0, dashAlign = "exact") {
-		const curves = dashAlign === "corners" && isDashing(dashArray) ? getStrokeCurves(path).map((v) => ({
+	function getDashPattern(path, dashArray, dashOffset = 0, dashAlignment = "exact") {
+		const curves = dashAlignment === "corners" && isDashing(dashArray) ? getStrokeCurves(path).map((v) => ({
 			v,
 			length: getCurveLength(v)
 		})).filter(({ length }) => length > GEOMETRIC_EPSILON) : [];
@@ -10675,7 +10675,7 @@ var paper = (function() {
 		miterLimit: 10,
 		dashOffset: 0,
 		dashArray: [],
-		dashAlign: "exact",
+		dashAlignment: "exact",
 		paintOrder: "fill",
 		shadowColor: null,
 		shadowBlur: 0,
@@ -10738,7 +10738,7 @@ var paper = (function() {
 		strokeJoin: Change.STROKE,
 		dashArray: Change.STROKE,
 		dashOffset: Change.STROKE,
-		dashAlign: Change.STROKE,
+		dashAlignment: Change.STROKE,
 		strokeScaling: Change.STROKE | Change.GEOMETRY,
 		miterLimit: Change.STROKE,
 		shadowColor: Change.STROKE,
@@ -14357,6 +14357,13 @@ var paper = (function() {
 		activate() {
 			this._project._activeLayer = this;
 		}
+		_insertAt(item, offset) {
+			const project = this._project;
+			const isActive = project._activeLayer === this;
+			const inserted = super._insertAt(item, offset);
+			if (isActive && item._getOwner() === project) this.activate();
+			return inserted;
+		}
 		_hitTestSelf() {
 			return null;
 		}
@@ -16250,6 +16257,7 @@ var paper = (function() {
 		}
 		#insertLayer(index, layer) {
 			if (layer instanceof Layer) {
+				const isActive = this._activeLayer === layer;
 				layer._remove({ notifySelf: false });
 				splice(this._children, [layer], index, 0);
 				layer._setProject(this);
@@ -16257,7 +16265,7 @@ var paper = (function() {
 				const name = layer._name;
 				if (name) layer.name = name;
 				if (this._changes) layer._changed(Change.INSERTION);
-				if (!this._activeLayer) this._activeLayer = layer;
+				if (isActive || !this._activeLayer) this._activeLayer = layer;
 				return layer;
 			} else return null;
 		}
@@ -17015,12 +17023,12 @@ var paper = (function() {
 		}
 	}
 	function strokeItem(item, ctx, strokeMatrix) {
-		const { dashArray, dashAlign } = item._style;
+		const { dashArray, dashAlignment } = item._style;
 		const matrix = strokeMatrix ?? null;
-		const paths = dashAlign === "corners" && dashArray.length ? item._getPathValues?.(matrix) : null;
+		const paths = dashAlignment === "corners" && dashArray.length ? item._getPathValues?.(matrix) : null;
 		if (paths) {
 			for (const path of paths) {
-				const pattern = getDashPattern(path, dashArray, 0, dashAlign);
+				const pattern = getDashPattern(path, dashArray, 0, dashAlignment);
 				ctx.beginPath();
 				drawPathValues(ctx, path);
 				ctx.setLineDash(pattern.dashArray);
@@ -20150,8 +20158,8 @@ var paper = (function() {
 		*     the stroke's dashes and gaps
 		* @option [options.dashOffset=this.dashOffset] {Number} the offset of
 		*     the dashes
-		* @option [options.dashAlign=this.dashAlign] {String} how the dashes
-		*     sit along the stroke: {@values 'exact', 'corners'}
+		* @option [options.dashAlignment=this.dashAlignment] {String} how the
+		*     dashes sit along the stroke: {@values 'exact', 'corners'}
 		* @option [options.insert=true] {Boolean} whether the resulting item
 		*     should be inserted back into the scene graph, above this path
 		*
@@ -20174,7 +20182,7 @@ var paper = (function() {
 		/**
 		* Cuts the stroke of the path item into its dashes, as the canvas draws
 		* them with the {@link Style#dashArray}, {@link Style#dashOffset} and
-		* {@link Style#dashAlign} of the path item or those of the options, and
+		* {@link Style#dashAlignment} of the path item or those of the options, and
 		* returns them as a new group of open paths with the path item's style,
 		* without its dash pattern. The pattern starts over on each path of a
 		* compound path, a dash that runs through the start of a closed path is
@@ -20186,8 +20194,8 @@ var paper = (function() {
 		*     the dashes and the gaps between them
 		* @option [options.dashOffset=this.dashOffset] {Number} the offset
 		*     into the pattern at which the dashes start
-		* @option [options.dashAlign=this.dashAlign] {String} how the dashes
-		*     sit along the stroke: {@values 'exact', 'corners'}
+		* @option [options.dashAlignment=this.dashAlignment] {String} how the
+		*     dashes sit along the stroke: {@values 'exact', 'corners'}
 		* @option [options.insert=true] {Boolean} whether the resulting group
 		*     should be inserted back into the scene graph, above this path
 		*     item
@@ -20215,7 +20223,7 @@ var paper = (function() {
 			const isScaling = this.strokeScaling;
 			const path = isScaling ? getLocalCopy(this) : getAppliedCopy(this);
 			const result = placeResult(this, new Group({
-				children: getDashes(path._getPaths(), options?.dashArray ?? this.dashArray, options?.dashOffset ?? this.dashOffset, options?.dashAlign ?? this.dashAlign),
+				children: getDashes(path._getPaths(), options?.dashArray ?? this.dashArray, options?.dashOffset ?? this.dashOffset, options?.dashAlignment ?? this.dashAlignment),
 				insert: false
 			}), options);
 			result.dashArray = [];
@@ -20241,9 +20249,9 @@ var paper = (function() {
 		while (parts.length < length) add();
 		for (let i = 0; i < length; i++) parts[i].interpolate(partsFrom[i], partsTo[i], factor);
 	}
-	function getDashes(paths, dashArray, dashOffset, dashAlign) {
+	function getDashes(paths, dashArray, dashOffset, dashAlignment) {
 		return paths.flatMap((path) => {
-			const dashes = getPathDashes(getPathValues(path), dashArray, dashOffset, dashAlign);
+			const dashes = getPathDashes(getPathValues(path), dashArray, dashOffset, dashAlignment);
 			if (!dashes) return path;
 			const profile = path._strokeProfile && takeStrokeProfile(path);
 			return dashes.map(({ path: { segments }, from, to }) => {
@@ -22484,7 +22492,7 @@ var paper = (function() {
 			miterLimit: options.miterLimit ?? style.miterLimit,
 			dashArray: options.dashArray ?? style.dashArray,
 			dashOffset: options.dashOffset ?? style.dashOffset,
-			dashAlign: options.dashAlign ?? style.dashAlign
+			dashAlignment: options.dashAlignment ?? style.dashAlignment
 		};
 	}
 
@@ -27793,7 +27801,7 @@ var paper = (function() {
 		const style = [];
 		const values = item;
 		const parentValues = parent;
-		const paths = item.dashAlign === "corners" ? item._getPathValues?.(null) : null;
+		const paths = item.dashAlignment === "corners" ? item._getPathValues?.(null) : null;
 		const dashes = paths?.length === 1 ? getDashPattern(paths[0], item.dashArray, 0, "corners") : null;
 		if (item._name != null) attrs.id = item._name;
 		for (const entry of Object.values(svgStyles)) {
@@ -29490,10 +29498,10 @@ var paper = (function() {
 	*     {@link PathItem#outline()}
 	* @return the region of the outline
 	*/
-	function outline(paths, { width = 1, join = "miter", cap = "butt", miterLimit = 10, dashArray = [], dashOffset, dashAlign } = {}) {
+	function outline(paths, { width = 1, join = "miter", cap = "butt", miterLimit = 10, dashArray = [], dashOffset, dashAlignment } = {}) {
 		const strokes = paths.flatMap((path) => {
 			const { closed, profile } = path;
-			const dashes = getPathDashes(path, dashArray, dashOffset, dashAlign);
+			const dashes = getPathDashes(path, dashArray, dashOffset, dashAlignment);
 			if (!profile) return dashes ? dashes.map((dash) => dash.path) : path;
 			const part = {
 				entries: profile,
