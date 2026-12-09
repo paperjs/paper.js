@@ -44,7 +44,9 @@ import {
   getSvgAttribute,
   getWindow,
   importJSON,
-  svgStyles
+  isPlainObject,
+  svgStyles,
+  transformItem
 } from '../internal.ts'
 import type { SvgStyleType } from './svgStyles.ts'
 import type { TextRange } from '../text/TextRange.ts'
@@ -239,7 +241,7 @@ function importGroup(
   // The attributes of patterns describe their tiles, see importPattern():
   const style =
     isClip || isDefs || type === 'pattern'
-      ? item._project._currentStyle
+      ? getScope().project._currentStyle
       : new Style(applyAttributes(item, node, options)._style)
   if (type === 'svg' && !isRoot) {
     // Percentages inside nested <svg> elements refer to their size:
@@ -1117,14 +1119,27 @@ function setSegmentsData(item: PathItem, node: Element) {
 // draw, from its JSON, unless another editor changed what it wrote since:
 function restoreItem(node: Element, options: Options): Item | null {
   const json = node.getAttribute('data-paper-item')
-  // Stored items can hold rasters that link to files or URLs too:
-  if (json && options.fetchImages !== false) {
+  if (json) {
     const { check, item } = JSON.parse(json)
-    if (check === getGeometryHash(node)) {
+    // Stored items can hold rasters that link to files or URLs too:
+    if (
+      check === getGeometryHash(node) &&
+      !(options.fetchImages === false && hasLinkedRaster(item))
+    ) {
       return importJSON(item) as Item
     }
   }
   return null
+}
+
+// Checks if the JSON of items holds a raster with an image to fetch:
+function hasLinkedRaster(json: unknown): boolean {
+  return Array.isArray(json)
+    ? json[0] === 'Raster' &&
+      typeof json[1]?.source === 'string' &&
+      !/^data:/.test(json[1].source) ||
+      json.some(hasLinkedRaster)
+    : isPlainObject(json) && Object.values(json as object).some(hasLinkedRaster)
 }
 
 let sandbox: HTMLIFrameElement | undefined
@@ -1322,7 +1337,7 @@ export function importSVG(
     parentNode?.insertBefore(root, nextSibling)
   }
   if (item && (importOptions.applyMatrix ?? getScope().settings.applyMatrix)) {
-    item.matrix.apply(true, true)
+    transformItem(item, null, { recursively: true, setApplyMatrix: true })
   }
   // The layers of an SVG become the layers of the project importing it:
   const layers = item && owner instanceof Project ? takeLayers(item) : null

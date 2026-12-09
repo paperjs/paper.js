@@ -148,7 +148,7 @@ describe('PatternDefinition', () => {
   test('Image patterns', () => {
     // Rasters are centered at 0, 0, and their bounds give the default size:
     const raster = new Raster(new Size(10, 10))
-    const ctx = raster._changePixels()
+    const ctx = raster.context
     ctx.fillStyle = 'red'
     ctx.fillRect(0, 0, 5, 5)
     const path = Path.rectangle({

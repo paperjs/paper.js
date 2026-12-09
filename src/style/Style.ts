@@ -536,8 +536,8 @@ export class Style extends Base {
     return this.#project.view
   }
 
-  // Returns the font as canvas takes it:
-  _getCanvasFont(): string {
+  // Returns the font as canvas takes it, at the font size in pixels:
+  _getCanvasFont(fontSize: number): string {
     const { fontStyle } = this
     // CSS reads unquoted families only as identifiers, which can't start with
     // digits, so quote all but single words and the ones that are quoted
@@ -553,7 +553,7 @@ export class Style extends Base {
     return (
       (fontStyle !== 'normal' ? fontStyle + ' ' : '') +
       (this.letterCase === 'small-caps' ? 'small-caps ' : '') +
-      `${this.fontWeight} ${this._getFontSize() * size}px ` +
+      `${this.fontWeight} ${fontSize * size}px ` +
       families.join(', ')
     )
   }
@@ -573,14 +573,15 @@ export class Style extends Base {
   }
 
   // Returns the line height in pixels: automatic ('auto', 1.2, or another
-  // factor) of the font size, or fixed, with units as the font size takes them:
-  _getLineHeight(): number {
+  // factor) of the font size in pixels, or fixed, with units as the font size
+  // takes them:
+  _getLineHeight(fontSize: number): number {
     const { lineHeight } = this
     return lineHeight === 'auto'
-      ? autoLineHeight * this._getFontSize()
+      ? autoLineHeight * fontSize
       : hasUnit(lineHeight)
         ? getPixelSize(this.view, lineHeight as string)
-        : +lineHeight * this._getFontSize()
+        : +lineHeight * fontSize
   }
 
   static {

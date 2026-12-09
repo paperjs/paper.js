@@ -151,7 +151,10 @@ export class Matrix extends Base {
     } else if (Array.isArray(a)) {
       this._set(a[0], a[1], a[2], a[3], a[4], a[5])
     } else {
-      throw new Error(`Unsupported matrix: '${a}'.`)
+      const values = [a, b, c, d, tx, ty].filter(value => value !== undefined)
+      throw new TypeError(
+        `Invalid matrix: '${values.join(', ')}'. Pass [a, b, c, d, tx, ty].`
+      )
     }
     return this
   }

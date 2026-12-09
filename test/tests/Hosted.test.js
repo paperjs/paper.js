@@ -431,7 +431,7 @@ describe('Hosted', () => {
   describe('Drawing', () => {
     // The host draws into a canvas of its own:
     function createContext() {
-      return new Raster({ size: [400, 400], insert: false })._changePixels()
+      return new Raster({ size: [400, 400], insert: false }).context
     }
 
     function getPixel(ctx, x, y) {
@@ -769,6 +769,9 @@ describe('Hosted', () => {
     equals(project.layers.length, 2)
     equals(layer.isInserted(), false)
     equals(project.activeLayer === project.layers[0], true)
+    // Columns without keys, as from untyped hosts:
+    project.invalidate({ keys: null, layers: true })
+    equals(project.layers.length, 2)
   })
 
   test('invalidate() keeps the remaining children inserted', () => {
@@ -840,8 +843,9 @@ describe('Hosted', () => {
   function createHostedRaster() {
     const document = new Project()
     const raster = new Raster({ size: [4, 2], position: [50, 50] })
-    raster._changePixels().fillStyle = 'red'
-    raster._changePixels().fillRect(0, 0, 4, 2)
+    const ctx = raster.context
+    ctx.fillStyle = 'red'
+    ctx.fillRect(0, 0, 4, 2)
     const host = createHost(document)
     const project = new Project()
     project.host = host

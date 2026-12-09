@@ -221,9 +221,11 @@ export function traceBoolean(
     }
     paths = tracePaths([compound], booleanOperators.unite)
   } else {
+    const operand2 = combinePaths(path2, operation)
+    // Without other paths, each operation resolves the path on its own:
     paths = tracePaths(
-      getOperands(path1, combinePaths(path2, operation)),
-      booleanOperators[operation]
+      getOperands(path1, operand2),
+      booleanOperators[operand2 ? operation : 'unite']
     )
   }
   return createResult(paths, { simplify: true }, path1, path2, options)
@@ -283,7 +285,9 @@ export function splitBoolean(
       : { fillRule: 'nonzero', paths: [] }
   )
   for (const piece of pieces) {
+    // Without a second path, each operation keeps all pieces:
     if (
+      !operand2 ||
       operation === 'divide' ||
       piece.isInside !== (operation === 'subtract')
     ) {

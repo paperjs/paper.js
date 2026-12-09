@@ -58,6 +58,7 @@ import {
   getStrokeOutline,
   getStrokeProfileAt,
   hitTestPath,
+  interpolateParts,
   interpolateStrokeProfiles,
   isPlainObject,
   push,
@@ -641,7 +642,7 @@ export class Path extends PathItem {
     return this._segments
   }
 
-  set segments(segments: SegmentLike[]) {
+  set segments(segments: SegmentLike[] | null) {
     const { fullySelected } = this
     // The new segments keep the stroke profile by the fractions of
     // its offsets along the path:
@@ -651,6 +652,8 @@ export class Path extends PathItem {
       pathLength ? stop.offset / pathLength : 0
     )
     this._strokeProfile = null
+    // Without segments, the path is emptied:
+    segments ??= []
     // A boolean at the end describes the path's closed state, as part of
     // the shorter segment array notation that can also be nested to create
     // compound-paths out of one array:
@@ -1723,33 +1726,17 @@ export class Path extends PathItem {
 
   // NOTE: Documentation is in PathItem#interpolate()
   interpolate(from: Path, to: Path, factor: number) {
-    const segments = this._segments
-    const segmentsFrom = from._segments
-    const segmentsTo = to._segments
-    if (
-      !segmentsFrom ||
-      !segmentsTo ||
-      segmentsFrom.length !== segmentsTo.length
-    ) {
-      throw new Error(
-        `Invalid operands in interpolate() call: '${from}', '${to}'.`
-      )
-    }
     // Blend the profiles before the segments, in case one of the paths is
     // this one:
     const profile = interpolateStrokeProfiles(from, to, factor)
-    const current = segments.length
-    const { length } = segmentsTo
-    if (current < length) {
-      for (let i = current; i < length; i++) {
-        this.add(new Segment())
-      }
-    } else if (current > length) {
-      this.removeSegments(length, current)
-    }
-    for (let i = 0; i < length; i++) {
-      segments[i].interpolate(segmentsFrom[i], segmentsTo[i], factor)
-    }
+    interpolateParts(
+      from,
+      to,
+      factor,
+      [this._segments, from._segments, to._segments],
+      () => this.add(new Segment()),
+      start => this.removeSegments(start)
+    )
     this.closed = from._closed
     this.strokeProfile = profile
     this._changed(Change.GEOMETRY)

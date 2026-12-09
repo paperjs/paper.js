@@ -62,6 +62,12 @@ export class KeyModifiers {
   }
 }
 
+// The modifiers that the state holds, without the getters derived from them:
+export type KeyModifierName = Exclude<
+  keyof KeyModifiers,
+  'command' | 'option' | 'toString'
+>
+
 const keyLookup: Record<string, string> = {
   // The names of the keys that are characters:
   '\t': 'tab',
@@ -217,7 +223,7 @@ export function handleKey(
   const name = !isCharacter(key) && camelize(key)
   // Only the own fields, as option and command are getters:
   if (name && Object.hasOwn(modifiers, name)) {
-    Object.assign(modifiers, { [name]: isDown })
+    modifiers[name as KeyModifierName] = isDown
     if (name === 'meta' && getAgent().mac) {
       // Fix a strange behavior on Mac where no keyup events are
       // received for any keys pressed while the meta key is down.

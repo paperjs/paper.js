@@ -189,6 +189,13 @@ describe('TextRange', () => {
     ])
   })
 
+  test('Runs as plain objects take the unset styles of the text', () => {
+    const text = new PointText({ content: 'ab', fillColor: 'red' })
+    text.runs = [{ content: 'hi', fontSize: 30 }]
+    equals(text.getRange(0, 2).fillColor, new Color('red'))
+    equals(text.getRange(0, 2).fontSize, 30)
+  })
+
   test('Clones and JSON keep the runs and paragraphs', () => {
     const text = createText('Hello\nworld')
     text.getRange(6, 11).fontSize = 24

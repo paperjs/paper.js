@@ -81,7 +81,7 @@ export class PathFlattener extends Base {
   constructor(
     path: Path,
     {
-      flatness = defaultFlatness,
+      flatness,
       maxRecursion = defaultRecursion,
       ignoreStraight = false,
       matrix
@@ -99,6 +99,8 @@ export class PathFlattener extends Base {
     const curves: CurveValues[] = []
     const parts: Part[] = [] // The calculated, subdivided parts of the path
     let length = 0 // The total length of the path
+    // A flatness of 0 takes the default too, as no curve is ever that flat:
+    const tolerance = flatness || defaultFlatness
     const minSpan = 1 / maxRecursion
     const segments = path._segments
 
@@ -117,7 +119,7 @@ export class PathFlattener extends Base {
       if (
         (t2 - t1) > minSpan &&
         !(ignoreStraight && isStraightCurve(curve)) &&
-        !isFlatCurve(curve, flatness)
+        !isFlatCurve(curve, tolerance)
       ) {
         const halves = subdivideCurve(curve, 0.5)
         const tMid = (t1 + t2) / 2

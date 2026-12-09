@@ -3255,15 +3255,17 @@ export class Item extends Emitter {
       return ratio > 0 && isFinite(ratio)
     }
 
-    const ratios = [hor, ver].filter(isScaling)
-    const scale = ratios.length ? (fit === 'cover' ? max : min)(...ratios) : 1
-    const size =
-      fit === 'fill'
-        ? new Size(
-            isScaling(hor) ? rect.width : bounds.width,
-            isScaling(ver) ? rect.height : bounds.height
-          )
-        : bounds.size.multiply(scale)
+    let size: Size
+    if (fit === 'fill') {
+      size = new Size(
+        isScaling(hor) ? rect.width : bounds.width,
+        isScaling(ver) ? rect.height : bounds.height
+      )
+    } else {
+      const ratios = [hor, ver].filter(isScaling)
+      const scale = ratios.length ? (fit === 'cover' ? max : min)(...ratios) : 1
+      size = bounds.size.multiply(scale)
+    }
     const fitted = new Rectangle(new Point(), size)
     fitted.center = rect.center
     this.bounds = fitted

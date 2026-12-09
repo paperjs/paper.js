@@ -238,6 +238,25 @@ describe('Effect', () => {
     equals(getViewPixel(25, 25).alpha, 0, 'outside the output')
   })
 
+  test('Composited clipped groups keep the output of their clip masks', () => {
+    defineEffect({
+      type: 'grow',
+      onApply({ art }) {
+        return art.scale(2)
+      }
+    })
+    const mask = Shape.rectangle({ point: [20, 20], size: [20, 20] })
+    mask.addEffect({ type: 'grow' })
+    new Group({
+      children: [mask, Path.rectangle({ point: [0, 0], size: [80, 80] })],
+      fillColor: 'red',
+      clipped: true,
+      opacity: 0.5
+    })
+    paper.view.update(true)
+    equals(getViewPixel(15, 15).alpha, 0.5, null, { tolerance: 0.01 })
+  })
+
   test('Composited and rasterized items keep what their effects draw', () => {
     const path = createSquare()
     path.addEffect({ type: 'offset', parameters: { distance: 10 } })

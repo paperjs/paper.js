@@ -435,6 +435,11 @@ describe('SvgExport', () => {
       effects: [{ type: 'offset', parameters: { distance: 5 } }]
     })
     const node = path.exportSVG()
+    equals(
+      paper.project.importSVG(node, { fetchImages: false }).effects.length,
+      1,
+      'restored without rasters'
+    )
     // Untrusted SVG can store a raster that links to a local file:
     const stored = JSON.parse(node.getAttribute('data-paper-item'))
     stored.item = new Raster({ source: 'file:///etc/image.png' }).exportJSON({
@@ -443,6 +448,16 @@ describe('SvgExport', () => {
     node.setAttribute('data-paper-item', JSON.stringify(stored))
     const copy = paper.project.importSVG(node, { fetchImages: false })
     equals(copy.className, 'Path', 'as drawn')
+    // Rasters with their image data need no fetching:
+    stored.item = new Raster({
+      source: 'data:image/gif;base64,R0lGODlhAQABAAAAACw='
+    }).exportJSON({ asString: false })
+    node.setAttribute('data-paper-item', JSON.stringify(stored))
+    equals(
+      paper.project.importSVG(node, { fetchImages: false }).className,
+      'Raster',
+      'restored with image data'
+    )
   })
 
   test('Export SVG without segment names and data (#2398)', () => {

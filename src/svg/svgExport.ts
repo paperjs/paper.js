@@ -37,6 +37,7 @@ import {
   setSvgAttributes,
   svgNamespace,
   svgStyles,
+  transformItem,
   xlinkNamespace
 } from '../internal.ts'
 import type { SvgStyle } from './svgStyles.ts'
@@ -177,8 +178,10 @@ function exportClip(item: Item, options: Options): SVGElement {
   // <clipPath> can only contain shapes, so flatten groups and apply
   // their transformations to their content, on a copy:
   if (item instanceof Group) {
-    item = item.clone({ insert: false })
-    item.matrix.apply(true, true)
+    item = transformItem(item.clone({ insert: false }), null, {
+      recursively: true,
+      setApplyMatrix: true
+    })
   }
   addItem(item)
   return clip
@@ -790,7 +793,8 @@ function applyStyle(
   options: Options
 ): SVGElement {
   const attrs: Attributes = {}
-  // The parent of top-level layers is the project, which has no style:
+  // Top-level layers have no _parent, only the project as their parent, which
+  // has no style:
   const parent = item === options.root ? null : item._parent
   const parentStyle = parent ? (options.parentStyles[parent.id] ??= {}) : {}
   const isGroup = item instanceof Group

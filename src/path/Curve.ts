@@ -568,7 +568,9 @@ export class Curve extends Base {
    *
    * @param location the offset or location on the
    *     curve at which to split
-   * @return the newly created path after splitting, if any
+   * @return the path after the split point: a new path for open paths, the
+   *     path itself for closed ones, or `null` at the end of the path or off
+   *     it
    * @see Path#splitAt(location)
    */
   splitAt(location: number | CurveLocation): Path | null {
@@ -583,7 +585,9 @@ export class Curve extends Base {
    *
    * @param time the curve-time parameter on the curve at which to
    *     split
-   * @return the newly created path after splitting, if any
+   * @return the path after the split point: a new path for open paths, the
+   *     path itself for closed ones, or `null` at the end of the path or off
+   *     it
    * @see Path#splitAt(location)
    */
   splitAtTime(time: number): Path | null {

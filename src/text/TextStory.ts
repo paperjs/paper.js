@@ -324,16 +324,19 @@ export class TextStory extends Base {
   }
 
   set runs(runs: (TextRange | TextRangeProps)[]) {
-    const objects = runs.map(run =>
-      run instanceof TextRange ? run.toJSON() : run
-    )
-    this.content = objects.map(run => run.content || '').join('')
+    // Ranges leave out their default values, see TextRange#toJSON(), so their
+    // styles start from the defaults, and those of plain objects from the
+    // text's first run. Style#set() takes only the style properties:
+    const base = this._runs[0].style
+    const styled = runs.map(run => {
+      const isRange = run instanceof TextRange
+      const object = isRange ? run.toJSON() : run
+      const style = Style._create(isRange ? null : base, this).set(object)
+      return { content: object.content || '', style }
+    })
+    this.content = styled.map(run => run.content).join('')
     this.#setRuns(
-      objects.map(run => {
-        // Style#set() takes only the style properties, not the content:
-        const style = Style._create(null, this).set(run)
-        return { length: (run.content || '').length, style }
-      }),
+      styled.map(({ content, style }) => ({ length: content.length, style })),
       { length: 0, style: Style._create(null, this) }
     )
     this._changed(Change.CONTENT)

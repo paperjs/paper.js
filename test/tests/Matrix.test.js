@@ -15,9 +15,11 @@ import paper, { Matrix, Path, Point } from 'paper'
 import { equals, test } from '../helpers.js'
 
 describe('Matrix', () => {
-  test('new Matrix() with unsupported parameters', () => {
-    expect(() => new Matrix(1, 2)).toThrow(`Unsupported matrix: '1'.`)
-    expect(() => new Matrix(1, 2, 3, 4, 5)).toThrow(`Unsupported matrix: '1'.`)
+  test('new Matrix() with invalid parameters', () => {
+    expect(() => new Matrix(1, 2)).toThrow(`Invalid matrix: '1, 2'.`)
+    expect(() => new Matrix(1, 2, 3, 4, 5)).toThrow(
+      `Invalid matrix: '1, 2, 3, 4, 5'.`
+    )
     equals(new Matrix([1, 2, 3, 4, 5, 6]), new Matrix(1, 2, 3, 4, 5, 6))
   })
 
