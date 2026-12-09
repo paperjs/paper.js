@@ -274,4 +274,14 @@ describe('Tween', () => {
     equals(path.opacity, 0)
     equals(path.responds('frame'), false)
   })
+
+  test('Item#tween() with a duration of 0 completes at once', async () => {
+    const path = Path.circle({ center: [0, 0], radius: 10 })
+    const tween = path.tween({ opacity: 0 }, 0)
+    equals(path.opacity, 0)
+    equals(tween.running, false)
+    equals((await tween) === path, true, 'then() resolves')
+    path.tween({ position: [0, 0] }, { position: [100, 0] }, 0)
+    equals(path.position, new Point(100, 0))
+  })
 })

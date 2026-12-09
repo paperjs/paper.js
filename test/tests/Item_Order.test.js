@@ -123,6 +123,16 @@ describe('Item Order', () => {
     testType(Layer)
   })
 
+  test('Item#insertAbove() and #insertBelow() of an item inside it', () => {
+    const child = new Path()
+    const group = new Group([child])
+    const { parent } = group
+    equals(group.insertAbove(child), null)
+    equals(group.insertBelow(child), null)
+    equals(group.parent === parent, true)
+    equals(child.parent === group, true)
+  })
+
   test('Item#insertChild() with already inserted children', () => {
     new Group()
     new Group()

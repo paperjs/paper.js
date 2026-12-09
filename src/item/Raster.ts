@@ -369,8 +369,11 @@ export class Raster extends Item {
       // Trigger the load event on the image once it's loaded
       addEvents(image, {
         load: (event: globalThis.Event) => {
-          this._setImage(image)
-          emit(event)
+          // Ignore images that loaded after the raster moved on to another:
+          if (this._image === image) {
+            this._setImage(image)
+            emit(event)
+          }
         },
         error: emit
       })
