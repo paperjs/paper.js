@@ -66,7 +66,10 @@ import {
 } from '../internal.ts'
 import type { PaperScope } from '../scope/PaperScope.ts'
 import type { ExpandOptions } from './expand.ts'
-import type { EffectInstance } from './EffectInstance.ts'
+import type {
+  EffectInstance,
+  EffectInstanceProps
+} from './EffectInstance.ts'
 import type { Raster } from './Raster.ts'
 import type { Tween } from '../anim/Tween.ts'
 import type { PointLike, SelectablePoint } from '../basic/Point.ts'
@@ -106,12 +109,6 @@ const { min, max } = Math
 export type Handler<T = Item, E = any> = {
   handle(this: T, event: E, ...args: any[]): any
 }['handle']
-
-export type EffectProps = {
-  type: string
-  parameters?: Record<string, unknown>
-  visible?: boolean
-}
 
 type TweenOptions = {
   duration?: number
@@ -1336,7 +1333,7 @@ export class Item extends Emitter {
     return this._effects ?? []
   }
 
-  set effects(effects: EffectProps[] | null) {
+  set effects(effects: EffectInstanceProps[] | null) {
     this.removeEffects()
     if (effects?.length) {
       this.insertEffects(0, effects)
@@ -1349,7 +1346,7 @@ export class Item extends Emitter {
    * @param effect the plain object describing the effect
    * @return the added instance
    */
-  addEffect(effect: EffectProps): EffectInstance {
+  addEffect(effect: EffectInstanceProps): EffectInstance {
     return this.insertEffect(this.effects.length, effect)
   }
 
@@ -1360,7 +1357,7 @@ export class Item extends Emitter {
    * @param effect the plain object describing the effect
    * @return the inserted instance
    */
-  insertEffect(index: number, effect: EffectProps): EffectInstance {
+  insertEffect(index: number, effect: EffectInstanceProps): EffectInstance {
     return this.insertEffects(index, [effect])[0]
   }
 
@@ -1371,7 +1368,10 @@ export class Item extends Emitter {
    * @param effects the plain objects describing the effects
    * @return the inserted instances
    */
-  insertEffects(index: number, effects: EffectProps[]): EffectInstance[] {
+  insertEffects(
+    index: number,
+    effects: EffectInstanceProps[]
+  ): EffectInstance[] {
     return getFeature('effects').insertEffects(this, index, effects)
   }
 
@@ -2735,7 +2735,7 @@ export class Item extends Emitter {
       }
       // Handle index separately from owner: There are situations where
       // the item is already removed from its list through splice()
-      // and index set to undefined, but the owner is still set,
+      // and index set to null, but the owner is still set,
       // e.g. in #removeChildren():
       if (index != null) {
         // Only required for layers but not enough to merit an override.
@@ -3573,8 +3573,8 @@ export class Item extends Emitter {
    * `'subtract'`, `'average'`, `'pin-light'` and `'negation'` are emulated,
    * which can have an impact on performance.
    *
-   * @values 'normal', 'multiply', 'screen', 'overlay', 'soft-light', 'hard-
-   *     light', 'color-dodge', 'color-burn', 'darken', 'lighten',
+   * @values 'normal', 'multiply', 'screen', 'overlay', 'soft-light',
+   *     'hard-light', 'color-dodge', 'color-burn', 'darken', 'lighten',
    *     'difference', 'exclusion', 'hue', 'saturation', 'luminosity',
    *     'color', 'add', 'subtract', 'average', 'pin-light', 'negation',
    *     'source-over', 'source-in', 'source-out', 'source-atop',

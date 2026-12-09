@@ -338,13 +338,13 @@ export class Raster extends Item {
   }
 
   /**
-   * The HTMLImageElement or Canvas element of the raster, if one is
-   * associated.
+   * The image element of the raster, or `null` where a canvas holds its
+   * pixels, see {@link #canvas} and {@link #element}.
    * Note that for consistency, an {@link #onLoad} event will be triggered on
    * the raster even if the image has already finished loading before, or if
    * we are setting the raster to a canvas.
    */
-  get image(): Image | null {
+  get image(): HTMLImageElement | null {
     return this._image
   }
 

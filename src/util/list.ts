@@ -36,7 +36,7 @@ export function push<T>(list: T[], items: T[]) {
  * entry keeps a reference to its index in the list in the private _index
  * property. Used for PaperScope#projects and Item#children.
  */
-export function splice<T extends { _index?: number | null }>(
+export function splice<T extends { _index: number | null }>(
   list: T[],
   items?: T[] | null,
   index?: number,
@@ -66,7 +66,7 @@ export function splice<T extends { _index?: number | null }>(
     const removed = list.splice(...args)
     // Erase the indices of the removed items
     for (const item of removed) {
-      item._index = undefined
+      item._index = null
     }
     // Adjust the indices of the items above.
     for (let i = index + amount, l = list.length; i < l; i++) {
