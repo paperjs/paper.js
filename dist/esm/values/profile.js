@@ -12,51 +12,50 @@
 // Stroke profiles as plain entries: the values of the pen at offsets along a
 // path, and how they change between them, see StrokeProfile.
 import { GEOMETRIC_EPSILON } from "../util/numerical.js";
-import { equals } from "../util/object.js";
 // The values of the pen, with their defaults where no stop sets them:
 export const penDefaults = { width: 1, aspect: 1, angle: 0 };
 export const penKeys = Object.keys(penDefaults);
-// Returns the pens of the entries all along a path of the length: at its
-// ends and at the offsets of the entries, where the curves of the values
-// change, see outlineStroke():
-export function getProfilePens(entries, length, closed) {
-    const pens = [];
-    const getPen = (offset, after) => setPenFallbacks(getPenAt(entries, offset, length, closed, after), penDefaults);
+// Returns the pens of the profile all along its path: at its ends and at
+// the offsets of the entries, where the curves of the values change, see
+// outlineStroke():
+export function getProfilePens({ entries, length, closed }) {
+    // The entries that set each value, as the outline asks for them often:
+    const stops = getStops(entries);
+    const getValues = (offset, after) => {
+        const values = {};
+        for (const key of penKeys) {
+            const value = getValue(stops[key], key, offset, length, closed, after);
+            values[key] = value ?? [penDefaults[key], 0, 0];
+        }
+        return values;
+    };
+    // Checks whether the values step at the offset:
+    const isStep = (offset) => {
+        const before = getValues(offset, false);
+        const after = getValues(offset, true);
+        return penKeys.some(key => before[key][0] !== after[key][0]);
+    };
     // Stops within rounding of the ends are at the ends, so that the pens end
     // with the path, and no span without a length is left there:
     const epsilon = GEOMETRIC_EPSILON;
-    const offsets = [
+    const stopOffsets = [
         0,
         ...entries.map(({ offset }) => offset < epsilon ? 0 : offset > length - epsilon ? length : offset),
         length
     ];
-    for (let i = 0, l = offsets.length; i < l; i++) {
-        const offset = offsets[i];
-        if (!i || offset > offsets[i - 1]) {
+    const offsets = [];
+    for (let i = 0, l = stopOffsets.length; i < l; i++) {
+        const offset = stopOffsets[i];
+        if (!i || offset > stopOffsets[i - 1]) {
             if (offset > 0) {
-                pens.push(getPen(offset, false));
+                offsets.push(offset);
             }
-            if (offset < length) {
-                const pen = getPen(offset, true);
-                if (!offset || !equals(pen, pens.at(-1))) {
-                    pens.push(pen);
-                }
+            if (offset < length && (!offset || isStep(offset))) {
+                offsets.push(offset);
             }
         }
     }
-    // The entries that set each value, as the outline asks for them often:
-    const stops = getStops(entries);
-    return {
-        offsets: pens.map(pen => pen.offset),
-        getValues(offset, after) {
-            const values = {};
-            for (const key of penKeys) {
-                const value = getValue(stops[key], key, offset, length, closed, after);
-                values[key] = value ?? [penDefaults[key], 0, 0];
-            }
-            return values;
-        }
-    };
+    return { offsets, getValues };
 }
 // Returns the value of the stops, the entries that set it, at the offset,
 // with its first and second derivatives along the path, as [value, d1, d2],
@@ -139,8 +138,8 @@ function getValue(stops, key, offset, length, closed, after) {
     }
     return null;
 }
-// Returns the values of the entries at the offset, as an entry:
-export function getPenAt(entries, offset, length, closed, after) {
+// Returns the values of the profile at the offset, as an entry:
+export function getPenAt({ entries, length, closed }, offset, after) {
     const values = { offset };
     const stops = getStops(entries);
     for (const key of penKeys) {
@@ -150,14 +149,15 @@ export function getPenAt(entries, offset, length, closed, after) {
     return values;
 }
 // Returns the entries from one offset to another, relative to the first,
-// wrapping around closed paths. Where the part ends within the path, its
-// values there are added as entries, so that the part keeps them, with
-// the fallbacks for the ones that it doesn't set. These entries are as
-// smooth as a stop there, and otherwise not, so that values in straight
-// lines stay as they are:
-export function getProfileEntries(entries, from, to, length, closed, hasStart, hasEnd, fallbacks = {}) {
+// wrapping around closed paths. Where the part ends within the path, or
+// meets another one by `hasStart` and `hasEnd`, its values there are added
+// as entries, so that the part keeps them, with the fallbacks for the ones
+// that it doesn't set. These entries are as smooth as a stop there, and
+// otherwise not, so that values in straight lines stay as they are:
+export function getProfileEntries(part, from, to, hasStart = part.closed || from > 0, hasEnd = part.closed || to < part.length, fallbacks = {}) {
+    const { entries, length, closed } = part;
     const getEnd = (offset, after = false) => {
-        const values = setPenFallbacks(getPenAt(entries, offset, length, closed, after), fallbacks);
+        const values = setPenFallbacks(getPenAt(part, offset, after), fallbacks);
         let stop = null;
         for (const entry of entries) {
             if (entry.offset === offset && (after || !stop)) {
@@ -167,7 +167,7 @@ export function getProfileEntries(entries, from, to, length, closed, hasStart, h
         values.smooth = !!stop && stop.smooth !== false;
         return values;
     };
-    const part = [];
+    const result = [];
     for (const entry of entries) {
         let { offset } = entry;
         if (closed && offset < from) {
@@ -175,17 +175,17 @@ export function getProfileEntries(entries, from, to, length, closed, hasStart, h
         }
         if ((offset > from || offset === from && !hasStart) &&
             (offset < to || offset === to && !hasEnd)) {
-            part.push({ ...entry, offset: offset - from });
+            result.push({ ...entry, offset: offset - from });
         }
     }
-    part.sort((a, b) => a.offset - b.offset);
+    result.sort((a, b) => a.offset - b.offset);
     if (hasStart) {
-        part.unshift({ ...getEnd(from, true), offset: 0 });
+        result.unshift({ ...getEnd(from, true), offset: 0 });
     }
     if (hasEnd) {
-        part.push({ ...getEnd(closed ? to % length : to), offset: to - from });
+        result.push({ ...getEnd(closed ? to % length : to), offset: to - from });
     }
-    return part;
+    return result;
 }
 // Returns the defaults of the values that any of the runs' profiles sets.
 // Where runs meet, they stand for these values in the ones that don't set

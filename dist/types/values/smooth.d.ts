@@ -9,9 +9,13 @@ export type SmoothOptions = {
 };
 /**
  * Returns the segments with the handles of those from `from` to `to`
- * smoothed, as `Path#smooth()` does.
+ * smoothed, as `Path#smooth()` does, and the range of them, see getRange().
  */
-export declare function smoothSegments(segments: SegmentValues[], closed: boolean, options?: SmoothOptions): SegmentValues[];
+export declare function smoothSegments(segments: SegmentValues[], closed: boolean, options?: SmoothOptions): {
+    smoothed: SegmentValues[];
+    from: number;
+    to: number;
+};
 /**
  * Returns the handles that smooth the point between its neighbors, as
  * `Segment#smooth()` sets them: by Catmull-Rom splines or geometrically.

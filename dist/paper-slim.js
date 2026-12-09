@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 01:14:23 2026 +0100
+ * Date: Wed Dec 9 01:26:44 2026 +0100
  */
 var paper = (function() {
 
@@ -4466,7 +4466,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/values/arcs.ts
-	const { abs: abs$19, ceil: ceil$5, cos: cos$6, min: min$21, PI: PI$4, sin: sin$5, sqrt: sqrt$6 } = Math;
+	const { abs: abs$19, ceil: ceil$5, cos: cos$6, min: min$21, PI: PI$5, sin: sin$5, sqrt: sqrt$6 } = Math;
 	function createArcThrough(from, through, to) {
 		const center = new Line({
 			point: from.add(through).divide(2),
@@ -4632,7 +4632,7 @@ var paper = (function() {
 		const count = ceil$5((abs$19(extent) - ANGULAR_EPSILON) / 90);
 		if (count) {
 			const step = extent / count;
-			const half = step * PI$4 / 360;
+			const half = step * PI$5 / 360;
 			const z = 4 / 3 * sin$5(half) / (1 + cos$6(half));
 			const segments = [];
 			let vector = matrix ? inverseTransformPoint(matrix, from) : from.subtract(center);
@@ -4698,7 +4698,7 @@ var paper = (function() {
 	};
 	function convertColor(type, components, toType) {
 		const converter = converters[`${type}-${toType}`];
-		return type === toType ? components.slice() : converter ? converter(...components) : converters[`rgb-${toType}`](...converters[`${type}-rgb`](...components));
+		return converter ? converter(...components) : converters[`rgb-${toType}`](...converters[`${type}-rgb`](...components));
 	}
 	function parseCSSColor(string) {
 		let match = string.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})([\da-f]{2})?$/i) || string.match(/^#([\da-f])([\da-f])([\da-f])([\da-f])?$/i);
@@ -4713,22 +4713,22 @@ var paper = (function() {
 			}
 		} else if (match = string.match(/^(rgb|hsl)a?\((.*)\)$/)) {
 			type = match[1];
-			const parts = match[2].trim().split(/[,\s]+/g);
+			const parts = match[2].trim().split(/[,\s/]+/);
 			const isHSL = type === "hsl";
 			components = [];
 			for (let i = 0, l = Math.min(parts.length, 4); i < l; i++) {
 				const part = parts[i];
 				let value = parseFloat(part);
-				if (isHSL) {
-					if (i === 0) {
-						const unit = part.match(/([a-z]*)$/)[1];
-						value *= {
-							turn: 360,
-							rad: 180 / Math.PI,
-							grad: .9
-						}[unit] || 1;
-					} else if (i < 3) value /= 100;
-				} else if (i < 3) value /= /%$/.test(part) ? 100 : 255;
+				const isPercent = part.endsWith("%");
+				if (isHSL && i === 0) {
+					const unit = part.match(/([a-z]*)$/)[1];
+					value *= {
+						turn: 360,
+						rad: 180 / Math.PI,
+						grad: .9
+					}[unit] || 1;
+				} else if (i < 3) value /= isHSL || isPercent ? 100 : 255;
+				else if (isPercent) value /= 100;
 				components[i] = value;
 			}
 		} else return null;
@@ -4875,7 +4875,7 @@ var paper = (function() {
 	const { min: min$20, sqrt: sqrt$5 } = Math;
 	/**
 	* Returns the segments with the handles of those from `from` to `to`
-	* smoothed, as `Path#smooth()` does.
+	* smoothed, as `Path#smooth()` does, and the range of them, see getRange().
 	*/
 	function smoothSegments(segments, closed, options = {}) {
 		const { type = "asymmetric", factor } = options;
@@ -4899,7 +4899,11 @@ var paper = (function() {
 				paddingRight = min$20(1, length - to - 1);
 			}
 			n += paddingLeft + paddingRight;
-			if (n <= 1) return result;
+			if (n <= 1) return {
+				smoothed: result,
+				from,
+				to
+			};
 			const knots = [];
 			for (let i = 0, j = from - paddingLeft; i <= n; i++, j++) knots[i] = result[(j < 0 ? j + length : j) % length][0];
 			let x = knots[0][0] + 2 * knots[1][0];
@@ -4950,7 +4954,11 @@ var paper = (function() {
 			if (handleIn && (loop || i > from)) segment[1] = handleIn;
 			if (handleOut && (loop || i < to)) segment[2] = handleOut;
 		}
-		return result;
+		return {
+			smoothed: result,
+			from,
+			to
+		};
 	}
 	/**
 	* Returns the handles that smooth the point between its neighbors, as
@@ -5251,7 +5259,11 @@ var paper = (function() {
 		const boundsEpsilon = max$17(epsilon, tolerance || 1e-7);
 		if (maxX1 + boundsEpsilon > minX2 && minX1 - boundsEpsilon < maxX2 && maxY1 + boundsEpsilon > minY2 && minY1 - boundsEpsilon < maxY2) {
 			const overlaps = getCurveOverlaps(v1, v2, tolerance);
-			if (overlaps) for (const [t1, t2] of overlaps) addLocation(pair, t1, t2, false, true);
+			if (overlaps) for (const [t1, t2] of overlaps) pair.intersections.push([
+				t1,
+				t2,
+				true
+			]);
 			else {
 				const straight1 = isStraightCurve(v1);
 				const straight2 = isStraightCurve(v2);
@@ -5338,19 +5350,14 @@ var paper = (function() {
 		}
 		return pairs;
 	}
-	function addLocation(pair, time1, time2, flip, overlap) {
+	function addLocation(pair, time1, time2, flip) {
 		const t1 = flip ? time2 : time1;
 		const t2 = flip ? time1 : time2;
-		const excludeStart = !overlap && pair.sharesStart;
-		const excludeEnd = !overlap && pair.sharesEnd;
+		const { sharesStart, sharesEnd } = pair;
 		const tMin = CURVETIME_EPSILON;
 		const tMax = 1 - tMin;
-		const isValid = t1 !== null && t1 >= (excludeStart ? tMin : 0) && t1 <= (excludeEnd ? tMax : 1) && t2 !== null && t2 >= (excludeEnd ? tMin : 0) && t2 <= (excludeStart ? tMax : 1) && !(excludeStart && isSharedEnd(pair, t1, t2, 0)) && !(excludeEnd && isSharedEnd(pair, t1, t2, 6));
-		if (isValid) pair.intersections.push(overlap ? [
-			t1,
-			t2,
-			true
-		] : [t1, t2]);
+		const isValid = t1 !== null && t1 >= (sharesStart ? tMin : 0) && t1 <= (sharesEnd ? tMax : 1) && t2 !== null && t2 >= (sharesEnd ? tMin : 0) && t2 <= (sharesStart ? tMax : 1) && !(sharesStart && isSharedEnd(pair, t1, t2, 0)) && !(sharesEnd && isSharedEnd(pair, t1, t2, 6));
+		if (isValid) pair.intersections.push([t1, t2]);
 		return isValid;
 	}
 	function isSharedEnd({ v1, v2 }, t1, t2, index) {
@@ -5915,37 +5922,39 @@ var paper = (function() {
 		angle: 0
 	};
 	const penKeys = Object.keys(penDefaults);
-	function getProfilePens(entries, length, closed) {
-		const pens = [];
-		const getPen = (offset, after) => setPenFallbacks(getPenAt(entries, offset, length, closed, after), penDefaults);
+	function getProfilePens({ entries, length, closed }) {
+		const stops = getStops(entries);
+		const getValues = (offset, after) => {
+			const values = {};
+			for (const key of penKeys) values[key] = getValue$1(stops[key], key, offset, length, closed, after) ?? [
+				penDefaults[key],
+				0,
+				0
+			];
+			return values;
+		};
+		const isStep = (offset) => {
+			const before = getValues(offset, false);
+			const after = getValues(offset, true);
+			return penKeys.some((key) => before[key][0] !== after[key][0]);
+		};
 		const epsilon = GEOMETRIC_EPSILON;
-		const offsets = [
+		const stopOffsets = [
 			0,
 			...entries.map(({ offset }) => offset < epsilon ? 0 : offset > length - epsilon ? length : offset),
 			length
 		];
-		for (let i = 0, l = offsets.length; i < l; i++) {
-			const offset = offsets[i];
-			if (!i || offset > offsets[i - 1]) {
-				if (offset > 0) pens.push(getPen(offset, false));
-				if (offset < length) {
-					const pen = getPen(offset, true);
-					if (!offset || !equals(pen, pens.at(-1))) pens.push(pen);
-				}
+		const offsets = [];
+		for (let i = 0, l = stopOffsets.length; i < l; i++) {
+			const offset = stopOffsets[i];
+			if (!i || offset > stopOffsets[i - 1]) {
+				if (offset > 0) offsets.push(offset);
+				if (offset < length && (!offset || isStep(offset))) offsets.push(offset);
 			}
 		}
-		const stops = getStops(entries);
 		return {
-			offsets: pens.map((pen) => pen.offset),
-			getValues(offset, after) {
-				const values = {};
-				for (const key of penKeys) values[key] = getValue$1(stops[key], key, offset, length, closed, after) ?? [
-					penDefaults[key],
-					0,
-					0
-				];
-				return values;
-			}
+			offsets,
+			getValues
 		};
 	}
 	function getValue$1(stops, key, offset, length, closed, after) {
@@ -6004,39 +6013,40 @@ var paper = (function() {
 		}
 		return null;
 	}
-	function getPenAt(entries, offset, length, closed, after) {
+	function getPenAt({ entries, length, closed }, offset, after) {
 		const values = { offset };
 		const stops = getStops(entries);
 		for (const key of penKeys) values[key] = getValue$1(stops[key], key, offset, length, closed, after)?.[0] ?? null;
 		return values;
 	}
-	function getProfileEntries(entries, from, to, length, closed, hasStart, hasEnd, fallbacks = {}) {
+	function getProfileEntries(part, from, to, hasStart = part.closed || from > 0, hasEnd = part.closed || to < part.length, fallbacks = {}) {
+		const { entries, length, closed } = part;
 		const getEnd = (offset, after = false) => {
-			const values = setPenFallbacks(getPenAt(entries, offset, length, closed, after), fallbacks);
+			const values = setPenFallbacks(getPenAt(part, offset, after), fallbacks);
 			let stop = null;
 			for (const entry of entries) if (entry.offset === offset && (after || !stop)) stop = entry;
 			values.smooth = !!stop && stop.smooth !== false;
 			return values;
 		};
-		const part = [];
+		const result = [];
 		for (const entry of entries) {
 			let { offset } = entry;
 			if (closed && offset < from) offset += length;
-			if ((offset > from || offset === from && !hasStart) && (offset < to || offset === to && !hasEnd)) part.push({
+			if ((offset > from || offset === from && !hasStart) && (offset < to || offset === to && !hasEnd)) result.push({
 				...entry,
 				offset: offset - from
 			});
 		}
-		part.sort((a, b) => a.offset - b.offset);
-		if (hasStart) part.unshift({
+		result.sort((a, b) => a.offset - b.offset);
+		if (hasStart) result.unshift({
 			...getEnd(from, true),
 			offset: 0
 		});
-		if (hasEnd) part.push({
+		if (hasEnd) result.push({
 			...getEnd(closed ? to % length : to),
 			offset: to - from
 		});
-		return part;
+		return result;
 	}
 	function getPenFallbacks(runs) {
 		const fallbacks = {};
@@ -6106,7 +6116,7 @@ var paper = (function() {
 	*     parseSVGPath()
 	*/
 	function readSVGPath(data, builder) {
-		const parts = data?.match(/[mlhvcsqtaz][^mlhvcsqtaz]*/gi);
+		const parts = data.match(/[mlhvcsqtaz][^mlhvcsqtaz]*/gi);
 		let coords;
 		let relative = false;
 		let previous = "";
@@ -6246,7 +6256,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/boolean/graph.ts
-	const { abs: abs$16, atan2: atan2$3, cos: cos$5, min: min$17, max: max$15, sign, sin: sin$4, sqrt: sqrt$2 } = Math;
+	const { abs: abs$16, atan2: atan2$3, cos: cos$5, min: min$17, max: max$15, PI: PI$4, sign, sin: sin$4, sqrt: sqrt$2 } = Math;
 	const maxPiece = 4;
 	/**
 	* Creates a planar graph of the operands' curves: All intersections become
@@ -6296,7 +6306,7 @@ var paper = (function() {
 		const { halfEdges, faces } = graph;
 		for (const face of faces) {
 			const windings = face.windings;
-			face.isInside = !!operator(isFilled(graph, windings, 0), isFilled(graph, windings, 1));
+			face.isInside = operator(isFilled(graph, windings, 0), isFilled(graph, windings, 1));
 		}
 		function isBoundary(index) {
 			return !!halfEdges[index].face.isInside && !halfEdges[index ^ 1].face.isInside;
@@ -6695,12 +6705,12 @@ var paper = (function() {
 			let from = 0;
 			let to = 0;
 			for (let i = 1, l = angles.length; i < l; i++) {
-				const difference = (angles[i] - first + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+				const difference = (angles[i] - first + 3 * PI$4) % (2 * PI$4) - PI$4;
 				from = min$17(from, difference);
 				to = max$15(to, difference);
 			}
-			return to - from < Math.PI ? {
-				start: (first + from + 2 * Math.PI) % (2 * Math.PI),
+			return to - from < PI$4 ? {
+				start: (first + from + 2 * PI$4) % (2 * PI$4),
 				width: to - from
 			} : null;
 		}
@@ -6719,10 +6729,10 @@ var paper = (function() {
 			for (let j = 0, k = sorted.length; j < k; j++) {
 				const directions1 = halfEdges[sorted[j]].directions;
 				const directions2 = halfEdges[sorted[(j + 1) % k]].directions;
-				gap = min$17(gap, directions2.start - directions1.start - directions1.width + (j + 1 < k ? 0 : 2 * Math.PI));
+				gap = min$17(gap, directions2.start - directions1.start - directions1.width + (j + 1 < k ? 0 : 2 * PI$4));
 				width = max$15(width, directions1.width);
 			}
-			if (gap > 0 && distance * cos$5(width / 2) * sin$4(min$17(gap, Math.PI / 2)) > 2 * epsilon) {
+			if (gap > 0 && distance * cos$5(width / 2) * sin$4(min$17(gap, PI$4 / 2)) > 2 * epsilon) {
 				for (let j = 0, k = sorted.length; j < k; j++) outgoing[j] = sorted[j];
 				return true;
 			}
@@ -6731,7 +6741,7 @@ var paper = (function() {
 		for (let i = 0, l = edges.length; i < l; i++) {
 			const edge = edges[i];
 			const v = edge.values;
-			edge.reversed = getCurvePart(v, 1, 0);
+			const reversed = getCurvePart(v, 1, 0);
 			halfEdges.push({
 				edge,
 				values: v,
@@ -6739,7 +6749,7 @@ var paper = (function() {
 				to: edge.to
 			}, {
 				edge,
-				values: edge.reversed,
+				values: reversed,
 				from: edge.to,
 				to: edge.from
 			});
@@ -6762,11 +6772,11 @@ var paper = (function() {
 					halfEdge.angle = atan2$3(point.y - vertex.y, point.x - vertex.x);
 				}
 				outgoing.sort((a, b) => halfEdges[a].angle - halfEdges[b].angle);
-				let start = -Math.PI;
+				let start = -PI$4;
 				let gap = 0;
 				for (let j = 0, k = outgoing.length; j < k; j++) {
 					const { angle } = halfEdges[outgoing[j]];
-					const difference = (angle - halfEdges[outgoing[(j || k) - 1]].angle + 2 * Math.PI) % (2 * Math.PI) || 2 * Math.PI;
+					const difference = (angle - halfEdges[outgoing[(j || k) - 1]].angle + 2 * PI$4) % (2 * PI$4) || 2 * PI$4;
 					if (difference > gap) {
 						gap = difference;
 						start = angle;
@@ -6774,7 +6784,7 @@ var paper = (function() {
 				}
 				for (const index of outgoing) {
 					const halfEdge = halfEdges[index];
-					halfEdge.angle = (halfEdge.angle - start + 2 * Math.PI) % (2 * Math.PI);
+					halfEdge.angle = (halfEdge.angle - start + 2 * PI$4) % (2 * PI$4);
 				}
 				outgoing.sort((a, b) => {
 					const halfEdge1 = halfEdges[a];
@@ -6879,9 +6889,9 @@ var paper = (function() {
 					const other = halfEdges[index ^ 1].face;
 					if (!other.windings) {
 						const edgeWindings = halfEdges[index].edge.windings;
-						const sign = index & 1 ? -1 : 1;
+						const direction = index & 1 ? -1 : 1;
 						const windings = face.windings;
-						other.windings = [windings[0] - sign * edgeWindings[0], windings[1] - sign * edgeWindings[1]];
+						other.windings = [windings[0] - direction * edgeWindings[0], windings[1] - direction * edgeWindings[1]];
 						queue.push(other);
 					}
 				}
@@ -9424,7 +9434,7 @@ var paper = (function() {
 			}
 		}
 		_convert(type) {
-			return convertColor(this.#type, this.#components, type);
+			return type === this.#type ? this.#components.slice() : convertColor(this.#type, this.#components, type);
 		}
 		/**
 		* Converts the color to another type.
@@ -20074,7 +20084,7 @@ var paper = (function() {
 	* @private
 	*/
 	function getStrokeProfileAt(path, offset) {
-		return new StrokeProfileStop(setPenFallbacks(getPenAt(getStrokeProfileEntries(path), offset, path.length, path._closed, true), penDefaults));
+		return new StrokeProfileStop(setPenFallbacks(getPenAt(getStrokeProfilePart(path), offset, true), penDefaults));
 	}
 	/**
 	* Returns the stops of the profiles of two paths with the same segments,
@@ -20087,7 +20097,7 @@ var paper = (function() {
 	*/
 	function interpolateStrokeProfiles(from, to, factor) {
 		const paths = [from, to];
-		const entries = paths.map((path) => getStrokeProfileEntries(path));
+		const parts = paths.map((path) => getStrokeProfilePart(path));
 		const stops = paths.flatMap((path) => path._strokeProfile?._stops ?? []).sort((a, b) => a._index - b._index);
 		const result = [];
 		for (let i = 0, l = stops.length; i < l;) {
@@ -20099,7 +20109,7 @@ var paper = (function() {
 			for (const after of isStep ? [false, true] : [true]) {
 				const [values1, values2] = paths.map((path, j) => {
 					const offset = path._strokeProfile?.getOffsetAt(index) ?? 0;
-					return getPenAt(entries[j], offset, path.length, path._closed, after);
+					return getPenAt(parts[j], offset, after);
 				});
 				const stop = {
 					index,
@@ -20173,9 +20183,9 @@ var paper = (function() {
 		for (let i = 0; i < count; i++) {
 			const { part, start, length, reversed } = joined[i];
 			const end = start + length;
-			const before = closed || i > 0 ? !(isCyclic && i === 0) : null;
-			const after = closed || i < count - 1 ? !(isCyclic && i === count - 1) : null;
-			const list = part ? getProfileEntries(part.entries, start, end, part.length, part.closed, (reversed ? after : before) ?? (part.closed || start > 0), (reversed ? before : after) ?? (part.closed || end < part.length), fallbacks) : [];
+			const before = closed || i > 0 ? !(isCyclic && i === 0) : void 0;
+			const after = closed || i < count - 1 ? !(isCyclic && i === count - 1) : void 0;
+			const list = part ? getProfileEntries(part, start, end, reversed ? after : before, reversed ? before : after, fallbacks) : [];
 			if (reversed) list.reverse();
 			for (const entry of list) {
 				entry.offset = offset + (reversed ? length - entry.offset : entry.offset);
@@ -22742,13 +22752,13 @@ var paper = (function() {
 //#endregion
 //#region src/path/smooth.ts
 	function simplifyPath(path, options) {
-		const opts = typeof options === "number" ? { tolerance: options } : options ?? {};
+		const { tolerance, ...range } = typeof options === "number" ? { tolerance: options } : options ?? {};
 		const segments = path._segments;
 		const { length } = segments;
 		if (length) {
 			const { fitted, from, to, loop } = fitRange(getSegmentValues(path), path._closed, {
-				tolerance: opts.tolerance,
-				...getIndices(path, opts)
+				tolerance,
+				...getIndices(path, range)
 			});
 			const created = fitted.map(([point, handleIn, handleOut]) => new Segment(point, handleIn, handleOut));
 			const first = segments[from < 0 ? from + length : from];
@@ -22774,13 +22784,12 @@ var paper = (function() {
 		const segments = path._segments;
 		const { length } = segments;
 		if (length) {
-			const indices = getIndices(path, options);
-			const smoothed = smoothSegments(getSegmentValues(path), path._closed, {
-				type: options.type,
-				factor: options.factor,
-				...indices
+			const { type, factor, ...range } = options;
+			const { smoothed, from, to } = smoothSegments(getSegmentValues(path), path._closed, {
+				type,
+				factor,
+				...getIndices(path, range)
 			});
-			const { from, to } = getRange(length, path._closed, indices.from, indices.to);
 			for (let i = from; i <= to; i++) {
 				const index = i < 0 ? i + length : i;
 				const [, handleIn, handleOut] = smoothed[index];
@@ -22791,16 +22800,18 @@ var paper = (function() {
 		}
 	}
 	function getIndices(path, { from, to }) {
-		const getIndex = (value, isEnd) => {
-			const index = value?.index;
-			if (index == null) return typeof value === "number" ? value : void 0;
-			const owner = value.path;
-			if (owner && owner !== path) throw new Error(`Invalid range: ${value.className} ${index} of ${owner}, not ${path}.`);
-			return isEnd && value instanceof Curve ? index + 1 : index;
+		const getIndex = (value) => {
+			if (typeof value === "object") {
+				const { index, path: owner } = value;
+				if (owner && owner !== path) throw new Error(`Invalid range: ${value.className} ${index} of ${owner}, not ${path}.`);
+				return index ?? void 0;
+			}
+			return value;
 		};
+		const index = getIndex(to);
 		return {
-			from: getIndex(from, false),
-			to: getIndex(to, true)
+			from: getIndex(from),
+			to: index != null && to instanceof Curve ? index + 1 : index
 		};
 	}
 
@@ -28284,13 +28295,21 @@ var paper = (function() {
 			const { closed, profile } = path;
 			const dashes = getPathDashes(path, dashArray, dashOffset);
 			if (!profile) return dashes ? dashes.map((dash) => dash.path) : path;
-			const length = getPathLength(path);
+			const part = {
+				entries: profile,
+				length: getPathLength(path),
+				closed
+			};
 			return dashes ? dashes.map(({ path: dash, from, to }) => ({
 				...dash,
-				pens: getProfilePens(getProfileEntries(profile, from, to, length, closed, closed || from > 0, closed || to < length), getPathLength(dash), false)
+				pens: getProfilePens({
+					entries: getProfileEntries(part, from, to),
+					length: getPathLength(dash),
+					closed: false
+				})
 			})) : {
 				...path,
-				pens: getProfilePens(profile, length, closed)
+				pens: getProfilePens(part)
 			};
 		});
 		return outlineStroke(strokes, width / 2, join, cap, miterLimit);

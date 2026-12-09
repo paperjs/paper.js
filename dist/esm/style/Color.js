@@ -297,7 +297,9 @@ export class Color extends Base {
         }
     }
     _convert(type) {
-        return convertColor(this.#type, this.#components, type);
+        return type === this.#type
+            ? this.#components.slice()
+            : convertColor(this.#type, this.#components, type);
     }
     /**
      * Converts the color to another type.

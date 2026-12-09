@@ -197,7 +197,7 @@ export class StrokeProfile {
  * @private
  */
 export function getStrokeProfileAt(path, offset) {
-    return new StrokeProfileStop(setPenFallbacks(getPenAt(getStrokeProfileEntries(path), offset, path.length, path._closed, true), penDefaults));
+    return new StrokeProfileStop(setPenFallbacks(getPenAt(getStrokeProfilePart(path), offset, true), penDefaults));
 }
 /**
  * Returns the stops of the profiles of two paths with the same segments,
@@ -210,7 +210,7 @@ export function getStrokeProfileAt(path, offset) {
  */
 export function interpolateStrokeProfiles(from, to, factor) {
     const paths = [from, to];
-    const entries = paths.map(path => getStrokeProfileEntries(path));
+    const parts = paths.map(path => getStrokeProfilePart(path));
     const stops = paths
         .flatMap(path => path._strokeProfile?._stops ?? [])
         .sort((a, b) => a._index - b._index);
@@ -226,7 +226,7 @@ export function interpolateStrokeProfiles(from, to, factor) {
         for (const after of isStep ? [false, true] : [true]) {
             const [values1, values2] = paths.map((path, j) => {
                 const offset = path._strokeProfile?.getOffsetAt(index) ?? 0;
-                return getPenAt(entries[j], offset, path.length, path._closed, after);
+                return getPenAt(parts[j], offset, after);
             });
             const stop = { index, smooth };
             for (const key of penKeys) {
@@ -320,10 +320,10 @@ export function setStrokeProfileRuns(path, runs) {
         const end = start + length;
         // Whether another run meets this one before and after it, if the
         // path goes on there:
-        const before = closed || i > 0 ? !(isCyclic && i === 0) : null;
-        const after = closed || i < count - 1 ? !(isCyclic && i === count - 1) : null;
+        const before = closed || i > 0 ? !(isCyclic && i === 0) : undefined;
+        const after = closed || i < count - 1 ? !(isCyclic && i === count - 1) : undefined;
         const list = part
-            ? getProfileEntries(part.entries, start, end, part.length, part.closed, (reversed ? after : before) ?? (part.closed || start > 0), (reversed ? before : after) ?? (part.closed || end < part.length), fallbacks)
+            ? getProfileEntries(part, start, end, reversed ? after : before, reversed ? before : after, fallbacks)
             : [];
         if (reversed) {
             list.reverse();

@@ -27,7 +27,7 @@ import { getPathSegments } from "./path.js";
 export function readSVGPath(data, builder) {
     // First split the path data into parts of command-coordinates pairs
     // Commands are any of these characters: mzlhvcsqta
-    const parts = data?.match(/[mlhvcsqtaz][^mlhvcsqtaz]*/gi);
+    const parts = data.match(/[mlhvcsqtaz][^mlhvcsqtaz]*/gi);
     let coords;
     let relative = false;
     let previous = '';

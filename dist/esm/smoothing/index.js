@@ -36,10 +36,9 @@ export { formatSVGPath, parseSVGPath } from "../values/index.js";
  * @return the smoothed path
  */
 export function smooth(path, options) {
-    return {
-        segments: smoothSegments(getPathSegments(path), path.closed, options),
-        closed: path.closed
-    };
+    const { closed } = path;
+    const { smoothed } = smoothSegments(getPathSegments(path), closed, options);
+    return { segments: smoothed, closed };
 }
 /**
  * Returns the path with fewer segments, fitted to its points within the
@@ -58,14 +57,11 @@ export function simplify(path, options) {
     if (!length) {
         return { segments, closed };
     }
-    const { fitted, from, to, loop } = fitRange(segments, closed, options);
-    const hasNeighbors = closed || from > 0 || to < length - 1;
+    const { fitted, from, to } = fitRange(segments, closed, options);
     return {
-        segments: loop || !hasNeighbors
-            ? fitted
-            : from < 0
-                ? [...segments.slice(to + 1, from + length), ...fitted]
-                : [...segments.slice(0, from), ...fitted, ...segments.slice(to + 1)],
+        segments: from < 0
+            ? [...segments.slice(to + 1, from + length), ...fitted]
+            : [...segments.slice(0, from), ...fitted, ...segments.slice(to + 1)],
         closed
     };
 }

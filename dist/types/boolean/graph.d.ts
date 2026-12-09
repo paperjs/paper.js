@@ -40,7 +40,6 @@ type Edge = {
     curve: number;
     time1: number;
     time2: number;
-    reversed?: CurveValues;
     length?: number;
 };
 type HalfEdge = {

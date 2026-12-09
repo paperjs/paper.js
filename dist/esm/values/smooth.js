@@ -12,7 +12,7 @@
 const { min, sqrt } = Math;
 /**
  * Returns the segments with the handles of those from `from` to `to`
- * smoothed, as `Path#smooth()` does.
+ * smoothed, as `Path#smooth()` does, and the range of them, see getRange().
  */
 export function smoothSegments(segments, closed, options = {}) {
     const { type = 'asymmetric', factor } = options;
@@ -51,7 +51,7 @@ export function smoothSegments(segments, closed, options = {}) {
         // Set up the knots array, taking the paddings into account.
         n += paddingLeft + paddingRight;
         if (n <= 1)
-            return result;
+            return { smoothed: result, from, to };
         const knots = [];
         for (let i = 0, j = from - paddingLeft; i <= n; i++, j++) {
             knots[i] = result[(j < 0 ? j + length : j) % length][0];
@@ -139,7 +139,7 @@ export function smoothSegments(segments, closed, options = {}) {
             }
         }
     }
-    return result;
+    return { smoothed: result, from, to };
 }
 /**
  * Returns the handles that smooth the point between its neighbors, as

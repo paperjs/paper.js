@@ -21,12 +21,10 @@ export const colorTypes = {
 // Converts the components of a color of one type to another:
 export function convertColor(type, components, toType) {
     const converter = converters[`${type}-${toType}`];
-    return type === toType
-        ? components.slice()
-        : converter
-            ? converter(...components)
-            : // Convert to and from rgb if no direct converter exists
-                converters[`rgb-${toType}`](...converters[`${type}-rgb`](...components));
+    return converter
+        ? converter(...components)
+        : // Convert to and from rgb if no direct converter exists
+            converters[`rgb-${toType}`](...converters[`${type}-rgb`](...components));
 }
 // Parses a color in CSS hex, rgb() or hsl() syntax, with any alpha as its
 // fourth component, or null for other strings such as names:
@@ -47,32 +45,29 @@ export function parseCSSColor(string) {
     else if ((match = string.match(/^(rgb|hsl)a?\((.*)\)$/))) {
         // RGB / RGBA or HSL / HSLA
         type = match[1];
-        const parts = match[2].trim().split(/[,\s]+/g);
+        const parts = match[2].trim().split(/[,\s/]+/);
         const isHSL = type === 'hsl';
         components = [];
         for (let i = 0, l = Math.min(parts.length, 4); i < l; i++) {
             const part = parts[i];
-            // Use `parseFloat()` instead of `+value` to parse '\d+%' to float for
-            // HSL:
+            // Use `parseFloat()` instead of `+value` to parse '\d+%' to float:
             let value = parseFloat(part);
-            if (isHSL) {
-                if (i === 0) {
-                    // handle 'deg', 'turn', 'rad' 'grad':
-                    const unit = part.match(/([a-z]*)$/)[1];
-                    value *= {
-                        turn: 360,
-                        rad: 180 / Math.PI,
-                        grad: 0.9 // 360 / 400
-                    }[unit] || 1;
-                }
-                else if (i < 3) {
-                    // Percentages to 0..1
-                    value /= 100;
-                }
+            const isPercent = part.endsWith('%');
+            if (isHSL && i === 0) {
+                // Handle 'deg', 'turn', 'rad' and 'grad':
+                const unit = part.match(/([a-z]*)$/)[1];
+                value *= {
+                    turn: 360,
+                    rad: 180 / Math.PI,
+                    grad: 0.9 // 360 / 400
+                }[unit] || 1;
             }
             else if (i < 3) {
-                // RGB color values to 0..1
-                value /= /%$/.test(part) ? 100 : 255;
+                // Saturation and lightness, and RGB values to 0..1:
+                value /= isHSL || isPercent ? 100 : 255;
+            }
+            else if (isPercent) {
+                value /= 100;
             }
             components[i] = value;
         }

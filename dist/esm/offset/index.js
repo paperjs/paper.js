@@ -52,14 +52,18 @@ export function outline(paths, { width = 1, join = 'miter', cap = 'butt', miterL
         const dashes = getPathDashes(path, dashArray, dashOffset);
         if (!profile)
             return dashes ? dashes.map(dash => dash.path) : path;
-        const length = getPathLength(path);
+        const part = { entries: profile, length: getPathLength(path), closed };
         // Each dash keeps the part of the profile where it lies:
         return dashes
             ? dashes.map(({ path: dash, from, to }) => ({
                 ...dash,
-                pens: getProfilePens(getProfileEntries(profile, from, to, length, closed, closed || from > 0, closed || to < length), getPathLength(dash), false)
+                pens: getProfilePens({
+                    entries: getProfileEntries(part, from, to),
+                    length: getPathLength(dash),
+                    closed: false
+                })
             }))
-            : { ...path, pens: getProfilePens(profile, length, closed) };
+            : { ...path, pens: getProfilePens(part) };
     });
     return outlineStroke(strokes, width / 2, join, cap, miterLimit);
 }

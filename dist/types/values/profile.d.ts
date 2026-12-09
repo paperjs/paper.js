@@ -34,8 +34,8 @@ export type StrokePens = {
     offsets: number[];
     getValues: (offset: number, after: boolean) => PenValues;
 };
-export declare function getProfilePens(entries: ProfileEntry[], length: number, closed: boolean): StrokePens;
-export declare function getPenAt(entries: ProfileEntry[], offset: number, length: number, closed: boolean, after: boolean): ProfileEntry;
-export declare function getProfileEntries(entries: ProfileEntry[], from: number, to: number, length: number, closed: boolean, hasStart: boolean, hasEnd: boolean, fallbacks?: PenFallbacks): ProfileEntry[];
+export declare function getProfilePens({ entries, length, closed }: ProfilePart): StrokePens;
+export declare function getPenAt({ entries, length, closed }: ProfilePart, offset: number, after: boolean): ProfileEntry;
+export declare function getProfileEntries(part: ProfilePart, from: number, to: number, hasStart?: boolean, hasEnd?: boolean, fallbacks?: PenFallbacks): ProfileEntry[];
 export declare function getPenFallbacks(runs: ProfileRun[]): PenFallbacks;
 export declare function setPenFallbacks(entry: ProfileEntry, fallbacks: PenFallbacks): ProfileEntry;

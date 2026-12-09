@@ -9,14 +9,14 @@
  *
  * All rights reserved.
  */
-import { Curve, Segment, fitRange, getRange, getSegmentValues, smoothSegments } from "../internal.js";
+import { Curve, Segment, fitRange, getSegmentValues, smoothSegments } from "../internal.js";
 // NOTE: Documentation is in PathItem#simplify()
 export function simplifyPath(path, options) {
-    const opts = typeof options === 'number' ? { tolerance: options } : options ?? {};
+    const { tolerance, ...range } = typeof options === 'number' ? { tolerance: options } : options ?? {};
     const segments = path._segments;
     const { length } = segments;
     if (length) {
-        const { fitted, from, to, loop } = fitRange(getSegmentValues(path), path._closed, { tolerance: opts.tolerance, ...getIndices(path, opts) });
+        const { fitted, from, to, loop } = fitRange(getSegmentValues(path), path._closed, { tolerance, ...getIndices(path, range) });
         const created = fitted.map(([point, handleIn, handleOut]) => new Segment(point, handleIn, handleOut));
         const first = segments[from < 0 ? from + length : from];
         const last = segments[to];
@@ -47,13 +47,8 @@ export function smoothPath(path, options = {}) {
     const segments = path._segments;
     const { length } = segments;
     if (length) {
-        const indices = getIndices(path, options);
-        const smoothed = smoothSegments(getSegmentValues(path), path._closed, {
-            type: options.type,
-            factor: options.factor,
-            ...indices
-        });
-        const { from, to } = getRange(length, path._closed, indices.from, indices.to);
+        const { type, factor, ...range } = options;
+        const { smoothed, from, to } = smoothSegments(getSegmentValues(path), path._closed, { type, factor, ...getIndices(path, range) });
         for (let i = from; i <= to; i++) {
             const index = i < 0 ? i + length : i;
             const [, handleIn, handleOut] = smoothed[index];
@@ -67,17 +62,21 @@ export function smoothPath(path, options = {}) {
 // to indices: segments by theirs, and curves by their first segment for
 // `from` and their last one for `to`, so that the range includes them:
 function getIndices(path, { from, to }) {
-    const getIndex = (value, isEnd) => {
-        const index = value?.index;
-        if (index == null) {
-            return typeof value === 'number' ? value : undefined;
+    const getIndex = (value) => {
+        if (typeof value === 'object') {
+            // Make sure the segment / curve is not from a wrong path:
+            const { index, path: owner } = value;
+            if (owner && owner !== path) {
+                throw new Error(`Invalid range: ${value.className} ${index} of ${owner}, not ${path}.`);
+            }
+            return index ?? undefined;
         }
-        // Make sure the segment / curve is not from a wrong path.
-        const owner = value.path;
-        if (owner && owner !== path) {
-            throw new Error(`Invalid range: ${value.className} ${index} of ${owner}, not ${path}.`);
-        }
-        return isEnd && value instanceof Curve ? index + 1 : index;
+        return value;
     };
-    return { from: getIndex(from, false), to: getIndex(to, true) };
+    const index = getIndex(to);
+    return {
+        from: getIndex(from),
+        // Curves end the range with their last segment:
+        to: index != null && to instanceof Curve ? index + 1 : index
+    };
 }
