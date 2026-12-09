@@ -83,4 +83,12 @@ describe('paper/smoothing', () => {
     equals(path.segments.length, points.length)
     equals(simplified.segments.length < points.length, true, 'fewer segments')
   })
+
+  test('smooth() and simplify() of empty paths', () => {
+    for (const closed of [false, true]) {
+      const path = { segments: [], closed }
+      equals(smooth(path), path, `smooth(), closed: ${closed}`)
+      equals(simplify(path), path, `simplify(), closed: ${closed}`)
+    }
+  })
 })
