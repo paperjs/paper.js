@@ -783,5 +783,5 @@ export interface Style extends ItemStyleProperties, TextStyleProperties {
 }
 export type StyleProperties = ItemStyleProperties & TextStyleProperties;
 export type StyleKey = keyof StyleProperties;
-type StyleValues<T = unknown> = Partial<Record<StyleKey, T>>;
+export type StyleValues<T = unknown> = Partial<Record<StyleKey, T>>;
 export {};

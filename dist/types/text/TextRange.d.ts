@@ -3,7 +3,7 @@ import type { Line } from '../basic/Line.ts';
 import type { Rectangle } from '../basic/Rectangle.ts';
 import type { TextStory } from './TextStory.ts';
 import type { Props } from '../item/props.ts';
-import type { ItemStyleProperties, StyleKey, TextStyleProperties } from '../style/Style.ts';
+import type { ItemStyleProperties, StyleKey, StyleValues, TextStyleProperties } from '../style/Style.ts';
 export type TextRangeProps = Props<Style> & {
     start?: number;
     end?: number;
@@ -67,7 +67,7 @@ export declare class TextRange extends Base {
      */
     get style(): Style;
     set style(style: Style | object);
-    _getStyleDefaults(): Record<string, any>;
+    _getStyleDefaults(): StyleValues;
     _getStyles(key: StyleKey): Style[];
     _getStylesToSet(key: StyleKey): Style[];
     _changed(flags: number): void;

@@ -3,7 +3,7 @@ import type { Matrix } from '../basic/Matrix.ts';
 import type { Project } from '../item/Project.ts';
 import type { BoundsOptions } from '../item/Item.ts';
 import type { PathItem } from '../path/PathItem.ts';
-import type { StyleKey, TextStyleProperties } from '../style/Style.ts';
+import type { StyleKey, StyleValues, TextStyleProperties } from '../style/Style.ts';
 import type { DrawParam } from '../item/draw.ts';
 import type { HitTestOptions } from '../item/HitResult.ts';
 import type { TextLine } from './layout.ts';
@@ -32,7 +32,7 @@ export declare class TextItem extends Item {
     _equals(item: TextItem): boolean;
     _changed(flags: number): void;
     copyContent(source: this): void;
-    _getStyleDefaults(): Record<string, any>;
+    _getStyleDefaults(): StyleValues;
     _getStyles(key: StyleKey): Style[] | null;
     /**
      * The direction the text's lines run in: `'horizontal'`, or `'vertical'`

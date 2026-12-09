@@ -1,6 +1,6 @@
 import { Base, Style, TextRange } from '../internal.ts';
 import type { TextItem } from './TextItem.ts';
-import type { StyleKey } from '../style/Style.ts';
+import type { StyleKey, StyleValues } from '../style/Style.ts';
 import type { TextRangeProps } from './TextRange.ts';
 export declare const lineBreak: RegExp;
 export declare const paragraphKeys: Set<keyof import("../internal.ts").ItemStyleProperties | keyof import("../internal.ts").TextStyleProperties>;
@@ -34,7 +34,7 @@ export declare class TextStory extends Base {
     _clone(items: TextItem[]): TextStory;
     _append(other: TextStory): void;
     _extract(start: number, items: TextItem[]): TextStory;
-    _getStyleDefaults(): Record<string, any>;
+    _getStyleDefaults(): StyleValues;
     _getStyles(): null;
     _changed(flags: number): void;
     /**
