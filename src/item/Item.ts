@@ -1288,8 +1288,8 @@ export class Item extends Emitter {
   }
 
   // Bakes the item's matrix into its content, if it can, see Matrix#apply():
-  _bakeMatrix(recursively: boolean): boolean {
-    transformItem(this, null, { recursively, setApplyMatrix: true })
+  _bakeMatrix(): boolean {
+    transformItem(this, null, { recursively: true, setApplyMatrix: true })
     return this._matrix.isIdentity()
   }
 
