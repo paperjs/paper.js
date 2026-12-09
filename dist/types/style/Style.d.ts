@@ -7,7 +7,7 @@ import type { Project } from '../item/Project.ts';
 import type { Props } from '../item/props.ts';
 import type { View } from '../view/View.ts';
 import type { FillRule } from '../values/region.ts';
-import type { StrokeCap, StrokeJoin } from '../values/path.ts';
+import type { DashAlign, StrokeCap, StrokeJoin } from '../values/path.ts';
 export type PaintOrder = 'fill' | 'stroke';
 export type FontStyle = 'normal' | 'italic' | 'oblique';
 export type BaselinePosition = 'normal' | 'superscript' | 'subscript';
@@ -37,6 +37,7 @@ export declare const itemStyleDefaults: {
     miterLimit: number;
     dashOffset: number;
     dashArray: never[];
+    dashAlign: string;
     paintOrder: string;
     shadowColor: null;
     shadowBlur: number;
@@ -82,6 +83,7 @@ export declare const groupStyleDefaults: {
     miterLimit: number;
     dashOffset: number;
     dashArray: never[];
+    dashAlign: string;
     paintOrder: string;
     shadowColor: null;
     shadowBlur: number;
@@ -127,6 +129,7 @@ export declare const textStyleDefaults: {
     miterLimit: number;
     dashOffset: number;
     dashArray: never[];
+    dashAlign: string;
     paintOrder: string;
     shadowColor: null;
     shadowBlur: number;
@@ -421,6 +424,29 @@ export interface ItemStyleProperties {
      * @default []
      */
     dashArray: number[];
+    /**
+     * How the dashes sit along the stroke: `'exact'` draws the dash array as
+     * it is, from the {@link #dashOffset}. `'corners'` aligns the dashes to
+     * the corners and ends of each path: it stretches the dash array slightly,
+     * so that each run between them holds a whole number of its lengths, and
+     * centres a dash on each corner and end, ignoring the dash offset. Text
+     * draws its dashes as they are.
+     *
+     * @example {@paperscript}
+     * var path = Path.rectangle({
+     *     point: [20, 20],
+     *     size: [120, 60],
+     *     strokeColor: 'black',
+     *     strokeWidth: 4,
+     *     dashArray: [16, 8]
+     * });
+     *
+     * // Centre a dash on each corner:
+     * path.dashAlign = 'corners';
+     *
+     * @default 'exact'
+     */
+    dashAlign: DashAlign;
     /**
      * The miter limit of the stroke.
      * When two line segments meet at a sharp angle and miter joins have been

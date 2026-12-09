@@ -1,5 +1,6 @@
 import { Matrix, Point, Rectangle } from '../internal.ts';
 import type { Style } from '../style/Style.ts';
+import type { PathValues } from '../values/path.ts';
 import type { Item } from './Item.ts';
 import type { View } from '../view/View.ts';
 export type DrawParam = {
@@ -14,6 +15,7 @@ export type DrawParam = {
 };
 export declare function setStyles(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix, strokeMatrix?: Matrix | null, style?: Style): void;
 export declare function paintItem(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix, strokeMatrix?: Matrix | null): void;
+export declare function drawPathValues(ctx: CanvasRenderingContext2D, path: PathValues, matrix?: Matrix | null): void;
 export declare function setShadow(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix): void;
 export declare function drawGeometry(item: Item, ctx: CanvasRenderingContext2D, parentMatrix?: Matrix | null): void;
 export declare function clipToGeometry(item: Item, ctx: CanvasRenderingContext2D): void;

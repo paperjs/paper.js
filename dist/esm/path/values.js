@@ -13,12 +13,23 @@ import { CompoundPath, Path } from "../internal.js";
 // The plain descriptions of paths and path items that the geometry in
 // src/values, src/boolean and src/offset works on, and the items of those
 // that it returns:
-export function getSegmentValues(path) {
-    return path._segments.map(({ _point, _handleIn, _handleOut }) => [
+// Returns the segments of the path, transformed by the matrix if there is
+// one:
+export function getSegmentValues(path, matrix) {
+    const segments = path._segments.map(({ _point, _handleIn, _handleOut }) => [
         [_point._x, _point._y],
         [_handleIn._x, _handleIn._y],
         [_handleOut._x, _handleOut._y]
     ]);
+    return matrix ? transformSegments(segments, matrix) : segments;
+}
+// Returns the segments transformed by the matrix, with their handles still
+// relative to their points:
+export function transformSegments(segments, matrix) {
+    return segments.map(([[x, y], [inX, inY], [outX, outY]]) => {
+        const [px, py, ix, iy, ox, oy] = matrix._transformCoordinates([x, y, x + inX, y + inY, x + outX, y + outY], [], 3);
+        return [[px, py], [ix - px, iy - py], [ox - px, oy - py]];
+    });
 }
 export function getPathValues(path) {
     return { closed: path._closed, segments: getSegmentValues(path) };

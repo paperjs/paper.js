@@ -1,12 +1,13 @@
 import type { PathValues, RegionValues } from '../values/index.ts';
 import type { StrokePens } from '../values/profile.ts';
-import type { StrokeCap, StrokeJoin } from '../values/path.ts';
+import type { DashAlign, StrokeCap, StrokeJoin } from '../values/path.ts';
 import type { OffsetOptions } from './offset.ts';
 export type OutlineOptions = OffsetOptions & {
     width?: number;
     cap?: StrokeCap;
     dashArray?: number[];
     dashOffset?: number;
+    dashAlign?: DashAlign;
 };
 export type StrokePath = PathValues & {
     pens?: StrokePens;

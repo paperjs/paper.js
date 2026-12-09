@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, HitResult, Item, LinkedSize, Matrix, Path, Point, Rectangle, Size, createEllipse, createRectangle, equals, getScope, getStrokeMatrix, isPlainObject, isRectangle, paintItem, readEllipse, readRectangle, registerClasses } from "../internal.js";
+import { Change, HitResult, Item, LinkedSize, Matrix, Path, Point, Rectangle, Size, createEllipse, createRectangle, drawPathValues, equals, getScope, getStrokeMatrix, isPlainObject, isRectangle, paintItem, readEllipse, readRectangle, registerClasses, transformSegments } from "../internal.js";
 const { PI } = Math;
 /**
  * The Shape item represents a rectangle, with optionally rounded corners, a
@@ -229,27 +229,36 @@ export class Shape extends Item {
     _drawGeometry(ctx, matrix) {
         const type = this._type;
         const radius = this._radius;
-        const isCircle = type === 'circle';
-        if (!matrix && isCircle) {
+        if (!matrix && type === 'circle') {
             ctx.arc(0, 0, radius, 0, PI * 2, true);
+            ctx.closePath();
+        }
+        else if (!matrix && type === 'rectangle' && radius.isZero()) {
+            // Rectangles with no rounding
+            const { width, height } = this._size;
+            ctx.rect(-width / 2, -height / 2, width, height);
         }
         else {
-            const { width, height } = this._size;
-            const size = isCircle
-                ? new Size(radius)
-                : radius;
-            if (!matrix && type === 'rectangle' && size.isZero()) {
-                // Rectangles with no rounding
-                ctx.rect(-width / 2, -height / 2, width, height);
-            }
-            else {
-                // Round rectangles, ellipses, transformed circles:
-                drawSegments(ctx, type === 'rectangle'
-                    ? createRectangle(new Rectangle(-width / 2, -height / 2, width, height), size)
-                    : createEllipse(new Point(), size), matrix);
-            }
+            // Round rectangles, ellipses, transformed circles:
+            drawPathValues(ctx, this._getPathValues(null)[0], matrix);
         }
-        ctx.closePath();
+    }
+    // Returns the outline of the shape as the values of a path, as SVG
+    // converts it, see createRectangle() and createEllipse():
+    _getPathValues(matrix) {
+        const { width, height } = this._size;
+        const radius = this._radius;
+        const segments = this._type === 'rectangle'
+            ? createRectangle(new Rectangle(-width / 2, -height / 2, width, height), radius)
+            : createEllipse(new Point(), this._type === 'circle'
+                ? new Size(radius)
+                : radius);
+        return [
+            {
+                segments: matrix ? transformSegments(segments, matrix) : segments,
+                closed: true
+            }
+        ];
     }
     _canComposite() {
         // A path with only a fill or a stroke can be directly blended, but if it
@@ -345,32 +354,6 @@ function getCornerCenter(shape, point) {
             if (rect.contains(point)) {
                 return center;
             }
-        }
-    }
-}
-// Draws the closed outline of the segments, transformed by the matrix if there
-// is one:
-function drawSegments(ctx, segments, matrix) {
-    // prettier-ignore
-    const coords = segments.flatMap(([[x, y], [inX, inY], [outX, outY]]) => [
-        x + inX, y + inY, x, y, x + outX, y + outY
-    ]);
-    matrix?.transform(coords, coords, coords.length / 2);
-    const { length } = coords;
-    ctx.moveTo(coords[2], coords[3]);
-    for (let i = 0; i < length; i += 6) {
-        const j = (i + 6) % length;
-        // Straight sides are lines, as paths draw them:
-        const isStraight = (coords[i + 4] === coords[i + 2] &&
-            coords[i + 5] === coords[i + 3] &&
-            coords[j] === coords[j + 2] &&
-            coords[j + 1] === coords[j + 3]);
-        if (isStraight) {
-            ctx.lineTo(coords[j + 2], coords[j + 3]);
-        }
-        else {
-            // prettier-ignore
-            ctx.bezierCurveTo(coords[i + 4], coords[i + 5], coords[j], coords[j + 1], coords[j + 2], coords[j + 3]);
         }
     }
 }

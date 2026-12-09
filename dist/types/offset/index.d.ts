@@ -58,8 +58,8 @@ export declare namespace offset {
  * @param paths the paths to outline, each with its stroke profile as
  *     `profile`, if it has one
  * @param options the width of the strokes, their join, cap and miter limit,
- *     and their dashes as a dash array with its offset, as with
+ *     and their dashes as a dash array with its offset and alignment, as with
  *     {@link PathItem#outline()}
  * @return the region of the outline
  */
-export declare function outline(paths: ProfilePath[], { width, join, cap, miterLimit, dashArray, dashOffset }?: OutlineOptions): RegionValues;
+export declare function outline(paths: ProfilePath[], { width, join, cap, miterLimit, dashArray, dashOffset, dashAlign }?: OutlineOptions): RegionValues;

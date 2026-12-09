@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { CompoundPath, Curve, Formatter, GEOMETRIC_EPSILON, Group, Item, Path, Point, closePaths, containsPoint, createResult, expandStroke, findItemBoundsCollisions, getAppliedCopy, getCurveValues, getEpsilon, getFeature, getLocalCopy, getOperands, getPathDashes, getPathValues, getRegion, isPlainObject, offsetPathItem, outlinePathItem, placeResult, readSVGPath, registerClasses, reorientPaths, setStrokeProfileRuns, splitBoolean, takeStrokeProfile, traceBoolean, tracePaths, writeSVGPath } from "../internal.js";
+import { CompoundPath, Curve, Formatter, GEOMETRIC_EPSILON, Group, Item, Path, Point, closePaths, containsPoint, createResult, expandStroke, findItemBoundsCollisions, getAppliedCopy, getCurveValues, getEpsilon, getFeature, getLocalCopy, getOperands, getPathDashes, getPathValues, getRegion, getSegmentValues, isPlainObject, offsetPathItem, outlinePathItem, placeResult, readSVGPath, registerClasses, reorientPaths, setStrokeProfileRuns, splitBoolean, takeStrokeProfile, traceBoolean, tracePaths, writeSVGPath } from "../internal.js";
 const { abs, max } = Math;
 /**
  * The PathItem class is the base for any items that describe paths and
@@ -303,6 +303,17 @@ export class PathItem extends Item {
         }
         return false;
     }
+    // Returns the paths of the item as values, as _drawGeometry() draws them,
+    // also through the matrices that the children of compound paths keep. See
+    // strokeItem():
+    _getPathValues(matrix) {
+        return this._getPaths().map(path => ({
+            closed: path._closed,
+            segments: getSegmentValues(path, this._children
+                ? (matrix?.appended(path._matrix) ?? path._matrix)
+                : matrix)
+        }));
+    }
     // Returns the graph of a boolean operation, to check its planarity in the
     // tests:
     static _createGraph(path1, path2) {
@@ -567,6 +578,8 @@ export class PathItem extends Item {
      *     the stroke's dashes and gaps
      * @option [options.dashOffset=this.dashOffset] {Number} the offset of
      *     the dashes
+     * @option [options.dashAlign=this.dashAlign] {String} how the dashes
+     *     sit along the stroke: {@values 'exact', 'corners'}
      * @option [options.insert=true] {Boolean} whether the resulting item
      *     should be inserted back into the scene graph, above this path
      *
@@ -588,17 +601,21 @@ export class PathItem extends Item {
     }
     /**
      * Cuts the stroke of the path item into its dashes, as the canvas draws
-     * them with the {@link Style#dashArray} and {@link Style#dashOffset}
-     * of the path item or those of the options, and returns them as a new
-     * group of open paths with the path item's style, without its dash
-     * pattern. The pattern starts over on each path of a compound path,
-     * and the dashes keep the parts of the paths' stroke profiles. As with
+     * them with the {@link Style#dashArray}, {@link Style#dashOffset} and
+     * {@link Style#dashAlign} of the path item or those of the options, and
+     * returns them as a new group of open paths with the path item's style,
+     * without its dash pattern. The pattern starts over on each path of a
+     * compound path, a dash that runs through the start of a closed path is
+     * one dash, as the canvas joins it there, and the dashes keep the parts
+     * of the paths' stroke profiles. As with
      * the boolean operations, the path item's matrix is applied first.
      *
      * @option [options.dashArray=this.dashArray] {Number[]} the lengths of
      *     the dashes and the gaps between them
      * @option [options.dashOffset=this.dashOffset] {Number} the offset
      *     into the pattern at which the dashes start
+     * @option [options.dashAlign=this.dashAlign] {String} how the dashes
+     *     sit along the stroke: {@values 'exact', 'corners'}
      * @option [options.insert=true] {Boolean} whether the resulting group
      *     should be inserted back into the scene graph, above this path
      *     item
@@ -628,7 +645,7 @@ export class PathItem extends Item {
         const isScaling = this.strokeScaling;
         const path = isScaling ? getLocalCopy(this) : getAppliedCopy(this);
         const result = placeResult(this, new Group({
-            children: getDashes(path._getPaths(), options?.dashArray ?? this.dashArray, options?.dashOffset ?? this.dashOffset),
+            children: getDashes(path._getPaths(), options?.dashArray ?? this.dashArray, options?.dashOffset ?? this.dashOffset, options?.dashAlign ?? this.dashAlign),
             insert: false
         }), options);
         result.dashArray = [];
@@ -675,9 +692,9 @@ export function interpolateParts(from, to, factor, [parts, partsFrom, partsTo], 
 // Returns the dashes of the paths as open paths, see getPathDashes(), or the
 // paths themselves if the pattern leaves them as they are. The dashes keep
 // the parts of the stroke profiles of their paths:
-function getDashes(paths, dashArray, dashOffset) {
+function getDashes(paths, dashArray, dashOffset, dashAlign) {
     return paths.flatMap(path => {
-        const dashes = getPathDashes(getPathValues(path), dashArray, dashOffset);
+        const dashes = getPathDashes(getPathValues(path), dashArray, dashOffset, dashAlign);
         if (!dashes)
             return path;
         const profile = path._strokeProfile && takeStrokeProfile(path);

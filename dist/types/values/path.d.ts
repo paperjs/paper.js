@@ -1,6 +1,11 @@
 import type { CurveValues } from './curve.ts';
 export type StrokeJoin = 'miter' | 'round' | 'bevel';
 export type StrokeCap = 'round' | 'square' | 'butt';
+export type DashAlign = 'exact' | 'corners';
+export type DashPattern = {
+    dashArray: number[];
+    dashOffset: number;
+};
 export type SegmentValues = [
     point: number[],
     handleIn: number[],
@@ -22,6 +27,7 @@ export type PathDash = {
     from: number;
     to: number;
 };
-export declare function getPathDashes(path: PathValues, dashArray: number[], dashOffset?: number): PathDash[] | null;
+export declare function getDashPattern(path: PathValues, dashArray: number[], dashOffset?: number, dashAlign?: DashAlign): DashPattern;
+export declare function getPathDashes(path: PathValues, pattern: number[], offset?: number, align?: DashAlign): PathDash[] | null;
 export declare function getPathArea(path: PathValues): number;
 export declare function reducePath(path: PathValues): PathValues;

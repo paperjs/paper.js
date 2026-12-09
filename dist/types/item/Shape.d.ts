@@ -7,6 +7,7 @@ import type { DrawParam } from './draw.ts';
 import type { HitTestOptions } from './HitResult.ts';
 import type { ItemProps } from './props.ts';
 import type { RectangleProps } from '../path/shapes.ts';
+import type { PathValues } from '../values/path.ts';
 export type ShapeType = 'rectangle' | 'circle' | 'ellipse';
 /**
  * The Shape item represents a rectangle, with optionally rounded corners, a
@@ -212,6 +213,7 @@ export declare class Shape extends Item {
     _asPathItem(): Path;
     _draw(ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix, strokeMatrix?: Matrix | null): void;
     _drawGeometry(ctx: CanvasRenderingContext2D, matrix: Matrix | null): void;
+    _getPathValues(matrix: Matrix | null): PathValues[];
     _canComposite(): boolean;
     _getBounds(matrix: Matrix | null, options: BoundsOptions): Rectangle;
     _contains(point: Point): boolean;

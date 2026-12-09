@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Color, CompoundPath, DrawEvent, Group, ItemSelection, Matrix, Point, Rectangle, Size, blend, clamp, getCanvas, getContext, nativeBlendModes, releaseCanvas } from "../internal.js";
+import { Color, CompoundPath, DrawEvent, Group, ItemSelection, Matrix, Point, Rectangle, Size, blend, clamp, getCanvas, getContext, getDashPattern, getPathSegments, nativeBlendModes, releaseCanvas } from "../internal.js";
 const { PI } = Math;
 // Sets the styles of path-like items on the canvas context, also for text,
 // which passes the style of each of its runs:
@@ -59,7 +59,7 @@ export function paintItem(item, ctx, param, viewMatrix, strokeMatrix) {
         // If shadowColor is defined, clear it after the first paint, so it
         // won't be applied to both fill and stroke.
         if (isStrokeFirst) {
-            ctx.stroke();
+            strokeItem(item, ctx, strokeMatrix);
             ctx.shadowColor = 'rgba(0,0,0,0)';
         }
         if (hasFill) {
@@ -79,8 +79,61 @@ export function paintItem(item, ctx, param, viewMatrix, strokeMatrix) {
             ctx.shadowColor = 'rgba(0,0,0,0)';
         }
         if (hasStroke && !isStrokeFirst) {
+            strokeItem(item, ctx, strokeMatrix);
+        }
+    }
+}
+// Strokes the path defined on the canvas context. Dashes aligned to corners
+// are fitted to each path of the item, so each is stroked on its own with its
+// pattern, and the item's geometry is defined again for the fill after it:
+function strokeItem(item, ctx, strokeMatrix) {
+    const { dashArray, dashAlign } = item._style;
+    const matrix = strokeMatrix ?? null;
+    const paths = dashAlign === 'corners' && dashArray.length
+        ? item._getPathValues?.(matrix)
+        : null;
+    if (paths) {
+        for (const path of paths) {
+            const pattern = getDashPattern(path, dashArray, 0, dashAlign);
+            ctx.beginPath();
+            drawPathValues(ctx, path);
+            ctx.setLineDash(pattern.dashArray);
+            ctx.lineDashOffset = pattern.dashOffset;
             ctx.stroke();
         }
+        ctx.beginPath();
+        item._drawGeometry(ctx, matrix);
+    }
+    else {
+        ctx.stroke();
+    }
+}
+// Draws the path, transformed by the matrix if there is one:
+export function drawPathValues(ctx, path, matrix) {
+    // prettier-ignore
+    const coords = getPathSegments(path).flatMap(([[x, y], [inX, inY], [outX, outY]]) => [
+        x + inX, y + inY, x, y, x + outX, y + outY
+    ]);
+    matrix?.transform(coords, coords, coords.length / 2);
+    const { length } = coords;
+    ctx.moveTo(coords[2], coords[3]);
+    for (let i = 0, l = path.closed ? length : length - 6; i < l; i += 6) {
+        const j = (i + 6) % length;
+        // Straight sides are lines, as paths draw them:
+        const isStraight = (coords[i + 4] === coords[i + 2] &&
+            coords[i + 5] === coords[i + 3] &&
+            coords[j] === coords[j + 2] &&
+            coords[j + 1] === coords[j + 3]);
+        if (isStraight) {
+            ctx.lineTo(coords[j + 2], coords[j + 3]);
+        }
+        else {
+            // prettier-ignore
+            ctx.bezierCurveTo(coords[i + 4], coords[i + 5], coords[j], coords[j + 1], coords[j + 2], coords[j + 3]);
+        }
+    }
+    if (path.closed) {
+        ctx.closePath();
     }
 }
 export function setShadow(item, ctx, param, viewMatrix) {

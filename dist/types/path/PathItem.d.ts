@@ -7,12 +7,14 @@ import type { SegmentLike } from './Segment.ts';
 import type { BooleanOptions } from './boolean.ts';
 import type { Graph } from '../boolean/graph.ts';
 import type { FillRule } from '../values/region.ts';
+import type { DashAlign, PathValues } from '../values/path.ts';
 import type { PathOffsetOptions, PathOutlineOptions } from './offset.ts';
 import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts';
 import type { ItemProps } from '../item/props.ts';
 export type DashOptions = {
     dashArray?: number[];
     dashOffset?: number;
+    dashAlign?: DashAlign;
     insert?: boolean;
 };
 export type CubicCoordinates = [
@@ -935,6 +937,7 @@ export declare abstract class PathItem extends Item {
     abstract quadraticCurveBy(handle: PointLike, to: PointLike): this;
     abstract quadraticCurveBy(...coordinates: QuadraticCoordinates): this;
     abstract _getPaths(): Path[];
+    _getPathValues(matrix: Matrix | null): PathValues[];
     static _createGraph(path1: PathItem, path2?: PathItem): Graph;
     /**
      * {@grouptitle Boolean Path Operations}
@@ -1145,6 +1148,8 @@ export declare abstract class PathItem extends Item {
      *     the stroke's dashes and gaps
      * @option [options.dashOffset=this.dashOffset] {Number} the offset of
      *     the dashes
+     * @option [options.dashAlign=this.dashAlign] {String} how the dashes
+     *     sit along the stroke: {@values 'exact', 'corners'}
      * @option [options.insert=true] {Boolean} whether the resulting item
      *     should be inserted back into the scene graph, above this path
      *
@@ -1164,17 +1169,21 @@ export declare abstract class PathItem extends Item {
     outline(options?: PathOutlineOptions): PathItem;
     /**
      * Cuts the stroke of the path item into its dashes, as the canvas draws
-     * them with the {@link Style#dashArray} and {@link Style#dashOffset}
-     * of the path item or those of the options, and returns them as a new
-     * group of open paths with the path item's style, without its dash
-     * pattern. The pattern starts over on each path of a compound path,
-     * and the dashes keep the parts of the paths' stroke profiles. As with
+     * them with the {@link Style#dashArray}, {@link Style#dashOffset} and
+     * {@link Style#dashAlign} of the path item or those of the options, and
+     * returns them as a new group of open paths with the path item's style,
+     * without its dash pattern. The pattern starts over on each path of a
+     * compound path, a dash that runs through the start of a closed path is
+     * one dash, as the canvas joins it there, and the dashes keep the parts
+     * of the paths' stroke profiles. As with
      * the boolean operations, the path item's matrix is applied first.
      *
      * @option [options.dashArray=this.dashArray] {Number[]} the lengths of
      *     the dashes and the gaps between them
      * @option [options.dashOffset=this.dashOffset] {Number} the offset
      *     into the pattern at which the dashes start
+     * @option [options.dashAlign=this.dashAlign] {String} how the dashes
+     *     sit along the stroke: {@values 'exact', 'corners'}
      * @option [options.insert=true] {Boolean} whether the resulting group
      *     should be inserted back into the scene graph, above this path
      *     item

@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 // The functionality needed to convert a Paper.js DOM to an SVG DOM.
-import { Formatter, Group, Item, Layer, Matrix, Point, PointText, Project, Rectangle, Shape, createSvgElement, equals, getCombinedBounds, getDocument, getEffectReplacement, getGeometryHash, getJustificationSide, getJustifiedOffset, getPathData, isZero, paragraphKeys, setSvgAttributes, svgNamespace, svgStyles, transformItem, xlinkNamespace } from "../internal.js";
+import { Formatter, Group, Item, Layer, Matrix, Point, PointText, Project, Rectangle, Shape, createSvgElement, equals, getCombinedBounds, getDashPattern, getDocument, getEffectReplacement, getGeometryHash, getJustificationSide, getJustifiedOffset, getPathData, isZero, paragraphKeys, setSvgAttributes, svgNamespace, svgStyles, transformItem, xlinkNamespace } from "../internal.js";
 // Returns the transform attribute of the matrix, with its translation in the
 // coordinates of the `names` where the element has them:
 function getTransform(matrix, options, names) {
@@ -661,6 +661,13 @@ function applyStyle(item, node, options) {
     // The style properties are read by their names:
     const values = item;
     const parentValues = parent;
+    // Dashes aligned to corners are written as the pattern fitted to the path.
+    // SVG starts it over on each path, as canvas does, so a compound path of
+    // several paths keeps the pattern as it is:
+    const paths = item.dashAlign === 'corners' ? item._getPathValues?.(null) : null;
+    const dashes = paths?.length === 1
+        ? getDashPattern(paths[0], item.dashArray, 0, 'corners')
+        : null;
     if (item._name != null) {
         attrs.id = item._name;
     }
@@ -668,7 +675,7 @@ function applyStyle(item, node, options) {
         // Get a given style only if it differs from the value on the parent
         // (A layer or group which can have style values in SVG).
         const { property } = entry;
-        const value = values[property];
+        const value = dashes?.[property] ?? values[property];
         // SVG reads gradients and patterns in the coordinates of the
         // elements that draw them, so they don't go on groups (#2410):
         const isPaintServer = (entry.type === 'color' &&
