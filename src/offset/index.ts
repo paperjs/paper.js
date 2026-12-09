@@ -101,7 +101,7 @@ offset.feature = {
  * @param paths the paths to outline, each with its stroke profile as
  *     `profile`, if it has one
  * @param options the width of the strokes, their join, cap and miter limit,
- *     and their dashes as a dash array with its offset, as with
+ *     and their dashes as a dash array with its offset and alignment, as with
  *     {@link PathItem#outline()}
  * @return the region of the outline
  */
@@ -113,12 +113,13 @@ export function outline(
     cap = 'butt',
     miterLimit = 10,
     dashArray = [],
-    dashOffset
+    dashOffset,
+    dashAlign
   }: OutlineOptions = {}
 ): RegionValues {
   const strokes = paths.flatMap((path): StrokePath | StrokePath[] => {
     const { closed, profile } = path
-    const dashes = getPathDashes(path, dashArray, dashOffset)
+    const dashes = getPathDashes(path, dashArray, dashOffset, dashAlign)
     if (!profile) return dashes ? dashes.map(dash => dash.path) : path
     const part = { entries: profile, length: getPathLength(path), closed }
     // Each dash keeps the part of the profile where it lies:

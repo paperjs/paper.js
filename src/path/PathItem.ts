@@ -33,6 +33,7 @@ import {
   getPathDashes,
   getPathValues,
   getRegion,
+  getSegmentValues,
   isPlainObject,
   offsetPathItem,
   outlinePathItem,
@@ -56,6 +57,7 @@ import type { BooleanOptions } from './boolean.ts'
 import type { Graph } from '../boolean/graph.ts'
 import type { CurveValues } from '../values/curve.ts'
 import type { FillRule } from '../values/region.ts'
+import type { DashAlign, PathValues } from '../values/path.ts'
 import type { PathOffsetOptions, PathOutlineOptions } from './offset.ts'
 import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts'
 import type { ItemProps } from '../item/props.ts'
@@ -65,6 +67,7 @@ const { abs, max } = Math
 export type DashOptions = {
   dashArray?: number[]
   dashOffset?: number
+  dashAlign?: DashAlign
   insert?: boolean
 }
 
@@ -1245,6 +1248,21 @@ export abstract class PathItem extends Item {
   // children:
   abstract _getPaths(): Path[]
 
+  // Returns the paths of the item as values, as _drawGeometry() draws them,
+  // also through the matrices that the children of compound paths keep. See
+  // strokeItem():
+  _getPathValues(matrix: Matrix | null): PathValues[] {
+    return this._getPaths().map(path => ({
+      closed: path._closed,
+      segments: getSegmentValues(
+        path,
+        this._children
+          ? (matrix?.appended(path._matrix) ?? path._matrix)
+          : matrix
+      )
+    }))
+  }
+
   // Returns the graph of a boolean operation, to check its planarity in the
   // tests:
   static _createGraph(path1: PathItem, path2?: PathItem): Graph {
@@ -1528,6 +1546,8 @@ export abstract class PathItem extends Item {
    *     the stroke's dashes and gaps
    * @option [options.dashOffset=this.dashOffset] {Number} the offset of
    *     the dashes
+   * @option [options.dashAlign=this.dashAlign] {String} how the dashes
+   *     sit along the stroke: {@values 'exact', 'corners'}
    * @option [options.insert=true] {Boolean} whether the resulting item
    *     should be inserted back into the scene graph, above this path
    *
@@ -1550,17 +1570,21 @@ export abstract class PathItem extends Item {
 
   /**
    * Cuts the stroke of the path item into its dashes, as the canvas draws
-   * them with the {@link Style#dashArray} and {@link Style#dashOffset}
-   * of the path item or those of the options, and returns them as a new
-   * group of open paths with the path item's style, without its dash
-   * pattern. The pattern starts over on each path of a compound path,
-   * and the dashes keep the parts of the paths' stroke profiles. As with
+   * them with the {@link Style#dashArray}, {@link Style#dashOffset} and
+   * {@link Style#dashAlign} of the path item or those of the options, and
+   * returns them as a new group of open paths with the path item's style,
+   * without its dash pattern. The pattern starts over on each path of a
+   * compound path, a dash that runs through the start of a closed path is
+   * one dash, as the canvas joins it there, and the dashes keep the parts
+   * of the paths' stroke profiles. As with
    * the boolean operations, the path item's matrix is applied first.
    *
    * @option [options.dashArray=this.dashArray] {Number[]} the lengths of
    *     the dashes and the gaps between them
    * @option [options.dashOffset=this.dashOffset] {Number} the offset
    *     into the pattern at which the dashes start
+   * @option [options.dashAlign=this.dashAlign] {String} how the dashes
+   *     sit along the stroke: {@values 'exact', 'corners'}
    * @option [options.insert=true] {Boolean} whether the resulting group
    *     should be inserted back into the scene graph, above this path
    *     item
@@ -1595,7 +1619,8 @@ export abstract class PathItem extends Item {
         children: getDashes(
           path._getPaths(),
           options?.dashArray ?? this.dashArray,
-          options?.dashOffset ?? this.dashOffset
+          options?.dashOffset ?? this.dashOffset,
+          options?.dashAlign ?? this.dashAlign
         ),
         insert: false
       }),
@@ -1683,10 +1708,13 @@ export function interpolateParts<
 function getDashes(
   paths: Path[],
   dashArray: number[],
-  dashOffset: number
+  dashOffset: number,
+  dashAlign: DashAlign
 ): Path[] {
   return paths.flatMap(path => {
-    const dashes = getPathDashes(getPathValues(path), dashArray, dashOffset)
+    const dashes = getPathDashes(
+      getPathValues(path), dashArray, dashOffset, dashAlign
+    )
     if (!dashes) return path
     const profile = path._strokeProfile && takeStrokeProfile(path)
     return dashes.map(({ path: { segments }, from, to }) => {

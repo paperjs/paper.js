@@ -12,6 +12,7 @@
 
 import { CompoundPath, Path } from '../internal.ts'
 import type { PathItem } from './PathItem.ts'
+import type { Matrix } from '../basic/Matrix.ts'
 import type { PathValues, SegmentValues } from '../values/path.ts'
 import type { RegionValues } from '../values/region.ts'
 
@@ -19,12 +20,34 @@ import type { RegionValues } from '../values/region.ts'
 // src/values, src/boolean and src/offset works on, and the items of those
 // that it returns:
 
-export function getSegmentValues(path: Path): SegmentValues[] {
-  return path._segments.map(({ _point, _handleIn, _handleOut }) => [
-    [_point._x, _point._y],
-    [_handleIn._x, _handleIn._y],
-    [_handleOut._x, _handleOut._y]
-  ])
+// Returns the segments of the path, transformed by the matrix if there is
+// one:
+export function getSegmentValues(
+  path: Path,
+  matrix?: Matrix | null
+): SegmentValues[] {
+  const segments: SegmentValues[] = path._segments.map(
+    ({ _point, _handleIn, _handleOut }) => [
+      [_point._x, _point._y],
+      [_handleIn._x, _handleIn._y],
+      [_handleOut._x, _handleOut._y]
+    ]
+  )
+  return matrix ? transformSegments(segments, matrix) : segments
+}
+
+// Returns the segments transformed by the matrix, with their handles still
+// relative to their points:
+export function transformSegments(
+  segments: SegmentValues[],
+  matrix: Matrix
+): SegmentValues[] {
+  return segments.map(([[x, y], [inX, inY], [outX, outY]]) => {
+    const [px, py, ix, iy, ox, oy] = matrix._transformCoordinates(
+      [x, y, x + inX, y + inY, x + outX, y + outY], [], 3
+    )
+    return [[px, py], [ix - px, iy - py], [ox - px, oy - py]]
+  })
 }
 
 export function getPathValues(path: Path): PathValues {
