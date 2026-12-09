@@ -61,6 +61,17 @@ describe('Item', () => {
     equals(() => path !== copy, true)
   })
 
+  test('equals() compares the effects', () => {
+    const path = Path.circle({ center: [50, 50], radius: 20 })
+    const copy = path.clone()
+    path.effects = [{ type: 'outline' }]
+    equals(path.equals(copy), false)
+    copy.effects = [{ type: 'outline' }]
+    equals(path.equals(copy), true)
+    path.effects = []
+    equals(path.equals(Path.circle({ center: [50, 50], radius: 20 })), true)
+  })
+
   test('addChild(item)', () => {
     const { project } = paper
     const path = new Path()

@@ -528,6 +528,21 @@ describe('AreaText', () => {
     equals(crosses(text, rect, 6), true, 'not from another layer')
   })
 
+  test('textWrap: items that keep their matrix (#2915)', () => {
+    const text = createAreaText(
+        new Rectangle(0, 0, 200, 300),
+        words + ' ' + words
+      ),
+      rect = new Rectangle(60, 40, 80, 60),
+      wrap = Path.rectangle({
+        rectangle: rect.size,
+        applyMatrix: false,
+        textWrap: true
+      })
+    wrap.translate(rect.point)
+    equals(crosses(text, rect, 6), false)
+  })
+
   test('textWrap: groups, and inverted', () => {
     const text = createAreaText(
         new Rectangle(0, 0, 200, 300),

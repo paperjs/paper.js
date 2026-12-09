@@ -409,7 +409,10 @@ function getTextWraps(areaText: AreaText): TextWrap[] {
     // The wraps are in the text's layer, below it:
     const matrix = toText.appended(item._parent!._getGlobalMatrix())
     if (item instanceof PathItem) {
+      // With its own matrix applied to its segments, which the crossings
+      // with the lines read:
       const path = item.clone({ insert: false, deep: true })
+      path.applyMatrix = true
       path.transform(matrix)
       paths.push(path)
     } else if (item instanceof Group) {
