@@ -57,6 +57,11 @@ describe('JSON', () => {
     equals(imported.count, 5)
   })
 
+  test('importJSON() of arrays that start with names of Object.prototype', () => {
+    const json = '{"a":["valueOf"],"b":["constructor",1]}'
+    equals(importJSON(json), { a: ['valueOf'], b: ['constructor', 1] })
+  })
+
   test('exportJSON() and importJSON() of lines', () => {
     const line = new Line({ point: [1, 2], vector: [3, 4], infinite: true })
     const imported = importJSON(exportJSON(line))

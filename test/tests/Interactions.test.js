@@ -641,14 +641,17 @@ describe.skipIf(isNodeContext)('Interactions', () => {
     triggerPointerEvent('pointermove', new Point(10, 10))
     triggerPointerEvent('pointermove', new Point(20, 20))
     triggerPointerEvent('pointerleave', new Point(-5, 20))
+    triggerPointerEvent('pointermove', new Point(30, 20))
     // The tool enters before its first move, without a delta, and leaves
-    // after its last one:
+    // after its last one, with the deltas from the events before them:
     equals(log, [
       'mouseenter { x: 10, y: 10 } { x: 0, y: 0 }',
       'mousemove { x: 10, y: 10 } { x: 0, y: 0 }',
       'mousemove { x: 20, y: 20 } { x: 10, y: 10 }',
       'mousemove { x: -5, y: 20 } { x: -25, y: 0 }',
-      'mouseleave { x: -5, y: 20 } { x: -25, y: 0 }'
+      'mouseleave { x: -5, y: 20 } { x: 0, y: 0 }',
+      'mouseenter { x: 30, y: 20 } { x: 35, y: 0 }',
+      'mousemove { x: 30, y: 20 } { x: 35, y: 0 }'
     ])
     tool.remove()
   })

@@ -1277,6 +1277,12 @@ describe('View', () => {
     equals(view.scaling, new Point(2, 3))
     view.scaling = 2
     equals(view.scaling, new Point(2, 2))
+    // Values that leave the matrix without an inverse have no effect:
+    for (const scaling of [0, [0, 1], [1, NaN], Infinity]) {
+      view.scaling = scaling
+      equals(view.scaling, new Point(2, 2), 'view.scaling = ' + scaling)
+    }
+    equals(view.bounds.size, view.viewSize.divide(2))
     view.scaling = 1
   })
 

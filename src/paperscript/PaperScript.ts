@@ -68,7 +68,7 @@ export interface Compiled {
 type Node = any
 
 // Operators to overload, with the methods of Point, Size and Color that
-// implement them:
+// implement them. Color has no modulo() and negate():
 
 const binaryOperators: Record<string, string> = {
   '+': 'add',
@@ -1010,8 +1010,8 @@ function loadScript(script: HTMLScriptElement): PaperScope | undefined {
   return undefined
 }
 
-// Point, Size and Color objects support the operators through their math
-// methods, which take numbers and arrays as well:
+// Point, Size and Color objects overload the operators that they have math
+// methods for, which take numbers and arrays as well:
 function isOperand(value: any): value is Point | Size | Color {
   return (
     value instanceof Point ||
