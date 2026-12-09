@@ -76,7 +76,7 @@ export function measureLine(
   start: number,
   end: number,
   direction: Direction,
-  byLetter?: boolean
+  { byLetter }: { byLetter?: boolean } = {}
 ): TextLine {
   const { view } = item
   const story = item._story
@@ -290,7 +290,12 @@ export function placeLine(
   if (direction === 'rtl') {
     mirrorPieces(line.pieces, line.width)
   }
-  shiftLine(line, getJustifiedOffset(side, left, right, line.width), 0)
+  // Move the line and its pieces to their place:
+  const x = getJustifiedOffset(side, left, right, line.width)
+  line.x += x
+  for (const piece of line.pieces) {
+    piece.x += x
+  }
 }
 
 // Spreads the line's extra width between its words, by moving each piece
@@ -360,16 +365,6 @@ function justifyLine(
 export function mirrorPieces(pieces: TextPiece[], width: number) {
   for (const piece of pieces) {
     piece.x = width - piece.x - piece.width
-  }
-}
-
-// Moves the line, and its pieces, by `x` and `y`:
-function shiftLine(line: TextLine, x: number, y: number) {
-  const { pieces } = line
-  line.x += x
-  line.y += y
-  for (const piece of pieces) {
-    piece.x += x
   }
 }
 

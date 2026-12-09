@@ -39,7 +39,10 @@ import type { DrawParam } from '../item/draw.ts'
 import type { HitTestOptions } from '../item/HitResult.ts'
 import type { TextLine } from './layout.ts'
 import type { TextRangeProps } from './TextRange.ts'
+import type { StyledRange } from './TextStory.ts'
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
+
+const { max, PI } = Math
 
 // The thickness of underlines and strikethroughs and the underline's distance
 // below the baseline, as divisors of the font size, and the rise of the
@@ -406,7 +409,7 @@ export class TextItem extends Item {
       for (const { pieces } of this._getLayout()) {
         for (const { style } of pieces) {
           if (style.hasStroke()) {
-            width = Math.max(width, style.strokeWidth)
+            width = max(width, style.strokeWidth)
           }
         }
       }
@@ -448,7 +451,7 @@ export class TextItem extends Item {
     if (this._story._content) {
       const story = this._story
       const lines = this._getLayout()
-      let paragraph: ReturnType<TextStory['_getParagraph']> | null = null
+      let paragraph: StyledRange | null = null
       // Glyphs can only be stroked through the transformation, unlike paths,
       // so approximate non-scaling strokes by dividing the width and the
       // dashes by the scale (#1703):
@@ -479,7 +482,7 @@ export class TextItem extends Item {
           ctx.save()
           ctx.translate(piece.x, line.y + piece.y)
           if (piece.rotation) {
-            ctx.rotate(piece.rotation * Math.PI / 180)
+            ctx.rotate(piece.rotation * PI / 180)
           }
           // Underlines and strikethroughs, in the fill color:
           if (hasFill) {

@@ -25,7 +25,7 @@ import {
 import type { AreaText } from './AreaText.ts'
 import type { TextLine } from './layout.ts'
 import type { Item } from '../item/Item.ts'
-import type { Style } from '../style/Style.ts'
+import type { StyledRange } from './TextStory.ts'
 
 // An item that pushes the text aside, with its outline, see getTextWraps():
 type TextWrap = { paths: PathItem[]; offset: number; invert: boolean }
@@ -464,7 +464,7 @@ function getTextWraps(areaText: AreaText): TextWrap[] {
 function breakLine(
   areaText: AreaText,
   start: number,
-  paragraph: { style: Style; start: number; end: number },
+  paragraph: StyledRange,
   isFirst: boolean,
   room: Stretch,
   cut: number,
