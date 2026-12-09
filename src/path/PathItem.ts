@@ -1420,7 +1420,7 @@ export abstract class PathItem extends Item {
       ? splitBoolean(this, path, 'divide', options)
       : createResult(
           [this.subtract(path, options), this.intersect(path, options)],
-          true,
+          { simplify: true },
           this,
           path,
           options

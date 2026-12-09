@@ -1462,7 +1462,7 @@ export class Item extends Emitter {
     return this._project
   }
 
-  _setProject(project: Project, installEvents?: boolean) {
+  _setProject(project: Project) {
     // An item that moves to a project with another host is new there, see
     // paper/hosted:
     const hosting = this._project?._hosting
@@ -1475,10 +1475,6 @@ export class Item extends Emitter {
           child._setProject(project)
         }
       }
-    }
-    // NOTE: _installEvents handles all children too!
-    if (installEvents) {
-      this._installEvents(true)
     }
     if (isLeaving) {
       hosting!.arrive(this, project)
@@ -2075,8 +2071,8 @@ export class Item extends Emitter {
    * @param item the item to check against
    * @return {@true if the items overlap}
    */
-  intersects(item: Item, _matrix?: Matrix | null): boolean {
-    return item instanceof Item && intersectsItem(this, item, _matrix)
+  intersects(item: Item): boolean {
+    return item instanceof Item && intersectsItem(this, item)
   }
 
   /**
@@ -2549,7 +2545,7 @@ export class Item extends Emitter {
         } else {
           // Notify parent of change. Don't notify item itself yet,
           // as we're doing so when adding it to the new owner below.
-          item._remove(false, true)
+          item._remove({ notifySelf: false })
           inserted.add(item)
         }
       }
@@ -2563,7 +2559,8 @@ export class Item extends Emitter {
       for (const item of list) {
         const name = item._name
         item._parent = this
-        item._setProject(project, true)
+        item._setProject(project)
+        item._installEvents(true)
         // Set the name again to make sure all name lookup structures
         // are kept in sync.
         if (name) {
@@ -2600,7 +2597,7 @@ export class Item extends Emitter {
     if (item !== this && owner) {
       // Notify parent of change. Don't notify item itself yet,
       // as we're doing so when adding it to the new owner below.
-      this._remove(false, true)
+      this._remove({ notifySelf: false })
       owner._insertItem(item._index! + offset, this)
       return this
     }
@@ -2710,7 +2707,7 @@ export class Item extends Emitter {
   /**
    * Removes the item from its parent's children list.
    */
-  _remove(notifySelf: boolean, notifyParent: boolean): boolean {
+  _remove({ notifySelf = true, notifyParent = true } = {}): boolean {
     const owner = this._getOwner()
     const project = this._project
     const index = this._index
@@ -2758,8 +2755,7 @@ export class Item extends Emitter {
    * @return {@true if the item was removed}
    */
   remove(): boolean {
-    // Notify self and parent of change:
-    return this._remove(true, true)
+    return this._remove()
   }
 
   /**
@@ -2813,7 +2809,7 @@ export class Item extends Emitter {
     )
     for (let i = removed.length - 1; i >= 0; i--) {
       // Don't notify parent each time, notify it separately after.
-      removed[i]._remove(true, false)
+      removed[i]._remove({ notifyParent: false })
     }
     if (removed.length > 0) {
       this._changed(Change.CHILDREN)

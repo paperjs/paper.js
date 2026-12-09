@@ -322,10 +322,10 @@ export class Group extends Item {
     this._changed(Change.ATTRIBUTE)
   }
 
-  _remove(notifySelf: boolean, notifyParent: boolean): boolean {
+  _remove(options?: Parameters<Item['_remove']>[0]): boolean {
     // Free the buffer of removed groups:
     this._buffer = null
-    return super._remove(notifySelf, notifyParent)
+    return super._remove(options)
   }
 
   _serialize(options: JSONOptions, dictionary: JSONDictionary) {

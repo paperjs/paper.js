@@ -155,7 +155,7 @@ export function tracePaths(operands: PathItem[], operator: Operator): Path[] {
 
 export function createResult(
   paths: PathItem[],
-  simplify: boolean,
+  reduceOptions: { simplify: boolean },
   path1: PathItem,
   path2: PathItem | PathItem[] | null | undefined,
   options?: BooleanOptions
@@ -163,7 +163,7 @@ export function createResult(
   let result = new CompoundPath(Item.NO_INSERT) as PathItem
   result.addChildren(paths)
   // See if the item can be reduced to a simple Path.
-  result = result.reduce({ simplify }) as PathItem
+  result = result.reduce(reduceOptions) as PathItem
   return placeResult(
     path1,
     result,
@@ -233,7 +233,7 @@ export function traceBoolean(
       booleanOperators[operation]
     )
   }
-  return createResult(paths, true, path1, path2, options)
+  return createResult(paths, { simplify: true }, path1, path2, options)
 }
 
 /*
@@ -312,7 +312,7 @@ export function splitBoolean(
       }
     }
   }
-  return createResult(paths, false, path1, path2, options)
+  return createResult(paths, { simplify: false }, path1, path2, options)
 }
 
 /*
