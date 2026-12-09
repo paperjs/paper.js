@@ -703,6 +703,16 @@ describe('StrokeProfile', () => {
     equals([isHit([10, 0]), isHit([30, 0])], [false, true])
   })
 
+  test('Paths hit-test the outline of their profile in their own coordinates', () => {
+    // Without stroke scaling, the profile scales with the view:
+    const path = createTaper()
+    path.strokeColor = 'black'
+    path.strokeScaling = false
+    path.view.zoom = 4
+    const isHit = point => !!path.hitTest(point, { stroke: true, tolerance: 0 })
+    equals([isHit([190, 8]), isHit([10, 8])], [true, false])
+  })
+
   test('Compound paths draw the profiles of their children as one', () => {
     // The taper, and a plain line from 0 to 200, 50 below it:
     const compound = new CompoundPath({

@@ -59,13 +59,13 @@ export function offsetPathItem(
     // Closed and compound paths grow or shrink by the distance:
     result = createPathItem(
       offset(getRegion(path), distance, options ?? {})
-    ).reduce() as PathItem
+    ).reduce()
   } else {
     // Open paths move to the side of their normals:
     result = createPathItem({
       paths: offsetPath(getPathValues(paths[0]), distance, options ?? {}),
       fillRule: path.fillRule
-    }).reduce() as PathItem
+    }).reduce()
   }
   if (stops.length) {
     setOffsetProfiles(result, stops, abs(distance))
@@ -141,7 +141,7 @@ function outlinePaths(item: PathItem, options: OutlineOptions): PathItem {
   )
   return (
     region.paths.length ? createPathItem(region) : new Path({ insert: false })
-  ).reduce() as PathItem
+  ).reduce()
 }
 
 // Takes the stroke profiles off the paths, as their stops with the points

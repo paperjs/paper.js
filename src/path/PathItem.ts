@@ -1426,7 +1426,7 @@ export abstract class PathItem extends Item {
       // this item with it:
       const compoundPath = new CompoundPath(Item.NO_INSERT)
       compoundPath.addChildren(paths)
-      const item = compoundPath.reduce() as PathItem
+      const item = compoundPath.reduce()
       item.copyAttributes(this)
       this.replaceWith(item)
       return item
@@ -1620,6 +1620,11 @@ export abstract class PathItem extends Item {
       _canScaleStroke: true
     })
   }
+}
+
+export interface PathItem {
+  // Path#reduce() and CompoundPath#reduce() both return path items:
+  reduce(options?: { simplify?: boolean }): PathItem
 }
 
 // Returns the path data of the item's paths, at the precision that SVG export
