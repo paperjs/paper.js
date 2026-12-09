@@ -44,7 +44,7 @@ const { abs, acos, asin, atan2, sqrt, tan } = Math
 // applies it to its content, if it can:
 interface MatrixOwner {
   _matrixChanged(): void
-  _bakeMatrix?(recursively: boolean, setApplyMatrix?: boolean): boolean
+  _bakeMatrix?(recursively: boolean): boolean
 }
 
 /**
@@ -230,17 +230,17 @@ export class Matrix extends Base {
   }
 
   /**
-   * Attempts to apply the matrix to the content of item that it belongs to,
-   * meaning its transformation is baked into the item's content or children.
+   * Attempts to apply the matrix to the content of the item that it belongs
+   * to, meaning its transformation is baked into the item's content or
+   * children, and sets {@link Item#applyMatrix} to `true` on the items it is
+   * applied to.
    *
    * @param recursively controls whether to apply
    *     transformations recursively on children
-   * @param setApplyMatrix controls whether to also set
-   *     {@link Item#applyMatrix} to `true` on the items it is applied to
    * @return {@true if the matrix was applied}
    */
-  apply(recursively = true, setApplyMatrix?: boolean): boolean {
-    return !!this._owner?._bakeMatrix?.(recursively, setApplyMatrix)
+  apply(recursively = true): boolean {
+    return !!this._owner?._bakeMatrix?.(recursively)
   }
 
   /**

@@ -2108,7 +2108,7 @@ describe('Item', () => {
     // Matrix#apply() can apply the matrices of all of them:
     group = new Group({ children: [createPath()], applyMatrix: false })
     group.scale(2)
-    group.matrix.apply(true, true)
+    group.matrix.apply()
     check(group.firstChild, 'group.matrix.apply()')
 
     // Non-scaling strokes were not drawn scaled, so they keep their width:
