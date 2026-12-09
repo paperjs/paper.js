@@ -52,7 +52,7 @@ export type BooleanOptions = {
   stroke?: boolean
 }
 
-const { abs } = Math
+const { abs, min } = Math
 
 // Returns a copy of the path item in its own coordinates, without its matrix,
 // and without curves of zero length, which have no directions for joins and
@@ -356,7 +356,7 @@ export function reorientPaths(
     const results: Path[][] = paths.map(() => [])
     for (const { segments, sources } of outlines) {
       const indices = [...new Set(sources.map(source => source.path))]
-      const index = Math.min(...indices)
+      const index = min(...indices)
       let path = paths[index]
       if (indices.length === 1 && counts[index] === 1) {
         // The graph traces outer paths clockwise:

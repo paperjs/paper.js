@@ -135,7 +135,7 @@ export class NodeCanvasView extends CanvasView {
       onProgress
     } = options
     if (!directory) {
-      throw new Error('Missing options.directory.')
+      throw new Error('Unable to export frames without options.directory.')
     }
     if (!/^(jpeg|png)$/.test(format)) {
       throw new Error(`Unsupported format: '${format}'. Use 'png' or 'jpeg'.`)

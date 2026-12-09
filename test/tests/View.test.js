@@ -1401,7 +1401,7 @@ describe('View', () => {
 
   test('CanvasView needs a canvas or a size', () => {
     expect(() => new paper.CanvasView(paper.project, new Size(0, 0))).toThrow(
-      'Cannot create CanvasView with the provided argument: '
+      'Unable to create a CanvasView from'
     )
   })
 

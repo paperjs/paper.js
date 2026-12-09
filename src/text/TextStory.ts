@@ -22,6 +22,8 @@ import {
 import type { TextItem } from './TextItem.ts'
 import type { TextRangeProps } from './TextRange.ts'
 
+const { max, min } = Math
+
 // The line breaks that end paragraphs:
 export const lineBreak = /\r\n|\n|\r/
 
@@ -268,9 +270,7 @@ export class TextStory extends Base {
     } else if (paragraphKeys.has(key)) {
       const content = this._content
       const first = this.#countBreaks(content.slice(0, start))
-      const last = this.#countBreaks(
-        content.slice(0, Math.max(start, end - 1))
-      )
+      const last = this.#countBreaks(content.slice(0, max(start, end - 1)))
       return this._paragraphs.slice(first, last + 1)
     } else if (setting) {
       const i = this.#split(start)
@@ -278,7 +278,7 @@ export class TextStory extends Base {
     } else {
       // An empty range has the style of the character before it, as
       // content typed there would:
-      const from = start < end ? start : Math.max(0, start - 1)
+      const from = start < end ? start : max(0, start - 1)
       const to = start < end ? end : from + 1
       const styles: Style[] = []
       let pos = 0
@@ -365,11 +365,7 @@ export class TextStory extends Base {
 
   set paragraphs(paragraphs: (TextRange | TextRangeProps)[]) {
     const styles = this._paragraphs
-    for (
-      let i = 0, l = Math.min(paragraphs.length, styles.length);
-      i < l;
-      i++
-    ) {
+    for (let i = 0, l = min(paragraphs.length, styles.length); i < l; i++) {
       const paragraph = paragraphs[i]
       const style = styles[i]
       for (const key of paragraphKeys) {

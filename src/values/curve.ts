@@ -1191,7 +1191,7 @@ function evaluate(
       // k = |dx * d2y - dy * d2x| / (( dx^2 + dy^2 )^(3/2))
       x2 = 6 * ax * t + 2 * bx
       y2 = 6 * ay * t + 2 * by
-      const d = Math.pow(x * x + y * y, 3 / 2)
+      const d = (x * x + y * y) ** (3 / 2)
       // For JS optimizations we always return a Point, although
       // curvature is just a numeric value, stored in x:
       x = d !== 0 ? (x * y2 - y * x2) / d : 0

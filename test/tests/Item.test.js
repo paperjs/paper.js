@@ -2281,7 +2281,7 @@ describe('Item', () => {
     const path = new Path({ name: 'path' })
     expect(() => {
       path.name = '1'
-    }).toThrow('Names consisting only of numbers are not supported.')
+    }).toThrow(`Unsupported name: '1', names can't consist of numbers only.`)
     equals(path.parent.children.path === path, true)
   })
 })

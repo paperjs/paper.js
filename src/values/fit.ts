@@ -19,6 +19,8 @@ import { EPSILON, isMachineZero } from '../util/numerical.ts'
 import { getRange } from './smooth.ts'
 import type { SegmentValues } from './path.ts'
 
+const { abs, floor, max, sqrt } = Math
+
 type Vector = number[]
 
 const add = ([x1, y1]: Vector, [x2, y2]: Vector) => [x1 + x2, y1 + y2]
@@ -26,11 +28,11 @@ const subtract = ([x1, y1]: Vector, [x2, y2]: Vector) => [x1 - x2, y1 - y2]
 const multiply = ([x, y]: Vector, f: number) => [x * f, y * f]
 const dot = ([x1, y1]: Vector, [x2, y2]: Vector) => x1 * x2 + y1 * y2
 const getDistance = ([x1, y1]: Vector, [x2, y2]: Vector) =>
-  Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1))
+  sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1))
 // Returns the vector scaled to the length, or the zero vector where it has
 // none:
 const normalize = (vector: Vector, length: number) => {
-  const current = Math.sqrt(vector[0] * vector[0] + vector[1] * vector[1])
+  const current = sqrt(vector[0] * vector[0] + vector[1] * vector[1])
   return multiply(vector, current !== 0 ? length / current : 0)
 }
 
@@ -113,7 +115,7 @@ function fitCubic(
   }
   // Parameterize points, and attempt to fit curve
   const uPrime = chordLengthParameterize(points, first, last)
-  let maxError = Math.max(error, error * error)
+  let maxError = max(error, error * error)
   // Set in the first iteration at least:
   let split!: number
   let parametersInOrder = true
@@ -128,16 +130,16 @@ function fitCubic(
       tangent2
     )
     // Find max deviation of points to fitted curve
-    const max = findMaxError(points, first, last, curve, uPrime)
-    if (max.error < error && parametersInOrder) {
+    const deviation = findMaxError(points, first, last, curve, uPrime)
+    if (deviation.error < error && parametersInOrder) {
       addCurve(segments, curve)
       return
     }
-    split = max.index
+    split = deviation.index
     // If error not too large, try reparameterization and iteration
-    if (max.error >= maxError) break
+    if (deviation.error >= maxError) break
     parametersInOrder = reparameterize(points, first, last, uPrime, curve)
-    maxError = max.error
+    maxError = deviation.error
   }
   // Fitting failed -- split at max error point and fit recursively
   const tangentCenter = subtract(points[split - 1], points[split + 1])
@@ -167,7 +169,6 @@ function generateBezier(
   tangent1: Vector,
   tangent2: Vector
 ): Vector[] {
-  const { abs } = Math
   const point1 = points[first]
   const point2 = points[last]
   // Create the C and X matrices
@@ -333,7 +334,7 @@ function findMaxError(
   curve: Vector[],
   u: number[]
 ): { error: number; index: number } {
-  let index = Math.floor((last - first + 1) / 2)
+  let index = floor((last - first + 1) / 2)
   let maxDistance = 0
   for (let i = first + 1; i < last; i++) {
     const [x, y] = subtract(evaluate(3, curve, u[i - first]), points[i])

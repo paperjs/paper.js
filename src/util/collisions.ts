@@ -183,8 +183,7 @@ export function findBoundsCollisions(
       // Add collisions for current index.
       const currentSec1 = currentBounds[sec1]
       const currentSec0 = currentBounds[sec0]
-      for (let j = 0; j < activeIndicesByPri1.length; j++) {
-        const activeIndex = activeIndicesByPri1[j]
+      for (const activeIndex of activeIndicesByPri1) {
         const activeBounds = allBounds[activeIndex]
         const isActiveA = activeIndex < lengthA
         const isActiveB = isSame || activeIndex >= lengthA

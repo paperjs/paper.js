@@ -392,7 +392,7 @@ export class DocumentHosting implements Hosting {
         // Hosts give empty definitions for the keys that they have none of,
         // so nothing is a mistake of the host, e.g. in the form of its keys:
         if (!loaded) {
-          throw new Error(`The host has no definition '${key}'.`)
+          throw new Error(`Unknown host definition: '${key}'.`)
         }
         loaded._key = key
         definitionsByKey[key] = loaded
@@ -1321,14 +1321,14 @@ declare module '../item/Project.ts' {
      * text has defaults of its own, such as a black fill without a stroke,
      * whatever new paths take. Paths keep taking the current style.
      */
-    get currentTextStyle(): Style
+    get currentTextStyle(): Style | null
     set currentTextStyle(style: Style | object)
 
     /**
-     * The host document that the project's items come from. Setting it
-     * creates the project's layers from the host's records. All items
-     * are created as shells that load their content and children from the
-     * host on first access. The host draws its items, so setting it also
+     * The host document that the project's items come from, or `null`.
+     * Setting it creates the project's layers from the host's records. All
+     * items are created as shells that load their content and children from
+     * the host on first access. The host draws its items, so setting it also
      * turns off {@link View#autoUpdate}, which would draw them all and
      * load them in full.
      *
@@ -1431,7 +1431,7 @@ declare module '../item/Project.ts' {
      * `reordered: true`: the host reads their children whole, and can
      * place the others' new items by their indices.
      */
-    get host(): Host
+    get host(): Host | null
     set host(host: Host)
 
     /**

@@ -333,9 +333,10 @@ export class Project extends PaperScopeItem {
   }
 
   /**
-   * The index of the project in the {@link PaperScope#projects} list.
+   * The index of the project in the {@link PaperScope#projects} list, or
+   * `undefined` once the project is removed.
    */
-  get index(): number {
+  get index(): number | undefined {
     return this._index
   }
 

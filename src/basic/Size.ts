@@ -16,6 +16,8 @@ import { Base } from '../core/Base.ts'
 import { registerClasses } from '../core/serialization.ts'
 import type { Point } from './Point.ts'
 
+const { abs, ceil, floor, max, min, random, round } = Math
+
 /**
  * What a size can be passed as, where a function takes one.
  */
@@ -501,8 +503,8 @@ export class Size extends Base {
     const first = Size.from(size1)
     const second = Size.from(size2)
     return new Size(
-      Math.min(first.width, second.width),
-      Math.min(first.height, second.height)
+      min(first.width, second.width),
+      min(first.height, second.height)
     )
   }
 
@@ -531,8 +533,8 @@ export class Size extends Base {
     const first = Size.from(size1)
     const second = Size.from(size2)
     return new Size(
-      Math.max(first.width, second.width),
-      Math.max(first.height, second.height)
+      max(first.width, second.width),
+      max(first.height, second.height)
     )
   }
 
@@ -548,7 +550,7 @@ export class Size extends Base {
    * var size = maxSize * randomSize;
    */
   static random(): Size {
-    return new Size(Math.random(), Math.random())
+    return new Size(random(), random())
   }
 
   /**
@@ -564,7 +566,7 @@ export class Size extends Base {
    * console.log(roundSize); // {x: 10, y: 11}
    */
   round(): Size {
-    return new Size(Math.round(this.width), Math.round(this.height))
+    return new Size(round(this.width), round(this.height))
   }
 
   /**
@@ -579,7 +581,7 @@ export class Size extends Base {
    * console.log(ceilSize); // {x: 11, y: 11}
    */
   ceil(): Size {
-    return new Size(Math.ceil(this.width), Math.ceil(this.height))
+    return new Size(ceil(this.width), ceil(this.height))
   }
 
   /**
@@ -594,7 +596,7 @@ export class Size extends Base {
    * console.log(floorSize); // {x: 10, y: 10}
    */
   floor(): Size {
-    return new Size(Math.floor(this.width), Math.floor(this.height))
+    return new Size(floor(this.width), floor(this.height))
   }
 
   /**
@@ -609,7 +611,7 @@ export class Size extends Base {
    * console.log(absSize); // {x: 5, y: 10}
    */
   abs(): Size {
-    return new Size(Math.abs(this.width), Math.abs(this.height))
+    return new Size(abs(this.width), abs(this.height))
   }
 
   static {

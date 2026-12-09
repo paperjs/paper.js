@@ -26,6 +26,8 @@ import type { BoundsOptions } from '../item/Item.ts'
 import type { Path } from './Path.ts'
 import type { StrokeCap, StrokeJoin } from '../values/path.ts'
 
+const { max, min } = Math
+
 // All bounds functions below have the same first four parameters: segments,
 // closed, path, matrix, so they can be called from Path#_getBounds() and also
 // be used in Curve. But not all of them use all these parameters, and some
@@ -260,7 +262,6 @@ export function getSegmentHandleBounds(
 ): Rectangle {
   // If there are no segments, return "empty" rectangle, as getBounds().
   if (!segments.length) return new Rectangle()
-  const { min, max } = Math
   const { style } = path
   const stroke = options.stroke && style.hasStroke()
   let strokePadding: number[] | undefined

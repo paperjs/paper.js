@@ -97,6 +97,8 @@ import type {
   JSONOptions
 } from '../core/serialization.ts'
 
+const { max, min } = Math
+
 // A handler of events, called on the item, with the item's own type. Typed
 // through a method, whose parameters TypeScript compares both ways, so items
 // with handlers for their own type stay assignable to their base classes:
@@ -2711,7 +2713,7 @@ export class Item extends Emitter {
     const owner = this._getOwner()
     const project = this._project
     const index = this._index
-    this._style?._dispose()
+    this._style._dispose()
     if (owner) {
       // Handle named children separately from index:
       if (this._name) {
@@ -2926,7 +2928,7 @@ export class Item extends Emitter {
     }
     const list1 = getList(this)
     const list2 = getList(item)
-    for (let i = 0, l = Math.min(list1.length, list2.length); i < l; i++) {
+    for (let i = 0, l = min(list1.length, list2.length); i < l; i++) {
       if (list1[i] !== list2[i]) {
         // Found the position in the parents list where the two start
         // to differ. Look at who's above who.
@@ -3257,7 +3259,7 @@ export class Item extends Emitter {
     } else {
       const ratios = [hor, ver].filter(isScaling)
       const scale = ratios.length
-        ? (fit === 'cover' ? Math.max : Math.min)(...ratios)
+        ? (fit === 'cover' ? max : min)(...ratios)
         : 1
       size = bounds.size.multiply(scale)
     }

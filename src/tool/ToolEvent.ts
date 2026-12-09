@@ -68,7 +68,8 @@ export class ToolEvent extends PointerEvent {
 
   /**
    * The position of the mouse in project coordinates when the previous
-   * event was fired.
+   * event was fired, or its current position when the mouse first enters
+   * the view.
    */
   lastPoint: Point
 
@@ -105,17 +106,22 @@ export class ToolEvent extends PointerEvent {
   // Have ToolEvent#item fall back to returning null, not undefined.
   #item: Item | null = null
 
-  constructor(tool: Tool, type: ToolEventType, event: globalThis.PointerEvent) {
+  constructor(
+    tool: Tool,
+    type: ToolEventType,
+    event: globalThis.PointerEvent,
+    // The tool sets its point before it fires its events, except for the
+    // moves into and out of the view, which pass theirs:
+    point = tool._point!
+  ) {
     super(event)
     this.tool = tool
     this.type = type
-    // The tool sets its points before it fires most events, but not
-    // before the first click or the first move into the view:
-    this.point = tool._point?.clone() ?? null
-    this.lastPoint = tool._lastPoint?.clone() ?? null
+    this.point = point.clone()
+    this.lastPoint = (tool._lastPoint ?? point).clone()
     this.downPoint = tool._downPoint?.clone() ?? null
-    this.velocity = tool._velocity?.clone() ?? new Point()
-    this.elapsed = tool._elapsed ?? 0
+    this.velocity = tool._velocity.clone()
+    this.elapsed = tool._elapsed
     this.#count = tool[this.#getCountName()]
   }
 
@@ -126,13 +132,8 @@ export class ToolEvent extends PointerEvent {
    * {@link #delta}.
    */
   get middlePoint(): Point {
-    // Calculated each time unless set, as delta is, and null before the
-    // tool has a last point:
-    const { lastPoint } = this
-    return (
-      this.#middlePoint ??
-      (lastPoint && this.point.add(lastPoint).divide(2))!
-    )
+    // Calculated each time unless set, as delta is:
+    return this.#middlePoint ?? this.point.add(this.lastPoint).divide(2)
   }
 
   set middlePoint(middlePoint: Point) {
@@ -147,8 +148,7 @@ export class ToolEvent extends PointerEvent {
   get delta(): Point {
     // Calculated each time unless set, so scripts can change the result
     // without changing the points:
-    const { lastPoint } = this
-    return this.#delta ?? (lastPoint && this.point.subtract(lastPoint))!
+    return this.#delta ?? this.point.subtract(this.lastPoint)
   }
 
   set delta(delta: Point) {

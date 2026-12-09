@@ -45,6 +45,8 @@ import type { ColorLike } from '../style/Color.ts'
 import type { Project } from './Project.ts'
 import type { DrawParam } from './draw.ts'
 
+const { ceil, floor } = Math
+
 // The quality of the image smoothing of rasters:
 export type RasterSmoothing = 'low' | 'medium' | 'high' | 'off'
 
@@ -178,13 +180,8 @@ export class Raster extends Item {
    * The size of the raster in pixels.
    */
   get size(): Size {
-    const size = this._size
-    return new LinkedSize(
-      size?.width ?? 0,
-      size?.height ?? 0,
-      this,
-      'size'
-    )
+    const { width, height } = this._size
+    return new LinkedSize(width, height, this, 'size')
   }
 
   set size(size: SizeLike) {
@@ -195,7 +192,6 @@ export class Raster extends Item {
     this._assertEmbedded()
     const size = Size.from(value)
     if (!size.equals(this._size)) {
-      // NOTE: this._size could be null
       if (size.width > 0 && size.height > 0) {
         const element = !clear && this.element
         const canvas = getCanvas(size) as HTMLCanvasElement
@@ -226,7 +222,7 @@ export class Raster extends Item {
    * The width of the raster in pixels.
    */
   get width(): number {
-    return this._size?.width ?? 0
+    return this._size.width
   }
 
   set width(width: number) {
@@ -237,7 +233,7 @@ export class Raster extends Item {
    * The height of the raster in pixels.
    */
   get height(): number {
-    return this._size?.height ?? 0
+    return this._size.height
   }
 
   set height(height: number) {
@@ -320,7 +316,7 @@ export class Raster extends Item {
    */
   embed() {
     if (this._link) {
-      this._project?._hosting?.embed(this)
+      this._project._hosting?.embed(this)
       this._link = null
       this._changed(Change.ATTRIBUTE)
     }
@@ -329,13 +325,15 @@ export class Raster extends Item {
   // Linked images only change in their files, see #linked:
   _assertEmbedded() {
     if (this._link) {
-      throw new Error('This image is linked to a file: call embed() first.')
+      throw new Error(
+        'Unable to change an image linked to a file: call embed() first.'
+      )
     }
   }
 
   isEmpty(): boolean {
-    const size = this._size
-    return !size || size.width === 0 && size.height === 0
+    const { width, height } = this._size
+    return width === 0 && height === 0
   }
 
   /**
@@ -438,13 +436,12 @@ export class Raster extends Item {
     // While an image is still loading, keep the current size as a
     // placeholder, such as the one from #importJSON() (#1598), until the
     // loaded image sets its own:
-    this._size =
-      image && !this._loaded
-        ? this._size ?? new Size()
-        : new Size(
-            image ? image.naturalWidth || image.width : 0,
-            image ? image.naturalHeight || image.height : 0
-          )
+    if (!image || this._loaded) {
+      this._size = new Size(
+        image ? image.naturalWidth || image.width : 0,
+        image ? image.naturalHeight || image.height : 0
+      )
+    }
     this._context = null
     this._changed(Change.GEOMETRY | Change.PIXELS)
   }
@@ -941,8 +938,8 @@ export function rasterizeItem(
   // Floor top-left corner and ceil bottom-right corner, to never
   // blur or cut pixels.
   const { left, top, right, bottom } = bounds
-  const topLeft = new Point(Math.floor(left), Math.floor(top))
-  const bottomRight = new Point(Math.ceil(right), Math.ceil(bottom))
+  const topLeft = new Point(floor(left), floor(top))
+  const bottomRight = new Point(ceil(right), ceil(bottom))
   const boundsSize = new Size(bottomRight.subtract(topLeft))
   const rasterSize = boundsSize.multiply(scale)
   // Pass `true` for clear, so reused rasters don't draw over old pixels.

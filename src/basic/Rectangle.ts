@@ -21,6 +21,8 @@ import { getFactors } from './Matrix.ts'
 import type { PointLike } from './Point.ts'
 import type { SizeLike } from './Size.ts'
 
+const { max, min } = Math
+
 /**
  * What a rectangle can be passed as, where a function takes one.
  */
@@ -630,10 +632,10 @@ export class Rectangle extends Base {
     height?: number
   ): Rectangle {
     const other = Rectangle.from(rect, y, width, height)
-    const x1 = Math.max(this.x, other.x)
-    const y1 = Math.max(this.y, other.y)
-    const x2 = Math.min(this.x + this.width, other.x + other.width)
-    const y2 = Math.min(this.y + this.height, other.y + other.height)
+    const x1 = max(this.x, other.x)
+    const y1 = max(this.y, other.y)
+    const x2 = min(this.x + this.width, other.x + other.width)
+    const y2 = min(this.y + this.height, other.y + other.height)
     return new Rectangle(x1, y1, x2 - x1, y2 - y1)
   }
 
@@ -652,10 +654,10 @@ export class Rectangle extends Base {
     height?: number
   ): Rectangle {
     const other = Rectangle.from(rect, y, width, height)
-    const x1 = Math.min(this.x, other.x)
-    const y1 = Math.min(this.y, other.y)
-    const x2 = Math.max(this.x + this.width, other.x + other.width)
-    const y2 = Math.max(this.y + this.height, other.y + other.height)
+    const x1 = min(this.x, other.x)
+    const y1 = min(this.y, other.y)
+    const x2 = max(this.x + this.width, other.x + other.width)
+    const y2 = max(this.y + this.height, other.y + other.height)
     return new Rectangle(x1, y1, x2 - x1, y2 - y1)
   }
 
@@ -677,10 +679,10 @@ export class Rectangle extends Base {
    */
   include(point: PointLike | number, y?: number): Rectangle {
     const other = Point.from(point, y)
-    const x1 = Math.min(this.x, other.x)
-    const y1 = Math.min(this.y, other.y)
-    const x2 = Math.max(this.x + this.width, other.x)
-    const y2 = Math.max(this.y + this.height, other.y)
+    const x1 = min(this.x, other.x)
+    const y1 = min(this.y, other.y)
+    const x2 = max(this.x + this.width, other.x)
+    const y2 = max(this.y + this.height, other.y)
     return new Rectangle(x1, y1, x2 - x1, y2 - y1)
   }
 

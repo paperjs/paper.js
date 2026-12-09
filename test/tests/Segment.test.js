@@ -174,9 +174,9 @@ describe('Segment', () => {
     const path = new Path([10, 10], [50, 10])
     expect(() => {
       path.segments[1].name = '0'
-    }).toThrow('Names consisting only of numbers are not supported.')
+    }).toThrow('Unsupported name')
     expect(() => new Segment({ point: [10, 10], name: '1' })).toThrow(
-      'Names consisting only of numbers are not supported.'
+      'Unsupported name'
     )
     equals(() => path.segments[0] === path.firstSegment, true)
   })
@@ -213,7 +213,7 @@ describe('Segment', () => {
       { tolerance: 1e-9 }
     )
     expect(() => segment.smooth({ type: 'unknown' })).toThrow(
-      `Smoothing method 'unknown' not supported.`
+      `Unknown smoothing type: 'unknown'.`
     )
   })
 
@@ -254,7 +254,7 @@ describe('Segment', () => {
     path.firstSegment.name = 'start'
     expect(() => {
       path.firstSegment.name = '1'
-    }).toThrow('Names consisting only of numbers are not supported.')
+    }).toThrow('Unsupported name')
     equals(path.segments.start === path.firstSegment, true)
   })
 })

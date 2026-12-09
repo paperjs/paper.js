@@ -60,6 +60,8 @@ import type { Project } from '../item/Project.ts'
 import type { Key } from '../event/Key.ts'
 import type { PointerType } from '../event/PointerEvent.ts'
 
+const { abs, max, min } = Math
+
 // The options of #dispatchMouseEvent() and #dispatchKeyEvent():
 export type DispatchOptions = {
   modifiers?: Partial<typeof Key.modifiers>
@@ -604,7 +606,7 @@ export class View extends Emitter {
   get zoom(): number {
     const { scaling } = this.#decompose()
     // Use average since it can be non-uniform, and ignore mirroring.
-    return (Math.abs(scaling.x) + Math.abs(scaling.y)) / 2
+    return (abs(scaling.x) + abs(scaling.y)) / 2
   }
 
   set zoom(zoom: number) {
@@ -806,7 +808,7 @@ export class View extends Emitter {
     ].filter(ratio => ratio > 0 && isFinite(ratio))
     this.center = rect.center
     if (ratios.length) {
-      const amount = fit === 'cover' ? Math.max(...ratios) : Math.min(...ratios)
+      const amount = fit === 'cover' ? max(...ratios) : min(...ratios)
       // Scale around the view's center in view coordinates, along the
       // view's own axes:
       matrix.prepend(

@@ -37,7 +37,7 @@ import {
 } from './curve.ts'
 import type { CurveValues } from './curve.ts'
 
-const { abs, max, min, sqrt } = Math
+const { abs, atan2, hypot, max, min, sqrt } = Math
 
 // An intersection of two curves by the times on them, or one end of an
 // overlap of them:
@@ -421,7 +421,7 @@ function addCurveIntersections(
   const magnitude = max(
     abs(v2[0]), abs(v2[1]), abs(v2[6]), abs(v2[7])
   )
-  if (Math.hypot(dx, dy) < pointEpsilon * magnitude) {
+  if (hypot(dx, dy) < pointEpsilon * magnitude) {
     const t = getCurveTimeOf(v1, getCurvePoint(v2, 0.5))
     if (t !== null) {
       addLocation(pair, tMin + (tMax - tMin) * t, (uMin + uMax) / 2, flip)
@@ -643,10 +643,7 @@ function addImplicitIntersections(
       speed = max(
         speed,
         3 *
-        sqrt(
-          Math.pow(v1[i + 2] - v1[i], 2) +
-          Math.pow(v1[i + 3] - v1[i + 1], 2)
-        )
+        sqrt((v1[i + 2] - v1[i]) ** 2 + (v1[i + 3] - v1[i + 1]) ** 2)
       )
     }
     if (
@@ -980,7 +977,7 @@ function getCurveLineIntersections(
     return t === null ? [] : [t]
   }
   // Calculate angle to the x-axis (1, 0).
-  const angle = Math.atan2(-vy, vx)
+  const angle = atan2(-vy, vx)
   const sin = Math.sin(angle)
   const cos = Math.cos(angle)
   // Calculate the curve values of the rotated curve.

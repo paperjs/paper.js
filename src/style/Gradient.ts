@@ -169,7 +169,7 @@ export class Gradient extends Base {
   set stops(stops: GradientStopLike[]) {
     if (stops.length < 2) {
       throw new Error(
-        'Gradient stop list needs to contain at least two stops.'
+        'Unable to create a gradient with fewer than two stops.'
       )
     }
     // If this gradient already contains stops, first remove their owner.

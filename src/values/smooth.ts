@@ -12,6 +12,8 @@
 
 import type { SegmentValues } from './path.ts'
 
+const { min, sqrt } = Math
+
 type Vector = number[]
 
 export type SmoothType =
@@ -55,7 +57,6 @@ export function smoothSegments(
     // We use different parameters for the two supported smooth methods
     // that use this algorithm: continuous and asymmetric.
     const asymmetric = type === 'asymmetric'
-    const { min } = Math
     const amount = to - from + 1
     let n = amount - 1
     // Overlap by up to 4 points on closed paths since a current
@@ -190,8 +191,8 @@ export function getSmoothHandles(
   const [x0, y0] = p0 ?? p1
   const [x1, y1] = p1
   const [x2, y2] = p2 ?? p1
-  const d1 = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0))
-  const d2 = Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1))
+  const d1 = sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0))
+  const d2 = sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1))
   const handles: { handleIn?: Vector; handleOut?: Vector } = {}
   if (!type || type === 'catmull-rom') {
     // Implementation of Catmull-Rom splines with factor parameter
@@ -203,9 +204,9 @@ export function getSmoothHandles(
     //      intersections
     // 1.0: the chordal Catmull-Rom spline
     const a = factor ?? 0.5
-    const d1_a = Math.pow(d1, a)
+    const d1_a = d1 ** a
     const d1_2a = d1_a * d1_a
-    const d2_a = Math.pow(d2, a)
+    const d2_a = d2 ** a
     const d2_2a = d2_a * d2_a
     if (p0) {
       const A = 2 * d2_2a + 3 * d2_a * d1_a + d1_2a
@@ -243,7 +244,7 @@ export function getSmoothHandles(
       handles.handleOut = [vx * (k - t), vy * (k - t)]
     }
   } else {
-    throw new Error(`Smoothing method '${type}' not supported.`)
+    throw new Error(`Unknown smoothing type: '${type}'.`)
   }
   return handles
 }
@@ -265,7 +266,7 @@ export function getRange(
   // ranges on open paths stay within the path's open range:
   const getIndex = (value: number | undefined, fallback: number) => {
     const index = value ?? fallback
-    return Math.min(
+    return min(
       index >= 0
         ? index
         : closed
