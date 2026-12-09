@@ -541,7 +541,8 @@ export interface Tool {
    * Attach an event handler to the tool.
    *
    * @param type the event type: {@values 'mousedown', 'mouseup',
-   *     'mousedrag', 'mousemove', 'keydown', 'keyup'}
+   *     'mousedrag', 'mousemove', 'mouseenter', 'mouseleave', 'keydown',
+   *     'keyup', 'activate', 'deactivate', 'editoptions'}
    * @param func the function to be called when the event
    *     occurs, receiving a {@link ToolEvent} object as its sole argument
    * @return this tool itself, so calls can be chained
@@ -553,7 +554,8 @@ export interface Tool {
    *
    * @param param an object literal containing one or more of the
    *     following properties: {@values mousedown, mouseup, mousedrag,
-   *     mousemove, keydown, keyup}
+   *     mousemove, mouseenter, mouseleave, keydown, keyup, activate,
+   *     deactivate, editoptions}
    * @return this tool itself, so calls can be chained
    */
   on(param: EventHandlers<this, Handler>): this
@@ -564,7 +566,8 @@ export interface Tool {
    * Detaches an event handler from the tool.
    *
    * @param type the event type: {@values 'mousedown', 'mouseup',
-   *     'mousedrag', 'mousemove', 'keydown', 'keyup'}
+   *     'mousedrag', 'mousemove', 'mouseenter', 'mouseleave', 'keydown',
+   *     'keyup', 'activate', 'deactivate', 'editoptions'}
    * @param func the function to be detached
    * @return this tool itself, so calls can be chained
    */
@@ -574,7 +577,8 @@ export interface Tool {
    *
    * @param param an object literal containing one or more of the
    *     following properties: {@values mousedown, mouseup, mousedrag,
-   *     mousemove, keydown, keyup}
+   *     mousemove, mouseenter, mouseleave, keydown, keyup, activate,
+   *     deactivate, editoptions}
    * @return this tool itself, so calls can be chained
    */
   off(param: EventHandlers<this, Handler>): this
@@ -583,7 +587,8 @@ export interface Tool {
    * Emits an event on the tool.
    *
    * @param type the event type: {@values 'mousedown', 'mouseup',
-   *     'mousedrag', 'mousemove', 'keydown', 'keyup'}
+   *     'mousedrag', 'mousemove', 'mouseenter', 'mouseleave', 'keydown',
+   *     'keyup', 'activate', 'deactivate', 'editoptions'}
    * @param event an object literal containing properties describing
    * the event
    * @return {@true if the event had listeners}
@@ -594,7 +599,8 @@ export interface Tool {
    * Checks if the tool has one or more event handlers of the specified type.
    *
    * @param type the event type: {@values 'mousedown', 'mouseup',
-   *     'mousedrag', 'mousemove', 'keydown', 'keyup'}
+   *     'mousedrag', 'mousemove', 'mouseenter', 'mouseleave', 'keydown',
+   *     'keyup', 'activate', 'deactivate', 'editoptions'}
    * @return {@true if the tool has one or more event handlers of
    * the specified type}
    */

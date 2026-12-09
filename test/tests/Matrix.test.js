@@ -112,6 +112,13 @@ describe('Matrix', () => {
     )
   })
 
+  test('isInvertible() with infinite and NaN values', () => {
+    equals(new Matrix(Infinity, 0, 0, 1, 0, 0).isInvertible(), false)
+    equals(new Matrix(1, NaN, 0, 1, 0, 0).isInvertible(), false)
+    equals(new Matrix(1, 0, 0, 1, Infinity, 0).isInvertible(), false)
+    equals(new Matrix(2, 0, 0, 1, 0, 0).isInvertible(), true)
+  })
+
   test('invert() on the matrix of an item', () => {
     const path = Path.rectangle({ point: [10, 10], size: [10, 20] })
     path.applyMatrix = false

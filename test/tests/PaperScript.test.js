@@ -874,6 +874,20 @@ describe('PaperScript', () => {
     exports.tool.remove()
   })
 
+  test('PaperScript.execute() emits the view size to onResize', () => {
+    const { view } = paper
+    view.zoom = 2
+    const exports = PaperScript.execute(
+      'function onResize(event) { module.exports.event = event; }',
+      paper
+    )
+    const { size, delta } = exports.event
+    view.zoom = 1
+    view.onResize = null
+    equals(size, new Size(view.viewSize))
+    equals(delta, new Size())
+  })
+
   if (!isNodeContext) {
     test('PaperScript.load() with several scripts per canvas', () => {
       const current = paper,

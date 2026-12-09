@@ -421,7 +421,8 @@ describe('View', () => {
             ].join(' ')
           )
         }
-    // The main button of a mouse by default, down from press to release:
+    // The main button of a mouse by default, down from press to release, and
+    // no button for moves:
     paper.view.dispatchMouseEvent('mousemove', [10, 10])
     paper.view.dispatchMouseEvent('mousedown', [10, 10])
     paper.view.dispatchMouseEvent('mousemove', [20, 20])
@@ -438,10 +439,10 @@ describe('View', () => {
       pointerType: 'pen'
     })
     equals(log, [
-      'view mousemove 0 0 mouse 0',
+      'view mousemove -1 0 mouse 0',
       'view mousedown 0 1 mouse 0.5',
-      'view mousedrag 0 1 mouse 0.5',
-      'tool mousedrag 0 1 mouse 0.5',
+      'view mousedrag -1 1 mouse 0.5',
+      'tool mousedrag -1 1 mouse 0.5',
       'view mouseup 0 0 mouse 0',
       'view mousedown 2 2 pen 0.8',
       'view mouseup 2 0 pen 0'
