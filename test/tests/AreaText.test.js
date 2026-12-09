@@ -95,6 +95,19 @@ describe('AreaText', () => {
     equals(last.bounds.width < 100, true)
   })
 
+  test('Justified uppercase text keeps its words where uppercasing grows them', () => {
+    const createText = (content, letterCase) => {
+      const text = createAreaText(new Rectangle(0, 0, 150, 400), content)
+      text.letterCase = letterCase
+      text.justification = 'justify'
+      return text.exportSVG({ asString: true })
+    }
+    equals(
+      createText('straße eins zwei drei vier fünf sechs', 'uppercase'),
+      createText('STRASSE EINS ZWEI DREI VIER FÜNF SECHS', 'none')
+    )
+  })
+
   test('Columns, rows, gutter and inset', () => {
     const text = createAreaText(new Rectangle(0, 0, 210, 30), words)
     text.columns = 2

@@ -319,6 +319,9 @@ describe('Color', () => {
     const red = new Color('red')
     equals(() => new Color(1, 0, 0).equals(red), true)
     equals(() => new Color(1, 0, 0, 1).equals(red), true)
+    equals(() => new Color(0.5).equals(0.5), true, 'a gray number')
+    const gradient = new Gradient(['red', 'blue'])
+    equals(() => new Color(gradient).equals(gradient), true, 'a gradient')
   })
 
   test('Gradient', () => {

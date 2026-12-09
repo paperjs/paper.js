@@ -208,6 +208,15 @@ describe('PathText', () => {
     equals(b.fillColor, new Color('blue'))
   })
 
+  test('unlink() keeps the paragraph style', () => {
+    const a = createPathText([0, 0], [40, 0], 'One Two Three'),
+      b = createPathText([0, 50], [400, 50], '')
+    a.link(b)
+    a.justification = 'center'
+    b.unlink()
+    equals(b.justification, 'center')
+  })
+
   test('unlink(null) unlinks both sides, as unlink()', () => {
     const a = createPathText([0, 0], [400, 0], 'One'),
       b = createPathText([0, 50], [400, 50], 'Two'),

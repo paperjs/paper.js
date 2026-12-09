@@ -329,6 +329,10 @@ export class TextItem extends Item {
           story._getRangeStyles('fontSize', start, end)[0],
           own
         )
+        own._paragraphs[0] = Style._create(
+          story._getParagraph(start).style,
+          own
+        )
         items.splice(index, 1)
         this._story = own
         story._changed(Change.CONTENT)
