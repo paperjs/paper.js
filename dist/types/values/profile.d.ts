@@ -30,12 +30,13 @@ export type PenValues = {
     aspect: number[];
     angle: number[];
 };
+export type StepSide = 'before' | 'after';
 export type StrokePens = {
     offsets: number[];
-    getValues: (offset: number, after: boolean) => PenValues;
+    getValues: (offset: number, side: StepSide) => PenValues;
 };
 export declare function getProfilePens({ entries, length, closed }: ProfilePart): StrokePens;
-export declare function getPenAt({ entries, length, closed }: ProfilePart, offset: number, after: boolean): ProfileEntry;
+export declare function getPenAt({ entries, length, closed }: ProfilePart, offset: number, side: StepSide): ProfileEntry;
 export declare function getProfileEntries(part: ProfilePart, from: number, to: number, hasStart?: boolean, hasEnd?: boolean, fallbacks?: PenFallbacks): ProfileEntry[];
 export declare function getPenFallbacks(runs: ProfileRun[]): PenFallbacks;
 export declare function setPenFallbacks(entry: ProfileEntry, fallbacks: PenFallbacks): ProfileEntry;

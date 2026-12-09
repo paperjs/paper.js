@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, Group, Item, SymbolDefinition, drawGeometry, drawItem, isPlainObject, registerClasses, withInheritedStyle } from "../internal.js";
+import { Change, Group, Item, SymbolDefinition, cloneValue, drawGeometry, drawItem, isPlainObject, registerClasses, withInheritedStyle } from "../internal.js";
 /**
  * A symbol item represents an instance of a symbol which has been placed in a
  * Paper.js project. All instances share the symbol's definition. Like
@@ -101,7 +101,7 @@ export class SymbolItem extends Item {
                 for (const key of Object.keys(values)) {
                     const value = values[key];
                     if (child._style._values[key] === undefined) {
-                        child._style.set({ [key]: value?.clone ? value.clone() : value });
+                        child._style.set({ [key]: cloneValue(value) });
                     }
                 }
             }

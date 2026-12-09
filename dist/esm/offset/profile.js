@@ -111,13 +111,13 @@ export class ProfileSweep extends Sweep {
     // @override
     addTurn(part1, part2) {
         const start = part2.offset;
-        const span = this.#getSpan(start);
+        const span = this.#getSpan(start, 'before');
         this.#addPen(new Point(part2.v[0], part2.v[1]), this.#getSpanPen(span, start), this.getContacts(part1, 1, span).strips.concat(this.getContacts(part2, 0, span).strips));
     }
     // A dot is the pen, or the rectangle around it:
     // @override
     addDot(center) {
-        const pen = this.#getPen(0, true);
+        const pen = this.#getPen(0, 'after');
         if (this.stroke.cap === 'round') {
             this.#addPen(center, pen);
         }
@@ -133,18 +133,18 @@ export class ProfileSweep extends Sweep {
             ]);
         }
     }
-    // Returns the pen at the offset. Where a step lies there, `after` picks the
-    // side after it:
-    #getPen(offset, after) {
-        return createPen(this.#pens.getValues(offset, after), this.stroke.radius);
+    // Returns the pen at the offset. Where a step lies there, `side` picks the
+    // side of it:
+    #getPen(offset, side) {
+        return createPen(this.#pens.getValues(offset, side), this.stroke.radius);
     }
     // Returns the pen of the span at the offset within it, also where rounding
     // took the offset beyond its ends, and onto the other side of a step there:
     #getSpanPen(span, offset) {
         const { end } = span;
         return offset < end
-            ? this.#getPen(max(offset, span.start), true)
-            : this.#getPen(end, false);
+            ? this.#getPen(max(offset, span.start), 'after')
+            : this.#getPen(end, 'before');
     }
     // Returns the offset along the path at the time on the part. Regularizing can
     // make its curve a little longer or shorter than the part is along the
@@ -169,12 +169,13 @@ export class ProfileSweep extends Sweep {
                         part.curveLength /
                         part.length);
     }
-    // Returns the span at the offset, or the one before it where they meet.
+    // Returns the span at the offset, or where two meet, the one on the side.
     // Before the start of closed paths lies their end:
-    #getSpan(offset, after) {
+    #getSpan(offset, side) {
         const spans = this.#spans;
-        const at = this.path.closed && !after && !offset ? this.length : offset;
-        return (spans.find(span => (after ? at < span.end : at <= span.end)) ??
+        const isAfter = side === 'after';
+        const at = this.path.closed && !isAfter && !offset ? this.length : offset;
+        return (spans.find(span => (isAfter ? at < span.end : at <= span.end)) ??
             spans.at(-1));
     }
     // Returns where the pen at the time on the part touches the edge of the area
@@ -311,8 +312,8 @@ export class ProfileSweep extends Sweep {
         for (const offset of offsets) {
             if (!isStep(offsets, offset) &&
                 (closed ? offset < length : offset > 0 && offset < length)) {
-                const pen = this.#getPen(offset, true);
-                const before = this.#getPen(offset, false);
+                const pen = this.#getPen(offset, 'after');
+                const before = this.#getPen(offset, 'before');
                 // About how far the sides jump, by the pen's size. Where values change
                 // in straight lines through the stop, the rates on both sides only
                 // differ by rounding:
@@ -332,7 +333,7 @@ export class ProfileSweep extends Sweep {
                     const previous = t
                         ? part
                         : parts[j - 1] ?? parts.at(-1);
-                    this.#addPen(getCurvePoint(part.v, t), pen, this.getContacts(previous, t || 1, this.#getSpan(offset, false)).strips.concat(this.getContacts(part, t, this.#getSpan(offset, true)).strips));
+                    this.#addPen(getCurvePoint(part.v, t), pen, this.getContacts(previous, t || 1, this.#getSpan(offset, 'before')).strips.concat(this.getContacts(part, t, this.#getSpan(offset, 'after')).strips));
                 }
             }
         }
@@ -350,8 +351,8 @@ export class ProfileSweep extends Sweep {
         const tangent1 = curve1.end;
         const tangent2 = curve2.start;
         const cross = tangent1.cross(tangent2);
-        const span1 = this.#getSpan(offset, false);
-        const span = this.#getSpan(offset, true);
+        const span1 = this.#getSpan(offset, 'before');
+        const span = this.#getSpan(offset, 'after');
         const pen = this.#getSpanPen(span, offset);
         const contacts1 = this.getContacts(part1, 1, span1);
         const contacts2 = this.getContacts(part2, 0, span);
@@ -539,10 +540,11 @@ export class ProfileSweep extends Sweep {
     addCap(curve, at, tangent) {
         const { cap } = this.stroke;
         const { parts } = curve;
-        const t = at === 'end' ? 1 : 0;
-        const part = t ? parts.at(-1) : parts[0];
-        const offset = part.offset + (t ? part.length : 0);
-        const span = this.#getSpan(offset, !t);
+        const isEnd = at === 'end';
+        const t = isEnd ? 1 : 0;
+        const part = isEnd ? parts.at(-1) : parts[0];
+        const offset = part.offset + (isEnd ? part.length : 0);
+        const span = this.#getSpan(offset, isEnd ? 'before' : 'after');
         const pen = this.#getSpanPen(span, offset);
         if (cap === 'round') {
             this.#addPen(getCurvePoint(part.v, t), pen, this.getContacts(part, t, span).strips);
@@ -550,7 +552,7 @@ export class ProfileSweep extends Sweep {
         else if (cap === 'square') {
             const { sides } = this.getContacts(part, t, span);
             // From where the slivers left out at the end of the part start:
-            const slivers = t ? part.slivers : [];
+            const slivers = isEnd ? part.slivers : [];
             if (sides) {
                 const axes = getAxes(pen);
                 const reach = new Point(pen.a * tangent.dot(axes[0]), pen.b * tangent.dot(axes[1])).length;
@@ -565,7 +567,7 @@ export class ProfileSweep extends Sweep {
                 ]);
             }
         }
-        else if (t) {
+        else if (isEnd) {
             // Nothing covers the slivers left out before a butt cap:
             this.areas.push(...part.slivers.map(({ strip }) => strip));
         }

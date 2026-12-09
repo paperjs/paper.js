@@ -215,8 +215,8 @@ export class TextStory extends Base {
         return runs.length;
     }
     // Returns the styles that the range from start to end stands for: those of
-    // the paragraphs it touches, or of its runs, split at its ends for `setting`.
-    _getRangeStyles(key, start, end, setting) {
+    // the paragraphs it touches, or of its runs:
+    _getRangeStyles(key, start, end) {
         const runs = this._runs;
         if (itemKeys.has(key)) {
             return [];
@@ -226,10 +226,6 @@ export class TextStory extends Base {
             const first = this.#countBreaks(content.slice(0, start));
             const last = this.#countBreaks(content.slice(0, max(start, end - 1)));
             return this._paragraphs.slice(first, last + 1);
-        }
-        else if (setting) {
-            const i = this.#split(start);
-            return runs.slice(i, this.#split(end)).map(run => run.style);
         }
         else {
             // An empty range has the style of the character before it, as
@@ -247,6 +243,17 @@ export class TextStory extends Base {
             }
             // An empty text has the style of its one empty run:
             return styles.length ? styles : [runs[0].style];
+        }
+    }
+    // Returns the styles that setting the range from start to end sets, as
+    // _getRangeStyles() does, but with the runs split at its ends:
+    _getRangeStylesToSet(key, start, end) {
+        if (itemKeys.has(key) || paragraphKeys.has(key)) {
+            return this._getRangeStyles(key, start, end);
+        }
+        else {
+            const i = this.#split(start);
+            return this._runs.slice(i, this.#split(end)).map(run => run.style);
         }
     }
     /**

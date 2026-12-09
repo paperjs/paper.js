@@ -18,7 +18,7 @@ export class GradientStop extends Base {
         registerClasses({ GradientStop: this });
     }
     #color;
-    // null or undefined where the gradient spreads its stops evenly:
+    // null where the gradient spreads its stops evenly:
     #offset;
     _owner;
     constructor(stop, offset) {
@@ -52,7 +52,7 @@ export class GradientStop extends Base {
     }
     /**
      * The ramp-point of the gradient stop as a value between `0` and `1`, or
-     * `null` or `undefined` where the gradient spreads its stops evenly.
+     * `null` where the gradient spreads its stops evenly.
      *
      * @example {@paperscript height=300}
      * // Animating a gradient's ramp points:
@@ -91,7 +91,7 @@ export class GradientStop extends Base {
         return this.#offset;
     }
     set offset(offset) {
-        this.#offset = offset;
+        this.#offset = offset ?? null;
         this._changed();
     }
     /**
@@ -149,7 +149,6 @@ export class GradientStop extends Base {
     equals(stop) {
         return (stop === this || (stop instanceof GradientStop &&
             this.#color.equals(stop.#color) &&
-            // Both null and undefined mean an automatic offset:
-            (this.#offset ?? null) === (stop.#offset ?? null)));
+            this.#offset === stop.#offset));
     }
 }

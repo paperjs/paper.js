@@ -67,7 +67,8 @@ export declare class TextRange extends Base {
     get style(): Style;
     set style(style: Style | object);
     _getStyleDefaults(): Record<string, any>;
-    _getStyles(style: Style, key: StyleKey, setting?: boolean): Style[];
+    _getStyles(key: StyleKey): Style[];
+    _getStylesToSet(key: StyleKey): Style[];
     _changed(flags: number): void;
     toJSON(): Record<string, any>;
     /**

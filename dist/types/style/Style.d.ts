@@ -150,7 +150,8 @@ export declare const baselinePositions: {
 interface StyleOwner {
     _project?: Project;
     _changed(flags: number): void;
-    _getStyles(style: Style, key: StyleKey, setting?: boolean): Style[] | null;
+    _getStyles(key: StyleKey): Style[] | null;
+    _getStylesToSet?(key: StyleKey): Style[];
     _getStyleDefaults(): StyleValues;
 }
 export declare function defineStyleAccessors(ctor: {
@@ -758,5 +759,5 @@ export interface Style extends ItemStyleProperties, TextStyleProperties {
 }
 export type StyleProperties = ItemStyleProperties & TextStyleProperties;
 export type StyleKey = keyof StyleProperties;
-type StyleValues<T = any> = Partial<Record<StyleKey, T>>;
+type StyleValues<T = unknown> = Partial<Record<StyleKey, T>>;
 export {};

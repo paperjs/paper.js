@@ -122,7 +122,7 @@ export class TextItem extends Item {
     // The text's own style stands for its story's runs' and paragraphs'
     // styles, and keeps only the properties of the text item itself:
     // @override
-    _getStyles(style, key) {
+    _getStyles(key) {
         const story = this._story;
         return itemKeys.has(key)
             ? null

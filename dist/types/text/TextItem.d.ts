@@ -33,7 +33,7 @@ export declare class TextItem extends Item {
     _changed(flags: number): void;
     copyContent(source: this): void;
     _getStyleDefaults(): Record<string, any>;
-    _getStyles(style: Style, key: StyleKey): Style[] | null;
+    _getStyles(key: StyleKey): Style[] | null;
     /**
      * The direction the text's lines run in: `'horizontal'`, or `'vertical'`
      * from top to bottom, with the lines from right to left.

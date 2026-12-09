@@ -6,7 +6,7 @@ import type { Raster } from './Raster.ts';
 import type { Tween } from '../anim/Tween.ts';
 import type { PointLike, SelectablePoint } from '../basic/Point.ts';
 import type { RectangleLike, SelectableRectangle } from '../basic/Rectangle.ts';
-import type { ItemStyleProperties } from '../style/Style.ts';
+import type { ItemStyleProperties, StyleKey } from '../style/Style.ts';
 import type { Project } from './Project.ts';
 import type { SymbolDefinition } from './SymbolDefinition.ts';
 import type { View } from '../view/View.ts';
@@ -303,7 +303,7 @@ export declare class Item extends Emitter {
     set style(style: Style | object);
     _getStyleFields(): Record<string, any> | null;
     _getStyleDefaults(): Record<string, any>;
-    _getStyles(style?: Style, key?: string, setting?: boolean): Style[] | null;
+    _getStyles(key: StyleKey): Style[] | null;
     /**
      * Specifies whether, and how, the item pushes aside the text of the
      * {@link AreaText} items below it in its layer: `null`, or an object with

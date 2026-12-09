@@ -165,7 +165,7 @@ function parseColor(args) {
         type ??= values.length && values.length < 3 ? 'gray' : 'rgb';
     }
     // The alpha follows the components:
-    return [type, values, values[colorTypes[type].length]];
+    return [type, values, values[colorTypes[type].length] ?? null];
 }
 // Cache and canvas context for color name lookup
 const namedColors = {
@@ -289,6 +289,7 @@ export class Color extends Base {
         const owner = this.#owner;
         if (owner) {
             if (this.#key) {
+                ;
                 owner[this.#key] = this;
             }
             else {

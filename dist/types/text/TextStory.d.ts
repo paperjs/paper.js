@@ -83,7 +83,8 @@ export declare class TextStory extends Base {
         end: number;
     }, end?: number): void;
     _getParagraph(pos: number): StyledRange;
-    _getRangeStyles(key: StyleKey, start: number, end: number, setting?: boolean): Style[];
+    _getRangeStyles(key: StyleKey, start: number, end: number): Style[];
+    _getRangeStylesToSet(key: StyleKey, start: number, end: number): Style[];
     /**
      * Returns the range of the text from `start` to `end`.
      *

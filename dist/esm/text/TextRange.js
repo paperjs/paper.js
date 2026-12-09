@@ -93,8 +93,11 @@ export class TextRange extends Base {
     }
     // The range's style stands for those of the text's runs and paragraphs
     // that it covers, see Style.merge() and Style#_set():
-    _getStyles(style, key, setting) {
-        return this._story._getRangeStyles(key, this._start, this._end, setting);
+    _getStyles(key) {
+        return this._story._getRangeStyles(key, this._start, this._end);
+    }
+    _getStylesToSet(key) {
+        return this._story._getRangeStylesToSet(key, this._start, this._end);
     }
     _changed(flags) {
         this._story._changed(flags);

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Base, Change, Color, Point, equals, getPixelSize, getScope, inject, registerClasses } from "../internal.js";
+import { Base, Change, Color, Point, cloneValue, equals, getPixelSize, getScope, inject, registerClasses } from "../internal.js";
 // Defaults for items without text-styles (PathItem, Shape, Raster, ...):
 export const itemStyleDefaults = {
     // Paths
@@ -256,13 +256,12 @@ export class Style extends Base {
         const isStyle = style instanceof Style;
         // Use the other style's _values object for iteration
         const values = isStyle ? style._values : style;
-        if (values) {
-            for (const key in values) {
-                if (key in this._defaults) {
-                    const value = values[key];
-                    this[key] =
-                        value && isStyle && value.clone ? value.clone() : value;
-                }
+        for (const key in values) {
+            if (key in this._defaults) {
+                const value = values[key];
+                this[key] = isStyle
+                    ? cloneValue(value)
+                    : value;
             }
         }
         return this;
@@ -277,7 +276,7 @@ export class Style extends Base {
     _set(key, value) {
         const owner = this.#owner;
         // The styles the owner stands for, as a Group its children's:
-        const styles = owner?._getStyles(this, key, true);
+        const styles = owner?._getStylesToSet?.(key) ?? owner?._getStyles(key);
         if (styles) {
             for (const style of styles) {
                 style._set(key, value);
@@ -314,7 +313,7 @@ export class Style extends Base {
     }
     _get(key) {
         const owner = this.#owner;
-        const styles = owner?._getStyles(this, key);
+        const styles = owner?._getStyles(key);
         if (styles) {
             const value = Style.merge(styles, key);
             // Color._setOwner() may clone the color if it already has a different
@@ -343,11 +342,7 @@ export class Style extends Base {
                         return style._get(key);
                     }
                 }
-                value = this._defaults[key];
-                // Clone defaults if available:
-                if (value && value.clone) {
-                    value = value.clone();
-                }
+                value = cloneValue(this._defaults[key]);
             }
             else {
                 const ctor = isColor ? Color : key === 'shadowOffset' ? Point : null;
@@ -368,7 +363,7 @@ export class Style extends Base {
             const value = this._values[key];
             // Colors are stored as they are set, owned by the style's item, and
             // descriptions of them become colors in _get():
-            const color = value instanceof Color ? value : value && this._getOwn(key);
+            const color = value ? this._getOwn(key) : null;
             const type = color?.type;
             if (type === 'gradient' && options?.gradients !== false ||
                 type === 'pattern' && options?.patterns !== false) {
@@ -399,9 +394,10 @@ export class Style extends Base {
             compare(style, this, true)));
     }
     _dispose() {
-        for (const color of [this.fillColor, this.strokeColor, this.shadowColor]) {
-            if (color) {
-                color._canvasStyle = null;
+        for (const key of colorKeys) {
+            const value = this._values[key];
+            if (value instanceof Color) {
+                value._canvasStyle = null;
             }
         }
     }

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Emitter, defineEvents, registerClasses } from "../internal.js";
+import { Emitter, cloneValue, defineEvents, registerClasses } from "../internal.js";
 const { PI, cos, sin, sqrt } = Math;
 /**
  * Allows tweening `Object` properties between two states for a given
@@ -322,15 +322,14 @@ export class Tween extends Emitter {
                 // Temporarily set the resolved value, so we can retrieve the
                 // value that the property coerces it to.
                 this.#setProperty(path, resolved);
-                value = this.#getProperty(path);
                 // Clone the value if possible to prevent future changes.
-                value = value?.clone ? value.clone() : value;
+                value = cloneValue(this.#getProperty(path));
                 this.#setProperty(path, current);
             }
             else {
                 // We want to get the current state at the time of the call, so
                 // we have to clone if possible to prevent future changes.
-                value = current?.clone ? current.clone() : current;
+                value = cloneValue(current);
             }
             result[key] = value;
         }

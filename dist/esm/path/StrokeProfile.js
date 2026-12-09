@@ -197,7 +197,7 @@ export class StrokeProfile {
  * @private
  */
 export function getStrokeProfileAt(path, offset) {
-    return new StrokeProfileStop(setPenFallbacks(getPenAt(getStrokeProfilePart(path), offset, true), penDefaults));
+    return new StrokeProfileStop(setPenFallbacks(getPenAt(getStrokeProfilePart(path), offset, 'after'), penDefaults));
 }
 /**
  * Returns the stops of the profiles of two paths with the same segments,
@@ -223,10 +223,11 @@ export function interpolateStrokeProfiles(from, to, factor) {
         }
         const isStep = paths.some(path => group.filter(stop => stop._path === path).length > 1);
         const smooth = group.every(stop => stop.smooth);
-        for (const after of isStep ? [false, true] : [true]) {
+        const sides = isStep ? ['before', 'after'] : ['after'];
+        for (const side of sides) {
             const [values1, values2] = paths.map((path, j) => {
                 const offset = path._strokeProfile?.getOffsetAt(index) ?? 0;
-                return getPenAt(parts[j], offset, after);
+                return getPenAt(parts[j], offset, side);
             });
             const stop = { index, smooth };
             for (const key of penKeys) {

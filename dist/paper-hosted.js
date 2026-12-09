@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 02:11:11 2026 +0100
+ * Date: Wed Dec 9 02:12:43 2026 +0100
  *
  ***
  *
@@ -180,6 +180,12 @@ var paper = (function() {
 			return true;
 		}
 		return false;
+	}
+	/**
+	* Returns a copy of values that can clone themselves, and others as they are.
+	*/
+	function cloneValue(value) {
+		return value?.clone?.() ?? value;
 	}
 	/**
 	* Creates a shallow copy of an object, array or instance, keeping its class.
@@ -5894,9 +5900,9 @@ var paper = (function() {
 	const penKeys = Object.keys(penDefaults);
 	function getProfilePens({ entries, length, closed }) {
 		const stops = getStops(entries);
-		const getValues = (offset, after) => {
+		const getValues = (offset, side) => {
 			const values = {};
-			for (const key of penKeys) values[key] = getValue$1(stops[key], key, offset, length, closed, after) ?? [
+			for (const key of penKeys) values[key] = getValue$1(stops[key], key, offset, length, closed, side) ?? [
 				penDefaults[key],
 				0,
 				0
@@ -5904,8 +5910,8 @@ var paper = (function() {
 			return values;
 		};
 		const isStep = (offset) => {
-			const before = getValues(offset, false);
-			const after = getValues(offset, true);
+			const before = getValues(offset, "before");
+			const after = getValues(offset, "after");
 			return penKeys.some((key) => before[key][0] !== after[key][0]);
 		};
 		const epsilon = GEOMETRIC_EPSILON;
@@ -5927,7 +5933,7 @@ var paper = (function() {
 			getValues
 		};
 	}
-	function getValue$1(stops, key, offset, length, closed, after) {
+	function getValue$1(stops, key, offset, length, closed, side) {
 		const count = stops.length;
 		const epsilon = GEOMETRIC_EPSILON;
 		let index = -1;
@@ -5958,7 +5964,7 @@ var paper = (function() {
 		if (count) {
 			for (let i = 0; i < count; i++) {
 				const distance = offset - stops[i].offset;
-				if (distance > epsilon || distance >= -epsilon && after) index = i;
+				if (distance > epsilon || distance >= -epsilon && side === "after") index = i;
 			}
 			if (closed || index >= 0 && index < count - 1) {
 				const stop1 = getStop(index);
@@ -5983,18 +5989,18 @@ var paper = (function() {
 		}
 		return null;
 	}
-	function getPenAt({ entries, length, closed }, offset, after) {
+	function getPenAt({ entries, length, closed }, offset, side) {
 		const values = { offset };
 		const stops = getStops(entries);
-		for (const key of penKeys) values[key] = getValue$1(stops[key], key, offset, length, closed, after)?.[0] ?? null;
+		for (const key of penKeys) values[key] = getValue$1(stops[key], key, offset, length, closed, side)?.[0] ?? null;
 		return values;
 	}
 	function getProfileEntries(part, from, to, hasStart = part.closed || from > 0, hasEnd = part.closed || to < part.length, fallbacks = {}) {
 		const { entries, length, closed } = part;
-		const getEnd = (offset, after = false) => {
-			const values = setPenFallbacks(getPenAt(part, offset, after), fallbacks);
+		const getEnd = (offset, side) => {
+			const values = setPenFallbacks(getPenAt(part, offset, side), fallbacks);
 			let stop = null;
-			for (const entry of entries) if (entry.offset === offset && (after || !stop)) stop = entry;
+			for (const entry of entries) if (entry.offset === offset && (side === "after" || !stop)) stop = entry;
 			values.smooth = !!stop && stop.smooth !== false;
 			return values;
 		};
@@ -6009,11 +6015,11 @@ var paper = (function() {
 		}
 		result.sort((a, b) => a.offset - b.offset);
 		if (hasStart) result.unshift({
-			...getEnd(from, true),
+			...getEnd(from, "after"),
 			offset: 0
 		});
 		if (hasEnd) result.push({
-			...getEnd(closed ? to % length : to),
+			...getEnd(closed ? to % length : to, "before"),
 			offset: to - from
 		});
 		return result;
@@ -8061,11 +8067,11 @@ var paper = (function() {
 		}
 		addTurn(part1, part2) {
 			const start = part2.offset;
-			const span = this.#getSpan(start);
+			const span = this.#getSpan(start, "before");
 			this.#addPen(new Point(part2.v[0], part2.v[1]), this.#getSpanPen(span, start), this.getContacts(part1, 1, span).strips.concat(this.getContacts(part2, 0, span).strips));
 		}
 		addDot(center) {
-			const pen = this.#getPen(0, true);
+			const pen = this.#getPen(0, "after");
 			if (this.stroke.cap === "round") this.#addPen(center, pen);
 			else {
 				const axes = getAxes(pen);
@@ -8079,12 +8085,12 @@ var paper = (function() {
 				]);
 			}
 		}
-		#getPen(offset, after) {
-			return createPen(this.#pens.getValues(offset, after), this.stroke.radius);
+		#getPen(offset, side) {
+			return createPen(this.#pens.getValues(offset, side), this.stroke.radius);
 		}
 		#getSpanPen(span, offset) {
 			const { end } = span;
-			return offset < end ? this.#getPen(max$19(offset, span.start), true) : this.#getPen(end, false);
+			return offset < end ? this.#getPen(max$19(offset, span.start), "after") : this.#getPen(end, "before");
 		}
 		#getOffset(part, t) {
 			return part.offset + part.length * getCurveLength(part.v, 0, t) / part.curveLength;
@@ -8093,10 +8099,11 @@ var paper = (function() {
 			const start = part.offset;
 			return offset <= start ? 0 : offset >= start + part.length ? 1 : getCurveTimeAt(part.v, (offset - start) * part.curveLength / part.length);
 		}
-		#getSpan(offset, after) {
+		#getSpan(offset, side) {
 			const spans = this.#spans;
-			const at = this.path.closed && !after && !offset ? this.length : offset;
-			return spans.find((span) => after ? at < span.end : at <= span.end) ?? spans.at(-1);
+			const isAfter = side === "after";
+			const at = this.path.closed && !isAfter && !offset ? this.length : offset;
+			return spans.find((span) => isAfter ? at < span.end : at <= span.end) ?? spans.at(-1);
 		}
 		getContacts(part, t, span) {
 			return getContacts(part.v, t, this.#getSpanPen(span, this.#getOffset(part, t)));
@@ -8165,8 +8172,8 @@ var paper = (function() {
 			const { closed } = this.path;
 			const { offsets } = this.#pens;
 			for (const offset of offsets) if (!isStep(offsets, offset) && (closed ? offset < length : offset > 0 && offset < length)) {
-				const pen = this.#getPen(offset, true);
-				const before = this.#getPen(offset, false);
+				const pen = this.#getPen(offset, "after");
+				const before = this.#getPen(offset, "before");
 				const size = max$19(pen.a, pen.b);
 				if (size * (abs$16(pen.da - before.da) + abs$16(pen.db - before.db) + size * abs$16(pen.dAngle - before.dAngle)) > 1e-7) {
 					let j = 0;
@@ -8174,7 +8181,7 @@ var paper = (function() {
 					const part = parts[j];
 					const t = this.#getTime(part, offset);
 					const previous = t ? part : parts[j - 1] ?? parts.at(-1);
-					this.#addPen(getCurvePoint(part.v, t), pen, this.getContacts(previous, t || 1, this.#getSpan(offset, false)).strips.concat(this.getContacts(part, t, this.#getSpan(offset, true)).strips));
+					this.#addPen(getCurvePoint(part.v, t), pen, this.getContacts(previous, t || 1, this.#getSpan(offset, "before")).strips.concat(this.getContacts(part, t, this.#getSpan(offset, "after")).strips));
 				}
 			}
 		}
@@ -8187,8 +8194,8 @@ var paper = (function() {
 			const tangent1 = curve1.end;
 			const tangent2 = curve2.start;
 			const cross = tangent1.cross(tangent2);
-			const span1 = this.#getSpan(offset, false);
-			const span = this.#getSpan(offset, true);
+			const span1 = this.#getSpan(offset, "before");
+			const span = this.#getSpan(offset, "after");
 			const pen = this.#getSpanPen(span, offset);
 			const contacts1 = this.getContacts(part1, 1, span1);
 			const contacts2 = this.getContacts(part2, 0, span);
@@ -8298,15 +8305,16 @@ var paper = (function() {
 		addCap(curve, at, tangent) {
 			const { cap } = this.stroke;
 			const { parts } = curve;
-			const t = at === "end" ? 1 : 0;
-			const part = t ? parts.at(-1) : parts[0];
-			const offset = part.offset + (t ? part.length : 0);
-			const span = this.#getSpan(offset, !t);
+			const isEnd = at === "end";
+			const t = isEnd ? 1 : 0;
+			const part = isEnd ? parts.at(-1) : parts[0];
+			const offset = part.offset + (isEnd ? part.length : 0);
+			const span = this.#getSpan(offset, isEnd ? "before" : "after");
 			const pen = this.#getSpanPen(span, offset);
 			if (cap === "round") this.#addPen(getCurvePoint(part.v, t), pen, this.getContacts(part, t, span).strips);
 			else if (cap === "square") {
 				const { sides } = this.getContacts(part, t, span);
-				const slivers = t ? part.slivers : [];
+				const slivers = isEnd ? part.slivers : [];
 				if (sides) {
 					const axes = getAxes(pen);
 					const reach = new Point(pen.a * tangent.dot(axes[0]), pen.b * tangent.dot(axes[1])).length;
@@ -8320,7 +8328,7 @@ var paper = (function() {
 						getSliverSide(slivers, side1)[0]
 					]);
 				}
-			} else if (t) this.areas.push(...part.slivers.map(({ strip }) => strip));
+			} else if (isEnd) this.areas.push(...part.slivers.map(({ strip }) => strip));
 		}
 		#addPen(point, pen, strips) {
 			const segments = getPenSegments(point, pen, strips);
@@ -9286,7 +9294,7 @@ var paper = (function() {
 		return [
 			type,
 			values,
-			values[colorTypes[type].length]
+			values[colorTypes[type].length] ?? null
 		];
 	}
 	const namedColors = { transparent: [
@@ -9686,7 +9694,7 @@ var paper = (function() {
 		}
 		/**
 		* The ramp-point of the gradient stop as a value between `0` and `1`, or
-		* `null` or `undefined` where the gradient spreads its stops evenly.
+		* `null` where the gradient spreads its stops evenly.
 		*
 		* @example {@paperscript height=300}
 		* // Animating a gradient's ramp points:
@@ -9725,7 +9733,7 @@ var paper = (function() {
 			return this.#offset;
 		}
 		set offset(offset) {
-			this.#offset = offset;
+			this.#offset = offset ?? null;
 			this._changed();
 		}
 		/**
@@ -9778,7 +9786,7 @@ var paper = (function() {
 		* @return {@true if they are equal}
 		*/
 		equals(stop) {
-			return stop === this || stop instanceof GradientStop && this.#color.equals(stop.#color) && (this.#offset ?? null) === (stop.#offset ?? null);
+			return stop === this || stop instanceof GradientStop && this.#color.equals(stop.#color) && this.#offset === stop.#offset;
 		}
 	};
 
@@ -10504,17 +10512,15 @@ var paper = (function() {
 		set(style) {
 			const isStyle = style instanceof Style;
 			const values = isStyle ? style._values : style;
-			if (values) {
-				for (const key in values) if (key in this._defaults) {
-					const value = values[key];
-					this[key] = value && isStyle && value.clone ? value.clone() : value;
-				}
+			for (const key in values) if (key in this._defaults) {
+				const value = values[key];
+				this[key] = isStyle ? cloneValue(value) : value;
 			}
 			return this;
 		}
 		_set(key, value) {
 			const owner = this.#owner;
-			const styles = owner?._getStyles(this, key, true);
+			const styles = owner?._getStylesToSet?.(key) ?? owner?._getStyles(key);
 			if (styles) for (const style of styles) style._set(key, value);
 			if ((key === "selectedColor" || !styles) && key in this._defaults) {
 				const old = this._values[key];
@@ -10533,7 +10539,7 @@ var paper = (function() {
 		}
 		_get(key) {
 			const owner = this.#owner;
-			const styles = owner?._getStyles(this, key);
+			const styles = owner?._getStyles(key);
 			if (styles) {
 				const value = Style.merge(styles, key);
 				return value && colorKeys.has(key) ? Color._setOwner(value, owner, key) : value;
@@ -10550,8 +10556,7 @@ var paper = (function() {
 						const style = inheritedStyles[i];
 						if (style._values[key] !== void 0) return style._get(key);
 					}
-					value = this._defaults[key];
-					if (value && value.clone) value = value.clone();
+					value = cloneValue(this._defaults[key]);
 				} else {
 					const ctor = isColor ? Color : key === "shadowOffset" ? Point : null;
 					if (ctor && value != null && value.constructor !== ctor) this._values[key] = value = new ctor(value);
@@ -10561,8 +10566,7 @@ var paper = (function() {
 		}
 		_transformColors(matrix, options) {
 			for (const key of ["fillColor", "strokeColor"]) {
-				const value = this._values[key];
-				const color = value instanceof Color ? value : value && this._getOwn(key);
+				const color = this._values[key] ? this._getOwn(key) : null;
 				const type = color?.type;
 				if (type === "gradient" && options?.gradients !== false || type === "pattern" && options?.patterns !== false) color.transform(matrix);
 			}
@@ -10582,11 +10586,10 @@ var paper = (function() {
 			return style === this || style instanceof Style && compare(this, style) && compare(style, this, true);
 		}
 		_dispose() {
-			for (const color of [
-				this.fillColor,
-				this.strokeColor,
-				this.shadowColor
-			]) if (color) color._canvasStyle = null;
+			for (const key of colorKeys) {
+				const value = this._values[key];
+				if (value instanceof Color) value._canvasStyle = null;
+			}
 		}
 		/**
 		* Checks whether the style has a visible fill: a fill color that isn't
@@ -11241,7 +11244,7 @@ var paper = (function() {
 		_getStyleDefaults() {
 			return itemStyleDefaults;
 		}
-		_getStyles(style, key, setting) {
+		_getStyles(key) {
 			return null;
 		}
 		/**
@@ -15064,7 +15067,7 @@ var paper = (function() {
 			const values = this._style._values;
 			for (const child of [item, ...item.getItems({ match: () => true })]) if (!(child instanceof Group)) for (const key of Object.keys(values)) {
 				const value = values[key];
-				if (child._style._values[key] === void 0) child._style.set({ [key]: value?.clone ? value.clone() : value });
+				if (child._style._values[key] === void 0) child._style.set({ [key]: cloneValue(value) });
 			}
 			item.transform(this._matrix);
 			item._combineAppearance(this);
@@ -19972,7 +19975,7 @@ var paper = (function() {
 	* @private
 	*/
 	function getStrokeProfileAt(path, offset) {
-		return new StrokeProfileStop(setPenFallbacks(getPenAt(getStrokeProfilePart(path), offset, true), penDefaults));
+		return new StrokeProfileStop(setPenFallbacks(getPenAt(getStrokeProfilePart(path), offset, "after"), penDefaults));
 	}
 	/**
 	* Returns the stops of the profiles of two paths with the same segments,
@@ -19994,10 +19997,11 @@ var paper = (function() {
 			while (i < l && stops[i]._index === index) group.push(stops[i++]);
 			const isStep = paths.some((path) => group.filter((stop) => stop._path === path).length > 1);
 			const smooth = group.every((stop) => stop.smooth);
-			for (const after of isStep ? [false, true] : [true]) {
+			const sides = isStep ? ["before", "after"] : ["after"];
+			for (const side of sides) {
 				const [values1, values2] = paths.map((path, j) => {
 					const offset = path._strokeProfile?.getOffsetAt(index) ?? 0;
-					return getPenAt(parts[j], offset, after);
+					return getPenAt(parts[j], offset, side);
 				});
 				const stop = {
 					index,
@@ -22996,7 +23000,7 @@ var paper = (function() {
 		_getStyleDefaults() {
 			return textStyleDefaults;
 		}
-		_getStyles(style, key) {
+		_getStyles(key) {
 			const story = this._story;
 			return itemKeys.has(key) ? null : paragraphKeys.has(key) ? story._paragraphs : story._runs.map((run) => run.style);
 		}
@@ -24399,7 +24403,7 @@ var paper = (function() {
 			}
 			return runs.length;
 		}
-		_getRangeStyles(key, start, end, setting) {
+		_getRangeStyles(key, start, end) {
 			const runs = this._runs;
 			if (itemKeys.has(key)) return [];
 			else if (paragraphKeys.has(key)) {
@@ -24407,9 +24411,6 @@ var paper = (function() {
 				const first = this.#countBreaks(content.slice(0, start));
 				const last = this.#countBreaks(content.slice(0, max$3(start, end - 1)));
 				return this._paragraphs.slice(first, last + 1);
-			} else if (setting) {
-				const i = this.#split(start);
-				return runs.slice(i, this.#split(end)).map((run) => run.style);
 			} else {
 				const from = start < end ? start : max$3(0, start - 1);
 				const to = start < end ? end : from + 1;
@@ -24421,6 +24422,13 @@ var paper = (function() {
 					pos = next;
 				}
 				return styles.length ? styles : [runs[0].style];
+			}
+		}
+		_getRangeStylesToSet(key, start, end) {
+			if (itemKeys.has(key) || paragraphKeys.has(key)) return this._getRangeStyles(key, start, end);
+			else {
+				const i = this.#split(start);
+				return this._runs.slice(i, this.#split(end)).map((run) => run.style);
 			}
 		}
 		/**
@@ -24622,8 +24630,11 @@ var paper = (function() {
 		_getStyleDefaults() {
 			return textStyleDefaults;
 		}
-		_getStyles(style, key, setting) {
-			return this._story._getRangeStyles(key, this._start, this._end, setting);
+		_getStyles(key) {
+			return this._story._getRangeStyles(key, this._start, this._end);
+		}
+		_getStylesToSet(key) {
+			return this._story._getRangeStylesToSet(key, this._start, this._end);
 		}
 		_changed(flags) {
 			this._story._changed(flags);
@@ -26627,10 +26638,9 @@ var paper = (function() {
 				if (state) {
 					const resolved = this.#resolveValue(current, state[key]);
 					this.#setProperty(path, resolved);
-					value = this.#getProperty(path);
-					value = value?.clone ? value.clone() : value;
+					value = cloneValue(this.#getProperty(path));
 					this.#setProperty(path, current);
-				} else value = current?.clone ? current.clone() : current;
+				} else value = cloneValue(current);
 				result[key] = value;
 			}
 			return result;

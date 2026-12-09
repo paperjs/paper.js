@@ -45,7 +45,6 @@ type ColorProps = {
 };
 type ColorComponent = number | Gradient | Point | PatternDefinition | Matrix | null;
 interface ColorOwner {
-    [key: string]: any;
     _changed(flags: number): void;
 }
 /**
@@ -395,7 +394,7 @@ export declare class Color extends Base {
      * circle.strokeColor.alpha = 0.5;
      */
     get alpha(): number;
-    set alpha(alpha: number);
+    set alpha(alpha: number | null);
     /**
      * Checks if the color has an alpha value.
      *

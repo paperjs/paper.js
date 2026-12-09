@@ -6,6 +6,10 @@ export declare function isPlainObject(arg: any): boolean;
  */
 export declare function equals(obj1: any, obj2: any): any;
 /**
+ * Returns a copy of values that can clone themselves, and others as they are.
+ */
+export declare function cloneValue<T>(value: T): T;
+/**
  * Creates a shallow copy of an object, array or instance, keeping its class.
  */
 export declare function clone<T extends object>(obj: T): T;

@@ -62,6 +62,12 @@ export function equals(obj1, obj2) {
     return false;
 }
 /**
+ * Returns a copy of values that can clone themselves, and others as they are.
+ */
+export function cloneValue(value) {
+    return value?.clone?.() ?? value;
+}
+/**
  * Creates a shallow copy of an object, array or instance, keeping its class.
  */
 export function clone(obj) {
