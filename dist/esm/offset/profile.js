@@ -18,7 +18,7 @@
 import { CURVETIME_EPSILON, GEOMETRIC_EPSILON, clamp, findSignChange, isZero } from "../util/numerical.js";
 import { Line } from "../basic/Line.js";
 import { Point } from "../basic/Point.js";
-import { createRegion, getCurveLength, getCurvePoint, getCurveTangent, getCurveTimeAt, getPathArea, isStraightCurve } from "../values/index.js";
+import { createRegion, getCurveLength, getCurvePoint, getCurveTangent, getCurveTimeAt, getPathArea, hasHandles, isStraightCurve } from "../values/index.js";
 import { uniteRegions } from "../boolean/operations.js";
 import { addCurve, createSide, fitRatio, fitSide, getCurvatureExtrema, getInflections, getTurn, handleRatio, isThin, joinSides, regularizeCusp } from "./curves.js";
 import { createPen, full, getAngle, getAxes, getContacts, getPenArc, getPenSegments, getStripWidth, wrapAngle } from "./pen.js";
@@ -313,17 +313,16 @@ export class ProfileSweep extends Sweep {
                 (closed ? offset < length : offset > 0 && offset < length)) {
                 const pen = this.#getPen(offset, true);
                 const before = this.#getPen(offset, false);
-                // About how far the sides jump, by the pen's size.
-                // Where values change in straight lines through
-                // the stop, the rates on both sides only differ by
-                // rounding:
+                // About how far the sides jump, by the pen's size. Where values change
+                // in straight lines through the stop, the rates on both sides only
+                // differ by rounding:
                 const size = max(pen.a, pen.b);
                 const jump = (size * (abs(pen.da - before.da) +
                     abs(pen.db - before.db) +
                     size * abs(pen.dAngle - before.dAngle)));
                 if (jump > GEOMETRIC_EPSILON) {
-                    // The part that the stop lies on, and the one
-                    // before it where the stop starts it:
+                    // The part that the stop lies on, and the one before it where the
+                    // stop starts it:
                     let j = 0;
                     while (parts[j].offset + parts[j].length <= offset) {
                         j++;
@@ -381,12 +380,10 @@ export class ProfileSweep extends Sweep {
             else if (sides1 && sides2) {
                 // The side against the turn, see getContacts():
                 const k = cross > 0 ? 1 : 0;
-                // Widen the join into the parts on both sides, as
-                // RoundSweep#addJoin() does, by turning the sides' points
-                // around their pens, back along the first curve and
-                // ahead along the second. The sides themselves run
-                // against their curves where these bend more tightly
-                // than the pen:
+                // Widen the join into the parts on both sides, as RoundSweep#addJoin()
+                // does, by turning the sides' points around their pens, back along the
+                // first curve and ahead along the second. The sides themselves run
+                // against their curves where these bend more tightly than the pen:
                 const widening = tolerance / radius;
                 const widen = (side, pen, ahead) => {
                     const axes = getAxes(pen);
@@ -539,11 +536,11 @@ export class ProfileSweep extends Sweep {
     // Round caps are the pen, square ones extend its sides as far as it
     // reaches ahead:
     // @override
-    addCap(curve, atEnd, tangent) {
+    addCap(curve, at, tangent) {
         const { cap } = this.stroke;
         const { parts } = curve;
-        const part = atEnd ? parts.at(-1) : parts[0];
-        const t = atEnd ? 1 : 0;
+        const t = at === 'end' ? 1 : 0;
+        const part = t ? parts.at(-1) : parts[0];
         const offset = part.offset + (t ? part.length : 0);
         const span = this.#getSpan(offset, !t);
         const pen = this.#getSpanPen(span, offset);
@@ -553,7 +550,7 @@ export class ProfileSweep extends Sweep {
         else if (cap === 'square') {
             const { sides } = this.getContacts(part, t, span);
             // From where the slivers left out at the end of the part start:
-            const slivers = atEnd ? part.slivers : [];
+            const slivers = t ? part.slivers : [];
             if (sides) {
                 const axes = getAxes(pen);
                 const reach = new Point(pen.a * tangent.dot(axes[0]), pen.b * tangent.dot(axes[1])).length;
@@ -568,7 +565,7 @@ export class ProfileSweep extends Sweep {
                 ]);
             }
         }
-        else if (atEnd) {
+        else if (t) {
             // Nothing covers the slivers left out before a butt cap:
             this.areas.push(...part.slivers.map(({ strip }) => strip));
         }
@@ -739,7 +736,10 @@ function getSplits(getStrips, samples) {
 // its ends cross:
 function createStrip(side1, side2) {
     const region = createRegion(joinSides(side1, side2));
-    if (isLine(side1) && isLine(side2)) {
+    if (side1.length === 2 &&
+        side2.length === 2 &&
+        !hasHandles(side1[0], side1[1]) &&
+        !hasHandles(side2[0], side2[1])) {
         const [from1, to1] = side1.map(([point]) => new Point(point));
         const [from2, to2] = side2.map(([point]) => new Point(point));
         const isCrossing = (p1, p2, p3, p4) => !!Line.intersect(p1.x, p1.y, p2.x - p1.x, p2.y - p1.y, p3.x, p3.y, p4.x - p3.x, p4.y - p3.y, true);
@@ -751,11 +751,6 @@ function createStrip(side1, side2) {
         }
     }
     return uniteRegions([region]);
-}
-// Checks whether the side is one line, without handles:
-function isLine(side) {
-    return (side.length === 2 &&
-        side.every(([, handleIn, handleOut]) => (!handleIn[0] && !handleIn[1] && !handleOut[0] && !handleOut[1])));
 }
 function createPart(v, offset, length) {
     return { v, offset, length, curveLength: getCurveLength(v), slivers: [] };

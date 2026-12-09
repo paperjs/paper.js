@@ -14,7 +14,7 @@
 import { Group, Path, Point, createPathItem, getAppliedCopy, getFeature, getLocalCopy, getPathValues, getRegion, getStrokeProfileEntries, placeResult } from "../internal.js";
 const { abs } = Math;
 export function offsetPathItem(item, distance, options) {
-    const { offsetRegion, offsetPath } = getFeature('offset');
+    const { offset, offsetPath } = getFeature('offset');
     const path = getAppliedCopy(item);
     const paths = path._getPaths();
     // The offset lies at the distance all along, whatever the stroke profiles
@@ -26,7 +26,7 @@ export function offsetPathItem(item, distance, options) {
     }
     else if (item._children || item._closed) {
         // Closed and compound paths grow or shrink by the distance:
-        result = createPathItem(offsetRegion(getRegion(path), distance, options ?? {})).reduce();
+        result = createPathItem(offset(getRegion(path), distance, options ?? {})).reduce();
     }
     else {
         // Open paths move to the side of their normals:

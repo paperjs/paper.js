@@ -914,7 +914,7 @@ function getPatternColors(item) {
     }
     for (const style of styles) {
         for (const key of ['fillColor', 'strokeColor']) {
-            const color = style._get(key, true);
+            const color = style._getOwn(key);
             if (color?.type === 'pattern') {
                 colors.push(color);
             }

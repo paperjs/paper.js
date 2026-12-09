@@ -32,6 +32,6 @@ export declare class ProfileSweep extends Sweep<PenPart> {
     getContacts(part: PenPart, t: number, span: Span): Contacts;
     addStops(): void;
     addJoin(curve1: CurveParts<PenPart>, curve2: CurveParts<PenPart>): void;
-    addCap(curve: CurveParts<PenPart>, atEnd: boolean, tangent: Point): void;
+    addCap(curve: CurveParts<PenPart>, at: 'start' | 'end', tangent: Point): void;
 }
 export {};

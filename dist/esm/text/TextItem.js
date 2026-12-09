@@ -55,7 +55,7 @@ export class TextItem extends Item {
                 const { style } = run;
                 const values = style._values;
                 const json = { content: content.slice(run.start, run.end) };
-                for (const key in style._defaults) {
+                for (const key of Style.keys) {
                     if (key in values &&
                         !(paragraphKeys.has(key) || itemKeys.has(key))) {
                         serializeValue(json, style, key);

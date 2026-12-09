@@ -475,7 +475,8 @@ function exportText(item, options) {
         const isRun = content != null;
         const spanAttrs = { ...attributes };
         for (const entry of Object.values(svgStyles)) {
-            const { property } = entry;
+            // Styles have the item's properties among these as undefined:
+            const property = entry.property;
             if (paragraphKeys.has(property) !== isRun &&
                 item._style._get(property) === undefined) {
                 const value = style._get(property);
@@ -683,7 +684,7 @@ function applyStyle(item, node, options) {
         }
     }
     // Groups don't draw shadows, so only export those of the item itself:
-    const filter = (item._style._get('shadowColor', true) &&
+    const filter = (item._style._getOwn('shadowColor') &&
         item.hasShadow() &&
         exportShadow(item, options));
     if (filter) {

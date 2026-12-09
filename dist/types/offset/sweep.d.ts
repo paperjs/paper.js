@@ -37,7 +37,7 @@ export declare abstract class Sweep<P extends Part = Part> {
     abstract addTurn(part1: P, part2: P): void;
     addStops(): void;
     abstract addJoin(curve1: CurveParts<P>, curve2: CurveParts<P>): void;
-    abstract addCap(curve: CurveParts<P>, atEnd: boolean, tangent: Point): void;
+    abstract addCap(curve: CurveParts<P>, at: 'start' | 'end', tangent: Point): void;
     abstract addDot(center: Point): void;
     addArea(segments: PathValues['segments']): void;
     addPolygon(points: Point[]): void;

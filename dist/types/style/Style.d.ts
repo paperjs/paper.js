@@ -150,8 +150,8 @@ export declare const baselinePositions: {
 interface StyleOwner {
     _project?: Project;
     _changed(flags: number): void;
-    _getStyles(style: Style, key: string, setting?: boolean): Style[] | null;
-    _getStyleDefaults(): Record<string, any>;
+    _getStyles(style: Style, key: StyleKey, setting?: boolean): Style[] | null;
+    _getStyleDefaults(): StyleValues;
 }
 export declare function defineStyleAccessors(ctor: {
     prototype: {
@@ -236,9 +236,9 @@ export declare class Style extends Base {
      *
      * @private
      */
-    static keys: string[];
-    _values: Record<string, any>;
-    _defaults: Record<string, any>;
+    static keys: (keyof ItemStyleProperties | keyof TextStyleProperties)[];
+    _values: StyleValues;
+    _defaults: StyleValues;
     /**
      * Style objects don't need to be created directly. Just pass an object to
      * {@link Item#style} or {@link Project#currentStyle}, it will be converted
@@ -248,10 +248,11 @@ export declare class Style extends Base {
      */
     constructor(style?: Style | Props<Style> | null);
     static _create(style: Style | null, owner: StyleOwner | null, project?: Project): Style;
-    static merge(styles: Style[], key: string): unknown;
+    static merge(styles: Style[], key: StyleKey): unknown;
     set(style: Style | Props<Style>): this;
-    _set(key: string, value: any): void;
-    _get(key: string, dontMerge?: boolean): any;
+    _set(key: StyleKey, value: unknown): void;
+    _get<K extends StyleKey>(key: K): StyleProperties[K];
+    _getOwn<K extends StyleKey>(key: K): StyleProperties[K];
     _transformColors(matrix: Matrix, options?: TransformOptions): void;
     equals(style: Style | null | undefined): boolean;
     _dispose(): void;
@@ -602,7 +603,7 @@ export interface TextStyleProperties {
      *
      * @default 1
      */
-    letterScaling: number | number[];
+    letterScaling: number | PointLike;
     /**
      * The rotation of each letter about its origin on the baseline, in degrees.
      *
@@ -755,4 +756,7 @@ export interface TextStyleProperties {
 }
 export interface Style extends ItemStyleProperties, TextStyleProperties {
 }
+export type StyleProperties = ItemStyleProperties & TextStyleProperties;
+export type StyleKey = keyof StyleProperties;
+type StyleValues<T = any> = Partial<Record<StyleKey, T>>;
 export {};

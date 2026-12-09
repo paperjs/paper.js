@@ -13,6 +13,6 @@ export declare class RoundSweep extends Sweep {
     addPart({ v }: Part): void;
     addTurn({ v }: Part): void;
     addJoin({ end: tangent1 }: CurveParts<Part>, curve2: CurveParts<Part>): void;
-    addCap({ curve }: CurveParts<Part>, atEnd: boolean, tangent: Point): void;
+    addCap({ curve }: CurveParts<Part>, at: 'start' | 'end', tangent: Point): void;
     addDot(center: Point): void;
 }

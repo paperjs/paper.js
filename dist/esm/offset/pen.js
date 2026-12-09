@@ -80,7 +80,7 @@ export function getAxes(pen) {
 // two where the pen turns faster than it moves. Strips and sides are sorted
 // along the curve's normal:
 export function getContacts(v, t, pen) {
-    const { a, b, da, db, dAngle } = pen;
+    const { a, b, da, db, dda, ddb, dAngle, ddAngle } = pen;
     const contacts = { sides: null, strips: [] };
     if (a > 0) {
         const point = getCurvePoint(v, t);
@@ -120,29 +120,29 @@ export function getContacts(v, t, pen) {
             const dfs = ((dt1 * b + t1 * db) * c +
                 (dt2 * a + t2 * da) * s +
                 da * db +
-                pen.dda * b * c * c +
-                a * pen.ddb * s * s +
-                (pen.ddAngle * (a * a - b * b) +
+                dda * b * c * c +
+                a * ddb * s * s +
+                (ddAngle * (a * a - b * b) +
                     2 * dAngle * (a * da - b * db)) *
                     s *
                     c);
             const dfphi = df(phi);
             const dphi = dfphi ? -dfs / dfphi : 0;
-            const side = {
+            const edge = point
+                .add(axes[0].multiply(a * c))
+                .add(axes[1].multiply(b * s));
+            roots.push({
                 phi,
-                point: point
-                    .add(axes[0].multiply(a * c))
-                    .add(axes[1].multiply(b * s)),
+                point: edge,
                 derivative: axes[0]
                     .multiply(t1 +
                     da * c -
                     (a * dphi + dAngle * b) * s)
                     .add(axes[1].multiply(t2 +
                     db * s +
-                    (b * dphi + dAngle * a) * c))
-            };
-            side.distance = side.point.subtract(point).dot(normal);
-            roots.push(side);
+                    (b * dphi + dAngle * a) * c)),
+                distance: edge.subtract(point).dot(normal)
+            });
         };
         if (isZero(k3) && isZero(k4)) {
             // A pen that keeps its shape, as round ones do, has two roots at equal
@@ -217,10 +217,9 @@ export function getContacts(v, t, pen) {
                 });
             }
         }
-        contacts.strips.sort((a, b) => b.distance - a.distance);
+        contacts.strips.sort((strip1, strip2) => strip2.distance - strip1.distance);
         if (count > 1) {
-            // The roots have their distances, see addRoot():
-            roots.sort((a, b) => b.distance - a.distance);
+            roots.sort((root1, root2) => root2.distance - root1.distance);
             contacts.sides = [roots[0], roots[count - 1]];
         }
     }

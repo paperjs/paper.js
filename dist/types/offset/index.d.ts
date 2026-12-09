@@ -12,7 +12,7 @@
  * @module paper/offset
  */
 import type { PathValues, RegionValues } from '../values/index.ts';
-import { offsetPath, offsetRegion } from './offset.ts';
+import { offsetPath } from './offset.ts';
 import type { OffsetOptions } from './offset.ts';
 import type { OutlineOptions } from './outline.ts';
 import type { ProfileEntry } from '../values/profile.ts';
@@ -42,11 +42,11 @@ export type ProfilePath = PathValues & {
  *     and the miter limit, as with {@link PathItem#offset()}
  * @return the offset region
  */
-export declare function offset(region: RegionValues, distance: number, options?: OffsetOptions): RegionValues;
+export declare function offset(region: RegionValues, distance: number, { join, miterLimit }?: OffsetOptions): RegionValues;
 export declare namespace offset {
     var feature: {
         name: "offset";
-        offsetRegion: typeof offsetRegion;
+        offset: typeof offset;
         offsetPath: typeof offsetPath;
         outline: typeof outline;
     };

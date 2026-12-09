@@ -109,7 +109,7 @@ export class TextRange extends Base {
             end: this._end,
             content: this.content
         };
-        for (const key in defaults) {
+        for (const key of Style.keys) {
             const value = style._get(key);
             if (value !== undefined && !equals(value, defaults[key])) {
                 json[key] = serialize(value);

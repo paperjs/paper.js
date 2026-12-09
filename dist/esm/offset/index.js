@@ -9,12 +9,14 @@
  *
  * All rights reserved.
  */
-import { offsetPath, offsetRegion } from "./offset.js";
+import { offsetPath } from "./offset.js";
 import { outlineStroke } from "./outline.js";
+import { subtractRegions, uniteRegions } from "../boolean/operations.js";
 import { getPathDashes, getPathLength } from "../values/path.js";
 import { getProfileEntries, getProfilePens } from "../values/profile.js";
 export { formatSVGPath, parseSVGPath } from "../values/index.js";
 export { offsetPath };
+const { abs } = Math;
 /**
  * Returns the region grown by the distance, or shrunk where it is negative.
  *
@@ -24,14 +26,23 @@ export { offsetPath };
  *     and the miter limit, as with {@link PathItem#offset()}
  * @return the offset region
  */
-export function offset(region, distance, options) {
-    return offsetRegion(region, distance, options);
+export function offset(region, distance, { join = 'miter', miterLimit = 10 } = {}) {
+    if (distance) {
+        // United with the outline of the region's strokes, or without it:
+        const stroke = outlineStroke(region.paths, abs(distance), join, 'butt', miterLimit);
+        return distance > 0
+            ? uniteRegions([region, stroke])
+            : subtractRegions(region, stroke);
+    }
+    else {
+        return region;
+    }
 }
 // The function also stands for offsetting in `use(offset)` with
 // `paper/core`, with what the path items use of it:
 offset.feature = {
     name: 'offset',
-    offsetRegion,
+    offset,
     offsetPath,
     outline
 };

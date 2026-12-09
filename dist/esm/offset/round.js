@@ -165,9 +165,9 @@ export class RoundSweep extends Sweep {
         }
     }
     // @override
-    addCap({ curve }, atEnd, tangent) {
+    addCap({ curve }, at, tangent) {
         const { radius, cap } = this.stroke;
-        const point = atEnd
+        const point = at === 'end'
             ? new Point(curve[6], curve[7])
             : new Point(curve[0], curve[1]);
         const normal = new Point(-tangent.y, tangent.x).multiply(radius);

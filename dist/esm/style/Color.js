@@ -445,11 +445,11 @@ export class Color extends Base {
             ? getEllipseMatrix(this.#getCanvasComponents(matrix, strokeMatrix))
             : null;
     }
-    // Pass true for `isEllipse` to get an elliptical radial gradient as the
-    // circle to draw through _getEllipseMatrix(). Strokes and text can't be
-    // drawn through a matrix without distorting them, so they draw such
+    // Pass the matrix of _getEllipseMatrix() as `ellipse` to get an elliptical
+    // radial gradient as the circle to draw through it. Strokes and text can't
+    // be drawn through a matrix without distorting them, so they draw such
     // gradients as circles.
-    toCanvasStyle(ctx, matrix, strokeMatrix, isEllipse) {
+    toCanvasStyle(ctx, matrix, strokeMatrix, ellipse) {
         // Patterns are drawn at the resolution of the context, which changes
         // without notifying the color, so they aren't cached. They are placed in
         // the coordinates of the item's parent, as gradients:
@@ -473,9 +473,8 @@ export class Color extends Base {
         const [gradient, origin, destination] = components;
         let highlight = components[3];
         let canvasGradient;
-        if (isEllipse && highlight) {
-            // Elliptical gradients have their matrix:
-            highlight = getEllipseMatrix(components)._inverseTransform(highlight);
+        if (ellipse && highlight) {
+            highlight = ellipse._inverseTransform(highlight);
         }
         if (gradient.radial) {
             const radius = destination.getDistance(origin);

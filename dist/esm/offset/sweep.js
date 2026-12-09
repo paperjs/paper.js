@@ -71,8 +71,8 @@ export class Sweep {
             if (!closed && curves.length) {
                 const first = curves[0];
                 const last = curves.at(-1);
-                this.addCap(first, false, first.start.negate());
-                this.addCap(last, true, last.end);
+                this.addCap(first, 'start', first.start.negate());
+                this.addCap(last, 'end', last.end);
             }
         }
         else if (segments.length && !closed && cap !== 'butt') {

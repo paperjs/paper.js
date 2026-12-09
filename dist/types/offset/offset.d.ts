@@ -1,10 +1,9 @@
-import type { PathValues, RegionValues } from '../values/index.ts';
+import type { PathValues } from '../values/index.ts';
 import type { StrokeJoin } from '../values/path.ts';
 export type OffsetOptions = {
     join?: StrokeJoin;
     miterLimit?: number;
 };
-export declare function offsetRegion(region: RegionValues, distance: number, { join, miterLimit }?: OffsetOptions): RegionValues;
 /**
  * Returns the offset of the open path at the distance, on the side of its
  * normals where it is positive, as one or more open paths.

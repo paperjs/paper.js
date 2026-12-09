@@ -1,9 +1,10 @@
 import { Base, Style, TextRange } from '../internal.ts';
 import type { TextItem } from './TextItem.ts';
+import type { StyleKey } from '../style/Style.ts';
 import type { TextRangeProps } from './TextRange.ts';
 export declare const lineBreak: RegExp;
-export declare const paragraphKeys: Set<string>;
-export declare const itemKeys: Set<string>;
+export declare const paragraphKeys: Set<keyof import("../internal.ts").ItemStyleProperties | keyof import("../internal.ts").TextStyleProperties>;
+export declare const itemKeys: Set<keyof import("../internal.ts").ItemStyleProperties | keyof import("../internal.ts").TextStyleProperties>;
 export type TextRun = {
     length: number;
     style: Style;
@@ -82,7 +83,7 @@ export declare class TextStory extends Base {
         end: number;
     }, end?: number): void;
     _getParagraph(pos: number): StyledRange;
-    _getRangeStyles(key: string, start: number, end: number, setting?: boolean): Style[];
+    _getRangeStyles(key: StyleKey, start: number, end: number, setting?: boolean): Style[];
     /**
      * Returns the range of the text from `start` to `end`.
      *

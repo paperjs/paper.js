@@ -287,7 +287,7 @@ export class Project extends PaperScopeItem {
             match(item) {
                 const style = item._style;
                 for (const key of ['fillColor', 'strokeColor']) {
-                    const color = style._get(key, true);
+                    const color = style._getOwn(key);
                     const definition = color?.type === 'pattern' && color.pattern;
                     if (definition) {
                         definitions.add(definition);

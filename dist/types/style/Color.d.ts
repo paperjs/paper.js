@@ -430,7 +430,7 @@ export declare class Color extends Base {
      */
     toCSS(hex?: boolean): string;
     _getEllipseMatrix(matrix: Matrix | null | undefined, strokeMatrix: Matrix | null | undefined): Matrix | null;
-    toCanvasStyle(ctx: CanvasRenderingContext2D, matrix?: Matrix | null, strokeMatrix?: Matrix | null, isEllipse?: boolean): string | CanvasGradient | CanvasPattern;
+    toCanvasStyle(ctx: CanvasRenderingContext2D, matrix?: Matrix | null, strokeMatrix?: Matrix | null, ellipse?: Matrix | null): string | CanvasGradient | CanvasPattern;
     /**
      * Transforms the gradient or pattern color by the specified matrix.
      * Radial gradients become ellipses, see {@link #aspect}, and the
@@ -783,8 +783,8 @@ export interface Color {
      *  path.fillColor.highlight = event.point;
      * }
      */
-    get highlight(): Point;
-    set highlight(point: PointLike);
+    get highlight(): Point | null;
+    set highlight(point: PointLike | null);
     /**
      * The aspect of a radial gradient: its radius across the line from
      * the origin to the destination, as a factor of its radius along it,

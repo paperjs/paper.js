@@ -95,7 +95,10 @@ const flags = {
     shadowBlur: Change.STROKE,
     shadowOffset: Change.STROKE
 };
-for (const key in groupStyleDefaults) {
+const styleKeys = Object.keys(groupStyleDefaults);
+// The keys of the color properties, which _getOwn() converts to colors:
+const colorKeys = new Set(styleKeys.filter(key => key.endsWith('Color')));
+for (const key of styleKeys) {
     // All text properties but the decorations change the layout:
     if (!(key in itemStyleDefaults) &&
         key !== 'underline' &&
@@ -208,7 +211,7 @@ export class Style extends Base {
      *
      * @private
      */
-    static keys = Object.keys(groupStyleDefaults);
+    static keys = styleKeys;
     // We keep values in a separate object that we can iterate over.
     _values = {};
     _defaults = groupStyleDefaults;
@@ -286,7 +289,7 @@ export class Style extends Base {
         if ((key === 'selectedColor' || !styles) && key in this._defaults) {
             const old = this._values[key];
             if (old !== value) {
-                if (/Color$/.test(key)) {
+                if (colorKeys.has(key)) {
                     // The old value may be a native string or other color description
                     // that wasn't coerced to a color object yet
                     if (old instanceof Color) {
@@ -309,16 +312,27 @@ export class Style extends Base {
             }
         }
     }
-    _get(key, dontMerge) {
-        let value;
+    _get(key) {
         const owner = this.#owner;
         const styles = owner?._getStyles(this, key);
-        const isColor = /Color$/.test(key);
-        // If true is passed for dontMerge, don't merge children styles.
-        if (styles && !dontMerge) {
-            value = Style.merge(styles, key);
+        if (styles) {
+            const value = Style.merge(styles, key);
+            // Color._setOwner() may clone the color if it already has a different
+            // owner. Provide the key for the owner to set the color again on the
+            // children:
+            return value && colorKeys.has(key)
+                ? Color._setOwner(value, owner, key)
+                : value;
         }
-        else if (key in this._defaults) {
+        else {
+            return this._getOwn(key);
+        }
+    }
+    _getOwn(key) {
+        let value;
+        const owner = this.#owner;
+        const isColor = colorKeys.has(key);
+        if (key in this._defaults) {
             value = this._values[key];
             if (value === undefined) {
                 // An unset value comes from the symbol items around the style, if
@@ -343,13 +357,9 @@ export class Style extends Base {
                 }
             }
         }
-        if (value && isColor) {
-            // Color._setOwner() may clone the color if it already has a different
-            // owner. Only provide a key for the owner to set the color again if the
-            // style is to be applied to the children:
-            value = Color._setOwner(value, owner, styles && key);
-        }
-        return value;
+        // Color._setOwner() may clone the color if it already has a different
+        // owner:
+        return value && isColor ? Color._setOwner(value, owner) : value;
     }
     // Transforms the gradients and patterns among the style's own fill and
     // stroke colors, see Item#transform():
@@ -358,7 +368,7 @@ export class Style extends Base {
             const value = this._values[key];
             // Colors are stored as they are set, owned by the style's item, and
             // descriptions of them become colors in _get():
-            const color = value instanceof Color ? value : value && this._get(key, true);
+            const color = value instanceof Color ? value : value && this._getOwn(key);
             const type = color?.type;
             if (type === 'gradient' && options?.gradients !== false ||
                 type === 'pattern' && options?.patterns !== false) {
@@ -374,7 +384,7 @@ export class Style extends Base {
             const values1 = style1._values;
             const values2 = style2._values;
             const defaults2 = style2._defaults;
-            for (const key in values1) {
+            for (const key of Object.keys(values1)) {
                 const value1 = values1[key];
                 const value2 = values2[key];
                 if (!(secondary && key in values2) &&

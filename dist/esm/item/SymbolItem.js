@@ -98,7 +98,8 @@ export class SymbolItem extends Item {
         const values = this._style._values;
         for (const child of [item, ...item.getItems({ match: () => true })]) {
             if (!(child instanceof Group)) {
-                for (const [key, value] of Object.entries(values)) {
+                for (const key of Object.keys(values)) {
+                    const value = values[key];
                     if (child._style._values[key] === undefined) {
                         child._style.set({ [key]: value?.clone ? value.clone() : value });
                     }

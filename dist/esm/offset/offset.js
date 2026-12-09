@@ -14,25 +14,11 @@
 import { CURVETIME_EPSILON } from "../util/numerical.js";
 import { Point } from "../basic/Point.js";
 import { getCurve, getCurveLength, getCurveNormal, getCurvePoint, getNearestCurveTime, getPathSegments, getStrokeCurves, hasHandles, reverseSegments } from "../values/index.js";
-import { subtractRegions, uniteRegions } from "../boolean/operations.js";
 import { outlineStroke } from "./outline.js";
 const { abs } = Math;
 // The divisor of the radius that gives the distance within which a segment
 // lies on the line of a cap:
 const capPrecision = 1e4;
-// Returns the region grown by the distance, or shrunk where it is negative,
-// united with the outline of its paths' strokes, or without it:
-export function offsetRegion(region, distance, { join = 'miter', miterLimit = 10 } = {}) {
-    if (distance) {
-        const outline = outlineStroke(region.paths, abs(distance), join, 'butt', miterLimit);
-        return distance > 0
-            ? uniteRegions([region, outline])
-            : subtractRegions(region, outline);
-    }
-    else {
-        return region;
-    }
-}
 /**
  * Returns the offset of the open path at the distance, on the side of its
  * normals where it is positive, as one or more open paths.

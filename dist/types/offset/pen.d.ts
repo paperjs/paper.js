@@ -16,7 +16,7 @@ export type Contact = {
     phi: number;
     point: Point;
     derivative: Point;
-    distance?: number;
+    distance: number;
 };
 export type Strip = {
     from: Contact;
@@ -28,7 +28,7 @@ export declare function getStripWidth({ from, to }: Pick<Strip, 'from' | 'to'>):
 export declare function wrapAngle(angle: number): number;
 export declare function getAngle(phi1: number, phi2: number): number;
 export type Contacts = {
-    sides: Contact[] | null;
+    sides: [Contact, Contact] | null;
     strips: Strip[];
 };
 export declare function createPen({ width, aspect, angle }: PenValues, radius: number): Pen;
