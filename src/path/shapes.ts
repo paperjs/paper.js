@@ -235,8 +235,8 @@ export function createShape(path: Path, insert?: boolean): Shape | null {
     return segments[i]._point.getDistance(segments[j]._point)
   }
 
-  // Tell straight shapes (line, polyline, rectangle, polygon) apart from
-  // curved ones (circle, ellipse, rounded rectangle) by their handles:
+  // Recognize rectangles, rounded rectangles, circles and ellipses, as the
+  // factories create them:
   if (
     !path.hasHandles() &&
     segments.length === 4 &&

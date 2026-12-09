@@ -104,6 +104,9 @@ describe('paper/boolean and paper/offset', () => {
       [[300, 0], [0, 0], [0, 0]]
     ])
     equals(result.segments !== whole.segments, true)
+    // With handles that no other result shares:
+    result.segments[0][1][0] = 5
+    equals(split([whole], a).outside[0].segments[0], [[200, 0], [0, 0], [0, 0]])
   })
 
   test('offset(), offsetPath() and outline()', () => {

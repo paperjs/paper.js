@@ -152,16 +152,16 @@ export class Curve extends Base {
       this._path = arg0 as Path
       segment1 = arg1 as Segment
       segment2 = arg2 as Segment
-    } else if (!count) {
+    } else if (!arg0) {
       segment1 = new Segment()
       segment2 = new Segment()
     } else if (count === 1) {
       // new Curve(object)
       // NOTE: This copies from existing segments through their accessors
-      if ('segment1' in arg0!) {
+      if ('segment1' in arg0) {
         segment1 = new Segment(arg0.segment1)
         segment2 = new Segment(arg0.segment2)
-      } else if ('point1' in arg0!) {
+      } else if ('point1' in arg0) {
         // As printed by #toString()
         point1 = arg0.point1
         handle1 = arg0.handle1
@@ -823,9 +823,9 @@ export class Curve extends Base {
 
   /**
    * Returns the length of the path from its beginning up to the
-   * specified point if it lies on the path, `null` otherwise.
+   * specified point if it lies on the curve, `null` otherwise.
    *
-   * @param point the point on the path
+   * @param point the point on the curve
    * @return the length of the path up to the specified point
    */
   getOffsetOf(point: PointLike | number, y?: number): number | null {
