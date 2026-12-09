@@ -60,7 +60,7 @@ const { abs, min } = Math
 export function getLocalCopy(item: PathItem): PathItem {
   const copy = item.clone({ insert: false })
   copy.matrix.reset()
-  return copy.reduce() as PathItem
+  return copy.reduce()
 }
 
 // Returns a copy of the path item with all its matrices applied to its
@@ -69,7 +69,7 @@ export function getAppliedCopy(
   item: PathItem,
   options?: { simplify?: boolean }
 ): PathItem {
-  const copy = item.clone({ insert: false }).reduce(options) as PathItem
+  const copy = item.clone({ insert: false }).reduce(options)
   return transformItem(copy, null, { recursively: true, setApplyMatrix: true })
 }
 
@@ -158,10 +158,10 @@ export function createResult(
   path2: PathItem | PathItem[] | null | undefined,
   options?: BooleanOptions
 ): PathItem {
-  let result = new CompoundPath(Item.NO_INSERT) as PathItem
-  result.addChildren(paths)
+  const compoundPath = new CompoundPath(Item.NO_INSERT)
+  compoundPath.addChildren(paths)
   // See if the item can be reduced to a simple Path.
-  result = result.reduce(reduceOptions) as PathItem
+  const result = compoundPath.reduce(reduceOptions)
   return placeResult(path1, result, options, [path2 ?? []].flat())
 }
 

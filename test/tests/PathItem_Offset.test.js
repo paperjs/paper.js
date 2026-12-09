@@ -286,6 +286,24 @@ describe('PathItem#offset() and #outline()', () => {
     )
   })
 
+  test('PathItem#dash() with dashes that start at a corner', () => {
+    // Without a curve of zero length at the start of the second dash:
+    const getLengths = path =>
+      path.dash({ insert: false }).children.map(dash => dash.segments.length)
+    const polyline = new Path({
+      segments: [[0, 0], [100, 0], [100, 50]],
+      dashArray: [50, 50]
+    })
+    equals(getLengths(polyline), [2, 2])
+    const rectangle = Path.rectangle({
+      point: [0, 0],
+      size: [100, 37],
+      dashArray: [100, 37],
+      insert: false
+    })
+    equals(getLengths(rectangle), [2, 2])
+  })
+
   test('outline() of paper/offset with stroke profiles and dashes', () => {
     // Plain paths with the stops of their profiles outline as the items do:
     const segments = [[0, 0], [60, 40], [120, 0]]
