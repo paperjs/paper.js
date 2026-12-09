@@ -555,4 +555,11 @@ describe('Raster', () => {
     equals([hit.type, hit.offset], ['pixel', new Point(2, 5)])
     equals(hit.color, new Color(1, 0, 0, 1))
   })
+
+  test('Hits inside a pixel report that pixel', () => {
+    const raster = createHalves()
+    const hit = raster.hitTest(new Point(4.6, 5))
+    equals([hit.offset, hit.color], [new Point(4, 5), new Color(1, 0, 0, 1)])
+    equals(raster.hitTest(new Point(9.6, 9.6)).offset, new Point(9, 9))
+  })
 })
