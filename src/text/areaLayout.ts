@@ -106,12 +106,13 @@ export function layOutArea(areaText: AreaText): TextLine[] {
           areaText,
           pos,
           paragraph,
-          pos === paragraph.start,
           span,
           getCut?.(result.length) ?? 0,
-          // A word too wide for any line takes one of its own where
-          // nothing narrows the region:
-          span[1] - span[0] >= bounds.width - GEOMETRIC_EPSILON
+          {
+            // A word too wide for any line takes one of its own where
+            // nothing narrows the region:
+            canForce: span[1] - span[0] >= bounds.width - GEOMETRIC_EPSILON
+          }
         )
         if (line) {
           line.y = baseline
@@ -447,15 +448,16 @@ function breakLine(
   areaText: AreaText,
   start: number,
   paragraph: StyledRange,
-  isFirst: boolean,
   room: Stretch,
   cut: number,
-  canForce: boolean
+  { canForce }: { canForce: boolean }
 ): TextLine | null {
   const content = areaText._story._content
   const { style } = paragraph
   const { direction } = style
-  const indented = indentRoom(style, isFirst, room[0], room[1])
+  const indented = indentRoom(style, room[0], room[1], {
+    isFirst: start === paragraph.start
+  })
   // Soft hyphens are breaks, unless hyphenation is 'none':
   const words =
     style.hyphenation === 'none'
@@ -523,7 +525,7 @@ function breakLine(
     end = ends[0]
   }
   const line = measure(end)
-  placeLine(areaText, line, style, end === paragraph.end, indented)
+  placeLine(areaText, line, style, indented, { isLast: end === paragraph.end })
   line.end = end
   return line
 }

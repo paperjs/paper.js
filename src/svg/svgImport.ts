@@ -947,8 +947,6 @@ Object.assign(attributes, {
 
   'viewBox'(item, value, name, node, styles, options) {
     // https://www.w3.org/TR/SVG/coords.html#ViewBoxAttribute
-    // viewBox will be applied both to the group that's created for the
-    // content in SymbolDefinition#item, and the SymbolItem itself.
     const rect = new Rectangle(convertValue(value, 'array') as number[])
     const size = getSize(node, options, ['width', 'height'], { optional: true })
     let group: Item | undefined
@@ -959,12 +957,8 @@ Object.assign(attributes, {
       matrix = new Matrix().scale(scale).translate(rect.point.negate())
       group = item
     } else if (item instanceof SymbolDefinition) {
-      // The symbol is wrapping a group. Note that viewBox was already
-      // applied to the group, and the above code was executed for it.
-      // All that is left to handle here for SymbolDefinition is
-      // clipping. We can't do it at group level because
-      // applyAttributes() gets called for groups before their
-      // children are added, for styling reasons. See importGroup()
+      // The definition's group is transformed already, but can only be
+      // clipped once its children are added, see importGroup():
       if (size) {
         rect.size = size
       }
@@ -972,7 +966,7 @@ Object.assign(attributes, {
     }
     if (group) {
       if (getAttribute(node, 'overflow', styles) !== 'visible') {
-        // Add a clip path at the top of this symbol's group
+        // Clip the group to the viewBox:
         const clip = Shape.rectangle(rect)
         clip.clipMask = true
         group.addChild(clip)
@@ -1130,7 +1124,7 @@ function restoreItem(node: Element): Item | null {
   return null
 }
 
-let sandbox: HTMLIFrameElement
+let sandbox: HTMLIFrameElement | undefined
 
 function getSandbox(): HTMLElement {
   // Imported SVG nodes are attached to a document so that their styles
@@ -1150,11 +1144,11 @@ function getSandbox(): HTMLElement {
       ' width: 0; height: 0; border: 0'
     )
     document.body.appendChild(sandbox)
-    const doc = sandbox.contentDocument!
-    const meta = doc.createElement('meta')
+    const sandboxDocument = sandbox.contentDocument!
+    const meta = sandboxDocument.createElement('meta')
     meta.httpEquiv = 'Content-Security-Policy'
     meta.content = "default-src 'none'; style-src 'unsafe-inline'"
-    doc.head.appendChild(meta)
+    sandboxDocument.head.appendChild(meta)
   }
   return sandbox.contentDocument!.body
 }

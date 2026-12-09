@@ -251,9 +251,9 @@ export function getTextBox(
 // leave a line, with the first line's indent on its first:
 export function indentRoom(
   paragraph: Style,
-  isFirst: boolean,
   left: number,
-  right: number
+  right: number,
+  { isFirst }: { isFirst: boolean }
 ): [number, number] {
   const isRightToLeft = paragraph.direction === 'rtl'
   const start = (
@@ -273,8 +273,8 @@ export function placeLine(
   item: TextItem,
   line: TextLine,
   paragraph: Style,
-  isLast: boolean,
-  room: [number, number]
+  room: [number, number],
+  { isLast }: { isLast: boolean }
 ) {
   const { justification, justificationLast, direction } = paragraph
   const side = getJustificationSide(
@@ -308,14 +308,7 @@ function justifyLine(
 ) {
   const { pieces } = line
   const content = item._story._content
-  const spaces = (
-    content
-      .slice(
-        pieces.length ? pieces[0].start : 0,
-        pieces.length ? pieces.at(-1)!.end : 0
-      )
-      .match(/\s+/g) ?? []
-  ).length
+  const spaces = content.slice(line.start, line.end).match(/\s+/g)?.length ?? 0
   if (spaces && width > line.width) {
     const extra = (width - line.width) / spaces
     let moved = 0
