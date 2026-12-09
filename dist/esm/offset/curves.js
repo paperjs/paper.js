@@ -88,8 +88,8 @@ export function getCuspTimes(v, radius) {
     }
     return cusps;
 }
-// Returns the first and second derivative of the curve with the values v at
-// t, their cross product, the squared speed, and the numerator of the change
+// Returns the first derivative of the curve with the values v at t, its cross
+// product with the second, the squared speed, and the numerator of the change
 // of its curvature, which is zero where the curvature has its extrema. They
 // are numbers, as finding these extrema evaluates them a lot:
 function getCurvatureChange(v, t) {

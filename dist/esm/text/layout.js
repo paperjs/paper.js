@@ -153,7 +153,7 @@ export function getTextBox(entry, x, y) {
 }
 // Returns the room between `left` and `right` that the paragraph's indents
 // leave a line, with the first line's indent on its first:
-export function indentRoom(paragraph, left, right, { isFirst }) {
+export function getIndentRoom(paragraph, left, right, { isFirst }) {
     const isRightToLeft = paragraph.direction === 'rtl';
     const start = (paragraph.indentStart +
         (isFirst ? paragraph.indentFirstLine : 0));

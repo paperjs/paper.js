@@ -1,7 +1,6 @@
-import { PathItem, TextItem } from '../internal.ts';
+import { PathItem, Rectangle, TextItem } from '../internal.ts';
 import type { ItemProps } from '../item/props.ts';
 import type { TextLine } from './layout.ts';
-import type { RectangleLike } from '../basic/Rectangle.ts';
 import type { Project } from '../item/Project.ts';
 import type { TextOrientation } from './TextItem.ts';
 export type VerticalAlign = 'top' | 'center' | 'bottom';
@@ -37,7 +36,12 @@ export declare class AreaText extends TextItem {
      * var text = new AreaText(new Rectangle(20, 20, 160, 100));
      * text.content = 'Text in an area breaks into lines that fit it.';
      */
-    constructor(rectangle: RectangleLike, orientation?: TextOrientation);
+    constructor(rectangle: Rectangle | number[] | {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+    }, orientation?: TextOrientation);
     /**
      * Creates a text item that flows inside an area, from the properties
      * described by an object literal.

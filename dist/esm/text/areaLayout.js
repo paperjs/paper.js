@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { GEOMETRIC_EPSILON, Group, Path, PathItem, Rectangle, bisect, getTextWidth, indentRoom, lineBreak, measureLine, placeLine } from "../internal.js";
+import { GEOMETRIC_EPSILON, Group, Path, PathItem, Rectangle, bisect, getIndentRoom, getTextWidth, lineBreak, measureLine, placeLine } from "../internal.js";
 const { abs, min, max } = Math;
 // The precisions that lines are balanced and vertically aligned to:
 const balancePrecision = 0.5;
@@ -360,7 +360,7 @@ function breakLine(areaText, start, paragraph, room, cut, { canForce }) {
     const content = areaText._story._content;
     const { style } = paragraph;
     const { direction } = style;
-    const indented = indentRoom(style, room[0], room[1], {
+    const indented = getIndentRoom(style, room[0], room[1], {
         isFirst: start === paragraph.start
     });
     // Soft hyphens are breaks, unless hyphenation is 'none':

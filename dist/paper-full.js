@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 03:40:14 2026 +0100
+ * Date: Wed Dec 9 03:40:45 2026 +0100
  *
  ***
  *
@@ -23495,7 +23495,7 @@ var paper = (function() {
 		const leading = (entry.lineHeight - entry.ascent - entry.descent) / 2;
 		return new Rectangle(x, y - entry.ascent - leading, entry.width, entry.lineHeight);
 	}
-	function indentRoom(paragraph, left, right, { isFirst }) {
+	function getIndentRoom(paragraph, left, right, { isFirst }) {
 		const isRightToLeft = paragraph.direction === "rtl";
 		const start = paragraph.indentStart + (isFirst ? paragraph.indentFirstLine : 0);
 		const end = paragraph.indentEnd;
@@ -23804,7 +23804,7 @@ var paper = (function() {
 		const content = areaText._story._content;
 		const { style } = paragraph;
 		const { direction } = style;
-		const indented = indentRoom(style, room[0], room[1], { isFirst: start === paragraph.start });
+		const indented = getIndentRoom(style, room[0], room[1], { isFirst: start === paragraph.start });
 		const words = style.hyphenation === "none" ? /\S+\s*|\s+/g : /[^\s\u00ad]*\u00ad|\S+\s*|\s+/g;
 		const text = content.slice(start, paragraph.end);
 		const ends = [];
@@ -23940,7 +23940,7 @@ var paper = (function() {
 				if (i > 0) y += line.lineHeight + max$4(spaceAfter, paragraph.spaceBefore);
 				spaceAfter = paragraph.spaceAfter;
 				line.y = y;
-				const room = indentRoom(paragraph, 0, 0, { isFirst: true });
+				const room = getIndentRoom(paragraph, 0, 0, { isFirst: true });
 				placeLine(this, line, paragraph, room, { isLast: true });
 				lines.push(line);
 			}
@@ -27563,7 +27563,8 @@ var paper = (function() {
 			clipped: true,
 			insert: false
 		});
-		applyAttributes(new Color(new PatternDefinition(content, { size: tile.size })), node, options);
+		const color = applyAttributes(new Color(new PatternDefinition(content, { size: tile.size })), node, options);
+		color._scaleToBounds = (!!viewBox || getSvgAttribute(node, "patternContentUnits") === "objectBoundingBox") && getSvgAttribute(node, "patternUnits") !== "userSpaceOnUse";
 		return null;
 	}
 	const importers = {

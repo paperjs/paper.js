@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { LinkedPoint, Point, Rectangle, TextItem, TextRange, getTextBox, indentRoom, isPlainObject, measureLine, placeLine, registerClasses } from "../internal.js";
+import { LinkedPoint, Point, Rectangle, TextItem, TextRange, getIndentRoom, getTextBox, isPlainObject, measureLine, placeLine, registerClasses } from "../internal.js";
 const { max } = Math;
 /**
  * A PointText item represents a piece of typography in your Paper.js project
@@ -57,7 +57,7 @@ export class PointText extends TextItem {
             }
             spaceAfter = paragraph.spaceAfter;
             line.y = y;
-            const room = indentRoom(paragraph, 0, 0, { isFirst: true });
+            const room = getIndentRoom(paragraph, 0, 0, { isFirst: true });
             placeLine(this, line, paragraph, room, { isLast: true });
             lines.push(line);
         }
