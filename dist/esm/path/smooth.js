@@ -46,16 +46,14 @@ export function simplifyPath(path, options) {
 export function smoothPath(path, options = {}) {
     const segments = path._segments;
     const { length } = segments;
-    if (length) {
-        const { type, factor, ...range } = options;
-        const { smoothed, from, to } = smoothSegments(getSegmentValues(path), path._closed, { type, factor, ...getIndices(path, range) });
-        for (let i = from; i <= to; i++) {
-            const index = i < 0 ? i + length : i;
-            const [, handleIn, handleOut] = smoothed[index];
-            const segment = segments[index];
-            segment.handleIn = handleIn;
-            segment.handleOut = handleOut;
-        }
+    const { type, factor, ...range } = options;
+    const { smoothed, from, to } = smoothSegments(getSegmentValues(path), path._closed, { type, factor, ...getIndices(path, range) });
+    for (let i = from; i <= to; i++) {
+        const index = i < 0 ? i + length : i;
+        const [, handleIn, handleOut] = smoothed[index];
+        const segment = segments[index];
+        segment.handleIn = handleIn;
+        segment.handleOut = handleOut;
     }
 }
 // Resolves the `from` and `to` options of smoothPath() and simplifyPath()

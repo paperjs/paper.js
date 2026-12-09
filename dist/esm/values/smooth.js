@@ -18,6 +18,9 @@ const { min, sqrt } = Math;
 export function smoothSegments(segments, closed, options = {}) {
     const { type = 'asymmetric', factor } = options;
     const { length } = segments;
+    // Empty paths have no range to smooth, closed or not:
+    if (!length)
+        return { smoothed: [], from: 0, to: -1 };
     const result = segments.map(([point, handleIn, handleOut]) => [
         point,
         handleIn,

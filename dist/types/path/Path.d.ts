@@ -804,7 +804,9 @@ export declare class Path extends PathItem {
      *
      * @param location the offset or location at which to
      *     split the path
-     * @return the newly created path after splitting, if any
+     * @return the path after the split point: a new path for open paths, the
+     *     path itself for closed ones, or `null` at the end of the path or off
+     *     it
      *
      * @example {@paperscript}
      * var path = Path.circle({

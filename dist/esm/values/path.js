@@ -80,12 +80,14 @@ export function getPathLength(path) {
     return getStrokeCurves(path).reduce((sum, v) => sum + getCurveLength(v), 0);
 }
 // Returns the dashes of the path as the canvas draws them, or null if the
-// pattern leaves the path as it is, without lengths: the pattern starts at the
-// dash offset before the path, and an odd number of lengths repeats to
-// alternate dashes and gaps. The path is cut in one pass along its curves:
+// pattern leaves the path as it is, without lengths or with negative ones,
+// which the canvas ignores: the pattern starts at the dash offset before the
+// path, and an odd number of lengths repeats to alternate dashes and gaps.
+// The path is cut in one pass along its curves:
 export function getPathDashes(path, dashArray, dashOffset = 0) {
-    if (!dashArray.some(dash => dash > 0))
+    if (!dashArray.some(dash => dash > 0) || dashArray.some(dash => dash < 0)) {
         return null;
+    }
     const count = dashArray.length;
     const curves = getStrokeCurves(path);
     const lengths = curves.map(v => getCurveLength(v));

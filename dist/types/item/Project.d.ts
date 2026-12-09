@@ -49,7 +49,7 @@ export declare class Project extends PaperScopeItem {
     _bufferVersion: number;
     _changes: ProjectChange[] | null;
     _changesById: Record<string, ProjectChange> | null;
-    _removeSets: Record<string, Record<string, Item> | null>;
+    _removeSets?: Record<string, Record<string, Item> | null>;
     /**
      * The function to be called when any project is activated, as
      * {@link #onActivate} is for a single project, including the projects

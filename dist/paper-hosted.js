@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 03:49:46 2026 +0100
+ * Date: Wed Dec 9 03:51:09 2026 +0100
  *
  ***
  *
@@ -4866,6 +4866,11 @@ var paper = (function() {
 	function smoothSegments(segments, closed, options = {}) {
 		const { type = "asymmetric", factor } = options;
 		const { length } = segments;
+		if (!length) return {
+			smoothed: [],
+			from: 0,
+			to: -1
+		};
 		const result = segments.map(([point, handleIn, handleOut]) => [
 			point,
 			handleIn,
@@ -5805,7 +5810,7 @@ var paper = (function() {
 		return getStrokeCurves(path).reduce((sum, v) => sum + getCurveLength(v), 0);
 	}
 	function getPathDashes(path, dashArray, dashOffset = 0) {
-		if (!dashArray.some((dash) => dash > 0)) return null;
+		if (!dashArray.some((dash) => dash > 0) || dashArray.some((dash) => dash < 0)) return null;
 		const count = dashArray.length;
 		const curves = getStrokeCurves(path);
 		const lengths = curves.map((v) => getCurveLength(v));
@@ -12203,7 +12208,7 @@ var paper = (function() {
 		* // Move it 100pt to the right:
 		* raster.position.x += 100;
 		*
-		* // Scale the path and the raster by 300%, so we can compare them:
+		* // Scale the path and the raster by 500%, so we can compare them:
 		* circle.scale(5);
 		* raster.scale(5);
 		*/
@@ -14486,7 +14491,6 @@ var paper = (function() {
 		* replaced, resized, etc.
 		*/
 		_setImage(image) {
-			if (this._canvas) releaseCanvas(this._canvas);
 			if (image && "getContext" in image) {
 				this._image = null;
 				this._canvas = image;
@@ -20628,7 +20632,9 @@ var paper = (function() {
 		*
 		* @param location the offset or location at which to
 		*     split the path
-		* @return the newly created path after splitting, if any
+		* @return the path after the split point: a new path for open paths, the
+		*     path itself for closed ones, or `null` at the end of the path or off
+		*     it
 		*
 		* @example {@paperscript}
 		* var path = Path.circle({
@@ -22668,20 +22674,18 @@ var paper = (function() {
 	function smoothPath(path, options = {}) {
 		const segments = path._segments;
 		const { length } = segments;
-		if (length) {
-			const { type, factor, ...range } = options;
-			const { smoothed, from, to } = smoothSegments(getSegmentValues(path), path._closed, {
-				type,
-				factor,
-				...getIndices(path, range)
-			});
-			for (let i = from; i <= to; i++) {
-				const index = i < 0 ? i + length : i;
-				const [, handleIn, handleOut] = smoothed[index];
-				const segment = segments[index];
-				segment.handleIn = handleIn;
-				segment.handleOut = handleOut;
-			}
+		const { type, factor, ...range } = options;
+		const { smoothed, from, to } = smoothSegments(getSegmentValues(path), path._closed, {
+			type,
+			factor,
+			...getIndices(path, range)
+		});
+		for (let i = from; i <= to; i++) {
+			const index = i < 0 ? i + length : i;
+			const [, handleIn, handleOut] = smoothed[index];
+			const segment = segments[index];
+			segment.handleIn = handleIn;
+			segment.handleOut = handleOut;
 		}
 	}
 	function getIndices(path, { from, to }) {
