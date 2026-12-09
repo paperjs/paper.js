@@ -48,8 +48,10 @@ export * from './style/GradientStop.ts'
 export * from './style/Gradient.ts'
 // Style creates its default Color at load, which parseColor() checks against
 // PatternDefinition:
+export * from './item/Definition.ts'
 export * from './item/ItemDefinition.ts'
 export * from './style/PatternDefinition.ts'
+export * from './style/SwatchDefinition.ts'
 export * from './style/Style.ts'
 export * from './scope/PaperScope.ts'
 export * from './scope/PaperScopeItem.ts'

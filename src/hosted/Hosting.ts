@@ -15,6 +15,7 @@ import {
   Change,
   ChangeFlag,
   CompoundPath,
+  Definition,
   DrawEvent,
   Group,
   Item,
@@ -29,7 +30,7 @@ import {
   Rectangle,
   Size,
   Style,
-  SymbolDefinition,
+  SwatchDefinition,
   SymbolItem,
   TextItem,
   addNamed,
@@ -48,7 +49,7 @@ import {
 import type { Color } from '../style/Color.ts'
 import type { TextLine } from '../text/layout.ts'
 import type { BoundsOptions } from '../item/Item.ts'
-import type { Hosting } from '../item/hosting.ts'
+import type { HostDefinition, Hosting } from '../item/hosting.ts'
 import type { ProjectChange } from '../item/Project.ts'
 import type { DrawParam } from '../item/draw.ts'
 import type { CachedBounds } from '../item/bounds.ts'
@@ -102,8 +103,6 @@ export type Host = {
   getDefinition(key: string): unknown[] | string | null
   getDefinitionKeys(type: string): string[]
 }
-
-type Definition = SymbolDefinition | PatternDefinition
 
 // The fields that #loadContent() fills in, by the class that defines them:
 const contentFields: [Function, string[]][] = [
@@ -165,14 +164,14 @@ const recordFlags = {
 const boundsFlags = ChangeFlag.GEOMETRY | ChangeFlag.STROKE
 // The copies of definitions that one insertion or copy brings into a
 // project with another host, for the duration of it, see whileEntering():
-let definitionCopies: Record<number, Definition> | null = null
+let definitionCopies: Record<number, HostDefinition> | null = null
 
 // The hosting of a project by its host document, see Project#host:
 export class DocumentHosting implements Hosting {
   host: Host
   project: Project
   itemsByKey: Record<number, Item> = {}
-  definitionsByKey: Record<string, Definition> = {}
+  definitionsByKey: Record<string, HostDefinition> = {}
   // The items whose data scripts reached, see Item#data:
   dataItems: Set<Item> | null = null
 
@@ -235,7 +234,7 @@ export class DocumentHosting implements Hosting {
   }
 
   // Registers the key that the host gave a new item or definition, once:
-  setKey(object: Item | Definition, key: number | string) {
+  setKey(object: Item | HostDefinition, key: number | string) {
     if (object._key != null) {
       throw new Error(
         `Unable to change the key of ${
@@ -384,7 +383,7 @@ export class DocumentHosting implements Hosting {
 
   // Each definition loads once, and keeps its key, which it exports as its
   // reference:
-  getDefinition(key: string): Definition {
+  getDefinition(key: string): HostDefinition {
     const { definitionsByKey } = this
     let definition = definitionsByKey[key]
     if (!definition) {
@@ -408,7 +407,9 @@ export class DocumentHosting implements Hosting {
 
   // Returns the host's definitions of the given class, followed by the new
   // ones:
-  getDefinitions<T extends Definition>(ctor: new (...args: any[]) => T): T[] {
+  getDefinitions<T extends HostDefinition>(
+    ctor: new (...args: any[]) => T
+  ): T[] {
     const keys = this.host.getDefinitionKeys(ctor.prototype.className)
     return keys
       .map(key => this.getDefinition(key) as T)
@@ -422,16 +423,18 @@ export class DocumentHosting implements Hosting {
   // Returns the new definitions that the changed items use, which the host
   // doesn't have yet: those without a key, nested ones first. Items that are
   // still shells use only the host's:
-  getNewDefinitions(): Definition[] {
+  getNewDefinitions(): HostDefinition[] {
     const changes = this.project._changes ?? []
-    const definitions: Definition[] = []
+    const definitions: HostDefinition[] = []
     // Marked before their items are visited, but listed after them:
     const ids = new Set<number>()
 
-    function addDefinition(definition: Definition | null | undefined) {
+    function addDefinition(definition: HostDefinition | null | undefined) {
       if (definition && definition._key == null && !ids.has(definition._id)) {
         ids.add(definition._id)
-        addDefinitions(definition._item)
+        if (definition instanceof ItemDefinition) {
+          addDefinitions(definition._item)
+        }
         definitions.push(definition)
       }
     }
@@ -439,8 +442,9 @@ export class DocumentHosting implements Hosting {
     function addDefinitions(item: Item) {
       if (!item._shell) {
         addDefinition(item._definition)
-        for (const color of getPatternColors(item)) {
-          addDefinition(color.pattern)
+        for (const color of getColors(item)) {
+          addDefinition(color.type === 'pattern' ? color.pattern : null)
+          addDefinition(color.swatch)
         }
         // The children of the host's items are logged themselves:
         if (item._key == null && item._children) {
@@ -449,10 +453,18 @@ export class DocumentHosting implements Hosting {
       }
     }
 
-    // The changes are of items or of definitions:
+    // The changes are of items or of definitions, of which swatches hold
+    // no items that could use new definitions:
     for (const { item, definition } of changes) {
-      if (item ? item.isInserted() : definition!._key != null) {
-        addDefinitions(item || definition!._item)
+      if (item) {
+        if (item.isInserted()) {
+          addDefinitions(item)
+        }
+      } else if (
+        definition instanceof ItemDefinition &&
+        definition._key != null
+      ) {
+        addDefinitions(definition._item)
       }
     }
     return definitions
@@ -461,17 +473,32 @@ export class DocumentHosting implements Hosting {
   // Reloads a definition into the same object, so the colors and symbol
   // items that use it change along with it. One that the host no longer
   // has is emptied, and draws nothing:
-  reloadDefinition(definition: Definition) {
+  reloadDefinition(definition: HostDefinition) {
     const json = this.host.getDefinition(definition._key!)
-    const loaded = json
-      ? this.importJSON(json)
-      : new (definition.constructor as new (item: Item) => Definition)(
-          new Group({ insert: false })
-        )
-    definition._setItem(loaded._item)
-    definition._name = loaded._name
-    if (definition instanceof PatternDefinition) {
-      definition.set((loaded as PatternDefinition)._getOptions())
+    if (definition instanceof SwatchDefinition) {
+      const loaded: SwatchDefinition = json
+        ? this.importJSON(json)
+        : new SwatchDefinition()
+      // Gradients pass their changes on to their swatch, so it takes a copy:
+      if (loaded.gradient) {
+        definition.gradient = loaded.gradient.clone()
+      } else {
+        definition.color = loaded.color
+      }
+      definition.global = loaded.global
+      definition.spot = loaded.spot
+      definition._name = loaded._name
+    } else {
+      const loaded: ItemDefinition = json
+        ? this.importJSON(json)
+        : new (definition.constructor as new (item: Item) => ItemDefinition)(
+            new Group({ insert: false })
+          )
+      definition._setItem(loaded._item)
+      definition._name = loaded._name
+      if (definition instanceof PatternDefinition) {
+        definition.set((loaded as PatternDefinition)._getOptions())
+      }
     }
   }
 
@@ -1102,9 +1129,9 @@ function whileEntering<T>(callback: () => T): T {
   }
 }
 
-// Returns the pattern colors of an item, with those of the runs of its text.
-// Linked text shares its runs with the other items of its story:
-function getPatternColors(item: Item): Color[] {
+// Returns the fill and stroke colors of an item, with those of the runs of its
+// text. Linked text shares its runs with the other items of its story:
+function getColors(item: Item): Color[] {
   const styles = [item._style]
   const colors: Color[] = []
   if (item instanceof TextItem && !item.isLinked()) {
@@ -1115,7 +1142,7 @@ function getPatternColors(item: Item): Color[] {
   for (const style of styles) {
     for (const key of ['fillColor', 'strokeColor'] as const) {
       const color = style._getOwn(key)
-      if (color?.type === 'pattern') {
+      if (color) {
         colors.push(color)
       }
     }
@@ -1129,7 +1156,7 @@ function getPatternColors(item: Item): Color[] {
 function copyDefinitions(project: Project, item: Item) {
   const copies = definitionCopies ?? {}
 
-  function getCopy<T extends Definition>(definition: T): T {
+  function getCopy<T extends HostDefinition>(definition: T): T {
     let copy = copies[definition._id] as T | undefined
     if (!copy) {
       // Cloning creates the copy in the project, without logging
@@ -1140,8 +1167,10 @@ function copyDefinitions(project: Project, item: Item) {
       copy = copies[definition._id] as T
       // The items of the copy don't move, so we copy the
       // definitions that they use here:
-      copyItem(copy._item)
-      copy._item.getItems({}).forEach(copyItem)
+      if (copy instanceof ItemDefinition) {
+        copyItem(copy._item)
+        copy._item.getItems({}).forEach(copyItem)
+      }
     }
     return copy
   }
@@ -1150,10 +1179,13 @@ function copyDefinitions(project: Project, item: Item) {
     if (item instanceof SymbolItem && item._definition?._key != null) {
       item.definition = getCopy(item._definition)
     }
-    for (const color of getPatternColors(item)) {
-      const { pattern } = color
-      if (pattern._key != null) {
-        color.pattern = getCopy(pattern)
+    for (const color of getColors(item)) {
+      const { swatch } = color
+      if (color.type === 'pattern' && color.pattern._key != null) {
+        color.pattern = getCopy(color.pattern)
+      }
+      if (swatch?._key != null) {
+        color.swatch = getCopy(swatch)
       }
     }
   }
@@ -1276,7 +1308,7 @@ inject(Item.prototype, {
   }
 })
 
-inject(ItemDefinition.prototype, {
+inject(Definition.prototype, {
   get key(): string | null {
     return this._key ?? null
   },
@@ -1287,7 +1319,63 @@ inject(ItemDefinition.prototype, {
       throw new Error('Unable to set a key in a project without a host.')
     }
     // Definitions are symbol or pattern definitions, never the base class:
-    hosting.setKey(this as Definition, key)
+    hosting.setKey(this as HostDefinition, key)
+  }
+})
+
+// Hosts' swatches can be spot colors, and not global, so that colors set to
+// them take their color instead of referring to them:
+const { _getProps: getSwatchProps, clone: cloneSwatch } =
+  SwatchDefinition.prototype
+
+inject(SwatchDefinition.prototype, {
+  _global: true,
+  _spot: false,
+
+  get global(): boolean {
+    return this._global
+  },
+
+  set global(global: boolean) {
+    this._global = global
+    if (!global) {
+      this._unlink()
+    }
+    this._changed(Change.ATTRIBUTE)
+  },
+
+  get spot(): boolean {
+    return this._spot
+  },
+
+  set spot(spot: boolean) {
+    this._spot = spot
+    this._changed(Change.ATTRIBUTE)
+  },
+
+  // @override
+  clone(): SwatchDefinition {
+    const copy = cloneSwatch.call(this)
+    copy._global = this._global
+    copy._spot = this._spot
+    return copy
+  },
+
+  // @override
+  _isReferable(): boolean {
+    return this._global
+  },
+
+  // @override
+  _getProps(): Record<string, unknown> {
+    const props = getSwatchProps.call(this)
+    if (!this._global) {
+      props.global = false
+    }
+    if (this._spot) {
+      props.spot = true
+    }
+    return props
   }
 })
 
@@ -1485,8 +1573,33 @@ declare module '../item/Project.ts' {
   }
 }
 
-declare module '../item/ItemDefinition.ts' {
-  interface ItemDefinition {
+declare module '../style/SwatchDefinition.ts' {
+  interface SwatchDefinition {
+    _global: boolean
+    _spot: boolean
+    /**
+     * Whether colors refer to the swatch, in a project backed by a host
+     * document, see {@link Project#host}. Colors set to a swatch that isn't
+     * global take its color instead, and making a swatch not global makes
+     * the colors that refer to it colors of their own.
+     *
+     * @default true
+     */
+    get global(): boolean
+    set global(global: boolean)
+    /**
+     * Whether the swatch is a spot color of the host document, which the
+     * host prints on a separate plate.
+     *
+     * @default false
+     */
+    get spot(): boolean
+    set spot(spot: boolean)
+  }
+}
+
+declare module '../item/Definition.ts' {
+  interface Definition {
     /**
      * The key of the host's definition, in a project backed by a host
      * document, see {@link Project#host}, or `null`. It can only be set

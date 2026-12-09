@@ -19,7 +19,14 @@ import type { TextItem } from '../text/TextItem.ts'
 import type { TextLine } from '../text/layout.ts'
 import type { SymbolDefinition } from './SymbolDefinition.ts'
 import type { PatternDefinition } from '../style/PatternDefinition.ts'
+import type { SwatchDefinition } from '../style/SwatchDefinition.ts'
 import type { Raster } from './Raster.ts'
+
+// The definitions that hosts share with their documents:
+export type HostDefinition =
+  | SymbolDefinition
+  | PatternDefinition
+  | SwatchDefinition
 
 export interface Hosting {
   // The item moves from this project to another one, before and after:
@@ -34,10 +41,10 @@ export interface Hosting {
   embed(raster: Raster): void
   hasChanges(): boolean
   takeChanges(take: () => ProjectChange[] | null): ProjectChange[] | null
-  getDefinitions<T extends SymbolDefinition | PatternDefinition>(
+  getDefinitions<T extends HostDefinition>(
     ctor: new (...args: any[]) => T
   ): T[]
   // Returns the definition that JSON refers to as `['@key']`:
-  getDefinition(key: string): SymbolDefinition | PatternDefinition
+  getDefinition(key: string): HostDefinition
   draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number): void
 }

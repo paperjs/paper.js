@@ -20,6 +20,7 @@ import {
 } from '../internal.ts'
 import type { GradientStopLike } from './GradientStop.ts'
 import type { Color } from './Color.ts'
+import type { SwatchDefinition } from './SwatchDefinition.ts'
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
 /**
@@ -87,8 +88,8 @@ export class Gradient extends Base {
   _id: number
   #stops!: GradientStop[]
   #radial!: boolean
-  // The gradient colors that use this gradient:
-  #owners = new Set<Color>()
+  // The gradient colors and swatches that use this gradient:
+  #owners = new Set<Color | SwatchDefinition>()
 
   /**
    * Creates a Gradient object from the given stops, white to black if there
@@ -140,13 +141,14 @@ export class Gradient extends Base {
     }
   }
 
-  // Called by Color#gradient's setter, to pass on _changed() notifications:
-  _addOwner(color: Color) {
-    this.#owners.add(color)
+  // Called by Color#gradient's setter and SwatchDefinition#gradient's, to pass
+  // on _changed() notifications:
+  _addOwner(owner: Color | SwatchDefinition) {
+    this.#owners.add(owner)
   }
 
-  _removeOwner(color: Color) {
-    this.#owners.delete(color)
+  _removeOwner(owner: Color | SwatchDefinition) {
+    this.#owners.delete(owner)
   }
 
   /**

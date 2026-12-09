@@ -462,7 +462,7 @@ export class PatternDefinition extends ItemDefinition {
   }
 }
 
-// The members that ItemDefinition defines:
+// The members that Definition and ItemDefinition define:
 export interface PatternDefinition {
   /**
    * The project that this pattern belongs to.

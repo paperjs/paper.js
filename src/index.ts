@@ -94,6 +94,7 @@ declare namespace paper {
   export type Gradient = core.Gradient
   export type GradientStop = core.GradientStop
   export type PatternDefinition = core.PatternDefinition
+  export type SwatchDefinition = core.SwatchDefinition
   export type Style = core.Style
   export type View = core.View
   export type CanvasView = core.CanvasView

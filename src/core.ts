@@ -48,6 +48,7 @@ export {
   Gradient,
   GradientStop,
   PatternDefinition,
+  SwatchDefinition,
   Style,
   View,
   CanvasView,

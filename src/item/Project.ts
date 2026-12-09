@@ -21,6 +21,7 @@ import {
   PatternDefinition,
   Point,
   Style,
+  SwatchDefinition,
   SymbolDefinition,
   SymbolItem,
   View,
@@ -41,7 +42,8 @@ import {
   splice
 } from '../internal.ts'
 import type { PointLike } from '../basic/Point.ts'
-import type { Hosting } from './hosting.ts'
+import type { Color } from '../style/Color.ts'
+import type { HostDefinition, Hosting } from './hosting.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { PaperScope } from '../scope/PaperScope.ts'
 import type { HitResult, HitTestOptions } from './HitResult.ts'
@@ -59,7 +61,7 @@ type Handler = (this: Project, previous?: Project | null) => void
 
 export type ProjectChange = {
   item?: Item
-  definition?: SymbolDefinition | PatternDefinition
+  definition?: HostDefinition
   flags: number
   // Whether the children were reordered, see the Hosting of paper/hosted:
   reordered?: boolean
@@ -382,16 +384,33 @@ export class Project extends PaperScopeItem {
    * the project use.
    */
   get patternDefinitions(): PatternDefinition[] {
-    if (this._hosting) {
-      return this._hosting.getDefinitions(PatternDefinition)
-    }
-    const definitions = new Set<PatternDefinition>()
+    return this._hosting
+      ? this._hosting.getDefinitions(PatternDefinition)
+      : this.#getColorDefinitions(color =>
+          color.type === 'pattern' ? color.pattern : null
+        )
+  }
+
+  /**
+   * The swatch definitions that the fill and stroke colors of the items in
+   * the project refer to.
+   */
+  get swatchDefinitions(): SwatchDefinition[] {
+    return this._hosting
+      ? this._hosting.getDefinitions(SwatchDefinition)
+      : this.#getColorDefinitions(color => color.swatch)
+  }
+
+  // Returns the definitions that the fill and stroke colors of the items use,
+  // as the function returns them:
+  #getColorDefinitions<T>(getDefinition: (color: Color) => T | null): T[] {
+    const definitions = new Set<T>()
     this.getItems({
       match(item: Item) {
         const style = item._style
         for (const key of ['fillColor', 'strokeColor'] as const) {
           const color = style._getOwn(key)
-          const definition = color?.type === 'pattern' && color.pattern
+          const definition = color && getDefinition(color)
           if (definition) {
             definitions.add(definition)
           }

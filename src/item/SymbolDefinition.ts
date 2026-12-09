@@ -131,7 +131,7 @@ export class SymbolDefinition extends ItemDefinition {
   }
 }
 
-// The members that ItemDefinition defines:
+// The members that Definition and ItemDefinition define:
 export interface SymbolDefinition {
   /**
    * The project that this symbol belongs to.
