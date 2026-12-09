@@ -53,10 +53,9 @@ export type {
  * @return the smoothed path
  */
 export function smooth(path: PathValues, options?: SmoothOptions): PathValues {
-  return {
-    segments: smoothSegments(getPathSegments(path), path.closed, options),
-    closed: path.closed
-  }
+  const { closed } = path
+  const { smoothed } = smoothSegments(getPathSegments(path), closed, options)
+  return { segments: smoothed, closed }
 }
 
 /**
@@ -79,15 +78,12 @@ export function simplify(
   if (!length) {
     return { segments, closed }
   }
-  const { fitted, from, to, loop } = fitRange(segments, closed, options)
-  const hasNeighbors = closed || from > 0 || to < length - 1
+  const { fitted, from, to } = fitRange(segments, closed, options)
   return {
     segments:
-      loop || !hasNeighbors
-        ? fitted
-        : from < 0
-          ? [...segments.slice(to + 1, from + length), ...fitted]
-          : [...segments.slice(0, from), ...fitted, ...segments.slice(to + 1)],
+      from < 0
+        ? [...segments.slice(to + 1, from + length), ...fitted]
+        : [...segments.slice(0, from), ...fitted, ...segments.slice(to + 1)],
     closed
   }
 }

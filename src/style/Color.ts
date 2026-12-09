@@ -693,8 +693,14 @@ export class Color extends Base {
     }
   }
 
-  _convert(type: ColorType): number[] {
-    return convertColor(this.#type, this.#components, type)
+  // Returns the components converted to the type, as numbers for color
+  // spaces. Gradients and patterns keep theirs only in their own type:
+  _convert(type: ColorSpace): number[]
+  _convert(type: ColorType): ColorComponent[]
+  _convert(type: ColorType): ColorComponent[] {
+    return type === this.#type
+      ? this.#components.slice()
+      : convertColor(this.#type, this.#components as number[], type)
   }
 
   /**
@@ -1169,7 +1175,7 @@ export class Color extends Base {
     const other = Color.from(color)
     const type = this.#type
     const components1 = this.#components as number[]
-    const components2 = other._convert(type)
+    const components2 = other._convert(type) as number[]
     for (const [i, value] of components1.entries()) {
       components2[i] = operator(value, components2[i])
     }

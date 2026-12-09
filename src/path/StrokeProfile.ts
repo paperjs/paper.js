@@ -244,13 +244,7 @@ export function getStrokeProfileAt(
 ): StrokeProfileStop {
   return new StrokeProfileStop(
     setPenFallbacks(
-      getPenAt(
-        getStrokeProfileEntries(path),
-        offset,
-        path.length,
-        path._closed,
-        true
-      ),
+      getPenAt(getStrokeProfilePart(path), offset, true),
       penDefaults
     )
   )
@@ -271,7 +265,7 @@ export function interpolateStrokeProfiles(
   factor: number
 ): StrokeProfileStopProps[] {
   const paths = [from, to]
-  const entries = paths.map(path => getStrokeProfileEntries(path))
+  const parts = paths.map(path => getStrokeProfilePart(path))
   const stops = paths
     .flatMap(path => path._strokeProfile?._stops ?? [])
     .sort((a, b) => a._index - b._index)
@@ -289,7 +283,7 @@ export function interpolateStrokeProfiles(
     for (const after of isStep ? [false, true] : [true]) {
       const [values1, values2] = paths.map((path, j) => {
         const offset = path._strokeProfile?.getOffsetAt(index) ?? 0
-        return getPenAt(entries[j], offset, path.length, path._closed, after)
+        return getPenAt(parts[j], offset, after)
       })
       const stop: StrokeProfileStopProps = { index, smooth }
       for (const key of penKeys) {
@@ -393,14 +387,14 @@ export function setStrokeProfileRuns(path: Path, runs: ProfileRun[]) {
     const end = start + length
     // Whether another run meets this one before and after it, if the
     // path goes on there:
-    const before = closed || i > 0 ? !(isCyclic && i === 0) : null
+    const before = closed || i > 0 ? !(isCyclic && i === 0) : undefined
     const after =
-      closed || i < count - 1 ? !(isCyclic && i === count - 1) : null
+      closed || i < count - 1 ? !(isCyclic && i === count - 1) : undefined
     const list = part
       ? getProfileEntries(
-          part.entries, start, end, part.length, part.closed,
-          (reversed ? after : before) ?? (part.closed || start > 0),
-          (reversed ? before : after) ?? (part.closed || end < part.length),
+          part, start, end,
+          reversed ? after : before,
+          reversed ? before : after,
           fallbacks
         )
       : []

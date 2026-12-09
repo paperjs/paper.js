@@ -28,13 +28,13 @@ export type SmoothOptions = {
 
 /**
  * Returns the segments with the handles of those from `from` to `to`
- * smoothed, as `Path#smooth()` does.
+ * smoothed, as `Path#smooth()` does, and the range of them, see getRange().
  */
 export function smoothSegments(
   segments: SegmentValues[],
   closed: boolean,
   options: SmoothOptions = {}
-): SegmentValues[] {
+): { smoothed: SegmentValues[]; from: number; to: number } {
   const { type = 'asymmetric', factor } = options
   const { length } = segments
   const result = segments.map(
@@ -72,7 +72,7 @@ export function smoothSegments(
     }
     // Set up the knots array, taking the paddings into account.
     n += paddingLeft + paddingRight
-    if (n <= 1) return result
+    if (n <= 1) return { smoothed: result, from, to }
     const knots: Vector[] = []
     for (let i = 0, j = from - paddingLeft; i <= n; i++, j++) {
       knots[i] = result[(j < 0 ? j + length : j) % length][0]
@@ -174,7 +174,7 @@ export function smoothSegments(
       }
     }
   }
-  return result
+  return { smoothed: result, from, to }
 }
 
 /**
