@@ -708,8 +708,7 @@ export class DocumentHosting implements Hosting {
     const content = story._content
     // Text the script didn't edit since it loaded is the host's
     // own, which it can lay out without the JSON:
-    const json =
-      item._key != null && !item._edited ? null : (item.exportJSON() as string)
+    const json = item._key != null && !item._edited ? null : item.exportJSON()
     const layout = this.host.layOut(json, item._getStart(), item._key)
     item._visibleEnd = layout.end
     return layout.lines.map(line => {

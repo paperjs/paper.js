@@ -307,6 +307,21 @@ describe('View', () => {
     scope.remove()
   })
 
+  test('view.dispatchMouseEvent() measures double-clicks in its times', () => {
+    const path = Path.rectangle({ point: [10, 10], size: [20, 20] })
+    path.fillColor = 'red'
+    const types = []
+    path.onClick = path.onDoubleClick = event => {
+      types.push(event.type)
+    }
+    // A second press a second later is no double-click:
+    for (const time of [10, 11, 11.1]) {
+      paper.view.dispatchMouseEvent('mousedown', [15, 15], { time })
+      paper.view.dispatchMouseEvent('mouseup', [15, 15], { time })
+    }
+    equals(types.join(), 'click,click,doubleclick')
+  })
+
   test('view.dispatchMouseEvent() in two views', () => {
     // Pressing in one view doesn't make the moves of another view reach the
     // pressed item:

@@ -891,7 +891,10 @@ export class Project extends PaperScopeItem {
    * @param [options] the serialization options
    * @return the exported JSON data
    */
-  exportJSON(options?: ExportJSONOptions): string | unknown[] {
+  exportJSON(options?: ExportJSONOptions & { asString?: true }): string
+  exportJSON(options: ExportJSONOptions & { asString: false }): unknown[]
+  exportJSON(options?: ExportJSONOptions): string | unknown[]
+  exportJSON(options?: ExportJSONOptions) {
     return exportJSON(this, options)
   }
 

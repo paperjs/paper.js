@@ -478,6 +478,27 @@ describe('PaperScript', () => {
       [2, 'add', true],
       'export default'
     )
+    // Named functions and classes stay declared in the script:
+    exports = PaperScript.execute(
+      'export default function add(a) { return a + 1 }\n' +
+      'export const two = add(1)',
+      paper
+    )
+    equals(
+      () => [exports.default(2), exports.two],
+      [3, 2],
+      'export default function add()'
+    )
+    exports = PaperScript.execute(
+      'export default class A {}\n' +
+      'export const a = new A()',
+      paper
+    )
+    equals(
+      () => exports.a instanceof exports.default,
+      true,
+      'export default class A'
+    )
   })
 
   test('PaperScript imports', () => {
