@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 10:22:20 2026 +0100
+ * Date: Wed Dec 9 14:55:07 2026 +0100
  */
 var paper = (function() {
 
@@ -15852,9 +15852,14 @@ var paper = (function() {
 		* @param element the HTML canvas element that should be used as the element
 		*     for the view, or an ID string by which to find the element, or the
 		*     size of the canvas to be created for usage in a web worker.
+		* @param [options] the options of the project
+		* @option [options.activate=true] {Boolean} whether the project becomes
+		*     the active one, see {@link #activate()}. With `false`, it only does
+		*     so if the scope has no active project, so hosts can open projects in
+		*     the background without emitting events.
 		*/
-		constructor(element) {
-			super(true);
+		constructor(element, options) {
+			super(options?.activate ?? true);
 			this._currentStyle = Style._create(null, null, this);
 			this._view = View.create(this, element ?? getCanvas({
 				width: 1,
