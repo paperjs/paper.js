@@ -805,10 +805,9 @@ function setSegmentsData(item, node) {
 }
 // Restores the item that svgExport wrote as what its effects and stroke profile
 // draw, from its JSON, unless another editor changed what it wrote since:
-function restoreItem(node, options) {
+function restoreItem(node) {
     const json = node.getAttribute('data-paper-item');
-    // Stored items can hold rasters that link to files or URLs too:
-    if (json && options.fetchImages !== false) {
+    if (json) {
         const { check, item } = JSON.parse(json);
         if (check === getGeometryHash(node)) {
             return importJSON(item);
@@ -859,7 +858,7 @@ function importNode(node, options) {
     try {
         settings.applyMatrix = false;
         settings.insertItems = false;
-        restored = restoreItem(node, options);
+        restored = restoreItem(node);
         item = restored ?? importer?.(node, type, options) ?? null;
     }
     finally {
