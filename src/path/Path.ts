@@ -569,7 +569,7 @@ export class Path extends PathItem {
   copyContent(source: this) {
     const profile = source.strokeProfile
     this.segments = source._segments
-    this._closed = source._closed
+    this.closed = source._closed
     // The same segments, so the same indices:
     if (profile || this._strokeProfile) {
       this.strokeProfile = profile?.map(stop => ({
@@ -795,8 +795,7 @@ export class Path extends PathItem {
     const amount = added.length
     const append = index == null
     index ??= segments.length
-    // Scan through segments to add first, convert if necessary and set
-    // _path and _index references on them.
+    // Set the _path and _index references of the segments to add:
     for (let i = 0; i < amount; i++) {
       let segment = added[i]
       // If the segments belong to another path already, clone them before
@@ -847,7 +846,7 @@ export class Path extends PathItem {
       for (let i = insert; i < end; i++) {
         curves.splice(i, 0, new Curve(this, null, null))
       }
-      // Adjust segments for the curves before and after the removed ones
+      // Adjust segments for the curves before and after the added ones:
       this._adjustCurves(start, end)
     }
     this._strokeProfile?.insert(index, amount)

@@ -898,6 +898,16 @@ describe('Path', () => {
     )
   })
 
+  test('Path#copyContent() keeps the curves in sync when closing', () => {
+    const segments = [[0, 0], [10, 0], [10, 10]]
+    const path = new Path(segments)
+    equals(() => path.curves.length, 2)
+    path.copyContent(new Path({ segments, closed: true }))
+    equals(() => path.closed, true)
+    equals(() => path.curves.length, 3)
+    equals(() => path.length, 20 + Math.sqrt(200))
+  })
+
   //////////////////////////////////////////////////////////////////////////////
   // Path Drawing Commands
 

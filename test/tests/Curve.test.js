@@ -759,6 +759,12 @@ describe('Curve', () => {
     })
   })
 
+  test('Curve#splitAt(offset) splits at the offset on the curve', () => {
+    const path = Path.rectangle([0, 0], [100, 100])
+    path.curves[1].splitAt(50)
+    equals(() => path.firstSegment.point, new Point(100, 50))
+  })
+
   test('curve.getPointAt() takes locations too', () => {
     const curve = Path.line([0, 0], [100, 0]).firstCurve
     const location = curve.getLocationAt(30)

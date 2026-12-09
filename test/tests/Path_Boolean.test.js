@@ -1288,6 +1288,14 @@ describe('Path Boolean Operations', () => {
     compareBoolean(() => division.children[1], 'M400,400v200')
   })
 
+  test('Boolean operations with options.trace: false and no second path', () => {
+    const rect = Path.rectangle([0, 0], [100, 100])
+    const options = { trace: false }
+    compareBoolean(() => rect.subtract([], options), rect)
+    compareBoolean(() => rect.intersect([], options), '')
+    compareBoolean(() => rect.divide([], options), rect)
+  })
+
   test('Boolean operations with options.insert', () => {
     const layer = paper.project.activeLayer,
       rect1 = Path.rectangle([0, 0], [200, 200]),
