@@ -57,7 +57,12 @@ export { formatSVGPath, parseSVGPath } from "../values/index.js";
  * @return the region that they cover together
  */
 export function unite(regions) {
-    return uniteRegions(regions);
+    if (regions.length) {
+        return uniteRegions(regions);
+    }
+    else {
+        throw new TypeError('Invalid regions: none to unite.');
+    }
 }
 /**
  * Subtracts the other regions from the region.
@@ -67,8 +72,11 @@ export function unite(regions) {
  * @return the part of the region that the others don't cover
  */
 export function subtract(region, others) {
+    const list = toList(others);
     // The union of the others, as path items subtract it:
-    return subtractRegions(region, uniteRegions(toList(others)));
+    return list.length
+        ? subtractRegions(region, uniteRegions(list))
+        : uniteRegions([region]);
 }
 /**
  * Intersects the region with the other regions.
@@ -78,7 +86,10 @@ export function subtract(region, others) {
  * @return the part of the region that all others cover
  */
 export function intersect(region, others) {
-    return toList(others).reduce((result, other) => traceRegions(result, other, booleanOperators.intersect), region);
+    const list = toList(others);
+    return list.length
+        ? list.reduce((result, other) => traceRegions(result, other, booleanOperators.intersect), region)
+        : uniteRegions([region]);
 }
 /**
  * Excludes the other regions from the region, and the region from them.
@@ -89,10 +100,11 @@ export function intersect(region, others) {
  */
 export function exclude(region, others) {
     const list = toList(others);
-    // Several others at once, as path items exclude them:
+    // Several others at once, as path items exclude them, and the region
+    // resolved on its own without any:
     return list.length > 1
         ? excludeRegions([region, ...list])
-        : list.reduce((result, other) => traceRegions(result, other, booleanOperators.exclude), region);
+        : traceRegions(region, list[0] ?? null, booleanOperators.exclude);
 }
 /**
  * Checks whether the region contains the point, which it also does on its

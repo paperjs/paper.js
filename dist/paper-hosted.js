@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 02:31:57 2026 +0100
+ * Date: Wed Dec 9 02:38:47 2026 +0100
  *
  ***
  *
@@ -5016,8 +5016,8 @@ var paper = (function() {
 	};
 	/**
 	* Fits curves to the points, within the tolerance, as segments with their
-	* handles. The tangents, where given, are the directions in which the curves
-	* leave the first point and enter the last one.
+	* handles. The tangents, where given, point from the first and the last point
+	* into the curves, as their handles do.
 	*/
 	function fitCurves(points, closed, tolerance, tangent1, tangent2) {
 		const list = [];
