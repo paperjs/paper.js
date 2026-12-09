@@ -111,6 +111,16 @@ describe('Raster', () => {
     equals(raster.responds('load') || raster.responds('error'), false)
   })
 
+  test('Raster#load() rejects for images that already failed', async () => {
+    const raster = new Raster('assets/missing.gif')
+    await new Promise(resolve => raster.once('error', resolve))
+    const result = await Promise.race([
+      raster.load().catch(error => error),
+      new Promise(resolve => setTimeout(resolve, 500))
+    ])
+    equals(result instanceof Error, true)
+  })
+
   test('Create a raster from a data URL', assert => {
     const done = assert.async()
     const raster = new Raster(
