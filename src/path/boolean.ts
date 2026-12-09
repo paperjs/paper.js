@@ -162,12 +162,7 @@ export function createResult(
   result.addChildren(paths)
   // See if the item can be reduced to a simple Path.
   result = result.reduce(reduceOptions) as PathItem
-  return placeResult(
-    path1,
-    result,
-    options,
-    [path2 ?? []].flat()
-  )
+  return placeResult(path1, result, options, [path2 ?? []].flat())
 }
 
 // Inserts the result unless the options say otherwise, above the item or

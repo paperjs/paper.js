@@ -379,6 +379,12 @@ export class Segment extends Base {
     this._handleOut._set(0, 0)
   }
 
+  /**
+   * The selection state of the segment, a combination of the flags in
+   * `SegmentSelection`.
+   *
+   * @private
+   */
   get selection(): number {
     return this._selection
   }
@@ -485,9 +491,9 @@ export class Segment extends Base {
     const path = this._path
     const segments = path?._segments
     return (
-      (
-        segments &&
-        (segments[this._index! + 1] || path!._closed && segments[0])
+      segments && (
+        segments[this._index! + 1] ||
+        path!._closed && segments[0]
       ) ||
       null
     )
