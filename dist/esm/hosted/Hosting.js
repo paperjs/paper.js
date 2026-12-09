@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { AreaText, Change, ChangeFlag, CompoundPath, DrawEvent, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SymbolDefinition, SymbolItem, TextItem, addNamed, clearBoundsCache, emitDrawSelection, getBoundsCacheKey, getClass, getScope, getTextSetting, getUID, importJSONInto, inject, serialize, setMatrix } from "../internal.js";
+import { AreaText, Change, ChangeFlag, CompoundPath, Definition, DrawEvent, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SwatchDefinition, SymbolItem, TextItem, addNamed, clearBoundsCache, emitDrawSelection, getBoundsCacheKey, getClass, getScope, getTextSetting, getUID, importJSONInto, inject, serialize, setMatrix } from "../internal.js";
 import { HostItem } from "./HostItem.js";
 // The fields that #loadContent() fills in, by the class that defines them:
 const contentFields = [
@@ -302,15 +302,18 @@ export class DocumentHosting {
         function addDefinition(definition) {
             if (definition && definition._key == null && !ids.has(definition._id)) {
                 ids.add(definition._id);
-                addDefinitions(definition._item);
+                if (definition instanceof ItemDefinition) {
+                    addDefinitions(definition._item);
+                }
                 definitions.push(definition);
             }
         }
         function addDefinitions(item) {
             if (!item._shell) {
                 addDefinition(item._definition);
-                for (const color of getPatternColors(item)) {
-                    addDefinition(color.pattern);
+                for (const color of getColors(item)) {
+                    addDefinition(color.type === 'pattern' ? color.pattern : null);
+                    addDefinition(color.swatch);
                 }
                 // The children of the host's items are logged themselves:
                 if (item._key == null && item._children) {
@@ -318,10 +321,17 @@ export class DocumentHosting {
                 }
             }
         }
-        // The changes are of items or of definitions:
+        // The changes are of items or of definitions, of which swatches hold
+        // no items that could use new definitions:
         for (const { item, definition } of changes) {
-            if (item ? item.isInserted() : definition._key != null) {
-                addDefinitions(item || definition._item);
+            if (item) {
+                if (item.isInserted()) {
+                    addDefinitions(item);
+                }
+            }
+            else if (definition instanceof ItemDefinition &&
+                definition._key != null) {
+                addDefinitions(definition._item);
             }
         }
         return definitions;
@@ -331,13 +341,30 @@ export class DocumentHosting {
     // has is emptied, and draws nothing:
     reloadDefinition(definition) {
         const json = this.host.getDefinition(definition._key);
-        const loaded = json
-            ? this.importJSON(json)
-            : new definition.constructor(new Group({ insert: false }));
-        definition._setItem(loaded._item);
-        definition._name = loaded._name;
-        if (definition instanceof PatternDefinition) {
-            definition.set(loaded._getOptions());
+        if (definition instanceof SwatchDefinition) {
+            const loaded = json
+                ? this.importJSON(json)
+                : new SwatchDefinition();
+            // Gradients pass their changes on to their swatch, so it takes a copy:
+            if (loaded.gradient) {
+                definition.gradient = loaded.gradient.clone();
+            }
+            else {
+                definition.color = loaded.color;
+            }
+            definition.global = loaded.global;
+            definition.spot = loaded.spot;
+            definition._name = loaded._name;
+        }
+        else {
+            const loaded = json
+                ? this.importJSON(json)
+                : new definition.constructor(new Group({ insert: false }));
+            definition._setItem(loaded._item);
+            definition._name = loaded._name;
+            if (definition instanceof PatternDefinition) {
+                definition.set(loaded._getOptions());
+            }
         }
     }
     getItemByKey(key) {
@@ -904,9 +931,9 @@ function whileEntering(callback) {
         definitionCopies = copies;
     }
 }
-// Returns the pattern colors of an item, with those of the runs of its text.
-// Linked text shares its runs with the other items of its story:
-function getPatternColors(item) {
+// Returns the fill and stroke colors of an item, with those of the runs of its
+// text. Linked text shares its runs with the other items of its story:
+function getColors(item) {
     const styles = [item._style];
     const colors = [];
     if (item instanceof TextItem && !item.isLinked()) {
@@ -917,7 +944,7 @@ function getPatternColors(item) {
     for (const style of styles) {
         for (const key of ['fillColor', 'strokeColor']) {
             const color = style._getOwn(key);
-            if (color?.type === 'pattern') {
+            if (color) {
                 colors.push(color);
             }
         }
@@ -940,8 +967,10 @@ function copyDefinitions(project, item) {
             copy = copies[definition._id];
             // The items of the copy don't move, so we copy the
             // definitions that they use here:
-            copyItem(copy._item);
-            copy._item.getItems({}).forEach(copyItem);
+            if (copy instanceof ItemDefinition) {
+                copyItem(copy._item);
+                copy._item.getItems({}).forEach(copyItem);
+            }
         }
         return copy;
     }
@@ -949,10 +978,13 @@ function copyDefinitions(project, item) {
         if (item instanceof SymbolItem && item._definition?._key != null) {
             item.definition = getCopy(item._definition);
         }
-        for (const color of getPatternColors(item)) {
-            const { pattern } = color;
-            if (pattern._key != null) {
-                color.pattern = getCopy(pattern);
+        for (const color of getColors(item)) {
+            const { swatch } = color;
+            if (color.type === 'pattern' && color.pattern._key != null) {
+                color.pattern = getCopy(color.pattern);
+            }
+            if (swatch?._key != null) {
+                color.swatch = getCopy(swatch);
             }
         }
     }
@@ -1050,7 +1082,7 @@ inject(Item.prototype, {
         hosting.setKey(this, key);
     }
 });
-inject(ItemDefinition.prototype, {
+inject(Definition.prototype, {
     get key() {
         return this._key ?? null;
     },
@@ -1061,5 +1093,51 @@ inject(ItemDefinition.prototype, {
         }
         // Definitions are symbol or pattern definitions, never the base class:
         hosting.setKey(this, key);
+    }
+});
+// Hosts' swatches can be spot colors, and not global, so that colors set to
+// them take their color instead of referring to them:
+const { _getProps: getSwatchProps, clone: cloneSwatch } = SwatchDefinition.prototype;
+inject(SwatchDefinition.prototype, {
+    _global: true,
+    _spot: false,
+    get global() {
+        return this._global;
+    },
+    set global(global) {
+        this._global = global;
+        if (!global) {
+            this._unlink();
+        }
+        this._changed(Change.ATTRIBUTE);
+    },
+    get spot() {
+        return this._spot;
+    },
+    set spot(spot) {
+        this._spot = spot;
+        this._changed(Change.ATTRIBUTE);
+    },
+    // @override
+    clone() {
+        const copy = cloneSwatch.call(this);
+        copy._global = this._global;
+        copy._spot = this._spot;
+        return copy;
+    },
+    // @override
+    _isReferable() {
+        return this._global;
+    },
+    // @override
+    _getProps() {
+        const props = getSwatchProps.call(this);
+        if (!this._global) {
+            props.global = false;
+        }
+        if (this._spot) {
+            props.spot = true;
+        }
+        return props;
     }
 });

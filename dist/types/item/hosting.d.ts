@@ -5,7 +5,9 @@ import type { TextItem } from '../text/TextItem.ts';
 import type { TextLine } from '../text/layout.ts';
 import type { SymbolDefinition } from './SymbolDefinition.ts';
 import type { PatternDefinition } from '../style/PatternDefinition.ts';
+import type { SwatchDefinition } from '../style/SwatchDefinition.ts';
 import type { Raster } from './Raster.ts';
+export type HostDefinition = SymbolDefinition | PatternDefinition | SwatchDefinition;
 export interface Hosting {
     leave(item: Item, project: Project): boolean;
     arrive(item: Item, project: Project): void;
@@ -16,7 +18,7 @@ export interface Hosting {
     embed(raster: Raster): void;
     hasChanges(): boolean;
     takeChanges(take: () => ProjectChange[] | null): ProjectChange[] | null;
-    getDefinitions<T extends SymbolDefinition | PatternDefinition>(ctor: new (...args: any[]) => T): T[];
-    getDefinition(key: string): SymbolDefinition | PatternDefinition;
+    getDefinitions<T extends HostDefinition>(ctor: new (...args: any[]) => T): T[];
+    getDefinition(key: string): HostDefinition;
     draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number): void;
 }

@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 var _a;
-import { Base, Change, EPSILON, Formatter, Gradient, Matrix, PatternDefinition, Point, clamp, colorTypes, convertColor, equals, getContext, inject, isPlainObject, parseCSSColor, registerClasses, serialize } from "../internal.js";
+import { Base, Change, EPSILON, Formatter, Gradient, Matrix, PatternDefinition, Point, SwatchDefinition, clamp, colorTypes, convertColor, equals, getContext, inject, isPlainObject, parseCSSColor, registerClasses, serialize } from "../internal.js";
 const { abs, min, random, round } = Math;
 // How far inside the radius the highlight of a radial gradient is kept:
 const highlightInset = 0.1;
@@ -169,6 +169,30 @@ function parseColor(args) {
     const alpha = values[colorTypes[type].length];
     return [type, values, alpha == null ? null : clamp(alpha, 0, 1)];
 }
+// Returns the type, component values and alpha of the color of the swatch,
+// as #set() takes them: those of its color, mixed towards white by the tint,
+// or its gradient placed by the values:
+function getSwatchColor(swatch, values) {
+    const { color, gradient } = swatch;
+    const tint = values[0];
+    if (gradient) {
+        return ['gradient', [gradient, ...values], null];
+    }
+    else if (!color) {
+        return ['gray', [0], null];
+    }
+    else {
+        const alpha = color.hasAlpha() ? color.alpha : null;
+        if (tint == null || tint === 1) {
+            return [color.type, color.components, alpha];
+        }
+        else {
+            const type = color.type === 'gray' ? 'gray' : 'rgb';
+            const components = color._convert(type);
+            return [type, components.map(value => 1 - tint * (1 - value)), alpha];
+        }
+    }
+}
 // Cache and canvas context for color name lookup
 const namedColors = {
     // node-canvas appears to return wrong values for 'transparent'. Fix it by
@@ -241,6 +265,9 @@ export class Color extends Base {
     #alpha;
     #owner = null;
     #key = null;
+    // The swatch that the color refers to, and its tint, see #swatch:
+    #swatch = null;
+    #tint = null;
     // The cached style for drawing, which Style clears when disposing:
     _canvasStyle = null;
     constructor(...args) {
@@ -248,7 +275,27 @@ export class Color extends Base {
         this.set(...args);
     }
     set(...args) {
-        const [type, values, alpha] = parseColor(args);
+        this.#unlink();
+        const reference = this.#getReference(args);
+        if (reference) {
+            const [swatch, values] = reference;
+            this.#apply(...getSwatchColor(swatch, values));
+            // Colors that can't refer to the swatch only take its color:
+            if (swatch._isReferable()) {
+                this.#swatch = swatch;
+                this.#tint = swatch.gradient ? null : values[0] ?? null;
+                swatch._addOwner(this);
+            }
+        }
+        else {
+            this.#apply(...parseColor(args));
+        }
+        this._changed();
+        return this;
+    }
+    // Sets the type, the components that the type's parsers read from the
+    // values, and the alpha:
+    #apply(type, values, alpha) {
         // Release the old gradient, as the gradient parser only sees the new,
         // empty components. Parsing also clones the points and the matrix of
         // other colors:
@@ -265,10 +312,55 @@ export class Color extends Base {
         }
         this.#type = type;
         this.#alpha = alpha;
-        this._changed();
-        return this;
+    }
+    // Returns the swatch that the values passed to #set() refer to, with the
+    // tint of a solid one or the placement of a gradient one, or null:
+    #getReference(args) {
+        let [arg] = args;
+        if (Array.isArray(arg)) {
+            args = arg;
+            arg = args[0];
+        }
+        return arg instanceof SwatchDefinition
+            ? [arg, args.slice(1)]
+            : arg === 'swatch'
+                ? [args[1], args.slice(2)]
+                : arg instanceof _a && arg.#swatch
+                    ? [arg.#swatch, arg.#getReferenceValues()]
+                    : isPlainObject(arg) && arg.swatch
+                        ? [
+                            arg.swatch,
+                            arg.swatch.gradient
+                                ? [arg.origin, arg.destination, arg.highlight, arg.aspect]
+                                : [arg.tint]
+                        ]
+                        : null;
+    }
+    // The values of a color that refers to a swatch, which it keeps when the
+    // swatch changes: its tint, or the placement of the swatch's gradient:
+    #getReferenceValues() {
+        return this.#swatch.gradient ? this.#components.slice(1) : [this.#tint];
+    }
+    // Stops referring to the swatch, keeping its color:
+    #unlink() {
+        this.#swatch?._removeOwner(this);
+        this.#swatch = null;
+        this.#tint = null;
     }
     _serialize(options, dictionary) {
+        const swatch = this.#swatch;
+        if (swatch) {
+            const values = this.#getReferenceValues();
+            // Leave out the default tint, and the aspect of circles with an unset
+            // highlight, as for gradient colors:
+            if (!swatch.gradient && values[0] == null) {
+                values.length = 0;
+            }
+            else if (swatch.gradient && values[3] === 1) {
+                values.length = values[2] ? 3 : 2;
+            }
+            return serialize(['swatch', swatch, ...values], options, true, dictionary);
+        }
         const { components } = this;
         const hasAlpha = this.#alpha != null;
         // Leave out the aspect of circles, and with it an unset highlight, and
@@ -286,6 +378,20 @@ export class Color extends Base {
         /^(gray|rgb)$/.test(this.#type)
             ? components
             : [this.#type, ...components], options, true, dictionary);
+    }
+    // Called by the swatch that the color refers to when it changes, which
+    // redraws the items that use it, see SwatchDefinition#_changed(). Colors
+    // that share its gradient already have it, and its stops:
+    _swatchChanged() {
+        const swatch = this.#swatch;
+        if (swatch.gradient !== this.#components[0]) {
+            this.#applySwatch();
+        }
+        this._canvasStyle = null;
+    }
+    // Takes the color of the swatch that the color refers to again:
+    #applySwatch() {
+        this.#apply(...getSwatchColor(this.#swatch, this.#getReferenceValues()));
     }
     _changed() {
         this._canvasStyle = null;
@@ -327,6 +433,7 @@ export class Color extends Base {
         return this.#type;
     }
     set type(type) {
+        this.#unlink();
         this.#components = this._convert(type);
         this.#type = type;
         this._changed();
@@ -365,7 +472,50 @@ export class Color extends Base {
         return this.#alpha ?? 1;
     }
     set alpha(alpha) {
+        this.#unlink();
         this.#alpha = alpha == null ? null : clamp(alpha, 0, 1);
+        this._changed();
+    }
+    /**
+     * The swatch that the color refers to, or `null`. Such a color takes the
+     * swatch's color, mixed towards white by its {@link #tint}, or its
+     * gradient, placed by its own {@link #origin}, {@link #destination} and
+     * {@link #highlight}, and changes along with the swatch. Changing its
+     * components, alpha or type makes it a color of its own again, as does
+     * setting it to `null`.
+     */
+    get swatch() {
+        return this.#swatch;
+    }
+    set swatch(swatch) {
+        if (swatch) {
+            // Keep the tint or the placement, where the swatch is of the same kind:
+            const current = this.#swatch;
+            const isSameKind = current && !current.gradient === !swatch.gradient;
+            this.set(swatch, ...(isSameKind ? this.#getReferenceValues() : []));
+        }
+        else {
+            this.#unlink();
+        }
+        this._changed();
+    }
+    /**
+     * How much of the color of the solid swatch that the color refers to it
+     * takes, as a value between `0` and `1`, mixed towards white for the
+     * rest, see {@link #swatch}.
+     *
+     * @default 1
+     */
+    get tint() {
+        return this.#tint ?? 1;
+    }
+    set tint(tint) {
+        const swatch = this.#swatch;
+        if (!swatch || swatch.gradient) {
+            throw new Error('Unable to tint a color without a solid swatch.');
+        }
+        this.#tint = tint == null ? null : clamp(tint, 0, 1);
+        this.#applySwatch();
         this._changed();
     }
     /**
@@ -644,6 +794,12 @@ export class Color extends Base {
                             : this._convert(type)[index];
                     },
                     set [name](value) {
+                        // Only the placement of a swatch's gradient is the color's own:
+                        if (!this.#swatch?.gradient ||
+                            type !== 'gradient' ||
+                            name === 'gradient') {
+                            this.#unlink();
+                        }
                         // Convert to the requested type before setting the value
                         if (!isOwnType(this)) {
                             this.#components = this._convert(type);

@@ -1,4 +1,4 @@
-import { Base, Gradient, Matrix, PatternDefinition, Point } from '../internal.ts';
+import { Base, Gradient, Matrix, PatternDefinition, Point, SwatchDefinition } from '../internal.ts';
 import type { ColorSpace, ColorType } from '../values/color.ts';
 import type { PointLike } from '../basic/Point.ts';
 import type { Item } from '../item/Item.ts';
@@ -11,7 +11,7 @@ import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
  * string, a gray value, an array of components, or an object describing the
  * components, see the {@link Color} constructors.
  */
-export type ColorLike = Color | string | number | number[] | ColorProps | Gradient | PatternDefinition;
+export type ColorLike = Color | string | number | number[] | ColorProps | Gradient | PatternDefinition | SwatchDefinition;
 type ColorProps = {
     red?: number;
     green?: number;
@@ -34,6 +34,13 @@ type ColorProps = {
     pattern: PatternDefinition | Item;
     matrix?: Matrix;
     alpha?: number;
+} | {
+    swatch: SwatchDefinition;
+    tint?: number | null;
+    origin?: PointLike;
+    destination?: PointLike;
+    highlight?: PointLike | null;
+    aspect?: number;
 } | {
     gradient?: GradientLike;
     stops?: GradientStopLike[];
@@ -122,8 +129,8 @@ export declare class Color extends Base {
      */
     constructor(gray: number, alpha?: number);
     /**
-     * Creates a HSB, HSL, gradient or pattern Color object from the
-     * properties of the provided object:
+     * Creates a HSB, HSL, gradient or pattern Color object, or one that
+     * refers to a swatch, from the properties of the provided object:
      *
      * @option hsb.hue {Number} the hue of the color as a value in degrees
      *     between `0` and `360`
@@ -157,6 +164,15 @@ export declare class Color extends Base {
      *     the color repeats
      * @option pattern.matrix {Matrix} the matrix that places the tiles in
      *     the item's coordinates
+     *
+     * @option swatch.swatch {SwatchDefinition} the swatch that the color
+     *     refers to, see {@link #swatch}
+     * @option swatch.tint {Number} how much of the color of a solid swatch the
+     *     color takes, see {@link #tint}
+     * @option swatch.origin {Point} the origin point of the gradient of a
+     *     gradient swatch
+     * @option swatch.destination {Point} the destination point of the
+     *     gradient of a gradient swatch
      *
      * @param object an object describing the components and
      *     properties of the color
@@ -347,6 +363,7 @@ export declare class Color extends Base {
      */
     set(...values: (ColorLike | ColorComponent | PointLike | undefined)[]): this;
     _serialize(options: JSONOptions, dictionary: JSONDictionary): any;
+    _swatchChanged(): void;
     _changed(): void;
     _convert(type: ColorSpace): number[];
     _convert(type: ColorType): ColorComponent[];
@@ -395,6 +412,25 @@ export declare class Color extends Base {
      */
     get alpha(): number;
     set alpha(alpha: number | null);
+    /**
+     * The swatch that the color refers to, or `null`. Such a color takes the
+     * swatch's color, mixed towards white by its {@link #tint}, or its
+     * gradient, placed by its own {@link #origin}, {@link #destination} and
+     * {@link #highlight}, and changes along with the swatch. Changing its
+     * components, alpha or type makes it a color of its own again, as does
+     * setting it to `null`.
+     */
+    get swatch(): SwatchDefinition | null;
+    set swatch(swatch: SwatchDefinition | null);
+    /**
+     * How much of the color of the solid swatch that the color refers to it
+     * takes, as a value between `0` and `1`, mixed towards white for the
+     * rest, see {@link #swatch}.
+     *
+     * @default 1
+     */
+    get tint(): number;
+    set tint(tint: number | null);
     /**
      * Checks if the color has an alpha value.
      *

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Base, Color, registerClasses, serialize } from "../internal.js";
+import { Base, Color, isPlainObject, registerClasses, serialize } from "../internal.js";
 /**
  * The GradientStop object.
  */
@@ -27,8 +27,9 @@ export class GradientStop extends Base {
             ? [stop, offset] // (color, offset)
             : Array.isArray(stop) && typeof stop[0] !== 'number'
                 ? stop // [color, offset], as arrays of numbers are colors
-                : 'color' in stop || 'offset' in stop
-                    ? [stop.color, stop.offset] // { color, offset }
+                : (stop instanceof GradientStop ||
+                    isPlainObject(stop) && ('color' in stop || 'offset' in stop))
+                    ? [stop.color, stop.offset]
                     : [stop];
         this.color = color ?? 'black';
         this.offset = value;

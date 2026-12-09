@@ -53,6 +53,7 @@ declare namespace paper {
     type Gradient = core.Gradient;
     type GradientStop = core.GradientStop;
     type PatternDefinition = core.PatternDefinition;
+    type SwatchDefinition = core.SwatchDefinition;
     type Style = core.Style;
     type View = core.View;
     type CanvasView = core.CanvasView;

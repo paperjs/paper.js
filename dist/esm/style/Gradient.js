@@ -66,7 +66,7 @@ export class Gradient extends Base {
     _id;
     #stops;
     #radial;
-    // The gradient colors that use this gradient:
+    // The gradient colors and swatches that use this gradient:
     #owners = new Set();
     constructor(stops, radial) {
         super();
@@ -94,12 +94,13 @@ export class Gradient extends Base {
             owner._changed();
         }
     }
-    // Called by Color#gradient's setter, to pass on _changed() notifications:
-    _addOwner(color) {
-        this.#owners.add(color);
+    // Called by Color#gradient's setter and SwatchDefinition#gradient's, to pass
+    // on _changed() notifications:
+    _addOwner(owner) {
+        this.#owners.add(owner);
     }
-    _removeOwner(color) {
-        this.#owners.delete(color);
+    _removeOwner(owner) {
+        this.#owners.delete(owner);
     }
     /**
      * @return a copy of the gradient

@@ -47,8 +47,10 @@ export * from "./style/GradientStop.js";
 export * from "./style/Gradient.js";
 // Style creates its default Color at load, which parseColor() checks against
 // PatternDefinition:
+export * from "./item/Definition.js";
 export * from "./item/ItemDefinition.js";
 export * from "./style/PatternDefinition.js";
+export * from "./style/SwatchDefinition.js";
 export * from "./style/Style.js";
 export * from "./scope/PaperScope.js";
 export * from "./scope/PaperScopeItem.js";

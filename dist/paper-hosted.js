@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 09:54:51 2026 +0100
+ * Date: Wed Dec 9 01:47:46 2026 +0100
  *
  ***
  *
@@ -9306,6 +9306,36 @@ var paper = (function() {
 			alpha == null ? null : clamp(alpha, 0, 1)
 		];
 	}
+	function getSwatchColor(swatch, values) {
+		const { color, gradient } = swatch;
+		const tint = values[0];
+		if (gradient) return [
+			"gradient",
+			[gradient, ...values],
+			null
+		];
+		else if (!color) return [
+			"gray",
+			[0],
+			null
+		];
+		else {
+			const alpha = color.hasAlpha() ? color.alpha : null;
+			if (tint == null || tint === 1) return [
+				color.type,
+				color.components,
+				alpha
+			];
+			else {
+				const type = color.type === "gray" ? "gray" : "rgb";
+				return [
+					type,
+					color._convert(type).map((value) => 1 - tint * (1 - value)),
+					alpha
+				];
+			}
+		}
+	}
 	const namedColors = { transparent: [
 		0,
 		0,
@@ -9375,13 +9405,29 @@ var paper = (function() {
 		#alpha;
 		#owner = null;
 		#key = null;
+		#swatch = null;
+		#tint = null;
 		_canvasStyle = null;
 		constructor(...args) {
 			super();
 			this.set(...args);
 		}
 		set(...args) {
-			const [type, values, alpha] = parseColor(args);
+			this.#unlink();
+			const reference = this.#getReference(args);
+			if (reference) {
+				const [swatch, values] = reference;
+				this.#apply(...getSwatchColor(swatch, values));
+				if (swatch._isReferable()) {
+					this.#swatch = swatch;
+					this.#tint = swatch.gradient ? null : values[0] ?? null;
+					swatch._addOwner(this);
+				}
+			} else this.#apply(...parseColor(args));
+			this._changed();
+			return this;
+		}
+		#apply(type, values, alpha) {
 			if (this.#type === "gradient") this.#components[0]?._removeOwner(this);
 			const components = this.#components = [];
 			for (const [i, parser] of componentParsers[type].entries()) {
@@ -9390,15 +9436,52 @@ var paper = (function() {
 			}
 			this.#type = type;
 			this.#alpha = alpha;
-			this._changed();
-			return this;
+		}
+		#getReference(args) {
+			let [arg] = args;
+			if (Array.isArray(arg)) {
+				args = arg;
+				arg = args[0];
+			}
+			return arg instanceof SwatchDefinition ? [arg, args.slice(1)] : arg === "swatch" ? [args[1], args.slice(2)] : arg instanceof Color && arg.#swatch ? [arg.#swatch, arg.#getReferenceValues()] : isPlainObject(arg) && arg.swatch ? [arg.swatch, arg.swatch.gradient ? [
+				arg.origin,
+				arg.destination,
+				arg.highlight,
+				arg.aspect
+			] : [arg.tint]] : null;
+		}
+		#getReferenceValues() {
+			return this.#swatch.gradient ? this.#components.slice(1) : [this.#tint];
+		}
+		#unlink() {
+			this.#swatch?._removeOwner(this);
+			this.#swatch = null;
+			this.#tint = null;
 		}
 		_serialize(options, dictionary) {
+			const swatch = this.#swatch;
+			if (swatch) {
+				const values = this.#getReferenceValues();
+				if (!swatch.gradient && values[0] == null) values.length = 0;
+				else if (swatch.gradient && values[3] === 1) values.length = values[2] ? 3 : 2;
+				return serialize([
+					"swatch",
+					swatch,
+					...values
+				], options, true, dictionary);
+			}
 			const { components } = this;
 			const hasAlpha = this.#alpha != null;
 			if (this.#type === "gradient" && components[4] === 1 && !hasAlpha) components.length = components[3] ? 4 : 3;
 			if (this.#type === "pattern" && components[1].isIdentity() && !hasAlpha) components.length = 1;
 			return serialize(/^(gray|rgb)$/.test(this.#type) ? components : [this.#type, ...components], options, true, dictionary);
+		}
+		_swatchChanged() {
+			if (this.#swatch.gradient !== this.#components[0]) this.#applySwatch();
+			this._canvasStyle = null;
+		}
+		#applySwatch() {
+			this.#apply(...getSwatchColor(this.#swatch, this.#getReferenceValues()));
 		}
 		_changed() {
 			this._canvasStyle = null;
@@ -9434,6 +9517,7 @@ var paper = (function() {
 			return this.#type;
 		}
 		set type(type) {
+			this.#unlink();
 			this.#components = this._convert(type);
 			this.#type = type;
 			this._changed();
@@ -9470,7 +9554,44 @@ var paper = (function() {
 			return this.#alpha ?? 1;
 		}
 		set alpha(alpha) {
+			this.#unlink();
 			this.#alpha = alpha == null ? null : clamp(alpha, 0, 1);
+			this._changed();
+		}
+		/**
+		* The swatch that the color refers to, or `null`. Such a color takes the
+		* swatch's color, mixed towards white by its {@link #tint}, or its
+		* gradient, placed by its own {@link #origin}, {@link #destination} and
+		* {@link #highlight}, and changes along with the swatch. Changing its
+		* components, alpha or type makes it a color of its own again, as does
+		* setting it to `null`.
+		*/
+		get swatch() {
+			return this.#swatch;
+		}
+		set swatch(swatch) {
+			if (swatch) {
+				const current = this.#swatch;
+				const isSameKind = current && !current.gradient === !swatch.gradient;
+				this.set(swatch, ...isSameKind ? this.#getReferenceValues() : []);
+			} else this.#unlink();
+			this._changed();
+		}
+		/**
+		* How much of the color of the solid swatch that the color refers to it
+		* takes, as a value between `0` and `1`, mixed towards white for the
+		* rest, see {@link #swatch}.
+		*
+		* @default 1
+		*/
+		get tint() {
+			return this.#tint ?? 1;
+		}
+		set tint(tint) {
+			const swatch = this.#swatch;
+			if (!swatch || swatch.gradient) throw new Error("Unable to tint a color without a solid swatch.");
+			this.#tint = tint == null ? null : clamp(tint, 0, 1);
+			this.#applySwatch();
 			this._changed();
 		}
 		/**
@@ -9664,6 +9785,7 @@ var paper = (function() {
 							return isOwnType(this) ? this.#components[index] : this._convert(type)[index];
 						},
 						set [name](value) {
+							if (!this.#swatch?.gradient || type !== "gradient" || name === "gradient") this.#unlink();
 							if (!isOwnType(this)) {
 								this.#components = this._convert(type);
 								this.#type = type;
@@ -9691,7 +9813,7 @@ var paper = (function() {
 		_owner;
 		constructor(stop, offset) {
 			super();
-			const [color, value] = typeof stop !== "object" || offset !== void 0 ? [stop, offset] : Array.isArray(stop) && typeof stop[0] !== "number" ? stop : "color" in stop || "offset" in stop ? [stop.color, stop.offset] : [stop];
+			const [color, value] = typeof stop !== "object" || offset !== void 0 ? [stop, offset] : Array.isArray(stop) && typeof stop[0] !== "number" ? stop : stop instanceof GradientStop || isPlainObject(stop) && ("color" in stop || "offset" in stop) ? [stop.color, stop.offset] : [stop];
 			this.color = color ?? "black";
 			this.offset = value;
 		}
@@ -9891,11 +10013,11 @@ var paper = (function() {
 		_changed() {
 			for (const owner of this.#owners) owner._changed();
 		}
-		_addOwner(color) {
-			this.#owners.add(color);
+		_addOwner(owner) {
+			this.#owners.add(owner);
 		}
-		_removeOwner(color) {
-			this.#owners.delete(color);
+		_removeOwner(owner) {
+			this.#owners.delete(owner);
 		}
 		/**
 		* @return a copy of the gradient
@@ -9950,10 +10072,9 @@ var paper = (function() {
 	};
 
 //#endregion
-//#region src/item/ItemDefinition.ts
-	var ItemDefinition = class extends Base {
+//#region src/item/Definition.ts
+	var Definition = class extends Base {
 		_id;
-		_item;
 		project;
 		constructor() {
 			super();
@@ -9970,7 +10091,6 @@ var paper = (function() {
 		}
 		_changed(flags) {
 			const { project } = this;
-			if (flags & ChangeFlag.GEOMETRY) clearBoundsCache(this);
 			if (flags & ChangeFlag.APPEARANCE) {
 				project._bufferVersion++;
 				project._changed(flags);
@@ -9989,6 +10109,19 @@ var paper = (function() {
 			return this._key != null ? ["@" + this._key] : this._serializeDefinition(options, dictionary);
 		}
 		_serializeDefinition(options, dictionary) {}
+		static {
+			this.prototype._name = null;
+		}
+	};
+
+//#endregion
+//#region src/item/ItemDefinition.ts
+	var ItemDefinition = class extends Definition {
+		_item;
+		_changed(flags) {
+			if (flags & ChangeFlag.GEOMETRY) clearBoundsCache(this);
+			super._changed(flags);
+		}
 		get item() {
 			return this._item;
 		}
@@ -10003,9 +10136,6 @@ var paper = (function() {
 			item.selected = false;
 			item._symbol = this;
 			this._changed(Change.GEOMETRY);
-		}
-		static {
-			this.prototype._name = null;
 		}
 	};
 
@@ -10316,6 +10446,130 @@ var paper = (function() {
 		}
 		return fraction;
 	}
+
+//#endregion
+//#region src/style/SwatchDefinition.ts
+/**
+	* A swatch definition is a named color or gradient that colors refer to, see
+	* {@link Color#swatch}. Changing the swatch's color or gradient changes all
+	* the colors that refer to it, and with them the items that they fill and
+	* stroke.
+	*
+	* @classexample {@paperscript}
+	* // Two circles painted with the same swatch, which both change with it:
+	* var ink = new SwatchDefinition({ color: 'red', name: 'Ink' });
+	*
+	* Path.circle({
+	*     center: [80, 50],
+	*     radius: 30,
+	*     fillColor: { swatch: ink }
+	* });
+	* Path.circle({
+	*     center: [180, 50],
+	*     radius: 30,
+	*     fillColor: { swatch: ink, tint: 0.5 }
+	* });
+	*
+	* ink.color = 'blue';
+	*/
+	var SwatchDefinition = class SwatchDefinition extends Definition {
+		static {
+			registerClasses$1({ SwatchDefinition: this });
+		}
+		#color = null;
+		#gradient = null;
+		#owners = /* @__PURE__ */ new Set();
+		/**
+		* Creates a swatch definition.
+		*
+		* @param props the color or gradient of the swatch, and its name
+		* @option [props.color] {Color} the color of a solid swatch
+		* @option [props.gradient] {Gradient} the gradient of a gradient swatch
+		* @option [props.name] {String} the name of the swatch
+		*/
+		constructor(props) {
+			super();
+			if (props) this.set(props);
+		}
+		_serializeDefinition(options, dictionary) {
+			return dictionary.add(this, () => serialize([this._getProps()], options, true, dictionary));
+		}
+		_getProps() {
+			const props = this.#gradient ? { gradient: this.#gradient } : { color: this.#color };
+			if (this._name) props.name = this._name;
+			return props;
+		}
+		_changed(flags = Change.STYLE) {
+			for (const color of this.#owners) color._swatchChanged();
+			super._changed(flags);
+		}
+		/**
+		* Returns a copy of the swatch, which colors don't refer to.
+		*
+		* @return a copy of the swatch
+		*/
+		clone() {
+			return new SwatchDefinition({
+				color: this.#color?.clone(),
+				gradient: this.#gradient?.clone(),
+				name: this._name
+			});
+		}
+		_unlink() {
+			for (const color of this.#owners) color.swatch = null;
+		}
+		_addOwner(color) {
+			this.#owners.add(color);
+		}
+		_removeOwner(color) {
+			this.#owners.delete(color);
+		}
+		_isReferable() {
+			return true;
+		}
+		/**
+		* The color of a solid swatch, or `null` for a gradient swatch. Setting it
+		* makes the swatch a solid one.
+		*/
+		get color() {
+			return this.#color;
+		}
+		set color(color) {
+			if (this.#color) Color._setOwner(this.#color, null);
+			let value = color == null ? null : Color.from(color);
+			if (value?.swatch) {
+				value = value.clone();
+				value.swatch = null;
+			}
+			if (value && /^(gradient|pattern)$/.test(value.type)) throw new Error(`Invalid swatch color: '${value.type}'.`);
+			this.#color = value && Color._setOwner(value, this);
+			if (value) this.#setGradient(null);
+			this._changed(Change.STYLE);
+		}
+		/**
+		* The gradient of a gradient swatch, or `null` for a solid swatch. Setting
+		* it makes the swatch a gradient one. The colors that refer to it share it,
+		* so changing its stops changes all of them.
+		*/
+		get gradient() {
+			return this.#gradient;
+		}
+		set gradient(gradient) {
+			this.#setGradient(gradient == null ? null : Gradient.from(gradient));
+			if (gradient != null && this.#color) {
+				Color._setOwner(this.#color, null);
+				this.#color = null;
+			}
+			this._changed(Change.STYLE);
+		}
+		#setGradient(gradient) {
+			if (gradient !== this.#gradient) {
+				this.#gradient?._removeOwner(this);
+				gradient?._addOwner(this);
+				this.#gradient = gradient;
+			}
+		}
+	};
 
 //#endregion
 //#region src/style/Style.ts
@@ -15811,13 +16065,22 @@ var paper = (function() {
 		* the project use.
 		*/
 		get patternDefinitions() {
-			if (this._hosting) return this._hosting.getDefinitions(PatternDefinition);
+			return this._hosting ? this._hosting.getDefinitions(PatternDefinition) : this.#getColorDefinitions((color) => color.type === "pattern" ? color.pattern : null);
+		}
+		/**
+		* The swatch definitions that the fill and stroke colors of the items in
+		* the project refer to.
+		*/
+		get swatchDefinitions() {
+			return this._hosting ? this._hosting.getDefinitions(SwatchDefinition) : this.#getColorDefinitions((color) => color.swatch);
+		}
+		#getColorDefinitions(getDefinition) {
 			const definitions = /* @__PURE__ */ new Set();
 			this.getItems({ match(item) {
 				const style = item._style;
 				for (const key of ["fillColor", "strokeColor"]) {
 					const color = style._getOwn(key);
-					const definition = color?.type === "pattern" && color.pattern;
+					const definition = color && getDefinition(color);
 					if (definition) definitions.add(definition);
 				}
 				return false;
@@ -28392,26 +28655,40 @@ var paper = (function() {
 			function addDefinition(definition) {
 				if (definition && definition._key == null && !ids.has(definition._id)) {
 					ids.add(definition._id);
-					addDefinitions(definition._item);
+					if (definition instanceof ItemDefinition) addDefinitions(definition._item);
 					definitions.push(definition);
 				}
 			}
 			function addDefinitions(item) {
 				if (!item._shell) {
 					addDefinition(item._definition);
-					for (const color of getPatternColors(item)) addDefinition(color.pattern);
+					for (const color of getColors(item)) {
+						addDefinition(color.type === "pattern" ? color.pattern : null);
+						addDefinition(color.swatch);
+					}
 					if (item._key == null && item._children) item._children.forEach(addDefinitions);
 				}
 			}
-			for (const { item, definition } of changes) if (item ? item.isInserted() : definition._key != null) addDefinitions(item || definition._item);
+			for (const { item, definition } of changes) if (item) {
+				if (item.isInserted()) addDefinitions(item);
+			} else if (definition instanceof ItemDefinition && definition._key != null) addDefinitions(definition._item);
 			return definitions;
 		}
 		reloadDefinition(definition) {
 			const json = this.host.getDefinition(definition._key);
-			const loaded = json ? this.importJSON(json) : new definition.constructor(new Group({ insert: false }));
-			definition._setItem(loaded._item);
-			definition._name = loaded._name;
-			if (definition instanceof PatternDefinition) definition.set(loaded._getOptions());
+			if (definition instanceof SwatchDefinition) {
+				const loaded = json ? this.importJSON(json) : new SwatchDefinition();
+				if (loaded.gradient) definition.gradient = loaded.gradient.clone();
+				else definition.color = loaded.color;
+				definition.global = loaded.global;
+				definition.spot = loaded.spot;
+				definition._name = loaded._name;
+			} else {
+				const loaded = json ? this.importJSON(json) : new definition.constructor(new Group({ insert: false }));
+				definition._setItem(loaded._item);
+				definition._name = loaded._name;
+				if (definition instanceof PatternDefinition) definition.set(loaded._getOptions());
+			}
 		}
 		getItemByKey(key) {
 			const { itemsByKey } = this;
@@ -28796,13 +29073,13 @@ var paper = (function() {
 			definitionCopies = copies;
 		}
 	}
-	function getPatternColors(item) {
+	function getColors(item) {
 		const styles = [item._style];
 		const colors = [];
 		if (item instanceof TextItem && !item.isLinked()) for (const run of item._story._runs) styles.push(run.style);
 		for (const style of styles) for (const key of ["fillColor", "strokeColor"]) {
 			const color = style._getOwn(key);
-			if (color?.type === "pattern") colors.push(color);
+			if (color) colors.push(color);
 		}
 		return colors;
 	}
@@ -28815,16 +29092,19 @@ var paper = (function() {
 					copies[definition._id] = definition.clone();
 				});
 				copy = copies[definition._id];
-				copyItem(copy._item);
-				copy._item.getItems({}).forEach(copyItem);
+				if (copy instanceof ItemDefinition) {
+					copyItem(copy._item);
+					copy._item.getItems({}).forEach(copyItem);
+				}
 			}
 			return copy;
 		}
 		function copyItem(item) {
 			if (item instanceof SymbolItem && item._definition?._key != null) item.definition = getCopy(item._definition);
-			for (const color of getPatternColors(item)) {
-				const { pattern } = color;
-				if (pattern._key != null) color.pattern = getCopy(pattern);
+			for (const color of getColors(item)) {
+				const { swatch } = color;
+				if (color.type === "pattern" && color.pattern._key != null) color.pattern = getCopy(color.pattern);
+				if (swatch?._key != null) color.swatch = getCopy(swatch);
 			}
 		}
 		copyItem(item);
@@ -28895,7 +29175,7 @@ var paper = (function() {
 			hosting.setKey(this, key);
 		}
 	});
-	inject(ItemDefinition.prototype, {
+	inject(Definition.prototype, {
 		get key() {
 			return this._key ?? null;
 		},
@@ -28903,6 +29183,41 @@ var paper = (function() {
 			const hosting = getHosting(this.project);
 			if (!hosting) throw new Error("Unable to set a key in a project without a host.");
 			hosting.setKey(this, key);
+		}
+	});
+	const { _getProps: getSwatchProps, clone: cloneSwatch } = SwatchDefinition.prototype;
+	inject(SwatchDefinition.prototype, {
+		_global: true,
+		_spot: false,
+		get global() {
+			return this._global;
+		},
+		set global(global) {
+			this._global = global;
+			if (!global) this._unlink();
+			this._changed(Change.ATTRIBUTE);
+		},
+		get spot() {
+			return this._spot;
+		},
+		set spot(spot) {
+			this._spot = spot;
+			this._changed(Change.ATTRIBUTE);
+		},
+		clone() {
+			const copy = cloneSwatch.call(this);
+			copy._global = this._global;
+			copy._spot = this._spot;
+			return copy;
+		},
+		_isReferable() {
+			return this._global;
+		},
+		_getProps() {
+			const props = getSwatchProps.call(this);
+			if (!this._global) props.global = false;
+			if (this._spot) props.spot = true;
+			return props;
 		}
 	});
 
@@ -28949,6 +29264,7 @@ var paper = (function() {
 		Size: () => Size,
 		StrokeProfileStop: () => StrokeProfileStop,
 		Style: () => Style,
+		SwatchDefinition: () => SwatchDefinition,
 		SymbolDefinition: () => SymbolDefinition,
 		SymbolItem: () => SymbolItem,
 		TextItem: () => TextItem,

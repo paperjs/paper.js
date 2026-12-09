@@ -1,7 +1,7 @@
-import { Item, Matrix, PatternDefinition, Project, Raster, Rectangle, Style, SymbolDefinition, TextItem } from '../internal.ts';
+import { Item, Matrix, Project, Raster, Rectangle, Style, TextItem } from '../internal.ts';
 import type { TextLine } from '../text/layout.ts';
 import type { BoundsOptions } from '../item/Item.ts';
-import type { Hosting } from '../item/hosting.ts';
+import type { HostDefinition, Hosting } from '../item/hosting.ts';
 import type { ProjectChange } from '../item/Project.ts';
 import type { CachedBounds } from '../item/bounds.ts';
 /**
@@ -42,17 +42,16 @@ export type Host = {
     getDefinition(key: string): unknown[] | string | null;
     getDefinitionKeys(type: string): string[];
 };
-type Definition = SymbolDefinition | PatternDefinition;
 export declare class DocumentHosting implements Hosting {
     host: Host;
     project: Project;
     itemsByKey: Record<number, Item>;
-    definitionsByKey: Record<string, Definition>;
+    definitionsByKey: Record<string, HostDefinition>;
     dataItems: Set<Item> | null;
     constructor(project: Project, host: Host);
     importJSON(json: any[] | string, target?: Item): any;
     setChildren(owner: Item | Project, columns: HostColumns): void;
-    setKey(object: Item | Definition, key: number | string): void;
+    setKey(object: Item | HostDefinition, key: number | string): void;
     leave(item: Item, project: Project): boolean;
     arrive(item: Item, project: Project): void;
     copied(copy: Item, project: Project): void;
@@ -61,10 +60,10 @@ export declare class DocumentHosting implements Hosting {
     watchData(item: Item): void;
     hasChanges(): boolean;
     takeChanges(take: () => ProjectChange[] | null): ProjectChange[] | null;
-    getDefinition(key: string): Definition;
-    getDefinitions<T extends Definition>(ctor: new (...args: any[]) => T): T[];
-    getNewDefinitions(): Definition[];
-    reloadDefinition(definition: Definition): void;
+    getDefinition(key: string): HostDefinition;
+    getDefinitions<T extends HostDefinition>(ctor: new (...args: any[]) => T): T[];
+    getNewDefinitions(): HostDefinition[];
+    reloadDefinition(definition: HostDefinition): void;
     getItemByKey(key: number): Item | null;
     load(item: Item): void;
     loadContent(item: Item): void;
@@ -274,8 +273,32 @@ declare module '../item/Project.ts' {
         invalidate(columns: ChangedColumns): void;
     }
 }
-declare module '../item/ItemDefinition.ts' {
-    interface ItemDefinition {
+declare module '../style/SwatchDefinition.ts' {
+    interface SwatchDefinition {
+        _global: boolean;
+        _spot: boolean;
+        /**
+         * Whether colors refer to the swatch, in a project backed by a host
+         * document, see {@link Project#host}. Colors set to a swatch that isn't
+         * global take its color instead, and making a swatch not global makes
+         * the colors that refer to it colors of their own.
+         *
+         * @default true
+         */
+        get global(): boolean;
+        set global(global: boolean);
+        /**
+         * Whether the swatch is a spot color of the host document, which the
+         * host prints on a separate plate.
+         *
+         * @default false
+         */
+        get spot(): boolean;
+        set spot(spot: boolean);
+    }
+}
+declare module '../item/Definition.ts' {
+    interface Definition {
         /**
          * The key of the host's definition, in a project backed by a host
          * document, see {@link Project#host}, or `null`. It can only be set

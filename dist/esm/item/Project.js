@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, ChangeFlag, Item, ItemSelection, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Style, SymbolDefinition, SymbolItem, View, defineEvents, drawItem, drawSelection, exportJSON, findFeature, getCanvas, getFeature, getItems, hitTest, hitTestAll, hitTestChildren, importJSONInto, registerClasses, serialize, splice } from "../internal.js";
+import { Change, ChangeFlag, Item, ItemSelection, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Style, SwatchDefinition, SymbolDefinition, SymbolItem, View, defineEvents, drawItem, drawSelection, exportJSON, findFeature, getCanvas, getFeature, getItems, hitTest, hitTestAll, hitTestChildren, importJSONInto, registerClasses, serialize, splice } from "../internal.js";
 /**
  * A Project object in Paper.js is what usually is referred to as the document:
  * The top level object that holds all the items contained in the scene graph.
@@ -279,16 +279,29 @@ export class Project extends PaperScopeItem {
      * the project use.
      */
     get patternDefinitions() {
-        if (this._hosting) {
-            return this._hosting.getDefinitions(PatternDefinition);
-        }
+        return this._hosting
+            ? this._hosting.getDefinitions(PatternDefinition)
+            : this.#getColorDefinitions(color => color.type === 'pattern' ? color.pattern : null);
+    }
+    /**
+     * The swatch definitions that the fill and stroke colors of the items in
+     * the project refer to.
+     */
+    get swatchDefinitions() {
+        return this._hosting
+            ? this._hosting.getDefinitions(SwatchDefinition)
+            : this.#getColorDefinitions(color => color.swatch);
+    }
+    // Returns the definitions that the fill and stroke colors of the items use,
+    // as the function returns them:
+    #getColorDefinitions(getDefinition) {
         const definitions = new Set();
         this.getItems({
             match(item) {
                 const style = item._style;
                 for (const key of ['fillColor', 'strokeColor']) {
                     const color = style._getOwn(key);
-                    const definition = color?.type === 'pattern' && color.pattern;
+                    const definition = color && getDefinition(color);
                     if (definition) {
                         definitions.add(definition);
                     }

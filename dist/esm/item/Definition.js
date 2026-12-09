@@ -1,0 +1,66 @@
+/*
+ * Paper.js - The Swiss Army Knife of Vector Graphics Scripting.
+ * http://paperjs.org/
+ *
+ * Copyright (c) 2011 - 2026, Jürg Lehni & Jonathan Puckey
+ * http://juerglehni.com/ & https://puckey.studio/
+ *
+ * Distributed under the MIT license. See LICENSE file for details.
+ *
+ * All rights reserved.
+ */
+import { Base, Change, ChangeFlag, getScope, getUID } from "../internal.js";
+// The private base of all definitions, which items and colors share by
+// reference: their name, project and id, the key of the host's definition
+// that they load from, and the changes that they log:
+export class Definition extends Base {
+    _id;
+    project;
+    constructor() {
+        super();
+        this._id = getUID();
+        this.project = getScope().project;
+    }
+    /**
+     * Sets the properties of the passed object on the definition.
+     *
+     * @param props the properties to set
+     */
+    set(props) {
+        return Object.assign(this, props);
+    }
+    // Called whenever the definition changes:
+    // @overridable
+    _changed(flags) {
+        const { project } = this;
+        if (flags & ChangeFlag.APPEARANCE) {
+            // Its items may be drawn in any buffered group:
+            project._bufferVersion++;
+            project._changed(flags);
+        }
+        project._logChange('definition', this, flags);
+    }
+    get name() {
+        return this._name;
+    }
+    set name(name) {
+        if (this._key != null) {
+            throw new Error('Unable to rename a definition of the host.');
+        }
+        this._name = name || null;
+        this._changed(Change.ATTRIBUTE);
+    }
+    // Definitions that the host shares export as references to their keys:
+    _serialize(options, dictionary) {
+        return this._key != null
+            ? ['@' + this._key]
+            : this._serializeDefinition(options, dictionary);
+    }
+    // @overridable
+    _serializeDefinition(options, dictionary) {
+        // To be overridden in subclasses.
+    }
+    static {
+        this.prototype._name = null;
+    }
+}

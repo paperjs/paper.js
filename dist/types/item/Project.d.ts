@@ -1,6 +1,6 @@
-import { Item, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Style, SymbolDefinition, View } from '../internal.ts';
+import { Item, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Style, SwatchDefinition, SymbolDefinition, View } from '../internal.ts';
 import type { PointLike } from '../basic/Point.ts';
-import type { Hosting } from './hosting.ts';
+import type { HostDefinition, Hosting } from './hosting.ts';
 import type { SizeLike } from '../basic/Size.ts';
 import type { PaperScope } from '../scope/PaperScope.ts';
 import type { HitResult, HitTestOptions } from './HitResult.ts';
@@ -12,7 +12,7 @@ import type { EventHandler, EventType } from '../core/Emitter.ts';
 type Handler = (this: Project, previous?: Project | null) => void;
 export type ProjectChange = {
     item?: Item;
-    definition?: SymbolDefinition | PatternDefinition;
+    definition?: HostDefinition;
     flags: number;
     reordered?: boolean;
 };
@@ -187,6 +187,11 @@ export declare class Project extends PaperScopeItem {
      * the project use.
      */
     get patternDefinitions(): PatternDefinition[];
+    /**
+     * The swatch definitions that the fill and stroke colors of the items in
+     * the project refer to.
+     */
+    get swatchDefinitions(): SwatchDefinition[];
     /**
      * The selected items contained within the project, in the order they are
      * drawn in, with groups before their children.
