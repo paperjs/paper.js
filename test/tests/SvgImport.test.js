@@ -553,6 +553,21 @@ describe('SvgImport', () => {
     equals(text.getRange(6, 7).fillColor.toCSS(), 'rgb(0,0,0)')
   })
 
+  test('Import pretty-printed SVG text', () => {
+    // Line breaks, with the white space around them, render as one space:
+    const text = paper.project.importSVG(
+      '<svg xmlns="http://www.w3.org/2000/svg">\n' +
+      '  <text x="10" y="20">\n' +
+      '    <tspan fill="red">One</tspan>\n' +
+      '    <tspan>Two  Three</tspan>\n' +
+      '  </text>\n' +
+      '</svg>'
+    ).firstChild
+    equals(text.content, 'One Two  Three')
+    equals(text.getRange(0, 3).fillColor.toCSS(), 'rgb(255,0,0)')
+    equals(text.getRange(3, 4).fillColor.toCSS(), 'rgb(0,0,0)')
+  })
+
   test('Import SVG text with spans after other elements', () => {
     const text = paper.project.importSVG(
       '<svg xmlns="http://www.w3.org/2000/svg">' +

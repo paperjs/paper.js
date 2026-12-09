@@ -131,4 +131,14 @@ describe('Emitter', () => {
     emitter.emit('custom')
     equals(calls, [1, 2])
   })
+
+  test('once() handlers that return false stop the event too', () => {
+    const emitter = new Item()
+    const calls = []
+    emitter.once('custom', () => calls.push(1) && false)
+    emitter.on('custom', () => calls.push(2))
+    emitter.emit('custom')
+    emitter.emit('custom')
+    equals(calls, [1, 2])
+  })
 })

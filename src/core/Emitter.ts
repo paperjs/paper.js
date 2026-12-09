@@ -122,9 +122,11 @@ export class Emitter extends Base {
   }
 
   once(type: string, func: Handler): this {
+    // Return the handler's result, so that returning false stops the event:
     const handler = function (this: Emitter, ...args: any[]) {
-      func.apply(this, args)
+      const result = func.apply(this, args)
       this.off(type, handler)
+      return result
     }
     return this.on(type, handler)
   }

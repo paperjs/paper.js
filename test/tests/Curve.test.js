@@ -35,6 +35,14 @@ describe('Curve', () => {
     }
   }
 
+  test('Curve#isLast() of curves left behind by reverse()', () => {
+    const path = new Path([[0, 0], [10, 0], [20, 0]])
+    const [first, last] = path.curves
+    path.reverse()
+    equals(last.isLast(), true)
+    equals(first.isLast(), false)
+  })
+
   test('new Curve() without an object', () => {
     // An undefined object, which the types allow, makes an empty curve:
     equals(new Curve(undefined).values, new Curve().values)

@@ -49,6 +49,11 @@ const options: HitTestOptions = { fill: true, tolerance: 2 }
 const hit = path.hitTest(point, options)
 const color: Color | null = path.fillColor
 console.log(bounds.width, hit?.type, color?.type)
+if (color) {
+  color.type = 'hsb'
+  // @ts-expect-error: colors only convert to color spaces
+  color.type = 'gradient'
+}
 // @ts-expect-error: not a type of hit
 path.hitTest(point, { type: 'edge' })
 // Handlers are called on their item, with its own type:

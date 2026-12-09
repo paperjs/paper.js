@@ -848,7 +848,9 @@ export class Color extends Base {
   }
 
   /**
-   * The type of the color as a string.
+   * The type of the color as a string. Setting it converts the color to
+   * one of the color spaces `'rgb'`, `'gray'`, `'hsb'` and `'hsl'`, as
+   * {@link #convert(type)} does.
    *
    * @values 'rgb', 'gray', 'hsb', 'hsl', 'gradient', 'pattern'
    *
@@ -860,7 +862,7 @@ export class Color extends Base {
     return this.#type
   }
 
-  set type(type: ColorType) {
+  set type(type: ColorSpace) {
     this.#unlink()
     this.#components = this._convert(type)
     this.#type = type

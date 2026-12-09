@@ -572,6 +572,18 @@ describe('PaperScript', () => {
       `Unable to import 'named.js': no loader was passed ` +
       'to PaperScript.execute().'
     )
+    // Compiled code imports with the url it was compiled with, as it is
+    // evaluated with it:
+    const urls = []
+    PaperScript.execute(
+      PaperScript.compile('import "named.js";', { url: 'compiled.js' }),
+      paper,
+      {
+        importModule: (specifier, url) => urls.push(url),
+        evaluate: (source, url) => urls.push(url) && (0, eval)(source)
+      }
+    )
+    equals(urls, ['compiled.js', 'compiled.js'], 'compiled code')
   })
 
   test('PaperScript import attributes', () => {

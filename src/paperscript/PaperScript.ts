@@ -45,7 +45,7 @@ export interface ExecuteOptions extends CompileOptions {
   evaluate?(source: string, url: string): (...args: unknown[]) => unknown
   importModule?(
     specifier: string,
-    url: string | undefined,
+    url: string,
     attributes?: Record<string, string>
   ): unknown
 }
@@ -716,7 +716,8 @@ export function compile(code: string, options?: CompileOptions): Compiled {
  * it resolves.
  *
  * @option options.url {String} the url of the source, for source-map
- *     generation
+ *     generation and the loaders below. Compiled code keeps the url it was
+ *     compiled with
  * @option options.source {String} the source to be used for the source-
  *     mapping, in case the code that's passed in has already been mingled.
  * @option options.handlerNames {String[]} the names of further global
@@ -724,11 +725,11 @@ export function compile(code: string, options?: CompileOptions): Compiled {
  *     handlers, for hosts that call them themselves
  * @option options.evaluate {Function} the evaluator for hosts that
  *     evaluate code their own way: called with the source of a function
- *     expression and `options.url`, and returning the function, e.g. by
+ *     expression and the url of the code, and returning the function, e.g. by
  *     evaluating the source as a script of that url
  * @option options.importModule {Function} the loader for static `import`
- *     statements, called with the specifier as written, the `options.url`
- *     of the importing script, and the import attributes as an object,
+ *     statements, called with the specifier as written, the url of the
+ *     importing code, and the import attributes as an object,
  *     e.g. `{ type: 'paperscript' }` for `import x from 'm' with { type:
  *     'paperscript' }`, or `undefined` without them, and returning the
  *     module's exports, e.g. the result of executing it. Modules with ES
@@ -797,8 +798,9 @@ export function execute(
     }
   }
   // Static imports call the loader that the host passes, see
-  // handleModules():
-  const { importModule, url } = options
+  // handleModules(), with the url that the code is evaluated with:
+  const { importModule } = options
+  const { url } = compiled
   function __$import__(
     specifier: string,
     as?: string,
