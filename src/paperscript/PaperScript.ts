@@ -281,20 +281,14 @@ export function compile(code: string, options?: CompileOptions): Compiled {
       case 'AssignmentExpression': {
         // a += b, a -= b
         const parentType = parent?.type
+        // Leave the counters of loops, comparisons such as
+        // `++i < n` and indices such as `array[i++]` native, as
+        // they are numbers, which perform better that way:
         if (!(
-          // Filter out for statements to allow loop increments
-          // to perform well
           parentType === 'ForStatement' || (
-            // We need to filter out parents that are comparison
-            // operators, e.g. for situations like `if (++i < 1)`,
-            // as we can't replace that with
-            // `if (__$__(i, "+", 1) < 1)`
-            // Match any operator beginning with =, !, < and >.
             parentType === 'BinaryExpression' &&
             /^[=!<>]/.test(parent.operator)
           ) ||
-          // array[i++] is a MemberExpression with computed = true
-          // We can't replace that with array[__$__(i, "+", 1)].
           parentType === 'MemberExpression' && parent.computed
         )) {
           const isUpdate = node.type === 'UpdateExpression'
@@ -344,9 +338,7 @@ export function compile(code: string, options?: CompileOptions): Compiled {
               // #1611:
               exp = isPostfix ? `[${left}, ${exp}][0]` : `(${exp})`
             }
-            // If the original expression is wrapped in
-            // parenthesis, do the same with the replacement:
-            replaceCode(node, /^\(.*\)$/.test(getCode(node)) ? `(${exp})` : exp)
+            replaceCode(node, exp)
           }
         }
         break
