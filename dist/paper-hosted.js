@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 02:28:31 2026 +0100
+ * Date: Wed Dec 9 02:31:57 2026 +0100
  *
  ***
  *
@@ -344,24 +344,6 @@ var paper = (function() {
 		.1294849661688697
 	];
 	const { abs: abs$28, cbrt, ceil: ceil$8, log2: log2$1, max: max$30, pow, round: round$4, sqrt: sqrt$12 } = Math;
-	function getKronrod(f, a, b) {
-		const A = (b - a) * .5;
-		const B = A + a;
-		let fx = f(B);
-		let kronrod = kronrodWeights[0] * fx;
-		let gauss = gaussWeights[0] * fx;
-		for (let i = 1; i < 8; i++) {
-			const Ax = A * kronrodNodes[i];
-			fx = f(B + Ax) + f(B - Ax);
-			kronrod += kronrodWeights[i] * fx;
-			if (!(i & 1)) gauss += gaussWeights[i >> 1] * fx;
-		}
-		return [A * kronrod, abs$28(A * (kronrod - gauss))];
-	}
-	function refineIntegral(f, a, b, estimate, tolerance) {
-		const m = (a + b) * .5;
-		return estimate[1] <= tolerance || m === a || m === b ? estimate[0] : refineIntegral(f, a, m, getKronrod(f, a, m), tolerance) + refineIntegral(f, m, b, getKronrod(f, m, b), tolerance);
-	}
 	/**
 	* Returns a number whose value is clamped by the given range.
 	*
@@ -372,32 +354,6 @@ var paper = (function() {
 	*/
 	function clamp(value, min, max) {
 		return value < min ? min : value > max ? max : value;
-	}
-	function getDiscriminant(a, b, c) {
-		function split(v) {
-			const x = v * 134217729;
-			const hi = v - x + x;
-			return [hi, v - hi];
-		}
-		let D = b * b - a * c;
-		const E = b * b + a * c;
-		if (abs$28(D) * 3 < E) {
-			const ad = split(a);
-			const bd = split(b);
-			const cd = split(c);
-			const p = b * b;
-			const dp = bd[0] * bd[0] - p + 2 * bd[0] * bd[1] + bd[1] * bd[1];
-			const q = a * c;
-			const dq = ad[0] * cd[0] - q + ad[0] * cd[1] + ad[1] * cd[0] + ad[1] * cd[1];
-			D = p - q + (dp - dq);
-		}
-		return D;
-	}
-	const minNorm = 1e-8;
-	const maxNorm = 1e8;
-	function getNormalizationFactor(...values) {
-		const norm = max$30(...values);
-		return norm && (norm < minNorm || norm > maxNorm) ? pow(2, -round$4(log2$1(norm))) : 0;
 	}
 	/**
 	* A very small absolute value used to check if a value is very close to
@@ -832,6 +788,50 @@ var paper = (function() {
 		solve(coefficients, errors, 0, 1);
 		return count;
 	}
+	function getKronrod(f, a, b) {
+		const A = (b - a) * .5;
+		const B = A + a;
+		let fx = f(B);
+		let kronrod = kronrodWeights[0] * fx;
+		let gauss = gaussWeights[0] * fx;
+		for (let i = 1; i < 8; i++) {
+			const Ax = A * kronrodNodes[i];
+			fx = f(B + Ax) + f(B - Ax);
+			kronrod += kronrodWeights[i] * fx;
+			if (!(i & 1)) gauss += gaussWeights[i >> 1] * fx;
+		}
+		return [A * kronrod, abs$28(A * (kronrod - gauss))];
+	}
+	function refineIntegral(f, a, b, estimate, tolerance) {
+		const m = (a + b) * .5;
+		return estimate[1] <= tolerance || m === a || m === b ? estimate[0] : refineIntegral(f, a, m, getKronrod(f, a, m), tolerance) + refineIntegral(f, m, b, getKronrod(f, m, b), tolerance);
+	}
+	function getDiscriminant(a, b, c) {
+		function split(v) {
+			const x = v * 134217729;
+			const hi = v - x + x;
+			return [hi, v - hi];
+		}
+		let D = b * b - a * c;
+		const E = b * b + a * c;
+		if (abs$28(D) * 3 < E) {
+			const ad = split(a);
+			const bd = split(b);
+			const cd = split(c);
+			const p = b * b;
+			const dp = bd[0] * bd[0] - p + 2 * bd[0] * bd[1] + bd[1] * bd[1];
+			const q = a * c;
+			const dq = ad[0] * cd[0] - q + ad[0] * cd[1] + ad[1] * cd[0] + ad[1] * cd[1];
+			D = p - q + (dp - dq);
+		}
+		return D;
+	}
+	const minNorm = 1e-8;
+	const maxNorm = 1e8;
+	function getNormalizationFactor(...values) {
+		const norm = max$30(...values);
+		return norm && (norm < minNorm || norm > maxNorm) ? pow(2, -round$4(log2$1(norm))) : 0;
+	}
 
 //#endregion
 //#region src/util/Formatter.ts
@@ -1135,7 +1135,7 @@ var paper = (function() {
 		*/
 		static from(size, height) {
 			if (size instanceof Size) return size;
-			else if (typeof size === "number" && typeof height !== "number") throw new TypeError(`Invalid size: ${size}. Pass [width, height].`);
+			else if (typeof size === "number" && typeof height !== "number") throw new TypeError(`Invalid size: '${size}'. Pass [width, height].`);
 			else return new Size(size, height);
 		}
 		/**
@@ -3019,7 +3019,7 @@ var paper = (function() {
 		*/
 		static from(point, y) {
 			if (point instanceof Point) return point;
-			else if (typeof point === "number" && typeof y !== "number") throw new TypeError(`Invalid point: ${point}. Pass [x, y].`);
+			else if (typeof point === "number" && typeof y !== "number") throw new TypeError(`Invalid point: '${point}'. Pass [x, y].`);
 			else return new Point(point, y);
 		}
 		/**
@@ -8867,7 +8867,7 @@ var paper = (function() {
 	function getCanvas({ width, height }, options) {
 		const window = getWindow();
 		if (!window && !globalThis.OffscreenCanvas) return null;
-		const minimum = options?.minimum;
+		const { minimum, ...settings } = options ?? {};
 		const fits = (canvas) => minimum ? canvas.width >= width && canvas.height >= height : canvas.width === width && canvas.height === height;
 		let index = canvases.length - 1;
 		for (let i = index; i >= 0; i--) if (fits(canvases[i])) {
@@ -8875,7 +8875,7 @@ var paper = (function() {
 			break;
 		}
 		const canvas = index >= 0 ? canvases.splice(index, 1)[0] : window ? getDocument().createElement("canvas") : new OffscreenCanvas(width, height);
-		const context = canvas.getContext("2d", options ?? {});
+		const context = canvas.getContext("2d", settings);
 		if (!context) throw new Error("Unable to get the 2D context of a canvas.");
 		if (fits(canvas)) {
 			if (typeof context.reset === "function") context.reset();
@@ -25330,8 +25330,8 @@ var paper = (function() {
 			native: {},
 			virtual: {}
 		};
-		dragging = false;
-		isPrevented = false;
+		isDragging = false;
+		isPressPrevented = false;
 		lastPoint = null;
 		#called = false;
 		#prevented = false;
@@ -25350,12 +25350,12 @@ var paper = (function() {
 			const { itemEvents } = this;
 			const isDispatched = event.type === type;
 			const hitItems = itemEvents.native[type];
-			const nativeMove = type === "mousemove";
+			const isMove = type === "mousemove";
 			const isDown = type === "mousedown";
 			const { tool } = this.#view.scope;
 			if (isDown) {
 				focusedView = this.#view;
-				this.dragging = true;
+				this.isDragging = true;
 			}
 			const responds = (type) => itemEvents.virtual[type] || this.#view.responds(type) || tool?.responds(type);
 			const needsUp = (hitItem) => {
@@ -25369,7 +25369,7 @@ var paper = (function() {
 				alt: event.altKey,
 				meta: event.metaKey
 			});
-			if (nativeMove && this.dragging && responds("mousedrag")) type = "mousedrag";
+			if (isMove && this.isDragging && responds("mousedrag")) type = "mousedrag";
 			const isLocked = !isDispatched && !!this.lastPoint && getDocument().pointerLockElement === this.#view._element;
 			point ??= isLocked ? this.lastPoint.add(getOffsetPoint(this.#view, new Point(event.movementX, event.movementY)).subtract(getOffsetPoint(this.#view, new Point()))) : this.#view.getEventPoint(event);
 			const inView = isDispatched || isLocked || event.type !== "pointerleave" && this.#view.bounds.contains(point);
@@ -25390,7 +25390,7 @@ var paper = (function() {
 				shouldHandleTool = true;
 			}
 			if ((inView || type === "mousedrag") && !point.equals(this.lastPoint)) {
-				this.#emitMouseEvents(hitItem, nativeMove ? type : "mousemove", event, point, this.lastPoint);
+				this.#emitMouseEvents(hitItem, isMove ? type : "mousemove", event, point, this.lastPoint);
 				shouldHandleTool = true;
 			}
 			this.#wasInView = inView;
@@ -25420,7 +25420,7 @@ var paper = (function() {
 				if (hasCrossed && !inView) tool._handleMouseEvent("mouseleave", event, point);
 			}
 			if (event.cancelable !== false && (this.#called && type !== "mousemove" || isDown && needsUp(hitItem))) event.preventDefault();
-			if (type === "mouseup") this.dragging = false;
+			if (type === "mouseup") this.isDragging = false;
 		}
 		#emitMouseEvent(obj, type, event, point, prevPoint, stopItem, target) {
 			let mouseEvent;
@@ -25511,17 +25511,17 @@ var paper = (function() {
 	};
 	const viewEvents = {
 		"pointerdown"(event) {
-			if (event.isPrimary && !focusedView?._input.dragging) {
+			if (event.isPrimary && !focusedView?._input.isDragging) {
 				const view = getView(event);
 				if (event.isTrusted) view._element.setPointerCapture(event.pointerId);
 				view._input.handleMouseEvent("mousedown", event);
-				view._input.isPrevented = event.defaultPrevented;
+				view._input.isPressPrevented = event.defaultPrevented;
 			}
 		},
 		"pointermove"(event) {
 			if (event.isPrimary) {
 				const view = getView(event);
-				if (focusedView?._input.dragging) focusedView._input.handleMouseEvent("mousemove", event);
+				if (focusedView?._input.isDragging) focusedView._input.handleMouseEvent("mousemove", event);
 				else if (!event.buttons || view === focusedView) {
 					if (view !== focusedView) {
 						prevFocus ??= focusedView;
@@ -25532,7 +25532,7 @@ var paper = (function() {
 			}
 		},
 		"pointerleave"(event) {
-			if (event.isPrimary && !focusedView?._input.dragging) {
+			if (event.isPrimary && !focusedView?._input.isDragging) {
 				const view = getView(event);
 				view._input.handleMouseEvent("mousemove", event, event.pointerType === "touch" ? view._input.lastPoint : void 0);
 				if (tempFocus === view) {
@@ -25544,10 +25544,10 @@ var paper = (function() {
 		},
 		"pointerup pointercancel"(event) {
 			const view = focusedView;
-			if (event.isPrimary && view?._input.dragging) view._input.handleMouseEvent("mouseup", event, event.type === "pointercancel" ? view._input.lastPoint : void 0);
+			if (event.isPrimary && view?._input.isDragging) view._input.handleMouseEvent("mouseup", event, event.type === "pointercancel" ? view._input.lastPoint : void 0);
 		},
 		"touchstart"(event) {
-			if (focusedView?._input.isPrevented && event.cancelable) event.preventDefault();
+			if (focusedView?._input.isPressPrevented && event.cancelable) event.preventDefault();
 		}
 	};
 	function addView(view) {
@@ -25588,7 +25588,7 @@ var paper = (function() {
 	}
 	function createEvent(type, options, view) {
 		if (options.modifiers) Object.assign(Key.modifiers, options.modifiers);
-		const buttons = options.buttons ?? (type === "mousedown" || type === "mousemove" && view._input.dragging ? 1 : 0);
+		const buttons = options.buttons ?? (type === "mousedown" || type === "mousemove" && view._input.isDragging ? 1 : 0);
 		return {
 			type,
 			timeStamp: options.time != null ? options.time * 1e3 : Date.now(),
@@ -34187,6 +34187,11 @@ var paper = (function() {
 	*/
 	function compile(code, options) {
 		options ||= {};
+		const url = options.url || "";
+		const { sourceMaps } = options;
+		const paperFeatures = options.paperFeatures || {};
+		const source = options.source || code;
+		let offset = options.offset || 0;
 		let insertions = [];
 		function getOffset(offset) {
 			let current = offset;
@@ -34367,11 +34372,6 @@ var paper = (function() {
 			}
 			return result;
 		}
-		const url = options.url || "";
-		const { sourceMaps } = options;
-		const paperFeatures = options.paperFeatures || {};
-		const source = options.source || code;
-		let offset = options.offset || 0;
 		const lineBreaks = /\r\n|\n|\r/gm;
 		let map;
 		if (sourceMaps) {
@@ -34411,7 +34411,7 @@ var paper = (function() {
 			walkAST(ast, null);
 			if (isModule) code += "\nObject.defineProperty(module.exports, \"__esModule\", { value: true });";
 		}
-		if (map && (sourceMaps === "inline" || sourceMaps === "both")) code += "\n//# sourceMappingURL=data:application/json;base64," + btoa(unescape(encodeURIComponent(JSON.stringify(map))));
+		if (map && (sourceMaps === "inline" || sourceMaps === "both")) code += "\n//# sourceMappingURL=data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(map));
 		if (map || url) code += "\n//# sourceURL=" + (url || "paperscript");
 		return {
 			url,
@@ -34533,7 +34533,7 @@ var paper = (function() {
 			}
 			return exports;
 		}
-		const exports = func?.apply(scope, args);
+		const exports = func.apply(scope, args);
 		if (getWindow()) updateFocus();
 		return compiled.async ? exports.then(install) : install(exports);
 	}

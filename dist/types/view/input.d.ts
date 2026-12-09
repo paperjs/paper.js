@@ -8,8 +8,8 @@ export declare class ViewInput {
         native: Record<string, number>;
         virtual: Record<string, number>;
     };
-    dragging: boolean;
-    isPrevented: boolean;
+    isDragging: boolean;
+    isPressPrevented: boolean;
     lastPoint: Point | null;
     constructor(view: View);
     handleMouseEvent(type: ToolEventType, event: PointerEvent, point?: Point | null): void;

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { AreaText, Change, ChangeFlag, CompoundPath, DrawEvent, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SymbolDefinition, SymbolItem, TextItem, addNamed, clearBoundsCache, emitDrawSelection, getBoundsCacheKey, getClass, getTextSetting, getScope, getUID, importJSONInto, inject, serialize, setMatrix } from "../internal.js";
+import { AreaText, Change, ChangeFlag, CompoundPath, DrawEvent, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SymbolDefinition, SymbolItem, TextItem, addNamed, clearBoundsCache, emitDrawSelection, getBoundsCacheKey, getClass, getScope, getTextSetting, getUID, importJSONInto, inject, serialize, setMatrix } from "../internal.js";
 import { HostItem } from "./HostItem.js";
 // The fields that #loadContent() fills in, by the class that defines them:
 const contentFields = [

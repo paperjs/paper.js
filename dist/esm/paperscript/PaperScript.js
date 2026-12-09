@@ -109,6 +109,13 @@ export function parse(code, options) {
  */
 export function compile(code, options) {
     options ||= {};
+    const url = options.url || '';
+    const { sourceMaps } = options;
+    const paperFeatures = options.paperFeatures || {};
+    // Include the original code in the sourceMap if there is no linked
+    // source file so the debugger can still display it correctly.
+    const source = options.source || code;
+    let offset = options.offset || 0;
     // Use Acorn to translate the code into an AST structure which is then
     // walked and parsed for operators to overload. Instead of modifying the
     // AST and translating it back to code, we directly change the source code
@@ -456,13 +463,6 @@ export function compile(code, options) {
         }
         return result;
     }
-    const url = options.url || '';
-    const { sourceMaps } = options;
-    const paperFeatures = options.paperFeatures || {};
-    // Include the original code in the sourceMap if there is no linked
-    // source file so the debugger can still display it correctly.
-    const source = options.source || code;
-    let offset = options.offset || 0;
     const lineBreaks = /\r\n|\n|\r/gm;
     let map;
     if (sourceMaps) {
@@ -528,8 +528,8 @@ export function compile(code, options) {
         // Split the string so tools don't take it for the source map
         // comment of this file:
         code += ('\n//# ' +
-            'sourceMappingURL=data:application/json;base64,' +
-            btoa(unescape(encodeURIComponent(JSON.stringify(map)))));
+            'sourceMappingURL=data:application/json;charset=utf-8,' +
+            encodeURIComponent(JSON.stringify(map)));
     }
     // Name the code in stack traces and devtools:
     if (map || url) {
@@ -720,7 +720,7 @@ export function execute(code, scope, options) {
         }
         return exports;
     }
-    const exports = func?.apply(scope, args);
+    const exports = func.apply(scope, args);
     // Focus handling only exists in the browser, not in web workers:
     if (getWindow()) {
         updateFocus();

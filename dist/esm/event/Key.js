@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { View, addEvents, camelize, getDocument, getAgent, getWindow, hyphenate, updateFocus } from "../internal.js";
+import { View, addEvents, camelize, getAgent, getDocument, getWindow, hyphenate, updateFocus } from "../internal.js";
 /**
  * The state of the keyboard modifiers, see {@link Key.modifiers} and
  * {@link Event#modifiers}.

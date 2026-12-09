@@ -24,8 +24,8 @@ export class ViewInput {
     itemEvents = { native: {}, virtual: {} };
     // Whether a press started on the view, whether it had its default
     // prevented, see viewEvents.touchstart(), and the last point:
-    dragging = false;
-    isPrevented = false;
+    isDragging = false;
+    isPressPrevented = false;
     lastPoint = null;
     #called = false;
     #prevented = false;
@@ -50,13 +50,13 @@ export class ViewInput {
         // event requires an item hit-test or not, before changing type
         // to the virtual value (e.g. mousemove -> mousedrag):
         const hitItems = itemEvents.native[type];
-        const nativeMove = type === 'mousemove';
+        const isMove = type === 'mousemove';
         const isDown = type === 'mousedown';
         const { tool } = this.#view.scope;
         // The pressed view receives the keyboard input, and drags until release:
         if (isDown) {
             focusedView = this.#view;
-            this.dragging = true;
+            this.isDragging = true;
         }
         const responds = (type) => (itemEvents.virtual[type] ||
             this.#view.responds(type) ||
@@ -93,7 +93,7 @@ export class ViewInput {
         // least one of the events responds to mousedrag, convert to it.
         // NOTE: #emitMouseEvent(), as well as Tool#_handleMouseEvent() fall
         // back to mousemove if the objects don't respond to mousedrag.
-        if (nativeMove && this.dragging && responds('mousedrag')) {
+        if (isMove && this.isDragging && responds('mousedrag')) {
             type = 'mousedrag';
         }
         // A pointer that is locked to the view's element stands still, and
@@ -150,7 +150,7 @@ export class ViewInput {
         if ((inView || type === 'mousedrag') && !point.equals(this.lastPoint)) {
             // Handle mousemove even if this is not actually a mousemove
             // event but the mouse has moved since the last event.
-            this.#emitMouseEvents(hitItem, nativeMove ? type : 'mousemove', event, point, this.lastPoint);
+            this.#emitMouseEvents(hitItem, isMove ? type : 'mousemove', event, point, this.lastPoint);
             shouldHandleTool = true;
         }
         this.#wasInView = inView;
@@ -225,7 +225,7 @@ export class ViewInput {
             event.preventDefault();
         }
         if (type === 'mouseup') {
-            this.dragging = false;
+            this.isDragging = false;
         }
     }
     // Emits the event on the object and its parents, and returns whether it was
@@ -367,7 +367,7 @@ const itemEventsMap = {
 // pointer is handled: the mouse, a pen, or the first touch.
 const viewEvents = {
     'pointerdown'(event) {
-        if (event.isPrimary && !focusedView?._input.dragging) {
+        if (event.isPrimary && !focusedView?._input.isDragging) {
             const view = getView(event);
             // Capture the pointer, to receive its moves and the end of the
             // drag outside of the view too. Events that scripts dispatch
@@ -376,13 +376,13 @@ const viewEvents = {
                 view._element.setPointerCapture(event.pointerId);
             }
             view._input.handleMouseEvent('mousedown', event);
-            view._input.isPrevented = event.defaultPrevented;
+            view._input.isPressPrevented = event.defaultPrevented;
         }
     },
     'pointermove'(event) {
         if (event.isPrimary) {
             const view = getView(event);
-            if (focusedView?._input.dragging) {
+            if (focusedView?._input.isDragging) {
                 focusedView._input.handleMouseEvent('mousemove', event);
             }
             else if (!event.buttons || view === focusedView) {
@@ -399,7 +399,7 @@ const viewEvents = {
         }
     },
     'pointerleave'(event) {
-        if (event.isPrimary && !focusedView?._input.dragging) {
+        if (event.isPrimary && !focusedView?._input.isDragging) {
             // When the pointer leaves the view, handle one last move, to
             // give items the chance to receive a mouseleave, etc. Touches
             // leave by ending, where they were last:
@@ -416,7 +416,7 @@ const viewEvents = {
     },
     'pointerup pointercancel'(event) {
         const view = focusedView;
-        if (event.isPrimary && view?._input.dragging) {
+        if (event.isPrimary && view?._input.isDragging) {
             // Pointers that are cancelled, such as touches that browsers
             // take over to scroll the page, report no position:
             view._input.handleMouseEvent('mouseup', event, event.type === 'pointercancel' ? view._input.lastPoint : undefined);
@@ -426,7 +426,7 @@ const viewEvents = {
     // its pointer events, unless its touchstart is prevented, which
     // comes after the pointerdown. Do so where the press was (#1930):
     'touchstart'(event) {
-        if (focusedView?._input.isPrevented && event.cancelable) {
+        if (focusedView?._input.isPressPrevented && event.cancelable) {
             event.preventDefault();
         }
     }
@@ -492,7 +492,7 @@ export function createEvent(type, options, view) {
     }
     // The main button is down from the press to the release, as the DOM's
     // pointer events report it:
-    const buttons = (options.buttons ?? (type === 'mousedown' || type === 'mousemove' && view._input.dragging
+    const buttons = (options.buttons ?? (type === 'mousedown' || type === 'mousemove' && view._input.isDragging
         ? 1
         : 0));
     return {

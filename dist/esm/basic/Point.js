@@ -516,7 +516,7 @@ export class Point extends Base {
             return point;
         }
         else if (typeof point === 'number' && typeof y !== 'number') {
-            throw new TypeError(`Invalid point: ${point}. Pass [x, y].`);
+            throw new TypeError(`Invalid point: '${point}'. Pass [x, y].`);
         }
         else {
             return new Point(point, y);

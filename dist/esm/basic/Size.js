@@ -171,7 +171,7 @@ export class Size extends Base {
             return size;
         }
         else if (typeof size === 'number' && typeof height !== 'number') {
-            throw new TypeError(`Invalid size: ${size}. Pass [width, height].`);
+            throw new TypeError(`Invalid size: '${size}'. Pass [width, height].`);
         }
         else {
             return new Size(size, height);

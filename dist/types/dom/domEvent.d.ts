@@ -1,5 +1,5 @@
 import { Point } from '../internal.ts';
-type Listener = (event: any) => void;
+export type Listener = (event: any) => void;
 /**
  * Adds the listeners to the element, keyed by their event types, several of
  * them separated by spaces or commas.
@@ -26,4 +26,3 @@ export declare function getEventOffset(event: MouseEvent, target?: Element | nul
  * @private
  */
 export declare function requestFrame(callback: () => void): void;
-export {};

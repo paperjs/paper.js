@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { CanvasView, Change, Emitter, Item, KeyEvent, LinkedPoint, LinkedSize, Matrix, MouseEvent, PaperScope, Point, Rectangle, Size, ViewInput, addEvents, addView, createEvent, createTransform, defineEvents, hasDisplay, getDocument, getEventOffset, getInsets, getOffset, getOffsetPoint, getPaperAttribute, getWindow, handleKey, hasPaperAttribute, isInserted, isInView, registerClasses, removeEvents, removeView, requestFrame, resetFocus, setPrefixed, updateFocus } from "../internal.js";
+import { CanvasView, Change, Emitter, Item, KeyEvent, LinkedPoint, LinkedSize, Matrix, MouseEvent, PaperScope, Point, Rectangle, Size, ViewInput, addEvents, addView, createEvent, createTransform, defineEvents, getDocument, getEventOffset, getInsets, getOffset, getOffsetPoint, getPaperAttribute, getWindow, handleKey, hasDisplay, hasPaperAttribute, isInserted, isInView, registerClasses, removeEvents, removeView, requestFrame, resetFocus, setPrefixed, updateFocus } from "../internal.js";
 const { abs, min, max } = Math;
 /**
  * The View object wraps an HTML element and handles drawing and user
