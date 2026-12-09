@@ -28,8 +28,7 @@ type Bounds = number[]
  * @param items1 Array of items for which collisions should be
  *     found.
  * @param items2 Array of items that the first array should be
- *     compared with. If not provided, collisions between items within
- *     the first array will be returned.
+ *     compared with.
  * @param tolerance If provided, the tolerance will be added to
  *     all sides of each bounds when checking for collisions.
  * @return Array containing for the bounds at the same index in
@@ -37,23 +36,19 @@ type Bounds = number[]
  */
 export function findItemBoundsCollisions(
   items1: { bounds: Rectangle }[],
-  items2?: { bounds: Rectangle }[],
+  items2: { bounds: Rectangle }[],
   tolerance?: number
 ): number[][] {
-  function getBounds(items: { bounds: Rectangle }[]): Bounds[] {
-    const bounds = new Array(items.length)
-    for (let i = 0; i < items.length; i++) {
-      const rect = items[i].bounds
-      bounds[i] = [rect.left, rect.top, rect.right, rect.bottom]
-    }
-    return bounds
-  }
+  const getBounds = (items: { bounds: Rectangle }[]): Bounds[] =>
+    items.map(({ bounds }) => [
+      bounds.left,
+      bounds.top,
+      bounds.right,
+      bounds.bottom
+    ])
 
   const bounds1 = getBounds(items1)
-  const bounds2 =
-    !items2 || items2 === items1
-      ? bounds1
-      : getBounds(items2)
+  const bounds2 = items2 === items1 ? bounds1 : getBounds(items2)
   return findBoundsCollisions(bounds1, bounds2, tolerance)
 }
 
@@ -69,8 +64,7 @@ export function findItemBoundsCollisions(
  * @param curves1 Array of curve values for which collisions should
  *     be found.
  * @param curves2 Array of curve values that the first array
- *     should be compared with. If not provided, collisions between curve
- *     bounds within the first array will be returned.
+ *     should be compared with.
  * @param tolerance If provided, the tolerance will be added to
  *     all sides of each bounds when checking for collisions.
  * @return Array containing for the bounds at the same index in
@@ -78,17 +72,14 @@ export function findItemBoundsCollisions(
  */
 export function findCurveBoundsCollisions(
   curves1: CurveValues[],
-  curves2?: CurveValues[],
+  curves2: CurveValues[],
   tolerance?: number
 ): number[][] {
   const getBounds = (curves: CurveValues[]): Bounds[] =>
     curves.map(v => getCurveControlBounds(v))
 
   const bounds1 = getBounds(curves1)
-  const bounds2 =
-    !curves2 || curves2 === curves1
-      ? bounds1
-      : getBounds(curves2)
+  const bounds2 = curves2 === curves1 ? bounds1 : getBounds(curves2)
   return findBoundsCollisions(bounds1, bounds2, tolerance)
 }
 
@@ -102,20 +93,14 @@ export function findCurveBoundsCollisions(
  * Each entry in the bounds arrays must be an array of length 4 with
  * x0, y0, x1, and y1 as the array elements.
  *
- * The returned array has the same length as bounds1. Each entry
- * contains an array with all indices of overlapping bounds of
- * bounds2 (or bounds1 if bounds2 is not provided) sorted
- * in ascending order.
- *
- * If the second bounds array parameter is null, collisions between bounds
- * within the first bounds array will be found. In this case the indices
- * returned for each bounds will not contain the bounds' own index.
+ * The returned array has the same length as boundsA. Each entry contains an
+ * array with all indices of overlapping bounds of boundsB, sorted in
+ * ascending order.
  *
  * @param boundsA Array of bounds objects for which collisions
  *     should be found.
  * @param boundsB Array of bounds that the first array should
- *     be compared with. If not provided, collisions between bounds within
- *     the first array will be returned.
+ *     be compared with.
  * @param tolerance If provided, the tolerance will be added to
  *     all sides of each bounds when checking for collisions.
  * @param axis The axis to sweep along, `'x'` by default.
@@ -124,11 +109,11 @@ export function findCurveBoundsCollisions(
  */
 export function findBoundsCollisions(
   boundsA: Bounds[],
-  boundsB?: Bounds[],
+  boundsB: Bounds[],
   tolerance = 0,
   axis: 'x' | 'y' = 'x'
 ): number[][] {
-  const isSame = !boundsB || boundsA === boundsB
+  const isSame = boundsA === boundsB
   const allBounds = isSame ? boundsA : boundsA.concat(boundsB)
   const lengthA = boundsA.length
   const lengthAll = allBounds.length
@@ -208,7 +193,7 @@ export function findBoundsCollisions(
       }
     }
     if (currentCollisions) {
-      if (boundsA === boundsB) {
+      if (isSame) {
         // If both arrays are the same, add self collision.
         currentCollisions.push(currentIndex)
       }

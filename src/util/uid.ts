@@ -10,23 +10,13 @@
  * All rights reserved.
  */
 
-// The next id of the global pool, and of each named pool:
 let nextId = 1
-const nextIdsByName: Record<string, number> = {}
 
 /**
- * Returns the next unique id, of the pool with the given name if there is
- * one, e.g. one per class, or else of the global pool.
+ * Returns the next unique id.
  *
  * @private
  */
-export function getUID(name?: string): number {
-  if (name) {
-    // Use one UID pool per given name:
-    nextIdsByName[name] ??= 1
-    return nextIdsByName[name]++
-  } else {
-    // Use the global UID pool:
-    return nextId++
-  }
+export function getUID(): number {
+  return nextId++
 }
