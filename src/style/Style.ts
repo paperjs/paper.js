@@ -538,7 +538,7 @@ export class Style extends Base {
 
   // Returns the font as canvas takes it:
   _getCanvasFont(): string {
-    const { fontSize, fontStyle } = this
+    const { fontStyle } = this
     // CSS reads unquoted families only as identifiers, which can't start with
     // digits, so quote all but single words and the ones that are quoted
     // already:
@@ -548,14 +548,13 @@ export class Style extends Base {
         ? family
         : `"${family.replace(/["\\]/g, '\\$&')}"`
     })
-    // Superscripts and subscripts are set smaller, unless the size has a unit:
-    const size = hasUnit(fontSize)
-      ? fontSize
-      : `${+fontSize * baselinePositions[this.baselinePosition].size}px`
+    // Superscripts and subscripts are set smaller:
+    const { size } = baselinePositions[this.baselinePosition]
     return (
       (fontStyle !== 'normal' ? fontStyle + ' ' : '') +
       (this.letterCase === 'small-caps' ? 'small-caps ' : '') +
-      `${this.fontWeight} ${size} ${families.join(', ')}`
+      `${this.fontWeight} ${this._getFontSize() * size}px ` +
+      families.join(', ')
     )
   }
 

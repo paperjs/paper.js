@@ -2413,10 +2413,11 @@ export class Item extends Emitter {
    *     value of the rasters created for `<image>` elements, to load their
    *     images with CORS
    * @option [options.fetchImages=true] {Boolean} whether `<image>` elements
-   *     that link to files or URLs are imported, loading their images: Turn
-   *     it off for untrusted SVG on servers, which could otherwise read local
-   *     files and make requests. Images inlined as `data:` URLs are always
-   *     imported
+   *     that link to files or URLs are imported, loading their images, and
+   *     whether items stored by `exportSVG()` are restored rather than
+   *     imported as drawn: Turn it off for untrusted SVG on servers, which
+   *     could otherwise read local files and make requests. Images inlined as
+   *     `data:` URLs are always imported
    * @option [options.insert=true] {Boolean} whether the imported items should
    *     be added to the item that `importSVG()` is called on
    * @option [options.applyMatrix={@link PaperScope#settings}.applyMatrix]
