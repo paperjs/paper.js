@@ -49,7 +49,7 @@ export type OutlineOptions = OffsetOptions & {
 // A path to outline the stroke of, with the pens of its stroke profile:
 export type StrokePath = PathValues & { pens?: StrokePens }
 
-const { max, min } = Math
+const { min, max } = Math
 
 // The largest error of the offsets, and of their radius for small ones:
 const errorThreshold = 0.1

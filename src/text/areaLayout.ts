@@ -32,7 +32,7 @@ type TextWrap = { paths: PathItem[]; offset: number; invert: boolean }
 // A stretch of a horizontal line, from its left to its right:
 type Stretch = [left: number, right: number]
 
-const { abs, max, min } = Math
+const { abs, min, max } = Math
 
 // The precisions that lines are balanced and vertically aligned to:
 const balancePrecision = 0.5

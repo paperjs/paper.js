@@ -21,7 +21,7 @@ import type { TextItem } from './TextItem.ts'
 import type { Direction, Justification, Style } from '../style/Style.ts'
 import type { TextRange } from './TextRange.ts'
 
-const { max, min } = Math
+const { min, max } = Math
 
 // How a style sets its letters, see getTextSetting():
 export type TextSetting = {

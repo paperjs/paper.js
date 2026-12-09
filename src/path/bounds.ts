@@ -26,7 +26,7 @@ import type { BoundsOptions } from '../item/Item.ts'
 import type { Path } from './Path.ts'
 import type { StrokeCap, StrokeJoin } from '../values/path.ts'
 
-const { max, min } = Math
+const { min, max } = Math
 
 // All bounds functions below have the same first four parameters: segments,
 // closed, path, matrix, so they can be called from Path#_getBounds() and also

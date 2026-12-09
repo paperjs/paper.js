@@ -84,7 +84,7 @@ import type { DrawParam } from '../item/draw.ts'
 import type { HitTestOptions } from '../item/HitResult.ts'
 import type { BoundsOptions, TransformOptions } from '../item/Item.ts'
 
-const { max, min } = Math
+const { min, max } = Math
 
 /**
  * The path item represents a path in a Paper.js project. Paths are created

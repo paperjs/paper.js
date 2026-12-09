@@ -176,7 +176,7 @@ type Points = {
   vertexIndices: Record<number, number>
 }
 
-const { abs, atan2, cos, max, min, sign, sin, sqrt } = Math
+const { abs, atan2, cos, min, max, sign, sin, sqrt } = Math
 
 // Pieces shorter than this many epsilons merge into their vertices, see
 // mergeVertices():

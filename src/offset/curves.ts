@@ -47,7 +47,7 @@ import type {
   SegmentValues
 } from '../values/index.ts'
 
-const { abs, atan2, cos, max, min, PI, sin, sqrt } = Math
+const { abs, atan2, cos, min, max, PI, sin, sqrt } = Math
 
 // The deepest that subdivision goes when fitting the sides of strips, the
 // evolutes of tight turns and the offsets of curves, where more pieces would
