@@ -356,7 +356,7 @@ export function readEllipse(object: Record<string, any>): {
 } {
   if (object.radius != null) {
     const { center, radius, ...props } = object
-    return { center: Point.from(center), radius: Size.from(radius), props }
+    return { center: Point.from(center), radius: Size.coerce(radius), props }
   } else {
     const { rectangle, props } = readRectangle(object)
     return {

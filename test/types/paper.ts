@@ -10,7 +10,8 @@ import paper, {
   PointText,
   Project,
   Raster,
-  Rectangle
+  Rectangle,
+  Segment
 } from 'paper'
 import type {
   BlendMode,
@@ -35,6 +36,10 @@ const mode: BlendMode = 'multiply'
 path.blendMode = mode
 // @ts-expect-error: not a blend mode
 path.blendMode = 'mix'
+// Segments only read objects with a point as their properties:
+path.add(new Segment({ point: [0, 0], handleOut: [5, 6] }))
+// @ts-expect-error: not a segment without its point
+path.add({ handleOut: [5, 6] })
 const options: HitTestOptions = { fill: true, tolerance: 2 }
 const hit = path.hitTest(point, options)
 const color: Color | null = path.fillColor

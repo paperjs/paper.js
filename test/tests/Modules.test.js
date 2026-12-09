@@ -96,6 +96,14 @@ describe('paper/boolean and paper/offset', () => {
       [[-50, 50], [0, 50]],
       [[100, 50], [150, 50]]
     ])
+    // Paths that aren't split come back as copies, in the form of the results:
+    const whole = { segments: [[200, 0], [300, 0]], closed: false }
+    const [result] = split([whole], a).outside
+    equals(result.segments, [
+      [[200, 0], [0, 0], [0, 0]],
+      [[300, 0], [0, 0], [0, 0]]
+    ])
+    equals(result.segments !== whole.segments, true)
   })
 
   test('offset(), offsetPath() and outline()', () => {

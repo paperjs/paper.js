@@ -119,10 +119,12 @@ function getIndices(
     }
     return value
   }
-  const index = getIndex(to)
-  return {
-    from: getIndex(from),
-    // Curves end the range with their last segment:
-    to: index != null && to instanceof Curve ? index + 1 : index
+  const range = { from: getIndex(from), to: getIndex(to) }
+  if (range.to != null && to instanceof Curve) {
+    // Curves end the range with their last segment, which wraps around to the
+    // first one on closed paths, where a range over all curves is the loop:
+    range.to = (range.to + 1) % path._segments.length
+    if (path._closed && range.to === (range.from ?? 0)) return {}
   }
+  return range
 }

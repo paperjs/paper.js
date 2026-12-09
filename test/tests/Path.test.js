@@ -477,6 +477,18 @@ describe('Path', () => {
     equals(() => path.segments[1].handleIn.isZero(), false)
   })
 
+  test('Path#smooth(options) up to the closing curve of a closed path', () => {
+    const path = Path.rectangle({ point: [0, 0], size: [100, 100] })
+    const { curves } = path
+    path.smooth({ type: 'continuous', from: curves[2], to: curves[3] })
+    equals(() => path.segments[0].handleIn.isZero(), false)
+    equals(() => path.segments[1].handleIn.isZero(), true)
+    // A range over all curves smoothes the whole loop:
+    const other = Path.rectangle({ point: [0, 0], size: [100, 100] })
+    other.smooth({ from: other.firstCurve, to: other.lastCurve })
+    equals(other.segments, path.clone().smooth().segments)
+  })
+
   test('After smoothing a path using #smooth(), the path should stay fullySelected', () => {
     const path = new Path()
     for (let i = 0; i < 30; i++) {
