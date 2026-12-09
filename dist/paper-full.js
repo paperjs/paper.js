@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 03:05:10 2026 +0100
+ * Date: Wed Dec 9 03:16:04 2026 +0100
  *
  ***
  *
@@ -12022,16 +12022,15 @@ var paper = (function() {
 		* Clones the item within the same project and places the copy above the
 		* item.
 		*
-		* @option [options.insert=true] {Boolean} specifies whether the copy
-		*     should be inserted into the scene graph. When set to `true`, it is
-		*     inserted above the original
+		* @option [options.insert=settings.insertItems] {Boolean} specifies
+		*     whether the copy should be inserted into the scene graph. When set to
+		*     `true`, it is inserted above the original
 		* @option [options.deep=true] {Boolean} specifies whether the item's
 		*     children should also be cloned
 		*
-		* @param [options={ insert: true, deep: true }]
+		* @param [options] the options, or a boolean for `options.insert`
 		*
 		* @return the newly cloned item
-		* @chainable
 		*
 		* @example {@paperscript}
 		* // Cloning items:
@@ -14347,13 +14346,15 @@ var paper = (function() {
 		load() {
 			const image = this._image;
 			return new Promise((resolve, reject) => {
-				if (this._loaded || !(image && "src" in image && image.src)) resolve(this);
+				const fail = () => reject(/* @__PURE__ */ new Error(`Unable to load the image '${this.source}'.`));
+				if (this._loaded || !image?.src) resolve(this);
+				else if (image.complete) fail();
 				else {
 					const handle = (event) => {
 						this.off("load", handle);
 						this.off("error", handle);
 						if (event.type === "load") resolve(this);
-						else reject(/* @__PURE__ */ new Error(`Unable to load the image '${this.source}'.`));
+						else fail();
 					};
 					this.on("load", handle);
 					this.on("error", handle);
@@ -17171,7 +17172,7 @@ var paper = (function() {
 	function getPreviewBounds(item, matrix) {
 		const output = getEffectOutput(item);
 		const children = item._children;
-		if (output || children && containsEffects(item)) {
+		if (output || children && !(item instanceof Group && item._getClipItem()) && containsEffects(item)) {
 			let bounds = null;
 			if (output) bounds = output.getBounds({
 				stroke: true,

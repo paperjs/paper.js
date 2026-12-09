@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, Effect, EffectInstance, Matrix, splice } from "../internal.js";
+import { Change, Effect, EffectInstance, Group, Matrix, splice } from "../internal.js";
 /**
  * The live effects of items, for `use(effects)` with `paper/core`, see the
  * `use()` function there.
@@ -97,8 +97,11 @@ export function getEffectArt(item) {
 export function getPreviewBounds(item, matrix) {
     const output = getEffectOutput(item);
     const children = item._children;
-    // Without effects in it, it's the item's own:
-    if (output || children && containsEffects(item)) {
+    // Without effects in it, it's the item's own, as is a clipped group's:
+    if (output ||
+        children &&
+            !(item instanceof Group && item._getClipItem()) &&
+            containsEffects(item)) {
         let bounds = null;
         if (output) {
             bounds = output.getBounds({ stroke: true, shadow: true });

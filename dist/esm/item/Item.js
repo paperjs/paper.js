@@ -1348,16 +1348,15 @@ export class Item extends Emitter {
      * Clones the item within the same project and places the copy above the
      * item.
      *
-     * @option [options.insert=true] {Boolean} specifies whether the copy
-     *     should be inserted into the scene graph. When set to `true`, it is
-     *     inserted above the original
+     * @option [options.insert=settings.insertItems] {Boolean} specifies
+     *     whether the copy should be inserted into the scene graph. When set to
+     *     `true`, it is inserted above the original
      * @option [options.deep=true] {Boolean} specifies whether the item's
      *     children should also be cloned
      *
-     * @param [options={ insert: true, deep: true }]
+     * @param [options] the options, or a boolean for `options.insert`
      *
      * @return the newly cloned item
-     * @chainable
      *
      * @example {@paperscript}
      * // Cloning items:
