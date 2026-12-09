@@ -15,6 +15,7 @@ import {
   Change,
   Color,
   Point,
+  cloneValue,
   equals,
   getPixelSize,
   getScope,
@@ -169,7 +170,9 @@ for (const key of styleKeys) {
 interface StyleOwner {
   _project?: Project
   _changed(flags: number): void
-  _getStyles(style: Style, key: StyleKey, setting?: boolean): Style[] | null
+  _getStyles(key: StyleKey): Style[] | null
+  // Owners that split their styles where they are set, as text ranges do runs:
+  _getStylesToSet?(key: StyleKey): Style[]
   _getStyleDefaults(): StyleValues
 }
 
@@ -181,7 +184,7 @@ export function defineStyleAccessors(ctor: { prototype: { _style: Style } }) {
       get [key]() {
         return this._style._get(key)
       },
-      set [key](value: any) {
+      set [key](value: unknown) {
         this._style._set(key, value)
       }
     })
@@ -334,15 +337,14 @@ export class Style extends Base {
     // rather than copying them.
     const isStyle = style instanceof Style
     // Use the other style's _values object for iteration
-    const values: Record<string, any> = isStyle ? style._values : style
-    if (values) {
-      for (const key in values) {
-        if (key in this._defaults) {
-          const value = values[key]
-          // Delegate to setter, so Group styles work too.
-          ;(this as Record<string, any>)[key] =
-            value && isStyle && value.clone ? value.clone() : value
-        }
+    const values: Record<string, unknown> = isStyle ? style._values : style
+    for (const key in values) {
+      if (key in this._defaults) {
+        const value = values[key]
+        // Delegate to setter, so Group styles work too.
+        ;(this as Record<string, unknown>)[key] = isStyle
+          ? cloneValue(value)
+          : value
       }
     }
     return this
@@ -358,7 +360,7 @@ export class Style extends Base {
   _set(key: StyleKey, value: unknown) {
     const owner = this.#owner
     // The styles the owner stands for, as a Group its children's:
-    const styles = owner?._getStyles(this, key, true)
+    const styles = owner?._getStylesToSet?.(key) ?? owner?._getStyles(key)
     if (styles) {
       for (const style of styles) {
         style._set(key, value)
@@ -398,16 +400,16 @@ export class Style extends Base {
   }
 
   _get<K extends StyleKey>(key: K): StyleProperties[K]
-  _get(key: StyleKey): any {
+  _get(key: StyleKey): unknown {
     const owner = this.#owner
-    const styles = owner?._getStyles(this, key)
+    const styles = owner?._getStyles(key)
     if (styles) {
-      const value: any = Style.merge(styles, key)
+      const value = Style.merge(styles, key)
       // Color._setOwner() may clone the color if it already has a different
       // owner. Provide the key for the owner to set the color again on the
       // children:
       return value && colorKeys.has(key)
-        ? Color._setOwner(value, owner, key)
+        ? Color._setOwner(value as Color, owner, key)
         : value
     } else {
       return this._getOwn(key)
@@ -417,8 +419,8 @@ export class Style extends Base {
   // Returns the style's own value, without merging those of the styles that
   // its owner stands for, as a Group its children's:
   _getOwn<K extends StyleKey>(key: K): StyleProperties[K]
-  _getOwn(key: StyleKey): any {
-    let value: any
+  _getOwn(key: StyleKey): unknown {
+    let value: unknown
     const owner = this.#owner
     const isColor = colorKeys.has(key)
     if (key in this._defaults) {
@@ -432,22 +434,18 @@ export class Style extends Base {
             return style._get(key)
           }
         }
-        value = this._defaults[key]
-        // Clone defaults if available:
-        if (value && value.clone) {
-          value = value.clone()
-        }
+        value = cloneValue(this._defaults[key])
       } else {
         const ctor = isColor ? Color : key === 'shadowOffset' ? Point : null
         if (ctor && value != null && value.constructor !== ctor) {
           // Convert to a Color / Point, and store the result of the conversion.
-          this._values[key] = value = new ctor(value)
+          this._values[key] = value = new ctor(value as never)
         }
       }
     }
     // Color._setOwner() may clone the color if it already has a different
     // owner:
-    return value && isColor ? Color._setOwner(value, owner) : value
+    return value && isColor ? Color._setOwner(value as Color, owner) : value
   }
 
   // Transforms the gradients and patterns among the style's own fill and
@@ -457,8 +455,7 @@ export class Style extends Base {
       const value = this._values[key]
       // Colors are stored as they are set, owned by the style's item, and
       // descriptions of them become colors in _get():
-      const color: Color | null =
-        value instanceof Color ? value : value && this._getOwn(key)
+      const color = value ? this._getOwn(key) : null
       const type = color?.type
       if (
         type === 'gradient' && options?.gradients !== false ||
@@ -501,9 +498,10 @@ export class Style extends Base {
   }
 
   _dispose() {
-    for (const color of [this.fillColor, this.strokeColor, this.shadowColor]) {
-      if (color) {
-        color._canvasStyle = null
+    for (const key of colorKeys) {
+      const value = this._values[key]
+      if (value instanceof Color) {
+        value._canvasStyle = null
       }
     }
   }
@@ -606,7 +604,7 @@ export class Style extends Base {
         get [key]() {
           return this._get(key)
         },
-        set [key](value: any) {
+        set [key](value: unknown) {
           this._set(key, value)
         }
       })
@@ -1133,7 +1131,7 @@ export interface Style extends ItemStyleProperties, TextStyleProperties {}
 export type StyleProperties = ItemStyleProperties & TextStyleProperties
 export type StyleKey = keyof StyleProperties
 // The values that a style keeps, as they were set:
-type StyleValues<T = any> = Partial<Record<StyleKey, T>>
+type StyleValues<T = unknown> = Partial<Record<StyleKey, T>>
 
 // Checks whether the font size has a unit, as a string that isn't a number:
 function hasUnit(size: number | string): size is string {

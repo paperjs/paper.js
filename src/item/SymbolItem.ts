@@ -15,6 +15,7 @@ import {
   Group,
   Item,
   SymbolDefinition,
+  cloneValue,
   drawGeometry,
   drawItem,
   isPlainObject,
@@ -205,7 +206,7 @@ export class SymbolItem extends Item {
         for (const key of Object.keys(values) as StyleKey[]) {
           const value = values[key]
           if (child._style._values[key] === undefined) {
-            child._style.set({ [key]: value?.clone ? value.clone() : value })
+            child._style.set({ [key]: cloneValue(value) })
           }
         }
       }

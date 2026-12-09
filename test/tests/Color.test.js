@@ -647,7 +647,7 @@ describe('Color', () => {
   test('Gradient stops without offsets spread evenly', () => {
     const gradient = new Gradient([{ color: 'red' }, { color: 'blue' }])
     equals(gradient.equals(new Gradient(['red', 'blue'])), true)
-    equals(gradient.stops[1].offset, undefined)
+    equals(gradient.stops[1].offset, null)
   })
 
   test('gradient.equals() compares radial', () => {

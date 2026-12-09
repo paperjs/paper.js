@@ -60,6 +60,13 @@ export function equals(obj1: any, obj2: any) {
 }
 
 /**
+ * Returns a copy of values that can clone themselves, and others as they are.
+ */
+export function cloneValue<T>(value: T): T {
+  return (value as { clone?(): T } | null | undefined)?.clone?.() ?? value
+}
+
+/**
  * Creates a shallow copy of an object, array or instance, keeping its class.
  */
 export function clone<T extends object>(obj: T): T {
