@@ -218,7 +218,7 @@ describe('Group', () => {
     equals(child.scaling.x, initial * scale)
   })
 
-  test('Nested group.matrix.apply(true, true) with matrices not applied', () => {
+  test('Nested group.matrix.apply() with matrices not applied', () => {
     const path = new Path({ applyMatrix: false })
     const group = new Group({ applyMatrix: false, children: [path] })
     const parent = new Group({ applyMatrix: false, children: [group] })
@@ -229,7 +229,7 @@ describe('Group', () => {
     equals(() => grandParent.applyMatrix, false)
     equals(() => group.applyMatrix, false)
     equals(() => path.applyMatrix, false)
-    grandParent.matrix.apply(true, true)
+    grandParent.matrix.apply()
     equals(() => grandParent.applyMatrix, true)
     equals(() => group.applyMatrix, true)
     equals(() => path.applyMatrix, true)
