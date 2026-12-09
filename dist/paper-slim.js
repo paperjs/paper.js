@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 01:47:46 2026 +0100
+ * Date: Wed Dec 9 10:22:20 2026 +0100
  */
 var paper = (function() {
 
@@ -9406,10 +9406,14 @@ var paper = (function() {
 			const reference = this.#getReference(args);
 			if (reference) {
 				const [swatch, values] = reference;
+				if (!swatch.gradient) {
+					const [tint] = values;
+					values[0] = tint == null ? null : clamp(tint, 0, 1);
+				}
 				this.#apply(...getSwatchColor(swatch, values));
 				if (swatch._isReferable()) {
 					this.#swatch = swatch;
-					this.#tint = swatch.gradient ? null : values[0] ?? null;
+					this.#tint = swatch.gradient ? null : values[0];
 					swatch._addOwner(this);
 				}
 			} else this.#apply(...parseColor(args));
@@ -9448,29 +9452,25 @@ var paper = (function() {
 			this.#tint = null;
 		}
 		_serialize(options, dictionary) {
+			const { components } = this;
+			const hasAlpha = this.#alpha != null;
+			if (this.#type === "gradient" && components[4] === 1 && !hasAlpha) components.length = components[3] ? 4 : 3;
+			if (this.#type === "pattern" && components[1].isIdentity() && !hasAlpha) components.length = 1;
 			const swatch = this.#swatch;
 			if (swatch) {
-				const values = this.#getReferenceValues();
-				if (!swatch.gradient && values[0] == null) values.length = 0;
-				else if (swatch.gradient && values[3] === 1) values.length = values[2] ? 3 : 2;
+				const values = swatch.gradient ? components.slice(1) : this.#tint == null ? [] : [this.#tint];
 				return serialize([
 					"swatch",
 					swatch,
 					...values
 				], options, true, dictionary);
 			}
-			const { components } = this;
-			const hasAlpha = this.#alpha != null;
-			if (this.#type === "gradient" && components[4] === 1 && !hasAlpha) components.length = components[3] ? 4 : 3;
-			if (this.#type === "pattern" && components[1].isIdentity() && !hasAlpha) components.length = 1;
 			return serialize(/^(gray|rgb)$/.test(this.#type) ? components : [this.#type, ...components], options, true, dictionary);
 		}
 		_swatchChanged() {
-			if (this.#swatch.gradient !== this.#components[0]) this.#applySwatch();
+			const swatch = this.#swatch;
+			if (swatch.gradient !== this.#components[0]) this.#apply(...getSwatchColor(swatch, this.#getReferenceValues()));
 			this._canvasStyle = null;
-		}
-		#applySwatch() {
-			this.#apply(...getSwatchColor(this.#swatch, this.#getReferenceValues()));
 		}
 		_changed() {
 			this._canvasStyle = null;
@@ -9563,8 +9563,10 @@ var paper = (function() {
 				const current = this.#swatch;
 				const isSameKind = current && !current.gradient === !swatch.gradient;
 				this.set(swatch, ...isSameKind ? this.#getReferenceValues() : []);
-			} else this.#unlink();
-			this._changed();
+			} else {
+				this.#unlink();
+				this._changed();
+			}
 		}
 		/**
 		* How much of the color of the solid swatch that the color refers to it
@@ -9579,9 +9581,7 @@ var paper = (function() {
 		set tint(tint) {
 			const swatch = this.#swatch;
 			if (!swatch || swatch.gradient) throw new Error("Unable to tint a color without a solid swatch.");
-			this.#tint = tint == null ? null : clamp(tint, 0, 1);
-			this.#applySwatch();
-			this._changed();
+			this.set(swatch, tint);
 		}
 		/**
 		* Checks if the color has an alpha value.
