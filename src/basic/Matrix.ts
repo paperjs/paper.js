@@ -232,10 +232,12 @@ export class Matrix extends Base {
    *
    * @param recursively controls whether to apply
    *     transformations recursively on children
+   * @param setApplyMatrix controls whether to also set
+   *     {@link Item#applyMatrix} to `true` on the items it is applied to
    * @return {@true if the matrix was applied}
    */
-  apply(recursively = true, _setApplyMatrix?: boolean): boolean {
-    return !!this._owner?._bakeMatrix?.(recursively, _setApplyMatrix)
+  apply(recursively = true, setApplyMatrix?: boolean): boolean {
+    return !!this._owner?._bakeMatrix?.(recursively, setApplyMatrix)
   }
 
   /**

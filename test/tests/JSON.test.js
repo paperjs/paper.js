@@ -16,6 +16,7 @@ import paper, {
   CompoundPath,
   Gradient,
   Group,
+  Line,
   Path,
   PatternDefinition,
   Point,
@@ -54,6 +55,13 @@ describe('JSON', () => {
     equals(imported.color, value.color)
     equals(imported.list[0], value.list[0])
     equals(imported.count, 5)
+  })
+
+  test('exportJSON() and importJSON() of lines', () => {
+    const line = new Line({ point: [1, 2], vector: [3, 4], infinite: true })
+    const imported = importJSON(exportJSON(line))
+    equals(imported instanceof Line, true)
+    equals(imported.toString(), line.toString())
   })
 
   test('importJSON() of an item creates it without inserting it', () => {

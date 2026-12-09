@@ -288,7 +288,7 @@ export function solveQuadratic(
   roots: number[],
   min = -Infinity, max = Infinity
 ): number {
-  let x1!: number
+  let x1 = Infinity
   let x2 = Infinity
   if (abs(a) < EPSILON) {
     // This could just be a linear equation

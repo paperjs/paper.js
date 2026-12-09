@@ -322,6 +322,21 @@ describe('View', () => {
     equals(types.join(), 'click,click,doubleclick')
   })
 
+  test('view.dispatchMouseEvent() of a first press near 0 is no double-click', () => {
+    const current = paper
+    const scope = new PaperScope().setup(new Size(100, 100))
+    const { view } = scope
+    current.activate()
+    const types = []
+    view.onClick = view.onDoubleClick = event => {
+      types.push(event.type)
+    }
+    view.dispatchMouseEvent('mousedown', [1, 1], { time: 0.1 })
+    view.dispatchMouseEvent('mouseup', [1, 1], { time: 0.1 })
+    equals(types.join(), 'click')
+    scope.remove()
+  })
+
   test('view.dispatchMouseEvent() in two views', () => {
     // Pressing in one view doesn't make the moves of another view reach the
     // pressed item:

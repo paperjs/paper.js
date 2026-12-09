@@ -16,7 +16,8 @@ import paper, {
   PaperScope,
   Path,
   Point,
-  Size
+  Size,
+  Tool
 } from 'paper'
 import { PaperScript } from 'paper/paperscript'
 import { equals, isNodeContext, ok, test } from '../helpers.js'
@@ -1000,6 +1001,21 @@ describe('PaperScript', () => {
         done()
       }
     )
+  })
+
+  test('PaperScript passes the tool that it creates, once', () => {
+    // Another tool stays the scope's active tool:
+    const other = new Tool()
+    other.activate()
+    // Strict code throws on parameters that appear twice:
+    PaperScript.execute('tool.minDistance = 10;', paper, {
+      evaluate: source => (0, eval)(`'use strict'; ${source}`)
+    })
+    const tool = paper.tools.at(-1)
+    equals(() => tool !== other && tool.minDistance, 10)
+    equals(other.minDistance, null)
+    tool.remove()
+    other.remove()
   })
 
   test('PaperScript.execute() with an evaluator', () => {
