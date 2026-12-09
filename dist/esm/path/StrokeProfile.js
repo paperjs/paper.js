@@ -10,6 +10,7 @@
  * All rights reserved.
  */
 import { CURVETIME_EPSILON, Change, GEOMETRIC_EPSILON, StrokeProfileStop, clamp, getPenAt, getPenFallbacks, getProfileEntries, penDefaults, penKeys, setPenFallbacks } from "../internal.js";
+const { abs, floor, min } = Math;
 const tMin = CURVETIME_EPSILON;
 const tMax = 1 - tMin;
 /**
@@ -67,9 +68,9 @@ export class StrokeProfile {
     }
     getOffsetAt(index) {
         const { curves } = this.#path;
-        const i = Math.floor(index);
+        const i = floor(index);
         let offset = 0;
-        for (let j = 0, l = Math.min(i, curves.length); j < l; j++) {
+        for (let j = 0, l = min(i, curves.length); j < l; j++) {
             offset += curves[j].length;
         }
         return i < curves.length
@@ -159,10 +160,10 @@ export class StrokeProfile {
                 let total = 0;
                 for (let j = 0; j < span; j++) {
                     const { length } = curves[(before + j) % curves.length];
-                    if (j < Math.floor(d)) {
+                    if (j < floor(d)) {
                         position += length;
                     }
-                    else if (j === Math.floor(d)) {
+                    else if (j === floor(d)) {
                         position += (d - j) * length;
                     }
                     total += length;
@@ -289,8 +290,8 @@ export function setStrokeProfileRuns(path, runs) {
         const epsilon = part ? GEOMETRIC_EPSILON * part.length : 0;
         return (!!part &&
             run2.part === part &&
-            !run2.reversed === !reversed && (Math.abs(gap) < epsilon ||
-            part.closed && Math.abs(gap - part.length) < epsilon));
+            !run2.reversed === !reversed && (abs(gap) < epsilon ||
+            part.closed && abs(gap - part.length) < epsilon));
     };
     // Join the runs that continue each other:
     const joined = [];
@@ -380,8 +381,6 @@ function getSpanIndex(path, start, count, fraction) {
     while (i < count - 1 && rest >= lengths[i]) {
         rest -= lengths[i++];
     }
-    const index = (start +
-        i +
-        (lengths[i] ? Math.min(rest / lengths[i], 1) : 0));
+    const index = start + i + (lengths[i] ? min(rest / lengths[i], 1) : 0);
     return path._closed ? index % curves.length : index;
 }

@@ -75,7 +75,7 @@ function getIndices(path, { from, to }) {
         // Make sure the segment / curve is not from a wrong path.
         const owner = value.path;
         if (owner && owner !== path) {
-            throw new Error(`${value.className} ${index} of ${owner} is not part of ${path}`);
+            throw new Error(`Invalid range: ${value.className} ${index} of ${owner}, not ${path}.`);
         }
         return isEnd && value instanceof Curve ? index + 1 : index;
     };

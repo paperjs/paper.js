@@ -10,6 +10,7 @@
  * All rights reserved.
  */
 import { CanvasView, Change, Emitter, Item, KeyEvent, LinkedPoint, LinkedSize, Matrix, MouseEvent, PaperScope, Point, Rectangle, Size, ViewInput, addEvents, createEvent, createTransform, defineEvents, hasDisplay, getDocument, getEventOffset, getInsets, getOffset, getOffsetPoint, getPaperAttribute, getWindow, handleKey, hasPaperAttribute, installEvents, isInserted, isInView, registerClasses, removeEvents, requestFrame, resetFocus, setPrefixed, updateFocus, viewEvents, views, viewsByElement } from "../internal.js";
+const { abs, max, min } = Math;
 /**
  * The View object wraps an HTML element and handles drawing and user
  * interaction through mouse and keyboard for it. It offers means to scroll the
@@ -476,7 +477,7 @@ export class View extends Emitter {
     get zoom() {
         const { scaling } = this.#decompose();
         // Use average since it can be non-uniform, and ignore mirroring.
-        return (Math.abs(scaling.x) + Math.abs(scaling.y)) / 2;
+        return (abs(scaling.x) + abs(scaling.y)) / 2;
     }
     set zoom(zoom) {
         // Zooming to 0 can't be undone and leaves the view's matrix without an
@@ -596,7 +597,7 @@ export class View extends Emitter {
         ].filter(ratio => ratio > 0 && isFinite(ratio));
         this.center = rect.center;
         if (ratios.length) {
-            const amount = fit === 'cover' ? Math.max(...ratios) : Math.min(...ratios);
+            const amount = fit === 'cover' ? max(...ratios) : min(...ratios);
             // Scale around the view's center in view coordinates, along the
             // view's own axes:
             matrix.prepend(new Matrix().scale(new Point(amount / scaleX, amount / scaleY), size.divide(2)));

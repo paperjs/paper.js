@@ -10,6 +10,7 @@
  * All rights reserved.
  */
 import { Curve, Line, Matrix, Point, Rectangle, Segment, Size, addCurveBounds, getCurveTangent, getStrokeMatrix } from "../internal.js";
+const { max, min } = Math;
 // All bounds functions below have the same first four parameters: segments,
 // closed, path, matrix, so they can be called from Path#_getBounds() and also
 // be used in Curve. But not all of them use all these parameters, and some
@@ -184,7 +185,6 @@ export function getSegmentHandleBounds(segments, closed, path, matrix, options) 
     // If there are no segments, return "empty" rectangle, as getBounds().
     if (!segments.length)
         return new Rectangle();
-    const { min, max } = Math;
     const { style } = path;
     const stroke = options.stroke && style.hasStroke();
     let strokePadding;

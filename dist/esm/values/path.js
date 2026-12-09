@@ -14,6 +14,7 @@
 import { GEOMETRIC_EPSILON, isZero } from "../util/numerical.js";
 import { Point } from "../basic/Point.js";
 import { getCurveArea, getCurveLength, getCurvePart, getCurveTimeAt, hasStraightHandles } from "./curve.js";
+const { hypot, max, min } = Math;
 const zero = [0, 0];
 // Returns the segments of the path as their points with both handles, from any
 // of their forms:
@@ -102,7 +103,7 @@ export function getPathDashes(path, dashArray, dashOffset = 0) {
         while (index < curves.length - 1 && start + lengths[index] < offset) {
             start += lengths[index++];
         }
-        const rest = Math.min(offset - start, lengths[index]);
+        const rest = min(offset - start, lengths[index]);
         return { index, time: getCurveTimeAt(curves[index], rest) || 0 };
     };
     const addDash = (from, to) => {
@@ -128,8 +129,8 @@ export function getPathDashes(path, dashArray, dashOffset = 0) {
     }
     while (from < length) {
         const to = from + getDash(j++);
-        if (Math.min(to, length) - Math.max(from, 0) > GEOMETRIC_EPSILON) {
-            addDash(Math.max(from, 0), Math.min(to, length));
+        if (min(to, length) - max(from, 0) > GEOMETRIC_EPSILON) {
+            addDash(max(from, 0), min(to, length));
         }
         from = to + getDash(j++);
     }
@@ -159,7 +160,7 @@ export function reducePath(path) {
             const [point2] = list[next];
             const x = point2[0] - point1[0];
             const y = point2[1] - point1[1];
-            const hasLength = Math.hypot(x, y) > GEOMETRIC_EPSILON;
+            const hasLength = hypot(x, y) > GEOMETRIC_EPSILON;
             // The curve after it, which closed paths have all around:
             const after = i + 1 < count ? i + 1 : closed ? 0 : -1;
             if (!hasLength || after >= 0 && isCollinear(list, x, y, after)) {

@@ -10,6 +10,7 @@
  * All rights reserved.
  */
 import { CURVETIME_EPSILON, Change, ChangeFlag, CompoundPath, Curve, CurveLocation, GEOMETRIC_EPSILON, HitResult, Item, ItemSelection, Matrix, PathFlattener, PathItem, Point, Rectangle, Segment, SegmentSelection, Shape, Size, StrokeProfile, StrokeProfileStop, compareCurves, createArcAround, createArcPath, createArcThrough, createArcTowards, createCirclePath, createEllipsePath, createEllipticArc, createLinePath, createRectanglePath, createRegularPolygonPath, createShape, createStarPath, drawPath, drawPathGeometry, drawPathSelection, equals, getCurveArea, getCurveTangent, getCurveValues, getSegmentBounds, getSegmentHandleBounds, getSegmentStrokeBounds, getStrokeOutline, getStrokeProfileAt, hitTestPath, isPlainObject, push, registerClasses, removeNamed, setStrokeProfileRuns, simplifyPath, smoothPath, takeStrokeProfile } from "../internal.js";
+const { max, min } = Math;
 /**
  * The path item represents a path in a Paper.js project. Paths are created
  * with `new Path()` or {@link PathItem.create(segments)}, and shapes with
@@ -340,7 +341,7 @@ export class Path extends PathItem {
             // we need to step one index down to get its curve.
             const start = index > 0 && index + amount - 1 === total ? index - 1 : index;
             let insert = start;
-            const end = Math.min(start + amount, total);
+            const end = min(start + amount, total);
             if (moved) {
                 // Reuse curves moved from another path.
                 curves.splice(start, 0, ...moved);
@@ -501,8 +502,8 @@ export class Path extends PathItem {
         }
         const segments = this._segments;
         const count = segments.length; // segment count before removal
-        if (this._strokeProfile && from < Math.min(to, count)) {
-            this._strokeProfile.remove(from, Math.min(to, count));
+        if (this._strokeProfile && from < min(to, count)) {
+            this._strokeProfile.remove(from, min(to, count));
         }
         // Moving the stroke profile may have created the curves:
         let curves = this._curves;
@@ -963,7 +964,7 @@ export class Path extends PathItem {
             if (runs.length > 1) {
                 // The line between paths that didn't touch has no profile:
                 const gap = this.length - runs[0].length - runs[1].length;
-                runs.splice(1, 0, { part: null, start: 0, length: Math.max(gap, 0) });
+                runs.splice(1, 0, { part: null, start: 0, length: max(gap, 0) });
             }
             setStrokeProfileRuns(this, runs);
         }
@@ -1180,7 +1181,7 @@ export class Path extends PathItem {
         return this;
     }
     moveBy( /* point, y */) {
-        throw new Error('moveBy() is unsupported on Path items.');
+        throw new Error('Unable to call moveBy() on a Path.');
     }
     lineTo(point, y) {
         // Don't be picky about calling moveTo() first:
@@ -1220,7 +1221,7 @@ export class Path extends PathItem {
             .subtract(end.multiply(t * t))
             .divide(2 * t * t1);
         if (handle.isNaN()) {
-            throw new Error(`Cannot put a curve through points with parameter = ${t}`);
+            throw new Error(`Unable to put a curve through the points at time '${t}'.`);
         }
         this.quadraticCurveTo(handle, end);
         return this;
@@ -1656,8 +1657,9 @@ function readSegments(list, start = 0, end = list.length) {
 // Returns the current segment, which needs a moveTo() command first:
 function getCurrentSegment(path) {
     const segment = path._segments.at(-1);
-    if (!segment)
-        throw new Error('Use a moveTo() command first');
+    if (!segment) {
+        throw new Error('Unable to draw without a moveTo() command first.');
+    }
     return segment;
 }
 // Returns the points of a curve command, passed as points, or as their

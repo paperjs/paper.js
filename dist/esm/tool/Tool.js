@@ -43,11 +43,11 @@ import { PaperScopeItem, Point, ToolEvent, defineEvents, registerClasses } from 
 export class Tool extends PaperScopeItem {
     // The state of the mouse that ToolEvent reads, set by _handleMouseEvent()
     // before it emits any:
-    _point;
-    _lastPoint;
-    _downPoint;
-    _velocity;
-    _elapsed;
+    _point = null;
+    _lastPoint = null;
+    _downPoint = null;
+    _velocity = new Point();
+    _elapsed = 0;
     // -1 so first event is 0:
     _moveCount = -1;
     _downCount = -1;
@@ -207,9 +207,7 @@ export class Tool extends PaperScopeItem {
             // Entering and leaving the view are no moves of their own: they are
             // reported at their point, and leave the tool's state as it is.
             if (responds) {
-                const toolEvent = new ToolEvent(this, type, event);
-                toolEvent.point = point;
-                called = this.emit(type, toolEvent);
+                called = this.emit(type, new ToolEvent(this, type, event, point));
             }
         }
         else if (isDown) {

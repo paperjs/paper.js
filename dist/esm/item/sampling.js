@@ -10,6 +10,7 @@
  * All rights reserved.
  */
 import { Color, Matrix, Size, clipToGeometry, getContext } from "../internal.js";
+const { ceil, min } = Math;
 let sampleContext = null;
 // Returns the average color of the raster within the bounds, and within the
 // path if there is one, see Raster#getAverageColor():
@@ -17,8 +18,8 @@ export function getAverageColor(raster, bounds, path) {
     // Use a sample size of max 32 x 32 pixels, into which the path is scaled
     // as a clipping path, and then the actual image is drawn in and sampled.
     const sampleSize = 32;
-    const width = Math.min(bounds.width, sampleSize);
-    const height = Math.min(bounds.height, sampleSize);
+    const width = min(bounds.width, sampleSize);
+    const height = min(bounds.height, sampleSize);
     // Reuse the same sample context for speed. Memory consumption is low
     // since it's only 32 x 32 pixels.
     const ctx = (sampleContext ??= getContext(new Size(sampleSize)));
@@ -43,7 +44,7 @@ export function getAverageColor(raster, bounds, path) {
     ctx.restore();
     // Get pixel data from the context and calculate the average color value
     // from it, taking alpha into account.
-    const pixels = ctx.getImageData(0.5, 0.5, Math.ceil(width), Math.ceil(height)).data;
+    const pixels = ctx.getImageData(0.5, 0.5, ceil(width), ceil(height)).data;
     const channels = [0, 0, 0];
     let total = 0;
     for (let i = 0, l = pixels.length; i < l; i += 4) {

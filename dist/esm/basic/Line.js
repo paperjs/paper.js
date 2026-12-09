@@ -13,6 +13,7 @@ import { EPSILON, clamp, isMachineZero } from "../util/numerical.js";
 import { Base } from "../core/Base.js";
 import { registerClasses } from "../core/serialization.js";
 import { Point } from "./Point.js";
+const { abs, hypot, sqrt } = Math;
 /**
  * The Line object represents a straight line from a point to a second point,
  * or from a point in the direction of a vector. It ends at its two points,
@@ -121,7 +122,7 @@ export class Line extends Base {
             const dy = other.y - py;
             // The position of the nearest point along the line, held within it:
             const u = clamp((dx * vx + dy * vy) / (vx * vx + vy * vy) || 0, 0, 1);
-            return Math.hypot(dx - u * vx, dy - u * vy);
+            return hypot(dx - u * vx, dy - u * vy);
         }
     }
     /**
@@ -240,13 +241,13 @@ export class Line extends Base {
                     // values keeps the results of fat-line clipping in
                     // curve intersections unchanged.
                     (vy > vx
-                        ? Math.abs(vy) *
-                            Math.sqrt(1 + vx * vx / (vy * vy))
-                        : Math.abs(vx) *
-                            Math.sqrt(1 + vy * vy / (vx * vx)));
+                        ? abs(vy) *
+                            sqrt(1 + vx * vx / (vy * vy))
+                        : abs(vx) *
+                            sqrt(1 + vy * vy / (vx * vx)));
     }
     /** @private */
     static getDistance(px, py, vx, vy, x, y, asVector) {
-        return Math.abs(Line.getSignedDistance(px, py, vx, vy, x, y, asVector));
+        return abs(Line.getSignedDistance(px, py, vx, vy, x, y, asVector));
     }
 }

@@ -1,4 +1,16 @@
+/*
+ * Paper.js - The Swiss Army Knife of Vector Graphics Scripting.
+ * http://paperjs.org/
+ *
+ * Copyright (c) 2011 - 2026, Jürg Lehni & Jonathan Puckey
+ * http://juerglehni.com/ & https://puckey.studio/
+ *
+ * Distributed under the MIT license. See LICENSE file for details.
+ *
+ * All rights reserved.
+ */
 import { Emitter, defineEvents, registerClasses } from "../internal.js";
+const { cos, sin, sqrt } = Math;
 /**
  * Allows tweening `Object` properties between two states for a given
  * duration. To tween properties on Paper.js {@link Item} instances,
@@ -75,45 +87,45 @@ export class Tween extends Emitter {
         },
         // accelerating from zero velocity
         easeInSine(t) {
-            return 1 - Math.cos(t * Math.PI / 2);
+            return 1 - cos(t * Math.PI / 2);
         },
         // decelerating to zero velocity
         easeOutSine(t) {
-            return Math.sin(t * Math.PI / 2);
+            return sin(t * Math.PI / 2);
         },
         // acceleration until halfway, then deceleration
         easeInOutSine(t) {
-            return (1 - Math.cos(t * Math.PI)) / 2;
+            return (1 - cos(t * Math.PI)) / 2;
         },
         // accelerating from zero velocity
         easeInExpo(t) {
-            return t === 0 ? 0 : Math.pow(2, 10 * t - 10);
+            return t === 0 ? 0 : 2 ** (10 * t - 10);
         },
         // decelerating to zero velocity
         easeOutExpo(t) {
-            return t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
+            return t === 1 ? 1 : 1 - 2 ** (-10 * t);
         },
         // acceleration until halfway, then deceleration
         easeInOutExpo(t) {
             return t === 0 || t === 1
                 ? t
                 : t < 0.5
-                    ? Math.pow(2, 20 * t - 10) / 2
-                    : 1 - Math.pow(2, 10 - 20 * t) / 2;
+                    ? 2 ** (20 * t - 10) / 2
+                    : 1 - 2 ** (10 - 20 * t) / 2;
         },
         // accelerating from zero velocity
         easeInCirc(t) {
-            return 1 - Math.sqrt(1 - t * t);
+            return 1 - sqrt(1 - t * t);
         },
         // decelerating to zero velocity
         easeOutCirc(t) {
-            return Math.sqrt(1 - --t * t);
+            return sqrt(1 - --t * t);
         },
         // acceleration until halfway, then deceleration
         easeInOutCirc(t) {
             return t < 0.5
-                ? (1 - Math.sqrt(1 - 4 * t * t)) / 2
-                : (1 + Math.sqrt(1 - 4 * --t * t)) / 2;
+                ? (1 - sqrt(1 - 4 * t * t)) / 2
+                : (1 + sqrt(1 - 4 * --t * t)) / 2;
         }
     };
     object;
@@ -133,8 +145,10 @@ export class Tween extends Emitter {
      * Creates a new tween.
      *
      * @param object the object to tween the properties on
-     * @param from the state at the start of the tweening
-     * @param to the state at the end of the tweening
+     * @param from the state at the start of the tweening, or `null` for the
+     *     current state
+     * @param to the state at the end of the tweening, or `null` for the
+     *     current state
      * @param duration the duration of the tweening
      * @param [easing='linear'] the type of the easing
      *     function or the easing function
@@ -154,8 +168,8 @@ export class Tween extends Emitter {
         const state = from ?? to;
         this.#keys = state ? Object.keys(state) : [];
         this.#parsedKeys = this.#parseKeys(this.#keys);
-        this.#from = state && this.#getState(from);
-        this.#to = state && this.#getState(to);
+        this.#from = this.#getState(from);
+        this.#to = this.#getState(to);
         if (start !== false) {
             this.start();
         }

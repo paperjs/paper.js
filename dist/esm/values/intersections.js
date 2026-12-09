@@ -17,7 +17,7 @@ import { CURVETIME_EPSILON, GEOMETRIC_EPSILON, MACHINE_EPSILON, getEpsilon, isZe
 import { Point } from "../basic/Point.js";
 import { Line } from "../basic/Line.js";
 import { classifyCurve, getCurveControlBounds, getCurvePart, getCurvePoint, getCurveTimeAt, getCurveTimeOf, isStraightCurve, solveCurve, subdivideCurve } from "./curve.js";
-const { abs, max, min, sqrt } = Math;
+const { abs, atan2, hypot, max, min, sqrt } = Math;
 // Returns the intersections of the two curves, and the ends of their overlaps:
 export function getCurveIntersections(v1, v2, options) {
     const { sharesStart, sharesEnd, tolerance } = options ?? {};
@@ -291,7 +291,7 @@ function addCurveIntersections(v1, v2, pair, flip, recursion, tMin, tMax, uMin, 
     const dx = v2[6] - v2[0];
     const dy = v2[7] - v2[1];
     const magnitude = max(abs(v2[0]), abs(v2[1]), abs(v2[6]), abs(v2[7]));
-    if (Math.hypot(dx, dy) < pointEpsilon * magnitude) {
+    if (hypot(dx, dy) < pointEpsilon * magnitude) {
         const t = getCurveTimeOf(v1, getCurvePoint(v2, 0.5));
         if (t !== null) {
             addLocation(pair, tMin + (tMax - tMin) * t, (uMin + uMax) / 2, flip);
@@ -465,8 +465,7 @@ function addImplicitIntersections(v1, v2, pair, flip, tMin, tMax, uMin, uMax) {
         // tolerance, from a bound of its speed:
         for (let i = 0; i < 6; i += 2) {
             speed = max(speed, 3 *
-                sqrt(Math.pow(v1[i + 2] - v1[i], 2) +
-                    Math.pow(v1[i + 3] - v1[i + 1], 2)));
+                sqrt((v1[i + 2] - v1[i]) ** 2 + (v1[i + 3] - v1[i + 1]) ** 2));
         }
         if (polynomial.coefficients.every((coefficient, i) => abs(coefficient) <= polynomial.errors[i])) {
             return false;
@@ -715,7 +714,7 @@ function getCurveLineIntersections(v, px, py, vx, vy) {
         return t === null ? [] : [t];
     }
     // Calculate angle to the x-axis (1, 0).
-    const angle = Math.atan2(-vy, vx);
+    const angle = atan2(-vy, vx);
     const sin = Math.sin(angle);
     const cos = Math.cos(angle);
     // Calculate the curve values of the rotated curve.

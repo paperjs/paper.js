@@ -16,7 +16,7 @@ import { CURVETIME_EPSILON, GEOMETRIC_EPSILON, getEpsilon } from "../util/numeri
 import { findBoundsCollisions, findCurveBoundsCollisions } from "../util/collisions.js";
 import { Point } from "../basic/Point.js";
 import { getCurve, getCurveArea, getCurveControlBounds, getCurveIntersections, getCurveLength, getCurvePart, getCurvePoint, getCurveRayWinding, getCurveReversals, getCurveSelfIntersection, getCurveTangent, getCurveTimeAt, getNearestCurveTime, getPathSegments, getRegionBounds, hasHandles } from "../values/index.js";
-const { min, max, abs } = Math;
+const { abs, atan2, cos, max, min, sign, sin, sqrt } = Math;
 // Pieces shorter than this many epsilons merge into their vertices, see
 // mergeVertices():
 const maxPiece = 4;
@@ -582,7 +582,7 @@ function sortHalfEdges(graph) {
             const dx = v[i + 2] - v[i];
             const dy = v[i + 3] - v[i + 1];
             if (dx || dy) {
-                angles.push(Math.atan2(dy, dx));
+                angles.push(atan2(dy, dx));
             }
         }
         const first = angles[0];
@@ -614,7 +614,7 @@ function sortHalfEdges(graph) {
             halfEdge.directions = getDirections(v);
             if (!halfEdge.directions)
                 return false;
-            distance = min(distance, Math.sqrt((v[6] - v[0]) * (v[6] - v[0]) +
+            distance = min(distance, sqrt((v[6] - v[0]) * (v[6] - v[0]) +
                 (v[7] - v[1]) * (v[7] - v[1])) / 2);
         }
         // All of them have their directions now:
@@ -632,7 +632,7 @@ function sortHalfEdges(graph) {
                 (j + 1 < k ? 0 : 2 * Math.PI));
             width = max(width, directions1.width);
         }
-        if (gap > 0 && (distance * Math.cos(width / 2) * Math.sin(min(gap, Math.PI / 2)) >
+        if (gap > 0 && (distance * cos(width / 2) * sin(min(gap, Math.PI / 2)) >
             2 * epsilon)) {
             for (let j = 0, k = sorted.length; j < k; j++) {
                 outgoing[j] = sorted[j];
@@ -666,7 +666,7 @@ function sortHalfEdges(graph) {
                 const halfEdge = halfEdges[index];
                 const point = getPointAt(halfEdge, distance);
                 halfEdge.point = point;
-                halfEdge.angle = Math.atan2(point.y - vertex.y, point.x - vertex.x);
+                halfEdge.angle = atan2(point.y - vertex.y, point.x - vertex.x);
             }
             // Start the order after the largest gap between the angles,
             // so that half-edges which are hard to tell apart are not
@@ -752,10 +752,10 @@ function propagateWindings(graph) {
             };
             const list = [face];
             face.component = component;
-            for (let j = 0; j < list.length; j++) {
-                const indices = list[j].halfEdges;
-                if (list[j].area < component.outside.area) {
-                    component.outside = list[j];
+            for (const current of list) {
+                const indices = current.halfEdges;
+                if (current.area < component.outside.area) {
+                    component.outside = current;
                 }
                 for (const index of indices) {
                     const other = halfEdges[index ^ 1].face;
@@ -803,8 +803,7 @@ function propagateWindings(graph) {
         }
         outside.windings = windings;
         const queue = [outside];
-        for (let j = 0; j < queue.length; j++) {
-            const face = queue[j];
+        for (const face of queue) {
             const indices = face.halfEdges;
             for (const index of indices) {
                 const other = halfEdges[index ^ 1].face;
@@ -922,7 +921,7 @@ function getPart(v, hasHandles, time1, time2, point1, point2) {
 function getSide(v, point, epsilon) {
     const t = getNearestCurveTime(v, point, epsilon);
     return t > 0 && t < 1
-        ? Math.sign(getCurveTangent(v, t).cross(point.subtract(getCurvePoint(v, t))))
+        ? sign(getCurveTangent(v, t).cross(point.subtract(getCurvePoint(v, t))))
         : 0;
 }
 // Checks whether the point lies within the bounds, as [left, top, right,

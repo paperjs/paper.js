@@ -13,6 +13,7 @@ import { isZero } from "../util/numerical.js";
 import { Formatter } from "../util/Formatter.js";
 import { Base } from "../core/Base.js";
 import { registerClasses } from "../core/serialization.js";
+const { abs, ceil, floor, max, min, random, round } = Math;
 /**
  * The Size object is used to describe the size or dimensions of something,
  * through its {@link #width} and {@link #height} properties.
@@ -216,7 +217,7 @@ export class Size extends Base {
     static min(size1, size2) {
         const first = Size.from(size1);
         const second = Size.from(size2);
-        return new Size(Math.min(first.width, second.width), Math.min(first.height, second.height));
+        return new Size(min(first.width, second.width), min(first.height, second.height));
     }
     /**
      * Returns a new size object with the largest {@link #width} and
@@ -242,7 +243,7 @@ export class Size extends Base {
     static max(size1, size2) {
         const first = Size.from(size1);
         const second = Size.from(size2);
-        return new Size(Math.max(first.width, second.width), Math.max(first.height, second.height));
+        return new Size(max(first.width, second.width), max(first.height, second.height));
     }
     /**
      * Returns a size object with random {@link #width} and {@link #height}
@@ -256,7 +257,7 @@ export class Size extends Base {
      * var size = maxSize * randomSize;
      */
     static random() {
-        return new Size(Math.random(), Math.random());
+        return new Size(random(), random());
     }
     /**
      * {@grouptitle Math Functions}
@@ -271,7 +272,7 @@ export class Size extends Base {
      * console.log(roundSize); // {x: 10, y: 11}
      */
     round() {
-        return new Size(Math.round(this.width), Math.round(this.height));
+        return new Size(round(this.width), round(this.height));
     }
     /**
      * Returns a new size with the nearest greater non-fractional values to the
@@ -285,7 +286,7 @@ export class Size extends Base {
      * console.log(ceilSize); // {x: 11, y: 11}
      */
     ceil() {
-        return new Size(Math.ceil(this.width), Math.ceil(this.height));
+        return new Size(ceil(this.width), ceil(this.height));
     }
     /**
      * Returns a new size with the nearest smaller non-fractional values to the
@@ -299,7 +300,7 @@ export class Size extends Base {
      * console.log(floorSize); // {x: 10, y: 10}
      */
     floor() {
-        return new Size(Math.floor(this.width), Math.floor(this.height));
+        return new Size(floor(this.width), floor(this.height));
     }
     /**
      * Returns a new size with the absolute values of the specified
@@ -313,7 +314,7 @@ export class Size extends Base {
      * console.log(absSize); // {x: 5, y: 10}
      */
     abs() {
-        return new Size(Math.abs(this.width), Math.abs(this.height));
+        return new Size(abs(this.width), abs(this.height));
     }
     static {
         registerClasses({ Size: this });

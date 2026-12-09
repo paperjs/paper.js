@@ -115,7 +115,7 @@ export class Gradient extends Base {
     }
     set stops(stops) {
         if (stops.length < 2) {
-            throw new Error('Gradient stop list needs to contain at least two stops.');
+            throw new Error('Unable to create a gradient with fewer than two stops.');
         }
         // If this gradient already contains stops, first remove their owner.
         if (this.#stops) {

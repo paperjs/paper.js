@@ -139,8 +139,9 @@ export function parseSVGPath(data) {
     // first:
     const getPath = () => {
         const path = paths.at(-1);
-        if (!path)
-            throw new Error('Use a moveTo() command first');
+        if (!path) {
+            throw new Error('Unable to draw without a moveTo() command first.');
+        }
         return path;
     };
     // Returns the last segment, which the commands continue from:

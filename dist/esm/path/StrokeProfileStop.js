@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Base, Change, registerClasses, serialize } from "../internal.js";
+import { Base, Change, penKeys, registerClasses, serialize } from "../internal.js";
 /**
  * A stop of the stroke profile of a path, see {@link Path#strokeProfile}: the
  * pen that draws its stroke at an offset along the path, an ellipse with a
@@ -73,7 +73,7 @@ export class StrokeProfileStop extends Base {
     }
     _serialize(options, dictionary) {
         const props = { index: this._index };
-        for (const key of ['width', 'aspect', 'angle']) {
+        for (const key of penKeys) {
             const value = this[key];
             if (value != null) {
                 props[key] = value;

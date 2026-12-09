@@ -27,7 +27,7 @@ export class CanvasView extends View {
             // See if the arguments describe the view size:
             const size = Size.from(canvas);
             if (size.isZero()) {
-                throw new Error(`Cannot create CanvasView with the provided argument: ${canvas}`);
+                throw new Error(`Unable to create a CanvasView from '${canvas}'.`);
             }
             element = getCanvas(size);
         }

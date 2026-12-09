@@ -46,13 +46,15 @@ export function getCanvas({ width, height }, options) {
         : window
             ? getDocument().createElement('canvas')
             : new OffscreenCanvas(width, height);
+    // The 2D contexts of canvases and offscreen canvases share what we use:
     const context = canvas.getContext('2d', options ?? {});
     if (!context) {
-        throw new Error(`Canvas ${canvas} is unable to provide a 2D context.`);
+        throw new Error('Unable to get the 2D context of a canvas.');
     }
     if (fits(canvas)) {
-        // Clear the reused pixels and reset the context's state:
-        if (context.reset) {
+        // Clear the reused pixels and reset the context's state, by hand on
+        // canvases without reset():
+        if (typeof context.reset === 'function') {
             context.reset();
         }
         else {
@@ -87,8 +89,9 @@ export function getContext(size, options) {
  * @private
  */
 export function releaseCanvas(canvasOrContext) {
-    const canvas = canvasOrContext?.canvas ?? canvasOrContext;
-    if (canvas?.getContext) {
+    const canvas = (canvasOrContext &&
+        ('canvas' in canvasOrContext ? canvasOrContext.canvas : canvasOrContext));
+    if (canvas) {
         // Keep small canvases at their size, so getCanvas() can reuse them without
         // reallocating their pixels, but free the pixels of larger ones right
         // away. Keep only a few, to bound the retained memory:

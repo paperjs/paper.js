@@ -39,9 +39,9 @@ type ToolProps = Partial<Pick<Tool, 'minDistance' | 'maxDistance' | 'fixedDistan
  */
 export declare class Tool extends PaperScopeItem {
     #private;
-    _point: Point;
-    _lastPoint: Point;
-    _downPoint: Point;
+    _point: Point | null;
+    _lastPoint: Point | null;
+    _downPoint: Point | null;
     _velocity: Point;
     _elapsed: number;
     _moveCount: number;

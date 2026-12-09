@@ -10,10 +10,10 @@ import type { View } from '../view/View.ts';
  */
 export declare class PaperScopeItem extends Emitter {
     #private;
-    _list: string;
-    _reference: string;
+    _list: 'projects' | 'tools';
+    _reference: 'project' | 'tool';
     _scope: PaperScope;
-    _index: number;
+    _index: number | undefined;
     /**
      * Creates a PaperScopeItem object.
      */

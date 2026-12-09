@@ -10,6 +10,7 @@
  * All rights reserved.
  */
 import { Base, Change, Style, TextRange, clamp, registerClasses, textStyleDefaults } from "../internal.js";
+const { max, min } = Math;
 // The line breaks that end paragraphs:
 export const lineBreak = /\r\n|\n|\r/;
 // The style properties of whole paragraphs, and of the text items themselves.
@@ -223,7 +224,7 @@ export class TextStory extends Base {
         else if (paragraphKeys.has(key)) {
             const content = this._content;
             const first = this.#countBreaks(content.slice(0, start));
-            const last = this.#countBreaks(content.slice(0, Math.max(start, end - 1)));
+            const last = this.#countBreaks(content.slice(0, max(start, end - 1)));
             return this._paragraphs.slice(first, last + 1);
         }
         else if (setting) {
@@ -233,7 +234,7 @@ export class TextStory extends Base {
         else {
             // An empty range has the style of the character before it, as
             // content typed there would:
-            const from = start < end ? start : Math.max(0, start - 1);
+            const from = start < end ? start : max(0, start - 1);
             const to = start < end ? end : from + 1;
             const styles = [];
             let pos = 0;
@@ -309,7 +310,7 @@ export class TextStory extends Base {
     }
     set paragraphs(paragraphs) {
         const styles = this._paragraphs;
-        for (let i = 0, l = Math.min(paragraphs.length, styles.length); i < l; i++) {
+        for (let i = 0, l = min(paragraphs.length, styles.length); i < l; i++) {
             const paragraph = paragraphs[i];
             const style = styles[i];
             for (const key of paragraphKeys) {

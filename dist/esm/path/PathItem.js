@@ -10,6 +10,7 @@
  * All rights reserved.
  */
 import { Change, CompoundPath, Curve, Formatter, GEOMETRIC_EPSILON, Group, Item, Path, Point, Segment, closePaths, containsPoint, createResult, findItemBoundsCollisions, getAppliedCopy, getCurveValues, getEpsilon, getFeature, getLocalCopy, getOperands, getPathDashes, getPathValues, getRegion, interpolateStrokeProfiles, isPlainObject, offsetPathItem, outlinePathItem, placeResult, readSVGPath, registerClasses, reorientPaths, setStrokeProfileRuns, splitBoolean, takeStrokeProfile, traceBoolean, tracePaths, writeSVGPath } from "../internal.js";
+const { abs, max } = Math;
 /**
  * The PathItem class is the base for any items that describe paths and
  * offer standardized methods for drawing and path manipulation, such as
@@ -206,7 +207,6 @@ export class PathItem extends Item {
             // touch need a tolerance, also at large coordinates:
             const bounds1 = this.getBounds(matrix1);
             const bounds2 = path.getBounds(matrix2);
-            const { abs, max } = Math;
             const epsilon = getEpsilon(max(abs(bounds1.left), abs(bounds1.right), abs(bounds1.top), abs(bounds1.bottom), abs(bounds2.left), abs(bounds2.right), abs(bounds2.top), abs(bounds2.bottom)));
             if (!bounds1.intersects(bounds2, epsilon))
                 return [];

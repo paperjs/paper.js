@@ -18,7 +18,7 @@
  * @author Jürg Lehni <juerg@scratchdisk.com>
  */
 import { CompoundPath, EPSILON, Item, Path, createPathItem, getFeature, getPathValues, getRegion, getRegionBounds, getScope, getStrokeProfilePart, setStrokeProfileRuns, transformItem } from "../internal.js";
-const { abs } = Math;
+const { abs, min } = Math;
 // Returns a copy of the path item in its own coordinates, without its matrix,
 // and without curves of zero length, which have no directions for joins and
 // caps:
@@ -245,7 +245,7 @@ export function reorientPaths(paths, fillRule, clockwise) {
         const results = paths.map(() => []);
         for (const { segments, sources } of outlines) {
             const indices = [...new Set(sources.map(source => source.path))];
-            const index = Math.min(...indices);
+            const index = min(...indices);
             let path = paths[index];
             if (indices.length === 1 && counts[index] === 1) {
                 // The graph traces outer paths clockwise:

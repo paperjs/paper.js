@@ -41,7 +41,8 @@ export declare class ToolEvent extends PointerEvent {
     point: Point;
     /**
      * The position of the mouse in project coordinates when the previous
-     * event was fired.
+     * event was fired, or its current position when the mouse first enters
+     * the view.
      */
     lastPoint: Point;
     /**
@@ -67,7 +68,7 @@ export declare class ToolEvent extends PointerEvent {
      * event.
      */
     elapsed: number;
-    constructor(tool: Tool, type: ToolEventType, event: globalThis.PointerEvent);
+    constructor(tool: Tool, type: ToolEventType, event: globalThis.PointerEvent, point?: Point);
     /**
      * The point in the middle between {@link #lastPoint} and
      * {@link #point}. This is a useful position to use when creating

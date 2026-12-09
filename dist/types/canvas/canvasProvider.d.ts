@@ -28,5 +28,5 @@ export declare function getContext(size: Size, options?: Options): CanvasRenderi
  *
  * @private
  */
-export declare function releaseCanvas(canvasOrContext: any): void;
+export declare function releaseCanvas(canvasOrContext: Canvas | CanvasRenderingContext2D | null): void;
 export {};

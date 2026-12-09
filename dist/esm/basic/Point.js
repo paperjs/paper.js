@@ -15,6 +15,7 @@ import { Formatter } from "../util/Formatter.js";
 import { Base } from "../core/Base.js";
 import { registerClasses } from "../core/serialization.js";
 import { Rectangle } from "./Rectangle.js";
+const { abs, acos, atan2, ceil, cos, floor, max, min, random, round, sin, sqrt } = Math;
 /**
  * The Point object represents a point in the two dimensional space
  * of the Paper.js project. It is also used to represent two dimensional
@@ -141,20 +142,20 @@ export class Point extends Base {
      * location but keeps the vector's angle.
      */
     get length() {
-        return Math.sqrt(this.x * this.x + this.y * this.y);
+        return sqrt(this.x * this.x + this.y * this.y);
     }
     set length(length) {
         // Whenever chaining both x & y, use _set() instead of direct
         // assignment, so LinkedPoint does not report changes twice.
         if (this.isZero()) {
             const angle = this.#angle || 0;
-            this._set(Math.cos(angle) * length, Math.sin(angle) * length);
+            this._set(cos(angle) * length, sin(angle) * length);
         }
         else {
             const scale = length / this.length;
             // Keep the angle, so it is preserved even when x and y become 0:
             if (isZero(scale)) {
-                this.#angle = Math.atan2(this.y, this.x);
+                this.#angle = atan2(this.y, this.x);
             }
             this._set(this.x * scale, this.y * scale);
         }
@@ -177,7 +178,7 @@ export class Point extends Base {
         // setter:
         return this.isZero()
             ? this.#angle || 0
-            : (this.#angle = Math.atan2(this.y, this.x));
+            : (this.#angle = atan2(this.y, this.x));
     }
     set angleInRadians(angle) {
         // We store a reference to #angle internally so we still preserve it
@@ -189,7 +190,7 @@ export class Point extends Base {
             const { length } = this;
             // Use _set() instead of direct assignment of x/y, so LinkedPoint
             // does not report changes twice.
-            this._set(Math.cos(angle) * length, Math.sin(angle) * length);
+            this._set(cos(angle) * length, sin(angle) * length);
         }
     }
     /**
@@ -217,7 +218,7 @@ export class Point extends Base {
         }
         else {
             const a = this.dot(other) / div;
-            return Math.acos(clamp(a, -1, 1));
+            return acos(clamp(a, -1, 1));
         }
     }
     /**
@@ -260,7 +261,7 @@ export class Point extends Base {
      */
     getDirectedAngle(point, y) {
         const other = Point.from(point, y);
-        return Math.atan2(this.cross(other), this.dot(other)) * 180 / Math.PI;
+        return atan2(this.cross(other), this.dot(other)) * 180 / Math.PI;
     }
     /**
      * Returns the distance between the point and another point.
@@ -274,7 +275,7 @@ export class Point extends Base {
         const x = other.x - this.x;
         const y = other.y - this.y;
         const d = x * x + y * y;
-        return squared ? d : Math.sqrt(d);
+        return squared ? d : sqrt(d);
     }
     /**
      * Normalize modifies the {@link #length} of the vector to `1` without
@@ -561,7 +562,7 @@ export class Point extends Base {
     static min(point1, point2) {
         const first = Point.from(point1);
         const second = Point.from(point2);
-        return new Point(Math.min(first.x, second.x), Math.min(first.y, second.y));
+        return new Point(min(first.x, second.x), min(first.y, second.y));
     }
     /**
      * Returns a new point object with the largest {@link #x} and
@@ -587,7 +588,7 @@ export class Point extends Base {
     static max(point1, point2) {
         const first = Point.from(point1);
         const second = Point.from(point2);
-        return new Point(Math.max(first.x, second.x), Math.max(first.y, second.y));
+        return new Point(max(first.x, second.x), max(first.y, second.y));
     }
     /**
      * Returns a point object with random {@link #x} and {@link #y} values
@@ -603,20 +604,20 @@ export class Point extends Base {
      * var point = maxPoint * randomPoint;
      */
     static random() {
-        return new Point(Math.random(), Math.random());
+        return new Point(random(), random());
     }
     static isCollinear(x1, y1, x2, y2) {
         // NOTE: Scale the epsilon by the lengths of the vectors, so that the
         // comparison is as reliable as with normalized vectors, without
         // normalizing them first.
-        return (Math.abs(x1 * y2 - y1 * x2) <=
-            Math.sqrt((x1 * x1 + y1 * y1) * (x2 * x2 + y2 * y2)) *
+        return (abs(x1 * y2 - y1 * x2) <=
+            sqrt((x1 * x1 + y1 * y1) * (x2 * x2 + y2 * y2)) *
                 TRIGONOMETRIC_EPSILON);
     }
     static isOrthogonal(x1, y1, x2, y2) {
         // See Point.isCollinear()
-        return (Math.abs(x1 * x2 + y1 * y2) <=
-            Math.sqrt((x1 * x1 + y1 * y1) * (x2 * x2 + y2 * y2)) *
+        return (abs(x1 * x2 + y1 * y2) <=
+            sqrt((x1 * x1 + y1 * y1) * (x2 * x2 + y2 * y2)) *
                 TRIGONOMETRIC_EPSILON);
     }
     /**
@@ -632,7 +633,7 @@ export class Point extends Base {
      * console.log(roundPoint); // {x: 10, y: 11}
      */
     round() {
-        return new Point(Math.round(this.x), Math.round(this.y));
+        return new Point(round(this.x), round(this.y));
     }
     /**
      * Returns a new point with the nearest greater non-fractional values to the
@@ -646,7 +647,7 @@ export class Point extends Base {
      * console.log(ceilPoint); // {x: 11, y: 11}
      */
     ceil() {
-        return new Point(Math.ceil(this.x), Math.ceil(this.y));
+        return new Point(ceil(this.x), ceil(this.y));
     }
     /**
      * Returns a new point with the nearest smaller non-fractional values to the
@@ -660,7 +661,7 @@ export class Point extends Base {
      * console.log(floorPoint); // {x: 10, y: 10}
      */
     floor() {
-        return new Point(Math.floor(this.x), Math.floor(this.y));
+        return new Point(floor(this.x), floor(this.y));
     }
     /**
      * Returns a new point with the absolute values of the specified {@link #x}
@@ -673,7 +674,7 @@ export class Point extends Base {
      * console.log(absPoint); // {x: 5, y: 10}
      */
     abs() {
-        return new Point(Math.abs(this.x), Math.abs(this.y));
+        return new Point(abs(this.x), abs(this.y));
     }
     static {
         registerClasses({ Point: this });

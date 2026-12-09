@@ -277,7 +277,7 @@ export class DocumentHosting {
                 // Hosts give empty definitions for the keys that they have none of,
                 // so nothing is a mistake of the host, e.g. in the form of its keys:
                 if (!loaded) {
-                    throw new Error(`The host has no definition '${key}'.`);
+                    throw new Error(`Unknown host definition: '${key}'.`);
                 }
                 loaded._key = key;
                 definitionsByKey[key] = loaded;

@@ -17,6 +17,7 @@ import { registerClasses } from "../core/serialization.js";
 import { LinkedPoint, Point } from "./Point.js";
 import { LinkedSize, Size } from "./Size.js";
 import { getFactors } from "./Matrix.js";
+const { max, min } = Math;
 // Where the corners and the centers of the sides lie between the left and the
 // right side and the top and the bottom, as fractions of the width and height:
 export const corners = {
@@ -381,10 +382,10 @@ export class Rectangle extends Base {
      */
     intersect(rect, y, width, height) {
         const other = Rectangle.from(rect, y, width, height);
-        const x1 = Math.max(this.x, other.x);
-        const y1 = Math.max(this.y, other.y);
-        const x2 = Math.min(this.x + this.width, other.x + other.width);
-        const y2 = Math.min(this.y + this.height, other.y + other.height);
+        const x1 = max(this.x, other.x);
+        const y1 = max(this.y, other.y);
+        const x2 = min(this.x + this.width, other.x + other.width);
+        const y2 = min(this.y + this.height, other.y + other.height);
         return new Rectangle(x1, y1, x2 - x1, y2 - y1);
     }
     /**
@@ -397,10 +398,10 @@ export class Rectangle extends Base {
      */
     unite(rect, y, width, height) {
         const other = Rectangle.from(rect, y, width, height);
-        const x1 = Math.min(this.x, other.x);
-        const y1 = Math.min(this.y, other.y);
-        const x2 = Math.max(this.x + this.width, other.x + other.width);
-        const y2 = Math.max(this.y + this.height, other.y + other.height);
+        const x1 = min(this.x, other.x);
+        const y1 = min(this.y, other.y);
+        const x2 = max(this.x + this.width, other.x + other.width);
+        const y2 = max(this.y + this.height, other.y + other.height);
         return new Rectangle(x1, y1, x2 - x1, y2 - y1);
     }
     /**
@@ -421,10 +422,10 @@ export class Rectangle extends Base {
      */
     include(point, y) {
         const other = Point.from(point, y);
-        const x1 = Math.min(this.x, other.x);
-        const y1 = Math.min(this.y, other.y);
-        const x2 = Math.max(this.x + this.width, other.x);
-        const y2 = Math.max(this.y + this.height, other.y);
+        const x1 = min(this.x, other.x);
+        const y1 = min(this.y, other.y);
+        const x2 = max(this.x + this.width, other.x);
+        const y2 = max(this.y + this.height, other.y);
         return new Rectangle(x1, y1, x2 - x1, y2 - y1);
     }
     expand(amount, ver) {

@@ -234,7 +234,8 @@ export class Project extends PaperScopeItem {
         this._currentStyle.set(style);
     }
     /**
-     * The index of the project in the {@link PaperScope#projects} list.
+     * The index of the project in the {@link PaperScope#projects} list, or
+     * `undefined` once the project is removed.
      */
     get index() {
         return this._index;

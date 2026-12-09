@@ -15,15 +15,16 @@
 // Modifications and optimizations of original algorithm by Jürg Lehni.
 import { EPSILON, isMachineZero } from "../util/numerical.js";
 import { getRange } from "./smooth.js";
+const { abs, floor, max, sqrt } = Math;
 const add = ([x1, y1], [x2, y2]) => [x1 + x2, y1 + y2];
 const subtract = ([x1, y1], [x2, y2]) => [x1 - x2, y1 - y2];
 const multiply = ([x, y], f) => [x * f, y * f];
 const dot = ([x1, y1], [x2, y2]) => x1 * x2 + y1 * y2;
-const getDistance = ([x1, y1], [x2, y2]) => Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1));
+const getDistance = ([x1, y1], [x2, y2]) => sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1));
 // Returns the vector scaled to the length, or the zero vector where it has
 // none:
 const normalize = (vector, length) => {
-    const current = Math.sqrt(vector[0] * vector[0] + vector[1] * vector[1]);
+    const current = sqrt(vector[0] * vector[0] + vector[1] * vector[1]);
     return multiply(vector, current !== 0 ? length / current : 0);
 };
 /**
@@ -81,7 +82,7 @@ function fitCubic(points, segments, error, first, last, tangent1, tangent2) {
     }
     // Parameterize points, and attempt to fit curve
     const uPrime = chordLengthParameterize(points, first, last);
-    let maxError = Math.max(error, error * error);
+    let maxError = max(error, error * error);
     // Set in the first iteration at least:
     let split;
     let parametersInOrder = true;
@@ -89,17 +90,17 @@ function fitCubic(points, segments, error, first, last, tangent1, tangent2) {
     for (let i = 0; i <= maxReparameterizations; i++) {
         const curve = generateBezier(points, first, last, uPrime, tangent1, tangent2);
         // Find max deviation of points to fitted curve
-        const max = findMaxError(points, first, last, curve, uPrime);
-        if (max.error < error && parametersInOrder) {
+        const deviation = findMaxError(points, first, last, curve, uPrime);
+        if (deviation.error < error && parametersInOrder) {
             addCurve(segments, curve);
             return;
         }
-        split = max.index;
+        split = deviation.index;
         // If error not too large, try reparameterization and iteration
-        if (max.error >= maxError)
+        if (deviation.error >= maxError)
             break;
         parametersInOrder = reparameterize(points, first, last, uPrime, curve);
-        maxError = max.error;
+        maxError = deviation.error;
     }
     // Fitting failed -- split at max error point and fit recursively
     const tangentCenter = subtract(points[split - 1], points[split + 1]);
@@ -112,7 +113,6 @@ function addCurve(segments, curve) {
 }
 // Uses least-squares method to find Bezier control points for region.
 function generateBezier(points, first, last, uPrime, tangent1, tangent2) {
-    const { abs } = Math;
     const point1 = points[first];
     const point2 = points[last];
     // Create the C and X matrices
@@ -251,7 +251,7 @@ function chordLengthParameterize(points, first, last) {
 }
 // Finds the maximum squared distance of digitized points to fitted curve.
 function findMaxError(points, first, last, curve, u) {
-    let index = Math.floor((last - first + 1) / 2);
+    let index = floor((last - first + 1) / 2);
     let maxDistance = 0;
     for (let i = first + 1; i < last; i++) {
         const [x, y] = subtract(evaluate(3, curve, u[i - first]), points[i]);

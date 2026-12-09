@@ -10,6 +10,7 @@
  * All rights reserved.
  */
 import { EPSILON, GEOMETRIC_EPSILON, Matrix, Point, Rectangle, isInheritingStyle } from "../internal.js";
+const { abs, max, min } = Math;
 // NOTE: Documentation is in Item#getBounds()
 export function getItemBounds(item, matrix, options) {
     const hasMatrix = options || matrix instanceof Matrix;
@@ -145,14 +146,14 @@ export function setStrokeBounds(item, rect) {
     // Negative sizes mirror the item, as in the bounds setter:
     const signX = rect.width < 0 ? -1 : 1;
     const signY = rect.height < 0 ? -1 : 1;
-    const width = Math.abs(rect.width);
-    const height = Math.abs(rect.height);
+    const width = abs(rect.width);
+    const height = abs(rect.height);
     // Dimensions without size can't be scaled:
     const canScaleX = !!bounds.width;
     const canScaleY = !!bounds.height;
     // The smallest scale that keeps the matrix invertible, for
     // rectangles smaller than the stroke itself:
-    const min = EPSILON;
+    const minScale = EPSILON;
     const epsilon = GEOMETRIC_EPSILON;
     let sx = 1;
     let sy = 1;
@@ -174,12 +175,12 @@ export function setStrokeBounds(item, rect) {
         const { size } = getStrokeBounds(sx, sy);
         const fx = canScaleX ? size.width - width : 0;
         const fy = canScaleY ? size.height - height : 0;
-        if (Math.abs(fx) < epsilon && Math.abs(fy) < epsilon) {
+        if (abs(fx) < epsilon && abs(fy) < epsilon) {
             break;
         }
         // Small changes, but large enough to be measured at tiny scales:
-        const hx = Math.max(sx, 1) * derivativeStep;
-        const hy = Math.max(sy, 1) * derivativeStep;
+        const hx = max(sx, 1) * derivativeStep;
+        const hy = max(sy, 1) * derivativeStep;
         const sizeX = getStrokeBounds(sx + hx, sy).size;
         const sizeY = getStrokeBounds(sx, sy + hy).size;
         const a = canScaleX ? (sizeX.width - size.width) / hx : 1;
@@ -190,8 +191,8 @@ export function setStrokeBounds(item, rect) {
         if (!det) {
             break;
         }
-        const nx = Math.max(sx - (fx * d - fy * b) / det, min);
-        const ny = Math.max(sy - (fy * a - fx * c) / det, min);
+        const nx = max(sx - (fx * d - fy * b) / det, minScale);
+        const ny = max(sy - (fy * a - fx * c) / det, minScale);
         // Stop where rectangles smaller than the stroke keep the scales at
         // their minimum:
         if (nx === sx && ny === sy) {
@@ -276,10 +277,10 @@ export function getCombinedBounds(items, matrix, options, global) {
                 ? item._getGlobalMatrix()
                 : (matrix?.appended(item._matrix) ?? null), opts, true);
             const { rect } = bounds;
-            x1 = Math.min(rect.x, x1);
-            y1 = Math.min(rect.y, y1);
-            x2 = Math.max(rect.x + rect.width, x2);
-            y2 = Math.max(rect.y + rect.height, y2);
+            x1 = min(rect.x, x1);
+            y1 = min(rect.y, y1);
+            x2 = max(rect.x + rect.width, x2);
+            y2 = max(rect.y + rect.height, y2);
             if (bounds.nonscaling) {
                 nonscaling = true;
             }

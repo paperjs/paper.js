@@ -10,6 +10,7 @@
  * All rights reserved.
  */
 import { Change, ChangeFlag, CompoundPath, Emitter, Group, HitResult, ItemSelection, Layer, LinkedPoint, LinkedRectangle, Matrix, Path, Point, Rectangle, Size, Style, addNamed, checkName, clearBoundsCache, clone, createTransform, defineEvents, defineStyleAccessors, deserialize, equals, expandItem, exportJSON, findFeature, getCachedBounds, getCombinedBounds, getFeature, getItemBounds, getItems, getScope, getUID, hitTest, hitTestAll, hitTestChildren, hitTestItem, intersectsItem, isPlainObject, isZero, itemStyleDefaults, matchItem, registerClasses, removeNamed, serialize, setMatrix, setStrokeBounds, splice, transformItem, updateBoundsCache } from "../internal.js";
+const { max, min } = Math;
 /**
  * The Item type allows you to access and modify the items in Paper.js
  * projects. Its functionality is inherited by different project item types
@@ -2228,7 +2229,7 @@ export class Item extends Emitter {
         const owner = this._getOwner();
         const project = this._project;
         const index = this._index;
-        this._style?._dispose();
+        this._style._dispose();
         if (owner) {
             // Handle named children separately from index:
             if (this._name) {
@@ -2410,7 +2411,7 @@ export class Item extends Emitter {
         }
         const list1 = getList(this);
         const list2 = getList(item);
-        for (let i = 0, l = Math.min(list1.length, list2.length); i < l; i++) {
+        for (let i = 0, l = min(list1.length, list2.length); i < l; i++) {
             if (list1[i] !== list2[i]) {
                 // Found the position in the parents list where the two start
                 // to differ. Look at who's above who.
@@ -2711,7 +2712,7 @@ export class Item extends Emitter {
         else {
             const ratios = [hor, ver].filter(isScaling);
             const scale = ratios.length
-                ? (fit === 'cover' ? Math.max : Math.min)(...ratios)
+                ? (fit === 'cover' ? max : min)(...ratios)
                 : 1;
             size = bounds.size.multiply(scale);
         }

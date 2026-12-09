@@ -25,14 +25,16 @@ export declare class Tween extends Emitter {
      * Creates a new tween.
      *
      * @param object the object to tween the properties on
-     * @param from the state at the start of the tweening
-     * @param to the state at the end of the tweening
+     * @param from the state at the start of the tweening, or `null` for the
+     *     current state
+     * @param to the state at the end of the tweening, or `null` for the
+     *     current state
      * @param duration the duration of the tweening
      * @param [easing='linear'] the type of the easing
      *     function or the easing function
      * @param [start=true] whether to start tweening automatically
      */
-    constructor(object: object, from: object, to: object, duration: number, easing?: string | Easing, start?: boolean);
+    constructor(object: object, from: object | null, to: object | null, duration: number, easing?: string | Easing, start?: boolean);
     /**
      * Calls the function when the tween completes, with the tweened object,
      * and returns a promise of its result, so tweens can be awaited and

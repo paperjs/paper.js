@@ -9,6 +9,7 @@
  *
  * All rights reserved.
  */
+const { min, sqrt } = Math;
 /**
  * Returns the segments with the handles of those from `from` to `to`
  * smoothed, as `Path#smooth()` does.
@@ -34,7 +35,6 @@ export function smoothSegments(segments, closed, options = {}) {
         // We use different parameters for the two supported smooth methods
         // that use this algorithm: continuous and asymmetric.
         const asymmetric = type === 'asymmetric';
-        const { min } = Math;
         const amount = to - from + 1;
         let n = amount - 1;
         // Overlap by up to 4 points on closed paths since a current
@@ -150,8 +150,8 @@ export function getSmoothHandles(p0, p1, p2, { type, factor }) {
     const [x0, y0] = p0 ?? p1;
     const [x1, y1] = p1;
     const [x2, y2] = p2 ?? p1;
-    const d1 = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
-    const d2 = Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1));
+    const d1 = sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+    const d2 = sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1));
     const handles = {};
     if (!type || type === 'catmull-rom') {
         // Implementation of Catmull-Rom splines with factor parameter
@@ -163,9 +163,9 @@ export function getSmoothHandles(p0, p1, p2, { type, factor }) {
         //      intersections
         // 1.0: the chordal Catmull-Rom spline
         const a = factor ?? 0.5;
-        const d1_a = Math.pow(d1, a);
+        const d1_a = d1 ** a;
         const d1_2a = d1_a * d1_a;
-        const d2_a = Math.pow(d2, a);
+        const d2_a = d2 ** a;
         const d2_2a = d2_a * d2_a;
         if (p0) {
             const A = 2 * d2_2a + 3 * d2_a * d1_a + d1_2a;
@@ -205,7 +205,7 @@ export function getSmoothHandles(p0, p1, p2, { type, factor }) {
         }
     }
     else {
-        throw new Error(`Smoothing method '${type}' not supported.`);
+        throw new Error(`Unknown smoothing type: '${type}'.`);
     }
     return handles;
 }
@@ -221,7 +221,7 @@ export function getRange(length, closed, from, to) {
     // ranges on open paths stay within the path's open range:
     const getIndex = (value, fallback) => {
         const index = value ?? fallback;
-        return Math.min(index >= 0
+        return min(index >= 0
             ? index
             : closed
                 ? (index % length + length) % length

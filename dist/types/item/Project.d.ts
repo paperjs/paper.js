@@ -163,9 +163,10 @@ export declare class Project extends PaperScopeItem {
     get currentStyle(): Style;
     set currentStyle(style: Style | object);
     /**
-     * The index of the project in the {@link PaperScope#projects} list.
+     * The index of the project in the {@link PaperScope#projects} list, or
+     * `undefined` once the project is removed.
      */
-    get index(): number;
+    get index(): number | undefined;
     /**
      * {@grouptitle Project Content}
      *

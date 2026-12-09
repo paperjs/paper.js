@@ -19,6 +19,7 @@ import { Base } from "../core/Base.js";
 import { Point } from "./Point.js";
 import { Rectangle } from "./Rectangle.js";
 import { appendMatrix, createMatrix, inverseTransformPoint, invertMatrix, prependMatrix, resetMatrix, rotateMatrix, scaleMatrix, setMatrix, shearMatrix, transformPoint, translateMatrix } from "../values/matrix.js";
+const { abs, acos, asin, atan2, sqrt, tan } = Math;
 /**
  * An affine transformation matrix performs a linear mapping from 2D
  * coordinates to other 2D coordinates that preserves the "straightness" and
@@ -197,7 +198,7 @@ export class Matrix extends Base {
     skew(arg0, arg1, arg2) {
         const [skew, center] = getFactors(arg0, arg1, arg2);
         const toRadians = Math.PI / 180;
-        const shear = new Point(Math.tan(skew.x * toRadians), Math.tan(skew.y * toRadians));
+        const shear = new Point(tan(skew.x * toRadians), tan(skew.y * toRadians));
         return this.shear(shear, center);
     }
     /**
@@ -316,7 +317,7 @@ export class Matrix extends Base {
     // Returns the geometric mean of the scale factors, as used for strokes:
     _getMeanScale() {
         const v = this._values;
-        return Math.sqrt(Math.abs(v[0] * v[3] - v[1] * v[2]));
+        return sqrt(abs(v[0] * v[3] - v[1] * v[2]));
     }
     /**
      * Checks whether the matrix is singular or not. Singular matrices cannot be
@@ -408,20 +409,19 @@ export class Matrix extends Base {
         const c = v[2];
         const d = v[3];
         const det = a * d - b * c;
-        const { sqrt, atan2 } = Math;
         const degrees = 180 / Math.PI;
         let rotate;
         let scale;
         let skew;
         if (a !== 0 || b !== 0) {
             const r = sqrt(a * a + b * b);
-            rotate = Math.acos(a / r) * (b > 0 ? 1 : -1);
+            rotate = acos(a / r) * (b > 0 ? 1 : -1);
             scale = [r, det / r];
             skew = [atan2(a * c + b * d, r * r), 0];
         }
         else if (c !== 0 || d !== 0) {
             const s = sqrt(c * c + d * d);
-            rotate = Math.asin(c / s) * (d > 0 ? 1 : -1);
+            rotate = asin(c / s) * (d > 0 ? 1 : -1);
             scale = [det / s, s];
             skew = [0, atan2(a * c + b * d, s * s)];
         }
@@ -493,10 +493,7 @@ export class Matrix extends Base {
         const b = v[1];
         const c = v[2];
         const d = v[3];
-        return [
-            radius * Math.sqrt(a * a + c * c),
-            radius * Math.sqrt(b * b + d * d)
-        ];
+        return [radius * sqrt(a * a + c * c), radius * sqrt(b * b + d * d)];
     }
     /**
      * The value that affects the transformation along the x axis when scaling

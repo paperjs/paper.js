@@ -100,7 +100,7 @@ export class NodeCanvasView extends CanvasView {
     async exportFrames(options) {
         const { directory, fps = 30, amount = 1, prefix = 'frame-', padding = String(amount - 1).length, format = 'png', onProgress } = options;
         if (!directory) {
-            throw new Error('Missing options.directory.');
+            throw new Error('Unable to export frames without options.directory.');
         }
         if (!/^(jpeg|png)$/.test(format)) {
             throw new Error(`Unsupported format: '${format}'. Use 'png' or 'jpeg'.`);
