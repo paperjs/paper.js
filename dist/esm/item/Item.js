@@ -312,7 +312,7 @@ export class Item extends Emitter {
      * group.children['example'].fillColor = 'red';
      */
     get name() {
-        return this._name ?? null;
+        return this._name;
     }
     set name(name) {
         // NOTE: Don't check if the name has changed and bail out if it has not,
@@ -328,7 +328,7 @@ export class Item extends Emitter {
         if (name && owner) {
             addNamed(owner._children, owner._namedChildren, name, this);
         }
-        this._name = name || undefined;
+        this._name = name || null;
         this._changed(ChangeFlag.ATTRIBUTE);
     }
     /**

@@ -110,7 +110,7 @@ export declare class Item extends Emitter {
     };
     static _itemHandlers: string[];
     static _drawCount: number;
-    _name: string | null | undefined;
+    _name: string | null;
     _applyMatrix: boolean;
     _canApplyMatrix: boolean;
     _canScaleStroke: boolean;

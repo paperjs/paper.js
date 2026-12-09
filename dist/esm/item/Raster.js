@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, Color, Event, HitResult, Item, LinkedSize, Matrix, PathItem, Point, Rectangle, Size, addEvents, clamp, drawItem, drawRectangle, getAverageColor, getCanvas, getContext, getDocument, getScope, isPlainObject, registerClasses, releaseCanvas, setStyles } from "../internal.js";
+import { Change, Color, Event, HitResult, Item, LinkedSize, Matrix, PathItem, Point, Rectangle, Size, addEvents, drawItem, drawRectangle, getAverageColor, getCanvas, getContext, getDocument, getScope, isPlainObject, registerClasses, releaseCanvas, setStyles } from "../internal.js";
 const { ceil, floor } = Math;
 /**
  * The Raster item represents an image in a Paper.js project.
@@ -70,11 +70,8 @@ export class Raster extends Item {
                 this._setImage(canvas);
             }
             else {
-                // 0-width / height dimensions do not require the creation of an
-                // internal canvas, so only reflect the size.
-                if (this._canvas) {
-                    releaseCanvas(this._canvas);
-                }
+                // Empty sizes need no canvas, so only reflect the size:
+                this._setImage(null);
                 this._size = size.clone();
             }
         }
@@ -649,9 +646,6 @@ export class Raster extends Item {
         const { element } = this;
         if (element && element.width > 0 && element.height > 0) {
             // Only draw if image is not empty (#1320).
-            // Handle opacity for Rasters separately from the rest, since Rasters
-            // never draw a stroke. See drawItem() in draw.ts.
-            ctx.globalAlpha = clamp(this._opacity, 0, 1);
             // Call setStyles() to make sure shadow is drawn (#1437).
             setStyles(this, ctx, param, viewMatrix);
             // `Raster#smoothing` controls both the `imageSmoothingQuality` and

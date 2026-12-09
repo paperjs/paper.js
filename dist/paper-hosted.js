@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 01:47:55 2026 +0100
+ * Date: Wed Dec 9 01:57:32 2026 +0100
  *
  ***
  *
@@ -11201,14 +11201,14 @@ var paper = (function() {
 		* group.children['example'].fillColor = 'red';
 		*/
 		get name() {
-			return this._name ?? null;
+			return this._name;
 		}
 		set name(name) {
 			checkName(name);
 			if (this._name) this._removeNamed();
 			const owner = this._getOwner();
 			if (name && owner) addNamed(owner._children, owner._namedChildren, name, this);
-			this._name = name || void 0;
+			this._name = name || null;
 			this._changed(ChangeFlag.ATTRIBUTE);
 		}
 		/**
@@ -14380,7 +14380,7 @@ var paper = (function() {
 					if (element) canvas.getContext("2d").drawImage(element, 0, 0, size.width, size.height);
 					this._setImage(canvas);
 				} else {
-					if (this._canvas) releaseCanvas(this._canvas);
+					this._setImage(null);
 					this._size = size.clone();
 				}
 			}
@@ -14871,7 +14871,6 @@ var paper = (function() {
 		_draw(ctx, param, viewMatrix) {
 			const { element } = this;
 			if (element && element.width > 0 && element.height > 0) {
-				ctx.globalAlpha = clamp(this._opacity, 0, 1);
 				setStyles(this, ctx, param, viewMatrix);
 				const smoothing = this._smoothing;
 				if (smoothing === "off") ctx.imageSmoothingEnabled = false;
@@ -15039,9 +15038,9 @@ var paper = (function() {
 //#region src/item/SymbolItem.ts
 /**
 	* A symbol item represents an instance of a symbol which has been placed in a
-	* Paper.js project. All instances share the symbol's definition, which they
-	* draw as it is: styles set on a symbol item don't reach the items of the
-	* definition, unlike `<use>` elements in SVG.
+	* Paper.js project. All instances share the symbol's definition. Like
+	* `<use>` elements in SVG, styles set on a symbol item reach the items of the
+	* definition where they leave them unset.
 	*/
 	var SymbolItem = class extends Item {
 		constructor(definition, point) {
@@ -15945,7 +15944,7 @@ var paper = (function() {
 			} else return null;
 		}
 		_insertItem(index, item) {
-			return this.insertLayer(index, item) || (this._activeLayer || this._insertItem(void 0, new Layer(Item.NO_INSERT))).insertChild(index, item);
+			return this.insertLayer(index, item) || this.activeLayer.insertChild(index, item);
 		}
 		/**
 		* {@grouptitle Hit-testing, Fetching and Matching Items}
@@ -28261,7 +28260,7 @@ var paper = (function() {
 					item._shell = true;
 				}
 				setRecord(item, columns, i);
-				item._name = name || void 0;
+				item._name = name || null;
 				item._parent = parent;
 				item._index = i;
 				children.push(item);
@@ -28591,7 +28590,7 @@ var paper = (function() {
 						const reload = flags & recordFlags.content ? this.unload(item) : null;
 						if (reload) reloads.push(reload);
 						if (flags & recordFlags.children) this.reloadChildren(item);
-						if ((names[i] || void 0) !== item._name) item.name = names[i] || null;
+						if ((names[i] || null) !== item._name) item.name = names[i] || null;
 						if (item._parent) clearBoundsCache(item._parent);
 						clearBoundsCache(item);
 						setRecord(item, columns, i);

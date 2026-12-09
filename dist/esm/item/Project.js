@@ -425,10 +425,7 @@ export class Project extends PaperScopeItem {
     // layers go into the active layer, or a new one:
     _insertItem(index, item) {
         return (this.insertLayer(index, item) ||
-            // Anything else than layers needs to be added to a layer first.
-            // If none exists yet, create one now, then add the item to it.
-            (this._activeLayer ||
-                this._insertItem(undefined, new Layer(Item.NO_INSERT))).insertChild(index, item));
+            this.activeLayer.insertChild(index, item));
     }
     /**
      * {@grouptitle Hit-testing, Fetching and Matching Items}
@@ -990,8 +987,7 @@ export class Project extends PaperScopeItem {
             viewMatrix: matrix.isIdentity() ? null : matrix,
             matrices: [new Matrix()], // Start with the identity matrix.
             // Tell the drawing routine that we want to keep _globalMatrix up to
-            // date. Item#rasterize() and Raster#getAverageColor() should not set
-            // this.
+            // date. Item#rasterize() should not set this.
             updateMatrix: true
         };
         for (const child of this._children) {

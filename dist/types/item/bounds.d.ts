@@ -1,5 +1,6 @@
 import { Matrix, Rectangle } from '../internal.ts';
 import type { InternalBoundsOptions, Item } from './Item.ts';
+import type { ItemDefinition } from './ItemDefinition.ts';
 export declare function getItemBounds(item: Item, matrix?: Matrix | InternalBoundsOptions | null, options?: InternalBoundsOptions): Rectangle;
 /**
  * Deals with the calling of _getBounds(), recursive matrix concatenation and
@@ -35,7 +36,7 @@ export declare function setStrokeBounds(item: Item, rect: Rectangle): void;
  *
  * @private
  */
-export declare function updateBoundsCache(parent: any, item?: Item): void;
+export declare function updateBoundsCache(parent: Item | ItemDefinition | null | undefined, item?: Item): void;
 /**
  * Clears cached bounds of all items that the children of the item are
  * contributing to. See updateBoundsCache() for an explanation why this
@@ -43,7 +44,7 @@ export declare function updateBoundsCache(parent: any, item?: Item): void;
  *
  * @private
  */
-export declare function clearBoundsCache(item: any): void;
+export declare function clearBoundsCache(item: Item | ItemDefinition): void;
 /**
  * Gets the combined bounds of all specified items, transformed by the
  * matrix, or in project coordinates if global is set.

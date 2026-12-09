@@ -4,6 +4,9 @@ import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
 export declare class ItemDefinition extends Base {
     _name: string | null;
     _key: string | null | undefined;
+    _boundsCache?: Set<Item>;
+    _bounds: Item['_bounds'];
+    _position: Item['_position'];
     _id: number;
     _item: Item;
     readonly project: Project;
