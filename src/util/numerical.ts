@@ -32,40 +32,6 @@ const gaussWeights = [
 
 // Math short-cuts for often used methods and values
 const { abs, cbrt, ceil, log2, max, pow, round, sqrt } = Math
-// Returns the 15-point Gauss-Kronrod estimate of the integral of f from a to b,
-// and of its error, by the difference to the Gauss rule within:
-function getKronrod(f: (x: number) => number, a: number, b: number): number[] {
-  const A = (b - a) * 0.5
-  const B = A + a
-  let fx = f(B)
-  let kronrod = kronrodWeights[0] * fx
-  let gauss = gaussWeights[0] * fx
-  for (let i = 1; i < 8; i++) {
-    const Ax = A * kronrodNodes[i]
-    fx = f(B + Ax) + f(B - Ax)
-    kronrod += kronrodWeights[i] * fx
-    if (!(i & 1)) {
-      gauss += gaussWeights[i >> 1] * fx
-    }
-  }
-  return [A * kronrod, abs(A * (kronrod - gauss))]
-}
-
-// Halves the range until the estimates' errors stay within the tolerance,
-// or the halves can't be told apart anymore:
-function refineIntegral(
-  f: (x: number) => number,
-  a: number,
-  b: number,
-  estimate: number[],
-  tolerance: number
-): number {
-  const m = (a + b) * 0.5
-  return estimate[1] <= tolerance || m === a || m === b
-    ? estimate[0]
-    : refineIntegral(f, a, m, getKronrod(f, a, m), tolerance) +
-      refineIntegral(f, m, b, getKronrod(f, m, b), tolerance)
-}
 
 /**
  * Returns a number whose value is clamped by the given range.
@@ -77,54 +43,6 @@ function refineIntegral(
  */
 export function clamp(value: number, min: number, max: number): number {
   return value < min ? min : value > max ? max : value
-}
-
-function getDiscriminant(a: number, b: number, c: number): number {
-  // d = b^2 - a * c  computed accurately enough by a tricky scheme.
-  // Ported from @hkrish's polysolve.c
-  function split(v: number) {
-    const x = v * 134217729
-    const y = v - x
-    const hi = y + x // Don't optimize y away!
-    const lo = v - hi
-    return [hi, lo]
-  }
-
-  let D = b * b - a * c
-  const E = b * b + a * c
-  if (abs(D) * 3 < E) {
-    const ad = split(a)
-    const bd = split(b)
-    const cd = split(c)
-    const p = b * b
-    const dp = bd[0] * bd[0] - p + 2 * bd[0] * bd[1] + bd[1] * bd[1]
-    const q = a * c
-    const dq = (
-      ad[0] * cd[0] -
-      q +
-      ad[0] * cd[1] +
-      ad[1] * cd[0] +
-      ad[1] * cd[1]
-    )
-    D = p - q + (dp - dq) // Don’t omit parentheses!
-  }
-  return D
-}
-
-// The range of the norm outside of which coefficients are normalized:
-const minNorm = 1e-8
-const maxNorm = 1e8
-
-function getNormalizationFactor(...values: number[]) {
-  // Normalize coefficients à la Jenkins & Traub's RPOLY.
-  // Normalization is done by scaling coefficients with a power of 2, so
-  // that all the bits in the mantissa remain unchanged.
-  // Use the infinity norm (max(sum(abs(a)…)) to determine the appropriate
-  // scale factor. See @hkrish in #1087#issuecomment-231526156
-  const norm = max(...values)
-  return norm && (norm < minNorm || norm > maxNorm)
-    ? pow(2, -round(log2(norm)))
-    : 0
 }
 
 /**
@@ -745,4 +663,87 @@ export function solveBernstein(
 
   solve(coefficients, errors, 0, 1)
   return count
+}
+
+// Returns the 15-point Gauss-Kronrod estimate of the integral of f from a to b,
+// and of its error, by the difference to the Gauss rule within:
+function getKronrod(f: (x: number) => number, a: number, b: number): number[] {
+  const A = (b - a) * 0.5
+  const B = A + a
+  let fx = f(B)
+  let kronrod = kronrodWeights[0] * fx
+  let gauss = gaussWeights[0] * fx
+  for (let i = 1; i < 8; i++) {
+    const Ax = A * kronrodNodes[i]
+    fx = f(B + Ax) + f(B - Ax)
+    kronrod += kronrodWeights[i] * fx
+    if (!(i & 1)) {
+      gauss += gaussWeights[i >> 1] * fx
+    }
+  }
+  return [A * kronrod, abs(A * (kronrod - gauss))]
+}
+
+// Halves the range until the estimates' errors stay within the tolerance,
+// or the halves can't be told apart anymore:
+function refineIntegral(
+  f: (x: number) => number,
+  a: number,
+  b: number,
+  estimate: number[],
+  tolerance: number
+): number {
+  const m = (a + b) * 0.5
+  return estimate[1] <= tolerance || m === a || m === b
+    ? estimate[0]
+    : refineIntegral(f, a, m, getKronrod(f, a, m), tolerance) +
+      refineIntegral(f, m, b, getKronrod(f, m, b), tolerance)
+}
+
+function getDiscriminant(a: number, b: number, c: number): number {
+  // d = b^2 - a * c  computed accurately enough by a tricky scheme.
+  // Ported from @hkrish's polysolve.c
+  function split(v: number) {
+    const x = v * 134217729
+    const y = v - x
+    const hi = y + x // Don't optimize y away!
+    const lo = v - hi
+    return [hi, lo]
+  }
+
+  let D = b * b - a * c
+  const E = b * b + a * c
+  if (abs(D) * 3 < E) {
+    const ad = split(a)
+    const bd = split(b)
+    const cd = split(c)
+    const p = b * b
+    const dp = bd[0] * bd[0] - p + 2 * bd[0] * bd[1] + bd[1] * bd[1]
+    const q = a * c
+    const dq = (
+      ad[0] * cd[0] -
+      q +
+      ad[0] * cd[1] +
+      ad[1] * cd[0] +
+      ad[1] * cd[1]
+    )
+    D = p - q + (dp - dq) // Don’t omit parentheses!
+  }
+  return D
+}
+
+// The range of the norm outside of which coefficients are normalized:
+const minNorm = 1e-8
+const maxNorm = 1e8
+
+function getNormalizationFactor(...values: number[]) {
+  // Normalize coefficients à la Jenkins & Traub's RPOLY.
+  // Normalization is done by scaling coefficients with a power of 2, so
+  // that all the bits in the mantissa remain unchanged.
+  // Use the infinity norm (max(sum(abs(a)…)) to determine the appropriate
+  // scale factor. See @hkrish in #1087#issuecomment-231526156
+  const norm = max(...values)
+  return norm && (norm < minNorm || norm > maxNorm)
+    ? pow(2, -round(log2(norm)))
+    : 0
 }

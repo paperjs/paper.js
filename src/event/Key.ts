@@ -14,8 +14,8 @@ import {
   View,
   addEvents,
   camelize,
-  getDocument,
   getAgent,
+  getDocument,
   getWindow,
   hyphenate,
   updateFocus

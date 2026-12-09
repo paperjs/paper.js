@@ -190,9 +190,9 @@ describe('PaperScript', () => {
         sourceMaps: 'inline'
       }),
       match = code.match(
-        /\n\/\/# sourceMappingURL=data:application\/json;base64,(\S+)\n/
+        /\n\/\/# sourceMappingURL=data:application\/json;charset=utf-8,(\S+)\n/
       ),
-      map = JSON.parse(window.atob(match[1]))
+      map = JSON.parse(decodeURIComponent(match[1]))
     equals(map.version, 3)
     equals(map.sources, ['test.js'])
     equals(map.sourcesContent, [source])

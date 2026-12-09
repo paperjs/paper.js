@@ -228,7 +228,7 @@ describe('Point', () => {
   })
 
   test('Point.from() takes a number only with its y-coordinate', () => {
-    expect(() => Point.from(10)).toThrow('Invalid point: 10')
+    expect(() => Point.from(10)).toThrow(`Invalid point: '10'`)
     equals(Point.from(10, 20), new Point(10, 20))
   })
 
@@ -247,9 +247,9 @@ describe('Point', () => {
 
   test('Single numbers in place of points throw', () => {
     const path = Path.rectangle([0, 0, 10, 10])
-    expect(() => new Segment(10, 20)).toThrow('Invalid point: 10')
-    expect(() => path.rotate(90, 10, 20)).toThrow('Invalid point: 10')
-    expect(() => path.hitTest(10, 10)).toThrow('Invalid point: 10')
-    expect(() => path.add(0, 0)).toThrow('Invalid point: 0')
+    expect(() => new Segment(10, 20)).toThrow(`Invalid point: '10'`)
+    expect(() => path.rotate(90, 10, 20)).toThrow(`Invalid point: '10'`)
+    expect(() => path.hitTest(10, 10)).toThrow(`Invalid point: '10'`)
+    expect(() => path.add(0, 0)).toThrow(`Invalid point: '0'`)
   })
 })
