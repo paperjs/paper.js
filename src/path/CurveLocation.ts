@@ -30,6 +30,8 @@ import type { CurveValues } from '../values/curve.ts'
 import type { Path } from './Path.ts'
 import type { Segment } from './Segment.ts'
 
+const { abs } = Math
+
 /**
  * CurveLocation objects describe a location on {@link Curve} objects, as
  *     defined by the curve-time {@link #time}, a value between `0` (beginning
@@ -340,7 +342,6 @@ export class CurveLocation extends Base {
     // the points are apart, both ways around the path, so we only measure
     // them if close:
     if (p1 === p2) {
-      const { abs } = Math
       const epsilon = GEOMETRIC_EPSILON
       const diff = this.point.isClose(location.point, epsilon)
         ? abs(this.offset - location.offset)
@@ -356,12 +357,9 @@ export class CurveLocation extends Base {
    * @return a string representation of the curve location
    */
   toString(): string {
-    const parts: string[] = []
     const { point, index, time } = this
     const formatter = Formatter.instance
-    if (point) {
-      parts.push(`point: ${point}`)
-    }
+    const parts = [`point: ${point}`]
     if (index != null) {
       parts.push(`index: ${index}`)
     }
@@ -531,8 +529,8 @@ export class CurveLocation extends Base {
 
   // Evaluates the curve at the location's curve-time:
   #evaluate<T>(evaluate: (values: CurveValues, time: number) => T): T | null {
-    const { curve, time } = this
-    return time != null && curve ? evaluate(curve.values, time) : null
+    const { curve } = this
+    return curve ? evaluate(curve.values, this.time) : null
   }
 
   static {

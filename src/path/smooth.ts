@@ -122,7 +122,7 @@ function getIndices(
     const owner = value.path
     if (owner && owner !== path) {
       throw new Error(
-        `${value.className} ${index} of ${owner} is not part of ${path}`
+        `Invalid range: ${value.className} ${index} of ${owner}, not ${path}.`
       )
     }
     return isEnd && value instanceof Curve ? index + 1 : index

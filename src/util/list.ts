@@ -100,8 +100,10 @@ export function addNamed<T>(
  * of the list that addNamed() adds them to.
  */
 export function checkName(name: string | null) {
-  if (name === +name! + '') {
-    throw new Error('Names consisting only of numbers are not supported.')
+  if (name === String(+name!)) {
+    throw new Error(
+      `Unsupported name: '${name}', names can't consist of numbers only.`
+    )
   }
 }
 

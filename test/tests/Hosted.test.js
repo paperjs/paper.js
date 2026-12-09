@@ -982,7 +982,8 @@ describe('Hosted', () => {
   test('Changing the pixels of linked rasters throws until embed()', () => {
     const res = createLinkedRaster()
     const { raster } = res
-    const message = 'This image is linked to a file: call embed() first.'
+    const message =
+      'Unable to change an image linked to a file: call embed() first.'
     const changes = [
       () => raster.setPixel(0, 0, 'blue'),
       () => raster.context,
@@ -1062,7 +1063,7 @@ describe('Hosted', () => {
     equals(imported.linked, 'file:///images/red.png')
     equals(
       getError(() => imported.setPixel(0, 0, 'blue')),
-      'This image is linked to a file: call embed() first.'
+      'Unable to change an image linked to a file: call embed() first.'
     )
     imported.embed()
     equals(imported.linked, null)
@@ -1931,7 +1932,7 @@ describe('Hosted', () => {
     } catch (error) {
       ;({ message } = error)
     }
-    equals(message, `The host has no definition 'symbol/Star'.`)
+    equals(message, `Unknown host definition: 'symbol/Star'.`)
     // Nothing is kept for the key, so the host is asked again:
     res.host.getDefinition = getDefinition
     equals(other.definition instanceof SymbolDefinition, true)

@@ -187,7 +187,9 @@ export function parseSVGPath(data: string): PathValues[] {
   // first:
   const getPath = () => {
     const path = paths.at(-1)
-    if (!path) throw new Error('Use a moveTo() command first')
+    if (!path) {
+      throw new Error('Unable to draw without a moveTo() command first.')
+    }
     return path
   }
 

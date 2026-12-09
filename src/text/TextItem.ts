@@ -380,7 +380,7 @@ export class TextItem extends Item {
   // changes. A host that lays out its texts gives it, as its document shows it:
   _getLayout(): TextLine[] {
     return (this._layout ??= (
-      this._project?._hosting?.layOut(this) ??
+      this._project._hosting?.layOut(this) ??
       this._layOut()
     ))
   }

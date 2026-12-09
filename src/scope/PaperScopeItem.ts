@@ -24,10 +24,10 @@ import type { View } from '../view/View.ts'
 export class PaperScopeItem extends Emitter {
   // The names of the scope's list and reference, as prototype defaults set by
   // the subclasses, e.g. 'projects' and 'project':
-  declare _list: string
-  declare _reference: string
+  declare _list: 'projects' | 'tools'
+  declare _reference: 'project' | 'tool'
   declare _scope: PaperScope
-  declare _index: number
+  declare _index: number | undefined
 
   /**
    * Creates a PaperScopeItem object.

@@ -57,7 +57,7 @@ export class CanvasView extends View {
       const size = Size.from(canvas)
       if (size.isZero()) {
         throw new Error(
-          `Cannot create CanvasView with the provided argument: ${canvas}`
+          `Unable to create a CanvasView from '${canvas}'.`
         )
       }
       element = getCanvas(size) as HTMLCanvasElement

@@ -294,10 +294,10 @@ describe('Compound Path', () => {
   test('CompoundPath drawing commands without moveTo()', () => {
     const compound = new CompoundPath()
     expect(() => compound.lineTo([10, 10])).toThrow(
-      'Use a moveTo() command first'
+      'Unable to draw without a moveTo() command first.'
     )
     expect(() => compound.moveBy([10, 10])).toThrow(
-      'Use a moveTo() command first'
+      'Unable to draw without a moveTo() command first.'
     )
   })
 

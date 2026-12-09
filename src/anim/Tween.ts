@@ -1,5 +1,3 @@
-import { Emitter, defineEvents, registerClasses } from '../internal.ts'
-import type { EventHandler, EventType } from '../core/Emitter.ts'
 /*
  * Paper.js - The Swiss Army Knife of Vector Graphics Scripting.
  * http://paperjs.org/
@@ -11,6 +9,11 @@ import type { EventHandler, EventType } from '../core/Emitter.ts'
  *
  * All rights reserved.
  */
+
+import { Emitter, defineEvents, registerClasses } from '../internal.ts'
+import type { EventHandler, EventType } from '../core/Emitter.ts'
+
+const { cos, sin, sqrt } = Math
 
 type Easing = (t: number) => number
 
@@ -103,27 +106,27 @@ export class Tween extends Emitter {
 
     // accelerating from zero velocity
     easeInSine(t: number) {
-      return 1 - Math.cos(t * Math.PI / 2)
+      return 1 - cos(t * Math.PI / 2)
     },
 
     // decelerating to zero velocity
     easeOutSine(t: number) {
-      return Math.sin(t * Math.PI / 2)
+      return sin(t * Math.PI / 2)
     },
 
     // acceleration until halfway, then deceleration
     easeInOutSine(t: number) {
-      return (1 - Math.cos(t * Math.PI)) / 2
+      return (1 - cos(t * Math.PI)) / 2
     },
 
     // accelerating from zero velocity
     easeInExpo(t: number) {
-      return t === 0 ? 0 : Math.pow(2, 10 * t - 10)
+      return t === 0 ? 0 : 2 ** (10 * t - 10)
     },
 
     // decelerating to zero velocity
     easeOutExpo(t: number) {
-      return t === 1 ? 1 : 1 - Math.pow(2, -10 * t)
+      return t === 1 ? 1 : 1 - 2 ** (-10 * t)
     },
 
     // acceleration until halfway, then deceleration
@@ -131,25 +134,25 @@ export class Tween extends Emitter {
       return t === 0 || t === 1
         ? t
         : t < 0.5
-          ? Math.pow(2, 20 * t - 10) / 2
-          : 1 - Math.pow(2, 10 - 20 * t) / 2
+          ? 2 ** (20 * t - 10) / 2
+          : 1 - 2 ** (10 - 20 * t) / 2
     },
 
     // accelerating from zero velocity
     easeInCirc(t: number) {
-      return 1 - Math.sqrt(1 - t * t)
+      return 1 - sqrt(1 - t * t)
     },
 
     // decelerating to zero velocity
     easeOutCirc(t: number) {
-      return Math.sqrt(1 - --t * t)
+      return sqrt(1 - --t * t)
     },
 
     // acceleration until halfway, then deceleration
     easeInOutCirc(t: number) {
       return t < 0.5
-        ? (1 - Math.sqrt(1 - 4 * t * t)) / 2
-        : (1 + Math.sqrt(1 - 4 * --t * t)) / 2
+        ? (1 - sqrt(1 - 4 * t * t)) / 2
+        : (1 + sqrt(1 - 4 * --t * t)) / 2
     }
   }
 
@@ -171,8 +174,10 @@ export class Tween extends Emitter {
    * Creates a new tween.
    *
    * @param object the object to tween the properties on
-   * @param from the state at the start of the tweening
-   * @param to the state at the end of the tweening
+   * @param from the state at the start of the tweening, or `null` for the
+   *     current state
+   * @param to the state at the end of the tweening, or `null` for the
+   *     current state
    * @param duration the duration of the tweening
    * @param [easing='linear'] the type of the easing
    *     function or the easing function
@@ -180,8 +185,8 @@ export class Tween extends Emitter {
    */
   constructor(
     object: object,
-    from: object,
-    to: object,
+    from: object | null,
+    to: object | null,
     duration: number,
     easing?: string | Easing,
     start?: boolean
@@ -199,8 +204,8 @@ export class Tween extends Emitter {
     const state = from ?? to
     this.#keys = state ? Object.keys(state) : []
     this.#parsedKeys = this.#parseKeys(this.#keys)
-    this.#from = state && this.#getState(from)
-    this.#to = state && this.#getState(to)
+    this.#from = this.#getState(from)
+    this.#to = this.#getState(to)
     if (start !== false) {
       this.start()
     }
@@ -349,7 +354,7 @@ export class Tween extends Emitter {
     this.update((time - this.#startTime) / this.duration)
   }
 
-  #getState(state: Record<string, any>): Record<string, any> {
+  #getState(state: Record<string, any> | null): Record<string, any> {
     const result: Record<string, any> = {}
     for (const key of this.#keys) {
       const path = this.#parsedKeys[key]

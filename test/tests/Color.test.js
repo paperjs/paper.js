@@ -361,7 +361,7 @@ describe('Color', () => {
     gradient.radial = false
     equals(view.update(), false, 'a gradient no longer used')
     expect(() => new Gradient(['red'])).toThrow(
-      'Gradient stop list needs to contain at least two stops.'
+      'Unable to create a gradient with fewer than two stops.'
     )
   })
 

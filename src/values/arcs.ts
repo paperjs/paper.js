@@ -30,6 +30,8 @@ import {
 import type { MatrixValues } from './matrix.ts'
 import type { SegmentValues } from './path.ts'
 
+const { abs, ceil, cos, min, PI, sin, sqrt } = Math
+
 // Returns the arc from `from` through `through` to `to`.
 export function createArcThrough(from: Point, through: Point, to: Point) {
   // Intersect the perpendicular bisectors of (from, through) and
@@ -54,7 +56,7 @@ export function createArcThrough(from: Point, through: Point, to: Point) {
     if (centerSide === 0) {
       // With the center on the line, the sign of the extent may be wrong,
       // so we take it from the side of the through point:
-      extent = throughSide * Math.abs(extent)
+      extent = throughSide * abs(extent)
     } else if (throughSide === centerSide) {
       // With the center on the same side of the line as the through point,
       // the arc extends beyond 180 degrees:
@@ -65,7 +67,7 @@ export function createArcThrough(from: Point, through: Point, to: Point) {
     // The three points are collinear, on a circle that is infinitely big:
     return getLine(from, to)
   } else {
-    throw new Error('Cannot create an arc with the given arguments')
+    throw new Error('Unable to create an arc with the given arguments.')
   }
 }
 
@@ -95,7 +97,7 @@ export function createArcTowards(from: Point, tangent: Point, to: Point) {
     return getLine(from, to)
   } else {
     // `to` lies behind, or there is no tangent to continue:
-    throw new Error('Cannot create an arc with the given arguments')
+    throw new Error('Unable to create an arc with the given arguments.')
   }
 }
 
@@ -110,7 +112,6 @@ export function createEllipticArc(
   clockwise: boolean,
   large: boolean
 ) {
-  const { abs, sqrt } = Math
   if (from.equals(to)) {
     // Equal points describe no arc at all (#1613).
     return []
@@ -141,7 +142,7 @@ export function createEllipticArc(
       factor = 0
     }
     if (factor < 0) {
-      throw new Error('Cannot create an arc with the given arguments')
+      throw new Error('Unable to create an arc with the given arguments.')
     }
     const center = new Point(rx * y / ry, -ry * x / rx)
       // "...where the + sign is chosen if fA != fS,
@@ -203,8 +204,8 @@ export function createRectangle(
       [left, bottom]
     ].map(point => [point, [0, 0], [0, 0]])
   } else {
-    const rx = Math.min(radius.width, width / 2)
-    const ry = Math.min(radius.height, height / 2)
+    const rx = min(radius.width, width / 2)
+    const ry = min(radius.height, height / 2)
     const hx = rx * KAPPA
     const hy = ry * KAPPA
     return [
@@ -229,7 +230,6 @@ function getArc(
   extent: number,
   matrix?: MatrixValues
 ): SegmentValues[] {
-  const { abs, ceil, cos, sin, PI } = Math
   // One curve per 90 degrees, without letting small imprecisions add one:
   const count = ceil((abs(extent) - ANGULAR_EPSILON) / 90)
   if (count) {

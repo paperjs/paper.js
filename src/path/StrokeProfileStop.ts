@@ -10,7 +10,13 @@
  * All rights reserved.
  */
 
-import { Base, Change, registerClasses, serialize } from '../internal.ts'
+import {
+  Base,
+  Change,
+  penKeys,
+  registerClasses,
+  serialize
+} from '../internal.ts'
 import type { Path } from './Path.ts'
 import type { StrokeProfile } from './StrokeProfile.ts'
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
@@ -95,7 +101,7 @@ export class StrokeProfileStop extends Base {
 
   _serialize(options: JSONOptions, dictionary: JSONDictionary) {
     const props: StrokeProfileStopProps = { index: this._index }
-    for (const key of ['width', 'aspect', 'angle'] as const) {
+    for (const key of penKeys) {
       const value = this[key]
       if (value != null) {
         props[key] = value

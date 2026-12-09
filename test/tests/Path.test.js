@@ -1125,7 +1125,7 @@ describe('Path', () => {
     equals(() => path.segments.length, 3)
     equals(() => path.lastSegment.point, new Point(200, 0))
     expect(() => path.arcTowards([100, 0])).toThrow(
-      'Cannot create an arc with the given arguments'
+      'Unable to create an arc with the given arguments.'
     )
   })
 
@@ -1133,7 +1133,7 @@ describe('Path', () => {
     const path = new Path()
     path.moveTo([0, 0])
     expect(() => path.arcTowards([100, 100])).toThrow(
-      'Cannot create an arc with the given arguments'
+      'Unable to create an arc with the given arguments.'
     )
   })
 

@@ -31,6 +31,8 @@ import type {
 } from '../values/profile.ts'
 import type { StrokeProfileStopProps } from './StrokeProfileStop.ts'
 
+const { abs, floor, min } = Math
+
 const tMin = CURVETIME_EPSILON
 const tMax = 1 - tMin
 // The stops on a path, which have their index there:
@@ -102,9 +104,9 @@ export class StrokeProfile {
 
   getOffsetAt(index: number): number {
     const { curves } = this.#path
-    const i = Math.floor(index)
+    const i = floor(index)
     let offset = 0
-    for (let j = 0, l = Math.min(i, curves.length); j < l; j++) {
+    for (let j = 0, l = min(i, curves.length); j < l; j++) {
       offset += curves[j].length
     }
     return i < curves.length
@@ -200,9 +202,9 @@ export class StrokeProfile {
         let total = 0
         for (let j = 0; j < span; j++) {
           const { length } = curves[(before + j) % curves.length]
-          if (j < Math.floor(d)) {
+          if (j < floor(d)) {
             position += length
-          } else if (j === Math.floor(d)) {
+          } else if (j === floor(d)) {
             position += (d - j) * length
           }
           total += length
@@ -357,8 +359,8 @@ export function setStrokeProfileRuns(path: Path, runs: ProfileRun[]) {
       !!part &&
       run2.part === part &&
       !run2.reversed === !reversed && (
-        Math.abs(gap) < epsilon ||
-        part.closed && Math.abs(gap - part.length) < epsilon
+        abs(gap) < epsilon ||
+        part.closed && abs(gap - part.length) < epsilon
       )
     )
   }
@@ -462,10 +464,6 @@ function getSpanIndex(
   while (i < count - 1 && rest >= lengths[i]) {
     rest -= lengths[i++]
   }
-  const index = (
-    start +
-    i +
-    (lengths[i] ? Math.min(rest / lengths[i], 1) : 0)
-  )
+  const index = start + i + (lengths[i] ? min(rest / lengths[i], 1) : 0)
   return path._closed ? index % curves.length : index
 }

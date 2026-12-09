@@ -96,7 +96,7 @@ describe('SVG path data on plain paths', () => {
     } catch (error) {
       ;({ message } = error)
     }
-    equals(message, 'Use a moveTo() command first')
+    equals(message, 'Unable to draw without a moveTo() command first.')
   })
 
   test('formatSVGPath() writes paths as the path items do', () => {

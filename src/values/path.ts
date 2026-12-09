@@ -23,6 +23,8 @@ import {
 } from './curve.ts'
 import type { CurveValues } from './curve.ts'
 
+const { hypot, max, min } = Math
+
 // The joins and caps of strokes, as in canvas and SVG:
 export type StrokeJoin = 'miter' | 'round' | 'bevel'
 export type StrokeCap = 'round' | 'square' | 'butt'
@@ -158,7 +160,7 @@ export function getPathDashes(
     while (index < curves.length - 1 && start + lengths[index] < offset) {
       start += lengths[index++]
     }
-    const rest = Math.min(offset - start, lengths[index])
+    const rest = min(offset - start, lengths[index])
     return { index, time: getCurveTimeAt(curves[index], rest) || 0 }
   }
 
@@ -189,8 +191,8 @@ export function getPathDashes(
   }
   while (from < length) {
     const to = from + getDash(j++)
-    if (Math.min(to, length) - Math.max(from, 0) > GEOMETRIC_EPSILON) {
-      addDash(Math.max(from, 0), Math.min(to, length))
+    if (min(to, length) - max(from, 0) > GEOMETRIC_EPSILON) {
+      addDash(max(from, 0), min(to, length))
     }
     from = to + getDash(j++)
   }
@@ -222,7 +224,7 @@ export function reducePath(path: PathValues): PathValues {
       const [point2] = list[next]
       const x = point2[0] - point1[0]
       const y = point2[1] - point1[1]
-      const hasLength = Math.hypot(x, y) > GEOMETRIC_EPSILON
+      const hasLength = hypot(x, y) > GEOMETRIC_EPSILON
       // The curve after it, which closed paths have all around:
       const after = i + 1 < count ? i + 1 : closed ? 0 : -1
       if (!hasLength || after >= 0 && isCollinear(list, x, y, after)) {
