@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 01:57:32 2026 +0100
+ * Date: Wed Dec 9 01:58:08 2026 +0100
  */
 var paper = (function() {
 
@@ -20258,29 +20258,20 @@ var paper = (function() {
 		}
 		set segments(segments) {
 			const { fullySelected } = this;
-			let length = segments?.length;
-			const named = this._namedSegments;
 			const profile = this._strokeProfile;
 			let pathLength = profile && this.length;
 			const fractions = profile?._stops.map((stop) => pathLength ? stop.offset / pathLength : 0);
 			this._strokeProfile = null;
-			if (named) {
-				for (const name in named) delete this._segments[name];
-				this._namedSegments = null;
+			const last = segments.at(-1);
+			if (typeof last === "boolean") {
+				this.closed = last;
+				segments = segments.slice(0, -1);
 			}
-			this._segments.length = 0;
-			this._segmentSelection = 0;
-			this._curves = void 0;
-			if (length) {
-				const last = segments[length - 1];
-				if (typeof last === "boolean") {
-					this.closed = last;
-					length--;
-				}
-				this._add(segments.slice(0, length).map(Segment.from));
-			}
+			const added = segments.map(Segment.from);
+			this.removeSegments();
+			this._add(added);
 			if (fullySelected) this.fullySelected = true;
-			if (profile && fractions) {
+			if (profile) {
 				this._strokeProfile = profile;
 				pathLength = this.length;
 				const stops = profile._stops;
@@ -20352,7 +20343,7 @@ var paper = (function() {
 				this._closed = isClosed;
 				if (this._curves) {
 					const length = this._curves.length = this._countCurves();
-					if (isClosed) this._curves[length - 1] = new Curve(this, this._segments[length - 1], this._segments[0]);
+					if (isClosed && length) this._curves[length - 1] = new Curve(this, this._segments[length - 1], this._segments[0]);
 				}
 				this._changed(Change.SEGMENTS);
 			}
@@ -20994,7 +20985,7 @@ var paper = (function() {
 			return this.clone(insert);
 		}
 		compare(path) {
-			return !path || path instanceof CompoundPath ? super.compare(path) : compareCurves(this.curves.map((curve) => curve.values), path.curves.map((curve) => curve.values));
+			return path instanceof Path ? compareCurves(this.curves.map((curve) => curve.values), path.curves.map((curve) => curve.values)) : super.compare(path);
 		}
 		_hitTestSelf(point, options, viewMatrix, strokeMatrix) {
 			return hitTestPath(this, point, options, viewMatrix, strokeMatrix);
@@ -22860,8 +22851,6 @@ var paper = (function() {
 			let length = 0;
 			const minSpan = 1 / maxRecursion;
 			const segments = path._segments;
-			let segment1 = segments[0];
-			let segment2;
 			function addCurve(segment1, segment2) {
 				const curve = getCurveValues(segment1, segment2, matrix);
 				curves.push(curve);
@@ -22889,12 +22878,8 @@ var paper = (function() {
 					}
 				}
 			}
-			for (let i = 1, l = segments.length; i < l; i++) {
-				segment2 = segments[i];
-				addCurve(segment1, segment2);
-				segment1 = segment2;
-			}
-			if (path._closed) addCurve(segment2 || segment1, segments[0]);
+			for (let i = 1, l = segments.length; i < l; i++) addCurve(segments[i - 1], segments[i]);
+			if (path._closed && segments.length) addCurve(segments.at(-1), segments[0]);
 			this.#curves = curves;
 			this.parts = parts;
 			this.length = length;

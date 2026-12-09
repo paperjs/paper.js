@@ -156,40 +156,29 @@ export class Path extends PathItem {
     }
     set segments(segments) {
         const { fullySelected } = this;
-        let length = segments?.length;
-        const named = this._namedSegments;
         // The new segments keep the stroke profile by the fractions of
         // its offsets along the path:
         const profile = this._strokeProfile;
         let pathLength = profile && this.length;
         const fractions = profile?._stops.map(stop => pathLength ? stop.offset / pathLength : 0);
         this._strokeProfile = null;
-        if (named) {
-            for (const name in named) {
-                delete this._segments[name];
-            }
-            this._namedSegments = null;
+        // A boolean at the end describes the path's closed state, as part of
+        // the shorter segment array notation that can also be nested to create
+        // compound-paths out of one array:
+        const last = segments.at(-1);
+        if (typeof last === 'boolean') {
+            this.closed = last;
+            segments = segments.slice(0, -1);
         }
-        this._segments.length = 0;
-        this._segmentSelection = 0;
-        // Calculate new curves next time we read #curves
-        this._curves = undefined;
-        if (length) {
-            // See if the last segment is a boolean describing the path's closed
-            // state. This is part of the shorter segment array notation that
-            // can also be nested to create compound-paths out of one array.
-            const last = segments[length - 1];
-            if (typeof last === 'boolean') {
-                this.closed = last;
-                length--;
-            }
-            this._add(segments.slice(0, length).map(Segment.from));
-        }
+        // Convert before removing, as the segments may be our own:
+        const added = segments.map(Segment.from);
+        this.removeSegments();
+        this._add(added);
         // The new segments start unselected, so select them again:
         if (fullySelected) {
             this.fullySelected = true;
         }
-        if (profile && fractions) {
+        if (profile) {
             this._strokeProfile = profile;
             pathLength = this.length;
             const stops = profile._stops;
@@ -270,7 +259,7 @@ export class Path extends PathItem {
             if (this._curves) {
                 const length = (this._curves.length = this._countCurves());
                 // If we were closing this path, we need to add a new curve now
-                if (isClosed) {
+                if (isClosed && length) {
                     this._curves[length - 1] = new Curve(this, this._segments[length - 1], this._segments[0]);
                 }
             }
@@ -1092,10 +1081,9 @@ export class Path extends PathItem {
     }
     // NOTE: Documentation is in PathItem#compare()
     compare(path) {
-        // If a compound-path is involved, redirect to PathItem#compare()
-        return !path || path instanceof CompoundPath
-            ? super.compare(path)
-            : compareCurves(this.curves.map(curve => curve.values), path.curves.map(curve => curve.values));
+        return path instanceof Path
+            ? compareCurves(this.curves.map(curve => curve.values), path.curves.map(curve => curve.values))
+            : super.compare(path);
     }
     _hitTestSelf(point, options, viewMatrix, strokeMatrix) {
         return hitTestPath(this, point, options, viewMatrix, strokeMatrix);

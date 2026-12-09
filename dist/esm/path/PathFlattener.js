@@ -55,8 +55,6 @@ export class PathFlattener extends Base {
         let length = 0; // The total length of the path
         const minSpan = 1 / maxRecursion;
         const segments = path._segments;
-        let segment1 = segments[0];
-        let segment2;
         // Iterates through all curves and computes the parts for each of them,
         // by recursively calling computeParts().
         function addCurve(segment1, segment2) {
@@ -95,12 +93,10 @@ export class PathFlattener extends Base {
             }
         }
         for (let i = 1, l = segments.length; i < l; i++) {
-            segment2 = segments[i];
-            addCurve(segment1, segment2);
-            segment1 = segment2;
+            addCurve(segments[i - 1], segments[i]);
         }
-        if (path._closed) {
-            addCurve(segment2 || segment1, segments[0]);
+        if (path._closed && segments.length) {
+            addCurve(segments.at(-1), segments[0]);
         }
         this.#curves = curves;
         this.parts = parts;
