@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Path, PathItem, Rectangle, TextItem, defineLayoutFields, isPlainObject, layOutArea, registerClasses } from "../internal.js";
+import { Path, PathItem, Rectangle, TextItem, bisect, defineLayoutFields, isPlainObject, layOutArea, registerClasses } from "../internal.js";
 // The fields that change the layout, with their defaults:
 const fields = {
     columns: 1,
@@ -92,16 +92,7 @@ export class AreaText extends TextItem {
                 high *= 2;
             }
             if (count <= maxDoublings) {
-                while (high - low > heightPrecision) {
-                    const height = (low + high) / 2;
-                    if (fits(height)) {
-                        high = height;
-                    }
-                    else {
-                        low = height;
-                    }
-                }
-                fits(high);
+                fits(bisect(low, high, heightPrecision, fits)[1]);
             }
             else {
                 // It never fits, as an area without a width:

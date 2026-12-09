@@ -44,3 +44,4 @@ export declare function placeLine(item: TextItem, line: TextLine, paragraph: Sty
 export declare function mirrorPieces(pieces: TextPiece[], width: number): void;
 export declare function getJustificationSide(justification: Justification, direction: Direction): Exclude<Justification, 'start' | 'end'>;
 export declare function getJustifiedOffset(side: Exclude<Justification, 'start' | 'end'>, left: number, right: number, width: number): number;
+export declare function bisect(low: number, high: number, precision: number, isAbove: (value: number) => boolean): [number, number];

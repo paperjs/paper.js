@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 02:01:31 2026 +0100
+ * Date: Wed Dec 9 02:03:31 2026 +0100
  */
 var paper = (function() {
 
@@ -23567,6 +23567,14 @@ var paper = (function() {
 	function getJustifiedOffset(side, left, right, width) {
 		return side === "right" ? right - width : side === "center" ? (left + right - width) / 2 : left;
 	}
+	function bisect(low, high, precision, isAbove) {
+		while (high - low > precision) {
+			const value = (low + high) / 2;
+			if (isAbove(value)) high = value;
+			else low = value;
+		}
+		return [low, high];
+	}
 
 //#endregion
 //#region src/text/areaLayout.ts
@@ -23626,20 +23634,11 @@ var paper = (function() {
 				}
 			};
 		};
-		const search = (high, precision, isAbove) => {
-			let low = 0;
-			while (high - low > precision) {
-				const value = (low + high) / 2;
-				if (isAbove(value)) high = value;
-				else low = value;
-			}
-			return [low, high];
-		};
 		const keeps = (attempt, count) => attempt.isComplete && attempt.lines.length === count;
 		const balance = (count, from) => {
 			const cutFrom = (cut) => (index) => index >= from ? cut : 0;
 			const widest = regions.reduce((width, bounds) => max$5(width, bounds.width), 0);
-			const [cut] = search(widest, balancePrecision, (cut) => !keeps(lay(cutFrom(cut)), count));
+			const [cut] = bisect(0, widest, balancePrecision, (cut) => !keeps(lay(cutFrom(cut)), count));
 			return cut > 0 && lay(cutFrom(cut));
 		};
 		const layAll = () => {
@@ -23689,7 +23688,7 @@ var paper = (function() {
 					return moved?.line.end === end ? moved.free - (align === "center" ? offset : 0) : null;
 				};
 				const excess = getExcess(align === "center" ? last.free / 2 : last.free);
-				if (excess === null || abs$2(excess) > alignPrecision) offsets[r] = search(last.free, alignPrecision, (offset) => {
+				if (excess === null || abs$2(excess) > alignPrecision) offsets[r] = bisect(0, last.free, alignPrecision, (offset) => {
 					const excess = getExcess(offset);
 					return excess === null || excess < 0;
 				})[0];
@@ -24137,14 +24136,8 @@ var paper = (function() {
 					low = high;
 					high *= 2;
 				}
-				if (count <= maxDoublings) {
-					while (high - low > heightPrecision) {
-						const height = (low + high) / 2;
-						if (fits(height)) high = height;
-						else low = height;
-					}
-					fits(high);
-				} else fits(bounds.height || 1);
+				if (count <= maxDoublings) fits(bisect(low, high, heightPrecision, fits)[1]);
+				else fits(bounds.height || 1);
 			}
 			return this;
 		}

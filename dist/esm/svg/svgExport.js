@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 // The functionality needed to convert a Paper.js DOM to an SVG DOM.
-import { Formatter, Group, Item, Layer, Matrix, Point, PointText, Project, Rectangle, Shape, createSvgElement, getEffectReplacement, getGeometryHash, equals, getCombinedBounds, getDocument, getPathData, getJustificationSide, getJustifiedOffset, isZero, paragraphKeys, setSvgAttributes, svgNamespace, svgStyles, xlinkNamespace } from "../internal.js";
+import { Formatter, Group, Item, Layer, Matrix, Point, PointText, Project, Rectangle, Shape, createSvgElement, equals, getCombinedBounds, getDocument, getEffectReplacement, getGeometryHash, getJustificationSide, getJustifiedOffset, getPathData, isZero, paragraphKeys, setSvgAttributes, svgNamespace, svgStyles, xlinkNamespace } from "../internal.js";
 // Returns the transform attribute of the matrix, with its translation in the
 // coordinates of the `names` where the element has them:
 function getTransform(matrix, options, names) {

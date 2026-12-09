@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { GEOMETRIC_EPSILON, Group, Path, PathItem, Rectangle, getTextWidth, indentRoom, lineBreak, measureLine, placeLine } from "../internal.js";
+import { GEOMETRIC_EPSILON, Group, Path, PathItem, Rectangle, bisect, getTextWidth, indentRoom, lineBreak, measureLine, placeLine } from "../internal.js";
 const { abs, min, max } = Math;
 // The precisions that lines are balanced and vertically aligned to:
 const balancePrecision = 0.5;
@@ -95,21 +95,6 @@ export function layOutArea(areaText) {
             }
         };
     };
-    // Finds where `isAbove(value)` turns true for values from 0 to `high`,
-    // as the values on either side of it, to `precision`:
-    const search = (high, precision, isAbove) => {
-        let low = 0;
-        while (high - low > precision) {
-            const value = (low + high) / 2;
-            if (isAbove(value)) {
-                high = value;
-            }
-            else {
-                low = value;
-            }
-        }
-        return [low, high];
-    };
     // Narrower lines change nothing as long as they keep the paragraph
     // whole, and its number of lines:
     const keeps = (attempt, count) => attempt.isComplete && attempt.lines.length === count;
@@ -118,7 +103,7 @@ export function layOutArea(areaText) {
     const balance = (count, from) => {
         const cutFrom = (cut) => (index) => index >= from ? cut : 0;
         const widest = regions.reduce((width, bounds) => max(width, bounds.width), 0);
-        const [cut] = search(widest, balancePrecision, cut => !keeps(lay(cutFrom(cut)), count));
+        const [cut] = bisect(0, widest, balancePrecision, cut => !keeps(lay(cutFrom(cut)), count));
         return cut > 0 && lay(cutFrom(cut));
     };
     // Lays out all the paragraphs, one after the other, from where the text
@@ -193,7 +178,7 @@ export function layOutArea(areaText) {
                 // A rectangle aligns in one step, other shapes by searching:
                 const excess = getExcess(align === 'center' ? last.free / 2 : last.free);
                 if (excess === null || abs(excess) > alignPrecision) {
-                    offsets[r] = search(last.free, alignPrecision, offset => {
+                    offsets[r] = bisect(0, last.free, alignPrecision, offset => {
                         const excess = getExcess(offset);
                         return excess === null || excess < 0;
                     })[0];
