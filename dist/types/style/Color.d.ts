@@ -343,7 +343,7 @@ export declare class Color extends Base {
      * constructors also work for calls of `set()`.
      *
      * @param values the values, in any of the forms of the constructors
-     * @return
+     * @return the color itself
      */
     set(...values: (ColorLike | ColorComponent | PointLike | undefined)[]): this;
     _serialize(options: JSONOptions, dictionary: JSONDictionary): any;

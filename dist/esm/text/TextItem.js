@@ -241,9 +241,9 @@ export class TextItem extends Item {
             if (which === 'both') {
                 // The item keeps the style its text started with, in a story of its
                 // own:
-                const start = this.visibleRange._start;
+                const [start, end] = this._getVisibleRange();
                 const own = new TextStory([this]);
-                own._runs[0].style = Style._create(story._getRangeStyles('fontSize', start, start)[0], own);
+                own._runs[0].style = Style._create(story._getRangeStyles('fontSize', start, end)[0], own);
                 items.splice(index, 1);
                 this._story = own;
                 story._changed(Change.CONTENT);

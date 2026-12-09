@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 02:39:47 2026 +0100
+ * Date: Wed Dec 9 02:39:55 2026 +0100
  *
  ***
  *
@@ -9411,6 +9411,7 @@ var paper = (function() {
 		set type(type) {
 			this.#components = this._convert(type);
 			this.#type = type;
+			this._changed();
 		}
 		/**
 		* The color components that define the color, including the alpha value
@@ -23122,9 +23123,9 @@ var paper = (function() {
 			which ||= "both";
 			if (items.length > 1 && !(which === "before" && index === 0 || which === "after" && index === items.length - 1)) {
 				if (which === "both") {
-					const start = this.visibleRange._start;
+					const [start, end] = this._getVisibleRange();
 					const own = new TextStory([this]);
-					own._runs[0].style = Style._create(story._getRangeStyles("fontSize", start, start)[0], own);
+					own._runs[0].style = Style._create(story._getRangeStyles("fontSize", start, end)[0], own);
 					items.splice(index, 1);
 					this._story = own;
 					story._changed(Change.CONTENT);
@@ -26759,8 +26760,6 @@ var paper = (function() {
 			"lookup",
 			{
 				justify: "start",
-				start: "start",
-				end: "end",
 				left: "start",
 				center: "middle",
 				right: "end"
@@ -27214,7 +27213,7 @@ var paper = (function() {
 				const property = entry.property;
 				if (paragraphKeys.has(property) !== isRun && item._style._get(property) === void 0) {
 					const value = style._get(property);
-					if (value !== void 0) setAttributes(spanAttrs, [], entry, value, options);
+					if (value !== void 0) setAttributes(spanAttrs, [], entry, value, style._get("direction"), options);
 				}
 			}
 			if (isPointText && isRun && item.letterRotation === void 0) spanAttrs.rotate = style.letterRotation;
@@ -27301,8 +27300,9 @@ var paper = (function() {
 		"color",
 		"luminosity"
 	]);
-	function setAttributes(attrs, style, entry, value, options) {
+	function setAttributes(attrs, style, entry, value, direction, options) {
 		const { type, attribute } = entry;
+		if (entry.property === "justification") value = getJustificationSide(value, direction);
 		if (type === "color" && value != null) {
 			const { alpha } = value;
 			if (alpha < 1) attrs[`${attribute}-opacity`] = alpha;
@@ -27330,7 +27330,7 @@ var paper = (function() {
 			const value = values[property];
 			const isPaintServer = entry.type === "color" && value && (value.gradient || value.pattern);
 			if (parent && !(property in parentStyle)) parentStyle[property] = parentValues[property];
-			if (value !== void 0 && !(options.isInSymbol && (isGroup || item._style._values[property] === void 0)) && (isPaintServer ? !isGroup : entry.exportFilter ? entry.exportFilter(item, value) : options.reduceAttributes === false || !parent || !equals(parentStyle[property], value))) setAttributes(attrs, style, entry, value, options);
+			if (value !== void 0 && !(options.isInSymbol && (isGroup || item._style._values[property] === void 0)) && (isPaintServer ? !isGroup : entry.exportFilter ? entry.exportFilter(item, value) : options.reduceAttributes === false || !parent || !equals(parentStyle[property], value))) setAttributes(attrs, style, entry, value, values.direction, options);
 		}
 		const filter = item._style._getOwn("shadowColor") && item.hasShadow() && exportShadow(item, options);
 		if (filter) attrs.filter = filter;

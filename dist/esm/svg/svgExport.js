@@ -481,7 +481,7 @@ function exportText(item, options) {
                 item._style._get(property) === undefined) {
                 const value = style._get(property);
                 if (value !== undefined) {
-                    setAttributes(spanAttrs, [], entry, value, options);
+                    setAttributes(spanAttrs, [], entry, value, style._get('direction'), options);
                 }
             }
         }
@@ -590,9 +590,15 @@ const cssBlendModes = new Set([
     'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference',
     'exclusion', 'hue', 'saturation', 'color', 'luminosity'
 ]);
-// Sets the attributes of the style entry with its value, or its CSS style:
-function setAttributes(attrs, style, entry, value, options) {
+// Sets the attributes of the style entry with its value, or its CSS style.
+// The direction resolves justifications to their side, as SVG anchors text in
+// its left-to-right base direction without `direction`, which we leave out:
+// scripts mixed with right-to-left ones can order differently there.
+function setAttributes(attrs, style, entry, value, direction, options) {
     const { type, attribute } = entry;
+    if (entry.property === 'justification') {
+        value = getJustificationSide(value, direction);
+    }
     if (type === 'color' && value != null) {
         // Support for css-style rgba() values is not in SVG 1.1, so
         // separate the alpha value of colors with alpha into the
@@ -680,7 +686,7 @@ function applyStyle(item, node, options) {
                 : options.reduceAttributes === false ||
                     !parent ||
                     !equals(parentStyle[property], value))) {
-            setAttributes(attrs, style, entry, value, options);
+            setAttributes(attrs, style, entry, value, values.direction, options);
         }
     }
     // Groups don't draw shadows, so only export those of the item itself:

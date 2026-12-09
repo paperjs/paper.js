@@ -327,6 +327,7 @@ export class Color extends Base {
     set type(type) {
         this.#components = this._convert(type);
         this.#type = type;
+        this._changed();
     }
     /**
      * The color components that define the color, including the alpha value
