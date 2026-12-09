@@ -120,7 +120,22 @@ export class Curve extends Base {
    * @internal
    */
   constructor(path: Path, segment1: Segment | null, segment2: Segment | null)
-  constructor(arg0?: any, arg1?: any, arg2?: any, arg3?: any) {
+  constructor(
+    arg0?:
+      | Path
+      | Segment
+      | PointLike
+      | { segment1: Segment; segment2: Segment }
+      | {
+          point1: PointLike
+          handle1?: PointLike
+          handle2?: PointLike
+          point2: PointLike
+        },
+    arg1?: Segment | PointLike | null,
+    arg2?: Segment | PointLike | null,
+    arg3?: PointLike
+  ) {
     super()
     const count = arguments.length
     let segment1: Segment | undefined
@@ -134,19 +149,19 @@ export class Curve extends Base {
     // segments are created accordingly.
     if (count === 3) {
       // new Curve(path, segment1, segment2), used by Path#curves
-      this._path = arg0
-      segment1 = arg1
-      segment2 = arg2
+      this._path = arg0 as Path
+      segment1 = arg1 as Segment
+      segment2 = arg2 as Segment
     } else if (!count) {
       segment1 = new Segment()
       segment2 = new Segment()
     } else if (count === 1) {
       // new Curve(object)
       // NOTE: This copies from existing segments through their accessors
-      if ('segment1' in arg0) {
+      if ('segment1' in arg0!) {
         segment1 = new Segment(arg0.segment1)
         segment2 = new Segment(arg0.segment2)
-      } else if ('point1' in arg0) {
+      } else if ('point1' in arg0!) {
         // As printed by #toString()
         point1 = arg0.point1
         handle1 = arg0.handle1
@@ -162,12 +177,12 @@ export class Curve extends Base {
       }
     } else if (count === 2) {
       // new Curve(segment1, segment2)
-      segment1 = new Segment(arg0)
-      segment2 = new Segment(arg1)
+      segment1 = new Segment(arg0 as Segment)
+      segment2 = new Segment(arg1 as Segment)
     } else if (count === 4) {
-      point1 = arg0
-      handle1 = arg1
-      handle2 = arg2
+      point1 = arg0 as PointLike
+      handle1 = arg1 as PointLike
+      handle2 = arg2 as PointLike
       point2 = arg3
     }
     this._segment1 = segment1 ?? new Segment(point1, null, handle1)
@@ -506,7 +521,7 @@ export class Curve extends Base {
     // Only divide if not at the beginning or end.
     const tMin = CURVETIME_EPSILON
     const tMax = 1 - tMin
-    let res: Curve | null = null
+    let result: Curve | null = null
     if (time >= tMin && time <= tMax) {
       const [left, right] = subdivideCurve(this.values, time)
       const setHandles = this.hasHandles()
@@ -535,15 +550,15 @@ export class Curve extends Base {
         // as with segment2.index it would be inserted at 0.
         path.insert(segment1._index! + 1, segment)
         // The newly inserted segment is the start of the next curve:
-        res = this.next
+        result = this.next
       } else {
         // otherwise create it from the result of split
         this._segment2 = segment
         this._changed()
-        res = new Curve(segment, segment2)
+        result = new Curve(segment, segment2)
       }
     }
-    return res
+    return result
   }
 
   /**
@@ -842,9 +857,9 @@ export class Curve extends Base {
     const target = Point.from(point, y)
     const { values } = this
     const t = getNearestCurveTime(values, target)
-    const pt = getCurvePoint(values, t)
-    const location = new CurveLocation(this, t, pt)
-    location._distance = target.getDistance(pt)
+    const nearest = getCurvePoint(values, t)
+    const location = new CurveLocation(this, t, nearest)
+    location._distance = target.getDistance(nearest)
     return location
   }
 
@@ -867,14 +882,14 @@ export class Curve extends Base {
     matrix2?: Matrix | null,
     _returnFirst?: boolean
   ): CurveLocation[] {
-    const self = !curves2
+    const isSelf = !curves2
     const others = curves2 ?? curves1
     const getValues = (curves: Curve[], matrix?: Matrix | null) =>
       curves.map(curve =>
         getCurveValues(curve._segment1, curve._segment2, matrix)
       )
     const values1 = getValues(curves1, matrix1)
-    const values2 = self ? values1 : getValues(others, matrix2)
+    const values2 = isSelf ? values1 : getValues(others, matrix2)
     const locations: CurveLocation[] = []
     const boundsCollisions = findCurveBoundsCollisions(
       values1, values2, GEOMETRIC_EPSILON
@@ -882,7 +897,7 @@ export class Curve extends Base {
     for (let index1 = 0; index1 < curves1.length; index1++) {
       const curve1 = curves1[index1]
       const v1 = values1[index1]
-      if (self) {
+      if (isSelf) {
         // First check for self-intersections within the same curve.
         addIntersections(locations, include, curve1, v1)
       }
@@ -893,7 +908,7 @@ export class Curve extends Base {
           // There might be already one location from the above
           // self-intersection check:
           if (_returnFirst && locations.length) return locations
-          if (!self || index2 > index1) {
+          if (!isSelf || index2 > index1) {
             addIntersections(
               locations, include, curve1, v1, others[index2], values2[index2]
             )
@@ -917,9 +932,7 @@ export class Curve extends Base {
   getIntersections(curve?: Curve): CurveLocation[] {
     const locations: CurveLocation[] = []
     if (curve && curve !== this) {
-      addIntersections(
-        locations, null, this, this.values, curve, curve.values
-      )
+      addIntersections(locations, null, this, this.values, curve, curve.values)
     } else {
       addIntersections(locations, null, this, this.values)
     }

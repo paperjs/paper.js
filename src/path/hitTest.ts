@@ -105,13 +105,14 @@ export function hitTestPath(
 
   function checkSegmentPoint(
     segment: Segment,
-    pt: SelectablePoint,
+    segmentPoint: SelectablePoint,
     name: HitType
   ) {
-    if (!options.selected || pt.selected) {
+    if (!options.selected || segmentPoint.selected) {
       // Handles are relative to their anchor:
       const anchor = segment._point
-      const point = pt === anchor ? pt : pt.add(anchor)
+      const point =
+        segmentPoint === anchor ? segmentPoint : segmentPoint.add(anchor)
       if (isCloseEnough(point.transform(strokeSpace), strokePadding)) {
         const hit = new HitResult(name, path, { segment, point })
         if (!hits) return hit

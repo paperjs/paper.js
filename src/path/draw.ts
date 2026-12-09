@@ -16,6 +16,8 @@ import type { DrawParam } from '../item/draw.ts'
 import type { Path } from './Path.ts'
 import type { Segment } from './Segment.ts'
 
+const { PI } = Math
+
 export function drawPath(
   path: Path,
   ctx: CanvasRenderingContext2D,
@@ -87,7 +89,7 @@ function drawHandles(
       ctx.lineTo(hX, hY)
       ctx.stroke()
       ctx.beginPath()
-      ctx.arc(hX, hY, handleHalf, 0, Math.PI * 2, true)
+      ctx.arc(hX, hY, handleHalf, 0, PI * 2, true)
       ctx.fill()
     }
   }

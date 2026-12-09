@@ -26,7 +26,7 @@ import type { BoundsOptions } from '../item/Item.ts'
 import type { Path } from './Path.ts'
 import type { StrokeCap, StrokeJoin } from '../values/path.ts'
 
-const { min, max } = Math
+const { SQRT2, min, max } = Math
 
 // All bounds functions below have the same first four parameters: segments,
 // closed, path, matrix, so they can be called from Path#_getBounds() and also
@@ -278,7 +278,7 @@ export function getSegmentHandleBounds(
       joinRadius = strokeRadius * style.miterLimit
     }
     if (style.strokeCap === 'square') {
-      joinRadius = max(joinRadius, strokeRadius * Math.SQRT2)
+      joinRadius = max(joinRadius, strokeRadius * SQRT2)
     }
     strokePadding = Matrix._getCircleExtents(strokeRadius, strokeMatrix)
     joinPadding = Matrix._getCircleExtents(joinRadius, strokeMatrix)

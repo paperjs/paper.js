@@ -169,10 +169,11 @@ function setOffsetProfiles(
     const vector = normal.multiply(distance)
     const nearest1 = result.getNearestLocation(point.add(vector))
     const nearest2 = result.getNearestLocation(point.subtract(vector))
-    const nearest =
-      (nearest1?.distance ?? Infinity) < (nearest2?.distance ?? Infinity)
-        ? nearest1
-        : nearest2 ?? nearest1
+    // Both are null only for a result without curves:
+    const nearest = (
+      nearest1 &&
+      (nearest1.distance! < nearest2!.distance! ? nearest1 : nearest2)
+    )
     if (nearest) {
       stop.offset = nearest.offset
       ;(profiles[nearest.path!.id] ??= []).push(stop)

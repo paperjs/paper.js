@@ -68,9 +68,9 @@ export function createRectanglePath(arg0: any, arg1?: any): Path {
       : isRectangle(arg0)
         ? { rectangle: arg0, radius: arg1 }
         : { rectangle: new Rectangle(arg0, arg1) }
-  const [rect, props] = readRectangle(object)
+  const { rectangle, props } = readRectangle(object)
   const radius = corner ? Size.coerce(corner) : new Size()
-  const segments = createRectangle(rect, radius).map(
+  const segments = createRectangle(rectangle, radius).map(
     segment => new Segment(...segment)
   )
   return createPath(segments, true, props)
@@ -321,12 +321,13 @@ export function isRectangle(value: any): boolean {
 // Reads the rectangle that a named object describes, through its `rectangle`
 // or through any of the rectangle's properties, and returns it with the
 // object's other properties, for set(), as the Path and Shape factories use it.
-export function readRectangle(
-  object: Record<string, any>
-): [Rectangle, Record<string, any>] {
+export function readRectangle(object: Record<string, any>): {
+  rectangle: Rectangle
+  props: Record<string, any>
+} {
   const { rectangle, ...rest } = object
   if (rectangle) {
-    return [Rectangle.from(rectangle), rest]
+    return { rectangle: Rectangle.from(rectangle), props: rest }
   } else {
     // Tell the rectangle's properties by the ones a rectangle has, plus the
     // `from` and `to` that its constructor takes:
@@ -340,7 +341,7 @@ export function readRectangle(
         props[key] = value
       }
     }
-    return [new Rectangle(values), props]
+    return { rectangle: new Rectangle(values), props }
   }
 }
 
@@ -357,10 +358,10 @@ export function readEllipse(object: Record<string, any>): {
     const { center, radius, ...props } = object
     return { center: Point.from(center), radius: Size.from(radius), props }
   } else {
-    const [rect, props] = readRectangle(object)
+    const { rectangle, props } = readRectangle(object)
     return {
-      center: rect.center.clone(),
-      radius: rect.size.divide(2),
+      center: rectangle.center.clone(),
+      radius: rectangle.size.divide(2),
       props
     }
   }

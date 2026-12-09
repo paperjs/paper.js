@@ -1414,7 +1414,6 @@ export abstract class PathItem extends Item {
    * @return the resulting path item
    */
   resolveCrossings(): PathItem {
-    const children = this._children
     // Trace the outline of the area that the path item fills
     // according to its fill rule, without the curves inside it:
     const paths = tracePaths([closePaths(this.clone(false))], inside => inside)
@@ -1422,7 +1421,7 @@ export abstract class PathItem extends Item {
     // current path / compound-path, if the amount of paths does not
     // require a conversion.
     const { length } = paths
-    if (length > 1 && children) {
+    if (length > 1 && this instanceof CompoundPath) {
       this.children = paths
       return this
     } else if (length === 1 && this instanceof Path) {
