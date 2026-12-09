@@ -16,7 +16,7 @@ import { CURVETIME_EPSILON, GEOMETRIC_EPSILON, getEpsilon } from "../util/numeri
 import { findBoundsCollisions, findCurveBoundsCollisions } from "../util/collisions.js";
 import { Point } from "../basic/Point.js";
 import { getCurve, getCurveArea, getCurveControlBounds, getCurveIntersections, getCurveLength, getCurvePart, getCurvePoint, getCurveRayWinding, getCurveReversals, getCurveSelfIntersection, getCurveTangent, getCurveTimeAt, getNearestCurveTime, getPathSegments, getRegionBounds, hasHandles } from "../values/index.js";
-const { abs, atan2, cos, max, min, sign, sin, sqrt } = Math;
+const { abs, atan2, cos, min, max, sign, sin, sqrt } = Math;
 // Pieces shorter than this many epsilons merge into their vertices, see
 // mergeVertices():
 const maxPiece = 4;

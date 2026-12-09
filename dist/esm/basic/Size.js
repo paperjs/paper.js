@@ -13,7 +13,7 @@ import { isZero } from "../util/numerical.js";
 import { Formatter } from "../util/Formatter.js";
 import { Base } from "../core/Base.js";
 import { registerClasses } from "../core/serialization.js";
-const { abs, ceil, floor, max, min, random, round } = Math;
+const { abs, ceil, floor, min, max, random, round } = Math;
 /**
  * The Size object is used to describe the size or dimensions of something,
  * through its {@link #width} and {@link #height} properties.

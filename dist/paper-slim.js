@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 01:03:04 2026 +0100
+ * Date: Wed Dec 9 01:14:23 2026 +0100
  */
 var paper = (function() {
 
@@ -329,7 +329,7 @@ var paper = (function() {
 		.27970539148927664,
 		.1294849661688697
 	];
-	const { abs: abs$25, sqrt: sqrt$11, pow, log2: log2$1, max: max$23, round: round$4, ceil: ceil$8, cbrt } = Math;
+	const { abs: abs$25, cbrt, ceil: ceil$8, log2: log2$1, max: max$23, pow, round: round$4, sqrt: sqrt$11 } = Math;
 	function getKronrod(f, a, b) {
 		const A = (b - a) * .5;
 		const B = A + a;
@@ -984,7 +984,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/basic/Size.ts
-	const { abs: abs$24, ceil: ceil$7, floor: floor$5, max: max$22, min: min$25, random: random$2, round: round$3 } = Math;
+	const { abs: abs$24, ceil: ceil$7, floor: floor$5, min: min$25, max: max$22, random: random$2, round: round$3 } = Math;
 	/**
 	* The Size object is used to describe the size or dimensions of something,
 	* through its {@link #width} and {@link #height} properties.
@@ -1944,7 +1944,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/basic/Rectangle.ts
-	const { max: max$21, min: min$24 } = Math;
+	const { min: min$24, max: max$21 } = Math;
 	const corners = {
 		topLeft: [0, 0],
 		topRight: [1, 0],
@@ -3420,7 +3420,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/values/curve.ts
-	const { abs: abs$20, max: max$19, min: min$22, sqrt: sqrt$7 } = Math;
+	const { abs: abs$20, min: min$22, max: max$19, sqrt: sqrt$7 } = Math;
 	function isStraightCurve(v) {
 		return testHandles(hasStraightHandles, v);
 	}
@@ -5233,7 +5233,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/values/intersections.ts
-	const { abs: abs$17, atan2: atan2$4, hypot: hypot$3, max: max$17, min: min$19, sqrt: sqrt$3 } = Math;
+	const { abs: abs$17, atan2: atan2$4, hypot: hypot$3, min: min$19, max: max$17, sqrt: sqrt$3 } = Math;
 	function getCurveIntersections(v1, v2, options) {
 		const { sharesStart, sharesEnd, tolerance } = options ?? {};
 		const pair = {
@@ -5743,7 +5743,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/values/path.ts
-	const { hypot: hypot$2, max: max$16, min: min$18 } = Math;
+	const { hypot: hypot$2, min: min$18, max: max$16 } = Math;
 	const zero = [0, 0];
 	function getPathSegments({ segments }) {
 		return segments.map((segment) => {
@@ -6246,7 +6246,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/boolean/graph.ts
-	const { abs: abs$16, atan2: atan2$3, cos: cos$5, max: max$15, min: min$17, sign, sin: sin$4, sqrt: sqrt$2 } = Math;
+	const { abs: abs$16, atan2: atan2$3, cos: cos$5, min: min$17, max: max$15, sign, sin: sin$4, sqrt: sqrt$2 } = Math;
 	const maxPiece = 4;
 	/**
 	* Creates a planar graph of the operands' curves: All intersections become
@@ -7096,7 +7096,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/offset/curves.ts
-	const { abs: abs$15, atan2: atan2$2, cos: cos$4, max: max$14, min: min$16, PI: PI$3, sin: sin$3, sqrt: sqrt$1 } = Math;
+	const { abs: abs$15, atan2: atan2$2, cos: cos$4, min: min$16, max: max$14, PI: PI$3, sin: sin$3, sqrt: sqrt$1 } = Math;
 	const maxSideDepth = 12;
 	const maxEvoluteDepth = 8;
 	const maxOffsetDepth = 16;
@@ -8024,7 +8024,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/offset/profile.ts
-	const { abs: abs$13, acos, atan2, ceil: ceil$3, cos: cos$2, max: max$13, min: min$14, PI: PI$1, sin: sin$1 } = Math;
+	const { abs: abs$13, acos, atan2, ceil: ceil$3, cos: cos$2, min: min$14, max: max$13, PI: PI$1, sin: sin$1 } = Math;
 	const maxStripMove = .35;
 	const minSamples = 16;
 	const maxSampleTurn = PI$1 / 18;
@@ -8700,7 +8700,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/offset/outline.ts
-	const { max: max$11, min: min$13 } = Math;
+	const { min: min$13, max: max$11 } = Math;
 	const errorThreshold = .1;
 	const errorRatio = .01;
 	function outlineStroke(paths, radius, join, cap, miterLimit) {
@@ -8955,7 +8955,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/canvas/blendModes.ts
-	const { min: min$12, max: max$10, abs: abs$10 } = Math;
+	const { abs: abs$10, min: min$12, max: max$10 } = Math;
 	let sr;
 	let sg;
 	let sb;
@@ -10993,7 +10993,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/item/Item.ts
-	const { max: max$8, min: min$10 } = Math;
+	const { min: min$10, max: max$8 } = Math;
 	/**
 	* The Item type allows you to access and modify the items in Paper.js
 	* projects. Its functionality is inherited by different project item types
@@ -16952,7 +16952,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/item/bounds.ts
-	const { abs: abs$7, max: max$7, min: min$8 } = Math;
+	const { abs: abs$7, min: min$8, max: max$7 } = Math;
 	function getItemBounds(item, matrix, options) {
 		const hasMatrix = options || matrix instanceof Matrix;
 		const opts = {
@@ -20219,7 +20219,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/path/Path.ts
-	const { max: max$5, min: min$6 } = Math;
+	const { min: min$6, max: max$5 } = Math;
 	/**
 	* The path item represents a path in a Paper.js project. Paths are created
 	* with `new Path()` or {@link PathItem.create(segments)}, and shapes with
@@ -22138,7 +22138,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/path/bounds.ts
-	const { max: max$4, min: min$4 } = Math;
+	const { min: min$4, max: max$4 } = Math;
 	/**
 	* Returns the bounding rectangle of the item excluding stroke width.
 	*
@@ -23493,7 +23493,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/text/layout.ts
-	const { max: max$3, min: min$3 } = Math;
+	const { min: min$3, max: max$3 } = Math;
 	function measureLine(item, start, end, direction, byLetter) {
 		const { view } = item;
 		const story = item._story;
@@ -23667,7 +23667,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/text/areaLayout.ts
-	const { abs: abs$1, max: max$2, min: min$2 } = Math;
+	const { abs: abs$1, min: min$2, max: max$2 } = Math;
 	const balancePrecision = .5;
 	const alignPrecision = .01;
 	function layOutArea(areaText) {
@@ -24322,7 +24322,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/text/TextStory.ts
-	const { max: max$1, min: min$1 } = Math;
+	const { min: min$1, max: max$1 } = Math;
 	const lineBreak = /\r\n|\n|\r/;
 	const paragraphKeys = /* @__PURE__ */ new Set([
 		"justification",
@@ -24809,7 +24809,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/view/View.ts
-	const { abs, max, min } = Math;
+	const { abs, min, max } = Math;
 	/**
 	* The View object wraps an HTML element and handles drawing and user
 	* interaction through mouse and keyboard for it. It offers means to scroll the

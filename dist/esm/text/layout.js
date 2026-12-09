@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 import { Point, Rectangle, baselinePositions, getFontMetrics, getTextWidth } from "../internal.js";
-const { max, min } = Math;
+const { min, max } = Math;
 // Lays the story out from `start` to `end` along a straight baseline from
 // x = 0: the pieces of its runs, each with its style, place and extent,
 // the width, and the line height, the largest of the runs'. Neighboring

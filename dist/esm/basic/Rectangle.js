@@ -17,7 +17,7 @@ import { registerClasses } from "../core/serialization.js";
 import { LinkedPoint, Point } from "./Point.js";
 import { LinkedSize, Size } from "./Size.js";
 import { getFactors } from "./Matrix.js";
-const { max, min } = Math;
+const { min, max } = Math;
 // Where the corners and the centers of the sides lie between the left and the
 // right side and the top and the bottom, as fractions of the width and height:
 export const corners = {

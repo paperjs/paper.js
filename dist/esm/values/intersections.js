@@ -17,7 +17,7 @@ import { CURVETIME_EPSILON, GEOMETRIC_EPSILON, MACHINE_EPSILON, getEpsilon, isZe
 import { Point } from "../basic/Point.js";
 import { Line } from "../basic/Line.js";
 import { classifyCurve, getCurveControlBounds, getCurvePart, getCurvePoint, getCurveTimeAt, getCurveTimeOf, isStraightCurve, solveCurve, subdivideCurve } from "./curve.js";
-const { abs, atan2, hypot, max, min, sqrt } = Math;
+const { abs, atan2, hypot, min, max, sqrt } = Math;
 // Returns the intersections of the two curves, and the ends of their overlaps:
 export function getCurveIntersections(v1, v2, options) {
     const { sharesStart, sharesEnd, tolerance } = options ?? {};

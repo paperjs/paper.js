@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 import { CURVETIME_EPSILON, Change, ChangeFlag, CompoundPath, Curve, CurveLocation, GEOMETRIC_EPSILON, HitResult, Item, ItemSelection, Matrix, PathFlattener, PathItem, Point, Rectangle, Segment, SegmentSelection, Shape, Size, StrokeProfile, StrokeProfileStop, compareCurves, createArcAround, createArcPath, createArcThrough, createArcTowards, createCirclePath, createEllipsePath, createEllipticArc, createLinePath, createRectanglePath, createRegularPolygonPath, createShape, createStarPath, drawPath, drawPathGeometry, drawPathSelection, equals, getCurveArea, getCurveTangent, getCurveValues, getSegmentBounds, getSegmentHandleBounds, getSegmentStrokeBounds, getStrokeOutline, getStrokeProfileAt, hitTestPath, isPlainObject, push, registerClasses, removeNamed, setStrokeProfileRuns, simplifyPath, smoothPath, takeStrokeProfile } from "../internal.js";
-const { max, min } = Math;
+const { min, max } = Math;
 /**
  * The path item represents a path in a Paper.js project. Paths are created
  * with `new Path()` or {@link PathItem.create(segments)}, and shapes with

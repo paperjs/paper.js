@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 import { GEOMETRIC_EPSILON, Group, Path, PathItem, Rectangle, getTextWidth, indentRoom, lineBreak, measureLine, placeLine } from "../internal.js";
-const { abs, max, min } = Math;
+const { abs, min, max } = Math;
 // The precisions that lines are balanced and vertically aligned to:
 const balancePrecision = 0.5;
 const alignPrecision = 0.01;

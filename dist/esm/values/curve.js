@@ -15,7 +15,7 @@
 import { CURVETIME_EPSILON, EPSILON, GEOMETRIC_EPSILON, clamp, findRoot, gauss, getEpsilon, integrate, isZero, solveCubic, solveQuadratic } from "../util/numerical.js";
 import { Point } from "../basic/Point.js";
 import { Line } from "../basic/Line.js";
-const { abs, max, min, sqrt } = Math;
+const { abs, min, max, sqrt } = Math;
 // Checks whether the curve appears as a straight line, see Curve#isStraight():
 export function isStraightCurve(v) {
     return testHandles(hasStraightHandles, v);

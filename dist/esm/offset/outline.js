@@ -24,7 +24,7 @@ import { getCurve, getPathSegments, isStraightCurve } from "../values/index.js";
 import { ProfileSweep } from "./profile.js";
 import { RoundSweep } from "./round.js";
 import { isThin } from "./curves.js";
-const { max, min } = Math;
+const { min, max } = Math;
 // The largest error of the offsets, and of their radius for small ones:
 const errorThreshold = 0.1;
 const errorRatio = 0.01;

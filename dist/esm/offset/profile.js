@@ -23,7 +23,7 @@ import { uniteRegions } from "../boolean/operations.js";
 import { addCurve, createSide, fitRatio, fitSide, getCurvatureExtrema, getInflections, getTurn, handleRatio, isThin, joinSides, regularizeCusp } from "./curves.js";
 import { createPen, full, getAngle, getAxes, getContacts, getPenArc, getPenSegments, getStripWidth, wrapAngle } from "./pen.js";
 import { Sweep } from "./sweep.js";
-const { abs, acos, atan2, ceil, cos, max, min, PI, sin } = Math;
+const { abs, acos, atan2, ceil, cos, min, max, PI, sin } = Math;
 // The angle on the pen, about 20°, by which the ends of strips jump where
 // pairs of them appear and vanish again between samples, see isClose():
 const maxStripMove = 0.35;

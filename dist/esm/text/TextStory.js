@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 import { Base, Change, Style, TextRange, clamp, registerClasses, textStyleDefaults } from "../internal.js";
-const { max, min } = Math;
+const { min, max } = Math;
 // The line breaks that end paragraphs:
 export const lineBreak = /\r\n|\n|\r/;
 // The style properties of whole paragraphs, and of the text items themselves.

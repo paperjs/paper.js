@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 import { CanvasView, Change, Emitter, Item, KeyEvent, LinkedPoint, LinkedSize, Matrix, MouseEvent, PaperScope, Point, Rectangle, Size, ViewInput, addEvents, createEvent, createTransform, defineEvents, hasDisplay, getDocument, getEventOffset, getInsets, getOffset, getOffsetPoint, getPaperAttribute, getWindow, handleKey, hasPaperAttribute, installEvents, isInserted, isInView, registerClasses, removeEvents, requestFrame, resetFocus, setPrefixed, updateFocus, viewEvents, views, viewsByElement } from "../internal.js";
-const { abs, max, min } = Math;
+const { abs, min, max } = Math;
 /**
  * The View object wraps an HTML element and handles drawing and user
  * interaction through mouse and keyboard for it. It offers means to scroll the

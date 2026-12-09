@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 import { EPSILON, GEOMETRIC_EPSILON, Matrix, Point, Rectangle, isInheritingStyle } from "../internal.js";
-const { abs, max, min } = Math;
+const { abs, min, max } = Math;
 // NOTE: Documentation is in Item#getBounds()
 export function getItemBounds(item, matrix, options) {
     const hasMatrix = options || matrix instanceof Matrix;

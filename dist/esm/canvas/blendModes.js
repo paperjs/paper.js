@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-const { min, max, abs } = Math;
+const { abs, min, max } = Math;
 // The channels of the source, backdrop and destination:
 let sr;
 let sg;

@@ -14,7 +14,7 @@
 import { GEOMETRIC_EPSILON, isZero } from "../util/numerical.js";
 import { Point } from "../basic/Point.js";
 import { getCurveArea, getCurveLength, getCurvePart, getCurveTimeAt, hasStraightHandles } from "./curve.js";
-const { hypot, max, min } = Math;
+const { hypot, min, max } = Math;
 const zero = [0, 0];
 // Returns the segments of the path as their points with both handles, from any
 // of their forms:
