@@ -52,4 +52,7 @@ export declare function deserialize(json: any, create?: (ctor: any, args: any[],
  * @param [options] the serialization options
  * @return the exported JSON data
  */
-export declare function exportJSON(value: unknown, options?: ExportJSONOptions): string | unknown[];
+export declare function exportJSON(value: unknown, options?: ExportJSONOptions & {
+    asString?: true;
+}): string;
+export declare function exportJSON(value: unknown, options?: ExportJSONOptions): unknown;

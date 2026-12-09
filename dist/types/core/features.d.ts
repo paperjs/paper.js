@@ -18,7 +18,7 @@ type Feature = Features[keyof Features];
 /**
  * Adds the features to the library that `paper/core` leaves out, e.g.
  * `use(boolean)` with `boolean` from `paper/boolean` for the boolean
- * operations of path items. The `paper` entry adds all of them.
+ * operations of path items. The `paper` entry adds all but `hosted`.
  *
  * @param list the features to add
  */

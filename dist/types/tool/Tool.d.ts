@@ -13,10 +13,11 @@ type ToolProps = Partial<Pick<Tool, 'minDistance' | 'maxDistance' | 'fixedDistan
  * `tool` variable. All its properties are also available in the paper
  * scope.
  *
- * The global `tool` variable only exists in scripts that contain mouse handler
- * functions ({@link #onMouseMove}, {@link #onMouseDown}, {@link #onMouseDrag},
- * {@link #onMouseUp}, {@link #onMouseEnter}, {@link #onMouseLeave}) or a
- * keyboard handler function ({@link #onKeyDown}, {@link #onKeyUp}).
+ * The global `tool` variable only exists in scripts that refer to `tool` or
+ * contain mouse handler functions ({@link #onMouseMove}, {@link #onMouseDown},
+ * {@link #onMouseDrag}, {@link #onMouseUp}, {@link #onMouseEnter},
+ * {@link #onMouseLeave}) or keyboard handler functions ({@link #onKeyDown},
+ * {@link #onKeyUp}), unless they create tools of their own.
  *
  * @classexample {@paperscript height=300}
  * var path;

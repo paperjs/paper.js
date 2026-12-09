@@ -343,12 +343,21 @@ export function compile(code, options) {
                     : '(function(m) { for (var k in m) if (k !== ' +
                         `"default") module.exports[k] = m[k]; })(${getImport(node)});`);
                 break;
-            case 'ExportDefaultDeclaration':
-                // Convert `export default` to `module.exports.default = `,
-                // next to the named exports:
+            case 'ExportDefaultDeclaration': {
+                // Convert `export default` to `module.exports.default = `, next to
+                // the named exports, but keep named functions and classes declared,
+                // and export them after:
                 isModule = true;
-                replaceCode({ range: [node.start, node.declaration.start] }, 'module.exports.default = ');
+                const { declaration } = node;
+                if (declaration.id) {
+                    replaceCode(node, getCode(declaration) +
+                        ` module.exports.default = ${declaration.id.name};`);
+                }
+                else {
+                    replaceCode({ range: [node.start, declaration.start] }, 'module.exports.default = ');
+                }
                 break;
+            }
             case 'ExportNamedDeclaration': {
                 isModule = true;
                 // Convert named exports to `module.exports.NAME = NAME;`

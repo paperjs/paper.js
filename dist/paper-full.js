@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 02:53:30 2026 +0100
+ * Date: Wed Dec 9 02:53:12 2026 +0100
  *
  ***
  *
@@ -973,19 +973,6 @@ var paper = (function() {
 		}
 		return convert(root);
 	}
-	/**
-	* Exports (serializes) a value to a JSON data object or string: a Paper.js
-	* object, or a value that holds them, such as a plain object or an array.
-	*
-	* @option [options.asString=true] {Boolean} whether the JSON is returned as
-	*     an `Object` or a `String`
-	* @option [options.precision=5] {Number} the amount of fractional digits in
-	*     numbers used in JSON data
-	*
-	* @param value the value to export
-	* @param [options] the serialization options
-	* @return the exported JSON data
-	*/
 	function exportJSON(value, options) {
 		const json = serialize(value, options);
 		return options?.asString === false ? json : JSON.stringify(json);
@@ -2576,7 +2563,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/basic/Point.ts
-	const { abs: abs$25, acos: acos$2, atan2: atan2$5, ceil: ceil$6, cos: cos$7, floor: floor$5, max: max$27, min: min$28, random: random$1, round: round$2, sin: sin$6, sqrt: sqrt$10 } = Math;
+	const { abs: abs$25, acos: acos$2, atan2: atan2$5, ceil: ceil$6, cos: cos$7, floor: floor$5, min: min$28, max: max$27, random: random$1, round: round$2, sin: sin$6, sqrt: sqrt$10 } = Math;
 	/**
 	* The Point object represents a point in the two dimensional space
 	* of the Paper.js project. It is also used to represent two dimensional
@@ -4295,7 +4282,7 @@ var paper = (function() {
 	/**
 	* Adds the features to the library that `paper/core` leaves out, e.g.
 	* `use(boolean)` with `boolean` from `paper/boolean` for the boolean
-	* operations of path items. The `paper` entry adds all of them.
+	* operations of path items. The `paper` entry adds all but `hosted`.
 	*
 	* @param list the features to add
 	*/
@@ -8872,7 +8859,7 @@ var paper = (function() {
 		if (!window && !globalThis.OffscreenCanvas) return null;
 		const { minimum, ...settings } = options ?? {};
 		const fits = (canvas) => minimum ? canvas.width >= width && canvas.height >= height : canvas.width === width && canvas.height === height;
-		let index = canvases.length - 1;
+		let index = Object.keys(settings).length ? -1 : canvases.length - 1;
 		for (let i = index; i >= 0; i--) if (fits(canvases[i])) {
 			index = i;
 			break;
@@ -12419,20 +12406,6 @@ var paper = (function() {
 		getItem(options) {
 			return getItems(this, options, this._matrix, 1)[0] ?? null;
 		}
-		/**
-		* {@grouptitle Importing / Exporting JSON and SVG}
-		*
-		* Exports (serializes) the item with its content and child items to a JSON
-		* data object or string.
-		*
-		* @option [options.asString=true] {Boolean} whether the JSON is returned as
-		*     an `Object` or a `String`
-		* @option [options.precision=5] {Number} the amount of fractional digits in
-		*     numbers used in JSON data
-		*
-		* @param [options] the serialization options
-		* @return the exported JSON data
-		*/
 		exportJSON(options) {
 			return exportJSON(this, options);
 		}
@@ -16223,20 +16196,6 @@ var paper = (function() {
 		getItem(options) {
 			return getItems(this, options, null, 1)[0] ?? null;
 		}
-		/**
-		* {@grouptitle Importing / Exporting JSON and SVG}
-		*
-		* Exports (serializes) the project with all its layers and child items to a
-		* JSON data object or string.
-		*
-		* @option [options.asString=true] {Boolean} whether the JSON is returned as
-		*     an `Object` or a `String`
-		* @option [options.precision=5] {Number} the amount of fractional digits in
-		*     numbers used in JSON data
-		*
-		* @param [options] the serialization options
-		* @return the exported JSON data
-		*/
 		exportJSON(options) {
 			return exportJSON(this, options);
 		}
@@ -25406,10 +25365,9 @@ var paper = (function() {
 			if (isDown && inView || type === "mouseup" && this.#downPoint) {
 				this.#emitMouseEvents(hitItem, type, event, point, this.#downPoint);
 				if (isDown) {
-					const time = Date.now();
-					this.#isDoubleClick = !this.#isDoubleClick && hitItem === this.#clickItem && time - this.#clickTime < doubleClickTime && point.getDistance(this.#downPoint) < doubleClickDistance;
+					this.#isDoubleClick = !this.#isDoubleClick && hitItem === this.#clickItem && event.timeStamp - this.#clickTime < doubleClickTime && point.getDistance(this.#downPoint) < doubleClickDistance;
 					this.#downItem = this.#clickItem = hitItem;
-					this.#clickTime = time;
+					this.#clickTime = event.timeStamp;
 					if (!this.#prevented && hitItem) {
 						let item = hitItem;
 						while (item && !item.responds("mousedrag")) item = item._parent;
@@ -26220,10 +26178,11 @@ var paper = (function() {
 	* `tool` variable. All its properties are also available in the paper
 	* scope.
 	*
-	* The global `tool` variable only exists in scripts that contain mouse handler
-	* functions ({@link #onMouseMove}, {@link #onMouseDown}, {@link #onMouseDrag},
-	* {@link #onMouseUp}, {@link #onMouseEnter}, {@link #onMouseLeave}) or a
-	* keyboard handler function ({@link #onKeyDown}, {@link #onKeyUp}).
+	* The global `tool` variable only exists in scripts that refer to `tool` or
+	* contain mouse handler functions ({@link #onMouseMove}, {@link #onMouseDown},
+	* {@link #onMouseDrag}, {@link #onMouseUp}, {@link #onMouseEnter},
+	* {@link #onMouseLeave}) or keyboard handler functions ({@link #onKeyDown},
+	* {@link #onKeyUp}), unless they create tools of their own.
 	*
 	* @classexample {@paperscript height=300}
 	* var path;
@@ -33557,10 +33516,13 @@ var paper = (function() {
 					isModule = true;
 					replaceCode(node, node.exported ? `module.exports.${node.exported.name} = ${getImport(node, "namespace")};` : `(function(m) { for (var k in m) if (k !== "default") module.exports[k] = m[k]; })(${getImport(node)});`);
 					break;
-				case "ExportDefaultDeclaration":
+				case "ExportDefaultDeclaration": {
 					isModule = true;
-					replaceCode({ range: [node.start, node.declaration.start] }, "module.exports.default = ");
+					const { declaration } = node;
+					if (declaration.id) replaceCode(node, getCode(declaration) + ` module.exports.default = ${declaration.id.name};`);
+					else replaceCode({ range: [node.start, declaration.start] }, "module.exports.default = ");
 					break;
+				}
 				case "ExportNamedDeclaration": {
 					isModule = true;
 					const { declaration, specifiers } = node;

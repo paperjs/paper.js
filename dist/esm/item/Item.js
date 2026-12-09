@@ -1818,20 +1818,6 @@ export class Item extends Emitter {
     getItem(options) {
         return getItems(this, options, this._matrix, 1)[0] ?? null;
     }
-    /**
-     * {@grouptitle Importing / Exporting JSON and SVG}
-     *
-     * Exports (serializes) the item with its content and child items to a JSON
-     * data object or string.
-     *
-     * @option [options.asString=true] {Boolean} whether the JSON is returned as
-     *     an `Object` or a `String`
-     * @option [options.precision=5] {Number} the amount of fractional digits in
-     *     numbers used in JSON data
-     *
-     * @param [options] the serialization options
-     * @return the exported JSON data
-     */
     exportJSON(options) {
         return exportJSON(this, options);
     }

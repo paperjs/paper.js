@@ -34,7 +34,9 @@ export function getCanvas({ width, height }, options) {
     const fits = (canvas) => minimum
         ? canvas.width >= width && canvas.height >= height
         : canvas.width === width && canvas.height === height;
-    let index = canvases.length - 1;
+    // The contexts of released canvases keep the settings they were created
+    // with, so reuse none when settings are asked for:
+    let index = Object.keys(settings).length ? -1 : canvases.length - 1;
     for (let i = index; i >= 0; i--) {
         if (fits(canvases[i])) {
             index = i;

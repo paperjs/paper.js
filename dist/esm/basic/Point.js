@@ -15,7 +15,7 @@ import { Formatter } from "../util/Formatter.js";
 import { Base } from "../core/Base.js";
 import { registerClasses } from "../core/serialization.js";
 import { Rectangle } from "./Rectangle.js";
-const { abs, acos, atan2, ceil, cos, floor, max, min, random, round, sin, sqrt } = Math;
+const { abs, acos, atan2, ceil, cos, floor, min, max, random, round, sin, sqrt } = Math;
 /**
  * The Point object represents a point in the two dimensional space
  * of the Paper.js project. It is also used to represent two dimensional

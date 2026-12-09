@@ -555,6 +555,12 @@ export declare class Project extends PaperScopeItem {
      * @param [options] the serialization options
      * @return the exported JSON data
      */
+    exportJSON(options?: ExportJSONOptions & {
+        asString?: true;
+    }): string;
+    exportJSON(options: ExportJSONOptions & {
+        asString: false;
+    }): unknown[];
     exportJSON(options?: ExportJSONOptions): string | unknown[];
     /**
      * Imports (deserializes) the stored JSON data into the project.
