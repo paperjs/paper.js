@@ -386,9 +386,9 @@ export declare class Curve extends Base {
     getLocationOf(point: PointLike | number, y?: number): CurveLocation | null;
     /**
      * Returns the length of the path from its beginning up to the
-     * specified point if it lies on the path, `null` otherwise.
+     * specified point if it lies on the curve, `null` otherwise.
      *
-     * @param point the point on the path
+     * @param point the point on the curve
      * @return the length of the path up to the specified point
      */
     getOffsetOf(point: PointLike | number, y?: number): number | null;

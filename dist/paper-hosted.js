@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 03:17:55 2026 +0100
+ * Date: Wed Dec 9 03:23:11 2026 +0100
  *
  ***
  *
@@ -5733,7 +5733,6 @@ var paper = (function() {
 //#endregion
 //#region src/values/path.ts
 	const { hypot: hypot$2, min: min$22, max: max$22 } = Math;
-	const zero = [0, 0];
 	function getPathSegments({ segments }) {
 		return segments.map((segment) => {
 			const [point, handleIn, handleOut] = segment;
@@ -5745,13 +5744,13 @@ var paper = (function() {
 					[outX ?? 0, outY ?? 0]
 				] : [
 					segment,
-					zero,
-					zero
+					[0, 0],
+					[0, 0]
 				];
 			} else return [
 				point,
-				handleIn ?? zero,
-				handleOut ?? zero
+				handleIn ?? [0, 0],
+				handleOut ?? [0, 0]
 			];
 		});
 	}
@@ -5833,13 +5832,13 @@ var paper = (function() {
 				if (segments.length) segments.at(-1)[2] = handleOut;
 				else segments.push([
 					[v[0], v[1]],
-					zero,
+					[0, 0],
 					handleOut
 				]);
 				segments.push([
 					[v[6], v[7]],
 					[v[4] - v[6], v[5] - v[7]],
-					zero
+					[0, 0]
 				]);
 			}
 			dashes.push({
@@ -18390,7 +18389,7 @@ var paper = (function() {
 				this._path = arg0;
 				segment1 = arg1;
 				segment2 = arg2;
-			} else if (!count) {
+			} else if (!arg0) {
 				segment1 = new Segment();
 				segment2 = new Segment();
 			} else if (count === 1) {
@@ -18924,9 +18923,9 @@ var paper = (function() {
 		}
 		/**
 		* Returns the length of the path from its beginning up to the
-		* specified point if it lies on the path, `null` otherwise.
+		* specified point if it lies on the curve, `null` otherwise.
 		*
-		* @param point the point on the path
+		* @param point the point on the curve
 		* @return the length of the path up to the specified point
 		*/
 		getOffsetOf(point, y) {
@@ -19599,9 +19598,9 @@ var paper = (function() {
 		}
 		/**
 		* Splits the geometry of this path along the geometry of the specified
-		* path and returns the result as a new group item. This is equivalent to
-		* calling {@link #subtract(path)} and {@link #intersect(path)} and
-		* putting the results into a new group.
+		* path and returns the result as a new path item: the parts of this path
+		* outside and inside the other one, as {@link #subtract(path)} and
+		* {@link #intersect(path)} return them.
 		*
 		* @option [options.insert=true] {Boolean} whether the resulting item
 		*     should be inserted back into the scene graph, above both paths

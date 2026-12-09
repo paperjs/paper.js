@@ -15,9 +15,8 @@ import { GEOMETRIC_EPSILON, isZero } from "../util/numerical.js";
 import { Point } from "../basic/Point.js";
 import { getCurveArea, getCurveLength, getCurvePart, getCurveTimeAt, hasStraightHandles } from "./curve.js";
 const { hypot, min, max } = Math;
-const zero = [0, 0];
 // Returns the segments of the path as their points with both handles, from any
-// of their forms:
+// of their forms. Added handles are new arrays, as results may hand them out:
 export function getPathSegments({ segments }) {
     return segments.map(segment => {
         const [point, handleIn, handleOut] = segment;
@@ -25,10 +24,10 @@ export function getPathSegments({ segments }) {
             const [x, y, inX, inY, outX, outY] = segment;
             return segment.length > 2
                 ? [[x, y], [inX ?? 0, inY ?? 0], [outX ?? 0, outY ?? 0]]
-                : [segment, zero, zero];
+                : [segment, [0, 0], [0, 0]];
         }
         else {
-            return [point, handleIn ?? zero, handleOut ?? zero];
+            return [point, handleIn ?? [0, 0], handleOut ?? [0, 0]];
         }
     });
 }
@@ -117,9 +116,9 @@ export function getPathDashes(path, dashArray, dashOffset = 0) {
                 segments.at(-1)[2] = handleOut;
             }
             else {
-                segments.push([[v[0], v[1]], zero, handleOut]);
+                segments.push([[v[0], v[1]], [0, 0], handleOut]);
             }
-            segments.push([[v[6], v[7]], [v[4] - v[6], v[5] - v[7]], zero]);
+            segments.push([[v[6], v[7]], [v[4] - v[6], v[5] - v[7]], [0, 0]]);
         }
         dashes.push({ path: { segments, closed: false }, from, to });
     };

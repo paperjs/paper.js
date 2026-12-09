@@ -47,7 +47,7 @@ export class Curve extends Base {
             segment1 = arg1;
             segment2 = arg2;
         }
-        else if (!count) {
+        else if (!arg0) {
             segment1 = new Segment();
             segment2 = new Segment();
         }
@@ -639,9 +639,9 @@ export class Curve extends Base {
     }
     /**
      * Returns the length of the path from its beginning up to the
-     * specified point if it lies on the path, `null` otherwise.
+     * specified point if it lies on the curve, `null` otherwise.
      *
-     * @param point the point on the path
+     * @param point the point on the curve
      * @return the length of the path up to the specified point
      */
     getOffsetOf(point, y) {
