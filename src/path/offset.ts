@@ -203,6 +203,6 @@ function getStrokeOptions(
     miterLimit: options.miterLimit ?? style.miterLimit,
     dashArray: options.dashArray ?? style.dashArray,
     dashOffset: options.dashOffset ?? style.dashOffset,
-    dashAlign: options.dashAlign ?? style.dashAlign
+    dashAlignment: options.dashAlignment ?? style.dashAlignment
   }
 }

@@ -323,7 +323,7 @@ describe('PathItem#offset() and #outline()', () => {
       point: [0, 0],
       size: [100, 100],
       dashArray: [14, 8],
-      dashAlign: 'corners'
+      dashAlignment: 'corners'
     })
     const dashes = square.dash({ insert: false }).children
     equals(dashes.length, 20)
@@ -345,7 +345,7 @@ describe('PathItem#offset() and #outline()', () => {
       center: [0, 0],
       radius: 80,
       dashArray: [20, 14],
-      dashAlign: 'corners'
+      dashAlignment: 'corners'
     })
     const arcs = circle.dash({ insert: false }).children
     const period = circle.length / Math.round(circle.length / 34)
@@ -357,7 +357,7 @@ describe('PathItem#offset() and #outline()', () => {
     const line = new Path({ segments: [[0, 0], [100, 0]] })
     equals(
       line
-        .dash({ dashArray: [10, 10], dashAlign: 'corners', insert: false })
+        .dash({ dashArray: [10, 10], dashAlignment: 'corners', insert: false })
         .children.map(dash => [
           dash.firstSegment.point.x,
           dash.lastSegment.point.x

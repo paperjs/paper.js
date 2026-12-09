@@ -808,7 +808,7 @@ function applyStyle(
   // SVG starts it over on each path, as canvas does, so a compound path of
   // several paths keeps the pattern as it is:
   const paths =
-    item.dashAlign === 'corners' ? item._getPathValues?.(null) : null
+    item.dashAlignment === 'corners' ? item._getPathValues?.(null) : null
   const dashes =
     paths?.length === 1
       ? getDashPattern(paths[0], item.dashArray, 0, 'corners')

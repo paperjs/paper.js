@@ -103,7 +103,7 @@ describe('SvgExport', () => {
       segments: [[0, 0], [100, 0]],
       strokeColor: 'black',
       dashArray: [10, 10],
-      dashAlign: 'corners'
+      dashAlignment: 'corners'
     })
     equals(
       line.exportSVG().getAttribute('stroke-dasharray'),
@@ -115,7 +115,7 @@ describe('SvgExport', () => {
       size: [100, 50],
       strokeColor: 'black',
       dashArray: [12, 6],
-      dashAlign: 'corners'
+      dashAlignment: 'corners'
     }
     const getDashes = item => {
       const node = item.exportSVG({ matchShapes: true })
