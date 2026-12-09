@@ -375,8 +375,7 @@ function importGradient(node: Element, type: string, options: Options): null {
     destination = new Point(get('x2', '100%'), get('y2', '0%'))
   }
   const color: ScaledColor = applyAttributes(
-    new Color(gradient, origin, destination, highlight), node,
-    options
+    new Color(gradient, origin, destination, highlight), node, options
   )
   color._scaleToBounds = scaleToBounds
   // We don't return the gradient, since we only need a reference to it in

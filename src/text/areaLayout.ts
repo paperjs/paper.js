@@ -16,6 +16,7 @@ import {
   Path,
   PathItem,
   Rectangle,
+  bisect,
   getTextWidth,
   indentRoom,
   lineBreak,
@@ -137,25 +138,6 @@ export function layOutArea(areaText: AreaText): TextLine[] {
     }
   }
 
-  // Finds where `isAbove(value)` turns true for values from 0 to `high`,
-  // as the values on either side of it, to `precision`:
-  const search = (
-    high: number,
-    precision: number,
-    isAbove: (value: number) => boolean
-  ): [number, number] => {
-    let low = 0
-    while (high - low > precision) {
-      const value = (low + high) / 2
-      if (isAbove(value)) {
-        high = value
-      } else {
-        low = value
-      }
-    }
-    return [low, high]
-  }
-
   // Narrower lines change nothing as long as they keep the paragraph
   // whole, and its number of lines:
   const keeps = (
@@ -172,8 +154,8 @@ export function layOutArea(areaText: AreaText): TextLine[] {
       (width, bounds) => max(width, bounds.width),
       0
     )
-    const [cut] = search(
-      widest, balancePrecision, cut => !keeps(lay(cutFrom(cut)), count)
+    const [cut] = bisect(
+      0, widest, balancePrecision, cut => !keeps(lay(cutFrom(cut)), count)
     )
     return cut > 0 && lay(cutFrom(cut))
   }
@@ -255,7 +237,7 @@ export function layOutArea(areaText: AreaText): TextLine[] {
           align === 'center' ? last.free / 2 : last.free
         )
         if (excess === null || abs(excess) > alignPrecision) {
-          offsets[r] = search(last.free, alignPrecision, offset => {
+          offsets[r] = bisect(0, last.free, alignPrecision, offset => {
             const excess = getExcess(offset)
             return excess === null || excess < 0
           })[0]

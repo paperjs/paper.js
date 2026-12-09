@@ -15,6 +15,7 @@ import {
   PathItem,
   Rectangle,
   TextItem,
+  bisect,
   defineLayoutFields,
   isPlainObject,
   layOutArea,
@@ -155,15 +156,7 @@ export class AreaText extends TextItem {
         high *= 2
       }
       if (count <= maxDoublings) {
-        while (high - low > heightPrecision) {
-          const height = (low + high) / 2
-          if (fits(height)) {
-            high = height
-          } else {
-            low = height
-          }
-        }
-        fits(high)
+        fits(bisect(low, high, heightPrecision, fits)[1])
       } else {
         // It never fits, as an area without a width:
         fits(bounds.height || 1)
