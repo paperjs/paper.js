@@ -36,7 +36,8 @@ export declare class TextItem extends Item {
     _getStyles(key: StyleKey): Style[] | null;
     /**
      * The direction the text's lines run in: `'horizontal'`, or `'vertical'`
-     * from top to bottom, with the lines from right to left.
+     * from top to bottom, with the lines from right to left. Only a host lays
+     * out vertical text: Paper.js itself draws it horizontally.
      *
      * @values 'horizontal', 'vertical'
      * @default 'horizontal'

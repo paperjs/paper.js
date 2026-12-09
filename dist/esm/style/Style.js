@@ -297,8 +297,8 @@ export class Style extends Base {
                 // NOTE: We do not convert the values to Colors here. This only happens
                 // once _get() is called.
                 this._values[key] = value;
-                // Notify the owner of the style change. STYLE is always set,
-                // additional flags come from flags, as used for STROKE:
+                // Notify the owner of the style change, with the key's own flags,
+                // such as STROKE or GEOMETRY, or else STYLE:
                 owner?._changed(flags[key] || Change.STYLE);
             }
         }
