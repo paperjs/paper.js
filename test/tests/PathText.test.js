@@ -97,6 +97,26 @@ describe('PathText', () => {
     equals(text.visibleRange.content, '')
   })
 
+  test('Paths without length hold no letters', () => {
+    for (const textPath of [
+      Path.line([10, 10], [10, 10]),
+      new Path([[10, 10]])
+    ]) {
+      const text = new PathText({ textPath, content: '\u{200b}' })
+      equals(text.bounds.isEmpty(), true)
+      equals(text.visibleRange.content, '')
+    }
+    // In compound paths, the letters go on along the next path:
+    const text = new PathText({
+      textPath: new CompoundPath({
+        children: [Path.line([10, 10], [10, 10]), Path.line([0, 50], [200, 50])]
+      }),
+      content: '\u{200b}'
+    })
+    equals(text.visibleRange.content, '\u{200b}')
+    equals(text.bounds.bottom > 50, true)
+  })
+
   test('Offsets, overflow and the visible range', () => {
     const text = createPathText([0, 0], [200, 0], 'Hello world'),
       width = letterWidth(text, 'Hello ')

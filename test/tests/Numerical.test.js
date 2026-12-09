@@ -78,5 +78,7 @@ describe('Numerical', () => {
     equals(solve(1, 0, 0, 0, 1), [], 'no roots')
     // Without the x⁴ term, it is solveCubic():
     equals(solve(0, 1, -6, 11, -6), [1, 2, 3], 'a cubic')
+    // Without any terms, every x solves it, as in solveCubic():
+    equals(Numerical.solveQuartic(0, 0, 0, 0, 0, []), -1, 'infinite solutions')
   })
 })

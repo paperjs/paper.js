@@ -473,7 +473,7 @@ export function solveQuartic(
   roots: number[],
   min = -Infinity, max = Infinity
 ): number {
-  if (abs(a) < EPSILON * Math.max(abs(b), abs(c), abs(d), abs(e))) {
+  if (abs(a) <= EPSILON * Math.max(abs(b), abs(c), abs(d), abs(e))) {
     return solveCubic(b, c, d, e, roots, min, max)
   }
   b /= a

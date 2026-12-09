@@ -20,7 +20,8 @@ import paper, {
   Path,
   Point,
   Project,
-  Rectangle
+  Rectangle,
+  Shape
 } from 'paper'
 import { equals, test } from '../helpers.js'
 
@@ -215,6 +216,26 @@ describe('Effect', () => {
     equals(path.getEffectOutput(), null)
     paper.view.update(true)
     equals(getViewPixel(29, 50), new Color(0, 0, 0, 0), 'drawn as it is')
+  })
+
+  test('Clip masks clip with the output of their effects', () => {
+    // Shapes keep the effect's scaling in their own matrix:
+    defineEffect({
+      type: 'shrink',
+      onApply({ art }) {
+        return art.scale(0.5)
+      }
+    })
+    const mask = Shape.rectangle({ point: [20, 20], size: [40, 40] })
+    mask.addEffect({ type: 'shrink' })
+    new Group({
+      children: [mask, Path.rectangle({ point: [0, 0], size: [80, 80] })],
+      fillColor: 'red',
+      clipped: true
+    })
+    paper.view.update(true)
+    equals(getViewPixel(40, 40).alpha, 1, 'inside the output')
+    equals(getViewPixel(25, 25).alpha, 0, 'outside the output')
   })
 
   test('Composited and rasterized items keep what their effects draw', () => {

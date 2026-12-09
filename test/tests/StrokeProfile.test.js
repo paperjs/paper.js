@@ -662,6 +662,16 @@ describe('StrokeProfile', () => {
     equals(getOffsets(described), [150])
   })
 
+  test('JSON stores the offsets of stops without paths', () => {
+    const stop = new StrokeProfileStop({ offset: 40, width: 2 })
+    equals(JSON.stringify(stop), '{"offset":40,"width":2}')
+    // Also after their path lets go of them:
+    const path = createTaper()
+    path.strokeProfile = [stop]
+    path.strokeProfile = null
+    equals(JSON.stringify(stop), '{"offset":40,"width":2}')
+  })
+
   test('Path#clone() copies the stops', () => {
     const path = createTaper()
     path.strokeProfile[1].aspect = 0.5

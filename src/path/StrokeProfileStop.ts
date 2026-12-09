@@ -30,7 +30,8 @@ export type StrokeProfileStopProps = {
   aspect?: number | null
   angle?: number | null
   smooth?: boolean
-  // JSON stores the index instead of the offset, see Path#strokeProfile:
+  // JSON stores the index of stops on paths instead of their offset, see
+  // Path#strokeProfile:
   index?: number | null
 }
 
@@ -100,7 +101,9 @@ export class StrokeProfileStop extends Base {
   }
 
   _serialize(options: JSONOptions, dictionary: JSONDictionary) {
-    const props: StrokeProfileStopProps = { index: this._index }
+    const props: StrokeProfileStopProps = this._path
+      ? { index: this._index }
+      : { offset: this.#offset }
     for (const key of penKeys) {
       const value = this[key]
       if (value != null) {

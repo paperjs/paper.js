@@ -173,9 +173,12 @@ export function drawGeometry(
   ctx: CanvasRenderingContext2D,
   parentMatrix?: Matrix | null
 ) {
-  const matrix = item._matrix
   if (isDrawn(item)) {
-    const target = item.getEffectOutput() ?? item
+    // The output of the effects sits in the item's coordinates, through its
+    // own matrix, see Item#effects:
+    const output = item.getEffectOutput()
+    const target = output ?? item
+    const matrix = output ? item._matrix.appended(output._matrix) : item._matrix
     if (parentMatrix) {
       target._drawGeometry?.(ctx, parentMatrix.appended(matrix))
     } else {
