@@ -1566,6 +1566,23 @@ describe('SvgExport', () => {
     equals(imported.lastChild.justification, 'right', 'imported as before')
   })
 
+  test('Export SVG single-line text where its indents and last line place it', () => {
+    const text = new PointText({
+      point: [100, 50],
+      content: 'One',
+      indentStart: 20
+    })
+    equals(+text.exportSVG().getAttribute('x'), 120, 'indented')
+    text.indentStart = 0
+    text.justification = 'justify'
+    text.justificationLast = 'center'
+    equals(
+      +text.exportSVG().getAttribute('x'),
+      text.bounds.x,
+      'centered last line'
+    )
+  })
+
   test('Export SVG right-to-left text anchored by its side', () => {
     const text = new PointText({
       point: [10, 20],
