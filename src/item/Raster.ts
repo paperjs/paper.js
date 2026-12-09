@@ -23,7 +23,6 @@ import {
   Rectangle,
   Size,
   addEvents,
-  clamp,
   drawItem,
   drawRectangle,
   getAverageColor,
@@ -201,11 +200,8 @@ export class Raster extends Item {
         // NOTE: Setting canvas internally sets _size.
         this._setImage(canvas)
       } else {
-        // 0-width / height dimensions do not require the creation of an
-        // internal canvas, so only reflect the size.
-        if (this._canvas) {
-          releaseCanvas(this._canvas)
-        }
+        // Empty sizes need no canvas, so only reflect the size:
+        this._setImage(null)
         this._size = size.clone()
       }
     }
@@ -874,10 +870,6 @@ export class Raster extends Item {
     const { element } = this
     if (element && element.width > 0 && element.height > 0) {
       // Only draw if image is not empty (#1320).
-      // Handle opacity for Rasters separately from the rest, since Rasters
-      // never draw a stroke. See drawItem() in draw.ts.
-      ctx.globalAlpha = clamp(this._opacity, 0, 1)
-
       // Call setStyles() to make sure shadow is drawn (#1437).
       setStyles(this, ctx, param, viewMatrix)
 

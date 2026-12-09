@@ -271,8 +271,6 @@ export function drawItem(
   // and strokeColor also need to be drawn on a temporary canvas
   // first, since otherwise their stroke is drawn half transparent
   // over their fill.
-  // Exclude Raster items since they never draw a stroke and handle
-  // opacity by themselves (they also don't call setStyles())
   const blendMode = item._blendMode
   const opacity = clamp(item._opacity, 0, 1)
   const normalBlend = blendMode === 'normal'

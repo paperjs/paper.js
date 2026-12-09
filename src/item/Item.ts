@@ -215,7 +215,7 @@ export class Item extends Emitter {
 
   // The prototype defaults, which #copyAttributes() tells from values that
   // are set, see the static block below:
-  declare _name: string | null | undefined
+  declare _name: string | null
   declare _applyMatrix: boolean
   declare _canApplyMatrix: boolean
   declare _canScaleStroke: boolean
@@ -560,7 +560,7 @@ export class Item extends Emitter {
    * group.children['example'].fillColor = 'red';
    */
   get name(): string | null {
-    return this._name ?? null
+    return this._name
   }
 
   set name(name: string | null) {
@@ -577,7 +577,7 @@ export class Item extends Emitter {
     if (name && owner) {
       addNamed(owner._children!, owner._namedChildren, name, this)
     }
-    this._name = name || undefined
+    this._name = name || null
     this._changed(ChangeFlag.ATTRIBUTE)
   }
 

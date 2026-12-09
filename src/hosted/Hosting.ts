@@ -209,7 +209,7 @@ export class DocumentHosting implements Hosting {
         item._shell = true
       }
       setRecord(item, columns, i)
-      item._name = name || undefined
+      item._name = name || null
       item._parent = parent
       item._index = i
       children.push(item)
@@ -811,7 +811,7 @@ export class DocumentHosting implements Hosting {
           if (flags & recordFlags.children) {
             this.reloadChildren(item)
           }
-          if ((names[i] || undefined) !== item._name) {
+          if ((names[i] || null) !== item._name) {
             item.name = names[i] || null
           }
           if (item._parent) {
