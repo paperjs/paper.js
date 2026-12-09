@@ -522,9 +522,8 @@ export class Item extends Emitter {
         this._changeSelection(ItemSelection.ITEM, selected);
     }
     /**
-     * Specifies whether the item defines a clip mask. This can only be set on
-     * paths and compound paths, and only if the item is already contained
-     * within a clipping group.
+     * Specifies whether the item clips the other children of its group, see
+     * {@link Group#clipped}.
      *
      * @default false
      */

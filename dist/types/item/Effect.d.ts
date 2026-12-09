@@ -41,9 +41,9 @@ export declare class Effect extends Base {
     _accessors: PropertyDescriptorMap;
     /**
      * The function that applies the effect, called with the instance as
-     * `this`, and returning what the effect makes of the art that it gets,
-     * which it doesn't change. The function receives an event object with
-     * these fields:
+     * `this`. The art that it gets is a copy that it may change, and it
+     * returns what the effect makes of it, or nothing to keep the changed art.
+     * The function receives an event object with these fields:
      *
      * @option event.art {Item} the item to apply the effect to, or what the
      *     effect before it returned

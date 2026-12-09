@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 03:30:24 2026 +0100
+ * Date: Wed Dec 9 03:38:20 2026 +0100
  *
  ***
  *
@@ -11332,9 +11332,8 @@ var paper = (function() {
 			this._changeSelection(ItemSelection.ITEM, selected);
 		}
 		/**
-		* Specifies whether the item defines a clip mask. This can only be set on
-		* paths and compound paths, and only if the item is already contained
-		* within a clipping group.
+		* Specifies whether the item clips the other children of its group, see
+		* {@link Group#clipped}.
 		*
 		* @default false
 		*/
@@ -14802,7 +14801,7 @@ var paper = (function() {
 			return matrix ? matrix._transformBounds(rect) : rect;
 		}
 		_hitTestSelf(point) {
-			return this._contains(point) ? new HitResult("pixel", this, { offset: point.add(this._size.divide(2)).round() }) : null;
+			return this._contains(point) ? new HitResult("pixel", this, { offset: point.add(this._size.divide(2)).floor() }) : null;
 		}
 		_drawGeometry(ctx, matrix) {
 			drawRectangle(ctx, this.internalBounds, matrix);
@@ -15337,9 +15336,9 @@ var paper = (function() {
 		_accessors;
 		/**
 		* The function that applies the effect, called with the instance as
-		* `this`, and returning what the effect makes of the art that it gets,
-		* which it doesn't change. The function receives an event object with
-		* these fields:
+		* `this`. The art that it gets is a copy that it may change, and it
+		* returns what the effect makes of it, or nothing to keep the changed art.
+		* The function receives an event object with these fields:
 		*
 		* @option event.art {Item} the item to apply the effect to, or what the
 		*     effect before it returned
