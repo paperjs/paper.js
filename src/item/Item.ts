@@ -82,6 +82,7 @@ import type { PathItem } from '../path/PathItem.ts'
 import type { ItemDefinition } from './ItemDefinition.ts'
 import type { BlendMode } from '../canvas/blendModes.ts'
 import type { DrawParam } from './draw.ts'
+import type { CachedBounds } from './bounds.ts'
 import type { HitTestOptions } from './HitResult.ts'
 import type { EventHandler, EventHandlers, EventType } from '../core/Emitter.ts'
 import type { MouseEvent } from '../event/MouseEvent.ts'
@@ -190,8 +191,8 @@ export type InternalBoundsOptions = BoundsOptions & {
  */
 export class Item extends Emitter {
   /**
-   * Two object constants that can be passed to the constructors of items to
-   * control insertion into the scene graph in a performative way.
+   * An object constant that can be passed to the constructors of items to
+   * create them without inserting them.
    *
    * @private
    */
@@ -250,7 +251,7 @@ export class Item extends Emitter {
   _matrix: Matrix
   _style!: Style
   _data?: Record<string, any> | null
-  _bounds: Record<string, any> | undefined
+  _bounds: Record<string, CachedBounds> | undefined
   _position: Point | undefined
   _decomposed: ReturnType<Matrix['decompose']> | undefined
   _globalMatrix: Matrix | undefined

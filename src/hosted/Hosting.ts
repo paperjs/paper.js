@@ -51,6 +51,7 @@ import type { BoundsOptions } from '../item/Item.ts'
 import type { Hosting } from '../item/hosting.ts'
 import type { ProjectChange } from '../item/Project.ts'
 import type { DrawParam } from '../item/draw.ts'
+import type { CachedBounds } from '../item/bounds.ts'
 import { HostItem } from './HostItem.ts'
 
 // Items backed by a host document, see Project#host. Each item of such a
@@ -668,7 +669,7 @@ export class DocumentHosting implements Hosting {
   getBoundsCache(item: Item) {
     // The boxes are in the item's own coordinates, so they only match the
     // bounds in the parent's coordinates without a matrix:
-    const bounds: Record<string, any> = {}
+    const bounds: Record<string, CachedBounds> = {}
     const isIdentity = item._matrix.isIdentity()
     const nonscaling = !item._strokeScaling
     for (const [stroke, handle] of [
