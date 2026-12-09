@@ -69,7 +69,7 @@ describe('Raster', () => {
 
   test('raster.size keeps the content, scaled to the new size', () => {
     const raster = new Raster({ size: [400, 400], insert: false })
-    const ctx = raster._getContext(true)
+    const ctx = raster._changePixels()
     ctx.fillStyle = '#ff0000'
     ctx.fillRect(0, 0, 400, 400)
     raster.size = [200, 100]
@@ -377,7 +377,7 @@ describe('Raster', () => {
 
     function createRaster() {
       const raster = new Raster({ size: [50, 50], position: [50, 50] }),
-        ctx = raster._getContext(true)
+        ctx = raster._changePixels()
       ctx.fillStyle = 'green'
       ctx.fillRect(0, 0, 50, 50)
       return raster
@@ -441,7 +441,7 @@ describe('Raster', () => {
   // A raster of 10 × 10 pixels, red on its left half and blue on its right:
   function createHalves() {
     const raster = new Raster({ size: [10, 10], position: [5, 5] })
-    const ctx = raster._getContext(true)
+    const ctx = raster._changePixels()
     ctx.fillStyle = 'red'
     ctx.fillRect(0, 0, 5, 10)
     ctx.fillStyle = 'blue'
@@ -463,6 +463,22 @@ describe('Raster', () => {
     equals(raster.getAverageColor(new Point(8, 5)), new Color(0, 0, 1), null, {
       tolerance: 1e-2
     })
+  })
+
+  test('Raster#getAverageColor() of arrays and objects', () => {
+    const raster = createHalves()
+    const options = { tolerance: 1e-2 }
+    const red = new Color(1, 0, 0)
+    const blue = new Color(0, 0, 1)
+    equals(raster.getAverageColor([0, 0, 5, 10]), red, null, options)
+    equals(
+      raster.getAverageColor({ point: [5, 0], size: [5, 10] }),
+      blue,
+      null,
+      options
+    )
+    equals(raster.getAverageColor([2, 5]), red, null, options)
+    equals(raster.getAverageColor({ x: 8, y: 5 }), blue, null, options)
   })
 
   test('Raster#getSubRaster() and image data', () => {

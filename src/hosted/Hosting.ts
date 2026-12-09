@@ -630,7 +630,7 @@ export class DocumentHosting implements Hosting {
   reloadChildren(owner: Item | Project) {
     if (Object.hasOwn(owner, '_children')) {
       const { project } = this
-      for (const child of owner._children) {
+      for (const child of owner._children!) {
         child._parent = child._index = null
         project._updateSelection(child, true)
       }
@@ -766,7 +766,7 @@ export class DocumentHosting implements Hosting {
             item._hasChildren &&
             (loadAll || Object.hasOwn(item, '_children'))
           ) {
-            drawItems(item._children, globalMatrix)
+            drawItems(item._children!, globalMatrix)
           }
         }
       }
@@ -1166,7 +1166,11 @@ export const hosted = {
 
     // Items of a host reorder the children they leave and join, and items
     // from a project with another host bring copies of its definitions:
-    insert<T>(owner: Item | Project, items: Item[], insert: () => T): T {
+    insert<T>(
+      owner: Item | Project,
+      items: (Item | null)[],
+      insert: () => T
+    ): T {
       const project = owner instanceof Item ? owner._project : owner
       const reordered: (Item | null)[] = []
       let isEntering = false

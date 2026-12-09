@@ -431,7 +431,7 @@ describe('Hosted', () => {
   describe('Drawing', () => {
     // The host draws into a canvas of its own:
     function createContext() {
-      return new Raster({ size: [400, 400], insert: false })._getContext(true)
+      return new Raster({ size: [400, 400], insert: false })._changePixels()
     }
 
     function getPixel(ctx, x, y) {
@@ -840,8 +840,8 @@ describe('Hosted', () => {
   function createHostedRaster() {
     const document = new Project()
     const raster = new Raster({ size: [4, 2], position: [50, 50] })
-    raster._getContext(true).fillStyle = 'red'
-    raster._getContext(true).fillRect(0, 0, 4, 2)
+    raster._changePixels().fillStyle = 'red'
+    raster._changePixels().fillRect(0, 0, 4, 2)
     const host = createHost(document)
     const project = new Project()
     project.host = host

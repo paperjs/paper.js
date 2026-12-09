@@ -80,6 +80,13 @@ describe('Item', () => {
     equals(new Group().children, [])
   })
 
+  test('addChildren() on items without children', () => {
+    const path = new Path()
+    equals(path.addChildren([new Path()]), null)
+    path.children = [new Path()]
+    equals(path.children, null)
+  })
+
   test('addChildren() inserts internal items, which have no ids', () => {
     const group = new Group()
     const paths = [

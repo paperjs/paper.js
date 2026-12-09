@@ -28,7 +28,7 @@ export class Layer extends Group {
   // know to lay out again, see Item#textWrap:
   declare _textWrapVersion: number
   // The items that text wraps around, by id, see Item#textWrap:
-  declare _textWrapItems: Record<string, any>
+  declare _textWrapItems: Record<string, Item>
 
   /**
    * Creates a new Layer item and places it at the end of the

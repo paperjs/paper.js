@@ -35,9 +35,12 @@ export type MatchOptions = {
 }
 
 // NOTE: Documentation is in Item#matches()
-export function matchItem(item: Item, name: any, compare?: any): boolean {
-  const type = typeof name
-  if (type === 'object') {
+export function matchItem(
+  item: Item,
+  name: string | MatchOptions | ((item: Item) => boolean),
+  compare?: any
+): boolean {
+  if (typeof name === 'object') {
     // `name` is the match object, not a string
     for (const key in name) {
       if (Object.hasOwn(name, key) && !matchItem(item, key, name[key])) {
@@ -45,7 +48,7 @@ export function matchItem(item: Item, name: any, compare?: any): boolean {
       }
     }
     return true
-  } else if (type === 'function') {
+  } else if (typeof name === 'function') {
     return name(item)
   } else if (name === 'match') {
     return compare(item)

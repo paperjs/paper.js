@@ -153,7 +153,7 @@ export class CompoundPath extends PathItem {
 
   insertChildren(
     index: number | undefined,
-    items: (Item | SegmentLike[])[] | SegmentLike[]
+    items: (Item | SegmentLike[] | null)[] | SegmentLike[]
   ): Item[] | null {
     // If we're passed a segment array describing a simple path instead of a
     // compound-path, wrap it in another array to turn it into the array

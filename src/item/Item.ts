@@ -195,7 +195,6 @@ export class Item extends Emitter {
    *
    * @private
    */
-  static INSERT = { insert: true }
   static NO_INSERT = { insert: false }
 
   // The handlers of the mouse events that the view dispatches to items:
@@ -239,7 +238,7 @@ export class Item extends Emitter {
   declare _prioritize: string[]
   declare _boundsOptions: BoundsOptions
   declare _buffered: boolean
-  declare _children: Item[]
+  declare _children: Item[] | undefined
   declare _namedChildren: Record<string, Item[]>
 
   _id: number | null
@@ -323,8 +322,8 @@ export class Item extends Emitter {
     } else {
       ;(parent || project)._insertItem(undefined, this)
     }
-    // Filter out Item.*INSERT before set(), for performance reasons.
-    if (hasProps && props !== Item.NO_INSERT && props !== Item.INSERT) {
+    // Filter out Item.NO_INSERT before set(), for performance reasons.
+    if (hasProps && props !== Item.NO_INSERT) {
       this.set(props, {
         // Filter out these properties as they were handled above:
         internal: true,
@@ -576,7 +575,7 @@ export class Item extends Emitter {
     }
     const owner = this._getOwner()
     if (name && owner) {
-      addNamed(owner._children, owner._namedChildren, name, this)
+      addNamed(owner._children!, owner._namedChildren, name, this)
     }
     this._name = name || undefined
     this._changed(ChangeFlag.ATTRIBUTE)
@@ -758,14 +757,14 @@ export class Item extends Emitter {
    */
   get selected(): boolean {
     return (
-      this._selectChildren && this._children.some(child => child.selected) ||
+      this._selectChildren && this._children!.some(child => child.selected) ||
       !!(this._selection & ItemSelection.ITEM)
     )
   }
 
   set selected(selected: boolean) {
     if (this._selectChildren) {
-      for (const child of this._children) {
+      for (const child of this._children!) {
         child.selected = selected
       }
     }
@@ -971,10 +970,9 @@ export class Item extends Emitter {
     let bounds = this.getBounds()
     const { _matrix } = this
     const matrix = new Matrix()
-    let { center } = rect
     // Read this from bottom to top:
     // Translate to new center:
-    matrix.translate(center)
+    matrix.translate(rect.center)
     // Scale to new Size, if size changes. A zero dimension can't be
     // scaled, so keep its scaling at 1 to keep the matrix invertible:
     if (rect.width !== bounds.width || rect.height !== bounds.height) {
@@ -993,8 +991,8 @@ export class Item extends Emitter {
       )
     }
     // Translate to bounds center:
-    center = bounds.center
-    matrix.translate(-center.x, -center.y)
+    const { x, y } = bounds.center
+    matrix.translate(-x, -y)
     // Execute the transformation
     this.transform(matrix)
   }
@@ -1143,16 +1141,14 @@ export class Item extends Emitter {
 
   set rotation(rotation: number) {
     const current = this.rotation
-    if (rotation != null) {
-      // Preserve the cached _decomposed values over rotation, and only
-      // update the rotation property on it.
-      // Reading the rotation decomposed the matrix:
-      const decomposed = this._decomposed
-      this.rotate(rotation - current)
-      if (decomposed) {
-        decomposed.rotation = rotation
-        this._decomposed = decomposed
-      }
+    // Preserve the cached _decomposed values over rotation, and only
+    // update the rotation property on it. Reading the rotation decomposed
+    // the matrix:
+    const decomposed = this._decomposed
+    this.rotate(rotation - current)
+    if (decomposed) {
+      decomposed.rotation = rotation
+      this._decomposed = decomposed
     }
   }
 
@@ -1172,9 +1168,9 @@ export class Item extends Emitter {
 
   set scaling(scaling: PointLike | number) {
     const current = this.scaling
-    // Clone existing points since we're caching internally.
-    const value = scaling != null ? new Point(scaling) : null
-    if (value && !current.equals(value)) {
+    // Create a new point, as _decomposed keeps it below:
+    const value = new Point(scaling)
+    if (!current.equals(value)) {
       // See the rotation setter for preservation of _decomposed.
       const { rotation } = this
       // Reading the rotation decomposed the matrix:
@@ -1676,7 +1672,7 @@ export class Item extends Emitter {
    */
   get nextSibling(): Item | null {
     const owner = this._getOwner()
-    return owner?._children[this._index! + 1] ?? null
+    return owner?._children![this._index! + 1] ?? null
   }
 
   /**
@@ -1684,7 +1680,7 @@ export class Item extends Emitter {
    */
   get previousSibling(): Item | null {
     const owner = this._getOwner()
-    return owner?._children[this._index! - 1] ?? null
+    return owner?._children![this._index! - 1] ?? null
   }
 
   /**
@@ -1717,7 +1713,7 @@ export class Item extends Emitter {
         this._clipMask === item._clipMask &&
         this._guide === item._guide &&
         equals(this._textWrap, item._textWrap) &&
-        this._equals(item)
+        this._equals(item as this)
       ) ||
       false
     )
@@ -1728,7 +1724,7 @@ export class Item extends Emitter {
    * item is always defined, of the same class as `this` and has equal general
    * state attributes such as matrix, style, opacity, etc.
    */
-  _equals(item: any): boolean {
+  _equals(item: this): boolean {
     return equals(this._children, item._children)
   }
 
@@ -1800,10 +1796,9 @@ export class Item extends Emitter {
     let name = this._name
     const parent = this._parent
     if (name && parent) {
-      const siblings: Record<string, any> = parent._children
       const original = name
       let i = 1
-      while (siblings[name]) {
+      while (parent._namedChildren[name]) {
         name = original + ' ' + i++
       }
       if (name !== original) {
@@ -2213,7 +2208,10 @@ export class Item extends Emitter {
    * @see #getItems(options)
    */
   matches(name: string, compare: unknown): boolean
-  matches(name: any, compare?: any): boolean {
+  matches(
+    name: string | MatchOptions | ((item: Item) => boolean),
+    compare?: unknown
+  ): boolean {
     return matchItem(this, name, compare)
   }
 
@@ -2487,8 +2485,7 @@ export class Item extends Emitter {
    * @return the inserted item, or `null` if inserting was not possible
    */
   insertChild(index: number | undefined, item: Item): Item | null {
-    const result = item ? this.insertChildren(index, [item]) : null
-    return result?.[0] ?? null
+    return this.insertChildren(index, [item])?.[0] ?? null
   }
 
   /**
@@ -2499,8 +2496,8 @@ export class Item extends Emitter {
    * @param items the items to be added as children
    * @return the added items, or `null` if adding was not possible
    */
-  addChildren(items: Item[]): Item[] | null {
-    return this.insertChildren(this._children.length, items)
+  addChildren(items: (Item | null)[]): Item[] | null {
+    return this.insertChildren(undefined, items)
   }
 
   /**
@@ -2513,7 +2510,10 @@ export class Item extends Emitter {
    * @return the inserted items, or `null` if inserting was not
    *     possible
    */
-  insertChildren(index: number | undefined, items: Item[]): Item[] | null {
+  insertChildren(
+    index: number | undefined,
+    items: (Item | null)[]
+  ): Item[] | null {
     // Items of a host reorder the children they leave and join, and items
     // from another host bring copies of its definitions, see paper/hosted:
     const hosted = findFeature('hosted')
@@ -2522,12 +2522,15 @@ export class Item extends Emitter {
       : this._insertChildren(index, items)
   }
 
-  _insertChildren(index: number | undefined, items: Item[]): Item[] | null {
+  _insertChildren(
+    index: number | undefined,
+    items: (Item | null)[]
+  ): Item[] | null {
     const children = this._children
     if (children && items.length) {
-      // We need to clone items because it may be an Item#children array.
-      // Also, we're removing invalid elements from it.
-      const list = Array.from(items)
+      // Copy the items, as they may be an Item#children array, and leave
+      // out the missing ones:
+      const list = items.filter(item => item != null)
       // Remove the items from their parents first, since they might be
       // inserted into their own parents, affecting indices.
       // Use the loop also to filter invalid items.
@@ -2537,12 +2540,7 @@ export class Item extends Emitter {
         // If an item was inserted already, it must be included multiple
         // times in the items array. Only insert once. Also leave out
         // this item and its ancestors, which would create a cycle:
-        if (
-          !item ||
-          inserted.has(item) ||
-          item === this ||
-          this.isDescendant(item)
-        ) {
+        if (inserted.has(item) || item === this || this.isDescendant(item)) {
           list.splice(i, 1)
         } else {
           // Notify parent of change. Don't notify item itself yet,
@@ -2580,8 +2578,8 @@ export class Item extends Emitter {
 
   // Internal alias, so both Project and Item can be used in #copyTo(), and
   // through _getOwner() in the various Item#insert*() methods.
-  _insertItem(index: number | undefined, item: Item): Item | null {
-    return this.insertChild(index, item)
+  _insertItem<T extends Item>(index: number | undefined, item: T): T | null {
+    return this.insertChild(index, item) as T | null
   }
 
   /**
@@ -2593,7 +2591,7 @@ export class Item extends Emitter {
    * @return the inserted item, or `null` if inserting was not possible
    */
   _insertAt(item: Item, offset: number): this | null {
-    const owner = item?._getOwner()
+    const owner = item._getOwner()
     // Only insert if the item is not the same as `this`, and if it
     // actually has an owner into which we can insert.
     if (item !== this && owner) {
@@ -2628,43 +2626,42 @@ export class Item extends Emitter {
 
   /**
    * Sends this item to the back of all other items within the same parent.
+   *
+   * @return the item itself, or `null` if it has no parent
    */
-  sendToBack(): Item | null {
-    const owner = this._getOwner()
-    return owner?._insertItem(0, this) ?? null
+  sendToBack(): this | null {
+    return this._getOwner()?._insertItem(0, this) ?? null
   }
 
   /**
    * Brings this item to the front of all other items within the same parent.
+   *
+   * @return the item itself, or `null` if it has no parent
    */
-  bringToFront(): Item | null {
-    const owner = this._getOwner()
-    return owner?._insertItem(undefined, this) ?? null
+  bringToFront(): this | null {
+    return this._getOwner()?._insertItem(undefined, this) ?? null
   }
 
   /**
    * Adds it to the specified owner, which can be either an {@link Item} or a
    * {@link Project}.
    *
-   * @param owner the item or project to
-   * add the item to
-   * @return the item itself, if it was successfully added
-   * @chainable
+   * @param owner the item or project to add the item to
+   * @return the item itself, or `null` if the owner can't contain items
    */
-  addTo(owner: Item | Project): this {
-    return owner._insertItem(undefined, this) as this
+  addTo(owner: Item | Project): this | null {
+    return owner._insertItem(undefined, this)
   }
 
   /**
    * Clones the item and adds it to the specified owner, which can be either
    * an {@link Item} or a {@link Project}.
    *
-   * @param owner the item or project to
-   * copy the item to
-   * @return the new copy of the item, if it was successfully added
-   * @chainable
+   * @param owner the item or project to copy the item to
+   * @return the new copy of the item, or `null` if the owner can't contain
+   *     items
    */
-  copyTo(owner: Item | Project): this {
+  copyTo(owner: Item | Project): this | null {
     return this.clone(false).addTo(owner)
   }
 
@@ -2702,7 +2699,7 @@ export class Item extends Emitter {
   _removeNamed() {
     const owner = this._getOwner()
     if (owner) {
-      removeNamed(owner._children, owner._namedChildren, this._name, this)
+      removeNamed(owner._children!, owner._namedChildren, this._name, this)
     }
   }
 
@@ -2738,7 +2735,7 @@ export class Item extends Emitter {
           const sibling = this.nextSibling ?? this.previousSibling
           project._activeLayer = sibling as Layer
         }
-        splice(owner._children, null, index, 1)
+        splice(owner._children!, null, index, 1)
       }
       // Notify owner of changed children (this can be the project too).
       if (notifyParent) {
@@ -2772,7 +2769,7 @@ export class Item extends Emitter {
   replaceWith(...items: Item[]): boolean {
     const isReplaced = (
       items.length > 0 &&
-      items.every(item => item?.insertBelow(this))
+      items.every(item => item.insertBelow(this))
     )
     if (isReplaced) {
       this.remove()
@@ -3000,7 +2997,7 @@ export class Item extends Emitter {
    * @return {@true if it is a child of the item}
    */
   isChild(item: Item): boolean {
-    return item?._parent === this
+    return item._parent === this
   }
 
   /**
@@ -3027,7 +3024,7 @@ export class Item extends Emitter {
    * item}
    */
   isAncestor(item: Item): boolean {
-    return !!item?.isDescendant(this)
+    return item.isDescendant(this)
   }
 
   /**
@@ -3126,11 +3123,11 @@ export class Item extends Emitter {
    * item's own local coordinate space.
    *
    * @param point the point to be transformed
-   * @return the transformed point as a new instance
+   * @return the transformed point as a new instance, or `null` if the item
+   *     is scaled to nothing
    */
-  globalToLocal(point: PointLike | number, y?: number): Point {
-    // Only items scaled to nothing have no inverse:
-    return this._getGlobalMatrix()._inverseTransform(Point.from(point, y))!
+  globalToLocal(point: PointLike | number, y?: number): Point | null {
+    return this._getGlobalMatrix()._inverseTransform(Point.from(point, y))
   }
 
   /**
@@ -3149,10 +3146,11 @@ export class Item extends Emitter {
    * item's own local coordinate space.
    *
    * @param point the point to be transformed
-   * @return the transformed point as a new instance
+   * @return the transformed point as a new instance, or `null` if the item
+   *     is scaled to nothing
    */
-  parentToLocal(point: PointLike | number, y?: number): Point {
-    return this._matrix._inverseTransform(Point.from(point, y))!
+  parentToLocal(point: PointLike | number, y?: number): Point | null {
+    return this._matrix._inverseTransform(Point.from(point, y))
   }
 
   /**
@@ -3243,7 +3241,6 @@ export class Item extends Emitter {
     const bounds = this.getBounds()
     const hor = rect.width / bounds.width
     const ver = rect.height / bounds.height
-    let size: Size
 
     // Empty sides of the item or the rectangle give ratios of Infinity or
     // 0, which can't scale it, so only use the others:
@@ -3251,18 +3248,15 @@ export class Item extends Emitter {
       return ratio > 0 && isFinite(ratio)
     }
 
-    if (fit === 'fill') {
-      size = new Size(
-        isScaling(hor) ? rect.width : bounds.width,
-        isScaling(ver) ? rect.height : bounds.height
-      )
-    } else {
-      const ratios = [hor, ver].filter(isScaling)
-      const scale = ratios.length
-        ? (fit === 'cover' ? max : min)(...ratios)
-        : 1
-      size = bounds.size.multiply(scale)
-    }
+    const ratios = [hor, ver].filter(isScaling)
+    const scale = ratios.length ? (fit === 'cover' ? max : min)(...ratios) : 1
+    const size =
+      fit === 'fill'
+        ? new Size(
+            isScaling(hor) ? rect.width : bounds.width,
+            isScaling(ver) ? rect.height : bounds.height
+          )
+        : bounds.size.multiply(scale)
     const fitted = new Rectangle(new Point(), size)
     fitted.center = rect.center
     this.bounds = fitted
@@ -3316,13 +3310,10 @@ export class Item extends Emitter {
     down?: boolean
     up?: boolean
   }): this {
+    const sets = (this._project._removeSets ??= {})
     for (const [name, value] of Object.entries(options)) {
       if (value) {
-        const key = 'mouse' + name
-        const project = this._project
-        const sets = (project._removeSets ??= {})
-        sets[key] ??= {}
-        sets[key][this.id] = this
+        ;(sets['mouse' + name] ??= {})[this.id] = this
       }
     }
     return this
@@ -3437,14 +3428,10 @@ export class Item extends Emitter {
       : arg1
         ? [null, arg0, arg1]
         : [null, null, arg0]
-    const easing = options?.easing
-    const start = options?.start
-    const duration = (
-      options != null &&
-      (typeof options === 'number' ? options : options.duration)
-    )
+    const { duration, easing, start }: TweenOptions =
+      typeof options === 'number' ? { duration: options } : options ?? {}
     const { Tween } = getFeature('tween')
-    const tween = new Tween(this, from, to, duration, easing, start)
+    const tween = new Tween(this, from, to, duration ?? 0, easing, start)
     function onFrame(this: Item, event: { time: number }) {
       tween._handleFrame(event.time * 1000)
       if (!tween.running) {
@@ -4736,31 +4723,23 @@ export function importJSONInto(
     // Provide our own create function to handle target and insertion:
     (ctor, args, isRoot) => {
       // If a target is provided and it's of the right type for the root
-      // item, import right into it.
-      const useTarget = isRoot && target?.constructor === ctor
-      const isItem = ctor.prototype instanceof Item
-      const isLayer = ctor === Layer || ctor.prototype instanceof Layer
-      // NOTE: We don't set insert false for layers since we want these to be
-      // created on the fly in the active project into which we're importing
-      // (except for if it's a preexisting target layer).
-      if (args.length === 1 && isItem && (useTarget || !isLayer)) {
-        const arg = args[0]
-        if (isPlainObject(arg)) {
-          arg.insert = false
-          // When using target, make sure the `item.insert()` method is not
-          // overridden with the `arg.insert` property that was just set.
-          // Pass an exclude object to the call of `set()` below (#1392).
-          if (useTarget) {
-            args = args.concat([Item.INSERT])
-          }
-        }
-      }
-      if (useTarget) {
-        // When reusing an object, initialize it through #set() instead of
-        // the constructor. Clear target to only use it once:
+      // item, import right into it, through #set() instead of the
+      // constructor. Clear target to only use it once:
+      if (isRoot && target?.constructor === ctor) {
         const item = target!
         target = null
-        return item.set(args[0], args[1])
+        return item.set(args[0])
+      }
+      // Insert only layers, created on the fly in the active project into
+      // which we're importing:
+      const isLayer = ctor === Layer || ctor.prototype instanceof Layer
+      if (
+        args.length === 1 &&
+        ctor.prototype instanceof Item &&
+        !isLayer &&
+        isPlainObject(args[0])
+      ) {
+        args[0].insert = false
       }
       return new ctor(...args)
     },

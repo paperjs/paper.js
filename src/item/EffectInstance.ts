@@ -213,8 +213,7 @@ export class EffectInstance extends Base {
         this.#type === instance.#type &&
         this._visible === instance._visible &&
         equals(this._parameters, instance._parameters)
-      ) ||
-      false
+      )
     )
   }
 
