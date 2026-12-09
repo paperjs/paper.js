@@ -8,7 +8,7 @@ import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
  * The properties that a segment can be created from, as an object.
  */
 export type SegmentProps = {
-    point?: PointLike;
+    point: PointLike;
     handleIn?: PointLike | null;
     handleOut?: PointLike | null;
     selection?: number;

@@ -264,7 +264,7 @@ export function readRectangle(object) {
 export function readEllipse(object) {
     if (object.radius != null) {
         const { center, radius, ...props } = object;
-        return { center: Point.from(center), radius: Size.from(radius), props };
+        return { center: Point.from(center), radius: Size.coerce(radius), props };
     }
     else {
         const { rectangle, props } = readRectangle(object);

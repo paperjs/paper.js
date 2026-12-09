@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { getCurveLength } from "../values/index.js";
+import { getCurveLength, getPathSegments } from "../values/index.js";
 import { createGraph, isFilled, joinPieces } from "./graph.js";
 /**
  * Splits the paths where they cross the outline of the region, into pieces
@@ -70,12 +70,10 @@ export function splitGraph(paths, region) {
         for (const { side, pieces } of stretches) {
             const [{ curve, time1 }] = pieces;
             result.push({
-                ...(isWhole
-                    ? path
-                    : {
-                        segments: joinPieces(graph, pieces).segments,
-                        closed: false
-                    }),
+                segments: isWhole
+                    ? getPathSegments(path)
+                    : joinPieces(graph, pieces).segments,
+                closed: isWhole && path.closed,
                 isInside: side > 0,
                 source,
                 offset: isWhole

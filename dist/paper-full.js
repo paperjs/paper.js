@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 03:04:46 2026 +0100
+ * Date: Wed Dec 9 03:05:27 2026 +0100
  *
  ***
  *
@@ -6985,10 +6985,8 @@ var paper = (function() {
 			for (const { side, pieces } of stretches) {
 				const [{ curve, time1 }] = pieces;
 				result.push({
-					...isWhole ? path : {
-						segments: joinPieces(graph, pieces).segments,
-						closed: false
-					},
+					segments: isWhole ? getPathSegments(path) : joinPieces(graph, pieces).segments,
+					closed: isWhole && path.closed,
 					isInside: side > 0,
 					source,
 					offset: isWhole ? 0 : offsets[curve] + getCurveLength(values[curve], 0, time1),
@@ -22497,7 +22495,7 @@ var paper = (function() {
 			const { center, radius, ...props } = object;
 			return {
 				center: Point.from(center),
-				radius: Size.from(radius),
+				radius: Size.coerce(radius),
 				props
 			};
 		} else {
@@ -22679,11 +22677,15 @@ var paper = (function() {
 			}
 			return value;
 		};
-		const index = getIndex(to);
-		return {
+		const range = {
 			from: getIndex(from),
-			to: index != null && to instanceof Curve ? index + 1 : index
+			to: getIndex(to)
 		};
+		if (range.to != null && to instanceof Curve) {
+			range.to = (range.to + 1) % path._segments.length;
+			if (path._closed && range.to === (range.from ?? 0)) return {};
+		}
+		return range;
 	}
 
 //#endregion
