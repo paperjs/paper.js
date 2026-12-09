@@ -67,6 +67,22 @@ describe('Layer', () => {
     equals(() => project.layers.length, 2)
   })
 
+  test('moving the active layer keeps it active (#2916)', () => {
+    const { project } = paper
+    const firstLayer = project.activeLayer
+    const secondLayer = new Layer()
+    const thirdLayer = new Layer()
+    thirdLayer.insertBelow(firstLayer)
+    equals(() => project.activeLayer === thirdLayer, true, 'insertBelow()')
+    thirdLayer.insertAbove(secondLayer)
+    equals(() => project.activeLayer === thirdLayer, true, 'insertAbove()')
+    project.insertLayer(0, thirdLayer)
+    equals(() => project.activeLayer === thirdLayer, true, 'insertLayer()')
+    // Moved into another layer, it isn't one of the project's layers:
+    thirdLayer.insertAbove(new Path({ parent: secondLayer }))
+    equals(() => project.activeLayer === firstLayer, true, 'nested')
+  })
+
   test('#addChild() / #insertBelow() with nesting', () => {
     const { project } = paper
     const firstLayer = project.activeLayer
