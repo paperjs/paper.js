@@ -173,6 +173,31 @@ describe('PathItem#offset() and #outline()', () => {
     equals(path.offset(-5).area, 90 * 90 - 60 * 60)
   })
 
+  test('PathItem#offset() of curves whose offsets have cusps close together', () => {
+    // The tight part between the inner offset's cusps has an area of no
+    // size, which cut a notch into the union, down to the path (#2906):
+    const path = new Path({
+      segments: [
+        [[-29.1075, -40.0631], [-31.2708, 22.6604], [31.2708, -22.6604]],
+        [[88.6804, -64.4301], [-22.3543, -30.768], [22.3543, 30.768]],
+        [[60.4525, 83.2057], [31.1279, -22.857], [-31.1279, 22.857]],
+        [[-35.9991, 26.1549], [22.5221, 31.6111], [-22.5221, -31.6111]]
+      ],
+      closed: true,
+      insert: false
+    })
+    const offset = path.offset(28, { join: 'round', insert: false })
+    let deviation = 0
+    for (const curve of offset.curves) {
+      for (let t = 0; t <= 1; t += 0.125) {
+        const point = curve.getPointAtTime(t)
+        const distance = path.getNearestPoint(point).getDistance(point)
+        deviation = Math.max(deviation, Math.abs(distance - 28))
+      }
+    }
+    equals(deviation, 0, 'the offset keeps its distance', { tolerance: 0.1 })
+  })
+
   test('PathItem#offset() of open paths', () => {
     const line = new Path([0, 0], [100, 0])
     // Along the normals, and against them:
