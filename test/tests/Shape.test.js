@@ -191,6 +191,12 @@ describe('Shape', () => {
     )
   })
 
+  test('Path.ellipse() and Shape.ellipse() take a number as radius', () => {
+    const props = { center: [50, 50], radius: 30 }
+    equals(() => Path.ellipse(props).bounds, new Rectangle(20, 20, 60, 60))
+    equals(() => Shape.ellipse(props).size, new Size(60, 60))
+  })
+
   test('Shape#type converts the radius and changes the geometry', () => {
     const shape = Shape.circle({ center: [0, 0], radius: 10 })
     shape.type = 'rectangle'
