@@ -96,7 +96,6 @@ type GradientComponents = [
 // What a color belongs to, a gradient stop or the owner of a style: The color
 // is set on it again by its key, or it is told of the change:
 interface ColorOwner {
-  [key: string]: any
   _changed(flags: number): void
 }
 
@@ -212,7 +211,7 @@ function getEllipseMatrix(components: GradientComponents): Matrix | null {
 // into its type, its unparsed component values and its alpha:
 function parseColor(
   args: any[]
-): [ColorType, any[], number | null | undefined] {
+): [ColorType, any[], number | null] {
   let [arg] = args
   // If first argument is an array, replace arguments with it.
   if (Array.isArray(arg)) {
@@ -262,7 +261,7 @@ function parseColor(
     type ??= values.length && values.length < 3 ? 'gray' : 'rgb'
   }
   // The alpha follows the components:
-  return [type, values, values[colorTypes[type].length]]
+  return [type, values, values[colorTypes[type].length] ?? null]
 }
 
 // Cache and canvas context for color name lookup
@@ -338,7 +337,7 @@ export class Color extends Base {
   // Set by #set(), which the constructor calls:
   #type!: ColorType
   #components!: ColorComponent[]
-  #alpha: number | null | undefined
+  #alpha!: number | null
   #owner: ColorOwner | null = null
   #key: string | null = null
   // The cached style for drawing, which Style clears when disposing:
@@ -686,7 +685,7 @@ export class Color extends Base {
     const owner = this.#owner
     if (owner) {
       if (this.#key) {
-        owner[this.#key] = this
+        ;(owner as object as Record<string, Color>)[this.#key] = this
       } else {
         owner._changed(Change.STYLE)
       }
@@ -768,7 +767,7 @@ export class Color extends Base {
     return this.#alpha ?? 1
   }
 
-  set alpha(alpha: number) {
+  set alpha(alpha: number | null) {
     this.#alpha = alpha == null ? null : clamp(alpha, 0, 1)
     this._changed()
   }
@@ -1189,7 +1188,7 @@ export class Color extends Base {
   static #create(
     type: ColorType,
     components: ColorComponent[],
-    alpha: number | null | undefined
+    alpha: number | null
   ) {
     const color = new Color()
     color.#type = type

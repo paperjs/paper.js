@@ -27,7 +27,8 @@ import type { Path } from './Path.ts'
 import type {
   ProfileEntry,
   ProfilePart,
-  ProfileRun
+  ProfileRun,
+  StepSide
 } from '../values/profile.ts'
 import type { StrokeProfileStopProps } from './StrokeProfileStop.ts'
 
@@ -244,7 +245,7 @@ export function getStrokeProfileAt(
 ): StrokeProfileStop {
   return new StrokeProfileStop(
     setPenFallbacks(
-      getPenAt(getStrokeProfilePart(path), offset, true),
+      getPenAt(getStrokeProfilePart(path), offset, 'after'),
       penDefaults
     )
   )
@@ -280,10 +281,11 @@ export function interpolateStrokeProfiles(
       path => group.filter(stop => stop._path === path).length > 1
     )
     const smooth = group.every(stop => stop.smooth)
-    for (const after of isStep ? [false, true] : [true]) {
+    const sides: StepSide[] = isStep ? ['before', 'after'] : ['after']
+    for (const side of sides) {
       const [values1, values2] = paths.map((path, j) => {
         const offset = path._strokeProfile?.getOffsetAt(index) ?? 0
-        return getPenAt(parts[j], offset, after)
+        return getPenAt(parts[j], offset, side)
       })
       const stop: StrokeProfileStopProps = { index, smooth }
       for (const key of penKeys) {

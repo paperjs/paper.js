@@ -134,8 +134,12 @@ export class TextRange extends Base {
 
   // The range's style stands for those of the text's runs and paragraphs
   // that it covers, see Style.merge() and Style#_set():
-  _getStyles(style: Style, key: StyleKey, setting?: boolean): Style[] {
-    return this._story._getRangeStyles(key, this._start, this._end, setting)
+  _getStyles(key: StyleKey): Style[] {
+    return this._story._getRangeStyles(key, this._start, this._end)
+  }
+
+  _getStylesToSet(key: StyleKey): Style[] {
+    return this._story._getRangeStylesToSet(key, this._start, this._end)
   }
 
   _changed(flags: number) {

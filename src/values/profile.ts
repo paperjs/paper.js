@@ -52,12 +52,15 @@ export type ProfileRun = {
 // derivatives along the path:
 export type PenValues = { width: number[]; aspect: number[]; angle: number[] }
 
+// The side of a step in the values that they are taken on:
+export type StepSide = 'before' | 'after'
+
 // The pens of a stroke profile: the offsets along the path where they
 // change, twice at steps, and their values at any offset with the first and
 // second derivatives, on the side after a step or before it:
 export type StrokePens = {
   offsets: number[]
-  getValues: (offset: number, after: boolean) => PenValues
+  getValues: (offset: number, side: StepSide) => PenValues
 }
 
 // Returns the pens of the profile all along its path: at its ends and at
@@ -71,10 +74,10 @@ export function getProfilePens({
   // The entries that set each value, as the outline asks for them often:
   const stops = getStops(entries)
 
-  const getValues = (offset: number, after: boolean) => {
+  const getValues = (offset: number, side: StepSide) => {
     const values = {} as PenValues
     for (const key of penKeys) {
-      const value = getValue(stops[key], key, offset, length, closed, after)
+      const value = getValue(stops[key], key, offset, length, closed, side)
       values[key] = value ?? [penDefaults[key], 0, 0]
     }
     return values
@@ -82,8 +85,8 @@ export function getProfilePens({
 
   // Checks whether the values step at the offset:
   const isStep = (offset: number) => {
-    const before = getValues(offset, false)
-    const after = getValues(offset, true)
+    const before = getValues(offset, 'before')
+    const after = getValues(offset, 'after')
     return penKeys.some(key => before[key][0] !== after[key][0])
   }
 
@@ -117,10 +120,10 @@ export function getProfilePens({
 // or null if none sets it. Between two stops, it follows the cubic with
 // their values and slopes, see StrokeProfileStop#smooth. It wraps around the
 // end of closed paths, and stays as the nearest stop beyond the ends of open
-// ones. Where a step lies at the offset, `after` picks the side after it:
+// ones. Where a step lies at the offset, `side` picks the side of it:
 function getValue(
   stops: ProfileEntry[], key: PenKey, offset: number, length: number,
-  closed: boolean, after: boolean
+  closed: boolean, side: StepSide
 ): number[] | null {
   const count = stops.length
   const epsilon = GEOMETRIC_EPSILON
@@ -172,7 +175,7 @@ function getValue(
     for (let i = 0; i < count; i++) {
       // Offsets within rounding of a stop are at the stop:
       const distance = offset - stops[i].offset
-      if (distance > epsilon || distance >= -epsilon && after) {
+      if (distance > epsilon || distance >= -epsilon && side === 'after') {
         index = i
       }
     }
@@ -212,12 +215,12 @@ function getValue(
 export function getPenAt(
   { entries, length, closed }: ProfilePart,
   offset: number,
-  after: boolean
+  side: StepSide
 ): ProfileEntry {
   const values: ProfileEntry = { offset }
   const stops = getStops(entries)
   for (const key of penKeys) {
-    const value = getValue(stops[key], key, offset, length, closed, after)
+    const value = getValue(stops[key], key, offset, length, closed, side)
     values[key] = value?.[0] ?? null
   }
   return values
@@ -238,11 +241,11 @@ export function getProfileEntries(
   fallbacks: PenFallbacks = {}
 ): ProfileEntry[] {
   const { entries, length, closed } = part
-  const getEnd = (offset: number, after = false) => {
-    const values = setPenFallbacks(getPenAt(part, offset, after), fallbacks)
+  const getEnd = (offset: number, side: StepSide) => {
+    const values = setPenFallbacks(getPenAt(part, offset, side), fallbacks)
     let stop: ProfileEntry | null = null
     for (const entry of entries) {
-      if (entry.offset === offset && (after || !stop)) {
+      if (entry.offset === offset && (side === 'after' || !stop)) {
         stop = entry
       }
     }
@@ -265,10 +268,13 @@ export function getProfileEntries(
   }
   result.sort((a, b) => a.offset - b.offset)
   if (hasStart) {
-    result.unshift({ ...getEnd(from, true), offset: 0 })
+    result.unshift({ ...getEnd(from, 'after'), offset: 0 })
   }
   if (hasEnd) {
-    result.push({ ...getEnd(closed ? to % length : to), offset: to - from })
+    result.push({
+      ...getEnd(closed ? to % length : to, 'before'),
+      offset: to - from
+    })
   }
   return result
 }
