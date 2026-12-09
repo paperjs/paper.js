@@ -20,7 +20,7 @@ import {
   textStyleDefaults
 } from '../internal.ts'
 import type { TextItem } from './TextItem.ts'
-import type { StyleKey } from '../style/Style.ts'
+import type { StyleKey, StyleValues } from '../style/Style.ts'
 import type { TextRangeProps } from './TextRange.ts'
 
 const { min, max } = Math
@@ -117,7 +117,7 @@ export class TextStory extends Base {
     return rest
   }
 
-  _getStyleDefaults(): Record<string, any> {
+  _getStyleDefaults(): StyleValues {
     return textStyleDefaults
   }
 

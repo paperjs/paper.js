@@ -27,6 +27,7 @@ import type { Props } from '../item/props.ts'
 import type {
   ItemStyleProperties,
   StyleKey,
+  StyleValues,
   TextStyleProperties
 } from '../style/Style.ts'
 
@@ -129,7 +130,7 @@ export class TextRange extends Base {
     this._style.set(style)
   }
 
-  _getStyleDefaults(): Record<string, any> {
+  _getStyleDefaults(): StyleValues {
     return textStyleDefaults
   }
 

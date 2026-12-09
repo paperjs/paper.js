@@ -34,7 +34,11 @@ import type { Matrix } from '../basic/Matrix.ts'
 import type { Project } from '../item/Project.ts'
 import type { BoundsOptions } from '../item/Item.ts'
 import type { PathItem } from '../path/PathItem.ts'
-import type { StyleKey, TextStyleProperties } from '../style/Style.ts'
+import type {
+  StyleKey,
+  StyleValues,
+  TextStyleProperties
+} from '../style/Style.ts'
 import type { DrawParam } from '../item/draw.ts'
 import type { HitTestOptions } from '../item/HitResult.ts'
 import type { TextLine } from './layout.ts'
@@ -181,7 +185,7 @@ export class TextItem extends Item {
   }
 
   // @override
-  _getStyleDefaults(): Record<string, any> {
+  _getStyleDefaults(): StyleValues {
     return textStyleDefaults
   }
 
