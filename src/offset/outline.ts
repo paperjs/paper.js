@@ -36,7 +36,7 @@ import { ProfileSweep } from './profile.ts'
 import type { StrokePens } from '../values/profile.ts'
 import { RoundSweep } from './round.ts'
 import { isThin } from './curves.ts'
-import type { StrokeCap, StrokeJoin } from '../values/path.ts'
+import type { DashAlign, StrokeCap, StrokeJoin } from '../values/path.ts'
 import type { OffsetOptions } from './offset.ts'
 
 export type OutlineOptions = OffsetOptions & {
@@ -44,6 +44,7 @@ export type OutlineOptions = OffsetOptions & {
   cap?: StrokeCap
   dashArray?: number[]
   dashOffset?: number
+  dashAlign?: DashAlign
 }
 
 // A path to outline the stroke of, with the pens of its stroke profile:

@@ -267,14 +267,15 @@ describe('PathItem#offset() and #outline()', () => {
     const dashes = circle.dash()
     equals(dashes instanceof Group, true)
     equals(dashes.index, circle.index + 1)
-    equals(dashes.children.length, 13)
+    // Twelve whole dashes, and the part of the last one before the end,
+    // which joins the first one where the circle closes, as the canvas does:
+    equals(dashes.children.length, 12)
     equals(
       dashes.children.every(
         dash => !dash.closed && dash.strokeWidth === 4 && !dash.dashArray.length
       ),
       true
     )
-    // Twelve whole dashes, and the part of the last one before the end:
     const { length } = circle
     equals(
       dashes.children.reduce((sum, dash) => sum + dash.length, 0),
@@ -286,7 +287,7 @@ describe('PathItem#offset() and #outline()', () => {
     equals(
       circle.dash({ dashArray: [5, 5], dashOffset: 2, insert: false }).children
         .length,
-      Math.ceil((length + 2) / 10)
+      Math.ceil((length + 2) / 10) - 1
     )
     // Without a pattern, the path stays as it is:
     circle.dashArray = []
@@ -311,6 +312,59 @@ describe('PathItem#offset() and #outline()', () => {
         .dash({ insert: false })
         .children.map(dash => dash.getStrokeProfileAt(0).width),
       [0, 40, 80].map(offset => line.getStrokeProfileAt(offset).width)
+    )
+  })
+
+  test('PathItem#dash() with dashes aligned to corners', () => {
+    // A dash is centred on each corner, and the sides are fitted to whole
+    // periods: 100 / 22 rounds to 5, so 4 dashes on each side and 4 more
+    // across the corners, all of the same stretched length:
+    const square = Path.rectangle({
+      point: [0, 0],
+      size: [100, 100],
+      dashArray: [14, 8],
+      dashAlign: 'corners'
+    })
+    const dashes = square.dash({ insert: false }).children
+    equals(dashes.length, 20)
+    for (const dash of dashes) {
+      equals(dash.length, 14 * 100 / 110, null, { tolerance: 1e-6 })
+    }
+    for (const { point } of square.segments) {
+      equals(
+        dashes.some(dash =>
+          dash.getPointAt(dash.length / 2).isClose(point, 1e-6)
+        ),
+        true,
+        `a dash is centred on ${point}`
+      )
+    }
+    // Without corners, the whole circle is fitted, with no shorter dash where
+    // it closes:
+    const circle = Path.circle({
+      center: [0, 0],
+      radius: 80,
+      dashArray: [20, 14],
+      dashAlign: 'corners'
+    })
+    const arcs = circle.dash({ insert: false }).children
+    const period = circle.length / Math.round(circle.length / 34)
+    equals(arcs.length, Math.round(circle.length / 34))
+    for (const arc of arcs) {
+      equals(arc.length, period * 20 / 34, null, { tolerance: 1e-6 })
+    }
+    // Open paths start and end in the middle of a dash:
+    const line = new Path({ segments: [[0, 0], [100, 0]] })
+    equals(
+      line
+        .dash({ dashArray: [10, 10], dashAlign: 'corners', insert: false })
+        .children.map(dash => [
+          dash.firstSegment.point.x,
+          dash.lastSegment.point.x
+        ]),
+      [[0, 5], [15, 25], [35, 45], [55, 65], [75, 85], [95, 100]],
+      null,
+      { tolerance: 1e-6 }
     )
   })
 

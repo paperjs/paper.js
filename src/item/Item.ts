@@ -92,6 +92,7 @@ import type { MouseEvent } from '../event/MouseEvent.ts'
 import type { DrawEvent } from '../event/DrawEvent.ts'
 import type { FrameEvent } from '../view/View.ts'
 import type { ItemProps } from './props.ts'
+import type { PathValues } from '../values/path.ts'
 import type { SVGExportOptions } from '../svg/svgExport.ts'
 import type { SVGImportOptions } from '../svg/svgImport.ts'
 import type { MatchOptions } from './query.ts'
@@ -4690,6 +4691,7 @@ export interface Item extends ItemStyleProperties {
     strokeMatrix?: Matrix | null
   ): void
   _drawGeometry?(ctx: CanvasRenderingContext2D, matrix: Matrix | null): void
+  _getPathValues?(matrix: Matrix | null): PathValues[]
   _drawSelected?(
     ctx: CanvasRenderingContext2D,
     matrix: Matrix,

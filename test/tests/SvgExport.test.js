@@ -98,6 +98,35 @@ describe('SvgExport', () => {
     equals(svg.match(/<use [^>]*fill="#[0-9a-f]+"/g).length, 2, 'use')
   })
 
+  test('Export dashes aligned to corners as the pattern fitted to the path', () => {
+    const line = new Path({
+      segments: [[0, 0], [100, 0]],
+      strokeColor: 'black',
+      dashArray: [10, 10],
+      dashAlign: 'corners'
+    })
+    equals(
+      line.exportSVG().getAttribute('stroke-dasharray'),
+      '5,10,10,10,10,10,10,10,10,10,5,100'
+    )
+    // Shapes are measured as SVG draws them, from the top left of rectangles:
+    const props = {
+      point: [0, 0],
+      size: [100, 50],
+      strokeColor: 'black',
+      dashArray: [12, 6],
+      dashAlign: 'corners'
+    }
+    const getDashes = item => {
+      const node = item.exportSVG({ matchShapes: true })
+      return [
+        node.getAttribute('stroke-dasharray'),
+        node.getAttribute('stroke-dashoffset')
+      ]
+    }
+    equals(getDashes(Shape.rectangle(props)), getDashes(Path.rectangle(props)))
+  })
+
   test('Export SVG line', () => {
     const attrs = {
       x1: 5,

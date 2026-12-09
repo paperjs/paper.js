@@ -26,6 +26,7 @@ import {
   createSvgElement,
   equals,
   getCombinedBounds,
+  getDashPattern,
   getDocument,
   getEffectReplacement,
   getGeometryHash,
@@ -51,6 +52,7 @@ import type { TextLine } from '../text/layout.ts'
 import type { Color } from '../style/Color.ts'
 import type { Direction, Style, StyleKey } from '../style/Style.ts'
 import type { View } from '../view/View.ts'
+import type { DashPattern } from '../values/path.ts'
 
 export type SVGExportOptions = {
   bounds?: 'view' | 'content' | RectangleLike
@@ -802,6 +804,15 @@ function applyStyle(
   // The style properties are read by their names:
   const values: Record<string, any> = item
   const parentValues: Record<string, any> | null = parent
+  // Dashes aligned to corners are written as the pattern fitted to the path.
+  // SVG starts it over on each path, as canvas does, so a compound path of
+  // several paths keeps the pattern as it is:
+  const paths =
+    item.dashAlign === 'corners' ? item._getPathValues?.(null) : null
+  const dashes =
+    paths?.length === 1
+      ? getDashPattern(paths[0], item.dashArray, 0, 'corners')
+      : null
 
   if (item._name != null) {
     attrs.id = item._name
@@ -811,7 +822,7 @@ function applyStyle(
     // Get a given style only if it differs from the value on the parent
     // (A layer or group which can have style values in SVG).
     const { property } = entry
-    const value = values[property]
+    const value = dashes?.[property as keyof DashPattern] ?? values[property]
     // SVG reads gradients and patterns in the coordinates of the
     // elements that draw them, so they don't go on groups (#2410):
     const isPaintServer = (

@@ -22,6 +22,7 @@ import {
   Size,
   createEllipse,
   createRectangle,
+  drawPathValues,
   equals,
   getScope,
   getStrokeMatrix,
@@ -30,7 +31,8 @@ import {
   paintItem,
   readEllipse,
   readRectangle,
-  registerClasses
+  registerClasses,
+  transformSegments
 } from '../internal.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { SizeLike } from '../basic/Size.ts'
@@ -40,7 +42,7 @@ import type { DrawParam } from './draw.ts'
 import type { HitTestOptions } from './HitResult.ts'
 import type { ItemProps } from './props.ts'
 import type { RectangleProps } from '../path/shapes.ts'
-import type { SegmentValues } from '../values/path.ts'
+import type { PathValues } from '../values/path.ts'
 
 const { PI } = Math
 
@@ -463,32 +465,42 @@ export class Shape extends Item {
   _drawGeometry(ctx: CanvasRenderingContext2D, matrix: Matrix | null) {
     const type = this._type
     const radius = this._radius
-    const isCircle = type === 'circle'
-    if (!matrix && isCircle) {
+    if (!matrix && type === 'circle') {
       ctx.arc(0, 0, radius as number, 0, PI * 2, true)
-    } else {
+      ctx.closePath()
+    } else if (!matrix && type === 'rectangle' && (radius as Size).isZero()) {
+      // Rectangles with no rounding
       const { width, height } = this._size
-      const size = isCircle
-        ? new Size(radius as number)
-        : (radius as Size)
-      if (!matrix && type === 'rectangle' && size.isZero()) {
-        // Rectangles with no rounding
-        ctx.rect(-width / 2, -height / 2, width, height)
-      } else {
-        // Round rectangles, ellipses, transformed circles:
-        drawSegments(
-          ctx,
-          type === 'rectangle'
-            ? createRectangle(
-                new Rectangle(-width / 2, -height / 2, width, height),
-                size
-              )
-            : createEllipse(new Point(), size),
-          matrix
-        )
-      }
+      ctx.rect(-width / 2, -height / 2, width, height)
+    } else {
+      // Round rectangles, ellipses, transformed circles:
+      drawPathValues(ctx, this._getPathValues(null)[0], matrix)
     }
-    ctx.closePath()
+  }
+
+  // Returns the outline of the shape as the values of a path, as SVG
+  // converts it, see createRectangle() and createEllipse():
+  _getPathValues(matrix: Matrix | null): PathValues[] {
+    const { width, height } = this._size
+    const radius = this._radius
+    const segments =
+      this._type === 'rectangle'
+        ? createRectangle(
+            new Rectangle(-width / 2, -height / 2, width, height),
+            radius as Size
+          )
+        : createEllipse(
+            new Point(),
+            this._type === 'circle'
+              ? new Size(radius as number)
+              : (radius as Size)
+          )
+    return [
+      {
+        segments: matrix ? transformSegments(segments, matrix) : segments,
+        closed: true
+      }
+    ]
   }
 
   _canComposite(): boolean {
@@ -617,42 +629,6 @@ function getCornerCenter(shape: Shape, point: Point): Point | undefined {
       if (rect.contains(point)) {
         return center
       }
-    }
-  }
-}
-
-// Draws the closed outline of the segments, transformed by the matrix if there
-// is one:
-function drawSegments(
-  ctx: CanvasRenderingContext2D,
-  segments: SegmentValues[],
-  matrix?: Matrix | null
-) {
-  // prettier-ignore
-  const coords = segments.flatMap(([[x, y], [inX, inY], [outX, outY]]) => [
-    x + inX, y + inY, x, y, x + outX, y + outY
-  ])
-  matrix?.transform(coords, coords, coords.length / 2)
-  const { length } = coords
-  ctx.moveTo(coords[2], coords[3])
-  for (let i = 0; i < length; i += 6) {
-    const j = (i + 6) % length
-    // Straight sides are lines, as paths draw them:
-    const isStraight = (
-      coords[i + 4] === coords[i + 2] &&
-      coords[i + 5] === coords[i + 3] &&
-      coords[j] === coords[j + 2] &&
-      coords[j + 1] === coords[j + 3]
-    )
-    if (isStraight) {
-      ctx.lineTo(coords[j + 2], coords[j + 3])
-    } else {
-      // prettier-ignore
-      ctx.bezierCurveTo(
-        coords[i + 4], coords[i + 5],
-        coords[j], coords[j + 1],
-        coords[j + 2], coords[j + 3]
-      )
     }
   }
 }

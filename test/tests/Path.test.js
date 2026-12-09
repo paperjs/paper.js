@@ -13,6 +13,7 @@
 import { describe, expect } from 'vitest'
 import paper, {
   Color,
+  CompoundPath,
   Layer,
   Path,
   PathItem,
@@ -1257,6 +1258,39 @@ describe('Path', () => {
     path.dashOffset = 5
     // Dashes from 0 to 5, 10 to 20 and 25 to 35:
     testPixels({ 2: 1, 7: 0, 17: 1, 22: 0, 37: 0 }, 'dashOffset')
+  })
+
+  test('Path#dashAlign draws the dashes of each path aligned', () => {
+    const layer = new Layer()
+    const red = new Color(1, 0, 0, 1)
+    const none = new Color(0, 0, 0, 0)
+    // The paths of a compound path are each fitted to their own length:
+    new CompoundPath({
+      children: [
+        new Path({ segments: [[0, 5], [40, 5]] }),
+        new Path({ segments: [[0, 15], [70, 15]] })
+      ],
+      strokeColor: 'red',
+      strokeWidth: 8,
+      dashArray: [10, 5],
+      dashAlign: 'corners'
+    })
+    const raster = layer.rasterize({ resolution: 72, insert: false })
+    const testPixels = (y, pixels) => {
+      for (const x in pixels) {
+        equals(
+          raster.getPixel(+x, y),
+          pixels[x] ? red : none,
+          `pixel at ${x}, ${y}`
+        )
+      }
+    }
+    // 40 / 15 rounds to 3 periods: dashes from 0 to 4.4, 8.9 to 17.8,
+    // 22.2 to 31.1 and 35.6 to 40:
+    testPixels(5, { 2: 1, 6: 0, 13: 1, 20: 0, 27: 1, 33: 0, 38: 1 })
+    // 70 / 15 rounds to 5 periods: dashes from 0 to 4.7, 9.3 to 18.7, ...,
+    // 65.3 to 70:
+    testPixels(15, { 2: 1, 6: 0, 14: 1, 20: 0, 67: 1 })
   })
 
   test('Path#cubicCurveTo() and #quadraticCurveTo() with coordinates, as canvas takes them', () => {
