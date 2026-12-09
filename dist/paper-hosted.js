@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 03:05:27 2026 +0100
+ * Date: Wed Dec 9 03:05:10 2026 +0100
  *
  ***
  *
@@ -9418,7 +9418,6 @@ var paper = (function() {
 		}
 		/**
 		* The color's alpha value as a number between `0` and `1`.
-		* All colors of the different subclasses support alpha values.
 		*
 		* @default 1
 		*
@@ -9451,9 +9450,16 @@ var paper = (function() {
 		hasAlpha() {
 			return this.#alpha != null;
 		}
+		/**
+		* Checks if the component color values of the color are the
+		* same as those of the supplied one.
+		*
+		* @param color the color to compare with
+		* @return {@true if the colors are the same}
+		*/
 		equals(color) {
-			const other = isPlainObject(color) || Array.isArray(color) || typeof color === "string" ? Color.from(color) : color;
-			return other === this || other instanceof Color && this.#type === other.#type && this.alpha === other.alpha && equals(this.#components, other.#components);
+			const other = color != null ? Color.from(color) : null;
+			return other === this || !!other && this.#type === other.#type && this.alpha === other.alpha && equals(this.#components, other.#components);
 		}
 		/**
 		* Returns a copy of the color object.
@@ -23094,6 +23100,7 @@ var paper = (function() {
 					const [start, end] = this._getVisibleRange();
 					const own = new TextStory([this]);
 					own._runs[0].style = Style._create(story._getRangeStyles("fontSize", start, end)[0], own);
+					own._paragraphs[0] = Style._create(story._getParagraph(start).style, own);
 					items.splice(index, 1);
 					this._story = own;
 					story._changed(Change.CONTENT);
@@ -23503,13 +23510,14 @@ var paper = (function() {
 	}
 	function justifyLine(item, line, width, direction) {
 		const { pieces } = line;
-		const spaces = item._story._content.slice(line.start, line.end).match(/\s+/g)?.length ?? 0;
+		const content = item._story._content;
+		const spaces = content.slice(line.start, line.end).match(/\s+/g)?.length ?? 0;
 		if (spaces && width > line.width) {
 			const extra = (width - line.width) / spaces;
 			let moved = 0;
 			const result = [];
 			for (const piece of pieces) {
-				const parts = piece.content.split(/(\s+)/);
+				const parts = content.slice(piece.start, piece.end).split(/(\s+)/);
 				let from = piece.start;
 				let { x } = piece;
 				if (parts.length === 1) result.push({
@@ -23521,7 +23529,7 @@ var paper = (function() {
 					if (/^\s+$/.test(part)) moved += extra;
 					else result.push({
 						...piece,
-						content: part,
+						content: piece.isUppercase ? part.toUpperCase() : part,
 						start: from,
 						end: from + part.length,
 						x: x + moved,

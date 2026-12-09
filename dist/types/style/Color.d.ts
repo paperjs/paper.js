@@ -376,7 +376,6 @@ export declare class Color extends Base {
     get components(): ColorComponent[];
     /**
      * The color's alpha value as a number between `0` and `1`.
-     * All colors of the different subclasses support alpha values.
      *
      * @default 1
      *

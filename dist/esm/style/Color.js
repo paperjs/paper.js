@@ -342,7 +342,6 @@ export class Color extends Base {
     }
     /**
      * The color's alpha value as a number between `0` and `1`.
-     * All colors of the different subclasses support alpha values.
      *
      * @default 1
      *
@@ -375,11 +374,16 @@ export class Color extends Base {
     hasAlpha() {
         return this.#alpha != null;
     }
+    /**
+     * Checks if the component color values of the color are the
+     * same as those of the supplied one.
+     *
+     * @param color the color to compare with
+     * @return {@true if the colors are the same}
+     */
     equals(color) {
-        const other = isPlainObject(color) || Array.isArray(color) || typeof color === 'string'
-            ? _a.from(color)
-            : color;
-        return (other === this || (other instanceof _a &&
+        const other = color != null ? _a.from(color) : null;
+        return (other === this || (!!other &&
             this.#type === other.#type &&
             this.alpha === other.alpha &&
             equals(this.#components, other.#components)));

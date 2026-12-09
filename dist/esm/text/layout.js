@@ -197,7 +197,7 @@ function justifyLine(item, line, width, direction) {
         for (const piece of pieces) {
             // Split pieces at their spaces, so each word can move. Pieces
             // without any, as a soft hyphen's, move whole:
-            const parts = piece.content.split(/(\s+)/);
+            const parts = content.slice(piece.start, piece.end).split(/(\s+)/);
             let from = piece.start;
             let { x } = piece;
             if (parts.length === 1) {
@@ -213,7 +213,7 @@ function justifyLine(item, line, width, direction) {
                         else {
                             result.push({
                                 ...piece,
-                                content: part,
+                                content: piece.isUppercase ? part.toUpperCase() : part,
                                 start: from,
                                 end: from + part.length,
                                 x: x + moved,
