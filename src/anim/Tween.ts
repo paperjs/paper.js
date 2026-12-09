@@ -283,6 +283,7 @@ export class Tween extends Emitter {
     this.#startTime = null
     this.#completed = false
     this.running = true
+    this.#animate(true)
     return this
   }
 
@@ -306,6 +307,7 @@ export class Tween extends Emitter {
    */
   stop(): this {
     this.running = false
+    this.#animate(false)
     return this
   }
 
@@ -323,7 +325,7 @@ export class Tween extends Emitter {
       if (progress >= 1) {
         // Always finish the animation.
         progress = 1
-        this.running = false
+        this.stop()
         this.#completed = true
       }
 
@@ -356,7 +358,17 @@ export class Tween extends Emitter {
     return this
   }
 
-  _handleFrame(time: number) {
+  // Running tweens on objects with frame events, such as items, update on
+  // each of their frames:
+  #animate(animate: boolean) {
+    const object = this.object as Emitter
+    if (this.duration && (object.constructor as typeof Emitter).events?.frame) {
+      object[animate ? 'on' : 'off']('frame', this.#handleFrame)
+    }
+  }
+
+  #handleFrame = (event: { time: number }) => {
+    const time = event.time * 1000
     // The first frame starts the tween, also when its time is 0:
     this.#startTime ??= time
     this.update((time - this.#startTime) / this.duration)

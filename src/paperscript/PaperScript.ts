@@ -887,10 +887,7 @@ export function execute(
       }
       // Emit resize event directly, so any user
       // defined resize handlers are called.
-      view.emit('resize', {
-        size: view.size,
-        delta: new Point()
-      })
+      view.emit('resize', { size: view.viewSize, delta: new Size() })
       if (obj.onFrame) {
         view.onFrame = obj.onFrame
       }

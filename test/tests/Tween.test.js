@@ -247,4 +247,31 @@ describe('Tween', () => {
     equals(path.position, new Point(100, 0))
     equals(path.responds('frame'), false)
   })
+
+  test('Tween#start() after frames without it, and after #stop()', () => {
+    const { view } = new Project()
+    const path = Path.circle({ center: [0, 0], radius: 10 })
+    const tween = path.tweenTo({ opacity: 0 }, { duration: 1000, start: false })
+    let time = 0
+    const play = (...deltas) => {
+      for (const delta of deltas) {
+        view.emit('frame', { delta, time: (time += delta) })
+      }
+    }
+    // Frames before the start leave the tween waiting:
+    play(0, 0.25)
+    equals(path.responds('frame'), false)
+    tween.start()
+    play(0.25, 0.5)
+    equals(path.opacity, 0.5)
+    tween.stop()
+    equals(path.responds('frame'), false)
+    play(0.5)
+    equals(path.opacity, 0.5)
+    // Starting again runs the tween from its beginning:
+    tween.start()
+    play(0.5, 0.5, 0.5)
+    equals(path.opacity, 0)
+    equals(path.responds('frame'), false)
+  })
 })

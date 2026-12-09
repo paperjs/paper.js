@@ -3434,17 +3434,7 @@ export class Item extends Emitter {
     const { duration, easing, start }: TweenOptions =
       typeof options === 'number' ? { duration: options } : options ?? {}
     const { Tween } = getFeature('tween')
-    const tween = new Tween(this, from, to, duration ?? 0, easing, start)
-    function onFrame(this: Item, event: { time: number }) {
-      tween._handleFrame(event.time * 1000)
-      if (!tween.running) {
-        this.off('frame', onFrame)
-      }
-    }
-    if (duration) {
-      this.on('frame', onFrame)
-    }
-    return tween
+    return new Tween(this, from, to, duration ?? 0, easing, start)
   }
 
   /**
