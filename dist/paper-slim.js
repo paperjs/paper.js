@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 02:52:48 2026 +0100
+ * Date: Wed Dec 9 02:52:12 2026 +0100
  */
 var paper = (function() {
 
@@ -11908,7 +11908,7 @@ var paper = (function() {
 		* Only {@link Group}, {@link Layer} and {@link CompoundPath} items can have
 		* children. On all other items, such as {@link Path}, {@link Shape},
 		* {@link Raster}, {@link SymbolItem} and {@link PointText}, `children` is
-		* `undefined`.
+		* `null`.
 		*
 		* <b>Please note:</b> The children array should not be modified directly
 		* using array functions. To remove single items from the children list, use
@@ -12425,14 +12425,16 @@ var paper = (function() {
 		}
 		/**
 		* Imports (deserializes) the stored JSON data into this item. If the data
-		* describes an item of the same class or a parent class of the item, the
-		* data is imported into the item itself. If not, the imported item is added
-		* to this item's {@link Item#children} list. Note that not all type of
-		* items can have children. In hosted projects, references to the
+		* describes an item of the same class as the item, the data is imported
+		* into the item itself. If not, the imported item is added to this item's
+		* {@link Item#children} list. Note that not all type of items can have
+		* children. In hosted projects, references to the
 		* definitions of the host import as these definitions, see
 		* {@link Project#host}.
 		*
 		* @param json the JSON data to import from
+		* @return the item itself if the data was imported into it, else the
+		*     imported item added as its child, or `null` if it can't have children
 		*/
 		importJSON(json) {
 			const data = typeof json === "string" ? JSON.parse(json) : json;
@@ -12657,7 +12659,7 @@ var paper = (function() {
 		*/
 		_insertAt(item, offset) {
 			const owner = item._getOwner();
-			if (item !== this && owner) {
+			if (item !== this && owner && !this.isAncestor(item)) {
 				this._remove({ notifySelf: false });
 				owner._insertItem(item._index + offset, this);
 				return this;
@@ -13217,11 +13219,11 @@ var paper = (function() {
 			return this;
 		}
 		tween(arg0, arg1, arg2) {
-			const [from, to, options] = arg2 ? [
+			const [from, to, options] = arg2 !== void 0 ? [
 				arg0,
 				arg1,
 				arg2
-			] : arg1 ? [
+			] : arg1 !== void 0 ? [
 				null,
 				arg0,
 				arg1
@@ -14447,8 +14449,10 @@ var paper = (function() {
 			if (this._loaded) setTimeout(emit, 0);
 			else if (image) addEvents(image, {
 				load: (event) => {
-					this._setImage(image);
-					emit(event);
+					if (this._image === image) {
+						this._setImage(image);
+						emit(event);
+					}
 				},
 				error: emit
 			});
@@ -26580,7 +26584,8 @@ var paper = (function() {
 			this.#startTime = null;
 			this.#completed = false;
 			this.running = true;
-			this.#animate(true);
+			if (this.duration) this.#animate(true);
+			else this.update(1);
 			return this;
 		}
 		/**

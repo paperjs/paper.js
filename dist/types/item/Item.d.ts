@@ -783,7 +783,7 @@ export declare class Item extends Emitter {
      * Only {@link Group}, {@link Layer} and {@link CompoundPath} items can have
      * children. On all other items, such as {@link Path}, {@link Shape},
      * {@link Raster}, {@link SymbolItem} and {@link PointText}, `children` is
-     * `undefined`.
+     * `null`.
      *
      * <b>Please note:</b> The children array should not be modified directly
      * using array functions. To remove single items from the children list, use
@@ -1224,14 +1224,16 @@ export declare class Item extends Emitter {
     exportJSON(options?: ExportJSONOptions): string | unknown[];
     /**
      * Imports (deserializes) the stored JSON data into this item. If the data
-     * describes an item of the same class or a parent class of the item, the
-     * data is imported into the item itself. If not, the imported item is added
-     * to this item's {@link Item#children} list. Note that not all type of
-     * items can have children. In hosted projects, references to the
+     * describes an item of the same class as the item, the data is imported
+     * into the item itself. If not, the imported item is added to this item's
+     * {@link Item#children} list. Note that not all type of items can have
+     * children. In hosted projects, references to the
      * definitions of the host import as these definitions, see
      * {@link Project#host}.
      *
      * @param json the JSON data to import from
+     * @return the item itself if the data was imported into it, else the
+     *     imported item added as its child, or `null` if it can't have children
      */
     importJSON(json: string | unknown[]): Item | null;
     /**
