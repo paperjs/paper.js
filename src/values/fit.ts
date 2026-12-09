@@ -38,8 +38,8 @@ const normalize = (vector: Vector, length: number) => {
 
 /**
  * Fits curves to the points, within the tolerance, as segments with their
- * handles. The tangents, where given, are the directions in which the curves
- * leave the first point and enter the last one.
+ * handles. The tangents, where given, point from the first and the last point
+ * into the curves, as their handles do.
  */
 export function fitCurves(
   points: Vector[],

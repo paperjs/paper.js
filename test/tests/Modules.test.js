@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 
-import { describe } from 'vitest'
+import { describe, expect } from 'vitest'
 import {
   contains,
   exclude,
@@ -59,6 +59,16 @@ describe('paper/boolean and paper/offset', () => {
     const excluded = exclude(a, [b, c])
     equals(getTotalArea(excluded), 15000, 'where an odd number of them cover')
     equals(excluded.fillRule, 'nonzero', 'with the fill rule of the region')
+  })
+
+  test('Empty lists of regions', () => {
+    // Without others, the region is resolved on its own, with its handles:
+    const getSegments = region => region.paths.map(path => path.segments)
+    const resolved = getSegments(unite([a]))
+    equals(getSegments(subtract(a, [])), resolved)
+    equals(getSegments(intersect(a, [])), resolved)
+    equals(getSegments(exclude(a, [])), resolved)
+    expect(() => unite([])).toThrow('Invalid regions: none to unite.')
   })
 
   test('Empty regions far from the origin', () => {
