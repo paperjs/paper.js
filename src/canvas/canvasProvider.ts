@@ -39,7 +39,7 @@ export function getCanvas(
   const window = getWindow()
   // Web-workers have no DOM, but may support OffscreenCanvas:
   if (!window && !globalThis.OffscreenCanvas) return null
-  const minimum = options?.minimum
+  const { minimum, ...settings } = options ?? {}
   const fits = (canvas: Canvas) =>
     minimum
       ? canvas.width >= width && canvas.height >= height
@@ -58,7 +58,7 @@ export function getCanvas(
         ? getDocument()!.createElement('canvas')
         : new OffscreenCanvas(width, height)
   // The 2D contexts of canvases and offscreen canvases share what we use:
-  const context = (canvas as HTMLCanvasElement).getContext('2d', options ?? {})
+  const context = (canvas as HTMLCanvasElement).getContext('2d', settings)
   if (!context) {
     throw new Error('Unable to get the 2D context of a canvas.')
   }

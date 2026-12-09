@@ -66,7 +66,7 @@ describe('Size', () => {
   })
 
   test('Size.from() takes a number only with its height', () => {
-    expect(() => Size.from(10)).toThrow('Invalid size: 10')
+    expect(() => Size.from(10)).toThrow(`Invalid size: '10'`)
     equals(Size.from(10, 20), new Size(10, 20))
   })
 
@@ -79,7 +79,7 @@ describe('Size', () => {
 
   test('Single numbers in place of sizes throw', () => {
     expect(() => new Rectangle(new Point(0, 0), 10, 20)).toThrow(
-      'Invalid size: 10'
+      `Invalid size: '10'`
     )
   })
 })

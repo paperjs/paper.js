@@ -30,8 +30,7 @@ import type { DispatchOptions, PointerOptions } from './View.ts'
 import type { MouseEventType } from '../event/MouseEvent.ts'
 import type { KeyEventType } from '../event/KeyEvent.ts'
 import type { ToolEventType } from '../tool/ToolEvent.ts'
-
-type Listener = (event: any) => void
+import type { Listener } from '../dom/domEvent.ts'
 
 // The time in milliseconds and the distance within which a second click is a
 // double-click. Firefox uses 300ms as the max time difference:
@@ -51,8 +50,8 @@ export class ViewInput {
   } = { native: {}, virtual: {} }
   // Whether a press started on the view, whether it had its default
   // prevented, see viewEvents.touchstart(), and the last point:
-  dragging = false
-  isPrevented = false
+  isDragging = false
+  isPressPrevented = false
   lastPoint: Point | null = null
   #called = false
   #prevented = false
@@ -83,13 +82,13 @@ export class ViewInput {
     // event requires an item hit-test or not, before changing type
     // to the virtual value (e.g. mousemove -> mousedrag):
     const hitItems = itemEvents.native[type]
-    const nativeMove = type === 'mousemove'
+    const isMove = type === 'mousemove'
     const isDown = type === 'mousedown'
     const { tool } = this.#view.scope
     // The pressed view receives the keyboard input, and drags until release:
     if (isDown) {
       focusedView = this.#view
-      this.dragging = true
+      this.isDragging = true
     }
 
     const responds = (type: string) => (
@@ -131,7 +130,7 @@ export class ViewInput {
     // least one of the events responds to mousedrag, convert to it.
     // NOTE: #emitMouseEvent(), as well as Tool#_handleMouseEvent() fall
     // back to mousemove if the objects don't respond to mousedrag.
-    if (nativeMove && this.dragging && responds('mousedrag')) {
+    if (isMove && this.isDragging && responds('mousedrag')) {
       type = 'mousedrag'
     }
     // A pointer that is locked to the view's element stands still, and
@@ -207,7 +206,7 @@ export class ViewInput {
       // event but the mouse has moved since the last event.
       this.#emitMouseEvents(
         hitItem,
-        nativeMove ? type : 'mousemove',
+        isMove ? type : 'mousemove',
         event,
         point,
         this.lastPoint
@@ -296,7 +295,7 @@ export class ViewInput {
       event.preventDefault()
     }
     if (type === 'mouseup') {
-      this.dragging = false
+      this.isDragging = false
     }
   }
 
@@ -491,7 +490,7 @@ const itemEventsMap: Record<string, string[]> = {
 // pointer is handled: the mouse, a pen, or the first touch.
 const viewEvents: Record<string, Listener> = {
   'pointerdown'(event: PointerEvent) {
-    if (event.isPrimary && !focusedView?._input.dragging) {
+    if (event.isPrimary && !focusedView?._input.isDragging) {
       const view = getView(event)
       // Capture the pointer, to receive its moves and the end of the
       // drag outside of the view too. Events that scripts dispatch
@@ -500,14 +499,14 @@ const viewEvents: Record<string, Listener> = {
         view._element!.setPointerCapture(event.pointerId)
       }
       view._input.handleMouseEvent('mousedown', event)
-      view._input.isPrevented = event.defaultPrevented
+      view._input.isPressPrevented = event.defaultPrevented
     }
   },
 
   'pointermove'(event: PointerEvent) {
     if (event.isPrimary) {
       const view = getView(event)
-      if (focusedView?._input.dragging) {
+      if (focusedView?._input.isDragging) {
         focusedView._input.handleMouseEvent('mousemove', event)
       } else if (!event.buttons || view === focusedView) {
         // Presses that started elsewhere don't switch views as they
@@ -524,7 +523,7 @@ const viewEvents: Record<string, Listener> = {
   },
 
   'pointerleave'(event: PointerEvent) {
-    if (event.isPrimary && !focusedView?._input.dragging) {
+    if (event.isPrimary && !focusedView?._input.isDragging) {
       // When the pointer leaves the view, handle one last move, to
       // give items the chance to receive a mouseleave, etc. Touches
       // leave by ending, where they were last:
@@ -546,7 +545,7 @@ const viewEvents: Record<string, Listener> = {
 
   'pointerup pointercancel'(event: PointerEvent) {
     const view = focusedView
-    if (event.isPrimary && view?._input.dragging) {
+    if (event.isPrimary && view?._input.isDragging) {
       // Pointers that are cancelled, such as touches that browsers
       // take over to scroll the page, report no position:
       view._input.handleMouseEvent(
@@ -561,7 +560,7 @@ const viewEvents: Record<string, Listener> = {
   // its pointer events, unless its touchstart is prevented, which
   // comes after the pointerdown. Do so where the press was (#1930):
   'touchstart'(event: TouchEvent) {
-    if (focusedView?._input.isPrevented && event.cancelable) {
+    if (focusedView?._input.isPressPrevented && event.cancelable) {
       event.preventDefault()
     }
   }
@@ -638,7 +637,7 @@ export function createEvent(
   // pointer events report it:
   const buttons = (
     options.buttons ?? (
-      type === 'mousedown' || type === 'mousemove' && view._input.dragging
+      type === 'mousedown' || type === 'mousemove' && view._input.isDragging
         ? 1
         : 0
     )

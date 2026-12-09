@@ -30,7 +30,6 @@ import {
   createEvent,
   createTransform,
   defineEvents,
-  hasDisplay,
   getDocument,
   getEventOffset,
   getInsets,
@@ -39,6 +38,7 @@ import {
   getPaperAttribute,
   getWindow,
   handleKey,
+  hasDisplay,
   hasPaperAttribute,
   isInserted,
   isInView,
@@ -57,6 +57,7 @@ import type { RectangleLike } from '../basic/Rectangle.ts'
 import type { Project } from '../item/Project.ts'
 import type { Key } from '../event/Key.ts'
 import type { PointerType } from '../event/PointerEvent.ts'
+import type { Listener } from '../dom/domEvent.ts'
 
 const { abs, min, max } = Math
 
@@ -85,8 +86,6 @@ type MouseHandler =
   | null
 
 type KeyHandler = ((this: View, event: KeyEvent) => any) | null
-
-type Listener = (event: any) => void
 
 export type FrameEvent = { delta: number; time: number; count: number }
 

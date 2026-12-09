@@ -12,7 +12,7 @@
 
 import { Point, getOffset, getWindow } from '../internal.ts'
 
-type Listener = (event: any) => void
+export type Listener = (event: any) => void
 
 // The callbacks for the next frame, see requestFrame():
 let callbacks: (() => void)[] = []
