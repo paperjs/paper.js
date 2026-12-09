@@ -77,14 +77,16 @@ export function getEffectArt(item) {
     art.blendMode = 'normal';
     function expand(source, copy) {
         for (const [i, child] of (source._children ?? []).entries()) {
+            // The copy has the same children as its source:
+            const copied = copy._children[i];
             let output = getEffectOutput(child);
             if (output) {
                 output = output.clone({ insert: false });
                 output.transform(child._matrix);
-                copy._children[i].replaceWith(output);
+                copied.replaceWith(output);
             }
             else {
-                expand(child, copy._children[i]);
+                expand(child, copied);
             }
         }
     }

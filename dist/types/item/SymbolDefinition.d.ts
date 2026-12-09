@@ -84,12 +84,12 @@ export interface SymbolDefinition {
      *
      * @readonly
      */
-    project: Project;
+    readonly project: Project;
     /**
      * The name of the symbol.
      */
-    get name(): string;
-    set name(name: string);
+    get name(): string | null;
+    set name(name: string | null);
     /**
      * The item used as the symbol's definition.
      */

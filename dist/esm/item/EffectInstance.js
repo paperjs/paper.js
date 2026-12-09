@@ -173,8 +173,7 @@ export class EffectInstance extends Base {
         return (instance === this || (instance instanceof EffectInstance &&
             this.#type === instance.#type &&
             this._visible === instance._visible &&
-            equals(this._parameters, instance._parameters)) ||
-            false);
+            equals(this._parameters, instance._parameters)));
     }
     static {
         registerClasses({ EffectInstance: this });

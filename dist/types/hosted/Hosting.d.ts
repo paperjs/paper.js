@@ -84,7 +84,7 @@ declare function whileEntering<T>(callback: () => T): T;
 export declare const hosted: {
     feature: {
         name: "hosted";
-        insert<T>(owner: Item | Project, items: Item[], insert: () => T): T;
+        insert<T>(owner: Item | Project, items: (Item | null)[], insert: () => T): T;
         whileEntering: typeof whileEntering;
         getCurrentStyle(item: Item, project: Project): Style | null;
     };

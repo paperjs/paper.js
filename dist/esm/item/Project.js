@@ -17,10 +17,9 @@ import { Change, ChangeFlag, Item, ItemSelection, Layer, Matrix, PaperScopeItem,
  * Project.
  *
  * Projects allow the manipulation of the styles that are applied to all newly
- * created items, give access to the selected items, and will in future versions
- * offer ways to query for items in the scene graph defining specific
- * requirements, and means to persist and load from different formats, such as
- * SVG and PDF.
+ * created items, give access to the selected items, query for items in the
+ * scene graph that match specific criteria, and import and export them as SVG
+ * and JSON.
  *
  * The currently active project can be accessed through the
  * {@link PaperScope#project} variable.
@@ -503,7 +502,6 @@ export class Project extends PaperScopeItem {
         return hitTestChildren(this, point, options, viewMatrix);
     }
     /**
-     *
      * Fetches items contained within the project whose properties match the
      * criteria in the specified object.
      *
@@ -597,7 +595,7 @@ export class Project extends PaperScopeItem {
      *     fillColor: 'black'
      * });
      *
-     * // Fetch all path items positioned at {x: 150, y: 150}:
+     * // Fetch all path items positioned at {x: 150, y: 50}:
      * var items = project.getItems({
      *     position: [150, 50]
      * });
@@ -653,9 +651,9 @@ export class Project extends PaperScopeItem {
      * // Fetch all paths with 2 segments:
      * var items = project.getItems({
      *     class: Path,
-     *  segments: function(segments) {
+     *     segments: function(segments) {
      *         return segments.length == 2;
-     *  }
+     *     }
      * });
      *
      * // Select the fetched path:
@@ -738,7 +736,7 @@ export class Project extends PaperScopeItem {
      *
      * // Change the fill color of the matched items:
      * for (var i = 0; i < items.length; i++) {
-     *  items[i].fillColor = 'red';
+     *     items[i].fillColor = 'red';
      * }
      */
     getItems(options = {}) {
@@ -947,7 +945,7 @@ export class Project extends PaperScopeItem {
         this.activate();
         return getFeature('svg').loadSVG(source, options, this);
     }
-    removeOn(type) {
+    _removeOn(type) {
         const sets = this._removeSets;
         if (sets) {
             // Always clear the drag set on mouseup

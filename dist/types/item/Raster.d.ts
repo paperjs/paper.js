@@ -103,8 +103,7 @@ export declare class Raster extends Item {
      * The size of the raster in pixels.
      */
     get size(): Size;
-    set size(size: SizeLike);
-    _setSize(value: SizeLike, clear?: boolean): void;
+    set size(value: SizeLike);
     /**
      * The width of the raster in pixels.
      */
@@ -182,7 +181,7 @@ export declare class Raster extends Item {
      * used by #image, but also in other places where underlying canvases are
      * replaced, resized, etc.
      */
-    _setImage(image: any): void;
+    _setImage(image: Image | null): void;
     /**
      * The Canvas object of the raster. If the raster was created from an image,
      * accessing its canvas causes the raster to try and create one and draw the
@@ -196,7 +195,8 @@ export declare class Raster extends Item {
      */
     get context(): CanvasRenderingContext2D;
     set context(context: CanvasRenderingContext2D);
-    _getContext(forChange?: boolean): CanvasRenderingContext2D;
+    _getContext(): CanvasRenderingContext2D;
+    _changePixels(): CanvasRenderingContext2D;
     /**
      * The source of the raster, which can be set using a string describing the
      * URL to load the image from, or a data url. Reading this property will
@@ -255,8 +255,10 @@ export declare class Raster extends Item {
      * @default 'low'
      * @values 'low', 'medium', 'high', 'off'
      *
-     * @example {@paperscript} var raster = new Raster({source:
-     * 'http://assets.paperjs.org/images/marilyn.jpg', smoothing: 'off'
+     * @example {@paperscript}
+     * var raster = new Raster({
+     *     source: 'http://assets.paperjs.org/images/marilyn.jpg',
+     *     smoothing: 'off'
      * });
      * raster.scale(5);
      */
@@ -440,7 +442,6 @@ export interface Raster {
     get onLoad(): Handler<this> | null;
     set onLoad(func: Handler<this> | null);
     /**
-     *
      * The event handler function to be called when there is an error loading
      * the underlying image.
      */

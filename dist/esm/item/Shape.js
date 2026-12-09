@@ -10,6 +10,7 @@
  * All rights reserved.
  */
 import { Change, HitResult, Item, LinkedSize, Matrix, Path, Point, Rectangle, Size, createEllipse, createRectangle, equals, getScope, getStrokeMatrix, isPlainObject, isRectangle, paintItem, readEllipse, readRectangle, registerClasses } from "../internal.js";
+const { PI } = Math;
 /**
  * The Shape item represents a rectangle, with optionally rounded corners, a
  * circle or an ellipse, described by its {@link #type}, {@link #size} and
@@ -230,7 +231,7 @@ export class Shape extends Item {
         const radius = this._radius;
         const isCircle = type === 'circle';
         if (!matrix && isCircle) {
-            ctx.arc(0, 0, radius, 0, Math.PI * 2, true);
+            ctx.arc(0, 0, radius, 0, PI * 2, true);
         }
         else {
             const { width, height } = this._size;

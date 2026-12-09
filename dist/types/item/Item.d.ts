@@ -105,9 +105,6 @@ export declare class Item extends Emitter {
      *
      * @private
      */
-    static INSERT: {
-        insert: boolean;
-    };
     static NO_INSERT: {
         insert: boolean;
     };
@@ -138,7 +135,7 @@ export declare class Item extends Emitter {
     _prioritize: string[];
     _boundsOptions: BoundsOptions;
     _buffered: boolean;
-    _children: Item[];
+    _children: Item[] | undefined;
     _namedChildren: Record<string, Item[]>;
     _id: number | null;
     _parent: Item | null;
@@ -867,7 +864,7 @@ export declare class Item extends Emitter {
      * item is always defined, of the same class as `this` and has equal general
      * state attributes such as matrix, style, opacity, etc.
      */
-    _equals(item: any): boolean;
+    _equals(item: this): boolean;
     /**
      * Clones the item within the same project and places the copy above the
      * item.
@@ -1369,7 +1366,7 @@ export declare class Item extends Emitter {
      * @param items the items to be added as children
      * @return the added items, or `null` if adding was not possible
      */
-    addChildren(items: Item[]): Item[] | null;
+    addChildren(items: (Item | null)[]): Item[] | null;
     /**
      * Inserts the specified items as children of this item at the specified
      * index in its {@link #children} list. You can use this function for
@@ -1380,9 +1377,9 @@ export declare class Item extends Emitter {
      * @return the inserted items, or `null` if inserting was not
      *     possible
      */
-    insertChildren(index: number | undefined, items: Item[]): Item[] | null;
-    _insertChildren(index: number | undefined, items: Item[]): Item[] | null;
-    _insertItem(index: number | undefined, item: Item): Item | null;
+    insertChildren(index: number | undefined, items: (Item | null)[]): Item[] | null;
+    _insertChildren(index: number | undefined, items: (Item | null)[]): Item[] | null;
+    _insertItem<T extends Item>(index: number | undefined, item: T): T | null;
     /**
      * Inserts this item in relation to a specified other item, for
      * {@link #insertAbove(item)} and {@link #insertBelow(item)}.
@@ -1408,32 +1405,33 @@ export declare class Item extends Emitter {
     insertBelow(item: Item): this | null;
     /**
      * Sends this item to the back of all other items within the same parent.
+     *
+     * @return the item itself, or `null` if it has no parent
      */
-    sendToBack(): Item | null;
+    sendToBack(): this | null;
     /**
      * Brings this item to the front of all other items within the same parent.
+     *
+     * @return the item itself, or `null` if it has no parent
      */
-    bringToFront(): Item | null;
+    bringToFront(): this | null;
     /**
      * Adds it to the specified owner, which can be either an {@link Item} or a
      * {@link Project}.
      *
-     * @param owner the item or project to
-     * add the item to
-     * @return the item itself, if it was successfully added
-     * @chainable
+     * @param owner the item or project to add the item to
+     * @return the item itself, or `null` if the owner can't contain items
      */
-    addTo(owner: Item | Project): this;
+    addTo(owner: Item | Project): this | null;
     /**
      * Clones the item and adds it to the specified owner, which can be either
      * an {@link Item} or a {@link Project}.
      *
-     * @param owner the item or project to
-     * copy the item to
-     * @return the new copy of the item, if it was successfully added
-     * @chainable
+     * @param owner the item or project to copy the item to
+     * @return the new copy of the item, or `null` if the owner can't contain
+     *     items
      */
-    copyTo(owner: Item | Project): this;
+    copyTo(owner: Item | Project): this | null;
     /**
      * If this is a group, layer or compound-path with only one child-item,
      * the child-item is moved outside and the parent is erased. Otherwise, the
@@ -1659,9 +1657,10 @@ export declare class Item extends Emitter {
      * item's own local coordinate space.
      *
      * @param point the point to be transformed
-     * @return the transformed point as a new instance
+     * @return the transformed point as a new instance, or `null` if the item
+     *     is scaled to nothing
      */
-    globalToLocal(point: PointLike | number, y?: number): Point;
+    globalToLocal(point: PointLike | number, y?: number): Point | null;
     /**
      * Converts the specified point from the item's own local coordinate space
      * to the global project coordinate space.
@@ -1675,9 +1674,10 @@ export declare class Item extends Emitter {
      * item's own local coordinate space.
      *
      * @param point the point to be transformed
-     * @return the transformed point as a new instance
+     * @return the transformed point as a new instance, or `null` if the item
+     *     is scaled to nothing
      */
-    parentToLocal(point: PointLike | number, y?: number): Point;
+    parentToLocal(point: PointLike | number, y?: number): Point | null;
     /**
      * Converts the specified point from the item's own local coordinate space
      * to the parent's coordinate space.

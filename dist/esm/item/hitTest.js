@@ -10,6 +10,7 @@
  * All rights reserved.
  */
 import { EPSILON, HitResult, Matrix, Point, Size, corners, hyphenate } from "../internal.js";
+const { max } = Math;
 // NOTE: Documentation is in Item#hitTest(), which Project shares
 export function hitTest(owner, point, options) {
     return owner._hitTest(Point.from(point), HitResult.getOptions(options));
@@ -67,7 +68,7 @@ export function hitTestItem(item, point, options, parentViewMatrix) {
     // transformed tolerance circle / ellipse. Make sure it's never 0
     // since we're using it for division (see checkPoint()).
     // HitResult.getOptions() sets the tolerance:
-    const tolerance = Math.max(options.tolerance, EPSILON);
+    const tolerance = max(options.tolerance, EPSILON);
     // Hit-tests are performed in the item's local coordinate space,
     // while the tolerance is in project coordinates. To calculate the
     // correct 2D padding for tolerance, we therefore need to apply the

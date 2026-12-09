@@ -52,15 +52,12 @@ export class Raster extends Item {
         const { width, height } = this._size;
         return new LinkedSize(width, height, this, 'size');
     }
-    set size(size) {
-        this._setSize(size);
-    }
-    _setSize(value, clear) {
+    set size(value) {
         this._assertEmbedded();
         const size = Size.from(value);
         if (!size.equals(this._size)) {
             if (size.width > 0 && size.height > 0) {
-                const element = !clear && this.element;
+                const { element } = this;
                 const canvas = getCanvas(size);
                 // Draw the element onto the new canvas before #_setImage() releases
                 // the old one, which frees its pixels:
@@ -81,10 +78,6 @@ export class Raster extends Item {
                 this._size = size.clone();
             }
         }
-        else if (clear) {
-            // We can reuse the canvas, but need to clear it.
-            this.clear();
-        }
     }
     /**
      * The width of the raster in pixels.
@@ -93,7 +86,7 @@ export class Raster extends Item {
         return this._size.width;
     }
     set width(width) {
-        this._setSize(new Size(width, this.height));
+        this.size = new Size(width, this.height);
     }
     /**
      * The height of the raster in pixels.
@@ -102,7 +95,7 @@ export class Raster extends Item {
         return this._size.height;
     }
     set height(height) {
-        this._setSize(new Size(this.width, height));
+        this.size = new Size(this.width, height);
     }
     /**
      * The loading state of the raster image.
@@ -271,26 +264,27 @@ export class Raster extends Item {
             releaseCanvas(this._canvas);
         }
         // Due to similarities, we can handle both canvas and image types here.
-        if (image && image.getContext) {
+        if (image && 'getContext' in image) {
             // A Canvas object
             this._image = null;
             this._canvas = image;
             this._loaded = true;
+            this._size = new Size(image.width, image.height);
         }
         else {
             // An Image object
             this._image = image;
             this._canvas = null;
-            this._loaded = !!(image && image.src && image.complete);
-        }
-        // Both canvas and image have width / height attributes, but those of an
-        // image give the size it is displayed at, so its naturalWidth / Height
-        // come first.
-        // While an image is still loading, keep the current size as a
-        // placeholder, such as the one from #importJSON() (#1598), until the
-        // loaded image sets its own:
-        if (!image || this._loaded) {
-            this._size = new Size(image ? image.naturalWidth || image.width : 0, image ? image.naturalHeight || image.height : 0);
+            this._loaded = !!(image?.src && image.complete);
+            // The width and height of an image give the size it is displayed at,
+            // so its natural size comes first. While it is still loading, keep the
+            // current size as a placeholder, such as the one from #importJSON()
+            // (#1598), until the loaded image sets its own:
+            if (!image || this._loaded) {
+                this._size = image
+                    ? new Size(image.naturalWidth || image.width, image.naturalHeight || image.height)
+                    : new Size();
+            }
         }
         this._context = null;
         this._changed(Change.GEOMETRY | Change.PIXELS);
@@ -313,7 +307,7 @@ export class Raster extends Item {
                 }
                 this._canvas = ctx.canvas;
             }
-            catch (e) {
+            catch {
                 releaseCanvas(ctx);
             }
         }
@@ -335,21 +329,19 @@ export class Raster extends Item {
         this._assertEmbedded();
         this._context = context;
     }
-    _getContext(forChange) {
+    _getContext() {
         // The pixels of images that taint canvases can't be reached:
-        this._context ??= this.canvas.getContext('2d');
-        // Notify changes to the Raster object ahead, since they are only used
-        // afterwards for redrawing.
-        if (forChange) {
-            this._assertEmbedded();
-            // Also set _image to null since the Raster stops representing it.
-            // NOTE: This should theoretically be in our own _changed() handler
-            // for ChangeFlag.PIXELS, but since it's only happening in one place
-            // this is fine:
-            this._image = null;
-            this._changed(Change.PIXELS);
-        }
-        return this._context;
+        return (this._context ??= this.canvas.getContext('2d'));
+    }
+    // Returns the context for changing the pixels, and notifies the changes
+    // ahead, since they are only used afterwards for redrawing:
+    _changePixels() {
+        this._assertEmbedded();
+        const ctx = this._getContext();
+        // The raster stops representing its image:
+        this._image = null;
+        this._changed(Change.PIXELS);
+        return ctx;
     }
     /**
      * The source of the raster, which can be set using a string describing the
@@ -374,7 +366,7 @@ export class Raster extends Item {
      */
     get source() {
         const image = this._image;
-        return image && image.src || this.toDataURL();
+        return image?.src || this.toDataURL();
     }
     set source(source) {
         // Hosts without a document may provide the Image class:
@@ -436,8 +428,10 @@ export class Raster extends Item {
      * @default 'low'
      * @values 'low', 'medium', 'high', 'off'
      *
-     * @example {@paperscript} var raster = new Raster({source:
-     * 'http://assets.paperjs.org/images/marilyn.jpg', smoothing: 'off'
+     * @example {@paperscript}
+     * var raster = new Raster({
+     *     source: 'http://assets.paperjs.org/images/marilyn.jpg',
+     *     smoothing: 'off'
      * });
      * raster.scale(5);
      */
@@ -521,7 +515,7 @@ export class Raster extends Item {
      */
     drawImage(image, point) {
         const { x, y } = Point.from(point);
-        this._getContext(true).drawImage(image, x, y);
+        this._changePixels().drawImage(image, x, y);
     }
     /**
      * Calculates the average color of the image within the given path,
@@ -544,17 +538,17 @@ export class Raster extends Item {
             path = object;
             bounds = object.bounds;
         }
-        else if (typeof object === 'object') {
-            if ('width' in object) {
-                bounds = new Rectangle(object);
-            }
-            else if ('x' in object) {
-                // Create a rectangle of 1px size around the specified point.
-                const { x, y } = object;
-                bounds = new Rectangle(x - 0.5, y - 0.5, 1, 1);
-            }
+        else if (Array.isArray(object)
+            ? object.length === 2
+            : 'length' in object || 'x' in object && !('width' in object)) {
+            // Points get a rectangle of 1px size around them:
+            const { x, y } = Point.from(object);
+            bounds = new Rectangle(x - 0.5, y - 0.5, 1, 1);
         }
-        return bounds ? getAverageColor(this, bounds, path) : null;
+        else {
+            bounds = Rectangle.from(object);
+        }
+        return getAverageColor(this, bounds, path);
     }
     getPixel(point, y) {
         const { x, y: top } = Point.from(point, y);
@@ -568,7 +562,7 @@ export class Raster extends Item {
             : Point.from(point);
         const pixelColor = Color.from((hasCoordinates ? color : y));
         const components = pixelColor._convert('rgb');
-        const ctx = this._getContext(true);
+        const ctx = this._changePixels();
         const imageData = ctx.createImageData(1, 1);
         const { data } = imageData;
         data[0] = components[0] * 255;
@@ -583,7 +577,7 @@ export class Raster extends Item {
     // @override
     clear() {
         const size = this._size;
-        this._getContext(true).clearRect(0, 0, size.width + 1, size.height + 1);
+        this._changePixels().clearRect(0, 0, size.width + 1, size.height + 1);
     }
     /**
      * {@grouptitle Image Data}
@@ -623,7 +617,7 @@ export class Raster extends Item {
      */
     putImageData(data, point) {
         const { x, y } = Point.from(point);
-        this._getContext(true).putImageData(data, x, y);
+        this._changePixels().putImageData(data, x, y);
     }
     /**
      * Replaces the raster's pixels with the image data, and resizes the raster
@@ -632,8 +626,8 @@ export class Raster extends Item {
      * @param data the image data to set
      */
     setImageData(data) {
-        this._setSize(data);
-        this._getContext(true).putImageData(data, 0, 0);
+        this.size = data;
+        this._changePixels().putImageData(data, 0, 0);
     }
     _getBounds(matrix /* , options */) {
         const { width, height } = this._size;
@@ -712,10 +706,11 @@ export function rasterizeItem(item, options = {}) {
     const bottomRight = new Point(ceil(right), ceil(bottom));
     const boundsSize = new Size(bottomRight.subtract(topLeft));
     const rasterSize = boundsSize.multiply(scale);
-    // Pass `true` for clear, so reused rasters don't draw over old pixels.
-    raster._setSize(rasterSize, true);
+    raster.size = rasterSize;
     if (!rasterSize.isZero()) {
-        const ctx = raster._getContext(true);
+        // Clear reused rasters, so they don't draw over old pixels:
+        raster.clear();
+        const ctx = raster._changePixels();
         const matrix = new Matrix().translate(topLeft.negate());
         ctx.save();
         // Draw with the resolution as the pixel ratio, as views do:
@@ -752,7 +747,7 @@ function getRasterProps(source) {
             ? source
             : null;
     if (object) {
-        if (object.getContext || object.naturalHeight != null) {
+        if ('getContext' in object || 'naturalHeight' in object) {
             return { image: object };
         }
         // See if the argument describes the raster size:

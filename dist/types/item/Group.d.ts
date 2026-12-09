@@ -13,6 +13,7 @@ import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
  * are treated as a single unit without changing their relative positions.
  */
 export declare class Group extends Item {
+    _children: Item[];
     _isolated: boolean;
     _buffered: boolean;
     _clipItem: Item | null | undefined;

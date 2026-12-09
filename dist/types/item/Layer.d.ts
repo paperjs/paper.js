@@ -12,7 +12,7 @@ import type { Project } from './Project.ts';
  */
 export declare class Layer extends Group {
     _textWrapVersion: number;
-    _textWrapItems: Record<string, any>;
+    _textWrapItems: Record<string, Item>;
     /**
      * Creates a new Layer item and places it at the end of the
      * {@link Project#layers} array. The newly created layer will be activated,

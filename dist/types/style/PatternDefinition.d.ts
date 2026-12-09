@@ -170,12 +170,12 @@ export interface PatternDefinition {
      *
      * @readonly
      */
-    project: Project;
+    readonly project: Project;
     /**
      * The name of the pattern.
      */
-    get name(): string;
-    set name(name: string);
+    get name(): string | null;
+    set name(name: string | null);
     /**
      * The item that the pattern repeats. Unlike the items of symbols, it isn't
      * moved to 0, 0, so the tiles are at its own coordinates.

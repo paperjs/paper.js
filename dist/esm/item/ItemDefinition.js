@@ -76,7 +76,7 @@ export class ItemDefinition extends Base {
     _setItem(item) {
         // Make sure we're not stealing another definition's item
         if (item._symbol) {
-            item = item.clone();
+            item = item.clone(false);
         }
         // Remove previous item's reference to this definition
         if (this._item) {

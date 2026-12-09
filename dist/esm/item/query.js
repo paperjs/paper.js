@@ -12,8 +12,7 @@
 import { Matrix, Path, Rectangle, capitalize, equals, intersectsItem, isPlainObject } from "../internal.js";
 // NOTE: Documentation is in Item#matches()
 export function matchItem(item, name, compare) {
-    const type = typeof name;
-    if (type === 'object') {
+    if (typeof name === 'object') {
         // `name` is the match object, not a string
         for (const key in name) {
             if (Object.hasOwn(name, key) && !matchItem(item, key, name[key])) {
@@ -22,7 +21,7 @@ export function matchItem(item, name, compare) {
         }
         return true;
     }
-    else if (type === 'function') {
+    else if (typeof name === 'function') {
         return name(item);
     }
     else if (name === 'match') {

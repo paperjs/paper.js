@@ -10,6 +10,7 @@
  * All rights reserved.
  */
 import { Color, CompoundPath, DrawEvent, Group, ItemSelection, Matrix, Point, Rectangle, Size, blend, clamp, getCanvas, getContext, nativeBlendModes, releaseCanvas } from "../internal.js";
+const { PI } = Math;
 // Sets the styles of path-like items on the canvas context, also for text,
 // which passes the style of each of its runs:
 export function setStyles(item, ctx, param, viewMatrix, strokeMatrix, style = item._style) {
@@ -210,7 +211,8 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
         style.hasStroke());
     // Determine if we can draw directly, or if we need to draw into a
     // separate canvas and then composite onto the main canvas.
-    const direct = (!shadow && ( // e.g. CompoundPath
+    const direct = (!shadow && (
+    // e.g. CompoundPath
     (normalBlend &&
         opacity === 1 &&
         !(item instanceof Group && item.isolated)) ||
@@ -223,19 +225,19 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
     let itemOffset;
     let prevOffset;
     let itemSize;
-    let buffer;
+    let buffer = null;
     let isFresh = false;
     if (!direct) {
         // Buffered groups drawn by a view keep their temporary canvas, and
         // only draw into it again when it's stale, see Group#buffered.
         // A clip item isn't part of the group, so its changes wouldn't
         // make the buffer stale:
-        buffer = (item._buffered &&
-            param.view &&
-            !param.clipItem &&
-            (item._buffer ??= {}));
+        buffer =
+            item._buffered && param.view && !param.clipItem
+                ? (item._buffer ??= {})
+                : null;
         const version = item._project._bufferVersion;
-        isFresh = (buffer &&
+        isFresh = (!!buffer &&
             viewMatrix.equals(buffer.matrix) &&
             buffer.version === version);
         // Apply the parent's global matrix to the calculation of correct
@@ -305,13 +307,13 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
         }
     }
     ctx.save();
-    // Get the transformation matrix for non-scaling strokes.
+    // Get the transformation matrix for non-scaling strokes, set on the item
+    // itself, so with `true` for dontMerge:
     const strokeMatrix = parentStrokeMatrix
         ? parentStrokeMatrix.appended(matrix)
-        : // pass `true` for dontMerge
-            item._canScaleStroke && !item._style._get('strokeScaling', true)
-                ? viewMatrix
-                : null;
+        : item._canScaleStroke && !item._style._get('strokeScaling', true)
+            ? viewMatrix
+            : null;
     // If we're drawing into a separate canvas and a clipItem is defined
     // for the current rendering loop, we need to draw the clip item
     // again.
@@ -345,10 +347,10 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
     if (clip) {
         // The clip item is a sibling of this item, so draw it with the
         // parent's matrices before applying this item's matrix (#1594):
-        ;
-        (param.viewMatrix
+        const clipMatrix = param.viewMatrix
             ? param.viewMatrix.appended(parentMatrix)
-            : parentMatrix).applyToContext(ctx);
+            : parentMatrix;
+        clipMatrix.applyToContext(ctx);
         clipToGeometry(clip, ctx);
         matrix.applyToContext(ctx);
     }
@@ -486,7 +488,7 @@ export function drawSelection(item, ctx, matrix, size, selectionItems, updateVer
             const parent = item._parent;
             const { x, y } = parent?.localToGlobal(position) ?? position;
             ctx.beginPath();
-            ctx.arc(x, y, half, 0, Math.PI * 2, true);
+            ctx.arc(x, y, half, 0, PI * 2, true);
             ctx.stroke();
             const deltas = [[0, -1], [1, 0], [0, 1], [-1, 0]];
             const start = half;

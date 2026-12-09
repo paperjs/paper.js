@@ -6,7 +6,7 @@ export declare class ItemDefinition extends Base {
     _key: string | null | undefined;
     _id: number;
     _item: Item;
-    project: Project;
+    readonly project: Project;
     constructor();
     /**
      * Sets the properties of the passed object on the definition.
