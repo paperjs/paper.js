@@ -1118,7 +1118,7 @@ export interface Style extends ItemStyleProperties, TextStyleProperties {}
 export type StyleProperties = ItemStyleProperties & TextStyleProperties
 export type StyleKey = keyof StyleProperties
 // The values that a style keeps, as they were set:
-type StyleValues<T = unknown> = Partial<Record<StyleKey, T>>
+export type StyleValues<T = unknown> = Partial<Record<StyleKey, T>>
 
 // Checks whether a size has a unit, as a string that isn't a number:
 function hasUnit(size: number | string): boolean {

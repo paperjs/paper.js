@@ -25,7 +25,11 @@ import type { ItemProps } from './props.ts'
 import type { Point } from '../basic/Point.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 import type { Rectangle } from '../basic/Rectangle.ts'
-import type { Style, TextStyleProperties } from '../style/Style.ts'
+import type {
+  Style,
+  StyleValues,
+  TextStyleProperties
+} from '../style/Style.ts'
 import type { HitResult, HitTestOptions } from './HitResult.ts'
 import type { DrawParam } from './draw.ts'
 import type { BoundsOptions } from './Item.ts'
@@ -136,7 +140,7 @@ export class Group extends Item {
 
   // Groups pass the styles of text on to their children:
   // @override
-  _getStyleDefaults(): Record<string, any> {
+  _getStyleDefaults(): StyleValues {
     return groupStyleDefaults
   }
 

@@ -77,7 +77,11 @@ import type {
   RectangleLike,
   SelectableRectangle
 } from '../basic/Rectangle.ts'
-import type { ItemStyleProperties, StyleKey } from '../style/Style.ts'
+import type {
+  ItemStyleProperties,
+  StyleKey,
+  StyleValues
+} from '../style/Style.ts'
 import type { Project } from './Project.ts'
 import type { SymbolDefinition } from './SymbolDefinition.ts'
 import type { View } from '../view/View.ts'
@@ -653,7 +657,7 @@ export class Item extends Emitter {
 
   // Returns the defaults of the item's style:
   // @overridable
-  _getStyleDefaults(): Record<string, any> {
+  _getStyleDefaults(): StyleValues {
     return itemStyleDefaults
   }
 
