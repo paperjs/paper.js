@@ -53,6 +53,8 @@ import type { Matrix } from '../basic/Matrix.ts'
 import type { CurveType, CurveValues } from '../values/curve.ts'
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
+const { abs } = Math
+
 /**
  * The Curve object represents the parts of a path that are connected by
  * two following {@link Segment} objects. The curves of a path can be accessed
@@ -131,8 +133,7 @@ export class Curve extends Base {
     // or point1, point2, handle1 & handle2. At the end, the internal
     // segments are created accordingly.
     if (count === 3) {
-      // Undocumented internal constructor, used by Path#curves
-      // new Curve(path, segment1, segment2);
+      // new Curve(path, segment1, segment2), used by Path#curves
       this._path = arg0
       segment1 = arg1
       segment2 = arg2
@@ -140,7 +141,7 @@ export class Curve extends Base {
       segment1 = new Segment()
       segment2 = new Segment()
     } else if (count === 1) {
-      // new Curve(object);
+      // new Curve(object)
       // NOTE: This copies from existing segments through their accessors
       if ('segment1' in arg0) {
         segment1 = new Segment(arg0.segment1)
@@ -160,7 +161,7 @@ export class Curve extends Base {
         handle2 = [arg0[4] - arg0[6], arg0[5] - arg0[7]]
       }
     } else if (count === 2) {
-      // new Curve(segment1, segment2);
+      // new Curve(segment1, segment2)
       segment1 = new Segment(arg0)
       segment2 = new Segment(arg1)
     } else if (count === 4) {
@@ -225,7 +226,7 @@ export class Curve extends Base {
    *     {@values 'line', 'quadratic', 'serpentine', 'cusp', 'loop', 'arch'}
    * @result info.roots {Number[]} the curve-time parameters of the
    *     associated points of inflection for serpentine curves, loops, cusps,
-         etc
+   *     etc
    */
   classify(): { type: CurveType; roots: number[] | null } {
     return classifyCurve(this.values)
@@ -696,7 +697,7 @@ export class Curve extends Base {
   isHorizontal(): boolean {
     return (
       this.isStraight() &&
-      Math.abs(getCurveTangent(this.values, 0.5).y) < TRIGONOMETRIC_EPSILON
+      abs(getCurveTangent(this.values, 0.5).y) < TRIGONOMETRIC_EPSILON
     )
   }
 
@@ -708,7 +709,7 @@ export class Curve extends Base {
   isVertical(): boolean {
     return (
       this.isStraight() &&
-      Math.abs(getCurveTangent(this.values, 0.5).x) < TRIGONOMETRIC_EPSILON
+      abs(getCurveTangent(this.values, 0.5).x) < TRIGONOMETRIC_EPSILON
     )
   }
 
@@ -1161,10 +1162,10 @@ export function getCurveValues(
   const h1 = segment1._handleOut
   const h2 = segment2._handleIn
   const p2 = segment2._point
-  const x1 = p1.x
-  const y1 = p1.y
-  const x2 = p2.x
-  const y2 = p2.y
+  const x1 = p1._x
+  const y1 = p1._y
+  const x2 = p2._x
+  const y2 = p2._y
   const values: CurveValues = straight
     ? [x1, y1, x1, y1, x2, y2, x2, y2]
     : [

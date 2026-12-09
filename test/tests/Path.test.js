@@ -33,6 +33,14 @@ describe('Path', () => {
     )
   })
 
+  test('Path#firstSegment and others are null on an empty path', () => {
+    const path = new Path()
+    expect(path.firstSegment).toBe(null)
+    expect(path.lastSegment).toBe(null)
+    expect(path.firstCurve).toBe(null)
+    expect(path.lastCurve).toBe(null)
+  })
+
   test('new Path({ x, y, strokeColor })', () => {
     // The segment's keys make the segment, and the rest goes to set():
     const path = new Path({ x: 10, y: 20, strokeColor: 'red', insert: false })

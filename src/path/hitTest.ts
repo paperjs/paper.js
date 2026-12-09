@@ -30,6 +30,8 @@ import type { StrokeCap, StrokeJoin } from '../values/path.ts'
 import type { HitTestOptions, HitType } from '../item/HitResult.ts'
 import type { SelectablePoint } from '../basic/Point.ts'
 
+const { max } = Math
+
 /**
  * Hit-tests the path, see Item#hitTest().
  *
@@ -60,7 +62,7 @@ export function hitTestPath(
   const tolerancePadding = strokeSpace
     ? new Size(
         Matrix._getCircleExtents(
-          Math.max(tolerance, EPSILON),
+          max(tolerance, EPSILON),
           path.view._matrix._shiftless()
         )
       )
@@ -87,18 +89,13 @@ export function hitTestPath(
       hitFill && tolerance > 0 || hitCurves
       ? 0
       : null
-  if (strokeRadius !== null) {
-    if (strokeRadius > 0) {
-      join = style.strokeJoin
-      cap = style.strokeCap
-      miterLimit = style.miterLimit
-      // Add the stroke radius to tolerance padding, which is round
-      // where the stroke is measured:
-      strokePadding = strokePadding.add(strokeRadius)
-    }
-    // Using tolerance padding for fill tests will also work if there is
-    // no stroke, in which case radius = 0 and we will test for stroke
-    // locations to extend the fill area by tolerance.
+  if (strokeRadius) {
+    join = style.strokeJoin
+    cap = style.strokeCap
+    miterLimit = style.miterLimit
+    // Add the stroke radius to tolerance padding, which is round
+    // where the stroke is measured:
+    strokePadding = strokePadding.add(strokeRadius)
   }
 
   // Checks a point where the stroke is measured, see strokeSpace:
@@ -197,9 +194,7 @@ export function hitTestPath(
         )
       } else {
         // addSquareCap() handles both 'square' and 'butt' caps.
-        addSquareCap(
-          segment, cap, radius, strokeSpace, null, addToArea, true
-        )
+        addSquareCap(segment, cap, radius, strokeSpace, null, addToArea)
       }
       // See if the above produced an area to check for
       if (!area.isEmpty()) {
