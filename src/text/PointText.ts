@@ -117,7 +117,8 @@ export class PointText extends TextItem {
       }
       spaceAfter = paragraph.spaceAfter
       line.y = y
-      placeLine(this, line, paragraph, true, indentRoom(paragraph, true, 0, 0))
+      const room = indentRoom(paragraph, 0, 0, { isFirst: true })
+      placeLine(this, line, paragraph, room, { isLast: true })
       lines.push(line)
     }
     this._visibleEnd = length

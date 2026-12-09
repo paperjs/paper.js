@@ -93,10 +93,14 @@ export class TextItem extends Item {
 
     // Adds the style values that differ from the defaults, serialized with the
     // item's options and dictionary, where gradients go:
-    function serializeValue(json: any, style: Style, key: StyleKey) {
+    function serializeValue(
+      values: Record<string, unknown>,
+      style: Style,
+      key: StyleKey
+    ) {
       const value = style._get(key)
       if (value !== undefined && !equals(value, style._defaults[key])) {
-        json[key] = serialize(value, options, false, dictionary)
+        values[key] = serialize(value, options, false, dictionary)
       }
     }
 
@@ -304,7 +308,7 @@ export class TextItem extends Item {
    * @param [which='both'] `'both'`, `'before'` or `'after'`
    * @return {@true if the text item was unlinked}
    */
-  unlink(which?: 'both' | 'before' | 'after'): boolean {
+  unlink(which?: 'both' | 'before' | 'after' | null): boolean {
     const story = this._story
     const items = story._items
     const index = items.indexOf(this)
