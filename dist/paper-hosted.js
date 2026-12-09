@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 16:36:29 2026 +0100
+ * Date: Wed Dec 9 22:24:44 2026 +0100
  *
  ***
  *
@@ -8261,7 +8261,7 @@ var paper = (function() {
 			still[0][0] = [x, y];
 			const strip1 = createStrip(from, still);
 			const strip2 = createStrip(to, still);
-			if (isThin(strip1, tolerance) === isThin(strip2, tolerance)) this.areas.push(strip1, strip2);
+			if (isThin(strip1, tolerance) === isThin(strip2, tolerance)) this.areas.push(uniteRegions([createRegion(joinSides(from, still)), createRegion(joinSides(to, still))]));
 			else this.#addStrip(from, to, slivers);
 		}
 		addStops() {
