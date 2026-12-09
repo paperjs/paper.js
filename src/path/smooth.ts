@@ -14,7 +14,6 @@ import {
   Curve,
   Segment,
   fitRange,
-  getRange,
   getSegmentValues,
   smoothSegments
 } from '../internal.ts'
@@ -43,7 +42,7 @@ export function simplifyPath(
   path: Path,
   options?: PathSimplifyOptions | number
 ): boolean {
-  const opts =
+  const { tolerance, ...range } =
     typeof options === 'number' ? { tolerance: options } : options ?? {}
   const segments = path._segments
   const { length } = segments
@@ -51,7 +50,7 @@ export function simplifyPath(
     const { fitted, from, to, loop } = fitRange(
       getSegmentValues(path),
       path._closed,
-      { tolerance: opts.tolerance, ...getIndices(path, opts) }
+      { tolerance, ...getIndices(path, range) }
     )
     const created = fitted.map(
       ([point, handleIn, handleOut]) => new Segment(point, handleIn, handleOut)
@@ -84,17 +83,11 @@ export function smoothPath(path: Path, options: PathSmoothOptions = {}) {
   const segments = path._segments
   const { length } = segments
   if (length) {
-    const indices = getIndices(path, options)
-    const smoothed = smoothSegments(getSegmentValues(path), path._closed, {
-      type: options.type,
-      factor: options.factor,
-      ...indices
-    })
-    const { from, to } = getRange(
-      length,
+    const { type, factor, ...range } = options
+    const { smoothed, from, to } = smoothSegments(
+      getSegmentValues(path),
       path._closed,
-      indices.from,
-      indices.to
+      { type, factor, ...getIndices(path, range) }
     )
     for (let i = from; i <= to; i++) {
       const index = i < 0 ? i + length : i
@@ -113,19 +106,23 @@ function getIndices(
   path: Path,
   { from, to }: { from?: RangeOption; to?: RangeOption }
 ): { from?: number; to?: number } {
-  const getIndex = (value: any, isEnd: boolean): number | undefined => {
-    const index = value?.index
-    if (index == null) {
-      return typeof value === 'number' ? value : undefined
+  const getIndex = (value?: RangeOption): number | undefined => {
+    if (typeof value === 'object') {
+      // Make sure the segment / curve is not from a wrong path:
+      const { index, path: owner } = value
+      if (owner && owner !== path) {
+        throw new Error(
+          `Invalid range: ${value.className} ${index} of ${owner}, not ${path}.`
+        )
+      }
+      return index ?? undefined
     }
-    // Make sure the segment / curve is not from a wrong path.
-    const owner = value.path
-    if (owner && owner !== path) {
-      throw new Error(
-        `Invalid range: ${value.className} ${index} of ${owner}, not ${path}.`
-      )
-    }
-    return isEnd && value instanceof Curve ? index + 1 : index
+    return value
   }
-  return { from: getIndex(from, false), to: getIndex(to, true) }
+  const index = getIndex(to)
+  return {
+    from: getIndex(from),
+    // Curves end the range with their last segment:
+    to: index != null && to instanceof Curve ? index + 1 : index
+  }
 }

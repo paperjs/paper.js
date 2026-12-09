@@ -46,7 +46,7 @@ export type PathBuilder = {
 export function readSVGPath(data: string, builder: PathBuilder) {
   // First split the path data into parts of command-coordinates pairs
   // Commands are any of these characters: mzlhvcsqta
-  const parts = data?.match(/[mlhvcsqtaz][^mlhvcsqtaz]*/gi)
+  const parts = data.match(/[mlhvcsqtaz][^mlhvcsqtaz]*/gi)
   let coords: string[] | null
   let relative = false
   let previous = ''

@@ -106,8 +106,10 @@ export function getCurveIntersections(
     // Detect and handle overlaps:
     const overlaps = getCurveOverlaps(v1, v2, tolerance)
     if (overlaps) {
+      // The ends that neighbors share are part of overlaps, as the curves
+      // could overlap themselves there:
       for (const [t1, t2] of overlaps) {
-        addLocation(pair, t1, t2, false, true)
+        pair.intersections.push([t1, t2, true])
       }
     } else {
       const straight1 = isStraightCurve(v1)
@@ -321,15 +323,11 @@ function addLocation(
   pair: Pair,
   time1: number | null,
   time2: number | null,
-  flip?: boolean,
-  overlap?: boolean
+  flip?: boolean
 ): boolean {
   const t1 = flip ? time2 : time1
   const t2 = flip ? time1 : time2
-  // The ends of neighbors are part of overlaps, as the curves could overlap
-  // themselves there:
-  const excludeStart = !overlap && pair.sharesStart
-  const excludeEnd = !overlap && pair.sharesEnd
+  const { sharesStart, sharesEnd } = pair
   const tMin = CURVETIME_EPSILON
   const tMax = 1 - tMin
   // Where the start of the first curve connects to the end of the second,
@@ -337,16 +335,16 @@ function addLocation(
   // other way around where its end connects to the start of the second:
   const isValid = (
     t1 !== null &&
-    t1 >= (excludeStart ? tMin : 0) &&
-    t1 <= (excludeEnd ? tMax : 1) &&
+    t1 >= (sharesStart ? tMin : 0) &&
+    t1 <= (sharesEnd ? tMax : 1) &&
     t2 !== null &&
-    t2 >= (excludeEnd ? tMin : 0) &&
-    t2 <= (excludeStart ? tMax : 1) &&
-    !(excludeStart && isSharedEnd(pair, t1, t2, 0)) &&
-    !(excludeEnd && isSharedEnd(pair, t1, t2, 6))
+    t2 >= (sharesEnd ? tMin : 0) &&
+    t2 <= (sharesStart ? tMax : 1) &&
+    !(sharesStart && isSharedEnd(pair, t1, t2, 0)) &&
+    !(sharesEnd && isSharedEnd(pair, t1, t2, 6))
   )
   if (isValid) {
-    pair.intersections.push(overlap ? [t1, t2, true] : [t1, t2])
+    pair.intersections.push([t1, t2])
   }
   return isValid
 }

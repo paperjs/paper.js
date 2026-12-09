@@ -143,6 +143,24 @@ describe('Color', () => {
     )
 
     equals(
+      new Color('rgba(255, 0, 0, 50%)'),
+      new Color(1, 0, 0, 0.5),
+      'Color from rgba() string with alpha in percent'
+    )
+
+    equals(
+      new Color('hsla(180deg, 20%, 40%, 50%)'),
+      new Color({ hue: 180, saturation: 0.2, lightness: 0.4, alpha: 0.5 }),
+      'Color from hsla() string with alpha in percent'
+    )
+
+    equals(
+      new Color('rgb(255 0 0 / 0.5)'),
+      new Color(1, 0, 0, 0.5),
+      'Color from rgb() string with alpha after a slash'
+    )
+
+    equals(
       new Color({ red: 1, green: 0, blue: 1 }),
       new Color(1, 0, 1),
       'Color from RGB object literal'

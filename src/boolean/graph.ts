@@ -108,7 +108,6 @@ type Edge = {
   curve: number
   time1: number
   time2: number
-  reversed?: CurveValues
   length?: number
 }
 
@@ -176,7 +175,7 @@ type Points = {
   vertexIndices: Record<number, number>
 }
 
-const { abs, atan2, cos, min, max, sign, sin, sqrt } = Math
+const { abs, atan2, cos, min, max, PI, sign, sin, sqrt } = Math
 
 // Pieces shorter than this many epsilons merge into their vertices, see
 // mergeVertices():
@@ -236,7 +235,7 @@ export function traceGraph(
   for (const face of faces) {
     // propagateWindings() gave all faces their windings:
     const windings = face.windings!
-    face.isInside = !!operator(
+    face.isInside = operator(
       isFilled(graph, windings, 0),
       isFilled(graph, windings, 1)
     )
@@ -249,13 +248,14 @@ export function traceGraph(
     )
   }
 
-  // Returns the curve times along a half-edge, and if the next one continues
-  // it along the same curve:
+  // Returns the curve times along a half-edge:
   function getTimes(index: number): number[] {
     const { edge } = halfEdges[index]
     return index & 1 ? [edge.time2, edge.time1] : [edge.time1, edge.time2]
   }
 
+  // Checks whether the next half-edge continues the half-edge along the same
+  // curve:
   function isContinued(index: number, next: number): boolean {
     return (
       halfEdges[index].edge.curve === halfEdges[next].edge.curve &&
@@ -413,10 +413,10 @@ function readCurves(
       }
     }
   }
-  // Points closer than epsilon are one vertex. It is relative to the size
-  // of the operands, but not below the resolution of their coordinates:
   // There is at least one operand:
   const { left, right, top, bottom, topLeft, bottomRight } = bounds!
+  // Points closer than epsilon are one vertex. It is relative to the size
+  // of the operands, but not below the resolution of their coordinates:
   const epsilon = getEpsilon(
     max(abs(left), abs(right), abs(top), abs(bottom)),
     topLeft.getDistance(bottomRight) * GEOMETRIC_EPSILON
@@ -865,16 +865,13 @@ function sortHalfEdges(graph: Graph) {
     let from = 0
     let to = 0
     for (let i = 1, l = angles.length; i < l; i++) {
-      const difference = (
-        ((angles[i] - first + 3 * Math.PI) % (2 * Math.PI)) -
-        Math.PI
-      )
+      const difference = ((angles[i] - first + 3 * PI) % (2 * PI)) - PI
       from = min(from, difference)
       to = max(to, difference)
     }
-    return to - from < Math.PI
+    return to - from < PI
       ? {
-          start: (first + from + 2 * Math.PI) % (2 * Math.PI),
+          start: (first + from + 2 * PI) % (2 * PI),
           width: to - from
         }
       : null
@@ -918,13 +915,13 @@ function sortHalfEdges(graph: Graph) {
         directions2.start -
         directions1.start -
         directions1.width +
-        (j + 1 < k ? 0 : 2 * Math.PI)
+        (j + 1 < k ? 0 : 2 * PI)
       )
       width = max(width, directions1.width)
     }
     if (
       gap > 0 && (
-        distance * cos(width / 2) * sin(min(gap, Math.PI / 2)) >
+        distance * cos(width / 2) * sin(min(gap, PI / 2)) >
         2 * epsilon
       )
     ) {
@@ -939,11 +936,11 @@ function sortHalfEdges(graph: Graph) {
   for (let i = 0, l = edges.length; i < l; i++) {
     const edge = edges[i]
     const v = edge.values
-    edge.reversed = getCurvePart(v, 1, 0)
+    const reversed = getCurvePart(v, 1, 0)
     // The other fields come in the steps after, see HalfEdge:
     halfEdges.push(
       { edge, values: v, from: edge.from, to: edge.to } as HalfEdge,
-      { edge, values: edge.reversed, from: edge.to, to: edge.from } as HalfEdge
+      { edge, values: reversed, from: edge.to, to: edge.from } as HalfEdge
     )
     vertices[edge.from].outgoing.push(2 * i)
     vertices[edge.to].outgoing.push(2 * i + 1)
@@ -970,14 +967,14 @@ function sortHalfEdges(graph: Graph) {
       // so that half-edges which are hard to tell apart are not
       // separated by the turn from pi to -pi:
       outgoing.sort((a, b) => halfEdges[a].angle - halfEdges[b].angle)
-      let start = -Math.PI
+      let start = -PI
       let gap = 0
       for (let j = 0, k = outgoing.length; j < k; j++) {
         const { angle } = halfEdges[outgoing[j]]
         const previous = halfEdges[outgoing[(j || k) - 1]].angle
         const difference = (
-          (angle - previous + 2 * Math.PI) % (2 * Math.PI) ||
-          2 * Math.PI
+          (angle - previous + 2 * PI) % (2 * PI) ||
+          2 * PI
         )
         if (difference > gap) {
           gap = difference
@@ -986,7 +983,7 @@ function sortHalfEdges(graph: Graph) {
       }
       for (const index of outgoing) {
         const halfEdge = halfEdges[index]
-        halfEdge.angle = (halfEdge.angle - start + 2 * Math.PI) % (2 * Math.PI)
+        halfEdge.angle = (halfEdge.angle - start + 2 * PI) % (2 * PI)
       }
       outgoing.sort((a, b) => {
         const halfEdge1 = halfEdges[a]
@@ -1117,12 +1114,12 @@ function propagateWindings(graph: Graph) {
           // The face on the left of a half-edge has the higher
           // winding when the half-edge runs along its edge:
           const edgeWindings = halfEdges[index].edge.windings
-          const sign = index & 1 ? -1 : 1
+          const direction = index & 1 ? -1 : 1
           // The faces in the queue have their windings:
           const windings = face.windings!
           other.windings = [
-            windings[0] - sign * edgeWindings[0],
-            windings[1] - sign * edgeWindings[1]
+            windings[0] - direction * edgeWindings[0],
+            windings[1] - direction * edgeWindings[1]
           ]
           queue.push(other)
         }
@@ -1213,11 +1210,9 @@ function getPiece(
   )
 }
 
-/*
- * Returns the part of the curve values v between the curve times, with its
- * ends moved to the given points, along with their handles. Straight
- * curves remain straight.
- */
+// Returns the part of the curve values v between the curve times, with its
+// ends moved to the given points, along with their handles. Straight curves
+// remain straight:
 function getPart(
   v: CurveValues,
   hasHandles: boolean,
