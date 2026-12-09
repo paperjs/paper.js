@@ -11,7 +11,7 @@
  */
 // Paths as their segments, and the functions that read, measure and reduce
 // them.
-import { GEOMETRIC_EPSILON, clamp, isZero } from "../util/numerical.js";
+import { GEOMETRIC_EPSILON, clamp, isZero, modulo } from "../util/numerical.js";
 import { Point } from "../basic/Point.js";
 import { getCurveArea, getCurveLength, getCurvePart, getCurveTimeAt, hasStraightHandles } from "./curve.js";
 const { hypot, min, max } = Math;
@@ -97,7 +97,7 @@ export function getPathDashes(path, dashArray, dashOffset = 0) {
     let start = 0;
     let from = -dashOffset;
     let j = 0;
-    const getDash = (i) => dashArray[((i % count) + count) % count];
+    const getDash = (i) => dashArray[modulo(i, count)];
     // Returns the curve and its time at the offset, walking on from the last one,
     // as the offsets only grow. Dashes that start within the epsilon of a curve's
     // end start on the next curve:

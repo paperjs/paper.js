@@ -9,6 +9,9 @@
  *
  * All rights reserved.
  */
+// The conversion of colors and the parsing of their CSS syntax, as functions on
+// their types and components.
+import { modulo } from "../util/numerical.js";
 const { floor, min, max, PI } = Math;
 // The names of the components of each color type, by their indices:
 export const colorTypes = {
@@ -109,7 +112,7 @@ const converters = {
     },
     'hsb-rgb'(h, s, b) {
         // Scale h to 0..6, wrapping negative values too:
-        h = (((h / 60) % 6) + 6) % 6;
+        h = modulo(h / 60, 6);
         const i = floor(h); // 0..5
         const f = h - i;
         const indices = hsbIndices[i];
@@ -138,7 +141,7 @@ const converters = {
     },
     'hsl-rgb'(h, s, l) {
         // Scale h to 0..1, wrapping negative values too:
-        h = (((h / 360) % 1) + 1) % 1;
+        h = modulo(h / 360, 1);
         if (s === 0) {
             return [l, l, l];
         }

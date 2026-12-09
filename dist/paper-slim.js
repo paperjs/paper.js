@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 03:59:23 2026 +0100
+ * Date: Wed Dec 9 09:16:31 2026 +0100
  */
 var paper = (function() {
 
@@ -1482,7 +1482,17 @@ var paper = (function() {
 				const v = a._values;
 				this._set(v[0], v[1], v[2], v[3], v[4], v[5]);
 			} else if (Array.isArray(a)) this._set(a[0], a[1], a[2], a[3], a[4], a[5]);
-			else throw new Error(`Unsupported matrix: '${a}'.`);
+			else {
+				const values = [
+					a,
+					b,
+					c,
+					d,
+					tx,
+					ty
+				].filter((value) => value !== void 0);
+				throw new TypeError(`Invalid matrix: '${values.join(", ")}'. Pass [a, b, c, d, tx, ty].`);
+			}
 			return this;
 		}
 		_set(a, b, c, d, tx, ty) {
@@ -4756,7 +4766,7 @@ var paper = (function() {
 			];
 		},
 		"hsb-rgb"(h, s, b) {
-			h = (h / 60 % 6 + 6) % 6;
+			h = modulo(h / 60, 6);
 			const i = floor$4(h);
 			const f = h - i;
 			const indices = hsbIndices[i];
@@ -4785,7 +4795,7 @@ var paper = (function() {
 			];
 		},
 		"hsl-rgb"(h, s, l) {
-			h = (h / 360 % 1 + 1) % 1;
+			h = modulo(h / 360, 1);
 			if (s === 0) return [
 				l,
 				l,
@@ -5809,7 +5819,7 @@ var paper = (function() {
 		let start = 0;
 		let from = -dashOffset;
 		let j = 0;
-		const getDash = (i) => dashArray[(i % count + count) % count];
+		const getDash = (i) => dashArray[modulo(i, count)];
 		const getLocation = (offset, epsilon = 0) => {
 			while (index < curves.length - 1 && start + lengths[index] < offset + epsilon) start += lengths[index++];
 			const rest = clamp(offset - start, 0, lengths[index]);
@@ -9277,10 +9287,11 @@ var paper = (function() {
 			values = typeof arg === "number" ? values : arg?.length != null ? arg : [];
 			type ??= values.length && values.length < 3 ? "gray" : "rgb";
 		}
+		const alpha = values[colorTypes[type].length];
 		return [
 			type,
 			values,
-			values[colorTypes[type].length] ?? null
+			alpha == null ? null : clamp(alpha, 0, 1)
 		];
 	}
 	const namedColors = { transparent: [
@@ -9366,7 +9377,8 @@ var paper = (function() {
 				if (value != null) components[i] = value;
 			}
 			this.#type = type;
-			this.alpha = alpha;
+			this.#alpha = alpha;
+			this._changed();
 			return this;
 		}
 		_serialize(options, dictionary) {
@@ -10610,14 +10622,14 @@ var paper = (function() {
 		get view() {
 			return this.#project.view;
 		}
-		_getCanvasFont() {
+		_getCanvasFont(fontSize) {
 			const { fontStyle } = this;
 			const families = this.fontFamily.split(",").map((family) => {
 				family = family.trim();
 				return /^(["'].*|[a-z-]+)$/i.test(family) ? family : `"${family.replace(/["\\]/g, "\\$&")}"`;
 			});
 			const { size } = baselinePositions[this.baselinePosition];
-			return (fontStyle !== "normal" ? fontStyle + " " : "") + (this.letterCase === "small-caps" ? "small-caps " : "") + `${this.fontWeight} ${this._getFontSize() * size}px ` + families.join(", ");
+			return (fontStyle !== "normal" ? fontStyle + " " : "") + (this.letterCase === "small-caps" ? "small-caps " : "") + `${this.fontWeight} ${fontSize * size}px ` + families.join(", ");
 		}
 		_getCanvasLetterSpacing() {
 			return `${this.letterTracking / 1e3}em`;
@@ -10626,9 +10638,9 @@ var paper = (function() {
 			const { fontSize } = this;
 			return hasUnit(fontSize) ? getPixelSize(this.view, fontSize) : +fontSize;
 		}
-		_getLineHeight() {
+		_getLineHeight(fontSize) {
 			const { lineHeight } = this;
-			return lineHeight === "auto" ? autoLineHeight * this._getFontSize() : hasUnit(lineHeight) ? getPixelSize(this.view, lineHeight) : +lineHeight * this._getFontSize();
+			return lineHeight === "auto" ? autoLineHeight * fontSize : hasUnit(lineHeight) ? getPixelSize(this.view, lineHeight) : +lineHeight * fontSize;
 		}
 		static {
 			registerClasses$1({ Style: this });
@@ -13164,9 +13176,13 @@ var paper = (function() {
 			function isScaling(ratio) {
 				return ratio > 0 && isFinite(ratio);
 			}
-			const ratios = [hor, ver].filter(isScaling);
-			const scale = ratios.length ? (fit === "cover" ? max$14 : min$14)(...ratios) : 1;
-			const size = fit === "fill" ? new Size(isScaling(hor) ? rect.width : bounds.width, isScaling(ver) ? rect.height : bounds.height) : bounds.size.multiply(scale);
+			let size;
+			if (fit === "fill") size = new Size(isScaling(hor) ? rect.width : bounds.width, isScaling(ver) ? rect.height : bounds.height);
+			else {
+				const ratios = [hor, ver].filter(isScaling);
+				const scale = ratios.length ? (fit === "cover" ? max$14 : min$14)(...ratios) : 1;
+				size = bounds.size.multiply(scale);
+			}
 			const fitted = new Rectangle(new Point(), size);
 			fitted.center = rect.center;
 			this.bounds = fitted;
@@ -14285,7 +14301,7 @@ var paper = (function() {
 		copyContent(source) {
 			const image = source._image;
 			const canvas = source._canvas;
-			if (image) this._setImage(image);
+			if (image) this.image = image;
 			else if (canvas) {
 				const copyCanvas = getCanvas(source._size);
 				copyCanvas.getContext("2d").drawImage(canvas, 0, 0);
@@ -14455,7 +14471,9 @@ var paper = (function() {
 						emit(event);
 					}
 				},
-				error: emit
+				error: (event) => {
+					if (this._image === image) emit(event);
+				}
 			});
 		}
 		set(props, exclude) {
@@ -14846,10 +14864,14 @@ var paper = (function() {
 		const bottomRight = new Point(ceil$1(right), ceil$1(bottom));
 		const boundsSize = new Size(bottomRight.subtract(topLeft));
 		const rasterSize = boundsSize.multiply(scale);
-		raster.size = rasterSize;
-		if (!rasterSize.isZero()) {
-			raster.clear();
-			const ctx = raster._changePixels();
+		if (rasterSize.isZero()) raster.size = rasterSize;
+		else {
+			if (rasterSize.equals(raster._size)) raster.clear();
+			else {
+				raster._assertEmbedded();
+				raster._setImage(getCanvas(rasterSize));
+			}
+			const ctx = raster.context;
 			const matrix = new Matrix().translate(topLeft.negate());
 			ctx.save();
 			ctx.scale(scale, scale);
@@ -16803,7 +16825,7 @@ var paper = (function() {
 			const event = item.responds("drawselection") ? new DrawEvent({
 				item,
 				context: ctx,
-				matrix: matrix.appended(item._getGlobalMatrix()),
+				matrix,
 				size,
 				color: color ?? new Color(ctx.strokeStyle),
 				view: item.view
@@ -16818,13 +16840,13 @@ var paper = (function() {
 		return false;
 	}
 	function drawSelection(item, ctx, matrix, size, selectionItems, updateVersion) {
-		if (emitDrawSelection(item, ctx, matrix, size, updateVersion)) {
+		const mx = matrix.appended(item._getGlobalMatrix());
+		if (emitDrawSelection(item, ctx, mx, size, updateVersion)) {
 			const selection = item._selection;
 			const itemSelected = selection & ItemSelection.ITEM;
 			const boundsSelected = selection & ItemSelection.BOUNDS || itemSelected && item._selectBounds;
 			const strokeBoundsSelected = selection & ItemSelection.STROKE_BOUNDS;
 			const positionSelected = selection & ItemSelection.POSITION;
-			const mx = matrix.appended(item._getGlobalMatrix());
 			const half = size / 2;
 			if (itemSelected) item._drawSelected?.(ctx, mx, selectionItems);
 			if (positionSelected) {
@@ -17183,12 +17205,14 @@ var paper = (function() {
 	function getPreviewBounds(item, matrix) {
 		const output = getEffectOutput(item);
 		const children = item._children;
-		if (output || children && !(item instanceof Group && item._getClipItem()) && containsEffects(item)) {
+		const clipItem = item instanceof Group ? item._getClipItem() : null;
+		if (output || children && containsEffects(clipItem ?? item)) {
 			let bounds = null;
 			if (output) bounds = output.getBounds({
 				stroke: true,
 				shadow: true
 			});
+			else if (clipItem) bounds = getPreviewBounds(clipItem);
 			else for (const child of children) if (child._visible) {
 				const rect = getPreviewBounds(child);
 				bounds = bounds ? bounds.unite(rect) : rect;
@@ -18715,7 +18739,9 @@ var paper = (function() {
 		*
 		* @param location the offset or location on the
 		*     curve at which to split
-		* @return the newly created path after splitting, if any
+		* @return the path after the split point: a new path for open paths, the
+		*     path itself for closed ones, or `null` at the end of the path or off
+		*     it
 		* @see Path#splitAt(location)
 		*/
 		splitAt(location) {
@@ -18729,7 +18755,9 @@ var paper = (function() {
 		*
 		* @param time the curve-time parameter on the curve at which to
 		*     split
-		* @return the newly created path after splitting, if any
+		* @return the path after the split point: a new path for open paths, the
+		*     path itself for closed ones, or `null` at the end of the path or off
+		*     it
 		* @see Path#splitAt(location)
 		*/
 		splitAtTime(time) {
@@ -19291,7 +19319,7 @@ var paper = (function() {
 		}
 		set pathData(data) {
 			this.clear();
-			readSVGPath(data, this);
+			if (data) readSVGPath(data, this);
 		}
 		_hasEffects() {
 			return super._hasEffects() || this._hasStrokeProfile() && !(this._parent instanceof CompoundPath);
@@ -19796,6 +19824,13 @@ var paper = (function() {
 		const formatter = new Formatter(precision);
 		return item._getPaths().map(({ _segments: segments, _closed: closed }) => writeSVGPath(segments.length, closed, (index, coordinates) => segments[index]._getCoordinates(null, coordinates), formatter)).join("");
 	}
+	function interpolateParts(from, to, factor, [parts, partsFrom, partsTo], add, remove) {
+		if (!partsFrom || !partsTo || partsFrom.length !== partsTo.length) throw new Error(`Invalid operands in interpolate() call: '${from}', '${to}'.`);
+		const { length } = partsTo;
+		if (parts.length > length) remove(length);
+		while (parts.length < length) add();
+		for (let i = 0; i < length; i++) parts[i].interpolate(partsFrom[i], partsTo[i], factor);
+	}
 	function getDashes(paths, dashArray, dashOffset) {
 		return paths.flatMap((path) => {
 			const dashes = getPathDashes(getPathValues(path), dashArray, dashOffset);
@@ -19907,7 +19942,7 @@ var paper = (function() {
 			this.filter(isKept);
 			for (const stop of this._stops) {
 				const x = stop._index;
-				const d = closed ? (x - before + count) % count : x - before;
+				const d = closed ? modulo(x - before, count) : x - before;
 				if (before >= 0 && d > 0 && d < span) {
 					let position = 0;
 					let total = 0;
@@ -20201,6 +20236,7 @@ var paper = (function() {
 			let pathLength = profile && this.length;
 			const fractions = profile?._stops.map((stop) => pathLength ? stop.offset / pathLength : 0);
 			this._strokeProfile = null;
+			segments ??= [];
 			const last = segments.at(-1);
 			if (typeof last === "boolean") {
 				this.closed = last;
@@ -20892,16 +20928,12 @@ var paper = (function() {
 			return this;
 		}
 		interpolate(from, to, factor) {
-			const segments = this._segments;
-			const segmentsFrom = from._segments;
-			const segmentsTo = to._segments;
-			if (!segmentsFrom || !segmentsTo || segmentsFrom.length !== segmentsTo.length) throw new Error(`Invalid operands in interpolate() call: '${from}', '${to}'.`);
 			const profile = interpolateStrokeProfiles(from, to, factor);
-			const current = segments.length;
-			const { length } = segmentsTo;
-			if (current < length) for (let i = current; i < length; i++) this.add(new Segment());
-			else if (current > length) this.removeSegments(length, current);
-			for (let i = 0; i < length; i++) segments[i].interpolate(segmentsFrom[i], segmentsTo[i], factor);
+			interpolateParts(from, to, factor, [
+				this._segments,
+				from._segments,
+				to._segments
+			], () => this.add(new Segment()), (start) => this.removeSegments(start));
 			this.closed = from._closed;
 			this.strokeProfile = profile;
 			this._changed(Change.GEOMETRY);
@@ -21741,15 +21773,11 @@ var paper = (function() {
 			return this;
 		}
 		interpolate(from, to, factor) {
-			const children = this._children;
-			const childrenFrom = from._children;
-			const childrenTo = to._children;
-			if (!childrenFrom || !childrenTo || childrenFrom.length !== childrenTo.length) throw new Error(`Invalid operands in interpolate() call: '${from}', '${to}'.`);
-			const current = children.length;
-			const { length } = childrenTo;
-			if (current < length) for (let i = current; i < length; i++) this.addChild(new Path(Item.NO_INSERT));
-			else if (current > length) this.removeChildren(length, current);
-			for (let i = 0; i < length; i++) children[i].interpolate(childrenFrom[i], childrenTo[i], factor);
+			interpolateParts(from, to, factor, [
+				this._children,
+				from._children,
+				to._children
+			], () => this.addChild(new Path(Item.NO_INSERT)), (start) => this.removeChildren(start));
 		}
 		reverse() {
 			for (const child of this._children) child.reverse();
@@ -21872,7 +21900,10 @@ var paper = (function() {
 			compound.fillRule = "evenodd";
 			for (const item of [path1, ...path2]) compound.addChildren(tracePaths([getOperand(item)], booleanOperators.unite));
 			paths = tracePaths([compound], booleanOperators.unite);
-		} else paths = tracePaths(getOperands(path1, combinePaths(path2, operation)), booleanOperators[operation]);
+		} else {
+			const operand2 = combinePaths(path2, operation);
+			paths = tracePaths(getOperands(path1, operand2), booleanOperators[operand2 ? operation : "unite"]);
+		}
 		return createResult(paths, { simplify: true }, path1, path2, options);
 	}
 	function combinePaths(paths, operation) {
@@ -21893,7 +21924,7 @@ var paper = (function() {
 			fillRule: "nonzero",
 			paths: []
 		});
-		for (const piece of pieces) if (operation === "divide" || piece.isInside !== (operation === "subtract")) {
+		for (const piece of pieces) if (!operand2 || operation === "divide" || piece.isInside !== (operation === "subtract")) {
 			const source = sources[piece.source];
 			if (piece.isWhole) paths.push(source);
 			else {
@@ -22682,12 +22713,12 @@ var paper = (function() {
 	}
 	function getIndices(path, { from, to }) {
 		const getIndex = (value) => {
-			if (typeof value === "object") {
+			if (value instanceof Segment || value instanceof Curve) {
 				const { index, path: owner } = value;
 				if (owner && owner !== path) throw new Error(`Invalid range: ${value.className} ${index} of ${owner}, not ${path}.`);
 				return index ?? void 0;
 			}
-			return value;
+			return value ?? void 0;
 		};
 		const range = {
 			from: getIndex(from),
@@ -22823,11 +22854,12 @@ var paper = (function() {
 		* @option [options.matrix] {Matrix} the matrix by which to transform the
 		*     path's coordinates without modifying the actual path
 		*/
-		constructor(path, { flatness = defaultFlatness, maxRecursion = defaultRecursion, ignoreStraight = false, matrix } = {}) {
+		constructor(path, { flatness, maxRecursion = defaultRecursion, ignoreStraight = false, matrix } = {}) {
 			super();
 			const curves = [];
 			const parts = [];
 			let length = 0;
+			const tolerance = flatness || defaultFlatness;
 			const minSpan = 1 / maxRecursion;
 			const segments = path._segments;
 			function addCurve(segment1, segment2) {
@@ -22836,7 +22868,7 @@ var paper = (function() {
 				computeParts(curve, segment1._index, 0, 1);
 			}
 			function computeParts(curve, index, t1, t2) {
-				if (t2 - t1 > minSpan && !(ignoreStraight && isStraightCurve(curve)) && !isFlatCurve(curve, flatness)) {
+				if (t2 - t1 > minSpan && !(ignoreStraight && isStraightCurve(curve)) && !isFlatCurve(curve, tolerance)) {
 					const halves = subdivideCurve(curve, .5);
 					const tMid = (t1 + t2) / 2;
 					computeParts(halves[0], index, t1, tMid);
@@ -23470,7 +23502,7 @@ var paper = (function() {
 	const fallbackDescent = .25;
 	function getTextSetting(item, style) {
 		const size = style._getFontSize();
-		const font = style._getCanvasFont();
+		const font = style._getCanvasFont(size);
 		const position = style.baselinePosition;
 		const scale = Point.coerce(style.letterScaling);
 		const cache = item._fontMetrics ??= {};
@@ -23485,7 +23517,7 @@ var paper = (function() {
 			size,
 			ascent: metrics.ascent * scale.y,
 			descent: metrics.descent * scale.y,
-			lineHeight: style._getLineHeight(),
+			lineHeight: style._getLineHeight(size),
 			y: -style.baselineShift - (position === "subscript" ? -1 : 1) * size * baselinePositions[position].position,
 			scale,
 			rotation: style.letterRotation,
@@ -24457,15 +24489,21 @@ var paper = (function() {
 			return this._getRuns().map((run) => new TextRange(this, run.start, run.end));
 		}
 		set runs(runs) {
-			const objects = runs.map((run) => run instanceof TextRange ? run.toJSON() : run);
-			this.content = objects.map((run) => run.content || "").join("");
-			this.#setRuns(objects.map((run) => {
-				const style = Style._create(null, this).set(run);
+			const base = this._runs[0].style;
+			const styled = runs.map((run) => {
+				const isRange = run instanceof TextRange;
+				const object = isRange ? run.toJSON() : run;
+				const style = Style._create(isRange ? null : base, this).set(object);
 				return {
-					length: (run.content || "").length,
+					content: object.content || "",
 					style
 				};
-			}), {
+			});
+			this.content = styled.map((run) => run.content).join("");
+			this.#setRuns(styled.map(({ content, style }) => ({
+				length: content.length,
+				style
+			})), {
 				length: 0,
 				style: Style._create(null, this)
 			});
@@ -25057,7 +25095,7 @@ var paper = (function() {
 			return (abs$1(scaling.x) + abs$1(scaling.y)) / 2;
 		}
 		set zoom(zoom) {
-			if (zoom > 0 && isFinite(zoom)) this.transform(new Matrix().scale(zoom / this.zoom, this.center));
+			if (zoom > 0) this.transform(new Matrix().scale(zoom / this.zoom, this.center));
 		}
 		/**
 		* The current rotation angle of the view, as described by its
@@ -25084,11 +25122,13 @@ var paper = (function() {
 		set scaling(scaling) {
 			const current = this.scaling;
 			const { x, y } = Point.coerce(scaling);
-			if (x && y && isFinite(x) && isFinite(y)) this.scale(x / current.x, y / current.y);
+			this.scale(x / current.x, y / current.y);
 		}
 		/**
 		* The view's transformation matrix, defining the view onto the project's
-		* contents (position, zoom level, rotation, etc).
+		* contents (position, zoom level, rotation, etc). Views don't support
+		* singular matrices: setting or changing the matrix directly is up to the
+		* caller to keep it invertible.
 		*/
 		get matrix() {
 			return this._matrix;
@@ -25097,12 +25137,13 @@ var paper = (function() {
 			this._matrix.set(matrix);
 		}
 		/**
-		* Transforms the view.
+		* Transforms the view. Matrices without an inverse, such as those of a
+		* scaling by 0, have no effect.
 		*
 		* @param matrix the matrix by which the view shall be transformed
 		*/
 		transform(matrix) {
-			this._matrix.append(matrix);
+			if (matrix.isInvertible()) this._matrix.append(matrix);
 		}
 		/**
 		* Rotates the view by a given angle around the given center point.
@@ -25218,7 +25259,7 @@ var paper = (function() {
 		*     {@values 'mouse', 'touch', 'pen'}
 		* @option [options.pressure] {Number} the pressure of the pointer, see
 		*     {@link MouseEvent#pressure}
-		* @option [options.time=Date.now() / 1000] {Number} the time of the
+		* @option [options.time=performance.now() / 1000] {Number} the time of the
 		*     event in seconds, see {@link Event#time}
 		*
 		* @param type the type of the event: {@values 'mousedown',
@@ -25248,7 +25289,7 @@ var paper = (function() {
 		* @option [options.modifiers] {Object} the state of the modifier keys,
 		*     see {@link Key.modifiers}, without `command` and `option`,
 		*     which follow from the others
-		* @option [options.time=Date.now() / 1000] {Number} the time of the
+		* @option [options.time=performance.now() / 1000] {Number} the time of the
 		*     event in seconds, see {@link Event#time}
 		*
 		* @param type the type of the event: {@values 'keydown',
@@ -25579,7 +25620,7 @@ var paper = (function() {
 		const buttons = options.buttons ?? (type === "mousedown" || type === "mousemove" && view._input.isDragging ? 1 : 0);
 		return {
 			type,
-			timeStamp: options.time != null ? options.time * 1e3 : Date.now(),
+			timeStamp: options.time != null ? options.time * 1e3 : performance.now(),
 			button: options.button ?? (type === "mousemove" ? -1 : 0),
 			buttons,
 			pointerType: options.pointerType || "mouse",
@@ -25714,12 +25755,11 @@ var paper = (function() {
 		}
 		/**
 		* The time at which the event was created, in seconds, as the times of
-		* frame events are. Browsers count from the page's time origin, as
-		* `performance.now()` does, while
+		* frame events are, counted from the page's time origin as
+		* `performance.now()` does, also for
 		* {@link View#dispatchMouseEvent(type, point[, options])} and
-		* {@link View#dispatchKeyEvent(type, key[, options])} use `Date.now()`
-		* unless the host passes a time, so only compare the times of events from
-		* the same source.
+		* {@link View#dispatchKeyEvent(type, key[, options])} unless the host
+		* passes a time.
 		*/
 		get time() {
 			return this.event.timeStamp / 1e3;
@@ -26025,7 +26065,7 @@ var paper = (function() {
 		else charMap.delete(key);
 		const name = !isCharacter(key) && camelize(key);
 		if (name && Object.hasOwn(modifiers, name)) {
-			Object.assign(modifiers, { [name]: isDown });
+			modifiers[name] = isDown;
 			if (name === "meta" && getAgent().mac) {
 				if (isDown) metaFixMap = /* @__PURE__ */ new Map();
 				else {
@@ -26080,8 +26120,10 @@ var paper = (function() {
 		point;
 		/**
 		* The position of the mouse in project coordinates when the previous
-		* event was fired, or its current position when the mouse first enters
-		* the view.
+		* event was fired, or its current position when the mouse enters the view
+		* before any. Tools follow only the moves they handle, so on mouseenter
+		* and mouseleave of a tool without a mousemove handler, it's the position
+		* of the last press or drag.
 		*/
 		lastPoint;
 		/**
@@ -26925,10 +26967,10 @@ var paper = (function() {
 				if (node) clip.appendChild(node);
 			}
 		}
-		if (item instanceof Group) {
-			item = item.clone({ insert: false });
-			item.matrix.apply(true, true);
-		}
+		if (item instanceof Group) item = transformItem(item.clone({ insert: false }), null, {
+			recursively: true,
+			setApplyMatrix: true
+		});
 		addItem(item);
 		return clip;
 	}
@@ -27473,7 +27515,7 @@ var paper = (function() {
 		let item = new (node.hasAttribute("data-paper-layer") ? Layer : Group)();
 		const parentSize = options.rootSize;
 		const children = [];
-		const style = isClip || isDefs || type === "pattern" ? item._project._currentStyle : new Style(applyAttributes(item, node, options)._style);
+		const style = isClip || isDefs || type === "pattern" ? getScope().project._currentStyle : new Style(applyAttributes(item, node, options)._style);
 		if (type === "svg" && !isRoot) options.rootSize = new Size(getValue(node, options, "width", { fallback: "100%" }), getValue(node, options, "height", { fallback: "100%" }));
 		importWithStyle(style, () => {
 			if (isRoot) for (const defs of node.querySelectorAll("defs")) importNode(defs, options);
@@ -27932,11 +27974,14 @@ var paper = (function() {
 	}
 	function restoreItem(node, options) {
 		const json = node.getAttribute("data-paper-item");
-		if (json && options.fetchImages !== false) {
+		if (json) {
 			const { check, item } = JSON.parse(json);
-			if (check === getGeometryHash(node)) return importJSON(item);
+			if (check === getGeometryHash(node) && !(options.fetchImages === false && hasLinkedRaster(item))) return importJSON(item);
 		}
 		return null;
+	}
+	function hasLinkedRaster(json) {
+		return Array.isArray(json) ? json[0] === "Raster" && typeof json[1]?.source === "string" && !/^data:/.test(json[1].source) || json.some(hasLinkedRaster) : isPlainObject(json) && Object.values(json).some(hasLinkedRaster);
 	}
 	let sandbox;
 	function getSandbox() {
@@ -28047,7 +28092,10 @@ var paper = (function() {
 			container.remove();
 			parentNode?.insertBefore(root, nextSibling);
 		}
-		if (item && (importOptions.applyMatrix ?? getScope().settings.applyMatrix)) item.matrix.apply(true, true);
+		if (item && (importOptions.applyMatrix ?? getScope().settings.applyMatrix)) transformItem(item, null, {
+			recursively: true,
+			setApplyMatrix: true
+		});
 		const layers = item && owner instanceof Project ? takeLayers(item) : null;
 		if (item && importOptions.insert !== false) for (const child of layers || [item]) owner._insertItem(void 0, child);
 		return layers || item;

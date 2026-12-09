@@ -18,6 +18,7 @@ export declare class KeyModifiers {
     get command(): boolean;
     toString(): string;
 }
+export type KeyModifierName = Exclude<keyof KeyModifiers, 'command' | 'option' | 'toString'>;
 /**
  * The Key object gives access to the state of the keyboard: the modifier keys
  * that are held, and whether a key is pressed.

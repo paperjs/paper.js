@@ -497,7 +497,9 @@ export function createEvent(type, options, view) {
         : 0));
     return {
         type,
-        timeStamp: options.time != null ? options.time * 1000 : Date.now(),
+        // Count from the page's time origin as the DOM's events do, so the times
+        // of both compare, see Event#time:
+        timeStamp: options.time != null ? options.time * 1000 : performance.now(),
         button: options.button ?? (type === 'mousemove' ? -1 : 0),
         buttons,
         pointerType: options.pointerType || 'mouse',

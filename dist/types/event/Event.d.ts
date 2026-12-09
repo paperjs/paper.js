@@ -30,12 +30,11 @@ export declare class Event {
     stop(): void;
     /**
      * The time at which the event was created, in seconds, as the times of
-     * frame events are. Browsers count from the page's time origin, as
-     * `performance.now()` does, while
+     * frame events are, counted from the page's time origin as
+     * `performance.now()` does, also for
      * {@link View#dispatchMouseEvent(type, point[, options])} and
-     * {@link View#dispatchKeyEvent(type, key[, options])} use `Date.now()`
-     * unless the host passes a time, so only compare the times of events from
-     * the same source.
+     * {@link View#dispatchKeyEvent(type, key[, options])} unless the host
+     * passes a time.
      */
     get time(): number;
     /**

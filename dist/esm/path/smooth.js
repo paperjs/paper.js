@@ -61,7 +61,7 @@ export function smoothPath(path, options = {}) {
 // `from` and their last one for `to`, so that the range includes them:
 function getIndices(path, { from, to }) {
     const getIndex = (value) => {
-        if (typeof value === 'object') {
+        if (value instanceof Segment || value instanceof Curve) {
             // Make sure the segment / curve is not from a wrong path:
             const { index, path: owner } = value;
             if (owner && owner !== path) {
@@ -69,7 +69,7 @@ function getIndices(path, { from, to }) {
             }
             return index ?? undefined;
         }
-        return value;
+        return value ?? undefined;
     };
     const range = { from: getIndex(from), to: getIndex(to) };
     if (range.to != null && to instanceof Curve) {

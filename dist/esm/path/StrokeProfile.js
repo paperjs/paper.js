@@ -154,7 +154,7 @@ export class StrokeProfile {
         for (const stop of this._stops) {
             const x = stop._index;
             // How far the stop lies from the segment before:
-            const d = closed ? (x - before + count) % count : x - before;
+            const d = closed ? modulo(x - before, count) : x - before;
             if (before >= 0 && d > 0 && d < span) {
                 let position = 0;
                 let total = 0;

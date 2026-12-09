@@ -428,7 +428,7 @@ export declare class Path extends PathItem {
      * path.segments['top'].point.y += 20;
      */
     get segments(): Segment[];
-    set segments(segments: SegmentLike[]);
+    set segments(segments: SegmentLike[] | null);
     /**
      * The first Segment contained within the path.
      */

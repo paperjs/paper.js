@@ -31,7 +31,8 @@ export class Raster extends Item {
         const image = source._image;
         const canvas = source._canvas;
         if (image) {
-            this._setImage(image);
+            // Through #image, so copies of loading images load too:
+            this.image = image;
         }
         else if (canvas) {
             // If the Raster contains a Canvas object, we need to create a new one
@@ -234,7 +235,11 @@ export class Raster extends Item {
                         emit(event);
                     }
                 },
-                error: emit
+                error: (event) => {
+                    if (this._image === image) {
+                        emit(event);
+                    }
+                }
             });
         }
     }
@@ -705,11 +710,20 @@ export function rasterizeItem(item, options = {}) {
     const bottomRight = new Point(ceil(right), ceil(bottom));
     const boundsSize = new Size(bottomRight.subtract(topLeft));
     const rasterSize = boundsSize.multiply(scale);
-    raster.size = rasterSize;
-    if (!rasterSize.isZero()) {
-        // Clear reused rasters, so they don't draw over old pixels:
-        raster.clear();
-        const ctx = raster._changePixels();
+    if (rasterSize.isZero()) {
+        raster.size = rasterSize;
+    }
+    else {
+        // Clear reused rasters of the size, so we don't draw over old pixels, and
+        // give others a blank canvas instead of their pixels scaled, as #size does:
+        if (rasterSize.equals(raster._size)) {
+            raster.clear();
+        }
+        else {
+            raster._assertEmbedded();
+            raster._setImage(getCanvas(rasterSize));
+        }
+        const ctx = raster.context;
         const matrix = new Matrix().translate(topLeft.negate());
         ctx.save();
         // Draw with the resolution as the pixel ratio, as views do:

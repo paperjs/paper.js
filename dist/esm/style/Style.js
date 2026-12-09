@@ -422,8 +422,8 @@ export class Style extends Base {
     get view() {
         return this.#project.view;
     }
-    // Returns the font as canvas takes it:
-    _getCanvasFont() {
+    // Returns the font as canvas takes it, at the font size in pixels:
+    _getCanvasFont(fontSize) {
         const { fontStyle } = this;
         // CSS reads unquoted families only as identifiers, which can't start with
         // digits, so quote all but single words and the ones that are quoted
@@ -438,7 +438,7 @@ export class Style extends Base {
         const { size } = baselinePositions[this.baselinePosition];
         return ((fontStyle !== 'normal' ? fontStyle + ' ' : '') +
             (this.letterCase === 'small-caps' ? 'small-caps ' : '') +
-            `${this.fontWeight} ${this._getFontSize() * size}px ` +
+            `${this.fontWeight} ${fontSize * size}px ` +
             families.join(', '));
     }
     // Returns the letter tracking as canvas takes it: in thousandths of an em,
@@ -454,14 +454,15 @@ export class Style extends Base {
             : +fontSize;
     }
     // Returns the line height in pixels: automatic ('auto', 1.2, or another
-    // factor) of the font size, or fixed, with units as the font size takes them:
-    _getLineHeight() {
+    // factor) of the font size in pixels, or fixed, with units as the font size
+    // takes them:
+    _getLineHeight(fontSize) {
         const { lineHeight } = this;
         return lineHeight === 'auto'
-            ? autoLineHeight * this._getFontSize()
+            ? autoLineHeight * fontSize
             : hasUnit(lineHeight)
                 ? getPixelSize(this.view, lineHeight)
-                : +lineHeight * this._getFontSize();
+                : +lineHeight * fontSize;
     }
     static {
         registerClasses({ Style: this });

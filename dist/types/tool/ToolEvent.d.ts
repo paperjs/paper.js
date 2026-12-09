@@ -41,8 +41,10 @@ export declare class ToolEvent extends PointerEvent {
     point: Point;
     /**
      * The position of the mouse in project coordinates when the previous
-     * event was fired, or its current position when the mouse first enters
-     * the view.
+     * event was fired, or its current position when the mouse enters the view
+     * before any. Tools follow only the moves they handle, so on mouseenter
+     * and mouseleave of a tool without a mousemove handler, it's the position
+     * of the last press or drag.
      */
     lastPoint: Point;
     /**

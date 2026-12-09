@@ -117,7 +117,7 @@ const fallbackDescent = 0.25;
 // from the baseline, its scaling and rotation:
 export function getTextSetting(item, style) {
     const size = style._getFontSize();
-    const font = style._getCanvasFont();
+    const font = style._getCanvasFont(size);
     const position = style.baselinePosition;
     const scale = Point.coerce(style.letterScaling);
     // The font's metrics, kept until the text changes, as its layout, or
@@ -134,7 +134,7 @@ export function getTextSetting(item, style) {
         size,
         ascent: metrics.ascent * scale.y,
         descent: metrics.descent * scale.y,
-        lineHeight: style._getLineHeight(),
+        lineHeight: style._getLineHeight(size),
         y: (-style.baselineShift -
             (position === 'subscript' ? -1 : 1) *
                 size *

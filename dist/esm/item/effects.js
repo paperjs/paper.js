@@ -97,14 +97,16 @@ export function getEffectArt(item) {
 export function getPreviewBounds(item, matrix) {
     const output = getEffectOutput(item);
     const children = item._children;
-    // Without effects in it, it's the item's own, as is a clipped group's:
-    if (output ||
-        children &&
-            !(item instanceof Group && item._getClipItem()) &&
-            containsEffects(item)) {
+    const clipItem = item instanceof Group ? item._getClipItem() : null;
+    // Without effects in it, it's the item's own, and a clipped group's is its
+    // clip item's:
+    if (output || children && containsEffects(clipItem ?? item)) {
         let bounds = null;
         if (output) {
             bounds = output.getBounds({ stroke: true, shadow: true });
+        }
+        else if (clipItem) {
+            bounds = getPreviewBounds(clipItem);
         }
         else {
             for (const child of children) {

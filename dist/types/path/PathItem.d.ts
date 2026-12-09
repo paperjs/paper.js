@@ -97,7 +97,7 @@ export declare abstract class PathItem extends Item {
      * The path's geometry, formatted as SVG style path data.
      */
     get pathData(): string;
-    set pathData(data: string);
+    set pathData(data: string | null);
     abstract _hasStrokeProfile(): boolean;
     abstract _getStrokeOutline(): PathItem;
     _hasEffects(): boolean;
@@ -1211,3 +1211,6 @@ export interface PathItem {
     }): PathItem;
 }
 export declare function getPathData(item: PathItem, precision?: number): string;
+export declare function interpolateParts<T extends {
+    interpolate(from: T, to: T, factor: number): void;
+}>(from: PathItem, to: PathItem, factor: number, [parts, partsFrom, partsTo]: [T[], T[] | undefined, T[] | undefined], add: () => void, remove: (start: number) => void): void;

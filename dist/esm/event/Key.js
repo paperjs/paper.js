@@ -186,7 +186,7 @@ export function handleKey(type, key, character, event, view) {
     const name = !isCharacter(key) && camelize(key);
     // Only the own fields, as option and command are getters:
     if (name && Object.hasOwn(modifiers, name)) {
-        Object.assign(modifiers, { [name]: isDown });
+        modifiers[name] = isDown;
         if (name === 'meta' && getAgent().mac) {
             // Fix a strange behavior on Mac where no keyup events are
             // received for any keys pressed while the meta key is down.

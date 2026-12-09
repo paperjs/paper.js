@@ -87,7 +87,9 @@ export class PathItem extends Item {
         // First clear the previous content, then read the path data into the
         // drawing commands of the path item, see readSVGPath():
         this.clear();
-        readSVGPath(data, this);
+        if (data) {
+            readSVGPath(data, this);
+        }
     }
     // Path items with a stroke profile draw their stroke as its outline, filled
     // with the stroke color, after their effects. Compound paths draw the
@@ -651,6 +653,24 @@ export function getPathData(item, precision) {
     return paths
         .map(({ _segments: segments, _closed: closed }) => writeSVGPath(segments.length, closed, (index, coordinates) => segments[index]._getCoordinates(null, coordinates), formatter))
         .join('');
+}
+// Interpolates the parts of path items, the segments of paths or the children
+// of compound paths, after adding or removing parts of the item to match the
+// number of the others':
+export function interpolateParts(from, to, factor, [parts, partsFrom, partsTo], add, remove) {
+    if (!partsFrom || !partsTo || partsFrom.length !== partsTo.length) {
+        throw new Error(`Invalid operands in interpolate() call: '${from}', '${to}'.`);
+    }
+    const { length } = partsTo;
+    if (parts.length > length) {
+        remove(length);
+    }
+    while (parts.length < length) {
+        add();
+    }
+    for (let i = 0; i < length; i++) {
+        parts[i].interpolate(partsFrom[i], partsTo[i], factor);
+    }
 }
 // Returns the dashes of the paths as open paths, see getPathDashes(), or the
 // paths themselves if the pattern leaves them as they are. The dashes keep

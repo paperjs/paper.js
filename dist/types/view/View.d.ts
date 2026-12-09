@@ -4,10 +4,10 @@ import type { PointLike } from '../basic/Point.ts';
 import type { SizeLike } from '../basic/Size.ts';
 import type { RectangleLike } from '../basic/Rectangle.ts';
 import type { Project } from '../item/Project.ts';
-import type { KeyModifiers } from '../event/Key.ts';
+import type { KeyModifierName, KeyModifiers } from '../event/Key.ts';
 import type { PointerType } from '../event/PointerEvent.ts';
 export type DispatchOptions = {
-    modifiers?: Partial<Omit<KeyModifiers, 'command' | 'option' | 'toString'>>;
+    modifiers?: Partial<Pick<KeyModifiers, KeyModifierName>>;
     time?: number;
 };
 export type PointerOptions = {
@@ -201,12 +201,15 @@ export declare class View extends Emitter {
     set scaling(scaling: PointLike | number);
     /**
      * The view's transformation matrix, defining the view onto the project's
-     * contents (position, zoom level, rotation, etc).
+     * contents (position, zoom level, rotation, etc). Views don't support
+     * singular matrices: setting or changing the matrix directly is up to the
+     * caller to keep it invertible.
      */
     get matrix(): Matrix;
     set matrix(matrix: Matrix | number[]);
     /**
-     * Transforms the view.
+     * Transforms the view. Matrices without an inverse, such as those of a
+     * scaling by 0, have no effect.
      *
      * @param matrix the matrix by which the view shall be transformed
      */
@@ -350,7 +353,7 @@ export declare class View extends Emitter {
      *     {@values 'mouse', 'touch', 'pen'}
      * @option [options.pressure] {Number} the pressure of the pointer, see
      *     {@link MouseEvent#pressure}
-     * @option [options.time=Date.now() / 1000] {Number} the time of the
+     * @option [options.time=performance.now() / 1000] {Number} the time of the
      *     event in seconds, see {@link Event#time}
      *
      * @param type the type of the event: {@values 'mousedown',
@@ -375,7 +378,7 @@ export declare class View extends Emitter {
      * @option [options.modifiers] {Object} the state of the modifier keys,
      *     see {@link Key.modifiers}, without `command` and `option`,
      *     which follow from the others
-     * @option [options.time=Date.now() / 1000] {Number} the time of the
+     * @option [options.time=performance.now() / 1000] {Number} the time of the
      *     event in seconds, see {@link Event#time}
      *
      * @param type the type of the event: {@values 'keydown',

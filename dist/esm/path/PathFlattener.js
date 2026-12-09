@@ -46,7 +46,7 @@ export class PathFlattener extends Base {
      * @option [options.matrix] {Matrix} the matrix by which to transform the
      *     path's coordinates without modifying the actual path
      */
-    constructor(path, { flatness = defaultFlatness, maxRecursion = defaultRecursion, ignoreStraight = false, matrix } = {}) {
+    constructor(path, { flatness, maxRecursion = defaultRecursion, ignoreStraight = false, matrix } = {}) {
         super();
         // Instead of relying on path.curves, we only use segments here and
         // get the curve values from them.
@@ -54,6 +54,8 @@ export class PathFlattener extends Base {
         const curves = [];
         const parts = []; // The calculated, subdivided parts of the path
         let length = 0; // The total length of the path
+        // A flatness of 0 takes the default too, as no curve is ever that flat:
+        const tolerance = flatness || defaultFlatness;
         const minSpan = 1 / maxRecursion;
         const segments = path._segments;
         // Adds the values of the curve between the segments and its parts:
@@ -66,7 +68,7 @@ export class PathFlattener extends Base {
             // Check if the t-span is big enough for subdivision.
             if ((t2 - t1) > minSpan &&
                 !(ignoreStraight && isStraightCurve(curve)) &&
-                !isFlatCurve(curve, flatness)) {
+                !isFlatCurve(curve, tolerance)) {
                 const halves = subdivideCurve(curve, 0.5);
                 const tMid = (t1 + t2) / 2;
                 // Recursively subdivide and compute parts again.

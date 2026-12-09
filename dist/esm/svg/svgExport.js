@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 // The functionality needed to convert a Paper.js DOM to an SVG DOM.
-import { Formatter, Group, Item, Layer, Matrix, Point, PointText, Project, Rectangle, Shape, createSvgElement, equals, getCombinedBounds, getDocument, getEffectReplacement, getGeometryHash, getJustificationSide, getJustifiedOffset, getPathData, isZero, paragraphKeys, setSvgAttributes, svgNamespace, svgStyles, xlinkNamespace } from "../internal.js";
+import { Formatter, Group, Item, Layer, Matrix, Point, PointText, Project, Rectangle, Shape, createSvgElement, equals, getCombinedBounds, getDocument, getEffectReplacement, getGeometryHash, getJustificationSide, getJustifiedOffset, getPathData, isZero, paragraphKeys, setSvgAttributes, svgNamespace, svgStyles, transformItem, xlinkNamespace } from "../internal.js";
 // Returns the transform attribute of the matrix, with its translation in the
 // coordinates of the `names` where the element has them:
 function getTransform(matrix, options, names) {
@@ -105,8 +105,10 @@ function exportClip(item, options) {
     // <clipPath> can only contain shapes, so flatten groups and apply
     // their transformations to their content, on a copy:
     if (item instanceof Group) {
-        item = item.clone({ insert: false });
-        item.matrix.apply(true, true);
+        item = transformItem(item.clone({ insert: false }), null, {
+            recursively: true,
+            setApplyMatrix: true
+        });
     }
     addItem(item);
     return clip;
@@ -650,7 +652,8 @@ function setAttributes(attrs, style, entry, value, direction, options) {
 }
 function applyStyle(item, node, options) {
     const attrs = {};
-    // The parent of top-level layers is the project, which has no style:
+    // Top-level layers have no _parent, only the project as their parent, which
+    // has no style:
     const parent = item === options.root ? null : item._parent;
     const parentStyle = parent ? (options.parentStyles[parent.id] ??= {}) : {};
     const isGroup = item instanceof Group;

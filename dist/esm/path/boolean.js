@@ -152,7 +152,9 @@ export function traceBoolean(path1, path2, operation, options) {
         paths = tracePaths([compound], booleanOperators.unite);
     }
     else {
-        paths = tracePaths(getOperands(path1, combinePaths(path2, operation)), booleanOperators[operation]);
+        const operand2 = combinePaths(path2, operation);
+        // Without other paths, each operation resolves the path on its own:
+        paths = tracePaths(getOperands(path1, operand2), booleanOperators[operand2 ? operation : 'unite']);
     }
     return createResult(paths, { simplify: true }, path1, path2, options);
 }
@@ -186,7 +188,9 @@ export function splitBoolean(path1, path2, operation, options) {
         ? getRegion(getAppliedCopy(operand2, { simplify: true }))
         : { fillRule: 'nonzero', paths: [] });
     for (const piece of pieces) {
-        if (operation === 'divide' ||
+        // Without a second path, each operation keeps all pieces:
+        if (!operand2 ||
+            operation === 'divide' ||
             piece.isInside !== (operation === 'subtract')) {
             const source = sources[piece.source];
             if (piece.isWhole) {

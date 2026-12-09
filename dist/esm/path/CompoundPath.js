@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Item, Path, PathItem, Point, drawGeometry, getCommandPoints, getStrokeOutline, isPlainObject, paintItem, push, registerClasses } from "../internal.js";
+import { ChangeFlag, Item, Path, PathItem, Point, drawGeometry, getCommandPoints, getStrokeOutline, interpolateParts, isPlainObject, paintItem, push, registerClasses } from "../internal.js";
 /**
  * A compound path is a complex path that is made up of one or more
  * simple sub-paths. It can have the `nonzero` fill rule, or the `evenodd` rule
@@ -318,27 +318,7 @@ export class CompoundPath extends PathItem {
     }
     // NOTE: Documentation is in PathItem#interpolate()
     interpolate(from, to, factor) {
-        const children = this._children;
-        const childrenFrom = from._children;
-        const childrenTo = to._children;
-        if (!childrenFrom ||
-            !childrenTo ||
-            childrenFrom.length !== childrenTo.length) {
-            throw new Error(`Invalid operands in interpolate() call: '${from}', '${to}'.`);
-        }
-        const current = children.length;
-        const { length } = childrenTo;
-        if (current < length) {
-            for (let i = current; i < length; i++) {
-                this.addChild(new Path(Item.NO_INSERT));
-            }
-        }
-        else if (current > length) {
-            this.removeChildren(length, current);
-        }
-        for (let i = 0; i < length; i++) {
-            children[i].interpolate(childrenFrom[i], childrenTo[i], factor);
-        }
+        interpolateParts(from, to, factor, [this._children, from._children, to._children], () => this.addChild(new Path(Item.NO_INSERT)), start => this.removeChildren(start));
     }
     // Forward these methods to the child paths:
     reverse() {

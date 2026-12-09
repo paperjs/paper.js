@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 // The functionality needed to convert an SVG DOM to a Paper.js DOM.
-import { Color, Gradient, GradientStop, Group, Item, Layer, Matrix, Path, PathItem, PatternDefinition, Point, PointText, Project, Raster, Rectangle, Shape, Size, Style, SymbolDefinition, SymbolItem, camelize, clamp, createSvgElement, fetchText, getDocument, getGeometryHash, getScope, getStyles, getSvgAttribute, getWindow, importJSON, svgStyles } from "../internal.js";
+import { Color, Gradient, GradientStop, Group, Item, Layer, Matrix, Path, PathItem, PatternDefinition, Point, PointText, Project, Raster, Rectangle, Shape, Size, Style, SymbolDefinition, SymbolItem, camelize, clamp, createSvgElement, fetchText, getDocument, getGeometryHash, getScope, getStyles, getSvgAttribute, getWindow, importJSON, isPlainObject, svgStyles, transformItem } from "../internal.js";
 const { min, max } = Math;
 // The absolute units of CSS in px:
 const units = {
@@ -79,7 +79,7 @@ function importGroup(node, type, options) {
     // The group's style is the default of its content, see importWithStyle().
     // The attributes of patterns describe their tiles, see importPattern():
     const style = isClip || isDefs || type === 'pattern'
-        ? item._project._currentStyle
+        ? getScope().project._currentStyle
         : new Style(applyAttributes(item, node, options)._style);
     if (type === 'svg' && !isRoot) {
         // Percentages inside nested <svg> elements refer to their size:
@@ -807,14 +807,24 @@ function setSegmentsData(item, node) {
 // draw, from its JSON, unless another editor changed what it wrote since:
 function restoreItem(node, options) {
     const json = node.getAttribute('data-paper-item');
-    // Stored items can hold rasters that link to files or URLs too:
-    if (json && options.fetchImages !== false) {
+    if (json) {
         const { check, item } = JSON.parse(json);
-        if (check === getGeometryHash(node)) {
+        // Stored items can hold rasters that link to files or URLs too:
+        if (check === getGeometryHash(node) &&
+            !(options.fetchImages === false && hasLinkedRaster(item))) {
             return importJSON(item);
         }
     }
     return null;
+}
+// Checks if the JSON of items holds a raster with an image to fetch:
+function hasLinkedRaster(json) {
+    return Array.isArray(json)
+        ? json[0] === 'Raster' &&
+            typeof json[1]?.source === 'string' &&
+            !/^data:/.test(json[1].source) ||
+            json.some(hasLinkedRaster)
+        : isPlainObject(json) && Object.values(json).some(hasLinkedRaster);
 }
 let sandbox;
 function getSandbox() {
@@ -985,7 +995,7 @@ export function importSVG(source, options, owner) {
         parentNode?.insertBefore(root, nextSibling);
     }
     if (item && (importOptions.applyMatrix ?? getScope().settings.applyMatrix)) {
-        item.matrix.apply(true, true);
+        transformItem(item, null, { recursively: true, setApplyMatrix: true });
     }
     // The layers of an SVG become the layers of the project importing it:
     const layers = item && owner instanceof Project ? takeLayers(item) : null;

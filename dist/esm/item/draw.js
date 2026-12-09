@@ -439,9 +439,10 @@ export function isItemUpdated(item, updateVersion) {
     }
     return updated;
 }
-// Sets the context up for the item's selection and emits drawselection,
-// returning whether the default drawing should follow. Hosts that draw the
-// selection themselves only call this, see Project#hasDrawHandlers():
+// Sets the context up for the item's selection and emits drawselection, with
+// the matrix from the item's coordinates to the view's, returning whether the
+// default drawing should follow. Hosts that draw the selection themselves only
+// call this, see Project#hasDrawHandlers():
 export function emitDrawSelection(item, ctx, matrix, size, updateVersion) {
     // Items of symbol definitions are drawn too, but aren't inserted:
     if (item._selection &&
@@ -458,7 +459,7 @@ export function emitDrawSelection(item, ctx, matrix, size, updateVersion) {
             ? new DrawEvent({
                 item,
                 context: ctx,
-                matrix: matrix.appended(item._getGlobalMatrix()),
+                matrix,
                 size,
                 color: color ?? new Color(ctx.strokeStyle),
                 view: item.view
@@ -475,14 +476,14 @@ export function emitDrawSelection(item, ctx, matrix, size, updateVersion) {
     return false;
 }
 export function drawSelection(item, ctx, matrix, size, selectionItems, updateVersion) {
-    if (emitDrawSelection(item, ctx, matrix, size, updateVersion)) {
+    const mx = matrix.appended(item._getGlobalMatrix());
+    if (emitDrawSelection(item, ctx, mx, size, updateVersion)) {
         const selection = item._selection;
         const itemSelected = selection & ItemSelection.ITEM;
         const boundsSelected = (selection & ItemSelection.BOUNDS ||
             itemSelected && item._selectBounds);
         const strokeBoundsSelected = selection & ItemSelection.STROKE_BOUNDS;
         const positionSelected = selection & ItemSelection.POSITION;
-        const mx = matrix.appended(item._getGlobalMatrix());
         const half = size / 2;
         if (itemSelected) {
             item._drawSelected?.(ctx, mx, selectionItems);

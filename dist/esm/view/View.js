@@ -388,8 +388,7 @@ export class View extends Emitter {
      * direction.
      */
     get bounds() {
-        // Views don't support singular matrices, which the zoom and scaling
-        // setters refuse:
+        // Views don't support singular matrices, which transform() refuses:
         this.#bounds ??= this._matrix
             .inverted()
             ._transformBounds(new Rectangle(new Point(), this._viewSize));
@@ -457,9 +456,9 @@ export class View extends Emitter {
         return (abs(scaling.x) + abs(scaling.y)) / 2;
     }
     set zoom(zoom) {
-        // Zooming to 0 can't be undone and leaves the view's matrix without an
-        // inverse (#1433):
-        if (zoom > 0 && isFinite(zoom)) {
+        // Negative factors would turn the view upside down, and transform()
+        // refuses 0 (#1433):
+        if (zoom > 0) {
             this.transform(new Matrix().scale(zoom / this.zoom, this.center));
         }
     }
@@ -490,14 +489,13 @@ export class View extends Emitter {
     set scaling(scaling) {
         const current = this.scaling;
         const { x, y } = Point.coerce(scaling);
-        // Scaling by 0 leaves the view's matrix without an inverse, see zoom:
-        if (x && y && isFinite(x) && isFinite(y)) {
-            this.scale(x / current.x, y / current.y);
-        }
+        this.scale(x / current.x, y / current.y);
     }
     /**
      * The view's transformation matrix, defining the view onto the project's
-     * contents (position, zoom level, rotation, etc).
+     * contents (position, zoom level, rotation, etc). Views don't support
+     * singular matrices: setting or changing the matrix directly is up to the
+     * caller to keep it invertible.
      */
     get matrix() {
         return this._matrix;
@@ -507,12 +505,16 @@ export class View extends Emitter {
         this._matrix.set(matrix);
     }
     /**
-     * Transforms the view.
+     * Transforms the view. Matrices without an inverse, such as those of a
+     * scaling by 0, have no effect.
      *
      * @param matrix the matrix by which the view shall be transformed
      */
     transform(matrix) {
-        this._matrix.append(matrix);
+        // Views need the inverse of their matrix, see bounds:
+        if (matrix.isInvertible()) {
+            this._matrix.append(matrix);
+        }
     }
     /**
      * Rotates the view by a given angle around the given center point.
@@ -639,7 +641,7 @@ export class View extends Emitter {
      *     {@values 'mouse', 'touch', 'pen'}
      * @option [options.pressure] {Number} the pressure of the pointer, see
      *     {@link MouseEvent#pressure}
-     * @option [options.time=Date.now() / 1000] {Number} the time of the
+     * @option [options.time=performance.now() / 1000] {Number} the time of the
      *     event in seconds, see {@link Event#time}
      *
      * @param type the type of the event: {@values 'mousedown',
@@ -671,7 +673,7 @@ export class View extends Emitter {
      * @option [options.modifiers] {Object} the state of the modifier keys,
      *     see {@link Key.modifiers}, without `command` and `option`,
      *     which follow from the others
-     * @option [options.time=Date.now() / 1000] {Number} the time of the
+     * @option [options.time=performance.now() / 1000] {Number} the time of the
      *     event in seconds, see {@link Event#time}
      *
      * @param type the type of the event: {@values 'keydown',
