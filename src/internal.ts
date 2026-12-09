@@ -10,9 +10,9 @@
  * All rights reserved.
  */
 
-// All modules in load order: every module imports the others from here, so
-// that superclasses, and whatever static blocks and module constants use while
-// loading, are loaded first.
+// All modules in load order: the modules above the layers of eslint.config.mjs
+// import the others from here, so that superclasses, and whatever static blocks
+// and module constants use while loading, are loaded first.
 export * from './constants.ts'
 export * from './util/object.ts'
 export * from './util/list.ts'

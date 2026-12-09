@@ -20,7 +20,7 @@ Prettier with [Penere](https://github.com/ditojs/prettier-plugin-penere), ESLint
 - Match the surrounding code: its idioms, names and comment voice.
 - TypeScript with erasable syntax only (no `enum`, use string unions). No `any` where a precise type exists, `!` only where the flow guarantees it.
 - `const`, `for…of`, `at(-1)`, `??=`, `||=`, destructuring, one `const { min, max } = Math` per module, its names in alphabetical order except `min` right before `max`.
-- Layers: `util`, `core`, `basic`, `values` (and `boolean`, `offset`, `smoothing`) import only from below. Everything else imports through `src/internal.ts`, in load order.
+- Layers: the foundation (`constants`, `util`, `core`, `basic`, `values`) and, on it, `boolean`, `offset` and `smoothing` import their modules directly, from their own layer and below. Everything else imports through `src/internal.ts`, in load order.
 - Classes register with `registerClasses()` in a static block. Constructor forms are overloads. Fields that subclasses override with accessors are `declare`d.
 - Functions do the whole job. Helpers for one function are closures inside it; shared ones are `function`s at the bottom of the module. No one-line wrappers, no flag arguments, no hidden `_param`s.
 - Search for an existing helper before writing one: `isClose()`, `clamp()`, `at(-1)`.
