@@ -19,7 +19,10 @@ export declare function createRegularPolygonPath(...args: any[]): Path;
 export declare function createStarPath(...args: any[]): Path;
 export declare function createShape(path: Path, insert?: boolean): Shape | null;
 export declare function isRectangle(value: any): boolean;
-export declare function readRectangle(object: Record<string, any>): [Rectangle, Record<string, any>];
+export declare function readRectangle(object: Record<string, any>): {
+    rectangle: Rectangle;
+    props: Record<string, any>;
+};
 export declare function readEllipse(object: Record<string, any>): {
     center: Point;
     radius: Size;

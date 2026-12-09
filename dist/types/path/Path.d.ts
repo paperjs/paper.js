@@ -585,7 +585,23 @@ export declare class Path extends PathItem {
      */
     insert(index: number, segment: SegmentLike): Segment;
     insert(index: number, ...segments: SegmentLike[]): Segment[];
+    /**
+     * Adds a segment (or a type that can be converted to a segment) to the end
+     * of the {@link #segments} array.
+     *
+     * @param segment the segment to be added
+     * @return the added segment, which is a copy if it belonged to another path
+     */
     addSegment(segment: SegmentLike): Segment;
+    /**
+     * Inserts a segment (or a type that can be converted to a segment) at the
+     * given index in the {@link #segments} array.
+     *
+     * @param index the index at which to insert the segment
+     * @param segment the segment to be inserted
+     * @return the inserted segment, which is a copy if it belonged to another
+     *     path
+     */
     insertSegment(index: number, segment: SegmentLike): Segment;
     /**
      * Adds an array of segments (or types that can be converted to segments)
@@ -944,6 +960,16 @@ export declare class Path extends PathItem {
      * @see Shape#toPath(insert)
      */
     toShape(insert?: boolean): Shape | null;
+    /**
+     * Creates a copy of the path, the way {@link Shape#toPath(insert)} converts
+     * a shape, so that both can be converted to paths alike.
+     *
+     * @param [insert=true] specifies whether the new path should be inserted
+     *     into the scene graph. When set to `true`, it is inserted above the
+     *     path item
+     * @return the copy of the path
+     * @see Shape#toPath(insert)
+     */
     toPath(insert?: boolean): Path;
     compare(path: PathItem): boolean;
     _hitTestSelf(point: Point, options: HitTestOptions, viewMatrix: Matrix | null | undefined, strokeMatrix: Matrix | null | undefined): HitResult | HitResult[] | null;

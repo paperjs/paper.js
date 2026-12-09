@@ -244,6 +244,12 @@ export class Segment extends Base {
         this._handleIn._set(0, 0);
         this._handleOut._set(0, 0);
     }
+    /**
+     * The selection state of the segment, a combination of the flags in
+     * `SegmentSelection`.
+     *
+     * @private
+     */
     get selection() {
         return this._selection;
     }
@@ -340,8 +346,8 @@ export class Segment extends Base {
     get next() {
         const path = this._path;
         const segments = path?._segments;
-        return ((segments &&
-            (segments[this._index + 1] || path._closed && segments[0])) ||
+        return (segments && (segments[this._index + 1] ||
+            path._closed && segments[0]) ||
             null);
     }
     /**

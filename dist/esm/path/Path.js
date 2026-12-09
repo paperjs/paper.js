@@ -393,9 +393,25 @@ export class Path extends PathItem {
             ? this.insertSegments(index, segments)
             : this.insertSegment(index, segments[0]);
     }
+    /**
+     * Adds a segment (or a type that can be converted to a segment) to the end
+     * of the {@link #segments} array.
+     *
+     * @param segment the segment to be added
+     * @return the added segment, which is a copy if it belonged to another path
+     */
     addSegment(segment) {
         return this._add([Segment.from(segment)])[0];
     }
+    /**
+     * Inserts a segment (or a type that can be converted to a segment) at the
+     * given index in the {@link #segments} array.
+     *
+     * @param index the index at which to insert the segment
+     * @param segment the segment to be inserted
+     * @return the inserted segment, which is a copy if it belonged to another
+     *     path
+     */
     insertSegment(index, segment) {
         return this._add([Segment.from(segment)], index)[0];
     }
@@ -1076,6 +1092,16 @@ export class Path extends PathItem {
     toShape(insert) {
         return createShape(this, insert);
     }
+    /**
+     * Creates a copy of the path, the way {@link Shape#toPath(insert)} converts
+     * a shape, so that both can be converted to paths alike.
+     *
+     * @param [insert=true] specifies whether the new path should be inserted
+     *     into the scene graph. When set to `true`, it is inserted above the
+     *     path item
+     * @return the copy of the path
+     * @see Shape#toPath(insert)
+     */
     toPath(insert) {
         return this.clone(insert);
     }

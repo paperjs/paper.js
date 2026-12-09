@@ -10,6 +10,7 @@
  * All rights reserved.
  */
 import { SegmentSelection, paintItem } from "../internal.js";
+const { PI } = Math;
 export function drawPath(path, ctx, param, viewMatrix, strokeMatrix) {
     ctx.beginPath();
     if (path.hasFill() || path.hasStroke()) {
@@ -51,7 +52,7 @@ function drawHandles(ctx, segments, matrix, handleSize, segmentSize) {
             ctx.lineTo(hX, hY);
             ctx.stroke();
             ctx.beginPath();
-            ctx.arc(hX, hY, handleHalf, 0, Math.PI * 2, true);
+            ctx.arc(hX, hY, handleHalf, 0, PI * 2, true);
             ctx.fill();
         }
     }

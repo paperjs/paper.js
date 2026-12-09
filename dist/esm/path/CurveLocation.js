@@ -241,12 +241,12 @@ export class CurveLocation extends Base {
      */
     divide() {
         const { curve } = this;
-        const res = curve?.divideAtTime(this.time) ?? null;
+        const result = curve?.divideAtTime(this.time) ?? null;
         // Change to the newly inserted segment, also adjusts #time.
-        if (res) {
-            this.#setSegment(res._segment1);
+        if (result) {
+            this.#setSegment(result._segment1);
         }
-        return res;
+        return result;
     }
     /**
      * Splits the path at the location, see {@link Curve#splitAtTime(time)}.
@@ -273,16 +273,16 @@ export class CurveLocation extends Base {
      * @return {@true if the locations are equal}
      */
     equals(location) {
-        let res = this === location;
-        if (!res && location instanceof CurveLocation) {
+        let result = this === location;
+        if (!result && location instanceof CurveLocation) {
             const i1 = this._intersection;
             const i2 = location._intersection;
             // Compare the other locations too, but only their spots, as their own
             // other locations are these:
-            res = (this.#isSameSpot(location) &&
+            result = (this.#isSameSpot(location) &&
                 (!i1 && !i2 || !!i1 && !!i2 && i1.#isSameSpot(i2)));
         }
-        return res;
+        return result;
     }
     #isSameSpot(location) {
         const p1 = this.curve._path;

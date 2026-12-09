@@ -371,7 +371,7 @@ export class Curve extends Base {
         // Only divide if not at the beginning or end.
         const tMin = CURVETIME_EPSILON;
         const tMax = 1 - tMin;
-        let res = null;
+        let result = null;
         if (time >= tMin && time <= tMax) {
             const [left, right] = subdivideCurve(this.values, time);
             const setHandles = this.hasHandles();
@@ -396,16 +396,16 @@ export class Curve extends Base {
                 // as with segment2.index it would be inserted at 0.
                 path.insert(segment1._index + 1, segment);
                 // The newly inserted segment is the start of the next curve:
-                res = this.next;
+                result = this.next;
             }
             else {
                 // otherwise create it from the result of split
                 this._segment2 = segment;
                 this._changed();
-                res = new Curve(segment, segment2);
+                result = new Curve(segment, segment2);
             }
         }
-        return res;
+        return result;
     }
     /**
      * Splits the path this curve belongs to at the given offset. After
@@ -671,9 +671,9 @@ export class Curve extends Base {
         const target = Point.from(point, y);
         const { values } = this;
         const t = getNearestCurveTime(values, target);
-        const pt = getCurvePoint(values, t);
-        const location = new CurveLocation(this, t, pt);
-        location._distance = target.getDistance(pt);
+        const nearest = getCurvePoint(values, t);
+        const location = new CurveLocation(this, t, nearest);
+        location._distance = target.getDistance(nearest);
         return location;
     }
     /**
@@ -687,17 +687,17 @@ export class Curve extends Base {
         return this.getNearestLocation(point, y).point;
     }
     static getIntersections(curves1, curves2, include, matrix1, matrix2, _returnFirst) {
-        const self = !curves2;
+        const isSelf = !curves2;
         const others = curves2 ?? curves1;
         const getValues = (curves, matrix) => curves.map(curve => getCurveValues(curve._segment1, curve._segment2, matrix));
         const values1 = getValues(curves1, matrix1);
-        const values2 = self ? values1 : getValues(others, matrix2);
+        const values2 = isSelf ? values1 : getValues(others, matrix2);
         const locations = [];
         const boundsCollisions = findCurveBoundsCollisions(values1, values2, GEOMETRIC_EPSILON);
         for (let index1 = 0; index1 < curves1.length; index1++) {
             const curve1 = curves1[index1];
             const v1 = values1[index1];
-            if (self) {
+            if (isSelf) {
                 // First check for self-intersections within the same curve.
                 addIntersections(locations, include, curve1, v1);
             }
@@ -709,7 +709,7 @@ export class Curve extends Base {
                     // self-intersection check:
                     if (_returnFirst && locations.length)
                         return locations;
-                    if (!self || index2 > index1) {
+                    if (!isSelf || index2 > index1) {
                         addIntersections(locations, include, curve1, v1, others[index2], values2[index2]);
                     }
                 }

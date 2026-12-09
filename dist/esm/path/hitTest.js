@@ -69,11 +69,11 @@ export function hitTestPath(path, point, options, viewMatrix, strokeMatrix) {
     function isCloseEnough(point, padding) {
         return strokePoint.subtract(point).divide(padding).length <= 1;
     }
-    function checkSegmentPoint(segment, pt, name) {
-        if (!options.selected || pt.selected) {
+    function checkSegmentPoint(segment, segmentPoint, name) {
+        if (!options.selected || segmentPoint.selected) {
             // Handles are relative to their anchor:
             const anchor = segment._point;
-            const point = pt === anchor ? pt : pt.add(anchor);
+            const point = segmentPoint === anchor ? segmentPoint : segmentPoint.add(anchor);
             if (isCloseEnough(point.transform(strokeSpace), strokePadding)) {
                 const hit = new HitResult(name, path, { segment, point });
                 if (!hits)

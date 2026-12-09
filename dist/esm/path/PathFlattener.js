@@ -50,13 +50,13 @@ export class PathFlattener extends Base {
         super();
         // Instead of relying on path.curves, we only use segments here and
         // get the curve values from them.
-        const curves = []; // The curve values as Curve#values holds them
+        // The curve values as Curve#values holds them:
+        const curves = [];
         const parts = []; // The calculated, subdivided parts of the path
         let length = 0; // The total length of the path
         const minSpan = 1 / maxRecursion;
         const segments = path._segments;
-        // Iterates through all curves and computes the parts for each of them,
-        // by recursively calling computeParts().
+        // Adds the values of the curve between the segments and its parts:
         function addCurve(segment1, segment2) {
             const curve = getCurveValues(segment1, segment2, matrix);
             curves.push(curve);

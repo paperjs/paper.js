@@ -165,6 +165,12 @@ export declare class Segment extends Base {
      * turning the segment into a corner.
      */
     clearHandles(): void;
+    /**
+     * The selection state of the segment, a combination of the flags in
+     * `SegmentSelection`.
+     *
+     * @private
+     */
     get selection(): number;
     set selection(selection: number);
     _changeSelection(flag: number, selected: boolean): void;

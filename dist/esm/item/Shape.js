@@ -32,7 +32,7 @@ export class Shape extends Item {
             : radius === undefined || isRectangle(rectangle)
                 ? { rectangle, radius }
                 : { rectangle: new Rectangle(rectangle, radius) };
-        const [rect, props] = readRectangle(object);
+        const { rectangle: rect, props } = readRectangle(object);
         const size = new Size(rect.width, rect.height);
         return createShape('rectangle', rect.center.clone(), size, Size.min(new Size(cornerRadius ?? 0), size.divide(2)), props);
     }

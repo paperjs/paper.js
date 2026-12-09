@@ -31,9 +31,9 @@ export function createRectanglePath(arg0, arg1) {
         : isRectangle(arg0)
             ? { rectangle: arg0, radius: arg1 }
             : { rectangle: new Rectangle(arg0, arg1) };
-    const [rect, props] = readRectangle(object);
+    const { rectangle, props } = readRectangle(object);
     const radius = corner ? Size.coerce(corner) : new Size();
-    const segments = createRectangle(rect, radius).map(segment => new Segment(...segment));
+    const segments = createRectangle(rectangle, radius).map(segment => new Segment(...segment));
     return createPath(segments, true, props);
 }
 export function createEllipsePath(rectangle) {
@@ -238,7 +238,7 @@ export function isRectangle(value) {
 export function readRectangle(object) {
     const { rectangle, ...rest } = object;
     if (rectangle) {
-        return [Rectangle.from(rectangle), rest];
+        return { rectangle: Rectangle.from(rectangle), props: rest };
     }
     else {
         // Tell the rectangle's properties by the ones a rectangle has, plus the
@@ -254,7 +254,7 @@ export function readRectangle(object) {
                 props[key] = value;
             }
         }
-        return [new Rectangle(values), props];
+        return { rectangle: new Rectangle(values), props };
     }
 }
 // Reads the center and radius of an ellipse from a named object, either from
@@ -267,10 +267,10 @@ export function readEllipse(object) {
         return { center: Point.from(center), radius: Size.from(radius), props };
     }
     else {
-        const [rect, props] = readRectangle(object);
+        const { rectangle, props } = readRectangle(object);
         return {
-            center: rect.center.clone(),
-            radius: rect.size.divide(2),
+            center: rectangle.center.clone(),
+            radius: rectangle.size.divide(2),
             props
         };
     }

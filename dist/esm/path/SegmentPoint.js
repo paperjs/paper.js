@@ -47,8 +47,8 @@ export class SegmentPoint extends Point {
         this._y = y;
         this.#owner = owner;
         owner[key] = this;
-        // We need to set #selected = true after setting property on the owner
-        // that references this point.
+        // Select the point only once the owner references it, as the selection is
+        // looked up through the owner:
         if (selected) {
             this.selected = true;
         }
