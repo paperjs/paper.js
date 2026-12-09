@@ -406,10 +406,22 @@ function importPattern(node: Element, type: string, options: Options): null {
         clipped: true,
         insert: false
       })
-  applyAttributes(
+  const color: ScaledColor = applyAttributes(
     new Color(new PatternDefinition(content, { size: tile.size })),
     node,
     options
+  )
+  // Emulate SVG's patternUnits="objectBoundingBox" when the content scales
+  // with the tiles, through the viewBox or patternContentUnits. NOTE: Scaling
+  // the color can't emulate content in user space on tiles in the bounds, the
+  // default, or the reverse, which import unscaled:
+  const isContentScaled = (
+    !!viewBox ||
+    getSvgAttribute(node, 'patternContentUnits') === 'objectBoundingBox'
+  )
+  color._scaleToBounds = (
+    isContentScaled &&
+    getSvgAttribute(node, 'patternUnits') !== 'userSpaceOnUse'
   )
   // As with gradients, the color is only needed in definitions, which
   // applyAttributes() adds it to:
