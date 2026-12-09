@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 03:51:09 2026 +0100
+ * Date: Wed Dec 9 03:58:33 2026 +0100
  */
 var paper = (function() {
 
@@ -10611,13 +10611,13 @@ var paper = (function() {
 			return this.#project.view;
 		}
 		_getCanvasFont() {
-			const { fontSize, fontStyle } = this;
+			const { fontStyle } = this;
 			const families = this.fontFamily.split(",").map((family) => {
 				family = family.trim();
 				return /^(["'].*|[a-z-]+)$/i.test(family) ? family : `"${family.replace(/["\\]/g, "\\$&")}"`;
 			});
-			const size = hasUnit(fontSize) ? fontSize : `${+fontSize * baselinePositions[this.baselinePosition].size}px`;
-			return (fontStyle !== "normal" ? fontStyle + " " : "") + (this.letterCase === "small-caps" ? "small-caps " : "") + `${this.fontWeight} ${size} ${families.join(", ")}`;
+			const { size } = baselinePositions[this.baselinePosition];
+			return (fontStyle !== "normal" ? fontStyle + " " : "") + (this.letterCase === "small-caps" ? "small-caps " : "") + `${this.fontWeight} ${this._getFontSize() * size}px ` + families.join(", ");
 		}
 		_getCanvasLetterSpacing() {
 			return `${this.letterTracking / 1e3}em`;
@@ -12522,10 +12522,11 @@ var paper = (function() {
 		*     value of the rasters created for `<image>` elements, to load their
 		*     images with CORS
 		* @option [options.fetchImages=true] {Boolean} whether `<image>` elements
-		*     that link to files or URLs are imported, loading their images: Turn
-		*     it off for untrusted SVG on servers, which could otherwise read local
-		*     files and make requests. Images inlined as `data:` URLs are always
-		*     imported
+		*     that link to files or URLs are imported, loading their images, and
+		*     whether items stored by `exportSVG()` are restored rather than
+		*     imported as drawn: Turn it off for untrusted SVG on servers, which
+		*     could otherwise read local files and make requests. Images inlined as
+		*     `data:` URLs are always imported
 		* @option [options.insert=true] {Boolean} whether the imported items should
 		*     be added to the item that `importSVG()` is called on
 		* @option [options.applyMatrix={@link PaperScope#settings}.applyMatrix]
@@ -16314,10 +16315,11 @@ var paper = (function() {
 		*     value of the rasters created for `<image>` elements, to load their
 		*     images with CORS
 		* @option [options.fetchImages=true] {Boolean} whether `<image>` elements
-		*     that link to files or URLs are imported, loading their images: Turn
-		*     it off for untrusted SVG on servers, which could otherwise read local
-		*     files and make requests. Images inlined as `data:` URLs are always
-		*     imported
+		*     that link to files or URLs are imported, loading their images, and
+		*     whether items stored by `exportSVG()` are restored rather than
+		*     imported as drawn: Turn it off for untrusted SVG on servers, which
+		*     could otherwise read local files and make requests. Images inlined as
+		*     `data:` URLs are always imported
 		* @option [options.insert=true] {Boolean} whether the imported items should
 		*     be added to the project that `importSVG()` is called on
 		* @option [options.applyMatrix={@link PaperScope#settings}.applyMatrix]
@@ -27927,9 +27929,9 @@ var paper = (function() {
 			}
 		}
 	}
-	function restoreItem(node) {
+	function restoreItem(node, options) {
 		const json = node.getAttribute("data-paper-item");
-		if (json) {
+		if (json && options.fetchImages !== false) {
 			const { check, item } = JSON.parse(json);
 			if (check === getGeometryHash(node)) return importJSON(item);
 		}
@@ -27964,7 +27966,7 @@ var paper = (function() {
 		try {
 			settings.applyMatrix = false;
 			settings.insertItems = false;
-			restored = restoreItem(node);
+			restored = restoreItem(node, options);
 			item = restored ?? importer?.(node, type, options) ?? null;
 		} finally {
 			settings.insertItems = insertItems;

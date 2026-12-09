@@ -51,7 +51,7 @@ const childrenFields = ['_children', '_namedChildren'];
 // The fields that #loadPixels() fills in on rasters from the host's image,
 // after their content:
 const pixelFields = ['_image', '_canvas', '_context'];
-// The host boxes per item: bounds, strokeBounds and roughBounds.
+// The host boxes per item: bounds, strokeBounds and handleBounds.
 const boxSize = 12;
 const shellPrototypes = {};
 // The flags of the host's records, see Project#host, and the two

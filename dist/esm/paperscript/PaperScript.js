@@ -199,7 +199,7 @@ export function compile(code, options) {
                     parentType === 'MemberExpression' && parent.computed)) {
                     const isUpdate = node.type === 'UpdateExpression';
                     const target = isUpdate ? node.argument : node.left;
-                    if (isUpdate || (/^.=$/.test(node.operator) &&
+                    if (isUpdate || (node.operator.slice(0, -1) in binaryOperators &&
                         target.type !== 'Literal')) {
                         const left = getCode(target);
                         const right = isUpdate ? '1' : getCode(node.right);
