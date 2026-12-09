@@ -149,15 +149,15 @@ function strokeItem(
   ctx: CanvasRenderingContext2D,
   strokeMatrix?: Matrix | null
 ) {
-  const { dashArray, dashAlign } = item._style
+  const { dashArray, dashAlignment } = item._style
   const matrix = strokeMatrix ?? null
   const paths =
-    dashAlign === 'corners' && dashArray.length
+    dashAlignment === 'corners' && dashArray.length
       ? item._getPathValues?.(matrix)
       : null
   if (paths) {
     for (const path of paths) {
-      const pattern = getDashPattern(path, dashArray, 0, dashAlign)
+      const pattern = getDashPattern(path, dashArray, 0, dashAlignment)
       ctx.beginPath()
       drawPathValues(ctx, path)
       ctx.setLineDash(pattern.dashArray)

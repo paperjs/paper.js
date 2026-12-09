@@ -30,7 +30,7 @@ import type { Project } from '../item/Project.ts'
 import type { Props } from '../item/props.ts'
 import type { View } from '../view/View.ts'
 import type { FillRule } from '../values/region.ts'
-import type { DashAlign, StrokeCap, StrokeJoin } from '../values/path.ts'
+import type { DashAlignment, StrokeCap, StrokeJoin } from '../values/path.ts'
 
 // The values of the style properties that take one of a set of strings:
 export type PaintOrder = 'fill' | 'stroke'
@@ -75,7 +75,7 @@ export const itemStyleDefaults = {
   miterLimit: 10,
   dashOffset: 0,
   dashArray: [],
-  dashAlign: 'exact',
+  dashAlignment: 'exact',
   paintOrder: 'fill',
   // Shadows
   shadowColor: null,
@@ -144,7 +144,7 @@ const flags: StyleValues<number> = {
   // The dashes of strokes are their geometry too, see PathItem#dash():
   dashArray: Change.STROKE,
   dashOffset: Change.STROKE,
-  dashAlign: Change.STROKE,
+  dashAlignment: Change.STROKE,
   // strokeScaling can change the coordinates of cached path items
   strokeScaling: Change.STROKE | Change.GEOMETRY,
   miterLimit: Change.STROKE,
@@ -762,11 +762,11 @@ export interface ItemStyleProperties {
    * });
    *
    * // Centre a dash on each corner:
-   * path.dashAlign = 'corners';
+   * path.dashAlignment = 'corners';
    *
    * @default 'exact'
    */
-  dashAlign: DashAlign
+  dashAlignment: DashAlignment
 
   /**
    * The miter limit of the stroke.

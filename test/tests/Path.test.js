@@ -1260,7 +1260,7 @@ describe('Path', () => {
     testPixels({ 2: 1, 7: 0, 17: 1, 22: 0, 37: 0 }, 'dashOffset')
   })
 
-  test('Path#dashAlign draws the dashes of each path aligned', () => {
+  test('Path#dashAlignment draws the dashes of each path aligned', () => {
     const layer = new Layer()
     const red = new Color(1, 0, 0, 1)
     const none = new Color(0, 0, 0, 0)
@@ -1273,7 +1273,7 @@ describe('Path', () => {
       strokeColor: 'red',
       strokeWidth: 8,
       dashArray: [10, 5],
-      dashAlign: 'corners'
+      dashAlignment: 'corners'
     })
     const raster = layer.rasterize({ resolution: 72, insert: false })
     const testPixels = (y, pixels) => {

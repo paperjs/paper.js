@@ -57,7 +57,7 @@ import type { BooleanOptions } from './boolean.ts'
 import type { Graph } from '../boolean/graph.ts'
 import type { CurveValues } from '../values/curve.ts'
 import type { FillRule } from '../values/region.ts'
-import type { DashAlign, PathValues } from '../values/path.ts'
+import type { DashAlignment, PathValues } from '../values/path.ts'
 import type { PathOffsetOptions, PathOutlineOptions } from './offset.ts'
 import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts'
 import type { ItemProps } from '../item/props.ts'
@@ -67,7 +67,7 @@ const { abs, max } = Math
 export type DashOptions = {
   dashArray?: number[]
   dashOffset?: number
-  dashAlign?: DashAlign
+  dashAlignment?: DashAlignment
   insert?: boolean
 }
 
@@ -1546,8 +1546,8 @@ export abstract class PathItem extends Item {
    *     the stroke's dashes and gaps
    * @option [options.dashOffset=this.dashOffset] {Number} the offset of
    *     the dashes
-   * @option [options.dashAlign=this.dashAlign] {String} how the dashes
-   *     sit along the stroke: {@values 'exact', 'corners'}
+   * @option [options.dashAlignment=this.dashAlignment] {String} how the
+   *     dashes sit along the stroke: {@values 'exact', 'corners'}
    * @option [options.insert=true] {Boolean} whether the resulting item
    *     should be inserted back into the scene graph, above this path
    *
@@ -1571,7 +1571,7 @@ export abstract class PathItem extends Item {
   /**
    * Cuts the stroke of the path item into its dashes, as the canvas draws
    * them with the {@link Style#dashArray}, {@link Style#dashOffset} and
-   * {@link Style#dashAlign} of the path item or those of the options, and
+   * {@link Style#dashAlignment} of the path item or those of the options, and
    * returns them as a new group of open paths with the path item's style,
    * without its dash pattern. The pattern starts over on each path of a
    * compound path, a dash that runs through the start of a closed path is
@@ -1583,8 +1583,8 @@ export abstract class PathItem extends Item {
    *     the dashes and the gaps between them
    * @option [options.dashOffset=this.dashOffset] {Number} the offset
    *     into the pattern at which the dashes start
-   * @option [options.dashAlign=this.dashAlign] {String} how the dashes
-   *     sit along the stroke: {@values 'exact', 'corners'}
+   * @option [options.dashAlignment=this.dashAlignment] {String} how the
+   *     dashes sit along the stroke: {@values 'exact', 'corners'}
    * @option [options.insert=true] {Boolean} whether the resulting group
    *     should be inserted back into the scene graph, above this path
    *     item
@@ -1620,7 +1620,7 @@ export abstract class PathItem extends Item {
           path._getPaths(),
           options?.dashArray ?? this.dashArray,
           options?.dashOffset ?? this.dashOffset,
-          options?.dashAlign ?? this.dashAlign
+          options?.dashAlignment ?? this.dashAlignment
         ),
         insert: false
       }),
@@ -1709,11 +1709,11 @@ function getDashes(
   paths: Path[],
   dashArray: number[],
   dashOffset: number,
-  dashAlign: DashAlign
+  dashAlignment: DashAlignment
 ): Path[] {
   return paths.flatMap(path => {
     const dashes = getPathDashes(
-      getPathValues(path), dashArray, dashOffset, dashAlign
+      getPathValues(path), dashArray, dashOffset, dashAlignment
     )
     if (!dashes) return path
     const profile = path._strokeProfile && takeStrokeProfile(path)

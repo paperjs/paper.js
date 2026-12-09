@@ -114,12 +114,12 @@ export function outline(
     miterLimit = 10,
     dashArray = [],
     dashOffset,
-    dashAlign
+    dashAlignment
   }: OutlineOptions = {}
 ): RegionValues {
   const strokes = paths.flatMap((path): StrokePath | StrokePath[] => {
     const { closed, profile } = path
-    const dashes = getPathDashes(path, dashArray, dashOffset, dashAlign)
+    const dashes = getPathDashes(path, dashArray, dashOffset, dashAlignment)
     if (!profile) return dashes ? dashes.map(dash => dash.path) : path
     const part = { entries: profile, length: getPathLength(path), closed }
     // Each dash keeps the part of the profile where it lies:

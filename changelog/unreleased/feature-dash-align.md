@@ -1,7 +1,7 @@
 ### Added
 
-- Add `Style#dashAlign`: `'corners'` fits the dashes to the corners and ends
-  of each path, centring a dash on each, as Illustrator aligns them, in
+- Add `Style#dashAlignment`: `'corners'` fits the dashes to the corners and
+  ends of each path, centring a dash on each, as Illustrator aligns them, in
   drawing, `dash()`, `outline()`, `expand()` and SVG export (#2907).
 
 ### Fixed

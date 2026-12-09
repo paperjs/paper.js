@@ -32,7 +32,7 @@ export type StrokeCap = 'round' | 'square' | 'butt'
 // How dashes sit along a path: as the dash array and offset give them, or
 // with each run between corners and path ends fitted to a whole number of
 // periods, and a dash centred on each corner and end:
-export type DashAlign = 'exact' | 'corners'
+export type DashAlignment = 'exact' | 'corners'
 
 // A dash pattern as canvas and SVG take it:
 export type DashPattern = { dashArray: number[]; dashOffset: number }
@@ -145,11 +145,11 @@ export function getDashPattern(
   path: PathValues,
   dashArray: number[],
   dashOffset = 0,
-  dashAlign: DashAlign = 'exact'
+  dashAlignment: DashAlignment = 'exact'
 ): DashPattern {
   // Curves without length have no direction to turn from:
   const curves =
-    dashAlign === 'corners' && isDashing(dashArray)
+    dashAlignment === 'corners' && isDashing(dashArray)
       ? getStrokeCurves(path)
           .map(v => ({ v, length: getCurveLength(v) }))
           .filter(({ length }) => length > GEOMETRIC_EPSILON)
@@ -258,7 +258,7 @@ export function getPathDashes(
   path: PathValues,
   pattern: number[],
   offset = 0,
-  align: DashAlign = 'exact'
+  align: DashAlignment = 'exact'
 ): PathDash[] | null {
   if (!isDashing(pattern)) return null
   const { dashArray, dashOffset } = getDashPattern(path, pattern, offset, align)
