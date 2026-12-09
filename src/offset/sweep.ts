@@ -111,8 +111,8 @@ export abstract class Sweep<P extends Part = Part> {
       if (!closed && curves.length) {
         const first = curves[0]
         const last = curves.at(-1)!
-        this.addCap(first, false, first.start.negate())
-        this.addCap(last, true, last.end)
+        this.addCap(first, 'start', first.start.negate())
+        this.addCap(last, 'end', last.end)
       }
     } else if (segments.length && !closed && cap !== 'butt') {
       // A dot, as caps only apply to open paths:
@@ -151,7 +151,11 @@ export abstract class Sweep<P extends Part = Part> {
 
   // Adds the cap at the start or the end of the curve, in the direction of
   // the tangent:
-  abstract addCap(curve: CurveParts<P>, atEnd: boolean, tangent: Point): void
+  abstract addCap(
+    curve: CurveParts<P>,
+    at: 'start' | 'end',
+    tangent: Point
+  ): void
 
   abstract addDot(center: Point): void
 

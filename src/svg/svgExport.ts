@@ -48,7 +48,7 @@ import type { CompoundPath } from '../path/CompoundPath.ts'
 import type { TextItem } from '../text/TextItem.ts'
 import type { TextLine } from '../text/layout.ts'
 import type { Color } from '../style/Color.ts'
-import type { Style } from '../style/Style.ts'
+import type { Style, StyleKey } from '../style/Style.ts'
 import type { View } from '../view/View.ts'
 
 export type SVGExportOptions = {
@@ -582,7 +582,8 @@ function exportText(item: TextItem, options: Options): SVGElement {
     const isRun = content != null
     const spanAttrs = { ...attributes }
     for (const entry of Object.values(svgStyles)) {
-      const { property } = entry
+      // Styles have the item's properties among these as undefined:
+      const property = entry.property as StyleKey
       if (
         paragraphKeys.has(property) !== isRun &&
         item._style._get(property) === undefined
@@ -810,7 +811,7 @@ function applyStyle(
       value !== undefined &&
       !(
         options.isInSymbol &&
-        (isGroup || item._style._values[property] === undefined)
+        (isGroup || item._style._values[property as StyleKey] === undefined)
       ) && (
         isPaintServer
           ? !isGroup
@@ -827,7 +828,7 @@ function applyStyle(
 
   // Groups don't draw shadows, so only export those of the item itself:
   const filter = (
-    item._style._get('shadowColor', true) &&
+    item._style._getOwn('shadowColor') &&
     item.hasShadow() &&
     exportShadow(item, options)
   )

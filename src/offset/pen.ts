@@ -53,7 +53,7 @@ export type Contact = {
   phi: number
   point: Point
   derivative: Point
-  distance?: number
+  distance: number
 }
 
 // An arc of the pen's edge between two contacts, that sweeps the area:
@@ -84,7 +84,10 @@ export function getAngle(phi1: number, phi2: number): number {
   return min(angle, full - angle)
 }
 
-export type Contacts = { sides: Contact[] | null; strips: Strip[] }
+export type Contacts = {
+  sides: [Contact, Contact] | null
+  strips: Strip[]
+}
 
 // Eight angles around the pen with their cosines and sines, and those of
 // their doubles, to find one where f(φ) of getContacts() is far from zero:
@@ -150,7 +153,7 @@ export function getAxes(pen: Pen): [Point, Point] {
 // two where the pen turns faster than it moves. Strips and sides are sorted
 // along the curve's normal:
 export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
-  const { a, b, da, db, dAngle } = pen
+  const { a, b, da, db, dda, ddb, dAngle, ddAngle } = pen
   const contacts: Contacts = { sides: null, strips: [] }
   if (a > 0) {
     const point = getCurvePoint(v, t)
@@ -194,10 +197,10 @@ export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
         (dt1 * b + t1 * db) * c +
         (dt2 * a + t2 * da) * s +
         da * db +
-        pen.dda * b * c * c +
-        a * pen.ddb * s * s +
+        dda * b * c * c +
+        a * ddb * s * s +
         (
-          pen.ddAngle * (a * a - b * b) +
+          ddAngle * (a * a - b * b) +
           2 * dAngle * (a * da - b * db)
         ) *
         s *
@@ -205,11 +208,12 @@ export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
       )
       const dfphi = df(phi)
       const dphi = dfphi ? -dfs / dfphi : 0
-      const side: Contact = {
+      const edge = point
+        .add(axes[0].multiply(a * c))
+        .add(axes[1].multiply(b * s))
+      roots.push({
         phi,
-        point: point
-          .add(axes[0].multiply(a * c))
-          .add(axes[1].multiply(b * s)),
+        point: edge,
         derivative: axes[0]
           .multiply(
             t1 +
@@ -222,10 +226,9 @@ export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
               db * s +
               (b * dphi + dAngle * a) * c
             )
-          )
-      }
-      side.distance = side.point.subtract(point).dot(normal)
-      roots.push(side)
+          ),
+        distance: edge.subtract(point).dot(normal)
+      })
     }
 
     if (isZero(k3) && isZero(k4)) {
@@ -319,10 +322,9 @@ export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
         })
       }
     }
-    contacts.strips.sort((a, b) => b.distance - a.distance)
+    contacts.strips.sort((strip1, strip2) => strip2.distance - strip1.distance)
     if (count > 1) {
-      // The roots have their distances, see addRoot():
-      roots.sort((a, b) => b.distance! - a.distance!)
+      roots.sort((root1, root2) => root2.distance - root1.distance)
       contacts.sides = [roots[0], roots[count - 1]]
     }
   }

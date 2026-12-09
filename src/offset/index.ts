@@ -24,10 +24,11 @@
  * @module paper/offset
  */
 import type { PathValues, RegionValues } from '../values/index.ts'
-import { offsetPath, offsetRegion } from './offset.ts'
+import { offsetPath } from './offset.ts'
 import type { OffsetOptions } from './offset.ts'
 import { outlineStroke } from './outline.ts'
 import type { OutlineOptions, StrokePath } from './outline.ts'
+import { subtractRegions, uniteRegions } from '../boolean/operations.ts'
 
 import { getPathDashes, getPathLength } from '../values/path.ts'
 import { getProfileEntries, getProfilePens } from '../values/profile.ts'
@@ -38,6 +39,8 @@ export type { PathValues, RegionValues } from '../values/index.ts'
 export { offsetPath }
 export type { OffsetOptions } from './offset.ts'
 export type { OutlineOptions } from './outline.ts'
+
+const { abs } = Math
 
 /**
  * A stop of the stroke profile of a path: the pen that draws its stroke at an
@@ -63,16 +66,30 @@ export type ProfilePath = PathValues & { profile?: ProfileStop[] }
 export function offset(
   region: RegionValues,
   distance: number,
-  options?: OffsetOptions
+  { join = 'miter', miterLimit = 10 }: OffsetOptions = {}
 ): RegionValues {
-  return offsetRegion(region, distance, options)
+  if (distance) {
+    // United with the outline of the region's strokes, or without it:
+    const stroke = outlineStroke(
+      region.paths,
+      abs(distance),
+      join,
+      'butt',
+      miterLimit
+    )
+    return distance > 0
+      ? uniteRegions([region, stroke])
+      : subtractRegions(region, stroke)
+  } else {
+    return region
+  }
 }
 
 // The function also stands for offsetting in `use(offset)` with
 // `paper/core`, with what the path items use of it:
 offset.feature = {
   name: 'offset' as const,
-  offsetRegion,
+  offset,
   offsetPath,
   outline
 }

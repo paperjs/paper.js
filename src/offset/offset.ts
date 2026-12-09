@@ -25,12 +25,7 @@ import {
   hasHandles,
   reverseSegments
 } from '../values/index.ts'
-import type {
-  PathValues,
-  RegionValues,
-  SegmentValues
-} from '../values/index.ts'
-import { subtractRegions, uniteRegions } from '../boolean/operations.ts'
+import type { PathValues, SegmentValues } from '../values/index.ts'
 import { outlineStroke } from './outline.ts'
 import type { StrokeJoin } from '../values/path.ts'
 
@@ -41,29 +36,6 @@ const { abs } = Math
 // The divisor of the radius that gives the distance within which a segment
 // lies on the line of a cap:
 const capPrecision = 1e4
-
-// Returns the region grown by the distance, or shrunk where it is negative,
-// united with the outline of its paths' strokes, or without it:
-export function offsetRegion(
-  region: RegionValues,
-  distance: number,
-  { join = 'miter', miterLimit = 10 }: OffsetOptions = {}
-): RegionValues {
-  if (distance) {
-    const outline = outlineStroke(
-      region.paths,
-      abs(distance),
-      join,
-      'butt',
-      miterLimit
-    )
-    return distance > 0
-      ? uniteRegions([region, outline])
-      : subtractRegions(region, outline)
-  } else {
-    return region
-  }
-}
 
 /**
  * Returns the offset of the open path at the distance, on the side of its

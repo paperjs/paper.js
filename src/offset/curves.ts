@@ -92,13 +92,6 @@ export type Side = SegmentValues[]
 // A point on a side, with the direction in which it moves along it:
 export type SidePoint = { point: Point; derivative: Point }
 
-// A point on the evolute of a curve:
-type EvolutePoint = {
-  point: Point
-  derivative: Point
-  radius?: number
-}
-
 type CubicPart = {
   t0: number
   t1: number
@@ -189,7 +182,10 @@ function getCurvatureChange(v: CurveValues, t: number) {
 // derivative, and its radius. With the derivatives d1, d2, d3 of the curve,
 // the center lies at p + perp(d1) * |d1|² / (d1 × d2), and moves along
 // perp(d1):
-function getEvoluteAt(v: CurveValues, t: number): EvolutePoint {
+function getEvoluteAt(
+  v: CurveValues,
+  t: number
+): SidePoint & { radius: number } {
   const { dx, dy, cross, length2, change } = getCurvatureChange(v, t)
   const perp = new Point(-dy, dx)
   return {
@@ -477,9 +473,9 @@ export function getEvolute(
   let e0 = evaluate(0)
   const side = createSide(e0.point)
 
-  function evaluate(t: number): EvolutePoint {
+  function evaluate(t: number): SidePoint {
     const e = getEvoluteAt(c, t)
-    const { radius = NaN } = e
+    const { radius } = e
     // Paper.js's normals point against perp(d1):
     const distance = inner > 0 ? -radius : radius
     // The evolute follows the inner offset where the centers lie beyond it
@@ -502,8 +498,8 @@ export function getEvolute(
   }
 
   function fit(
-    t0: number, e0: EvolutePoint,
-    t1: number, e1: EvolutePoint,
+    t0: number, e0: SidePoint,
+    t1: number, e1: SidePoint,
     depth: number
   ) {
     const tm = (t0 + t1) / 2
@@ -728,15 +724,13 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
     ]
   }
 
-  // Finds the time in t0..t1 where the tangent points along `tangent`,
-  // with `force` returning the end with the smaller derivative if there
-  // isn't exactly one:
+  // Finds the time in t0..t1 where the tangent points along `tangent`, if
+  // there is exactly one:
   function getTimeWithTangent(
     utan0: Point,
     t0: number,
     t1: number,
-    tangent: Point,
-    force: boolean
+    tangent: Point
   ): { t: number; utan: Point } | null {
     const z0 = tangent.cross(q0)
     const z1 = tangent.cross(q1)
@@ -750,16 +744,13 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
       t0,
       t1
     )
-    let t = roots[0]
-    if (found !== 1) {
-      if (!force) return null
-      t = derive(t0).length > derive(t1).length ? t1 : t0
-    }
+    if (found !== 1) return null
+    const t = roots[0]
     const q = derive(t)
     return {
       t,
       utan:
-        found === 1 && q.dot(q) >= EPSILON
+        q.dot(q) >= EPSILON
           ? q.normalize()
           : tangent.dot(tangent) >= EPSILON
             ? tangent.normalize()
@@ -776,16 +767,16 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
     const q = derive(t)
     const x0 = abs(part.utan0.cross(q))
     const x1 = abs(part.utan1.cross(q))
-    if (x0 > minBalance * x1 && x1 > minBalance * x0)
+    if (x0 > minBalance * x1 && x1 > minBalance * x0) {
       return { t, utan: q.normalize() }
+    }
     const chord = getCurvePoint(c, part.t1).subtract(getCurvePoint(c, part.t0))
     if (chord.cross(part.utan0) * chord.cross(part.utan1) < 0) {
       const split = getTimeWithTangent(
         part.utan0,
         part.t0,
         part.t1,
-        part.utan0.add(part.utan1),
-        false
+        part.utan0.add(part.utan1)
       )
       if (split) return split
     }
@@ -818,14 +809,16 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
     const base = tangents[j]
     const turn = angles[j] < 0 ? -target : target
     const tangent = base.rotate(turn * 180 / PI)
-    // With `force`, there always is a time:
-    return getTimeWithTangent(
-      j ? base.normalize() : part.utan0,
-      ts[j],
-      ts[j + 1],
-      tangent,
-      true
-    )!
+    const t0 = ts[j]
+    const t1 = ts[j + 1]
+    const utan0 = j ? base.normalize() : part.utan0
+    // Without exactly one such time, take the end with the smaller derivative:
+    return (
+      getTimeWithTangent(utan0, t0, t1, tangent) ?? {
+        t: derive(t0).length > derive(t1).length ? t1 : t0,
+        utan: tangent.normalize()
+      }
+    )
   }
 
   function subdivide(
@@ -868,52 +861,56 @@ function offsetCubic(v: CurveValues, d: number, tolerance: number): Side {
         part.cusp0 < 0 ? -EPSILON : EPSILON,
         part.cusp1 < 0 ? -EPSILON : EPSILON
       )
-      return
-    }
-    // The arc from the normal at the start to the one at the end:
-    const angle = atan2(
-      part.utan1.cross(part.utan0),
-      part.utan1.dot(part.utan0)
-    )
-    let a = 2 / 3 / (1 + cos(angle / 2)) * 2 * sin(angle / 2)
-    let b = -a
-    const dt = (part.t1 - part.t0) / (fitPoints + 1)
-    const ts: number[] = []
-    for (let i = 0; i < fitPoints; i++) {
-      ts.push(part.t0 + (i + 1) * dt)
-    }
-    let points = getOffsetCurve(part, a, b)
-    let error = getError(part, points, ts)
-    const tolerance2 = tolerance * tolerance
-    for (let i = 0; i < maxRefinements && error.squared > tolerance2; i++) {
-      const refined = refine(part, a, b, error)
-      const points2 = getOffsetCurve(part, refined[0], refined[1])
-      const error2 = getError(part, points2, ts)
-      if (error2.squared >= error.squared) break
-      a = refined[0]
-      b = refined[1]
-      points = points2
-      error = error2
-    }
-    // Pieces within the tolerance of their start can't be off by
-    // more, as near cusps of the offset, where the error doesn't
-    // converge and subdivision only adds pieces of no length:
-    const isShort = (
-      points[1].getDistance(points[0]) < tolerance &&
-      points[2].getDistance(points[0]) < tolerance &&
-      points[3].getDistance(points[0]) < tolerance
-    )
-    if (part.depth < maxOffsetDepth && error.squared > tolerance2 && !isShort) {
-      const split = getSubdivision(part)
-      const cusp = getCusp(split.t)
-      subdivide(part, split.t, split.utan, cusp, cusp)
     } else {
-      addCurve(
-        side,
-        points[1].subtract(points[0]),
-        points[3],
-        points[2].subtract(points[3])
+      // The arc from the normal at the start to the one at the end:
+      const angle = atan2(
+        part.utan1.cross(part.utan0),
+        part.utan1.dot(part.utan0)
       )
+      let a = 2 / 3 / (1 + cos(angle / 2)) * 2 * sin(angle / 2)
+      let b = -a
+      const dt = (part.t1 - part.t0) / (fitPoints + 1)
+      const ts: number[] = []
+      for (let i = 0; i < fitPoints; i++) {
+        ts.push(part.t0 + (i + 1) * dt)
+      }
+      let points = getOffsetCurve(part, a, b)
+      let error = getError(part, points, ts)
+      const tolerance2 = tolerance * tolerance
+      for (let i = 0; i < maxRefinements && error.squared > tolerance2; i++) {
+        const refined = refine(part, a, b, error)
+        const points2 = getOffsetCurve(part, refined[0], refined[1])
+        const error2 = getError(part, points2, ts)
+        if (error2.squared >= error.squared) break
+        a = refined[0]
+        b = refined[1]
+        points = points2
+        error = error2
+      }
+      // Pieces within the tolerance of their start can't be off by
+      // more, as near cusps of the offset, where the error doesn't
+      // converge and subdivision only adds pieces of no length:
+      const isShort = (
+        points[1].getDistance(points[0]) < tolerance &&
+        points[2].getDistance(points[0]) < tolerance &&
+        points[3].getDistance(points[0]) < tolerance
+      )
+      if (
+        part.depth < maxOffsetDepth &&
+        error.squared > tolerance2 &&
+        !isShort
+      ) {
+        const split = getSubdivision(part)
+        const cusp = getCusp(split.t)
+        subdivide(part, split.t, split.utan, cusp, cusp)
+      } else {
+        addCurve(
+          side,
+          points[1].subtract(points[0]),
+          points[3],
+          points[2].subtract(points[3])
+        )
+      }
     }
   }
 

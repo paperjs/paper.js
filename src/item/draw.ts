@@ -122,7 +122,9 @@ export function paintItem(
       if (ellipse) {
         ctx.save()
         ellipse.applyToContext(ctx)
-        ctx.fillStyle = fillColor.toCanvasStyle(ctx, null, null, true)
+        ctx.fillStyle = fillColor.toCanvasStyle(
+          ctx, item._matrix, strokeMatrix, ellipse
+        )
       }
       ctx.fill(style.fillRule)
       if (ellipse) {
@@ -278,12 +280,12 @@ export function drawItem(
   const style = item._style
   // Canvas fills and strokes separately, so items with both can only
   // cast the shadow of one. Draw them on a temporary canvas, and cast
-  // the shadow when compositing it, which native blending can. Pass
-  // true for dontMerge, as groups don't draw the shadows of their
-  // children (#892):
+  // the shadow when compositing it, which native blending can. Groups
+  // don't draw the shadows of their children, so read the item's own
+  // (#892):
   const shadow = (
     (normalBlend || nativeBlend) &&
-    style._get('shadowColor', true) &&
+    style._getOwn('shadowColor') &&
     style.hasShadow() &&
     style.hasFill() &&
     style.hasStroke()
@@ -402,10 +404,10 @@ export function drawItem(
   }
   ctx.save()
   // Get the transformation matrix for non-scaling strokes, set on the item
-  // itself, so with `true` for dontMerge:
+  // itself:
   const strokeMatrix = parentStrokeMatrix
     ? parentStrokeMatrix.appended(matrix)
-    : item._canScaleStroke && !item._style._get('strokeScaling', true)
+    : item._canScaleStroke && !item._style._getOwn('strokeScaling')
       ? viewMatrix
       : null
   // If we're drawing into a separate canvas and a clipItem is defined
@@ -571,8 +573,8 @@ export function drawSelection(
     // Allow definition of selected color on a per item and per
     // layer level, with a fallback to #009dec
     const color = (
-      item._style._get('selectedColor', true) ||
-      item.layer?._style._get('selectedColor', true)
+      item._style._getOwn('selectedColor') ||
+      item.layer?._style._getOwn('selectedColor')
     )
     const mx = matrix.appended(item._getGlobalMatrix())
     const half = size / 2

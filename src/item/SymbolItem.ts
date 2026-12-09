@@ -22,6 +22,7 @@ import {
   withInheritedStyle
 } from '../internal.ts'
 import type { ItemProps } from './props.ts'
+import type { StyleKey } from '../style/Style.ts'
 import type { Point, PointLike } from '../basic/Point.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 import type { Rectangle } from '../basic/Rectangle.ts'
@@ -201,7 +202,8 @@ export class SymbolItem extends Item {
     const values = this._style._values
     for (const child of [item, ...item.getItems({ match: () => true })]) {
       if (!(child instanceof Group)) {
-        for (const [key, value] of Object.entries(values)) {
+        for (const key of Object.keys(values) as StyleKey[]) {
+          const value = values[key]
           if (child._style._values[key] === undefined) {
             child._style.set({ [key]: value?.clone ? value.clone() : value })
           }

@@ -535,6 +535,26 @@ describe('Color', () => {
     equals(imported.fillColor.destination, color.destination, 'its axis')
   })
 
+  test('Elliptical radial gradients on items with a matrix', () => {
+    const fillColor = {
+      gradient: { stops: ['yellow', 'red', 'blue'], radial: true },
+      origin: [200, 200],
+      destination: [300, 200],
+      highlight: [230, 180],
+      aspect: 0.5
+    }
+    // Shapes keep their position in their matrix, paths in their segments:
+    const props = { center: [200, 200], radius: [100, 50], fillColor }
+    const shape = Shape.ellipse(props)
+    const path = Path.ellipse(props)
+    comparePixels(shape, path)
+    for (const item of [shape, path]) {
+      item.rotate(30)
+      item.translate(50, 20)
+    }
+    comparePixels(shape, path, 'also when transformed')
+  })
+
   test('Gradients with strokeScaling: false', () => {
     const topLeft = [100, 100]
     const bottomRight = [400, 400]

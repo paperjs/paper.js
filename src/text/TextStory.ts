@@ -20,6 +20,7 @@ import {
   textStyleDefaults
 } from '../internal.ts'
 import type { TextItem } from './TextItem.ts'
+import type { StyleKey } from '../style/Style.ts'
 import type { TextRangeProps } from './TextRange.ts'
 
 const { min, max } = Math
@@ -29,12 +30,12 @@ export const lineBreak = /\r\n|\n|\r/
 
 // The style properties of whole paragraphs, and of the text items themselves.
 // All others are those of the characters, kept in runs:
-export const paragraphKeys = new Set([
+export const paragraphKeys = new Set<StyleKey>([
   'justification', 'justificationLast', 'justificationRanges', 'indentStart',
   'indentEnd', 'indentFirstLine', 'spaceBefore', 'spaceAfter', 'hyphenation',
   'lineWrap', 'tabStops', 'direction'
 ])
-export const itemKeys = new Set([
+export const itemKeys = new Set<StyleKey>([
   'fillRule', 'strokeScaling', 'shadowColor', 'shadowBlur', 'shadowOffset',
   'selectedColor'
 ])
@@ -264,7 +265,7 @@ export class TextStory extends Base {
   // Returns the styles that the range from start to end stands for: those of
   // the paragraphs it touches, or of its runs, split at its ends for `setting`.
   _getRangeStyles(
-    key: string,
+    key: StyleKey,
     start: number,
     end: number,
     setting?: boolean
