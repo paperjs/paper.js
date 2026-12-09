@@ -235,15 +235,15 @@ export class Group extends Item {
         // Without filters or the collecting of all hits, the children were
         // already tested without result:
         if (options.match || options.class || options.all) {
-            const res = this._hitTestChildren(point, Object.assign(Object.create(options), {
+            const result = this._hitTestChildren(point, Object.assign(Object.create(options), {
                 all: null,
                 match: null,
                 class: null
             }), viewMatrix);
-            if (res) {
-                res.item = this;
+            if (result) {
+                result.item = this;
             }
-            return res;
+            return result;
         }
         return null;
     }

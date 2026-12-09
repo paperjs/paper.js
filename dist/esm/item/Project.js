@@ -460,7 +460,7 @@ export class Project extends PaperScopeItem {
      * @option options.ends {Boolean} only hit-test for the first or last
      *     segment points of open path items
      * @option options.position {Boolean} hit-test the {@link Item#position} of
-     *     of items, which depends on the setting of {@link Item#pivot}
+     *     items, which depends on the setting of {@link Item#pivot}
      * @option options.center {Boolean} hit-test the {@link Rectangle#center} of
      *     the bounding rectangle of items ({@link Item#bounds})
      * @option options.bounds {Boolean} hit-test the corners and side-centers of
@@ -482,8 +482,9 @@ export class Project extends PaperScopeItem {
      * Performs a hit-test on the items contained within the project at the
      * location of the specified point, returning all found hits.
      *
-     * The options object allows you to control the specifics of the hit-
-     * test. See {@link #hitTest(point[, options])} for a list of all options.
+     * The options object allows you to control the specifics of the
+     * hit-test. See {@link #hitTest(point[, options])} for a list of all
+     * options.
      *
      * @param point the point where the hit-test should be performed
      * @param [options={ fill: true, stroke: true, segments: true,
@@ -754,7 +755,7 @@ export class Project extends PaperScopeItem {
      * @return the first item in the project matching the given criteria
      */
     getItem(options) {
-        return getItems(this, options, null, true)[0] ?? null;
+        return getItems(this, options, null, 1)[0] ?? null;
     }
     /**
      * {@grouptitle Importing / Exporting JSON and SVG}

@@ -157,8 +157,7 @@ export class Item extends Emitter {
         const self = this;
         const serializeFields = (fields) => {
             for (const key in fields) {
-                // value is the default value, only serialize if the current value is
-                // different from it.
+                // Only serialize values that differ from their defaults:
                 const value = self[key];
                 if (!equals(value, fields[key])) {
                     props[key] = serialize(value, options, 
@@ -456,13 +455,10 @@ export class Item extends Emitter {
     set selection(selection) {
         if (selection !== this._selection) {
             this._selection = selection;
-            const project = this._project;
-            if (project) {
-                project._updateSelection(this);
-                // The project draws the selection over the items, so it
-                // doesn't change them, nor the buffers they're drawn into:
-                project._changed(Change.ATTRIBUTE, this._getChangeOwner());
-            }
+            this._project._updateSelection(this);
+            // The project draws the selection over the items, so it doesn't
+            // change them, nor the buffers they're drawn into:
+            this._project._changed(Change.ATTRIBUTE, this._getChangeOwner());
         }
     }
     _changeSelection(flag, selected) {
@@ -760,7 +756,7 @@ export class Item extends Emitter {
         // invisible items, so future changes in these items will cause right
         // handling of _boundsCache.
         updateBoundsCache(this, options.cacheItem);
-        return getCombinedBounds(children, matrix, options);
+        return getCombinedBounds(children, child => matrix?.appended(child._matrix) ?? null, options);
     }
     // @overridable, see getCachedBounds()
     _getCachedBounds(matrix, options, noInternal) {
@@ -784,7 +780,8 @@ export class Item extends Emitter {
      * @return the bounds of the items, empty if there are none
      */
     static getBounds(items, options) {
-        return getCombinedBounds(items, null, options, true).rect;
+        return getCombinedBounds(items, item => item._getGlobalMatrix(), options)
+            .rect;
     }
     _decompose() {
         // Only decompose if the item isn't directly baking transformations into
@@ -1732,8 +1729,9 @@ export class Item extends Emitter {
      * Group} or {@link Layer}) at the location of the specified point,
      * returning all found hits.
      *
-     * The options object allows you to control the specifics of the hit-
-     * test. See {@link #hitTest(point[, options])} for a list of all options.
+     * The options object allows you to control the specifics of the
+     * hit-test. See {@link #hitTest(point[, options])} for a list of all
+     * options.
      *
      * @param point the point where the hit-test should be performed
      *     (in global coordinates system).
@@ -1818,7 +1816,7 @@ export class Item extends Emitter {
      * @see #getItems(options)
      */
     getItem(options) {
-        return getItems(this, options, this._matrix, true)[0] ?? null;
+        return getItems(this, options, this._matrix, 1)[0] ?? null;
     }
     /**
      * {@grouptitle Importing / Exporting JSON and SVG}

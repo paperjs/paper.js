@@ -46,12 +46,12 @@ export declare function updateBoundsCache(parent: Item | ItemDefinition | null |
  */
 export declare function clearBoundsCache(item: Item | ItemDefinition): void;
 /**
- * Gets the combined bounds of all specified items, transformed by the
- * matrix, or in project coordinates if global is set.
+ * Gets the combined bounds of all specified items, each transformed by the
+ * matrix that getMatrix() returns for it.
  *
  * @private
  */
-export declare function getCombinedBounds(items: Item[], matrix: Matrix | null, options?: InternalBoundsOptions, global?: boolean): {
+export declare function getCombinedBounds(items: Item[], getMatrix: (item: Item) => Matrix | null, options?: InternalBoundsOptions): {
     rect: Rectangle;
     nonscaling: boolean;
 };

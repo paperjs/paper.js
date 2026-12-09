@@ -57,7 +57,7 @@ export function matchItem(item, name, compare) {
 }
 // NOTE: Documentation is in Item#getItems()
 // The owner is an item, or the project with its layers as children:
-export function getItems(owner, options, matrix, firstOnly) {
+export function getItems(owner, options, matrix, limit) {
     const items = [];
     const { recursive, inside, overlapping, ...rest } = typeof options === 'function' ? { match: options } : options;
     // If overlapping is set, we also perform the inside check:
@@ -85,7 +85,7 @@ export function getItems(owner, options, matrix, firstOnly) {
             }
             if (isIncluded && matchItem(child, criteria)) {
                 items.push(child);
-                if (firstOnly) {
+                if (items.length === limit) {
                     break;
                 }
             }
@@ -93,7 +93,7 @@ export function getItems(owner, options, matrix, firstOnly) {
             if (recursive !== false && child.children) {
                 collect(child, childMatrix);
             }
-            if (firstOnly && items.length > 0) {
+            if (items.length === limit) {
                 break;
             }
         }

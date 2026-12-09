@@ -1107,8 +1107,9 @@ export declare class Item extends Emitter {
      * Group} or {@link Layer}) at the location of the specified point,
      * returning all found hits.
      *
-     * The options object allows you to control the specifics of the hit-
-     * test. See {@link #hitTest(point[, options])} for a list of all options.
+     * The options object allows you to control the specifics of the
+     * hit-test. See {@link #hitTest(point[, options])} for a list of all
+     * options.
      *
      * @param point the point where the hit-test should be performed
      *     (in global coordinates system).

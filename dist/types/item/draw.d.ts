@@ -20,4 +20,5 @@ export declare function clipToGeometry(item: Item, ctx: CanvasRenderingContext2D
 export declare function drawRectangle(ctx: CanvasRenderingContext2D, rect: Rectangle, matrix?: Matrix | null): void;
 export declare function drawItem(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, parentStrokeMatrix?: Matrix | null): void;
 export declare function isItemUpdated(item: Item, updateVersion: number): boolean;
-export declare function drawSelection(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, selectionItems: Record<string, Item>, updateVersion: number, handlersOnly?: boolean): void;
+export declare function emitDrawSelection(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, updateVersion: number): boolean;
+export declare function drawSelection(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, selectionItems: Record<string, Item>, updateVersion: number): void;

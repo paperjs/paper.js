@@ -28,12 +28,12 @@ export function hitTestChildren(owner, point, options, viewMatrix, exclude) {
         // Loop backwards, so items that get drawn last are tested first.
         for (let i = children.length - 1; i >= 0; i--) {
             const child = children[i];
-            const res = (child !== exclude &&
+            const result = (child !== exclude &&
                 child._hitTest(point, options, viewMatrix));
             // Only return the found result if we're not asked to collect
             // all matches through hitTestAll()
-            if (res && !options.all) {
-                return res;
+            if (result && !options.all) {
+                return result;
             }
         }
     }
@@ -87,73 +87,73 @@ export function hitTestItem(item, point, options, parentViewMatrix) {
     }
     // See if we should check self (own content), by filtering for type,
     // guides and selected items if that's required.
-    const checkSelf = !(options.guides && !item._guide ||
+    const shouldCheckSelf = !(options.guides && !item._guide ||
         options.selected && !item.selected ||
         options.class && !(item instanceof options.class));
     const { match } = options;
     // Set before checkPoint() reads a part of it:
     let bounds;
-    let res = null;
+    let result = null;
     const filter = (hit) => {
         // Path#_hitTestSelf() returns a list of all its hits when we're
         // collecting them, see hitTestAll():
         if (Array.isArray(hit)) {
             return hit.map(filter).find(Boolean) ?? null;
         }
-        const result = hit && (!match || match(hit)) ? hit : null;
+        const matched = hit && (!match || match(hit)) ? hit : null;
         // If we're collecting all matches, add it to options.all, with its
         // point in project coordinates, as it won't be returned through the
         // ancestors that transform it below:
-        if (result && options.all) {
-            if (result.point) {
-                result.point = item.globalMatrix.transform(result.point);
+        if (matched && options.all) {
+            if (matched.point) {
+                matched.point = item.globalMatrix.transform(matched.point);
             }
-            options.all.push(result);
+            options.all.push(matched);
         }
-        return result;
+        return matched;
     };
     const checkPoint = (type, part) => {
-        const pt = part ? bounds[part] : item.position;
+        const target = part ? bounds[part] : item.position;
         // Since there are transformations, we cannot simply use a numerical
         // tolerance value. Instead, we divide by a padding size, see above.
-        if (localPoint.subtract(pt).divide(tolerancePadding).length <= 1) {
+        if (localPoint.subtract(target).divide(tolerancePadding).length <= 1) {
             return new HitResult(type, item, {
                 name: part ? hyphenate(part) : type,
-                point: pt
+                point: target
             });
         }
         return null;
     };
-    const checkPosition = options.position;
-    const checkCenter = options.center;
-    const checkBounds = options.bounds;
+    const shouldCheckPosition = options.position;
+    const shouldCheckCenter = options.center;
+    const shouldCheckBounds = options.bounds;
     // Ignore top level layers by checking for _parent:
-    if (checkSelf &&
+    if (shouldCheckSelf &&
         item._parent &&
-        (checkPosition || checkCenter || checkBounds)) {
-        if (checkCenter || checkBounds) {
+        (shouldCheckPosition || shouldCheckCenter || shouldCheckBounds)) {
+        if (shouldCheckCenter || shouldCheckBounds) {
             // Get the internal, untransformed bounds, as we check against
             // transformed points.
             bounds = item.internalBounds;
         }
-        res = (checkPosition && checkPoint('position') ||
-            checkCenter && checkPoint('center', 'center') ||
+        result = (shouldCheckPosition && checkPoint('position') ||
+            shouldCheckCenter && checkPoint('center', 'center') ||
             null);
-        if (!res && checkBounds) {
+        if (!result && shouldCheckBounds) {
             for (const name in corners) {
-                res = checkPoint('bounds', name);
-                if (res) {
+                result = checkPoint('bounds', name);
+                if (result) {
                     break;
                 }
             }
         }
-        res = filter(res);
+        result = filter(result);
     }
-    if (!res) {
-        res = (item._hitTestChildren(localPoint, options, viewMatrix) || (
+    if (!result) {
+        result = (item._hitTestChildren(localPoint, options, viewMatrix) || (
         // NOTE: We don't call match on _hitTestChildren() because
         // it is already called internally.
-        checkSelf &&
+        shouldCheckSelf &&
             filter(item._hitTestSelf(localPoint, options, viewMatrix, 
             // If the item has a non-scaling stroke, we need to
             // apply the inverted viewMatrix to stroke dimensions.
@@ -162,10 +162,10 @@ export function hitTestItem(item, point, options, parentViewMatrix) {
     }
     // Transform the point back to the outer coordinate system, unless it
     // was collected in project coordinates already, see filter():
-    if (res?.point && !options.all) {
-        res.point = pointMatrix.transform(res.point);
+    if (result?.point && !options.all) {
+        result.point = pointMatrix.transform(result.point);
     }
-    return res;
+    return result;
 }
 // NOTE: Documentation is in Item#intersects()
 export function intersectsItem(item1, item2, matrix) {

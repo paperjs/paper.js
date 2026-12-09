@@ -11265,11 +11265,8 @@ var paper = (function() {
 		set selection(selection) {
 			if (selection !== this._selection) {
 				this._selection = selection;
-				const project = this._project;
-				if (project) {
-					project._updateSelection(this);
-					project._changed(Change.ATTRIBUTE, this._getChangeOwner());
-				}
+				this._project._updateSelection(this);
+				this._project._changed(Change.ATTRIBUTE, this._getChangeOwner());
 			}
 		}
 		_changeSelection(flag, selected) {
@@ -11516,7 +11513,7 @@ var paper = (function() {
 			const children = this._children;
 			if (!children?.length) return new Rectangle();
 			updateBoundsCache(this, options.cacheItem);
-			return getCombinedBounds(children, matrix, options);
+			return getCombinedBounds(children, (child) => matrix?.appended(child._matrix) ?? null, options);
 		}
 		_getCachedBounds(matrix, options, noInternal) {
 			return getCachedBounds(this, matrix, options, noInternal);
@@ -11539,7 +11536,7 @@ var paper = (function() {
 		* @return the bounds of the items, empty if there are none
 		*/
 		static getBounds(items, options) {
-			return getCombinedBounds(items, null, options, true).rect;
+			return getCombinedBounds(items, (item) => item._getGlobalMatrix(), options).rect;
 		}
 		_decompose() {
 			return this._applyMatrix ? null : this._decomposed ??= this._matrix.decompose();
@@ -12330,8 +12327,9 @@ var paper = (function() {
 		* Group} or {@link Layer}) at the location of the specified point,
 		* returning all found hits.
 		*
-		* The options object allows you to control the specifics of the hit-
-		* test. See {@link #hitTest(point[, options])} for a list of all options.
+		* The options object allows you to control the specifics of the
+		* hit-test. See {@link #hitTest(point[, options])} for a list of all
+		* options.
 		*
 		* @param point the point where the hit-test should be performed
 		*     (in global coordinates system).
@@ -12410,7 +12408,7 @@ var paper = (function() {
 		* @see #getItems(options)
 		*/
 		getItem(options) {
-			return getItems(this, options, this._matrix, true)[0] ?? null;
+			return getItems(this, options, this._matrix, 1)[0] ?? null;
 		}
 		/**
 		* {@grouptitle Importing / Exporting JSON and SVG}
@@ -13916,13 +13914,13 @@ var paper = (function() {
 		}
 		_hitTestSelf(point, options, viewMatrix) {
 			if (options.match || options.class || options.all) {
-				const res = this._hitTestChildren(point, Object.assign(Object.create(options), {
+				const result = this._hitTestChildren(point, Object.assign(Object.create(options), {
 					all: null,
 					match: null,
 					class: null
 				}), viewMatrix);
-				if (res) res.item = this;
-				return res;
+				if (result) result.item = this;
+				return result;
 			}
 			return null;
 		}
@@ -15012,13 +15010,13 @@ var paper = (function() {
 			return withInheritedStyle(this._style, () => item._getCachedBounds(item._matrix.prepended(matrix), options));
 		}
 		_hitTestSelf(point, options, viewMatrix) {
-			const res = withInheritedStyle(this._style, () => this._definition._item._hitTest(point, Object.assign(Object.create(options), {
+			const result = withInheritedStyle(this._style, () => this._definition._item._hitTest(point, Object.assign(Object.create(options), {
 				all: false,
 				match: null,
 				class: null
 			}), viewMatrix));
-			if (res) res.item = this;
-			return res;
+			if (result) result.item = this;
+			return result;
 		}
 		_draw(ctx, param) {
 			withInheritedStyle(this._style, () => drawItem(this._definition._item, ctx, Object.assign(Object.create(param), { updateMatrix: false })));
@@ -15921,7 +15919,7 @@ var paper = (function() {
 		* @option options.ends {Boolean} only hit-test for the first or last
 		*     segment points of open path items
 		* @option options.position {Boolean} hit-test the {@link Item#position} of
-		*     of items, which depends on the setting of {@link Item#pivot}
+		*     items, which depends on the setting of {@link Item#pivot}
 		* @option options.center {Boolean} hit-test the {@link Rectangle#center} of
 		*     the bounding rectangle of items ({@link Item#bounds})
 		* @option options.bounds {Boolean} hit-test the corners and side-centers of
@@ -15943,8 +15941,9 @@ var paper = (function() {
 		* Performs a hit-test on the items contained within the project at the
 		* location of the specified point, returning all found hits.
 		*
-		* The options object allows you to control the specifics of the hit-
-		* test. See {@link #hitTest(point[, options])} for a list of all options.
+		* The options object allows you to control the specifics of the
+		* hit-test. See {@link #hitTest(point[, options])} for a list of all
+		* options.
 		*
 		* @param point the point where the hit-test should be performed
 		* @param [options={ fill: true, stroke: true, segments: true,
@@ -16215,7 +16214,7 @@ var paper = (function() {
 		* @return the first item in the project matching the given criteria
 		*/
 		getItem(options) {
-			return getItems(this, options, null, true)[0] ?? null;
+			return getItems(this, options, null, 1)[0] ?? null;
 		}
 		/**
 		* {@grouptitle Importing / Exporting JSON and SVG}
@@ -16476,7 +16475,7 @@ var paper = (function() {
 			return equals(value, compare);
 		}
 	}
-	function getItems(owner, options, matrix, firstOnly) {
+	function getItems(owner, options, matrix, limit) {
 		const items = [];
 		const { recursive, inside, overlapping, ...rest } = typeof options === "function" ? { match: options } : options;
 		const bounds = overlapping || inside;
@@ -16498,10 +16497,10 @@ var paper = (function() {
 				}
 				if (isIncluded && matchItem(child, criteria)) {
 					items.push(child);
-					if (firstOnly) break;
+					if (items.length === limit) break;
 				}
 				if (recursive !== false && child.children) collect(child, childMatrix);
-				if (firstOnly && items.length > 0) break;
+				if (items.length === limit) break;
 			}
 		};
 		collect(owner, matrix);
@@ -16533,8 +16532,8 @@ var paper = (function() {
 		const children = owner._children;
 		if (children) for (let i = children.length - 1; i >= 0; i--) {
 			const child = children[i];
-			const res = child !== exclude && child._hitTest(point, options, viewMatrix);
-			if (res && !options.all) return res;
+			const result = child !== exclude && child._hitTest(point, options, viewMatrix);
+			if (result && !options.all) return result;
 		}
 		return null;
 	}
@@ -16551,42 +16550,42 @@ var paper = (function() {
 			stroke: true,
 			handle: true
 		}).expand(tolerancePadding.multiply(2))._containsPoint(localPoint)) return null;
-		const checkSelf = !(options.guides && !item._guide || options.selected && !item.selected || options.class && !(item instanceof options.class));
+		const shouldCheckSelf = !(options.guides && !item._guide || options.selected && !item.selected || options.class && !(item instanceof options.class));
 		const { match } = options;
 		let bounds;
-		let res = null;
+		let result = null;
 		const filter = (hit) => {
 			if (Array.isArray(hit)) return hit.map(filter).find(Boolean) ?? null;
-			const result = hit && (!match || match(hit)) ? hit : null;
-			if (result && options.all) {
-				if (result.point) result.point = item.globalMatrix.transform(result.point);
-				options.all.push(result);
+			const matched = hit && (!match || match(hit)) ? hit : null;
+			if (matched && options.all) {
+				if (matched.point) matched.point = item.globalMatrix.transform(matched.point);
+				options.all.push(matched);
 			}
-			return result;
+			return matched;
 		};
 		const checkPoint = (type, part) => {
-			const pt = part ? bounds[part] : item.position;
-			if (localPoint.subtract(pt).divide(tolerancePadding).length <= 1) return new HitResult(type, item, {
+			const target = part ? bounds[part] : item.position;
+			if (localPoint.subtract(target).divide(tolerancePadding).length <= 1) return new HitResult(type, item, {
 				name: part ? hyphenate(part) : type,
-				point: pt
+				point: target
 			});
 			return null;
 		};
-		const checkPosition = options.position;
-		const checkCenter = options.center;
-		const checkBounds = options.bounds;
-		if (checkSelf && item._parent && (checkPosition || checkCenter || checkBounds)) {
-			if (checkCenter || checkBounds) bounds = item.internalBounds;
-			res = checkPosition && checkPoint("position") || checkCenter && checkPoint("center", "center") || null;
-			if (!res && checkBounds) for (const name in corners) {
-				res = checkPoint("bounds", name);
-				if (res) break;
+		const shouldCheckPosition = options.position;
+		const shouldCheckCenter = options.center;
+		const shouldCheckBounds = options.bounds;
+		if (shouldCheckSelf && item._parent && (shouldCheckPosition || shouldCheckCenter || shouldCheckBounds)) {
+			if (shouldCheckCenter || shouldCheckBounds) bounds = item.internalBounds;
+			result = shouldCheckPosition && checkPoint("position") || shouldCheckCenter && checkPoint("center", "center") || null;
+			if (!result && shouldCheckBounds) for (const name in corners) {
+				result = checkPoint("bounds", name);
+				if (result) break;
 			}
-			res = filter(res);
+			result = filter(result);
 		}
-		if (!res) res = item._hitTestChildren(localPoint, options, viewMatrix) || checkSelf && filter(item._hitTestSelf(localPoint, options, viewMatrix, item.strokeScaling ? null : viewMatrix._shiftless().invert())) || null;
-		if (res?.point && !options.all) res.point = pointMatrix.transform(res.point);
-		return res;
+		if (!result) result = item._hitTestChildren(localPoint, options, viewMatrix) || shouldCheckSelf && filter(item._hitTestSelf(localPoint, options, viewMatrix, item.strokeScaling ? null : viewMatrix._shiftless().invert())) || null;
+		if (result?.point && !options.all) result.point = pointMatrix.transform(result.point);
+		return result;
 	}
 	function intersectsItem(item1, item2, matrix) {
 		const path1 = item1._asPathItem();
@@ -16708,11 +16707,11 @@ var paper = (function() {
 		}
 		const blendMode = item._blendMode;
 		const opacity = clamp(item._opacity, 0, 1);
-		const normalBlend = blendMode === "normal";
-		const nativeBlend = !normalBlend && nativeBlendModes[blendMode];
+		const isNormalBlend = blendMode === "normal";
+		const isNativeBlend = !isNormalBlend && nativeBlendModes[blendMode];
 		const style = item._style;
-		const shadow = (normalBlend || nativeBlend) && style._getOwn("shadowColor") && style.hasShadow() && style.hasFill() && style.hasStroke();
-		const direct = !shadow && (normalBlend && opacity === 1 && !(item instanceof Group && item.isolated) || (nativeBlend || normalBlend && opacity < 1) && item._canComposite());
+		const hasShadow = (isNormalBlend || isNativeBlend) && style._getOwn("shadowColor") && style.hasShadow() && style.hasFill() && style.hasStroke();
+		const isDirect = !hasShadow && (isNormalBlend && opacity === 1 && !(item instanceof Group && item.isolated) || (isNativeBlend || isNormalBlend && opacity < 1) && item._canComposite());
 		const pixelRatio = param.pixelRatio || 1;
 		let mainCtx;
 		let itemOffset;
@@ -16720,7 +16719,7 @@ var paper = (function() {
 		let itemSize;
 		let buffer = null;
 		let isFresh = false;
-		if (!direct) {
+		if (!isDirect) {
 			buffer = item._buffered && param.view && !param.clipItem ? item._buffer ??= {} : null;
 			const version = item._project._bufferVersion;
 			isFresh = !!buffer && viewMatrix.equals(buffer.matrix) && buffer.version === version;
@@ -16758,7 +16757,7 @@ var paper = (function() {
 		}
 		ctx.save();
 		const strokeMatrix = parentStrokeMatrix ? parentStrokeMatrix.appended(matrix) : item._canScaleStroke && !item._style._getOwn("strokeScaling") ? viewMatrix : null;
-		const clip = !direct && param.clipItem;
+		const clip = !isDirect && param.clipItem;
 		const event = item.responds("draw") && !isFresh ? new DrawEvent({
 			item,
 			context: ctx,
@@ -16766,16 +16765,16 @@ var paper = (function() {
 			pixelRatio,
 			view: param.view ?? null
 		}) : null;
-		const transform = !strokeMatrix || clip || event;
-		if (direct) {
+		const shouldTransform = !strokeMatrix || clip || event;
+		if (isDirect) {
 			ctx.globalAlpha = opacity;
-			if (nativeBlend) ctx.globalCompositeOperation = blendMode;
-		} else if (transform) ctx.translate(-itemOffset.x, -itemOffset.y);
+			if (isNativeBlend) ctx.globalCompositeOperation = blendMode;
+		} else if (shouldTransform) ctx.translate(-itemOffset.x, -itemOffset.y);
 		if (clip) {
 			(param.viewMatrix ? param.viewMatrix.appended(parentMatrix) : parentMatrix).applyToContext(ctx);
 			clipToGeometry(clip, ctx);
 			matrix.applyToContext(ctx);
-		} else if (transform) (direct ? matrix : viewMatrix).applyToContext(ctx);
+		} else if (shouldTransform) (isDirect ? matrix : viewMatrix).applyToContext(ctx);
 		if (event) {
 			ctx.save();
 			item.emit("draw", event);
@@ -16787,20 +16786,20 @@ var paper = (function() {
 			if (offset) ctx.translate(-offset.x, -offset.y);
 		}
 		if (!isFresh && !event?.prevented) {
-			const drawParam = shadow && !direct ? Object.assign(Object.create(param), { dontShadow: true }) : param;
+			const drawParam = hasShadow && !isDirect ? Object.assign(Object.create(param), { dontShadow: true }) : param;
 			const output = item.getEffectOutput();
 			if (output) drawItem(output, ctx, Object.assign(Object.create(drawParam), { updateMatrix: false }), strokeMatrix);
 			else item._draw(ctx, drawParam, viewMatrix, strokeMatrix);
 		}
 		ctx.restore();
 		matrices.pop();
-		if (!direct) {
-			if (shadow) {
+		if (!isDirect) {
+			if (hasShadow) {
 				mainCtx.save();
 				setShadow(item, mainCtx, param, viewMatrix);
 			}
 			blend(blendMode, ctx, mainCtx, opacity, (prevOffset ? itemOffset.subtract(prevOffset) : itemOffset).multiply(pixelRatio), itemSize);
-			if (shadow) mainCtx.restore();
+			if (hasShadow) mainCtx.restore();
 			if (!buffer) releaseCanvas(ctx);
 			param.offset = prevOffset;
 		}
@@ -16815,32 +16814,36 @@ var paper = (function() {
 		}
 		return updated;
 	}
-	function drawSelection(item, ctx, matrix, size, selectionItems, updateVersion, handlersOnly) {
-		const selection = item._selection;
-		const itemSelected = selection & ItemSelection.ITEM;
-		const boundsSelected = selection & ItemSelection.BOUNDS || itemSelected && item._selectBounds;
-		const strokeBoundsSelected = selection & ItemSelection.STROKE_BOUNDS;
-		const positionSelected = selection & ItemSelection.POSITION;
-		if (selection && isItemUpdated(item, updateVersion) && item.isInserted()) {
+	function emitDrawSelection(item, ctx, matrix, size, updateVersion) {
+		if (item._selection && isItemUpdated(item, updateVersion) && item.isInserted()) {
 			const color = item._style._getOwn("selectedColor") || item.layer?._style._getOwn("selectedColor");
-			const mx = matrix.appended(item._getGlobalMatrix());
-			const half = size / 2;
 			ctx.strokeStyle = ctx.fillStyle = color ? color.toCanvasStyle(ctx) : "#009dec";
-			if (item.responds("drawselection")) {
-				const event = new DrawEvent({
-					item,
-					context: ctx,
-					matrix: mx.clone(),
-					size,
-					color: color ?? new Color(ctx.strokeStyle),
-					view: item.view
-				});
+			const event = item.responds("drawselection") ? new DrawEvent({
+				item,
+				context: ctx,
+				matrix: matrix.appended(item._getGlobalMatrix()),
+				size,
+				color: color ?? new Color(ctx.strokeStyle),
+				view: item.view
+			}) : null;
+			if (event) {
 				ctx.save();
 				item.emit("drawselection", event);
 				ctx.restore();
-				if (event.prevented) return;
 			}
-			if (handlersOnly) return;
+			return !event?.prevented;
+		}
+		return false;
+	}
+	function drawSelection(item, ctx, matrix, size, selectionItems, updateVersion) {
+		if (emitDrawSelection(item, ctx, matrix, size, updateVersion)) {
+			const selection = item._selection;
+			const itemSelected = selection & ItemSelection.ITEM;
+			const boundsSelected = selection & ItemSelection.BOUNDS || itemSelected && item._selectBounds;
+			const strokeBoundsSelected = selection & ItemSelection.STROKE_BOUNDS;
+			const positionSelected = selection & ItemSelection.POSITION;
+			const mx = matrix.appended(item._getGlobalMatrix());
+			const half = size / 2;
 			if (itemSelected) item._drawSelected?.(ctx, mx, selectionItems);
 			if (positionSelected) {
 				const { position } = item;
@@ -16882,12 +16885,12 @@ var paper = (function() {
 	const { abs: abs$9, min: min$12, max: max$12 } = Math;
 	function getItemBounds(item, matrix, options) {
 		const hasMatrix = options || matrix instanceof Matrix;
-		const opts = {
+		const boundsOptions = {
 			...hasMatrix ? options : matrix,
 			...item._boundsOptions
 		};
-		if (!opts.stroke || item.strokeScaling) opts.cacheItem = item;
-		return item._getCachedBounds(hasMatrix ? matrix : null, opts).rect;
+		if (!boundsOptions.stroke || item.strokeScaling) boundsOptions.cacheItem = item;
+		return item._getCachedBounds(hasMatrix ? matrix : null, boundsOptions).rect;
 	}
 	/**
 	* Deals with the calling of _getBounds(), recursive matrix concatenation and
@@ -16913,11 +16916,11 @@ var paper = (function() {
 				nonscaling: cached.nonscaling
 			};
 		}
-		const res = item._getBounds(transform, isIntermediate ? {
+		const result = item._getBounds(transform, isIntermediate ? {
 			...options,
 			cacheItem: item
 		} : options);
-		let { rect, nonscaling = false } = res instanceof Rectangle ? { rect: res } : res;
+		let { rect, nonscaling = false } = result instanceof Rectangle ? { rect: result } : result;
 		if (options.shadow) rect = uniteShadow(item, rect, transform);
 		const style = item._style;
 		nonscaling ||= style.hasStroke() && !style.strokeScaling;
@@ -17049,20 +17052,19 @@ var paper = (function() {
 		}
 	}
 	/**
-	* Gets the combined bounds of all specified items, transformed by the
-	* matrix, or in project coordinates if global is set.
+	* Gets the combined bounds of all specified items, each transformed by the
+	* matrix that getMatrix() returns for it.
 	*
 	* @private
 	*/
-	function getCombinedBounds(items, matrix, options, global) {
+	function getCombinedBounds(items, getMatrix, options = {}) {
 		let x1 = Infinity;
 		let x2 = -x1;
 		let y1 = x1;
 		let y2 = x2;
 		let nonscaling = false;
-		const opts = options ?? {};
 		for (const item of items) if (item._visible && !item.isEmpty(true)) {
-			const bounds = item._getCachedBounds(global ? item._getGlobalMatrix() : matrix?.appended(item._matrix) ?? null, opts, true);
+			const bounds = item._getCachedBounds(getMatrix(item), options, true);
 			const { rect } = bounds;
 			x1 = min$12(rect.x, x1);
 			y1 = min$12(rect.y, y1);
@@ -27390,7 +27392,7 @@ var paper = (function() {
 	function exportRoot(items, view, bounds, options) {
 		const mx = options.matrix || bounds === "view" && view._matrix;
 		const matrix = mx ? new Matrix(mx) : null;
-		const rect = bounds === "view" ? new Rectangle([0, 0], view.viewSize) : bounds === "content" ? getCombinedBounds(items, matrix, { stroke: true }).rect : bounds && Rectangle.from(bounds);
+		const rect = bounds === "view" ? new Rectangle([0, 0], view.viewSize) : bounds === "content" ? getCombinedBounds(items, (item) => matrix?.appended(item._matrix) ?? null, { stroke: true }).rect : bounds && Rectangle.from(bounds);
 		const attrs = {
 			"version": "1.1",
 			"xmlns": svgNamespace,

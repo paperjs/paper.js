@@ -14,20 +14,20 @@ const { abs, min, max } = Math;
 // NOTE: Documentation is in Item#getBounds()
 export function getItemBounds(item, matrix, options) {
     const hasMatrix = options || matrix instanceof Matrix;
-    const opts = {
+    const boundsOptions = {
         ...(hasMatrix ? options : matrix),
         ...item._boundsOptions
     };
     // We can only cache the bounds if the path uses stroke-scaling, or if
     // no stroke is involved in the calculation of the bounds.
     // When strokeScaling is false, the bounds are affected by the zoom
-    // level of the view, hence we can't cache.
-    if (!opts.stroke || item.strokeScaling) {
-        opts.cacheItem = item;
+    // level of the view, hence we can't cache. If we're caching bounds, pass
+    // on the item as cacheItem, so the children can setup _boundsCache
+    // structures for it:
+    if (!boundsOptions.stroke || item.strokeScaling) {
+        boundsOptions.cacheItem = item;
     }
-    // If we're caching bounds, pass on the item as cacheItem, so
-    // the children can setup _boundsCache structures for it.
-    return item._getCachedBounds(hasMatrix ? matrix : null, opts).rect;
+    return item._getCachedBounds(hasMatrix ? matrix : null, boundsOptions).rect;
 }
 /**
  * Deals with the calling of _getBounds(), recursive matrix concatenation and
@@ -73,9 +73,9 @@ export function getCachedBounds(item, matrix, options, noInternal) {
             nonscaling: cached.nonscaling
         };
     }
-    const res = item._getBounds(transform, isIntermediate ? { ...options, cacheItem: item } : options);
+    const result = item._getBounds(transform, isIntermediate ? { ...options, cacheItem: item } : options);
     // _getBounds() returns either a Rectangle or { rect, nonscaling }:
-    let { rect, nonscaling = false } = res instanceof Rectangle ? { rect: res } : res;
+    let { rect, nonscaling = false } = result instanceof Rectangle ? { rect: result } : result;
     if (options.shadow) {
         rect = uniteShadow(item, rect, transform);
     }
@@ -252,12 +252,12 @@ export function clearBoundsCache(item) {
     }
 }
 /**
- * Gets the combined bounds of all specified items, transformed by the
- * matrix, or in project coordinates if global is set.
+ * Gets the combined bounds of all specified items, each transformed by the
+ * matrix that getMatrix() returns for it.
  *
  * @private
  */
-export function getCombinedBounds(items, matrix, options, global) {
+export function getCombinedBounds(items, getMatrix, options = {}) {
     let x1 = Infinity;
     let x2 = -x1;
     let y1 = x1;
@@ -265,7 +265,6 @@ export function getCombinedBounds(items, matrix, options, global) {
     let nonscaling = false;
     // NOTE: As soon as one child-item has non-scaling strokes, the full
     // bounds need to be considered non-scaling for caching purposes.
-    const opts = options ?? {};
     for (const item of items) {
         // Item is handled if it is visible and not recursively empty.
         // This avoids errors with nested empty groups (#1467).
@@ -273,9 +272,7 @@ export function getCombinedBounds(items, matrix, options, global) {
             // Pass true for noInternal, since even when getting
             // internal bounds for this item, we need to apply the
             // matrices to its children.
-            const bounds = item._getCachedBounds(global
-                ? item._getGlobalMatrix()
-                : (matrix?.appended(item._matrix) ?? null), opts, true);
+            const bounds = item._getCachedBounds(getMatrix(item), options, true);
             const { rect } = bounds;
             x1 = min(rect.x, x1);
             y1 = min(rect.y, y1);

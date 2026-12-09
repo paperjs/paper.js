@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { AreaText, Change, ChangeFlag, CompoundPath, DrawEvent, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SymbolDefinition, SymbolItem, TextItem, addNamed, clearBoundsCache, drawSelection, getBoundsCacheKey, getClass, getTextSetting, getScope, getUID, importJSONInto, inject, serialize, setMatrix } from "../internal.js";
+import { AreaText, Change, ChangeFlag, CompoundPath, DrawEvent, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SymbolDefinition, SymbolItem, TextItem, addNamed, clearBoundsCache, emitDrawSelection, getBoundsCacheKey, getClass, getTextSetting, getScope, getUID, importJSONInto, inject, serialize, setMatrix } from "../internal.js";
 import { HostItem } from "./HostItem.js";
 // The fields that #loadContent() fills in, by the class that defines them:
 const contentFields = [
@@ -489,7 +489,7 @@ export class DocumentHosting {
             const { project } = this;
             for (const child of owner._children) {
                 child._parent = child._index = null;
-                project._updateSelection(child, true);
+                project._updateSelection(child);
             }
             if (owner instanceof Item) {
                 this.setChildren(owner, this.host.getChildren(owner._key));
@@ -623,7 +623,7 @@ export class DocumentHosting {
             for (const item of Object.values(items)) {
                 // Others would load their content just to draw nothing:
                 if (item.responds('drawselection')) {
-                    drawSelection(item, ctx, matrix, size, items, updateVersion, true);
+                    emitDrawSelection(item, ctx, matrix, size, updateVersion);
                 }
             }
             ctx.restore();

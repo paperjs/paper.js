@@ -194,28 +194,28 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
     // over their fill.
     const blendMode = item._blendMode;
     const opacity = clamp(item._opacity, 0, 1);
-    const normalBlend = blendMode === 'normal';
-    const nativeBlend = !normalBlend && nativeBlendModes[blendMode];
+    const isNormalBlend = blendMode === 'normal';
+    const isNativeBlend = !isNormalBlend && nativeBlendModes[blendMode];
     const style = item._style;
     // Canvas fills and strokes separately, so items with both can only
     // cast the shadow of one. Draw them on a temporary canvas, and cast
     // the shadow when compositing it, which native blending can. Groups
     // don't draw the shadows of their children, so read the item's own
     // (#892):
-    const shadow = ((normalBlend || nativeBlend) &&
+    const hasShadow = ((isNormalBlend || isNativeBlend) &&
         style._getOwn('shadowColor') &&
         style.hasShadow() &&
         style.hasFill() &&
         style.hasStroke());
     // Determine if we can draw directly, or if we need to draw into a
     // separate canvas and then composite onto the main canvas.
-    const direct = (!shadow && (
+    const isDirect = (!hasShadow && (
     // e.g. CompoundPath
-    (normalBlend &&
+    (isNormalBlend &&
         opacity === 1 &&
         !(item instanceof Group && item.isolated)) ||
         // If native blending is possible, see if the item allows it
-        (nativeBlend || normalBlend && opacity < 1) &&
+        (isNativeBlend || isNormalBlend && opacity < 1) &&
             item._canComposite()));
     const pixelRatio = param.pixelRatio || 1;
     // Set when drawing into a temporary canvas, not directly:
@@ -225,7 +225,7 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
     let itemSize;
     let buffer = null;
     let isFresh = false;
-    if (!direct) {
+    if (!isDirect) {
         // Buffered groups drawn by a view keep their temporary canvas, and
         // only draw into it again when it's stale, see Group#buffered.
         // A clip item isn't part of the group, so its changes wouldn't
@@ -315,7 +315,7 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
     // If we're drawing into a separate canvas and a clipItem is defined
     // for the current rendering loop, we need to draw the clip item
     // again.
-    const clip = !direct && param.clipItem;
+    const clip = !isDirect && param.clipItem;
     const event = item.responds('draw') && !isFresh
         ? new DrawEvent({
             item,
@@ -328,16 +328,16 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
     // If we're drawing with a strokeMatrix, the CTM is reset either way
     // so we don't need to set it, except when we also have to draw a
     // clipItem, or emit the draw event in the item's coordinates.
-    const transform = !strokeMatrix || clip || event;
+    const shouldTransform = !strokeMatrix || clip || event;
     // If drawing directly, handle opacity and native blending now,
     // otherwise we will do it later when the temporary canvas is composited.
-    if (direct) {
+    if (isDirect) {
         ctx.globalAlpha = opacity;
-        if (nativeBlend) {
+        if (isNativeBlend) {
             ctx.globalCompositeOperation = blendMode;
         }
     }
-    else if (transform) {
+    else if (shouldTransform) {
         // Translate the context so the topLeft of the item is at (0, 0)
         // on the temporary canvas.
         ctx.translate(-itemOffset.x, -itemOffset.y);
@@ -352,10 +352,10 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
         clipToGeometry(clip, ctx);
         matrix.applyToContext(ctx);
     }
-    else if (transform) {
+    else if (shouldTransform) {
         // Apply viewMatrix when drawing into temporary canvas.
         ;
-        (direct ? matrix : viewMatrix).applyToContext(ctx);
+        (isDirect ? matrix : viewMatrix).applyToContext(ctx);
     }
     if (event) {
         // Don't let the handler's state leak into the default drawing:
@@ -375,7 +375,7 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
         }
     }
     if (!isFresh && !event?.prevented) {
-        const drawParam = shadow && !direct
+        const drawParam = hasShadow && !isDirect
             ? Object.assign(Object.create(param), { dontShadow: true })
             : param;
         const output = item.getEffectOutput();
@@ -391,8 +391,8 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
     ctx.restore();
     matrices.pop();
     // If a temporary canvas was created, composite it onto the main canvas:
-    if (!direct) {
-        if (shadow) {
+    if (!isDirect) {
+        if (hasShadow) {
             mainCtx.save();
             setShadow(item, mainCtx, param, viewMatrix);
         }
@@ -401,7 +401,7 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
         // Calculate the pixel offset of the temporary canvas to the
         // main canvas. We also need to factor in the pixel-ratio.
         (prevOffset ? itemOffset.subtract(prevOffset) : itemOffset).multiply(pixelRatio), itemSize);
-        if (shadow) {
+        if (hasShadow) {
             mainCtx.restore();
         }
         // Return the temporary context, so it can be reused, unless the
@@ -436,46 +436,51 @@ export function isItemUpdated(item, updateVersion) {
     }
     return updated;
 }
-// Hosts that draw the selection themselves only want the handlers, see
-// Project#hasDrawHandlers():
-export function drawSelection(item, ctx, matrix, size, selectionItems, updateVersion, handlersOnly) {
-    const selection = item._selection;
-    const itemSelected = selection & ItemSelection.ITEM;
-    const boundsSelected = (selection & ItemSelection.BOUNDS ||
-        itemSelected && item._selectBounds);
-    const strokeBoundsSelected = selection & ItemSelection.STROKE_BOUNDS;
-    const positionSelected = selection & ItemSelection.POSITION;
+// Sets the context up for the item's selection and emits drawselection,
+// returning whether the default drawing should follow. Hosts that draw the
+// selection themselves only call this, see Project#hasDrawHandlers():
+export function emitDrawSelection(item, ctx, matrix, size, updateVersion) {
     // Items of symbol definitions are drawn too, but aren't inserted:
-    if (selection && isItemUpdated(item, updateVersion) && item.isInserted()) {
+    if (item._selection &&
+        isItemUpdated(item, updateVersion) &&
+        item.isInserted()) {
         // Allow definition of selected color on a per item and per
         // layer level, with a fallback to #009dec
         const color = (item._style._getOwn('selectedColor') ||
             item.layer?._style._getOwn('selectedColor'));
-        const mx = matrix.appended(item._getGlobalMatrix());
-        const half = size / 2;
         ctx.strokeStyle = ctx.fillStyle = color
             ? color.toCanvasStyle(ctx)
             : '#009dec';
-        if (item.responds('drawselection')) {
-            const event = new DrawEvent({
+        const event = item.responds('drawselection')
+            ? new DrawEvent({
                 item,
                 context: ctx,
-                matrix: mx.clone(),
+                matrix: matrix.appended(item._getGlobalMatrix()),
                 size,
                 color: color ?? new Color(ctx.strokeStyle),
                 view: item.view
-            });
+            })
+            : null;
+        if (event) {
             // Don't let the handler's state leak into the default drawing:
             ctx.save();
             item.emit('drawselection', event);
             ctx.restore();
-            if (event.prevented) {
-                return;
-            }
         }
-        if (handlersOnly) {
-            return;
-        }
+        return !event?.prevented;
+    }
+    return false;
+}
+export function drawSelection(item, ctx, matrix, size, selectionItems, updateVersion) {
+    if (emitDrawSelection(item, ctx, matrix, size, updateVersion)) {
+        const selection = item._selection;
+        const itemSelected = selection & ItemSelection.ITEM;
+        const boundsSelected = (selection & ItemSelection.BOUNDS ||
+            itemSelected && item._selectBounds);
+        const strokeBoundsSelected = selection & ItemSelection.STROKE_BOUNDS;
+        const positionSelected = selection & ItemSelection.POSITION;
+        const mx = matrix.appended(item._getGlobalMatrix());
+        const half = size / 2;
         if (itemSelected) {
             item._drawSelected?.(ctx, mx, selectionItems);
         }
