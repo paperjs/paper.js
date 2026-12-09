@@ -15,17 +15,15 @@ import type { Formatter } from '../util/Formatter.ts'
 
 // SVG related namespaces
 export const svgNamespace = 'http://www.w3.org/2000/svg'
-const xmlnsNamespace = 'http://www.w3.org/2000/xmlns'
+// xmlns attributes need the trailing slash, see #984:
+const xmlnsNamespace = 'http://www.w3.org/2000/xmlns/'
 export const xlinkNamespace = 'http://www.w3.org/1999/xlink'
 
 // Mapping of attribute names to required namespaces:
 const attributeNamespace: Record<string, string> = {
   'href': xlinkNamespace,
-  'xlink': xmlnsNamespace,
-  // Only the xmlns attribute needs the trailing slash. See #984
-  'xmlns': xmlnsNamespace + '/',
-  // Declaring a prefix needs the xmlns namespace too, see #984:
-  'xmlns:xlink': xmlnsNamespace + '/'
+  'xmlns': xmlnsNamespace,
+  'xmlns:xlink': xmlnsNamespace
 }
 
 /**

@@ -166,6 +166,23 @@ describe('SvgImport', () => {
     equals(relative.radius, new Size(5, 5))
   })
 
+  test('Import <symbol> with a viewBox clipped once to it', () => {
+    const imported = paper.project.importSVG(
+        '<svg xmlns="http://www.w3.org/2000/svg">' +
+        '<symbol id="s" viewBox="0 0 10 10" width="20" height="20">' +
+        '<rect x="5" width="10" height="10"/></symbol>' +
+        '<use href="#s"/></svg>'
+      ),
+      { item } = imported.getItems({ class: SymbolItem })[0].definition
+    equals(
+      item.children.filter(child => child.clipMask).length,
+      1,
+      'one clip mask'
+    )
+    // The viewBox of 10 x 10 is scaled to the symbol's size of 20 x 20:
+    equals(item.bounds, new Rectangle(0, 0, 20, 20))
+  })
+
   test('Import SVG with percentages in nested <svg> elements (#1404)', () => {
     const imported = paper.project.importSVG(
         '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">' +
