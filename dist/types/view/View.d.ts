@@ -192,7 +192,8 @@ export declare class View extends Emitter {
     set rotation(rotation: number);
     /**
      * The current scale factor of the view, as described by its
-     * {@link #matrix}.
+     * {@link #matrix}. Setting it to a value with a component that is 0 or not
+     * a finite number has no effect.
      *
      * @see #zoom
      */
@@ -356,7 +357,8 @@ export declare class View extends Emitter {
      *     'mousemove', 'mouseup'}
      * @param point the location of the mouse in project coordinates
      * @param [options] the details of the event
-     * @return {@true if a handler prevented the event's default}
+     * @return {@true if Paper.js handled the event, so the host should prevent
+     *     its own default}
      */
     dispatchMouseEvent(type: 'mousedown' | 'mousemove' | 'mouseup', point: PointLike, options?: DispatchOptions & PointerOptions): boolean;
     /**

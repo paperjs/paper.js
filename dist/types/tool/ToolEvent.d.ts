@@ -6,9 +6,9 @@ export type ToolEventType = Exclude<MouseEventType, 'click' | 'doubleclick'>;
 /**
  * The ToolEvent object is received by the {@link Tool}'s mouse event handlers
  * {@link Tool#onMouseDown}, {@link Tool#onMouseDrag},
- * {@link Tool#onMouseMove} and {@link Tool#onMouseUp}. The ToolEvent
- * object is the only parameter passed to these functions and contains
- * information about the mouse event.
+ * {@link Tool#onMouseMove}, {@link Tool#onMouseUp}, {@link Tool#onMouseEnter}
+ * and {@link Tool#onMouseLeave}. The ToolEvent object is the only parameter
+ * passed to these functions and contains information about the mouse event.
  */
 export declare class ToolEvent extends PointerEvent {
     #private;

@@ -11,8 +11,9 @@
  */
 import { isPlainObject } from "../util/object.js";
 import { Formatter } from "../util/Formatter.js";
-// The registered classes by name, for deserialization:
-const classes = {};
+// The registered classes by name, for deserialization, without the members of
+// Object.prototype:
+const classes = Object.create(null);
 /**
  * Registers classes with the library under their keys: Each key becomes the
  * `className` of its class, which its objects report, queries match and JSON

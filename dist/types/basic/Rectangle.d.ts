@@ -278,7 +278,12 @@ export declare class Rectangle extends Base {
      *     }
      * }
      */
-    contains(rect: RectangleLike | number, y?: number, width?: number, height?: number): boolean;
+    contains(rect: Rectangle | number[] | {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+    } | number, y?: number, width?: number, height?: number): boolean;
     _containsPoint(point: Point): boolean;
     /**
      * Tests if the interior of this rectangle intersects the interior of

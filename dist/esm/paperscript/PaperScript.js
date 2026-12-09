@@ -18,7 +18,7 @@ import * as acorn from 'acorn';
 import { Color, PaperScope, Point, Size, Tool, fetchText, getDocument, getPaperAttribute, getWindow, hasPaperAttribute, updateFocus } from "../internal.js";
 const { abs } = Math;
 // Operators to overload, with the methods of Point, Size and Color that
-// implement them:
+// implement them. Color has no modulo() and negate():
 const binaryOperators = {
     '+': 'add',
     '-': 'subtract',
@@ -819,8 +819,8 @@ function loadScript(script) {
     }
     return undefined;
 }
-// Point, Size and Color objects support the operators through their math
-// methods, which take numbers and arrays as well:
+// Point, Size and Color objects overload the operators that they have math
+// methods for, which take numbers and arrays as well:
 function isOperand(value) {
     return (value instanceof Point ||
         value instanceof Size ||

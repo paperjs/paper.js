@@ -388,7 +388,8 @@ export class View extends Emitter {
      * direction.
      */
     get bounds() {
-        // Views only scale by positive zooms, so their matrices invert:
+        // Views don't support singular matrices, which the zoom and scaling
+        // setters refuse:
         this.#bounds ??= this._matrix
             .inverted()
             ._transformBounds(new Rectangle(new Point(), this._viewSize));
@@ -477,7 +478,8 @@ export class View extends Emitter {
     }
     /**
      * The current scale factor of the view, as described by its
-     * {@link #matrix}.
+     * {@link #matrix}. Setting it to a value with a component that is 0 or not
+     * a finite number has no effect.
      *
      * @see #zoom
      */
@@ -488,7 +490,10 @@ export class View extends Emitter {
     set scaling(scaling) {
         const current = this.scaling;
         const { x, y } = Point.coerce(scaling);
-        this.scale(x / current.x, y / current.y);
+        // Scaling by 0 leaves the view's matrix without an inverse, see zoom:
+        if (x && y && isFinite(x) && isFinite(y)) {
+            this.scale(x / current.x, y / current.y);
+        }
     }
     /**
      * The view's transformation matrix, defining the view onto the project's
@@ -641,7 +646,8 @@ export class View extends Emitter {
      *     'mousemove', 'mouseup'}
      * @param point the location of the mouse in project coordinates
      * @param [options] the details of the event
-     * @return {@true if a handler prevented the event's default}
+     * @return {@true if Paper.js handled the event, so the host should prevent
+     *     its own default}
      */
     dispatchMouseEvent(type, point, options) {
         if (!/^mouse(down|move|up)$/.test(type)) {

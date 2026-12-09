@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 03:38:20 2026 +0100
+ * Date: Wed Dec 9 03:40:14 2026 +0100
  *
  ***
  *
@@ -882,7 +882,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/core/serialization.ts
-	const classes$1 = {};
+	const classes$1 = Object.create(null);
 	/**
 	* Registers classes with the library under their keys: Each key becomes the
 	* `className` of its class, which its objects report, queries match and JSON
@@ -25072,7 +25072,8 @@ var paper = (function() {
 		}
 		/**
 		* The current scale factor of the view, as described by its
-		* {@link #matrix}.
+		* {@link #matrix}. Setting it to a value with a component that is 0 or not
+		* a finite number has no effect.
 		*
 		* @see #zoom
 		*/
@@ -25083,7 +25084,7 @@ var paper = (function() {
 		set scaling(scaling) {
 			const current = this.scaling;
 			const { x, y } = Point.coerce(scaling);
-			this.scale(x / current.x, y / current.y);
+			if (x && y && isFinite(x) && isFinite(y)) this.scale(x / current.x, y / current.y);
 		}
 		/**
 		* The view's transformation matrix, defining the view onto the project's
@@ -25224,7 +25225,8 @@ var paper = (function() {
 		*     'mousemove', 'mouseup'}
 		* @param point the location of the mouse in project coordinates
 		* @param [options] the details of the event
-		* @return {@true if a handler prevented the event's default}
+		* @return {@true if Paper.js handled the event, so the host should prevent
+		*     its own default}
 		*/
 		dispatchMouseEvent(type, point, options) {
 			if (!/^mouse(down|move|up)$/.test(type)) throw new Error(`Unknown mouse event type: '${type}'.`);
@@ -26048,9 +26050,9 @@ var paper = (function() {
 /**
 	* The ToolEvent object is received by the {@link Tool}'s mouse event handlers
 	* {@link Tool#onMouseDown}, {@link Tool#onMouseDrag},
-	* {@link Tool#onMouseMove} and {@link Tool#onMouseUp}. The ToolEvent
-	* object is the only parameter passed to these functions and contains
-	* information about the mouse event.
+	* {@link Tool#onMouseMove}, {@link Tool#onMouseUp}, {@link Tool#onMouseEnter}
+	* and {@link Tool#onMouseLeave}. The ToolEvent object is the only parameter
+	* passed to these functions and contains information about the mouse event.
 	*/
 	var ToolEvent = class extends PointerEvent {
 		static {
@@ -26109,12 +26111,12 @@ var paper = (function() {
 		#middlePoint;
 		#delta;
 		#item = null;
-		constructor(tool, type, event, point = tool._point) {
+		constructor(tool, type, event, point) {
 			super(event);
 			this.tool = tool;
 			this.type = type;
-			this.point = point.clone();
-			this.lastPoint = (tool._lastPoint ?? point).clone();
+			this.point = (point ?? tool._point).clone();
+			this.lastPoint = (point ? tool._point ?? point : tool._lastPoint).clone();
 			this.downPoint = tool._downPoint?.clone() ?? null;
 			this.velocity = tool._velocity.clone();
 			this.elapsed = tool._elapsed;

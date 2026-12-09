@@ -13,9 +13,9 @@ import { CompoundPath, Group, Layer, Point, PointerEvent, registerClasses } from
 /**
  * The ToolEvent object is received by the {@link Tool}'s mouse event handlers
  * {@link Tool#onMouseDown}, {@link Tool#onMouseDrag},
- * {@link Tool#onMouseMove} and {@link Tool#onMouseUp}. The ToolEvent
- * object is the only parameter passed to these functions and contains
- * information about the mouse event.
+ * {@link Tool#onMouseMove}, {@link Tool#onMouseUp}, {@link Tool#onMouseEnter}
+ * and {@link Tool#onMouseLeave}. The ToolEvent object is the only parameter
+ * passed to these functions and contains information about the mouse event.
  */
 export class ToolEvent extends PointerEvent {
     static {
@@ -78,13 +78,14 @@ export class ToolEvent extends PointerEvent {
     #item = null;
     constructor(tool, type, event, 
     // The tool sets its point before it fires its events, except for the
-    // moves into and out of the view, which pass theirs:
-    point = tool._point) {
+    // moves into and out of the view, which pass theirs and leave the tool's
+    // point as the last one:
+    point) {
         super(event);
         this.tool = tool;
         this.type = type;
-        this.point = point.clone();
-        this.lastPoint = (tool._lastPoint ?? point).clone();
+        this.point = (point ?? tool._point).clone();
+        this.lastPoint = (point ? tool._point ?? point : tool._lastPoint).clone();
         this.downPoint = tool._downPoint?.clone() ?? null;
         this.velocity = tool._velocity.clone();
         this.elapsed = tool._elapsed;
