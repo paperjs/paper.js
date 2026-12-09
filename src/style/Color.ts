@@ -746,7 +746,6 @@ export class Color extends Base {
 
   /**
    * The color's alpha value as a number between `0` and `1`.
-   * All colors of the different subclasses support alpha values.
    *
    * @default 1
    *
@@ -789,15 +788,11 @@ export class Color extends Base {
    * @param color the color to compare with
    * @return {@true if the colors are the same}
    */
-  equals(color: ColorLike | null | undefined): boolean
-  equals(color: unknown): boolean {
-    const other =
-      isPlainObject(color) || Array.isArray(color) || typeof color === 'string'
-        ? Color.from(color as ColorLike)
-        : color
+  equals(color: ColorLike | null | undefined): boolean {
+    const other = color != null ? Color.from(color) : null
     return (
       other === this || (
-        other instanceof Color &&
+        !!other &&
         this.#type === other.#type &&
         this.alpha === other.alpha &&
         equals(this.#components, other.#components)
