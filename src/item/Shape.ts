@@ -42,6 +42,8 @@ import type { ItemProps } from './props.ts'
 import type { RectangleProps } from '../path/shapes.ts'
 import type { SegmentValues } from '../values/path.ts'
 
+const { PI } = Math
+
 // The types of shapes:
 export type ShapeType = 'rectangle' | 'circle' | 'ellipse'
 
@@ -463,7 +465,7 @@ export class Shape extends Item {
     const radius = this._radius
     const isCircle = type === 'circle'
     if (!matrix && isCircle) {
-      ctx.arc(0, 0, radius as number, 0, Math.PI * 2, true)
+      ctx.arc(0, 0, radius as number, 0, PI * 2, true)
     } else {
       const { width, height } = this._size
       const size = isCircle

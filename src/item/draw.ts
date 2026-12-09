@@ -31,6 +31,8 @@ import type { Style } from '../style/Style.ts'
 import type { Item } from './Item.ts'
 import type { View } from '../view/View.ts'
 
+const { PI } = Math
+
 // The state of drawing that items pass on to their content, overriding parts
 // of it in objects that inherit the rest through Object.create(), see
 // Project#draw():
@@ -289,7 +291,8 @@ export function drawItem(
   // Determine if we can draw directly, or if we need to draw into a
   // separate canvas and then composite onto the main canvas.
   const direct = (
-    !shadow && ( // e.g. CompoundPath
+    !shadow && (
+      // e.g. CompoundPath
       (
         normalBlend &&
         opacity === 1 &&
@@ -306,28 +309,26 @@ export function drawItem(
   let itemOffset!: Point
   let prevOffset: Point | undefined
   let itemSize!: Size
-  let buffer: any
+  let buffer: NonNullable<Item['_buffer']> | null = null
   let isFresh = false
   if (!direct) {
     // Buffered groups drawn by a view keep their temporary canvas, and
     // only draw into it again when it's stale, see Group#buffered.
     // A clip item isn't part of the group, so its changes wouldn't
     // make the buffer stale:
-    buffer = (
-      item._buffered &&
-      param.view &&
-      !param.clipItem &&
-      (item._buffer ??= {})
-    )
+    buffer =
+      item._buffered && param.view && !param.clipItem
+        ? (item._buffer ??= {})
+        : null
     const version = item._project._bufferVersion
     isFresh = (
-      buffer &&
+      !!buffer &&
       viewMatrix.equals(buffer.matrix) &&
       buffer.version === version
     )
     // Apply the parent's global matrix to the calculation of correct
     // bounds, with what effects and shadows draw (#1628).
-    let bounds = isFresh ? buffer.bounds : item.getPreviewBounds(viewMatrix)
+    let bounds = isFresh ? buffer!.bounds! : item.getPreviewBounds(viewMatrix)
     if (buffer) {
       buffer.matrix = viewMatrix
       buffer.version = version
@@ -381,12 +382,12 @@ export function drawItem(
         // where a detached canvas element doesn't:
         bufferCanvas = buffer.canvas = globalThis.OffscreenCanvas
           ? new OffscreenCanvas(itemSize.width, itemSize.height)
-          : getCanvas(itemSize)
+          : getCanvas(itemSize)!
         isFresh = false
       }
       buffer.offset = itemOffset
       buffer.size = itemSize
-      ctx = bufferCanvas.getContext('2d')
+      ctx = bufferCanvas.getContext('2d') as CanvasRenderingContext2D
       ctx.setTransform(1, 0, 0, 1, 0, 0)
       if (!isFresh) {
         ctx.clearRect(0, 0, bufferCanvas.width, bufferCanvas.height)
@@ -400,11 +401,11 @@ export function drawItem(
     }
   }
   ctx.save()
-  // Get the transformation matrix for non-scaling strokes.
+  // Get the transformation matrix for non-scaling strokes, set on the item
+  // itself, so with `true` for dontMerge:
   const strokeMatrix = parentStrokeMatrix
     ? parentStrokeMatrix.appended(matrix)
-    : // pass `true` for dontMerge
-      item._canScaleStroke && !item._style._get('strokeScaling', true)
+    : item._canScaleStroke && !item._style._get('strokeScaling', true)
       ? viewMatrix
       : null
   // If we're drawing into a separate canvas and a clipItem is defined
@@ -440,12 +441,10 @@ export function drawItem(
   if (clip) {
     // The clip item is a sibling of this item, so draw it with the
     // parent's matrices before applying this item's matrix (#1594):
-    ;(
-      param.viewMatrix
-        ? param.viewMatrix.appended(parentMatrix)
-        : parentMatrix
-
-    ).applyToContext(ctx)
+    const clipMatrix = param.viewMatrix
+      ? param.viewMatrix.appended(parentMatrix)
+      : parentMatrix
+    clipMatrix.applyToContext(ctx)
     clipToGeometry(clip, ctx)
     matrix.applyToContext(ctx)
   } else if (transform) {
@@ -610,7 +609,7 @@ export function drawSelection(
       const parent = item._parent
       const { x, y } = parent?.localToGlobal(position) ?? position
       ctx.beginPath()
-      ctx.arc(x, y, half, 0, Math.PI * 2, true)
+      ctx.arc(x, y, half, 0, PI * 2, true)
       ctx.stroke()
       const deltas = [[0, -1], [1, 0], [0, 1], [-1, 0]]
       const start = half

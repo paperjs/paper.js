@@ -349,7 +349,7 @@ export class ViewInput {
     // NOTE: As soon as there is one event handler receiving mousedrag
     // events, none of the removeOnMove() items will be removed while the
     // user is dragging.
-    this.#view._project!.removeOn(type)
+    this.#view._project!._removeOn(type)
     // Set called and prevented to false, so they will reflect if the
     // following calls to #emitMouseEvent() have called a handler, and if
     // any of the handlers called event.preventDefault()

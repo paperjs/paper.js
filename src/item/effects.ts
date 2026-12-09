@@ -100,13 +100,15 @@ export function getEffectArt(item: Item): Item {
 
   function expand(source: Item, copy: Item) {
     for (const [i, child] of (source._children ?? []).entries()) {
+      // The copy has the same children as its source:
+      const copied = copy._children![i]
       let output = getEffectOutput(child)
       if (output) {
         output = output.clone({ insert: false })
         output.transform(child._matrix)
-        copy._children[i].replaceWith(output)
+        copied.replaceWith(output)
       } else {
-        expand(child, copy._children[i])
+        expand(child, copied)
       }
     }
   }
@@ -128,7 +130,7 @@ export function getPreviewBounds(
     if (output) {
       bounds = output.getBounds({ stroke: true, shadow: true })
     } else {
-      for (const child of children) {
+      for (const child of children!) {
         if (child._visible) {
           const rect = getPreviewBounds(child)
           bounds = bounds ? bounds.unite(rect) : rect

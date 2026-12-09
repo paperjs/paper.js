@@ -451,7 +451,7 @@ function getTextWraps(areaText: AreaText): TextWrap[] {
   for (const id in items) {
     const item = items[id]
     if (item !== areaText && item.isAbove(areaText) && isShown(item)) {
-      wraps.push({ paths: getOutline(item, []), ...item._textWrap })
+      wraps.push({ paths: getOutline(item, []), ...item._textWrap! })
     }
   }
   return wraps

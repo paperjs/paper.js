@@ -72,10 +72,9 @@ export type ProjectChange = {
  * Project.
  *
  * Projects allow the manipulation of the styles that are applied to all newly
- * created items, give access to the selected items, and will in future versions
- * offer ways to query for items in the scene graph defining specific
- * requirements, and means to persist and load from different formats, such as
- * SVG and PDF.
+ * created items, give access to the selected items, query for items in the
+ * scene graph that match specific criteria, and import and export them as SVG
+ * and JSON.
  *
  * The currently active project can be accessed through the
  * {@link PaperScope#project} variable.
@@ -532,16 +531,16 @@ export class Project extends PaperScopeItem {
   // Does the same as Item#_insertItem(), so either can own items in #copyTo()
   // and through _getOwner() in the Item#insert*() methods. Items other than
   // layers go into the active layer, or a new one:
-  _insertItem(index: number | undefined, item: Item): Item | null {
+  _insertItem<T extends Item>(index: number | undefined, item: T): T | null {
     return (
-      this.insertLayer(index, item as Layer) ||
+      this.insertLayer(index, item as Item as Layer) ||
       // Anything else than layers needs to be added to a layer first.
       // If none exists yet, create one now, then add the item to it.
       (
         this._activeLayer ||
-        (this._insertItem(undefined, new Layer(Item.NO_INSERT)) as Layer)
+        this._insertItem(undefined, new Layer(Item.NO_INSERT))!
       ).insertChild(index, item)
-    )
+    ) as T | null
   }
 
   /**
@@ -623,7 +622,6 @@ export class Project extends PaperScopeItem {
   }
 
   /**
-   *
    * Fetches items contained within the project whose properties match the
    * criteria in the specified object.
    *
@@ -717,7 +715,7 @@ export class Project extends PaperScopeItem {
    *     fillColor: 'black'
    * });
    *
-   * // Fetch all path items positioned at {x: 150, y: 150}:
+   * // Fetch all path items positioned at {x: 150, y: 50}:
    * var items = project.getItems({
    *     position: [150, 50]
    * });
@@ -773,9 +771,9 @@ export class Project extends PaperScopeItem {
    * // Fetch all paths with 2 segments:
    * var items = project.getItems({
    *     class: Path,
-   *  segments: function(segments) {
+   *     segments: function(segments) {
    *         return segments.length == 2;
-   *  }
+   *     }
    * });
    *
    * // Select the fetched path:
@@ -858,7 +856,7 @@ export class Project extends PaperScopeItem {
    *
    * // Change the fill color of the matched items:
    * for (var i = 0; i < items.length; i++) {
-   *  items[i].fillColor = 'red';
+   *     items[i].fillColor = 'red';
    * }
    */
   getItems(options: MatchOptions | ((item: Item) => boolean) = {}): Item[] {
@@ -1084,7 +1082,7 @@ export class Project extends PaperScopeItem {
     return getFeature('svg').loadSVG(source, options, this)
   }
 
-  removeOn(type: string) {
+  _removeOn(type: string) {
     const sets = this._removeSets
     if (sets) {
       // Always clear the drag set on mouseup

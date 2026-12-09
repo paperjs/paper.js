@@ -36,6 +36,7 @@ import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
  * are treated as a single unit without changing their relative positions.
  */
 export class Group extends Item {
+  declare _children: Item[]
   declare _isolated: boolean
   declare _buffered: boolean
   // undefined until #_getClipItem() looks for it:
