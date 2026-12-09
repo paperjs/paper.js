@@ -661,7 +661,7 @@ export function getPathData(item, precision) {
     const formatter = new Formatter(precision);
     const paths = item._getPaths();
     return paths
-        .map(({ _segments: segments, _closed: closed }) => writeSVGPath(segments.length, closed, (index, coords) => segments[index]._getCoordinates(null, coords), formatter))
+        .map(({ _segments: segments, _closed: closed }) => writeSVGPath(segments.length, closed, (index, coordinates) => segments[index]._getCoordinates(null, coordinates), formatter))
         .join('');
 }
 // Returns the dashes of the paths as open paths, see getPathDashes(), or the

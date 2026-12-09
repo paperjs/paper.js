@@ -66,7 +66,7 @@ const maxReparameterizations = 4;
 const defaultTolerance = 2.5;
 // Fits a cubic curve to the points from first to last, and splits them where
 // it can't, recursively:
-function fitCubic(points, segments, error, first, last, tangent1, tangent2) {
+function fitCubic(points, segments, tolerance, first, last, tangent1, tangent2) {
     // Two points need no fitting: put the handles a third of their distance
     // out along the tangents:
     if (last - first === 1) {
@@ -82,7 +82,7 @@ function fitCubic(points, segments, error, first, last, tangent1, tangent2) {
         return;
     }
     const uPrime = chordLengthParameterize(points, first, last);
-    let maxError = max(error, error * error);
+    let maxError = max(tolerance, tolerance * tolerance);
     // Set in the first iteration at least:
     let split;
     let parametersInOrder = true;
@@ -90,7 +90,7 @@ function fitCubic(points, segments, error, first, last, tangent1, tangent2) {
     for (let i = 0; i <= maxReparameterizations; i++) {
         const curve = generateBezier(points, first, last, uPrime, tangent1, tangent2);
         const deviation = findMaxError(points, first, last, curve, uPrime);
-        if (deviation.error < error && parametersInOrder) {
+        if (deviation.error < tolerance && parametersInOrder) {
             addCurve(segments, curve);
             return;
         }
@@ -103,8 +103,8 @@ function fitCubic(points, segments, error, first, last, tangent1, tangent2) {
     }
     // Split at the point of the largest error, and fit both sides:
     const tangentCenter = subtract(points[split - 1], points[split + 1]);
-    fitCubic(points, segments, error, first, split, tangent1, tangentCenter);
-    fitCubic(points, segments, error, split, last, multiply(tangentCenter, -1), tangent2);
+    fitCubic(points, segments, tolerance, first, split, tangent1, tangentCenter);
+    fitCubic(points, segments, tolerance, split, last, multiply(tangentCenter, -1), tangent2);
 }
 function addCurve(segments, curve) {
     segments.at(-1)[2] = subtract(curve[1], curve[0]);

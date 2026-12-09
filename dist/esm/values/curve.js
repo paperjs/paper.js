@@ -278,7 +278,6 @@ const rootIterations = 32;
 export function getCurveTimeAt(v, offset, start = offset < 0 ? 1 : 0) {
     if (offset === 0)
         return start;
-    // See if we're going forward or backward, and handle cases differently
     const forward = offset > 0;
     const a = forward ? start : 0;
     const b = forward ? 1 : start;
@@ -293,7 +292,7 @@ export function getCurveTimeAt(v, offset, start = offset < 0 ? 1 : 0) {
         return forward ? b : a;
     }
     else if (diff > EPSILON) {
-        // We're out of bounds.
+        // The offset lies beyond the curve:
         return null;
     }
     // Use offset / rangeLength for an initial guess for t, to
@@ -389,7 +388,6 @@ export function getNearestCurveTime(v, point, tolerance) {
         const vx = x3 - x0;
         const vy = y3 - y0;
         const det = vx * vx + vy * vy;
-        // Avoid divisions by zero.
         if (det === 0)
             return 0;
         // Project the point onto the line and calculate its linear
@@ -608,21 +606,21 @@ export function getCurveControlBounds(v, padding = 0) {
 // by its end, and by its extrema between its ends, padded by half the stroke
 // width, which it finds as the roots of its derivative. The start is only
 // added where it is the least or the most, as the curve before ends there:
-export function addCurveBounds(v0, v1, v2, v3, coord, padding, min, max, roots) {
+export function addCurveBounds(v0, v1, v2, v3, coordinate, padding, min, max, roots) {
     // Code ported and further optimized from:
     // http://blog.hackers-cafe.net/2009/06/how-to-calculate-bezier-curves-bounding.html
     function add(value, padding) {
         const left = value - padding;
         const right = value + padding;
-        if (left < min[coord]) {
-            min[coord] = left;
+        if (left < min[coordinate]) {
+            min[coordinate] = left;
         }
-        if (right > max[coord]) {
-            max[coord] = right;
+        if (right > max[coordinate]) {
+            max[coordinate] = right;
         }
     }
-    const minPad = min[coord] + padding;
-    const maxPad = max[coord] - padding;
+    const minPad = min[coordinate] + padding;
+    const maxPad = max[coordinate] - padding;
     // Perform a rough bounds checking first: The curve can only extend the
     // current bounds if at least one value is outside the min-max range.
     if (v0 < minPad ||
@@ -660,9 +658,7 @@ export function addCurveBounds(v0, v1, v2, v3, coord, padding, min, max, roots) 
             for (let i = 0; i < count; i++) {
                 const t = roots[i];
                 const u = 1 - t;
-                // Test for good roots and only add to bounds if good.
                 if (tMin <= t && t <= tMax) {
-                    // Calculate bezier polynomial at t.
                     add(u * u * u * v0 +
                         3 * u * u * t * v1 +
                         3 * u * t * t * v2 +
@@ -688,13 +684,13 @@ export function getCurveRayWinding(v, point, tolerance) {
         y <= max(v[1], v[3], v[5], v[7]) &&
         x <= max(v[0], v[2], v[4], v[6]) + (tolerance || 0)) {
         const roots = [];
-        for (const mv of getMonoCurves(v)) {
-            const x0 = mv[0];
-            const y0 = mv[1];
-            const x3 = mv[6];
-            const y3 = mv[7];
-            const dir = y0 < y3 ? 1 : y0 > y3 ? -1 : 0;
-            if (!dir) {
+        for (const monoCurve of getMonoCurves(v)) {
+            const x0 = monoCurve[0];
+            const y0 = monoCurve[1];
+            const x3 = monoCurve[6];
+            const y3 = monoCurve[7];
+            const direction = y0 < y3 ? 1 : y0 > y3 ? -1 : 0;
+            if (!direction) {
                 // A part along the ray has no winding, but may hold the point:
                 if (hasTolerance &&
                     y === y0 &&
@@ -710,8 +706,8 @@ export function getCurveRayWinding(v, point, tolerance) {
                     ? x0
                     : y === y3
                         ? x3
-                        : solveCurve(mv, 1, y, roots, 0, 1) > 0
-                            ? getCurvePoint(mv, roots[0]).x
+                        : solveCurve(monoCurve, 1, y, roots, 0, 1) > 0
+                            ? getCurvePoint(monoCurve, roots[0]).x
                             : abs(y - y0) < abs(y - y3)
                                 ? x0
                                 : x3;
@@ -719,7 +715,7 @@ export function getCurveRayWinding(v, point, tolerance) {
                     return null;
                 }
                 else if (px > x && y < max(y0, y3)) {
-                    winding += dir;
+                    winding += direction;
                 }
             }
         }
@@ -948,7 +944,6 @@ function evaluate(v, t, kind, normalized) {
                 x = x2 - x1;
                 y = y2 - y1;
             }
-            // Normalize x & y
             const length = sqrt(x * x + y * y);
             if (length) {
                 x /= length;

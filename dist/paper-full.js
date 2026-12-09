@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 02:12:43 2026 +0100
+ * Date: Wed Dec 9 02:22:47 2026 +0100
  *
  ***
  *
@@ -3840,15 +3840,15 @@ var paper = (function() {
 			max$26(v[1], v[3], v[5], v[7]) + padding
 		];
 	}
-	function addCurveBounds(v0, v1, v2, v3, coord, padding, min, max, roots) {
+	function addCurveBounds(v0, v1, v2, v3, coordinate, padding, min, max, roots) {
 		function add(value, padding) {
 			const left = value - padding;
 			const right = value + padding;
-			if (left < min[coord]) min[coord] = left;
-			if (right > max[coord]) max[coord] = right;
+			if (left < min[coordinate]) min[coordinate] = left;
+			if (right > max[coordinate]) max[coordinate] = right;
 		}
-		const minPad = min[coord] + padding;
-		const maxPad = max[coord] - padding;
+		const minPad = min[coordinate] + padding;
+		const maxPad = max[coordinate] - padding;
 		if (v0 < minPad || v1 < minPad || v2 < minPad || v3 < minPad || v0 > maxPad || v1 > maxPad || v2 > maxPad || v3 > maxPad) {
 			if (v1 < v0 !== v1 < v3 && v2 < v0 !== v2 < v3) {
 				add(v0, 0);
@@ -3875,18 +3875,18 @@ var paper = (function() {
 		const hasTolerance = tolerance != null;
 		if (y >= min$27(v[1], v[3], v[5], v[7]) && y <= max$26(v[1], v[3], v[5], v[7]) && x <= max$26(v[0], v[2], v[4], v[6]) + (tolerance || 0)) {
 			const roots = [];
-			for (const mv of getMonoCurves(v)) {
-				const x0 = mv[0];
-				const y0 = mv[1];
-				const x3 = mv[6];
-				const y3 = mv[7];
-				const dir = y0 < y3 ? 1 : y0 > y3 ? -1 : 0;
-				if (!dir) {
+			for (const monoCurve of getMonoCurves(v)) {
+				const x0 = monoCurve[0];
+				const y0 = monoCurve[1];
+				const x3 = monoCurve[6];
+				const y3 = monoCurve[7];
+				const direction = y0 < y3 ? 1 : y0 > y3 ? -1 : 0;
+				if (!direction) {
 					if (hasTolerance && y === y0 && x >= min$27(x0, x3) - tolerance && x <= max$26(x0, x3) + tolerance) return null;
 				} else if (y >= min$27(y0, y3) && y <= max$26(y0, y3)) {
-					const px = y === y0 ? x0 : y === y3 ? x3 : solveCurve(mv, 1, y, roots, 0, 1) > 0 ? getCurvePoint(mv, roots[0]).x : abs$23(y - y0) < abs$23(y - y3) ? x0 : x3;
+					const px = y === y0 ? x0 : y === y3 ? x3 : solveCurve(monoCurve, 1, y, roots, 0, 1) > 0 ? getCurvePoint(monoCurve, roots[0]).x : abs$23(y - y0) < abs$23(y - y3) ? x0 : x3;
 					if (hasTolerance && abs$23(px - x) <= tolerance) return null;
-					else if (px > x && y < max$26(y0, y3)) winding += dir;
+					else if (px > x && y < max$26(y0, y3)) winding += direction;
 				}
 			}
 		}
@@ -5044,7 +5044,7 @@ var paper = (function() {
 	}
 	const maxReparameterizations = 4;
 	const defaultTolerance = 2.5;
-	function fitCubic(points, segments, error, first, last, tangent1, tangent2) {
+	function fitCubic(points, segments, tolerance, first, last, tangent1, tangent2) {
 		if (last - first === 1) {
 			const point1 = points[first];
 			const point2 = points[last];
@@ -5058,13 +5058,13 @@ var paper = (function() {
 			return;
 		}
 		const uPrime = chordLengthParameterize(points, first, last);
-		let maxError = max$24(error, error * error);
+		let maxError = max$24(tolerance, tolerance * tolerance);
 		let split;
 		let parametersInOrder = true;
 		for (let i = 0; i <= maxReparameterizations; i++) {
 			const curve = generateBezier(points, first, last, uPrime, tangent1, tangent2);
 			const deviation = findMaxError(points, first, last, curve, uPrime);
-			if (deviation.error < error && parametersInOrder) {
+			if (deviation.error < tolerance && parametersInOrder) {
 				addCurve$1(segments, curve);
 				return;
 			}
@@ -5074,8 +5074,8 @@ var paper = (function() {
 			maxError = deviation.error;
 		}
 		const tangentCenter = subtract(points[split - 1], points[split + 1]);
-		fitCubic(points, segments, error, first, split, tangent1, tangentCenter);
-		fitCubic(points, segments, error, split, last, multiply$1(tangentCenter, -1), tangent2);
+		fitCubic(points, segments, tolerance, first, split, tangent1, tangentCenter);
+		fitCubic(points, segments, tolerance, split, last, multiply$1(tangentCenter, -1), tangent2);
 	}
 	function addCurve$1(segments, curve) {
 		segments.at(-1)[2] = subtract(curve[1], curve[0]);
@@ -5633,7 +5633,7 @@ var paper = (function() {
 		const angle = atan2$4(-vy, vx);
 		const sin = Math.sin(angle);
 		const cos = Math.cos(angle);
-		const rv = [
+		const rotated = [
 			0,
 			0,
 			0,
@@ -5647,12 +5647,12 @@ var paper = (function() {
 		for (let i = 0; i < 8; i += 2) {
 			const x = v[i] - px;
 			const y = v[i + 1] - py;
-			rv[i] = x * cos - y * sin;
-			rv[i + 1] = x * sin + y * cos;
+			rotated[i] = x * cos - y * sin;
+			rotated[i + 1] = x * sin + y * cos;
 		}
-		solveCurve(rv, 1, 0, roots, 0, 1);
-		if (abs$20(rv[1]) < 1e-7) roots.push(0);
-		if (abs$20(rv[7]) < 1e-7) roots.push(1);
+		solveCurve(rotated, 1, 0, roots, 0, 1);
+		if (abs$20(rotated[1]) < 1e-7) roots.push(0);
+		if (abs$20(rotated[7]) < 1e-7) roots.push(1);
 		return roots;
 	}
 	function addCurveLineIntersections(v1, v2, pair, flip, tolerance) {
@@ -5678,19 +5678,19 @@ var paper = (function() {
 		let v1 = curves1[0];
 		let v2;
 		let overlaps;
-		let pos1 = 0;
-		let pos2 = -1;
+		let index1 = 0;
+		let index2 = -1;
 		let end1 = 0;
 		let end2 = 0;
 		for (let i = 0; i < length2; i++) {
 			overlaps = getCurveOverlaps(v1, curves2[i]);
 			if (overlaps) {
-				pos2 = !i && overlaps[0][0] > 0 ? length2 - 1 : i;
+				index2 = !i && overlaps[0][0] > 0 ? length2 - 1 : i;
 				end2 = overlaps[0][1];
 				break;
 			}
 		}
-		v2 = curves2[pos2];
+		v2 = curves2[index2];
 		let start2 = null;
 		while (v1 && v2) {
 			overlaps = getCurveOverlaps(v1, v2);
@@ -5699,19 +5699,19 @@ var paper = (function() {
 				if (abs$20(t1 - end1) < 1e-8) {
 					end1 = overlaps[1][0];
 					if (end1 === 1) {
-						v1 = ++pos1 < length1 ? curves1[pos1] : null;
+						v1 = ++index1 < length1 ? curves1[index1] : null;
 						end1 = 0;
 					}
 					const t2 = overlaps[0][1];
 					if (abs$20(t2 - end2) < 1e-8) {
-						if (!start2) start2 = [pos2, t2];
+						if (!start2) start2 = [index2, t2];
 						end2 = overlaps[1][1];
 						if (end2 === 1) {
-							if (++pos2 >= length2) pos2 = 0;
-							v2 = curves2[pos2];
+							if (++index2 >= length2) index2 = 0;
+							v2 = curves2[index2];
 							end2 = 0;
 						}
-						if (!v1) return start2[0] === pos2 && start2[1] === end2;
+						if (!v1) return start2[0] === index2 && start2[1] === end2;
 						continue;
 					}
 				}
@@ -6090,7 +6090,7 @@ var paper = (function() {
 	*/
 	function readSVGPath(data, builder) {
 		const parts = data.match(/[mlhvcsqtaz][^mlhvcsqtaz]*/gi);
-		let coords;
+		let coordinates = [];
 		let relative = false;
 		let previous = "";
 		let current = new Point();
@@ -6108,16 +6108,13 @@ var paper = (function() {
 			number,
 			number
 		].join("[\\s,]*"), "g");
-		const getCoord = (index, coord) => {
-			const value = +coords[index];
-			return relative ? value + current[coord] : value;
-		};
-		const getPoint = (index) => new Point(getCoord(index, "x"), getCoord(index + 1, "y"));
+		const getCoordinate = (value, coordinate) => relative ? +value + current[coordinate] : +value;
+		const getPoint = (index) => new Point(getCoordinate(coordinates[index], "x"), getCoordinate(coordinates[index + 1], "y"));
 		for (const part of parts ?? []) {
 			const command = part[0];
 			const lower = command.toLowerCase();
-			coords = part.match(numbers);
-			const length = coords?.length ?? 0;
+			coordinates = part.match(numbers) ?? [];
+			const { length } = coordinates;
 			relative = command === lower;
 			if (previous === "z" && !/[mz]/.test(lower)) builder.moveTo(current);
 			switch (lower) {
@@ -6136,10 +6133,10 @@ var paper = (function() {
 				}
 				case "h":
 				case "v": {
-					const coord = lower === "h" ? "x" : "y";
+					const coordinate = lower === "h" ? "x" : "y";
 					current = current.clone();
 					for (let i = 0; i < length; i++) {
-						current[coord] = getCoord(i, coord);
+						current[coordinate] = getCoordinate(coordinates[i], coordinate);
 						builder.lineTo(current);
 					}
 					control = current;
@@ -6164,7 +6161,10 @@ var paper = (function() {
 					}
 					break;
 				case "a":
-					while (coords = arcs.exec(part)) builder.arcTo(current = getPoint(6), new Size(+coords[1], +coords[2]), +coords[3], coords[5] === "1", coords[4] === "1");
+					for (const match of part.matchAll(arcs)) {
+						const [, width, height, rotation, large, clockwise, x, y] = match;
+						builder.arcTo(current = new Point(getCoordinate(x, "x"), getCoordinate(y, "y")), new Size(+width, +height), +rotation, clockwise === "1", large === "1");
+					}
 					break;
 				case "z":
 					builder.closePath(EPSILON);
@@ -6179,49 +6179,37 @@ var paper = (function() {
 	*
 	* @param count the amount of segments
 	* @param closed whether the path is closed
-	* @param getCoords fills the array with the coordinates of the segment at
+	* @param getCoordinates fills the array with the coordinates of the segment at
 	*     the index: its point, its incoming and its outgoing handle
 	* @param formatter formats the numbers
 	* @return the path data
 	*/
-	function writeSVGPath(count, closed, getCoords, formatter) {
-		const coords = new Array(6);
-		let first = true;
-		let curX;
-		let curY;
-		let prevX;
-		let prevY;
-		let inX;
-		let inY;
+	function writeSVGPath(count, closed, getCoordinates, formatter) {
+		const coordinates = new Array(6);
+		let previousX;
+		let previousY;
 		let outX;
 		let outY;
 		const parts = [];
-		function addSegment(index, skipLine) {
-			getCoords(index, coords);
-			curX = coords[0];
-			curY = coords[1];
-			if (first) {
-				parts.push("M" + formatter.pair(curX, curY));
-				first = false;
-			} else {
-				inX = coords[2];
-				inY = coords[3];
-				if (inX === curX && inY === curY && outX === prevX && outY === prevY) {
-					if (!skipLine) {
-						const dx = curX - prevX;
-						const dy = curY - prevY;
-						parts.push(dx === 0 ? "v" + formatter.number(dy) : dy === 0 ? "h" + formatter.number(dx) : "l" + formatter.pair(dx, dy));
-					}
-				} else parts.push("c" + formatter.pair(outX - prevX, outY - prevY) + " " + formatter.pair(inX - prevX, inY - prevY) + " " + formatter.pair(curX - prevX, curY - prevY));
-			}
-			prevX = curX;
-			prevY = curY;
-			outX = coords[4];
-			outY = coords[5];
-		}
-		for (let i = 0; i < count; i++) addSegment(i);
+		const getCommand = (index) => {
+			getCoordinates(index, coordinates);
+			const x = coordinates[0];
+			const y = coordinates[1];
+			const inX = coordinates[2];
+			const inY = coordinates[3];
+			const dx = x - previousX;
+			const dy = y - previousY;
+			const command = !parts.length ? "M" + formatter.pair(x, y) : inX === x && inY === y && outX === previousX && outY === previousY ? dx === 0 ? "v" + formatter.number(dy) : dy === 0 ? "h" + formatter.number(dx) : "l" + formatter.pair(dx, dy) : "c" + formatter.pair(outX - previousX, outY - previousY) + " " + formatter.pair(inX - previousX, inY - previousY) + " " + formatter.pair(dx, dy);
+			previousX = x;
+			previousY = y;
+			outX = coordinates[4];
+			outY = coordinates[5];
+			return command;
+		};
+		for (let i = 0; i < count; i++) parts.push(getCommand(i));
 		if (closed && count > 0) {
-			addSegment(0, true);
+			const command = getCommand(0);
+			if (command[0] === "c") parts.push(command);
 			parts.push("z");
 		}
 		return parts.join("");
@@ -6618,12 +6606,12 @@ var paper = (function() {
 			const list = cuts[i];
 			const isStraight = !curves[i].hasHandles;
 			pieces[i] = [];
-			let prev = list[0];
+			let previous = list[0];
 			for (let j = 1, k = list.length; j < k; j++) {
 				const cut = list[j];
-				const from = getVertex(points, prev.point);
+				const from = getVertex(points, previous.point);
 				const to = getVertex(points, cut.point);
-				const part = getPiece(graph, points, i, prev, cut);
+				const part = getPiece(graph, points, i, previous, cut);
 				if (from !== to || getCurveLength(part) >= maxPiece * epsilon) {
 					const windings = [0, 0];
 					windings[curves[i].operand] = 1;
@@ -6634,18 +6622,18 @@ var paper = (function() {
 						isStraight,
 						windings,
 						curve: i,
-						time1: prev.time,
+						time1: previous.time,
 						time2: cut.time
 					});
 					pieces[i].push({
 						curve: i,
 						edge,
-						time1: prev.time,
+						time1: previous.time,
 						time2: cut.time,
 						values: part
 					});
 				}
-				prev = cut;
+				previous = cut;
 			}
 		}
 	}
@@ -19829,7 +19817,7 @@ var paper = (function() {
 	};
 	function getPathData(item, precision) {
 		const formatter = new Formatter(precision);
-		return item._getPaths().map(({ _segments: segments, _closed: closed }) => writeSVGPath(segments.length, closed, (index, coords) => segments[index]._getCoordinates(null, coords), formatter)).join("");
+		return item._getPaths().map(({ _segments: segments, _closed: closed }) => writeSVGPath(segments.length, closed, (index, coordinates) => segments[index]._getCoordinates(null, coordinates), formatter)).join("");
 	}
 	function getDashes(paths, dashArray, dashOffset) {
 		return paths.flatMap((path) => {

@@ -148,7 +148,6 @@ export function getCurveOverlaps(v1, v2, tolerance) {
     const flip = getSquaredLineLength(v1) < getSquaredLineLength(v2);
     const l1 = flip ? v2 : v1;
     const l2 = flip ? v1 : v2;
-    // Get l1 start and end point values for faster referencing.
     const px = l1[0];
     const py = l1[1];
     const vx = l1[6] - px;
@@ -188,9 +187,8 @@ export function getCurveOverlaps(v1, v2, tolerance) {
         const t1 = i >> 1; // 0, 0, 1, 1
         const t2 = getCurveTimeOf(v[i1], new Point(v[i2][t1 ? 6 : 0], v[i2][t1 ? 7 : 1]), geometricEpsilon);
         if (t2 != null) {
-            // If point is on curve
             const pair = i1 ? [t1, t2] : [t2, t1];
-            // Filter out tiny overlaps.
+            // Filter out tiny overlaps:
             if (!pairs.length || (abs(pair[0] - pairs[0][0]) > CURVETIME_EPSILON &&
                 abs(pair[1] - pairs[0][1]) > CURVETIME_EPSILON)) {
                 pairs.push(pair);
@@ -696,29 +694,28 @@ function getCurveLineIntersections(v, px, py, vx, vy) {
         const t = getCurveTimeOf(v, new Point(px, py));
         return t === null ? [] : [t];
     }
-    // Calculate angle to the x-axis (1, 0).
+    // Rotate the curve so that the line runs along the x-axis:
     const angle = atan2(-vy, vx);
     const sin = Math.sin(angle);
     const cos = Math.cos(angle);
-    // Calculate the curve values of the rotated curve.
-    const rv = [0, 0, 0, 0, 0, 0, 0, 0];
+    const rotated = [0, 0, 0, 0, 0, 0, 0, 0];
     const roots = [];
     for (let i = 0; i < 8; i += 2) {
         const x = v[i] - px;
         const y = v[i + 1] - py;
-        rv[i] = x * cos - y * sin;
-        rv[i + 1] = x * sin + y * cos;
+        rotated[i] = x * cos - y * sin;
+        rotated[i + 1] = x * sin + y * cos;
     }
     // Solve it for y = 0. We need to include t = 0, 1 and let addLocation()
     // do the filtering, to catch important edge cases.
-    solveCurve(rv, 1, 0, roots, 0, 1);
+    solveCurve(rotated, 1, 0, roots, 0, 1);
     // The ends of the curve are on the line if their rotated y is about 0,
     // even when the rounding of the rotation keeps solveCubic() from
     // finding them, e.g. as double roots at a zero-length handle (#1848):
-    if (abs(rv[1]) < GEOMETRIC_EPSILON) {
+    if (abs(rotated[1]) < GEOMETRIC_EPSILON) {
         roots.push(0);
     }
-    if (abs(rv[7]) < GEOMETRIC_EPSILON) {
+    if (abs(rotated[7]) < GEOMETRIC_EPSILON) {
         roots.push(1);
     }
     return roots;
@@ -761,9 +758,9 @@ export function compareCurves(curves1, curves2) {
     let v1 = curves1[0];
     let v2;
     let overlaps;
-    let pos1 = 0;
+    let index1 = 0;
     // Until the first overlap on curves2 is found:
-    let pos2 = -1;
+    let index2 = -1;
     let end1 = 0;
     let end2 = 0;
     // First, loop through curves2, looking for the start of the overlapping
@@ -774,7 +771,7 @@ export function compareCurves(curves1, curves2) {
             // If the overlap doesn't start at the beginning of v2, then it
             // can only be a partial overlap with curves2[0], and the start
             // will be at curves2[length2 - 1]:
-            pos2 = !i && overlaps[0][0] > 0 ? length2 - 1 : i;
+            index2 = !i && overlaps[0][0] > 0 ? length2 - 1 : i;
             // Set end2 to the start of the first overlap on curves2, so
             // connection checks further down can work.
             end2 = overlaps[0][1];
@@ -783,47 +780,45 @@ export function compareCurves(curves1, curves2) {
     }
     // Loop through both curve arrays, find their overlaps, verify that
     // they keep joining, and see if we end back at the start on both paths.
-    v2 = curves2[pos2];
+    v2 = curves2[index2];
     let start2 = null;
     while (v1 && v2) {
         overlaps = getCurveOverlaps(v1, v2);
         if (overlaps) {
-            // Check that the overlaps are joining on curves1.
+            // Check that the overlaps join on curves1:
             const t1 = overlaps[0][0];
             if (abs(t1 - end1) < CURVETIME_EPSILON) {
                 end1 = overlaps[1][0];
                 if (end1 === 1) {
                     // Skip to the next curve if we're at the end of the
                     // current, and set v1 to null if at the end of curves1.
-                    v1 = ++pos1 < length1 ? curves1[pos1] : null;
+                    v1 = ++index1 < length1 ? curves1[index1] : null;
                     end1 = 0;
                 }
-                // Check that the overlaps are joining on curves2.
+                // Check that the overlaps join on curves2:
                 const t2 = overlaps[0][1];
                 if (abs(t2 - end2) < CURVETIME_EPSILON) {
                     if (!start2) {
-                        start2 = [pos2, t2];
+                        start2 = [index2, t2];
                     }
                     end2 = overlaps[1][1];
                     if (end2 === 1) {
-                        // Wrap pos2 around the end on curves2:
-                        if (++pos2 >= length2) {
-                            pos2 = 0;
+                        // Wrap index2 around the end on curves2:
+                        if (++index2 >= length2) {
+                            index2 = 0;
                         }
-                        v2 = curves2[pos2];
+                        v2 = curves2[index2];
                         end2 = 0;
                     }
                     if (!v1) {
                         // We're done with curves1. If we're not back at the
                         // start on curve2, the two paths are not identical.
-                        return start2[0] === pos2 && start2[1] === end2;
+                        return start2[0] === index2 && start2[1] === end2;
                     }
-                    // All good, continue to avoid the break; further down.
                     continue;
                 }
             }
         }
-        // No overlap match found, break out early.
         break;
     }
     return false;

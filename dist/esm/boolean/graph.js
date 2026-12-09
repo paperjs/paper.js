@@ -502,12 +502,12 @@ function createEdges(graph, points) {
         const list = cuts[i]; // Sorted in mergeVertices().
         const isStraight = !curves[i].hasHandles;
         pieces[i] = [];
-        let prev = list[0];
+        let previous = list[0];
         for (let j = 1, k = list.length; j < k; j++) {
             const cut = list[j];
-            const from = getVertex(points, prev.point);
+            const from = getVertex(points, previous.point);
             const to = getVertex(points, cut.point);
-            const part = getPiece(graph, points, i, prev, cut);
+            const part = getPiece(graph, points, i, previous, cut);
             // Drop pieces that start and end in the same vertex, unless
             // they form a loop that is longer than the pieces that vertices
             // merge, see mergeVertices():
@@ -521,18 +521,18 @@ function createEdges(graph, points) {
                     isStraight,
                     windings,
                     curve: i,
-                    time1: prev.time,
+                    time1: previous.time,
                     time2: cut.time
                 });
                 pieces[i].push({
                     curve: i,
                     edge,
-                    time1: prev.time,
+                    time1: previous.time,
                     time2: cut.time,
                     values: part
                 });
             }
-            prev = cut;
+            previous = cut;
         }
     }
 }

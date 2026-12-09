@@ -40,9 +40,9 @@ export declare function formatSVGPath(paths: PathValues[], precision?: number): 
  *
  * @param count the amount of segments
  * @param closed whether the path is closed
- * @param getCoords fills the array with the coordinates of the segment at
+ * @param getCoordinates fills the array with the coordinates of the segment at
  *     the index: its point, its incoming and its outgoing handle
  * @param formatter formats the numbers
  * @return the path data
  */
-export declare function writeSVGPath(count: number, closed: boolean, getCoords: (index: number, coords: number[]) => void, formatter: Formatter): string;
+export declare function writeSVGPath(count: number, closed: boolean, getCoordinates: (index: number, coordinates: number[]) => void, formatter: Formatter): string;
