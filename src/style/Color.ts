@@ -686,11 +686,15 @@ export class Color extends Base {
     const reference = this.#getReference(args)
     if (reference) {
       const [swatch, values] = reference
+      if (!swatch.gradient) {
+        const [tint] = values
+        values[0] = tint == null ? null : clamp(tint, 0, 1)
+      }
       this.#apply(...getSwatchColor(swatch, values))
       // Colors that can't refer to the swatch only take its color:
       if (swatch._isReferable()) {
         this.#swatch = swatch
-        this.#tint = swatch.gradient ? null : values[0] ?? null
+        this.#tint = swatch.gradient ? null : values[0]
         swatch._addOwner(this)
       }
     } else {
@@ -763,18 +767,6 @@ export class Color extends Base {
   }
 
   _serialize(options: JSONOptions, dictionary: JSONDictionary) {
-    const swatch = this.#swatch
-    if (swatch) {
-      const values = this.#getReferenceValues()
-      // Leave out the default tint, and the aspect of circles with an unset
-      // highlight, as for gradient colors:
-      if (!swatch.gradient && values[0] == null) {
-        values.length = 0
-      } else if (swatch.gradient && values[3] === 1) {
-        values.length = values[2] ? 3 : 2
-      }
-      return serialize(['swatch', swatch, ...values], options, true, dictionary)
-    }
     const { components } = this
     const hasAlpha = this.#alpha != null
     // Leave out the aspect of circles, and with it an unset highlight, and
@@ -788,6 +780,17 @@ export class Color extends Base {
       !hasAlpha
     ) {
       components.length = 1
+    }
+    const swatch = this.#swatch
+    if (swatch) {
+      // The swatch, with the placement of its gradient, or the tint unless
+      // it's the default:
+      const values = swatch.gradient
+        ? components.slice(1)
+        : this.#tint == null
+          ? []
+          : [this.#tint]
+      return serialize(['swatch', swatch, ...values], options, true, dictionary)
     }
     return serialize(
       // We can omit the type for gray and rgb:
@@ -806,14 +809,9 @@ export class Color extends Base {
   _swatchChanged() {
     const swatch = this.#swatch!
     if (swatch.gradient !== this.#components[0]) {
-      this.#applySwatch()
+      this.#apply(...getSwatchColor(swatch, this.#getReferenceValues()))
     }
     this._canvasStyle = null
-  }
-
-  // Takes the color of the swatch that the color refers to again:
-  #applySwatch() {
-    this.#apply(...getSwatchColor(this.#swatch!, this.#getReferenceValues()))
   }
 
   _changed() {
@@ -930,8 +928,8 @@ export class Color extends Base {
       this.set(swatch, ...(isSameKind ? this.#getReferenceValues() : []))
     } else {
       this.#unlink()
+      this._changed()
     }
-    this._changed()
   }
 
   /**
@@ -950,9 +948,7 @@ export class Color extends Base {
     if (!swatch || swatch.gradient) {
       throw new Error('Unable to tint a color without a solid swatch.')
     }
-    this.#tint = tint == null ? null : clamp(tint, 0, 1)
-    this.#applySwatch()
-    this._changed()
+    this.set(swatch, tint)
   }
 
   /**
