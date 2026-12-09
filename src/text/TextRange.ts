@@ -29,6 +29,8 @@ import type {
   TextStyleProperties
 } from '../style/Style.ts'
 
+const { min, max } = Math
+
 // What TextStory#runs and TextStory#paragraphs take: the style properties of
 // a range, with its place and content:
 export type TextRangeProps = Props<Style> & {
@@ -215,8 +217,8 @@ export class TextRange extends Base {
         range =>
           new TextRange(
             this._story,
-            Math.max(range._start, start),
-            Math.min(range._end, end)
+            max(range._start, start),
+            min(range._end, end)
           )
       )
   }

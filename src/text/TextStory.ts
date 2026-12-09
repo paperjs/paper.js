@@ -39,6 +39,11 @@ export const itemKeys = new Set([
   'selectedColor'
 ])
 
+// A run of characters that share a style, as the story keeps them:
+export type TextRun = { length: number; style: Style }
+// A part of the story with one style, a paragraph or joined runs:
+export type StyledRange = { style: Style; start: number; end: number }
+
 /**
  * The text of one or more linked {@link TextItem}s, which it flows through in
  * order: its content, kept in runs of characters that share a style, and the
@@ -47,7 +52,7 @@ export const itemKeys = new Set([
  */
 export class TextStory extends Base {
   _content: string
-  _runs: { length: number; style: Style }[]
+  _runs: TextRun[]
   _paragraphs: Style[]
   _items: TextItem[]
   // The letters, cached for the content that they are of:
@@ -213,7 +218,7 @@ export class TextStory extends Base {
 
   // Returns the paragraph that `pos` is in: its style, and where it starts and
   // ends, before its line break:
-  _getParagraph(pos: number): { style: Style; start: number; end: number } {
+  _getParagraph(pos: number): StyledRange {
     const content = this._content
     const before = content.slice(0, pos)
     const parts = before.split(lineBreak)
@@ -231,7 +236,7 @@ export class TextStory extends Base {
   }
 
   // Drops the empty runs, but keeps `fallback` when all of them are:
-  #setRuns(runs: TextStory['_runs'], fallback: TextStory['_runs'][number]) {
+  #setRuns(runs: TextRun[], fallback: TextRun) {
     runs = runs.filter(run => run.length > 0)
     this._runs = runs.length ? runs : [fallback]
   }
@@ -332,9 +337,9 @@ export class TextStory extends Base {
   }
 
   // Returns the runs, with the neighbors that share a style joined:
-  _getRuns(): { start: number; end: number; style: Style }[] {
+  _getRuns(): StyledRange[] {
     const runs = this._runs
-    const joined: { start: number; end: number; style: Style }[] = []
+    const joined: StyledRange[] = []
     for (let i = 0, l = runs.length, start = 0, end = 0; i < l; i++) {
       const run = runs[i]
       const next = runs[i + 1]

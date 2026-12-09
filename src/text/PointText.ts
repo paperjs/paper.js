@@ -29,16 +29,14 @@ import type { BoundsOptions } from '../item/Item.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 
+const { max } = Math
+
 /**
  * A PointText item represents a piece of typography in your Paper.js project
  * which starts from a certain point and extends by the amount of characters
  * contained in it.
  */
 export class PointText extends TextItem {
-  static {
-    registerClasses({ PointText: this })
-  }
-
   /**
    * Creates a point text item.
    *
@@ -115,7 +113,7 @@ export class PointText extends TextItem {
         paragraph.direction
       )
       if (i > 0) {
-        y += line.lineHeight + Math.max(spaceAfter, paragraph.spaceBefore)
+        y += line.lineHeight + max(spaceAfter, paragraph.spaceBefore)
       }
       spaceAfter = paragraph.spaceAfter
       line.y = y
@@ -135,5 +133,9 @@ export class PointText extends TextItem {
     }
     rect = rect.expand(this._getStrokeWidth(options))
     return matrix?._transformBounds(rect, rect) ?? rect
+  }
+
+  static {
+    registerClasses({ PointText: this })
   }
 }

@@ -66,6 +66,8 @@ export type SVGExportOptions = {
 
 // The options of an export with its state, see createOptions():
 type Options = SVGExportOptions & {
+  // The item that exportItemSVG() exports, whose styles are written in full:
+  root?: Item
   isInSymbol?: boolean
   formatter: Formatter
   // The <defs> element, and the definitions in it by type, by what they
@@ -87,12 +89,8 @@ function getTransform(
   const attrs: Attributes = {}
   let { translation }: { translation: Point | null } = matrix
   if (names) {
-    // If the item supports x- and y- coordinates, we're taking out the
-    // translation part of the matrix and move it to x, y attributes, to
-    // produce more readable markup, and not have to use center points
-    // in rotate(). To do so, SVG requires us to inverse transform the
-    // translation point by the matrix itself, since they are provided
-    // in local coordinates.
+    // Move the translation to the coordinates, for more readable markup,
+    // inverse transformed, as they are in the element's own coordinates:
     let point: Point
     if (matrix.isInvertible()) {
       matrix = matrix._shiftless()
@@ -264,33 +262,30 @@ function exportPath(item: Path, options: Options): SVGElement {
 }
 
 function exportShape(item: Shape, options: Options): SVGElement {
-  let type: string = item._type
-  let radius: any = item._radius
+  const type = item._type
+  const radius = item._radius
+  const isRectangle = type === 'rectangle'
   const attrs = getTransform(
     item._matrix,
     options,
-    type === 'rectangle' ? ['x', 'y'] : ['cx', 'cy']
+    isRectangle ? ['x', 'y'] : ['cx', 'cy']
   )
-  if (type === 'rectangle') {
-    type = 'rect' // SVG
+  if (isRectangle) {
     const { width, height } = item._size
     attrs.x -= width / 2
     attrs.y -= height / 2
     attrs.width = width
     attrs.height = height
-    if (radius.isZero()) {
-      radius = null
-    }
   }
-  if (radius) {
-    if (type === 'circle') {
+  if (typeof radius === 'number') {
+    if (radius) {
       attrs.r = radius
-    } else {
-      attrs.rx = radius.width
-      attrs.ry = radius.height
     }
+  } else if (!(isRectangle && radius.isZero())) {
+    attrs.rx = radius.width
+    attrs.ry = radius.height
   }
-  return createSvgElement(type, attrs, options.formatter)
+  return createSvgElement(isRectangle ? 'rect' : type, attrs, options.formatter)
 }
 
 function exportCompoundPath(item: CompoundPath, options: Options): SVGElement {
@@ -577,19 +572,20 @@ function exportText(item: TextItem, options: Options): SVGElement {
   const lines = item._getLayout()
 
   // Creates a <tspan> with the attributes of the paragraph's or the run's
-  // styles that are mixed in the text, and so not on the <text> itself:
+  // styles that are mixed in the text, and so not on the <text> itself. Runs
+  // have their content, paragraphs hold the spans of their runs:
   function createSpan(
-    content: string | null,
     style: Style,
     attributes: Attributes | null,
-    isParagraph: boolean
+    content?: string
   ) {
+    const isRun = content != null
     const spanAttrs = { ...attributes }
     for (const entry of Object.values(svgStyles)) {
       const { property } = entry
       if (
-        paragraphKeys.has(property) === isParagraph &&
-        (item as Record<string, any>)[property] === undefined
+        paragraphKeys.has(property) !== isRun &&
+        item._style._get(property) === undefined
       ) {
         const value = style._get(property)
         if (value !== undefined) {
@@ -598,11 +594,11 @@ function exportText(item: TextItem, options: Options): SVGElement {
       }
     }
     // The runs' own rotation, where it is mixed in the text:
-    if (isPointText && !isParagraph && item.letterRotation === undefined) {
+    if (isPointText && isRun && item.letterRotation === undefined) {
       spanAttrs.rotate = style.letterRotation
     }
     const span = createSvgElement('tspan', spanAttrs, options.formatter)
-    if (content != null) {
+    if (isRun) {
       span.textContent = content
     }
     return span
@@ -620,9 +616,7 @@ function exportText(item: TextItem, options: Options): SVGElement {
         runs.push({ content: piece.content, style: piece.style })
       }
     }
-    const spans = runs.map(run =>
-      createSpan(run.content, run.style, null, false)
-    )
+    const spans = runs.map(run => createSpan(run.style, null, run.content))
     if (spans.some(span => span.attributes.length > 0)) {
       for (const span of spans) {
         parent.appendChild(span)
@@ -643,15 +637,10 @@ function exportText(item: TextItem, options: Options): SVGElement {
           paragraph.justification,
           paragraph.direction
         )
-        const span = createSpan(
-          null,
-          paragraph,
-          {
-            x: attrs.x + line.x + getJustifiedOffset(side, 0, line.width, 0),
-            y: attrs.y + line.y
-          },
-          true
-        )
+        const span = createSpan(paragraph, {
+          x: attrs.x + line.x + getJustifiedOffset(side, 0, line.width, 0),
+          y: attrs.y + line.y
+        })
         addRuns(span, line)
         node.appendChild(span)
       }
@@ -694,7 +683,7 @@ function exportText(item: TextItem, options: Options): SVGElement {
           pieceAttrs.rotate = angle
         }
         span.appendChild(
-          createSpan(piece.content, piece.style, pieceAttrs, false)
+          createSpan(piece.style, pieceAttrs, piece.content)
         )
       }
       node.appendChild(span)
@@ -783,11 +772,11 @@ function setAttributes(
 function applyStyle(
   item: Item,
   node: SVGElement,
-  options: Options,
-  isRoot?: boolean
+  options: Options
 ): SVGElement {
   const attrs: Attributes = {}
-  const parent = isRoot ? null : item.parent
+  // The parent of top-level layers is the project, which has no style:
+  const parent = item === options.root ? null : item._parent
   const parentStyle = parent ? (options.parentStyles[parent.id] ??= {}) : {}
   const isGroup = item instanceof Group
   const style: string[] = []
@@ -903,17 +892,13 @@ function exportDefinitions(
     : svg
 }
 
-function exportSVG(
-  item: Item,
-  options: Options,
-  isRoot?: boolean
-): SVGElement | null {
+function exportSVG(item: Item, options: Options): SVGElement | null {
   const output = getEffectReplacement(item)
   if (output) {
     // Write the output of the item's effects in its place, expanded, and the
     // item itself as JSON, for svgImport to restore it from, as long as the
     // geometry written for it stays the same:
-    const node = exportSVG(output, options, isRoot)
+    const node = exportSVG(output, options)
     node?.setAttribute(
       'data-paper-item',
       JSON.stringify({
@@ -945,7 +930,7 @@ function exportSVG(
       node.setAttribute('data-paper-layer', '')
     }
   }
-  return node && applyStyle(item, node, options, isRoot)
+  return node && applyStyle(item, node, options)
 }
 
 // Each export keeps its state in its own copy of the options, so that exports
@@ -1001,7 +986,7 @@ function exportRoot(
     )
   }
   for (const item of items) {
-    const child = exportSVG(item, options, true)
+    const child = exportSVG(item, options)
     if (child) {
       parent.appendChild(child)
     }
@@ -1013,12 +998,12 @@ export function exportItemSVG(
   item: Item,
   exportOptions?: SVGExportOptions
 ): SVGElement | string | null {
-  const options = createOptions(exportOptions)
+  const options = { ...createOptions(exportOptions), root: item }
   const { bounds } = options
   if (bounds || options.matrix) {
     return exportRoot([item], item.view, bounds, options)
   } else {
-    const node = exportSVG(item, options, true)
+    const node = exportSVG(item, options)
     return node && exportDefinitions(node, options)
   }
 }

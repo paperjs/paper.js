@@ -51,7 +51,7 @@ export function layOutPath(pathText: PathText): TextLine[] {
     start,
     story._content.length,
     paragraph.direction,
-    true
+    { byLetter: true }
   )
   const letters = measured.pieces
   const pieces: TextPiece[] = []
