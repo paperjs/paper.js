@@ -12,7 +12,8 @@
 
 import { EPSILON, clamp, isMachineZero } from '../util/numerical.ts'
 import { Base } from '../core/Base.ts'
-import { registerClasses } from '../core/serialization.ts'
+import { registerClasses, serialize } from '../core/serialization.ts'
+import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 import { Point } from './Point.ts'
 import type { PointLike } from './Point.ts'
 
@@ -236,6 +237,11 @@ export class Line extends Base {
     return `{ point: ${this.point}, vector: ${this.vector}${
       this.#infinite ? ', infinite: true' : ''
     } }`
+  }
+
+  _serialize(options: JSONOptions, dictionary: JSONDictionary) {
+    const { point, vector, infinite } = this
+    return serialize([{ point, vector, infinite }], options, true, dictionary)
   }
 
   /** @private */

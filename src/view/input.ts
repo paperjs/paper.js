@@ -61,7 +61,7 @@ export class ViewInput {
   #overItem: Item | null = null
   #dragItem: Item | null = null
   #clickItem: Item | null = null
-  #clickTime: number | null = null
+  #clickTime = 0
   #isDoubleClick = false
 
   constructor(view: View) {
@@ -225,10 +225,11 @@ export class ViewInput {
         // to mousedown like native dblclick events, but not for a
         // third click:
         this.#isDoubleClick = (
+          !!this.#downPoint &&
           !this.#isDoubleClick &&
           hitItem === this.#clickItem &&
-          event.timeStamp - this.#clickTime! < doubleClickTime &&
-          point.getDistance(this.#downPoint!) < doubleClickDistance
+          event.timeStamp - this.#clickTime < doubleClickTime &&
+          point.getDistance(this.#downPoint) < doubleClickDistance
         )
         this.#downItem = this.#clickItem = hitItem
         this.#clickTime = event.timeStamp
