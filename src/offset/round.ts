@@ -19,6 +19,7 @@ import { Size } from '../basic/Size.ts'
 import {
   createArcThrough,
   createEllipse,
+  createRegion,
   getCurvature,
   getCurveLength,
   getCurvePart,
@@ -30,6 +31,7 @@ import {
   getEvolute,
   getOffsetSegments,
   getTurn,
+  isThin,
   joinSides
 } from './curves.ts'
 import { Sweep } from './sweep.ts'
@@ -137,8 +139,16 @@ export class RoundSweep extends Sweep {
       // The centers of curvature lie against the normals:
       const inner = curvature > 0 ? -radius : radius
       const evolute = getEvolute(v, inner, tolerance)
-      this.addArea(joinSides(getOffsetSegments(v, -inner, tolerance), evolute))
-      this.addArea(joinSides(getOffsetSegments(v, inner, tolerance), evolute))
+      for (const distance of [-inner, inner]) {
+        // Where the offset's cusps lie close together, the area between the
+        // inner side and the evolute has no size, and only confuses the union:
+        const area = createRegion(
+          joinSides(getOffsetSegments(v, distance, tolerance), evolute)
+        )
+        if (!isThin(area, tolerance)) {
+          this.areas.push(area)
+        }
+      }
     } else {
       this.addArea(
         joinSides(
