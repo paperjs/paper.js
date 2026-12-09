@@ -94,7 +94,7 @@ const defaultTolerance = 2.5
 function fitCubic(
   points: Vector[],
   segments: SegmentValues[],
-  error: number,
+  tolerance: number,
   first: number,
   last: number,
   tangent1: Vector,
@@ -115,7 +115,7 @@ function fitCubic(
     return
   }
   const uPrime = chordLengthParameterize(points, first, last)
-  let maxError = max(error, error * error)
+  let maxError = max(tolerance, tolerance * tolerance)
   // Set in the first iteration at least:
   let split!: number
   let parametersInOrder = true
@@ -130,7 +130,7 @@ function fitCubic(
       tangent2
     )
     const deviation = findMaxError(points, first, last, curve, uPrime)
-    if (deviation.error < error && parametersInOrder) {
+    if (deviation.error < tolerance && parametersInOrder) {
       addCurve(segments, curve)
       return
     }
@@ -142,11 +142,11 @@ function fitCubic(
   }
   // Split at the point of the largest error, and fit both sides:
   const tangentCenter = subtract(points[split - 1], points[split + 1])
-  fitCubic(points, segments, error, first, split, tangent1, tangentCenter)
+  fitCubic(points, segments, tolerance, first, split, tangent1, tangentCenter)
   fitCubic(
     points,
     segments,
-    error,
+    tolerance,
     split,
     last,
     multiply(tangentCenter, -1),
