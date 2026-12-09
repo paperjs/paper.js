@@ -22,6 +22,8 @@ import type { PaperScope } from '../scope/PaperScope.ts'
 import type { KeyEvent } from '../event/KeyEvent.ts'
 import type { ToolEventType } from './ToolEvent.ts'
 
+const { min } = Math
+
 type Handler = (this: Tool, ...args: any[]) => any
 
 type ToolHandler = ((this: Tool, event: ToolEvent) => any) | null
@@ -244,7 +246,7 @@ export class Tool extends PaperScopeItem {
           // further away than maxDistance
           if (maxDistance) {
             current = toolPoint.add(
-              vector.normalize(Math.min(distance, maxDistance))
+              vector.normalize(min(distance, maxDistance))
             )
           }
         }

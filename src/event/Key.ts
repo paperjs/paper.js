@@ -17,7 +17,8 @@ import {
   getDocument,
   getAgent,
   getWindow,
-  hyphenate
+  hyphenate,
+  updateFocus
 } from '../internal.ts'
 import type { KeyEventType } from './KeyEvent.ts'
 
@@ -193,7 +194,7 @@ export function handleKey(
   // focused view may have been hidden since the last mouse event, while
   // another one became visible (#1953), and only visible views get them:
   if (!view) {
-    View.updateFocus()
+    updateFocus()
     view = View._focused
     if (view && !view.isVisible()) {
       view = null
@@ -215,8 +216,9 @@ export function handleKey(
   }
   // Detect modifiers and mark them as pressed / released
   const name = !isCharacter(key) && camelize(key)
-  if (name && name in modifiers) {
-    ;(modifiers as Record<string, any>)[name] = isDown
+  // Only the own fields, as option and command are getters:
+  if (name && Object.hasOwn(modifiers, name)) {
+    Object.assign(modifiers, { [name]: isDown })
     if (name === 'meta' && getAgent().mac) {
       // Fix a strange behavior on Mac where no keyup events are
       // received for any keys pressed while the meta key is down.

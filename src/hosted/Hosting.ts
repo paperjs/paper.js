@@ -173,14 +173,10 @@ export class DocumentHosting implements Hosting {
     this.project = project
     project._hosting = this
     project._view!.autoUpdate = false
-    this.whileLoading(() => {
+    whileLoading(project, () => {
       this.setChildren(project, host.getChildren(null))
       project._activeLayer = project._children[0] ?? null
     })
-  }
-
-  whileLoading(callback: () => void) {
-    whileLoading(this.project, callback)
   }
 
   // Imports the host's JSON, resolving its references to the definitions
@@ -200,11 +196,11 @@ export class DocumentHosting implements Hosting {
     const namedChildren = {}
     for (let i = 0, l = keys.length; i < l; i++) {
       const key = keys[i]
-      const ctor = getClass(typeNames[types[i]])
+      const type = typeNames[types[i]]
       const name = names[i]
       let item = itemsByKey[key]
-      if (!item || item.constructor !== ctor) {
-        item = itemsByKey[key] = Object.create(getShell(ctor))
+      if (!item || item.constructor !== getClass(type)) {
+        item = itemsByKey[key] = Object.create(getShell(type))
         item._id = getUID()
         item._key = key
         item._project = project
@@ -386,7 +382,7 @@ export class DocumentHosting implements Hosting {
     if (!definition) {
       // Project#symbolDefinitions loads them outside of items, too. The host
       // gives the definitions that its items refer to:
-      this.whileLoading(() => {
+      whileLoading(this.project, () => {
         const json = this.host.getDefinition(key)
         const loaded = json && this.importJSON(json)
         // Hosts give empty definitions for the keys that they have none of,
@@ -488,7 +484,7 @@ export class DocumentHosting implements Hosting {
   }
 
   load(item: Item) {
-    this.whileLoading(() => this.loadContent(item))
+    whileLoading(this.project, () => this.loadContent(item))
   }
 
   // Loads the content in place, while loading. Also used for items that a
@@ -524,7 +520,7 @@ export class DocumentHosting implements Hosting {
 
   loadChildren(item: Item) {
     const columns = this.host.getChildren(item._key)
-    this.whileLoading(() => this.setChildren(item, columns))
+    whileLoading(this.project, () => this.setChildren(item, columns))
   }
 
   // Loads the pixels after the content, which would reset them otherwise, in
@@ -535,7 +531,7 @@ export class DocumentHosting implements Hosting {
     }
     // The hosts of rasters give their pixels:
     const canvas = this.host.getImage!(raster._key!)
-    this.whileLoading(() => {
+    whileLoading(this.project, () => {
       for (const name of pixelFields) {
         defineValue(raster, name, null)
       }
@@ -794,7 +790,7 @@ export class DocumentHosting implements Hosting {
     const definitionKeys = columns.definitions ?? []
     const names = columns.names ?? {}
     const reloads: (() => void)[] = []
-    this.whileLoading(() => {
+    whileLoading(this.project, () => {
       for (const key of definitionKeys) {
         const definition = definitionsByKey[key]
         if (definition) {
@@ -902,11 +898,10 @@ function defineLoader(
 
 // Returns the prototypes of the items that are still with the host, by class,
 // whose content fields load on first access:
-function getShell(ctor: new (...args: any[]) => Item): Item {
-  const proto = ctor?.prototype
-  const name = proto?.className
+function getShell(name: string): Item {
   let shell = shellPrototypes[name]
   if (!shell) {
+    const proto = getClass(name)?.prototype
     if (!(proto instanceof Item)) {
       throw new Error(`Unknown item type: '${name}'.`)
     }
@@ -1174,7 +1169,7 @@ export const hosted = {
       const project = owner instanceof Item ? owner._project : owner
       const reordered: (Item | null)[] = []
       let isEntering = false
-      for (const item of items ?? []) {
+      for (const item of items) {
         if (item instanceof Item) {
           const isOther = isFromOtherHost(item, item._project, project)
           isEntering ||= isOther
@@ -1188,9 +1183,9 @@ export const hosted = {
           }
         }
       }
-      const res = isEntering ? whileEntering(insert) : insert()
+      const result = isEntering ? whileEntering(insert) : insert()
       reordered.forEach(setReordered)
-      return res
+      return result
     },
 
     whileEntering,
@@ -1237,12 +1232,13 @@ inject(Project.prototype, {
   },
 
   hasDrawHandlers(this: Project): boolean {
-    if (this._drawCount || Item._drawCount) return true
-    const items = this._selectionItems
-    for (const id in items) {
-      if (items[id].responds('drawselection')) return true
-    }
-    return false
+    return (
+      this._drawCount > 0 ||
+      Item._drawCount > 0 ||
+      Object.values(this._selectionItems).some(item =>
+        item.responds('drawselection')
+      )
+    )
   },
 
   invalidate(this: Project, columns: HostColumns) {

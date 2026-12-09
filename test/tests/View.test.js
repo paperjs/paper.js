@@ -1399,6 +1399,22 @@ describe('View', () => {
     )
   })
 
+  test('View of a missing canvas', () => {
+    expect(() => new paper.Project('missing-canvas')).toThrow(
+      `Unable to find canvas with id 'missing-canvas'.`
+    )
+  })
+
+  test('view.dispatchKeyEvent() with the option and command keys', () => {
+    const { view } = paper
+    for (const key of ['option', 'command']) {
+      view.dispatchKeyEvent('keydown', key)
+      equals(Key.isDown(key), true, key)
+      view.dispatchKeyEvent('keyup', key)
+      equals(Key.isDown(key), false, key)
+    }
+  })
+
   test('CanvasView needs a canvas or a size', () => {
     expect(() => new paper.CanvasView(paper.project, new Size(0, 0))).toThrow(
       'Unable to create a CanvasView from'

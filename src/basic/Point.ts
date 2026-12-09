@@ -11,6 +11,7 @@
  */
 
 import { ItemSelection } from '../constants.ts'
+import type { Selectable } from '../constants.ts'
 import { TRIGONOMETRIC_EPSILON, clamp, isZero } from '../util/numerical.ts'
 import { Formatter } from '../util/Formatter.ts'
 import { Base } from '../core/Base.ts'
@@ -210,23 +211,20 @@ export class Point extends Base {
       this._set(point, typeof y === 'number' ? y : point)
     } else if (point === undefined || point === null) {
       this._set(0, 0)
+    } else if (Array.isArray(point)) {
+      this._set(+point[0], +(point.length > 1 ? point[1] : point[0]))
+    } else if ('x' in point) {
+      this._set(point.x || 0, point.y || 0)
+    } else if ('width' in point) {
+      this._set(point.width || 0, point.height || 0)
+    } else if ('angle' in point) {
+      this._set(point.length || 0, 0)
+      this.angle = point.angle || 0
+    } else if ('angleInRadians' in point) {
+      this._set(point.length || 0, 0)
+      this.angleInRadians = point.angleInRadians || 0
     } else {
-      const obj: any = point
-      if (Array.isArray(obj)) {
-        this._set(+obj[0], +(obj.length > 1 ? obj[1] : obj[0]))
-      } else if ('x' in obj) {
-        this._set(obj.x || 0, obj.y || 0)
-      } else if ('width' in obj) {
-        this._set(obj.width || 0, obj.height || 0)
-      } else if ('angle' in obj) {
-        this._set(obj.length || 0, 0)
-        this.angle = obj.angle || 0
-      } else if ('angleInRadians' in obj) {
-        this._set(obj.length || 0, 0)
-        this.angleInRadians = obj.angleInRadians || 0
-      } else {
-        this._set(0, 0)
-      }
+      this._set(0, 0)
     }
     return this
   }
@@ -1134,13 +1132,13 @@ export interface SelectablePoint extends Point {
  * @private
  * @internal
  */
-export class LinkedPoint extends Point {
+export class LinkedPoint<K extends string = string> extends Point {
   #x: number
   #y: number
-  #owner: any
-  #key: string
+  #owner: Record<K, Point | null>
+  #key: K
 
-  constructor(x: number, y: number, owner: any, key: string) {
+  constructor(x: number, y: number, owner: Record<K, Point | null>, key: K) {
     super()
     this.#x = x
     this.#y = y
@@ -1183,13 +1181,16 @@ export class LinkedPoint extends Point {
   get selected(): boolean {
     return (
       this.#key === 'position' &&
-      !!(this.#owner._selection & ItemSelection.POSITION)
+      !!((this.#owner as Selectable)._selection & ItemSelection.POSITION)
     )
   }
 
   set selected(selected: boolean) {
     if (this.#key === 'position') {
-      this.#owner._changeSelection(ItemSelection.POSITION, selected)
+      ;(this.#owner as Selectable)._changeSelection(
+        ItemSelection.POSITION,
+        selected
+      )
     }
   }
 }

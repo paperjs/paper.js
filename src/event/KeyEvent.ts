@@ -1,4 +1,3 @@
-import { Event, registerClasses } from '../internal.ts'
 /*
  * Paper.js - The Swiss Army Knife of Vector Graphics Scripting.
  * http://paperjs.org/
@@ -10,6 +9,8 @@ import { Event, registerClasses } from '../internal.ts'
  *
  * All rights reserved.
  */
+
+import { Event, registerClasses } from '../internal.ts'
 
 export type KeyEventType = 'keydown' | 'keyup'
 

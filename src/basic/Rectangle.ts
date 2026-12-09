@@ -11,6 +11,7 @@
  */
 
 import { ItemSelection } from '../constants.ts'
+import type { Selectable } from '../constants.ts'
 import { inject, isPlainObject } from '../util/object.ts'
 import { Formatter } from '../util/Formatter.ts'
 import { Base } from '../core/Base.ts'
@@ -666,13 +667,6 @@ export class Rectangle extends Base {
    * rectangle that contains both the original rectangle and the specified
    * point.
    *
-   * After adding a point, a call to {@link #contains(point)} with the added
-   * point as an argument does not necessarily return `true`. The {@link
-   * Rectangle#contains(point)} method does not return `true` for points on
-   * the right or bottom edges of a rectangle. Therefore, if the added point
-   * falls on the left or bottom edge of the enlarged rectangle, {@link
-   * Rectangle#contains(point)} returns `false` for that point.
-   *
    * @param point
    * @return the smallest rectangle that contains both the
    * original rectangle and the specified point
@@ -935,13 +929,14 @@ export class LinkedRectangle extends Rectangle {
   #y: number
   #width: number
   #height: number
-  #owner: any
-  #key: string
+  #owner: Selectable & { bounds: Rectangle; strokeBounds: Rectangle }
+  #key: 'bounds' | 'strokeBounds'
 
   constructor(
     x: number, y: number,
     width: number, height: number,
-    owner: any, key: string
+    owner: Selectable & { bounds: Rectangle; strokeBounds: Rectangle },
+    key: 'bounds' | 'strokeBounds'
   ) {
     super()
     this.#x = x

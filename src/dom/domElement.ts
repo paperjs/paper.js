@@ -23,8 +23,8 @@ export function getStyles(
   return view?.getComputedStyle(element as Element, '')
 }
 
-export function getOffset(element: Element, viewport?: boolean): Point {
-  return getBounds(element, viewport).point
+export function getOffset(element: Element): Point {
+  return getBounds(element).point
 }
 
 export function getSize(element: Element): Size {
@@ -32,12 +32,12 @@ export function getSize(element: Element): Size {
 }
 
 /**
- * Returns the horizontal and vertical sums of the element's padding
- * and border widths, or with `start`, only the left and top ones.
+ * Returns the element's padding and border widths: `start` on the left and
+ * top, and `total` as the horizontal and vertical sums.
  *
  * @private
  */
-export function getInsets(element: Element, start?: boolean): Size {
+export function getInsets(element: Element): { start: Size; total: Size } {
   // Elements in a document always have styles:
   const style: Record<string, any> = getStyles(element)!
   function get(side: string) {
@@ -46,9 +46,8 @@ export function getInsets(element: Element, start?: boolean): Size {
       parseFloat(style[`border${side}Width`])
     )
   }
-  return start
-    ? new Size(get('Left'), get('Top'))
-    : new Size(get('Left') + get('Right'), get('Top') + get('Bottom'))
+  const start = new Size(get('Left'), get('Top'))
+  return { start, total: start.add(get('Right'), get('Bottom')) }
 }
 
 /**
@@ -57,11 +56,12 @@ export function getInsets(element: Element, start?: boolean): Size {
  * @private
  */
 export function isInView(element: Element): boolean {
-  // See if the viewport bounds intersect with the window's rectangle
-  // which always starts at 0, 0
+  // See if the visible element's bounds intersect with the viewport:
+  const bounds = getBounds(element, true)
+  const { innerWidth, innerHeight } = element.ownerDocument.defaultView!
   return (
-    !isInvisible(element) &&
-    getViewportBounds(element).intersects(getBounds(element, true))
+    !bounds.size.isZero() &&
+    bounds.intersects(new Rectangle(0, 0, innerWidth, innerHeight))
   )
 }
 
@@ -108,16 +108,6 @@ function getBounds(element: Element, viewport?: boolean): Rectangle {
     y += view.scrollY
   }
   return new Rectangle(x, y, rect.width, rect.height)
-}
-
-function getViewportBounds(element: Element): Rectangle {
-  const view = element.ownerDocument.defaultView!
-  return new Rectangle(0, 0, view.innerWidth, view.innerHeight)
-}
-
-// Checks whether the element is invisible (display: none, ...).
-function isInvisible(element: Element): boolean {
-  return getSize(element).equals(new Size(0, 0))
 }
 
 // Returns the attribute of the element, or its 'data-paper-' version, e.g.

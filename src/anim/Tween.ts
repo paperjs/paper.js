@@ -13,7 +13,7 @@
 import { Emitter, defineEvents, registerClasses } from '../internal.ts'
 import type { EventHandler, EventType } from '../core/Emitter.ts'
 
-const { cos, sin, sqrt } = Math
+const { PI, cos, sin, sqrt } = Math
 
 type Easing = (t: number) => number
 
@@ -106,17 +106,17 @@ export class Tween extends Emitter {
 
     // accelerating from zero velocity
     easeInSine(t: number) {
-      return 1 - cos(t * Math.PI / 2)
+      return 1 - cos(t * PI / 2)
     },
 
     // decelerating to zero velocity
     easeOutSine(t: number) {
-      return sin(t * Math.PI / 2)
+      return sin(t * PI / 2)
     },
 
     // acceleration until halfway, then deceleration
     easeInOutSine(t: number) {
-      return (1 - cos(t * Math.PI)) / 2
+      return (1 - cos(t * PI)) / 2
     },
 
     // accelerating from zero velocity
@@ -200,6 +200,9 @@ export class Tween extends Emitter {
         ? easing
         : 'linear'
     this.easing = isFunction ? easing : Tween.easings[this.type]
+    if (!this.easing) {
+      throw new Error(`Unknown easing: '${easing}'.`)
+    }
     this.duration = duration
     const state = from ?? to
     this.#keys = state ? Object.keys(state) : []

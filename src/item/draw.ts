@@ -274,7 +274,7 @@ export function drawItem(
   const blendMode = item._blendMode
   const opacity = clamp(item._opacity, 0, 1)
   const normalBlend = blendMode === 'normal'
-  const nativeBlend = nativeBlendModes[blendMode]
+  const nativeBlend = !normalBlend && nativeBlendModes[blendMode]
   const style = item._style
   // Canvas fills and strokes separately, so items with both can only
   // cast the shadow of one. Draw them on a temporary canvas, and cast
