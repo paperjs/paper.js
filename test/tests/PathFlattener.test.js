@@ -50,4 +50,9 @@ describe('PathFlattener', () => {
       'on the curve, within the flatness'
     )
   })
+
+  test('Flattening an empty closed path', () => {
+    const path = new Path({ closed: true })
+    equals(() => new PathFlattener(path).length, 0)
+  })
 })
