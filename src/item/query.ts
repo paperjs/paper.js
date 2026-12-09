@@ -85,7 +85,7 @@ export function getItems(
   owner: Item | Project,
   options: MatchOptions | ((item: Item) => boolean),
   matrix?: Matrix | null,
-  firstOnly?: boolean
+  limit?: number
 ): Item[] {
   const items: Item[] = []
   const { recursive, inside, overlapping, ...rest } =
@@ -120,7 +120,7 @@ export function getItems(
       }
       if (isIncluded && matchItem(child, criteria)) {
         items.push(child)
-        if (firstOnly) {
+        if (items.length === limit) {
           break
         }
       }
@@ -128,7 +128,7 @@ export function getItems(
       if (recursive !== false && child.children) {
         collect(child, childMatrix)
       }
-      if (firstOnly && items.length > 0) {
+      if (items.length === limit) {
         break
       }
     }
