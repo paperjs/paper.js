@@ -50,8 +50,8 @@ const layers = [
 
 export default [
   {
-    // The builds, examples and the boolean sweep keep the old style until the
-    // ES modules port, and the docs' runtime is vendored:
+    // The builds are generated, the examples and the boolean sweep keep their
+    // old style until they are ported, and the docs' runtime is vendored:
     ignores: ['dist/**', 'examples/**', 'test/booleans/**', 'docs/static/**']
   },
   pluginPrettierRecommended,
