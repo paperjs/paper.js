@@ -283,7 +283,12 @@ export class Tween extends Emitter {
     this.#startTime = null
     this.#completed = false
     this.running = true
-    this.#animate(true)
+    if (this.duration) {
+      this.#animate(true)
+    } else {
+      // Without a duration, the tween completes right away:
+      this.update(1)
+    }
     return this
   }
 

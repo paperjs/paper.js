@@ -1593,7 +1593,7 @@ export class Item extends Emitter {
    * Only {@link Group}, {@link Layer} and {@link CompoundPath} items can have
    * children. On all other items, such as {@link Path}, {@link Shape},
    * {@link Raster}, {@link SymbolItem} and {@link PointText}, `children` is
-   * `undefined`.
+   * `null`.
    *
    * <b>Please note:</b> The children array should not be modified directly
    * using array functions. To remove single items from the children list, use
@@ -2296,14 +2296,16 @@ export class Item extends Emitter {
 
   /**
    * Imports (deserializes) the stored JSON data into this item. If the data
-   * describes an item of the same class or a parent class of the item, the
-   * data is imported into the item itself. If not, the imported item is added
-   * to this item's {@link Item#children} list. Note that not all type of
-   * items can have children. In hosted projects, references to the
+   * describes an item of the same class as the item, the data is imported
+   * into the item itself. If not, the imported item is added to this item's
+   * {@link Item#children} list. Note that not all type of items can have
+   * children. In hosted projects, references to the
    * definitions of the host import as these definitions, see
    * {@link Project#host}.
    *
    * @param json the JSON data to import from
+   * @return the item itself if the data was imported into it, else the
+   *     imported item added as its child, or `null` if it can't have children
    */
   importJSON(json: string | unknown[]): Item | null {
     const data = typeof json === 'string' ? JSON.parse(json) : json
@@ -2595,9 +2597,9 @@ export class Item extends Emitter {
    */
   _insertAt(item: Item, offset: number): this | null {
     const owner = item._getOwner()
-    // Only insert if the item is not the same as `this`, and if it
+    // Only insert if the item is neither `this` nor inside it, and if it
     // actually has an owner into which we can insert.
-    if (item !== this && owner) {
+    if (item !== this && owner && !this.isAncestor(item)) {
       // Notify parent of change. Don't notify item itself yet,
       // as we're doing so when adding it to the new owner below.
       this._remove({ notifySelf: false })
@@ -3426,11 +3428,12 @@ export class Item extends Emitter {
   tween(arg0: any, arg1?: any, arg2?: any): Tween {
     // If there are only two or one arguments, shift arguments to the
     // left by one (omit `from`):
-    const [from, to, options] = arg2
-      ? [arg0, arg1, arg2]
-      : arg1
-        ? [null, arg0, arg1]
-        : [null, null, arg0]
+    const [from, to, options] =
+      arg2 !== undefined
+        ? [arg0, arg1, arg2]
+        : arg1 !== undefined
+          ? [null, arg0, arg1]
+          : [null, null, arg0]
     const { duration, easing, start }: TweenOptions =
       typeof options === 'number' ? { duration: options } : options ?? {}
     const { Tween } = getFeature('tween')

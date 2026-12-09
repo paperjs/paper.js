@@ -402,6 +402,23 @@ describe('Raster', () => {
     )
   })
 
+  test('Raster#image ignores the load of an image it replaced', assert => {
+    const done = assert.async()
+    // An uncached URL, so the image is still loading when it's replaced:
+    const raster = new Raster('assets/paper-js.gif?replaced')
+    const { image } = raster
+    raster.image = paper.createCanvas(30, 20)
+    let loads = 0
+    raster.onLoad = () => loads++
+    image.addEventListener('load', () => {
+      setTimeout(() => {
+        equals(raster.size, new Size(30, 20))
+        equals(loads, 1, 'only the canvas emits load')
+        done()
+      }, 0)
+    })
+  })
+
   test('Raster#exportJSON() and #importJSON() keep the size (#1598)', assert => {
     const done = assert.async()
     const raster = new Raster({ size: [20, 10] })
