@@ -400,3 +400,22 @@ export function getJustifiedOffset(
       ? (left + right - width) / 2
       : left
 }
+
+// Finds where `isAbove(value)` turns true between `low` and `high`, as the
+// values on either side of it, to `precision`:
+export function bisect(
+  low: number,
+  high: number,
+  precision: number,
+  isAbove: (value: number) => boolean
+): [number, number] {
+  while (high - low > precision) {
+    const value = (low + high) / 2
+    if (isAbove(value)) {
+      high = value
+    } else {
+      low = value
+    }
+  }
+  return [low, high]
+}
