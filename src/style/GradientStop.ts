@@ -21,7 +21,7 @@ import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 export type GradientStopLike =
   | GradientStop
   | ColorLike
-  | [ColorLike, number?]
+  | [Exclude<ColorLike, number>, number?]
   | { color?: ColorLike; offset?: number }
 
 /**

@@ -176,7 +176,7 @@ interface StyleOwner {
   _getStyleDefaults(): StyleValues
 }
 
-// Injects style getters and setters into the Item class, which redirect calls
+// Injects style getters and setters into the class, which redirect calls
 // to the linked style object.
 export function defineStyleAccessors(ctor: { prototype: { _style: Style } }) {
   for (const key of Style.keys) {
@@ -542,7 +542,7 @@ export class Style extends Base {
     // CSS reads unquoted families only as identifiers, which can't start with
     // digits, so quote all but single words and the ones that are quoted
     // already:
-    const families = this.fontFamily.split(',').map((family: string) => {
+    const families = this.fontFamily.split(',').map(family => {
       family = family.trim()
       return /^(["'].*|[a-z-]+)$/i.test(family)
         ? family
@@ -568,7 +568,9 @@ export class Style extends Base {
   // Returns the font size in pixels, which it can be given in other units:
   _getFontSize(): number {
     const { fontSize } = this
-    return hasUnit(fontSize) ? getPixelSize(this.view, fontSize) : +fontSize
+    return hasUnit(fontSize)
+      ? getPixelSize(this.view, fontSize as string)
+      : +fontSize
   }
 
   // Returns the line height in pixels: automatic ('auto', 1.2, or another
@@ -1119,7 +1121,7 @@ export type StyleKey = keyof StyleProperties
 type StyleValues<T = unknown> = Partial<Record<StyleKey, T>>
 
 // Checks whether the font size has a unit, as a string that isn't a number:
-function hasUnit(size: number | string): size is string {
+function hasUnit(size: number | string): boolean {
   return isNaN(+size)
 }
 
