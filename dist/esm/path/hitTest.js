@@ -191,9 +191,13 @@ export function hitTestPath(path, point, options, strokeMatrix) {
             path._hasStrokeProfile() &&
             path._getStrokeOutline());
         if (location && outline) {
-            if (!outline.contains(strokePoint) &&
+            // The outline is in the item's coordinates, also for non-scaling
+            // strokes, as the profile scales with the view:
+            const padding = options._tolerancePadding;
+            if (!outline.contains(point) &&
                 // The outline of a path with curves has curves too:
-                !isCloseEnough(outline.getNearestPoint(strokePoint), tolerancePadding)) {
+                point.subtract(outline.getNearestPoint(point)).divide(padding)
+                    .length > 1) {
                 location = null;
             }
         }

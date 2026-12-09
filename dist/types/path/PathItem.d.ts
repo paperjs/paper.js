@@ -1205,4 +1205,9 @@ export declare abstract class PathItem extends Item {
     abstract get length(): number;
     abstract get curves(): Curve[];
 }
+export interface PathItem {
+    reduce(options?: {
+        simplify?: boolean;
+    }): PathItem;
+}
 export declare function getPathData(item: PathItem, precision?: number): string;

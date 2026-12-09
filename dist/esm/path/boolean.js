@@ -104,10 +104,10 @@ export function tracePaths(operands, operator) {
     return paths;
 }
 export function createResult(paths, reduceOptions, path1, path2, options) {
-    let result = new CompoundPath(Item.NO_INSERT);
-    result.addChildren(paths);
+    const compoundPath = new CompoundPath(Item.NO_INSERT);
+    compoundPath.addChildren(paths);
     // See if the item can be reduced to a simple Path.
-    result = result.reduce(reduceOptions);
+    const result = compoundPath.reduce(reduceOptions);
     return placeResult(path1, result, options, [path2 ?? []].flat());
 }
 // Inserts the result unless the options say otherwise, above the item or

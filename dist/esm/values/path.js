@@ -11,7 +11,7 @@
  */
 // Paths as their segments, and the functions that read, measure and reduce
 // them.
-import { GEOMETRIC_EPSILON, isZero } from "../util/numerical.js";
+import { GEOMETRIC_EPSILON, clamp, isZero } from "../util/numerical.js";
 import { Point } from "../basic/Point.js";
 import { getCurveArea, getCurveLength, getCurvePart, getCurveTimeAt, hasStraightHandles } from "./curve.js";
 const { hypot, min, max } = Math;
@@ -97,16 +97,18 @@ export function getPathDashes(path, dashArray, dashOffset = 0) {
     let j = 0;
     const getDash = (i) => dashArray[((i % count) + count) % count];
     // Returns the curve and its time at the offset, walking on from the last one,
-    // as the offsets only grow:
-    const getLocation = (offset) => {
-        while (index < curves.length - 1 && start + lengths[index] < offset) {
+    // as the offsets only grow. Dashes that start within the epsilon of a curve's
+    // end start on the next curve:
+    const getLocation = (offset, epsilon = 0) => {
+        while (index < curves.length - 1 &&
+            start + lengths[index] < offset + epsilon) {
             start += lengths[index++];
         }
-        const rest = min(offset - start, lengths[index]);
+        const rest = clamp(offset - start, 0, lengths[index]);
         return { index, time: getCurveTimeAt(curves[index], rest) || 0 };
     };
     const addDash = (from, to) => {
-        const a = getLocation(from);
+        const a = getLocation(from, GEOMETRIC_EPSILON);
         const b = getLocation(to);
         const segments = [];
         for (let i = a.index; i <= b.index; i++) {

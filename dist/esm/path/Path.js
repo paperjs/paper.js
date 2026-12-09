@@ -21,8 +21,8 @@ const { min, max } = Math;
 export class Path extends PathItem {
     constructor(...args) {
         const [arg] = args;
-        // See if it behaves like a segment or a point, but filter out rectangles,
-        // as the factories take them:
+        // See if it behaves like a segment or a point, but filter out rectangles
+        // and objects that describe them, as their size gives them away:
         const isSegment = (!!arg &&
             arg.size === undefined &&
             (arg.x !== undefined || arg.point !== undefined));

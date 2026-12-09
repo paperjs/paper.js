@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 03:40:45 2026 +0100
+ * Date: Wed Dec 9 03:41:50 2026 +0100
  *
  ***
  *
@@ -5811,16 +5811,16 @@ var paper = (function() {
 		let from = -dashOffset;
 		let j = 0;
 		const getDash = (i) => dashArray[(i % count + count) % count];
-		const getLocation = (offset) => {
-			while (index < curves.length - 1 && start + lengths[index] < offset) start += lengths[index++];
-			const rest = min$22(offset - start, lengths[index]);
+		const getLocation = (offset, epsilon = 0) => {
+			while (index < curves.length - 1 && start + lengths[index] < offset + epsilon) start += lengths[index++];
+			const rest = clamp(offset - start, 0, lengths[index]);
 			return {
 				index,
 				time: getCurveTimeAt(curves[index], rest) || 0
 			};
 		};
 		const addDash = (from, to) => {
-			const a = getLocation(from);
+			const a = getLocation(from, GEOMETRIC_EPSILON);
 			const b = getLocation(to);
 			const segments = [];
 			for (let i = a.index; i <= b.index; i++) {
@@ -21846,10 +21846,9 @@ var paper = (function() {
 		return paths;
 	}
 	function createResult(paths, reduceOptions, path1, path2, options) {
-		let result = new CompoundPath(Item.NO_INSERT);
-		result.addChildren(paths);
-		result = result.reduce(reduceOptions);
-		return placeResult(path1, result, options, [path2 ?? []].flat());
+		const compoundPath = new CompoundPath(Item.NO_INSERT);
+		compoundPath.addChildren(paths);
+		return placeResult(path1, compoundPath.reduce(reduceOptions), options, [path2 ?? []].flat());
 	}
 	function placeResult(item, result, options, others = []) {
 		const { insert = getScope().settings.insertItems } = options ?? {};
@@ -22304,7 +22303,8 @@ var paper = (function() {
 			}
 			const outline = hitStroke && path._hasStrokeProfile() && path._getStrokeOutline();
 			if (location && outline) {
-				if (!outline.contains(strokePoint) && !isCloseEnough(outline.getNearestPoint(strokePoint), tolerancePadding)) location = null;
+				const padding = options._tolerancePadding;
+				if (!outline.contains(point) && point.subtract(outline.getNearestPoint(point)).divide(padding).length > 1) location = null;
 			} else if (location) {
 				const { time } = location;
 				if (time === 0 || time === 1 && numSegments > 1) {

@@ -104,7 +104,7 @@ export declare class CompoundPath extends PathItem {
      */
     reduce(options?: {
         simplify?: boolean;
-    }): Item;
+    }): PathItem;
     /**
      * Specifies whether the compound-path is fully closed, meaning all its
      * contained sub-paths are closed.
