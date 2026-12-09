@@ -438,8 +438,7 @@ export declare class Point extends Base {
     multiply(point: PointLike): Point;
     multiply(x: number, y: number): Point;
     /**
-     * Returns the division of the supplied value to both coordinates of
-     * the point as a new point.
+     * Returns the point divided by the value as a new point.
      * The object itself is not modified!
      *
      * @operator
@@ -454,8 +453,7 @@ export declare class Point extends Base {
      */
     divide(number: number): Point;
     /**
-     * Returns the division of the supplied point to the point as a new
-     * point.
+     * Returns the point divided by the supplied point as a new point.
      * The object itself is not modified!
      *
      * @operator

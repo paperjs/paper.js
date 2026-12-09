@@ -89,9 +89,10 @@ export class Line extends Base {
     }
     /**
      * Returns on which side of the line the point lies, seen along its vector:
-     * `1` to the left, `-1` to the right, and `0` on the line. A point beyond
-     * the ends of a line that isn't infinite lies on the side of the end it's
-     * beyond, `-1` before its point and `1` after its second point.
+     * `1` to the left, `-1` to the right, and `0` on the line. A point on the
+     * extension of a line that isn't infinite, beyond its ends, gets the side
+     * of the end it's beyond: `-1` before its point and `1` after its second
+     * point.
      *
      * @param point the point to check, or its x-coordinate
      * @param y the y-coordinate, with a number as the first argument

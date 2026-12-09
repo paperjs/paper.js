@@ -107,7 +107,6 @@ export declare class Tween extends Emitter {
      * @return this tween itself, so calls can be chained
      */
     update(progress: number): this;
-    _handleFrame(time: number): void;
 }
 /**
  * The tweens of items, for `use(tween)` with `paper/core`, see the `use()`

@@ -623,8 +623,9 @@ export class View extends Emitter {
      *
      * @option [options.modifiers] {Object} the state of the modifier keys,
      *     see {@link Key.modifiers}
-     * @option [options.button=0] {Number} the mouse button, see
-     *     {@link MouseEvent#button}
+     * @option [options.button] {Number} the mouse button, see
+     *     {@link MouseEvent#button}. By default `-1` for mousemove and `0`
+     *     for the others
      * @option [options.buttons] {Number} the buttons that are down, see
      *     {@link MouseEvent#buttons}. By default, the main button from
      *     mousedown to mouseup

@@ -338,8 +338,9 @@ export declare class View extends Emitter {
      *
      * @option [options.modifiers] {Object} the state of the modifier keys,
      *     see {@link Key.modifiers}
-     * @option [options.button=0] {Number} the mouse button, see
-     *     {@link MouseEvent#button}
+     * @option [options.button] {Number} the mouse button, see
+     *     {@link MouseEvent#button}. By default `-1` for mousemove and `0`
+     *     for the others
      * @option [options.buttons] {Number} the buttons that are down, see
      *     {@link MouseEvent#buttons}. By default, the main button from
      *     mousedown to mouseup
@@ -587,7 +588,7 @@ export interface View {
      *
      * @param type the type of event: {@values 'frame', 'resize',
      *     'mousedown', 'mouseup', 'mousedrag', 'click', 'doubleclick',
-     *     'mousemove', 'mouseenter', 'mouseleave'}
+     *     'mousemove', 'mouseenter', 'mouseleave', 'keydown', 'keyup'}
      * @param func the function to be called when the event
      *     occurs, receiving a {@link MouseEvent} or {@link Event} object as its
      *     sole argument
@@ -612,7 +613,9 @@ export interface View {
      * Attaches one or more event handlers to the view.
      *
      * @param param an object literal containing one or more of the
-     *     following properties: {@values frame, resize}
+     *     following properties: {@values frame, resize,
+     *     mousedown, mouseup, mousedrag, click, doubleclick, mousemove,
+     *     mouseenter, mouseleave, keydown, keyup}
      * @return this view itself, so calls can be chained
      *
      * @example {@paperscript}
@@ -638,7 +641,7 @@ export interface View {
      *
      * @param type the event type: {@values 'frame', 'resize',
      *     'mousedown', 'mouseup', 'mousedrag', 'click', 'doubleclick',
-     *     'mousemove', 'mouseenter', 'mouseleave'}
+     *     'mousemove', 'mouseenter', 'mouseleave', 'keydown', 'keyup'}
      * @param func the function to be detached
      * @return this view itself, so calls can be chained
      *
@@ -668,7 +671,9 @@ export interface View {
      * Detaches one or more event handlers from the view.
      *
      * @param param an object literal containing one or more of the
-     *     following properties: {@values frame, resize}
+     *     following properties: {@values frame, resize,
+     *     mousedown, mouseup, mousedrag, click, doubleclick, mousemove,
+     *     mouseenter, mouseleave, keydown, keyup}
      * @return this view itself, so calls can be chained
      */
     off(param: EventHandlers<this, Handler>): this;
@@ -677,7 +682,7 @@ export interface View {
      *
      * @param type the event type: {@values 'frame', 'resize',
      *     'mousedown', 'mouseup', 'mousedrag', 'click', 'doubleclick',
-     *     'mousemove', 'mouseenter', 'mouseleave'}
+     *     'mousemove', 'mouseenter', 'mouseleave', 'keydown', 'keyup'}
      * @param event an object literal containing properties describing
      * the event
      * @return {@true if the event had listeners}
@@ -688,7 +693,7 @@ export interface View {
      *
      * @param type the event type: {@values 'frame', 'resize',
      *     'mousedown', 'mouseup', 'mousedrag', 'click', 'doubleclick',
-     *     'mousemove', 'mouseenter', 'mouseleave'}
+     *     'mousemove', 'mouseenter', 'mouseleave', 'keydown', 'keyup'}
      * @return {@true if the view has one or more event handlers of
      * the specified type}
      */

@@ -238,8 +238,8 @@ export declare class Size extends Base {
     multiply(size: SizeLike): Size;
     multiply(width: number, height: number): Size;
     /**
-     * Returns the division of the supplied value by the width and height of the
-     * size as a new size. The object itself is not modified!
+     * Returns the size divided by the value as a new size. The object itself
+     * is not modified!
      *
      * @operator
      * @param number the number to divide by
@@ -253,8 +253,8 @@ export declare class Size extends Base {
      */
     divide(number: number): Size;
     /**
-     * Returns the division of the width and height of the supplied size by the
-     * size as a new size. The object itself is not modified!
+     * Returns the size divided by the supplied size as a new size. The object
+     * itself is not modified!
      *
      * @operator
      * @param size the size to divide by

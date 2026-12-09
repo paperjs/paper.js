@@ -299,7 +299,7 @@ export class Matrix extends Base {
     isInvertible() {
         const v = this._values;
         const det = v[0] * v[3] - v[2] * v[1];
-        return !!det && !isNaN(det) && isFinite(v[4]) && isFinite(v[5]);
+        return !!det && isFinite(det) && isFinite(v[4]) && isFinite(v[5]);
     }
     // Returns the geometric mean of the scale factors, as used for strokes:
     _getMeanScale() {

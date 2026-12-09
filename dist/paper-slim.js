@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 02:39:55 2026 +0100
+ * Date: Wed Dec 9 02:40:26 2026 +0100
  */
 var paper = (function() {
 
@@ -1691,7 +1691,7 @@ var paper = (function() {
 		isInvertible() {
 			const v = this._values;
 			const det = v[0] * v[3] - v[2] * v[1];
-			return !!det && !isNaN(det) && isFinite(v[4]) && isFinite(v[5]);
+			return !!det && isFinite(det) && isFinite(v[4]) && isFinite(v[5]);
 		}
 		_getMeanScale() {
 			const v = this._values;
@@ -3284,9 +3284,10 @@ var paper = (function() {
 		}
 		/**
 		* Returns on which side of the line the point lies, seen along its vector:
-		* `1` to the left, `-1` to the right, and `0` on the line. A point beyond
-		* the ends of a line that isn't infinite lies on the side of the end it's
-		* beyond, `-1` before its point and `1` after its second point.
+		* `1` to the left, `-1` to the right, and `0` on the line. A point on the
+		* extension of a line that isn't infinite, beyond its ends, gets the side
+		* of the end it's beyond: `-1` before its point and `1` after its second
+		* point.
 		*
 		* @param point the point to check, or its x-coordinate
 		* @param y the y-coordinate, with a number as the first argument
@@ -10664,13 +10665,13 @@ var paper = (function() {
 	* When working with normal JavaScript code, `PaperScope` objects need to be
 	* manually created and handled.
 	*
-	* Paper classes can only be accessed through `PaperScope` objects. Thus in
-	* PaperScript they are global, while in JavaScript, they are available on the
-	* global {@link paper} object. For JavaScript you can use {@link
-	* PaperScope#install(scope) } to install the Paper classes and objects on the
-	* global scope. Note that when working with more than one scope, this still
-	* works for classes, but not for objects like {@link PaperScope#project}, since
-	* they are not updated in the injected scope if scopes are switched.
+	* In JavaScript, the Paper classes are imported from the `paper` module. The
+	* full library also puts them on every scope, so in PaperScript they are
+	* global, and {@link PaperScope#install(scope)} can install them and the
+	* scope's objects on another scope, such as `window`, PaperScript-style.
+	* Note that when working with more than one scope, this still works for
+	* classes, but not for objects like {@link PaperScope#project}, since they
+	* are not updated in the injected scope if scopes are switched.
 	*
 	* The global {@link paper} object is a reference to the currently active
 	* `PaperScope`.
@@ -13231,13 +13232,7 @@ var paper = (function() {
 			];
 			const { duration, easing, start } = typeof options === "number" ? { duration: options } : options ?? {};
 			const { Tween } = getFeature("tween");
-			const tween = new Tween(this, from, to, duration ?? 0, easing, start);
-			function onFrame(event) {
-				tween._handleFrame(event.time * 1e3);
-				if (!tween.running) this.off("frame", onFrame);
-			}
-			if (duration) this.on("frame", onFrame);
-			return tween;
+			return new Tween(this, from, to, duration ?? 0, easing, start);
 		}
 		/**
 		*
@@ -25217,8 +25212,9 @@ var paper = (function() {
 		*
 		* @option [options.modifiers] {Object} the state of the modifier keys,
 		*     see {@link Key.modifiers}
-		* @option [options.button=0] {Number} the mouse button, see
-		*     {@link MouseEvent#button}
+		* @option [options.button] {Number} the mouse button, see
+		*     {@link MouseEvent#button}. By default `-1` for mousemove and `0`
+		*     for the others
 		* @option [options.buttons] {Number} the buttons that are down, see
 		*     {@link MouseEvent#buttons}. By default, the main button from
 		*     mousedown to mouseup
@@ -25587,7 +25583,7 @@ var paper = (function() {
 		return {
 			type,
 			timeStamp: options.time != null ? options.time * 1e3 : Date.now(),
-			button: options.button || 0,
+			button: options.button ?? (type === "mousemove" ? -1 : 0),
 			buttons,
 			pointerType: options.pointerType || "mouse",
 			pressure: options.pressure ?? (buttons ? .5 : 0),
@@ -26583,6 +26579,7 @@ var paper = (function() {
 			this.#startTime = null;
 			this.#completed = false;
 			this.running = true;
+			this.#animate(true);
 			return this;
 		}
 		/**
@@ -26605,6 +26602,7 @@ var paper = (function() {
 		*/
 		stop() {
 			this.running = false;
+			this.#animate(false);
 			return this;
 		}
 		/**
@@ -26620,7 +26618,7 @@ var paper = (function() {
 			if (this.running) {
 				if (progress >= 1) {
 					progress = 1;
-					this.running = false;
+					this.stop();
 					this.#completed = true;
 				}
 				const factor = this.easing(progress);
@@ -26643,10 +26641,15 @@ var paper = (function() {
 			}
 			return this;
 		}
-		_handleFrame(time) {
+		#animate(animate) {
+			const object = this.object;
+			if (this.duration && object.constructor.events?.frame) object[animate ? "on" : "off"]("frame", this.#handleFrame);
+		}
+		#handleFrame = (event) => {
+			const time = event.time * 1e3;
 			this.#startTime ??= time;
 			this.update((time - this.#startTime) / this.duration);
-		}
+		};
 		#getState(state) {
 			const result = {};
 			for (const key of this.#keys) {

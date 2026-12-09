@@ -498,7 +498,7 @@ export function createEvent(type, options, view) {
     return {
         type,
         timeStamp: options.time != null ? options.time * 1000 : Date.now(),
-        button: options.button || 0,
+        button: options.button ?? (type === 'mousemove' ? -1 : 0),
         buttons,
         pointerType: options.pointerType || 'mouse',
         pressure: options.pressure ?? (buttons ? 0.5 : 0),
