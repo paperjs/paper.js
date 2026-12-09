@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 03:16:04 2026 +0100
+ * Date: Wed Dec 9 03:17:11 2026 +0100
  */
 var paper = (function() {
 
@@ -8717,7 +8717,8 @@ var paper = (function() {
 	const capPrecision = 1e4;
 	/**
 	* Returns the offset of the open path at the distance, on the side of its
-	* normals where it is positive, as one or more open paths.
+	* normals where it is positive, as one or more paths, closed where the offset
+	* runs all the way around.
 	*
 	* @param path the open path to offset
 	* @param distance the distance to offset it by
@@ -23516,8 +23517,9 @@ var paper = (function() {
 				});
 				else for (const part of parts) if (part) {
 					const advance = measureLine(item, from, from + part.length, direction).width;
-					if (/^\s+$/.test(part)) moved += extra;
-					else result.push({
+					if (/^\s+$/.test(part)) {
+						if (from === line.start || /\S/.test(content[from - 1])) moved += extra;
+					} else result.push({
 						...piece,
 						content: piece.isUppercase ? part.toUpperCase() : part,
 						start: from,
@@ -26775,13 +26777,12 @@ var paper = (function() {
 //#endregion
 //#region src/svg/svgElement.ts
 	const svgNamespace = "http://www.w3.org/2000/svg";
-	const xmlnsNamespace = "http://www.w3.org/2000/xmlns";
+	const xmlnsNamespace = "http://www.w3.org/2000/xmlns/";
 	const xlinkNamespace = "http://www.w3.org/1999/xlink";
 	const attributeNamespace = {
 		"href": xlinkNamespace,
-		"xlink": xmlnsNamespace,
-		"xmlns": xmlnsNamespace + "/",
-		"xmlns:xlink": xmlnsNamespace + "/"
+		"xmlns": xmlnsNamespace,
+		"xmlns:xlink": xmlnsNamespace
 	};
 	/**
 	* Creates an SVG element with the tag and the attributes, with their numbers
@@ -27830,25 +27831,15 @@ var paper = (function() {
 			if ("offset" in item) item.offset = parseFloat(value) / (/%$/.test(value) ? 100 : 1);
 		},
 		"viewBox"(item, value, name, node, styles, options) {
-			const rect = new Rectangle(convertValue(value, "array"));
-			const size = getSize(node, options, ["width", "height"], { optional: true });
-			let group;
-			let matrix;
 			if (item instanceof Group) {
-				const scale = size?.divide(rect.size) ?? 1;
-				matrix = new Matrix().scale(scale).translate(rect.point.negate());
-				group = item;
-			} else if (item instanceof SymbolDefinition) {
-				if (size) rect.size = size;
-				group = item._item;
-			}
-			if (group) {
+				const rect = new Rectangle(convertValue(value, "array"));
+				const size = getSize(node, options, ["width", "height"], { optional: true });
 				if (getAttribute(node, "overflow", styles) !== "visible") {
 					const clip = Shape.rectangle(rect);
 					clip.clipMask = true;
-					group.addChild(clip);
+					item.addChild(clip);
 				}
-				if (matrix) group.transform(matrix);
+				item.transform(new Matrix().scale(size?.divide(rect.size) ?? 1).translate(rect.point.negate()));
 			}
 		}
 	});

@@ -208,7 +208,10 @@ function justifyLine(item, line, width, direction) {
                     if (part) {
                         const advance = measureLine(item, from, from + part.length, direction).width;
                         if (/^\s+$/.test(part)) {
-                            moved += extra;
+                            // White space split across pieces is one gap, moved once:
+                            if (from === line.start || /\S/.test(content[from - 1])) {
+                                moved += extra;
+                            }
                         }
                         else {
                             result.push({

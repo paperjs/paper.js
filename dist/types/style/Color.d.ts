@@ -270,7 +270,7 @@ export declare class Color extends Base {
      * });
      *
      * // The stops array: yellow mixes with red between 0 and 15%,
-     * // 15% to 30% is pure red, red mixes with black between 30% to 100%:
+     * // 15% to 30% is pure red, red mixes with black between 30% and 90%:
      * var stops = [
      *     ['yellow', 0],
      *     ['red', 0.15],

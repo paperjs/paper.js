@@ -6,7 +6,8 @@ export type OffsetOptions = {
 };
 /**
  * Returns the offset of the open path at the distance, on the side of its
- * normals where it is positive, as one or more open paths.
+ * normals where it is positive, as one or more paths, closed where the offset
+ * runs all the way around.
  *
  * @param path the open path to offset
  * @param distance the distance to offset it by

@@ -234,7 +234,7 @@ function getNamedColor(name) {
  * circle.fillColor = '#ff0000';
  */
 export class Color extends Base {
-    // Set by #set(), which the constructor calls:
+    // Set by set(), which the constructor calls:
     #type;
     #components;
     #alpha;
