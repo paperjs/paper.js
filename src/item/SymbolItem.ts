@@ -147,7 +147,7 @@ export class SymbolItem extends Item {
     // as otherwise it would populate the array with its own matches.
     // Instead we want only one match per symbol-item, see #1680.
     // The filters apply to the symbol-item, not to the definition's items:
-    const res = withInheritedStyle(this._style, () =>
+    const result = withInheritedStyle(this._style, () =>
       this._definition._item._hitTest(
         point,
         Object.assign(Object.create(options), {
@@ -158,10 +158,10 @@ export class SymbolItem extends Item {
         viewMatrix
       )
     )
-    if (res) {
-      res.item = this
+    if (result) {
+      result.item = this
     }
-    return res
+    return result
   }
 
   _draw(ctx: CanvasRenderingContext2D, param: DrawParam) {

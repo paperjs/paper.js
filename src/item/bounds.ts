@@ -30,20 +30,23 @@ export function getItemBounds(
   options?: InternalBoundsOptions
 ): Rectangle {
   const hasMatrix = options || matrix instanceof Matrix
-  const opts = {
+  const boundsOptions = {
     ...(hasMatrix ? options : (matrix as InternalBoundsOptions)),
     ...item._boundsOptions
   }
   // We can only cache the bounds if the path uses stroke-scaling, or if
   // no stroke is involved in the calculation of the bounds.
   // When strokeScaling is false, the bounds are affected by the zoom
-  // level of the view, hence we can't cache.
-  if (!opts.stroke || item.strokeScaling) {
-    opts.cacheItem = item
+  // level of the view, hence we can't cache. If we're caching bounds, pass
+  // on the item as cacheItem, so the children can setup _boundsCache
+  // structures for it:
+  if (!boundsOptions.stroke || item.strokeScaling) {
+    boundsOptions.cacheItem = item
   }
-  // If we're caching bounds, pass on the item as cacheItem, so
-  // the children can setup _boundsCache structures for it.
-  return item._getCachedBounds(hasMatrix ? (matrix as Matrix) : null, opts).rect
+  return item._getCachedBounds(
+    hasMatrix ? (matrix as Matrix) : null,
+    boundsOptions
+  ).rect
 }
 
 /**
@@ -99,13 +102,13 @@ export function getCachedBounds(
       nonscaling: cached.nonscaling
     }
   }
-  const res = item._getBounds(
+  const result = item._getBounds(
     transform,
     isIntermediate ? { ...options, cacheItem: item } : options
   )
   // _getBounds() returns either a Rectangle or { rect, nonscaling }:
   let { rect, nonscaling = false } =
-    res instanceof Rectangle ? { rect: res } : res
+    result instanceof Rectangle ? { rect: result } : result
   if (options.shadow) {
     rect = uniteShadow(item, rect, transform)
   }
@@ -309,16 +312,15 @@ export function clearBoundsCache(item: Item | ItemDefinition) {
 }
 
 /**
- * Gets the combined bounds of all specified items, transformed by the
- * matrix, or in project coordinates if global is set.
+ * Gets the combined bounds of all specified items, each transformed by the
+ * matrix that getMatrix() returns for it.
  *
  * @private
  */
 export function getCombinedBounds(
   items: Item[],
-  matrix: Matrix | null,
-  options?: InternalBoundsOptions,
-  global?: boolean
+  getMatrix: (item: Item) => Matrix | null,
+  options: InternalBoundsOptions = {}
 ): { rect: Rectangle; nonscaling: boolean } {
   let x1 = Infinity
   let x2 = -x1
@@ -327,7 +329,6 @@ export function getCombinedBounds(
   let nonscaling = false
   // NOTE: As soon as one child-item has non-scaling strokes, the full
   // bounds need to be considered non-scaling for caching purposes.
-  const opts = options ?? {}
   for (const item of items) {
     // Item is handled if it is visible and not recursively empty.
     // This avoids errors with nested empty groups (#1467).
@@ -336,10 +337,8 @@ export function getCombinedBounds(
       // internal bounds for this item, we need to apply the
       // matrices to its children.
       const bounds = item._getCachedBounds(
-        global
-          ? item._getGlobalMatrix()
-          : (matrix?.appended(item._matrix) ?? null),
-        opts,
+        getMatrix(item),
+        options,
         true
       )
       const { rect } = bounds

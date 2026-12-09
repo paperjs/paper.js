@@ -34,7 +34,7 @@ import {
   TextItem,
   addNamed,
   clearBoundsCache,
-  drawSelection,
+  emitDrawSelection,
   getBoundsCacheKey,
   getClass,
   getTextSetting,
@@ -635,7 +635,7 @@ export class DocumentHosting implements Hosting {
       const { project } = this
       for (const child of owner._children!) {
         child._parent = child._index = null
-        project._updateSelection(child, true)
+        project._updateSelection(child)
       }
       if (owner instanceof Item) {
         this.setChildren(owner, this.host.getChildren(owner._key))
@@ -784,7 +784,7 @@ export class DocumentHosting implements Hosting {
       for (const item of Object.values(items)) {
         // Others would load their content just to draw nothing:
         if (item.responds('drawselection')) {
-          drawSelection(item, ctx, matrix, size, items, updateVersion, true)
+          emitDrawSelection(item, ctx, matrix, size, updateVersion)
         }
       }
       ctx.restore()
