@@ -252,9 +252,14 @@ export class Raster extends Item {
   load(): Promise<this> {
     const image = this._image
     return new Promise((resolve, reject) => {
-      // Images without a source never load:
-      if (this._loaded || !(image && 'src' in image && image.src)) {
+      const fail = () =>
+        reject(new Error(`Unable to load the image '${this.source}'.`))
+      // Images without a source never load, and complete ones that didn't
+      // load are broken, with their error event already gone:
+      if (this._loaded || !image?.src) {
         resolve(this)
+      } else if (image.complete) {
+        fail()
       } else {
         const handle = (event: Event) => {
           this.off('load', handle)
@@ -262,7 +267,7 @@ export class Raster extends Item {
           if (event.type === 'load') {
             resolve(this)
           } else {
-            reject(new Error(`Unable to load the image '${this.source}'.`))
+            fail()
           }
         }
         this.on('load', handle)

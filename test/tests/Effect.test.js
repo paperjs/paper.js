@@ -316,6 +316,14 @@ describe('Effect', () => {
     equals(path.hitTest(new Point(12, 40)), null)
   })
 
+  test(`Item#previewBounds of clipped groups is the clip item's`, () => {
+    const path = createSquare()
+    path.addEffect({ type: 'offset', parameters: { distance: 10 } })
+    const group = new Group([Path.rectangle([0, 0], [20, 20]), path])
+    group.clipped = true
+    equals(group.previewBounds, new Rectangle(0, 0, 20, 20))
+  })
+
   test('Effects of groups apply to the effects of their children', () => {
     const path = createSquare()
     path.addEffect({ type: 'offset', parameters: { distance: 10 } })

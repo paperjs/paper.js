@@ -14,6 +14,7 @@ import {
   Change,
   Effect,
   EffectInstance,
+  Group,
   Matrix,
   splice
 } from '../internal.ts'
@@ -125,8 +126,13 @@ export function getPreviewBounds(
 ): Rectangle {
   const output = getEffectOutput(item)
   const children = item._children
-  // Without effects in it, it's the item's own:
-  if (output || children && containsEffects(item)) {
+  // Without effects in it, it's the item's own, as is a clipped group's:
+  if (
+    output ||
+    children &&
+    !(item instanceof Group && item._getClipItem()) &&
+    containsEffects(item)
+  ) {
     let bounds: Rectangle | null = null
     if (output) {
       bounds = output.getBounds({ stroke: true, shadow: true })
