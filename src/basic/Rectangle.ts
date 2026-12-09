@@ -477,7 +477,11 @@ export class Rectangle extends Base {
    * }
    */
   contains(
-    rect: RectangleLike | number,
+    rect:
+      | Rectangle
+      | number[]
+      | { x: number; y: number; width: number; height: number }
+      | number,
     y?: number,
     width?: number,
     height?: number

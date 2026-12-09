@@ -28,6 +28,9 @@ paper.settings.segmentSize = 6
 const path = Path.circle({ center: [50, 50], radius: 20, fillColor: 'red' })
 const point: Point = path.position.add(10)
 const bounds: Rectangle = path.bounds
+const isInside: boolean = bounds.contains({ x: 0, y: 0, width: 5, height: 5 })
+// @ts-expect-error: contains() reads rectangles only by their width
+bounds.contains({ from: [5, 5], to: [6, 6] })
 const cap: StrokeCap = 'round'
 path.strokeCap = cap
 // @ts-expect-error: not a cap

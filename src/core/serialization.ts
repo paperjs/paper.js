@@ -29,8 +29,9 @@ export type JSONDictionary = {
   ): [string]
 }
 
-// The registered classes by name, for deserialization:
-const classes: Record<string, any> = {}
+// The registered classes by name, for deserialization, without the members of
+// Object.prototype:
+const classes: Record<string, any> = Object.create(null)
 
 /**
  * Registers classes with the library under their keys: Each key becomes the
