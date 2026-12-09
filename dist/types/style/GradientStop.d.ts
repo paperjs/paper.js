@@ -5,7 +5,7 @@ import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
 /**
  * What a gradient stop can be passed as, where a function takes one.
  */
-export type GradientStopLike = GradientStop | ColorLike | [ColorLike, number?] | {
+export type GradientStopLike = GradientStop | ColorLike | [Exclude<ColorLike, number>, number?] | {
     color?: ColorLike;
     offset?: number;
 };

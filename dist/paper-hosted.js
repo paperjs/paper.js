@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 02:40:26 2026 +0100
+ * Date: Wed Dec 9 02:52:48 2026 +0100
  *
  ***
  *
@@ -24579,7 +24579,8 @@ var paper = (function() {
 	* A part of a {@link TextStory}'s content, from its {@link #start} to its
 	* {@link #end}, whose style is that of its letters and paragraphs: read, a
 	* property is the one they share, or `undefined`; set, it changes them. It
-	* has the same style properties as items, e.g. `text.words[0].fontSize = 24`.
+	* has the style properties of text and items, except those of the text item
+	* itself, such as its shadow, e.g. `text.words[0].fontSize = 24`.
 	* A range is a snapshot of two indices: changing styles never moves it, but
 	* changing the content leaves ranges taken before out of date, as indices
 	* into any string.
@@ -27241,19 +27242,23 @@ var paper = (function() {
 			if (spans.some((span) => span.attributes.length > 0)) for (const span of spans) parent.appendChild(span);
 			else parent.textContent = runs.map((run) => run.content).join("");
 		}
-		if (isPointText) {
-			if (lines.length > 1) for (const line of lines) {
-				const paragraph = story._getParagraph(line.start).style;
-				const side = getJustificationSide(paragraph.justification, paragraph.direction);
+		if (isPointText) for (const line of lines) {
+			const paragraph = story._getParagraph(line.start).style;
+			const side = getJustificationSide(paragraph.justification, paragraph.direction);
+			const x = attrs.x + line.x + getJustifiedOffset(side, 0, line.width, 0);
+			if (lines.length > 1) {
 				const span = createSpan(paragraph, {
-					x: attrs.x + line.x + getJustifiedOffset(side, 0, line.width, 0),
+					x,
 					y: attrs.y + line.y
 				});
 				addRuns(span, line);
 				node.appendChild(span);
+			} else {
+				setSvgAttributes(node, { x }, options.formatter);
+				addRuns(node, line);
 			}
-			else if (lines.length) addRuns(node, lines[0]);
-		} else {
+		}
+		else {
 			const { justification } = item;
 			const anchor = justification && justification !== "left" && { "text-anchor": "start" };
 			for (const line of lines) {

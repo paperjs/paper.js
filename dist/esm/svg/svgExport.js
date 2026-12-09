@@ -521,21 +521,21 @@ function exportText(item, options) {
     if (isPointText) {
         // SVG text has no line breaks, so place each line in a <tspan> at
         // its own baseline, and where its justification and indents
-        // anchor it. Use absolute y, as empty lines drop dy:
-        if (lines.length > 1) {
-            for (const line of lines) {
-                const paragraph = story._getParagraph(line.start).style;
-                const side = getJustificationSide(paragraph.justification, paragraph.direction);
-                const span = createSpan(paragraph, {
-                    x: attrs.x + line.x + getJustifiedOffset(side, 0, line.width, 0),
-                    y: attrs.y + line.y
-                });
+        // anchor it. Use absolute y, as empty lines drop dy. A single line
+        // goes in the <text> itself:
+        for (const line of lines) {
+            const paragraph = story._getParagraph(line.start).style;
+            const side = getJustificationSide(paragraph.justification, paragraph.direction);
+            const x = attrs.x + line.x + getJustifiedOffset(side, 0, line.width, 0);
+            if (lines.length > 1) {
+                const span = createSpan(paragraph, { x, y: attrs.y + line.y });
                 addRuns(span, line);
                 node.appendChild(span);
             }
-        }
-        else if (lines.length) {
-            addRuns(node, lines[0]);
+            else {
+                setSvgAttributes(node, { x }, options.formatter);
+                addRuns(node, line);
+            }
         }
     }
     else {
