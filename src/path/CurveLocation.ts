@@ -23,6 +23,7 @@ import {
   getWeightedCurveNormal,
   getWeightedCurveTangent,
   isCrossing,
+  modulo,
   registerClasses
 } from '../internal.ts'
 import type { Point } from '../basic/Point.ts'
@@ -439,7 +440,7 @@ export class CurveLocation extends Base {
       // to address circularity. See PathItem#getIntersections()
       for (let i = index + dir; i >= -1 && i <= length; i += dir) {
         // Wrap the index around, to match the other ends:
-        const location2 = locations[((i % length) + length) % length]
+        const location2 = locations[modulo(i, length)]
         // Once we're outside the spot, we can stop searching.
         if (!location.point.isClose(location2.point, GEOMETRIC_EPSILON)) break
         if (location.equals(location2)) return location2

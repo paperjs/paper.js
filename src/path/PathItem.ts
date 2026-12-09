@@ -129,9 +129,10 @@ export abstract class PathItem extends Item {
    * array describes a plain path or a compound-path with multiple
    * sub-paths.
    *
-   * `Path.create()` and `CompoundPath.create()` are the same function: use
-   * `Path.create()` as the factory form of `new Path()`, next to the
-   * factories for shapes such as {@link Path.circle(center, radius)}.
+   * `Path.create()` and `CompoundPath.create()` are the same function. It
+   * takes a single array, of points and segment objects or of such arrays
+   * for sub-paths: segments in their `[point, handleIn, handleOut]` array
+   * form read as sub-paths, so pass them to `new Path()` instead.
    *
    * @param segments the segments array to parse
    * @return the newly created path item
