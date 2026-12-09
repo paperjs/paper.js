@@ -16,6 +16,7 @@ import {
   Rectangle,
   capitalize,
   equals,
+  intersectsItem,
   isPlainObject
 } from '../internal.ts'
 import type { Item } from './Item.ts'
@@ -111,7 +112,7 @@ export function getItems(
         // otherwise perform a proper #intersects() check:
         isIncluded = (
           rect.contains(bounds) ||
-          !!path?.intersects(child, childMatrix)
+          !!path && intersectsItem(path, child, childMatrix)
         )
       }
       if (isIncluded && matchItem(child, criteria)) {

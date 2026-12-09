@@ -162,14 +162,13 @@ export function smoothSegments(
         previous?.[0] ?? null,
         segment[0],
         next?.[0] ?? null,
-        { type, factor },
-        !loop && i === from,
-        !loop && i === to
+        { type, factor }
       )
-      if (handleIn) {
+      // The ends of a range keep their outer handles:
+      if (handleIn && (loop || i > from)) {
         segment[1] = handleIn
       }
-      if (handleOut) {
+      if (handleOut && (loop || i < to)) {
         segment[2] = handleOut
       }
     }
@@ -180,16 +179,13 @@ export function smoothSegments(
 /**
  * Returns the handles that smooth the point between its neighbors, as
  * `Segment#smooth()` sets them: by Catmull-Rom splines or geometrically.
- * Points without a neighbor on a side, or at the side's end of a range, get
- * no handle there.
+ * Points without a neighbor on a side get no handle there.
  */
 export function getSmoothHandles(
   p0: Vector | null,
   p1: Vector,
   p2: Vector | null,
-  { type, factor }: { type?: SmoothType; factor?: number },
-  isFirst?: boolean,
-  isLast?: boolean
+  { type, factor }: { type?: SmoothType; factor?: number }
 ): { handleIn?: Vector; handleOut?: Vector } {
   const [x0, y0] = p0 ?? p1
   const [x1, y1] = p1
@@ -211,7 +207,7 @@ export function getSmoothHandles(
     const d1_2a = d1_a * d1_a
     const d2_a = Math.pow(d2, a)
     const d2_2a = d2_a * d2_a
-    if (!isFirst && p0) {
+    if (p0) {
       const A = 2 * d2_2a + 3 * d2_a * d1_a + d1_2a
       const N = 3 * d2_a * (d2_a + d1_a)
       handles.handleIn =
@@ -222,7 +218,7 @@ export function getSmoothHandles(
             ]
           : [0, 0]
     }
-    if (!isLast && p2) {
+    if (p2) {
       const A = 2 * d1_2a + 3 * d1_a * d2_a + d2_2a
       const N = 3 * d1_a * (d1_a + d2_a)
       handles.handleOut =
@@ -243,12 +239,8 @@ export function getSmoothHandles(
       const vy = y0 - y2
       const t = factor ?? 0.4
       const k = t * d1 / (d1 + d2)
-      if (!isFirst) {
-        handles.handleIn = [vx * k, vy * k]
-      }
-      if (!isLast) {
-        handles.handleOut = [vx * (k - t), vy * (k - t)]
-      }
+      handles.handleIn = [vx * k, vy * k]
+      handles.handleOut = [vx * (k - t), vy * (k - t)]
     }
   } else {
     throw new Error(`Smoothing method '${type}' not supported.`)

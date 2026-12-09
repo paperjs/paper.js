@@ -784,26 +784,11 @@ export function execute(
   // function call.
   const params: string[] = []
   const args: any[] = []
-  function expose(scope: object, hidden?: boolean) {
-    // Look through all enumerable properties on the scope and expose
-    // these too as pseudo-globals, but only if they seem to be in use.
-    // The inherited classes don't shadow existing globals, such as the
-    // native Event, MouseEvent and Symbol, as PaperScope#install()
-    // doesn't either, but fields set on the scope itself do, e.g. a
-    // console that a host provides:
-    for (const key in scope) {
-      if (
-        (
-          hidden || (
-            !/^_/.test(key) &&
-            (!(key in globalThis) || Object.hasOwn(scope, key))
-          )
-        ) &&
-        identifiers.has(key)
-      ) {
-        params.push(key)
-        args.push((scope as Record<string, any>)[key])
-      }
+  // Expose the values as pseudo-globals, but only if they seem to be in use:
+  function expose(values: Record<string, any>, key: string) {
+    if (identifiers.has(key)) {
+      params.push(key)
+      args.push(values[key])
     }
   }
   // Static imports call the loader that the host passes, see
@@ -842,8 +827,22 @@ export function execute(
         ? { default: exports, ...exports }
         : exports
   }
-  expose({ __$__, $__, __$assign__, __$import__, paper: scope, tool }, true)
-  expose(scope)
+  const internals = { __$__, $__, __$assign__, __$import__, paper: scope, tool }
+  for (const key in internals) {
+    expose(internals, key)
+  }
+  // Expose the enumerable properties of the scope too. The inherited classes
+  // don't shadow existing globals, such as the native Event, MouseEvent and
+  // Symbol, as PaperScope#install() doesn't either, but fields set on the
+  // scope itself do, e.g. a console that a host provides:
+  for (const key in scope) {
+    if (
+      !/^_/.test(key) &&
+      (!(key in globalThis) || Object.hasOwn(scope, key))
+    ) {
+      expose(scope, key)
+    }
+  }
   // Add a fake `module.exports` object so PaperScripts can export things.
   body = 'var module = { exports: {} }; ' + body
   // Finally define the handler variable names as parameters and add the

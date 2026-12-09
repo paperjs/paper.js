@@ -144,70 +144,57 @@ export function serialize(
 export function deserialize(
   json: any,
   create?: (ctor: any, args: any[], isRoot: boolean) => any,
-  resolve?: ((key: string) => any) | null,
-  _data?: any,
-  _setDictionary?: boolean,
-  _isRoot = false
+  resolve?: ((key: string) => any) | null
 ): any {
-  let res = json
-  const isFirst = !_data
-  const hasDictionary = (
-    isFirst &&
-    json?.length &&
-    json[0][0] === 'dictionary'
-  )
-  // A _data side-car to deserialize that can hold any kind of 'global' data
-  // across a deserialization. It holds the dictionary definitions.
-  _data ??= {}
-  if (Array.isArray(json)) {
-    // See if it's a serialized type. If so, the rest of the array are the
-    // arguments to the constructor. Either way, deserialize all elements of
-    // the array.
-    const name = json[0]
-    // Handle stored dictionary specially, since we need to keep a lookup
-    // table to retrieve referenced items from.
-    const isDictionary = name === 'dictionary'
-    // First see if this is perhaps a dictionary reference, and if so return
-    // its definition instead.
-    if (json.length === 1 && /^#/.test(name)) {
-      return _data.dictionary[name]
+  // A stored dictionary comes first, in a lookup table to retrieve the
+  // referenced definitions from:
+  const hasDictionary = json?.length && json[0][0] === 'dictionary'
+  const root = hasDictionary ? json[1] : json
+  const dictionary: Record<string, any> = {}
+
+  function convert(json: any): any {
+    let res = json
+    if (Array.isArray(json)) {
+      // See if it's a serialized type. If so, the rest of the array are the
+      // arguments to the constructor. Either way, deserialize all elements of
+      // the array.
+      const name = json[0]
+      // First see if this is perhaps a dictionary reference, and if so return
+      // its definition instead.
+      if (json.length === 1 && /^#/.test(name)) {
+        return dictionary[name]
+      }
+      if (json.length === 1 && resolve && /^@/.test(name)) {
+        return resolve(name.slice(1))
+      }
+      const ctor = classes[name]
+      // Skip first type entry for arguments.
+      res = (ctor ? json.slice(1) : json).map(convert)
+      if (ctor) {
+        // Create serialized type and pass collected arguments to
+        // constructor(). If a create method is provided, handle our own
+        // creation. This is used in importJSONInto() to pass on insert =
+        // false to all items except layers.
+        res = create ? create(ctor, res, json === root) : new ctor(...res)
+      }
+    } else if (isPlainObject(json)) {
+      res = {}
+      for (const key in json) {
+        res[key] = convert(json[key])
+      }
     }
-    if (json.length === 1 && resolve && /^@/.test(name)) {
-      return resolve(name.slice(1))
-    }
-    const ctor = classes[name]
-    res = []
-    // Skip first type entry for arguments. Pass true for _isRoot in children
-    // if we have a dictionary, in which case we need to shift the root level
-    // one down.
-    for (let i = ctor ? 1 : 0, l = json.length; i < l; i++) {
-      res.push(
-        deserialize(
-          json[i], create, resolve, _data, isDictionary, hasDictionary
-        )
-      )
-    }
-    if (ctor) {
-      // Create serialized type and pass collected arguments to constructor().
-      // If a create method is provided, handle our own creation. This is used
-      // in importJSONInto() to pass on insert = false to all items except
-      // layers.
-      res = create ? create(ctor, res, isFirst || _isRoot) : new ctor(...res)
-    }
-  } else if (isPlainObject(json)) {
-    res = {}
-    // We need to set the dictionary object before further deserialization,
-    // because serialized symbols may contain references to serialized
-    // gradients
-    if (_setDictionary) {
-      _data.dictionary = res
-    }
-    for (const key in json) {
-      res[key] = deserialize(json[key], create, resolve, _data)
+    return res
+  }
+
+  if (hasDictionary) {
+    // Fill the dictionary as we go, since serialized symbols may contain
+    // references to serialized gradients:
+    const definitions = json[0][1]
+    for (const key in definitions) {
+      dictionary[key] = convert(definitions[key])
     }
   }
-  // Filter out deserialized dictionary:
-  return hasDictionary ? res[1] : res
+  return convert(root)
 }
 
 /**

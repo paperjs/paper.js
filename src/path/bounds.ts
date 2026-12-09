@@ -168,8 +168,7 @@ export function addBevelJoin(
   miterLimit: number,
   matrix: Matrix | null | undefined,
   strokeMatrix: Matrix | null | undefined,
-  addPoint: (point: Point) => void,
-  isArea?: boolean
+  addPoint: (point: Point) => void
 ) {
   // Handle both 'bevel' and 'miter' joins, as they share a lot of code,
   // using different matrices to transform segment points and stroke
@@ -186,9 +185,6 @@ export function addBevelJoin(
   if (angle < 0 || angle >= 180) {
     normal1 = normal1.negate()
     normal2 = normal2.negate()
-  }
-  if (isArea) {
-    addPoint(point)
   }
   addPoint(point.add(normal1.transform(strokeMatrix)))
   if (join === 'miter') {

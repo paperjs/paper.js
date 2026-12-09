@@ -842,7 +842,9 @@ export class Curve extends Base {
     const { values } = this
     const t = getNearestCurveTime(values, target)
     const pt = getCurvePoint(values, t)
-    return new CurveLocation(this, t, pt, undefined, target.getDistance(pt))
+    const location = new CurveLocation(this, t, pt)
+    location._distance = target.getDistance(pt)
+    return location
   }
 
   /**
@@ -1136,12 +1138,13 @@ function addIntersections(
     // NOTE: We don't pass points, because the values may be transformed by
     // the matrices of their paths, while the curves are not. CurveLocation
     // gets the points from the curves then.
-    const location1 = new CurveLocation(curve1, time1, null, overlap)
-    const location2 = new CurveLocation(curve2 ?? curve1, time2, null, overlap)
+    const location1 = new CurveLocation(curve1, time1)
+    const location2 = new CurveLocation(curve2 ?? curve1, time2)
     location1._intersection = location2
     location2._intersection = location1
+    location1._overlap = location2._overlap = overlap
     if (!include || include(location1)) {
-      CurveLocation.insert(locations, location1, true)
+      CurveLocation.insert(locations, location1)
     }
   }
 }
