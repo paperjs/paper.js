@@ -114,7 +114,7 @@ export function serialize(object, options, compact, dictionary) {
 export function deserialize(json, create, resolve) {
     // A stored dictionary comes first, in a lookup table to retrieve the
     // referenced definitions from:
-    const hasDictionary = json?.length && json[0][0] === 'dictionary';
+    const hasDictionary = Array.isArray(json) && json[0]?.[0] === 'dictionary';
     const root = hasDictionary ? json[1] : json;
     const dictionary = {};
     function convert(json) {

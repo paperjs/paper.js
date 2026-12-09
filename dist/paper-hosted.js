@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 03:28:34 2026 +0100
+ * Date: Wed Dec 9 03:29:39 2026 +0100
  *
  ***
  *
@@ -952,7 +952,7 @@ var paper = (function() {
 	* `resolve(key)`, for definitions that the importer provides.
 	*/
 	function deserialize(json, create, resolve) {
-		const hasDictionary = json?.length && json[0][0] === "dictionary";
+		const hasDictionary = Array.isArray(json) && json[0]?.[0] === "dictionary";
 		const root = hasDictionary ? json[1] : json;
 		const dictionary = {};
 		function convert(json) {
@@ -9010,14 +9010,7 @@ var paper = (function() {
 	function blend(mode, srcContext, dstContext, alpha, offset, size) {
 		const { width, height } = size;
 		const process = modes[mode];
-		if (!process) {
-			dstContext.save();
-			dstContext.setTransform(1, 0, 0, 1, 0, 0);
-			dstContext.globalAlpha = alpha;
-			if (mode !== "normal") dstContext.globalCompositeOperation = mode;
-			dstContext.drawImage(srcContext.canvas, 0, 0, width, height, offset.x, offset.y, width, height);
-			dstContext.restore();
-		} else {
+		if (process) {
 			const dstData = dstContext.getImageData(offset.x, offset.y, width, height);
 			const dst = dstData.data;
 			const src = srcContext.getImageData(0, 0, width, height).data;
@@ -9039,6 +9032,13 @@ var paper = (function() {
 				dst[i + 3] = sa * alpha + a2 * ba;
 			}
 			dstContext.putImageData(dstData, offset.x, offset.y);
+		} else {
+			dstContext.save();
+			dstContext.setTransform(1, 0, 0, 1, 0, 0);
+			dstContext.globalAlpha = alpha;
+			if (mode !== "normal") dstContext.globalCompositeOperation = mode;
+			dstContext.drawImage(srcContext.canvas, 0, 0, width, height, offset.x, offset.y, width, height);
+			dstContext.restore();
 		}
 	}
 
@@ -25214,7 +25214,8 @@ var paper = (function() {
 		* drawing surface.
 		*
 		* @option [options.modifiers] {Object} the state of the modifier keys,
-		*     see {@link Key.modifiers}
+		*     see {@link Key.modifiers}, without `command` and `option`,
+		*     which follow from the others
 		* @option [options.button] {Number} the mouse button, see
 		*     {@link MouseEvent#button}. By default `-1` for mousemove and `0`
 		*     for the others
@@ -25252,7 +25253,8 @@ var paper = (function() {
 		*     for 'space', 'enter' and 'tab', and keyup the character of its
 		*     keydown
 		* @option [options.modifiers] {Object} the state of the modifier keys,
-		*     see {@link Key.modifiers}
+		*     see {@link Key.modifiers}, without `command` and `option`,
+		*     which follow from the others
 		* @option [options.time=Date.now() / 1000] {Number} the time of the
 		*     event in seconds, see {@link Event#time}
 		*

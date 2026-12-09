@@ -622,7 +622,8 @@ export class View extends Emitter {
      * drawing surface.
      *
      * @option [options.modifiers] {Object} the state of the modifier keys,
-     *     see {@link Key.modifiers}
+     *     see {@link Key.modifiers}, without `command` and `option`,
+     *     which follow from the others
      * @option [options.button] {Number} the mouse button, see
      *     {@link MouseEvent#button}. By default `-1` for mousemove and `0`
      *     for the others
@@ -662,7 +663,8 @@ export class View extends Emitter {
      *     for 'space', 'enter' and 'tab', and keyup the character of its
      *     keydown
      * @option [options.modifiers] {Object} the state of the modifier keys,
-     *     see {@link Key.modifiers}
+     *     see {@link Key.modifiers}, without `command` and `option`,
+     *     which follow from the others
      * @option [options.time=Date.now() / 1000] {Number} the time of the
      *     event in seconds, see {@link Event#time}
      *
