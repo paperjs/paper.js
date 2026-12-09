@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 03:57:59 2026 +0100
+ * Date: Wed Dec 9 03:59:23 2026 +0100
  *
  ***
  *
@@ -676,7 +676,7 @@ var paper = (function() {
 	* infinite solutions
 	*/
 	function solveQuartic(a, b, c, d, e, roots, min = -Infinity, max = Infinity) {
-		if (abs$28(a) < 1e-12 * Math.max(abs$28(b), abs$28(c), abs$28(d), abs$28(e))) return solveCubic(b, c, d, e, roots, min, max);
+		if (abs$28(a) <= 1e-12 * Math.max(abs$28(b), abs$28(c), abs$28(d), abs$28(e))) return solveCubic(b, c, d, e, roots, min, max);
 		b /= a;
 		c /= a;
 		d /= a;
@@ -10619,13 +10619,13 @@ var paper = (function() {
 			return this.#project.view;
 		}
 		_getCanvasFont() {
-			const { fontSize, fontStyle } = this;
+			const { fontStyle } = this;
 			const families = this.fontFamily.split(",").map((family) => {
 				family = family.trim();
 				return /^(["'].*|[a-z-]+)$/i.test(family) ? family : `"${family.replace(/["\\]/g, "\\$&")}"`;
 			});
-			const size = hasUnit(fontSize) ? fontSize : `${+fontSize * baselinePositions[this.baselinePosition].size}px`;
-			return (fontStyle !== "normal" ? fontStyle + " " : "") + (this.letterCase === "small-caps" ? "small-caps " : "") + `${this.fontWeight} ${size} ${families.join(", ")}`;
+			const { size } = baselinePositions[this.baselinePosition];
+			return (fontStyle !== "normal" ? fontStyle + " " : "") + (this.letterCase === "small-caps" ? "small-caps " : "") + `${this.fontWeight} ${this._getFontSize() * size}px ` + families.join(", ");
 		}
 		_getCanvasLetterSpacing() {
 			return `${this.letterTracking / 1e3}em`;
@@ -12530,10 +12530,11 @@ var paper = (function() {
 		*     value of the rasters created for `<image>` elements, to load their
 		*     images with CORS
 		* @option [options.fetchImages=true] {Boolean} whether `<image>` elements
-		*     that link to files or URLs are imported, loading their images: Turn
-		*     it off for untrusted SVG on servers, which could otherwise read local
-		*     files and make requests. Images inlined as `data:` URLs are always
-		*     imported
+		*     that link to files or URLs are imported, loading their images, and
+		*     whether items stored by `exportSVG()` are restored rather than
+		*     imported as drawn: Turn it off for untrusted SVG on servers, which
+		*     could otherwise read local files and make requests. Images inlined as
+		*     `data:` URLs are always imported
 		* @option [options.insert=true] {Boolean} whether the imported items should
 		*     be added to the item that `importSVG()` is called on
 		* @option [options.applyMatrix={@link PaperScope#settings}.applyMatrix]
@@ -16322,10 +16323,11 @@ var paper = (function() {
 		*     value of the rasters created for `<image>` elements, to load their
 		*     images with CORS
 		* @option [options.fetchImages=true] {Boolean} whether `<image>` elements
-		*     that link to files or URLs are imported, loading their images: Turn
-		*     it off for untrusted SVG on servers, which could otherwise read local
-		*     files and make requests. Images inlined as `data:` URLs are always
-		*     imported
+		*     that link to files or URLs are imported, loading their images, and
+		*     whether items stored by `exportSVG()` are restored rather than
+		*     imported as drawn: Turn it off for untrusted SVG on servers, which
+		*     could otherwise read local files and make requests. Images inlined as
+		*     `data:` URLs are always imported
 		* @option [options.insert=true] {Boolean} whether the imported items should
 		*     be added to the project that `importSVG()` is called on
 		* @option [options.applyMatrix={@link PaperScope#settings}.applyMatrix]
@@ -16648,9 +16650,10 @@ var paper = (function() {
 		ctx.shadowOffsetY = offset.y;
 	}
 	function drawGeometry(item, ctx, parentMatrix) {
-		const matrix = item._matrix;
 		if (isDrawn(item)) {
-			const target = item.getEffectOutput() ?? item;
+			const output = item.getEffectOutput();
+			const target = output ?? item;
+			const matrix = output ? item._matrix.appended(output._matrix) : item._matrix;
 			if (parentMatrix) target._drawGeometry?.(ctx, parentMatrix.appended(matrix));
 			else {
 				ctx.save();
@@ -18243,7 +18246,7 @@ var paper = (function() {
 			});
 		}
 		_serialize(options, dictionary) {
-			const props = { index: this._index };
+			const props = this._path ? { index: this._index } : { offset: this.#offset };
 			for (const key of penKeys) {
 				const value = this[key];
 				if (value != null) props[key] = value;
@@ -23864,7 +23867,7 @@ var paper = (function() {
 		const path = pathText.textPath;
 		const story = pathText._story;
 		const start = pathText._getStart();
-		const flatteners = (path?._getPaths() ?? []).map((child) => new PathFlattener(child, { matrix: child === path ? path._matrix : path._matrix.appended(child._matrix) }));
+		const flatteners = (path?._getPaths() ?? []).map((child) => new PathFlattener(child, { matrix: child === path ? path._matrix : path._matrix.appended(child._matrix) })).filter((flattener) => flattener.length);
 		const lengths = flatteners.map((flattener) => flattener.length);
 		const length = lengths.reduce((sum, length) => sum + length, 0);
 		const from = clamp(pathText._startOffset, 0, length);
@@ -27935,9 +27938,9 @@ var paper = (function() {
 			}
 		}
 	}
-	function restoreItem(node) {
+	function restoreItem(node, options) {
 		const json = node.getAttribute("data-paper-item");
-		if (json) {
+		if (json && options.fetchImages !== false) {
 			const { check, item } = JSON.parse(json);
 			if (check === getGeometryHash(node)) return importJSON(item);
 		}
@@ -27972,7 +27975,7 @@ var paper = (function() {
 		try {
 			settings.applyMatrix = false;
 			settings.insertItems = false;
-			restored = restoreItem(node);
+			restored = restoreItem(node, options);
 			item = restored ?? importer?.(node, type, options) ?? null;
 		} finally {
 			settings.insertItems = insertItems;

@@ -18,11 +18,16 @@ export function layOutPath(pathText) {
     const path = pathText.textPath;
     const story = pathText._story;
     const start = pathText._getStart();
-    const flatteners = (path?._getPaths() ?? []).map(child => 
+    // Paths without length hold no letters, not even those without width:
+    const flatteners = (path?._getPaths() ?? [])
+        .map(child => 
     // In the text's coordinates, through the compound path's matrix too:
     new PathFlattener(child, {
-        matrix: child === path ? path._matrix : path._matrix.appended(child._matrix)
-    }));
+        matrix: child === path
+            ? path._matrix
+            : path._matrix.appended(child._matrix)
+    }))
+        .filter(flattener => flattener.length);
     const lengths = flatteners.map(flattener => flattener.length);
     const length = lengths.reduce((sum, length) => sum + length, 0);
     const from = clamp(pathText._startOffset, 0, length);
@@ -32,7 +37,6 @@ export function layOutPath(pathText) {
     const spacing = pathText._spacing;
     const paragraph = story._getParagraph(start).style;
     const measured = measureLine(pathText, start, story._content.length, paragraph.direction, { byLetter: true });
-    // Without a path, no letters fit, not even those without width:
     const letters = flatteners.length ? measured.pieces : [];
     const pieces = [];
     let width = 0;

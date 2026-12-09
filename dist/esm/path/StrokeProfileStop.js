@@ -72,7 +72,9 @@ export class StrokeProfileStop extends Base {
         });
     }
     _serialize(options, dictionary) {
-        const props = { index: this._index };
+        const props = this._path
+            ? { index: this._index }
+            : { offset: this.#offset };
         for (const key of penKeys) {
             const value = this[key];
             if (value != null) {

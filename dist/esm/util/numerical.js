@@ -424,7 +424,7 @@ export function solveCubic(a, b, c, d, roots, min = -Infinity, max = Infinity) {
  * infinite solutions
  */
 export function solveQuartic(a, b, c, d, e, roots, min = -Infinity, max = Infinity) {
-    if (abs(a) < EPSILON * Math.max(abs(b), abs(c), abs(d), abs(e))) {
+    if (abs(a) <= EPSILON * Math.max(abs(b), abs(c), abs(d), abs(e))) {
         return solveCubic(b, c, d, e, roots, min, max);
     }
     b /= a;

@@ -108,9 +108,12 @@ export function setShadow(item, ctx, param, viewMatrix) {
 // coordinates of its parent are transformed with. Items that aren't drawn add
 // none:
 export function drawGeometry(item, ctx, parentMatrix) {
-    const matrix = item._matrix;
     if (isDrawn(item)) {
-        const target = item.getEffectOutput() ?? item;
+        // The output of the effects sits in the item's coordinates, through its
+        // own matrix, see Item#effects:
+        const output = item.getEffectOutput();
+        const target = output ?? item;
+        const matrix = output ? item._matrix.appended(output._matrix) : item._matrix;
         if (parentMatrix) {
             target._drawGeometry?.(ctx, parentMatrix.appended(matrix));
         }
