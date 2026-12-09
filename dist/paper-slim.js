@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 02:38:47 2026 +0100
+ * Date: Wed Dec 9 02:39:34 2026 +0100
  */
 var paper = (function() {
 
@@ -18731,7 +18731,8 @@ var paper = (function() {
 		* @see Path#splitAt(location)
 		*/
 		splitAt(location) {
-			return this._path?.splitAt(location) ?? null;
+			const time = getLocationTime(this, location);
+			return time == null ? null : this.splitAtTime(time);
 		}
 		/**
 		* Splits the path this curve belongs to at the given curve-time parameter.
@@ -18745,7 +18746,7 @@ var paper = (function() {
 		*/
 		splitAtTime(time) {
 			const location = this.getLocationAtTime(time);
-			return location && this.splitAt(location);
+			return (location && this._path?.splitAt(location)) ?? null;
 		}
 		/**
 		* Returns a reversed version of the curve, without modifying the curve
@@ -19267,6 +19268,7 @@ var paper = (function() {
 			if (isPlainObject(arg)) {
 				segments = arg.segments;
 				data = arg.pathData;
+				compound = !!arg.children;
 			} else if (Array.isArray(arg)) segments = arg;
 			else if (typeof arg === "string") data = arg;
 			if (segments) {
@@ -20162,7 +20164,7 @@ var paper = (function() {
 		copyContent(source) {
 			const profile = source.strokeProfile;
 			this.segments = source._segments;
-			this._closed = source._closed;
+			this.closed = source._closed;
 			if (profile || this._strokeProfile) this.strokeProfile = profile?.map((stop) => ({
 				index: stop._index,
 				width: stop.width,
@@ -21899,12 +21901,15 @@ var paper = (function() {
 	}
 	function splitBoolean(path1, path2, operation, options) {
 		const operand1 = getAppliedCopy(path1, { simplify: true });
-		const operand2 = getAppliedCopy(combinePaths(path2, operation), { simplify: true });
+		const operand2 = combinePaths(path2, operation);
 		const sources = operand1._getPaths();
 		const parts = {};
 		const paths = [];
 		const { splitGraph } = getFeature("boolean");
-		const pieces = splitGraph(getRegion(operand1).paths, getRegion(operand2));
+		const pieces = splitGraph(getRegion(operand1).paths, operand2 ? getRegion(getAppliedCopy(operand2, { simplify: true })) : {
+			fillRule: "nonzero",
+			paths: []
+		});
 		for (const piece of pieces) if (operation === "divide" || piece.isInside !== (operation === "subtract")) {
 			const source = sources[piece.source];
 			if (piece.isWhole) paths.push(source);

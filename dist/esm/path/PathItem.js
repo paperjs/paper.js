@@ -35,6 +35,7 @@ export class PathItem extends Item {
         if (isPlainObject(arg)) {
             segments = arg.segments;
             data = arg.pathData;
+            compound = !!arg.children;
         }
         else if (Array.isArray(arg)) {
             segments = arg;

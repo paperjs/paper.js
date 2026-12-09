@@ -418,8 +418,8 @@ export class Curve extends Base {
      * @see Path#splitAt(location)
      */
     splitAt(location) {
-        const path = this._path;
-        return path?.splitAt(location) ?? null;
+        const time = getLocationTime(this, location);
+        return time == null ? null : this.splitAtTime(time);
     }
     /**
      * Splits the path this curve belongs to at the given curve-time parameter.
@@ -433,7 +433,7 @@ export class Curve extends Base {
      */
     splitAtTime(time) {
         const location = this.getLocationAtTime(time);
-        return location && this.splitAt(location);
+        return (location && this._path?.splitAt(location)) ?? null;
     }
     /**
      * Returns a reversed version of the curve, without modifying the curve

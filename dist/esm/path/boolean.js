@@ -175,15 +175,16 @@ function combinePaths(paths, operation) {
 }
 export function splitBoolean(path1, path2, operation, options) {
     const operand1 = getAppliedCopy(path1, { simplify: true });
-    // Splitting needs a second path:
-    const operand2 = getAppliedCopy(combinePaths(path2, operation), {
-        simplify: true
-    });
+    const operand2 = combinePaths(path2, operation);
     const sources = operand1._getPaths();
     const parts = {};
     const paths = [];
     const { splitGraph } = getFeature('boolean');
-    const pieces = splitGraph(getRegion(operand1).paths, getRegion(operand2));
+    const pieces = splitGraph(getRegion(operand1).paths, 
+    // Without a second path, all pieces lie outside of it:
+    operand2
+        ? getRegion(getAppliedCopy(operand2, { simplify: true }))
+        : { fillRule: 'nonzero', paths: [] });
     for (const piece of pieces) {
         if (operation === 'divide' ||
             piece.isInside !== (operation === 'subtract')) {
