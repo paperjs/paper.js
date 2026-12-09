@@ -134,11 +134,17 @@ export class Project extends PaperScopeItem {
    * @param element the HTML canvas element that should be used as the element
    *     for the view, or an ID string by which to find the element, or the
    *     size of the canvas to be created for usage in a web worker.
+   * @param [options] the options of the project
+   * @option [options.activate=true] {Boolean} whether the project becomes
+   *     the active one, see {@link #activate()}. With `false`, it only does
+   *     so if the scope has no active project, so hosts can open projects in
+   *     the background without emitting events.
    */
-  constructor(element?: HTMLCanvasElement | string | SizeLike) {
-    // Activate straight away by passing true to PaperScopeItem constructor,
-    // so paper.project is set, as required by Layer constructors.
-    super(true)
+  constructor(
+    element?: HTMLCanvasElement | string | SizeLike | null,
+    options?: { activate?: boolean }
+  ) {
+    super(options?.activate ?? true)
     this._currentStyle = Style._create(null, null, this)
     // If no view is provided, we create a 1x1 px canvas view just so we
     // have something to do size calculations with.

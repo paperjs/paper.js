@@ -57,6 +57,42 @@ describe('Project', () => {
     equals(first.index, null)
   })
 
+  test('new Project(element, { activate: false })', () => {
+    const events = []
+    const activate = function (previous) {
+      events.push(`activate ${this.index} ${previous?.index ?? null}`)
+    }
+    const deactivate = function () {
+      events.push(`deactivate ${this.index}`)
+    }
+    Project.on({ activate, deactivate })
+    onTestFinished(() => Project.off({ activate, deactivate }))
+    const first = paper.project
+    const second = new Project(null, { activate: false })
+    equals(events, [], 'no events')
+    equals(paper.project === first, true, 'the active project stays')
+    equals(
+      () => second.activeLayer.project === second,
+      true,
+      'layers of the background project'
+    )
+    second.activate()
+    first.activate()
+    equals(events, [
+      `deactivate ${first.index}`,
+      `activate ${second.index} ${first.index}`,
+      `deactivate ${second.index}`,
+      `activate ${first.index} ${second.index}`
+    ])
+    // Without an active project, the new one still becomes it:
+    first.remove()
+    second.remove()
+    events.length = 0
+    const third = new Project(null, { activate: false })
+    equals(events, [`activate ${third.index} null`], 'the only project')
+    equals(paper.project === third, true)
+  })
+
   test('Project.onActivate and Project.onDeactivate', () => {
     const events = []
     const activate = function (previous) {
