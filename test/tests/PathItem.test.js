@@ -205,6 +205,14 @@ describe('PathItem', () => {
     })
   })
 
+  test('PathItem#create() with children', () => {
+    const path = PathItem.create({
+      children: [new Path([[0, 0], [10, 10]]), new Path([[20, 20], [30, 30]])]
+    })
+    equals(() => path.className, 'CompoundPath')
+    equals(() => path.children.length, 2)
+  })
+
   test('PathItem#create() with a point', () => {
     const path = PathItem.create(new Point(10, 20))
     equals(() => path instanceof Path, true)

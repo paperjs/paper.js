@@ -572,8 +572,8 @@ export class Curve extends Base {
    * @see Path#splitAt(location)
    */
   splitAt(location: number | CurveLocation): Path | null {
-    const path = this._path
-    return path?.splitAt(location) ?? null
+    const time = getLocationTime(this, location)
+    return time == null ? null : this.splitAtTime(time)
   }
 
   /**
@@ -588,7 +588,7 @@ export class Curve extends Base {
    */
   splitAtTime(time: number): Path | null {
     const location = this.getLocationAtTime(time)
-    return location && this.splitAt(location)
+    return (location && this._path?.splitAt(location)) ?? null
   }
 
   /**
