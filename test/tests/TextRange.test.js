@@ -373,6 +373,23 @@ describe('TextRange', () => {
     )
   })
 
+  test('Superscripts set smaller with font sizes in units', () => {
+    const text = createText('Wide')
+    text.fontSize = '9pt'
+    text.baselinePosition = 'superscript'
+    equals(
+      text.bounds.width,
+      getTextWidth(
+        text.view,
+        12 * 0.583 + 'px ' + testFontFamily,
+        'Wide',
+        '0em'
+      ),
+      '9pt are 12px, set smaller',
+      { tolerance: 0.01 }
+    )
+  })
+
   test('Letter scaling widens the letters', () => {
     const text = createText('Wide'),
       { width } = text.bounds
