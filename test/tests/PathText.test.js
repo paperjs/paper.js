@@ -196,6 +196,18 @@ describe('PathText', () => {
     equals(a.unlink('before'), false, 'nothing before the first')
   })
 
+  test(`unlink() keeps the style the item's text starts with`, () => {
+    const a = createPathText([0, 0], [40, 0], 'One Two Three'),
+      b = createPathText([0, 50], [400, 50], '')
+    a.link(b)
+    const { start } = b.visibleRange
+    equals(start > 0 && b.visibleRange.content !== '', true, 'b shows text')
+    a.story.getRange(0, start).fillColor = 'red'
+    a.story.getRange(start, a.story.content.length).fillColor = 'blue'
+    b.unlink()
+    equals(b.fillColor, new Color('blue'))
+  })
+
   test('unlink(null) unlinks both sides, as unlink()', () => {
     const a = createPathText([0, 0], [400, 0], 'One'),
       b = createPathText([0, 50], [400, 50], 'Two'),

@@ -628,7 +628,7 @@ export class Color extends Base {
    * constructors also work for calls of `set()`.
    *
    * @param values the values, in any of the forms of the constructors
-   * @return
+   * @return the color itself
    */
   set(
     ...values: (ColorLike | ColorComponent | PointLike | undefined)[]
@@ -729,6 +729,7 @@ export class Color extends Base {
   set type(type: ColorType) {
     this.#components = this._convert(type)
     this.#type = type
+    this._changed()
   }
 
   /**
