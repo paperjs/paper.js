@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 03:49:18 2026 +0100
+ * Date: Wed Dec 9 03:49:46 2026 +0100
  */
 var paper = (function() {
 
@@ -4345,6 +4345,8 @@ var paper = (function() {
 						delete this._callbacks[type];
 					} else if (index !== -1) handlers.splice(index, 1);
 				}
+				const properties = getOwn(this, "_handlers");
+				if (!func || properties?.[type] === func) delete properties?.[type];
 			}
 			return this;
 		}
@@ -26274,8 +26276,9 @@ var paper = (function() {
 		* The interval in milliseconds at which the onMouseDrag event fires again
 		* while the mouse button is held, also when the mouse doesn't move. The
 		* repeated events are at the last point, with a zero
-		* {@link ToolEvent#delta}. `null`, the default, or anything up to 0 turns
-		* it off.
+		* {@link ToolEvent#delta}, and report the native event of the press, so
+		* their {@link ToolEvent#time} and {@link ToolEvent#button} are the
+		* press's. `null`, the default, or anything up to 0 turns it off.
 		*
 		* @default null
 		*
