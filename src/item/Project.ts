@@ -527,6 +527,7 @@ export class Project extends PaperScopeItem {
 
   #insertLayer(index: number | undefined, layer: Layer): Layer | null {
     if (layer instanceof Layer) {
+      const isActive = this._activeLayer === layer
       // Notify parent of change. Don't notify item itself yet, as we're doing
       // so when adding it to the new owner below.
       layer._remove({ notifySelf: false })
@@ -543,8 +544,9 @@ export class Project extends PaperScopeItem {
       if (this._changes) {
         layer._changed(Change.INSERTION)
       }
-      // Also activate this layer if there was none before
-      if (!this._activeLayer) {
+      // Keep the active layer active when moving it among the layers, and
+      // activate this layer if there was none before:
+      if (isActive || !this._activeLayer) {
         this._activeLayer = layer
       }
       return layer
