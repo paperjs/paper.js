@@ -177,6 +177,18 @@ describe('TextRange', () => {
     equals(copy.getRange(4, 9).fontSize, 8, `from another text's runs`)
   })
 
+  test('Runs set to their own text keep their styles', () => {
+    const text = createText('ab')
+    text.getRange(0, 1).fontSize = 20
+    const { runs } = text
+    text.runs = runs
+    const sizes = text.runs.map(run => [run.content, run.fontSize])
+    equals(sizes, [
+      ['a', 20],
+      ['b', 12]
+    ])
+  })
+
   test('Clones and JSON keep the runs and paragraphs', () => {
     const text = createText('Hello\nworld')
     text.getRange(6, 11).fontSize = 24
@@ -432,6 +444,10 @@ describe('TextRange', () => {
     equals(text.bounds.height, 2 * 14.4, '1.2 of the font size, 12')
     text.lineHeight = 1.5
     equals(text.bounds.height, 2 * 18, 'another factor', {
+      tolerance: 0.01
+    })
+    text.lineHeight = '1.5'
+    equals(text.bounds.height, 2 * 18, 'a factor as a string', {
       tolerance: 0.01
     })
     text.lineHeight = '18px'

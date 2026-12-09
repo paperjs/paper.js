@@ -91,6 +91,12 @@ describe('PathText', () => {
     })
   })
 
+  test('Without a text path, no letters are laid out', () => {
+    const text = new PathText({ content: '\u{200b}' })
+    equals(text.bounds.isEmpty(), true)
+    equals(text.visibleRange.content, '')
+  })
+
   test('Offsets, overflow and the visible range', () => {
     const text = createPathText([0, 0], [200, 0], 'Hello world'),
       width = letterWidth(text, 'Hello ')

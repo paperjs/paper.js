@@ -53,7 +53,8 @@ export function layOutPath(pathText: PathText): TextLine[] {
     paragraph.direction,
     { byLetter: true }
   )
-  const letters = measured.pieces
+  // Without a path, no letters fit, not even those without width:
+  const letters = flatteners.length ? measured.pieces : []
   const pieces: TextPiece[] = []
   let width = 0
   // 1. The letters that fit, each spaced on from the one before, from the
