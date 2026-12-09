@@ -267,6 +267,9 @@ describe('PathItem#offset() and #outline()', () => {
     circle.dashArray = []
     const whole = circle.dash({ insert: false })
     equals([whole.children.length, whole.firstChild.closed], [1, true])
+    // The canvas ignores patterns with negative lengths, and so does dash():
+    const ignored = circle.dash({ dashArray: [5, -5], insert: false })
+    equals([ignored.children.length, ignored.firstChild.closed], [1, true])
     // Dashes keep the pens of the stroke profile where they lie:
     const line = new Path({
       segments: [[0, 0], [100, 0]],

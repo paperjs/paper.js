@@ -103,7 +103,7 @@ export class Project extends PaperScopeItem {
   // Only declared, as activation handlers may set them during super():
   declare _changes: ProjectChange[] | null
   declare _changesById: Record<string, ProjectChange> | null
-  declare _removeSets: Record<string, Record<string, Item> | null>
+  declare _removeSets?: Record<string, Record<string, Item> | null>
 
   /**
    * The function to be called when any project is activated, as

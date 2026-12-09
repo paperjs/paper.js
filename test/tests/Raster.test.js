@@ -165,6 +165,16 @@ describe('Raster', () => {
     equals(raster.size, new Size(30, 20), true)
   })
 
+  test('Raster#size leaves canvases passed in to their owners', () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 10
+    const raster = new Raster({ image: canvas, insert: false })
+    raster.size = [5, 5]
+    // Another raster of the old size doesn't get the canvas to draw on:
+    const other = new Raster({ size: [10, 10], insert: false })
+    equals(other.canvas === canvas, false)
+  })
+
   test('Create a raster from a dom id', assert => {
     const done = assert.async()
     const img = document.createElement('img')

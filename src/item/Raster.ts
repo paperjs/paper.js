@@ -190,8 +190,6 @@ export class Raster extends Item {
       if (size.width > 0 && size.height > 0) {
         const { element } = this
         const canvas = getCanvas(size) as HTMLCanvasElement
-        // Draw the element onto the new canvas before #_setImage() releases
-        // the old one, which frees its pixels:
         if (element) {
           canvas
             .getContext('2d')!
@@ -412,9 +410,8 @@ export class Raster extends Item {
    * replaced, resized, etc.
    */
   _setImage(image: Image | null) {
-    if (this._canvas) {
-      releaseCanvas(this._canvas)
-    }
+    // The old canvas may belong to the caller, so leave it to the garbage
+    // collector instead of releasing it for getCanvas() to reuse.
     // Due to similarities, we can handle both canvas and image types here.
     if (image && 'getContext' in image) {
       // A Canvas object
