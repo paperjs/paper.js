@@ -579,9 +579,9 @@ export class Style extends Base {
     const { lineHeight } = this
     return lineHeight === 'auto'
       ? autoLineHeight * this._getFontSize()
-      : typeof lineHeight === 'string'
-        ? getPixelSize(this.view, lineHeight)
-        : lineHeight * this._getFontSize()
+      : hasUnit(lineHeight)
+        ? getPixelSize(this.view, lineHeight as string)
+        : +lineHeight * this._getFontSize()
   }
 
   static {
@@ -1120,7 +1120,7 @@ export type StyleKey = keyof StyleProperties
 // The values that a style keeps, as they were set:
 type StyleValues<T = unknown> = Partial<Record<StyleKey, T>>
 
-// Checks whether the font size has a unit, as a string that isn't a number:
+// Checks whether a size has a unit, as a string that isn't a number:
 function hasUnit(size: number | string): boolean {
   return isNaN(+size)
 }
