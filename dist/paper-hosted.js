@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 02:52:12 2026 +0100
+ * Date: Wed Dec 9 02:53:30 2026 +0100
  *
  ***
  *
@@ -312,6 +312,7 @@ var paper = (function() {
 		integrate: () => integrate,
 		isMachineZero: () => isMachineZero,
 		isZero: () => isZero,
+		modulo: () => modulo,
 		solveBernstein: () => solveBernstein,
 		solveCubic: () => solveCubic,
 		solveQuadratic: () => solveQuadratic,
@@ -354,6 +355,13 @@ var paper = (function() {
 	*/
 	function clamp(value, min, max) {
 		return value < min ? min : value > max ? max : value;
+	}
+	/**
+	* Returns the remainder of the division of `value` by `divisor`, in the range
+	* of [0, divisor), also for negative values.
+	*/
+	function modulo(value, divisor) {
+		return (value % divisor + divisor) % divisor;
 	}
 	/**
 	* A very small absolute value used to check if a value is very close to
@@ -4987,7 +4995,7 @@ var paper = (function() {
 	function getRange(length, closed, from, to) {
 		const getIndex = (value, fallback) => {
 			const index = value ?? fallback;
-			return min$24(index >= 0 ? index : closed ? (index % length + length) % length : index + length, length - 1);
+			return min$24(index >= 0 ? index : closed ? modulo(index, length) : index + length, length - 1);
 		};
 		const loop = closed && from === void 0 && to === void 0;
 		let start = getIndex(from, 0);
@@ -7717,13 +7725,10 @@ var paper = (function() {
 	const full = 2 * PI$7;
 	const rootIterations = 32;
 	function getStripWidth({ from, to }) {
-		return wrapAngle(to.phi - from.phi) || full;
-	}
-	function wrapAngle(angle) {
-		return (angle % full + full) % full;
+		return modulo(to.phi - from.phi, full) || full;
 	}
 	function getAngle(phi1, phi2) {
-		const angle = wrapAngle(phi1 - phi2);
+		const angle = modulo(phi1 - phi2, full);
 		return min$19(angle, full - angle);
 	}
 	const penAngleCount = 8;
@@ -7873,7 +7878,7 @@ var paper = (function() {
 	function getPenSegments(point, pen, strips) {
 		if (pen.a > 0 && pen.b > 0) {
 			const angles = [];
-			for (const { from, to } of strips ?? []) for (const phi of [from.phi, to.phi]) angles.push(wrapAngle(phi));
+			for (const { from, to } of strips ?? []) for (const phi of [from.phi, to.phi]) angles.push(modulo(phi, full));
 			angles.sort((a, b) => a - b);
 			if (!angles.length) angles.push(0);
 			angles.push(angles[0] + full);
@@ -8229,7 +8234,7 @@ var paper = (function() {
 						if (miter && miter.getDistance(point) <= miterLimit * pen.a) points.push(miter);
 					}
 					this.addPolygon(points.concat(side2, getPoint(sides2[k], pen, phi2), inner2));
-					for (const strips of [strips1, strips2]) if (strips.length > 1) this.addPolygon([...strips].sort((a, b) => wrapAngle(a.from.phi) - wrapAngle(b.from.phi)).flatMap(({ from, to }) => [from.point, to.point]));
+					for (const strips of [strips1, strips2]) if (strips.length > 1) this.addPolygon([...strips].sort((a, b) => modulo(a.from.phi, full) - modulo(b.from.phi, full)).flatMap(({ from, to }) => [from.point, to.point]));
 				}
 			} else {
 				if (this.path.closed && !offset) this.areas.push(...part1.slivers.map(({ strip }) => strip));
@@ -8501,7 +8506,7 @@ var paper = (function() {
 	function intersectArcs(arcs, arc) {
 		const pieces = [];
 		for (const { phi, sweep, from, to } of arcs) {
-			const shift = wrapAngle(arc.phi - phi);
+			const shift = modulo(arc.phi - phi, full);
 			for (const start of [shift - full, shift]) {
 				const begin = max$19(start, 0);
 				const end = min$18(start + arc.sweep, sweep);
@@ -18139,7 +18144,7 @@ var paper = (function() {
 			let r = length - 1;
 			function search(index, dir) {
 				for (let i = index + dir; i >= -1 && i <= length; i += dir) {
-					const location2 = locations[(i % length + length) % length];
+					const location2 = locations[modulo(i, length)];
 					if (!location.point.isClose(location2.point, 1e-7)) break;
 					if (location.equals(location2)) return location2;
 				}
@@ -18699,7 +18704,7 @@ var paper = (function() {
 		*
 		* @param time the curve-time parameter on the curve at which to
 		*     divide
-		* @return the second part of the divided curve, if the offset is
+		* @return the second part of the divided curve, if the time is
 		*     within the valid range, `null` otherwise.
 		* @see #divideAt(location)
 		*/
@@ -18883,11 +18888,11 @@ var paper = (function() {
 			return time != null && time >= 0 && time <= 1 ? new CurveLocation(this, time) : null;
 		}
 		/**
-		* Calculates the curve-time parameter of the specified offset on the path,
+		* Calculates the curve-time parameter of the specified offset on the curve,
 		* relative to the provided start parameter. If offset is a negative value,
 		* the parameter is searched to the left of the start parameter. If no start
-		* parameter is provided, a default of `0` for positive values of `offset`
-		* and `1` for negative values of `offset`.
+		* parameter is provided, it defaults to `0` for positive values of
+		* `offset` and to `1` for negative ones.
 		*
 		* @param offset the offset at which to find the curve-time, in
 		*     curve length units
@@ -19015,8 +19020,8 @@ var paper = (function() {
 		* array of {@link CurveLocation} objects.
 		*
 		* @param curve the other curve to find the intersections with
-		*     (if the curve itself or `null` is passed, the self intersection
-		*     of the curve is returned, if it exists)
+		*     (if it is omitted or the curve itself, the self intersection of
+		*     the curve is returned, if it exists)
 		* @return the locations of all intersections between
 		*     the curves
 		*/
@@ -19876,7 +19881,7 @@ var paper = (function() {
 		getIndexAt(offset) {
 			const path = this.#path;
 			const { length } = path;
-			offset = path._closed ? length ? (offset % length + length) % length : 0 : clamp(offset, 0, length);
+			offset = path._closed ? length ? modulo(offset, length) : 0 : clamp(offset, 0, length);
 			const location = path.getLocationAt(offset);
 			if (location) {
 				const { time } = location;
@@ -20981,8 +20986,8 @@ var paper = (function() {
 		compare(path) {
 			return path instanceof Path ? compareCurves(this.curves.map((curve) => curve.values), path.curves.map((curve) => curve.values)) : super.compare(path);
 		}
-		_hitTestSelf(point, options, viewMatrix, strokeMatrix) {
-			return hitTestPath(this, point, options, viewMatrix, strokeMatrix);
+		_hitTestSelf(point, options, _viewMatrix, strokeMatrix) {
+			return hitTestPath(this, point, options, strokeMatrix);
 		}
 		/**
 		* {@grouptitle Positions on Paths and Curves}
@@ -22237,7 +22242,7 @@ var paper = (function() {
 	*
 	* @private
 	*/
-	function hitTestPath(path, point, options, viewMatrix, strokeMatrix) {
+	function hitTestPath(path, point, options, strokeMatrix) {
 		const { style } = path;
 		const tolerance = options.tolerance;
 		const segments = path._segments;

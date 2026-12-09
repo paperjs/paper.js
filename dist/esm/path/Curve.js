@@ -363,7 +363,7 @@ export class Curve extends Base {
      *
      * @param time the curve-time parameter on the curve at which to
      *     divide
-     * @return the second part of the divided curve, if the offset is
+     * @return the second part of the divided curve, if the time is
      *     within the valid range, `null` otherwise.
      * @see #divideAt(location)
      */
@@ -576,11 +576,11 @@ export class Curve extends Base {
             : null;
     }
     /**
-     * Calculates the curve-time parameter of the specified offset on the path,
+     * Calculates the curve-time parameter of the specified offset on the curve,
      * relative to the provided start parameter. If offset is a negative value,
      * the parameter is searched to the left of the start parameter. If no start
-     * parameter is provided, a default of `0` for positive values of `offset`
-     * and `1` for negative values of `offset`.
+     * parameter is provided, it defaults to `0` for positive values of
+     * `offset` and to `1` for negative ones.
      *
      * @param offset the offset at which to find the curve-time, in
      *     curve length units
@@ -722,8 +722,8 @@ export class Curve extends Base {
      * array of {@link CurveLocation} objects.
      *
      * @param curve the other curve to find the intersections with
-     *     (if the curve itself or `null` is passed, the self intersection
-     *     of the curve is returned, if it exists)
+     *     (if it is omitted or the curve itself, the self intersection of
+     *     the curve is returned, if it exists)
      * @return the locations of all intersections between
      *     the curves
      */

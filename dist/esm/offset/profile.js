@@ -15,13 +15,13 @@
 // exactly at each time on the curves, and fit with cubics. Where the pens
 // change abruptly or the sides end, at stops, steps, corners and reversals,
 // we add the pens there as they are, as each lies within the area.
-import { CURVETIME_EPSILON, GEOMETRIC_EPSILON, clamp, findSignChange, isZero } from "../util/numerical.js";
+import { CURVETIME_EPSILON, GEOMETRIC_EPSILON, clamp, findSignChange, isZero, modulo } from "../util/numerical.js";
 import { Line } from "../basic/Line.js";
 import { Point } from "../basic/Point.js";
 import { createRegion, getCurveLength, getCurvePoint, getCurveTangent, getCurveTimeAt, getPathArea, hasHandles, isStraightCurve } from "../values/index.js";
 import { uniteRegions } from "../boolean/operations.js";
 import { addCurve, createSide, fitRatio, fitSide, getCurvatureExtrema, getInflections, getTurn, handleRatio, isThin, joinSides, regularizeCusp } from "./curves.js";
-import { createPen, full, getAngle, getAxes, getContacts, getPenArc, getPenSegments, getStripWidth, wrapAngle } from "./pen.js";
+import { createPen, full, getAngle, getAxes, getContacts, getPenArc, getPenSegments, getStripWidth } from "./pen.js";
 import { Sweep } from "./sweep.js";
 const { abs, acos, atan2, ceil, cos, min, max, PI, sin } = Math;
 // The angle on the pen, about 20°, by which the ends of strips jump where
@@ -427,7 +427,7 @@ export class ProfileSweep extends Sweep {
                 for (const strips of [strips1, strips2]) {
                     if (strips.length > 1) {
                         this.addPolygon([...strips]
-                            .sort((a, b) => wrapAngle(a.from.phi) - wrapAngle(b.from.phi))
+                            .sort((a, b) => modulo(a.from.phi, full) - modulo(b.from.phi, full))
                             .flatMap(({ from, to }) => [from.point, to.point]));
                     }
                 }
@@ -835,7 +835,7 @@ function getStillPoint(strip, hasStarted) {
 function intersectArcs(arcs, arc) {
     const pieces = [];
     for (const { phi, sweep, from, to } of arcs) {
-        const shift = wrapAngle(arc.phi - phi);
+        const shift = modulo(arc.phi - phi, full);
         for (const start of [shift - full, shift]) {
             const begin = max(start, 0);
             const end = min(start + arc.sweep, sweep);

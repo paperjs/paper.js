@@ -12,7 +12,7 @@
 // The pens of stroke profiles: ellipses that move along curves while they
 // turn and change their size, and where they touch the edge of the area that
 // they sweep.
-import { EPSILON, GEOMETRIC_EPSILON, findRoot, isZero, solveQuartic } from "../util/numerical.js";
+import { EPSILON, GEOMETRIC_EPSILON, findRoot, isZero, modulo, solveQuartic } from "../util/numerical.js";
 import { Point } from "../basic/Point.js";
 import { createArcThrough, createMatrix, getCurvature, getCurvePoint, getCurveTangent, rotateMatrix, scaleMatrix, transformPoint, translateMatrix } from "../values/index.js";
 const { abs, acos, atan, atan2, ceil, cos, hypot, min, PI, sin } = Math;
@@ -21,15 +21,11 @@ export const full = 2 * PI;
 const rootIterations = 32;
 // Returns the angle on the pen that the strip covers:
 export function getStripWidth({ from, to }) {
-    return wrapAngle(to.phi - from.phi) || full;
-}
-// Returns the angle within a full turn from 0:
-export function wrapAngle(angle) {
-    return (angle % full + full) % full;
+    return modulo(to.phi - from.phi, full) || full;
 }
 // Returns the angle between two angles, up to half a turn:
 export function getAngle(phi1, phi2) {
-    const angle = wrapAngle(phi1 - phi2);
+    const angle = modulo(phi1 - phi2, full);
     return min(angle, full - angle);
 }
 // Eight angles around the pen with their cosines and sines, and those of
@@ -235,7 +231,7 @@ export function getPenSegments(point, pen, strips) {
         const angles = [];
         for (const { from, to } of strips ?? []) {
             for (const phi of [from.phi, to.phi]) {
-                angles.push(wrapAngle(phi));
+                angles.push(modulo(phi, full));
             }
         }
         angles.sort((a, b) => a - b);

@@ -16,7 +16,7 @@ const { max } = Math;
  *
  * @private
  */
-export function hitTestPath(path, point, options, viewMatrix, strokeMatrix) {
+export function hitTestPath(path, point, options, strokeMatrix) {
     const { style } = path;
     // HitResult.getOptions() and Item#_hitTest() set these:
     const tolerance = options.tolerance;

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Base, CURVETIME_EPSILON, Curve, Formatter, GEOMETRIC_EPSILON, getCurvature, getCurveNormal, getCurvePoint, getCurveTangent, getWeightedCurveNormal, getWeightedCurveTangent, isCrossing, registerClasses } from "../internal.js";
+import { Base, CURVETIME_EPSILON, Curve, Formatter, GEOMETRIC_EPSILON, getCurvature, getCurveNormal, getCurvePoint, getCurveTangent, getWeightedCurveNormal, getWeightedCurveTangent, isCrossing, modulo, registerClasses } from "../internal.js";
 const { abs } = Math;
 /**
  * CurveLocation objects describe a location on {@link Curve} objects, as
@@ -382,7 +382,7 @@ export class CurveLocation extends Base {
             // to address circularity. See PathItem#getIntersections()
             for (let i = index + dir; i >= -1 && i <= length; i += dir) {
                 // Wrap the index around, to match the other ends:
-                const location2 = locations[((i % length) + length) % length];
+                const location2 = locations[modulo(i, length)];
                 // Once we're outside the spot, we can stop searching.
                 if (!location.point.isClose(location2.point, GEOMETRIC_EPSILON))
                     break;

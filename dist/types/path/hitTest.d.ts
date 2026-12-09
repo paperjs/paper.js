@@ -5,4 +5,4 @@ import type { HitTestOptions } from '../item/HitResult.ts';
  *
  * @private
  */
-export declare function hitTestPath(path: Path, point: Point, options: HitTestOptions, viewMatrix: Matrix | null | undefined, strokeMatrix: Matrix | null | undefined): HitResult | HitResult[] | null;
+export declare function hitTestPath(path: Path, point: Point, options: HitTestOptions, strokeMatrix: Matrix | null | undefined): HitResult | HitResult[] | null;

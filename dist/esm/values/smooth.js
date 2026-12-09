@@ -9,6 +9,7 @@
  *
  * All rights reserved.
  */
+import { modulo } from "../util/numerical.js";
 const { min, sqrt } = Math;
 /**
  * Returns the segments with the handles of those from `from` to `to`
@@ -220,7 +221,7 @@ export function getRange(length, closed, from, to) {
         return min(index >= 0
             ? index
             : closed
-                ? (index % length + length) % length
+                ? modulo(index, length)
                 : index + length, length - 1);
     };
     const loop = closed && from === undefined && to === undefined;

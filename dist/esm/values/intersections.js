@@ -335,8 +335,8 @@ function addCurveIntersections(v1, v2, pair, flip, recursion, tMin, tMax, uMin, 
     const tMaxClip = tMinClip === null ? null : clip(top.reverse(), bottom.reverse());
     if (tMinClip === null || tMaxClip === null)
         return;
-    // tMin and tMax are within the range (0, 1). Project it back to the
-    // original parameter range for v2.
+    // The clipped times are within (0, 1) of this piece of v1: map them back
+    // to v1's range:
     let tMinNew = tMin + (tMax - tMin) * tMinClip;
     let tMaxNew = tMin + (tMax - tMin) * tMaxClip;
     if (max(uMax - uMin, tMaxNew - tMinNew) < fatLineEpsilon) {

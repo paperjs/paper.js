@@ -1110,8 +1110,8 @@ export class Path extends PathItem {
             ? compareCurves(this.curves.map(curve => curve.values), path.curves.map(curve => curve.values))
             : super.compare(path);
     }
-    _hitTestSelf(point, options, viewMatrix, strokeMatrix) {
-        return hitTestPath(this, point, options, viewMatrix, strokeMatrix);
+    _hitTestSelf(point, options, _viewMatrix, strokeMatrix) {
+        return hitTestPath(this, point, options, strokeMatrix);
     }
     /**
      * {@grouptitle Positions on Paths and Curves}

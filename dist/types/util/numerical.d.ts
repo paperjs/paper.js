@@ -8,6 +8,11 @@
  */
 export declare function clamp(value: number, min: number, max: number): number;
 /**
+ * Returns the remainder of the division of `value` by `divisor`, in the range
+ * of [0, divisor), also for negative values.
+ */
+export declare function modulo(value: number, divisor: number): number;
+/**
  * A very small absolute value used to check if a value is very close to
  * zero. The value should be large enough to offset any floating point
  * noise, but small enough to be meaningful in computation in a nominal

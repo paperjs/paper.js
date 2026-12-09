@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { CURVETIME_EPSILON, Change, GEOMETRIC_EPSILON, StrokeProfileStop, clamp, getPenAt, getPenFallbacks, getProfileEntries, penDefaults, penKeys, setPenFallbacks } from "../internal.js";
+import { CURVETIME_EPSILON, Change, GEOMETRIC_EPSILON, StrokeProfileStop, clamp, getPenAt, getPenFallbacks, getProfileEntries, modulo, penDefaults, penKeys, setPenFallbacks } from "../internal.js";
 const { abs, floor, min } = Math;
 const tMin = CURVETIME_EPSILON;
 const tMax = 1 - tMin;
@@ -50,7 +50,7 @@ export class StrokeProfile {
         const { length } = path;
         offset = path._closed
             ? length
-                ? (offset % length + length) % length
+                ? modulo(offset, length)
                 : 0
             : clamp(offset, 0, length);
         const location = path.getLocationAt(offset);

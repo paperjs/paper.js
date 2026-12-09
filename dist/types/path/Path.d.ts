@@ -972,7 +972,7 @@ export declare class Path extends PathItem {
      */
     toPath(insert?: boolean): Path;
     compare(path: PathItem): boolean;
-    _hitTestSelf(point: Point, options: HitTestOptions, viewMatrix: Matrix | null | undefined, strokeMatrix: Matrix | null | undefined): HitResult | HitResult[] | null;
+    _hitTestSelf(point: Point, options: HitTestOptions, _viewMatrix: Matrix | null | undefined, strokeMatrix: Matrix | null | undefined): HitResult | HitResult[] | null;
     /**
      * {@grouptitle Positions on Paths and Curves}
      *
