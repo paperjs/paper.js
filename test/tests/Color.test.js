@@ -400,6 +400,20 @@ describe('Color', () => {
     equals(new Color(pattern, null, 0.5).alpha, 0.5)
   })
 
+  test('Alpha is clamped however the color is created', () => {
+    equals(new Color(1, 0, 0, 2).alpha, 1)
+    equals(new Color({ gray: 0, alpha: -1 }).alpha, 0)
+    equals(new Color(1, 0, 0, 0.5).subtract(new Color(0, 0, 0, 1)).alpha, 0)
+    equals(new Color(1, 0, 0, 2).toCSS(), 'rgb(255,0,0)')
+  })
+
+  test('Color#set() on group.fillColor sets it on the children', () => {
+    const group = new Group([new Path(), new Path()])
+    group.fillColor = 'red'
+    group.fillColor.set('blue')
+    equals(group.children[1].fillColor, new Color('blue'))
+  })
+
   test('Gradient#clone() and #equals()', () => {
     const gradient = new Gradient(['red', 'blue'], true)
     const copy = gradient.clone()

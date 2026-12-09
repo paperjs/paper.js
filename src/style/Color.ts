@@ -35,6 +35,7 @@ import type { PointLike } from '../basic/Point.ts'
 import type { Item } from '../item/Item.ts'
 import type { GradientLike } from './Gradient.ts'
 import type { GradientStopLike } from './GradientStop.ts'
+import type { StyleKey } from './Style.ts'
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
 const { abs, min, random, round } = Math
@@ -94,15 +95,15 @@ type GradientComponents = [
 ]
 
 // What a color belongs to, a gradient stop or the owner of a style: The color
-// is set on it again by its key, or it is told of the change:
-interface ColorOwner {
+// is set on it again by its style key, or it is told of the change:
+interface ColorOwner extends Partial<Record<StyleKey, unknown>> {
   _changed(flags: number): void
 }
 
 // Parsers of values for setters, by type and property
 const componentParsers: Record<
   string,
-  ((this: Color, value: any) => ColorComponent)[]
+  ((this: Color, value: unknown) => ColorComponent)[]
 > = {}
 
 // The gradient points are in the coordinates of the item's parent. If the
@@ -209,10 +210,9 @@ function getEllipseMatrix(components: GradientComponents): Matrix | null {
 
 // Parses a color passed in any of the forms that the Color constructors take
 // into its type, its unparsed component values and its alpha:
-function parseColor(
-  args: any[]
-): [ColorType, any[], number | null] {
-  let [arg] = args
+function parseColor(args: unknown[]): [ColorType, unknown[], number | null] {
+  // The first argument can be any of the forms:
+  let [arg]: any = args
   // If first argument is an array, replace arguments with it.
   if (Array.isArray(arg)) {
     args = arg
@@ -261,7 +261,7 @@ function parseColor(
     type ??= values.length && values.length < 3 ? 'gray' : 'rgb'
   }
   // The alpha follows the components:
-  return [type, values, values[colorTypes[type].length] ?? null]
+  return [type, values, (values[colorTypes[type].length] as number) ?? null]
 }
 
 // Cache and canvas context for color name lookup
@@ -339,7 +339,7 @@ export class Color extends Base {
   #components!: ColorComponent[]
   #alpha!: number | null
   #owner: ColorOwner | null = null
-  #key: string | null = null
+  #key: StyleKey | null = null
   // The cached style for drawing, which Style clears when disposing:
   _canvasStyle: string | CanvasGradient | CanvasPattern | null = null
 
@@ -362,7 +362,7 @@ export class Color extends Base {
    * // with a radius of 30:
    * var circle = Path.circle(new Point(80, 50), 30);
    *
-   * // 100% red, 0% blue, 50% blue:
+   * // 100% red, 0% green, 50% blue:
    * circle.fillColor = new Color(1, 0, 0.5);
    */
   constructor(red: number, green: number, blue: number, alpha?: number)
@@ -381,7 +381,7 @@ export class Color extends Base {
    * // with a radius of 30:
    * var circle = Path.circle(new Point(80, 50), 30);
    *
-   * // Create a GrayColor with 50% gray:
+   * // Create a gray color with 50% gray:
    * circle.fillColor = new Color(0.5);
    */
   constructor(gray: number, alpha?: number)
@@ -633,7 +633,7 @@ export class Color extends Base {
   set(
     ...values: (ColorLike | ColorComponent | PointLike | undefined)[]
   ): this
-  set(...args: any[]): this {
+  set(...args: unknown[]): this {
     const [type, values, alpha] = parseColor(args)
     // Release the old gradient, as the gradient parser only sees the new,
     // empty components. Parsing also clones the points and the matrix of
@@ -642,7 +642,7 @@ export class Color extends Base {
       const gradient = this.#components[0] as Gradient | undefined
       gradient?._removeOwner(this)
     }
-    const components: any[] = (this.#components = [])
+    const components: ColorComponent[] = (this.#components = [])
     for (const [i, parser] of componentParsers[type].entries()) {
       const value = parser.call(this, values[i])
       if (value != null) {
@@ -650,7 +650,7 @@ export class Color extends Base {
       }
     }
     this.#type = type
-    this.#alpha = alpha
+    this.alpha = alpha
     return this
   }
 
@@ -685,7 +685,7 @@ export class Color extends Base {
     const owner = this.#owner
     if (owner) {
       if (this.#key) {
-        ;(owner as object as Record<string, Color>)[this.#key] = this
+        owner[this.#key] = this
       } else {
         owner._changed(Change.STYLE)
       }
@@ -789,10 +789,10 @@ export class Color extends Base {
    * @return {@true if the colors are the same}
    */
   equals(color: ColorLike | null | undefined): boolean
-  equals(color: any): boolean {
+  equals(color: unknown): boolean {
     const other =
       isPlainObject(color) || Array.isArray(color) || typeof color === 'string'
-        ? Color.from(color)
+        ? Color.from(color as ColorLike)
         : color
     return (
       other === this || (
@@ -847,12 +847,12 @@ export class Color extends Base {
   toCSS(hex?: boolean): string {
     const convert = (value: number) => round(clamp(value, 0, 1) * 255)
     const [red, green, blue] = this._convert('rgb').map(convert)
-    const alpha = hex || this.#alpha == null ? 1 : this.#alpha
+    const { alpha } = this
     return hex
       ? '#' +
         ((1 << 24) + (red << 16) + (green << 8) + blue).toString(16).slice(1)
       : alpha < 1
-        ? `rgba(${red},${green},${blue},${alpha < 0 ? 0 : alpha})`
+        ? `rgba(${red},${green},${blue},${alpha})`
         : `rgb(${red},${green},${blue})`
   }
 
@@ -884,7 +884,7 @@ export class Color extends Base {
   // radial gradient as the circle to draw through it. Strokes and text can't
   // be drawn through a matrix without distorting them, so they draw such
   // gradients as circles.
-  toCanvasStyle(
+  _toCanvasStyle(
     ctx: CanvasRenderingContext2D,
     matrix?: Matrix | null,
     strokeMatrix?: Matrix | null,
@@ -1002,7 +1002,7 @@ export class Color extends Base {
   static _setOwner(
     color: Color,
     owner: ColorOwner | null | undefined,
-    key?: string | null
+    key?: StyleKey | null
   ): Color {
     // Clone color if owner changes:
     if (color.#owner && owner && color.#owner !== owner) {
@@ -1193,7 +1193,7 @@ export class Color extends Base {
     const color = new Color()
     color.#type = type
     color.#components = components
-    color.#alpha = alpha
+    color.alpha = alpha
     return color
   }
 
@@ -1216,12 +1216,13 @@ export class Color extends Base {
         const isOwnType = (color: Color) => (
           color.#type === type || hasOverlap && /^hs[bl]$/.test(color.#type)
         )
-        const parser: (this: Color, value: any) => ColorComponent =
+        const parser: (this: Color, value: unknown) => ColorComponent =
           type === 'gradient'
             ? name === 'gradient'
-              ? function (this: Color, value: any) {
+              ? function (this: Color, value: unknown) {
                   const current = this.#components[0] as Gradient | undefined
-                  const gradient = value == null ? null : Gradient.from(value)
+                  const gradient =
+                    value == null ? null : Gradient.from(value as GradientLike)
                   if (current !== gradient) {
                     current?._removeOwner(this)
                     gradient?._addOwner(this)
@@ -1230,21 +1231,23 @@ export class Color extends Base {
                 }
               : name === 'aspect'
                 ? // The aspect of radial gradients, 1 for circles:
-                  (value: any) => (value == null ? 1 : +value)
+                  (value: unknown) => Number(value ?? 1)
                 : // The point properties of gradient colors:
-                  (value: any) =>
+                  (value: unknown) =>
                     value == null && name === 'highlight'
                       ? null
-                      : new Point(value)
+                      : new Point(value as PointLike)
             : type === 'pattern'
               ? name === 'pattern'
-                ? (value: any) =>
-                    value == null ? null : PatternDefinition.from(value)
+                ? (value: unknown) =>
+                    value == null
+                      ? null
+                      : PatternDefinition.from(value as PatternDefinition)
                 : // The matrix that places the tiles, a copy:
-                  (value: any) => (value ? new Matrix(value) : new Matrix())
-              : // Numbers aren't clamped here, only when producing CSS.
-                // NOTE: isNaN(null) is false, while isNaN(undefined) is true.
-                (value: any) => (value == null || isNaN(value) ? 0 : +value)
+                  (value: unknown) =>
+                    value ? new Matrix(value as Matrix) : new Matrix()
+              : // Numbers aren't clamped here, only when producing CSS:
+                (value: unknown) => Number(value) || 0
         componentParsers[type][index] = parser
         inject(this.prototype, {
           get [name]() {
@@ -1252,7 +1255,7 @@ export class Color extends Base {
               ? this.#components[index]
               : this._convert(type)[index]
           },
-          set [name](value: any) {
+          set [name](value: unknown) {
             // Convert to the requested type before setting the value
             if (!isOwnType(this)) {
               this.#components = this._convert(type)

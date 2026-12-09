@@ -182,7 +182,7 @@ export class GradientStop extends Base {
     if (this.#color) {
       Color._setOwner(this.#color, null)
     }
-    this.#color = Color._setOwner(Color.from(color), this, 'color')
+    this.#color = Color._setOwner(Color.from(color), this)
     this._changed()
   }
 
