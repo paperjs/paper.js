@@ -16,7 +16,7 @@ import { Base } from '../core/Base.ts'
 import { registerClasses } from '../core/serialization.ts'
 import type { Point } from './Point.ts'
 
-const { abs, ceil, floor, max, min, random, round } = Math
+const { abs, ceil, floor, min, max, random, round } = Math
 
 /**
  * What a size can be passed as, where a function takes one.

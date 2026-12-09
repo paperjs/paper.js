@@ -20,7 +20,7 @@ import {
 } from '../internal.ts'
 import type { InternalBoundsOptions, Item } from './Item.ts'
 
-const { abs, max, min } = Math
+const { abs, min, max } = Math
 
 // NOTE: Documentation is in Item#getBounds()
 export function getItemBounds(

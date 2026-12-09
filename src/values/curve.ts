@@ -29,7 +29,7 @@ import {
 import { Point } from '../basic/Point.ts'
 import { Line } from '../basic/Line.ts'
 
-const { abs, max, min, sqrt } = Math
+const { abs, min, max, sqrt } = Math
 
 // [x1, y1, handle1x, handle1y, handle2x, handle2y, x2, y2], with the control
 // points in absolute coordinates:

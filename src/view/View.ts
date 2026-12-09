@@ -60,7 +60,7 @@ import type { Project } from '../item/Project.ts'
 import type { Key } from '../event/Key.ts'
 import type { PointerType } from '../event/PointerEvent.ts'
 
-const { abs, max, min } = Math
+const { abs, min, max } = Math
 
 // The options of #dispatchMouseEvent() and #dispatchKeyEvent():
 export type DispatchOptions = {

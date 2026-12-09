@@ -22,7 +22,7 @@ import {
 import type { TextItem } from './TextItem.ts'
 import type { TextRangeProps } from './TextRange.ts'
 
-const { max, min } = Math
+const { min, max } = Math
 
 // The line breaks that end paragraphs:
 export const lineBreak = /\r\n|\n|\r/

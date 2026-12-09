@@ -23,7 +23,7 @@ import {
 } from './curve.ts'
 import type { CurveValues } from './curve.ts'
 
-const { hypot, max, min } = Math
+const { hypot, min, max } = Math
 
 // The joins and caps of strokes, as in canvas and SVG:
 export type StrokeJoin = 'miter' | 'round' | 'bevel'

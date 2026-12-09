@@ -97,7 +97,7 @@ import type {
   JSONOptions
 } from '../core/serialization.ts'
 
-const { max, min } = Math
+const { min, max } = Math
 
 // A handler of events, called on the item, with the item's own type. Typed
 // through a method, whose parameters TypeScript compares both ways, so items

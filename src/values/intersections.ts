@@ -37,7 +37,7 @@ import {
 } from './curve.ts'
 import type { CurveValues } from './curve.ts'
 
-const { abs, atan2, hypot, max, min, sqrt } = Math
+const { abs, atan2, hypot, min, max, sqrt } = Math
 
 // An intersection of two curves by the times on them, or one end of an
 // overlap of them:

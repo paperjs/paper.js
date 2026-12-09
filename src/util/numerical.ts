@@ -31,7 +31,7 @@ const gaussWeights = [
 ]
 
 // Math short-cuts for often used methods and values
-const { abs, sqrt, pow, log2, max, round, ceil, cbrt } = Math
+const { abs, cbrt, ceil, log2, max, pow, round, sqrt } = Math
 // Returns the 15-point Gauss-Kronrod estimate of the integral of f from a to b,
 // and of its error, by the difference to the Gauss rule within:
 function getKronrod(f: (x: number) => number, a: number, b: number): number[] {

@@ -21,7 +21,7 @@ import { getFactors } from './Matrix.ts'
 import type { PointLike } from './Point.ts'
 import type { SizeLike } from './Size.ts'
 
-const { max, min } = Math
+const { min, max } = Math
 
 /**
  * What a rectangle can be passed as, where a function takes one.
