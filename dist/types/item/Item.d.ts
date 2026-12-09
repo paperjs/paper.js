@@ -1,7 +1,7 @@
 import { Emitter, HitResult, Layer, Matrix, Point, Rectangle, Size, Style } from '../internal.ts';
 import type { PaperScope } from '../scope/PaperScope.ts';
 import type { ExpandOptions } from './expand.ts';
-import type { EffectInstance } from './EffectInstance.ts';
+import type { EffectInstance, EffectInstanceProps } from './EffectInstance.ts';
 import type { Raster } from './Raster.ts';
 import type { Tween } from '../anim/Tween.ts';
 import type { PointLike, SelectablePoint } from '../basic/Point.ts';
@@ -28,11 +28,6 @@ import type { ExportJSONOptions, JSONDictionary, JSONOptions } from '../core/ser
 export type Handler<T = Item, E = any> = {
     handle(this: T, event: E, ...args: any[]): any;
 }['handle'];
-export type EffectProps = {
-    type: string;
-    parameters?: Record<string, unknown>;
-    visible?: boolean;
-};
 type TweenOptions = {
     duration?: number;
     easing?: string | ((t: number) => number);
@@ -642,14 +637,14 @@ export declare class Item extends Emitter {
      * ];
      */
     get effects(): EffectInstance[];
-    set effects(effects: EffectProps[] | null);
+    set effects(effects: EffectInstanceProps[] | null);
     /**
      * Adds an effect at the end of the item's effects.
      *
      * @param effect the plain object describing the effect
      * @return the added instance
      */
-    addEffect(effect: EffectProps): EffectInstance;
+    addEffect(effect: EffectInstanceProps): EffectInstance;
     /**
      * Inserts an effect into the item's effects at the given index.
      *
@@ -657,7 +652,7 @@ export declare class Item extends Emitter {
      * @param effect the plain object describing the effect
      * @return the inserted instance
      */
-    insertEffect(index: number, effect: EffectProps): EffectInstance;
+    insertEffect(index: number, effect: EffectInstanceProps): EffectInstance;
     /**
      * Inserts effects into the item's effects at the given index.
      *
@@ -665,7 +660,7 @@ export declare class Item extends Emitter {
      * @param effects the plain objects describing the effects
      * @return the inserted instances
      */
-    insertEffects(index: number, effects: EffectProps[]): EffectInstance[];
+    insertEffects(index: number, effects: EffectInstanceProps[]): EffectInstance[];
     /**
      * Removes the effect at the given index from the item's effects.
      *
@@ -2018,8 +2013,8 @@ export declare class Item extends Emitter {
      * `'subtract'`, `'average'`, `'pin-light'` and `'negation'` are emulated,
      * which can have an impact on performance.
      *
-     * @values 'normal', 'multiply', 'screen', 'overlay', 'soft-light', 'hard-
-     *     light', 'color-dodge', 'color-burn', 'darken', 'lighten',
+     * @values 'normal', 'multiply', 'screen', 'overlay', 'soft-light',
+     *     'hard-light', 'color-dodge', 'color-burn', 'darken', 'lighten',
      *     'difference', 'exclusion', 'hue', 'saturation', 'luminosity',
      *     'color', 'add', 'subtract', 'average', 'pin-light', 'negation',
      *     'source-over', 'source-in', 'source-out', 'source-atop',

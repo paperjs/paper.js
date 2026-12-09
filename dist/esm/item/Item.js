@@ -2222,7 +2222,7 @@ export class Item extends Emitter {
             }
             // Handle index separately from owner: There are situations where
             // the item is already removed from its list through splice()
-            // and index set to undefined, but the owner is still set,
+            // and index set to null, but the owner is still set,
             // e.g. in #removeChildren():
             if (index != null) {
                 // Only required for layers but not enough to merit an override.
@@ -2857,8 +2857,8 @@ export class Item extends Emitter {
      * `'subtract'`, `'average'`, `'pin-light'` and `'negation'` are emulated,
      * which can have an impact on performance.
      *
-     * @values 'normal', 'multiply', 'screen', 'overlay', 'soft-light', 'hard-
-     *     light', 'color-dodge', 'color-burn', 'darken', 'lighten',
+     * @values 'normal', 'multiply', 'screen', 'overlay', 'soft-light',
+     *     'hard-light', 'color-dodge', 'color-burn', 'darken', 'lighten',
      *     'difference', 'exclusion', 'hue', 'saturation', 'luminosity',
      *     'color', 'add', 'subtract', 'average', 'pin-light', 'negation',
      *     'source-over', 'source-in', 'source-out', 'source-atop',

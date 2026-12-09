@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 02:53:12 2026 +0100
+ * Date: Wed Dec 9 03:04:45 2026 +0100
  *
  ***
  *
@@ -237,7 +237,7 @@ var paper = (function() {
 			const args = [index, remove];
 			if (items) push(args, items);
 			const removed = list.splice(...args);
-			for (const item of removed) item._index = void 0;
+			for (const item of removed) item._index = null;
 			for (let i = index + amount, l = list.length; i < l; i++) list[i]._index = i;
 			return removed;
 		}
@@ -13328,8 +13328,8 @@ var paper = (function() {
 		* `'subtract'`, `'average'`, `'pin-light'` and `'negation'` are emulated,
 		* which can have an impact on performance.
 		*
-		* @values 'normal', 'multiply', 'screen', 'overlay', 'soft-light', 'hard-
-		*     light', 'color-dodge', 'color-burn', 'darken', 'lighten',
+		* @values 'normal', 'multiply', 'screen', 'overlay', 'soft-light',
+		*     'hard-light', 'color-dodge', 'color-burn', 'darken', 'lighten',
 		*     'difference', 'exclusion', 'hue', 'saturation', 'luminosity',
 		*     'color', 'add', 'subtract', 'average', 'pin-light', 'negation',
 		*     'source-over', 'source-in', 'source-out', 'source-atop',
@@ -14415,8 +14415,8 @@ var paper = (function() {
 			return new Size(72 / u.length, 72 / v.length);
 		}
 		/**
-		* The HTMLImageElement or Canvas element of the raster, if one is
-		* associated.
+		* The image element of the raster, or `null` where a canvas holds its
+		* pixels, see {@link #canvas} and {@link #element}.
 		* Note that for consistency, an {@link #onLoad} event will be triggered on
 		* the raster even if the image has already finished loading before, or if
 		* we are setting the raster to a canvas.
@@ -14935,7 +14935,7 @@ var paper = (function() {
 		/**
 		* Places an instance of the symbol in the project.
 		*
-		* @param position the position of the placed symbol
+		* @param position the point where the definition's origin is placed
 		*/
 		place(position) {
 			return new SymbolItem(this, position);
@@ -15722,7 +15722,7 @@ var paper = (function() {
 		}
 		/**
 		* The index of the project in the {@link PaperScope#projects} list, or
-		* `undefined` once the project is removed.
+		* `null` once the project is removed.
 		*/
 		get index() {
 			return this._index;

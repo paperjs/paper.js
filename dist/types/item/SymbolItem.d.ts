@@ -18,7 +18,7 @@ export declare class SymbolItem extends Item {
      *
      * @param definition the definition to place or an item to place as a
      *     symbol
-     * @param point the center point of the placed symbol
+     * @param point the point where the definition's origin is placed
      *
      * @example {@paperscript split=true height=240}
      * // Placing 100 instances of a symbol:

@@ -63,7 +63,7 @@ export declare class SymbolDefinition extends ItemDefinition {
     /**
      * Places an instance of the symbol in the project.
      *
-     * @param position the position of the placed symbol
+     * @param position the point where the definition's origin is placed
      */
     place(position?: PointLike): SymbolItem;
     /**

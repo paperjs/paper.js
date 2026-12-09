@@ -8,7 +8,7 @@ export declare function push<T>(list: T[], items: T[]): T[];
  * property. Used for PaperScope#projects and Item#children.
  */
 export declare function splice<T extends {
-    _index?: number | null;
+    _index: number | null;
 }>(list: T[], items?: T[] | null, index?: number, remove?: number): T[];
 /**
  * Looks up items of a list by name, as in
