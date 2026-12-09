@@ -44,10 +44,8 @@ export type PathValues = {
   closed: boolean
 }
 
-const zero = [0, 0]
-
 // Returns the segments of the path as their points with both handles, from any
-// of their forms:
+// of their forms. Added handles are new arrays, as results may hand them out:
 export function getPathSegments({ segments }: PathValues): SegmentValues[] {
   return segments.map(segment => {
     const [point, handleIn, handleOut] = segment as number[][]
@@ -55,9 +53,9 @@ export function getPathSegments({ segments }: PathValues): SegmentValues[] {
       const [x, y, inX, inY, outX, outY] = segment as number[]
       return segment.length > 2
         ? [[x, y], [inX ?? 0, inY ?? 0], [outX ?? 0, outY ?? 0]]
-        : [segment as number[], zero, zero]
+        : [segment as number[], [0, 0], [0, 0]]
     } else {
-      return [point, handleIn ?? zero, handleOut ?? zero]
+      return [point, handleIn ?? [0, 0], handleOut ?? [0, 0]]
     }
   })
 }
@@ -178,9 +176,9 @@ export function getPathDashes(
       if (segments.length) {
         segments.at(-1)![2] = handleOut
       } else {
-        segments.push([[v[0], v[1]], zero, handleOut])
+        segments.push([[v[0], v[1]], [0, 0], handleOut])
       }
-      segments.push([[v[6], v[7]], [v[4] - v[6], v[5] - v[7]], zero])
+      segments.push([[v[6], v[7]], [v[4] - v[6], v[5] - v[7]], [0, 0]])
     }
     dashes.push({ path: { segments, closed: false }, from, to })
   }

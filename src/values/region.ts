@@ -30,7 +30,8 @@ export function createRegion(segments: PathValues['segments']): RegionValues {
   return { paths: [{ segments, closed: true }], fillRule: 'nonzero' }
 }
 
-// Points closer to an outline than this lie on it, and are contained:
+// Points closer to an outline than this lie on it, and are contained. As
+// getCurveRayWinding() measures along its ray, this holds in x-direction only:
 const outlineTolerance = 1e-9
 
 // Checks whether the area that the curves enclose by the fill rule contains the

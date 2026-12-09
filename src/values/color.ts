@@ -217,7 +217,8 @@ const converters: Record<string, (...components: number[]) => number[]> = {
   },
 
   // Gradients and patterns don't convert to other types, but this lets their
-  // component accessors and operators read the components as undefined:
+  // component accessors and operators read the rgb components as undefined,
+  // and those of the other color spaces as NaN:
   'gradient-rgb'(/* gradient */) {
     return []
   },

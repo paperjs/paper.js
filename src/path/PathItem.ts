@@ -1378,9 +1378,9 @@ export abstract class PathItem extends Item {
 
   /**
    * Splits the geometry of this path along the geometry of the specified
-   * path and returns the result as a new group item. This is equivalent to
-   * calling {@link #subtract(path)} and {@link #intersect(path)} and
-   * putting the results into a new group.
+   * path and returns the result as a new path item: the parts of this path
+   * outside and inside the other one, as {@link #subtract(path)} and
+   * {@link #intersect(path)} return them.
    *
    * @option [options.insert=true] {Boolean} whether the resulting item
    *     should be inserted back into the scene graph, above both paths

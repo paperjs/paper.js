@@ -35,6 +35,11 @@ describe('Curve', () => {
     }
   }
 
+  test('new Curve() without an object', () => {
+    // An undefined object, which the types allow, makes an empty curve:
+    equals(new Curve(undefined).values, new Curve().values)
+  })
+
   test('Curve#values', () => {
     const curve = new Curve([0, 0], [10, 20], [-30, 40], [100, 50])
     const { values } = curve
