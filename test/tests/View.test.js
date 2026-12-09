@@ -1460,6 +1460,12 @@ describe('View', () => {
           (await readdir(directory)).sort(),
           ['frame-0.jpeg', 'frame-1.jpeg', 'frame-2.jpeg', 'image.png']
         )
+        // The handlers draw into the view's scope, also with another active:
+        const { project } = view
+        new PaperScope().setup(new Size(10, 10))
+        view.onFrame = () => new Path()
+        await view.exportFrames({ directory, amount: 1, prefix: 'scope-' })
+        equals(project.activeLayer.children.length, 2)
       } finally {
         await rm(directory, { recursive: true })
       }

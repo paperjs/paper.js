@@ -146,6 +146,8 @@ export class NodeCanvasView extends CanvasView {
     const startTime = Date.now()
     let lastTime = startTime
     for (let count = 0; count < amount; count++) {
+      // Set the global paper object to the view's scope, as View does:
+      this.scope.activate()
       this.emit('frame', { delta, time: delta * count, count })
       const number = String(count).padStart(padding, '0')
       await this.exportImage(join(directory, `${prefix}${number}.${format}`))
