@@ -19,6 +19,7 @@ import {
   drawGeometry,
   getCommandPoints,
   getStrokeOutline,
+  interpolateParts,
   isPlainObject,
   paintItem,
   push,
@@ -501,30 +502,14 @@ export class CompoundPath extends PathItem {
 
   // NOTE: Documentation is in PathItem#interpolate()
   interpolate(from: CompoundPath, to: CompoundPath, factor: number) {
-    const children = this._children
-    const childrenFrom = from._children
-    const childrenTo = to._children
-    if (
-      !childrenFrom ||
-      !childrenTo ||
-      childrenFrom.length !== childrenTo.length
-    ) {
-      throw new Error(
-        `Invalid operands in interpolate() call: '${from}', '${to}'.`
-      )
-    }
-    const current = children.length
-    const { length } = childrenTo
-    if (current < length) {
-      for (let i = current; i < length; i++) {
-        this.addChild(new Path(Item.NO_INSERT))
-      }
-    } else if (current > length) {
-      this.removeChildren(length, current)
-    }
-    for (let i = 0; i < length; i++) {
-      children[i].interpolate(childrenFrom[i], childrenTo[i], factor)
-    }
+    interpolateParts(
+      from,
+      to,
+      factor,
+      [this._children, from._children, to._children],
+      () => this.addChild(new Path(Item.NO_INSERT)),
+      start => this.removeChildren(start)
+    )
   }
 
   // Forward these methods to the child paths:

@@ -1286,6 +1286,14 @@ describe('View', () => {
     view.scaling = 1
   })
 
+  test('View#transform() ignores singular matrices', () => {
+    const { view } = paper
+    const bounds = view.bounds.clone()
+    view.scale(0)
+    view.transform(new Matrix(1, 2, 2, 4, 0, 0))
+    equals(view.bounds, bounds)
+  })
+
   test('View#remove() only removes a view once', () => {
     const { view } = new Project(new Size(10, 10))
     equals(view.remove(), true)

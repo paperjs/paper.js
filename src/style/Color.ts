@@ -261,7 +261,8 @@ function parseColor(args: unknown[]): [ColorType, unknown[], number | null] {
     type ??= values.length && values.length < 3 ? 'gray' : 'rgb'
   }
   // The alpha follows the components:
-  return [type, values, (values[colorTypes[type].length] as number) ?? null]
+  const alpha = values[colorTypes[type].length] as number | undefined
+  return [type, values, alpha == null ? null : clamp(alpha, 0, 1)]
 }
 
 // Cache and canvas context for color name lookup
@@ -650,7 +651,8 @@ export class Color extends Base {
       }
     }
     this.#type = type
-    this.alpha = alpha
+    this.#alpha = alpha
+    this._changed()
     return this
   }
 

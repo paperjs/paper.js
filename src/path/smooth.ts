@@ -22,7 +22,7 @@ import type { SmoothType } from '../values/smooth.ts'
 
 // The segments or curves that the ranges of the options below start and end
 // at, or their indices:
-type RangeOption = number | Segment | Curve
+type RangeOption = number | Segment | Curve | null
 
 export type PathSimplifyOptions = {
   tolerance?: number
@@ -105,7 +105,7 @@ function getIndices(
   { from, to }: { from?: RangeOption; to?: RangeOption }
 ): { from?: number; to?: number } {
   const getIndex = (value?: RangeOption): number | undefined => {
-    if (typeof value === 'object') {
+    if (value instanceof Segment || value instanceof Curve) {
       // Make sure the segment / curve is not from a wrong path:
       const { index, path: owner } = value
       if (owner && owner !== path) {
@@ -115,7 +115,7 @@ function getIndices(
       }
       return index ?? undefined
     }
-    return value
+    return value ?? undefined
   }
   const range = { from: getIndex(from), to: getIndex(to) }
   if (range.to != null && to instanceof Curve) {

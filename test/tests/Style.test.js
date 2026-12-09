@@ -267,8 +267,7 @@ describe('Style', () => {
 
   test('Style#_getCanvasFont() quotes font families', () => {
     function getFont(fontFamily) {
-      return new PointText({ fontFamily, fontSize: 20 }).style
-        ._getCanvasFont()
+      return new PointText({ fontFamily }).style._getCanvasFont(20)
     }
     // Unquoted families that aren't identifiers, such as ones that start with
     // digits, are ignored by CSS:

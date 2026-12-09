@@ -319,6 +319,18 @@ describe('Path', () => {
     equals(() => path.length, 10 + 10 + Math.sqrt(200))
   })
 
+  test('Path#segments set to null empties the path', () => {
+    const path = new Path([0, 0], [10, 0], [10, 10])
+    path.segments = null
+    equals(() => path.segments.length, 0)
+  })
+
+  test('PathItem#pathData set to null empties the path', () => {
+    const path = new Path([0, 0], [10, 0], [10, 10])
+    path.pathData = null
+    equals(() => path.segments.length, 0)
+  })
+
   test('Path#segments set to its own segments', () => {
     const path = new Path([0, 0], [10, 0], [10, 10])
     const { segments } = path
@@ -487,6 +499,12 @@ describe('Path', () => {
     const other = Path.rectangle({ point: [0, 0], size: [100, 100] })
     other.smooth({ from: other.firstCurve, to: other.lastCurve })
     equals(other.segments, path.clone().smooth().segments)
+  })
+
+  test('Path#smooth(options) with null for the ends of the range', () => {
+    const path = Path.rectangle({ point: [0, 0], size: [100, 100] })
+    path.smooth({ type: 'continuous', from: null, to: null })
+    equals(path.segments, path.clone().smooth({ type: 'continuous' }).segments)
   })
 
   test('After smoothing a path using #smooth(), the path should stay fullySelected', () => {
@@ -711,6 +729,12 @@ describe('Path', () => {
       true,
       'The points of the last and before last segments should not be so close, that calling toString on them returns the same string value.'
     )
+  })
+
+  test('Path#flatten(0) uses the default flatness', () => {
+    const path = Path.circle(new Size(80, 50), 35)
+    const { segments } = path.clone().flatten()
+    equals(() => path.flatten(0).segments.length, segments.length)
   })
 
   test('Path#single segment closed path flatten (#1338)', () => {

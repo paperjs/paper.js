@@ -784,7 +784,8 @@ export class DocumentHosting implements Hosting {
       for (const item of Object.values(items)) {
         // Others would load their content just to draw nothing:
         if (item.responds('drawselection')) {
-          emitDrawSelection(item, ctx, matrix, size, updateVersion)
+          const itemMatrix = matrix.appended(item._getGlobalMatrix())
+          emitDrawSelection(item, ctx, itemMatrix, size, updateVersion)
         }
       }
       ctx.restore()
@@ -805,7 +806,7 @@ export class DocumentHosting implements Hosting {
       if (columns.layers) {
         this.reloadChildren(project)
       }
-      if ('keys' in columns) {
+      if ('keys' in columns && columns.keys) {
         const { keys, names = {} } = columns
         for (let i = 0, l = keys.length; i < l; i++) {
           const item = itemsByKey[keys[i]]

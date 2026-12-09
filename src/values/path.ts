@@ -12,7 +12,7 @@
 
 // Paths as their segments, and the functions that read, measure and reduce
 // them.
-import { GEOMETRIC_EPSILON, clamp, isZero } from '../util/numerical.ts'
+import { GEOMETRIC_EPSILON, clamp, isZero, modulo } from '../util/numerical.ts'
 import { Point } from '../basic/Point.ts'
 import {
   getCurveArea,
@@ -153,7 +153,7 @@ export function getPathDashes(
   let from = -dashOffset
   let j = 0
 
-  const getDash = (i: number) => dashArray[((i % count) + count) % count]
+  const getDash = (i: number) => dashArray[modulo(i, count)]
 
   // Returns the curve and its time at the offset, walking on from the last one,
   // as the offsets only grow. Dashes that start within the epsilon of a curve's

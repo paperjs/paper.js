@@ -69,7 +69,7 @@ describe('Raster', () => {
 
   test('raster.size keeps the content, scaled to the new size', () => {
     const raster = new Raster({ size: [400, 400], insert: false })
-    const ctx = raster._changePixels()
+    const ctx = raster.context
     ctx.fillStyle = '#ff0000'
     ctx.fillRect(0, 0, 400, 400)
     raster.size = [200, 100]
@@ -119,6 +119,19 @@ describe('Raster', () => {
       new Promise(resolve => setTimeout(resolve, 500))
     ])
     equals(result instanceof Error, true)
+  })
+
+  test('Raster#load() ignores the error of an image it replaced', async () => {
+    const raster = new Raster('assets/missing.gif?replaced')
+    raster.source = 'assets/paper-js.gif?replacing'
+    equals((await raster.load()) === raster, true)
+  })
+
+  test('Copies of loading rasters load too', async () => {
+    const raster = new Raster('assets/paper-js.gif?copied')
+    const copy = raster.clone()
+    equals((await copy.load()) === copy, true)
+    equals(copy.loaded, true)
   })
 
   test('Create a raster from a data URL', assert => {
@@ -397,7 +410,7 @@ describe('Raster', () => {
 
     function createRaster() {
       const raster = new Raster({ size: [50, 50], position: [50, 50] }),
-        ctx = raster._changePixels()
+        ctx = raster.context
       ctx.fillStyle = 'green'
       ctx.fillRect(0, 0, 50, 50)
       return raster
@@ -478,7 +491,7 @@ describe('Raster', () => {
   // A raster of 10 × 10 pixels, red on its left half and blue on its right:
   function createHalves() {
     const raster = new Raster({ size: [10, 10], position: [5, 5] })
-    const ctx = raster._changePixels()
+    const ctx = raster.context
     ctx.fillStyle = 'red'
     ctx.fillRect(0, 0, 5, 10)
     ctx.fillStyle = 'blue'

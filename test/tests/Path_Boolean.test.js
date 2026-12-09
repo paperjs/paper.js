@@ -1292,7 +1292,7 @@ describe('Path Boolean Operations', () => {
     const rect = Path.rectangle([0, 0], [100, 100])
     const options = { trace: false }
     compareBoolean(() => rect.subtract([], options), rect)
-    compareBoolean(() => rect.intersect([], options), '')
+    compareBoolean(() => rect.intersect([], options), rect)
     compareBoolean(() => rect.divide([], options), rect)
   })
 
@@ -3131,9 +3131,10 @@ describe('Path Boolean Operations', () => {
         path1[operation](path2).pathData,
         operation + '([path2])'
       )
+      // Without other paths, each operation resolves the path on its own:
       equals(
         path1[operation]([]).pathData,
-        path1[operation]().pathData,
+        path1.unite().pathData,
         operation + '([])'
       )
     })

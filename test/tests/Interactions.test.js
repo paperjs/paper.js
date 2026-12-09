@@ -300,6 +300,25 @@ describe.skipIf(isNodeContext)('Interactions', () => {
     expect.assertions(0)
   })
 
+  test('Item#onDoubleClick() is not triggered by a click after a dispatched one', assert => {
+    const done = assert.async()
+    const item = Path.rectangle(new Point(0, 0), new Size(10))
+    item.fillColor = 'red'
+    const point = new Point(5, 5)
+    item.onDoubleClick = () => {
+      throw new Error('this should not be called')
+    }
+    // Dispatched and DOM events measure their times on the same clock:
+    paper.view.dispatchMouseEvent('mousedown', point)
+    paper.view.dispatchMouseEvent('mouseup', point)
+    setTimeout(() => {
+      triggerPointerEvent('pointerdown', point)
+      triggerPointerEvent('pointerup', point)
+      done()
+    }, 301)
+    expect.assertions(0)
+  })
+
   test('Item#onDoubleClick() is not triggered if time between both mouse downs is too long (#1451)', assert => {
     const done = assert.async()
     const item = Path.rectangle(new Point(0, 0), new Size(10))
