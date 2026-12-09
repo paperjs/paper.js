@@ -161,6 +161,8 @@ const prevented: boolean = paper.view.dispatchKeyEvent('keydown', 'a')
 console.log(prevented)
 // @ts-expect-error: not a type of pointer
 paper.view.dispatchMouseEvent('mousedown', [0, 0], { pointerType: 'finger' })
+// @ts-expect-error: command is derived from control or meta
+paper.view.dispatchKeyEvent('keydown', 'a', { modifiers: { command: true } })
 // set() takes the forms of the constructors:
 point.set([20, 30])
 bounds.set([0, 0], [10, 10])

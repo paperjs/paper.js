@@ -99,21 +99,7 @@ export function blend(
 ) {
   const { width, height } = size
   const process = modes[mode]
-  // Leave all modes but our own to canvas:
-  if (!process) {
-    dstContext.save()
-    // Reset transformations, since we're blitting at pixel scale and with a
-    // given offset.
-    dstContext.setTransform(1, 0, 0, 1, 0, 0)
-    dstContext.globalAlpha = alpha
-    if (mode !== 'normal') {
-      dstContext.globalCompositeOperation = mode as GlobalCompositeOperation
-    }
-    dstContext.drawImage(
-      srcContext.canvas, 0, 0, width, height, offset.x, offset.y, width, height
-    )
-    dstContext.restore()
-  } else {
+  if (process) {
     const dstData = dstContext.getImageData(offset.x, offset.y, width, height)
     const dst = dstData.data
     const src = srcContext.getImageData(0, 0, width, height).data
@@ -135,5 +121,19 @@ export function blend(
       dst[i + 3] = sa * alpha + a2 * ba
     }
     dstContext.putImageData(dstData, offset.x, offset.y)
+  } else {
+    // Leave all modes but our own to canvas:
+    dstContext.save()
+    // Reset transformations, since we're blitting at pixel scale and with a
+    // given offset.
+    dstContext.setTransform(1, 0, 0, 1, 0, 0)
+    dstContext.globalAlpha = alpha
+    if (mode !== 'normal') {
+      dstContext.globalCompositeOperation = mode as GlobalCompositeOperation
+    }
+    dstContext.drawImage(
+      srcContext.canvas, 0, 0, width, height, offset.x, offset.y, width, height
+    )
+    dstContext.restore()
   }
 }

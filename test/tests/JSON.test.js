@@ -64,6 +64,11 @@ describe('JSON', () => {
     equals(imported.toString(), line.toString())
   })
 
+  test('exportJSON() and importJSON() of arrays starting with null', () => {
+    const values = [null, new Point(1, 2)]
+    equals(importJSON(exportJSON(values)), values)
+  })
+
   test('importJSON() of an item creates it without inserting it', () => {
     const layer = paper.project.activeLayer
     const path = Path.circle({ center: [50, 50], radius: 10 })
