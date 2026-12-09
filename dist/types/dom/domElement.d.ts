@@ -1,6 +1,6 @@
 import { Size } from '../internal.ts';
 import type { Point } from '../basic/Point.ts';
-export declare function getStyles(element: Element | Document): CSSStyleDeclaration | undefined;
+export declare function getStyles(element: Element): CSSStyleDeclaration | undefined;
 export declare function getOffset(element: Element): Point;
 export declare function getSize(element: Element): Size;
 /**

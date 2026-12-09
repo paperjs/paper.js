@@ -160,7 +160,7 @@ export class Tool extends PaperScopeItem {
         // Updates the tool's state, respecting minDistance and maxDistance by
         // interpolating "fake" events along the moved distance. Return true as
         // long as events should be fired, false when the target is reached:
-        const update = (minDistance, maxDistance) => {
+        const update = () => {
             let current = point;
             // Set toolPoint to the previous point for moves or downPoint
             // for clicks, so mouseup has a delta spanning over the full
@@ -173,6 +173,8 @@ export class Tool extends PaperScopeItem {
                 if (this._moveCount >= 0 && current.equals(toolPoint)) {
                     return false;
                 }
+                const minDistance = this.#minDistance;
+                const maxDistance = this.#maxDistance;
                 if (toolPoint && (minDistance != null || maxDistance != null)) {
                     const vector = current.subtract(toolPoint);
                     const distance = vector.length;
@@ -239,11 +241,11 @@ export class Tool extends PaperScopeItem {
         }
         else if (type === 'mouseup') {
             clearInterval(this.#timer);
-            update(null, this.#maxDistance);
+            update();
             emit();
         }
         else if (responds) {
-            while (update(this.#minDistance, this.#maxDistance)) {
+            while (update()) {
                 emit();
             }
         }

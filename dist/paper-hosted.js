@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 02:03:31 2026 +0100
+ * Date: Wed Dec 9 02:11:11 2026 +0100
  *
  ***
  *
@@ -1378,19 +1378,23 @@ var paper = (function() {
 		v[4] += x * v[0] + y * v[2];
 		v[5] += x * v[1] + y * v[3];
 	}
-	function scaleMatrix(v, x, y) {
+	function scaleMatrix(v, x, y, cx = 0, cy = 0) {
+		translateMatrix(v, cx, cy);
 		v[0] *= x;
 		v[1] *= x;
 		v[2] *= y;
 		v[3] *= y;
+		translateMatrix(v, -cx, -cy);
 	}
-	function shearMatrix(v, x, y) {
+	function shearMatrix(v, x, y, cx = 0, cy = 0) {
+		translateMatrix(v, cx, cy);
 		const a = v[0];
 		const b = v[1];
 		v[0] += y * v[2];
 		v[1] += y * v[3];
 		v[2] += x * a;
 		v[3] += x * b;
+		translateMatrix(v, -cx, -cy);
 	}
 	function rotateMatrix(v, angle, x = 0, y = 0) {
 		angle *= Math.PI / 180;
@@ -1556,11 +1560,9 @@ var paper = (function() {
 			return this;
 		}
 		scale(arg0, arg1, arg2) {
-			const [scale, origin] = getFactors(arg0, arg1, arg2);
-			const center = origin ? Point.from(origin) : null;
-			if (center) translateMatrix(this._values, center.x, center.y);
-			scaleMatrix(this._values, scale.x, scale.y);
-			if (center) translateMatrix(this._values, -center.x, -center.y);
+			const [scale, center] = getFactors(arg0, arg1, arg2);
+			const { x, y } = Point.from(center);
+			scaleMatrix(this._values, scale.x, scale.y, x, y);
 			this.#changed();
 			return this;
 		}
@@ -1579,12 +1581,9 @@ var paper = (function() {
 			return this;
 		}
 		shear(arg0, arg1, arg2) {
-			const [shear, origin] = getFactors(arg0, arg1, arg2);
-			const center = origin ? Point.from(origin) : null;
-			const v = this._values;
-			if (center) translateMatrix(v, center.x, center.y);
-			shearMatrix(v, shear.x, shear.y);
-			if (center) translateMatrix(v, -center.x, -center.y);
+			const [shear, center] = getFactors(arg0, arg1, arg2);
+			const { x, y } = Point.from(center);
+			shearMatrix(this._values, shear.x, shear.y, x, y);
 			this.#changed();
 			return this;
 		}
@@ -1989,33 +1988,31 @@ var paper = (function() {
 			if (typeof rect === "number") this._set(rect, y, width, height);
 			else if (rect === void 0 || rect === null) this._set(0, 0, 0, 0);
 			else if (y !== void 0) {
-				const next = y;
-				if (next && next.x !== void 0) this.#setFromTo(rect, next);
+				if (y && typeof y === "object" && "x" in y) this.#setFromTo(rect, y);
 				else {
 					const point = Point.from(rect);
-					const size = Size.from(next);
+					const size = Size.from(y);
 					this._set(point.x, point.y, size.width, size.height);
 				}
-			} else {
-				const obj = rect;
-				if (Array.isArray(obj)) this._set(obj[0], obj[1], obj[2], obj[3]);
-				else if (obj instanceof Rectangle || obj.x !== void 0 && obj.y !== void 0 && obj.width !== void 0 && obj.height !== void 0) this._set(obj.x, obj.y, obj.width, obj.height);
-				else if (obj.from !== void 0 || obj.to !== void 0) this.#setFromTo(obj.from, obj.to ?? obj.from);
-				else this._set(...readObject(obj));
-			}
+			} else if (Array.isArray(rect)) this._set(rect[0], rect[1], rect[2], rect[3]);
+			else if (rect instanceof Rectangle) this._set(rect.x, rect.y, rect.width, rect.height);
+			else if ("from" in rect || "to" in rect) {
+				const { from, to } = rect;
+				this.#setFromTo(from, to ?? from);
+			} else this._set(...readObject(rect));
 			return this;
 		}
-		#setFromTo(arg0, arg1) {
-			let { x, y } = Point.from(arg0);
-			const to = Point.from(arg1);
-			let width = to.x - x;
-			let height = to.y - y;
+		#setFromTo(from, to) {
+			let { x, y } = Point.from(from);
+			const end = Point.from(to);
+			let width = end.x - x;
+			let height = end.y - y;
 			if (width < 0) {
-				x = to.x;
+				x = end.x;
 				width = -width;
 			}
 			if (height < 0) {
-				y = to.y;
+				y = end.y;
 				height = -height;
 			}
 			this._set(x, y, width, height);
@@ -2157,8 +2154,7 @@ var paper = (function() {
 			return this.width === 0 || this.height === 0;
 		}
 		contains(arg, y, width, height) {
-			const obj = arg;
-			return obj?.width !== void 0 || Array.isArray(obj) && obj.length === 4 || width !== void 0 ? this.#containsRectangle(Rectangle.from(arg, y, width, height)) : this._containsPoint(Point.from(arg, y));
+			return !!arg && typeof arg === "object" && "width" in arg || Array.isArray(arg) && arg.length === 4 || width !== void 0 ? this.#containsRectangle(Rectangle.from(arg, y, width, height)) : this._containsPoint(Point.from(arg, y));
 		}
 		_containsPoint(point) {
 			const { x, y } = point;
@@ -4095,29 +4091,21 @@ var paper = (function() {
 	* @param items1 Array of items for which collisions should be
 	*     found.
 	* @param items2 Array of items that the first array should be
-	*     compared with. If not provided, collisions between items within
-	*     the first array will be returned.
+	*     compared with.
 	* @param tolerance If provided, the tolerance will be added to
 	*     all sides of each bounds when checking for collisions.
 	* @return Array containing for the bounds at the same index in
 	*     items1 an array of the indexes of colliding bounds in items2
 	*/
 	function findItemBoundsCollisions(items1, items2, tolerance) {
-		function getBounds(items) {
-			const bounds = new Array(items.length);
-			for (let i = 0; i < items.length; i++) {
-				const rect = items[i].bounds;
-				bounds[i] = [
-					rect.left,
-					rect.top,
-					rect.right,
-					rect.bottom
-				];
-			}
-			return bounds;
-		}
+		const getBounds = (items) => items.map(({ bounds }) => [
+			bounds.left,
+			bounds.top,
+			bounds.right,
+			bounds.bottom
+		]);
 		const bounds1 = getBounds(items1);
-		return findBoundsCollisions(bounds1, !items2 || items2 === items1 ? bounds1 : getBounds(items2), tolerance);
+		return findBoundsCollisions(bounds1, items2 === items1 ? bounds1 : getBounds(items2), tolerance);
 	}
 	/**
 	* Finds collisions between curves bounds. For performance reasons this
@@ -4131,8 +4119,7 @@ var paper = (function() {
 	* @param curves1 Array of curve values for which collisions should
 	*     be found.
 	* @param curves2 Array of curve values that the first array
-	*     should be compared with. If not provided, collisions between curve
-	*     bounds within the first array will be returned.
+	*     should be compared with.
 	* @param tolerance If provided, the tolerance will be added to
 	*     all sides of each bounds when checking for collisions.
 	* @return Array containing for the bounds at the same index in
@@ -4141,7 +4128,7 @@ var paper = (function() {
 	function findCurveBoundsCollisions(curves1, curves2, tolerance) {
 		const getBounds = (curves) => curves.map((v) => getCurveControlBounds(v));
 		const bounds1 = getBounds(curves1);
-		return findBoundsCollisions(bounds1, !curves2 || curves2 === curves1 ? bounds1 : getBounds(curves2), tolerance);
+		return findBoundsCollisions(bounds1, curves2 === curves1 ? bounds1 : getBounds(curves2), tolerance);
 	}
 	/**
 	* Finds collisions between two sets of bounding rectangles.
@@ -4153,20 +4140,14 @@ var paper = (function() {
 	* Each entry in the bounds arrays must be an array of length 4 with
 	* x0, y0, x1, and y1 as the array elements.
 	*
-	* The returned array has the same length as bounds1. Each entry
-	* contains an array with all indices of overlapping bounds of
-	* bounds2 (or bounds1 if bounds2 is not provided) sorted
-	* in ascending order.
-	*
-	* If the second bounds array parameter is null, collisions between bounds
-	* within the first bounds array will be found. In this case the indices
-	* returned for each bounds will not contain the bounds' own index.
+	* The returned array has the same length as boundsA. Each entry contains an
+	* array with all indices of overlapping bounds of boundsB, sorted in
+	* ascending order.
 	*
 	* @param boundsA Array of bounds objects for which collisions
 	*     should be found.
 	* @param boundsB Array of bounds that the first array should
-	*     be compared with. If not provided, collisions between bounds within
-	*     the first array will be returned.
+	*     be compared with.
 	* @param tolerance If provided, the tolerance will be added to
 	*     all sides of each bounds when checking for collisions.
 	* @param axis The axis to sweep along, `'x'` by default.
@@ -4174,7 +4155,7 @@ var paper = (function() {
 	*     boundsA an array of the indexes of colliding bounds in boundsB
 	*/
 	function findBoundsCollisions(boundsA, boundsB, tolerance = 0, axis = "x") {
-		const isSame = !boundsB || boundsA === boundsB;
+		const isSame = boundsA === boundsB;
 		const allBounds = isSame ? boundsA : boundsA.concat(boundsB);
 		const lengthA = boundsA.length;
 		const lengthAll = allBounds.length;
@@ -4219,7 +4200,7 @@ var paper = (function() {
 				}
 			}
 			if (currentCollisions) {
-				if (boundsA === boundsB) currentCollisions.push(currentIndex);
+				if (isSame) currentCollisions.push(currentIndex);
 				allCollisions[currentIndex] = currentCollisions;
 			}
 			if (activeIndicesByPri1.length) {
@@ -4235,18 +4216,13 @@ var paper = (function() {
 //#endregion
 //#region src/util/uid.ts
 	let nextId = 1;
-	const nextIdsByName = {};
 	/**
-	* Returns the next unique id, of the pool with the given name if there is
-	* one, e.g. one per class, or else of the global pool.
+	* Returns the next unique id.
 	*
 	* @private
 	*/
-	function getUID(name) {
-		if (name) {
-			nextIdsByName[name] ??= 1;
-			return nextIdsByName[name]++;
-		} else return nextId++;
+	function getUID() {
+		return nextId++;
 	}
 
 //#endregion
@@ -9072,13 +9048,14 @@ var paper = (function() {
 //#endregion
 //#region src/dom/domElement.ts
 	function getStyles(element) {
-		return ((element.nodeType !== 9 ? element.ownerDocument : element)?.defaultView)?.getComputedStyle(element, "");
+		return element.ownerDocument.defaultView?.getComputedStyle(element);
 	}
 	function getOffset(element) {
-		return getBounds(element).point;
+		const { scrollX, scrollY } = element.ownerDocument.defaultView;
+		return getBounds(element).point.add(scrollX, scrollY);
 	}
 	function getSize$1(element) {
-		return getBounds(element, true).size;
+		return getBounds(element).size;
 	}
 	/**
 	* Returns the element's padding and border widths: `start` on the left and
@@ -9103,7 +9080,7 @@ var paper = (function() {
 	* @private
 	*/
 	function isInView(element) {
-		const bounds = getBounds(element, true);
+		const bounds = getBounds(element);
 		const { innerWidth, innerHeight } = element.ownerDocument.defaultView;
 		return !bounds.size.isZero() && bounds.intersects(new Rectangle(0, 0, innerWidth, innerHeight));
 	}
@@ -9129,16 +9106,9 @@ var paper = (function() {
 			if (key) element[key] = value;
 		}
 	}
-	function getBounds(element, viewport) {
-		const rect = element.getBoundingClientRect();
-		let x = rect.left;
-		let y = rect.top;
-		if (!viewport) {
-			const view = element.ownerDocument.defaultView;
-			x += view.scrollX;
-			y += view.scrollY;
-		}
-		return new Rectangle(x, y, rect.width, rect.height);
+	function getBounds(element) {
+		const { left, top, width, height } = element.getBoundingClientRect();
+		return new Rectangle(left, top, width, height);
 	}
 	function getPaperAttribute(element, name) {
 		return element.getAttribute(name) || element.getAttribute("data-paper-" + name);
@@ -24742,7 +24712,6 @@ var paper = (function() {
 	* {@link #dispatchMouseEvent()} work as before.
 	*/
 	var View = class View extends Emitter {
-		static _focused = null;
 		_project;
 		_element;
 		_context;
@@ -24777,16 +24746,12 @@ var paper = (function() {
 				};
 				const isOff = (name) => /^(off|false)$/.test(getPaperAttribute(canvas, name) ?? "");
 				this._hasInput = !isOff("input");
-				if (this._hasInput) {
-					installEvents();
-					addEvents(canvas, viewEvents);
-					setPrefixed(canvas.style, {
-						userDrag: "none",
-						userSelect: "none",
-						touchCallout: "none",
-						tapHighlightColor: "rgba(0,0,0,0)"
-					});
-				}
+				if (this._hasInput) setPrefixed(canvas.style, {
+					userDrag: "none",
+					userSelect: "none",
+					touchCallout: "none",
+					tapHighlightColor: "rgba(0,0,0,0)"
+				});
 				if (hasPaperAttribute(canvas, "resize")) {
 					this.#windowEvents = { resize: () => {
 						this.viewSize = getCanvasSize();
@@ -24817,11 +24782,9 @@ var paper = (function() {
 			this.#scope = project._scope;
 			this._setElementSize(size.width, size.height);
 			this._viewSize = size;
-			views.push(this);
-			if (this._element) viewsByElement.set(this._element, this);
+			addView(this);
 			this._matrix = new Matrix();
 			this._matrix._owner = this;
-			if (this._hasInput) View._focused ??= this;
 			this._autoUpdate = hasDisplay();
 		}
 		/**
@@ -24829,12 +24792,9 @@ var paper = (function() {
 		*/
 		remove() {
 			if (!this._project) return false;
-			if (View._focused === this) View._focused = null;
-			views.splice(views.indexOf(this), 1);
-			if (this._element) viewsByElement.delete(this._element);
+			removeView(this);
 			const project = this._project;
 			if (project._view === this) project._view = null;
-			if (this._element) removeEvents(this._element, viewEvents);
 			if (this.#windowEvents) removeEvents(getWindow(), this.#windowEvents);
 			this._element = this._project = null;
 			this.off("frame");
@@ -25249,12 +25209,7 @@ var paper = (function() {
 		dispatchMouseEvent(type, point, options) {
 			if (!/^mouse(down|move|up)$/.test(type)) throw new Error(`Unknown mouse event type: '${type}'.`);
 			const event = createEvent(type, options || {}, this);
-			if (type === "mousedown") {
-				View._focused = this;
-				this._input.dragging = true;
-			}
-			this._input.handleMouseEvent(type, event, new Point(point), true);
-			if (type === "mouseup") this._input.dragging = false;
+			this._input.handleMouseEvent(type, event, new Point(point));
 			return event.defaultPrevented;
 		}
 		/**
@@ -25357,12 +25312,17 @@ var paper = (function() {
 		constructor(view) {
 			this.#view = view;
 		}
-		handleMouseEvent(type, event, point, dispatched) {
+		handleMouseEvent(type, event, point) {
 			const { itemEvents } = this;
+			const isDispatched = event.type === type;
 			const hitItems = itemEvents.native[type];
 			const nativeMove = type === "mousemove";
 			const isDown = type === "mousedown";
 			const { tool } = this.#view.scope;
+			if (isDown) {
+				focusedView = this.#view;
+				this.dragging = true;
+			}
 			const responds = (type) => itemEvents.virtual[type] || this.#view.responds(type) || tool?.responds(type);
 			const needsUp = (hitItem) => {
 				if (this.#view.responds("mouseup") || tool?.responds("mouseup")) return true;
@@ -25376,9 +25336,9 @@ var paper = (function() {
 				meta: event.metaKey
 			});
 			if (nativeMove && this.dragging && responds("mousedrag")) type = "mousedrag";
-			const isLocked = !dispatched && !!this.lastPoint && getDocument().pointerLockElement === this.#view._element;
+			const isLocked = !isDispatched && !!this.lastPoint && getDocument().pointerLockElement === this.#view._element;
 			point ??= isLocked ? this.lastPoint.add(getOffsetPoint(this.#view, new Point(event.movementX, event.movementY)).subtract(getOffsetPoint(this.#view, new Point()))) : this.#view.getEventPoint(event);
-			const inView = dispatched || isLocked || event.type !== "pointerleave" && this.#view.bounds.contains(point);
+			const inView = isDispatched || isLocked || event.type !== "pointerleave" && this.#view.bounds.contains(point);
 			const hitItem = (hitItems && inView ? this.#view._project.hitTest(point, {
 				tolerance: this.#view.scope.settings.hitTolerance,
 				fill: true,
@@ -25426,6 +25386,7 @@ var paper = (function() {
 				if (hasCrossed && !inView) tool._handleMouseEvent("mouseleave", event, point);
 			}
 			if (event.cancelable !== false && (this.#called && type !== "mousemove" || isDown && needsUp(hitItem))) event.preventDefault();
+			if (type === "mouseup") this.dragging = false;
 		}
 		#emitMouseEvent(obj, type, event, point, prevPoint, stopItem, target) {
 			let mouseEvent;
@@ -25486,6 +25447,7 @@ var paper = (function() {
 	const views = [];
 	const viewsByElement = /* @__PURE__ */ new WeakMap();
 	let isInstalled$1 = false;
+	let focusedView = null;
 	let prevFocus;
 	let tempFocus;
 	const fallbacks = {
@@ -25515,9 +25477,8 @@ var paper = (function() {
 	};
 	const viewEvents = {
 		"pointerdown"(event) {
-			if (event.isPrimary && !View._focused?._input.dragging) {
-				const view = View._focused = getView(event);
-				view._input.dragging = true;
+			if (event.isPrimary && !focusedView?._input.dragging) {
+				const view = getView(event);
 				if (event.isTrusted) view._element.setPointerCapture(event.pointerId);
 				view._input.handleMouseEvent("mousedown", event);
 				view._input.isPrevented = event.defaultPrevented;
@@ -25526,57 +25487,70 @@ var paper = (function() {
 		"pointermove"(event) {
 			if (event.isPrimary) {
 				const view = getView(event);
-				if (View._focused?._input.dragging) View._focused._input.handleMouseEvent("mousemove", event);
-				else if (!event.buttons || view === View._focused) {
-					if (view !== View._focused) {
-						prevFocus ??= View._focused;
-						View._focused = tempFocus = view;
+				if (focusedView?._input.dragging) focusedView._input.handleMouseEvent("mousemove", event);
+				else if (!event.buttons || view === focusedView) {
+					if (view !== focusedView) {
+						prevFocus ??= focusedView;
+						focusedView = tempFocus = view;
 					}
 					view._input.handleMouseEvent("mousemove", event);
 				}
 			}
 		},
 		"pointerleave"(event) {
-			if (event.isPrimary && !View._focused?._input.dragging) {
+			if (event.isPrimary && !focusedView?._input.dragging) {
 				const view = getView(event);
 				view._input.handleMouseEvent("mousemove", event, event.pointerType === "touch" ? view._input.lastPoint : void 0);
 				if (tempFocus === view) {
-					View._focused = prevFocus?.isInserted() ? prevFocus : null;
+					focusedView = prevFocus?.isInserted() ? prevFocus : null;
 					prevFocus = null;
 					updateFocus();
 				}
 			}
 		},
 		"pointerup pointercancel"(event) {
-			const view = View._focused;
-			if (event.isPrimary && view?._input.dragging) {
-				view._input.handleMouseEvent("mouseup", event, event.type === "pointercancel" ? view._input.lastPoint : void 0);
-				view._input.dragging = false;
-			}
+			const view = focusedView;
+			if (event.isPrimary && view?._input.dragging) view._input.handleMouseEvent("mouseup", event, event.type === "pointercancel" ? view._input.lastPoint : void 0);
 		},
 		"touchstart"(event) {
-			if (View._focused?._input.isPrevented && event.cancelable) event.preventDefault();
+			if (focusedView?._input.isPrevented && event.cancelable) event.preventDefault();
 		}
 	};
-	function installEvents() {
-		if (!isInstalled$1) {
-			isInstalled$1 = true;
-			installKeyEvents();
-			addEvents(getDocument(), { scroll: updateFocus });
-			addEvents(getWindow(), { load: updateFocus });
+	function addView(view) {
+		const element = view._element;
+		views.push(view);
+		if (element) viewsByElement.set(element, view);
+		if (view._hasInput) {
+			if (!isInstalled$1) {
+				isInstalled$1 = true;
+				installKeyEvents();
+				addEvents(getDocument(), { scroll: updateFocus });
+				addEvents(getWindow(), { load: updateFocus });
+			}
+			addEvents(element, viewEvents);
+			focusedView ??= view;
 		}
+	}
+	function removeView(view) {
+		const element = view._element;
+		views.splice(views.indexOf(view), 1);
+		if (element) {
+			viewsByElement.delete(element);
+			removeEvents(element, viewEvents);
+		}
+		if (focusedView === view) focusedView = null;
 	}
 	function getView(event) {
 		return viewsByElement.get(event.currentTarget);
 	}
 	function updateFocus() {
-		let view = View._focused;
-		if (!view || !view.isVisible()) {
-			for (view of views) if (view._hasInput && view.isVisible()) {
-				View._focused = tempFocus = view;
+		if (!focusedView?.isVisible()) {
+			for (const view of views) if (view._hasInput && view.isVisible()) {
+				focusedView = tempFocus = view;
 				break;
 			}
 		}
+		return focusedView;
 	}
 	function createEvent(type, options, view) {
 		if (options.modifiers) Object.assign(Key.modifiers, options.modifiers);
@@ -25597,7 +25571,7 @@ var paper = (function() {
 		};
 	}
 	function resetFocus() {
-		View._focused = prevFocus = tempFocus = null;
+		focusedView = prevFocus = tempFocus = null;
 	}
 
 //#endregion
@@ -26021,8 +25995,7 @@ var paper = (function() {
 	function handleKey(type, key, character, event, view) {
 		const isDown = type === "keydown";
 		if (!view) {
-			updateFocus();
-			view = View._focused;
+			view = updateFocus();
 			if (view && !view.isVisible()) view = null;
 		}
 		if (character == null) character = isDown ? charLookup[key] || (isCharacter(key) ? key : "") : charMap.get(key) || "";
@@ -26321,11 +26294,13 @@ var paper = (function() {
 			const time = event.timeStamp / 1e3;
 			const elapsed = this.#time != null ? time - this.#time : 0;
 			const velocity = !isDown && this._point && elapsed > 0 ? point.subtract(this._point).divide(elapsed) : new Point();
-			const update = (minDistance, maxDistance) => {
+			const update = () => {
 				let current = point;
 				const toolPoint = isMove ? this._point : this._downPoint ?? current;
 				if (isMove) {
 					if (this._moveCount >= 0 && current.equals(toolPoint)) return false;
+					const minDistance = this.#minDistance;
+					const maxDistance = this.#maxDistance;
 					if (toolPoint && (minDistance != null || maxDistance != null)) {
 						const vector = current.subtract(toolPoint);
 						const distance = vector.length;
@@ -26370,9 +26345,9 @@ var paper = (function() {
 				}
 			} else if (type === "mouseup") {
 				clearInterval(this.#timer);
-				update(null, this.#maxDistance);
+				update();
 				emit();
-			} else if (responds) while (update(this.#minDistance, this.#maxDistance)) emit();
+			} else if (responds) while (update()) emit();
 			return called;
 		}
 		static {
@@ -28543,9 +28518,7 @@ var paper = (function() {
 		}
 		invalidate(columns) {
 			const { project, itemsByKey, definitionsByKey } = this;
-			const keys = columns.keys ?? [];
 			const definitionKeys = columns.definitions ?? [];
-			const names = columns.names ?? {};
 			const reloads = [];
 			whileLoading(this.project, () => {
 				for (const key of definitionKeys) {
@@ -28553,19 +28526,22 @@ var paper = (function() {
 					if (definition) this.reloadDefinition(definition);
 				}
 				if (columns.layers) this.reloadChildren(project);
-				for (let i = 0, l = keys.length; i < l; i++) {
-					const item = itemsByKey[keys[i]];
-					const flags = columns.flags[i];
-					if (item) {
-						const reload = flags & recordFlags.content ? this.unload(item) : null;
-						if (reload) reloads.push(reload);
-						if (flags & recordFlags.children) this.reloadChildren(item);
-						if ((names[i] || null) !== item._name) item.name = names[i] || null;
-						if (item._parent) clearBoundsCache(item._parent);
-						clearBoundsCache(item);
-						setRecord(item, columns, i);
-						item._globalMatrix = item._position = void 0;
-						project._updateSelection(item);
+				if ("keys" in columns) {
+					const { keys, names = {} } = columns;
+					for (let i = 0, l = keys.length; i < l; i++) {
+						const item = itemsByKey[keys[i]];
+						const flags = columns.flags[i];
+						if (item) {
+							const reload = flags & recordFlags.content ? this.unload(item) : null;
+							if (reload) reloads.push(reload);
+							if (flags & recordFlags.children) this.reloadChildren(item);
+							if ((names[i] || null) !== item._name) item.name = names[i] || null;
+							if (item._parent) clearBoundsCache(item._parent);
+							clearBoundsCache(item);
+							setRecord(item, columns, i);
+							item._globalMatrix = item._position = void 0;
+							project._updateSelection(item);
+						}
 					}
 				}
 				for (const reload of reloads) reload();

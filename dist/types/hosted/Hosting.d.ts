@@ -18,6 +18,11 @@ export type HostColumns = {
     layers?: boolean;
 };
 /**
+ * The records of changed host nodes for {@link Project#invalidate()}, which may
+ * hold only definitions or layers.
+ */
+export type ChangedColumns = HostColumns | Pick<HostColumns, 'definitions' | 'layers'>;
+/**
  * The host document that a project's items come from, see
  * {@link Project#host}.
  */
@@ -72,7 +77,7 @@ export declare class DocumentHosting implements Hosting {
     getBoundsCache(item: Item): Record<string, any>;
     layOut(item: TextItem): TextLine[] | null;
     draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number): void;
-    invalidate(columns: HostColumns): void;
+    invalidate(columns: ChangedColumns): void;
 }
 export declare function getHosting(project: Project | null): DocumentHosting | null;
 declare function whileEntering<T>(callback: () => T): T;
@@ -265,7 +270,7 @@ declare module '../item/Project.ts' {
          *
          * @param columns the records of the changed nodes
          */
-        invalidate(columns: HostColumns): void;
+        invalidate(columns: ChangedColumns): void;
     }
 }
 declare module '../item/ItemDefinition.ts' {

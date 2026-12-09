@@ -48,7 +48,6 @@ export type FrameEvent = {
  */
 export declare class View extends Emitter {
     #private;
-    static _focused: View | null;
     _project: Project | null;
     _element: HTMLCanvasElement | null;
     _context: CanvasRenderingContext2D | null;

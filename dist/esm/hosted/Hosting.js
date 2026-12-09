@@ -631,9 +631,7 @@ export class DocumentHosting {
     }
     invalidate(columns) {
         const { project, itemsByKey, definitionsByKey } = this;
-        const keys = columns.keys ?? [];
         const definitionKeys = columns.definitions ?? [];
-        const names = columns.names ?? {};
         const reloads = [];
         whileLoading(this.project, () => {
             for (const key of definitionKeys) {
@@ -645,27 +643,30 @@ export class DocumentHosting {
             if (columns.layers) {
                 this.reloadChildren(project);
             }
-            for (let i = 0, l = keys.length; i < l; i++) {
-                const item = itemsByKey[keys[i]];
-                const flags = columns.flags[i];
-                if (item) {
-                    const reload = flags & recordFlags.content ? this.unload(item) : null;
-                    if (reload) {
-                        reloads.push(reload);
+            if ('keys' in columns) {
+                const { keys, names = {} } = columns;
+                for (let i = 0, l = keys.length; i < l; i++) {
+                    const item = itemsByKey[keys[i]];
+                    const flags = columns.flags[i];
+                    if (item) {
+                        const reload = flags & recordFlags.content ? this.unload(item) : null;
+                        if (reload) {
+                            reloads.push(reload);
+                        }
+                        if (flags & recordFlags.children) {
+                            this.reloadChildren(item);
+                        }
+                        if ((names[i] || null) !== item._name) {
+                            item.name = names[i] || null;
+                        }
+                        if (item._parent) {
+                            clearBoundsCache(item._parent);
+                        }
+                        clearBoundsCache(item);
+                        setRecord(item, columns, i);
+                        item._globalMatrix = item._position = undefined;
+                        project._updateSelection(item);
                     }
-                    if (flags & recordFlags.children) {
-                        this.reloadChildren(item);
-                    }
-                    if ((names[i] || null) !== item._name) {
-                        item.name = names[i] || null;
-                    }
-                    if (item._parent) {
-                        clearBoundsCache(item._parent);
-                    }
-                    clearBoundsCache(item);
-                    setRecord(item, columns, i);
-                    item._globalMatrix = item._position = undefined;
-                    project._updateSelection(item);
                 }
             }
             // What loads again right away, see #unload():

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Item, Key, KeyEvent, MouseEvent, Point, Size, View, addEvents, getDocument, getInsets, getSize, getWindow, installKeyEvents } from "../internal.js";
+import { Item, Key, KeyEvent, MouseEvent, Point, Size, View, addEvents, getDocument, getInsets, getSize, getWindow, installKeyEvents, removeEvents } from "../internal.js";
 // The time in milliseconds and the distance within which a second click is a
 // double-click. Firefox uses 300ms as the max time difference:
 const doubleClickTime = 300;
@@ -41,8 +41,11 @@ export class ViewInput {
         this.#view = view;
     }
     // Handles mouse events, and delegates them to items and tools:
-    handleMouseEvent(type, event, point, dispatched) {
+    handleMouseEvent(type, event, point) {
         const { itemEvents } = this;
+        // The stand-ins of View#dispatchMouseEvent() keep the mouse event's type,
+        // see createEvent():
+        const isDispatched = event.type === type;
         // Look up hitItems, which tells us whether a given native mouse
         // event requires an item hit-test or not, before changing type
         // to the virtual value (e.g. mousemove -> mousedrag):
@@ -50,6 +53,11 @@ export class ViewInput {
         const nativeMove = type === 'mousemove';
         const isDown = type === 'mousedown';
         const { tool } = this.#view.scope;
+        // The pressed view receives the keyboard input, and drags until release:
+        if (isDown) {
+            focusedView = this.#view;
+            this.dragging = true;
+        }
         const responds = (type) => (itemEvents.virtual[type] ||
             this.#view.responds(type) ||
             tool?.responds(type));
@@ -91,7 +99,7 @@ export class ViewInput {
         // A pointer that is locked to the view's element stands still, and
         // reports how far it would have moved instead. Move its last point by
         // that, wherever this takes it, as it can't leave the view (#1802):
-        const isLocked = (!dispatched &&
+        const isLocked = (!isDispatched &&
             !!this.lastPoint &&
             getDocument().pointerLockElement === this.#view._element);
         point ??= isLocked
@@ -101,7 +109,7 @@ export class ViewInput {
         // that it captured, which are still dragging outside of it. The last
         // one as the pointer leaves it is outside too, also where another
         // element covers the view there, such as a menu (#992):
-        const inView = (dispatched ||
+        const inView = (isDispatched ||
             isLocked ||
             event.type !== 'pointerleave' && this.#view.bounds.contains(point));
         // Run the hit-test on items first, but only if this mouse event
@@ -216,6 +224,9 @@ export class ViewInput {
             (this.#called && type !== 'mousemove' || isDown && needsUp(hitItem))) {
             event.preventDefault();
         }
+        if (type === 'mouseup') {
+            this.dragging = false;
+        }
     }
     // Emits the event on the object and its parents, and returns whether it was
     // stopped:
@@ -326,17 +337,16 @@ export function getOffsetPoint(view, offset) {
 }
 // Keep track of views internally, and of their elements, to find them from
 // the DOM's events:
-export const views = [];
-export const viewsByElement = new WeakMap();
-// Whether installEvents() has added the DOM's listeners for input, which the
-// views that handle it share:
+const views = [];
+const viewsByElement = new WeakMap();
+// Whether addView() has added the DOM's listeners for input, which the views
+// that handle it share:
 let isInstalled = false;
+// The view that receives keyboard input, and while the pointer is over
+// another one that it focuses temporarily, the view to return to:
+let focusedView = null;
 let prevFocus;
 let tempFocus;
-// Higher level event handling, hit-testing, and emitting of normal mouse
-// events along with "virtual" events such as mouseenter, mouseleave,
-// mousedrag, click, doubleclick, on both the hit-test item and the view,
-// with support for bubbling (event-propagation).
 // Event fallbacks for "virtual" events, e.g. if an item doesn't respond
 // to doubleclick, fall back to click:
 const fallbacks = {
@@ -355,13 +365,10 @@ const itemEventsMap = {
 // The DOM's events on the elements of the views that handle input.
 // Pointer events cover mice, touches and pens alike, and only the primary
 // pointer is handled: the mouse, a pen, or the first touch.
-export const viewEvents = {
+const viewEvents = {
     'pointerdown'(event) {
-        if (event.isPrimary && !View._focused?._input.dragging) {
-            // Get the view from the event, and store a reference to the view
-            // that should receive keyboard input.
-            const view = (View._focused = getView(event));
-            view._input.dragging = true;
+        if (event.isPrimary && !focusedView?._input.dragging) {
+            const view = getView(event);
             // Capture the pointer, to receive its moves and the end of the
             // drag outside of the view too. Events that scripts dispatch
             // have no pointer to capture:
@@ -375,24 +382,24 @@ export const viewEvents = {
     'pointermove'(event) {
         if (event.isPrimary) {
             const view = getView(event);
-            if (View._focused?._input.dragging) {
-                View._focused._input.handleMouseEvent('mousemove', event);
+            if (focusedView?._input.dragging) {
+                focusedView._input.handleMouseEvent('mousemove', event);
             }
-            else if (!event.buttons || view === View._focused) {
+            else if (!event.buttons || view === focusedView) {
                 // Presses that started elsewhere don't switch views as they
                 // move over this one.
-                if (view !== View._focused) {
+                if (view !== focusedView) {
                     // Temporarily focus this view without making it sticky,
                     // so Key events are handled too during the mouse over.
-                    prevFocus ??= View._focused;
-                    View._focused = tempFocus = view;
+                    prevFocus ??= focusedView;
+                    focusedView = tempFocus = view;
                 }
                 view._input.handleMouseEvent('mousemove', event);
             }
         }
     },
     'pointerleave'(event) {
-        if (event.isPrimary && !View._focused?._input.dragging) {
+        if (event.isPrimary && !focusedView?._input.dragging) {
             // When the pointer leaves the view, handle one last move, to
             // give items the chance to receive a mouseleave, etc. Touches
             // leave by ending, where they were last:
@@ -401,59 +408,80 @@ export const viewEvents = {
             if (tempFocus === view) {
                 // Clear temporary focus again and switch back to previous
                 // focus but only if it is still valid (still in the DOM).
-                View._focused = prevFocus?.isInserted() ? prevFocus : null;
+                focusedView = prevFocus?.isInserted() ? prevFocus : null;
                 prevFocus = null;
                 updateFocus();
             }
         }
     },
     'pointerup pointercancel'(event) {
-        const view = View._focused;
+        const view = focusedView;
         if (event.isPrimary && view?._input.dragging) {
             // Pointers that are cancelled, such as touches that browsers
             // take over to scroll the page, report no position:
             view._input.handleMouseEvent('mouseup', event, event.type === 'pointercancel' ? view._input.lastPoint : undefined);
-            view._input.dragging = false;
         }
     },
     // Browsers decide whether a touch scrolls the page before they send
     // its pointer events, unless its touchstart is prevented, which
     // comes after the pointerdown. Do so where the press was (#1930):
     'touchstart'(event) {
-        if (View._focused?._input.isPrevented && event.cancelable) {
+        if (focusedView?._input.isPrevented && event.cancelable) {
             event.preventDefault();
         }
     }
 };
-// Installs the DOM's listeners that all views share, with the first one that
-// handles input:
-export function installEvents() {
-    if (!isInstalled) {
-        isInstalled = true;
-        installKeyEvents();
-        addEvents(getDocument(), {
-            scroll: updateFocus
-        });
-        addEvents(getWindow(), {
-            load: updateFocus
-        });
+// Keeps track of the view, and of its element to find it from the DOM's
+// events. Views that handle input install their listeners, the first one also
+// those that all views share, and receives the keyboard input straight away:
+export function addView(view) {
+    const element = view._element;
+    views.push(view);
+    if (element) {
+        viewsByElement.set(element, view);
+    }
+    if (view._hasInput) {
+        if (!isInstalled) {
+            isInstalled = true;
+            installKeyEvents();
+            addEvents(getDocument(), {
+                scroll: updateFocus
+            });
+            addEvents(getWindow(), {
+                load: updateFocus
+            });
+        }
+        addEvents(element, viewEvents);
+        focusedView ??= view;
+    }
+}
+export function removeView(view) {
+    const element = view._element;
+    views.splice(views.indexOf(view), 1);
+    if (element) {
+        viewsByElement.delete(element);
+        removeEvents(element, viewEvents);
+    }
+    if (focusedView === view) {
+        focusedView = null;
     }
 }
 function getView(event) {
     // The events are installed on the elements of views, see viewEvents:
     return viewsByElement.get(event.currentTarget);
 }
+// Returns the focused view, after focusing the first visible view that
+// handles input if it is hidden:
 export function updateFocus() {
-    let view = View._focused;
-    if (!view || !view.isVisible()) {
-        // Find the first visible view that handles input
-        for (view of views) {
+    if (!focusedView?.isVisible()) {
+        for (const view of views) {
             if (view._hasInput && view.isVisible()) {
-                View._focused = tempFocus = view;
+                focusedView = tempFocus = view;
                 break;
             }
         }
     }
+    return focusedView;
 }
 // Stands in for the DOM event in View#dispatchMouseEvent() and
 // View#dispatchKeyEvent(), with what the handling reads from it. Hosts can
@@ -484,5 +512,5 @@ export function createEvent(type, options, view) {
 }
 // Clears the focus that the views share, see View._resetState():
 export function resetFocus() {
-    View._focused = prevFocus = tempFocus = null;
+    focusedView = prevFocus = tempFocus = null;
 }

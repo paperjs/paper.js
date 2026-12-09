@@ -155,15 +155,9 @@ export class Matrix extends Base {
         return this;
     }
     scale(arg0, arg1, arg2) {
-        const [scale, origin] = getFactors(arg0, arg1, arg2);
-        const center = origin ? Point.from(origin) : null;
-        if (center) {
-            translateMatrix(this._values, center.x, center.y);
-        }
-        scaleMatrix(this._values, scale.x, scale.y);
-        if (center) {
-            translateMatrix(this._values, -center.x, -center.y);
-        }
+        const [scale, center] = getFactors(arg0, arg1, arg2);
+        const { x, y } = Point.from(center);
+        scaleMatrix(this._values, scale.x, scale.y, x, y);
         this.#changed();
         return this;
     }
@@ -182,16 +176,9 @@ export class Matrix extends Base {
         return this;
     }
     shear(arg0, arg1, arg2) {
-        const [shear, origin] = getFactors(arg0, arg1, arg2);
-        const center = origin ? Point.from(origin) : null;
-        const v = this._values;
-        if (center) {
-            translateMatrix(v, center.x, center.y);
-        }
-        shearMatrix(v, shear.x, shear.y);
-        if (center) {
-            translateMatrix(v, -center.x, -center.y);
-        }
+        const [shear, center] = getFactors(arg0, arg1, arg2);
+        const { x, y } = Point.from(center);
+        shearMatrix(this._values, shear.x, shear.y, x, y);
         this.#changed();
         return this;
     }

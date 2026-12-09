@@ -73,19 +73,25 @@ export function translateMatrix(v, x, y) {
     v[4] += x * v[0] + y * v[2];
     v[5] += x * v[1] + y * v[3];
 }
-export function scaleMatrix(v, x, y) {
+// Scales by the factors, around the point (cx, cy):
+export function scaleMatrix(v, x, y, cx = 0, cy = 0) {
+    translateMatrix(v, cx, cy);
     v[0] *= x;
     v[1] *= x;
     v[2] *= y;
     v[3] *= y;
+    translateMatrix(v, -cx, -cy);
 }
-export function shearMatrix(v, x, y) {
+// Shears by the factors, around the point (cx, cy):
+export function shearMatrix(v, x, y, cx = 0, cy = 0) {
+    translateMatrix(v, cx, cy);
     const a = v[0];
     const b = v[1];
     v[0] += y * v[2];
     v[1] += y * v[3];
     v[2] += x * a;
     v[3] += x * b;
+    translateMatrix(v, -cx, -cy);
 }
 // Rotates by the angle in degrees, around the point (x, y):
 export function rotateMatrix(v, angle, x = 0, y = 0) {
