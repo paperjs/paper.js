@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 09:16:31 2026 +0100
+ * Date: Wed Dec 9 09:22:07 2026 +0100
  */
 var paper = (function() {
 
@@ -1543,17 +1543,17 @@ var paper = (function() {
 			return this;
 		}
 		/**
-		* Attempts to apply the matrix to the content of item that it belongs to,
-		* meaning its transformation is baked into the item's content or children.
+		* Attempts to apply the matrix to the content of the item that it belongs
+		* to, meaning its transformation is baked into the item's content or
+		* children, and sets {@link Item#applyMatrix} to `true` on the items it is
+		* applied to.
 		*
 		* @param recursively controls whether to apply
 		*     transformations recursively on children
-		* @param setApplyMatrix controls whether to also set
-		*     {@link Item#applyMatrix} to `true` on the items it is applied to
 		* @return {@true if the matrix was applied}
 		*/
-		apply(recursively = true, setApplyMatrix) {
-			return !!this._owner?._bakeMatrix?.(recursively, setApplyMatrix);
+		apply(recursively = true) {
+			return !!this._owner?._bakeMatrix?.(recursively);
 		}
 		translate(arg0, arg1) {
 			const { x, y } = Point.coerce(arg0, arg1);
@@ -11678,10 +11678,10 @@ var paper = (function() {
 			});
 			else this._changed(Change.MATRIX);
 		}
-		_bakeMatrix(recursively, setApplyMatrix) {
+		_bakeMatrix(recursively) {
 			transformItem(this, null, {
 				recursively,
-				setApplyMatrix
+				setApplyMatrix: true
 			});
 			return this._matrix.isIdentity();
 		}

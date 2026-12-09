@@ -139,17 +139,17 @@ export class Matrix extends Base {
         return this;
     }
     /**
-     * Attempts to apply the matrix to the content of item that it belongs to,
-     * meaning its transformation is baked into the item's content or children.
+     * Attempts to apply the matrix to the content of the item that it belongs
+     * to, meaning its transformation is baked into the item's content or
+     * children, and sets {@link Item#applyMatrix} to `true` on the items it is
+     * applied to.
      *
      * @param recursively controls whether to apply
      *     transformations recursively on children
-     * @param setApplyMatrix controls whether to also set
-     *     {@link Item#applyMatrix} to `true` on the items it is applied to
      * @return {@true if the matrix was applied}
      */
-    apply(recursively = true, setApplyMatrix) {
-        return !!this._owner?._bakeMatrix?.(recursively, setApplyMatrix);
+    apply(recursively = true) {
+        return !!this._owner?._bakeMatrix?.(recursively);
     }
     translate(arg0, arg1) {
         const { x, y } = Point.coerce(arg0, arg1);

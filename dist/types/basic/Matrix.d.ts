@@ -6,7 +6,7 @@ import type { MatrixValues } from '../values/matrix.ts';
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
 interface MatrixOwner {
     _matrixChanged(): void;
-    _bakeMatrix?(recursively: boolean, setApplyMatrix?: boolean): boolean;
+    _bakeMatrix?(recursively: boolean): boolean;
 }
 /**
  * An affine transformation matrix performs a linear mapping from 2D
@@ -96,16 +96,16 @@ export declare class Matrix extends Base {
      */
     reset(): this;
     /**
-     * Attempts to apply the matrix to the content of item that it belongs to,
-     * meaning its transformation is baked into the item's content or children.
+     * Attempts to apply the matrix to the content of the item that it belongs
+     * to, meaning its transformation is baked into the item's content or
+     * children, and sets {@link Item#applyMatrix} to `true` on the items it is
+     * applied to.
      *
      * @param recursively controls whether to apply
      *     transformations recursively on children
-     * @param setApplyMatrix controls whether to also set
-     *     {@link Item#applyMatrix} to `true` on the items it is applied to
      * @return {@true if the matrix was applied}
      */
-    apply(recursively?: boolean, setApplyMatrix?: boolean): boolean;
+    apply(recursively?: boolean): boolean;
     /**
      * Concatenates this matrix with a translate transformation.
      *

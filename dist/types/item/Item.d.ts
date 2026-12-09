@@ -599,7 +599,7 @@ export declare class Item extends Emitter {
     get applyMatrix(): boolean;
     set applyMatrix(apply: boolean);
     _matrixChanged(): void;
-    _bakeMatrix(recursively: boolean, setApplyMatrix?: boolean): boolean;
+    _bakeMatrix(recursively: boolean): boolean;
     /**
      * {@grouptitle Effects}
      *
