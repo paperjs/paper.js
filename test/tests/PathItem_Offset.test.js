@@ -1458,6 +1458,21 @@ describe('PathItem#offset() and #outline()', () => {
       { offset: 54.72, width: 0.04, aspect: 1.21, angle: 95.79, smooth: false }
     ]
     equals(checkProfileOutline(paper, doubleChange), [], 'double change')
+    // The strips of a fold share a loop, which the union finds them to
+    // overlap in, also where rounding moves their copies of it apart:
+    const foldLoop = new Path({
+      segments: [
+        [[0.13, 0.22], [0, 0], [0, 0]],
+        [[2.46, 0.4], [0, 0], [0.68, 0.74]],
+        [[3.03, 1.13], [6, 0.2], [0, 0]]
+      ],
+      strokeWidth: 0.16,
+      strokeJoin: 'bevel',
+      strokeCap: 'butt',
+      insert: false
+    })
+    foldLoop.strokeProfile = [{ offset: 1.91, width: 0.38, angle: 160.52 }]
+    equals(checkProfileOutline(paper, foldLoop), [], 'loop in a fold')
   })
 })
 

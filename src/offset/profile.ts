@@ -435,11 +435,18 @@ export class ProfileSweep extends Sweep<PenPart> {
     still[0][0] = [x, y]
     // Both halves of the fold connect the strips before and after it, also
     // where they are thin. Where only one of them is, the strip between the
-    // sides covers both:
+    // sides covers both. The halves are resolved in one, as the loops of the
+    // still side that they share would come out of separate ones apart by
+    // more than the union's precision, and leave holes:
     const strip1 = createStrip(from, still)
     const strip2 = createStrip(to, still)
     if (isThin(strip1, tolerance) === isThin(strip2, tolerance)) {
-      this.areas.push(strip1, strip2)
+      this.areas.push(
+        uniteRegions([
+          createRegion(joinSides(from, still)),
+          createRegion(joinSides(to, still))
+        ])
+      )
     } else {
       this.#addStrip(from, to, slivers)
     }
