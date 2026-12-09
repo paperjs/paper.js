@@ -3,6 +3,7 @@ import type { TextLine } from '../text/layout.ts';
 import type { BoundsOptions } from '../item/Item.ts';
 import type { Hosting } from '../item/hosting.ts';
 import type { ProjectChange } from '../item/Project.ts';
+import type { CachedBounds } from '../item/bounds.ts';
 /**
  * The records of host nodes, as columns, see {@link Project#host}.
  */
@@ -74,7 +75,7 @@ export declare class DocumentHosting implements Hosting {
     unload(item: Item): (() => void) | null;
     reloadChildren(owner: Item | Project): void;
     getBounds(item: Item, options: BoundsOptions): Rectangle;
-    getBoundsCache(item: Item): Record<string, any>;
+    getBoundsCache(item: Item): Record<string, CachedBounds>;
     layOut(item: TextItem): TextLine[] | null;
     draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number): void;
     invalidate(columns: ChangedColumns): void;

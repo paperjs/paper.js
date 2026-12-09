@@ -97,8 +97,7 @@ export class HitResult extends Base {
             fill: !options,
             // Hit the curves of path items, taking into account the stroke width.
             stroke: !options,
-            // Hit the part of segments that curves pass through, excluding its
-            // segments (Segment#point)
+            // Hit the segment points of path items
             segments: !options,
             // Hit the parts of segments that define the curvature
             handles: false,

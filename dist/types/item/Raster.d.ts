@@ -355,7 +355,7 @@ export declare class Raster extends Item {
      */
     setPixel(point: PointLike, color: ColorLike): void;
     /**
-     * Clears the image, if it is backed by a canvas.
+     * Clears the pixels of the raster.
      */
     clear(): undefined;
     /**

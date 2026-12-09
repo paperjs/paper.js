@@ -112,7 +112,8 @@ export function getPreviewBounds(item, matrix) {
             }
         }
         if (bounds) {
-            return (matrix ? matrix.appended(item._matrix) : item._matrix)._transformBounds(bounds);
+            // The matrix maps the item's own coordinates, as in Item#getBounds():
+            return (matrix ?? item._matrix)._transformBounds(bounds);
         }
     }
     return item.getBounds(matrix, { stroke: true, shadow: true });

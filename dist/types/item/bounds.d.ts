@@ -1,6 +1,13 @@
 import { Matrix, Rectangle } from '../internal.ts';
 import type { InternalBoundsOptions, Item } from './Item.ts';
 import type { ItemDefinition } from './ItemDefinition.ts';
+export type CachedBounds = {
+    rect: Rectangle;
+    nonscaling: boolean;
+    stroke?: boolean;
+    shadow?: boolean;
+    internal?: boolean;
+};
 export declare function getItemBounds(item: Item, matrix?: Matrix | InternalBoundsOptions | null, options?: InternalBoundsOptions): Rectangle;
 /**
  * Deals with the calling of _getBounds(), recursive matrix concatenation and

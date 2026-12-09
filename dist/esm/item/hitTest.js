@@ -113,7 +113,10 @@ export function hitTestItem(item, point, options, parentViewMatrix) {
         return matched;
     };
     const checkPoint = (type, part) => {
-        const target = part ? bounds[part] : item.position;
+        // The position is in the parent's coordinates, so take it into ours:
+        const target = part
+            ? bounds[part]
+            : matrix._inverseTransform(item.position);
         // Since there are transformations, we cannot simply use a numerical
         // tolerance value. Instead, we divide by a padding size, see above.
         if (localPoint.subtract(target).divide(tolerancePadding).length <= 1) {

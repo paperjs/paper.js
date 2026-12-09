@@ -569,7 +569,7 @@ export class Raster extends Item {
         ctx.putImageData(imageData, offset.x, offset.y);
     }
     /**
-     * Clears the image, if it is backed by a canvas.
+     * Clears the pixels of the raster.
      */
     // @override
     clear() {

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 02:39:34 2026 +0100
+ * Date: Wed Dec 9 02:39:47 2026 +0100
  */
 var paper = (function() {
 
@@ -10975,8 +10975,8 @@ var paper = (function() {
 	*/
 	var Item = class Item extends Emitter {
 		/**
-		* Two object constants that can be passed to the constructors of items to
-		* control insertion into the scene graph in a performative way.
+		* An object constant that can be passed to the constructors of items to
+		* create them without inserting them.
 		*
 		* @private
 		*/
@@ -14737,7 +14737,7 @@ var paper = (function() {
 			ctx.putImageData(imageData, offset.x, offset.y);
 		}
 		/**
-		* Clears the image, if it is backed by a canvas.
+		* Clears the pixels of the raster.
 		*/
 		clear() {
 			const size = this._size;
@@ -16558,7 +16558,7 @@ var paper = (function() {
 			return matched;
 		};
 		const checkPoint = (type, part) => {
-			const target = part ? bounds[part] : item.position;
+			const target = part ? bounds[part] : matrix._inverseTransform(item.position);
 			if (localPoint.subtract(target).divide(tolerancePadding).length <= 1) return new HitResult(type, item, {
 				name: part ? hyphenate(part) : type,
 				point: target
@@ -16841,7 +16841,7 @@ var paper = (function() {
 			if (itemSelected) item._drawSelected?.(ctx, mx, selectionItems);
 			if (positionSelected) {
 				const { position } = item;
-				const { x, y } = item._parent?.localToGlobal(position) ?? position;
+				const { x, y } = matrix._transformPoint(item._parent?.localToGlobal(position) ?? position);
 				ctx.beginPath();
 				ctx.arc(x, y, half, 0, PI$3 * 2, true);
 				ctx.stroke();
@@ -17205,7 +17205,7 @@ var paper = (function() {
 				const rect = getPreviewBounds(child);
 				bounds = bounds ? bounds.unite(rect) : rect;
 			}
-			if (bounds) return (matrix ? matrix.appended(item._matrix) : item._matrix)._transformBounds(bounds);
+			if (bounds) return (matrix ?? item._matrix)._transformBounds(bounds);
 		}
 		return item.getBounds(matrix, {
 			stroke: true,

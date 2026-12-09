@@ -48,8 +48,8 @@ const { min, max } = Math;
  */
 export class Item extends Emitter {
     /**
-     * Two object constants that can be passed to the constructors of items to
-     * control insertion into the scene graph in a performative way.
+     * An object constant that can be passed to the constructors of items to
+     * create them without inserting them.
      *
      * @private
      */
