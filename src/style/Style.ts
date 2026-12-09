@@ -323,15 +323,6 @@ export class Style extends Base {
     return style ? created.set(style) : created
   }
 
-  // Returns the value that all styles share for key, or undefined if they
-  // differ:
-  static merge(styles: Style[], key: StyleKey): unknown {
-    const value = styles[0]?._get(key)
-    return styles.slice(1).every(style => equals(style._get(key), value))
-      ? value
-      : undefined
-  }
-
   set(style: Style | Props<Style>): this {
     // If the passed style object is also a Style, clone its cloneable fields
     // rather than copying them.
@@ -404,7 +395,7 @@ export class Style extends Base {
     const owner = this.#owner
     const styles = owner?._getStyles(key)
     if (styles) {
-      const value = Style.merge(styles, key)
+      const value = getMergedValue(styles, key)
       // Color._setOwner() may clone the color if it already has a different
       // owner. Provide the key for the owner to set the color again on the
       // children:
@@ -468,31 +459,26 @@ export class Style extends Base {
 
   equals(style: Style | null | undefined): boolean
   equals(style: unknown): boolean {
-    // Since we're dealing with defaults, loop through style values in both
-    // objects and compare with default fall-back. But in the secondary pass
-    // only check against keys that weren't already in the first object:
-    function compare(style1: Style, style2: Style, secondary?: boolean) {
-      const values1 = style1._values
-      const values2 = style2._values
-      const defaults2 = style2._defaults
-      for (const key of Object.keys(values1) as StyleKey[]) {
-        const value1 = values1[key]
-        const value2 = values2[key]
-        if (
-          !(secondary && key in values2) &&
-          !equals(value1, value2 === undefined ? defaults2[key] : value2)
-        ) {
-          return false
-        }
-      }
-      return true
+    // Since we're dealing with defaults, compare the values set in either
+    // style with those of the other, falling back on its defaults:
+    const isEqual = (style1: Style, style2: Style, key: StyleKey) => {
+      const value2 = style2._values[key]
+      return equals(
+        style1._values[key],
+        value2 === undefined ? style2._defaults[key] : value2
+      )
     }
-
+    const { _values: values } = this
     return (
       style === this || (
         style instanceof Style &&
-        compare(this, style) &&
-        compare(style, this, true)
+        (Object.keys(values) as StyleKey[]).every(
+          key => isEqual(this, style, key)
+        ) &&
+        // Only compare the keys that this style doesn't set itself:
+        (Object.keys(style._values) as StyleKey[]).every(
+          key => key in values || isEqual(style, this, key)
+        )
       )
     )
   }
@@ -685,9 +671,9 @@ export interface ItemStyleProperties {
    * line2.strokeCap = 'square';
    *
    * // Make another copy and set its stroke cap to be butt:
-   * var line2 = line.clone();
-   * line2.position.y += 100;
-   * line2.strokeCap = 'butt';
+   * var line3 = line.clone();
+   * line3.position.y += 100;
+   * line3.strokeCap = 'butt';
    */
   strokeCap: StrokeCap
 
@@ -799,8 +785,7 @@ export interface ItemStyleProperties {
   set fillColor(color: ColorLike | null)
 
   /**
-   * The fill-rule with which the shape gets filled. Please note that only
-   * modern browsers support fill-rules other than `'nonzero'`.
+   * The fill-rule with which the shape gets filled.
    *
    * @values 'nonzero', 'evenodd'
    * @default 'nonzero'
@@ -840,7 +825,7 @@ export interface ItemStyleProperties {
   /**
    * The shadow's offset.
    *
-   * @default 0
+   * @default [0, 0]
    */
   get shadowOffset(): Point
   set shadowOffset(point: PointLike)
@@ -1136,4 +1121,13 @@ type StyleValues<T = unknown> = Partial<Record<StyleKey, T>>
 // Checks whether the font size has a unit, as a string that isn't a number:
 function hasUnit(size: number | string): size is string {
   return isNaN(+size)
+}
+
+// Returns the value that all styles share for key, or undefined if they
+// differ:
+function getMergedValue(styles: Style[], key: StyleKey): unknown {
+  const value = styles[0]?._get(key)
+  return styles.slice(1).every(style => equals(style._get(key), value))
+    ? value
+    : undefined
 }

@@ -114,7 +114,7 @@ export class PatternDefinition extends ItemDefinition {
     options?: {
       size?: SizeLike | null
       spacing?: SizeLike | number | null
-      pitch?: SizeLike
+      pitch?: SizeLike | number
       shift?: PointLike
       rightInFront?: boolean
       bottomInFront?: boolean
@@ -133,7 +133,7 @@ export class PatternDefinition extends ItemDefinition {
   // @override
   _serializeDefinition(options: JSONOptions, dictionary: JSONDictionary) {
     return dictionary.add(this, () => {
-      const json: any[] = [this._item]
+      const json: unknown[] = [this._item]
       // Leave out the options that are the defaults:
       const defaults = new PatternDefinition()._getOptions()
       const props: Record<string, unknown> = Object.fromEntries(
@@ -307,7 +307,7 @@ export class PatternDefinition extends ItemDefinition {
   // Returns a CanvasPattern of the tiles, placed through the matrix from the
   // pattern's coordinates to those of the context. The tiles are drawn at
   // the context's resolution, rounded up to quarter octaves, so that items
-  // at nearby scales share them. See Color#toCanvasStyle():
+  // at nearby scales share them. See Color#_toCanvasStyle():
   _toCanvasStyle(
     ctx: CanvasRenderingContext2D,
     matrix: Matrix
