@@ -145,7 +145,7 @@ const childrenFields = ['_children', '_namedChildren']
 // The fields that #loadPixels() fills in on rasters from the host's image,
 // after their content:
 const pixelFields = ['_image', '_canvas', '_context']
-// The host boxes per item: bounds, strokeBounds and roughBounds.
+// The host boxes per item: bounds, strokeBounds and handleBounds.
 const boxSize = 12
 const shellPrototypes: Record<string, Item> = {}
 // The flags of the host's records, see Project#host, and the two
@@ -1347,7 +1347,7 @@ declare module '../item/Project.ts' {
      *   columns: `keys`, `types` (indices into `typeNames`), `typeNames`,
      *   `flags` (selected: 1, visible: 2, locked: 4, strokeScaling: 8,
      *   clipMask: 64, guide: 128, empty: 256), optionally `boxes`
-     *   (bounds, strokeBounds and roughBounds in the item's coordinates, 12
+     *   (bounds, strokeBounds and handleBounds in the item's coordinates, 12
      *   numbers per item), and the sparse objects `names` and `matrices`.
      * - `getBounds(key)`, for hosts that don't send `boxes`, which returns
      *   the node's 12 numbers, or `null` for an empty node. Items ask for

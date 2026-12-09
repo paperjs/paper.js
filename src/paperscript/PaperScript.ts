@@ -295,7 +295,7 @@ export function compile(code: string, options?: CompileOptions): Compiled {
           const target = isUpdate ? node.argument : node.left
           if (
             isUpdate || (
-              /^.=$/.test(node.operator) &&
+              node.operator.slice(0, -1) in binaryOperators &&
               target.type !== 'Literal'
             )
           ) {

@@ -781,6 +781,9 @@ describe('PaperScript', () => {
     // Numbers and strings behave as in JavaScript:
     executeCode('var n = 1; n += 2; n *= 3; module.exports = n', 9)
     executeCode('var s = "a"; s += 1; module.exports = s', 'a1')
+    // Bitwise compound assignments stay native, Points have no such methods:
+    executeCode('var n = 6; n |= 1; n &= 5; n ^= 1; module.exports = n', 4)
+    executeCode('var o = { n: 6 }; o["n"] |= 1; module.exports = o.n', 7)
   })
 
   test('PaperScript.compile() with empty code', () => {
