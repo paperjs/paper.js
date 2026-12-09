@@ -11,6 +11,7 @@
  */
 var _a;
 import { Base, Style, clamp, defineStyleAccessors, equals, registerClasses, serialize, textStyleDefaults } from "../internal.js";
+const { min, max } = Math;
 /**
  * A part of a {@link TextStory}'s content, from its {@link #start} to its
  * {@link #end}, whose style is that of its letters and paragraphs: read, a
@@ -158,7 +159,7 @@ export class TextRange extends Base {
             .filter(range => (range._start < end && range._end > start || (range._start === range._end &&
             range._start >= start &&
             range._start <= end)))
-            .map(range => new _a(this._story, Math.max(range._start, start), Math.min(range._end, end)));
+            .map(range => new _a(this._story, max(range._start, start), min(range._end, end)));
     }
     static {
         registerClasses({ TextRange: this });

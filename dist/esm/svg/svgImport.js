@@ -11,6 +11,7 @@
  */
 // The functionality needed to convert an SVG DOM to a Paper.js DOM.
 import { Color, Gradient, GradientStop, Group, Item, Layer, Matrix, Path, PathItem, PatternDefinition, Point, PointText, Project, Raster, Rectangle, Shape, Size, Style, SymbolDefinition, SymbolItem, camelize, clamp, createSvgElement, fetchText, getDocument, getGeometryHash, getScope, getStyles, getSvgAttribute, getWindow, importJSON, svgStyles } from "../internal.js";
+const { min, max } = Math;
 // The absolute units of CSS in px:
 const units = {
     in: 96,
@@ -66,64 +67,51 @@ function convertValue(value, type, lookup, options) {
                                 : value;
 }
 // Importer functions for various SVG node types
-function importGroup(node, type, options, isRoot) {
+function importGroup(node, type, options) {
     const isClip = type === 'clippath' || type === 'mask';
     const isDefs = type === 'defs';
-    // The attributes of patterns describe their tiles, see
-    // importPattern():
-    const isPattern = type === 'pattern';
+    const isRoot = node === options.root;
     // Paper.js marks the groups of its layers, see svgExport:
     const ctor = node.hasAttribute('data-paper-layer') ? Layer : Group;
     let item = new ctor();
-    const project = item._project;
-    const currentStyle = project._currentStyle;
     const parentSize = options.rootSize;
     const children = [];
-    if (!isClip && !isDefs && !isPattern) {
-        applyAttributes(item, node, options, isRoot);
-        // Style on items needs to be handled differently than all other
-        // items: We first apply the style to the item, then use it as the
-        // project's currentStyle, so it is used as a default for the
-        // creation of all nested items. importSVG then needs to check for
-        // items and avoid calling applyAttributes() again.
-        project._currentStyle = new Style(item._style);
+    // The group's style is the default of its content, see importWithStyle().
+    // The attributes of patterns describe their tiles, see importPattern():
+    const style = isClip || isDefs || type === 'pattern'
+        ? item._project._currentStyle
+        : new Style(applyAttributes(item, node, options)._style);
+    if (type === 'svg' && !isRoot) {
+        // Percentages inside nested <svg> elements refer to their size:
+        options.rootSize = new Size(getValue(node, options, 'width', { fallback: '100%' }), getValue(node, options, 'height', { fallback: '100%' }));
     }
-    // Restore currentStyle and rootSize also when importing the content fails:
-    try {
-        if (type === 'svg' && !isRoot) {
-            // Percentages inside nested <svg> elements refer to their size:
-            options.rootSize = new Size(getValue(node, options, 'width', { fallback: '100%' }), getValue(node, options, 'height', { fallback: '100%' }));
-        }
+    importWithStyle(style, () => {
         if (isRoot) {
-            // Import all defs first, since in SVG they can be in any location.
-            // e.g. Affinity Designer exports defs as last.
+            // Import all defs first, as they can be anywhere, e.g. last in the
+            // exports of Affinity Designer:
             for (const defs of node.querySelectorAll('defs')) {
-                importNode(defs, options, false);
+                importNode(defs, options);
             }
         }
-        // Collect the children in an array and apply them all at once.
         for (const childNode of node.childNodes) {
             let child;
             if (childNode.nodeType === 1 &&
                 !/^defs$/i.test(childNode.nodeName) &&
-                (child = importNode(childNode, options, false))) {
+                (child = importNode(childNode, options))) {
                 children.push(child);
             }
         }
         item.addChildren(children);
         // Clip paths are reduced (unboxed) and their attributes applied at the end.
         if (isClip) {
-            item = applyAttributes(item.reduce(), node, options, isRoot);
+            item = applyAttributes(item.reduce(), node, options);
             if (type === 'mask' &&
                 !isClipMask(item, getSvgAttribute(node, 'mask-type') === 'alpha')) {
                 console.warn(`Approximating SVG mask '${node.id}' as a clipping mask.`);
             }
         }
-    }
-    finally {
-        project._currentStyle = currentStyle;
-        options.rootSize = parentSize;
-    }
+    });
+    options.rootSize = parentSize;
     if (isClip || isDefs) {
         // We don't want the defs in the DOM:
         item.remove();
@@ -285,7 +273,7 @@ const importers = {
             if (align[0] !== 'none') {
                 // Scale uniformly, and align the image in its box:
                 const factors = { Min: 0, Mid: 0.5, Max: 1 };
-                const fitted = imageSize.multiply(Math.min(size.width / imageSize.width, size.height / imageSize.height));
+                const fitted = imageSize.multiply(min(size.width / imageSize.width, size.height / imageSize.height));
                 point = point.add(size.subtract(fitted).multiply([factors[align[1]], factors[align[2]]]));
                 size = fitted;
             }
@@ -299,24 +287,15 @@ const importers = {
         return raster;
     },
     // https://www.w3.org/TR/SVG/struct.html#SymbolElement
-    symbol(node, type, options, isRoot) {
+    symbol(node, type, options) {
         // The content of a symbol takes the style of each <use> element that
         // places it, not of where it is defined, see Style#_get(), so it starts
-        // from no style at all:
-        const { project } = getScope();
-        const style = project._currentStyle;
-        project._currentStyle = new Style();
-        let definition;
-        try {
-            // Symbols are no clip paths or definitions, which have no groups:
-            definition = new SymbolDefinition(importGroup(node, type, options, isRoot));
-        }
-        finally {
-            project._currentStyle = style;
-        }
+        // from no style at all. Symbols are no clip paths or definitions, which
+        // have no groups:
+        const definition = new SymbolDefinition(importWithStyle(new Style(), () => importGroup(node, type, options)));
         // As with gradients, the definition is only needed in definitions, which
         // applyAttributes() adds it to:
-        applyAttributes(definition, node, options, isRoot);
+        applyAttributes(definition, node, options);
         return null;
     },
     // https://www.w3.org/TR/SVG/struct.html#DefsElement
@@ -338,18 +317,10 @@ const importers = {
             // a <g>, see importGroup(), and keep their own. Rasters are only
             // positioned once their image has loaded, which clones would miss:
             options.used.add(id);
-            const { project } = getScope();
-            const currentStyle = project._currentStyle;
-            project._currentStyle = new Style(applyAttributes(new Group(), node, options)._style);
-            try {
-                // The definition was found by its element:
-                item = importNode(getElementById(id), options, false);
-                item?.translate(point);
-            }
-            finally {
-                project._currentStyle = currentStyle;
-                options.used.delete(id);
-            }
+            item = importWithStyle(new Style(applyAttributes(new Group(), node, options)._style), 
+            // The definition was found by its element:
+            () => importNode(getElementById(id), options)?.translate(point) ?? null);
+            options.used.delete(id);
         }
         return item;
     },
@@ -382,7 +353,7 @@ const importers = {
     // Conditional attributes are ignored and all children are rendered.
     switch: importGroup
 };
-function importText(node, type, options, isRoot) {
+function importText(node, type, options) {
     // NOTE: Lists of x, y, dx and dy, with one value per character, aren't
     // read, nor is lengthAdjust, and gradients on <tspan> elements aren't scaled
     // to the text's bounds:
@@ -460,7 +431,7 @@ function importText(node, type, options, isRoot) {
     };
     // Apply the text's own attributes first, as setting its style sets that of
     // all its runs, then those of its <tspan> elements to their runs:
-    const item = applyAttributes(text, node, options, isRoot);
+    const item = applyAttributes(text, node, options);
     applyRotation(node, 0, content.length);
     for (const { node: span, start, end } of spans) {
         if (start < end) {
@@ -745,18 +716,14 @@ function getAttribute(node, name, styles) {
     return value;
 }
 // Applies the SVG styles and attributes of the node to the item, which the
-// 'clip-path' attribute can wrap in a group:
-function applyAttributes(item, node, options, isRoot, 
-// Whether the item inherited the styles, which aren't set then:
-isInherited) {
-    // SVG attributes can be set both as styles and direct node
-    // attributes, so we need to handle both.
-    const parent = node.parentNode;
+// 'clip-path' attribute can wrap in a group, leaving out the `skipped` ones:
+function applyAttributes(item, node, options, skipped) {
+    const isRoot = node === options.root;
     const styles = {
         node: getStyles(node),
         // Do not check for inheritance if this is root, to make the
         // default SVG settings stick.
-        parent: isRoot ? undefined : getStyles(parent)
+        parent: isRoot ? undefined : getStyles(node.parentNode)
     };
     // DOMs on Node.js, such as happy-dom and jsdom, don't compute SVG styles,
     // so start the root with SVG's initial fill, as it differs from the default
@@ -766,7 +733,7 @@ isInherited) {
     }
     let result = item;
     for (const [name, apply] of Object.entries(attributes)) {
-        const value = (!(isInherited && inheritedAttributes.has(name)) &&
+        const value = (!skipped?.has(name) &&
             getAttribute(node, name, styles));
         // 'clip-path' attribute returns a new item, support it here:
         if (value) {
@@ -781,7 +748,7 @@ function getDefinitionById(id, options) {
     if (id && !options.definitions[id]) {
         const node = getElementById(id);
         if (node) {
-            importNode(node, options, false);
+            importNode(node, options);
         }
     }
     return options.definitions[id];
@@ -834,7 +801,7 @@ function setSegmentsData(item, node) {
         const entries = JSON.parse(json);
         const paths = item._getPaths();
         const segments = paths.flatMap(path => path._segments);
-        if (Math.max(...Object.keys(entries).map(Number)) < segments.length) {
+        if (max(...Object.keys(entries).map(Number)) < segments.length) {
             for (const [index, entry] of Object.entries(entries)) {
                 const segment = segments[+index];
                 if (entry.name) {
@@ -887,33 +854,9 @@ function getSandbox() {
 function getElementById(id) {
     return getSandbox().ownerDocument.getElementById(id);
 }
-function importNode(node, options, isRoot) {
+function importNode(node, options) {
     // Some DOMs, such as jsdom, use uppercase values for nodeName:
     const type = node.nodeName.toLowerCase();
-    let container;
-    let parent = null;
-    let next = null;
-    if (isRoot) {
-        // Set rootSize to view size, as getSize() may refer to it (#1242).
-        options.rootSize = getScope().view.size;
-        // Then set it to the root element's size, falling back to the view's.
-        options.rootSize = (getSize(node, options, ['width', 'height'], { optional: true }) ??
-            options.rootSize);
-        // We need to move the SVG node to a live document, so default
-        // styles are correctly inherited! For this we create and insert a
-        // temporary SVG container into the sandbox, which is removed again
-        // at the end.
-        container = createSvgElement('svg', {
-            // If no stroke-width is set, a default style on the parent
-            // container is a sensible fall-back. Also, browsers have a
-            // default miter-limit of 4, while Paper.js has 10
-            style: 'stroke-width: 1px; stroke-miterlimit: 10'
-        });
-        parent = node.parentNode;
-        next = node.nextSibling;
-        container.appendChild(node);
-        getSandbox().appendChild(container);
-    }
     // Have items imported from SVG not bake in all transformations to their
     // content and children, as this is how SVG works too, but preserve the
     // current setting so we can restore it after. Also don't insert them
@@ -921,62 +864,48 @@ function importNode(node, options, isRoot) {
     const { settings } = getScope();
     const { applyMatrix, insertItems } = settings;
     const importer = importers[type];
-    let item = null;
-    // Restore everything in `finally` blocks, so that a failing import
-    // doesn't leave the node in the sandbox or the settings changed:
+    let item;
+    let restored = null;
     try {
         settings.applyMatrix = false;
         settings.insertItems = false;
-        let restored = null;
-        try {
-            restored = restoreItem(node);
-            item = restored ?? importer?.(node, type, options, isRoot) ?? null;
-        }
-        finally {
-            settings.insertItems = insertItems;
-            settings.applyMatrix = applyMatrix;
-        }
-        // Restored items have their names, data and attributes already:
-        if (item && !restored) {
-            // Restore segment names and data before attributes can wrap
-            // the path in a clip group:
-            if (item instanceof PathItem) {
-                setSegmentsData(item, node);
-            }
-            // importGroup() and importText() apply them themselves, see there.
-            // A <use> of an element passed its styles on to it instead:
-            if (importer !== importGroup && importer !== importText) {
-                item = applyAttributes(item, node, options, isRoot, type === 'use' && !(item instanceof SymbolItem));
-            }
-            const data = getData(node);
-            if (data) {
-                item._data = data;
-            }
-        }
-        if (item) {
-            // Support processItem callback, to provide mechanism to handle
-            // special attributes (e.g. inkscape:transform-center):
-            const { processItem } = options;
-            if (processItem) {
-                item = processItem({ item, node }) || item;
-            }
-            if (options.expandShapes && item instanceof Shape) {
-                item.remove();
-                item = item.toPath();
-            }
-        }
+        restored = restoreItem(node);
+        item = restored ?? importer?.(node, type, options) ?? null;
     }
     finally {
-        if (container) {
-            // After import, move things back to how they were:
-            container.parentNode.removeChild(container);
-            parent?.insertBefore(node, next);
+        settings.insertItems = insertItems;
+        settings.applyMatrix = applyMatrix;
+    }
+    // Restored items have their names, data and attributes already:
+    if (item && !restored) {
+        // Restore segment names and data before attributes can wrap
+        // the path in a clip group:
+        if (item instanceof PathItem) {
+            setSegmentsData(item, node);
+        }
+        // importGroup() and importText() apply them themselves, see there.
+        // A <use> of an element passed its styles on to it instead:
+        if (importer !== importGroup && importer !== importText) {
+            item = applyAttributes(item, node, options, type === 'use' && !(item instanceof SymbolItem)
+                ? inheritedAttributes
+                : undefined);
+        }
+        const data = getData(node);
+        if (data) {
+            item._data = data;
         }
     }
-    // If settings.applyMatrix is set, apply recursively and set
-    // #applyMatrix = true on the item and all children.
-    if (isRoot && item && (options.applyMatrix ?? applyMatrix)) {
-        item.matrix.apply(true, true);
+    if (item) {
+        // Support processItem callback, to provide mechanism to handle
+        // special attributes (e.g. inkscape:transform-center):
+        const { processItem } = options;
+        if (processItem) {
+            item = processItem({ item, node }) || item;
+        }
+        if (options.expandShapes && item instanceof Shape) {
+            item.remove();
+            item = item.toPath();
+        }
     }
     return item;
 }
@@ -1022,12 +951,6 @@ export function importSVG(source, options, owner) {
     if (!source) {
         return null;
     }
-    // Each import keeps its state in its own copy of the options:
-    const importOptions = {
-        ...options,
-        definitions: {},
-        used: new Set()
-    };
     // Markup is parsed, other strings are the id of an element of the document,
     // using `[\s\S]` to also match the first tag on a later line:
     const node = typeof source !== 'string'
@@ -1041,8 +964,39 @@ export function importSVG(source, options, owner) {
     if (!node.nodeName) {
         throw new Error(`Unsupported SVG source: '${source}'.`);
     }
-    // A parsed document is imported as its root element:
-    const item = importNode('documentElement' in node ? node.documentElement : node, importOptions, true);
+    // A parsed document is imported as its root element, with its state in its
+    // own copy of the options:
+    const root = 'documentElement' in node ? node.documentElement : node;
+    const importOptions = {
+        ...options,
+        root,
+        definitions: {},
+        used: new Set(),
+        // Percentages refer to the view's size where the root has none (#1242):
+        rootSize: getScope().view.size
+    };
+    importOptions.rootSize = (getSize(root, importOptions, ['width', 'height'], { optional: true }) ??
+        importOptions.rootSize);
+    // Import the root in a live document, so that its styles are computed, in
+    // a container with the defaults of Paper.js, as browsers have a miter
+    // limit of 4:
+    const container = createSvgElement('svg', {
+        style: 'stroke-width: 1px; stroke-miterlimit: 10'
+    });
+    const { parentNode, nextSibling } = root;
+    container.appendChild(root);
+    getSandbox().appendChild(container);
+    let item;
+    try {
+        item = importNode(root, importOptions);
+    }
+    finally {
+        container.remove();
+        parentNode?.insertBefore(root, nextSibling);
+    }
+    if (item && (importOptions.applyMatrix ?? getScope().settings.applyMatrix)) {
+        item.matrix.apply(true, true);
+    }
     // The layers of an SVG become the layers of the project importing it:
     const layers = item && owner instanceof Project ? takeLayers(item) : null;
     if (item && importOptions.insert !== false) {
@@ -1059,4 +1013,17 @@ export async function loadSVG(source, options, owner) {
     // Import in the scope that started loading:
     scope.activate();
     return importSVG(svg, options, owner);
+}
+// Imports content with `style` as the project's current style, which the
+// items created take as their default, and restores it also on failure:
+function importWithStyle(style, importContent) {
+    const { project } = getScope();
+    const currentStyle = project._currentStyle;
+    project._currentStyle = style;
+    try {
+        return importContent();
+    }
+    finally {
+        project._currentStyle = currentStyle;
+    }
 }

@@ -17,12 +17,8 @@ function getTransform(matrix, options, names) {
     const attrs = {};
     let { translation } = matrix;
     if (names) {
-        // If the item supports x- and y- coordinates, we're taking out the
-        // translation part of the matrix and move it to x, y attributes, to
-        // produce more readable markup, and not have to use center points
-        // in rotate(). To do so, SVG requires us to inverse transform the
-        // translation point by the matrix itself, since they are provided
-        // in local coordinates.
+        // Move the translation to the coordinates, for more readable markup,
+        // inverse transformed, as they are in the element's own coordinates:
         let point;
         if (matrix.isInvertible()) {
             matrix = matrix._shiftless();
@@ -188,30 +184,27 @@ function exportPath(item, options) {
     return createSvgElement(type, attrs, options.formatter);
 }
 function exportShape(item, options) {
-    let type = item._type;
-    let radius = item._radius;
-    const attrs = getTransform(item._matrix, options, type === 'rectangle' ? ['x', 'y'] : ['cx', 'cy']);
-    if (type === 'rectangle') {
-        type = 'rect'; // SVG
+    const type = item._type;
+    const radius = item._radius;
+    const isRectangle = type === 'rectangle';
+    const attrs = getTransform(item._matrix, options, isRectangle ? ['x', 'y'] : ['cx', 'cy']);
+    if (isRectangle) {
         const { width, height } = item._size;
         attrs.x -= width / 2;
         attrs.y -= height / 2;
         attrs.width = width;
         attrs.height = height;
-        if (radius.isZero()) {
-            radius = null;
-        }
     }
-    if (radius) {
-        if (type === 'circle') {
+    if (typeof radius === 'number') {
+        if (radius) {
             attrs.r = radius;
         }
-        else {
-            attrs.rx = radius.width;
-            attrs.ry = radius.height;
-        }
     }
-    return createSvgElement(type, attrs, options.formatter);
+    else if (!(isRectangle && radius.isZero())) {
+        attrs.rx = radius.width;
+        attrs.ry = radius.height;
+    }
+    return createSvgElement(isRectangle ? 'rect' : type, attrs, options.formatter);
 }
 function exportCompoundPath(item, options) {
     const attrs = getTransform(item._matrix, options);
@@ -476,13 +469,15 @@ function exportText(item, options) {
     const story = item._story;
     const lines = item._getLayout();
     // Creates a <tspan> with the attributes of the paragraph's or the run's
-    // styles that are mixed in the text, and so not on the <text> itself:
-    function createSpan(content, style, attributes, isParagraph) {
+    // styles that are mixed in the text, and so not on the <text> itself. Runs
+    // have their content, paragraphs hold the spans of their runs:
+    function createSpan(style, attributes, content) {
+        const isRun = content != null;
         const spanAttrs = { ...attributes };
         for (const entry of Object.values(svgStyles)) {
             const { property } = entry;
-            if (paragraphKeys.has(property) === isParagraph &&
-                item[property] === undefined) {
+            if (paragraphKeys.has(property) !== isRun &&
+                item._style._get(property) === undefined) {
                 const value = style._get(property);
                 if (value !== undefined) {
                     setAttributes(spanAttrs, [], entry, value, options);
@@ -490,11 +485,11 @@ function exportText(item, options) {
             }
         }
         // The runs' own rotation, where it is mixed in the text:
-        if (isPointText && !isParagraph && item.letterRotation === undefined) {
+        if (isPointText && isRun && item.letterRotation === undefined) {
             spanAttrs.rotate = style.letterRotation;
         }
         const span = createSvgElement('tspan', spanAttrs, options.formatter);
-        if (content != null) {
+        if (isRun) {
             span.textContent = content;
         }
         return span;
@@ -512,7 +507,7 @@ function exportText(item, options) {
                 runs.push({ content: piece.content, style: piece.style });
             }
         }
-        const spans = runs.map(run => createSpan(run.content, run.style, null, false));
+        const spans = runs.map(run => createSpan(run.style, null, run.content));
         if (spans.some(span => span.attributes.length > 0)) {
             for (const span of spans) {
                 parent.appendChild(span);
@@ -530,10 +525,10 @@ function exportText(item, options) {
             for (const line of lines) {
                 const paragraph = story._getParagraph(line.start).style;
                 const side = getJustificationSide(paragraph.justification, paragraph.direction);
-                const span = createSpan(null, paragraph, {
+                const span = createSpan(paragraph, {
                     x: attrs.x + line.x + getJustifiedOffset(side, 0, line.width, 0),
                     y: attrs.y + line.y
-                }, true);
+                });
                 addRuns(span, line);
                 node.appendChild(span);
             }
@@ -568,7 +563,7 @@ function exportText(item, options) {
                 if (angle) {
                     pieceAttrs.rotate = angle;
                 }
-                span.appendChild(createSpan(piece.content, piece.style, pieceAttrs, false));
+                span.appendChild(createSpan(piece.style, pieceAttrs, piece.content));
             }
             node.appendChild(span);
         }
@@ -646,9 +641,10 @@ function setAttributes(attrs, style, entry, value, options) {
                                     : value;
     }
 }
-function applyStyle(item, node, options, isRoot) {
+function applyStyle(item, node, options) {
     const attrs = {};
-    const parent = isRoot ? null : item.parent;
+    // The parent of top-level layers is the project, which has no style:
+    const parent = item === options.root ? null : item._parent;
     const parentStyle = parent ? (options.parentStyles[parent.id] ??= {}) : {};
     const isGroup = item instanceof Group;
     const style = [];
@@ -732,13 +728,13 @@ function exportDefinitions(node, options) {
             .replace(/<defs>|<\/filter>|<\/defs>/g, '$&\n')
         : svg;
 }
-function exportSVG(item, options, isRoot) {
+function exportSVG(item, options) {
     const output = getEffectReplacement(item);
     if (output) {
         // Write the output of the item's effects in its place, expanded, and the
         // item itself as JSON, for svgImport to restore it from, as long as the
         // geometry written for it stays the same:
-        const node = exportSVG(output, options, isRoot);
+        const node = exportSVG(output, options);
         node?.setAttribute('data-paper-item', JSON.stringify({
             check: getGeometryHash(node),
             item: item.exportJSON({ asString: false, precision: options.precision })
@@ -767,7 +763,7 @@ function exportSVG(item, options, isRoot) {
             node.setAttribute('data-paper-layer', '');
         }
     }
-    return node && applyStyle(item, node, options, isRoot);
+    return node && applyStyle(item, node, options);
 }
 // Each export keeps its state in its own copy of the options, so that exports
 // can run inside others, e.g. from processNode():
@@ -813,7 +809,7 @@ function exportRoot(items, view, bounds, options) {
         parent = node.appendChild(createSvgElement('g', getTransform(matrix, options), options.formatter));
     }
     for (const item of items) {
-        const child = exportSVG(item, options, true);
+        const child = exportSVG(item, options);
         if (child) {
             parent.appendChild(child);
         }
@@ -821,13 +817,13 @@ function exportRoot(items, view, bounds, options) {
     return exportDefinitions(node, options);
 }
 export function exportItemSVG(item, exportOptions) {
-    const options = createOptions(exportOptions);
+    const options = { ...createOptions(exportOptions), root: item };
     const { bounds } = options;
     if (bounds || options.matrix) {
         return exportRoot([item], item.view, bounds, options);
     }
     else {
-        const node = exportSVG(item, options, true);
+        const node = exportSVG(item, options);
         return node && exportDefinitions(node, options);
     }
 }

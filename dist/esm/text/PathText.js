@@ -10,8 +10,7 @@
  * All rights reserved.
  */
 import { Matrix, Rectangle, TextItem, defineLayoutFields, getTextBox, isPlainObject, layOutPath, registerClasses } from "../internal.js";
-// The layout fields with their defaults, which the prototype,
-// copyContent() and serialization share:
+// The fields that change the layout, with their defaults:
 const fields = {
     startOffset: 0,
     endOffset: null,
@@ -44,8 +43,8 @@ export class PathText extends TextItem {
     _getBounds(matrix, options) {
         const { pieces } = this._getLayout()[0];
         const strokeWidth = this._getStrokeWidth(options);
-        let bounds = null;
-        for (const piece of pieces) {
+        let bounds = new Rectangle();
+        for (const [i, piece] of pieces.entries()) {
             let rect = getTextBox(piece, piece.dx, 0).expand(strokeWidth);
             const local = new Matrix()
                 .translate(piece.x, piece.y)
@@ -54,9 +53,9 @@ export class PathText extends TextItem {
                 local.prepend(matrix);
             }
             rect = local._transformBounds(rect, rect);
-            bounds = bounds ? bounds.unite(rect) : rect;
+            bounds = i ? bounds.unite(rect) : rect;
         }
-        return bounds ?? new Rectangle();
+        return bounds;
     }
     /**
      * The length along the path where the text starts.

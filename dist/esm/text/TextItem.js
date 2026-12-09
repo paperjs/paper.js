@@ -10,6 +10,7 @@
  * All rights reserved.
  */
 import { Change, ChangeFlag, HitResult, Item, Line, Point, Style, TextRange, TextStory, drawRectangle, equals, getTextBox, itemKeys, paragraphKeys, registerClasses, serialize, setStyles, textStyleDefaults } from "../internal.js";
+const { max, PI } = Math;
 // The thickness of underlines and strikethroughs and the underline's distance
 // below the baseline, as divisors of the font size, and the rise of the
 // strikethrough above it, as a factor:
@@ -318,7 +319,7 @@ export class TextItem extends Item {
             for (const { pieces } of this._getLayout()) {
                 for (const { style } of pieces) {
                     if (style.hasStroke()) {
-                        width = Math.max(width, style.strokeWidth);
+                        width = max(width, style.strokeWidth);
                     }
                 }
             }
@@ -384,7 +385,7 @@ export class TextItem extends Item {
                     ctx.save();
                     ctx.translate(piece.x, line.y + piece.y);
                     if (piece.rotation) {
-                        ctx.rotate(piece.rotation * Math.PI / 180);
+                        ctx.rotate(piece.rotation * PI / 180);
                     }
                     // Underlines and strikethroughs, in the fill color:
                     if (hasFill) {

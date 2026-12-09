@@ -34,7 +34,9 @@ export type TextLine = {
     descent: number;
     region?: number;
 };
-export declare function measureLine(item: TextItem, start: number, end: number, direction: Direction, byLetter?: boolean): TextLine;
+export declare function measureLine(item: TextItem, start: number, end: number, direction: Direction, { byLetter }?: {
+    byLetter?: boolean;
+}): TextLine;
 export declare function getTextSetting(item: TextItem, style: Style): TextSetting;
 export declare function getTextBox(entry: TextLine | TextPiece, x: number, y: number): Rectangle;
 export declare function indentRoom(paragraph: Style, isFirst: boolean, left: number, right: number): [number, number];

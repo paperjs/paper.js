@@ -4,6 +4,15 @@ import type { TextRangeProps } from './TextRange.ts';
 export declare const lineBreak: RegExp;
 export declare const paragraphKeys: Set<string>;
 export declare const itemKeys: Set<string>;
+export type TextRun = {
+    length: number;
+    style: Style;
+};
+export type StyledRange = {
+    style: Style;
+    start: number;
+    end: number;
+};
 /**
  * The text of one or more linked {@link TextItem}s, which it flows through in
  * order: its content, kept in runs of characters that share a style, and the
@@ -13,10 +22,7 @@ export declare const itemKeys: Set<string>;
 export declare class TextStory extends Base {
     #private;
     _content: string;
-    _runs: {
-        length: number;
-        style: Style;
-    }[];
+    _runs: TextRun[];
     _paragraphs: Style[];
     _items: TextItem[];
     constructor(items?: TextItem[]);
@@ -75,11 +81,7 @@ export declare class TextStory extends Base {
         start: number;
         end: number;
     }, end?: number): void;
-    _getParagraph(pos: number): {
-        style: Style;
-        start: number;
-        end: number;
-    };
+    _getParagraph(pos: number): StyledRange;
     _getRangeStyles(key: string, start: number, end: number, setting?: boolean): Style[];
     /**
      * Returns the range of the text from `start` to `end`.
@@ -96,11 +98,7 @@ export declare class TextStory extends Base {
      */
     get runs(): TextRange[];
     set runs(runs: (TextRange | TextRangeProps)[]);
-    _getRuns(): {
-        start: number;
-        end: number;
-        style: Style;
-    }[];
+    _getRuns(): StyledRange[];
     /**
      * The paragraphs of the text, without their line breaks. Set it to plain
      * objects with paragraph style properties, one per paragraph.

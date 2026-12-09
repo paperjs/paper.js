@@ -31,7 +31,7 @@ export function layOutPath(pathText) {
         : clamp(pathText._endOffset, from, length);
     const spacing = pathText._spacing;
     const paragraph = story._getParagraph(start).style;
-    const measured = measureLine(pathText, start, story._content.length, paragraph.direction, true);
+    const measured = measureLine(pathText, start, story._content.length, paragraph.direction, { byLetter: true });
     const letters = measured.pieces;
     const pieces = [];
     let width = 0;

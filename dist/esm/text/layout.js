@@ -18,7 +18,7 @@ const { min, max } = Math;
 // font's kerning with the letter before it, in the paragraph's
 // `direction`, as shaping can differ by it. With `byLetter`, and in runs
 // with manual kerning or rotated letters, each letter is a piece:
-export function measureLine(item, start, end, direction, byLetter) {
+export function measureLine(item, start, end, direction, { byLetter } = {}) {
     const { view } = item;
     const story = item._story;
     const content = story._content;
@@ -177,7 +177,12 @@ export function placeLine(item, line, paragraph, isLast, room) {
     if (direction === 'rtl') {
         mirrorPieces(line.pieces, line.width);
     }
-    shiftLine(line, getJustifiedOffset(side, left, right, line.width), 0);
+    // Move the line and its pieces to their place:
+    const x = getJustifiedOffset(side, left, right, line.width);
+    line.x += x;
+    for (const piece of line.pieces) {
+        piece.x += x;
+    }
 }
 // Spreads the line's extra width between its words, by moving each piece
 // by the spaces before it:
@@ -232,15 +237,6 @@ function justifyLine(item, line, width, direction) {
 export function mirrorPieces(pieces, width) {
     for (const piece of pieces) {
         piece.x = width - piece.x - piece.width;
-    }
-}
-// Moves the line, and its pieces, by `x` and `y`:
-function shiftLine(line, x, y) {
-    const { pieces } = line;
-    line.x += x;
-    line.y += y;
-    for (const piece of pieces) {
-        piece.x += x;
     }
 }
 // Returns where lines align by `justification`, 'start' and 'end' resolved by
