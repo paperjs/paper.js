@@ -64,7 +64,10 @@ export declare class Rectangle extends Base {
      * @param point the top-left point of the rectangle
      * @param size the size of the rectangle
      */
-    constructor(point: PointLike, size: SizeLike);
+    constructor(point: PointLike, size: Exclude<SizeLike, {
+        x: number;
+        y: number;
+    }>);
     /**
      * Creates a Rectangle object.
      *
@@ -96,12 +99,16 @@ export declare class Rectangle extends Base {
     /**
      * Creates a rectangle object from the passed points. These do not
      * necessarily need to be the top left and bottom right corners, the
-     * constructor figures out how to fit a rectangle between them.
+     * constructor figures out how to fit a rectangle between them. An array as
+     * the second argument is read as a size.
      *
      * @param from the first point defining the rectangle
      * @param to the second point defining the rectangle
      */
-    constructor(from: PointLike, to: PointLike);
+    constructor(from: PointLike, to: Point | {
+        x: number;
+        y: number;
+    });
     /**
      * Creates a new rectangle object from the passed rectangle object.
      *

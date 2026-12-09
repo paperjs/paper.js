@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 03:04:45 2026 +0100
+ * Date: Wed Dec 9 03:04:46 2026 +0100
  *
  ***
  *
@@ -33741,13 +33741,14 @@ var paper = (function() {
 		return compiled.async ? exports.then(install) : install(exports);
 	}
 	/**
-	* Loads, compiles and executes PaperScript code in the HTML document. Note
-	* that this method is executed automatically for all scripts in the
-	* document through a window load event. You can optionally call it earlier
-	* (e.g. from a DOM ready event), or you can mark scripts to be ignored by
-	* setting the attribute `ignore="true"` or `data-paper-ignore="true"`, and
-	* call the `PaperScript.load(script)` method for each script separately
-	* when needed.
+	* Loads, compiles and executes PaperScript code in the HTML document. The
+	* script files such as `dist/paper-full.js` call it for all scripts in the
+	* document through a window load event, and you can optionally call it
+	* earlier (e.g. from a DOM ready event). With the `paper/paperscript` ES
+	* module, call it yourself once the page has loaded. You can mark scripts to
+	* be ignored by setting the attribute `ignore="true"` or
+	* `data-paper-ignore="true"`, and call the `PaperScript.load(script)`
+	* method for each script separately when needed.
 	*
 	* @param script the script to load. If none is
 	*     provided, all scripts of the HTML document are iterated over and
