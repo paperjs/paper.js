@@ -28,18 +28,18 @@ export function getSegmentBounds(segments, closed, path, matrix, options, stroke
         return new Rectangle();
     let coords = new Array(6);
     // Make coordinates for first segment available in prevCoords.
-    let prevCoords = first._transformCoordinates(matrix, new Array(6));
-    const min = prevCoords.slice(0, 2); // Start with values of first point
-    const max = min.slice(); // clone
+    let prevCoords = first._getCoordinates(matrix, new Array(6));
+    const minCoords = prevCoords.slice(0, 2); // Start with the first point
+    const maxCoords = minCoords.slice();
     const roots = new Array(2);
     function processSegment(segment) {
-        segment._transformCoordinates(matrix, coords);
+        segment._getCoordinates(matrix, coords);
         for (let i = 0; i < 2; i++) {
             addCurveBounds(prevCoords[i], // prev.point
             prevCoords[i + 4], // prev.handleOut
             coords[i + 2], // segment.handleIn
             coords[i], // segment.point
-            i, strokePadding?.[i] ?? 0, min, max, roots);
+            i, strokePadding?.[i] ?? 0, minCoords, maxCoords, roots);
         }
         ;
         [prevCoords, coords] = [coords, prevCoords];
@@ -50,7 +50,7 @@ export function getSegmentBounds(segments, closed, path, matrix, options, stroke
     if (closed) {
         processSegment(first);
     }
-    return new Rectangle(min[0], min[1], max[0] - min[0], max[1] - min[1]);
+    return new Rectangle(minCoords[0], minCoords[1], maxCoords[0] - minCoords[0], maxCoords[1] - minCoords[1]);
 }
 /**
  * Returns the bounding rectangle of the item including stroke width.
@@ -149,7 +149,7 @@ export function addBevelJoin(segment, join, radius, miterLimit, matrix, strokeMa
     // Produce a normal bevel
     addPoint(point.add(normal2.transform(strokeMatrix)));
 }
-export function addSquareCap(segment, cap, radius, matrix, strokeMatrix, addPoint, isArea) {
+export function addSquareCap(segment, cap, radius, matrix, strokeMatrix, addPoint) {
     // Handle both 'square' and 'butt' caps, as they share a lot of code.
     // Calculate the corner points of butt and square caps, using different
     // matrices to transform segment points and stroke vectors to support
@@ -165,12 +165,12 @@ export function addSquareCap(segment, cap, radius, matrix, strokeMatrix, addPoin
     const normal = vector.transform(strokeMatrix);
     // For square caps, we need to step away from point in the direction of
     // the tangent, which is the normal rotated before transforming it, as
-    // the matrices don't preserve angles (#2065).
+    // the matrices don't preserve angles (#2065). The corners at the point
+    // close the area of the cap for hit-tests, and lie within the stroke
+    // padding of the bounds already:
     if (cap === 'square') {
-        if (isArea) {
-            addPoint(point.subtract(normal));
-            addPoint(point.add(normal));
-        }
+        addPoint(point.subtract(normal));
+        addPoint(point.add(normal));
         point = point.add(vector.rotate(-90).transform(strokeMatrix));
     }
     addPoint(point.add(normal));
@@ -208,7 +208,7 @@ export function getSegmentHandleBounds(segments, closed, path, matrix, options) 
     let y1 = x1;
     let y2 = x2;
     for (const segment of segments) {
-        segment._transformCoordinates(matrix, coords);
+        segment._getCoordinates(matrix, coords);
         for (let j = 0; j < 6; j += 2) {
             // Use different padding for points or handles
             const padding = !j ? joinPadding : strokePadding;

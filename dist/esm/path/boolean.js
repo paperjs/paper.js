@@ -33,10 +33,8 @@ export function getAppliedCopy(item, options) {
     const copy = item.clone({ insert: false }).reduce(options);
     return transformItem(copy, null, { recursively: true, setApplyMatrix: true });
 }
-/*
- * Closes the open paths of the path item with straight lines, as filling
- * them does.
- */
+// Closes the open paths of the path item with straight lines, as filling
+// them does.
 export function closePaths(item) {
     for (const path of item._getPaths()) {
         if (!path._closed && !path.isEmpty()) {
@@ -55,12 +53,10 @@ export function closePaths(item) {
     }
     return item;
 }
-/*
- * Traces the outlines of the areas that the operator includes, see
- * traceGraph(), and returns them as paths. Where any of the operands' paths
- * has a stroke profile, each traced path takes the parts of the profiles of
- * the paths that it runs along.
- */
+// Traces the outlines of the areas that the operator includes, see
+// traceGraph(), and returns them as paths. Where any of the operands' paths
+// has a stroke profile, each traced path takes the parts of the profiles of
+// the paths that it runs along.
 export function tracePaths(operands, operator) {
     const sources = operands.map(operand => operand._getPaths());
     const hasProfiles = sources.some(paths => paths.some(path => path._strokeProfile));
@@ -80,9 +76,11 @@ export function tracePaths(operands, operator) {
     const { traceGraph } = getFeature('boolean');
     const paths = [];
     for (const traced of traceGraph(operands.map(getRegion), operator)) {
-        const path = new Path(Item.NO_INSERT);
-        path.segments = traced.segments;
-        path.closed = true;
+        const path = new Path({
+            segments: traced.segments,
+            closed: true,
+            insert: false
+        });
         if (hasProfiles) {
             setStrokeProfileRuns(path, traced.sources.map(({ operand, path, curve, time1, time2 }) => {
                 const source = sources[operand][path];
@@ -158,10 +156,8 @@ export function traceBoolean(path1, path2, operation, options) {
     }
     return createResult(paths, { simplify: true }, path1, path2, options);
 }
-/*
- * Combines a list of paths into the one path that path1 is operated on
- * with, see combineBalanced(). To subtract them, we subtract their union.
- */
+// Combines a list of paths into the one path that path1 is operated on
+// with, see combineBalanced(). To subtract them, we subtract their union.
 function combinePaths(paths, operation) {
     const list = [paths ?? []].flat();
     const { booleanOperators, combineBalanced, traceRegions } = getFeature('boolean');
@@ -213,14 +209,12 @@ export function splitBoolean(path1, path2, operation, options) {
     }
     return createResult(paths, { simplify: false }, path1, path2, options);
 }
-/*
- * Reorients the paths so that they fill the same area by any fill rule as
- * they do by the given one: The graph traces the outlines of that area, and
- * each path that an outline runs along takes its orientation, or is left out
- * if none does. Outlines that run along several paths, which touch or cross
- * there, or along parts of one, replace them. The outer paths get the given
- * orientation, by default that of the largest path.
- */
+// Reorients the paths so that they fill the same area by any fill rule as
+// they do by the given one: The graph traces the outlines of that area, and
+// each path that an outline runs along takes its orientation, or is left out
+// if none does. Outlines that run along several paths, which touch or cross
+// there, or along parts of one, replace them. The outer paths get the given
+// orientation, by default that of the largest path.
 export function reorientPaths(paths, fillRule, clockwise) {
     if (paths.length) {
         clockwise ??= paths.reduce((largest, path) => abs(path.area) > abs(largest.area) ? path : largest).clockwise;
@@ -247,17 +241,15 @@ export function reorientPaths(paths, fillRule, clockwise) {
             const indices = [...new Set(sources.map(source => source.path))];
             const index = min(...indices);
             let path = paths[index];
+            // The graph traces outer paths clockwise:
             if (indices.length === 1 && counts[index] === 1) {
-                // The graph traces outer paths clockwise:
                 const { time1, time2 } = sources[0];
                 if (time1 > time2 === clockwise) {
                     path.reverse();
                 }
             }
             else {
-                path = new Path(Item.NO_INSERT);
-                path.segments = segments;
-                path.closed = true;
+                path = new Path({ segments, closed: true, insert: false });
                 path.clockwise = path.clockwise === clockwise;
             }
             results[index].push(path);
@@ -268,10 +260,8 @@ export function reorientPaths(paths, fillRule, clockwise) {
         return paths;
     }
 }
-/*
- * Prepares the operands of a boolean operation. Without path2, the
- * operation resolves path1 on its own.
- */
+// Prepares the operands of a boolean operation. Without path2, the
+// operation resolves path1 on its own.
 export function getOperands(path1, path2) {
     return path2 ? [getOperand(path1), getOperand(path2)] : [getOperand(path1)];
 }

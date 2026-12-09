@@ -94,10 +94,10 @@ function createPath(segments, closed, { insert, project, parent, ...props }) {
     // Let the constructor of Item handle the insertion:
     const path = new Path({ insert, project, parent });
     path._add(segments);
-    // No need to use setter for _closed since _add() called _changed().
+    // Set _closed directly, as _add() called _changed() already:
     path._closed = closed;
-    // Set named arguments at the end, since some depend on geometry to be
-    // defined (e.g. #clockwise)
+    // Set the named arguments last, as some depend on the geometry, such as
+    // clockwise:
     return path.set(props);
 }
 // Creates the shape item that has the path's geometry, or null, see
@@ -224,25 +224,17 @@ export function createShape(path, insert) {
     }
     return null;
 }
-/**
- * Tells whether the first of several arguments describes a rectangle, rather
- * than the point of (point, size) or (from, to): an array of four values, or
- * an object with both `x` and `width`.
- *
- * @private
- */
+// Tells whether the first of several arguments describes a rectangle, rather
+// than the point of (point, size) or (from, to): an array of four values, or
+// an object with both `x` and `width`.
 export function isRectangle(value) {
     return Array.isArray(value)
         ? value.length === 4
         : value.x !== undefined && value.width !== undefined;
 }
-/**
- * Reads the rectangle that a named object describes, through its `rectangle`
- * or through any of the rectangle's properties, and returns it with the
- * object's other properties, for set(), as the Path and Shape factories use it.
- *
- * @private
- */
+// Reads the rectangle that a named object describes, through its `rectangle`
+// or through any of the rectangle's properties, and returns it with the
+// object's other properties, for set(), as the Path and Shape factories use it.
 export function readRectangle(object) {
     const { rectangle, ...rest } = object;
     if (rectangle) {
@@ -265,14 +257,10 @@ export function readRectangle(object) {
         return [new Rectangle(values), props];
     }
 }
-/**
- * Reads the center and radius of an ellipse from a named object, either from
- * its `center` and `radius`, or from the rectangle that it describes, see
- * readRectangle(), and returns them with the object's other properties, for
- * set(), as the Path and Shape factories use it.
- *
- * @private
- */
+// Reads the center and radius of an ellipse from a named object, either from
+// its `center` and `radius`, or from the rectangle that it describes, see
+// readRectangle(), and returns them with the object's other properties, for
+// set(), as the Path and Shape factories use it.
 export function readEllipse(object) {
     if (object.radius != null) {
         const { center, radius, ...props } = object;

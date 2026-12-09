@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { CURVETIME_EPSILON, Change, ChangeFlag, CompoundPath, Curve, CurveLocation, GEOMETRIC_EPSILON, HitResult, Item, ItemSelection, Matrix, PathFlattener, PathItem, Point, Rectangle, Segment, SegmentSelection, Shape, Size, StrokeProfile, StrokeProfileStop, compareCurves, createArcAround, createArcPath, createArcThrough, createArcTowards, createCirclePath, createEllipsePath, createEllipticArc, createLinePath, createRectanglePath, createRegularPolygonPath, createShape, createStarPath, drawPath, drawPathGeometry, drawPathSelection, equals, getCurveArea, getCurveTangent, getCurveValues, getSegmentBounds, getSegmentHandleBounds, getSegmentStrokeBounds, getStrokeOutline, getStrokeProfileAt, hitTestPath, isPlainObject, push, registerClasses, removeNamed, setStrokeProfileRuns, simplifyPath, smoothPath, takeStrokeProfile } from "../internal.js";
+import { CURVETIME_EPSILON, Change, ChangeFlag, CompoundPath, Curve, CurveLocation, GEOMETRIC_EPSILON, HitResult, Item, ItemSelection, Matrix, PathFlattener, PathItem, Point, Rectangle, Segment, SegmentSelection, Shape, Size, StrokeProfile, StrokeProfileStop, compareCurves, createArcAround, createArcPath, createArcThrough, createArcTowards, createCirclePath, createEllipsePath, createEllipticArc, createLinePath, createRectanglePath, createRegularPolygonPath, createShape, createStarPath, drawPath, drawPathGeometry, drawPathSelection, equals, getCurveArea, getCurveTangent, getCurveValues, getSegmentBounds, getSegmentHandleBounds, getSegmentStrokeBounds, getStrokeOutline, getStrokeProfileAt, hitTestPath, interpolateStrokeProfiles, isPlainObject, push, registerClasses, removeNamed, setStrokeProfileRuns, simplifyPath, smoothPath, takeStrokeProfile } from "../internal.js";
 const { min, max } = Math;
 /**
  * The path item represents a path in a Paper.js project. Paths are created
@@ -183,7 +183,7 @@ export class Path extends PathItem {
                 this.closed = last;
                 length--;
             }
-            this._add(readSegments(segments, 0, length));
+            this._add(segments.slice(0, length).map(Segment.from));
         }
         // The new segments start unselected, so select them again:
         if (fullySelected) {
@@ -203,13 +203,13 @@ export class Path extends PathItem {
      * The first Segment contained within the path.
      */
     get firstSegment() {
-        return this._segments[0];
+        return this._segments[0] ?? null;
     }
     /**
      * The last Segment contained within the path.
      */
     get lastSegment() {
-        return this._segments.at(-1);
+        return this._segments.at(-1) ?? null;
     }
     /**
      * The curves contained within the path.
@@ -232,13 +232,13 @@ export class Path extends PathItem {
      * The first Curve contained within the path.
      */
     get firstCurve() {
-        return this.curves[0];
+        return this.curves[0] ?? null;
     }
     /**
      * The last Curve contained within the path.
      */
     get lastCurve() {
-        return this.curves.at(-1);
+        return this.curves.at(-1) ?? null;
     }
     /**
      * Specifies whether the path is closed. If it is closed, Paper.js connects
@@ -285,7 +285,7 @@ export class Path extends PathItem {
     _transformContent(matrix, options) {
         const coords = new Array(6);
         for (const segment of this._segments) {
-            segment._transformCoordinates(matrix, coords, true);
+            segment._transformCoordinates(matrix, coords);
         }
         if (options?.strokes) {
             this._scaleStroke(matrix);
@@ -294,20 +294,20 @@ export class Path extends PathItem {
     }
     // Adds segments without checks, keeping the curves list in sync if it was
     // requested already:
-    _add(segs, index, moved) {
+    _add(added, index, moved) {
         const segments = this._segments;
         const curves = this._curves;
-        const amount = segs.length;
+        const amount = added.length;
         const append = index == null;
         index ??= segments.length;
         // Scan through segments to add first, convert if necessary and set
         // _path and _index references on them.
         for (let i = 0; i < amount; i++) {
-            let segment = segs[i];
+            let segment = added[i];
             // If the segments belong to another path already, clone them before
             // adding:
             if (segment._path) {
-                segment = segs[i] = segment.clone();
+                segment = added[i] = segment.clone();
             }
             segment._path = this;
             segment._index = index + i;
@@ -323,11 +323,11 @@ export class Path extends PathItem {
         }
         if (append) {
             // Append them all at the end.
-            push(segments, segs);
+            push(segments, added);
         }
         else {
             // Insert somewhere else
-            segments.splice(index, 0, ...segs);
+            segments.splice(index, 0, ...added);
             // Adjust the indices of the segments above.
             for (let i = index + amount; i < segments.length; i++) {
                 segments[i]._index = i;
@@ -359,7 +359,7 @@ export class Path extends PathItem {
         // Use SEGMENTS notification instead of GEOMETRY since curves are kept
         // up-to-date by _adjustCurves() and don't need notification.
         this._changed(Change.SEGMENTS);
-        return segs;
+        return added;
     }
     // Adjusts the segments of the curves around inserted or removed segments:
     _adjustCurves(start, end) {
@@ -453,7 +453,7 @@ export class Path extends PathItem {
      * path2.position.x += 30;
      */
     addSegments(segments) {
-        return this._add(readSegments(segments));
+        return this._add(segments.map(Segment.from));
     }
     /**
      * Inserts an array of segments at a given index in the path's
@@ -466,7 +466,7 @@ export class Path extends PathItem {
      * belongs to another path
      */
     insertSegments(index, segments) {
-        return this._add(readSegments(segments), index);
+        return this._add(segments.map(Segment.from), index);
     }
     /**
      * Removes the segment at the specified index of the path's
@@ -691,10 +691,7 @@ export class Path extends PathItem {
      */
     divideAt(location) {
         const loc = this.getLocationAt(location);
-        let curve;
-        return loc && (curve = loc.curve.divideAt(loc.curveOffset))
-            ? curve._segment1
-            : null;
+        return loc?.curve.divideAt(loc.curveOffset)?._segment1 ?? null;
     }
     /**
      * Splits the path at the given offset or location. After splitting, the
@@ -783,7 +780,7 @@ export class Path extends PathItem {
             // curve-time, which are removed from the current path. Closed paths
             // stay the same path and reuse their curves through _add():
             const moved = curves.slice(index + 1);
-            const segs = this.removeSegments(index, this._segments.length);
+            const removed = this.removeSegments(index, this._segments.length);
             let path;
             if (this._closed) {
                 // If the path is closed, open it and move the segments round,
@@ -797,10 +794,10 @@ export class Path extends PathItem {
                 path.insertAbove(this);
                 path.copyAttributes(this);
             }
-            path._add(segs, 0, moved);
+            path._add(removed, 0, moved);
             // Add dividing segment again. In case of a closed path, that's the
             // beginning segment again at the end, since we opened it.
-            this.addSegment(segs[0]);
+            this.addSegment(removed[0]);
             if (profile) {
                 const { length } = profile;
                 if (path === this) {
@@ -947,7 +944,10 @@ export class Path extends PathItem {
         // in which case the path is joined with itself only if its ends touch.
         const first = this.firstSegment;
         const last = this.lastSegment;
-        if (first !== last && first._point.isClose(last._point, tolerance)) {
+        if (first &&
+            last &&
+            first !== last &&
+            first._point.isClose(last._point, tolerance)) {
             if (!parts && this._strokeProfile) {
                 parts = [takeStrokeProfile(this)];
             }
@@ -1018,10 +1018,44 @@ export class Path extends PathItem {
         this._changed(Change.GEOMETRY);
         return this;
     }
+    // NOTE: Documentation is in PathItem#interpolate()
+    interpolate(from, to, factor) {
+        const segments = this._segments;
+        const segmentsFrom = from._segments;
+        const segmentsTo = to._segments;
+        if (!segmentsFrom ||
+            !segmentsTo ||
+            segmentsFrom.length !== segmentsTo.length) {
+            throw new Error(`Invalid operands in interpolate() call: '${from}', '${to}'.`);
+        }
+        // Blend the profiles before the segments, in case one of the paths is
+        // this one:
+        const profile = interpolateStrokeProfiles(from, to, factor);
+        const current = segments.length;
+        const { length } = segmentsTo;
+        if (current < length) {
+            for (let i = current; i < length; i++) {
+                this.add(new Segment());
+            }
+        }
+        else if (current > length) {
+            this.removeSegments(length, current);
+        }
+        for (let i = 0; i < length; i++) {
+            segments[i].interpolate(segmentsFrom[i], segmentsTo[i], factor);
+        }
+        this.closed = from._closed;
+        this.strokeProfile = profile;
+        this._changed(Change.GEOMETRY);
+    }
     // NOTE: Documentation is in PathItem#flatten()
     flatten(flatness) {
         // Flattening can subdivide further than measuring does:
-        const { parts } = new PathFlattener(this, flatness, 256, true);
+        const { parts } = new PathFlattener(this, {
+            flatness,
+            maxRecursion: 256,
+            ignoreStraight: true
+        });
         const segments = parts.map(part => new Segment(part.curve.slice(0, 2)));
         if (!this._closed && parts.length > 0) {
             // Explicitly add the end point of the last curve on open paths.
@@ -1194,7 +1228,7 @@ export class Path extends PathItem {
         const current = getCurrentSegment(this);
         // Convert to relative values:
         current.handleOut = handle1.subtract(current._point);
-        // And add the new segment, with handleIn set to c2
+        // And add the new segment, with handleIn set to handle2:
         this._add([new Segment(end, handle2.subtract(end))]);
         return this;
     }
@@ -1211,39 +1245,41 @@ export class Path extends PathItem {
     }
     curveTo(through, to, time = 0.5) {
         const end = Point.from(to);
-        const t = time;
-        const t1 = 1 - t;
+        const t1 = 1 - time;
         const current = getCurrentSegment(this)._point;
-        // handle = (through - (1 - t)^2 * current - t^2 * to) /
-        // (2 * (1 - t) * t)
+        // handle = (through - (1 - time)^2 * current - time^2 * to) /
+        // (2 * (1 - time) * time)
         const handle = Point.from(through)
             .subtract(current.multiply(t1 * t1))
-            .subtract(end.multiply(t * t))
-            .divide(2 * t * t1);
+            .subtract(end.multiply(time * time))
+            .divide(2 * time * t1);
         if (handle.isNaN()) {
-            throw new Error(`Unable to put a curve through the points at time '${t}'.`);
+            throw new Error(`Unable to put a curve through the points at time '${time}'.`);
         }
         this.quadraticCurveTo(handle, end);
         return this;
     }
-    arcTo(to, direction = true, rotation, clockwise, large) {
+    arcTo(...args) {
+        const [point, direction = true, rotation, clockwise, large] = args;
         const from = getCurrentSegment(this)._point;
-        const end = Point.from(to);
         // The second argument is clockwise, or a point or radius:
         if (typeof direction === 'boolean') {
             // arcTo(to, clockwise), through the point of a half circle:
-            const middle = from.add(end).divide(2);
+            const to = Point.from(point);
+            const middle = from.add(to).divide(2);
             const through = middle.add(middle.subtract(from).rotate(direction ? -90 : 90));
-            addArc(this, createArcThrough(from, through, end));
+            addArc(this, createArcThrough(from, through, to));
         }
         else if (rotation === undefined) {
             // arcTo(through, to)
-            addArc(this, createArcThrough(from, end, Point.from(direction)));
+            const to = Point.from(direction);
+            addArc(this, createArcThrough(from, Point.from(point), to));
         }
         else {
             // arcTo(to, radius, rotation, clockwise, large), in SVG style
+            const to = Point.from(point);
             const radius = Size.from(direction);
-            addArc(this, createEllipticArc(from, end, radius, rotation, !!clockwise, !!large));
+            addArc(this, createEllipticArc(from, to, radius, rotation, !!clockwise, !!large));
         }
         return this;
     }
@@ -1283,7 +1319,8 @@ export class Path extends PathItem {
         this.quadraticCurveTo(current.add(handle), current.add(to));
         return this;
     }
-    arcBy(point, direction = true) {
+    arcBy(...args) {
+        const [point, direction = true] = args;
         const current = getCurrentSegment(this)._point;
         const to = current.add(point);
         // The second argument is clockwise, or a point:
@@ -1646,13 +1683,6 @@ export class Path extends PathItem {
             _prioritize: ['applyMatrix', 'segments', 'closed']
         });
     }
-}
-function readSegments(list, start = 0, end = list.length) {
-    const segments = new Array(end - start);
-    for (let i = start; i < end; i++) {
-        segments[i - start] = Segment.from(list[i]);
-    }
-    return segments;
 }
 // Returns the current segment, which needs a moveTo() command first:
 function getCurrentSegment(path) {

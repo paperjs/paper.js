@@ -41,7 +41,7 @@ export function offsetPathItem(item, distance, options) {
     return placeResult(item, result, options);
 }
 export function outlinePathItem(item, options) {
-    const { width, join, cap, miterLimit, dashArray, dashOffset } = options ?? {};
+    const { insert, ...strokeOptions } = options ?? {};
     // Strokes that scale are outlined in the item's own coordinates and
     // transformed by its matrix, as they are drawn, also where it scales
     // unevenly. Non-scaling strokes keep their width on the baked geometry:
@@ -49,33 +49,18 @@ export function outlinePathItem(item, options) {
     let result;
     if (!item._children &&
         (isScaling || item._matrix.isIdentity()) &&
-        width == null &&
-        join == null &&
-        cap == null &&
-        miterLimit == null &&
-        dashArray == null &&
-        dashOffset == null) {
+        Object.values(strokeOptions).every(value => value == null)) {
         // Paths keep the outline of their own stroke, see
         // Path#_getStrokeOutline():
         result = item._getStrokeOutline().clone({ insert: false });
     }
     else {
-        const { style } = item;
-        result = outlinePaths(isScaling
-            ? getLocalCopy(item)
-            : getAppliedCopy(item), {
-            width: width ?? style.strokeWidth,
-            join: join ?? style.strokeJoin,
-            cap: cap ?? style.strokeCap,
-            miterLimit: miterLimit ?? style.miterLimit,
-            dashArray: dashArray ?? style.dashArray,
-            dashOffset: dashOffset ?? style.dashOffset
-        });
+        result = outlinePaths(isScaling ? getLocalCopy(item) : getAppliedCopy(item), getStrokeOptions(item, strokeOptions));
     }
     if (isScaling) {
         result.transform(item._matrix);
     }
-    result = placeResult(item, result, options);
+    result = placeResult(item, result, { insert });
     result.fillColor = item.strokeColor;
     result.strokeColor = null;
     return result;
@@ -94,16 +79,7 @@ export function expandStroke(path) {
     return path;
 }
 export function getStrokeOutline(item) {
-    // The style of the compound path, for its children:
-    const { style } = item;
-    return outlinePaths(getLocalCopy(item), {
-        width: style.strokeWidth,
-        join: style.strokeJoin,
-        cap: style.strokeCap,
-        miterLimit: style.miterLimit,
-        dashArray: style.dashArray,
-        dashOffset: style.dashOffset
-    });
+    return outlinePaths(getLocalCopy(item), getStrokeOptions(item));
 }
 // Outlines the strokes of the paths of the path item, a copy, cut into their
 // dashes first, see outline() of paper/offset:
@@ -150,4 +126,17 @@ function setOffsetProfiles(result, stops, distance) {
     for (const path of result._getPaths()) {
         path.strokeProfile = profiles[path.id] ?? null;
     }
+}
+// Returns the stroke options of the item's style, also for the children of a
+// compound path, overlaid with the options that are set:
+function getStrokeOptions(item, options = {}) {
+    const { style } = item;
+    return {
+        width: options.width ?? style.strokeWidth,
+        join: options.join ?? style.strokeJoin,
+        cap: options.cap ?? style.strokeCap,
+        miterLimit: options.miterLimit ?? style.miterLimit,
+        dashArray: options.dashArray ?? style.dashArray,
+        dashOffset: options.dashOffset ?? style.dashOffset
+    };
 }

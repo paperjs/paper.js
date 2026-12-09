@@ -76,7 +76,7 @@ export declare class Curve extends Base {
      *     {@values 'line', 'quadratic', 'serpentine', 'cusp', 'loop', 'arch'}
      * @result info.roots {Number[]} the curve-time parameters of the
      *     associated points of inflection for serpentine curves, loops, cusps,
-           etc
+     *     etc
      */
     classify(): {
         type: CurveType;

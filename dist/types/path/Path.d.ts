@@ -432,11 +432,11 @@ export declare class Path extends PathItem {
     /**
      * The first Segment contained within the path.
      */
-    get firstSegment(): Segment;
+    get firstSegment(): Segment | null;
     /**
      * The last Segment contained within the path.
      */
-    get lastSegment(): Segment;
+    get lastSegment(): Segment | null;
     /**
      * The curves contained within the path.
      */
@@ -444,11 +444,11 @@ export declare class Path extends PathItem {
     /**
      * The first Curve contained within the path.
      */
-    get firstCurve(): Curve;
+    get firstCurve(): Curve | null;
     /**
      * The last Curve contained within the path.
      */
-    get lastCurve(): Curve;
+    get lastCurve(): Curve | null;
     /**
      * Specifies whether the path is closed. If it is closed, Paper.js connects
      * the first and last segments.
@@ -467,7 +467,7 @@ export declare class Path extends PathItem {
     set closed(closed: boolean);
     isEmpty(): boolean;
     _transformContent(matrix: Matrix, options?: TransformOptions): boolean;
-    _add(segs: Segment[], index?: number, moved?: Curve[]): Segment[];
+    _add(added: Segment[], index?: number, moved?: Curve[]): Segment[];
     _adjustCurves(start: number, end: number): void;
     _countCurves(): number;
     /**
@@ -928,6 +928,7 @@ export declare class Path extends PathItem {
         simplify?: boolean;
     }): this;
     reverse(): this;
+    interpolate(from: Path, to: Path, factor: number): void;
     flatten(flatness?: number): this;
     simplify(options?: PathSimplifyOptions | number): boolean;
     smooth(options?: PathSmoothOptions): this;
@@ -995,7 +996,9 @@ export declare class Path extends PathItem {
     quadraticCurveTo(handle: PointLike, to: PointLike): this;
     quadraticCurveTo(...coordinates: QuadraticCoordinates): this;
     curveTo(through: PointLike, to: PointLike, time?: number): this;
-    arcTo(to: PointLike, direction?: boolean | PointLike | SizeLike | number, rotation?: number, clockwise?: boolean | number, large?: boolean | number): this;
+    arcTo(through: PointLike, to: PointLike): this;
+    arcTo(to: PointLike, clockwise?: boolean): this;
+    arcTo(to: PointLike, radius: SizeLike | number, rotation: number, clockwise: boolean, large: boolean): this;
     arcAround(center: PointLike, angle: number): this;
     arcTowards(point: PointLike | number, y?: number): this;
     lineBy(point: PointLike | number, y?: number): this;
@@ -1004,7 +1007,8 @@ export declare class Path extends PathItem {
     cubicCurveBy(...coordinates: CubicCoordinates): this;
     quadraticCurveBy(handle: PointLike, to: PointLike): this;
     quadraticCurveBy(...coordinates: QuadraticCoordinates): this;
-    arcBy(point: PointLike, direction?: boolean | PointLike): this;
+    arcBy(through: PointLike, to: PointLike): this;
+    arcBy(to: PointLike, clockwise?: boolean): this;
     closePath(tolerance?: number): this;
     _getBounds(matrix: Matrix | null, options: BoundsOptions): Rectangle;
     _getStrokeOutline(): PathItem;

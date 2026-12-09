@@ -13,10 +13,10 @@ import { Base, CURVETIME_EPSILON, Curve, Formatter, GEOMETRIC_EPSILON, getCurvat
 const { abs } = Math;
 /**
  * CurveLocation objects describe a location on {@link Curve} objects, as
- *     defined by the curve-time {@link #time}, a value between `0` (beginning
- *     of the curve) and `1` (end of the curve). If the curve is part of a
- *     {@link Path} item, its {@link #index} inside the {@link Path#curves}
- *     array is also provided.
+ * defined by the curve-time {@link #time}, a value between `0` (beginning of
+ * the curve) and `1` (end of the curve). If the curve is part of a
+ * {@link Path} item, its {@link #index} inside the {@link Path#curves} array
+ * is also provided.
  *
  * The class is in use in many places, such as
  * {@link Path#getLocationAt(offset)},
@@ -26,7 +26,7 @@ const { abs } = Math;
  * etc.
  */
 export class CurveLocation extends Base {
-    _intersection;
+    _intersection = null; // The linked intersection
     _distance;
     _overlap;
     #curve; // Set by #setCurve(), see below
@@ -61,8 +61,6 @@ export class CurveLocation extends Base {
         this.#setCurve(curve);
         this.#time = time;
         this.#point = point ?? getCurvePoint(curve.values, time);
-        // The linked intersection location:
-        this._intersection = null;
     }
     #setPath(path) {
         // We only store the path to verify versions for cached values.
@@ -256,15 +254,15 @@ export class CurveLocation extends Base {
      * @return the newly created path after splitting, if any
      */
     split() {
-        const { curve } = this;
+        const curve = this.curve;
         const path = curve._path;
-        const res = curve?.splitAtTime(this.time) ?? null;
-        if (res) {
+        const result = curve.splitAtTime(this.time);
+        if (result) {
             // Set the segment to the end-segment of the path after splitting,
             // which only happens to curves on paths:
             this.#setSegment(path.lastSegment);
         }
-        return res;
+        return result;
     }
     /**
      * Checks whether two CurveLocation objects are describing the same location

@@ -306,7 +306,7 @@ export class Segment extends Base {
     }
     /**
      * The curve that the segment belongs to. For the last segment of an open
-     * path, the previous segment is returned.
+     * path, the previous curve is returned.
      */
     get curve() {
         const path = this._path;
@@ -451,7 +451,7 @@ export class Segment extends Base {
      * @return {@true if the segment was removed}
      */
     remove() {
-        return this._path ? !!this._path.removeSegment(this._index) : false;
+        return !!this._path?.removeSegment(this._index);
     }
     /**
      * Returns a copy of the segment, with its name and data.
@@ -499,7 +499,7 @@ export class Segment extends Base {
      * @param matrix the matrix to transform the segment by
      */
     transform(matrix) {
-        this._transformCoordinates(matrix, new Array(6), true);
+        this._transformCoordinates(matrix, new Array(6));
         this._changed();
     }
     /**
@@ -525,64 +525,33 @@ export class Segment extends Base {
         interpolate(this._handleOut, from._handleOut, to._handleOut);
         this._changed();
     }
-    _transformCoordinates(matrix, coords, change) {
-        const point = this._point;
-        // When changing the segment, only transform handles that are set, but
-        // fill all coords for getBounds() otherwise:
-        const handleIn = !change || !this._handleIn.isZero()
-            ? this._handleIn
-            : null;
-        const handleOut = !change || !this._handleOut.isZero()
-            ? this._handleOut
-            : null;
-        let x = point._x;
-        let y = point._y;
-        let i = 2;
+    // Returns the coordinates of the point and its absolute handles in coords,
+    // transformed by the matrix if there is one:
+    _getCoordinates(matrix, coords) {
+        const { _x: x, _y: y } = this._point;
         coords[0] = x;
         coords[1] = y;
-        // We need to convert handles to absolute coordinates in order
-        // to transform them.
-        if (handleIn) {
-            coords[i++] = handleIn._x + x;
-            coords[i++] = handleIn._y + y;
+        coords[2] = this._handleIn._x + x;
+        coords[3] = this._handleIn._y + y;
+        coords[4] = this._handleOut._x + x;
+        coords[5] = this._handleOut._y + y;
+        return matrix ? matrix._transformCoordinates(coords, coords, 3) : coords;
+    }
+    // Transforms the point and the handles in place, through coords, without
+    // notifying the path. Handles that aren't set stay so:
+    _transformCoordinates(matrix, coords) {
+        const { _point: point, _handleIn: handleIn, _handleOut: handleOut } = this;
+        this._getCoordinates(matrix, coords);
+        const x = (point._x = coords[0]);
+        const y = (point._y = coords[1]);
+        if (!handleIn.isZero()) {
+            handleIn._x = coords[2] - x;
+            handleIn._y = coords[3] - y;
         }
-        if (handleOut) {
-            coords[i++] = handleOut._x + x;
-            coords[i++] = handleOut._y + y;
+        if (!handleOut.isZero()) {
+            handleOut._x = coords[4] - x;
+            handleOut._y = coords[5] - y;
         }
-        // Without a matrix, this was only called to get the coords:
-        if (matrix) {
-            matrix._transformCoordinates(coords, coords, i / 2);
-            x = coords[0];
-            y = coords[1];
-            if (change) {
-                // If change is true, we need to set the new values back
-                point._x = x;
-                point._y = y;
-                i = 2;
-                if (handleIn) {
-                    handleIn._x = coords[i++] - x;
-                    handleIn._y = coords[i++] - y;
-                }
-                if (handleOut) {
-                    handleOut._x = coords[i++] - x;
-                    handleOut._y = coords[i++] - y;
-                }
-            }
-            else {
-                // We want to receive the results in coords, so make sure
-                // handleIn and out are defined too, even if they're 0
-                if (!handleIn) {
-                    coords[i++] = x;
-                    coords[i++] = y;
-                }
-                if (!handleOut) {
-                    coords[i++] = x;
-                    coords[i++] = y;
-                }
-            }
-        }
-        return coords;
     }
     /**
      * Returns the passed segment if it is one already, or else a new segment

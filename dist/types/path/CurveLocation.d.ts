@@ -4,10 +4,10 @@ import type { Path } from './Path.ts';
 import type { Segment } from './Segment.ts';
 /**
  * CurveLocation objects describe a location on {@link Curve} objects, as
- *     defined by the curve-time {@link #time}, a value between `0` (beginning
- *     of the curve) and `1` (end of the curve). If the curve is part of a
- *     {@link Path} item, its {@link #index} inside the {@link Path#curves}
- *     array is also provided.
+ * defined by the curve-time {@link #time}, a value between `0` (beginning of
+ * the curve) and `1` (end of the curve). If the curve is part of a
+ * {@link Path} item, its {@link #index} inside the {@link Path#curves} array
+ * is also provided.
  *
  * The class is in use in many places, such as
  * {@link Path#getLocationAt(offset)},

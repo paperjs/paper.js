@@ -58,7 +58,7 @@ function drawHandles(ctx, segments, matrix, handleSize, segmentSize) {
     }
     for (const segment of segments) {
         const selection = segment._selection;
-        segment._transformCoordinates(matrix, coords);
+        segment._getCoordinates(matrix, coords);
         pX = coords[0];
         pY = coords[1];
         if (selection & SegmentSelection.HANDLE_IN) {
@@ -97,7 +97,7 @@ function drawSegments(ctx, path, matrix) {
         // Optimize for drawing paths without a matrix, which is only used for
         // selections and when #strokeScaling is false:
         if (matrix) {
-            segment._transformCoordinates(matrix, coords);
+            segment._getCoordinates(matrix, coords);
             curX = coords[0];
             curY = coords[1];
         }

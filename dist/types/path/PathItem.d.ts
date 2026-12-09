@@ -29,6 +29,14 @@ export type QuadraticCoordinates = [
     x: number,
     y: number
 ];
+export type ArcToArguments = [through: PointLike, to: PointLike] | [to: PointLike, clockwise?: boolean] | [
+    to: PointLike,
+    radius: SizeLike | number,
+    rotation: number,
+    clockwise: boolean,
+    large: boolean
+];
+export type ArcByArguments = [through: PointLike, to: PointLike] | [to: PointLike, clockwise?: boolean];
 /**
  * The PathItem class is the base for any items that describe paths and
  * offer standardized methods for drawing and path manipulation, such as
@@ -454,7 +462,7 @@ export declare abstract class PathItem extends Item {
      * @param factor the interpolation coefficient, typically between
      *     `0` and `1`, but extrapolation is possible too
      */
-    interpolate(from: PathItem, to: PathItem, factor: number): void;
+    abstract interpolate(from: PathItem, to: PathItem, factor: number): void;
     /**
      * Compares the geometry of two paths to see if they describe the same
      * shape, detecting cases where paths start in different segments or even
@@ -1049,6 +1057,15 @@ export declare abstract class PathItem extends Item {
      * @return the resulting path item
      */
     divide(path: PathItem, options?: BooleanOptions): PathItem;
+    /**
+     * Resolves all crossings of a path item by splitting the path or
+     * compound-path in each self-intersection and tracing the result.
+     * If possible, the existing path / compound-path is modified if the
+     * amount of resulting paths allows so, otherwise a new path /
+     * compound-path is created, replacing the current one.
+     *
+     * @return the resulting path item
+     */
     resolveCrossings(): PathItem;
     /**
      * Fixes the orientation of the sub-paths of a compound-path, by

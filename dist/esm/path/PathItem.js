@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, CompoundPath, Curve, Formatter, GEOMETRIC_EPSILON, Group, Item, Path, Point, Segment, closePaths, containsPoint, createResult, findItemBoundsCollisions, getAppliedCopy, getCurveValues, getEpsilon, getFeature, getLocalCopy, getOperands, getPathDashes, getPathValues, getRegion, interpolateStrokeProfiles, isPlainObject, offsetPathItem, outlinePathItem, placeResult, readSVGPath, registerClasses, reorientPaths, setStrokeProfileRuns, splitBoolean, takeStrokeProfile, traceBoolean, tracePaths, writeSVGPath } from "../internal.js";
+import { CompoundPath, Curve, Formatter, GEOMETRIC_EPSILON, Group, Item, Path, Point, closePaths, containsPoint, createResult, findItemBoundsCollisions, getAppliedCopy, getCurveValues, getEpsilon, getFeature, getLocalCopy, getOperands, getPathDashes, getPathValues, getRegion, isPlainObject, offsetPathItem, outlinePathItem, placeResult, readSVGPath, registerClasses, reorientPaths, setStrokeProfileRuns, splitBoolean, takeStrokeProfile, traceBoolean, tracePaths, writeSVGPath } from "../internal.js";
 const { abs, max } = Math;
 /**
  * The PathItem class is the base for any items that describe paths and
@@ -52,8 +52,7 @@ export class PathItem extends Item {
             compound = ((data.match(/m/gi) ?? []).length > 1 ||
                 /z\s*\S+/i.test(data));
         }
-        const ctor = compound ? CompoundPath : Path;
-        return new ctor(arg);
+        return compound ? new CompoundPath(arg) : new Path(arg);
     }
     _asPathItem() {
         // See Item#_asPathItem()
@@ -285,54 +284,6 @@ export class PathItem extends Item {
         return location?.point ?? null;
     }
     /**
-     * Interpolates between the two specified path items and uses the result
-     * as the geometry for this path item. The number of children and
-     * segments in the two paths involved in the operation should be the same.
-     * The stroke profiles of the paths are blended too, see
-     * {@link Path#strokeProfile}.
-     *
-     * @param from the path item defining the geometry when `factor`
-     *     is `0`
-     * @param to the path item defining the geometry when `factor`
-     *     is `1`
-     * @param factor the interpolation coefficient, typically between
-     *     `0` and `1`, but extrapolation is possible too
-     */
-    interpolate(from, to, factor) {
-        const isPath = !this._children;
-        const name = isPath ? '_segments' : '_children';
-        const itemsFrom = from[name];
-        const itemsTo = to[name];
-        const self = this;
-        const items = self[name];
-        if (!itemsFrom || !itemsTo || itemsFrom.length !== itemsTo.length) {
-            throw new Error(`Invalid operands in interpolate() call: ${from}, ${to}`);
-        }
-        // Blend the profiles before the segments, in case one of the paths is
-        // this one:
-        const profile = isPath
-            ? interpolateStrokeProfiles(from, to, factor)
-            : null;
-        const current = items.length;
-        const { length } = itemsTo;
-        if (current < length) {
-            for (let i = current; i < length; i++) {
-                self[isPath ? 'add' : 'addChild'](isPath ? new Segment() : new Path(Item.NO_INSERT));
-            }
-        }
-        else if (current > length) {
-            self[isPath ? 'removeSegments' : 'removeChildren'](length, current);
-        }
-        for (let i = 0; i < length; i++) {
-            items[i].interpolate(itemsFrom[i], itemsTo[i], factor);
-        }
-        if (isPath) {
-            this.closed = from.closed;
-            this.strokeProfile = profile;
-            this._changed(Change.GEOMETRY);
-        }
-    }
-    /**
      * Compares the geometry of two paths to see if they describe the same
      * shape, detecting cases where paths start in different segments or even
      * use different amounts of curves to describe the same shape, as long as
@@ -501,7 +452,7 @@ export class PathItem extends Item {
             ? splitBoolean(this, path, 'divide', options)
             : createResult([this.subtract(path, options), this.intersect(path, options)], { simplify: true }, this, path, options);
     }
-    /*
+    /**
      * Resolves all crossings of a path item by splitting the path or
      * compound-path in each self-intersection and tracing the result.
      * If possible, the existing path / compound-path is modified if the
@@ -520,18 +471,14 @@ export class PathItem extends Item {
         // require a conversion.
         const { length } = paths;
         if (length > 1 && children) {
-            if (paths !== children) {
-                this.children = paths;
-            }
+            this.children = paths;
             return this;
         }
         else if (length === 1 && this instanceof Path) {
-            if (paths[0] !== this) {
-                // With the stroke profile as traced, by its offsets:
-                const { entries } = takeStrokeProfile(paths[0]);
-                this.segments = paths[0].removeSegments();
-                this.strokeProfile = entries;
-            }
+            // With the stroke profile as traced, by its offsets:
+            const { entries } = takeStrokeProfile(paths[0]);
+            this.segments = paths[0].removeSegments();
+            this.strokeProfile = entries;
             return this;
         }
         else {
@@ -689,14 +636,11 @@ export class PathItem extends Item {
         // As in outline(), dashes that scale are cut in the item's own
         // coordinates, and the group keeps the item's matrix, as the item does:
         const isScaling = this.strokeScaling;
-        const path = isScaling
-            ? getLocalCopy(this)
-            : getAppliedCopy(this);
-        let result = new Group({
+        const path = isScaling ? getLocalCopy(this) : getAppliedCopy(this);
+        const result = placeResult(this, new Group({
             children: getDashes(path._getPaths(), options?.dashArray ?? this.dashArray, options?.dashOffset ?? this.dashOffset),
             insert: false
-        });
-        result = placeResult(this, result, options);
+        }), options);
         result.dashArray = [];
         if (isScaling) {
             result.transform(this._matrix);
@@ -717,7 +661,7 @@ export function getPathData(item, precision) {
     const formatter = new Formatter(precision);
     const paths = item._getPaths();
     return paths
-        .map(({ _segments: segments, _closed: closed }) => writeSVGPath(segments.length, closed, (index, coords) => segments[index]._transformCoordinates(null, coords), formatter))
+        .map(({ _segments: segments, _closed: closed }) => writeSVGPath(segments.length, closed, (index, coords) => segments[index]._getCoordinates(null, coords), formatter))
         .join('');
 }
 // Returns the dashes of the paths as open paths, see getPathDashes(), or the

@@ -10,6 +10,7 @@
  * All rights reserved.
  */
 import { Curve, CurveLocation, EPSILON, HitResult, Matrix, Path, Point, Segment, Size, addBevelJoin, addSquareCap, getCurvePoint, getCurveValues, getNearestCurveTime } from "../internal.js";
+const { max } = Math;
 /**
  * Hit-tests the path, see Item#hitTest().
  *
@@ -32,7 +33,7 @@ export function hitTestPath(path, point, options, viewMatrix, strokeMatrix) {
     // non-scaling strokes, the tolerance of the project in the view's
     // coordinates. The stroke padding is added on top of it below.
     const tolerancePadding = strokeSpace
-        ? new Size(Matrix._getCircleExtents(Math.max(tolerance, EPSILON), path.view._matrix._shiftless()))
+        ? new Size(Matrix._getCircleExtents(max(tolerance, EPSILON), path.view._matrix._shiftless()))
         : options._tolerancePadding;
     let strokePadding = tolerancePadding;
     // Round, unless the stroke has its own:
@@ -56,18 +57,13 @@ export function hitTestPath(path, point, options, viewMatrix, strokeMatrix) {
             hitFill && tolerance > 0 || hitCurves
                 ? 0
                 : null;
-    if (strokeRadius !== null) {
-        if (strokeRadius > 0) {
-            join = style.strokeJoin;
-            cap = style.strokeCap;
-            miterLimit = style.miterLimit;
-            // Add the stroke radius to tolerance padding, which is round
-            // where the stroke is measured:
-            strokePadding = strokePadding.add(strokeRadius);
-        }
-        // Using tolerance padding for fill tests will also work if there is
-        // no stroke, in which case radius = 0 and we will test for stroke
-        // locations to extend the fill area by tolerance.
+    if (strokeRadius) {
+        join = style.strokeJoin;
+        cap = style.strokeCap;
+        miterLimit = style.miterLimit;
+        // Add the stroke radius to tolerance padding, which is round
+        // where the stroke is measured:
+        strokePadding = strokePadding.add(strokeRadius);
     }
     // Checks a point where the stroke is measured, see strokeSpace:
     function isCloseEnough(point, padding) {
@@ -141,7 +137,7 @@ export function hitTestPath(path, point, options, viewMatrix, strokeMatrix) {
             }
             else {
                 // addSquareCap() handles both 'square' and 'butt' caps.
-                addSquareCap(segment, cap, radius, strokeSpace, null, addToArea, true);
+                addSquareCap(segment, cap, radius, strokeSpace, null, addToArea);
             }
             // See if the above produced an area to check for
             if (!area.isEmpty()) {

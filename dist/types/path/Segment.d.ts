@@ -195,7 +195,7 @@ export declare class Segment extends Base {
     get path(): Path | null;
     /**
      * The curve that the segment belongs to. For the last segment of an open
-     * path, the previous segment is returned.
+     * path, the previous curve is returned.
      */
     get curve(): Curve | null;
     /**
@@ -321,7 +321,8 @@ export declare class Segment extends Base {
      *     `0` and `1`, but extrapolation is possible too
      */
     interpolate(from: Segment, to: Segment, factor: number): void;
-    _transformCoordinates(matrix: Matrix | null | undefined, coords: number[], change?: boolean): number[];
+    _getCoordinates(matrix: Matrix | null | undefined, coords: number[]): number[];
+    _transformCoordinates(matrix: Matrix, coords: number[]): void;
     /**
      * Returns the passed segment if it is one already, or else a new segment
      * created from the passed value: an array of a point and its handles, a

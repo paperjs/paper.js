@@ -280,8 +280,9 @@ export class CompoundPath extends PathItem {
         getCurrentPath(this).curveTo(through, to, time);
         return this;
     }
-    arcTo(to, direction, rotation, clockwise, large) {
-        getCurrentPath(this).arcTo(to, direction, rotation, clockwise, large);
+    arcTo(...args) {
+        // The arguments fit one of the forms, which TypeScript can't pick:
+        getCurrentPath(this).arcTo(...args);
         return this;
     }
     arcAround(center, angle) {
@@ -310,9 +311,34 @@ export class CompoundPath extends PathItem {
         getCurrentPath(this).quadraticCurveBy(handle, to);
         return this;
     }
-    arcBy(point, direction) {
-        getCurrentPath(this).arcBy(point, direction);
+    arcBy(...args) {
+        // The arguments fit one of the forms, which TypeScript can't pick:
+        getCurrentPath(this).arcBy(...args);
         return this;
+    }
+    // NOTE: Documentation is in PathItem#interpolate()
+    interpolate(from, to, factor) {
+        const children = this._children;
+        const childrenFrom = from._children;
+        const childrenTo = to._children;
+        if (!childrenFrom ||
+            !childrenTo ||
+            childrenFrom.length !== childrenTo.length) {
+            throw new Error(`Invalid operands in interpolate() call: '${from}', '${to}'.`);
+        }
+        const current = children.length;
+        const { length } = childrenTo;
+        if (current < length) {
+            for (let i = current; i < length; i++) {
+                this.addChild(new Path(Item.NO_INSERT));
+            }
+        }
+        else if (current > length) {
+            this.removeChildren(length, current);
+        }
+        for (let i = 0; i < length; i++) {
+            children[i].interpolate(childrenFrom[i], childrenTo[i], factor);
+        }
     }
     // Forward these methods to the child paths:
     reverse() {
@@ -335,11 +361,11 @@ export class CompoundPath extends PathItem {
     }
     // NOTE: Documentation is in PathItem
     simplify(options) {
-        let res = false;
+        let result = false;
         for (const child of this._children) {
-            res = child.simplify(options) || res;
+            result = child.simplify(options) || result;
         }
-        return res;
+        return result;
     }
     static {
         registerClasses({ CompoundPath: this });
