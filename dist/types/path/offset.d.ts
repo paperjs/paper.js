@@ -10,5 +10,5 @@ export type PathOutlineOptions = OutlineOptions & {
 };
 export declare function offsetPathItem(item: PathItem, distance: number, options?: PathOffsetOptions | null): PathItem;
 export declare function outlinePathItem(item: PathItem, options?: PathOutlineOptions | null): PathItem;
-export declare function expandStroke(path: PathItem): Item;
+export declare function expandStroke(path: PathItem, outline?: PathItem): Item;
 export declare function getStrokeOutline(item: PathItem): PathItem;

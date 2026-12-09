@@ -59,7 +59,8 @@ export function createGraph(operands) {
  * on their right. At each vertex, we turn through the result until the
  * next of them, which keeps contours apart that only touch.
  *
- * @param operands one or two operands, with closed paths only
+ * @param operands one or two regions, whose open paths are closed by
+ *     straight lines
  * @param operator decides if a face is part of the result, from
  *     whether it is inside each of the operands
  * @return the traced paths

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 03:29:39 2026 +0100
+ * Date: Wed Dec 9 03:30:24 2026 +0100
  *
  ***
  *
@@ -6265,7 +6265,8 @@ var paper = (function() {
 	* on their right. At each vertex, we turn through the result until the
 	* next of them, which keeps contours apart that only touch.
 	*
-	* @param operands one or two operands, with closed paths only
+	* @param operands one or two regions, whose open paths are closed by
+	*     straight lines
 	* @param operator decides if a face is part of the result, from
 	*     whether it is inside each of the operands
 	* @return the traced paths
@@ -12180,9 +12181,9 @@ var paper = (function() {
 		*     underlying canvas is reused and no new memory needs to be allocated.
 		*     If no raster is provided, a new raster item is created and returned
 		*     instead.
-		* @option [options.insert=true] {Boolean} specifies whether the raster
-		*     should be inserted into the scene graph. When set to `true`, it is
-		*     inserted above the rasterized item.
+		* @option [options.insert=settings.insertItems] {Boolean} specifies
+		*     whether the raster should be inserted into the scene graph. When set
+		*     to `true`, it is inserted above the rasterized item.
 		*
 		* @param [options={}] the rasterization options
 		* @return the reused raster or the newly created raster item
@@ -12241,7 +12242,7 @@ var paper = (function() {
 		*/
 		contains(point, y) {
 			const matrix = this._matrix;
-			return matrix.isInvertible() && !!this._contains(matrix._inverseTransform(Point.from(point, y)));
+			return matrix.isInvertible() && this._contains(matrix._inverseTransform(Point.from(point, y)));
 		}
 		_contains(point) {
 			const children = this._children;
@@ -19311,13 +19312,7 @@ var paper = (function() {
 						fillColor: this.strokeColor,
 						strokeColor: null
 					});
-					if (art.hasFill()) {
-						art.strokeColor = null;
-						output = new Group({
-							children: this.paintOrder === "stroke" ? [outline, art] : [art, outline],
-							insert: false
-						});
-					} else output = outline;
+					output = expandStroke(art, outline);
 				}
 			}
 			return output;
@@ -21988,13 +21983,13 @@ var paper = (function() {
 		result.strokeColor = null;
 		return result;
 	}
-	function expandStroke(path) {
+	function expandStroke(path, outline) {
 		if (path.hasStroke()) {
-			const outline = path.outline({ insert: false });
+			outline ??= path.outline({ insert: false });
 			if (path.hasFill()) {
 				path.strokeColor = null;
 				return new Group({
-					children: [path, outline],
+					children: path.paintOrder === "stroke" ? [outline, path] : [path, outline],
 					insert: false
 				});
 			}

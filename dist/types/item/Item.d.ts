@@ -964,9 +964,9 @@ export declare class Item extends Emitter {
      *     underlying canvas is reused and no new memory needs to be allocated.
      *     If no raster is provided, a new raster item is created and returned
      *     instead.
-     * @option [options.insert=true] {Boolean} specifies whether the raster
-     *     should be inserted into the scene graph. When set to `true`, it is
-     *     inserted above the rasterized item.
+     * @option [options.insert=settings.insertItems] {Boolean} specifies
+     *     whether the raster should be inserted into the scene graph. When set
+     *     to `true`, it is inserted above the rasterized item.
      *
      * @param [options={}] the rasterization options
      * @return the reused raster or the newly created raster item

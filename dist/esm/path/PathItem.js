@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { CompoundPath, Curve, Formatter, GEOMETRIC_EPSILON, Group, Item, Path, Point, closePaths, containsPoint, createResult, findItemBoundsCollisions, getAppliedCopy, getCurveValues, getEpsilon, getFeature, getLocalCopy, getOperands, getPathDashes, getPathValues, getRegion, isPlainObject, offsetPathItem, outlinePathItem, placeResult, readSVGPath, registerClasses, reorientPaths, setStrokeProfileRuns, splitBoolean, takeStrokeProfile, traceBoolean, tracePaths, writeSVGPath } from "../internal.js";
+import { CompoundPath, Curve, Formatter, GEOMETRIC_EPSILON, Group, Item, Path, Point, closePaths, containsPoint, createResult, expandStroke, findItemBoundsCollisions, getAppliedCopy, getCurveValues, getEpsilon, getFeature, getLocalCopy, getOperands, getPathDashes, getPathValues, getRegion, isPlainObject, offsetPathItem, outlinePathItem, placeResult, readSVGPath, registerClasses, reorientPaths, setStrokeProfileRuns, splitBoolean, takeStrokeProfile, traceBoolean, tracePaths, writeSVGPath } from "../internal.js";
 const { abs, max } = Math;
 /**
  * The PathItem class is the base for any items that describe paths and
@@ -106,20 +106,8 @@ export class PathItem extends Item {
             else {
                 // Without effects, it's the path item's own outline:
                 const outline = this._getStrokeOutline().clone({ insert: false });
-                outline.set({
-                    fillColor: this.strokeColor,
-                    strokeColor: null
-                });
-                if (art.hasFill()) {
-                    art.strokeColor = null;
-                    output = new Group({
-                        children: this.paintOrder === 'stroke' ? [outline, art] : [art, outline],
-                        insert: false
-                    });
-                }
-                else {
-                    output = outline;
-                }
+                outline.set({ fillColor: this.strokeColor, strokeColor: null });
+                output = expandStroke(art, outline);
             }
         }
         return output;

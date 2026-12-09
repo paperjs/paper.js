@@ -1560,9 +1560,9 @@ export class Item extends Emitter {
      *     underlying canvas is reused and no new memory needs to be allocated.
      *     If no raster is provided, a new raster item is created and returned
      *     instead.
-     * @option [options.insert=true] {Boolean} specifies whether the raster
-     *     should be inserted into the scene graph. When set to `true`, it is
-     *     inserted above the rasterized item.
+     * @option [options.insert=settings.insertItems] {Boolean} specifies
+     *     whether the raster should be inserted into the scene graph. When set
+     *     to `true`, it is inserted above the rasterized item.
      *
      * @param [options={}] the rasterization options
      * @return the reused raster or the newly created raster item
@@ -1622,7 +1622,7 @@ export class Item extends Emitter {
     contains(point, y) {
         const matrix = this._matrix;
         return (matrix.isInvertible() &&
-            !!this._contains(matrix._inverseTransform(Point.from(point, y))));
+            this._contains(matrix._inverseTransform(Point.from(point, y))));
     }
     _contains(point) {
         const children = this._children;
@@ -1635,7 +1635,7 @@ export class Item extends Emitter {
             return false;
         }
         // We only implement it here for items with rectangular content,
-        // for anything else we need to override #contains()
+        // for anything else we need to override #_contains()
         return point.isInside(this.internalBounds);
     }
     /**
