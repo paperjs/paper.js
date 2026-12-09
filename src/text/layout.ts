@@ -249,7 +249,7 @@ export function getTextBox(
 
 // Returns the room between `left` and `right` that the paragraph's indents
 // leave a line, with the first line's indent on its first:
-export function indentRoom(
+export function getIndentRoom(
   paragraph: Style,
   left: number,
   right: number,

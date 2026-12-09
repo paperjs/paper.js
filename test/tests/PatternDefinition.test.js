@@ -381,6 +381,39 @@ describe('PatternDefinition', () => {
     )
   })
 
+  test('SVG import scales patterns to the bounds of their item', () => {
+    // Tiles in fractions of the item's bounds, with their content mapped
+    // through the viewBox or in fractions too:
+    for (const pattern of [
+      '<pattern id="p" width="0.5" height="0.5" viewBox="0 0 10 10">' +
+      '<rect width="10" height="5" fill="red" fill-opacity="0.5"/>',
+      '<pattern id="p" width="0.5" height="0.5" ' +
+      'patternContentUnits="objectBoundingBox">' +
+      '<rect width="0.5" height="0.25" fill="red" fill-opacity="0.5"/>'
+    ]) {
+      const imported = paper.project.importSVG(
+        '<svg xmlns="http://www.w3.org/2000/svg">' +
+        pattern +
+        '</pattern>' +
+        '<rect x="20" y="20" width="40" height="40" fill="url(#p)"/></svg>'
+      )
+      comparePixels(
+        imported,
+        repeatItem(
+          Path.rectangle([20, 20], [40, 40]),
+          Path.rectangle({
+            point: [0, 0],
+            size: [20, 10],
+            fillColor: new Color(1, 0, 0, 0.5),
+            insert: false
+          }),
+          (x, y) => [20 + x * 20, 20 + y * 20]
+        )
+      )
+      imported.remove()
+    }
+  })
+
   test('Pattern colors transform with their item', () => {
     const matrix = new Matrix().translate(3, 7).scale(2)
     // Shapes keep their matrix, paths apply it to their segments:

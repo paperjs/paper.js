@@ -16,8 +16,8 @@ import {
   Rectangle,
   TextItem,
   TextRange,
+  getIndentRoom,
   getTextBox,
-  indentRoom,
   isPlainObject,
   measureLine,
   placeLine,
@@ -117,7 +117,7 @@ export class PointText extends TextItem {
       }
       spaceAfter = paragraph.spaceAfter
       line.y = y
-      const room = indentRoom(paragraph, 0, 0, { isFirst: true })
+      const room = getIndentRoom(paragraph, 0, 0, { isFirst: true })
       placeLine(this, line, paragraph, room, { isLast: true })
       lines.push(line)
     }

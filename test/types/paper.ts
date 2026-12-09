@@ -1,5 +1,6 @@
 // The types of the entries, as apps use them:
 import paper, {
+  AreaText,
   Color,
   CompoundPath,
   Curve,
@@ -205,3 +206,11 @@ const asString: boolean = Math.random() > 0.5
 const either: string | unknown[] = path.exportJSON({ asString })
 const anything: unknown = paper.exportJSON({ a: 1 }, { asString })
 console.log(json, data, value, object, either, anything)
+
+// Area text takes rectangles as rectangles, arrays or with x, y, width and
+// height, and properties otherwise:
+new AreaText(new Rectangle(20, 20, 160, 100))
+new AreaText([20, 20, 160, 100])
+new AreaText({ x: 20, y: 20, width: 160, height: 100 })
+// @ts-expect-error: not a rectangle, nor properties
+new AreaText({ point: [20, 20], size: [160, 100] })

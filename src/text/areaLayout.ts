@@ -17,8 +17,8 @@ import {
   PathItem,
   Rectangle,
   bisect,
+  getIndentRoom,
   getTextWidth,
-  indentRoom,
   lineBreak,
   measureLine,
   placeLine
@@ -455,7 +455,7 @@ function breakLine(
   const content = areaText._story._content
   const { style } = paragraph
   const { direction } = style
-  const indented = indentRoom(style, room[0], room[1], {
+  const indented = getIndentRoom(style, room[0], room[1], {
     isFirst: start === paragraph.start
   })
   // Soft hyphens are breaks, unless hyphenation is 'none':
