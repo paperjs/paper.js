@@ -73,6 +73,16 @@ describe('SwatchDefinition', () => {
     equals(message, 'Unable to tint a color without a solid swatch.')
   })
 
+  test('Tints are clamped, however they are set', () => {
+    const ink = new SwatchDefinition({ color: 'red' })
+    const color = new Color({ swatch: ink, tint: 2 })
+    equals(() => color.tint, 1)
+    equals(color, new Color(1, 0, 0))
+    color.tint = -1
+    equals(() => color.tint, 0)
+    equals(color, new Color(1, 1, 1))
+  })
+
   test('Changing a referring color makes it a color of its own', () => {
     const ink = new SwatchDefinition({ color: 'red' })
     const colors = Array.from({ length: 4 }, () => new Color({ swatch: ink }))
