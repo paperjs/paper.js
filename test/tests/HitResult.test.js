@@ -242,6 +242,20 @@ describe('HitResult', () => {
     )
   })
 
+  test('hitting the position of an item with a matrix', () => {
+    const shape = Shape.circle([100, 100], 10)
+    testHitResult(
+      paper.project.hitTest([100, 100], {
+        position: true
+      }),
+      {
+        type: 'position',
+        item: shape,
+        point: new Point(100, 100)
+      }
+    )
+  })
+
   test('hitting path handles (1)', () => {
     const path = Path.circle(new Point(), 10)
     path.firstSegment.handleIn = [-50, 0]

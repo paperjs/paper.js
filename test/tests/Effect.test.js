@@ -236,6 +236,19 @@ describe('Effect', () => {
     )
   })
 
+  test('Items with matrices keep what their children’s effects draw', () => {
+    const path = createSquare()
+    path.addEffect({ type: 'offset', parameters: { distance: 10 } })
+    // Drawn through a temporary canvas, by the group's opacity, within the
+    // preview bounds measured through the group's matrix:
+    const group = new Group({ children: [path], applyMatrix: false })
+    group.translate(40, 0)
+    group.opacity = 0.5
+    equals(group.getPreviewBounds(group.matrix), group.previewBounds)
+    paper.view.update(true)
+    equals(getViewPixel(55, 40).alpha, 0.5, null, { tolerance: 0.01 })
+  })
+
   test('Items with effects apply their opacity and blend mode once', () => {
     // A group is drawn through a temporary canvas, so the art that its
     // effects start from would apply its opacity a second time:

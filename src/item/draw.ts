@@ -616,11 +616,12 @@ export function drawSelection(
       item._drawSelected?.(ctx, mx, selectionItems)
     }
     if (positionSelected) {
-      // Convert position from the parent's coordinates system to the
-      // global one:
+      // Convert the position from the parent's coordinate system to the
+      // view's:
       const { position } = item
-      const parent = item._parent
-      const { x, y } = parent?.localToGlobal(position) ?? position
+      const { x, y } = matrix._transformPoint(
+        item._parent?.localToGlobal(position) ?? position
+      )
       ctx.beginPath()
       ctx.arc(x, y, half, 0, PI * 2, true)
       ctx.stroke()

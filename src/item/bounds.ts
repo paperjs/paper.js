@@ -23,6 +23,15 @@ import type { ItemDefinition } from './ItemDefinition.ts'
 
 const { abs, min, max } = Math
 
+// The bounds that Item#_bounds caches by their options, see getCachedBounds():
+export type CachedBounds = {
+  rect: Rectangle
+  nonscaling: boolean
+  stroke?: boolean
+  shadow?: boolean
+  internal?: boolean
+}
+
 // NOTE: Documentation is in Item#getBounds()
 export function getItemBounds(
   item: Item,

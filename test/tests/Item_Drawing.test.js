@@ -504,6 +504,17 @@ describe('Item Drawing', () => {
     }
   })
 
+  test('Selected positions are drawn in view coordinates', () => {
+    const path = Path.rectangle({ point: [10, 10], size: [20, 20] })
+    path.position.selected = true
+    paper.view.scale(2, new Point(0, 0))
+    paper.view.update(true)
+    // The marker's cross reaches out from the position, at (40, 40) in the
+    // view, along the horizontal line through it:
+    equals(getViewPixel(36, 40).alpha > 0, true, 'drawn at the position')
+    equals(getViewPixel(16, 20).alpha, 0, 'not in project coordinates')
+  })
+
   test('Rasters apply their opacity once with blend modes of our own', () => {
     const raster = new Raster({ size: [10, 10], position: [5, 5] })
     raster.context.fillStyle = 'white'
