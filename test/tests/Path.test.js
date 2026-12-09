@@ -298,6 +298,35 @@ describe('Path', () => {
     equals(() => paper.project.selectedItems.length, 1)
   })
 
+  test('Path#segments unlinks the segments it replaces', () => {
+    const path = new Path([0, 0], [10, 0], [10, 10])
+    const replaced = path.segments[1]
+    path.segments = [[0, 10], [20, 10]]
+    equals(() => replaced.path, null)
+    equals(() => replaced.index, null)
+    // Removing the replaced segment leaves the new ones alone:
+    replaced.remove()
+    equals(() => path.segments.length, 2)
+  })
+
+  test('Closing an empty path with curves', () => {
+    const path = new Path()
+    equals(() => path.curves.length, 0)
+    path.closed = true
+    equals(() => Object.keys(path.curves).length, 0)
+    path.add([0, 0], [10, 0], [10, 10])
+    equals(() => path.curves.length, 3)
+    equals(() => path.length, 10 + 10 + Math.sqrt(200))
+  })
+
+  test('Path#segments set to its own segments', () => {
+    const path = new Path([0, 0], [10, 0], [10, 10])
+    const { segments } = path
+    path.segments = segments
+    equals(() => path.segments.length, 3)
+    equals(() => path.length, 20)
+  })
+
   test('Setting Path#fullySelected=true on an empty path should only set path#selected=true', () => {
     const path = new Path()
     path.fullySelected = true

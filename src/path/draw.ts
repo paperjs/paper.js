@@ -62,7 +62,6 @@ export function drawPathSelection(
   )
 }
 
-// Reads _x / _y of segment points directly, avoiding their getters:
 function drawHandles(
   ctx: CanvasRenderingContext2D,
   segments: Segment[],
@@ -119,6 +118,7 @@ function drawHandles(
   }
 }
 
+// Reads _x / _y of segment points directly, avoiding their getters:
 function drawSegments(
   ctx: CanvasRenderingContext2D,
   path: Path,
