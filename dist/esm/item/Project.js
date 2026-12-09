@@ -396,9 +396,10 @@ export class Project extends PaperScopeItem {
         if (layer instanceof Layer) {
             // Notify parent of change. Don't notify item itself yet, as we're doing
             // so when adding it to the new owner below.
-            layer._remove(false, true);
+            layer._remove({ notifySelf: false });
             splice(this._children, [layer], index, 0);
-            layer._setProject(this, true);
+            layer._setProject(this);
+            layer._installEvents(true);
             // Set the name again to make sure all name lookup structures are kept
             // in sync.
             const name = layer._name;

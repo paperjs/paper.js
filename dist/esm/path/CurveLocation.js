@@ -27,10 +27,10 @@ import { Base, CURVETIME_EPSILON, Curve, Formatter, GEOMETRIC_EPSILON, getCurvat
 export class CurveLocation extends Base {
     _intersection;
     _distance;
+    _overlap;
     #curve; // Set by #setCurve(), see below
     #time;
     #point;
-    #overlap;
     // Set by #setCurve(), which the constructor calls:
     #path;
     #version;
@@ -39,7 +39,14 @@ export class CurveLocation extends Base {
     #segment2;
     #offset = null;
     #curveOffset = null;
-    constructor(curve, time, point, _overlap, _distance) {
+    /**
+     * Creates a new CurveLocation object.
+     *
+     * @param curve the curve that the location lies on
+     * @param time the curve-time parameter of the location on the curve
+     * @param point the point of the location, if it is known already
+     */
+    constructor(curve, time, point) {
         super();
         // Merge intersections very close to the end of a curve with the
         // beginning of the next curve.
@@ -53,8 +60,6 @@ export class CurveLocation extends Base {
         this.#setCurve(curve);
         this.#time = time;
         this.#point = point ?? getCurvePoint(curve.values, time);
-        this.#overlap = _overlap;
-        this._distance = _distance;
         // The linked intersection location:
         this._intersection = null;
     }
@@ -260,34 +265,44 @@ export class CurveLocation extends Base {
         }
         return res;
     }
-    equals(location, _ignoreOther) {
+    /**
+     * Checks whether two CurveLocation objects are describing the same location
+     * on a path, by applying the same tolerances as elsewhere when dealing with
+     * curve-time parameters.
+     *
+     * @param location the location to compare with
+     * @return {@true if the locations are equal}
+     */
+    equals(location) {
         let res = this === location;
         if (!res && location instanceof CurveLocation) {
-            const c1 = this.curve;
-            const c2 = location.curve;
-            const p1 = c1._path;
-            const p2 = c2._path;
-            if (p1 === p2) {
-                // Instead of comparing curve-time, compare the actual offsets
-                // of both locations to determine if they're in the same spot,
-                // taking into account the wrapping around path ends. This is
-                // necessary to avoid issues with CURVETIME_EPSILON imprecisions.
-                // The offsets differ at least by how far the points are apart,
-                // both ways around the path, so we only measure them if close:
-                const { abs } = Math;
-                const epsilon = GEOMETRIC_EPSILON;
-                const i1 = !_ignoreOther && this._intersection;
-                const i2 = !_ignoreOther && location._intersection;
-                const diff = this.point.isClose(location.point, epsilon)
-                    ? abs(this.offset - location.offset)
-                    : Infinity;
-                res = ((diff < epsilon || !!p1 && abs(p1.length - diff) < epsilon) &&
-                    // Compare the other location, but prevent endless
-                    // recursion by passing `true` for _ignoreOther.
-                    (!i1 && !i2 || !!i1 && !!i2 && i1.equals(i2, true)));
-            }
+            const i1 = this._intersection;
+            const i2 = location._intersection;
+            // Compare the other locations too, but only their spots, as their own
+            // other locations are these:
+            res = (this.#isSameSpot(location) &&
+                (!i1 && !i2 || !!i1 && !!i2 && i1.#isSameSpot(i2)));
         }
         return res;
+    }
+    #isSameSpot(location) {
+        const p1 = this.curve._path;
+        const p2 = location.curve._path;
+        // Instead of comparing curve-time, compare the actual offsets of both
+        // locations to determine if they're in the same spot, taking into account
+        // the wrapping around path ends. This is necessary to avoid issues with
+        // CURVETIME_EPSILON imprecisions. The offsets differ at least by how far
+        // the points are apart, both ways around the path, so we only measure
+        // them if close:
+        if (p1 === p2) {
+            const { abs } = Math;
+            const epsilon = GEOMETRIC_EPSILON;
+            const diff = this.point.isClose(location.point, epsilon)
+                ? abs(this.offset - location.offset)
+                : Infinity;
+            return diff < epsilon || !!p1 && abs(p1.length - diff) < epsilon;
+        }
+        return false;
     }
     /**
      * Returns a string representation of the curve location.
@@ -356,9 +371,9 @@ export class CurveLocation extends Base {
      * @see #isTouching()
      */
     hasOverlap() {
-        return !!this.#overlap;
+        return !!this._overlap;
     }
-    static insert(locations, location, merge) {
+    static insert(locations, location) {
         // Insert-sort by path-id, curve, time so we can easily merge
         // duplicates with calls to equals() after.
         const { length } = locations;
@@ -386,14 +401,14 @@ export class CurveLocation extends Base {
             const location2 = locations[m];
             // See if the two locations are actually the same, and merge if
             // they are. If they aren't, check the other neighbors with search()
-            const found = (merge && (location.equals(location2)
+            const found = location.equals(location2)
                 ? location2
-                : search(m, -1) ?? search(m, 1)));
+                : search(m, -1) ?? search(m, 1);
             if (found) {
                 // We're done, don't insert, merge with the found location
                 // instead, and carry over overlap:
-                if (location.#overlap) {
-                    found.#overlap = found._intersection.#overlap = true;
+                if (location._overlap) {
+                    found._overlap = found._intersection._overlap = true;
                 }
                 return found;
             }

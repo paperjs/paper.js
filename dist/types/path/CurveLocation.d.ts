@@ -20,6 +20,7 @@ export declare class CurveLocation extends Base {
     #private;
     _intersection: CurveLocation | null;
     _distance: number | undefined;
+    _overlap: boolean | undefined;
     /**
      * Creates a new CurveLocation object.
      *
@@ -138,7 +139,7 @@ export declare class CurveLocation extends Base {
      * @see #isTouching()
      */
     hasOverlap(): boolean;
-    static insert(locations: CurveLocation[], location: CurveLocation, merge: boolean): CurveLocation;
+    static insert(locations: CurveLocation[], location: CurveLocation): CurveLocation;
     /**
      * The tangential vector to the {@link #curve} at the given location.
      */

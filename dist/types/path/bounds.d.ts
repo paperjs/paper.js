@@ -14,7 +14,7 @@ export declare function getSegmentBounds(segments: Segment[], closed: boolean, p
  * @private
  */
 export declare function getSegmentStrokeBounds(segments: Segment[], closed: boolean, path: Path, matrix?: Matrix | null, options?: BoundsOptions): Rectangle;
-export declare function addBevelJoin(segment: Segment, join: StrokeJoin, radius: number, miterLimit: number, matrix: Matrix | null | undefined, strokeMatrix: Matrix | null | undefined, addPoint: (point: Point) => void, isArea?: boolean): void;
+export declare function addBevelJoin(segment: Segment, join: StrokeJoin, radius: number, miterLimit: number, matrix: Matrix | null | undefined, strokeMatrix: Matrix | null | undefined, addPoint: (point: Point) => void): void;
 export declare function addSquareCap(segment: Segment, cap: StrokeCap, radius: number, matrix: Matrix | null | undefined, strokeMatrix: Matrix | null | undefined, addPoint: (point: Point) => void, isArea?: boolean): void;
 /**
  * Returns the bounding rectangle of the item including handles.

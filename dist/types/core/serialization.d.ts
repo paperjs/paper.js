@@ -39,7 +39,7 @@ export declare function serialize(obj: any, options?: Partial<JSONOptions> | nul
  * leaves first. References of the form `['@key']` are passed to the optional
  * `resolve(key)`, for definitions that the importer provides.
  */
-export declare function deserialize(json: any, create?: (ctor: any, args: any[], isRoot: boolean) => any, resolve?: ((key: string) => any) | null, _data?: any, _setDictionary?: boolean, _isRoot?: boolean): any;
+export declare function deserialize(json: any, create?: (ctor: any, args: any[], isRoot: boolean) => any, resolve?: ((key: string) => any) | null): any;
 /**
  * Exports (serializes) a value to a JSON data object or string: a Paper.js
  * object, or a value that holds them, such as a plain object or an array.

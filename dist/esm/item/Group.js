@@ -205,10 +205,10 @@ export class Group extends Item {
         this._buffer = null;
         this._changed(Change.ATTRIBUTE);
     }
-    _remove(notifySelf, notifyParent) {
+    _remove(options) {
         // Free the buffer of removed groups:
         this._buffer = null;
-        return super._remove(notifySelf, notifyParent);
+        return super._remove(options);
     }
     _serialize(options, dictionary) {
         const json = super._serialize(options, dictionary);

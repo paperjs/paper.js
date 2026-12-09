@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Matrix, Path, Rectangle, capitalize, equals, isPlainObject } from "../internal.js";
+import { Matrix, Path, Rectangle, capitalize, equals, intersectsItem, isPlainObject } from "../internal.js";
 // NOTE: Documentation is in Item#matches()
 export function matchItem(item, name, compare) {
     const type = typeof name;
@@ -82,7 +82,7 @@ export function getItems(owner, options, matrix, firstOnly) {
                 // If the rect fully contains the bounds, we are always overlapping,
                 // otherwise perform a proper #intersects() check:
                 isIncluded = (rect.contains(bounds) ||
-                    !!path?.intersects(child, childMatrix));
+                    !!path && intersectsItem(path, child, childMatrix));
             }
             if (isIncluded && matchItem(child, criteria)) {
                 items.push(child);

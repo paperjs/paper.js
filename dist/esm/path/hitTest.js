@@ -134,8 +134,10 @@ export function hitTestPath(path, point, options, viewMatrix, strokeMatrix) {
             const area = new Path({ internal: true, closed: true });
             const addToArea = (point) => area.add(point);
             if (isJoin) {
-                // addBevelJoin() handles both 'bevel' and 'miter'.
-                addBevelJoin(segment, join, radius, miterLimit, strokeSpace, null, addToArea, true);
+                // The area of a join starts at its segment. addBevelJoin() handles
+                // both 'bevel' and 'miter'.
+                addToArea(segment._point.transform(strokeSpace));
+                addBevelJoin(segment, join, radius, miterLimit, strokeSpace, null, addToArea);
             }
             else {
                 // addSquareCap() handles both 'square' and 'butt' caps.

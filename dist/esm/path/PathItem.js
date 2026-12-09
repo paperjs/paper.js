@@ -499,7 +499,7 @@ export class PathItem extends Item {
     divide(path, options) {
         return options && (options.trace === false || options.stroke)
             ? splitBoolean(this, path, 'divide', options)
-            : createResult([this.subtract(path, options), this.intersect(path, options)], true, this, path, options);
+            : createResult([this.subtract(path, options), this.intersect(path, options)], { simplify: true }, this, path, options);
     }
     /*
      * Resolves all crossings of a path item by splitting the path or

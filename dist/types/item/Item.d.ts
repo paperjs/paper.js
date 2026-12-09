@@ -714,7 +714,7 @@ export declare class Item extends Emitter {
      * The project that this item belongs to.
      */
     get project(): Project;
-    _setProject(project: Project, installEvents?: boolean): void;
+    _setProject(project: Project): void;
     /**
      * The view that this item belongs to.
      */
@@ -1053,7 +1053,7 @@ export declare class Item extends Emitter {
      * @param item the item to check against
      * @return {@true if the items overlap}
      */
-    intersects(item: Item, _matrix?: Matrix | null): boolean;
+    intersects(item: Item): boolean;
     /**
      * {@grouptitle Hit-testing, Fetching and Matching Items}
      *
@@ -1453,7 +1453,10 @@ export declare class Item extends Emitter {
     /**
      * Removes the item from its parent's children list.
      */
-    _remove(notifySelf: boolean, notifyParent: boolean): boolean;
+    _remove({ notifySelf, notifyParent }?: {
+        notifySelf?: boolean | undefined;
+        notifyParent?: boolean | undefined;
+    }): boolean;
     /**
      * Removes the item and all its children from the project. The item is not
      * destroyed and can be inserted again after removal.

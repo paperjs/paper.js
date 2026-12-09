@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 9 00:31:00 2026 +0100
+ * Date: Wed Dec 9 01:03:16 2026 +0100
  *
  ***
  *
@@ -939,26 +939,30 @@ var paper = (function() {
 	* leaves first. References of the form `['@key']` are passed to the optional
 	* `resolve(key)`, for definitions that the importer provides.
 	*/
-	function deserialize(json, create, resolve, _data, _setDictionary, _isRoot = false) {
-		let res = json;
-		const isFirst = !_data;
-		const hasDictionary = isFirst && json?.length && json[0][0] === "dictionary";
-		_data ??= {};
-		if (Array.isArray(json)) {
-			const name = json[0];
-			const isDictionary = name === "dictionary";
-			if (json.length === 1 && /^#/.test(name)) return _data.dictionary[name];
-			if (json.length === 1 && resolve && /^@/.test(name)) return resolve(name.slice(1));
-			const ctor = classes$1[name];
-			res = [];
-			for (let i = ctor ? 1 : 0, l = json.length; i < l; i++) res.push(deserialize(json[i], create, resolve, _data, isDictionary, hasDictionary));
-			if (ctor) res = create ? create(ctor, res, isFirst || _isRoot) : new ctor(...res);
-		} else if (isPlainObject(json)) {
-			res = {};
-			if (_setDictionary) _data.dictionary = res;
-			for (const key in json) res[key] = deserialize(json[key], create, resolve, _data);
+	function deserialize(json, create, resolve) {
+		const hasDictionary = json?.length && json[0][0] === "dictionary";
+		const root = hasDictionary ? json[1] : json;
+		const dictionary = {};
+		function convert(json) {
+			let res = json;
+			if (Array.isArray(json)) {
+				const name = json[0];
+				if (json.length === 1 && /^#/.test(name)) return dictionary[name];
+				if (json.length === 1 && resolve && /^@/.test(name)) return resolve(name.slice(1));
+				const ctor = classes$1[name];
+				res = (ctor ? json.slice(1) : json).map(convert);
+				if (ctor) res = create ? create(ctor, res, json === root) : new ctor(...res);
+			} else if (isPlainObject(json)) {
+				res = {};
+				for (const key in json) res[key] = convert(json[key]);
+			}
+			return res;
 		}
-		return hasDictionary ? res[1] : res;
+		if (hasDictionary) {
+			const definitions = json[0][1];
+			for (const key in definitions) dictionary[key] = convert(definitions[key]);
+		}
+		return convert(root);
 	}
 	/**
 	* Exports (serializes) a value to a JSON data object or string: a Paper.js
@@ -4417,12 +4421,7 @@ var paper = (function() {
 			const { events } = this.constructor;
 			const callbacks = getOwn(this, "_callbacks");
 			const key = install ? "install" : "uninstall";
-			if (events && callbacks) {
-				for (const [type, handlers] of Object.entries(callbacks)) if (handlers.length > 0) {
-					const func = events[type]?.[key];
-					if (func) func.call(this, type);
-				}
-			}
+			if (events && callbacks) for (const type in callbacks) events[type]?.[key]?.call(this, type);
 		}
 		static on(type, func) {
 			this.prototype.on(type, func);
@@ -4956,19 +4955,18 @@ var paper = (function() {
 			const { handleIn, handleOut } = getSmoothHandles(previous?.[0] ?? null, segment[0], next?.[0] ?? null, {
 				type,
 				factor
-			}, !loop && i === from, !loop && i === to);
-			if (handleIn) segment[1] = handleIn;
-			if (handleOut) segment[2] = handleOut;
+			});
+			if (handleIn && (loop || i > from)) segment[1] = handleIn;
+			if (handleOut && (loop || i < to)) segment[2] = handleOut;
 		}
 		return result;
 	}
 	/**
 	* Returns the handles that smooth the point between its neighbors, as
 	* `Segment#smooth()` sets them: by Catmull-Rom splines or geometrically.
-	* Points without a neighbor on a side, or at the side's end of a range, get
-	* no handle there.
+	* Points without a neighbor on a side get no handle there.
 	*/
-	function getSmoothHandles(p0, p1, p2, { type, factor }, isFirst, isLast) {
+	function getSmoothHandles(p0, p1, p2, { type, factor }) {
 		const [x0, y0] = p0 ?? p1;
 		const [x1, y1] = p1;
 		const [x2, y2] = p2 ?? p1;
@@ -4981,12 +4979,12 @@ var paper = (function() {
 			const d1_2a = d1_a * d1_a;
 			const d2_a = Math.pow(d2, a);
 			const d2_2a = d2_a * d2_a;
-			if (!isFirst && p0) {
+			if (p0) {
 				const A = 2 * d2_2a + 3 * d2_a * d1_a + d1_2a;
 				const N = 3 * d2_a * (d2_a + d1_a);
 				handles.handleIn = N !== 0 ? [(d2_2a * x0 + A * x1 - d1_2a * x2) / N - x1, (d2_2a * y0 + A * y1 - d1_2a * y2) / N - y1] : [0, 0];
 			}
-			if (!isLast && p2) {
+			if (p2) {
 				const A = 2 * d1_2a + 3 * d1_a * d2_a + d2_2a;
 				const N = 3 * d1_a * (d1_a + d2_a);
 				handles.handleOut = N !== 0 ? [(d1_2a * x2 + A * x1 - d2_2a * x0) / N - x1, (d1_2a * y2 + A * y1 - d2_2a * y0) / N - y1] : [0, 0];
@@ -4997,8 +4995,8 @@ var paper = (function() {
 				const vy = y0 - y2;
 				const t = factor ?? .4;
 				const k = t * d1 / (d1 + d2);
-				if (!isFirst) handles.handleIn = [vx * k, vy * k];
-				if (!isLast) handles.handleOut = [vx * (k - t), vy * (k - t)];
+				handles.handleIn = [vx * k, vy * k];
+				handles.handleOut = [vx * (k - t), vy * (k - t)];
 			}
 		} else throw new Error(`Smoothing method '${type}' not supported.`);
 		return handles;
@@ -11879,7 +11877,7 @@ var paper = (function() {
 		get project() {
 			return this._project;
 		}
-		_setProject(project, installEvents) {
+		_setProject(project) {
 			const hosting = this._project?._hosting;
 			const isLeaving = !!hosting?.leave(this, project);
 			if (this._project !== project) {
@@ -11887,7 +11885,6 @@ var paper = (function() {
 				const children = this._children;
 				if (children) for (const child of children) child._setProject(project);
 			}
-			if (installEvents) this._installEvents(true);
 			if (isLeaving) hosting.arrive(this, project);
 		}
 		/**
@@ -12335,8 +12332,8 @@ var paper = (function() {
 		* @param item the item to check against
 		* @return {@true if the items overlap}
 		*/
-		intersects(item, _matrix) {
-			return item instanceof Item && intersectsItem(this, item, _matrix);
+		intersects(item) {
+			return item instanceof Item && intersectsItem(this, item);
 		}
 		/**
 		* {@grouptitle Hit-testing, Fetching and Matching Items}
@@ -12695,7 +12692,7 @@ var paper = (function() {
 					const item = list[i];
 					if (!item || inserted.has(item) || item === this || this.isDescendant(item)) list.splice(i, 1);
 					else {
-						item._remove(false, true);
+						item._remove({ notifySelf: false });
 						inserted.add(item);
 					}
 				}
@@ -12706,7 +12703,8 @@ var paper = (function() {
 				for (const item of list) {
 					const name = item._name;
 					item._parent = this;
-					item._setProject(project, true);
+					item._setProject(project);
+					item._installEvents(true);
 					if (name) item.name = name;
 					if (notifySelf) item._changed(Change.INSERTION);
 				}
@@ -12729,7 +12727,7 @@ var paper = (function() {
 		_insertAt(item, offset) {
 			const owner = item?._getOwner();
 			if (item !== this && owner) {
-				this._remove(false, true);
+				this._remove({ notifySelf: false });
 				owner._insertItem(item._index + offset, this);
 				return this;
 			}
@@ -12821,7 +12819,7 @@ var paper = (function() {
 		/**
 		* Removes the item from its parent's children list.
 		*/
-		_remove(notifySelf, notifyParent) {
+		_remove({ notifySelf = true, notifyParent = true } = {}) {
 			const owner = this._getOwner();
 			const project = this._project;
 			const index = this._index;
@@ -12847,7 +12845,7 @@ var paper = (function() {
 		* @return {@true if the item was removed}
 		*/
 		remove() {
-			return this._remove(true, true);
+			return this._remove();
 		}
 		/**
 		* Replaces this item with the provided new items which will take its place
@@ -12867,7 +12865,7 @@ var paper = (function() {
 			const children = this._children;
 			if (!children) return null;
 			const removed = splice(children, null, start, (end ?? children.length) - start);
-			for (let i = removed.length - 1; i >= 0; i--) removed[i]._remove(true, false);
+			for (let i = removed.length - 1; i >= 0; i--) removed[i]._remove({ notifyParent: false });
 			if (removed.length > 0) this._changed(Change.CHILDREN);
 			return removed;
 		}
@@ -13974,9 +13972,9 @@ var paper = (function() {
 			this._buffer = null;
 			this._changed(Change.ATTRIBUTE);
 		}
-		_remove(notifySelf, notifyParent) {
+		_remove(options) {
 			this._buffer = null;
-			return super._remove(notifySelf, notifyParent);
+			return super._remove(options);
 		}
 		_serialize(options, dictionary) {
 			const json = super._serialize(options, dictionary);
@@ -15954,9 +15952,10 @@ var paper = (function() {
 		}
 		#insertLayer(index, layer) {
 			if (layer instanceof Layer) {
-				layer._remove(false, true);
+				layer._remove({ notifySelf: false });
 				splice(this._children, [layer], index, 0);
-				layer._setProject(this, true);
+				layer._setProject(this);
+				layer._installEvents(true);
 				const name = layer._name;
 				if (name) layer.name = name;
 				if (this._changes) layer._changed(Change.INSERTION);
@@ -16575,7 +16574,7 @@ var paper = (function() {
 				if (rect) {
 					const bounds = child.getBounds(childMatrix);
 					if (!rect.intersects(bounds)) continue;
-					isIncluded = rect.contains(bounds) || !!path?.intersects(child, childMatrix);
+					isIncluded = rect.contains(bounds) || !!path && intersectsItem(path, child, childMatrix);
 				}
 				if (isIncluded && matchItem(child, criteria)) {
 					items.push(child);
@@ -17949,10 +17948,10 @@ var paper = (function() {
 	var CurveLocation = class CurveLocation extends Base {
 		_intersection;
 		_distance;
+		_overlap;
 		#curve;
 		#time;
 		#point;
-		#overlap;
 		#path;
 		#version;
 		#segment;
@@ -17960,7 +17959,14 @@ var paper = (function() {
 		#segment2;
 		#offset = null;
 		#curveOffset = null;
-		constructor(curve, time, point, _overlap, _distance) {
+		/**
+		* Creates a new CurveLocation object.
+		*
+		* @param curve the curve that the location lies on
+		* @param time the curve-time parameter of the location on the curve
+		* @param point the point of the location, if it is known already
+		*/
+		constructor(curve, time, point) {
 			super();
 			if (time >= 1 - 1e-8) {
 				const { next } = curve;
@@ -17972,8 +17978,6 @@ var paper = (function() {
 			this.#setCurve(curve);
 			this.#time = time;
 			this.#point = point ?? getCurvePoint(curve.values, time);
-			this.#overlap = _overlap;
-			this._distance = _distance;
 			this._intersection = null;
 		}
 		#setPath(path) {
@@ -18133,22 +18137,32 @@ var paper = (function() {
 			if (res) this.#setSegment(path.lastSegment);
 			return res;
 		}
-		equals(location, _ignoreOther) {
+		/**
+		* Checks whether two CurveLocation objects are describing the same location
+		* on a path, by applying the same tolerances as elsewhere when dealing with
+		* curve-time parameters.
+		*
+		* @param location the location to compare with
+		* @return {@true if the locations are equal}
+		*/
+		equals(location) {
 			let res = this === location;
 			if (!res && location instanceof CurveLocation) {
-				const c1 = this.curve;
-				const c2 = location.curve;
-				const p1 = c1._path;
-				if (p1 === c2._path) {
-					const { abs } = Math;
-					const epsilon = GEOMETRIC_EPSILON;
-					const i1 = !_ignoreOther && this._intersection;
-					const i2 = !_ignoreOther && location._intersection;
-					const diff = this.point.isClose(location.point, epsilon) ? abs(this.offset - location.offset) : Infinity;
-					res = (diff < epsilon || !!p1 && abs(p1.length - diff) < epsilon) && (!i1 && !i2 || !!i1 && !!i2 && i1.equals(i2, true));
-				}
+				const i1 = this._intersection;
+				const i2 = location._intersection;
+				res = this.#isSameSpot(location) && (!i1 && !i2 || !!i1 && !!i2 && i1.#isSameSpot(i2));
 			}
 			return res;
+		}
+		#isSameSpot(location) {
+			const p1 = this.curve._path;
+			if (p1 === location.curve._path) {
+				const { abs } = Math;
+				const epsilon = GEOMETRIC_EPSILON;
+				const diff = this.point.isClose(location.point, epsilon) ? abs(this.offset - location.offset) : Infinity;
+				return diff < epsilon || !!p1 && abs(p1.length - diff) < epsilon;
+			}
+			return false;
 		}
 		/**
 		* Returns a string representation of the curve location.
@@ -18204,9 +18218,9 @@ var paper = (function() {
 		* @see #isTouching()
 		*/
 		hasOverlap() {
-			return !!this.#overlap;
+			return !!this._overlap;
 		}
-		static insert(locations, location, merge) {
+		static insert(locations, location) {
 			const { length } = locations;
 			let l = 0;
 			let r = length - 1;
@@ -18221,9 +18235,9 @@ var paper = (function() {
 			while (l <= r) {
 				const m = l + r >>> 1;
 				const location2 = locations[m];
-				const found = merge && (location.equals(location2) ? location2 : search(m, -1) ?? search(m, 1));
+				const found = location.equals(location2) ? location2 : search(m, -1) ?? search(m, 1);
 				if (found) {
-					if (location.#overlap) found.#overlap = found._intersection.#overlap = true;
+					if (location._overlap) found._overlap = found._intersection._overlap = true;
 					return found;
 				}
 				const path1 = location.path;
@@ -19051,7 +19065,9 @@ var paper = (function() {
 			const { values } = this;
 			const t = getNearestCurveTime(values, target);
 			const pt = getCurvePoint(values, t);
-			return new CurveLocation(this, t, pt, void 0, target.getDistance(pt));
+			const location = new CurveLocation(this, t, pt);
+			location._distance = target.getDistance(pt);
+			return location;
 		}
 		/**
 		* Returns the nearest point on the curve to the specified point.
@@ -19277,11 +19293,12 @@ var paper = (function() {
 			sharesEnd: curve1.next === curve2
 		}) : getCurveSelfIntersection(v1, curve1.previous === curve1);
 		for (const [time1, time2, overlap] of intersections) {
-			const location1 = new CurveLocation(curve1, time1, null, overlap);
-			const location2 = new CurveLocation(curve2 ?? curve1, time2, null, overlap);
+			const location1 = new CurveLocation(curve1, time1);
+			const location2 = new CurveLocation(curve2 ?? curve1, time2);
 			location1._intersection = location2;
 			location2._intersection = location1;
-			if (!include || include(location1)) CurveLocation.insert(locations, location1, true);
+			location1._overlap = location2._overlap = overlap;
+			if (!include || include(location1)) CurveLocation.insert(locations, location1);
 		}
 	}
 	function getCurveValues(segment1, segment2, matrix, straight) {
@@ -19741,7 +19758,7 @@ var paper = (function() {
 		* @return the resulting path item
 		*/
 		divide(path, options) {
-			return options && (options.trace === false || options.stroke) ? splitBoolean(this, path, "divide", options) : createResult([this.subtract(path, options), this.intersect(path, options)], true, this, path, options);
+			return options && (options.trace === false || options.stroke) ? splitBoolean(this, path, "divide", options) : createResult([this.subtract(path, options), this.intersect(path, options)], { simplify: true }, this, path, options);
 		}
 		resolveCrossings() {
 			const children = this._children;
@@ -21925,10 +21942,10 @@ var paper = (function() {
 		}
 		return paths;
 	}
-	function createResult(paths, simplify, path1, path2, options) {
+	function createResult(paths, reduceOptions, path1, path2, options) {
 		let result = new CompoundPath(Item.NO_INSERT);
 		result.addChildren(paths);
-		result = result.reduce({ simplify });
+		result = result.reduce(reduceOptions);
 		return placeResult(path1, result, options, [path2 ?? []].flat());
 	}
 	function placeResult(item, result, options, others = []) {
@@ -21951,7 +21968,7 @@ var paper = (function() {
 			for (const item of [path1, ...path2]) compound.addChildren(tracePaths([getOperand(item)], booleanOperators.unite));
 			paths = tracePaths([compound], booleanOperators.unite);
 		} else paths = tracePaths(getOperands(path1, combinePaths(path2, operation)), booleanOperators[operation]);
-		return createResult(paths, true, path1, path2, options);
+		return createResult(paths, { simplify: true }, path1, path2, options);
 	}
 	function combinePaths(paths, operation) {
 		const list = [paths ?? []].flat();
@@ -21984,7 +22001,7 @@ var paper = (function() {
 				paths.push(path);
 			}
 		}
-		return createResult(paths, false, path1, path2, options);
+		return createResult(paths, { simplify: false }, path1, path2, options);
 	}
 	function reorientPaths(paths, fillRule, clockwise) {
 		if (paths.length) {
@@ -22193,7 +22210,7 @@ var paper = (function() {
 		}
 		return bounds;
 	}
-	function addBevelJoin(segment, join, radius, miterLimit, matrix, strokeMatrix, addPoint, isArea) {
+	function addBevelJoin(segment, join, radius, miterLimit, matrix, strokeMatrix, addPoint) {
 		const curve2 = segment.curve;
 		const curve1 = curve2.previous;
 		const point = curve2.point1.transform(matrix);
@@ -22204,7 +22221,6 @@ var paper = (function() {
 			normal1 = normal1.negate();
 			normal2 = normal2.negate();
 		}
-		if (isArea) addPoint(point);
 		addPoint(point.add(normal1.transform(strokeMatrix)));
 		if (join === "miter") {
 			const corner = Line.intersect(normal1.x, normal1.y, -normal1.y, normal1.x, normal2.x, normal2.y, -normal2.y, normal2.x, true, true, true);
@@ -22359,8 +22375,10 @@ var paper = (function() {
 					closed: true
 				});
 				const addToArea = (point) => area.add(point);
-				if (isJoin) addBevelJoin(segment, join, radius, miterLimit, strokeSpace, null, addToArea, true);
-				else addSquareCap(segment, cap, radius, strokeSpace, null, addToArea, true);
+				if (isJoin) {
+					addToArea(segment._point.transform(strokeSpace));
+					addBevelJoin(segment, join, radius, miterLimit, strokeSpace, null, addToArea);
+				} else addSquareCap(segment, cap, radius, strokeSpace, null, addToArea, true);
 				if (!area.isEmpty()) return area.contains(strokePoint) || isCloseEnough(area.getNearestPoint(strokePoint), tolerancePadding);
 			}
 		}
@@ -34554,10 +34572,10 @@ var paper = (function() {
 		const handlers = ["onFrame", "onResize"].concat(toolHandlers, options.handlerNames || []);
 		const params = [];
 		const args = [];
-		function expose(scope, hidden) {
-			for (const key in scope) if ((hidden || !/^_/.test(key) && (!(key in globalThis) || Object.hasOwn(scope, key))) && identifiers.has(key)) {
+		function expose(values, key) {
+			if (identifiers.has(key)) {
 				params.push(key);
-				args.push(scope[key]);
+				args.push(values[key]);
 			}
 		}
 		const { importModule, url } = options;
@@ -34573,15 +34591,16 @@ var paper = (function() {
 				...exports
 			} : exports;
 		}
-		expose({
+		const internals = {
 			__$__,
 			$__,
 			__$assign__,
 			__$import__,
 			paper: scope,
 			tool
-		}, true);
-		expose(scope);
+		};
+		for (const key in internals) expose(internals, key);
+		for (const key in scope) if (!/^_/.test(key) && (!(key in globalThis) || Object.hasOwn(scope, key))) expose(scope, key);
 		body = "var module = { exports: {} }; " + body;
 		for (const key of handlers) if (identifiers.has(key)) {
 			params.push(key);

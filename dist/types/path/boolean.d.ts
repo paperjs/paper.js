@@ -14,7 +14,9 @@ export declare function getAppliedCopy(item: PathItem, options?: {
 }): PathItem;
 export declare function closePaths<T extends PathItem>(item: T): T;
 export declare function tracePaths(operands: PathItem[], operator: Operator): Path[];
-export declare function createResult(paths: PathItem[], simplify: boolean, path1: PathItem, path2: PathItem | PathItem[] | null | undefined, options?: BooleanOptions): PathItem;
+export declare function createResult(paths: PathItem[], reduceOptions: {
+    simplify: boolean;
+}, path1: PathItem, path2: PathItem | PathItem[] | null | undefined, options?: BooleanOptions): PathItem;
 export declare function placeResult<T extends Item>(item: PathItem, result: T, options?: {
     insert?: boolean;
 } | null, others?: PathItem[]): T;

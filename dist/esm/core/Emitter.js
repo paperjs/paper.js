@@ -140,13 +140,8 @@ export class Emitter extends Base {
         const callbacks = getOwn(this, '_callbacks');
         const key = install ? 'install' : 'uninstall';
         if (events && callbacks) {
-            for (const [type, handlers] of Object.entries(callbacks)) {
-                if (handlers.length > 0) {
-                    const func = events[type]?.[key];
-                    if (func) {
-                        func.call(this, type);
-                    }
-                }
+            for (const type in callbacks) {
+                events[type]?.[key]?.call(this, type);
             }
         }
     }

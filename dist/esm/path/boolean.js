@@ -105,11 +105,11 @@ export function tracePaths(operands, operator) {
     }
     return paths;
 }
-export function createResult(paths, simplify, path1, path2, options) {
+export function createResult(paths, reduceOptions, path1, path2, options) {
     let result = new CompoundPath(Item.NO_INSERT);
     result.addChildren(paths);
     // See if the item can be reduced to a simple Path.
-    result = result.reduce({ simplify });
+    result = result.reduce(reduceOptions);
     return placeResult(path1, result, options, [path2 ?? []].flat());
 }
 // Inserts the result unless the options say otherwise, above the item or
@@ -156,7 +156,7 @@ export function traceBoolean(path1, path2, operation, options) {
     else {
         paths = tracePaths(getOperands(path1, combinePaths(path2, operation)), booleanOperators[operation]);
     }
-    return createResult(paths, true, path1, path2, options);
+    return createResult(paths, { simplify: true }, path1, path2, options);
 }
 /*
  * Combines a list of paths into the one path that path1 is operated on
@@ -211,7 +211,7 @@ export function splitBoolean(path1, path2, operation, options) {
             }
         }
     }
-    return createResult(paths, false, path1, path2, options);
+    return createResult(paths, { simplify: false }, path1, path2, options);
 }
 /*
  * Reorients the paths so that they fill the same area by any fill rule as

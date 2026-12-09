@@ -15,13 +15,12 @@ export declare function smoothSegments(segments: SegmentValues[], closed: boolea
 /**
  * Returns the handles that smooth the point between its neighbors, as
  * `Segment#smooth()` sets them: by Catmull-Rom splines or geometrically.
- * Points without a neighbor on a side, or at the side's end of a range, get
- * no handle there.
+ * Points without a neighbor on a side get no handle there.
  */
 export declare function getSmoothHandles(p0: Vector | null, p1: Vector, p2: Vector | null, { type, factor }: {
     type?: SmoothType;
     factor?: number;
-}, isFirst?: boolean, isLast?: boolean): {
+}): {
     handleIn?: Vector;
     handleOut?: Vector;
 };

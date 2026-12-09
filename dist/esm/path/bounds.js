@@ -118,7 +118,7 @@ export function getSegmentStrokeBounds(segments, closed, path, matrix, options) 
     }
     return bounds;
 }
-export function addBevelJoin(segment, join, radius, miterLimit, matrix, strokeMatrix, addPoint, isArea) {
+export function addBevelJoin(segment, join, radius, miterLimit, matrix, strokeMatrix, addPoint) {
     // Handle both 'bevel' and 'miter' joins, as they share a lot of code,
     // using different matrices to transform segment points and stroke
     // vectors to support Style#strokeScaling. The join is constructed
@@ -134,9 +134,6 @@ export function addBevelJoin(segment, join, radius, miterLimit, matrix, strokeMa
     if (angle < 0 || angle >= 180) {
         normal1 = normal1.negate();
         normal2 = normal2.negate();
-    }
-    if (isArea) {
-        addPoint(point);
     }
     addPoint(point.add(normal1.transform(strokeMatrix)));
     if (join === 'miter') {
