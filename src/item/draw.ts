@@ -30,7 +30,7 @@ import {
   releaseCanvas
 } from '../internal.ts'
 import type { Style } from '../style/Style.ts'
-import type { PathValues } from '../values/path.ts'
+import type { DashPattern, PathValues } from '../values/path.ts'
 import type { Item } from './Item.ts'
 import type { View } from '../view/View.ts'
 
@@ -114,7 +114,7 @@ export function paintItem(
     // If shadowColor is defined, clear it after the first paint, so it
     // won't be applied to both fill and stroke.
     if (isStrokeFirst) {
-      strokeItem(item, ctx, strokeMatrix)
+      strokeItem(item, ctx, strokeMatrix, hasFill)
       ctx.shadowColor = 'rgba(0,0,0,0)'
     }
     if (hasFill) {
@@ -136,39 +136,63 @@ export function paintItem(
       ctx.shadowColor = 'rgba(0,0,0,0)'
     }
     if (hasStroke && !isStrokeFirst) {
-      strokeItem(item, ctx, strokeMatrix)
+      strokeItem(item, ctx, strokeMatrix, false)
     }
   }
 }
 
+// A path of an item with its dash pattern aligned to its corners:
+export type AlignedDash = { path: PathValues; pattern: DashPattern }
+
 // Strokes the path defined on the canvas context. Dashes aligned to corners
 // are fitted to each path of the item, so each is stroked on its own with its
-// pattern, and the item's geometry is defined again for the fill after it:
+// pattern, and the item's geometry is defined again for a fill after it. The
+// item keeps the patterns until it changes, except where the stroke matrix
+// fits them to the view:
 function strokeItem(
   item: Item,
   ctx: CanvasRenderingContext2D,
-  strokeMatrix?: Matrix | null
+  strokeMatrix: Matrix | null | undefined,
+  isFillAfter: boolean
 ) {
   const { dashArray, dashAlignment } = item._style
   const matrix = strokeMatrix ?? null
-  const paths =
+  const dashes =
     dashAlignment === 'corners' && dashArray.length
-      ? item._getPathValues?.(matrix)
+      ? matrix
+        ? getAlignedDashes(item, matrix)
+        : (item._alignedDashes ??= getAlignedDashes(item, null))
       : null
-  if (paths) {
-    for (const path of paths) {
-      const pattern = getDashPattern(path, dashArray, 0, dashAlignment)
+  if (dashes) {
+    for (const { path, pattern } of dashes) {
       ctx.beginPath()
       drawPathValues(ctx, path)
       ctx.setLineDash(pattern.dashArray)
       ctx.lineDashOffset = pattern.dashOffset
       ctx.stroke()
     }
-    ctx.beginPath()
-    item._drawGeometry!(ctx, matrix)
+    if (isFillAfter) {
+      ctx.beginPath()
+      item._drawGeometry!(ctx, matrix)
+    }
   } else {
     ctx.stroke()
   }
+}
+
+// Returns the paths of the item with their dash patterns aligned to their
+// corners, or null if it has no paths:
+function getAlignedDashes(
+  item: Item,
+  matrix: Matrix | null
+): AlignedDash[] | null {
+  const { dashArray } = item._style
+  return (
+    item._getPathValues?.(matrix).map(path => ({
+      path,
+      pattern: getDashPattern(path, dashArray, 0, 'corners')
+    })) ?? null
+  )
 }
 
 // Draws the path, transformed by the matrix if there is one:

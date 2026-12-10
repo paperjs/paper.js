@@ -96,6 +96,7 @@ import type { MouseEvent } from '../event/MouseEvent.ts'
 import type { DrawEvent } from '../event/DrawEvent.ts'
 import type { FrameEvent } from '../view/View.ts'
 import type { ItemProps } from './props.ts'
+import type { AlignedDash } from './draw.ts'
 import type { PathValues } from '../values/path.ts'
 import type { SVGExportOptions } from '../svg/svgExport.ts'
 import type { SVGImportOptions } from '../svg/svgImport.ts'
@@ -257,6 +258,7 @@ export class Item extends Emitter {
   _position: Point | undefined
   _decomposed: ReturnType<Matrix['decompose']> | undefined
   _globalMatrix: Matrix | undefined
+  _alignedDashes: AlignedDash[] | null | undefined
   _parentGlobalMatrix: Matrix | null | undefined
   _boundsCache?: Set<Item>
   _updateVersion?: number
@@ -402,6 +404,10 @@ export class Item extends Emitter {
     } else if (flags & ChangeFlag.STROKE) {
       // Strokes change the stroke bounds, but not the position:
       this._bounds = undefined
+    }
+    if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) {
+      // Dashes aligned to corners are fitted to both, see strokeItem():
+      this._alignedDashes = undefined
     }
     if (flags & ChangeFlag.MATRIX) {
       this._globalMatrix = undefined

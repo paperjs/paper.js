@@ -1265,7 +1265,7 @@ describe('Path', () => {
     const red = new Color(1, 0, 0, 1)
     const none = new Color(0, 0, 0, 0)
     // The paths of a compound path are each fitted to their own length:
-    new CompoundPath({
+    const path = new CompoundPath({
       children: [
         new Path({ segments: [[0, 5], [40, 5]] }),
         new Path({ segments: [[0, 15], [70, 15]] })
@@ -1275,8 +1275,8 @@ describe('Path', () => {
       dashArray: [10, 5],
       dashAlignment: 'corners'
     })
-    const raster = layer.rasterize({ resolution: 72, insert: false })
     const testPixels = (y, pixels) => {
+      const raster = layer.rasterize({ resolution: 72, insert: false })
       for (const x in pixels) {
         equals(
           raster.getPixel(+x, y),
@@ -1291,6 +1291,32 @@ describe('Path', () => {
     // 70 / 15 rounds to 5 periods: dashes from 0 to 4.7, 9.3 to 18.7, ...,
     // 65.3 to 70:
     testPixels(15, { 2: 1, 6: 0, 14: 1, 20: 0, 67: 1 })
+    // The dashes follow changes of the paths and of the style:
+    path.firstChild.lastSegment.point.x = 70
+    testPixels(5, { 2: 1, 6: 0, 14: 1, 20: 0, 67: 1 })
+    path.dashArray = [20, 10]
+    // 70 / 30 rounds to 2 periods: dashes from 0 to 11.7, 23.3 to 46.7 and
+    // 58.3 to 70:
+    testPixels(15, { 2: 1, 15: 0, 30: 1, 50: 0, 67: 1 })
+  })
+
+  test('Path#dashAlignment with the fill after the stroke', () => {
+    const layer = new Layer()
+    // The fill covers all paths, not only the last one stroked:
+    new CompoundPath({
+      children: [
+        Path.rectangle({ point: [0, 0], size: [20, 20], insert: false }),
+        Path.rectangle({ point: [40, 0], size: [20, 20], insert: false })
+      ],
+      fillColor: 'blue',
+      strokeColor: 'red',
+      dashArray: [4, 2],
+      dashAlignment: 'corners',
+      paintOrder: 'stroke'
+    })
+    const raster = layer.rasterize({ resolution: 72, insert: false })
+    equals(raster.getPixel(10, 10), new Color(0, 0, 1, 1), 'first path')
+    equals(raster.getPixel(50, 10), new Color(0, 0, 1, 1), 'second path')
   })
 
   test('Path#cubicCurveTo() and #quadraticCurveTo() with coordinates, as canvas takes them', () => {
