@@ -752,6 +752,11 @@ export interface ItemStyleProperties {
    * centres a dash on each corner and end, ignoring the dash offset. Text
    * draws its dashes as they are.
    *
+   * Compound paths stroke each of their paths on its own then, so their
+   * shadows fall on each other's strokes. In SVG, one element can't fit
+   * the dashes to each of its paths, so compound paths of several paths are
+   * exported with the dash array as it is.
+   *
    * @example {@paperscript}
    * var path = Path.rectangle({
    *     point: [20, 20],
