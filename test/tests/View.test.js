@@ -1399,6 +1399,19 @@ describe('View', () => {
     tool.remove()
   })
 
+  test('Tools created with insert: false stay out of the scope', () => {
+    const tools = paper.tools.slice()
+    const active = paper.tool
+    const tool = new Tool({ minDistance: 10, insert: false })
+    equals(paper.tools, tools)
+    equals(paper.tool === active, true, 'the active tool')
+    equals(
+      [tool.isActive(), tool.activate(), tool.remove()],
+      [false, false, false]
+    )
+    equals([tool.minDistance, 'insert' in tool], [10, false])
+  })
+
   test('Tools without mousedrag handlers get drags as mousemove', () => {
     const tool = new Tool()
     const types = []
