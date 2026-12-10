@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Thu Dec 10 09:26:25 2026 +0100
+ * Date: Thu Dec 10 01:33:30 2026 +0100
  *
  ***
  *
@@ -8182,9 +8182,8 @@ var paper = (function() {
 		#getPen(offset, side) {
 			return createPen(this.#pens.getValues(offset, side), this.stroke.radius);
 		}
-		#getSpanPen(span, offset) {
-			const { end } = span;
-			return offset < end ? this.#getPen(max$19(offset, span.start), "after") : this.#getPen(end, "before");
+		#getSpanPen({ start, end }, offset) {
+			return this.#getPen(clamp(offset, start, end), offset - start < end - offset ? "after" : "before");
 		}
 		#getOffset(part, t) {
 			return part.offset + part.length * getCurveLength(part.v, 0, t) / part.curveLength;
