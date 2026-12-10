@@ -1,6 +1,6 @@
 ### Changed
 
-- `GradientStop#offset` returns `null` rather than `undefined` for stops
+- Return `null` rather than `undefined` from `GradientStop#offset` for stops
   without an offset, where the gradient spreads them evenly.
-- `Color#alpha` accepts `null` in its type, which removes the alpha, as it
+- Accept `null` in the type of `Color#alpha`, which removes the alpha, as it
   already did.

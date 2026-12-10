@@ -1,9 +1,9 @@
 ### Changed
 
-- `new Color('rgb', [red, green, blue], alpha)`, an undocumented internal
-  form, no longer reads the alpha.
-- `new Color()` no longer reads objects that aren't plain, such as class
-  instances or `Object.create(null)`, by their property names, as
+- Stop reading the alpha in `new Color('rgb', [red, green, blue], alpha)`, an
+  undocumented internal form.
+- Stop reading objects that aren't plain, such as class instances or
+  `Object.create(null)`, by their property names in `new Color()`, as
   `Color.from()` and `Color#equals()` already did.
 
 ### Fixed
