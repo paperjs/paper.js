@@ -1,5 +1,336 @@
 # Change Log
 
+## `1.0.0-rc.2`
+
+### Added
+
+- Add `Style#dashAlignment`: `'corners'` fits the dashes to the corners and
+  ends of each path, centring a dash on each, as Illustrator aligns them, in
+  drawing, `dash()`, `outline()`, `expand()` and SVG export (#2907).
+- Add `Raster#linked`, the URL of the file that a host links an image to,
+  and `Raster#embed()`: changing the pixels of linked images throws until
+  `embed()` embeds them, and copies and JSON keep the link.
+- Add the `activate` option to the `Project` constructor:
+  `new Project(element, { activate: false })` makes a project without
+  activating it or emitting events, unless the scope has no active project.
+- Add the `fetchImages` option to `importSVG()`, to import untrusted SVG
+  without the images it links to, which could read local files and make
+  requests on servers.
+- Add `SwatchDefinition`, a named color or gradient that colors refer to
+  with `{ swatch, tint }` or `{ swatch, origin, destination }`, see
+  `Color#swatch` and `Color#tint`: changing the swatch changes all of them,
+  and `Project#swatchDefinitions` lists the swatches in use. In hosted
+  projects, swatches load from the host, with `global` and `spot`.
+- Add `Numerical.modulo()`, the remainder of a division that stays positive
+  for negative values.
+- Add the functions `exportJSON(value, options)` and `importJSON(json)`,
+  which replace `Base.exportJSON()` and `Base.importJSON()`, and are also
+  available on scopes and in PaperScript.
+
+### Changed
+
+- Return `null` from `Item#index` and `Project#index` once the item or
+  project is removed, instead of `undefined`, as their types say.
+- Type `Raster#image` as `HTMLImageElement | null`: rasters backed by a
+  canvas return `null` there, see `Raster#canvas` and `Raster#element`.
+- Require `point` in `SegmentProps`, as objects without it are read as
+  points.
+- Type `PathItem#reduce()` and `CompoundPath#reduce()` to return a
+  `PathItem`.
+- Return the path itself, resolved, from `PathItem#intersect([])`, as
+  `subtract([])` and `intersect()` from `paper/boolean` do.
+- Ignore transformations of the view by singular matrices, such as
+  `view.scale(0)`.
+- Emit a load event on copies of loaded rasters too, as setting
+  `Raster#image` does.
+- List all values passed in the error for invalid `Matrix` arguments.
+- Let tweens created through `new Tween()` on items run on the item's
+  frames, as the ones of `Item#tween()` do.
+- Narrow the type of the rectangle that `Rectangle#contains()` takes to the
+  forms it reads: rectangles, `{ x, y, width, height }` and arrays.
+- Stop reading the alpha in `new Color('rgb', [red, green, blue], alpha)`, an
+  undocumented internal form.
+- Stop reading objects that aren't plain, such as class instances or
+  `Object.create(null)`, by their property names in `new Color()`, as
+  `Color.from()` and `Color#equals()` already did.
+- Type `Item#addTo()`, `#copyTo()`, `#sendToBack()` and `#bringToFront()`
+  as returning the item or `null`, and `Item#globalToLocal()` and
+  `#parentToLocal()` as returning `null` for items scaled to nothing, as
+  they do.
+- Make `Item#insertAbove()`, `#insertBelow()`, `#replaceWith()`,
+  `#isChild()` and `#isAncestor()` throw on `null` items, which they
+  ignored. `#addChildren()` and `#insertChildren()` still leave them out.
+- Type `SymbolDefinition#name` and `PatternDefinition#name` as `null`
+  without one, and their `#project` as read-only.
+- Make `Matrix#apply()` apply the matrix through all children and set
+  `Item#applyMatrix` on the items it applies it to, and remove its parameter.
+  Before, it only applied the matrices of items that already applied them. To
+  apply the matrix to one item alone, set its `Item#applyMatrix`.
+- Return `null` from `Path#firstSegment`, `#lastSegment`, `#firstCurve` and
+  `#lastCurve` on empty paths, as on compound paths, and type them so.
+- Type `Path#arcTo()`, `#arcBy()` and those of `CompoundPath` by their
+  documented forms only.
+- Take `flatness`, `maxRecursion`, `ignoreStraight` and `matrix` as options
+  in `new PathFlattener(path, options)`.
+- List `normal` in `PaperScope#support.nativeBlendModes`.
+- Return `null` rather than `undefined` from `GradientStop#offset` for stops
+  without an offset, where the gradient spreads them evenly.
+- Accept `null` in the type of `Color#alpha`, which removes the alpha, as it
+  already did.
+- Make `Color#toCanvasStyle()`, which was never documented, internal.
+- Call the `processItem()` option of SVG imports only with items, no longer
+  with the `SymbolDefinition` of a `<symbol>` element.
+- Declare that `Item#exportSVG()` returns `null` for items that SVG has no
+  element for, such as `HostItem`.
+- Word error messages alike, starting with "Invalid", "Unknown",
+  "Unsupported" or "Unable to".
+- Make `ToolEvent#lastPoint` the current point when the mouse first enters the
+  view, so `#delta` is zero there and `#middlePoint` the point, not `null`.
+- Type `Project#host` and `#currentTextStyle` as `null` without one.
+
+### Removed
+
+- Remove the `type` option of hit-tests, which `{ class: PathItem }` and
+  `{ class: Path }` replace.
+- Remove the undocumented `Project#removeOn()`, which only the mouse handling
+  of views used.
+- Remove `Base.exportJSON()` and `Base.importJSON()`, and `#exportJSON()` of
+  all other objects than items and projects, such as `Point`, `Color`,
+  `Segment` and `SymbolDefinition`: use `exportJSON(value)`.
+- Remove the hidden `matrix` argument of `Item#intersects()` and the
+  `merge` argument of `CurveLocation.insert()`, which always merges.
+
+### Fixed
+
+- Fix `dash()` and `outline()` cutting the dash that runs through the
+  start of a closed path in two, where the canvas joins it.
+- Fix holes at bevel and miter joins of stroke profiles whose pen turns
+  faster than it moves, between the strips that it sweeps there (#2609).
+- Fix round joins of stroke profiles whose pen changes at the join, which
+  reached beyond butt and square caps closer than the pen is wide, and slits
+  that round joins left at sharp corners (#2609).
+- Fix round joins of stroke profiles whose pen steps at the join, which were
+  the whole pen after the step, and notches where closed paths with stroke
+  profiles close smoothly after a sliver left out (#2609).
+- Fix notches that `offset()` and `outline()` cut down to the path where
+  the offset of a curve has cusps close together (#2906).
+- Fix moving the active layer with `insertAbove()`, `insertBelow()` or
+  `Project#insertLayer()`, which activated a neighbouring layer instead
+  (#2916).
+- Fix `Item#getPreviewBounds(matrix)`, which applied the item's matrix twice,
+  so items with matrices and effects lost their content when drawn through a
+  temporary canvas.
+- Fix hit-testing the `position` of items with matrices, such as shapes and
+  rasters.
+- Fix drawing the selected `position` of items in transformed views.
+- Fix `Item#tween()` with a duration of `0`, which dropped the target state
+  and never completed: such tweens now apply their end state when they start.
+- Fix `Item#insertAbove()` and `#insertBelow()` of an item inside the item,
+  which removed it and still returned it instead of `null`.
+- Fix `Raster#image` and `#source`, which switched back to an image they
+  replaced, when that one loaded last.
+- Fix `Item#previewBounds` of clipped groups, which measured all of their
+  content instead of their clip item.
+- Fix `Raster#load()` for images that already failed to load, which never
+  settled instead of rejecting.
+- Fix hits on rasters inside a pixel, which reported the next pixel from its
+  middle on, and an offset outside the raster at its right and bottom edges.
+- Fix `smooth()` from `paper/smoothing` throwing on empty closed paths.
+- Fix `PathItem#dash()` and outlined strokes hanging on dash patterns with
+  negative lengths, which the canvas ignores.
+- Fix rasters releasing canvases passed to them for reuse when their size or
+  image changes, so other rasters could draw on them. Rasters no longer
+  release their canvases, which are garbage-collected instead.
+- Fix clip masks with effects ignoring the matrix of the effects' output, as
+  that of shapes, rasters, symbol items and text.
+- Fix `StrokeProfileStop` losing its offset in JSON when it isn't on a path.
+- Fix `PathText` throwing on text paths without length.
+- Fix `Numerical.solveQuartic()` returning 0 instead of -1 when all
+  coefficients are 0.
+- Fix `Path#copyContent()` from a path that is closed differently, which
+  left the curves of the path out of sync.
+- Fix `PathItem.create()` with `children`, which created an empty path
+  instead of a compound path.
+- Fix `Curve#splitAt()` with an offset, which split the path at that offset
+  on the path instead of on the curve. Locations on other curves no longer
+  split the path, as with `Curve#divideAt()`.
+- Fix `subtract()`, `intersect()` and `divide()` with `trace: false` and an
+  empty list of paths, which threw an error.
+- Fix `Path.ellipse()` and `Shape.ellipse()` with a number as `radius`.
+- Fix `Path#smooth()` and `#simplify()` with a range that ends at the
+  closing curve of a closed path, which left out its end segment.
+- Fix `split()` in `paper/boolean` to return the paths that it doesn't
+  split as copies, with their segments as `[point, handleIn, handleOut]`.
+- Fix `split()` in `paper/boolean` to return the handles that paths leave out
+  as new arrays: changing one in a result changed those of later results.
+- Fix `new Curve(undefined)` to create an empty curve, as the types allow.
+- Fix `Item#expand()` and the `'outline'` effect to keep the paint order of
+  paths with `paintOrder: 'stroke'`, with the outline of the stroke below the
+  fill.
+- Fix hit-testing paths with stroke profiles that don't scale their stroke,
+  when the view is zoomed.
+- Fix `dash()` returning dashes that start with a curve of zero length,
+  where a dash starts at the end of a curve.
+- Fix holes in the outlines of thin strokes with profiles where the pen turns
+  around, from loops that both halves of a fold share.
+- Fix the preview bounds and compositing of clipped groups whose clip mask has
+  effects.
+- Fix `Raster#load()` rejecting with the error of an image the raster had
+  replaced, and copies of loading rasters never loading.
+- Fix `TextItem#runs` set to plain objects dropping the text's style for the
+  properties they leave out, such as its fill color.
+- Fix `Path#flatten(0)` subdividing to the limit instead of using the default
+  flatness.
+- Fix `path.segments = null` and `path.pathData = null` throwing instead of
+  emptying the path, and `smooth()` and `simplify()` throwing on `from: null`
+  or `to: null`.
+- Fix `Project#invalidate()` throwing on columns with `keys: null`.
+- Fix false double-clicks between events from `View#dispatchMouseEvent()` and
+  the DOM, by timing dispatched events with `performance.now()`.
+- Fix `Color#set()` to release the gradient that it replaces, which kept
+  notifying the color of its changes.
+- Fix `Shape#type` to convert the radius and change the geometry.
+- Fix `AreaText` with text wraps in its layer, which threw when scaled to
+  nothing.
+- Fix `PathText#strokeBounds`, which left out the stroke.
+- Fix selecting points of rectangles, e.g. `rectangle.center.selected = true`,
+  which threw.
+- Fix `exportJSON(value, options)`, which added a formatter to the options.
+- Fix `Item#name` and `Segment#name` to keep the old name in the lookup when
+  they reject a numeric one.
+- Fix `CurveLocation#segment`, which could return a segment from before a
+  change of the path.
+- Fix area text wrapping around items that keep their matrix where they were
+  before it moved them (#2915).
+- Fix `once()` handlers that return `false` not stopping the event.
+- Fix `Item#equals()` ignoring the items' effects.
+- Fix `Curve#isLast()` throwing on curves of a path that was reversed.
+- Fix SVG import keeping the line breaks and indentation between the elements
+  of pretty-printed `<text>`, which SVG renders as one space.
+- Fix `PaperScript.execute()` passing compiled code's url to `evaluate`, but
+  not to `importModule`.
+- Fix the `on…` handler properties of items, views and tools after `off()`
+  removed their handler, which they still returned.
+- Fix the bitwise compound assignments `|=`, `&=` and `^=` in PaperScript,
+  which resulted in `undefined`.
+- Fix `Tween#start()` after `stop()`, or after frames of a tween created
+  with `start: false`, which left the tween standing still.
+- Emit the view size and a `Size` delta in the first resize event of
+  PaperScript, as `View#viewSize` does, instead of the visible area in
+  project coordinates and a `Point`.
+- Report moves dispatched through `View#dispatchMouseEvent()` with button
+  `-1`, as the DOM does.
+- Return `false` from `Matrix#isInvertible()` for matrices with infinite
+  scaling or shearing values.
+- Keep named `export default function` and `class` declarations bound in
+  PaperScript.
+- Measure double-clicks in the events' times, so `View#dispatchMouseEvent()`
+  uses its `time` option for them.
+- Give canvases asked for with settings, e.g. `willReadFrequently`, their own
+  context instead of a reused one without them.
+- Type `exportJSON()` as returning a string, unless called with
+  `{ asString: false }`.
+- Fix `exportFrames()` on Node.js, which didn't activate the view's scope
+  before each frame, so `onFrame` handlers drew into the active project
+  instead of the view's.
+- Type the `Rectangle` constructor's `to` as a point and its `size` without
+  `{ x, y }`, as it reads them: an array as the second argument is a size.
+- Fix PaperScript passing `paper` and `tool` twice to the code, which
+  failed in strict evaluators, and gave the code the scope's active tool
+  instead of the one created for it.
+- Fix `exportJSON()` of a `Line`, which exported `{}`.
+- Fix `importJSON()` of arrays whose first element is `null`, which
+  threw.
+- Type the `modifiers` option of `View#dispatchMouseEvent()` and
+  `View#dispatchKeyEvent()` without `command` and `option`, which threw
+  since they are derived from the other modifiers.
+- Fix `ToolEvent#lastPoint` and `#delta` of mouseenter and mouseleave, which
+  came from the event before the previous one.
+- Fix setting `View#scaling` to values with a component of 0 or not a finite
+  number, which left the view without an inverse matrix, as `View#zoom` does.
+- Fix `importJSON()` of arrays that start with the name of a member of
+  `Object.prototype`, such as `['valueOf']` in `item.data`.
+- Fix unitless strings as `lineHeight`, such as `'1.5'`, which were read as
+  pixels instead of factors of the font size, as numbers are.
+- Fix setting `TextItem#runs` to the text's own runs, which gave every run
+  the style of the first one where its own matched the defaults.
+- Fix the bounds of a `PathText` without a text path, which threw for
+  letters without width.
+- Fix superscripts and subscripts with font sizes in units, such as `'24pt'`,
+  which were set at full size instead of smaller.
+- Fix `importSVG()` with `fetchImages: false` restoring items that SVG
+  exported by Paper.js stores with rasters that link to files or URLs. These
+  items are imported as drawn instead.
+- Fix `Color#type` to notify the color's owner, so that the colors of group
+  children and the drawn color change with it.
+- Fix `TextItem#unlink()` to keep the style of the item's first character,
+  not of the one before it.
+- Fix the SVG export of right-to-left text, which was anchored on the wrong
+  side.
+- Fix the SVG export of single-line point text, which ignored its indents
+  and the justification of its last line.
+- Fix `Color#equals()` for numbers, gradients and patterns, which it didn't
+  convert to colors.
+- Keep the paragraph style of a text item that `unlink()` takes out of its
+  story.
+- Fix the word positions of justified uppercase text where uppercasing
+  changes the length, as with `ß`.
+- Justify lines without running past their right edge where white space
+  spans pieces, as in double spaces with `letterKerning` or across runs.
+- Fix the SVG import of `<symbol>` elements with a `viewBox`, which were
+  clipped twice, to the wrong size.
+- Fix SVG import of patterns in `objectBoundingBox` units, SVG's default,
+  which now scale to the bounds of their item when their content scales with
+  the tiles, through a `viewBox` or `patternContentUnits`.
+- Fix the type of the `AreaText` constructor, which accepted rectangles as
+  `{ point, size }` and other objects that it read as properties.
+- Fix `subtract()`, `intersect()` and `exclude()` of `paper/boolean`
+  with empty lists of others, which threw or returned the region unresolved,
+  and make `unite([])` throw an error that says so.
+- Fix the alpha of gradient and pattern colors in JSON and in
+  `new Color(type, ...components)`, which dropped it. Their constructors take
+  it after their components.
+- Fix copies of gradient colors, whose items didn't redraw when their gradient
+  changed.
+- Fix `Raster#size` set to an empty size, which kept the old bounds and
+  canvas.
+- Fix `Raster#opacity` with blend modes that canvas lacks, such as `'add'`,
+  which applied the opacity twice.
+- Fix `Item#addChildren()` and `#children` on items without children, such
+  as paths, which threw.
+- Fix `Raster#getAverageColor()` for rectangles and points given as arrays,
+  or as objects other than `{ x, y, width, height }` and `{ x, y }`, which
+  returned `null`.
+- Fix `Path#segments` setter emptying the path when set to its own
+  segments, and leaving the replaced segments linked to the path.
+- Fix `Path#flatten()` and `PathFlattener` on empty closed paths.
+- Fix `Path#closed` adding a stray curve to empty paths whose curves were
+  read already.
+- Fix `View#dispatchKeyEvent()` with the `option` and `command` keys, which
+  threw.
+- Throw for unknown easings when creating a tween, instead of on its first
+  frame.
+- Report a missing canvas id in `new Project(id)` and `paper.setup(id)`.
+- Fix `new Color()`, `Color#set()` and the color operators, which didn't
+  clamp the alpha between `0` and `1` as the `alpha` setter does.
+- Fix `Color#set()`, which didn't notify the color's owner, so
+  `group.fillColor.set()` didn't reach the children or redraw.
+- Fix text with a font size in percent, such as `'50%'`, which canvas
+  couldn't read.
+- Type `GradientStop#offset` and `Style#fontVariations` as possibly `null`,
+  as they are when unset.
+- Draw elliptical radial gradients in the right place on items that keep a
+  matrix, such as shapes.
+- Type `Color#highlight` as `null` when it isn't set, and
+  `Style#letterScaling` as a number or a point.
+- Leave out items that SVG has no element for, such as `HostItem`, in SVG
+  exports, instead of failing in symbols, patterns and with `bounds`.
+- Import `vector-effect` as a boolean `strokeScaling`, not as a string.
+- Fix the boolean operations of `paper/boolean` with an empty region, which
+  removed small regions far from the origin.
+- Fix CSS colors with the alpha in percent, as in `rgba(255, 0, 0, 50%)`,
+  and with the alpha after a slash, as in `rgb(255 0 0 / 0.5)`.
+
 ## `1.0.0-rc.1`
 
 ### News
