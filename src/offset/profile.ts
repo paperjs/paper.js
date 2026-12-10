@@ -239,12 +239,14 @@ export class ProfileSweep extends Sweep<PenPart> {
   }
 
   // Returns the pen of the span at the offset within it, also where rounding
-  // took the offset beyond its ends, and onto the other side of a step there:
-  #getSpanPen(span: Span, offset: number): Pen {
-    const { end } = span
-    return offset < end
-      ? this.#getPen(max(offset, span.start), 'after')
-      : this.#getPen(end, 'before')
+  // took the offset beyond its ends, or close enough to them to count as on
+  // a step there. The pen only steps at the ends of spans, so it is taken on
+  // the side of the nearer end that faces into the span:
+  #getSpanPen({ start, end }: Span, offset: number): Pen {
+    return this.#getPen(
+      clamp(offset, start, end),
+      offset - start < end - offset ? 'after' : 'before'
+    )
   }
 
   // Returns the offset along the path at the time on the part. Regularizing can

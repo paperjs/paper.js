@@ -436,6 +436,41 @@ describe('PathItem#offset() and #outline()', () => {
     equals(getArea(30 - 1e-12), getArea(30), null, { tolerance: 1e-6 })
   })
 
+  test('Pens on either side of steps, within rounding of them', () => {
+    // Where rounding leaves the offset of a curve's end short of a step, the
+    // pen stays the one before it, also on the curve after it:
+    const curve = new Path({
+      segments: [
+        [[53.17, 182.32], [0, 0], [129.65, -585.83]],
+        [[323.5, 127.23], [59.3, 597.06], [0, 0]]
+      ],
+      strokeWidth: 64.66,
+      strokeJoin: 'miter',
+      strokeCap: 'square',
+      insert: false
+    })
+    curve.strokeProfile = [
+      { offset: 624.17, width: 0.11, aspect: 0.27, angle: 177.66 },
+      { offset: 624.17, width: 0.18, angle: -85.57 }
+    ]
+    equals(checkProfileOutline(paper, curve), [], 'step within the path')
+    const path = new Path({
+      segments: [[33354, 45397], [8846, 48107]],
+      strokeWidth: 5209.84,
+      strokeCap: 'square',
+      insert: false
+    })
+    path.strokeProfile = [
+      { offset: path.length, width: 0.67, angle: -154.77 },
+      { offset: path.length, width: 0.06, aspect: 0.28, smooth: false }
+    ]
+    equals(
+      checkProfileOutline(paper, path),
+      [],
+      'step at the end of a long path'
+    )
+  })
+
   test('PathItem#outline() with dashes from its options', () => {
     const line = new Path({
       segments: [[0, 0], [100, 0]],

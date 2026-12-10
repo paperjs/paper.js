@@ -359,9 +359,11 @@ export function checkProfileOutline(paper, path) {
     }
     start += curve.length
   }
+  // The pens before the stops, beyond the rounding within which offsets
+  // count as at them:
   for (const offset of stopOffsets) {
     if (offset > 0) {
-      offsets.push(offset - length * 1e-9)
+      offsets.push(offset - Math.max(length * 1e-9, 1e-6))
     }
   }
   const pens = []
