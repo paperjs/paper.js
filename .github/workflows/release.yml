@@ -3,9 +3,9 @@ name: Release
 # `pnpm release` commits, tags and pushes a release. Build it from the tag and
 # publish it to npm, GitHub, the website and the sketch editor. Prereleases,
 # versions with a hyphen such as 1.0.0-rc.1, go to npm under `next` and to
-# GitHub as prereleases, and versions older than npm's `latest`, from
-# maintenance branches such as release/0.17, under `legacy`. Both leave the
-# website and the sketch editor alone:
+# GitHub as prereleases, and to the sketch editor in place of the previous one.
+# Versions older than npm's `latest`, from maintenance branches such as
+# release/0.17, go under `legacy`. Neither updates the website:
 on:
   push:
     tags: ['v*']
@@ -148,17 +148,19 @@ jobs:
 
   sketch:
     needs: [build, npm]
-    if: ${{ needs.build.outputs.tag == 'latest' }}
+    if: ${{ needs.build.outputs.tag != 'legacy' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           repository: paperjs/sketch.paperjs.org
           ssh-key: ${{ secrets.SKETCH_DEPLOY_KEY }}
-      # The sketch loads the versions from npm, list the new one after prebuilt:
+      # The sketch loads the versions from npm. List the new one after
+      # prebuilt, in place of the prerelease listed before it, if any:
       - name: Add version and push sketch
         run: |
           VERSION=${GITHUB_REF_NAME#v}
+          sed -i "/^\t'[0-9.]*-[^']*',$/d" assets/js/main.js
           sed -i "s/^\t'prebuilt',$/&\n\t'$VERSION',/" assets/js/main.js
           git config user.name "Paper.js Bot"
           git config user.email "bot@paperjs.org"
