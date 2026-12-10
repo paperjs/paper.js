@@ -104,6 +104,12 @@ export class Path extends PathItem {
         super._changed(flags);
         if (flags & ChangeFlag.GEOMETRY) {
             this._length = this._area = undefined;
+            // Compound paths fit their aligned dashes to their paths, see
+            // strokeItem(), but only hear of their changes through their bounds:
+            const parent = this._parent;
+            if (parent instanceof CompoundPath) {
+                parent._alignedDashes = undefined;
+            }
             if (flags & ChangeFlag.SEGMENTS) {
                 this._version++; // See CurveLocation
             }

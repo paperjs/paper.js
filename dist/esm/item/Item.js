@@ -75,6 +75,7 @@ export class Item extends Emitter {
     _position;
     _decomposed;
     _globalMatrix;
+    _alignedDashes;
     _parentGlobalMatrix;
     _boundsCache;
     _updateVersion;
@@ -192,6 +193,10 @@ export class Item extends Emitter {
         else if (flags & ChangeFlag.STROKE) {
             // Strokes change the stroke bounds, but not the position:
             this._bounds = undefined;
+        }
+        if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) {
+            // Dashes aligned to corners are fitted to both, see strokeItem():
+            this._alignedDashes = undefined;
         }
         if (flags & ChangeFlag.MATRIX) {
             this._globalMatrix = undefined;

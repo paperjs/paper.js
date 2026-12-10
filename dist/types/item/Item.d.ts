@@ -21,6 +21,7 @@ import type { MouseEvent } from '../event/MouseEvent.ts';
 import type { DrawEvent } from '../event/DrawEvent.ts';
 import type { FrameEvent } from '../view/View.ts';
 import type { ItemProps } from './props.ts';
+import type { AlignedDash } from './draw.ts';
 import type { PathValues } from '../values/path.ts';
 import type { SVGExportOptions } from '../svg/svgExport.ts';
 import type { SVGImportOptions } from '../svg/svgImport.ts';
@@ -145,6 +146,7 @@ export declare class Item extends Emitter {
     _position: Point | undefined;
     _decomposed: ReturnType<Matrix['decompose']> | undefined;
     _globalMatrix: Matrix | undefined;
+    _alignedDashes: AlignedDash[] | null | undefined;
     _parentGlobalMatrix: Matrix | null | undefined;
     _boundsCache?: Set<Item>;
     _updateVersion?: number;

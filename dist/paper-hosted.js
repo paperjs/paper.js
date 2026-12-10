@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Thu Dec 10 01:27:43 2026 +0100
+ * Date: Thu Dec 10 09:26:25 2026 +0100
  *
  ***
  *
@@ -11393,6 +11393,7 @@ var paper = (function() {
 		_position;
 		_decomposed;
 		_globalMatrix;
+		_alignedDashes;
 		_parentGlobalMatrix;
 		_boundsCache;
 		_updateVersion;
@@ -11457,6 +11458,7 @@ var paper = (function() {
 			const project = this._project;
 			if (flags & ChangeFlag.GEOMETRY) this._bounds = this._position = this._decomposed = void 0;
 			else if (flags & ChangeFlag.STROKE) this._bounds = void 0;
+			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) this._alignedDashes = void 0;
 			if (flags & ChangeFlag.MATRIX) this._globalMatrix = void 0;
 			if (cacheParent && flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) clearBoundsCache(cacheParent);
 			if (flags & ChangeFlag.CHILDREN) clearBoundsCache(this);
@@ -17009,7 +17011,7 @@ var paper = (function() {
 			const isStrokeFirst = hasStroke && style.paintOrder === "stroke";
 			setStyles(item, ctx, param, viewMatrix, strokeMatrix);
 			if (isStrokeFirst) {
-				strokeItem(item, ctx, strokeMatrix);
+				strokeItem(item, ctx, strokeMatrix, hasFill);
 				ctx.shadowColor = "rgba(0,0,0,0)";
 			}
 			if (hasFill) {
@@ -17024,25 +17026,33 @@ var paper = (function() {
 				if (ellipse) ctx.restore();
 				ctx.shadowColor = "rgba(0,0,0,0)";
 			}
-			if (hasStroke && !isStrokeFirst) strokeItem(item, ctx, strokeMatrix);
+			if (hasStroke && !isStrokeFirst) strokeItem(item, ctx, strokeMatrix, false);
 		}
 	}
-	function strokeItem(item, ctx, strokeMatrix) {
+	function strokeItem(item, ctx, strokeMatrix, isFillAfter) {
 		const { dashArray, dashAlignment } = item._style;
 		const matrix = strokeMatrix ?? null;
-		const paths = dashAlignment === "corners" && dashArray.length ? item._getPathValues?.(matrix) : null;
-		if (paths) {
-			for (const path of paths) {
-				const pattern = getDashPattern(path, dashArray, 0, dashAlignment);
+		const dashes = dashAlignment === "corners" && dashArray.length ? matrix ? getAlignedDashes(item, matrix) : item._alignedDashes ??= getAlignedDashes(item, null) : null;
+		if (dashes) {
+			for (const { path, pattern } of dashes) {
 				ctx.beginPath();
 				drawPathValues(ctx, path);
 				ctx.setLineDash(pattern.dashArray);
 				ctx.lineDashOffset = pattern.dashOffset;
 				ctx.stroke();
 			}
-			ctx.beginPath();
-			item._drawGeometry(ctx, matrix);
+			if (isFillAfter) {
+				ctx.beginPath();
+				item._drawGeometry(ctx, matrix);
+			}
 		} else ctx.stroke();
+	}
+	function getAlignedDashes(item, matrix) {
+		const { dashArray } = item._style;
+		return item._getPathValues?.(matrix).map((path) => ({
+			path,
+			pattern: getDashPattern(path, dashArray, 0, "corners")
+		})) ?? null;
 	}
 	function drawPathValues(ctx, path, matrix) {
 		const coords = getPathSegments(path).flatMap(([[x, y], [inX, inY], [outX, outY]]) => [
@@ -20618,6 +20628,8 @@ var paper = (function() {
 			super._changed(flags);
 			if (flags & ChangeFlag.GEOMETRY) {
 				this._length = this._area = void 0;
+				const parent = this._parent;
+				if (parent instanceof CompoundPath) parent._alignedDashes = void 0;
 				if (flags & ChangeFlag.SEGMENTS) this._version++;
 				else if (this._curves) for (const curve of this._curves) curve._changed();
 			}
