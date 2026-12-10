@@ -5,7 +5,7 @@
 ### Added
 
 - Add `Style#dashAlignment`: `'corners'` fits the dashes to the corners and
-  ends of each path, centring a dash on each, as Illustrator aligns them, in
+  ends of each path, centering a dash on each, as Illustrator aligns them, in
   drawing, `dash()`, `outline()`, `expand()` and SVG export (#2907).
 - Add `Raster#linked`, the URL of the file that a host links an image to,
   and `Raster#embed()`: changing the pixels of linked images throws until
@@ -141,8 +141,8 @@
 - Fix rasters releasing canvases passed to them for reuse when their size or
   image changes, so other rasters could draw on them. Rasters no longer
   release their canvases, which are garbage-collected instead.
-- Fix clip masks with effects ignoring the matrix of the effects' output, as
-  that of shapes, rasters, symbol items and text.
+- Fix clip masks with effects on shapes, rasters, symbol items and text,
+  which ignored the item's matrix.
 - Fix `StrokeProfileStop` losing its offset in JSON when it isn't on a path.
 - Fix `PathText` throwing on text paths without length.
 - Fix `Numerical.solveQuartic()` returning 0 instead of -1 when all
@@ -196,12 +196,12 @@
 - Fix selecting points of rectangles, e.g. `rectangle.center.selected = true`,
   which threw.
 - Fix `exportJSON(value, options)`, which added a formatter to the options.
-- Fix `Item#name` and `Segment#name` to keep the old name in the lookup when
-  they reject a numeric one.
+- Fix `Item#name` and `Segment#name` losing the old name when they reject a
+  numeric one.
 - Fix `CurveLocation#segment`, which could return a segment from before a
   change of the path.
-- Fix area text wrapping around items that keep their matrix where they were
-  before it moved them (#2915).
+- Fix area text wrapping around items that keep their matrix at their old
+  place after they moved (#2915).
 - Fix `once()` handlers that return `false` not stopping the event.
 - Fix `Item#equals()` ignoring the items' effects.
 - Fix `Curve#isLast()` throwing on curves of a path that was reversed.
@@ -224,10 +224,10 @@
   scaling or shearing values.
 - Keep named `export default function` and `class` declarations bound in
   PaperScript.
-- Measure double-clicks in the events' times, so `View#dispatchMouseEvent()`
-  uses its `time` option for them.
-- Give canvases asked for with settings, e.g. `willReadFrequently`, their own
-  context instead of a reused one without them.
+- Detect double-clicks by the events' own times, so that the `time` option of
+  `View#dispatchMouseEvent()` counts for them.
+- Fix canvas settings such as `willReadFrequently`, which got lost when a
+  canvas was reused.
 - Type `exportJSON()` as returning a string, unless called with
   `{ asString: false }`.
 - Fix `exportFrames()` on Node.js, which didn't activate the view's scope
@@ -239,8 +239,7 @@
   failed in strict evaluators, and gave the code the scope's active tool
   instead of the one created for it.
 - Fix `exportJSON()` of a `Line`, which exported `{}`.
-- Fix `importJSON()` of arrays whose first element is `null`, which
-  threw.
+- Fix `importJSON()` of arrays whose first element is `null`, which threw.
 - Type the `modifiers` option of `View#dispatchMouseEvent()` and
   `View#dispatchKeyEvent()` without `command` and `option`, which threw
   since they are derived from the other modifiers.
@@ -391,8 +390,9 @@
   tiles in front where the item reaches beyond its tile.
 - Add `Point.coerce()` and `Size.coerce()`, which read a single number as both
   coordinates, as `point.multiply(2)` and `item.translate(10)` do.
-- Take the coordinates of `cubicCurveTo()`, `quadraticCurveTo()`,
-  `cubicCurveBy()` and `quadraticCurveBy()` as numbers, as canvas takes them.
+- Accept plain numbers as coordinates in `cubicCurveTo()`,
+  `quadraticCurveTo()`, `cubicCurveBy()` and `quadraticCurveBy()`, as the
+  canvas API does.
 - Add the `shadow` option to `Item#getBounds()`, which includes the shadows
   of the item and its children.
 
@@ -416,7 +416,8 @@
   (#2435).
 - Make `PathItem#reorient()` take `{ fillRule, clockwise }` and use the item's
   fill rule.
-- Scale strokes and dashes along when an item applies a matrix it kept.
+- Scale the stroke and dashes of an item that kept its matrix when it applies
+  it.
 - Make `offset()`, `outline()` and `dash()` fall back to the item's `width` and
   `dashArray` where these are `null`, and take a `miterLimit` of `0` as given.
 - Outline stroke profiles three times as fast, and offset and outline paths 10%
@@ -449,12 +450,11 @@
 - Throw an error for a single number where a point or size is expected,
   instead of reading it as both coordinates, so calls such as
   `new Segment(10, 20)` fail rather than draw in the wrong place.
-- Leave the `id` of canvases alone: views find themselves from their
-  canvases, and no longer write ids such as `paper-view-0` into them.
-- Unite, intersect and subtract several paths at once faster, by about a
-  fifth to a third for 5 to 50 paths without stroke profiles.
-- Start the dashes of rounded rectangle and ellipse shapes where those of the
-  same paths start, at the top left, as SVG converts rectangles.
+- Stop writing ids such as `paper-view-0` into canvases.
+- Unite, intersect and subtract several paths at once a fifth to a third
+  faster, for 5 to 50 paths without stroke profiles.
+- Start the dashes of rounded rectangle and ellipse shapes at the top left,
+  as on the same paths.
 - Create items from their segments, children, path data or other arguments as
   from the same properties, so that `new Path({ x, y, strokeColor })` sets its
   segment before its other properties, as `new Path({ segments, strokeColor })`
@@ -516,7 +516,7 @@
   event.
 - Fix handlers returning `0` or `''` stopping events.
 - Fix PaperScript reading names in comments and strings as globals.
-- Fix the declarations for apps with strict settings.
+- Fix the type declarations for TypeScript projects with strict settings.
 - Resolve references to the host's definitions, such as `['@pattern/Dots']`,
   in `importJSON()` of hosted projects, where they stayed arrays and failed
   later, e.g. in a current style with a pattern fill.
