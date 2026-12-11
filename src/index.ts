@@ -26,15 +26,16 @@ import { svg } from './svg/index.ts'
 core.use(boolean, offset, svg, core.effects, core.raster, core.tween)
 
 // Make the classes, namespaces and functions properties of every scope,
-// enumerable for PaperScope#install() and PaperScript, which enumerate them:
+// enumerable for PaperScope#install() and PaperScript, which enumerate them.
+// Base is of use to code that extends the library only, which imports it:
 type Members = Omit<
   typeof core,
-  'registerClasses' | 'use' | 'effects' | 'raster' | 'tween'
+  'Base' | 'registerClasses' | 'use' | 'effects' | 'raster' | 'tween'
 > & {
   readonly document: Document | null
   readonly window: Window | null
 }
-const { registerClasses, use, effects, raster, tween, ...classes } = core
+const { Base, registerClasses, use, effects, raster, tween, ...classes } = core
 const members: Members = {
   ...classes,
   get document() {
@@ -47,7 +48,7 @@ const members: Members = {
 inject(PaperScope.prototype, members, { enumerable: true })
 
 declare module './scope/PaperScope.ts' {
-  interface PaperScope extends Members {}
+  interface ScopeMembers extends Members {}
 }
 
 /**

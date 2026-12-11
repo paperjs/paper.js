@@ -19,7 +19,7 @@ use(hosted)
 inject(PaperScope.prototype, { HostItem }, { enumerable: true })
 
 declare module '../scope/PaperScope.ts' {
-  interface PaperScope {
+  interface ScopeMembers {
     HostItem: typeof HostItem
   }
 }

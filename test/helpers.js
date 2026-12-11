@@ -12,10 +12,9 @@
 
 import { test as vitestTest, expect } from 'vitest'
 import resemble from 'resemblejs'
-import paper from 'paper'
+import paper, { Base } from 'paper'
 
 const {
-  Base,
   CompoundPath,
   Group,
   Item,

@@ -29,6 +29,7 @@ import {
   hasPaperAttribute,
   updateFocus
 } from '../internal.ts'
+import type { ScopeMembers } from '../scope/PaperScope.ts'
 
 const { abs } = Math
 
@@ -63,6 +64,24 @@ export interface Compiled {
   // Whether the code creates its own tools:
   createsTool: boolean
 }
+
+/**
+ * The globals of PaperScript code, see execute(): the scope's objects, and
+ * what the entries of the library add to every scope. Editors can take the
+ * names to complete and their types from here.
+ */
+export type Globals = Pick<
+  PaperScope,
+  | 'paper'
+  | 'project'
+  | 'view'
+  | 'tool'
+  | 'projects'
+  | 'tools'
+  | 'settings'
+  | 'version'
+> &
+  ScopeMembers
 
 // The nodes of Acorn's AST, walked by their types:
 type Node = any

@@ -29,4 +29,16 @@ describe('PaperScope', () => {
     equals(agent[agent.name], true)
     equals(agent.versionNumber > 0, true)
   })
+
+  test('paper.install()', () => {
+    const scope = {}
+    paper.install(scope)
+    equals(scope.Path === paper.Path, true)
+    equals(scope.settings === paper.settings, true)
+    equals(scope.project === paper.project, true)
+    // What scripts don't use as globals isn't installed either:
+    for (const key of ['agent', 'support', 'className', 'Base']) {
+      equals(key in scope, false, key)
+    }
+  })
 })

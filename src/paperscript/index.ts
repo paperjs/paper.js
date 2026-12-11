@@ -14,7 +14,7 @@ import { PaperScope, inject } from '../internal.ts'
 import * as PaperScript from './PaperScript.ts'
 
 declare module '../scope/PaperScope.ts' {
-  export interface PaperScope {
+  export interface ScopeMembers {
     // The PaperScript functions, listed on their own page:
     PaperScript: typeof PaperScript
   }
