@@ -57,7 +57,8 @@ export declare function compile(code: string, options?: CompileOptions): Compile
  * The compiled function receives all properties of the passed {@link
  * PaperScope} as arguments, to emulate a global scope with unaffected
  * performance. It also installs global view and tool handlers automatically
- * on the respective objects.
+ * on the respective objects, and activates the tool that it creates for
+ * them, once the code has run.
  *
  * Code with top-level `await` runs as an async function. `execute()` then
  * returns a Promise of the exports, and installs the global handlers once

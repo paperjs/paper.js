@@ -103,7 +103,7 @@ export class Path extends PathItem {
     _changed(flags) {
         super._changed(flags);
         if (flags & ChangeFlag.GEOMETRY) {
-            this._length = this._area = undefined;
+            this._length = this._area = this._outline = undefined;
             // Compound paths fit their aligned dashes to their paths, see
             // strokeItem(), but only hear of their changes through their bounds:
             const parent = this._parent;

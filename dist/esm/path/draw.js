@@ -9,14 +9,37 @@
  *
  * All rights reserved.
  */
-import { SegmentSelection, paintItem } from "../internal.js";
+import { SegmentSelection, getWindow, paintItem } from "../internal.js";
 const { PI } = Math;
 export function drawPath(path, ctx, param, viewMatrix, strokeMatrix) {
     ctx.beginPath();
+    let outline;
     if (path.hasFill() || path.hasStroke()) {
-        drawPathGeometry(path, ctx, strokeMatrix);
+        // Not where it's drawn through the stroke matrix, which changes with the
+        // view:
+        const Path2D = !strokeMatrix && getPath2D();
+        if (Path2D) {
+            // Paths drawn again without changing keep their outline. The first draw
+            // after a change only marks them, so paths that change on each frame
+            // don't build outlines they never reuse:
+            outline = path._outline;
+            if (outline === null) {
+                outline = path._outline = new Path2D();
+                drawPathGeometry(path, outline, null);
+            }
+            else if (!outline) {
+                path._outline = null;
+            }
+        }
+        if (!outline) {
+            drawPathGeometry(path, ctx, strokeMatrix);
+        }
     }
-    paintItem(path, ctx, param, viewMatrix, strokeMatrix);
+    paintItem(path, ctx, param, viewMatrix, strokeMatrix, outline || undefined);
+}
+// Hosts and workers without a window provide Path2D globally:
+function getPath2D() {
+    return getWindow()?.Path2D ?? globalThis.Path2D;
 }
 // NOTE: See Item#_drawGeometry()
 export function drawPathGeometry(path, ctx, matrix) {

@@ -31,6 +31,7 @@ export declare class Path extends PathItem {
     _area: number | undefined;
     _strokeProfile: StrokeProfile | null;
     _strokeOutline: PathItem | undefined;
+    _outline: Path2D | null | undefined;
     /**
      * Creates a new path item and places it at the top of the active layer.
      *

@@ -69,6 +69,9 @@ const window = new happyDom.Window({
         return dispatchEvent.call(this, event);
     };
 }
+// Paths keep their outlines as Path2D objects of @napi-rs/canvas, which happy-dom
+// doesn't have:
+Object.assign(window, { Path2D: napiCanvas.Path2D });
 setEnvironment(window, false);
 /**
  * The view of `paper/node`: a canvas view that writes its image and the

@@ -549,7 +549,8 @@ export function compile(code, options) {
  * The compiled function receives all properties of the passed {@link
  * PaperScope} as arguments, to emulate a global scope with unaffected
  * performance. It also installs global view and tool handlers automatically
- * on the respective objects.
+ * on the respective objects, and activates the tool that it creates for
+ * them, once the code has run.
  *
  * Code with top-level `await` runs as an async function. `execute()` then
  * returns a Promise of the exports, and installs the global handlers once
@@ -695,6 +696,10 @@ export function execute(code, scope, options) {
     // Installs the 'global' tool and view handlers:
     function install(exports) {
         const obj = exports ?? {};
+        // Activate the tool before its handlers are set, so the run doesn't call
+        // its onActivate(), and only now, so a module's tool doesn't take over
+        // from the code that imports it:
+        tool?.activate();
         for (const key of toolHandlers) {
             const value = obj[key];
             if (value) {

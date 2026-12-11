@@ -14,7 +14,7 @@ export type DrawParam = {
     dontShadow?: boolean;
 };
 export declare function setStyles(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix, strokeMatrix?: Matrix | null, style?: Style): void;
-export declare function paintItem(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix, strokeMatrix?: Matrix | null): void;
+export declare function paintItem(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix, strokeMatrix?: Matrix | null, outline?: Path2D): void;
 export type AlignedDash = {
     path: PathValues;
     pattern: DashPattern;
