@@ -1018,8 +1018,26 @@ describe('PaperScript', () => {
     )
   })
 
+  test('PaperScript activates the tool that it creates', () => {
+    // Hosts that run several scripts in one scope send events to its tool:
+    PaperScript.execute('function onMouseDown() {}', paper)
+    const first = paper.tools.at(-1),
+      second = PaperScript.execute(
+        'var calls = 0;\n' +
+        'function onActivate() { calls++; }\n' +
+        'module.exports.tool = tool;\n' +
+        'module.exports.calls = () => calls;',
+        paper
+      )
+    equals(() => paper.tool === second.tool, true)
+    // The run doesn't activate it through its own handler:
+    equals(() => second.calls(), 0)
+    second.tool.remove()
+    first.remove()
+  })
+
   test('PaperScript passes the tool that it creates, once', () => {
-    // Another tool stays the scope's active tool:
+    // With another tool active, `tool` is still the one the code creates:
     const other = new Tool()
     other.activate()
     // Strict code throws on parameters that appear twice:
