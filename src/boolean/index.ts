@@ -43,6 +43,24 @@
  * )
  * const data = formatSVGPath(paths)
  *
+ * @example
+ * // The functions need no window, so they also run in workers, on the
+ * // regions of path items, see `PathItem#toRegion()`:
+ * import * as boolean from 'paper/boolean'
+ * onmessage = ({ data: { name, args } }) =>
+ *   postMessage(boolean[name](...args))
+ *
+ * @example
+ * // On the page, with the script above as worker.js:
+ * const worker = new Worker(new URL('./worker.js', import.meta.url), {
+ *   type: 'module'
+ * })
+ * worker.onmessage = ({ data }) => PathItem.create(data)
+ * worker.postMessage({
+ *   name: 'unite',
+ *   args: [[path1.toRegion(), path2.toRegion()]]
+ * })
+ *
  * @module paper/boolean
  */
 import { Point } from '../basic/Point.ts'

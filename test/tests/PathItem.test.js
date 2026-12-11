@@ -11,7 +11,7 @@
  */
 
 import { describe } from 'vitest'
-import { CompoundPath, Path, PathItem, Point, Rectangle } from 'paper'
+import paper, { CompoundPath, Path, PathItem, Point, Rectangle } from 'paper'
 import { equals, test } from '../helpers.js'
 
 describe('PathItem', () => {
@@ -217,6 +217,70 @@ describe('PathItem', () => {
     const path = PathItem.create(new Point(10, 20))
     equals(() => path instanceof Path, true)
     equals(path.segments.toString(), '{ point: { x: 10, y: 20 } }')
+  })
+
+  test('PathItem#toRegion() and PathItem.create() with a region', () => {
+    const path = new Path({
+      segments: [[0, 0], [[10, 0], [-2, 0], [0, 2]], [10, 10]],
+      closed: true,
+      fillRule: 'evenodd'
+    })
+    const region = path.toRegion()
+    equals(region, {
+      paths: [
+        {
+          segments: [
+            [[0, 0], [0, 0], [0, 0]],
+            [[10, 0], [-2, 0], [0, 2]],
+            [[10, 10], [0, 0], [0, 0]]
+          ],
+          closed: true
+        }
+      ],
+      fillRule: 'evenodd'
+    })
+    // Regions are plain values, which can be sent to workers:
+    const copy = PathItem.create(structuredClone(region))
+    equals(() => copy.className, 'Path')
+    equals(() => copy.fillRule, 'evenodd')
+    equals(() => copy.parent === paper.project.activeLayer, true)
+    equals(copy.segments, path.segments)
+    equals(() => copy.closed, true)
+
+    const compound = new CompoundPath({
+      children: [
+        Path.rectangle([0, 0], [10, 10]),
+        new Path({ segments: [[2, 2], [8, 8]], applyMatrix: false })
+      ],
+      applyMatrix: false
+    })
+    // The region has the matrices of the path item and its paths applied:
+    compound.children[1].translate(1, 0)
+    compound.scale(2, [0, 0])
+    const { paths } = compound.toRegion()
+    equals(paths.length, 2)
+    equals(
+      paths[0].segments.map(([point]) => point),
+      [
+        [0, 0],
+        [20, 0],
+        [20, 20],
+        [0, 20]
+      ]
+    )
+    equals(paths[1], {
+      segments: [[[6, 4], [0, 0], [0, 0]], [[18, 16], [0, 0], [0, 0]]],
+      closed: false
+    })
+    const created = PathItem.create(compound.toRegion())
+    equals(() => created.className, 'CompoundPath')
+    equals(() => created.children.length, 2)
+    equals(() => created.bounds, compound.bounds)
+
+    const { insertItems } = paper.settings
+    paper.settings.insertItems = false
+    equals(() => PathItem.create(region).parent, null)
+    paper.settings.insertItems = insertItems
   })
 
   test('Path.create() as the factory form of new Path()', () => {
