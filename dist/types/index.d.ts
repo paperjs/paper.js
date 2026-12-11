@@ -5,12 +5,12 @@
  * @module paper
  */
 import * as core from './core.ts';
-type Members = Omit<typeof core, 'registerClasses' | 'use' | 'effects' | 'raster' | 'tween'> & {
+type Members = Omit<typeof core, 'Base' | 'registerClasses' | 'use' | 'effects' | 'raster' | 'tween'> & {
     readonly document: Document | null;
     readonly window: Window | null;
 };
 declare module './scope/PaperScope.ts' {
-    interface PaperScope extends Members {
+    interface ScopeMembers extends Members {
     }
 }
 /**

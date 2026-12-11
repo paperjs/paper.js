@@ -242,9 +242,9 @@ export class PaperScope extends Base {
     }
     static {
         registerClasses({ PaperScope: this });
-        // Enumerate the accessors, since #install() and PaperScript take what a
-        // scope holds through for…in:
-        for (const key of ['project', 'view', 'paper', 'support', 'agent']) {
+        // Enumerate the accessors that scripts use as globals, since #install()
+        // and PaperScript take what a scope holds through for…in:
+        for (const key of ['project', 'view', 'paper']) {
             Object.defineProperty(this.prototype, key, { enumerable: true });
         }
     }

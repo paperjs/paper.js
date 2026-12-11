@@ -22,6 +22,14 @@ type Agent = {
     versionNumber?: number;
 };
 /**
+ * What the entries of the library add to every scope: the classes, namespaces
+ * and functions, each entry by declaring its own here.
+ */
+export interface ScopeMembers {
+}
+export interface PaperScope extends ScopeMembers {
+}
+/**
  * The `PaperScope` class represents the scope associated with a Paper
  * context. When working with PaperScript, these scopes are automatically
  * created for us, and through clever scoping the properties and methods of

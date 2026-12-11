@@ -5,6 +5,7 @@
  */
 import * as acorn from 'acorn';
 import { PaperScope } from '../internal.ts';
+import type { ScopeMembers } from '../scope/PaperScope.ts';
 export interface CompileOptions {
     url?: string;
     source?: string;
@@ -29,6 +30,12 @@ export interface Compiled {
     identifiers: string[];
     createsTool: boolean;
 }
+/**
+ * The globals of PaperScript code, see execute(): the scope's objects, and
+ * what the entries of the library add to every scope. Editors can take the
+ * names to complete and their types from here.
+ */
+export type Globals = Pick<PaperScope, 'paper' | 'project' | 'view' | 'tool' | 'projects' | 'tools' | 'settings' | 'version'> & ScopeMembers;
 /**
  * Parses the code with Acorn as an ES module of the latest syntax, and returns
  * its AST.

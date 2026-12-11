@@ -1,6 +1,6 @@
 import * as PaperScript from './PaperScript.ts';
 declare module '../scope/PaperScope.ts' {
-    interface PaperScope {
+    interface ScopeMembers {
         PaperScript: typeof PaperScript;
     }
 }

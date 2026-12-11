@@ -22,7 +22,7 @@ import { offset } from "./offset/index.js";
 import { svg } from "./svg/index.js";
 // The full library has all the features that paper/core leaves to use():
 core.use(boolean, offset, svg, core.effects, core.raster, core.tween);
-const { registerClasses, use, effects, raster, tween, ...classes } = core;
+const { Base, registerClasses, use, effects, raster, tween, ...classes } = core;
 const members = {
     ...classes,
     get document() {

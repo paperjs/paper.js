@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Dec 11 19:16:43 2026 +0100
+ * Date: Fri Dec 11 19:42:05 2026 +0100
  *
  ***
  *
@@ -986,7 +986,7 @@ var paper = (function() {
 /**
 	* @private
 	*/
-	var Base = class {
+	var Base$1 = class {
 		toJSON() {
 			return serialize(this);
 		}
@@ -1011,7 +1011,7 @@ var paper = (function() {
 	* var rect = new Rectangle(new Point(20, 15), size);
 	* console.log(rect); // { x: 20, y: 15, width: 10, height: 5 }
 	*/
-	var Size = class Size extends Base {
+	var Size = class Size extends Base$1 {
 		constructor(width, height) {
 			super();
 			this.set(width, height);
@@ -1462,7 +1462,7 @@ var paper = (function() {
 	* knowledge of the underlying matrix (as opposed to say simply performing
 	* matrix multiplication).
 	*/
-	var Matrix = class Matrix extends Base {
+	var Matrix = class Matrix extends Base$1 {
 		constructor(a, b, c, d, tx, ty) {
 			super();
 			if (typeof a === "number" && ty !== void 0) this._values = [
@@ -1981,7 +1981,7 @@ var paper = (function() {
 	* passed in any of the forms that the {@link Rectangle()} constructors take,
 	* e.g. `rect.unite(0, 0, 10, 10)`.
 	*/
-	var Rectangle = class Rectangle extends Base {
+	var Rectangle = class Rectangle extends Base$1 {
 		constructor(x, y, width, height) {
 			super();
 			this.set(x, y, width, height);
@@ -2592,7 +2592,7 @@ var paper = (function() {
 	* console.log(point.x); // 10
 	* console.log(point.y); // 5
 	*/
-	var Point = class Point extends Base {
+	var Point = class Point extends Base$1 {
 		#angle;
 		constructor(x, y) {
 			super();
@@ -3240,7 +3240,7 @@ var paper = (function() {
 	* var axis = new Line({ point: [0, 0], vector: [1, 0], infinite: true });
 	* console.log(axis.getDistance([130, 40])); // 40
 	*/
-	var Line = class Line extends Base {
+	var Line = class Line extends Base$1 {
 		static {
 			registerClasses$1({ Line: this });
 		}
@@ -4339,7 +4339,7 @@ var paper = (function() {
 	*
 	* @private
 	*/
-	var Emitter = class extends Base {
+	var Emitter = class extends Base$1 {
 		on(type, func) {
 			if (typeof type !== "string") for (const [key, value] of Object.entries(type)) this.on(key, value);
 			else {
@@ -9490,7 +9490,7 @@ var paper = (function() {
 	* // converted to a Color.
 	* circle.fillColor = '#ff0000';
 	*/
-	var Color = class Color extends Base {
+	var Color = class Color extends Base$1 {
 		#type;
 		#components;
 		#alpha;
@@ -9897,7 +9897,7 @@ var paper = (function() {
 /**
 	* The GradientStop object.
 	*/
-	var GradientStop = class GradientStop extends Base {
+	var GradientStop = class GradientStop extends Base$1 {
 		static {
 			registerClasses$1({ GradientStop: this });
 		}
@@ -10073,7 +10073,7 @@ var paper = (function() {
 	*     destination: path.bounds.rightCenter
 	* };
 	*/
-	var Gradient = class Gradient extends Base {
+	var Gradient = class Gradient extends Base$1 {
 		static {
 			registerClasses$1({ Gradient: this });
 		}
@@ -10166,7 +10166,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/item/Definition.ts
-	var Definition = class extends Base {
+	var Definition = class extends Base$1 {
 		_id;
 		project;
 		constructor() {
@@ -10841,7 +10841,7 @@ var paper = (function() {
 	*     strokeCap: 'round'
 	* };
 	*/
-	var Style = class Style extends Base {
+	var Style = class Style extends Base$1 {
 		/**
 		* The names of all style properties.
 		*
@@ -11063,7 +11063,7 @@ var paper = (function() {
 	* The global {@link paper} object is a reference to the currently active
 	* `PaperScope`.
 	*/
-	var PaperScope = class PaperScope extends Base {
+	var PaperScope = class PaperScope extends Base$1 {
 		static #scopes = {};
 		static #nextId = 0;
 		/**
@@ -11244,9 +11244,7 @@ var paper = (function() {
 			for (const key of [
 				"project",
 				"view",
-				"paper",
-				"support",
-				"agent"
+				"paper"
 			]) Object.defineProperty(this.prototype, key, { enumerable: true });
 		}
 	};
@@ -15447,7 +15445,7 @@ var paper = (function() {
 	* is returned by {@link Item#hitTest(point)} and
 	* {@link Project#hitTest(point)}.
 	*/
-	var HitResult = class extends Base {
+	var HitResult = class extends Base$1 {
 		static {
 			registerClasses$1({ HitResult: this });
 		}
@@ -15540,7 +15538,7 @@ var paper = (function() {
 	* properties. Instances of effects that aren't registered keep their
 	* parameters and leave what they get as it is, so that they still round-trip.
 	*/
-	var EffectInstance = class EffectInstance extends Base {
+	var EffectInstance = class EffectInstance extends Base$1 {
 		#type;
 		#effect;
 		#linkedParameters;
@@ -15702,7 +15700,7 @@ var paper = (function() {
 	* });
 	* path.addEffect({ type: 'shrink', parameters: { amount: 0.8 } });
 	*/
-	var Effect = class Effect extends Base {
+	var Effect = class Effect extends Base$1 {
 		static {
 			registerClasses$1({ Effect: this });
 		}
@@ -17789,7 +17787,7 @@ var paper = (function() {
 	* {@link Segment#handleOut}), describing the tangents of the two {@link Curve}
 	* objects that are connected by this segment.
 	*/
-	var Segment = class Segment extends Base {
+	var Segment = class Segment extends Base$1 {
 		/** @internal */
 		_point;
 		/** @internal */
@@ -18287,7 +18285,7 @@ var paper = (function() {
 	* {@link PathItem#getIntersections(path)},
 	* etc.
 	*/
-	var CurveLocation = class CurveLocation extends Base {
+	var CurveLocation = class CurveLocation extends Base$1 {
 		_intersection = null;
 		_distance;
 		_overlap;
@@ -18638,7 +18636,7 @@ var paper = (function() {
 	* others, see {@link #smooth}. A stop can set only some of them, and leave the
 	* others to the stops around it.
 	*/
-	var StrokeProfileStop = class StrokeProfileStop extends Base {
+	var StrokeProfileStop = class StrokeProfileStop extends Base$1 {
 		_path;
 		_index;
 		#offset;
@@ -18817,7 +18815,7 @@ var paper = (function() {
 	* convenient ways to work with parts of the path, finding lengths, positions or
 	* tangents at given offsets.
 	*/
-	var Curve = class Curve extends Base {
+	var Curve = class Curve extends Base$1 {
 		_path = null;
 		_segment1;
 		_segment2;
@@ -23300,7 +23298,7 @@ var paper = (function() {
 	/**
 	* @private
 	*/
-	var PathFlattener = class extends Base {
+	var PathFlattener = class extends Base$1 {
 		#curves;
 		parts;
 		length;
@@ -24747,7 +24745,7 @@ var paper = (function() {
 	* styles of its paragraphs. A text item that isn't linked has a story of its
 	* own.
 	*/
-	var TextStory = class TextStory extends Base {
+	var TextStory = class TextStory extends Base$1 {
 		_content;
 		_runs;
 		_paragraphs;
@@ -25089,7 +25087,7 @@ var paper = (function() {
 	*     word.fontSize = 8 + word.content.length * 3;
 	* });
 	*/
-	var TextRange = class TextRange extends Base {
+	var TextRange = class TextRange extends Base$1 {
 		_story;
 		_start;
 		_end;
@@ -29447,7 +29445,7 @@ var paper = (function() {
 //#region src/core.ts
 	var core_exports = /* @__PURE__ */ __exportAll({
 		AreaText: () => AreaText,
-		Base: () => Base,
+		Base: () => Base$1,
 		CanvasView: () => CanvasView,
 		ChangeFlag: () => ChangeFlag,
 		Color: () => Color,
@@ -29604,7 +29602,7 @@ var paper = (function() {
 	* @module paper
 	*/
 	use$1(boolean, offset, svg, effects$1, raster$1, tween$1);
-	const { registerClasses, use, effects, raster, tween, ...classes } = core_exports;
+	const { Base, registerClasses, use, effects, raster, tween, ...classes } = core_exports;
 	const members = {
 		...classes,
 		get document() {

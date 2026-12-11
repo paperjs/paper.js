@@ -143,6 +143,9 @@ PaperScript.execute(code, paper)
 - The options `handlers` and `load` of `execute()` are now `handlerNames` and
   `importModule`. It returns the script's exports, or a promise of them for
   code with top-level `await`.
+- `agent`, `support` and `Base` are no longer globals of scripts, and
+  `paper.install()` doesn't install them. Use `paper.agent` and
+  `paper.support`. `paper.Base` is gone: import `Base` from `paper`.
 
 ## Node.js
 

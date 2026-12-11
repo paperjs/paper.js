@@ -1,6 +1,6 @@
 import { HostItem } from './HostItem.ts';
 declare module '../scope/PaperScope.ts' {
-    interface PaperScope {
+    interface ScopeMembers {
         HostItem: typeof HostItem;
     }
 }
