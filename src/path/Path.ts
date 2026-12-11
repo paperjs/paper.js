@@ -137,6 +137,25 @@ export class Path extends PathItem {
    */
   constructor(segments?: SegmentLike[])
   /**
+   * Creates a new path item from SVG path-data and places it at the top of
+   * the active layer. A path holds a single sub-path: further `M` commands
+   * are ignored, and the commands that follow them continue the same path.
+   * Use {@link CompoundPath} or {@link PathItem.create(pathData)} to create
+   * items with multiple sub-paths.
+   *
+   * @param pathData the SVG path-data that describes the geometry
+   * of this path
+   *
+   * @example {@paperscript}
+   * var pathData = 'M100,50c0,27.614-22.386,50-50,50S0,77.614,0,50S22.386,0,50,0S100,22.386,100,50';
+   * var path = new Path(pathData);
+   * path.fillColor = 'red';
+   */
+  constructor(pathData: string)
+  constructor(...segments: SegmentLike[])
+  // The object comes last, as TypeScript reports the errors of the last
+  // overload when none matches:
+  /**
    * Creates a new path item from an object description and places it at the
    * top of the active layer.
    *
@@ -160,23 +179,6 @@ export class Path extends PathItem {
    * });
    */
   constructor(object: ItemProps<Path>)
-  /**
-   * Creates a new path item from SVG path-data and places it at the top of
-   * the active layer. A path holds a single sub-path: further `M` commands
-   * are ignored, and the commands that follow them continue the same path.
-   * Use {@link CompoundPath} or {@link PathItem.create(pathData)} to create
-   * items with multiple sub-paths.
-   *
-   * @param pathData the SVG path-data that describes the geometry
-   * of this path
-   *
-   * @example {@paperscript}
-   * var pathData = 'M100,50c0,27.614-22.386,50-50,50S0,77.614,0,50S22.386,0,50,0S100,22.386,100,50';
-   * var path = new Path(pathData);
-   * path.fillColor = 'red';
-   */
-  constructor(pathData: string)
-  constructor(...segments: SegmentLike[])
   constructor(...args: any[]) {
     const [arg] = args
     // See if it behaves like a segment or a point, but filter out rectangles

@@ -138,6 +138,22 @@ Path.rectangle({ from: [0, 0], to: [10, 10], radius: 2, selected: true })
 path.set({ fillColor: [1, 0, 0], position: [10, 10], onMouseDown: null })
 // @ts-expect-error: not a property of paths
 new Path({ fillColour: 'red' })
+// Unknown properties are reported where they are, not at the first one:
+new Path({
+  strokeColor: 'red',
+  // @ts-expect-error: not a property of paths
+  foo: 1
+})
+new CompoundPath({
+  fillColor: 'red',
+  // @ts-expect-error: not a property of compound paths
+  foo: 1
+})
+new Color({
+  red: 1,
+  // @ts-expect-error: not a component of colors
+  foo: 1
+})
 // @ts-expect-error: read-only
 path.set({ length: 10 })
 // @ts-expect-error: not a property of paths or compound paths
