@@ -556,6 +556,85 @@ describe('Item Bounds', () => {
     )
   })
 
+  test('group.strokeBounds without strokeScaling and zoomed view', () => {
+    // Groups keep their stroke bounds, except those that depend on the view:
+    const group = new Group([
+      Path.circle({
+        center: [0, 0],
+        radius: 100,
+        strokeColor: 'black',
+        strokeWidth: 15,
+        strokeScaling: false
+      }),
+      Path.circle({
+        center: [0, 0],
+        radius: 50,
+        strokeColor: 'black',
+        strokeWidth: 15
+      })
+    ])
+    equals(
+      group.strokeBounds,
+      new Rectangle(-107.5, -107.5, 215, 215),
+      'group.strokeBounds without zoomed view'
+    )
+    paper.view.zoom = 2
+    equals(
+      group.strokeBounds,
+      new Rectangle(-103.75, -103.75, 207.5, 207.5),
+      'group.strokeBounds with zoomed view'
+    )
+    paper.view.zoom = 1
+    // Hidden, the path leaves the group's bounds to the other, which scale:
+    group.firstChild.visible = false
+    equals(
+      group.strokeBounds,
+      new Rectangle(-57.5, -57.5, 115, 115),
+      'group.strokeBounds with the path hidden'
+    )
+    group.firstChild.visible = true
+    paper.view.zoom = 2
+    equals(
+      group.strokeBounds,
+      new Rectangle(-103.75, -103.75, 207.5, 207.5),
+      'group.strokeBounds with the path shown again'
+    )
+    paper.view.zoom = 1
+  })
+
+  test('Items keep their bounds when their siblings change', () => {
+    // Count the calculations of the bounds through a subclass:
+    let count = 0
+    class CountedPath extends Path {
+      _getBounds(matrix, options) {
+        count++
+        return super._getBounds(matrix, options)
+      }
+    }
+    const path = new CountedPath({
+      segments: [[0, 0], [100, 50]],
+      strokeColor: 'black'
+    })
+    const sibling = Path.circle({ center: [200, 200], radius: 50 })
+    const group = new Group([path, sibling])
+    const bounds = new Rectangle(0, 0, 100, 50)
+    equals(path.bounds, bounds, 'path.bounds')
+    equals(count, 1, 'calculated once')
+    sibling.translate(10, 10)
+    sibling.strokeWidth = 10
+    equals(path.bounds, bounds, 'path.bounds after the sibling changed')
+    equals(count, 1, 'not calculated again')
+    // The bounds of the group follow the sibling, with those of the path
+    // still kept:
+    equals(group.bounds, new Rectangle(0, 0, 260, 260), 'group.bounds')
+    equals(count, 1, 'not calculated again for the group')
+    path.translate(10, 10)
+    path.segments[0].point = [0, 0]
+    equals(path.bounds, new Rectangle(0, 0, 110, 60), 'path.bounds changed')
+    equals(count, 2, 'calculated again after its own change')
+    equals(group.bounds, new Rectangle(0, 0, 260, 260), 'group.bounds after')
+  })
+
   test('shape.strokeBounds without strokeScaling and zoomed view', () => {
     const path = Shape.circle({
       center: [0, 0],
