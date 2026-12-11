@@ -9,7 +9,8 @@
  *
  * All rights reserved.
  */
-import { Change, getBoundsCacheKey, prependMatrix, resetMatrix } from "../internal.js";
+import { Change, prependMatrix, resetMatrix } from "../internal.js";
+const { abs } = Math;
 // NOTE: Documentation is in Item#transform(). Without a matrix, it applies the
 // item's own to its content where the flags ask for it:
 export function transformItem(item, matrix, options) {
@@ -79,13 +80,18 @@ export function transformItem(item, matrix, options) {
     if (transformMatrix || applyMatrix) {
         item._changed(Change.MATRIX);
     }
-    // Detect matrices that contain only translations and scaling
-    // and transform the cached _bounds and _position without having to
-    // fully recalculate each time.
-    const decomposed = transformMatrix && bounds && matrix.decompose();
-    if (decomposed &&
-        decomposed.skewing.isZero() &&
-        decomposed.rotation % 90 === 0) {
+    // Detect matrices that contain only translations, scaling and rotations by
+    // multiples of 90°, and transform the cached _bounds and _position without
+    // having to fully recalculate each time. Read from the values, as moving
+    // items is too frequent for Matrix#decompose():
+    const values = transformMatrix && bounds && matrix._values;
+    const isUpright = values && values[1] === 0 && values[2] === 0;
+    if (values && (isUpright || values[0] === 0 && values[3] === 0)) {
+        const [a, b, c, d, tx, ty] = values;
+        const isScaling = isUpright
+            ? abs(a) !== 1 || abs(d) !== 1
+            : abs(b) !== 1 || abs(c) !== 1;
+        const isTranslation = isUpright && a === 1 && d === 1;
         // Transform the old bound by looping through all the cached
         // bounds in _bounds and transform each.
         for (const key in bounds) {
@@ -95,26 +101,25 @@ export function transformItem(item, matrix, options) {
             // the content without scaling its strokes, or any matrix but a
             // translation without transforming its shadows, delete the cache
             // now as it can't be preserved through the transformation.
-            if (cache.nonscaling || (applyMatrix && (cache.stroke && !decomposed.scaling.abs().equals([1, 1]) ||
-                cache.shadow && !matrix._shiftless().isIdentity()))) {
+            if (cache.nonscaling || (applyMatrix && (cache.stroke && isScaling ||
+                cache.shadow && !isTranslation))) {
                 delete bounds[key];
             }
             else if (applyMatrix || !cache.internal) {
                 // If these are internal bounds, only transform them if the item
                 // applied its matrix.
                 const { rect } = cache;
-                matrix._transformBounds(rect, rect);
+                if (isTranslation) {
+                    rect._set(rect.x + tx, rect.y + ty, rect.width, rect.height);
+                }
+                else {
+                    matrix._transformBounds(rect, rect);
+                }
             }
         }
+        // The position follows from them when it's read, see Item#position:
         item._bounds = bounds;
         item._boundsCache = boundsCache;
-        // If we have cached bounds, try to determine _position as its
-        // center. Use _boundsOptions to get the cached default bounds.
-        const cached = bounds[getBoundsCacheKey(item._boundsOptions ?? {})];
-        if (cached) {
-            // use this method to handle pivot case (see #1503)
-            item._position = item._getPositionFromBounds(cached.rect);
-        }
     }
     else if (transformMatrix && position && item._pivot) {
         // If the item has a pivot defined, it means that the default

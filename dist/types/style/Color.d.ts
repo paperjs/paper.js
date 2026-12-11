@@ -129,98 +129,6 @@ export declare class Color extends Base {
      */
     constructor(gray: number, alpha?: number);
     /**
-     * Creates a HSB, HSL, gradient or pattern Color object, or one that
-     * refers to a swatch, from the properties of the provided object:
-     *
-     * @option hsb.hue {Number} the hue of the color as a value in degrees
-     *     between `0` and `360`
-     * @option hsb.saturation {Number} the saturation of the color as a
-     *     value between `0` and `1`
-     * @option hsb.brightness {Number} the brightness of the color as a
-     *     value between `0` and `1`
-     * @option hsb.alpha {Number} the alpha of the color as a value between
-     *     `0` and `1`
-     *
-     * @option hsl.hue {Number} the hue of the color as a value in degrees
-     *     between `0` and `360`
-     * @option hsl.saturation {Number} the saturation of the color as a
-     *     value between `0` and `1`
-     * @option hsl.lightness {Number} the lightness of the color as a value
-     *     between `0` and `1`
-     * @option hsl.alpha {Number} the alpha of the color as a value between
-     *     `0` and `1`
-     *
-     * @option gradient.gradient {Gradient} the gradient object that
-     *     describes the color stops and type of gradient to be used
-     * @option gradient.origin {Point} the origin point of the gradient
-     * @option gradient.destination {Point} the destination point of the
-     *     gradient
-     * @option gradient.stops {GradientStop[]} the gradient stops describing
-     *     the gradient, as an alternative to providing a gradient object
-     * @option gradient.radial {Boolean} controls whether the gradient is
-     *     radial, as an alternative to providing a gradient object
-     *
-     * @option pattern.pattern {PatternDefinition} the pattern whose tiles
-     *     the color repeats
-     * @option pattern.matrix {Matrix} the matrix that places the tiles in
-     *     the item's coordinates
-     *
-     * @option swatch.swatch {SwatchDefinition} the swatch that the color
-     *     refers to, see {@link #swatch}
-     * @option swatch.tint {Number} how much of the color of a solid swatch the
-     *     color takes, see {@link #tint}
-     * @option swatch.origin {Point} the origin point of the gradient of a
-     *     gradient swatch
-     * @option swatch.destination {Point} the destination point of the
-     *     gradient of a gradient swatch
-     *
-     * @param object an object describing the components and
-     *     properties of the color
-     *
-     * @example {@paperscript}
-     * // Creating a HSB Color:
-     *
-     * // Create a circle shaped path at {x: 80, y: 50}
-     * // with a radius of 30:
-     * var circle = Path.circle(new Point(80, 50), 30);
-     *
-     * // Create an HSB Color with a hue of 90 degrees, a saturation
-     * // 100% and a brightness of 100%:
-     * circle.fillColor = { hue: 90, saturation: 1, brightness: 1 };
-     *
-     * @example {@paperscript}
-     * // Creating a HSL Color:
-     *
-     * // Create a circle shaped path at {x: 80, y: 50}
-     * // with a radius of 30:
-     * var circle = Path.circle(new Point(80, 50), 30);
-     *
-     * // Create an HSL Color with a hue of 90 degrees, a saturation
-     * // 100% and a lightness of 50%:
-     * circle.fillColor = { hue: 90, saturation: 1, lightness: 0.5 };
-     *
-     * @example {@paperscript height=200}
-     * // Creating a gradient color from an object literal:
-     *
-     * // Define two points which we will be using to construct
-     * // the path and to position the gradient color:
-     * var topLeft = view.center - [80, 80];
-     * var bottomRight = view.center + [80, 80];
-     *
-     * var path = Path.rectangle({
-     *  topLeft: topLeft,
-     *  bottomRight: bottomRight,
-     *  // Fill the path with a gradient of three color stops
-     *  // that runs between the two points we defined earlier:
-     *  fillColor: {
-     *      stops: ['yellow', 'red', 'blue'],
-     *      origin: topLeft,
-     *      destination: bottomRight
-     *  }
-     * });
-     */
-    constructor(object: ColorProps);
-    /**
      * Creates a Color object from a CSS string. All common CSS color string
      * formats are supported:
      * - Named colors (e.g. `'red'`, `'fuchsia'`, …)
@@ -353,6 +261,98 @@ export declare class Color extends Base {
      * @param components the components of the color, followed by its alpha
      */
     constructor(type: ColorType, ...components: (ColorComponent | PointLike | undefined)[]);
+    /**
+     * Creates a HSB, HSL, gradient or pattern Color object, or one that
+     * refers to a swatch, from the properties of the provided object:
+     *
+     * @option hsb.hue {Number} the hue of the color as a value in degrees
+     *     between `0` and `360`
+     * @option hsb.saturation {Number} the saturation of the color as a
+     *     value between `0` and `1`
+     * @option hsb.brightness {Number} the brightness of the color as a
+     *     value between `0` and `1`
+     * @option hsb.alpha {Number} the alpha of the color as a value between
+     *     `0` and `1`
+     *
+     * @option hsl.hue {Number} the hue of the color as a value in degrees
+     *     between `0` and `360`
+     * @option hsl.saturation {Number} the saturation of the color as a
+     *     value between `0` and `1`
+     * @option hsl.lightness {Number} the lightness of the color as a value
+     *     between `0` and `1`
+     * @option hsl.alpha {Number} the alpha of the color as a value between
+     *     `0` and `1`
+     *
+     * @option gradient.gradient {Gradient} the gradient object that
+     *     describes the color stops and type of gradient to be used
+     * @option gradient.origin {Point} the origin point of the gradient
+     * @option gradient.destination {Point} the destination point of the
+     *     gradient
+     * @option gradient.stops {GradientStop[]} the gradient stops describing
+     *     the gradient, as an alternative to providing a gradient object
+     * @option gradient.radial {Boolean} controls whether the gradient is
+     *     radial, as an alternative to providing a gradient object
+     *
+     * @option pattern.pattern {PatternDefinition} the pattern whose tiles
+     *     the color repeats
+     * @option pattern.matrix {Matrix} the matrix that places the tiles in
+     *     the item's coordinates
+     *
+     * @option swatch.swatch {SwatchDefinition} the swatch that the color
+     *     refers to, see {@link #swatch}
+     * @option swatch.tint {Number} how much of the color of a solid swatch the
+     *     color takes, see {@link #tint}
+     * @option swatch.origin {Point} the origin point of the gradient of a
+     *     gradient swatch
+     * @option swatch.destination {Point} the destination point of the
+     *     gradient of a gradient swatch
+     *
+     * @param object an object describing the components and
+     *     properties of the color
+     *
+     * @example {@paperscript}
+     * // Creating a HSB Color:
+     *
+     * // Create a circle shaped path at {x: 80, y: 50}
+     * // with a radius of 30:
+     * var circle = Path.circle(new Point(80, 50), 30);
+     *
+     * // Create an HSB Color with a hue of 90 degrees, a saturation
+     * // 100% and a brightness of 100%:
+     * circle.fillColor = { hue: 90, saturation: 1, brightness: 1 };
+     *
+     * @example {@paperscript}
+     * // Creating a HSL Color:
+     *
+     * // Create a circle shaped path at {x: 80, y: 50}
+     * // with a radius of 30:
+     * var circle = Path.circle(new Point(80, 50), 30);
+     *
+     * // Create an HSL Color with a hue of 90 degrees, a saturation
+     * // 100% and a lightness of 50%:
+     * circle.fillColor = { hue: 90, saturation: 1, lightness: 0.5 };
+     *
+     * @example {@paperscript height=200}
+     * // Creating a gradient color from an object literal:
+     *
+     * // Define two points which we will be using to construct
+     * // the path and to position the gradient color:
+     * var topLeft = view.center - [80, 80];
+     * var bottomRight = view.center + [80, 80];
+     *
+     * var path = Path.rectangle({
+     *  topLeft: topLeft,
+     *  bottomRight: bottomRight,
+     *  // Fill the path with a gradient of three color stops
+     *  // that runs between the two points we defined earlier:
+     *  fillColor: {
+     *      stops: ['yellow', 'red', 'blue'],
+     *      origin: topLeft,
+     *      destination: bottomRight
+     *  }
+     * });
+     */
+    constructor(object: ColorProps);
     /**
      * Sets the color to the passed values. Note that any sequence of
      * parameters that is supported by the various {@link Color()}
