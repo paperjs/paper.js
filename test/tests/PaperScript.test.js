@@ -843,6 +843,40 @@ describe('PaperScript', () => {
     equals(exports, { project: true, view: true, point: true })
   })
 
+  test('PaperScript.execute() only passes what scripts use as globals', () => {
+    const countDefined = names =>
+      PaperScript.execute(
+        `module.exports = [${names.map(name => `typeof ${name}`)}]`,
+        paper
+      ).filter(type => type !== 'undefined').length
+    // The scope's objects, and the namespaces and functions next to the
+    // classes:
+    const globals = [
+      'paper',
+      'project',
+      'view',
+      'projects',
+      'tools',
+      'settings',
+      'version',
+      'ChangeFlag',
+      'Key',
+      'Numerical',
+      'PaperScope',
+      'PaperScript',
+      'exportJSON',
+      'importJSON'
+    ]
+    equals(countDefined(globals), globals.length)
+    // What describes the environment stays on the scope, and the base class
+    // in the module:
+    equals(countDefined(['agent', 'support', 'className', 'Base']), 0)
+    equals(
+      PaperScript.execute('module.exports = paper.agent', paper),
+      paper.agent
+    )
+  })
+
   // Scripts only see the globals of paper's `self` in browsers, not in Node:
   if (!isNodeContext) {
     test('PaperScript.execute() with a scope installed globally', () => {
