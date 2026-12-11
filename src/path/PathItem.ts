@@ -21,6 +21,7 @@ import {
   Point,
   closePaths,
   containsPoint,
+  createPathItem,
   createResult,
   expandStroke,
   findItemBoundsCollisions,
@@ -33,6 +34,7 @@ import {
   getPathDashes,
   getPathValues,
   getRegion,
+  getScope,
   getSegmentValues,
   isPlainObject,
   offsetPathItem,
@@ -56,7 +58,7 @@ import type { SegmentLike } from './Segment.ts'
 import type { BooleanOptions } from './boolean.ts'
 import type { Graph } from '../boolean/graph.ts'
 import type { CurveValues } from '../values/curve.ts'
-import type { FillRule } from '../values/region.ts'
+import type { FillRule, RegionValues } from '../values/region.ts'
 import type { DashAlignment, PathValues } from '../values/path.ts'
 import type { PathOffsetOptions, PathOutlineOptions } from './offset.ts'
 import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts'
@@ -158,7 +160,33 @@ export abstract class PathItem extends Item {
   static create(
     object: ItemProps<Path> | ItemProps<CompoundPath>
   ): Path | CompoundPath
+  /**
+   * Creates a path item from the given region, a plain path for a single
+   * path and a compound-path for several, with the region's fill rule. Regions
+   * are the plain descriptions of path items that `paper/boolean` and
+   * `paper/offset` work on, see {@link #toRegion()}.
+   *
+   * @param region the region to create the path item from
+   * @return the newly created path item
+   *
+   * @example
+   * var path = PathItem.create({
+   *     paths: [{ segments: [[20, 20], [80, 80], [140, 20]], closed: true }],
+   *     fillRule: 'nonzero'
+   * });
+   * path.fillColor = 'black';
+   */
+  static create(region: RegionValues): Path | CompoundPath
   static create(arg: any): Path | CompoundPath {
+    if (isPlainObject(arg) && arg.paths) {
+      const item = createPathItem(arg)
+      const { project, settings } = getScope()
+      if (settings.insertItems) {
+        // The item was created in the project:
+        item.addTo(project!)
+      }
+      return item
+    }
     let data: string | undefined
     let segments: any[] | undefined
     let compound = false
@@ -223,6 +251,30 @@ export abstract class PathItem extends Item {
     this.clear()
     if (data) {
       readSVGPath(data, this)
+    }
+  }
+
+  /**
+   * Returns the geometry of the path item as a region: the plain description
+   * `{ paths, fillRule }` that the functions of `paper/boolean` and
+   * `paper/offset` work on, with each path as `{ segments, closed }` and
+   * its segments as `[point, handleIn, handleOut]`. As with the boolean
+   * operations, the path item's matrix is applied. Regions are plain values
+   * that can be sent to workers, see {@link PathItem.create(region)} for the
+   * way back.
+   *
+   * @return the region of the path item
+   *
+   * @example
+   * import { unite } from 'paper/boolean'
+   * var region = unite([path1.toRegion(), path2.toRegion()]);
+   * var result = PathItem.create(region);
+   */
+  toRegion(): RegionValues {
+    const matrix = this._matrix
+    return {
+      paths: this._getPathValues(matrix.isIdentity() ? null : matrix),
+      fillRule: this.fillRule
     }
   }
 
