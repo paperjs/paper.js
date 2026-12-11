@@ -515,6 +515,42 @@ describe('Item Drawing', () => {
     equals(getViewPixel(16, 20).alpha, 0, 'not in project coordinates')
   })
 
+  test('Paths draw their geometry after it changes', () => {
+    const path = Path.rectangle({
+      point: [0, 0],
+      size: [20, 20],
+      fillColor: 'red'
+    })
+    // Paths keep their outline once they're drawn again without changing:
+    paper.view.update(true)
+    paper.view.update(true)
+    equals(getViewPixel(10, 10), red, 'drawn')
+    path.translate(40, 40)
+    paper.view.update(true)
+    equals(getViewPixel(10, 10), empty, 'not where it was')
+    equals(getViewPixel(50, 50), red, 'where it moved')
+  })
+
+  test('Paths keep their shape with elliptical gradients', () => {
+    // The gradient is drawn as a circle through the matrix that stretches it,
+    // which the path's shape mustn't go through:
+    Path.rectangle({
+      point: [0, 0],
+      size: [80, 20],
+      fillColor: {
+        stops: ['red', 'red'],
+        radial: true,
+        origin: [40, 10],
+        destination: [80, 10],
+        aspect: 0.25
+      }
+    })
+    paper.view.update(true)
+    paper.view.update(true)
+    equals(getViewPixel(2, 2), red, 'filled in the corner')
+    equals(getViewPixel(40, 25), empty, 'not beyond the path')
+  })
+
   test('Rasters apply their opacity once with blend modes of our own', () => {
     const raster = new Raster({ size: [10, 10], position: [5, 5] })
     raster.context.fillStyle = 'white'

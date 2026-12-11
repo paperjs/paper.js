@@ -103,7 +103,8 @@ export function paintItem(
   ctx: CanvasRenderingContext2D,
   param: DrawParam,
   viewMatrix: Matrix,
-  strokeMatrix?: Matrix | null
+  strokeMatrix?: Matrix | null,
+  outline?: Path2D
 ) {
   const style = item._style
   const hasFill = style.hasFill()
@@ -114,7 +115,7 @@ export function paintItem(
     // If shadowColor is defined, clear it after the first paint, so it
     // won't be applied to both fill and stroke.
     if (isStrokeFirst) {
-      strokeItem(item, ctx, strokeMatrix, hasFill)
+      strokeItem(item, ctx, strokeMatrix, hasFill && !outline, outline)
       ctx.shadowColor = 'rgba(0,0,0,0)'
     }
     if (hasFill) {
@@ -123,20 +124,30 @@ export function paintItem(
       const fillColor = style.fillColor!
       const ellipse = fillColor._getEllipseMatrix(item._matrix, strokeMatrix)
       if (ellipse) {
+        // An outline would be filled through the matrix too, so define the
+        // geometry on the context before it's applied:
+        if (outline) {
+          ctx.beginPath()
+          item._drawGeometry!(ctx, null)
+        }
         ctx.save()
         ellipse.applyToContext(ctx)
         ctx.fillStyle = fillColor._toCanvasStyle(
           ctx, item._matrix, strokeMatrix, ellipse
         )
       }
-      ctx.fill(style.fillRule)
+      if (outline && !ellipse) {
+        ctx.fill(outline, style.fillRule)
+      } else {
+        ctx.fill(style.fillRule)
+      }
       if (ellipse) {
         ctx.restore()
       }
       ctx.shadowColor = 'rgba(0,0,0,0)'
     }
     if (hasStroke && !isStrokeFirst) {
-      strokeItem(item, ctx, strokeMatrix, false)
+      strokeItem(item, ctx, strokeMatrix, false, outline)
     }
   }
 }
@@ -153,7 +164,8 @@ function strokeItem(
   item: Item,
   ctx: CanvasRenderingContext2D,
   strokeMatrix: Matrix | null | undefined,
-  isFillAfter: boolean
+  isFillAfter: boolean,
+  outline?: Path2D
 ) {
   const { dashArray, dashAlignment } = item._style
   const matrix = strokeMatrix ?? null
@@ -175,6 +187,8 @@ function strokeItem(
       ctx.beginPath()
       item._drawGeometry!(ctx, matrix)
     }
+  } else if (outline) {
+    ctx.stroke(outline)
   } else {
     ctx.stroke()
   }

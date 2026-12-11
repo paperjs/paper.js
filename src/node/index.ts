@@ -82,6 +82,10 @@ const window = new happyDom.Window({
   }
 }
 
+// Paths keep their outlines as Path2D objects of @napi-rs/canvas, which happy-dom
+// doesn't have:
+Object.assign(window, { Path2D: napiCanvas.Path2D })
+
 setEnvironment(window as unknown as Window & typeof globalThis, false)
 
 /**
