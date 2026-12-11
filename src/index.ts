@@ -104,6 +104,7 @@ declare namespace paper {
   export type MouseEvent = core.MouseEvent
   export type Tool = core.Tool
   export type ToolEvent = core.ToolEvent
+  export type ToolEffect = core.ToolEffect
   export type Tween = core.Tween
   export type Base = core.Base
   export type PaperScope = core.PaperScope
