@@ -9,19 +9,24 @@
  *
  * All rights reserved.
  */
-import { EPSILON, GEOMETRIC_EPSILON, Group, Matrix, Point, Rectangle, isInheritingStyle } from "../internal.js";
+import { EPSILON, GEOMETRIC_EPSILON, Matrix, Point, Rectangle, isInheritingStyle } from "../internal.js";
 const { abs, min, max } = Math;
 // NOTE: Documentation is in Item#getBounds()
 export function getItemBounds(item, matrix, options) {
     const hasMatrix = options || matrix instanceof Matrix;
-    // Pass on the item as cacheItem, so the children can setup _boundsCache
-    // structures for it. Whether the bounds can be cached is only known once
-    // they are calculated, see getCachedBounds():
     const boundsOptions = {
         ...(hasMatrix ? options : matrix),
-        ...item._boundsOptions,
-        cacheItem: item
+        ...item._boundsOptions
     };
+    // We can only cache the bounds if the path uses stroke-scaling, or if
+    // no stroke is involved in the calculation of the bounds.
+    // When strokeScaling is false, the bounds are affected by the zoom
+    // level of the view, hence we can't cache. If we're caching bounds, pass
+    // on the item as cacheItem, so the children can setup _boundsCache
+    // structures for it:
+    if (!boundsOptions.stroke || item.strokeScaling) {
+        boundsOptions.cacheItem = item;
+    }
     return item._getCachedBounds(hasMatrix ? matrix : null, boundsOptions).rect;
 }
 /**
@@ -56,18 +61,13 @@ export function getCachedBounds(item, matrix, options, noInternal) {
         (item._children || item._definition));
     let bounds = item._bounds;
     // NOTE: This needs to happen before returning cached values, since even
-    // then, _boundsCache needs to be kept up-to-date. The item's own bounds
-    // don't depend on its siblings, so their changes don't need to clear them:
-    if (cacheItem !== item) {
-        updateBoundsCache(item._parent || item._symbol, cacheItem);
-    }
+    // then, _boundsCache needs to be kept up-to-date.
+    updateBoundsCache(item._parent || item._symbol, cacheItem);
     if (isIntermediate) {
         updateBoundsCache(item, cacheItem);
     }
-    const cached = cacheKey && bounds?.[cacheKey];
-    // Hosted shells also fill in stroke bounds that don't scale, which depend
-    // on the view, see Hosting#getBoundsCache():
-    if (cached && !(options.stroke && cached.nonscaling)) {
+    if (cacheKey && bounds && cacheKey in bounds) {
+        const cached = bounds[cacheKey];
         return {
             rect: cached.rect.clone(),
             nonscaling: cached.nonscaling
@@ -79,16 +79,11 @@ export function getCachedBounds(item, matrix, options, noInternal) {
     if (options.shadow) {
         rect = uniteShadow(item, rect, transform);
     }
-    // The style of a group merges those of its children at a cost, and they
-    // have told already:
-    if (!(item instanceof Group)) {
-        const style = item._style;
-        nonscaling ||= style.hasStroke() && !style.strokeScaling;
-    }
-    // If we can cache the result, update the _bounds cache structure before
-    // returning. Stroke bounds that don't scale depend on the zoom level of
-    // the view, so they can't be cached:
-    if (cacheKey && !(options.stroke && nonscaling)) {
+    const style = item._style;
+    nonscaling ||= style.hasStroke() && !style.strokeScaling;
+    // If we can cache the result, update the _bounds cache structure
+    // before returning
+    if (cacheKey) {
         if (!bounds) {
             item._bounds = bounds = {};
         }
@@ -104,12 +99,12 @@ export function getCachedBounds(item, matrix, options, noInternal) {
     return { rect, nonscaling };
 }
 export function getBoundsCacheKey(options, internal) {
-    // Keys that read as numbers, like '1010', would be kept as array elements,
-    // which are slow to loop over, see transformItem():
-    return ((options.stroke ? 's' : '-') +
-        (options.handle ? 'h' : '-') +
-        (options.shadow ? 'd' : '-') +
-        (internal ? 'i' : '-'));
+    return [
+        options.stroke ? 1 : 0,
+        options.handle ? 1 : 0,
+        options.shadow ? 1 : 0,
+        internal ? 1 : 0
+    ].join('');
 }
 /**
  * Returns the correct matrix to use to transform stroke related geometries
