@@ -1,4 +1,4 @@
-import { Path } from '../internal.ts';
+import { CompoundPath, Path } from '../internal.ts';
 import type { PathItem } from './PathItem.ts';
 import type { Matrix } from '../basic/Matrix.ts';
 import type { PathValues, SegmentValues } from '../values/path.ts';
@@ -7,4 +7,4 @@ export declare function getSegmentValues(path: Path, matrix?: Matrix | null): Se
 export declare function transformSegments(segments: SegmentValues[], matrix: Matrix): SegmentValues[];
 export declare function getPathValues(path: Path): PathValues;
 export declare function getRegion(item: PathItem): RegionValues;
-export declare function createPathItem({ paths, fillRule }: RegionValues): PathItem;
+export declare function createPathItem({ paths, fillRule }: RegionValues): Path | CompoundPath;

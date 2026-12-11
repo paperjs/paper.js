@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Dec 11 19:42:05 2026 +0100
+ * Date: Fri Dec 11 19:57:28 2026 +0100
  *
  ***
  *
@@ -19698,6 +19698,12 @@ var paper = (function() {
 			}
 		}
 		static create(arg) {
+			if (isPlainObject(arg) && arg.paths) {
+				const item = createPathItem(arg);
+				const { project, settings } = getScope();
+				if (settings.insertItems) item.addTo(project);
+				return item;
+			}
 			let data;
 			let segments;
 			let compound = false;
@@ -19740,6 +19746,29 @@ var paper = (function() {
 		set pathData(data) {
 			this.clear();
 			if (data) readSVGPath(data, this);
+		}
+		/**
+		* Returns the geometry of the path item as a region: the plain description
+		* `{ paths, fillRule }` that the functions of `paper/boolean` and
+		* `paper/offset` work on, with each path as `{ segments, closed }` and
+		* its segments as `[point, handleIn, handleOut]`. As with the boolean
+		* operations, the path item's matrix is applied. Regions are plain values
+		* that can be sent to workers, see {@link PathItem.create(region)} for the
+		* way back.
+		*
+		* @return the region of the path item
+		*
+		* @example
+		* import { unite } from 'paper/boolean'
+		* var region = unite([path1.toRegion(), path2.toRegion()]);
+		* var result = PathItem.create(region);
+		*/
+		toRegion() {
+			const matrix = this._matrix;
+			return {
+				paths: this._getPathValues(matrix.isIdentity() ? null : matrix),
+				fillRule: this.fillRule
+			};
 		}
 		_hasEffects() {
 			return super._hasEffects() || this._hasStrokeProfile() && !(this._parent instanceof CompoundPath);

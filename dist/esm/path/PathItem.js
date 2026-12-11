@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { CompoundPath, Curve, Formatter, GEOMETRIC_EPSILON, Group, Item, Path, Point, closePaths, containsPoint, createResult, expandStroke, findItemBoundsCollisions, getAppliedCopy, getCurveValues, getEpsilon, getFeature, getLocalCopy, getOperands, getPathDashes, getPathValues, getRegion, getSegmentValues, isPlainObject, offsetPathItem, outlinePathItem, placeResult, readSVGPath, registerClasses, reorientPaths, setStrokeProfileRuns, splitBoolean, takeStrokeProfile, traceBoolean, tracePaths, writeSVGPath } from "../internal.js";
+import { CompoundPath, Curve, Formatter, GEOMETRIC_EPSILON, Group, Item, Path, Point, closePaths, containsPoint, createPathItem, createResult, expandStroke, findItemBoundsCollisions, getAppliedCopy, getCurveValues, getEpsilon, getFeature, getLocalCopy, getOperands, getPathDashes, getPathValues, getRegion, getScope, getSegmentValues, isPlainObject, offsetPathItem, outlinePathItem, placeResult, readSVGPath, registerClasses, reorientPaths, setStrokeProfileRuns, splitBoolean, takeStrokeProfile, traceBoolean, tracePaths, writeSVGPath } from "../internal.js";
 const { abs, max } = Math;
 /**
  * The PathItem class is the base for any items that describe paths and
@@ -29,6 +29,15 @@ export class PathItem extends Item {
         }
     }
     static create(arg) {
+        if (isPlainObject(arg) && arg.paths) {
+            const item = createPathItem(arg);
+            const { project, settings } = getScope();
+            if (settings.insertItems) {
+                // The item was created in the project:
+                item.addTo(project);
+            }
+            return item;
+        }
         let data;
         let segments;
         let compound = false;
@@ -90,6 +99,29 @@ export class PathItem extends Item {
         if (data) {
             readSVGPath(data, this);
         }
+    }
+    /**
+     * Returns the geometry of the path item as a region: the plain description
+     * `{ paths, fillRule }` that the functions of `paper/boolean` and
+     * `paper/offset` work on, with each path as `{ segments, closed }` and
+     * its segments as `[point, handleIn, handleOut]`. As with the boolean
+     * operations, the path item's matrix is applied. Regions are plain values
+     * that can be sent to workers, see {@link PathItem.create(region)} for the
+     * way back.
+     *
+     * @return the region of the path item
+     *
+     * @example
+     * import { unite } from 'paper/boolean'
+     * var region = unite([path1.toRegion(), path2.toRegion()]);
+     * var result = PathItem.create(region);
+     */
+    toRegion() {
+        const matrix = this._matrix;
+        return {
+            paths: this._getPathValues(matrix.isIdentity() ? null : matrix),
+            fillRule: this.fillRule
+        };
     }
     // Path items with a stroke profile draw their stroke as its outline, filled
     // with the stroke color, after their effects. Compound paths draw the
