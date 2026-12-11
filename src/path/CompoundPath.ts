@@ -83,6 +83,23 @@ export class CompoundPath extends PathItem {
    */
   constructor(paths?: Path[])
   /**
+   * Creates a new compound path item from SVG path-data and places it at the
+   * top of the active layer.
+   *
+   * @param pathData the SVG path-data that describes the geometry
+   * of this path
+   * @return the newly created path
+   *
+   * @example {@paperscript}
+   * var pathData = 'M20,50c0,-16.56854 13.43146,-30 30,-30c16.56854,0 30,13.43146 30,30c0,16.56854 -13.43146,30 -30,30c-16.56854,0 -30,-13.43146 -30,-30z M50,60c5.52285,0 10,-4.47715 10,-10c0,-5.52285 -4.47715,-10 -10,-10c-5.52285,0 -10,4.47715 -10,10c0,5.52285 4.47715,10 10,10z';
+   * var path = new CompoundPath(pathData);
+   * path.fillColor = 'black';
+   */
+  constructor(pathData: string)
+  constructor(...paths: Path[])
+  // The object comes last, as TypeScript reports the errors of the last
+  // overload when none matches:
+  /**
    * Creates a new compound path item from an object description and places it
    * at the top of the active layer.
    *
@@ -107,21 +124,6 @@ export class CompoundPath extends PathItem {
    * });
    */
   constructor(object: ItemProps<CompoundPath>)
-  /**
-   * Creates a new compound path item from SVG path-data and places it at the
-   * top of the active layer.
-   *
-   * @param pathData the SVG path-data that describes the geometry
-   * of this path
-   * @return the newly created path
-   *
-   * @example {@paperscript}
-   * var pathData = 'M20,50c0,-16.56854 13.43146,-30 30,-30c16.56854,0 30,13.43146 30,30c0,16.56854 -13.43146,30 -30,30c-16.56854,0 -30,-13.43146 -30,-30z M50,60c5.52285,0 10,-4.47715 10,-10c0,-5.52285 -4.47715,-10 -10,-10c-5.52285,0 -10,4.47715 -10,10c0,5.52285 4.47715,10 10,10z';
-   * var path = new CompoundPath(pathData);
-   * path.fillColor = 'black';
-   */
-  constructor(pathData: string)
-  constructor(...paths: Path[])
   constructor(...args: any[]) {
     const [arg] = args
     super(
