@@ -18,6 +18,8 @@ export interface CompileOptions {
 }
 export interface ExecuteOptions extends CompileOptions {
     handlerNames?: string[];
+    globals?: Record<string, unknown>;
+    install?: boolean;
     evaluate?(source: string, url: string): (...args: unknown[]) => unknown;
     importModule?(specifier: string, url: string, attributes?: Record<string, string>): unknown;
 }
@@ -79,6 +81,14 @@ export declare function compile(code: string, options?: CompileOptions): Compile
  * @option options.handlerNames {String[]} the names of further global
  *     handlers to export next to `onFrame`, `onResize` and the tool's
  *     handlers, for hosts that call them themselves
+ * @option options.globals {Object} further values that the code sees as
+ *     globals in this run, ahead of those of the scope, for hosts that run
+ *     several scripts in one scope. A `tool` among them is the tool that the
+ *     code's global tool handlers are for, in place of a new one
+ * @option [options.install=true] {Boolean} whether to install the global
+ *     view and tool handlers and activate the tool. Hosts that pass `false`
+ *     install the exported handlers themselves, e.g. as listeners that they
+ *     remove again when the script stops
  * @option options.evaluate {Function} the evaluator for hosts that
  *     evaluate code their own way: called with the source of a function
  *     expression and the url of the code, and returning the function, e.g. by

@@ -564,6 +564,14 @@ export function compile(code, options) {
  * @option options.handlerNames {String[]} the names of further global
  *     handlers to export next to `onFrame`, `onResize` and the tool's
  *     handlers, for hosts that call them themselves
+ * @option options.globals {Object} further values that the code sees as
+ *     globals in this run, ahead of those of the scope, for hosts that run
+ *     several scripts in one scope. A `tool` among them is the tool that the
+ *     code's global tool handlers are for, in place of a new one
+ * @option [options.install=true] {Boolean} whether to install the global
+ *     view and tool handlers and activate the tool. Hosts that pass `false`
+ *     install the exported handlers themselves, e.g. as listeners that they
+ *     remove again when the script stops
  * @option options.evaluate {Function} the evaluator for hosts that
  *     evaluate code their own way: called with the source of a function
  *     expression and the url of the code, and returning the function, e.g. by
@@ -600,12 +608,12 @@ export function execute(code, scope, options) {
     const toolNames = Object.getOwnPropertyNames(Tool.prototype).filter(name => /^on[A-Z]/.test(name) && name.slice(2).toLowerCase() in Tool.events);
     // The names that the code refers to, see compile():
     const identifiers = new Set(compiled.identifiers);
+    const { importModule, globals = {} } = options;
     // Only create a tool if the code refers to the tool or defines a global
-    // tool handler, but creates no tools itself:
-    const tool = (!compiled.createsTool &&
-        (identifiers.has('tool') || toolNames.some(name => identifiers.has(name))))
-        ? new Tool()
-        : null;
+    // tool handler, but creates no tools itself, and the host passes none:
+    const usesTool = (!compiled.createsTool &&
+        (identifiers.has('tool') || toolNames.some(name => identifiers.has(name))));
+    const tool = globals.tool instanceof Tool ? globals.tool : usesTool ? new Tool() : null;
     const toolHandlers = tool ? toolNames : [];
     // Compile a list of all handlers that can be defined globally
     // inside the PaperScript. These are passed on to the function as
@@ -628,7 +636,6 @@ export function execute(code, scope, options) {
     }
     // Static imports call the loader that the host passes, see
     // handleModules(), with the url that the code is evaluated with:
-    const { importModule } = options;
     const { url } = compiled;
     function __$import__(specifier, as, attributes) {
         if (!importModule) {
@@ -654,7 +661,16 @@ export function execute(code, scope, options) {
                 ? { default: exports, ...exports }
                 : exports;
     }
-    const internals = { __$__, $__, __$assign__, __$import__, paper: scope, tool };
+    // What the host passes for this run comes before the scope's own:
+    const internals = {
+        ...globals,
+        __$__,
+        $__,
+        __$assign__,
+        __$import__,
+        paper: scope,
+        tool
+    };
     for (const key in internals) {
         expose(internals, key);
     }
@@ -730,8 +746,13 @@ export function execute(code, scope, options) {
     if (getWindow()) {
         updateFocus();
     }
-    // Async functions return a Promise of the exports:
-    return compiled.async ? exports.then(install) : install(exports);
+    // Async functions return a Promise of the exports. Hosts that install the
+    // handlers themselves only need these:
+    return options.install === false
+        ? exports
+        : compiled.async
+            ? exports.then(install)
+            : install(exports);
 }
 /**
  * Loads, compiles and executes PaperScript code in the HTML document. The
