@@ -405,7 +405,7 @@ export class Segment extends Base {
       // Item#selection:
       const project = path._project
       if (project) {
-        project._changed(Change.ATTRIBUTE, path._getChangeOwner())
+        project._changed(Change.SELECTION, path._getChangeOwner())
       }
     }
   }

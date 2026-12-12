@@ -60,6 +60,9 @@ import type { EventHandler, EventType } from '../core/Emitter.ts'
 
 type Handler = (this: Project, previous?: Project | null) => void
 
+// What changed since the last change event, see Project#emitChange():
+export type ChangeEvent = { selection: boolean; content: boolean }
+
 export type ProjectChange = {
   item?: Item
   definition?: HostDefinition
@@ -103,6 +106,8 @@ export class Project extends PaperScopeItem {
   // Counts the changes that make all buffers stale, as no item reports them,
   // see Group#buffered:
   _bufferVersion = 0
+  // What changed since the last change event, see #emitChange():
+  _changeEvent: ChangeEvent = { selection: false, content: false }
   // Only declared, as activation handlers may set them during super():
   declare _changes: ProjectChange[] | null
   declare _changesById: Record<string, ProjectChange> | null
@@ -169,6 +174,11 @@ export class Project extends PaperScopeItem {
    * @param item the item that has caused the change
    */
   _changed(flags: number, item?: Item) {
+    if (flags & ChangeFlag.SELECTION) {
+      this._changeEvent.selection = true
+    } else if (!(flags & ChangeFlag.VIEW)) {
+      this._changeEvent.content = true
+    }
     if (flags & ChangeFlag.APPEARANCE) {
       const view = this._view
       if (view) {
@@ -275,6 +285,24 @@ export class Project extends PaperScopeItem {
    */
   hasChanges(): boolean {
     return !!this._changes?.length || !!this._hosting?.hasChanges()
+  }
+
+  /**
+   * Emits the {@link #onChange} event if the selection or the content
+   * changed since it was last emitted. Views call it before each update,
+   * and hosts at the end of each unit of work, see {@link #host}.
+   *
+   * @return {@true if anything changed}
+   */
+  emitChange(): boolean {
+    const event = this._changeEvent
+    const hasChanged = event.selection || event.content
+    if (hasChanged) {
+      // What the handlers change goes into the next event:
+      this._changeEvent = { selection: false, content: false }
+      this.emit('change', event)
+    }
+    return hasChanged
   }
 
   /**
@@ -1216,7 +1244,8 @@ export class Project extends PaperScopeItem {
     // Also for all projects, see Project.onActivate:
     defineEvents(this, {
       onActivate: { classLevel: true },
-      onDeactivate: { classLevel: true }
+      onDeactivate: { classLevel: true },
+      onChange: {}
     })
   }
 }
@@ -1246,6 +1275,25 @@ export interface Project {
    */
   get onDeactivate(): Handler | null
   set onDeactivate(func: Handler | null)
+
+  /**
+   * The function to be called when the selection or the content of the
+   * project changed, once per update of its view, or once per unit of work
+   * in a host, see {@link #emitChange()}.
+   *
+   * @option event.selection {Boolean} whether items or segments were
+   *     selected or deselected
+   * @option event.content {Boolean} whether items were changed, inserted
+   *     or removed
+   *
+   * @example
+   * project.onChange = function(event) {
+   *     if (event.selection) {
+   *         console.log(project.selectedItems.length + ' selected');
+   *     }
+   * }
+   */
+  onChange: ((this: Project, event: ChangeEvent) => any) | null
 
   // The handlers of the project's own types of events take their events:
   on<K extends EventType<this>>(type: K, func: EventHandler<this, K>): this

@@ -730,7 +730,7 @@ export class Item extends Emitter {
       this._project._updateSelection(this)
       // The project draws the selection over the items, so it doesn't
       // change them, nor the buffers they're drawn into:
-      this._project._changed(Change.ATTRIBUTE, this._getChangeOwner())
+      this._project._changed(Change.SELECTION, this._getChangeOwner())
     }
   }
 
