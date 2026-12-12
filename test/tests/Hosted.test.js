@@ -542,6 +542,63 @@ describe('Hosted', () => {
       equals(events.length, 0)
     })
 
+    // Hosts without a renderer of their own leave drawing to the project:
+    function createDrawnProject() {
+      const host = createHost(createDocument())
+      host.draw = true
+      const project = new Project()
+      project.host = host
+      return { project, host }
+    }
+
+    function getPixels(ctx) {
+      return [...ctx.getImageData(0, 0, 400, 400).data]
+    }
+
+    test('Projects of hosts with draw: true draw their items', () => {
+      const res = createDrawnProject()
+      const { circle } = res.project.layers[0].children
+      const events = []
+      circle.onDraw = event => events.push(event)
+      const ctx = createContext()
+      const expected = createContext()
+      res.project.draw(ctx, new Matrix(), 1)
+      res.host.document.draw(expected, new Matrix(), 1)
+      equals(getPixel(ctx, 50, 50), new Color(1, 0, 0, 1), 'the circle')
+      equals(getPixel(ctx, 200, 210), blue, `the rectangle's stroke`)
+      equals(
+        getPixels(ctx).join() === getPixels(expected).join(),
+        true,
+        'as the document draws them, with the selection'
+      )
+      equals(events.length, 1, 'handlers are called')
+    })
+
+    test('Hosts with draw: true keep automatic view updates', () => {
+      const host = createHost(createDocument())
+      host.draw = true
+      const project = new Project()
+      project.view.autoUpdate = true
+      project.host = host
+      equals(project.view.autoUpdate, true)
+    })
+
+    test('invalidate() asks the views of drawn projects to update', () => {
+      for (const createProject of [createDrawnProject, createHostedProject]) {
+        const res = createProject()
+        const { view } = res.project
+        const isDrawn = !!res.host.draw
+        view.update(true)
+        equals(view.update(), false, 'nothing to draw')
+        const original = res.host.document.getItem({ name: 'circle' })
+        original.position = [100, 100]
+        const columns = res.host.getColumns([original])
+        columns.flags[0] |= 16
+        res.project.invalidate(columns)
+        equals(view.update(), isDrawn, `draw: ${isDrawn}`)
+      }
+    })
+
     test('hasDrawHandlers() tells whether drawing calls any', () => {
       const res = createHostedProject()
       const { project } = res

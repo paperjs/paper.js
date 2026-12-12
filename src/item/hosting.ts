@@ -29,6 +29,9 @@ export type HostDefinition =
   | SwatchDefinition
 
 export interface Hosting {
+  // Whether the project draws the items, for hosts that don't, see
+  // Project#host:
+  shouldDrawItems: boolean
   // The item moves from this project to another one, before and after:
   leave(item: Item, project: Project): boolean
   arrive(item: Item, project: Project): void
