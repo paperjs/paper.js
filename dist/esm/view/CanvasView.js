@@ -94,9 +94,9 @@ export class CanvasView extends View {
         // Only draw the area again in which items changed, where that's known:
         const update = project ? this._takeUpdate(force) : undefined;
         const clip = update?.clip;
-        this._needsUpdate = false;
         if (clip?.isEmpty()) {
             // All that changed lies outside of the view:
+            this._needsUpdate = false;
             return false;
         }
         if (clip) {
@@ -120,6 +120,8 @@ export class CanvasView extends View {
         if (clip) {
             ctx.restore();
         }
+        // Only now, as drawing can change items, e.g. in draw handlers:
+        this._needsUpdate = false;
         return true;
     }
 }
