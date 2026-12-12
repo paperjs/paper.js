@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 12 01:37:08 2026 +0100
+ * Date: Sat Dec 12 02:34:56 2026 +0100
  */
 var paper = (function() {
 
@@ -17569,8 +17569,10 @@ var paper = (function() {
 				if (cache.nonscaling || applyMatrix && (cache.stroke && isScaling || cache.shadow && !isTranslation)) delete bounds[key];
 				else if (applyMatrix || !cache.internal) {
 					const { rect } = cache;
-					if (isTranslation) rect._set(rect.x + tx, rect.y + ty, rect.width, rect.height);
-					else matrix._transformBounds(rect, rect);
+					if (isTranslation) {
+						rect.x += tx;
+						rect.y += ty;
+					} else matrix._transformBounds(rect, rect);
 				}
 			}
 			item._bounds = bounds;

@@ -110,7 +110,8 @@ export function transformItem(item, matrix, options) {
                 // applied its matrix.
                 const { rect } = cache;
                 if (isTranslation) {
-                    rect._set(rect.x + tx, rect.y + ty, rect.width, rect.height);
+                    rect.x += tx;
+                    rect.y += ty;
                 }
                 else {
                     matrix._transformBounds(rect, rect);
