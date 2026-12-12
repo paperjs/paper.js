@@ -30,6 +30,8 @@ export class CanvasView extends View {
   // Canvas views always have their element and its context:
   declare _element: HTMLCanvasElement
   declare _context: CanvasRenderingContext2D
+  // The canvas that the active tool draws into, see #drawOverlay():
+  _overlay: HTMLCanvasElement | null = null
 
   static {
     registerClasses({ CanvasView: this })
@@ -73,6 +75,8 @@ export class CanvasView extends View {
   // @override
   remove(): boolean {
     this._context.restore()
+    this._overlay?.remove()
+    this._overlay = null
     return super.remove()
   }
 
@@ -122,6 +126,7 @@ export class CanvasView extends View {
   // @override
   update(force?: boolean): boolean {
     if (!this._needsUpdate && !force) {
+      this.#drawOverlay(false)
       return false
     }
     const project = this._project
@@ -138,6 +143,7 @@ export class CanvasView extends View {
     if (clips?.length === 0) {
       // All that changed lies outside of the view:
       this._needsUpdate = false
+      this.#drawOverlay(false)
       return false
     }
     if (clips) {
@@ -163,6 +169,53 @@ export class CanvasView extends View {
     }
     // Only now, as drawing can change items, e.g. in draw handlers:
     this._needsUpdate = false
+    this.#drawOverlay(true)
     return true
+  }
+
+  // Lets the active tool draw into a canvas of its own over the view's, see
+  // Tool#onDraw, after the view was drawn or when the tool asks for it. What
+  // it draws often follows the project, e.g. the handles of a selection:
+  #drawOverlay(isViewDrawn: boolean) {
+    const tool = this._project?._scope.tool
+    const shouldDraw = !!tool?.responds('draw')
+    let overlay = this._overlay
+    if (shouldDraw && !overlay) {
+      overlay = this._overlay =
+        this._element.ownerDocument.createElement('canvas')
+      Object.assign(overlay.style, {
+        position: 'absolute',
+        pointerEvents: 'none'
+      })
+      isViewDrawn = true
+    }
+    if (overlay && (isViewDrawn || this._needsOverlay)) {
+      if (shouldDraw) {
+        // Follow the canvas, which may have moved or changed its size, and
+        // clear the overlay by setting its size:
+        const element = this._element
+        if (overlay.previousElementSibling !== element) {
+          element.after(overlay)
+        }
+        const { start } = getInsets(element)
+        const { width, height } = this._viewSize
+        const ratio = this._pixelRatio
+        Object.assign(overlay.style, {
+          left: `${element.offsetLeft + start.width}px`,
+          top: `${element.offsetTop + start.height}px`,
+          width: `${width}px`,
+          height: `${height}px`
+        })
+        overlay.width = width * ratio
+        overlay.height = height * ratio
+        const ctx = overlay.getContext('2d')!
+        ctx.scale(ratio, ratio)
+        tool!._draw(ctx, ratio, this)
+      } else {
+        overlay.remove()
+        this._overlay = null
+      }
+    }
+    this._needsOverlay = false
   }
 }

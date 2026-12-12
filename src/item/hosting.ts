@@ -49,5 +49,10 @@ export interface Hosting {
   ): T[]
   // Returns the definition that JSON refers to as `['@key']`:
   getDefinition(key: string): HostDefinition
-  draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number): void
+  draw(
+    ctx: CanvasRenderingContext2D,
+    matrix: Matrix,
+    pixelRatio: number,
+    shouldDrawTool: boolean
+  ): void
 }

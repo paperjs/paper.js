@@ -33,6 +33,7 @@ import paper, {
   SymbolDefinition,
   SymbolItem,
   TextItem,
+  Tool,
   registerClasses
 } from 'paper/hosted'
 import { itemKeys } from '../../src/text/TextStory.ts'
@@ -477,6 +478,29 @@ describe('Hosted', () => {
       equals(event.view === res.project.view, true, 'event.view')
       equals(getPixel(ctx, 15, 10), blue, 'drawn by the handler')
       equals(getPixel(ctx, 105, 100), empty, `the host's items aren't`)
+    })
+
+    test('draw() lets the active tool draw last, in view coordinates', () => {
+      const res = createHostedProject()
+      const tool = new Tool()
+      tool.activate()
+      equals(res.project.hasDrawHandlers(), false, 'none')
+      const events = []
+      tool.onDraw = function (event) {
+        events.push(event)
+        event.context.fillStyle = 'blue'
+        event.context.fillRect(0, 0, 10, 10)
+      }
+      equals(res.project.hasDrawHandlers(), true, 'of the active tool')
+      const ctx = createContext()
+      res.project.draw(ctx, new Matrix().translate(50, 50).scale(4), 1)
+      equals(events.length, 1, 'calls')
+      equals(events[0].item, null, 'event.item')
+      equals(events[0].matrix, new Matrix(), 'event.matrix')
+      equals(getPixel(ctx, 5, 5), blue, 'drawn by the handler, unscaled')
+      equals(getPixel(ctx, 55, 55), empty, 'not in project coordinates')
+      tool.remove()
+      equals(res.project.hasDrawHandlers(), false, 'of a removed tool')
     })
 
     test(`draw() loads nothing for the handlers of items`, () => {

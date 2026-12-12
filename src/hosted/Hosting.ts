@@ -769,7 +769,12 @@ export class DocumentHosting implements Hosting {
   // The host draws the items, so drawing only calls the draw handlers, see
   // Project#host. Without handlers of classes, only the items that are
   // loaded can have any, so we don't load the others:
-  draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number) {
+  draw(
+    ctx: CanvasRenderingContext2D,
+    matrix: Matrix,
+    pixelRatio: number,
+    shouldDrawTool: boolean
+  ) {
     const { project } = this
     const updateVersion = ++project._updateVersion
     const view = project._view
@@ -821,6 +826,14 @@ export class DocumentHosting implements Hosting {
           emitDrawSelection(item, ctx, itemMatrix, size, updateVersion)
         }
       }
+      ctx.restore()
+    }
+    // The active tool draws over everything, see Tool#onDraw, unless a view
+    // draws the project, which draws it into its overlay:
+    const { tool } = project._scope
+    if (shouldDrawTool && tool?.responds('draw')) {
+      ctx.save()
+      tool._draw(ctx, pixelRatio, view)
       ctx.restore()
     }
   }
@@ -1284,7 +1297,7 @@ inject(Project.prototype, {
   },
 
   hasDrawHandlers(this: Project): boolean {
-    return this._hasDrawHandlers()
+    return this._hasDrawHandlers() || !!this._scope.tool?.responds('draw')
   },
 
   invalidate(this: Project, columns: ChangedColumns) {
@@ -1531,9 +1544,10 @@ declare module '../item/Project.ts' {
      * `project.draw(ctx, matrix, pixelRatio)`, which then only calls these
      * handlers, with the context, the view's matrix and pixel ratio that
      * the host gives, for the visible items that have them, and for the
-     * selected ones. Handlers of classes, such as `Path.onDraw`, load all
-     * items once. The host asks {@link #hasDrawHandlers()} whether it needs
-     * to call it.
+     * selected ones, and then {@link Tool#onDraw} of the active tool, in the
+     * coordinates of the view. Handlers of classes, such as `Path.onDraw`,
+     * load all items once. The host asks {@link #hasDrawHandlers()} whether
+     * it needs to call it.
      *
      * {@link Project#takeChanges()} marks the changes of the items whose
      * children changed in order other than by new items inserted and
@@ -1556,8 +1570,9 @@ declare module '../item/Project.ts' {
     /**
      * Checks whether any item of the project or class has draw handlers,
      * {@link Item#onDraw} or, for the selected items,
-     * {@link Item#onDrawSelection}, for hosts that draw the items
-     * themselves, see {@link #host}.
+     * {@link Item#onDrawSelection}, or the active tool has
+     * {@link Tool#onDraw}, for hosts that draw the items themselves, see
+     * {@link #host}.
      *
      * @return {@true if drawing the project calls any handlers}
      */

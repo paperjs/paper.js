@@ -1072,4 +1072,62 @@ describe.skipIf(isNodeContext)('Interactions', () => {
       tool.remove()
     })
   }
+
+  if (!isNodeContext) {
+    test('Tool#onDraw draws into an overlay over the view', () => {
+      // A canvas with padding and border, in a positioned container:
+      const container = document.createElement('div')
+      container.style.cssText = 'position: relative; margin: 7px'
+      const element = document.createElement('canvas')
+      element.style.cssText = 'padding: 5px; border: 3px solid black'
+      element.width = element.height = 100
+      container.append(document.createElement('br'), element)
+      document.body.append(container)
+      const project = new Project(element)
+      const { view } = project
+      Path.rectangle({ point: [0, 0], size: [20, 20], fillColor: 'red' })
+      view.zoom = 2
+      view.center = [0, 0]
+      view.update()
+      const tool = new Tool()
+      tool.activate()
+      let calls = 0
+      tool.onDraw = event => {
+        calls++
+        event.context.fillStyle = 'blue'
+        event.context.fillRect(0, 0, 10, 10)
+      }
+      tool.draw()
+      view.update()
+      const overlay = element.nextElementSibling
+      equals(overlay?.tagName, 'CANVAS', 'the overlay')
+      equals(calls, 1, 'drawn when asked')
+      const { pixelRatio } = view
+      const getPixel = (canvas, x, y) => [
+        ...canvas
+          .getContext('2d')
+          .getImageData(x * pixelRatio, y * pixelRatio, 1, 1).data
+      ]
+      equals(getPixel(overlay, 5, 5), [0, 0, 255, 255], 'in view pixels')
+      equals(getPixel(overlay, 15, 15), [0, 0, 0, 0], 'only there')
+      // The overlay covers the view's content box:
+      const bounds = element.getBoundingClientRect()
+      const { left, top, width, height } = overlay.getBoundingClientRect()
+      equals(
+        [left - bounds.left, top - bounds.top, width, height],
+        [8, 8, 100, 100],
+        'over the view'
+      )
+      view.update()
+      equals(calls, 1, 'not again without changes')
+      view.translate(1, 0)
+      view.update()
+      equals(calls, 2, 'again after a change')
+      tool.remove()
+      view.update()
+      equals(element.nextElementSibling === overlay, false, 'removed')
+      project.remove()
+      container.remove()
+    })
+  }
 })
