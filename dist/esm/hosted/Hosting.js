@@ -1057,9 +1057,7 @@ inject(Project.prototype, {
         return getHosting(this)?.getItemByKey(key) ?? null;
     },
     hasDrawHandlers() {
-        return (this._drawCount > 0 ||
-            Item._drawCount > 0 ||
-            Object.values(this._selectionItems).some(item => item.responds('drawselection')));
+        return this._hasDrawHandlers();
     },
     invalidate(columns) {
         const hosting = getHosting(this);

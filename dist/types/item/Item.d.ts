@@ -162,6 +162,7 @@ export declare class Item extends Emitter {
     _shell: boolean;
     _definition: SymbolDefinition;
     _effects: EffectInstance[] | null;
+    _drawnBounds: Rectangle | null | undefined;
     _effectOutput: Item | null | undefined;
     _effectVersion: number;
     constructor(props?: any, point?: PointLike);

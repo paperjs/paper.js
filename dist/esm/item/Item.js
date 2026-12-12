@@ -2079,6 +2079,7 @@ export class Item extends Emitter {
                 if (notifySelf) {
                     item._changed(Change.INSERTION);
                 }
+                project._view?._invalidate(item);
             }
             this._changed(Change.CHILDREN);
             return list;
@@ -2225,6 +2226,7 @@ export class Item extends Emitter {
             if (notifySelf && project._changes) {
                 this._changed(Change.INSERTION);
             }
+            project._view?._invalidate(this);
             // Handle index separately from owner: There are situations where
             // the item is already removed from its list through splice()
             // and index set to null, but the owner is still set,

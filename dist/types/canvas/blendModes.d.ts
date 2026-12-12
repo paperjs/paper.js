@@ -1,3 +1,4 @@
+import { Rectangle } from '../internal.ts';
 import type { Point } from '../basic/Point.ts';
 import type { Size } from '../basic/Size.ts';
 declare const blendModes: readonly ["normal", "multiply", "screen", "overlay", "soft-light", "hard-light", "color-dodge", "color-burn", "darken", "lighten", "difference", "exclusion", "hue", "saturation", "luminosity", "color", "add", "subtract", "average", "pin-light", "negation", "source-over", "source-in", "source-out", "source-atop", "destination-over", "destination-in", "destination-out", "destination-atop", "lighter", "darker", "copy", "xor"];
@@ -16,5 +17,5 @@ export declare const nativeBlendModes: Record<BlendMode, boolean>;
  *
  * @private
  */
-export declare function blend(mode: BlendMode, srcContext: CanvasRenderingContext2D, dstContext: CanvasRenderingContext2D, alpha: number, offset: Point, size: Size): void;
+export declare function blend(mode: BlendMode, srcContext: CanvasRenderingContext2D, dstContext: CanvasRenderingContext2D, alpha: number, offset: Point, size: Size, clip?: Rectangle): void;
 export {};

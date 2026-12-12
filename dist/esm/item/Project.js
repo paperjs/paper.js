@@ -86,6 +86,14 @@ export class Project extends PaperScopeItem {
                 // Never draw changes right away. Mark view as "dirty"
                 // and request an update through view.requestUpdate().
                 view._needsUpdate = true;
+                // Changes of items only need their areas drawn again. Those of the
+                // children of an item are told by each child, see Item#_remove():
+                if (!item) {
+                    view._updateAll = true;
+                }
+                else if (!(flags & ChangeFlag.CHILDREN)) {
+                    view._invalidate(item);
+                }
                 if (!view._requested && view._autoUpdate) {
                     view.requestUpdate();
                 }
@@ -971,9 +979,17 @@ export class Project extends PaperScopeItem {
             }
         }
     }
+    // Returns whether drawing the project calls draw handlers, of its items or
+    // of the selection of selected ones:
+    _hasDrawHandlers() {
+        return (this._drawCount > 0 ||
+            Item._drawCount > 0 ||
+            Object.values(this._selectionItems).some(item => item.responds('drawselection')));
+    }
     // Views pass themselves as view, to draw buffered groups through their
-    // buffers, see Group#buffered:
-    draw(ctx, matrix, pixelRatio, view) {
+    // buffers, see Group#buffered, and the area that they draw as update, see
+    // CanvasView#update():
+    draw(ctx, matrix, pixelRatio, view, update) {
         // The host draws the items, so hosted projects only call the draw
         // handlers, see #host:
         if (this._hosting) {
@@ -994,7 +1010,8 @@ export class Project extends PaperScopeItem {
             matrices: [new Matrix()], // Start with the identity matrix.
             // Tell the drawing routine that we want to keep _globalMatrix up to
             // date. Item#rasterize() should not set this.
-            updateMatrix: true
+            updateMatrix: true,
+            ...update
         };
         for (const child of this._children) {
             drawItem(child, ctx, param);

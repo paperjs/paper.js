@@ -1,5 +1,6 @@
 import { CanvasView, Emitter, Item, KeyEvent, Matrix, MouseEvent, PaperScope, Point, Rectangle, Size, ViewInput } from '../internal.ts';
 import type { EventHandler, EventHandlers, EventType } from '../core/Emitter.ts';
+import type { ViewUpdate } from '../item/draw.ts';
 import type { PointLike } from '../basic/Point.ts';
 import type { SizeLike } from '../basic/Size.ts';
 import type { RectangleLike } from '../basic/Rectangle.ts';
@@ -57,6 +58,12 @@ export declare class View extends Emitter {
     _autoUpdate: boolean;
     _needsUpdate: boolean;
     _requested: boolean;
+    _partialUpdate: boolean;
+    _updateAll: boolean;
+    _updateArea: Rectangle | null;
+    _updateItems: Set<Item>;
+    _updateCount: number;
+    _drawnMatrix: Matrix | null;
     _hasInput: boolean;
     _input: ViewInput;
     constructor(project: Project, element: HTMLCanvasElement | SizeLike);
@@ -73,6 +80,16 @@ export declare class View extends Emitter {
      */
     get autoUpdate(): boolean;
     set autoUpdate(autoUpdate: boolean);
+    /**
+     * Controls whether updates only draw the areas of the view again in which
+     * items changed, or all of the view. This is `true` by default. Projects
+     * with {@link Item#onDraw} or {@link Item#onDrawSelection} handlers, which
+     * may draw anywhere, are always drawn in full.
+     */
+    get partialUpdate(): boolean;
+    set partialUpdate(partialUpdate: boolean);
+    _invalidate(item: Item): void;
+    _takeUpdate(force?: boolean): ViewUpdate | undefined;
     /**
      * Updates the view if there are changes. Note that when using built-in
      * event handlers for interaction, animation and load events, this method is

@@ -9,6 +9,7 @@
  *
  * All rights reserved.
  */
+import { Rectangle } from "../internal.js";
 // The blend modes of items, see Item#blendMode:
 const blendModes = [
     'normal', 'multiply', 'screen', 'overlay', 'soft-light', 'hard-light',
@@ -73,13 +74,19 @@ export const nativeBlendModes = Object.fromEntries(blendModes.map(mode => [mode,
  *
  * @private
  */
-export function blend(mode, srcContext, dstContext, alpha, offset, size) {
-    const { width, height } = size;
+export function blend(mode, srcContext, dstContext, alpha, offset, size, clip) {
     const process = modes[mode];
     if (process) {
-        const dstData = dstContext.getImageData(offset.x, offset.y, width, height);
+        // The pixels are written past the clip of the context, so only process
+        // those inside of the area that a view updates:
+        const area = new Rectangle(offset, size);
+        const { x, y, width, height } = clip ? area.intersect(clip) : area;
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+        const dstData = dstContext.getImageData(x, y, width, height);
         const dst = dstData.data;
-        const src = srcContext.getImageData(0, 0, width, height).data;
+        const src = srcContext.getImageData(x - offset.x, y - offset.y, width, height).data;
         for (let i = 0, l = dst.length; i < l; i += 4) {
             sr = src[i];
             br = dst[i];
@@ -97,9 +104,10 @@ export function blend(mode, srcContext, dstContext, alpha, offset, size) {
             dst[i + 2] = a1 * db + a2 * bb;
             dst[i + 3] = sa * alpha + a2 * ba;
         }
-        dstContext.putImageData(dstData, offset.x, offset.y);
+        dstContext.putImageData(dstData, x, y);
     }
     else {
+        const { width, height } = size;
         // Leave all modes but our own to canvas:
         dstContext.save();
         // Reset transformations, since we're blitting at pixel scale and with a

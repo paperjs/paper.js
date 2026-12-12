@@ -1,4 +1,5 @@
 import { Item, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Style, SwatchDefinition, SymbolDefinition, View } from '../internal.ts';
+import type { ViewUpdate } from './draw.ts';
 import type { PointLike } from '../basic/Point.ts';
 import type { HostDefinition, Hosting } from './hosting.ts';
 import type { SizeLike } from '../basic/Size.ts';
@@ -730,7 +731,8 @@ export declare class Project extends PaperScopeItem {
      */
     loadSVG(source: string | File, options?: SVGImportOptions): Promise<Item | Layer[] | null>;
     _removeOn(type: string): void;
-    draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number, view?: View): void;
+    _hasDrawHandlers(): boolean;
+    draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number, view?: View, update?: ViewUpdate): void;
 }
 export interface Project {
     /**

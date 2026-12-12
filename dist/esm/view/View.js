@@ -9,8 +9,14 @@
  *
  * All rights reserved.
  */
-import { CanvasView, Change, Emitter, Item, KeyEvent, LinkedPoint, LinkedSize, Matrix, MouseEvent, PaperScope, Point, Rectangle, Size, ViewInput, addEvents, addView, createEvent, createTransform, defineEvents, getDocument, getEventOffset, getInsets, getOffset, getOffsetPoint, getPaperAttribute, getWindow, handleKey, hasDisplay, hasPaperAttribute, isInserted, isInView, registerClasses, removeEvents, removeView, requestFrame, resetFocus, setPrefixed, updateFocus } from "../internal.js";
-const { abs, min, max } = Math;
+import { CanvasView, Change, Emitter, Item, KeyEvent, LinkedPoint, LinkedSize, Matrix, MouseEvent, PaperScope, Point, Rectangle, Size, ViewInput, addEvents, addView, createEvent, createTransform, defineEvents, getDocument, getDrawnBounds, getEventOffset, getInsets, getOffset, getOffsetPoint, getPaperAttribute, getWindow, handleKey, hasDisplay, hasPaperAttribute, isInserted, isInView, registerClasses, removeEvents, removeView, requestFrame, resetFocus, setPrefixed, updateFocus } from "../internal.js";
+const { abs, min, max, floor, ceil, sqrt } = Math;
+// Updates that change more items than this are drawn in full, which is faster
+// than tracking the changes one by one, see View#_invalidate():
+const maxTrackedChanges = 100;
+// The part of the area of each layer that the view has to cover for such
+// updates to not skip the items outside of it either, see View#_takeUpdate():
+const minCoveredArea = 0.75;
 /**
  * The View object wraps an HTML element and handles drawing and user
  * interaction through mouse and keyboard for it. It offers means to scroll the
@@ -46,6 +52,17 @@ export class View extends Emitter {
     _autoUpdate;
     _needsUpdate = false;
     _requested = false;
+    _partialUpdate = true;
+    // What the next update draws again: everything, or the area that the
+    // changed items covered, in project coordinates, and where these items
+    // are by then, see #_takeUpdate():
+    _updateAll = true;
+    _updateArea = null;
+    _updateItems = new Set();
+    _updateCount = 0;
+    // The matrix of the last update that kept the areas of the items, see
+    // Item#_drawnBounds:
+    _drawnMatrix = null;
     // Whether the view handles the user's input, see addView():
     _hasInput = false;
     // The state of the pointer and the handling of the input, see input.ts:
@@ -184,6 +201,121 @@ export class View extends Emitter {
         if (autoUpdate) {
             this.requestUpdate();
         }
+    }
+    /**
+     * Controls whether updates only draw the areas of the view again in which
+     * items changed, or all of the view. This is `true` by default. Projects
+     * with {@link Item#onDraw} or {@link Item#onDrawSelection} handlers, which
+     * may draw anywhere, are always drawn in full.
+     */
+    get partialUpdate() {
+        return this._partialUpdate;
+    }
+    set partialUpdate(partialUpdate) {
+        this._partialUpdate = partialUpdate;
+    }
+    // Adds the area that a changed item covered when it was drawn last to what
+    // the next update draws again, and the item to those whose new area is
+    // added then:
+    _invalidate(item) {
+        if (++this._updateCount > maxTrackedChanges) {
+            this._updateAll = true;
+        }
+        if (this._updateAll) {
+            item._drawnBounds = null;
+        }
+        else {
+            // Clip items and the content of items with effects change all of what
+            // these draw:
+            let owner = (item._clipMask && item._parent) || item;
+            for (let parent = owner._parent; parent; parent = parent._parent) {
+                if (parent._effects?.length) {
+                    owner = parent;
+                }
+            }
+            const bounds = owner._drawnBounds;
+            if (bounds) {
+                this._updateArea = this._updateArea?.unite(bounds) ?? bounds;
+            }
+            item._drawnBounds = owner._drawnBounds = null;
+            this._updateItems.add(owner);
+        }
+    }
+    // Returns what the update that follows needs to draw, for Project#draw(),
+    // and starts collecting the changes anew: the area in project coordinates
+    // outside of which items are skipped, and for partial updates the clip, the
+    // same in view coordinates, aligned to the pixels of the canvas.
+    _takeUpdate(force) {
+        const project = this._project;
+        const matrix = this._matrix;
+        const [a, b, c, d] = matrix._values;
+        const isAll = this._updateAll || force || !this._partialUpdate;
+        // Draw handlers may draw anywhere, so their projects are drawn in full
+        // without keeping the areas of their items, as are those that only call
+        // the handlers, see Project#host:
+        const isPlain = (!!project._hosting ||
+            project._hasDrawHandlers() ||
+            // Finding the new areas of many changed items takes a quarter of the
+            // time of drawing them, so it only pays where the view skips more than
+            // that, going by the areas of the layers when they were last kept:
+            this._updateCount > maxTrackedChanges &&
+                project._children.every(layer => {
+                    const bounds = layer._drawnBounds;
+                    const view = this.bounds;
+                    return bounds
+                        ? (view.intersects(bounds) ? view.intersect(bounds).area : 0) >=
+                            bounds.area * minCoveredArea
+                        : !layer._visible;
+                }));
+        let update;
+        if (!isPlain) {
+            // How far the handles and the cross of the position of selected items
+            // reach beyond their bounds, in project coordinates:
+            const padding = project._selectionCount > 0
+                ? (project._scope.settings.handleSize + 2) / sqrt(abs(a * d - b * c))
+                : 0;
+            let clip;
+            if (!isAll) {
+                let area = this._updateArea;
+                for (const item of this._updateItems) {
+                    if (item._visible && item._project === project && item.isInserted()) {
+                        const bounds = getDrawnBounds(item, item._parent?._getGlobalMatrix() ?? new Matrix(), padding);
+                        area = area?.unite(bounds) ?? bounds;
+                    }
+                }
+                // Take one more pixel on each side, for antialiasing. What changed
+                // outside of the view leaves nothing to draw:
+                const ratio = this._pixelRatio;
+                const { width, height } = this._viewSize;
+                clip = new Rectangle();
+                if (area) {
+                    const { left, top, right, bottom } = matrix._transformBounds(area);
+                    const x1 = max((floor(left * ratio) - 1) / ratio, 0);
+                    const y1 = max((floor(top * ratio) - 1) / ratio, 0);
+                    const x2 = min((ceil(right * ratio) + 1) / ratio, width);
+                    const y2 = min((ceil(bottom * ratio) + 1) / ratio, height);
+                    clip._set(x1, y1, max(x2 - x1, 0), max(y2 - y1, 0));
+                }
+            }
+            // Strokes that don't scale change their areas with the zoom:
+            const drawn = this._drawnMatrix?._values;
+            update = {
+                area: clip ? matrix.inverted()._transformBounds(clip) : this.bounds,
+                clip,
+                padding,
+                isMoved: !(drawn &&
+                    a === drawn[0] &&
+                    b === drawn[1] &&
+                    c === drawn[2] &&
+                    d === drawn[3])
+            };
+        }
+        this._drawnMatrix = isPlain ? null : matrix.clone();
+        this._updateAll = isPlain;
+        this._updateArea = null;
+        this._updateItems.clear();
+        this._updateCount = 0;
+        return update;
     }
     /**
      * Updates the view if there are changes. Note that when using built-in
