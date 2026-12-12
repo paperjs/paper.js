@@ -1163,10 +1163,11 @@ export class Project extends PaperScopeItem {
     view?: View,
     update?: ViewUpdate
   ) {
-    // The host draws the items, so hosted projects only call the draw
-    // handlers, see #host:
-    if (this._hosting) {
-      return this._hosting.draw(ctx, matrix, pixelRatio)
+    // Hosts that draw the items only need the draw handlers called, see
+    // #host:
+    const hosting = this._hosting
+    if (hosting && !hosting.shouldDrawItems) {
+      return hosting.draw(ctx, matrix, pixelRatio)
     }
     // Increase the _updateVersion before the draw-loop. After that, items
     // that are visible will have their _updateVersion set to the new value.

@@ -102,6 +102,7 @@ export type Host = {
   ): { end: number; lines: TextLine[] }
   getDefinition(key: string): unknown[] | string | null
   getDefinitionKeys(type: string): string[]
+  draw?: boolean
 }
 
 // The fields that #loadContent() fills in, by the class that defines them:
@@ -170,6 +171,7 @@ let definitionCopies: Record<number, HostDefinition> | null = null
 export class DocumentHosting implements Hosting {
   host: Host
   project: Project
+  shouldDrawItems: boolean
   itemsByKey: Record<number, Item> = {}
   definitionsByKey: Record<string, HostDefinition> = {}
   // The items whose data scripts reached, see Item#data:
@@ -178,8 +180,12 @@ export class DocumentHosting implements Hosting {
   constructor(project: Project, host: Host) {
     this.host = host
     this.project = project
+    this.shouldDrawItems = !!host.draw
     project._hosting = this
-    project._view!.autoUpdate = false
+    // Views would draw the items that the host draws, and load them all:
+    if (!this.shouldDrawItems) {
+      project._view!.autoUpdate = false
+    }
     whileLoading(project, () => {
       this.setChildren(project, host.getChildren(null))
       project._activeLayer = project._children[0] ?? null
@@ -865,6 +871,10 @@ export class DocumentHosting implements Hosting {
         reload()
       }
     })
+    // What the host changed needs drawing again:
+    if (this.shouldDrawItems) {
+      project._changed(ChangeFlag.APPEARANCE)
+    }
   }
 }
 
@@ -1422,7 +1432,8 @@ declare module '../item/Project.ts' {
      * items are created as shells that load their content and children from
      * the host on first access. The host draws its items, so setting it also
      * turns off {@link View#autoUpdate}, which would draw them all and
-     * load them in full.
+     * load them in full, unless the host leaves drawing to the project with
+     * `draw: true`.
      *
      * The host provides:
      * - `getChildren(key)`, which returns the records of the children of
@@ -1475,6 +1486,12 @@ declare module '../item/Project.ts' {
      *   `content`, as for a hyphen, all in the item's coordinates. `key`
      *   is null for text that the host doesn't know yet. Without it,
      *   Paper.js lays out text itself.
+     * - Optionally `draw: true`, for hosts that don't draw their items:
+     *   the project then draws them and the selection as any other does,
+     *   in its view or through `project.draw(ctx, matrix, pixelRatio)`,
+     *   loading the items that it draws. {@link View#autoUpdate} stays as
+     *   it is, and {@link #invalidate(columns)} asks the view to update.
+     *   Nodes that Paper.js has no class for draw nothing.
      * - `getDefinition(key)`, for the pattern and symbol definitions that
      *   the host shares between its items, which the JSON of its items
      *   refers to as `['@key']`, as in `fillColor: ['pattern',
@@ -1508,14 +1525,15 @@ declare module '../item/Project.ts' {
      * the items that stay. Host items can't enter the project of another
      * host.
      *
-     * The host draws the items, and the selection. To show what scripts
-     * draw in {@link Item#onDraw} and {@link Item#onDrawSelection}, it
-     * calls `project.draw(ctx, matrix, pixelRatio)`, which in a hosted
-     * project only calls these handlers, with the context, the view's
-     * matrix and pixel ratio that the host gives, for the visible items
-     * that have them, and for the selected ones. Handlers of classes,
-     * such as `Path.onDraw`, load all items once. The host asks
-     * {@link #hasDrawHandlers()} whether it needs to call it.
+     * Without `draw: true`, the host draws the items, and the selection.
+     * To show what scripts draw in {@link Item#onDraw} and
+     * {@link Item#onDrawSelection}, it calls
+     * `project.draw(ctx, matrix, pixelRatio)`, which then only calls these
+     * handlers, with the context, the view's matrix and pixel ratio that
+     * the host gives, for the visible items that have them, and for the
+     * selected ones. Handlers of classes, such as `Path.onDraw`, load all
+     * items once. The host asks {@link #hasDrawHandlers()} whether it needs
+     * to call it.
      *
      * {@link Project#takeChanges()} marks the changes of the items whose
      * children changed in order other than by new items inserted and
