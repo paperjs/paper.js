@@ -18,9 +18,10 @@ import paper, {
   Layer,
   Path,
   PointText,
+  Project,
   SymbolDefinition
 } from 'paper'
-import { equals, test } from '../helpers.js'
+import { equals, isNodeContext, test } from '../helpers.js'
 
 describe('View Partial Updates', () => {
   function getPixels() {
@@ -57,8 +58,10 @@ describe('View Partial Updates', () => {
 
   // Draws the scene, changes it and updates the view, and compares the
   // result with a full update of the same scene:
-  function testUpdate(name, isPartial, change) {
+  function testUpdate(name, isPartial, change, prepare) {
     test(name, () => {
+      // Sets up the project or its view before the scene is created:
+      prepare?.()
       const { view } = paper
       const scene = createScene()
       settle()
@@ -426,6 +429,47 @@ describe('View Partial Updates', () => {
     paper.view.zoom = 0.5
     settle()
     box.translate(10, 10)
+  })
+
+  testUpdate(
+    'moving an item in a rotated view',
+    true,
+    ({ box }) => {
+      box.translate(-10, 6)
+    },
+    () => paper.view.rotate(90)
+  )
+
+  if (!isNodeContext) {
+    // Half a point is a whole pixel there:
+    testUpdate(
+      'moving an item at a pixel ratio of 2',
+      true,
+      ({ box }) => {
+        equals(paper.view.pixelRatio, 2)
+        box.translate(4.5, -2.5)
+      },
+      () => {
+        const canvas = document.createElement('canvas')
+        canvas.width = canvas.height = 100
+        const { devicePixelRatio } = window
+        window.devicePixelRatio = 2
+        new Project(canvas)
+        window.devicePixelRatio = devicePixelRatio
+      }
+    )
+  }
+
+  testUpdate('moving a raster', true, ({ box }) => {
+    const raster = box.rasterize()
+    settle()
+    raster.translate(16, -12)
+  })
+
+  testUpdate('changing an item below a raster', true, ({ box, back }) => {
+    box.rasterize()
+    settle()
+    back.fillColor = 'white'
   })
 
   // What changes without an item changes anywhere:
