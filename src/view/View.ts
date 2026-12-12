@@ -65,10 +65,12 @@ const { abs, min, max, floor, ceil, sqrt } = Math
 
 // Updates that change more items than this are drawn in full, which is faster
 // than tracking the changes one by one, see View#_invalidate():
-const maxTrackedChanges = 100
+const maxTrackedChanges = 250
 // The part of the area of each layer that the view has to cover for such
 // updates to not skip the items outside of it either, see View#_takeUpdate():
 const minCoveredArea = 0.75
+// The most areas that an update draws apart from each other:
+const maxUpdateAreas = 32
 
 // The options of #dispatchMouseEvent() and #dispatchKeyEvent():
 export type DispatchOptions = {
@@ -138,9 +140,8 @@ export class View extends Emitter {
   // changed items covered, in project coordinates, and where these items
   // are by then, see #_takeUpdate():
   _updateAll = true
-  _updateArea: Rectangle | null = null
+  _updateAreas: Rectangle[] = []
   _updateItems = new Set<Item>()
-  _updateCount = 0
   // The matrix of the last update that kept the areas of the items, see
   // Item#_drawnBounds:
   _drawnMatrix: Matrix | null = null
@@ -317,11 +318,17 @@ export class View extends Emitter {
   // the next update draws again, and the item to those whose new area is
   // added then:
   _invalidate(item: Item) {
-    if (++this._updateCount > maxTrackedChanges) {
+    // The items are only kept up to the limit, to tell when it is passed:
+    const items = this._updateItems
+    const isTracked = items.size <= maxTrackedChanges
+    if (!isTracked) {
       this._updateAll = true
     }
     if (this._updateAll) {
       item._drawnBounds = null
+      if (isTracked) {
+        items.add(item)
+      }
     } else {
       // Clip items and the content of items with effects change all of what
       // these draw:
@@ -333,17 +340,17 @@ export class View extends Emitter {
       }
       const bounds = owner._drawnBounds
       if (bounds) {
-        this._updateArea = this._updateArea?.unite(bounds) ?? bounds
+        this._updateAreas.push(bounds)
       }
       item._drawnBounds = owner._drawnBounds = null
-      this._updateItems.add(owner)
+      items.add(owner)
     }
   }
 
   // Returns what the update that follows needs to draw, for Project#draw(),
-  // and starts collecting the changes anew: the area in project coordinates
-  // outside of which items are skipped, and for partial updates the clip, the
-  // same in view coordinates, aligned to the pixels of the canvas.
+  // and starts collecting the changes anew: the areas in project coordinates
+  // outside of which items are skipped, and for partial updates the clips,
+  // the same in view coordinates, aligned to the pixels of the canvas.
   _takeUpdate(force?: boolean): ViewUpdate | undefined {
     const project = this._project!
     const matrix = this._matrix
@@ -358,7 +365,7 @@ export class View extends Emitter {
       // Finding the new areas of many changed items takes a quarter of the
       // time of drawing them, so it only pays where the view skips more than
       // that, going by the areas of the layers when they were last kept:
-      this._updateCount > maxTrackedChanges &&
+      this._updateItems.size > maxTrackedChanges &&
       project._children.every(layer => {
         const bounds = layer._drawnBounds
         const view = this.bounds
@@ -376,38 +383,44 @@ export class View extends Emitter {
         project._selectionCount > 0
           ? (project._scope.settings.handleSize + 2) / sqrt(abs(a * d - b * c))
           : 0
-      let clip: Rectangle | undefined
+      let clips: Rectangle[] | undefined
       if (!isAll) {
-        let area = this._updateArea
+        const areas = this._updateAreas
         for (const item of this._updateItems) {
           if (item._visible && item._project === project && item.isInserted()) {
-            const bounds = getDrawnBounds(
-              item,
-              item._parent?._getGlobalMatrix() ?? new Matrix(),
-              padding
+            areas.push(
+              getDrawnBounds(
+                item,
+                item._parent?._getGlobalMatrix() ?? new Matrix(),
+                padding
+              )
             )
-            area = area?.unite(bounds) ?? bounds
           }
         }
         // Take one more pixel on each side, for antialiasing. What changed
         // outside of the view leaves nothing to draw:
         const ratio = this._pixelRatio
         const { width, height } = this._viewSize
-        clip = new Rectangle()
-        if (area) {
+        clips = []
+        for (const area of areas) {
           const { left, top, right, bottom } = matrix._transformBounds(area)
           const x1 = max((floor(left * ratio) - 1) / ratio, 0)
           const y1 = max((floor(top * ratio) - 1) / ratio, 0)
           const x2 = min((ceil(right * ratio) + 1) / ratio, width)
           const y2 = min((ceil(bottom * ratio) + 1) / ratio, height)
-          clip._set(x1, y1, max(x2 - x1, 0), max(y2 - y1, 0))
+          if (x2 > x1 && y2 > y1) {
+            addClip(clips, new Rectangle(x1, y1, x2 - x1, y2 - y1))
+          }
         }
       }
       // Strokes that don't scale change their areas with the zoom:
       const drawn = this._drawnMatrix?._values
+      const inverse = clips && matrix.inverted()!
       update = {
-        area: clip ? matrix.inverted()!._transformBounds(clip) : this.bounds,
-        clip,
+        areas: clips
+          ? clips.map(clip => inverse!._transformBounds(clip))
+          : [this.bounds],
+        clips,
         padding,
         isMoved: !(
           drawn &&
@@ -420,9 +433,8 @@ export class View extends Emitter {
     }
     this._drawnMatrix = isPlain ? null : matrix.clone()
     this._updateAll = isPlain
-    this._updateArea = null
+    this._updateAreas = []
     this._updateItems.clear()
-    this._updateCount = 0
     return update
   }
 
@@ -1435,4 +1447,31 @@ export interface View {
    * the specified type}
    */
   responds(type: string): boolean
+}
+
+// Adds a clip to those of an update, united with the ones that it touches, so
+// that no two overlap, and where there are too many with the one that grows
+// the least by it:
+function addClip(clips: Rectangle[], clip: Rectangle) {
+  for (let i = clips.length - 1; i >= 0; i--) {
+    if (clip.intersects(clips[i])) {
+      clip = clip.unite(clips.splice(i, 1)[0])
+      // The united clip may touch those that the clip didn't:
+      i = clips.length
+    }
+  }
+  if (clips.length < maxUpdateAreas) {
+    clips.push(clip)
+  } else {
+    let nearest = 0
+    let least = Infinity
+    clips.forEach((other, index) => {
+      const growth = clip.unite(other).area - other.area
+      if (growth < least) {
+        least = growth
+        nearest = index
+      }
+    })
+    addClip(clips, clip.unite(clips.splice(nearest, 1)[0]))
+  }
 }

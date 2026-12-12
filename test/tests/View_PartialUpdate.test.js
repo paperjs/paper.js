@@ -502,12 +502,22 @@ describe('View Partial Updates', () => {
   // Draw handlers may draw anywhere:
   testUpdate('changing many items', false, ({ back }) => {
     const paths = []
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 300; i++) {
       paths.push(back.clone().scale(0.02, [20 + (i % 10) * 4, 60]))
     }
     settle()
     for (const path of paths) {
       path.fillColor = 'black'
+    }
+  })
+
+  // Each item counts once, however often it changes:
+  testUpdate('changing fewer items many times', true, ({ back }) => {
+    for (let i = 0; i < 60; i++) {
+      const path = back.clone().scale(0.02, [20 + (i % 10) * 4, 60])
+      path.fillColor = 'black'
+      path.translate(1, 0)
+      path.translate(0, 1)
     }
   })
 
@@ -555,6 +565,75 @@ describe('View Partial Updates', () => {
     }
     equals(paper.view.update(), true, 'the update')
     equals(paper.view.update(), false, 'the one after')
+  })
+
+  // Two small items in opposite corners of the view, away from the mark:
+  function createCorners() {
+    return [
+      [2, 2],
+      [88, 88]
+    ].map(point => Path.rectangle({ point, size: [8, 8], fillColor: 'black' }))
+  }
+
+  testUpdate('changing items far apart', true, () => {
+    const corners = createCorners()
+    settle()
+    for (const corner of corners) {
+      corner.fillColor = 'orange'
+    }
+  })
+
+  testUpdate('changing items far apart below a blended item', true, () => {
+    const corners = createCorners()
+    Path.rectangle({
+      point: [1, 0],
+      size: [99, 98],
+      fillColor: 'gray',
+      blendMode: 'negation'
+    })
+    settle()
+    for (const corner of corners) {
+      corner.translate(2, -1)
+    }
+  })
+
+  testUpdate('changing more items apart than areas are kept', true, () => {
+    const dots = []
+    for (let i = 0; i < 36; i++) {
+      dots.push(
+        Path.rectangle({
+          point: [4 + (i % 6) * 12, 4 + Math.floor(i / 6) * 12],
+          size: [4, 4],
+          fillColor: 'black'
+        })
+      )
+    }
+    settle()
+    for (const dot of dots) {
+      dot.fillColor = 'orange'
+    }
+  })
+
+  test('Updates skip the items between changes far apart', () => {
+    const { box } = createScene()
+    const corners = createCorners()
+    let drawn = 0
+    const draw = box._draw
+    // The only way to tell what is drawn again.
+    box._draw = function (...args) {
+      drawn++
+      return draw.apply(this, args)
+    }
+    paper.view.update()
+    equals(drawn, 1, 'first update')
+    for (const corner of corners) {
+      corner.fillColor = 'orange'
+    }
+    paper.view.update()
+    equals(drawn, 1, 'between the changes')
+    corners[0].translate(30, 30)
+    paper.view.update()
+    equals(drawn, 2, 'touched by a change')
   })
 
   test('Updates skip the items outside of the view', () => {

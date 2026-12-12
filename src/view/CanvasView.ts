@@ -129,19 +129,20 @@ export class CanvasView extends View {
     const size = this._viewSize
     // Only draw the area again in which items changed, where that's known:
     const update = project ? this._takeUpdate(force) : undefined
-    const clip = update?.clip
-    if (clip?.isEmpty()) {
+    const clips = update?.clips
+    if (clips?.length === 0) {
       // All that changed lies outside of the view:
       this._needsUpdate = false
       return false
     }
-    if (clip) {
-      const { x, y, width, height } = clip
+    if (clips) {
       ctx.save()
       ctx.beginPath()
-      ctx.rect(x, y, width, height)
+      for (const { x, y, width, height } of clips) {
+        ctx.rect(x, y, width, height)
+        ctx.clearRect(x, y, width, height)
+      }
       ctx.clip()
-      ctx.clearRect(x, y, width, height)
     } else {
       ctx.clearRect(0, 0, size.width + 1, size.height + 1)
     }
@@ -152,7 +153,7 @@ export class CanvasView extends View {
       }
       project.draw(ctx, this._matrix, this._pixelRatio, this, update)
     }
-    if (clip) {
+    if (clips) {
       ctx.restore()
     }
     // Only now, as drawing can change items, e.g. in draw handlers:
