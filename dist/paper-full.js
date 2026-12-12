@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 12 02:41:15 2026 +0100
+ * Date: Sat Dec 12 02:56:49 2026 +0100
  *
  ***
  *
@@ -16799,7 +16799,8 @@ var paper = (function() {
 			return this._drawCount > 0 || Item._drawCount > 0 || Object.values(this._selectionItems).some((item) => item.responds("drawselection"));
 		}
 		draw(ctx, matrix, pixelRatio, view, update) {
-			if (this._hosting) return this._hosting.draw(ctx, matrix, pixelRatio);
+			const hosting = this._hosting;
+			if (hosting && !hosting.shouldDrawItems) return hosting.draw(ctx, matrix, pixelRatio);
 			this._updateVersion++;
 			ctx.save();
 			matrix.applyToContext(ctx);

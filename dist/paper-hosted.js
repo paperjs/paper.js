@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 12 02:41:15 2026 +0100
+ * Date: Sat Dec 12 02:56:49 2026 +0100
  *
  ***
  *
@@ -16802,7 +16802,8 @@ var paper = (function() {
 			return this._drawCount > 0 || Item._drawCount > 0 || Object.values(this._selectionItems).some((item) => item.responds("drawselection"));
 		}
 		draw(ctx, matrix, pixelRatio, view, update) {
-			if (this._hosting) return this._hosting.draw(ctx, matrix, pixelRatio);
+			const hosting = this._hosting;
+			if (hosting && !hosting.shouldDrawItems) return hosting.draw(ctx, matrix, pixelRatio);
 			this._updateVersion++;
 			ctx.save();
 			matrix.applyToContext(ctx);
@@ -28888,14 +28889,16 @@ var paper = (function() {
 	var DocumentHosting = class {
 		host;
 		project;
+		shouldDrawItems;
 		itemsByKey = {};
 		definitionsByKey = {};
 		dataItems = null;
 		constructor(project, host) {
 			this.host = host;
 			this.project = project;
+			this.shouldDrawItems = !!host.draw;
 			project._hosting = this;
-			project._view.autoUpdate = false;
+			if (!this.shouldDrawItems) project._view.autoUpdate = false;
 			whileLoading(project, () => {
 				this.setChildren(project, host.getChildren(null));
 				project._activeLayer = project._children[0] ?? null;
@@ -29284,6 +29287,7 @@ var paper = (function() {
 				}
 				for (const reload of reloads) reload();
 			});
+			if (this.shouldDrawItems) project._changed(ChangeFlag.APPEARANCE);
 		}
 	};
 	function getHost(project) {

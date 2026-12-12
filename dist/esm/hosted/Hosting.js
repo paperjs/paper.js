@@ -76,6 +76,7 @@ let definitionCopies = null;
 export class DocumentHosting {
     host;
     project;
+    shouldDrawItems;
     itemsByKey = {};
     definitionsByKey = {};
     // The items whose data scripts reached, see Item#data:
@@ -83,8 +84,12 @@ export class DocumentHosting {
     constructor(project, host) {
         this.host = host;
         this.project = project;
+        this.shouldDrawItems = !!host.draw;
         project._hosting = this;
-        project._view.autoUpdate = false;
+        // Views would draw the items that the host draws, and load them all:
+        if (!this.shouldDrawItems) {
+            project._view.autoUpdate = false;
+        }
         whileLoading(project, () => {
             this.setChildren(project, host.getChildren(null));
             project._activeLayer = project._children[0] ?? null;
@@ -702,6 +707,10 @@ export class DocumentHosting {
                 reload();
             }
         });
+        // What the host changed needs drawing again:
+        if (this.shouldDrawItems) {
+            project._changed(ChangeFlag.APPEARANCE);
+        }
     }
 }
 // Returns the host of the project, if it has one:

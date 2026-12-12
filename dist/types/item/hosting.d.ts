@@ -9,6 +9,7 @@ import type { SwatchDefinition } from '../style/SwatchDefinition.ts';
 import type { Raster } from './Raster.ts';
 export type HostDefinition = SymbolDefinition | PatternDefinition | SwatchDefinition;
 export interface Hosting {
+    shouldDrawItems: boolean;
     leave(item: Item, project: Project): boolean;
     arrive(item: Item, project: Project): void;
     copied(copy: Item, project: Project): void;
