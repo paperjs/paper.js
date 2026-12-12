@@ -331,7 +331,14 @@ export class Tool extends PaperScopeItem {
             onEditOptions: {},
             onKeyDown: {},
             onKeyUp: {},
-            onDraw: {}
+            onDraw: {
+                install() {
+                    this.draw();
+                },
+                uninstall() {
+                    this.draw();
+                }
+            }
         });
     }
 }

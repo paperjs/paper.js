@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 12 18:41:28 2026 +0100
+ * Date: Sat Dec 12 19:57:14 2026 +0100
  *
  ***
  *
@@ -26428,12 +26428,20 @@ var paper = (function() {
 						left: `${element.offsetLeft + start.width}px`,
 						top: `${element.offsetTop + start.height}px`,
 						width: `${width}px`,
-						height: `${height}px`
+						height: `${height}px`,
+						zIndex: getStyles(element).zIndex
 					});
-					overlay.width = width * ratio;
-					overlay.height = height * ratio;
 					const ctx = overlay.getContext("2d");
-					ctx.scale(ratio, ratio);
+					const pixelWidth = width * ratio;
+					const pixelHeight = height * ratio;
+					if (overlay.width === pixelWidth && overlay.height === pixelHeight) {
+						ctx.setTransform(1, 0, 0, 1, 0, 0);
+						ctx.clearRect(0, 0, pixelWidth, pixelHeight);
+					} else {
+						overlay.width = pixelWidth;
+						overlay.height = pixelHeight;
+					}
+					ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 					tool._draw(ctx, ratio, this);
 				} else {
 					overlay.remove();
@@ -27225,7 +27233,14 @@ var paper = (function() {
 				onEditOptions: {},
 				onKeyDown: {},
 				onKeyUp: {},
-				onDraw: {}
+				onDraw: {
+					install() {
+						this.draw();
+					},
+					uninstall() {
+						this.draw();
+					}
+				}
 			});
 		}
 	};
