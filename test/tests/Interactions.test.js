@@ -1039,4 +1039,37 @@ describe.skipIf(isNodeContext)('Interactions', () => {
     tool.remove()
     equals(counts.join(), '0,1,11')
   })
+
+  test('Tool#cursor shows on the view while the tool is active', () => {
+    const { style } = paper.view.element
+    const tool = new Tool()
+    tool.activate()
+    tool.cursor = 'crosshair'
+    equals(style.cursor, 'crosshair')
+    const other = new Tool({ cursor: 'move' })
+    equals(style.cursor, 'crosshair', 'set on an inactive tool')
+    other.activate()
+    equals(style.cursor, 'move', 'other tool activated')
+    other.cursor = null
+    equals(style.cursor, '', 'cleared')
+    tool.activate()
+    equals(style.cursor, 'crosshair', 'activated again')
+    tool.remove()
+    equals(style.cursor, '', 'removed')
+    other.remove()
+  })
+
+  if (!isNodeContext) {
+    // Hosts show their own cursors for the names that CSS doesn't know:
+    test('Tool#cursor keeps names that CSS does not know', () => {
+      const { style } = paper.view.element
+      const tool = new Tool()
+      tool.activate()
+      tool.cursor = 'move'
+      tool.cursor = 'pen-add'
+      equals(tool.cursor, 'pen-add')
+      equals(style.cursor, '', 'not shown')
+      tool.remove()
+    })
+  }
 })

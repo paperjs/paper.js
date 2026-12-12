@@ -96,6 +96,8 @@ export class Tool extends PaperScopeItem {
   #minDistance: number | null = null
   #maxDistance: number | null = null
   #time: number | undefined
+  // On the prototype, as PaperScopeItem activates tools in its constructor:
+  declare _cursor: string | null
   // Unset until a press repeats. clearInterval() takes that, but the Node
   // types that tsc sees through happy-dom don't say so:
   #timer!: ReturnType<typeof setInterval>
@@ -191,6 +193,47 @@ export class Tool extends PaperScopeItem {
 
   set fixedDistance(distance: number | null) {
     this.#minDistance = this.#maxDistance = distance
+  }
+
+  /**
+   * The name of the cursor that the tool shows while it is active, set e.g.
+   * in {@link #onMouseMove} or {@link #onKeyDown}. In a browser, the elements
+   * of the scope's views show it where it is a CSS cursor, and hosts show
+   * their own cursors for the names that they know.
+   *
+   * @default null
+   *
+   * @example
+   * tool.onMouseMove = function(event) {
+   *     tool.cursor = project.hitTest(event.point) ? 'move' : 'crosshair';
+   * }
+   */
+  get cursor(): string | null {
+    return this._cursor
+  }
+
+  set cursor(cursor: string | null) {
+    this._cursor = cursor
+    if (this.isActive()) {
+      setCursor(this._scope, cursor)
+    }
+  }
+
+  override activate(): boolean {
+    const isActivated = super.activate()
+    if (isActivated) {
+      setCursor(this._scope, this._cursor)
+    }
+    return isActivated
+  }
+
+  override remove(): boolean {
+    const isActive = this.isActive()
+    const isRemoved = super.remove()
+    if (isActive) {
+      setCursor(this._scope, null)
+    }
+    return isRemoved
   }
 
   // Returns true if at least one event handler was called:
@@ -319,7 +362,8 @@ export class Tool extends PaperScopeItem {
     registerClasses({ Tool: this })
     Object.assign(this.prototype, {
       _list: 'tools',
-      _reference: 'tool'
+      _reference: 'tool',
+      _cursor: null
     })
     defineEvents(this, {
       onMouseDown: {},
@@ -608,4 +652,16 @@ export interface Tool {
    * the specified type}
    */
   responds(type: string): boolean
+}
+
+// Shows the cursor on the elements of the scope's views, where CSS knows it,
+// as the style ignores names that it doesn't:
+function setCursor(scope: PaperScope, cursor: string | null) {
+  for (const project of scope.projects) {
+    const style = project._view?._element?.style
+    if (style) {
+      style.cursor = ''
+      style.cursor = cursor ?? ''
+    }
+  }
 }
