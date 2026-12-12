@@ -48,6 +48,42 @@ export type DrawParam = {
   updateMatrix?: boolean
   clipItem?: Item | null
   dontShadow?: boolean
+  // The area that a view draws, in project coordinates: items outside of it
+  // are skipped. With `clip`, the part of the view that an update draws again,
+  // in view coordinates, see CanvasView#update():
+  area?: Rectangle
+  clip?: Rectangle
+  // Whether the item is drawn elsewhere than before, through the changes of
+  // its parents or the zoom of the view:
+  isMoved?: boolean
+  // How far the selection reaches beyond the bounds of selected items:
+  padding?: number
+}
+
+// What a view passes on to drawing when it updates, see View#_takeUpdate():
+export type ViewUpdate = Pick<
+  DrawParam,
+  'area' | 'clip' | 'isMoved' | 'padding'
+>
+
+// Returns the area that an item covers when its project draws it, in project
+// coordinates, with what its selection draws around it:
+export function getDrawnBounds(
+  item: Item,
+  parentMatrix: Matrix,
+  padding?: number
+): Rectangle {
+  let bounds = item.getPreviewBounds()
+  // Groups hold selected items too, once there are any:
+  const isSelected = padding && (item._selection || item._children)
+  if (isSelected) {
+    bounds = bounds.unite(item.getBounds({ handle: true }))
+    if (item._selection & ItemSelection.POSITION) {
+      bounds = bounds.include(item.position)
+    }
+  }
+  bounds = parentMatrix._transformBounds(bounds)
+  return isSelected ? bounds.expand(padding * 2) : bounds
 }
 
 // Sets the styles of path-like items on the canvas context, also for text,
@@ -353,6 +389,25 @@ export function drawItem(
   const { matrices } = param
   const matrix = item._matrix
   const parentMatrix = matrices.at(-1)!
+  // Views skip the items outside of the area that they draw, and keep the
+  // area of each item for when it changes, see View#_invalidate(). Unchanged
+  // items keep theirs, but those of groups change with their children:
+  const { area } = param
+  if (area && param.updateMatrix && !item._clipMask) {
+    let bounds = item._drawnBounds
+    const isMoved = param.isMoved || !bounds
+    if (isMoved || item._children) {
+      bounds = item._drawnBounds = getDrawnBounds(
+        item, parentMatrix, param.padding
+      )
+    }
+    if (!bounds!.intersects(area)) {
+      return
+    }
+    if (isMoved && !param.isMoved && item._children) {
+      param = Object.assign(Object.create(param), { isMoved })
+    }
+  }
   const globalMatrix = parentMatrix.appended(matrix)
   // If the item is not invertible, do not draw it. It appears to be a
   // good idea generally to not draw in such circumstances, e.g. SVG
@@ -609,6 +664,10 @@ export function drawItem(
       mainCtx.save()
       setShadow(item, mainCtx, param, viewMatrix)
     }
+    // The clip of an update, in the pixels of the canvas that we composite
+    // onto:
+    const { clip } = param
+    const origin = prevOffset ?? new Point()
     // Use blend() even for processing normal blendMode with opacity.
     blend(
       blendMode,
@@ -617,10 +676,13 @@ export function drawItem(
       opacity,
       // Calculate the pixel offset of the temporary canvas to the
       // main canvas. We also need to factor in the pixel-ratio.
-      (prevOffset ? itemOffset.subtract(prevOffset) : itemOffset).multiply(
-        pixelRatio
-      ),
-      itemSize
+      itemOffset.subtract(origin).multiply(pixelRatio),
+      itemSize,
+      clip &&
+      new Rectangle(
+        clip.point.subtract(origin).multiply(pixelRatio),
+        clip.size.multiply(pixelRatio)
+      )
     )
     if (hasShadow) {
       mainCtx.restore()

@@ -1,0 +1,540 @@
+/*
+ * Paper.js - The Swiss Army Knife of Vector Graphics Scripting.
+ * http://paperjs.org/
+ *
+ * Copyright (c) 2011 - 2026, Jürg Lehni & Jonathan Puckey
+ * http://juerglehni.com/ & https://puckey.studio/
+ *
+ * Distributed under the MIT license. See LICENSE file for details.
+ *
+ * All rights reserved.
+ */
+
+import { describe } from 'vitest'
+import paper, {
+  Color,
+  CompoundPath,
+  Group,
+  Layer,
+  Path,
+  PointText,
+  SymbolDefinition
+} from 'paper'
+import { equals, test } from '../helpers.js'
+
+describe('View Partial Updates', () => {
+  function getPixels() {
+    const { element } = paper.view
+    const { width, height } = element
+    return element.getContext('2d').getImageData(0, 0, width, height).data
+  }
+
+  // A pixel drawn on the canvas behind the back of the view, in a corner
+  // that the scenes leave empty: partial updates leave it, full ones clear it.
+  function mark() {
+    const ctx = paper.view.element.getContext('2d')
+    ctx.save()
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.fillStyle = 'black'
+    ctx.fillRect(0, ctx.canvas.height - 1, 1, 1)
+    ctx.restore()
+  }
+
+  // Draws what changed so far, before the change that the test is about:
+  function settle() {
+    paper.view.update()
+    mark()
+  }
+
+  function getMarkIndex() {
+    const { width, height } = paper.view.element
+    return (height - 1) * width * 4
+  }
+
+  function isMarked() {
+    return getPixels()[getMarkIndex() + 3] === 255
+  }
+
+  // Draws the scene, changes it and updates the view, and compares the
+  // result with a full update of the same scene:
+  function testUpdate(name, isPartial, change) {
+    test(name, () => {
+      const { view } = paper
+      const scene = createScene()
+      settle()
+      change(scene)
+      view.update()
+      equals(isMarked(), isPartial, 'updates partially')
+      const updated = getPixels()
+      view.update(true)
+      const expected = getPixels()
+      let differences = 0
+      const markIndex = getMarkIndex()
+      for (let i = 0; i < expected.length; i++) {
+        // Skip the mark:
+        if (
+          updated[i] !== expected[i] &&
+          (i < markIndex || i > markIndex + 3)
+        ) {
+          differences++
+        }
+      }
+      equals(differences, 0, 'values that differ from a full update')
+    })
+  }
+
+  // Items that overlap, so what an update draws again lies above and below
+  // others, in a view of 100 by 100. They are rectangles on whole pixels, as
+  // the canvas may antialias the same curve differently from one update to
+  // the next, by what else it draws:
+  function createScene() {
+    const back = Path.rectangle({
+      point: [10, 10],
+      size: [60, 60],
+      fillColor: 'yellow',
+      strokeColor: 'black',
+      strokeWidth: 2
+    })
+    const box = Path.rectangle({
+      point: [26, 26],
+      size: [28, 28],
+      fillColor: 'red',
+      strokeColor: 'blue',
+      strokeWidth: 4
+    })
+    const group = new Group({
+      children: [
+        Path.rectangle({ point: [50, 30], size: [20, 20], fillColor: 'green' }),
+        Path.rectangle({ point: [44, 48], size: [36, 6], fillColor: 'purple' })
+      ]
+    })
+    const front = Path.rectangle({
+      point: [48, 44],
+      size: [24, 24],
+      fillColor: new Color(0, 0.5, 1, 0.5)
+    })
+    return { back, box, group, front }
+  }
+
+  testUpdate('moving a path', true, ({ box }) => {
+    box.translate(20, 10)
+  })
+
+  testUpdate('moving a path partly out of the view', true, ({ box }) => {
+    box.translate(-35, -20)
+  })
+
+  testUpdate('changing a fill color', true, ({ box }) => {
+    box.fillColor = 'orange'
+  })
+
+  testUpdate('changing a stroke width', true, ({ box }) => {
+    box.strokeWidth = 12
+  })
+
+  testUpdate('changing segments', true, ({ box }) => {
+    box.firstSegment.point.x -= 20
+    box.lastSegment.point.y += 16
+  })
+
+  testUpdate('hiding and showing items', true, ({ box, front }) => {
+    box.visible = false
+    front.visible = false
+    settle()
+    front.visible = true
+  })
+
+  testUpdate('changing the opacity', true, ({ box }) => {
+    box.opacity = 0.4
+  })
+
+  testUpdate('removing an item', true, ({ box }) => {
+    box.remove()
+  })
+
+  testUpdate('inserting an item', true, () => {
+    Path.rectangle({ point: [66, 66], size: [20, 20], fillColor: 'black' })
+  })
+
+  testUpdate('inserting a removed item again', true, ({ box }) => {
+    box.remove()
+    settle()
+    paper.project.activeLayer.addChild(box)
+  })
+
+  testUpdate('changing the order of items', true, ({ box, back }) => {
+    box.sendToBack()
+    back.bringToFront()
+  })
+
+  testUpdate('moving an item to another parent', true, ({ box, group }) => {
+    group.insertChild(0, box)
+  })
+
+  testUpdate('removing children', true, ({ group }) => {
+    group.removeChildren()
+  })
+
+  testUpdate('changing a child of a group', true, ({ group }) => {
+    group.lastChild.strokeColor = 'black'
+    group.firstChild.translate(-10, 15)
+  })
+
+  testUpdate('moving a group', true, ({ group }) => {
+    group.translate(-15, 10)
+  })
+
+  testUpdate('moving a group that keeps its matrix', true, ({ group }) => {
+    group.applyMatrix = false
+    settle()
+    group.rotate(90)
+    settle()
+    // Its children are drawn elsewhere, and change there:
+    group.firstChild.fillColor = 'black'
+  })
+
+  testUpdate('changing below a group that moved its children', true, scene => {
+    scene.group.applyMatrix = false
+    settle()
+    scene.group.translate(0, 30)
+    settle()
+    // Only in the area where the children are now:
+    Path.rectangle({
+      point: [54, 64],
+      size: [8, 8],
+      fillColor: 'black'
+    }).sendToBack()
+  })
+
+  testUpdate('changing the style of a group', true, ({ group }) => {
+    group.strokeColor = 'black'
+    group.strokeWidth = 8
+  })
+
+  testUpdate('changing a child of a group with opacity', true, ({ group }) => {
+    group.opacity = 0.5
+    settle()
+    group.firstChild.translate(10, 10)
+  })
+
+  testUpdate('changing a child of a buffered group', true, ({ group }) => {
+    group.buffered = true
+    settle()
+    group.firstChild.translate(10, 10)
+  })
+
+  testUpdate('moving a buffered group that keeps its matrix', true, scene => {
+    scene.group.applyMatrix = false
+    scene.group.buffered = true
+    settle()
+    scene.group.translate(4, 4)
+  })
+
+  testUpdate('changing a child and then its group', true, ({ group }) => {
+    group.applyMatrix = false
+    settle()
+    // The group no longer knows its area when it moves:
+    group.firstChild.fillColor = 'black'
+    group.translate(-20, 0)
+  })
+
+  testUpdate(
+    'changing below a child that left its group’s area',
+    true,
+    scene => {
+      scene.group.firstChild.translate(-36, 40)
+      settle()
+      // The group reaches there now:
+      scene.back.fillColor = 'white'
+    }
+  )
+
+  testUpdate('changing a child of a nested group', true, ({ group, box }) => {
+    const outer = new Group([group, box])
+    outer.sendToBack()
+    settle()
+    group.lastChild.translate(-30, 10)
+    settle()
+    outer.opacity = 0.5
+  })
+
+  testUpdate('moving a group with selected bounds', true, ({ group }) => {
+    group.bounds.selected = true
+    settle()
+    group.translate(-10, 4)
+  })
+
+  testUpdate('changing an item below a buffered group', true, scene => {
+    scene.group.buffered = true
+    settle()
+    scene.back.fillColor = 'white'
+  })
+
+  for (const blendMode of ['multiply', 'negation', 'add']) {
+    testUpdate(`moving an item with blend mode ${blendMode}`, true, scene => {
+      scene.front.blendMode = blendMode
+      settle()
+      scene.front.translate(-10, -5)
+    })
+
+    testUpdate(`changing below blend mode ${blendMode}`, true, scene => {
+      scene.front.blendMode = blendMode
+      scene.group.blendMode = blendMode
+      settle()
+      scene.box.translate(15, 10)
+    })
+  }
+
+  testUpdate('changing an item with a shadow', true, ({ box }) => {
+    box.set({ shadowColor: 'black', shadowBlur: 8, shadowOffset: [10, 6] })
+    settle()
+    box.translate(5, 15)
+  })
+
+  testUpdate('changing the shadow of an item', true, ({ box }) => {
+    box.set({ shadowColor: 'black', shadowBlur: 8, shadowOffset: [10, 6] })
+    settle()
+    box.shadowOffset = [-12, 0]
+  })
+
+  testUpdate('moving a clip mask', true, ({ group }) => {
+    const mask = Path.rectangle({ point: [48, 34], size: [24, 22] })
+    group.insertChild(0, mask)
+    mask.clipMask = true
+    settle()
+    mask.translate(10, 0)
+  })
+
+  testUpdate('changing a clipped item', true, ({ group }) => {
+    const mask = Path.rectangle({ point: [48, 34], size: [24, 22] })
+    group.insertChild(0, mask)
+    mask.clipMask = true
+    settle()
+    group.lastChild.translate(0, -6)
+  })
+
+  testUpdate('changing a child of a compound path', true, () => {
+    const compound = new CompoundPath({
+      children: [
+        Path.rectangle({ point: [14, 60], size: [30, 30] }),
+        Path.rectangle({ point: [24, 70], size: [10, 10] })
+      ],
+      fillColor: 'black'
+    })
+    settle()
+    compound.lastChild.translate(6, -4)
+  })
+
+  testUpdate('selecting and deselecting items', true, scene => {
+    scene.box.selected = true
+    scene.group.selected = true
+    settle()
+    scene.box.selected = false
+  })
+
+  testUpdate('moving a selected path', true, ({ box }) => {
+    box.fullySelected = true
+    settle()
+    box.translate(15, 20)
+  })
+
+  testUpdate('moving next to a selected path', true, ({ box, front }) => {
+    box.fullySelected = true
+    settle()
+    front.translate(-15, -15)
+  })
+
+  testUpdate('changing selected segments', true, ({ box }) => {
+    box.firstSegment.selected = true
+    settle()
+    box.firstSegment.point = [22, 60]
+    box.lastSegment.selected = true
+  })
+
+  testUpdate('moving a selected path with handles', true, () => {
+    // Only its selection is drawn, and its handles reach beyond its bounds:
+    const path = new Path({
+      segments: [
+        [[30, 80], null, [0, -40]],
+        [[60, 80], [20, -30], null]
+      ],
+      fullySelected: true
+    })
+    settle()
+    path.translate(10, 10)
+  })
+
+  testUpdate('changing the bounds and position selection', true, scene => {
+    scene.box.bounds.selected = true
+    scene.group.position.selected = true
+    scene.back.pivot = [90, 90]
+    scene.back.position.selected = true
+    settle()
+    scene.box.translate(10, 10)
+    scene.group.translate(5, 5)
+    scene.back.translate(-5, -5)
+  })
+
+  testUpdate('changing a stroke that does not scale', true, ({ box }) => {
+    box.strokeScaling = false
+    settle()
+    box.scale(2)
+  })
+
+  testUpdate('changing a text', true, () => {
+    const text = new PointText({
+      point: [10, 90],
+      content: 'Before',
+      fontSize: 16,
+      fillColor: 'black'
+    })
+    settle()
+    text.content = 'After it'
+  })
+
+  testUpdate('changing an item with an effect', true, ({ box }) => {
+    box.effects = [{ type: 'offset', parameters: { distance: 6 } }]
+    settle()
+    box.translate(10, 5)
+  })
+
+  testUpdate('changing a child of a group with an effect', true, scene => {
+    scene.group.effects = [{ type: 'offset', parameters: { distance: 6 } }]
+    settle()
+    scene.group.firstChild.translate(-10, 10)
+  })
+
+  testUpdate('moving a symbol item', true, ({ box }) => {
+    const item = new SymbolDefinition(box.clone()).place([70, 70])
+    settle()
+    item.rotate(90)
+    item.translate(-20, 0)
+  })
+
+  testUpdate('changing another layer', true, ({ box }) => {
+    const layer = new Layer()
+    Path.rectangle({ point: [42, 42], size: [16, 16], fillColor: 'black' })
+    settle()
+    layer.sendToBack()
+    box.translate(5, 5)
+  })
+
+  testUpdate('changing items after the view zoomed', true, ({ box }) => {
+    box.strokeScaling = false
+    box.strokeWidth = 12
+    settle()
+    paper.view.zoom = 0.5
+    settle()
+    box.translate(10, 10)
+  })
+
+  // What changes without an item changes anywhere:
+  testUpdate('changing a symbol definition', false, ({ box }) => {
+    const definition = new SymbolDefinition(box.clone())
+    definition.place([70, 70])
+    definition.place([20, 80])
+    settle()
+    definition.item.fillColor = 'black'
+  })
+
+  testUpdate('changing the view', false, () => {
+    paper.view.translate(10, 5)
+  })
+
+  testUpdate('zooming the view', false, ({ box }) => {
+    box.strokeScaling = false
+    paper.view.zoom = 0.5
+  })
+
+  testUpdate('resizing the view', false, () => {
+    paper.view.viewSize = [80, 120]
+  })
+
+  testUpdate('with partialUpdate turned off', false, ({ box }) => {
+    paper.view.partialUpdate = false
+    box.translate(20, 10)
+  })
+
+  // Draw handlers may draw anywhere:
+  testUpdate('changing many items', false, ({ back }) => {
+    const paths = []
+    for (let i = 0; i < 120; i++) {
+      paths.push(back.clone().scale(0.02, [20 + (i % 10) * 4, 60]))
+    }
+    settle()
+    for (const path of paths) {
+      path.fillColor = 'black'
+    }
+  })
+
+  testUpdate('with an onDraw handler', false, ({ box, front }) => {
+    front.onDraw = event => {
+      event.context.fillRect(80, 0, 20, 20)
+    }
+    box.translate(20, 10)
+  })
+
+  test('Updates skip the items outside of the changed area', () => {
+    const { back, box, front } = createScene()
+    const far = Path.rectangle({
+      point: [78, 8],
+      size: [14, 14],
+      fillColor: 'black'
+    })
+    const drawn = []
+    for (const item of [back, box, front, far]) {
+      const draw = item._draw
+      // The only way to tell what is drawn again when nothing changes.
+      item._draw = function (...args) {
+        drawn.push(item)
+        return draw.apply(this, args)
+      }
+    }
+    paper.view.update()
+    equals(drawn.length, 4, 'the first update draws all')
+    drawn.length = 0
+    box.translate(-10, -10)
+    paper.view.update()
+    equals(drawn.includes(box), true, 'the changed item')
+    equals(drawn.includes(far), false, 'an item outside of its area')
+    drawn.length = 0
+    front.remove()
+    paper.view.update()
+    equals(drawn.includes(back), true, 'an item below a removed one')
+    equals(drawn.includes(far), false, 'an item outside of its area')
+  })
+
+  test('Updates skip the items outside of the view', () => {
+    const { box } = createScene()
+    const outside = Path.rectangle({
+      point: [140, 40],
+      size: [20, 20],
+      fillColor: 'black'
+    })
+    const drawn = []
+    const draw = outside._draw
+    // The only way to tell what is drawn outside of the view.
+    outside._draw = function (...args) {
+      drawn.push(outside)
+      return draw.apply(this, args)
+    }
+    paper.view.update()
+    equals(drawn.length, 0, 'outside')
+    outside.fillColor = 'red'
+    equals(paper.view.update(), false, 'nothing to update')
+    outside.translate(-100, 0)
+    box.remove()
+    paper.view.update()
+    equals(drawn.length, 1, 'moved inside')
+    // Also when many items change at once:
+    outside.translate(100, 0)
+    paper.view.update()
+    drawn.length = 0
+    for (let i = 0; i < 120; i++) {
+      box.clone().translate(i % 10, 0)
+    }
+    outside.fillColor = 'red'
+    paper.view.update()
+    equals(drawn.length, 0, 'outside, with many changes')
+  })
+})

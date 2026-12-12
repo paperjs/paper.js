@@ -277,6 +277,9 @@ export class Item extends Emitter {
   // it's first needed, and kept until the item, its content, its effects or
   // the registered effects change, see #_changed().
   declare _effects: EffectInstance[] | null
+  // The area that the item covered when its project's view drew it last, or
+  // null once it changed, see getDrawnBounds():
+  declare _drawnBounds: Rectangle | null | undefined
   // undefined until getEffectOutput() makes it:
   declare _effectOutput: Item | null | undefined
   declare _effectVersion: number
@@ -2588,6 +2591,7 @@ export class Item extends Emitter {
         if (notifySelf) {
           item._changed(Change.INSERTION)
         }
+        project._view?._invalidate(item)
       }
       this._changed(Change.CHILDREN)
       return list
@@ -2744,6 +2748,7 @@ export class Item extends Emitter {
       if (notifySelf && project._changes) {
         this._changed(Change.INSERTION)
       }
+      project._view?._invalidate(this)
       // Handle index separately from owner: There are situations where
       // the item is already removed from its list through splice()
       // and index set to null, but the owner is still set,

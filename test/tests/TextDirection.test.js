@@ -58,9 +58,10 @@ describe('TextDirection', () => {
     return text
   }
 
+  // Inside the view, which doesn't draw what is outside of it:
   function createDirectionPathText(content, direction) {
     return new PathText({
-      textPath: Path.line([0, 0], [200, 0]),
+      textPath: Path.line([0, 50], [90, 50]),
       content,
       fontFamily: testFontFamily,
       fontSize: 12,
@@ -168,7 +169,7 @@ describe('TextDirection', () => {
       '0em'
     )
     equals(drawn[0].content, shalom[0], 'the first letter first')
-    equals(drawn[0].x + width, 200, `at the path's end`, { tolerance: 0.01 })
+    equals(drawn[0].x + width, 90, `at the path's end`, { tolerance: 0.01 })
     equals(drawn[3].x, text.bounds.left, 'the last one furthest from it', {
       tolerance: 0.01
     })
