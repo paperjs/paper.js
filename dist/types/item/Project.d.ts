@@ -11,6 +11,10 @@ import type { MatchOptions } from './query.ts';
 import type { ExportJSONOptions, JSONDictionary, JSONOptions } from '../core/serialization.ts';
 import type { EventHandler, EventType } from '../core/Emitter.ts';
 type Handler = (this: Project, previous?: Project | null) => void;
+export type ChangeEvent = {
+    selection: boolean;
+    content: boolean;
+};
 export type ProjectChange = {
     item?: Item;
     definition?: HostDefinition;
@@ -48,6 +52,7 @@ export declare class Project extends PaperScopeItem {
     _drawCount: number;
     _updateVersion: number;
     _bufferVersion: number;
+    _changeEvent: ChangeEvent;
     _changes: ProjectChange[] | null;
     _changesById: Record<string, ProjectChange> | null;
     _removeSets?: Record<string, Record<string, Item> | null>;
@@ -125,6 +130,14 @@ export declare class Project extends PaperScopeItem {
      * @return {@true if changes were logged}
      */
     hasChanges(): boolean;
+    /**
+     * Emits the {@link #onChange} event if the selection or the content
+     * changed since it was last emitted. Views call it before each update,
+     * and hosts at the end of each unit of work, see {@link #host}.
+     *
+     * @return {@true if anything changed}
+     */
+    emitChange(): boolean;
     /**
      * Clears the project by removing all {@link Project#layers}.
      */
@@ -756,6 +769,24 @@ export interface Project {
      */
     get onDeactivate(): Handler | null;
     set onDeactivate(func: Handler | null);
+    /**
+     * The function to be called when the selection or the content of the
+     * project changed, once per update of its view, or once per unit of work
+     * in a host, see {@link #emitChange()}.
+     *
+     * @option event.selection {Boolean} whether items or segments were
+     *     selected or deselected
+     * @option event.content {Boolean} whether items were changed, inserted
+     *     or removed
+     *
+     * @example
+     * project.onChange = function(event) {
+     *     if (event.selection) {
+     *         console.log(project.selectedItems.length + ' selected');
+     *     }
+     * }
+     */
+    onChange: ((this: Project, event: ChangeEvent) => any) | null;
     on<K extends EventType<this>>(type: K, func: EventHandler<this, K>): this;
     on(type: string, func: Handler): this;
     once<K extends EventType<this>>(type: K, func: EventHandler<this, K>): this;

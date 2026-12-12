@@ -44,6 +44,8 @@ export class Project extends PaperScopeItem {
     // Counts the changes that make all buffers stale, as no item reports them,
     // see Group#buffered:
     _bufferVersion = 0;
+    // What changed since the last change event, see #emitChange():
+    _changeEvent = { selection: false, content: false };
     /**
      * Creates a Paper.js project containing one empty {@link Layer}, referenced
      * by {@link Project#activeLayer}.
@@ -80,6 +82,12 @@ export class Project extends PaperScopeItem {
      * @param item the item that has caused the change
      */
     _changed(flags, item) {
+        if (flags & ChangeFlag.SELECTION) {
+            this._changeEvent.selection = true;
+        }
+        else if (!(flags & ChangeFlag.VIEW)) {
+            this._changeEvent.content = true;
+        }
         if (flags & ChangeFlag.APPEARANCE) {
             const view = this._view;
             if (view) {
@@ -178,6 +186,23 @@ export class Project extends PaperScopeItem {
      */
     hasChanges() {
         return !!this._changes?.length || !!this._hosting?.hasChanges();
+    }
+    /**
+     * Emits the {@link #onChange} event if the selection or the content
+     * changed since it was last emitted. Views call it before each update,
+     * and hosts at the end of each unit of work, see {@link #host}.
+     *
+     * @return {@true if anything changed}
+     */
+    emitChange() {
+        const event = this._changeEvent;
+        const hasChanged = event.selection || event.content;
+        if (hasChanged) {
+            // What the handlers change goes into the next event:
+            this._changeEvent = { selection: false, content: false };
+            this.emit('change', event);
+        }
+        return hasChanged;
     }
     /**
      * Clears the project by removing all {@link Project#layers}.
@@ -1041,7 +1066,8 @@ export class Project extends PaperScopeItem {
         // Also for all projects, see Project.onActivate:
         defineEvents(this, {
             onActivate: { classLevel: true },
-            onDeactivate: { classLevel: true }
+            onDeactivate: { classLevel: true },
+            onChange: {}
         });
     }
 }

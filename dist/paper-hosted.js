@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 12 17:35:25 2026 +0100
+ * Date: Sat Dec 12 18:33:12 2026 +0100
  *
  ***
  *
@@ -124,7 +124,14 @@ var paper = (function() {
 		*
 		* @property
 		*/
-		VIEW: 4096
+		VIEW: 4096,
+		/**
+		* The selection of the item or of its segments has changed. Selection
+		* changes also carry `ATTRIBUTE`.
+		*
+		* @property
+		*/
+		SELECTION: 8192
 	};
 	const Change = {
 		CHILDREN: ChangeFlag.CHILDREN | ChangeFlag.GEOMETRY | ChangeFlag.APPEARANCE,
@@ -137,7 +144,8 @@ var paper = (function() {
 		ATTRIBUTE: ChangeFlag.ATTRIBUTE | ChangeFlag.APPEARANCE,
 		CONTENT: ChangeFlag.CONTENT | ChangeFlag.GEOMETRY | ChangeFlag.APPEARANCE,
 		PIXELS: ChangeFlag.PIXELS | ChangeFlag.APPEARANCE,
-		VIEW: ChangeFlag.VIEW | ChangeFlag.APPEARANCE
+		VIEW: ChangeFlag.VIEW | ChangeFlag.APPEARANCE,
+		SELECTION: ChangeFlag.SELECTION | ChangeFlag.ATTRIBUTE | ChangeFlag.APPEARANCE
 	};
 	const ItemSelection = {
 		ITEM: 1,
@@ -11655,7 +11663,7 @@ var paper = (function() {
 			if (selection !== this._selection) {
 				this._selection = selection;
 				this._project._updateSelection(this);
-				this._project._changed(Change.ATTRIBUTE, this._getChangeOwner());
+				this._project._changed(Change.SELECTION, this._getChangeOwner());
 			}
 		}
 		_changeSelection(flag, selected) {
@@ -15954,6 +15962,10 @@ var paper = (function() {
 		_drawCount = 0;
 		_updateVersion = 0;
 		_bufferVersion = 0;
+		_changeEvent = {
+			selection: false,
+			content: false
+		};
 		/**
 		* Creates a Paper.js project containing one empty {@link Layer}, referenced
 		* by {@link Project#activeLayer}.
@@ -15988,6 +16000,8 @@ var paper = (function() {
 		* @param item the item that has caused the change
 		*/
 		_changed(flags, item) {
+			if (flags & ChangeFlag.SELECTION) this._changeEvent.selection = true;
+			else if (!(flags & ChangeFlag.VIEW)) this._changeEvent.content = true;
 			if (flags & ChangeFlag.APPEARANCE) {
 				const view = this._view;
 				if (view) {
@@ -16067,6 +16081,25 @@ var paper = (function() {
 		*/
 		hasChanges() {
 			return !!this._changes?.length || !!this._hosting?.hasChanges();
+		}
+		/**
+		* Emits the {@link #onChange} event if the selection or the content
+		* changed since it was last emitted. Views call it before each update,
+		* and hosts at the end of each unit of work, see {@link #host}.
+		*
+		* @return {@true if anything changed}
+		*/
+		emitChange() {
+			const event = this._changeEvent;
+			const hasChanged = event.selection || event.content;
+			if (hasChanged) {
+				this._changeEvent = {
+					selection: false,
+					content: false
+				};
+				this.emit("change", event);
+			}
+			return hasChanged;
 		}
 		/**
 		* Clears the project by removing all {@link Project#layers}.
@@ -16840,7 +16873,8 @@ var paper = (function() {
 			});
 			defineEvents(this, {
 				onActivate: { classLevel: true },
-				onDeactivate: { classLevel: true }
+				onDeactivate: { classLevel: true },
+				onChange: {}
 			});
 		}
 	};
@@ -18025,7 +18059,7 @@ var paper = (function() {
 			if (path && selection !== oldSelection) {
 				path._updateSelection(this, oldSelection, selection);
 				const project = path._project;
-				if (project) project._changed(Change.ATTRIBUTE, path._getChangeOwner());
+				if (project) project._changed(Change.SELECTION, path._getChangeOwner());
 			}
 		}
 		_changeSelection(flag, selected) {
@@ -26336,6 +26370,7 @@ var paper = (function() {
 		update(force) {
 			if (!this._needsUpdate && !force) return false;
 			const project = this._project;
+			if (project && !project._hosting) project.emitChange();
 			const ctx = this._context;
 			const size = this._viewSize;
 			const update = project ? this._takeUpdate(force) : void 0;

@@ -84,6 +84,13 @@ export declare const ChangeFlag: {
      * @property
      */
     VIEW: number;
+    /**
+     * The selection of the item or of its segments has changed. Selection
+     * changes also carry `ATTRIBUTE`.
+     *
+     * @property
+     */
+    SELECTION: number;
 };
 export declare const Change: {
     CHILDREN: number;
@@ -97,6 +104,7 @@ export declare const Change: {
     CONTENT: number;
     PIXELS: number;
     VIEW: number;
+    SELECTION: number;
 };
 export declare const ItemSelection: {
     ITEM: number;

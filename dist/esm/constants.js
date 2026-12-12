@@ -94,7 +94,14 @@ export const ChangeFlag = {
      *
      * @property
      */
-    VIEW: 0x1000
+    VIEW: 0x1000,
+    /**
+     * The selection of the item or of its segments has changed. Selection
+     * changes also carry `ATTRIBUTE`.
+     *
+     * @property
+     */
+    SELECTION: 0x2000
 };
 // Shortcuts to often used ChangeFlag values including APPEARANCE
 export const Change = {
@@ -111,7 +118,8 @@ export const Change = {
     ATTRIBUTE: ChangeFlag.ATTRIBUTE | ChangeFlag.APPEARANCE,
     CONTENT: ChangeFlag.CONTENT | ChangeFlag.GEOMETRY | ChangeFlag.APPEARANCE,
     PIXELS: ChangeFlag.PIXELS | ChangeFlag.APPEARANCE,
-    VIEW: ChangeFlag.VIEW | ChangeFlag.APPEARANCE
+    VIEW: ChangeFlag.VIEW | ChangeFlag.APPEARANCE,
+    SELECTION: ChangeFlag.SELECTION | ChangeFlag.ATTRIBUTE | ChangeFlag.APPEARANCE
 };
 export const ItemSelection = {
     ITEM: 1,
