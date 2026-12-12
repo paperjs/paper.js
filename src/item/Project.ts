@@ -41,6 +41,7 @@ import {
   serialize,
   splice
 } from '../internal.ts'
+import type { DrawParam, ViewUpdate } from './draw.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { Color } from '../style/Color.ts'
 import type { HostDefinition, Hosting } from './hosting.ts'
@@ -174,6 +175,13 @@ export class Project extends PaperScopeItem {
         // Never draw changes right away. Mark view as "dirty"
         // and request an update through view.requestUpdate().
         view._needsUpdate = true
+        // Changes of items only need their areas drawn again. Those of the
+        // children of an item are told by each child, see Item#_remove():
+        if (!item) {
+          view._updateAll = true
+        } else if (!(flags & ChangeFlag.CHILDREN)) {
+          view._invalidate(item)
+        }
         if (!view._requested && view._autoUpdate) {
           view.requestUpdate()
         }
@@ -1133,13 +1141,27 @@ export class Project extends PaperScopeItem {
     }
   }
 
+  // Returns whether drawing the project calls draw handlers, of its items or
+  // of the selection of selected ones:
+  _hasDrawHandlers(): boolean {
+    return (
+      this._drawCount > 0 ||
+      Item._drawCount > 0 ||
+      Object.values(this._selectionItems).some(item =>
+        item.responds('drawselection')
+      )
+    )
+  }
+
   // Views pass themselves as view, to draw buffered groups through their
-  // buffers, see Group#buffered:
+  // buffers, see Group#buffered, and the area that they draw as update, see
+  // CanvasView#update():
   draw(
     ctx: CanvasRenderingContext2D,
     matrix: Matrix,
     pixelRatio: number,
-    view?: View
+    view?: View,
+    update?: ViewUpdate
   ) {
     // The host draws the items, so hosted projects only call the draw
     // handlers, see #host:
@@ -1153,7 +1175,7 @@ export class Project extends PaperScopeItem {
     matrix.applyToContext(ctx)
     // A plain object, which the items extend with Object.create() to override
     // values:
-    const param = {
+    const param: DrawParam = {
       offset: new Point(0, 0),
       pixelRatio,
       view,
@@ -1161,7 +1183,8 @@ export class Project extends PaperScopeItem {
       matrices: [new Matrix()], // Start with the identity matrix.
       // Tell the drawing routine that we want to keep _globalMatrix up to
       // date. Item#rasterize() should not set this.
-      updateMatrix: true
+      updateMatrix: true,
+      ...update
     }
     for (const child of this._children) {
       drawItem(child, ctx, param)

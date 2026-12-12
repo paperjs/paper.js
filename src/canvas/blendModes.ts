@@ -10,6 +10,7 @@
  * All rights reserved.
  */
 
+import { Rectangle } from '../internal.ts'
 import type { Point } from '../basic/Point.ts'
 import type { Size } from '../basic/Size.ts'
 
@@ -95,14 +96,23 @@ export function blend(
   dstContext: CanvasRenderingContext2D,
   alpha: number,
   offset: Point,
-  size: Size
+  size: Size,
+  clip?: Rectangle
 ) {
-  const { width, height } = size
   const process = modes[mode]
   if (process) {
-    const dstData = dstContext.getImageData(offset.x, offset.y, width, height)
+    // The pixels are written past the clip of the context, so only process
+    // those inside of the area that a view updates:
+    const area = new Rectangle(offset, size)
+    const { x, y, width, height } = clip ? area.intersect(clip) : area
+    if (width <= 0 || height <= 0) {
+      return
+    }
+    const dstData = dstContext.getImageData(x, y, width, height)
     const dst = dstData.data
-    const src = srcContext.getImageData(0, 0, width, height).data
+    const src = srcContext.getImageData(
+      x - offset.x, y - offset.y, width, height
+    ).data
     for (let i = 0, l = dst.length; i < l; i += 4) {
       sr = src[i]
       br = dst[i]
@@ -120,8 +130,9 @@ export function blend(
       dst[i + 2] = a1 * db + a2 * bb
       dst[i + 3] = sa * alpha + a2 * ba
     }
-    dstContext.putImageData(dstData, offset.x, offset.y)
+    dstContext.putImageData(dstData, x, y)
   } else {
+    const { width, height } = size
     // Leave all modes but our own to canvas:
     dstContext.save()
     // Reset transformations, since we're blitting at pixel scale and with a
