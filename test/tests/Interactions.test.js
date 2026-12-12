@@ -1123,9 +1123,26 @@ describe.skipIf(isNodeContext)('Interactions', () => {
       view.translate(1, 0)
       view.update()
       equals(calls, 2, 'again after a change')
+      tool.onDraw = null
+      view.update()
+      equals(element.nextElementSibling === overlay, false, 'gone without')
+      let x = 0
+      tool.onDraw = event => {
+        calls++
+        event.context.fillStyle = 'blue'
+        event.context.fillRect(x, 0, 10, 10)
+      }
+      view.update()
+      equals(calls, 3, 'drawn when the handler is set')
+      const next = element.nextElementSibling
+      x = 20
+      tool.draw()
+      view.update()
+      equals(getPixel(next, 5, 5), [0, 0, 0, 0], 'cleared before drawing')
+      equals(getPixel(next, 25, 5), [0, 0, 255, 255], 'drawn again')
       tool.remove()
       view.update()
-      equals(element.nextElementSibling === overlay, false, 'removed')
+      equals(element.nextElementSibling === next, false, 'removed')
       project.remove()
       container.remove()
     })

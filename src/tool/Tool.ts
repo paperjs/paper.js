@@ -407,7 +407,15 @@ export class Tool extends PaperScopeItem {
       onEditOptions: {},
       onKeyDown: {},
       onKeyUp: {},
-      onDraw: {}
+      onDraw: {
+        install(this: Tool) {
+          this.draw()
+        },
+
+        uninstall(this: Tool) {
+          this.draw()
+        }
+      }
     })
   }
 }
@@ -590,6 +598,8 @@ export interface Tool {
    * receives a {@link DrawEvent} in the coordinates of the view, so sizes
    * are in pixels, whatever the zoom. In a browser it draws into a canvas
    * of its own over the view's, so it doesn't change what the view draws.
+   * That canvas is placed after the view's, at its offset, and doesn't
+   * follow CSS transforms of the view's canvas.
    *
    * @example
    * var rectangle = null;

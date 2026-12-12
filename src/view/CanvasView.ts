@@ -191,8 +191,9 @@ export class CanvasView extends View {
     }
     if (overlay && (isViewDrawn || this._needsOverlay)) {
       if (shouldDraw) {
-        // Follow the canvas, which may have moved or changed its size, and
-        // clear the overlay by setting its size:
+        // Follow the canvas, which may have moved or changed its size. This
+        // follows its offset, but not CSS transforms, nor moves in the layout
+        // until the next update:
         const element = this._element
         if (overlay.previousElementSibling !== element) {
           element.after(overlay)
@@ -204,12 +205,21 @@ export class CanvasView extends View {
           left: `${element.offsetLeft + start.width}px`,
           top: `${element.offsetTop + start.height}px`,
           width: `${width}px`,
-          height: `${height}px`
+          height: `${height}px`,
+          zIndex: getStyles(element)!.zIndex
         })
-        overlay.width = width * ratio
-        overlay.height = height * ratio
         const ctx = overlay.getContext('2d')!
-        ctx.scale(ratio, ratio)
+        const pixelWidth = width * ratio
+        const pixelHeight = height * ratio
+        if (overlay.width === pixelWidth && overlay.height === pixelHeight) {
+          ctx.setTransform(1, 0, 0, 1, 0, 0)
+          ctx.clearRect(0, 0, pixelWidth, pixelHeight)
+        } else {
+          // Setting the size clears it too:
+          overlay.width = pixelWidth
+          overlay.height = pixelHeight
+        }
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
         tool!._draw(ctx, ratio, this)
       } else {
         overlay.remove()
