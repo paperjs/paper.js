@@ -369,6 +369,61 @@ describe('PaperScript', () => {
     equals(() => exports.onStart, undefined)
   })
 
+  test('PaperScript.execute(code, scope, { globals })', () => {
+    // Hosts that run several scripts in one scope give each its own values,
+    // ahead of the scope's:
+    const run = globals =>
+      PaperScript.execute('module.exports = [script, settings];', paper, {
+        globals
+      })
+    equals(run({ script: 'one' }), ['one', paper.settings])
+    equals(run({ script: 'two', settings: 'own' }), ['two', 'own'])
+  })
+
+  test('PaperScript.execute(code, scope, { globals: { tool } })', () => {
+    const tool = new Tool()
+    const count = paper.tools.length
+    const exports = PaperScript.execute(
+      'function onMouseDown() {}\n' +
+      'module.exports.tool = tool;',
+      paper,
+      { globals: { tool } }
+    )
+    equals(() => exports.tool === tool, true, 'the tool of the code')
+    equals(() => tool.onMouseDown === exports.onMouseDown, true, 'handlers')
+    equals(paper.tools.length, count, 'no further tool')
+    tool.remove()
+  })
+
+  test('PaperScript.execute(code, scope, { install: false })', () => {
+    // Hosts install the exported handlers themselves, and remove them:
+    const { view } = paper
+    const active = new Tool()
+    const tool = new Tool()
+    active.activate()
+    const exports = PaperScript.execute(
+      'function onFrame() {}\n' +
+      'function onResize() {}\n' +
+      'function onMouseDown() {}',
+      paper,
+      { globals: { tool }, install: false }
+    )
+    equals(
+      () =>
+        [exports.onFrame, exports.onResize, exports.onMouseDown].map(
+          handler => typeof handler
+        ),
+      ['function', 'function', 'function'],
+      'exports'
+    )
+    equals(() => paper.tool === active, true, 'the active tool stays')
+    equals(tool.onMouseDown, null, 'tool.onMouseDown')
+    equals(view.onFrame, null, 'view.onFrame')
+    equals(view.onResize, null, 'view.onResize')
+    tool.remove()
+    active.remove()
+  })
+
   test('PaperScript creates a tool for onActivate()', () => {
     const exports = PaperScript.execute('function onActivate() {}', paper),
       tool = paper.tools[paper.tools.length - 1]
