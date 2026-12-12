@@ -47,6 +47,7 @@ export declare class Tool extends PaperScopeItem {
     _elapsed: number;
     _moveCount: number;
     _downCount: number;
+    _cursor: string | null;
     /**
      * Creates a tool, which receives the mouse and keyboard events of the
      * scope's views while it is active, see {@link #activate()}. The first tool
@@ -99,6 +100,21 @@ export declare class Tool extends PaperScopeItem {
      */
     get fixedDistance(): number | null;
     set fixedDistance(distance: number | null);
+    /**
+     * The name of the cursor that the tool shows while it is active, set e.g.
+     * in {@link #onMouseMove} or {@link #onKeyDown}. In a browser, the elements
+     * of the scope's views show it where it is a CSS cursor, and hosts show
+     * their own cursors for the names that they know.
+     *
+     * @default null
+     *
+     * @example
+     * tool.onMouseMove = function(event) {
+     *     tool.cursor = project.hitTest(event.point) ? 'move' : 'crosshair';
+     * }
+     */
+    get cursor(): string | null;
+    set cursor(cursor: string | null);
     _handleMouseEvent(type: ToolEventType, event: PointerEvent, point: Point): boolean;
 }
 export interface Tool {

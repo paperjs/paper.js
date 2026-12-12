@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 12 18:33:12 2026 +0100
+ * Date: Sat Dec 12 18:36:01 2026 +0100
  *
  ***
  *
@@ -27038,6 +27038,37 @@ var paper = (function() {
 		set fixedDistance(distance) {
 			this.#minDistance = this.#maxDistance = distance;
 		}
+		/**
+		* The name of the cursor that the tool shows while it is active, set e.g.
+		* in {@link #onMouseMove} or {@link #onKeyDown}. In a browser, the elements
+		* of the scope's views show it where it is a CSS cursor, and hosts show
+		* their own cursors for the names that they know.
+		*
+		* @default null
+		*
+		* @example
+		* tool.onMouseMove = function(event) {
+		*     tool.cursor = project.hitTest(event.point) ? 'move' : 'crosshair';
+		* }
+		*/
+		get cursor() {
+			return this._cursor;
+		}
+		set cursor(cursor) {
+			this._cursor = cursor;
+			if (this.isActive()) setCursor(this._scope, cursor);
+		}
+		activate() {
+			const isActivated = super.activate();
+			if (isActivated) setCursor(this._scope, this._cursor);
+			return isActivated;
+		}
+		remove() {
+			const isActive = this.isActive();
+			const isRemoved = super.remove();
+			if (isActive) setCursor(this._scope, null);
+			return isRemoved;
+		}
 		_handleMouseEvent(type, event, point) {
 			this._scope.activate();
 			const isDown = type === "mousedown";
@@ -27108,7 +27139,8 @@ var paper = (function() {
 			registerClasses$1({ Tool: this });
 			Object.assign(this.prototype, {
 				_list: "tools",
-				_reference: "tool"
+				_reference: "tool",
+				_cursor: null
 			});
 			defineEvents(this, {
 				onMouseDown: {},
@@ -27125,6 +27157,15 @@ var paper = (function() {
 			});
 		}
 	};
+	function setCursor(scope, cursor) {
+		for (const project of scope.projects) {
+			const style = project._view?._element?.style;
+			if (style) {
+				style.cursor = "";
+				style.cursor = cursor ?? "";
+			}
+		}
+	}
 
 //#endregion
 //#region src/anim/Tween.ts
