@@ -20,11 +20,11 @@ import {
 import type { Item } from './Item.ts'
 
 // The description of a parameter, e.g. `{ label, type, range, value }`:
-type EffectParameter = Record<string, unknown>
+export type EffectParameter = Record<string, unknown>
 
-type EffectEvent = { art: Item; item: Item }
+export type EffectEvent = { art: Item; item: Item }
 
-type EffectProps = {
+export type EffectProps = {
   type: string
   label?: string
   parameters?: Record<string, EffectParameter>

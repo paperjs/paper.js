@@ -35,15 +35,16 @@ export class PaperScopeItem extends Emitter {
   declare _index: number | null
 
   /**
-   * Creates a PaperScopeItem object.
+   * Creates a PaperScopeItem object, in the scope's list unless `insert` is
+   * `false`, and active if `activate` is `true` or the scope has no active
+   * item of its kind.
    */
-  constructor(activate?: boolean) {
+  constructor(activate: boolean, insert = true) {
     super()
     // Store reference to the currently active global paper scope:
     const scope: Lists = (this._scope = getScope())
-    this._index = scope[this._list].push(this) - 1
-    // If the scope has no active item of this kind, activate this one:
-    if (activate || !scope[this._reference]) {
+    this._index = insert ? scope[this._list].push(this) - 1 : null
+    if (insert && (activate || !scope[this._reference])) {
       this.activate()
     }
   }
