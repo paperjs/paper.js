@@ -504,6 +504,15 @@ describe('View Partial Updates', () => {
     equals(drawn.includes(far), false, 'an item outside of its area')
   })
 
+  test('Changes made while drawing do not ask for another update', () => {
+    const { box, front } = createScene()
+    box.onDraw = () => {
+      front.fillColor = 'black'
+    }
+    equals(paper.view.update(), true, 'the update')
+    equals(paper.view.update(), false, 'the one after')
+  })
+
   test('Updates skip the items outside of the view', () => {
     const { box } = createScene()
     const outside = Path.rectangle({
