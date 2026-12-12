@@ -60,9 +60,8 @@ export declare class View extends Emitter {
     _requested: boolean;
     _partialUpdate: boolean;
     _updateAll: boolean;
-    _updateArea: Rectangle | null;
+    _updateAreas: Rectangle[];
     _updateItems: Set<Item>;
-    _updateCount: number;
     _drawnMatrix: Matrix | null;
     _hasInput: boolean;
     _input: ViewInput;

@@ -265,14 +265,14 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
     // Views skip the items outside of the area that they draw, and keep the
     // area of each item for when it changes, see View#_invalidate(). Unchanged
     // items keep theirs, but those of groups change with their children:
-    const { area } = param;
-    if (area && param.updateMatrix && !item._clipMask) {
+    const { areas } = param;
+    if (areas && param.updateMatrix && !item._clipMask) {
         let bounds = item._drawnBounds;
         const isMoved = param.isMoved || !bounds;
         if (isMoved || item._children) {
             bounds = item._drawnBounds = getDrawnBounds(item, parentMatrix, param.padding);
         }
-        if (!bounds.intersects(area)) {
+        if (!intersectsAny(bounds, areas)) {
             return;
         }
         if (isMoved && !param.isMoved && item._children) {
@@ -512,16 +512,15 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
             mainCtx.save();
             setShadow(item, mainCtx, param, viewMatrix);
         }
-        // The clip of an update, in the pixels of the canvas that we composite
+        // The clips of an update, in the pixels of the canvas that we composite
         // onto:
-        const { clip } = param;
+        const { clips } = param;
         const origin = prevOffset ?? new Point();
         // Use blend() even for processing normal blendMode with opacity.
         blend(blendMode, ctx, mainCtx, opacity, 
         // Calculate the pixel offset of the temporary canvas to the
         // main canvas. We also need to factor in the pixel-ratio.
-        itemOffset.subtract(origin).multiply(pixelRatio), itemSize, clip &&
-            new Rectangle(clip.point.subtract(origin).multiply(pixelRatio), clip.size.multiply(pixelRatio)));
+        itemOffset.subtract(origin).multiply(pixelRatio), itemSize, clips?.map(clip => new Rectangle(clip.point.subtract(origin).multiply(pixelRatio), clip.size.multiply(pixelRatio))));
         if (hasShadow) {
             mainCtx.restore();
         }
@@ -640,4 +639,12 @@ export function drawSelection(item, ctx, matrix, size, selectionItems, updateVer
             drawBounds(item.getBounds({ internal: true, stroke: true }));
         }
     }
+}
+function intersectsAny(bounds, areas) {
+    for (const area of areas) {
+        if (bounds.intersects(area)) {
+            return true;
+        }
+    }
+    return false;
 }

@@ -74,37 +74,38 @@ export const nativeBlendModes = Object.fromEntries(blendModes.map(mode => [mode,
  *
  * @private
  */
-export function blend(mode, srcContext, dstContext, alpha, offset, size, clip) {
+export function blend(mode, srcContext, dstContext, alpha, offset, size, clips) {
     const process = modes[mode];
     if (process) {
         // The pixels are written past the clip of the context, so only process
-        // those inside of the area that a view updates:
+        // those inside of the areas that a view updates:
         const area = new Rectangle(offset, size);
-        const { x, y, width, height } = clip ? area.intersect(clip) : area;
-        if (width <= 0 || height <= 0) {
-            return;
+        for (const clip of clips ?? [area]) {
+            const { x, y, width, height } = area.intersect(clip);
+            if (width > 0 && height > 0) {
+                const dstData = dstContext.getImageData(x, y, width, height);
+                const dst = dstData.data;
+                const src = srcContext.getImageData(x - offset.x, y - offset.y, width, height).data;
+                for (let i = 0, l = dst.length; i < l; i += 4) {
+                    sr = src[i];
+                    br = dst[i];
+                    sg = src[i + 1];
+                    bg = dst[i + 1];
+                    sb = src[i + 2];
+                    bb = dst[i + 2];
+                    sa = src[i + 3];
+                    ba = dst[i + 3];
+                    process();
+                    const a1 = sa * alpha / 255;
+                    const a2 = 1 - a1;
+                    dst[i] = a1 * dr + a2 * br;
+                    dst[i + 1] = a1 * dg + a2 * bg;
+                    dst[i + 2] = a1 * db + a2 * bb;
+                    dst[i + 3] = sa * alpha + a2 * ba;
+                }
+                dstContext.putImageData(dstData, x, y);
+            }
         }
-        const dstData = dstContext.getImageData(x, y, width, height);
-        const dst = dstData.data;
-        const src = srcContext.getImageData(x - offset.x, y - offset.y, width, height).data;
-        for (let i = 0, l = dst.length; i < l; i += 4) {
-            sr = src[i];
-            br = dst[i];
-            sg = src[i + 1];
-            bg = dst[i + 1];
-            sb = src[i + 2];
-            bb = dst[i + 2];
-            sa = src[i + 3];
-            ba = dst[i + 3];
-            process();
-            const a1 = sa * alpha / 255;
-            const a2 = 1 - a1;
-            dst[i] = a1 * dr + a2 * br;
-            dst[i + 1] = a1 * dg + a2 * bg;
-            dst[i + 2] = a1 * db + a2 * bb;
-            dst[i + 3] = sa * alpha + a2 * ba;
-        }
-        dstContext.putImageData(dstData, x, y);
     }
     else {
         const { width, height } = size;

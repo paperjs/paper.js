@@ -12,12 +12,12 @@ export type DrawParam = {
     updateMatrix?: boolean;
     clipItem?: Item | null;
     dontShadow?: boolean;
-    area?: Rectangle;
-    clip?: Rectangle;
+    areas?: Rectangle[];
+    clips?: Rectangle[];
     isMoved?: boolean;
     padding?: number;
 };
-export type ViewUpdate = Pick<DrawParam, 'area' | 'clip' | 'isMoved' | 'padding'>;
+export type ViewUpdate = Pick<DrawParam, 'areas' | 'clips' | 'isMoved' | 'padding'>;
 export declare function getDrawnBounds(item: Item, parentMatrix: Matrix, padding?: number): Rectangle;
 export declare function setStyles(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix, strokeMatrix?: Matrix | null, style?: Style): void;
 export declare function paintItem(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix, strokeMatrix?: Matrix | null, outline?: Path2D): void;

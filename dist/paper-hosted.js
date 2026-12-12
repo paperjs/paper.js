@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 12 02:56:49 2026 +0100
+ * Date: Sat Dec 12 17:35:25 2026 +0100
  *
  ***
  *
@@ -9117,33 +9117,36 @@ var paper = (function() {
 	*
 	* @private
 	*/
-	function blend(mode, srcContext, dstContext, alpha, offset, size, clip) {
+	function blend(mode, srcContext, dstContext, alpha, offset, size, clips) {
 		const process = modes[mode];
 		if (process) {
 			const area = new Rectangle(offset, size);
-			const { x, y, width, height } = clip ? area.intersect(clip) : area;
-			if (width <= 0 || height <= 0) return;
-			const dstData = dstContext.getImageData(x, y, width, height);
-			const dst = dstData.data;
-			const src = srcContext.getImageData(x - offset.x, y - offset.y, width, height).data;
-			for (let i = 0, l = dst.length; i < l; i += 4) {
-				sr = src[i];
-				br = dst[i];
-				sg = src[i + 1];
-				bg = dst[i + 1];
-				sb = src[i + 2];
-				bb = dst[i + 2];
-				sa = src[i + 3];
-				ba = dst[i + 3];
-				process();
-				const a1 = sa * alpha / 255;
-				const a2 = 1 - a1;
-				dst[i] = a1 * dr + a2 * br;
-				dst[i + 1] = a1 * dg + a2 * bg;
-				dst[i + 2] = a1 * db + a2 * bb;
-				dst[i + 3] = sa * alpha + a2 * ba;
+			for (const clip of clips ?? [area]) {
+				const { x, y, width, height } = area.intersect(clip);
+				if (width > 0 && height > 0) {
+					const dstData = dstContext.getImageData(x, y, width, height);
+					const dst = dstData.data;
+					const src = srcContext.getImageData(x - offset.x, y - offset.y, width, height).data;
+					for (let i = 0, l = dst.length; i < l; i += 4) {
+						sr = src[i];
+						br = dst[i];
+						sg = src[i + 1];
+						bg = dst[i + 1];
+						sb = src[i + 2];
+						bb = dst[i + 2];
+						sa = src[i + 3];
+						ba = dst[i + 3];
+						process();
+						const a1 = sa * alpha / 255;
+						const a2 = 1 - a1;
+						dst[i] = a1 * dr + a2 * br;
+						dst[i + 1] = a1 * dg + a2 * bg;
+						dst[i + 2] = a1 * db + a2 * bb;
+						dst[i + 3] = sa * alpha + a2 * ba;
+					}
+					dstContext.putImageData(dstData, x, y);
+				}
 			}
-			dstContext.putImageData(dstData, x, y);
 		} else {
 			const { width, height } = size;
 			dstContext.save();
@@ -17147,12 +17150,12 @@ var paper = (function() {
 		const { matrices } = param;
 		const matrix = item._matrix;
 		const parentMatrix = matrices.at(-1);
-		const { area } = param;
-		if (area && param.updateMatrix && !item._clipMask) {
+		const { areas } = param;
+		if (areas && param.updateMatrix && !item._clipMask) {
 			let bounds = item._drawnBounds;
 			const isMoved = param.isMoved || !bounds;
 			if (isMoved || item._children) bounds = item._drawnBounds = getDrawnBounds(item, parentMatrix, param.padding);
-			if (!bounds.intersects(area)) return;
+			if (!intersectsAny(bounds, areas)) return;
 			if (isMoved && !param.isMoved && item._children) param = Object.assign(Object.create(param), { isMoved });
 		}
 		const globalMatrix = parentMatrix.appended(matrix);
@@ -17256,9 +17259,9 @@ var paper = (function() {
 				mainCtx.save();
 				setShadow(item, mainCtx, param, viewMatrix);
 			}
-			const { clip } = param;
+			const { clips } = param;
 			const origin = prevOffset ?? new Point();
-			blend(blendMode, ctx, mainCtx, opacity, itemOffset.subtract(origin).multiply(pixelRatio), itemSize, clip && new Rectangle(clip.point.subtract(origin).multiply(pixelRatio), clip.size.multiply(pixelRatio)));
+			blend(blendMode, ctx, mainCtx, opacity, itemOffset.subtract(origin).multiply(pixelRatio), itemSize, clips?.map((clip) => new Rectangle(clip.point.subtract(origin).multiply(pixelRatio), clip.size.multiply(pixelRatio))));
 			if (hasShadow) mainCtx.restore();
 			if (!buffer) releaseCanvas(ctx);
 			param.offset = prevOffset;
@@ -17338,6 +17341,10 @@ var paper = (function() {
 				stroke: true
 			}));
 		}
+	}
+	function intersectsAny(bounds, areas) {
+		for (const area of areas) if (bounds.intersects(area)) return true;
+		return false;
 	}
 
 //#endregion
@@ -25280,8 +25287,9 @@ var paper = (function() {
 //#endregion
 //#region src/view/View.ts
 	const { abs: abs$2, min: min$2, max: max$1, floor, ceil, sqrt: sqrt$1 } = Math;
-	const maxTrackedChanges = 100;
+	const maxTrackedChanges = 250;
 	const minCoveredArea = .75;
+	const maxUpdateAreas = 32;
 	/**
 	* The View object wraps an HTML element and handles drawing and user
 	* interaction through mouse and keyboard for it. It offers means to scroll the
@@ -25316,9 +25324,8 @@ var paper = (function() {
 		_requested = false;
 		_partialUpdate = true;
 		_updateAll = true;
-		_updateArea = null;
+		_updateAreas = [];
 		_updateItems = /* @__PURE__ */ new Set();
-		_updateCount = 0;
 		_drawnMatrix = null;
 		_hasInput = false;
 		_input = new ViewInput(this);
@@ -25428,15 +25435,19 @@ var paper = (function() {
 			this._partialUpdate = partialUpdate;
 		}
 		_invalidate(item) {
-			if (++this._updateCount > maxTrackedChanges) this._updateAll = true;
-			if (this._updateAll) item._drawnBounds = null;
-			else {
+			const items = this._updateItems;
+			const isTracked = items.size <= maxTrackedChanges;
+			if (!isTracked) this._updateAll = true;
+			if (this._updateAll) {
+				item._drawnBounds = null;
+				if (isTracked) items.add(item);
+			} else {
 				let owner = item._clipMask && item._parent || item;
 				for (let parent = owner._parent; parent; parent = parent._parent) if (parent._effects?.length) owner = parent;
 				const bounds = owner._drawnBounds;
-				if (bounds) this._updateArea = this._updateArea?.unite(bounds) ?? bounds;
+				if (bounds) this._updateAreas.push(bounds);
 				item._drawnBounds = owner._drawnBounds = null;
-				this._updateItems.add(owner);
+				items.add(owner);
 			}
 		}
 		_takeUpdate(force) {
@@ -25444,7 +25455,7 @@ var paper = (function() {
 			const matrix = this._matrix;
 			const [a, b, c, d] = matrix._values;
 			const isAll = this._updateAll || force || !this._partialUpdate;
-			const isPlain = !!project._hosting || project._hasDrawHandlers() || this._updateCount > maxTrackedChanges && project._children.every((layer) => {
+			const isPlain = !!project._hosting || project._hasDrawHandlers() || this._updateItems.size > maxTrackedChanges && project._children.every((layer) => {
 				const bounds = layer._drawnBounds;
 				const view = this.bounds;
 				return bounds ? (view.intersects(bounds) ? view.intersect(bounds).area : 0) >= bounds.area * minCoveredArea : !layer._visible;
@@ -25452,38 +25463,35 @@ var paper = (function() {
 			let update;
 			if (!isPlain) {
 				const padding = project._selectionCount > 0 ? (project._scope.settings.handleSize + 2) / sqrt$1(abs$2(a * d - b * c)) : 0;
-				let clip;
+				let clips;
 				if (!isAll) {
-					let area = this._updateArea;
-					for (const item of this._updateItems) if (item._visible && item._project === project && item.isInserted()) {
-						const bounds = getDrawnBounds(item, item._parent?._getGlobalMatrix() ?? new Matrix(), padding);
-						area = area?.unite(bounds) ?? bounds;
-					}
+					const areas = this._updateAreas;
+					for (const item of this._updateItems) if (item._visible && item._project === project && item.isInserted()) areas.push(getDrawnBounds(item, item._parent?._getGlobalMatrix() ?? new Matrix(), padding));
 					const ratio = this._pixelRatio;
 					const { width, height } = this._viewSize;
-					clip = new Rectangle();
-					if (area) {
+					clips = [];
+					for (const area of areas) {
 						const { left, top, right, bottom } = matrix._transformBounds(area);
 						const x1 = max$1((floor(left * ratio) - 1) / ratio, 0);
 						const y1 = max$1((floor(top * ratio) - 1) / ratio, 0);
 						const x2 = min$2((ceil(right * ratio) + 1) / ratio, width);
 						const y2 = min$2((ceil(bottom * ratio) + 1) / ratio, height);
-						clip._set(x1, y1, max$1(x2 - x1, 0), max$1(y2 - y1, 0));
+						if (x2 > x1 && y2 > y1) addClip(clips, new Rectangle(x1, y1, x2 - x1, y2 - y1));
 					}
 				}
 				const drawn = this._drawnMatrix?._values;
+				const inverse = clips && matrix.inverted();
 				update = {
-					area: clip ? matrix.inverted()._transformBounds(clip) : this.bounds,
-					clip,
+					areas: clips ? clips.map((clip) => inverse._transformBounds(clip)) : [this.bounds],
+					clips,
 					padding,
 					isMoved: !(drawn && a === drawn[0] && b === drawn[1] && c === drawn[2] && d === drawn[3])
 				};
 			}
 			this._drawnMatrix = isPlain ? null : matrix.clone();
 			this._updateAll = isPlain;
-			this._updateArea = null;
+			this._updateAreas = [];
 			this._updateItems.clear();
-			this._updateCount = 0;
 			return update;
 		}
 		/**
@@ -25963,6 +25971,25 @@ var paper = (function() {
 			});
 		}
 	};
+	function addClip(clips, clip) {
+		for (let i = clips.length - 1; i >= 0; i--) if (clip.intersects(clips[i])) {
+			clip = clip.unite(clips.splice(i, 1)[0]);
+			i = clips.length;
+		}
+		if (clips.length < maxUpdateAreas) clips.push(clip);
+		else {
+			let nearest = 0;
+			let least = Infinity;
+			clips.forEach((other, index) => {
+				const growth = clip.unite(other).area - other.area;
+				if (growth < least) {
+					least = growth;
+					nearest = index;
+				}
+			});
+			addClip(clips, clip.unite(clips.splice(nearest, 1)[0]));
+		}
+	}
 
 //#endregion
 //#region src/view/input.ts
@@ -26312,24 +26339,25 @@ var paper = (function() {
 			const ctx = this._context;
 			const size = this._viewSize;
 			const update = project ? this._takeUpdate(force) : void 0;
-			const clip = update?.clip;
-			if (clip?.isEmpty()) {
+			const clips = update?.clips;
+			if (clips?.length === 0) {
 				this._needsUpdate = false;
 				return false;
 			}
-			if (clip) {
-				const { x, y, width, height } = clip;
+			if (clips) {
 				ctx.save();
 				ctx.beginPath();
-				ctx.rect(x, y, width, height);
+				for (const { x, y, width, height } of clips) {
+					ctx.rect(x, y, width, height);
+					ctx.clearRect(x, y, width, height);
+				}
 				ctx.clip();
-				ctx.clearRect(x, y, width, height);
 			} else ctx.clearRect(0, 0, size.width + 1, size.height + 1);
 			if (project) {
 				if (force) project._bufferVersion++;
 				project.draw(ctx, this._matrix, this._pixelRatio, this, update);
 			}
-			if (clip) ctx.restore();
+			if (clips) ctx.restore();
 			this._needsUpdate = false;
 			return true;
 		}
