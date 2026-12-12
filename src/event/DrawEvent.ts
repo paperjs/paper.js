@@ -18,8 +18,8 @@ import type { View } from '../view/View.ts'
 
 /**
  * The DrawEvent object is received by the {@link Item}'s drawing
- * handlers {@link Item#onDraw} and {@link Item#onDrawSelection}, which
- * describe its fields.
+ * handlers {@link Item#onDraw} and {@link Item#onDrawSelection}, and by
+ * {@link Tool#onDraw}, which describe its fields.
  */
 export class DrawEvent {
   static {
@@ -27,7 +27,7 @@ export class DrawEvent {
   }
 
   // The fields that the handlers describe, set from the constructor's props:
-  declare item: Item
+  declare item: Item | null // Not for Tool#onDraw.
   declare context: CanvasRenderingContext2D
   declare matrix: Matrix
   declare view: View | null
