@@ -1019,7 +1019,7 @@ export class Project extends PaperScopeItem {
         // #host:
         const hosting = this._hosting;
         if (hosting && !hosting.shouldDrawItems) {
-            return hosting.draw(ctx, matrix, pixelRatio);
+            return hosting.draw(ctx, matrix, pixelRatio, !view);
         }
         // Increase the _updateVersion before the draw-loop. After that, items
         // that are visible will have their _updateVersion set to the new value.

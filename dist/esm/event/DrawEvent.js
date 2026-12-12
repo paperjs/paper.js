@@ -12,8 +12,8 @@
 import { registerClasses } from "../internal.js";
 /**
  * The DrawEvent object is received by the {@link Item}'s drawing
- * handlers {@link Item#onDraw} and {@link Item#onDrawSelection}, which
- * describe its fields.
+ * handlers {@link Item#onDraw} and {@link Item#onDrawSelection}, and by
+ * {@link Tool#onDraw}, which describe its fields.
  */
 export class DrawEvent {
     static {

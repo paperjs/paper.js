@@ -53,6 +53,8 @@ export class View extends Emitter {
     _matrix;
     _autoUpdate;
     _needsUpdate = false;
+    // Whether the active tool asked to draw again, see Tool#draw():
+    _needsOverlay = false;
     _requested = false;
     _partialUpdate = true;
     // What the next update draws again: everything, or the area that the

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { PaperScopeItem, Point, ToolEvent, defineEvents, registerClasses } from "../internal.js";
+import { DrawEvent, Matrix, PaperScopeItem, Point, ToolEvent, defineEvents, registerClasses } from "../internal.js";
 const { min } = Math;
 /**
  * The Tool object refers to a script that the user can interact with by
@@ -161,10 +161,20 @@ export class Tool extends PaperScopeItem {
             setCursor(this._scope, cursor);
         }
     }
+    /**
+     * Asks the views to call {@link #onDraw} again, without any change to the
+     * project, e.g. after the tool moved what it draws.
+     */
+    draw() {
+        if (this.isActive()) {
+            requestOverlay(this._scope);
+        }
+    }
     activate() {
         const isActivated = super.activate();
         if (isActivated) {
             setCursor(this._scope, this._cursor);
+            requestOverlay(this._scope);
         }
         return isActivated;
     }
@@ -173,8 +183,19 @@ export class Tool extends PaperScopeItem {
         const isRemoved = super.remove();
         if (isActive) {
             setCursor(this._scope, null);
+            requestOverlay(this._scope);
         }
         return isRemoved;
+    }
+    // Lets the handlers draw over the project, in the coordinates of the view:
+    _draw(ctx, pixelRatio, view) {
+        this.emit('draw', new DrawEvent({
+            item: null,
+            context: ctx,
+            matrix: new Matrix(),
+            pixelRatio,
+            view
+        }));
     }
     // Returns true if at least one event handler was called:
     _handleMouseEvent(type, event, point) {
@@ -309,7 +330,8 @@ export class Tool extends PaperScopeItem {
             onDeactivate: {},
             onEditOptions: {},
             onKeyDown: {},
-            onKeyUp: {}
+            onKeyUp: {},
+            onDraw: {}
         });
     }
 }
@@ -321,6 +343,16 @@ function setCursor(scope, cursor) {
         if (style) {
             style.cursor = '';
             style.cursor = cursor ?? '';
+        }
+    }
+}
+// Asks the views of the scope to draw the active tool's overlay again:
+function requestOverlay(scope) {
+    for (const project of scope.projects) {
+        const view = project._view;
+        if (view) {
+            view._needsOverlay = true;
+            view.requestUpdate();
         }
     }
 }

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 12 18:36:01 2026 +0100
+ * Date: Sat Dec 12 18:41:28 2026 +0100
  *
  ***
  *
@@ -16839,7 +16839,7 @@ var paper = (function() {
 		}
 		draw(ctx, matrix, pixelRatio, view, update) {
 			const hosting = this._hosting;
-			if (hosting && !hosting.shouldDrawItems) return hosting.draw(ctx, matrix, pixelRatio);
+			if (hosting && !hosting.shouldDrawItems) return hosting.draw(ctx, matrix, pixelRatio, !view);
 			this._updateVersion++;
 			ctx.save();
 			matrix.applyToContext(ctx);
@@ -25355,6 +25355,7 @@ var paper = (function() {
 		_matrix;
 		_autoUpdate;
 		_needsUpdate = false;
+		_needsOverlay = false;
 		_requested = false;
 		_partialUpdate = true;
 		_updateAll = true;
@@ -26318,6 +26319,7 @@ var paper = (function() {
 	* @private
 	*/
 	var CanvasView = class extends View {
+		_overlay = null;
 		static {
 			registerClasses$1({ CanvasView: this });
 		}
@@ -26335,6 +26337,8 @@ var paper = (function() {
 		}
 		remove() {
 			this._context.restore();
+			this._overlay?.remove();
+			this._overlay = null;
 			return super.remove();
 		}
 		_setElementSize(width, height) {
@@ -26368,7 +26372,10 @@ var paper = (function() {
 		* @return {@true if the view was updated}
 		*/
 		update(force) {
-			if (!this._needsUpdate && !force) return false;
+			if (!this._needsUpdate && !force) {
+				this.#drawOverlay(false);
+				return false;
+			}
 			const project = this._project;
 			if (project && !project._hosting) project.emitChange();
 			const ctx = this._context;
@@ -26377,6 +26384,7 @@ var paper = (function() {
 			const clips = update?.clips;
 			if (clips?.length === 0) {
 				this._needsUpdate = false;
+				this.#drawOverlay(false);
 				return false;
 			}
 			if (clips) {
@@ -26394,7 +26402,45 @@ var paper = (function() {
 			}
 			if (clips) ctx.restore();
 			this._needsUpdate = false;
+			this.#drawOverlay(true);
 			return true;
+		}
+		#drawOverlay(isViewDrawn) {
+			const tool = this._project?._scope.tool;
+			const shouldDraw = !!tool?.responds("draw");
+			let overlay = this._overlay;
+			if (shouldDraw && !overlay) {
+				overlay = this._overlay = this._element.ownerDocument.createElement("canvas");
+				Object.assign(overlay.style, {
+					position: "absolute",
+					pointerEvents: "none"
+				});
+				isViewDrawn = true;
+			}
+			if (overlay && (isViewDrawn || this._needsOverlay)) {
+				if (shouldDraw) {
+					const element = this._element;
+					if (overlay.previousElementSibling !== element) element.after(overlay);
+					const { start } = getInsets(element);
+					const { width, height } = this._viewSize;
+					const ratio = this._pixelRatio;
+					Object.assign(overlay.style, {
+						left: `${element.offsetLeft + start.width}px`,
+						top: `${element.offsetTop + start.height}px`,
+						width: `${width}px`,
+						height: `${height}px`
+					});
+					overlay.width = width * ratio;
+					overlay.height = height * ratio;
+					const ctx = overlay.getContext("2d");
+					ctx.scale(ratio, ratio);
+					tool._draw(ctx, ratio, this);
+				} else {
+					overlay.remove();
+					this._overlay = null;
+				}
+			}
+			this._needsOverlay = false;
 		}
 	};
 
@@ -26595,8 +26641,8 @@ var paper = (function() {
 //#region src/event/DrawEvent.ts
 /**
 	* The DrawEvent object is received by the {@link Item}'s drawing
-	* handlers {@link Item#onDraw} and {@link Item#onDrawSelection}, which
-	* describe its fields.
+	* handlers {@link Item#onDraw} and {@link Item#onDrawSelection}, and by
+	* {@link Tool#onDraw}, which describe its fields.
 	*/
 	var DrawEvent = class {
 		static {
@@ -27061,16 +27107,38 @@ var paper = (function() {
 			this._cursor = cursor;
 			if (this.isActive()) setCursor(this._scope, cursor);
 		}
+		/**
+		* Asks the views to call {@link #onDraw} again, without any change to the
+		* project, e.g. after the tool moved what it draws.
+		*/
+		draw() {
+			if (this.isActive()) requestOverlay(this._scope);
+		}
 		activate() {
 			const isActivated = super.activate();
-			if (isActivated) setCursor(this._scope, this._cursor);
+			if (isActivated) {
+				setCursor(this._scope, this._cursor);
+				requestOverlay(this._scope);
+			}
 			return isActivated;
 		}
 		remove() {
 			const isActive = this.isActive();
 			const isRemoved = super.remove();
-			if (isActive) setCursor(this._scope, null);
+			if (isActive) {
+				setCursor(this._scope, null);
+				requestOverlay(this._scope);
+			}
 			return isRemoved;
+		}
+		_draw(ctx, pixelRatio, view) {
+			this.emit("draw", new DrawEvent({
+				item: null,
+				context: ctx,
+				matrix: new Matrix(),
+				pixelRatio,
+				view
+			}));
 		}
 		_handleMouseEvent(type, event, point) {
 			this._scope.activate();
@@ -27156,7 +27224,8 @@ var paper = (function() {
 				onDeactivate: {},
 				onEditOptions: {},
 				onKeyDown: {},
-				onKeyUp: {}
+				onKeyUp: {},
+				onDraw: {}
 			});
 		}
 	};
@@ -27166,6 +27235,15 @@ var paper = (function() {
 			if (style) {
 				style.cursor = "";
 				style.cursor = cursor ?? "";
+			}
+		}
+	}
+	function requestOverlay(scope) {
+		for (const project of scope.projects) {
+			const view = project._view;
+			if (view) {
+				view._needsOverlay = true;
+				view.requestUpdate();
 			}
 		}
 	}
@@ -29323,7 +29401,7 @@ var paper = (function() {
 				return line;
 			});
 		}
-		draw(ctx, matrix, pixelRatio) {
+		draw(ctx, matrix, pixelRatio, shouldDrawTool) {
 			const { project } = this;
 			const updateVersion = ++project._updateVersion;
 			const view = project._view;
@@ -29358,6 +29436,12 @@ var paper = (function() {
 					const itemMatrix = matrix.appended(item._getGlobalMatrix());
 					emitDrawSelection(item, ctx, itemMatrix, size, updateVersion);
 				}
+				ctx.restore();
+			}
+			const { tool } = project._scope;
+			if (shouldDrawTool && tool?.responds("draw")) {
+				ctx.save();
+				tool._draw(ctx, pixelRatio, view);
 				ctx.restore();
 			}
 		}
@@ -29639,7 +29723,7 @@ var paper = (function() {
 			return getHosting(this)?.getItemByKey(key) ?? null;
 		},
 		hasDrawHandlers() {
-			return this._hasDrawHandlers();
+			return this._hasDrawHandlers() || !!this._scope.tool?.responds("draw");
 		},
 		invalidate(columns) {
 			const hosting = getHosting(this);

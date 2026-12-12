@@ -614,7 +614,7 @@ export class DocumentHosting {
     // The host draws the items, so drawing only calls the draw handlers, see
     // Project#host. Without handlers of classes, only the items that are
     // loaded can have any, so we don't load the others:
-    draw(ctx, matrix, pixelRatio) {
+    draw(ctx, matrix, pixelRatio, shouldDrawTool) {
         const { project } = this;
         const updateVersion = ++project._updateVersion;
         const view = project._view;
@@ -659,6 +659,14 @@ export class DocumentHosting {
                     emitDrawSelection(item, ctx, itemMatrix, size, updateVersion);
                 }
             }
+            ctx.restore();
+        }
+        // The active tool draws over everything, see Tool#onDraw, unless a view
+        // draws the project, which draws it into its overlay:
+        const { tool } = project._scope;
+        if (shouldDrawTool && tool?.responds('draw')) {
+            ctx.save();
+            tool._draw(ctx, pixelRatio, view);
             ctx.restore();
         }
     }
@@ -1066,7 +1074,7 @@ inject(Project.prototype, {
         return getHosting(this)?.getItemByKey(key) ?? null;
     },
     hasDrawHandlers() {
-        return this._hasDrawHandlers();
+        return this._hasDrawHandlers() || !!this._scope.tool?.responds('draw');
     },
     invalidate(columns) {
         const hosting = getHosting(this);

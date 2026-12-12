@@ -5,8 +5,10 @@ import type { Project } from '../item/Project.ts';
  * @private
  */
 export declare class CanvasView extends View {
+    #private;
     _element: HTMLCanvasElement;
     _context: CanvasRenderingContext2D;
+    _overlay: HTMLCanvasElement | null;
     /**
      * Creates a view object that wraps a canvas element.
      *

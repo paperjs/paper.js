@@ -1,12 +1,13 @@
-import { PaperScopeItem, Point, ToolEvent } from '../internal.ts';
+import { DrawEvent, PaperScopeItem, Point, ToolEvent } from '../internal.ts';
 import type { EventHandler, EventHandlers, EventType } from '../core/Emitter.ts';
 import type { PaperScope } from '../scope/PaperScope.ts';
 import type { KeyEvent } from '../event/KeyEvent.ts';
 import type { ToolEventType } from './ToolEvent.ts';
+import type { View } from '../view/View.ts';
 type Handler = (this: Tool, ...args: any[]) => any;
 type ToolHandler = ((this: Tool, event: ToolEvent) => any) | null;
 type KeyHandler = ((this: Tool, event: KeyEvent) => any) | null;
-type ToolProps = Partial<Pick<Tool, 'minDistance' | 'maxDistance' | 'fixedDistance' | 'eventInterval' | 'onMouseDown' | 'onMouseUp' | 'onMouseDrag' | 'onMouseMove' | 'onMouseEnter' | 'onMouseLeave' | 'onKeyDown' | 'onKeyUp' | 'onActivate' | 'onDeactivate'>>;
+type ToolProps = Partial<Pick<Tool, 'minDistance' | 'maxDistance' | 'fixedDistance' | 'eventInterval' | 'onMouseDown' | 'onMouseUp' | 'onMouseDrag' | 'onMouseMove' | 'onMouseEnter' | 'onMouseLeave' | 'onKeyDown' | 'onKeyUp' | 'onActivate' | 'onDeactivate' | 'onDraw'>>;
 /**
  * The Tool object refers to a script that the user can interact with by
  * using the mouse and keyboard and can be accessed through the global
@@ -115,6 +116,12 @@ export declare class Tool extends PaperScopeItem {
      */
     get cursor(): string | null;
     set cursor(cursor: string | null);
+    /**
+     * Asks the views to call {@link #onDraw} again, without any change to the
+     * project, e.g. after the tool moved what it draws.
+     */
+    draw(): void;
+    _draw(ctx: CanvasRenderingContext2D, pixelRatio: number, view: View | null): void;
     _handleMouseEvent(type: ToolEventType, event: PointerEvent, point: Point): boolean;
 }
 export interface Tool {
@@ -276,6 +283,38 @@ export interface Tool {
      * }
      */
     onKeyUp: KeyHandler;
+    /**
+     * The function to be called while the tool is active, to draw over the
+     * project what belongs to the tool, such as a marquee or the handles of
+     * a gesture, after each update of the view and after {@link #draw()}. It
+     * receives a {@link DrawEvent} in the coordinates of the view, so sizes
+     * are in pixels, whatever the zoom. In a browser it draws into a canvas
+     * of its own over the view's, so it doesn't change what the view draws.
+     *
+     * @example
+     * var rectangle = null;
+     * tool.onMouseDrag = function(event) {
+     *     rectangle = new Rectangle(
+     *         view.projectToView(event.downPoint),
+     *         view.projectToView(event.point)
+     *     );
+     *     tool.draw();
+     * }
+     * tool.onMouseUp = function() {
+     *     rectangle = null;
+     *     tool.draw();
+     * }
+     * tool.onDraw = function(event) {
+     *     if (rectangle) {
+     *         var ctx = event.context;
+     *         ctx.setLineDash([4, 4]);
+     *         ctx.strokeRect(
+     *             rectangle.x, rectangle.y, rectangle.width, rectangle.height
+     *         );
+     *     }
+     * }
+     */
+    onDraw: ((this: Tool, event: DrawEvent) => any) | null;
     /**
      * {@grouptitle Activation Event Handlers}
      *

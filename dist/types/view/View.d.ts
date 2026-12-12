@@ -57,6 +57,7 @@ export declare class View extends Emitter {
     _matrix: Matrix;
     _autoUpdate: boolean;
     _needsUpdate: boolean;
+    _needsOverlay: boolean;
     _requested: boolean;
     _partialUpdate: boolean;
     _updateAll: boolean;
