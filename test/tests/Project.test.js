@@ -19,6 +19,7 @@ import paper, {
   PatternDefinition,
   Project,
   SymbolDefinition,
+  Size,
   SymbolItem,
   Tool
 } from 'paper'
@@ -91,6 +92,60 @@ describe('Project', () => {
     const third = new Project(null, { activate: false })
     equals(events, [`activate ${third.index} null`], 'the only project')
     equals(paper.project === third, true)
+  })
+
+  test('emitChange() and onChange', () => {
+    const project = new Project()
+    const path = Path.rectangle([0, 0], [10, 10])
+    const events = []
+    project.onChange = event => events.push(event)
+    equals(project.emitChange(), true, 'the insertion')
+    equals(events, [{ selection: false, content: true }])
+    equals(project.emitChange(), false, 'nothing changed since')
+    equals(events.length, 1)
+    path.selected = true
+    path.selected = false
+    path.segments[1].selected = true
+    project.emitChange()
+    equals(events[1], { selection: true, content: false }, 'selection only')
+    path.fillColor = 'red'
+    path.segments[1].selected = false
+    project.emitChange()
+    equals(events[2], { selection: true, content: true }, 'both')
+    // Changes made by handlers are reported in the next event:
+    project.onChange = () => {
+      path.remove()
+    }
+    path.opacity = 0.5
+    project.emitChange()
+    equals(project.emitChange(), true, 'the removal, in the next one')
+    equals(project.emitChange(), false)
+  })
+
+  test('onChange is emitted by view updates', () => {
+    const project = new Project(new Size(100, 100))
+    const { view } = project
+    const path = Path.rectangle([0, 0], [10, 10])
+    view.update()
+    const events = []
+    project.on('change', event => events.push(event))
+    path.selected = true
+    view.update()
+    equals(events, [{ selection: true, content: false }])
+    view.update(true)
+    equals(events.length, 1, 'nothing changed since')
+  })
+
+  test('trackChanges logs selection changes with SELECTION and ATTRIBUTE', () => {
+    const project = new Project()
+    const path = Path.rectangle([0, 0], [10, 10])
+    project.trackChanges = true
+    path.segments[0].selected = true
+    const [change] = project.takeChanges()
+    equals(change.item === path, true)
+    equals(!!(change.flags & ChangeFlag.SELECTION), true, 'SELECTION')
+    equals(!!(change.flags & ChangeFlag.ATTRIBUTE), true, 'ATTRIBUTE')
+    equals(!!(change.flags & ChangeFlag.GEOMETRY), false, 'GEOMETRY')
   })
 
   test('Project.onActivate and Project.onDeactivate', () => {

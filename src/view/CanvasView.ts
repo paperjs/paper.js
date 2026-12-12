@@ -125,6 +125,11 @@ export class CanvasView extends View {
       return false
     }
     const project = this._project
+    // Hosts emit the change event after each unit of work instead, and what
+    // its handlers change is drawn in this update:
+    if (project && !project._hosting) {
+      project.emitChange()
+    }
     const ctx = this._context
     const size = this._viewSize
     // Only draw the area again in which items changed, where that's known:
