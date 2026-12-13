@@ -46,7 +46,7 @@ export function parseCSSColor(string) {
             components[i] = (parseInt(value.length === 1 ? value + value : value, 16) / 255);
         }
     }
-    else if ((match = string.match(/^(rgb|hsl)a?\((.*)\)$/))) {
+    else if ((match = string.toLowerCase().match(/^(rgb|hsl)a?\((.*)\)$/))) {
         // RGB / RGBA or HSL / HSLA
         type = match[1];
         const parts = match[2].trim().split(/[,\s/]+/);

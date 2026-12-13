@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 12 19:57:14 2026 +0100
+ * Date: Sun Dec 13 18:12:15 2026 +0800
  *
  ***
  *
@@ -4716,7 +4716,7 @@ var paper = (function() {
 				const value = match[i + 1];
 				components[i] = parseInt(value.length === 1 ? value + value : value, 16) / 255;
 			}
-		} else if (match = string.match(/^(rgb|hsl)a?\((.*)\)$/)) {
+		} else if (match = string.toLowerCase().match(/^(rgb|hsl)a?\((.*)\)$/)) {
 			type = match[1];
 			const parts = match[2].trim().split(/[,\s/]+/);
 			const isHSL = type === "hsl";
