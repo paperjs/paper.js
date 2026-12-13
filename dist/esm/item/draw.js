@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 import { Color, CompoundPath, DrawEvent, Group, ItemSelection, Matrix, Point, Rectangle, Size, blend, clamp, getCanvas, getContext, getDashPattern, getPathSegments, nativeBlendModes, releaseCanvas } from "../internal.js";
-const { PI, max } = Math;
+const { PI, abs, max } = Math;
 // The shared canvases, one for each depth of nesting, so that none is drawn
 // into after it was drawn from:
 const shelves = [];
@@ -47,6 +47,18 @@ export function drawIsolatedItems(items, ctx, param) {
             task(shelf);
         }
     });
+}
+// Returns the bounds of what the item draws, in the coordinates of the canvas.
+// Items only cache their bounds in the coordinates of their parent, where
+// strokes that don't scale have their width too. Take these where the way
+// from there only scales evenly and shifts, as in views that zoom and scroll,
+// which keeps them exact:
+function getViewBounds(item, matrix, viewMatrix, parentMatrix) {
+    const outer = viewMatrix?.appended(parentMatrix) ?? parentMatrix;
+    const [a, b, c, d] = outer._values;
+    return b === 0 && c === 0 && abs(a) === abs(d)
+        ? outer._transformBounds(item.getPreviewBounds())
+        : item.getPreviewBounds(matrix);
 }
 // Returns the place of an area of the given size on the shelf's canvas, or
 // null if it is full:
@@ -452,7 +464,9 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
             buffer.version === version);
         // Apply the parent's global matrix to the calculation of correct
         // bounds, with what effects and shadows draw (#1628).
-        let bounds = isFresh ? buffer.bounds : item.getPreviewBounds(viewMatrix);
+        let bounds = isFresh
+            ? buffer.bounds
+            : getViewBounds(item, viewMatrix, param.viewMatrix, parentMatrix);
         if (buffer) {
             buffer.matrix = viewMatrix;
             buffer.version = version;
