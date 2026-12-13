@@ -34,7 +34,7 @@ import type { DashPattern, PathValues } from '../values/path.ts'
 import type { Item } from './Item.ts'
 import type { View } from '../view/View.ts'
 
-const { PI } = Math
+const { PI, max } = Math
 
 // The state of drawing that items pass on to their content, overriding parts
 // of it in objects that inherit the rest through Object.create(), see
@@ -58,6 +58,85 @@ export type DrawParam = {
   isMoved?: boolean
   // How far the selection reaches beyond the bounds of selected items:
   padding?: number
+  // Set while items that need a canvas of their own are drawn into shared
+  // ones ahead of the others, see drawIsolatedItems():
+  isolation?: Isolation
+  isCollecting?: boolean
+  target?: { item: Item; shelf: Shelf }
+}
+
+// The items that need a canvas of their own, as functions that draw them,
+// by how deep such items are nested inside of them, and the depth found in
+// the group that is being searched:
+type Isolation = { tasks: ((shelf: Shelf) => void)[][]; depth: number }
+
+// A shared canvas that is filled with items in rows, with the place of the
+// next one and the height of its row:
+type Shelf = {
+  ctx: CanvasRenderingContext2D
+  x: number
+  y: number
+  height: number
+}
+
+// The shared canvases, one for each depth of nesting, so that none is drawn
+// into after it was drawn from:
+const shelves: Shelf[] = []
+
+// Draws the items that need a canvas of their own, and those inside of them,
+// into shared canvases, before the project draws them from there in their
+// place among the others. In Chrome, each change between drawing into a
+// canvas and drawing from it waits for the GPU, which this does once for each
+// depth of nesting instead of once for each item.
+export function drawIsolatedItems(
+  items: Item[],
+  ctx: CanvasRenderingContext2D,
+  param: DrawParam
+) {
+  const isolation: Isolation = (param.isolation = { tasks: [], depth: 0 })
+  const collecting = Object.assign(Object.create(param), { isCollecting: true })
+  for (const item of items) {
+    drawItem(item, ctx, collecting)
+  }
+  const { width, height } = ctx.canvas
+  isolation.tasks.forEach((tasks, depth) => {
+    const shelf = (shelves[depth] ??= {
+      ctx: getContext({ width: 0, height: 0 })!,
+      x: 0,
+      y: 0,
+      height: 0
+    })
+    const { canvas } = shelf.ctx
+    if (canvas.width === width && canvas.height === height) {
+      shelf.ctx.clearRect(0, 0, width, shelf.y + shelf.height)
+    } else {
+      // Setting the size clears it too:
+      canvas.width = width
+      canvas.height = height
+    }
+    shelf.x = shelf.y = shelf.height = 0
+    for (const task of tasks) {
+      task(shelf)
+    }
+  })
+}
+
+// Returns the place of an area of the given size on the shelf's canvas, or
+// null if it is full:
+function takeArea(shelf: Shelf, { width, height }: Size): Point | null {
+  const { canvas } = shelf.ctx
+  if (shelf.x + width > canvas.width) {
+    shelf.x = 0
+    shelf.y += shelf.height
+    shelf.height = 0
+  }
+  if (width > canvas.width || shelf.y + height > canvas.height) {
+    return null
+  }
+  const origin = new Point(shelf.x, shelf.y)
+  shelf.x += width
+  shelf.height = max(shelf.height, height)
+  return origin
 }
 
 // What a view passes on to drawing when it updates, see View#_takeUpdate():
@@ -380,8 +459,17 @@ export function drawItem(
   // Keep the _updateVersion of drawn items in sync, so we have an easy
   // way to know for which selected items we need to draw selection info.
   item._updateVersion = item._project._updateVersion
-  // Bail out if no actual drawing is required.
-  if (!item._visible || item._opacity === 0) {
+  // Bail out if no actual drawing is required, or when collecting the items
+  // that need a canvas of their own, for those that plainly don't:
+  if (
+    !item._visible ||
+    item._opacity === 0 ||
+    param.isCollecting &&
+    item._opacity === 1 &&
+    item._blendMode === 'normal' &&
+    !(item instanceof Group) &&
+    !item._style._getOwn('shadowColor')
+  ) {
     return
   }
   // Keep calculating the current global matrix, by keeping a history
@@ -472,6 +560,36 @@ export function drawItem(
       item._canComposite()
     )
   )
+  const { isolation, target } = param
+  if (isolation && param.isCollecting) {
+    // Find the items to draw into shared canvases inside of groups first,
+    // then add this one after the deepest of them. Our own blend modes
+    // read the pixels of their canvas, and buffered groups keep theirs:
+    const outer = isolation.depth
+    isolation.depth = 0
+    if (item instanceof Group && !item._buffered) {
+      item._draw(ctx, param)
+    }
+    matrices.pop()
+    let { depth } = isolation
+    if (!isDirect && (isNormalBlend || isNativeBlend) && !item._buffered) {
+      ;(isolation.tasks[depth++] ??= []).push(shelf =>
+        drawItem(
+          item,
+          ctx,
+          Object.assign(Object.create(param), {
+            isCollecting: false,
+            target: { item, shelf },
+            matrices: [parentMatrix]
+          }),
+          parentStrokeMatrix
+        )
+      )
+    }
+    isolation.depth = max(outer, depth)
+    return
+  }
+  const isTarget = target?.item === item
   const pixelRatio = param.pixelRatio || 1
   // Set when drawing into a temporary canvas, not directly:
   let mainCtx!: CanvasRenderingContext2D
@@ -480,7 +598,18 @@ export function drawItem(
   let itemSize!: Size
   let buffer: NonNullable<Item['_buffer']> | null = null
   let isFresh = false
-  if (!isDirect) {
+  // Where the item was drawn into a shared canvas, see drawIsolatedItems():
+  const area =
+    isolation && item._drawnArea?.version === item._project._updateVersion
+      ? item._drawnArea
+      : null
+  if (area) {
+    isFresh = true
+    mainCtx = ctx
+    prevOffset = param.offset
+    ;({ ctx, offset: itemOffset, size: itemSize } = area)
+  } else if (!isDirect) {
+    item._project._isolations++
     // Buffered groups drawn by a view keep their temporary canvas, and
     // only draw into it again when it's stale, see Group#buffered.
     // A clip item isn't part of the group, so its changes wouldn't
@@ -561,6 +690,30 @@ export function drawItem(
       if (!isFresh) {
         ctx.clearRect(0, 0, bufferCanvas.width, bufferCanvas.height)
       }
+    } else if (isTarget) {
+      const { shelf } = target
+      const origin = takeArea(shelf, itemSize)
+      if (!origin) {
+        // The item is drawn in its place, into a canvas of its own:
+        matrices.pop()
+        return
+      }
+      ctx = shelf.ctx
+      item._drawnArea = {
+        version: item._project._updateVersion,
+        ctx,
+        origin,
+        offset: itemOffset,
+        size: itemSize
+      }
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(origin.x, origin.y, itemSize.width, itemSize.height)
+      ctx.clip()
+      // Offset the content to its area:
+      itemOffset = param.offset = itemOffset.subtract(
+        origin.divide(pixelRatio)
+      )
     } else {
       // Drawing has canvases:
       ctx = getContext(itemSize, { minimum: true })!
@@ -580,7 +733,7 @@ export function drawItem(
   // If we're drawing into a separate canvas and a clipItem is defined
   // for the current rendering loop, we need to draw the clip item
   // again.
-  const clip = !isDirect && param.clipItem
+  const clip = !isDirect && !isFresh && param.clipItem
   const event =
     item.responds('draw') && !isFresh
       ? new DrawEvent({
@@ -658,8 +811,12 @@ export function drawItem(
   }
   ctx.restore()
   matrices.pop()
-  // If a temporary canvas was created, composite it onto the main canvas:
-  if (!isDirect) {
+  if (isTarget) {
+    // Drawn into its area of the shared canvas, for later:
+    ctx.restore()
+    param.offset = prevOffset
+  } else if (!isDirect) {
+    // If a temporary canvas was created, composite it onto the main canvas:
     if (hasShadow) {
       mainCtx.save()
       setShadow(item, mainCtx, param, viewMatrix)
@@ -684,14 +841,15 @@ export function drawItem(
             clip.point.subtract(origin).multiply(pixelRatio),
             clip.size.multiply(pixelRatio)
           )
-      )
+      ),
+      area?.origin
     )
     if (hasShadow) {
       mainCtx.restore()
     }
     // Return the temporary context, so it can be reused, unless the
     // group keeps it as its buffer:
-    if (!buffer) {
+    if (!buffer && !area) {
       releaseCanvas(ctx)
     }
     // Restore previous offset.

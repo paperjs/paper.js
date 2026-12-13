@@ -271,6 +271,15 @@ export class Item extends Emitter {
     offset?: Point
     size?: Size
   } | null
+  // Where the item was last drawn into a shared canvas, see
+  // drawIsolatedItems():
+  _drawnArea?: {
+    version: number
+    ctx: CanvasRenderingContext2D
+    origin: Point
+    offset: Point
+    size: Size
+  }
   declare _shell: boolean
   declare _definition: SymbolDefinition
   // The live effects of items, see #effects. Their output is computed when

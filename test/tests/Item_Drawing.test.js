@@ -23,6 +23,7 @@ import paper, {
   SymbolDefinition,
   registerClasses
 } from 'paper'
+import * as CanvasProvider from '../../src/canvas/canvasProvider.ts'
 import { equals, test } from '../helpers.js'
 
 describe('Item Drawing', () => {
@@ -559,5 +560,140 @@ describe('Item Drawing', () => {
     raster.blendMode = 'add'
     paper.view.update(true)
     equals(getViewPixel(5, 5).alpha, 0.5, null, { tolerance: 0.01 })
+  })
+
+  // Projects with many items that need a canvas of their own draw them into
+  // shared canvases first, from the second draw on. The first draw gives
+  // each its own temporary canvas, so the two have to show the same, up to
+  // the antialiasing of curves, which depends on where on a canvas they are
+  // drawn.
+  describe('Items drawn through shared canvases', () => {
+    function getViewPixels() {
+      const { element } = paper.view
+      const { width, height } = element
+      return element.getContext('2d').getImageData(0, 0, width, height).data
+    }
+
+    function isSame(pixels1, pixels2) {
+      let difference = 0
+      for (let i = 0; i < pixels1.length; i++) {
+        difference = Math.max(difference, Math.abs(pixels1[i] - pixels2[i]))
+      }
+      return difference <= 8 || difference
+    }
+
+    // A translucent path with fill and stroke needs a canvas of its own. They
+    // overlap, and stay inside of the view: where a canvas or a clip cuts a
+    // curve, its antialiasing differs by a pixel.
+    function createCircles(count, props) {
+      const circles = []
+      for (let i = 0; i < count; i++) {
+        circles.push(
+          Path.circle({
+            center: [10 + (i % 8) * 7, 10 + Math.floor(i / 8) * 7],
+            radius: 4,
+            fillColor: i % 2 ? 'green' : 'red',
+            strokeColor: 'black',
+            strokeWidth: 2,
+            opacity: 0.6,
+            ...props
+          })
+        )
+      }
+      return circles
+    }
+
+    // Draws the project both ways, and returns the pixels of each:
+    function drawBothWays() {
+      const { view } = paper
+      view.update(true)
+      const separate = getViewPixels()
+      // Temporary canvases return to CanvasProvider, shared ones don't:
+      CanvasProvider.canvases.length = 0
+      view.update(true)
+      return { separate, shared: getViewPixels() }
+    }
+
+    test('show the same as through their own canvases', () => {
+      createCircles(48)
+      const { separate, shared } = drawBothWays()
+      equals(CanvasProvider.canvases.length, 0, 'no temporary canvases')
+      paper.view.update(true)
+      equals(CanvasProvider.canvases.length, 0, 'nor in later updates')
+      equals(isSame(separate, shared), true, 'the same pixels')
+      equals(
+        separate.some(value => value > 0),
+        true,
+        'drawn'
+      )
+    })
+
+    test('nested in groups with opacities, blend modes, clips and shadows', () => {
+      const circles = createCircles(48)
+      const translucent = new Group({
+        children: circles.slice(0, 16),
+        opacity: 0.5
+      })
+      new Group({
+        children: [translucent, ...circles.slice(16, 24)],
+        opacity: 0.8,
+        blendMode: 'multiply'
+      })
+      new Group({
+        children: [
+          Path.rectangle({ point: [8, 30], size: [40, 8] }),
+          ...circles.slice(24, 32)
+        ],
+        clipped: true,
+        opacity: 0.7
+      })
+      // One of our own blend modes, which reads the pixels of its canvas:
+      new Group({ children: circles.slice(32, 36), blendMode: 'average' })
+      circles[40].shadowColor = 'blue'
+      circles[40].shadowBlur = 4
+      circles[41].strokeScaling = false
+      circles[42].blendMode = 'screen'
+      Path.rectangle({
+        point: [0, 0],
+        size: [70, 60],
+        fillColor: 'yellow'
+      }).sendToBack()
+      paper.view.zoom = 1.25
+      paper.view.center = [35, 30]
+      const { separate, shared } = drawBothWays()
+      equals(isSame(separate, shared), true, 'the same pixels')
+    })
+
+    test('with more items than the shared canvas holds', () => {
+      // Each covers the view, and the shared canvas has its size:
+      createCircles(40, { center: [50, 50], radius: 200 })
+      const { separate, shared } = drawBothWays()
+      equals(isSame(separate, shared), true, 'the same pixels')
+    })
+
+    test('in partial updates', () => {
+      const circles = createCircles(48)
+      const { view } = paper
+      view.update(true)
+      view.update(true)
+      circles[10].position = [50, 30]
+      circles[20].opacity = 0.3
+      view.update()
+      const partial = getViewPixels()
+      view.update(true)
+      equals(isSame(partial, getViewPixels()), true, 'the same pixels')
+    })
+
+    test('call draw handlers once per update', () => {
+      const circles = createCircles(48)
+      let calls = 0
+      circles[5].onDraw = () => {
+        calls++
+      }
+      const { view } = paper
+      view.update(true)
+      view.update(true)
+      equals(calls, 2)
+    })
   })
 })
