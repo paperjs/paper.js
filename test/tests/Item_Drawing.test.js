@@ -562,6 +562,34 @@ describe('Item Drawing', () => {
     equals(getViewPixel(5, 5).alpha, 0.5, null, { tolerance: 0.01 })
   })
 
+  // Items with an opacity, a fill and a stroke are drawn through a canvas of
+  // the size of their bounds in the view:
+  test(`Translucent strokes that don't scale keep their width in zoomed views`, () => {
+    const { view } = paper
+    view.viewSize = [100, 100]
+    view.matrix = new Matrix(4, 0, 0, 4, 0, 0)
+    // The stroke reaches from 56 to 64 in the view, to the right of the
+    // center:
+    const path = Path.circle({
+      center: [10, 10],
+      radius: 5,
+      fillColor: 'red',
+      strokeColor: 'black',
+      strokeWidth: 8,
+      strokeScaling: false
+    })
+    const getAlphas = () => {
+      view.update(true)
+      const { data } = view.element
+        .getContext('2d')
+        .getImageData(56 * view.pixelRatio, 40 * view.pixelRatio, 10, 1)
+      return data.filter((value, index) => index % 4 === 3).map(Math.sign)
+    }
+    const expected = getAlphas()
+    path.opacity = 0.5
+    equals(getAlphas().join(), expected.join())
+  })
+
   // Projects with many items that need a canvas of their own draw them into
   // shared canvases first, from the second draw on. The first draw gives
   // each its own temporary canvas, so the two have to show the same, up to

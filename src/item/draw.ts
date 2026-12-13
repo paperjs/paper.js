@@ -34,7 +34,7 @@ import type { DashPattern, PathValues } from '../values/path.ts'
 import type { Item } from './Item.ts'
 import type { View } from '../view/View.ts'
 
-const { PI, max } = Math
+const { PI, abs, max } = Math
 
 // The state of drawing that items pass on to their content, overriding parts
 // of it in objects that inherit the rest through Object.create(), see
@@ -119,6 +119,24 @@ export function drawIsolatedItems(
       task(shelf)
     }
   })
+}
+
+// Returns the bounds of what the item draws, in the coordinates of the canvas.
+// Items only cache their bounds in the coordinates of their parent, where
+// strokes that don't scale have their width too. Take these where the way
+// from there only scales evenly and shifts, as in views that zoom and scroll,
+// which keeps them exact:
+function getViewBounds(
+  item: Item,
+  matrix: Matrix,
+  viewMatrix: Matrix | null | undefined,
+  parentMatrix: Matrix
+): Rectangle {
+  const outer = viewMatrix?.appended(parentMatrix) ?? parentMatrix
+  const [a, b, c, d] = outer._values
+  return b === 0 && c === 0 && abs(a) === abs(d)
+    ? outer._transformBounds(item.getPreviewBounds())
+    : item.getPreviewBounds(matrix)
 }
 
 // Returns the place of an area of the given size on the shelf's canvas, or
@@ -626,7 +644,9 @@ export function drawItem(
     )
     // Apply the parent's global matrix to the calculation of correct
     // bounds, with what effects and shadows draw (#1628).
-    let bounds = isFresh ? buffer!.bounds! : item.getPreviewBounds(viewMatrix)
+    let bounds = isFresh
+      ? buffer!.bounds!
+      : getViewBounds(item, viewMatrix, param.viewMatrix, parentMatrix)
     if (buffer) {
       buffer.matrix = viewMatrix
       buffer.version = version
