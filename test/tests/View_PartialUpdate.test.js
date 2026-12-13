@@ -575,14 +575,55 @@ describe('View Partial Updates', () => {
     'zooming in with fastZoom',
     view => {
       view.fastZoom = true
-      view.scale(2, [0, 100])
+      view.scale(1.2, [0, 100])
     },
     (getAlpha, isSame, view) => {
-      equals(getAlpha(4, 95), 255, 'the picture was scaled')
+      equals(getAlpha(1, 98), 255, 'the picture was scaled')
       view.fastZoom = false
       equals(view.update(), true, 'turning it off draws in full')
-      equals(getAlpha(4, 95), 0, 'drawn in full')
+      equals(getAlpha(1, 98), 0, 'drawn in full')
       equals(isSame(), true, 'the same as drawn in full')
+    }
+  )
+
+  // The picture is kept however small, while it covers half of the items:
+  testMove(
+    'zooming out far with fastZoom',
+    view => {
+      view.fastZoom = true
+      view.scale(0.25, [0, 100])
+    },
+    getAlpha => {
+      equals(getAlpha(0, 99), 255, 'the picture was scaled')
+      equals(getAlpha(28, 81), 255, 'the uncovered area is drawn')
+    }
+  )
+
+  testMove(
+    'shifting the view past most of its items',
+    view => view.translate(80, 0),
+    (getAlpha, isSame) => {
+      equals(getAlpha(81, 98), 0, 'the picture did not move')
+      equals(isSame(), true, 'drawn in full')
+    }
+  )
+
+  // Scaled up further, the picture would show its pixels:
+  testMove(
+    'zooming in far with fastZoom',
+    view => {
+      view.fastZoom = true
+      view.scale(1.2, [0, 100])
+      view.update()
+      view.scale(1.2, [0, 100])
+    },
+    (getAlpha, isSame, view) => {
+      equals(getAlpha(1, 98), 0, 'drawn in full')
+      // The next steps scale the new picture:
+      view.element.getContext('2d').fillRect(0, 96, 4, 4)
+      view.scale(1.2, [0, 100])
+      equals(view.update(), true, 'updated')
+      equals(getAlpha(1, 98), 255, 'the new picture was scaled')
     }
   )
 
