@@ -27,10 +27,13 @@ import type { Matrix } from '../basic/Matrix.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { Project } from '../item/Project.ts'
 
-const { abs, ceil, floor, round } = Math
+const { abs, ceil, floor, max, round } = Math
 
 // How far a shift may be from whole pixels, in pixels:
 const shiftEpsilon = 1e-6
+// How far fast zooms scale a picture up before the view is drawn anew, as it
+// shows its pixels beyond that:
+const maxFastZoom = 1.25
 
 /**
  * @private
@@ -199,7 +202,8 @@ export class CanvasView extends View {
 
   // Shifts by whole pixels move the canvas itself, without a loss. Fast
   // zooms are drawn from a copy of the last full picture, scaled only once
-  // however long the zoom goes on, as long as it covers half of the view:
+  // however long the zoom goes on, as long as it isn't scaled up too far.
+  // Both need the picture to cover half of what the view shows of the items:
   // @override
   _movePicture(matrix: Matrix, drawn: Matrix): Rectangle[] | null {
     const ratio = this._pixelRatio
@@ -216,7 +220,10 @@ export class CanvasView extends View {
       isWhole(tx * ratio) &&
       isWhole(ty * ratio)
     )
-    if (!isShift && !(this._fastZoom && isEven && a > 0)) {
+    if (
+      !isShift &&
+      !(this._fastZoom && isEven && a > 0 && a <= maxFastZoom)
+    ) {
       return null
     }
     // The part of the view that the picture covers, on whole pixels. Its
@@ -231,8 +238,27 @@ export class CanvasView extends View {
     const top = getStart(ty * ratio)
     const right = getEnd((tx + a * width) * ratio, element.width)
     const bottom = getEnd((ty + a * height) * ratio, element.height)
-    if ((right - left) * (bottom - top) < element.width * element.height / 2) {
-      return null
+    // Empty areas of the view don't count, so that a picture that has all
+    // items is kept however small it gets:
+    let content: Rectangle | undefined
+    for (const layer of this._project!._children) {
+      const bounds = layer.getPreviewBounds()
+      if (!bounds.isEmpty()) {
+        content = content?.unite(bounds) ?? bounds
+      }
+    }
+    if (content) {
+      const getArea = ({ width, height }: Rectangle) => (
+        max(width, 0) * max(height, 0)
+      )
+      const shown = matrix
+        ._transformBounds(content)
+        .scale(ratio, [0, 0])
+        .intersect(0, 0, element.width, element.height)
+      const covered = shown.intersect(left, top, right - left, bottom - top)
+      if (getArea(covered) < getArea(shown) / 2) {
+        return null
+      }
     }
     let source = element
     if (!isShift) {
