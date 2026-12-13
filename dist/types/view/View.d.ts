@@ -64,6 +64,11 @@ export declare class View extends Emitter {
     _updateAreas: Rectangle[];
     _updateItems: Set<Item>;
     _drawnMatrix: Matrix | null;
+    _fastZoom: boolean;
+    _kept: {
+        ctx: CanvasRenderingContext2D;
+        matrix: Matrix;
+    } | null;
     _hasInput: boolean;
     _input: ViewInput;
     constructor(project: Project, element: HTMLCanvasElement | SizeLike);
@@ -82,14 +87,29 @@ export declare class View extends Emitter {
     set autoUpdate(autoUpdate: boolean);
     /**
      * Controls whether updates only draw the areas of the view again in which
-     * items changed, or all of the view. This is `true` by default. Projects
-     * with {@link Item#onDraw} or {@link Item#onDrawSelection} handlers, which
-     * may draw anywhere, are always drawn in full.
+     * items changed, or all of the view. This is `true` by default. Views that
+     * are shifted by whole pixels then move their picture as well, and only
+     * draw the areas that this uncovers. Projects with {@link Item#onDraw} or
+     * {@link Item#onDrawSelection} handlers, which may draw anywhere, are
+     * always drawn in full.
      */
     get partialUpdate(): boolean;
     set partialUpdate(partialUpdate: boolean);
+    /**
+     * Controls whether updates that follow a change of the zoom scale the
+     * last picture of the view instead of drawing it anew, with only the areas
+     * around it drawn when zooming out. Set it to `true` while the user zooms
+     * the view, so that each frame of the gesture is quick to draw, and back
+     * to `false` at its end, which draws the view in full again. This has no
+     * effect while {@link #partialUpdate} is `false`.
+     *
+     * @default false
+     */
+    get fastZoom(): boolean;
+    set fastZoom(fastZoom: boolean);
     _invalidate(item: Item): void;
     _takeUpdate(force?: boolean): ViewUpdate | undefined;
+    _movePicture(matrix: Matrix, drawn: Matrix): Rectangle[] | null;
     /**
      * Updates the view if there are changes. Note that when using built-in
      * event handlers for interaction, animation and load events, this method is

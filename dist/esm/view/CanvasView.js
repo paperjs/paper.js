@@ -9,7 +9,10 @@
  *
  * All rights reserved.
  */
-import { Size, View, getCanvas, getInsets, getStyles, getWindow, hasPaperAttribute, registerClasses } from "../internal.js";
+import { Size, View, Rectangle, getCanvas, getContext, getInsets, getStyles, getWindow, hasPaperAttribute, registerClasses, releaseCanvas } from "../internal.js";
+const { abs, ceil, floor, round } = Math;
+// How far a shift may be from whole pixels, in pixels:
+const shiftEpsilon = 1e-6;
 /**
  * @private
  */
@@ -43,6 +46,7 @@ export class CanvasView extends View {
     // @override
     remove() {
         this._context.restore();
+        this.#releaseKept();
         this._overlay?.remove();
         this._overlay = null;
         return super.remove();
@@ -104,11 +108,14 @@ export class CanvasView extends View {
         // Only draw the area again in which items changed, where that's known:
         const update = project ? this._takeUpdate(force) : undefined;
         const clips = update?.clips;
+        const isMoved = this.#isMoved;
+        this.#isMoved = false;
         if (clips?.length === 0) {
-            // All that changed lies outside of the view:
+            // All that changed lies outside of the view, or its picture moved and
+            // covers it:
             this._needsUpdate = false;
-            this.#drawOverlay(false);
-            return false;
+            this.#drawOverlay(isMoved);
+            return isMoved;
         }
         if (clips) {
             ctx.save();
@@ -121,6 +128,7 @@ export class CanvasView extends View {
         }
         else {
             ctx.clearRect(0, 0, size.width + 1, size.height + 1);
+            this.#releaseKept();
         }
         if (project) {
             // Forced updates follow changes that the buffers don't know of:
@@ -136,6 +144,82 @@ export class CanvasView extends View {
         this._needsUpdate = false;
         this.#drawOverlay(true);
         return true;
+    }
+    // Whether the update that is under way moved the picture:
+    #isMoved = false;
+    #releaseKept() {
+        if (this._kept) {
+            releaseCanvas(this._kept.ctx);
+            this._kept = null;
+        }
+    }
+    // Shifts by whole pixels move the canvas itself, without a loss. Fast
+    // zooms are drawn from a copy of the last full picture, scaled only once
+    // however long the zoom goes on, as long as it covers half of the view:
+    // @override
+    _movePicture(matrix, drawn) {
+        const ratio = this._pixelRatio;
+        const element = this._element;
+        const { width, height } = this._viewSize;
+        const base = this._kept?.matrix ?? drawn;
+        const { a, b, c, d, tx, ty } = matrix.appended(base.inverted());
+        const isWhole = (value) => abs(value - round(value)) < shiftEpsilon;
+        const isEven = b === 0 && c === 0 && abs(a - d) < shiftEpsilon;
+        const isShift = (!this._kept &&
+            isEven &&
+            abs(a - 1) < shiftEpsilon &&
+            isWhole(tx * ratio) &&
+            isWhole(ty * ratio));
+        if (!isShift && !(this._fastZoom && isEven && a > 0)) {
+            return null;
+        }
+        // The part of the view that the picture covers, on whole pixels. Its
+        // edges inside of the view lose a pixel where scaling blends them with
+        // nothing:
+        const inset = isShift ? 0 : 1;
+        const getStart = (value) => value > shiftEpsilon ? ceil(value - shiftEpsilon) + inset : 0;
+        const getEnd = (value, size) => value < size - shiftEpsilon ? floor(value + shiftEpsilon) - inset : size;
+        const left = getStart(tx * ratio);
+        const top = getStart(ty * ratio);
+        const right = getEnd((tx + a * width) * ratio, element.width);
+        const bottom = getEnd((ty + a * height) * ratio, element.height);
+        if ((right - left) * (bottom - top) < element.width * element.height / 2) {
+            return null;
+        }
+        let source = element;
+        if (!isShift) {
+            if (!this._kept) {
+                const ctx = getContext({
+                    width: element.width,
+                    height: element.height
+                });
+                ctx.drawImage(element, 0, 0);
+                this._kept = { ctx, matrix: drawn };
+            }
+            source = this._kept.ctx.canvas;
+        }
+        const ctx = this._context;
+        ctx.save();
+        ctx.globalCompositeOperation = 'copy';
+        if (isShift) {
+            ctx.setTransform(1, 0, 0, 1, round(tx * ratio), round(ty * ratio));
+        }
+        else {
+            ctx.setTransform(a, 0, 0, a, tx * ratio, ty * ratio);
+        }
+        ctx.drawImage(source, 0, 0);
+        ctx.restore();
+        this.#isMoved = true;
+        // The strips above, below, left and right of the picture, with a pixel
+        // more on each side for antialiasing:
+        return [
+            new Rectangle(0, 0, element.width, top),
+            new Rectangle(0, bottom, element.width, element.height - bottom),
+            new Rectangle(0, top, left, bottom - top),
+            new Rectangle(right, top, element.width - right, bottom - top)
+        ]
+            .filter(strip => strip.width > 0 && strip.height > 0)
+            .map(({ x, y, width, height }) => new Rectangle(x - 1, y - 1, width + 2, height + 2).scale(1 / ratio, [0, 0]));
     }
     // Lets the active tool draw into a canvas of its own over the view's, see
     // Tool#onDraw, after the view was drawn or when the tool asks for it. What

@@ -1,4 +1,5 @@
-import { View } from '../internal.ts';
+import { View, Rectangle } from '../internal.ts';
+import type { Matrix } from '../basic/Matrix.ts';
 import type { SizeLike } from '../basic/Size.ts';
 import type { Project } from '../item/Project.ts';
 /**
@@ -35,4 +36,5 @@ export declare class CanvasView extends View {
      * @return {@true if the view was updated}
      */
     update(force?: boolean): boolean;
+    _movePicture(matrix: Matrix, drawn: Matrix): Rectangle[] | null;
 }

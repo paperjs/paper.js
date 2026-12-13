@@ -66,6 +66,10 @@ export class View extends Emitter {
     // The matrix of the last update that kept the areas of the items, see
     // Item#_drawnBounds:
     _drawnMatrix = null;
+    _fastZoom = false;
+    // The last picture that was drawn in full, with the matrix of the view
+    // then, while fast zooms are drawn from it, see #_movePicture():
+    _kept = null;
     // Whether the view handles the user's input, see addView():
     _hasInput = false;
     // The state of the pointer and the handling of the input, see input.ts:
@@ -207,15 +211,39 @@ export class View extends Emitter {
     }
     /**
      * Controls whether updates only draw the areas of the view again in which
-     * items changed, or all of the view. This is `true` by default. Projects
-     * with {@link Item#onDraw} or {@link Item#onDrawSelection} handlers, which
-     * may draw anywhere, are always drawn in full.
+     * items changed, or all of the view. This is `true` by default. Views that
+     * are shifted by whole pixels then move their picture as well, and only
+     * draw the areas that this uncovers. Projects with {@link Item#onDraw} or
+     * {@link Item#onDrawSelection} handlers, which may draw anywhere, are
+     * always drawn in full.
      */
     get partialUpdate() {
         return this._partialUpdate;
     }
     set partialUpdate(partialUpdate) {
         this._partialUpdate = partialUpdate;
+    }
+    /**
+     * Controls whether updates that follow a change of the zoom scale the
+     * last picture of the view instead of drawing it anew, with only the areas
+     * around it drawn when zooming out. Set it to `true` while the user zooms
+     * the view, so that each frame of the gesture is quick to draw, and back
+     * to `false` at its end, which draws the view in full again. This has no
+     * effect while {@link #partialUpdate} is `false`.
+     *
+     * @default false
+     */
+    get fastZoom() {
+        return this._fastZoom;
+    }
+    set fastZoom(fastZoom) {
+        this._fastZoom = fastZoom;
+        if (!fastZoom && this._kept) {
+            this._needsUpdate = this._updateAll = true;
+            if (!this._requested && this._autoUpdate) {
+                this.requestUpdate();
+            }
+        }
     }
     // Adds the area that a changed item covered when it was drawn last to what
     // the next update draws again, and the item to those whose new area is
@@ -224,7 +252,8 @@ export class View extends Emitter {
         // The items are only kept up to the limit, to tell when it is passed:
         const items = this._updateItems;
         const isTracked = items.size <= maxTrackedChanges;
-        if (!isTracked) {
+        // The picture that fast zooms are drawn from doesn't show the change:
+        if (!isTracked || this._kept) {
             this._updateAll = true;
         }
         if (this._updateAll) {
@@ -258,7 +287,7 @@ export class View extends Emitter {
         const project = this._project;
         const matrix = this._matrix;
         const [a, b, c, d] = matrix._values;
-        const isAll = this._updateAll || force || !this._partialUpdate;
+        let isAll = this._updateAll || force || !this._partialUpdate;
         // Draw handlers may draw anywhere, so their projects are drawn in full
         // without keeping the areas of their items, as are those that only call
         // the handlers, see Project#host:
@@ -285,7 +314,16 @@ export class View extends Emitter {
                 ? (project._scope.settings.handleSize + 2) / sqrt(abs(a * d - b * c))
                 : 0;
             let clips;
-            if (!isAll) {
+            // Where only the matrix of the view changed, the picture may move
+            // along, which leaves the areas beside it to draw:
+            const drawn = this._drawnMatrix;
+            const uncovered = isAll || !drawn
+                ? null
+                : matrix.equals(drawn)
+                    ? []
+                    : this._movePicture(matrix, drawn);
+            isAll = !uncovered;
+            if (uncovered) {
                 const areas = this._updateAreas;
                 for (const item of this._updateItems) {
                     if (item._visible && item._project === project && item.isInserted()) {
@@ -307,9 +345,11 @@ export class View extends Emitter {
                         addClip(clips, new Rectangle(x1, y1, x2 - x1, y2 - y1));
                     }
                 }
+                // These touch at the corners of the picture, but stay apart:
+                clips.push(...uncovered);
             }
             // Strokes that don't scale change their areas with the zoom:
-            const drawn = this._drawnMatrix?._values;
+            const values = drawn?._values;
             const inverse = clips && matrix.inverted();
             update = {
                 areas: clips
@@ -317,11 +357,11 @@ export class View extends Emitter {
                     : [this.bounds],
                 clips,
                 padding,
-                isMoved: !(drawn &&
-                    a === drawn[0] &&
-                    b === drawn[1] &&
-                    c === drawn[2] &&
-                    d === drawn[3])
+                isMoved: !(values &&
+                    a === values[0] &&
+                    b === values[1] &&
+                    c === values[2] &&
+                    d === values[3])
             };
         }
         this._drawnMatrix = isPlain ? null : matrix.clone();
@@ -329,6 +369,14 @@ export class View extends Emitter {
         this._updateAreas = [];
         this._updateItems.clear();
         return update;
+    }
+    // Moves the picture that the view shows from the matrix that it was drawn
+    // with to that of the view now, and returns the areas that it leaves
+    // uncovered, in view coordinates and with a pixel more for antialiasing, or
+    // null if the picture can't be moved.
+    // @overridable
+    _movePicture(matrix, drawn) {
+        return null;
     }
     /**
      * Updates the view if there are changes. Note that when using built-in
@@ -503,6 +551,7 @@ export class View extends Emitter {
         if (!delta.isZero()) {
             this._setElementSize(viewSize.width, viewSize.height);
             this._viewSize.set(viewSize);
+            this._updateAll = true;
             this._changed();
             // Emit resize event on any size changes.
             this.emit('resize', { size: viewSize, delta });

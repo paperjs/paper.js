@@ -97,9 +97,10 @@ export class Project extends PaperScopeItem {
                 // and request an update through view.requestUpdate().
                 view._needsUpdate = true;
                 // Changes of items only need their areas drawn again. Those of the
-                // children of an item are told by each child, see Item#_remove():
+                // children of an item are told by each child, see Item#_remove().
+                // Changes of the view may move what it shows, see View#_takeUpdate():
                 if (!item) {
-                    view._updateAll = true;
+                    view._updateAll ||= !(flags & ChangeFlag.VIEW);
                 }
                 else if (!(flags & ChangeFlag.CHILDREN)) {
                     view._invalidate(item);
