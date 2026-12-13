@@ -607,6 +607,52 @@ describe('Hosted', () => {
       equals(project.view.autoUpdate, true)
     })
 
+    test('Views of drawn projects only draw the areas that scripts change', () => {
+      const res = createDrawnProject()
+      const { view } = res.project
+      view.viewSize = [300, 300]
+      const ctx = view.element.getContext('2d')
+      const { width, height } = view.element
+      const getViewPixels = () => ctx.getImageData(0, 0, width, height).data
+      // A pixel drawn behind the back of the view, in a corner that the
+      // items leave empty: partial updates leave it, full ones clear it.
+      const mark = () => {
+        ctx.save()
+        ctx.setTransform(1, 0, 0, 1, 0, 0)
+        ctx.fillRect(0, height - 1, 1, 1)
+        ctx.restore()
+      }
+      const isMarked = () => getViewPixels()[(height - 1) * width * 4 + 3] > 0
+      const { circle } = res.project.layers[0].children
+      view.update(true)
+      // The first update after loading items draws them all:
+      view.update()
+      mark()
+      circle.fillColor = 'blue'
+      equals(view.update(), true, 'updated')
+      equals(isMarked(), true, 'partially')
+      const updated = getViewPixels()
+      view.update(true)
+      equals(isMarked(), false, 'forced updates draw all')
+      mark()
+      // The canvas may antialias the circle's curves differently from one
+      // update to the next, by a level:
+      const full = getViewPixels()
+      equals(
+        updated.every((value, i) => Math.abs(value - full[i]) <= 1),
+        true,
+        'the same'
+      )
+      // What the host changes tells no areas:
+      const original = res.host.document.getItem({ name: 'circle' })
+      original.position = [60, 60]
+      const columns = res.host.getColumns([original])
+      columns.flags[0] |= 16
+      res.project.invalidate(columns)
+      equals(view.update(), true, 'updated')
+      equals(isMarked(), false, `the host's changes draw all`)
+    })
+
     test('invalidate() asks the views of drawn projects to update', () => {
       for (const createProject of [createDrawnProject, createHostedProject]) {
         const res = createProject()
