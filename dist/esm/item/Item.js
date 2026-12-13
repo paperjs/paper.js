@@ -1691,7 +1691,8 @@ export class Item extends Emitter {
      * are performed. It may contain a combination of the following values:
      *
      * @option [options.tolerance={@link PaperScope#settings}.hitTolerance]
-     *     {Number} the tolerance of the hit-test, in project coordinates
+     *     {Number} the tolerance of the hit-test, in project coordinates. The
+     *     default is a distance in the view instead, the same at any zoom
      * @option options.class {Function} only hit-test against a specific item
      *     class, or any of its sub-classes, by providing the constructor
      *     function against which an `instanceof` check is performed:

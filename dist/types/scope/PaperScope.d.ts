@@ -70,7 +70,8 @@ export declare class PaperScope extends Base {
      *     when drawing selections, or `null` to use `settings.handleSize`, e.g.
      *     with `handleSize: 0` to only draw the segments and not their handles
      * @option [settings.hitTolerance=0] {Number} the default tolerance for hit-
-     *     tests, when no value is specified, and for the mouse events of items
+     *     tests, when no value is specified, and for the mouse events of items,
+     *     as a distance in the view, which stays the same at any zoom
      */
     settings: {
         applyMatrix: boolean;

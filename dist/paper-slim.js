@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Mon Dec 14 00:08:50 2026 +0100
+ * Date: Mon Dec 14 00:28:56 2026 +0100
  */
 var paper = (function() {
 
@@ -11091,7 +11091,8 @@ var paper = (function() {
 		*     when drawing selections, or `null` to use `settings.handleSize`, e.g.
 		*     with `handleSize: 0` to only draw the segments and not their handles
 		* @option [settings.hitTolerance=0] {Number} the default tolerance for hit-
-		*     tests, when no value is specified, and for the mouse events of items
+		*     tests, when no value is specified, and for the mouse events of items,
+		*     as a distance in the view, which stays the same at any zoom
 		*/
 		settings = {
 			applyMatrix: true,
@@ -12670,7 +12671,8 @@ var paper = (function() {
 		* are performed. It may contain a combination of the following values:
 		*
 		* @option [options.tolerance={@link PaperScope#settings}.hitTolerance]
-		*     {Number} the tolerance of the hit-test, in project coordinates
+		*     {Number} the tolerance of the hit-test, in project coordinates. The
+		*     default is a distance in the view instead, the same at any zoom
 		* @option options.class {Function} only hit-test against a specific item
 		*     class, or any of its sub-classes, by providing the constructor
 		*     function against which an `instanceof` check is performed:
@@ -16325,7 +16327,8 @@ var paper = (function() {
 		* are performed. It may contain a combination of the following values:
 		*
 		* @option [options.tolerance={@link PaperScope#settings}.hitTolerance]
-		*     {Number} the tolerance of the hit-test, in project coordinates
+		*     {Number} the tolerance of the hit-test, in project coordinates. The
+		*     default is a distance in the view instead, the same at any zoom
 		* @option options.class {Function} only hit-test against a specific item
 		*     class, or any of its sub-classes, by providing the constructor
 		*     function against which an `instanceof` check is performed:
@@ -16944,12 +16947,17 @@ var paper = (function() {
 //#region src/item/hitTest.ts
 	const { max: max$14 } = Math;
 	function hitTest(owner, point, options) {
-		return owner._hitTest(Point.from(point), HitResult.getOptions(options));
+		return owner._hitTest(Point.from(point), getOptions(owner, options));
 	}
 	function hitTestAll(owner, point, options) {
 		const all = [];
-		owner._hitTest(Point.from(point), Object.assign(Object.create(HitResult.getOptions(options)), { all }));
+		owner._hitTest(Point.from(point), Object.assign(Object.create(getOptions(owner, options)), { all }));
 		return all;
+	}
+	function getOptions(owner, options) {
+		const merged = HitResult.getOptions(options);
+		if (options?.tolerance == null && merged.tolerance) merged.tolerance /= owner.view?.zoom || 1;
+		return merged;
 	}
 	function hitTestChildren(owner, point, options, viewMatrix, exclude) {
 		const children = owner._children;
@@ -26174,7 +26182,6 @@ var paper = (function() {
 			point ??= isLocked ? this.lastPoint.add(getOffsetPoint(this.#view, new Point(event.movementX, event.movementY)).subtract(getOffsetPoint(this.#view, new Point()))) : this.#view.getEventPoint(event);
 			const inView = isDispatched || isLocked || event.type !== "pointerleave" && this.#view.bounds.contains(point);
 			const hitItem = (hitItems && inView ? this.#view._project.hitTest(point, {
-				tolerance: this.#view.scope.settings.hitTolerance,
 				fill: true,
 				stroke: true
 			}) : null)?.item ?? null;

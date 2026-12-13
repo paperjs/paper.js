@@ -117,7 +117,6 @@ export class ViewInput {
         const hit = hitItems && inView
             ? // Removed views receive no events:
                 this.#view._project.hitTest(point, {
-                    tolerance: this.#view.scope.settings.hitTolerance,
                     fill: true,
                     stroke: true
                 })
