@@ -34,7 +34,7 @@ export function hitTest(
   point: PointLike,
   options?: HitTestOptions
 ): HitResult | null {
-  return owner._hitTest(Point.from(point), HitResult.getOptions(options))
+  return owner._hitTest(Point.from(point), getOptions(owner, options))
 }
 
 // NOTE: Documentation is in Item#hitTestAll(), which Project shares
@@ -46,9 +46,22 @@ export function hitTestAll(
   const all: HitResult[] = []
   owner._hitTest(
     Point.from(point),
-    Object.assign(Object.create(HitResult.getOptions(options)), { all })
+    Object.assign(Object.create(getOptions(owner, options)), { all })
   )
   return all
+}
+
+// The default tolerance is a distance in the view, as what is hit there is
+// seen there, while hit-tests take theirs in project coordinates:
+function getOptions(
+  owner: Item | Project,
+  options?: HitTestOptions
+): HitTestOptions {
+  const merged = HitResult.getOptions(options)
+  if (options?.tolerance == null && merged.tolerance) {
+    merged.tolerance /= owner.view?.zoom || 1
+  }
+  return merged
 }
 
 // Hit-tests the children of the item or project, from the top down:
