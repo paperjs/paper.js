@@ -361,8 +361,9 @@ export class View extends Emitter {
     // Draw handlers may draw anywhere, so their projects are drawn in full
     // without keeping the areas of their items, as are those that only call
     // the handlers, see Project#host:
+    const hosting = project._hosting
     const isPlain = (
-      !!project._hosting ||
+      !!hosting && !hosting.shouldDrawItems ||
       project._hasDrawHandlers() ||
       // Finding the new areas of many changed items takes a quarter of the
       // time of drawing them, so it only pays where the view skips more than
