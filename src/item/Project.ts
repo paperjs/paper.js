@@ -26,6 +26,7 @@ import {
   SymbolItem,
   View,
   defineEvents,
+  drawIsolatedItems,
   drawItem,
   drawSelection,
   exportJSON,
@@ -103,6 +104,8 @@ export class Project extends PaperScopeItem {
   _drawCount = 0
   // See drawItem() in draw.ts for an explanation of _updateVersion
   _updateVersion = 0
+  // How many items the last draw drew into a canvas, of their own or shared:
+  _isolations = 0
   // Counts the changes that make all buffers stale, as no item reports them,
   // see Group#buffered:
   _bufferVersion = 0
@@ -1214,6 +1217,12 @@ export class Project extends PaperScopeItem {
       // date. Item#rasterize() should not set this.
       updateMatrix: true,
       ...update
+    }
+    // Finding these items takes a pass over all items, which pays with many:
+    const isolations = this._isolations
+    this._isolations = 0
+    if (isolations >= 32) {
+      drawIsolatedItems(this._children, ctx, param)
     }
     for (const child of this._children) {
       drawItem(child, ctx, param)

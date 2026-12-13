@@ -85,8 +85,8 @@ export const nativeBlendModes = Object.fromEntries(
 ) as Record<BlendMode, boolean>
 
 /**
- * Composites the part of the source canvas that size covers onto the
- * destination at the offset, with the blend mode and alpha.
+ * Composites the part of the source canvas that size covers, from its origin,
+ * onto the destination at the offset, with the blend mode and alpha.
  *
  * @private
  */
@@ -97,7 +97,8 @@ export function blend(
   alpha: number,
   offset: Point,
   size: Size,
-  clips?: Rectangle[]
+  clips?: Rectangle[],
+  origin: { x: number; y: number } = { x: 0, y: 0 }
 ) {
   const process = modes[mode]
   if (process) {
@@ -110,7 +111,7 @@ export function blend(
         const dstData = dstContext.getImageData(x, y, width, height)
         const dst = dstData.data
         const src = srcContext.getImageData(
-          x - offset.x, y - offset.y, width, height
+          x - offset.x + origin.x, y - offset.y + origin.y, width, height
         ).data
         for (let i = 0, l = dst.length; i < l; i += 4) {
           sr = src[i]
@@ -144,7 +145,15 @@ export function blend(
       dstContext.globalCompositeOperation = mode as GlobalCompositeOperation
     }
     dstContext.drawImage(
-      srcContext.canvas, 0, 0, width, height, offset.x, offset.y, width, height
+      srcContext.canvas,
+      origin.x,
+      origin.y,
+      width,
+      height,
+      offset.x,
+      offset.y,
+      width,
+      height
     )
     dstContext.restore()
   }
