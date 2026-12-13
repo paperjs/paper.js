@@ -485,10 +485,115 @@ describe('View Partial Updates', () => {
     paper.view.translate(10, 5)
   })
 
-  testUpdate('zooming the view', false, ({ box }) => {
-    box.strokeScaling = false
-    paper.view.zoom = 0.5
-  })
+  // The view moves its picture where it can, and only draws what that leaves
+  // uncovered. A square drawn behind its back shows where the picture went:
+  function testMove(name, change, expected) {
+    test(name, () => {
+      const { view } = paper
+      const scene = createScene()
+      // Outside of the view, until it shifts or zooms out:
+      Path.rectangle({ point: [-30, 80], size: [10, 10], fillColor: 'black' })
+      Path.rectangle({ point: [110, 20], size: [10, 10], fillColor: 'black' })
+      view.update()
+      const ctx = view.element.getContext('2d')
+      ctx.fillRect(0, 96, 4, 4)
+      const getAlpha = (x, y) =>
+        getPixels()[(y * view.element.width + x) * 4 + 3]
+      const isSame = () => {
+        const shown = getPixels()
+        view.update(true)
+        return shown.join() === getPixels().join()
+      }
+      change(view, scene)
+      equals(view.update(), true, 'updated')
+      expected(getAlpha, isSame, view, scene)
+    })
+  }
+
+  testMove(
+    'shifting the view by whole pixels',
+    view => view.translate(35, -5),
+    (getAlpha, isSame) => {
+      equals(getAlpha(36, 92), 255, 'the picture moved')
+      equals(getAlpha(10, 80), 255, 'the uncovered area is drawn')
+      equals(getAlpha(1, 97), 0, 'and cleared')
+      // The square moved along:
+      equals(isSame(), false, 'not drawn in full')
+    }
+  )
+
+  testMove(
+    'shifting the view by parts of pixels',
+    view => view.translate(10.5, -5),
+    (getAlpha, isSame) => {
+      equals(getAlpha(11, 92), 0, 'the picture did not move')
+      equals(isSame(), true, 'drawn in full')
+    }
+  )
+
+  testMove(
+    'shifting the view and changing an item',
+    (view, { box }) => {
+      view.translate(10, -5)
+      box.fillColor = 'orange'
+    },
+    (getAlpha, isSame, view) => {
+      equals(getAlpha(11, 92), 255, 'the picture moved')
+      view.element.getContext('2d').clearRect(10, 91, 4, 4)
+      equals(isSame(), true, 'the same as drawn in full')
+    }
+  )
+
+  testMove(
+    'zooming the view',
+    view => view.scale(0.5, [50, 50]),
+    (getAlpha, isSame) => {
+      equals(getAlpha(26, 73), 0, 'the picture did not move')
+      equals(isSame(), true, 'drawn in full')
+    }
+  )
+
+  testMove(
+    'zooming out with fastZoom',
+    view => {
+      view.fastZoom = true
+      view.scale(0.75, [0, 100])
+    },
+    (getAlpha, isSame, view, { box }) => {
+      equals(getAlpha(1, 98), 255, 'the picture was scaled')
+      equals(getAlpha(86, 43), 255, 'the uncovered area is drawn')
+      equals(view.update(), false, 'the scaled picture stays')
+      // Changes of items draw in full, as the picture doesn't have them:
+      box.fillColor = 'orange'
+      equals(view.update(), true, 'updated')
+      equals(getAlpha(1, 98), 0, 'drawn in full')
+      equals(isSame(), true, 'the same as drawn in full')
+    }
+  )
+
+  testMove(
+    'zooming in with fastZoom',
+    view => {
+      view.fastZoom = true
+      view.scale(2, [0, 100])
+    },
+    (getAlpha, isSame, view) => {
+      equals(getAlpha(4, 95), 255, 'the picture was scaled')
+      view.fastZoom = false
+      equals(view.update(), true, 'turning it off draws in full')
+      equals(getAlpha(4, 95), 0, 'drawn in full')
+      equals(isSame(), true, 'the same as drawn in full')
+    }
+  )
+
+  testUpdate(
+    'zooming the view with strokes that do not scale',
+    false,
+    ({ box }) => {
+      box.strokeScaling = false
+      paper.view.zoom = 0.5
+    }
+  )
 
   testUpdate('resizing the view', false, () => {
     paper.view.viewSize = [80, 120]
