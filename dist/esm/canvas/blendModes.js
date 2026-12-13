@@ -69,12 +69,12 @@ const modes = {
  */
 export const nativeBlendModes = Object.fromEntries(blendModes.map(mode => [mode, !(mode in modes)]));
 /**
- * Composites the part of the source canvas that size covers onto the
- * destination at the offset, with the blend mode and alpha.
+ * Composites the part of the source canvas that size covers, from its origin,
+ * onto the destination at the offset, with the blend mode and alpha.
  *
  * @private
  */
-export function blend(mode, srcContext, dstContext, alpha, offset, size, clips) {
+export function blend(mode, srcContext, dstContext, alpha, offset, size, clips, origin = { x: 0, y: 0 }) {
     const process = modes[mode];
     if (process) {
         // The pixels are written past the clip of the context, so only process
@@ -85,7 +85,7 @@ export function blend(mode, srcContext, dstContext, alpha, offset, size, clips) 
             if (width > 0 && height > 0) {
                 const dstData = dstContext.getImageData(x, y, width, height);
                 const dst = dstData.data;
-                const src = srcContext.getImageData(x - offset.x, y - offset.y, width, height).data;
+                const src = srcContext.getImageData(x - offset.x + origin.x, y - offset.y + origin.y, width, height).data;
                 for (let i = 0, l = dst.length; i < l; i += 4) {
                     sr = src[i];
                     br = dst[i];
@@ -118,7 +118,7 @@ export function blend(mode, srcContext, dstContext, alpha, offset, size, clips) 
         if (mode !== 'normal') {
             dstContext.globalCompositeOperation = mode;
         }
-        dstContext.drawImage(srcContext.canvas, 0, 0, width, height, offset.x, offset.y, width, height);
+        dstContext.drawImage(srcContext.canvas, origin.x, origin.y, width, height, offset.x, offset.y, width, height);
         dstContext.restore();
     }
 }

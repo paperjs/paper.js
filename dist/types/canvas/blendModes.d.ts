@@ -12,10 +12,13 @@ export type BlendMode = (typeof blendModes)[number];
  */
 export declare const nativeBlendModes: Record<BlendMode, boolean>;
 /**
- * Composites the part of the source canvas that size covers onto the
- * destination at the offset, with the blend mode and alpha.
+ * Composites the part of the source canvas that size covers, from its origin,
+ * onto the destination at the offset, with the blend mode and alpha.
  *
  * @private
  */
-export declare function blend(mode: BlendMode, srcContext: CanvasRenderingContext2D, dstContext: CanvasRenderingContext2D, alpha: number, offset: Point, size: Size, clips?: Rectangle[]): void;
+export declare function blend(mode: BlendMode, srcContext: CanvasRenderingContext2D, dstContext: CanvasRenderingContext2D, alpha: number, offset: Point, size: Size, clips?: Rectangle[], origin?: {
+    x: number;
+    y: number;
+}): void;
 export {};

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, ChangeFlag, Item, ItemSelection, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Style, SwatchDefinition, SymbolDefinition, SymbolItem, View, defineEvents, drawItem, drawSelection, exportJSON, findFeature, getCanvas, getFeature, getItems, hitTest, hitTestAll, hitTestChildren, importJSONInto, registerClasses, serialize, splice } from "../internal.js";
+import { Change, ChangeFlag, Item, ItemSelection, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Style, SwatchDefinition, SymbolDefinition, SymbolItem, View, defineEvents, drawIsolatedItems, drawItem, drawSelection, exportJSON, findFeature, getCanvas, getFeature, getItems, hitTest, hitTestAll, hitTestChildren, importJSONInto, registerClasses, serialize, splice } from "../internal.js";
 /**
  * A Project object in Paper.js is what usually is referred to as the document:
  * The top level object that holds all the items contained in the scene graph.
@@ -41,6 +41,8 @@ export class Project extends PaperScopeItem {
     _drawCount = 0;
     // See drawItem() in draw.ts for an explanation of _updateVersion
     _updateVersion = 0;
+    // How many items the last draw drew into a canvas, of their own or shared:
+    _isolations = 0;
     // Counts the changes that make all buffers stale, as no item reports them,
     // see Group#buffered:
     _bufferVersion = 0;
@@ -1039,6 +1041,12 @@ export class Project extends PaperScopeItem {
             updateMatrix: true,
             ...update
         };
+        // Finding these items takes a pass over all items, which pays with many:
+        const isolations = this._isolations;
+        this._isolations = 0;
+        if (isolations >= 32) {
+            drawIsolatedItems(this._children, ctx, param);
+        }
         for (const child of this._children) {
             drawItem(child, ctx, param);
         }

@@ -159,6 +159,13 @@ export declare class Item extends Emitter {
         offset?: Point;
         size?: Size;
     } | null;
+    _drawnArea?: {
+        version: number;
+        ctx: CanvasRenderingContext2D;
+        origin: Point;
+        offset: Point;
+        size: Size;
+    };
     _shell: boolean;
     _definition: SymbolDefinition;
     _effects: EffectInstance[] | null;

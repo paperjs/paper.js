@@ -16,7 +16,24 @@ export type DrawParam = {
     clips?: Rectangle[];
     isMoved?: boolean;
     padding?: number;
+    isolation?: Isolation;
+    isCollecting?: boolean;
+    target?: {
+        item: Item;
+        shelf: Shelf;
+    };
 };
+type Isolation = {
+    tasks: ((shelf: Shelf) => void)[][];
+    depth: number;
+};
+type Shelf = {
+    ctx: CanvasRenderingContext2D;
+    x: number;
+    y: number;
+    height: number;
+};
+export declare function drawIsolatedItems(items: Item[], ctx: CanvasRenderingContext2D, param: DrawParam): void;
 export type ViewUpdate = Pick<DrawParam, 'areas' | 'clips' | 'isMoved' | 'padding'>;
 export declare function getDrawnBounds(item: Item, parentMatrix: Matrix, padding?: number): Rectangle;
 export declare function setStyles(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix, strokeMatrix?: Matrix | null, style?: Style): void;
@@ -34,3 +51,4 @@ export declare function drawItem(item: Item, ctx: CanvasRenderingContext2D, para
 export declare function isItemUpdated(item: Item, updateVersion: number): boolean;
 export declare function emitDrawSelection(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, updateVersion: number): boolean;
 export declare function drawSelection(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, selectionItems: Record<string, Item>, updateVersion: number): void;
+export {};

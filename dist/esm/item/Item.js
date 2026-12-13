@@ -80,6 +80,9 @@ export class Item extends Emitter {
     _boundsCache;
     _updateVersion;
     _symbol;
+    // Where the item was last drawn into a shared canvas, see
+    // drawIsolatedItems():
+    _drawnArea;
     // The subclasses read the arguments of their constructors as props, and
     // keep their fields as `declare`: The fields are set up here, by
     // #_initializeContent() and the props, so definitions in the subclasses

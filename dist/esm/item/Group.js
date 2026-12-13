@@ -251,7 +251,7 @@ export class Group extends Item {
     }
     _draw(ctx, param) {
         const clipItem = this._getClipItem();
-        if (clipItem) {
+        if (clipItem && !param.isCollecting) {
             clipToGeometry(clipItem, ctx);
         }
         // Children drawn on a canvas of their own clip it again, see drawItem():
