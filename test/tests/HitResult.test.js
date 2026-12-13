@@ -684,6 +684,35 @@ describe('HitResult', () => {
     }, true)
   })
 
+  test('The default tolerance is a distance in the view', () => {
+    const { settings, view } = paper
+    const { hitTolerance } = settings
+    const path = Path.line({
+      from: [0, 50],
+      to: [100, 50],
+      strokeColor: 'black',
+      strokeWidth: 2
+    })
+    const options = { stroke: true }
+    settings.hitTolerance = 5
+    // Half the stroke and a tolerance of 5 in the view reach 11 away at a
+    // zoom of 0.5, and 3.5 away at a zoom of 2:
+    view.zoom = 0.5
+    testHitResult(path.hitTest([50, 60], options), { type: 'stroke' })
+    testHitResult(path.hitTest([50, 62], options), null)
+    view.zoom = 2
+    testHitResult(path.hitTest([50, 53], options), { type: 'stroke' })
+    testHitResult(path.hitTest([50, 54], options), null)
+    // A tolerance that is passed is in project coordinates at any zoom:
+    testHitResult(path.hitTest([50, 55], { stroke: true, tolerance: 5 }), {
+      type: 'stroke'
+    })
+    testHitResult(paper.project.hitTestAll([50, 53], options).at(0), {
+      type: 'stroke'
+    })
+    settings.hitTolerance = hitTolerance
+  })
+
   test('hit-testing fills with tolerance', () => {
     const path = Path.rectangle({
       from: [50, 50],
