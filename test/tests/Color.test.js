@@ -143,6 +143,18 @@ describe('Color', () => {
     )
 
     equals(
+      new Color('hsl(0.5TuRn 20% 40%)'),
+      new Color({ hue: 180, saturation: 0.2, lightness: 0.4 }),
+      'Color from hsl() with a mixed-case angle unit'
+    )
+
+    equals(
+      new Color('HsLa(200GRAD, 20%, 40%, 50%)'),
+      new Color({ hue: 180, saturation: 0.2, lightness: 0.4, alpha: 0.5 }),
+      'Color from a mixed-case CSS function'
+    )
+
+    equals(
       new Color('rgba(255, 0, 0, 50%)'),
       new Color(1, 0, 0, 0.5),
       'Color from rgba() string with alpha in percent'
