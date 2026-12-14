@@ -21,6 +21,7 @@ import {
   Point,
   Rectangle,
   Size,
+  createDrawState,
   drawItem,
   equals,
   getCanvas,
@@ -348,6 +349,7 @@ export class PatternDefinition extends ItemDefinition {
         // The item is shared by all colors of the pattern, so don't let them
         // set its global matrix, as in SymbolItem#_draw():
         drawItem(this._item, tileCtx, {
+          state: createDrawState(this._item._project._updateVersion),
           matrices: [matrix],
           updateMatrix: false
         })

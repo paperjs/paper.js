@@ -822,6 +822,19 @@ describe('Item Drawing', () => {
       equals(project._isolations, 40)
     })
 
+    // Only the draws of a project count its items, each for itself:
+    test('counting while items are rasterized', () => {
+      const { view, project } = paper
+      const circles = createCircles(8, { opacity: 0.5 })
+      view.update(true)
+      equals(project._isolations, 8)
+      for (let i = 0; i < 8; i++) {
+        circles[i].rasterize({ insert: false })
+      }
+      view.update(true)
+      equals(project._isolations, 8, 'after rasterizing')
+    })
+
     test('nested in groups with opacities, blend modes, clips and shadows', () => {
       const circles = createCircles(48)
       const translucent = new Group({

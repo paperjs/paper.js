@@ -26,6 +26,7 @@ import {
   SymbolItem,
   View,
   defineEvents,
+  createDrawState,
   drawIsolatedItems,
   drawItem,
   drawSelection,
@@ -1208,14 +1209,15 @@ export class Project extends PaperScopeItem {
     if (hosting && !hosting.shouldDrawItems) {
       return hosting.draw(ctx, matrix, pixelRatio, !view)
     }
-    // Increase the _updateVersion before the draw-loop. After that, items
-    // that are visible will have their _updateVersion set to the new value.
-    this._updateVersion++
+    // Each draw has a version of its own. After the draw-loop, items that
+    // are visible will have their _updateVersion set to it.
+    const state = createDrawState(++this._updateVersion)
     ctx.save()
     matrix.applyToContext(ctx)
     // A plain object, which the items extend with Object.create() to override
     // values:
     const param: DrawParam = {
+      state,
       offset: new Point(0, 0),
       pixelRatio,
       view,
@@ -1231,16 +1233,16 @@ export class Project extends PaperScopeItem {
     // nothing about the next, e.g. when the view scrolls back to them. It
     // also pays with few that are large: drawn one after the other through
     // the same canvases, each waits for the one before in Safari.
-    const isolations = this._isolations
-    this._isolations = 0
-    if (isolations >= 32 || this._hasLargeIsolations) {
+    if (this._isolations >= 32 || this._hasLargeIsolations) {
       drawIsolatedItems(this._children, ctx, param)
     }
     for (const child of this._children) {
       drawItem(child, ctx, param)
     }
     ctx.restore()
-    this._isolations = Math.max(isolations, this._isolations)
+    this._isolations = Math.max(this._isolations, state.isolations)
+    this._hasLargeIsolations ||= state.hasLargeIsolations
+    this._needsPieces ||= state.needsPieces
 
     // Draw the selection of the selected items in the project:
     if (this._selectionCount > 0) {
@@ -1248,9 +1250,8 @@ export class Project extends PaperScopeItem {
       ctx.lineWidth = 1
       const items = this._selectionItems
       const size = this._scope.settings.handleSize
-      const version = this._updateVersion
       for (const item of Object.values(items)) {
-        drawSelection(item, ctx, matrix, size, items, version)
+        drawSelection(item, ctx, matrix, size, items, state.version)
       }
       ctx.restore()
     }
