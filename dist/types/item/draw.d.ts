@@ -5,6 +5,7 @@ import type { Item } from './Item.ts';
 import type { View } from '../view/View.ts';
 export type DrawParam = {
     matrices: Matrix[];
+    state: DrawState;
     offset?: Point;
     pixelRatio?: number;
     view?: View;
@@ -23,6 +24,13 @@ export type DrawParam = {
         shelf: Shelf;
     };
 };
+export type DrawState = {
+    version: number;
+    isolations: number;
+    hasLargeIsolations: boolean;
+    needsPieces: boolean;
+};
+export declare function createDrawState(version: number): DrawState;
 type Isolation = {
     tasks: ((shelf: Shelf) => void)[][];
     depth: number;

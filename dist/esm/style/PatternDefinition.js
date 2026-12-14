@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, ChangeFlag, EPSILON, GEOMETRIC_EPSILON, Group, ItemDefinition, Matrix, Point, Rectangle, Size, drawItem, equals, getCanvas, getWindow, registerClasses, serialize } from "../internal.js";
+import { Change, ChangeFlag, EPSILON, GEOMETRIC_EPSILON, Group, ItemDefinition, Matrix, Point, Rectangle, Size, createDrawState, drawItem, equals, getCanvas, getWindow, registerClasses, serialize } from "../internal.js";
 const { abs, ceil, floor, hypot, log2, max, round } = Math;
 // The resolutions per octave of scale that the tiles are drawn at:
 const levelsPerOctave = 4;
@@ -273,6 +273,7 @@ export class PatternDefinition extends ItemDefinition {
                 // The item is shared by all colors of the pattern, so don't let them
                 // set its global matrix, as in SymbolItem#_draw():
                 drawItem(this._item, tileCtx, {
+                    state: createDrawState(this._item._project._updateVersion),
                     matrices: [matrix],
                     updateMatrix: false
                 });

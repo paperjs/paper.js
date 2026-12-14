@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Mon Dec 14 17:44:05 2026 +0100
+ * Date: Mon Dec 14 18:40:26 2026 +0100
  */
 var paper = (function() {
 
@@ -10473,6 +10473,7 @@ var paper = (function() {
 					tileCtx.save();
 					matrix.applyToContext(tileCtx);
 					drawItem(this._item, tileCtx, {
+						state: createDrawState(this._item._project._updateVersion),
 						matrices: [matrix],
 						updateMatrix: false
 					});
@@ -15254,6 +15255,7 @@ var paper = (function() {
 			ctx.scale(scale, scale);
 			matrix.applyToContext(ctx);
 			drawItem(item, ctx, {
+				state: createDrawState(item._project._updateVersion),
 				matrices: [matrix],
 				pixelRatio: scale
 			});
@@ -16846,10 +16848,11 @@ var paper = (function() {
 		draw(ctx, matrix, pixelRatio, view, update) {
 			const hosting = this._hosting;
 			if (hosting && !hosting.shouldDrawItems) return hosting.draw(ctx, matrix, pixelRatio, !view);
-			this._updateVersion++;
+			const state = createDrawState(++this._updateVersion);
 			ctx.save();
 			matrix.applyToContext(ctx);
 			const param = {
+				state,
 				offset: new Point(0, 0),
 				pixelRatio,
 				view,
@@ -16858,19 +16861,18 @@ var paper = (function() {
 				updateMatrix: true,
 				...update
 			};
-			const isolations = this._isolations;
-			this._isolations = 0;
-			if (isolations >= 32 || this._hasLargeIsolations) drawIsolatedItems(this._children, ctx, param);
+			if (this._isolations >= 32 || this._hasLargeIsolations) drawIsolatedItems(this._children, ctx, param);
 			for (const child of this._children) drawItem(child, ctx, param);
 			ctx.restore();
-			this._isolations = Math.max(isolations, this._isolations);
+			this._isolations = Math.max(this._isolations, state.isolations);
+			this._hasLargeIsolations ||= state.hasLargeIsolations;
+			this._needsPieces ||= state.needsPieces;
 			if (this._selectionCount > 0) {
 				ctx.save();
 				ctx.lineWidth = 1;
 				const items = this._selectionItems;
 				const size = this._scope.settings.handleSize;
-				const version = this._updateVersion;
-				for (const item of Object.values(items)) drawSelection(item, ctx, matrix, size, items, version);
+				for (const item of Object.values(items)) drawSelection(item, ctx, matrix, size, items, state.version);
 				ctx.restore();
 			}
 		}
@@ -17047,6 +17049,14 @@ var paper = (function() {
 //#endregion
 //#region src/item/draw.ts
 	const { PI: PI$3, abs: abs$12, max: max$14, min: min$13 } = Math;
+	function createDrawState(version) {
+		return {
+			version,
+			isolations: 0,
+			hasLargeIsolations: false,
+			needsPieces: false
+		};
+	}
 	const shelves = [];
 	const maxPageSize = 2048;
 	const maxSharedArea = maxPageSize * maxPageSize / 4;
@@ -17259,7 +17269,8 @@ var paper = (function() {
 		return item._visible && item._opacity !== 0 && item._matrix.isInvertible();
 	}
 	function drawItem(item, ctx, param, parentStrokeMatrix) {
-		item._updateVersion = item._project._updateVersion;
+		const { state } = param;
+		item._updateVersion = state.version;
 		if (!item._visible || item._opacity === 0 || param.isCollecting && item._opacity === 1 && item._blendMode === "normal" && !(item instanceof Group) && !item._style._getOwn("shadowColor")) return;
 		const { matrices } = param;
 		const matrix = item._matrix;
@@ -17317,14 +17328,14 @@ var paper = (function() {
 		let buffer = null;
 		let isFresh = false;
 		let isLarge = false;
-		const area = isolation && item._drawnArea?.version === item._project._updateVersion ? item._drawnArea : null;
+		const area = isolation && item._drawnArea?.version === state.version ? item._drawnArea : null;
 		if (area) {
 			isFresh = true;
 			mainCtx = ctx;
 			prevOffset = param.offset;
 			({ctx, offset: itemOffset, size: itemSize} = area);
 		} else if (!isDirect) {
-			item._project._isolations++;
+			state.isolations++;
 			buffer = item._buffered && param.view && !param.clipItem ? item._buffer ??= {} : null;
 			const version = item._project._bufferVersion;
 			isFresh = !!buffer && viewMatrix.equals(buffer.matrix) && buffer.version === version;
@@ -17336,7 +17347,7 @@ var paper = (function() {
 			}
 			const { canvas } = ctx;
 			bounds = bounds.intersect(new Rectangle(new Point(param.offset), new Size(canvas.width, canvas.height).divide(pixelRatio)));
-			if (max$14(bounds.width, bounds.height) * pixelRatio > 2048) item._project._needsPieces = true;
+			if (max$14(bounds.width, bounds.height) * pixelRatio > 2048) state.needsPieces = true;
 			if (param.clip && !hasShadow && !buffer) bounds = bounds.intersect(param.clip.expand(4));
 			if (bounds.width <= 0 || bounds.height <= 0) {
 				matrices.pop();
@@ -17363,13 +17374,13 @@ var paper = (function() {
 				const { shelf } = target;
 				const origin = takeArea(shelf, itemSize);
 				if (!origin) {
-					item._project._isolations--;
+					state.isolations--;
 					matrices.pop();
 					return;
 				}
 				ctx = shelf.ctx;
 				item._drawnArea = {
-					version: item._project._updateVersion,
+					version: state.version,
 					ctx,
 					origin,
 					offset: itemOffset,
@@ -17383,7 +17394,7 @@ var paper = (function() {
 			} else {
 				const size = getPageSize(mainCtx.canvas);
 				const isKept = itemSize.width * itemSize.height <= maxKeptArea;
-				if (!isKept) item._project._hasLargeIsolations = true;
+				if (!isKept) state.hasLargeIsolations = true;
 				isLarge = !!param.view && !isKept && itemSize.width <= size.width && itemSize.height <= size.height;
 				if (isLarge) {
 					hasTakenLarge = true;

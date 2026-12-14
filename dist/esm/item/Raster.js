@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, Color, Event, HitResult, Item, LinkedSize, Matrix, PathItem, Point, Rectangle, Size, addEvents, drawItem, drawRectangle, getAverageColor, getCanvas, getContext, getDocument, getScope, isPlainObject, registerClasses, releaseCanvas, setStyles } from "../internal.js";
+import { Change, Color, Event, HitResult, Item, LinkedSize, Matrix, PathItem, Point, Rectangle, Size, addEvents, createDrawState, drawItem, drawRectangle, getAverageColor, getCanvas, getContext, getDocument, getScope, isPlainObject, registerClasses, releaseCanvas, setStyles } from "../internal.js";
 const { ceil, floor } = Math;
 /**
  * The Raster item represents an image in a Paper.js project.
@@ -729,7 +729,11 @@ export function rasterizeItem(item, options = {}) {
         // Draw with the resolution as the pixel ratio, as views do:
         ctx.scale(scale, scale);
         matrix.applyToContext(ctx);
-        drawItem(item, ctx, { matrices: [matrix], pixelRatio: scale });
+        drawItem(item, ctx, {
+            state: createDrawState(item._project._updateVersion),
+            matrices: [matrix],
+            pixelRatio: scale
+        });
         ctx.restore();
     }
     raster._matrix.set(new Matrix()

@@ -11,6 +11,14 @@
  */
 import { Color, CompoundPath, DrawEvent, Group, ItemSelection, Matrix, Point, Rectangle, Size, blend, clamp, getCanvas, getContext, getDashPattern, getPathSegments, nativeBlendModes, releaseCanvas, maxKeptArea, resetContext } from "../internal.js";
 const { PI, abs, max, min } = Math;
+export function createDrawState(version) {
+    return {
+        version,
+        isolations: 0,
+        hasLargeIsolations: false,
+        needsPieces: false
+    };
+}
 // The shared canvases, for each depth of nesting, so that none is drawn into
 // after it was drawn from:
 const shelves = [];
@@ -354,10 +362,11 @@ function isDrawn(item) {
     return item._visible && item._opacity !== 0 && item._matrix.isInvertible();
 }
 export function drawItem(item, ctx, param, parentStrokeMatrix) {
-    // Each time the project gets drawn, its _updateVersion is increased.
-    // Keep the _updateVersion of drawn items in sync, so we have an easy
-    // way to know for which selected items we need to draw selection info.
-    item._updateVersion = item._project._updateVersion;
+    // Each draw of a project has a version of its own. Keep the _updateVersion
+    // of drawn items in sync, so we have an easy way to know for which selected
+    // items we need to draw selection info.
+    const { state } = param;
+    item._updateVersion = state.version;
     // Bail out if no actual drawing is required, or when collecting the items
     // that need a canvas of their own, for those that plainly don't:
     if (!item._visible ||
@@ -483,7 +492,7 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
     let isFresh = false;
     let isLarge = false;
     // Where the item was drawn into a shared canvas, see drawIsolatedItems():
-    const area = isolation && item._drawnArea?.version === item._project._updateVersion
+    const area = isolation && item._drawnArea?.version === state.version
         ? item._drawnArea
         : null;
     if (area) {
@@ -493,7 +502,7 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
         ({ ctx, offset: itemOffset, size: itemSize } = area);
     }
     else if (!isDirect) {
-        item._project._isolations++;
+        state.isolations++;
         // Buffered groups drawn by a view keep their temporary canvas, and
         // only draw into it again when it's stale, see Group#buffered.
         // A clip item isn't part of the group, so its changes wouldn't
@@ -524,7 +533,7 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
         // Views draw in pieces what doesn't fit the canvases that are kept, see
         // CanvasView#update():
         if (max(bounds.width, bounds.height) * pixelRatio > maxPageSize) {
-            item._project._needsPieces = true;
+            state.needsPieces = true;
         }
         // Nor more than the part of the view that an update draws, with two
         // pixels around it: where a canvas cuts a curve, its antialiasing differs.
@@ -583,13 +592,13 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
             if (!origin) {
                 // The item is drawn in its place, into a canvas of its own, and
                 // counted there:
-                item._project._isolations--;
+                state.isolations--;
                 matrices.pop();
                 return;
             }
             ctx = shelf.ctx;
             item._drawnArea = {
-                version: item._project._updateVersion,
+                version: state.version,
                 ctx,
                 origin,
                 offset: itemOffset,
@@ -608,7 +617,7 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
             const size = getPageSize(mainCtx.canvas);
             const isKept = itemSize.width * itemSize.height <= maxKeptArea;
             if (!isKept) {
-                item._project._hasLargeIsolations = true;
+                state.hasLargeIsolations = true;
             }
             isLarge = (!!param.view &&
                 !isKept &&
