@@ -49,7 +49,8 @@ import {
   requestFrame,
   resetFocus,
   setPrefixed,
-  updateFocus
+  updateFocus,
+  maxPageSize
 } from '../internal.ts'
 import type { EventHandler, EventHandlers, EventType } from '../core/Emitter.ts'
 import type { ViewUpdate } from '../item/draw.ts'
@@ -459,6 +460,9 @@ export class View extends Emitter {
         // These overlap at the corners of the picture, and are drawn one
         // after the other:
         clips.push(...uncovered)
+        // Parts larger than the canvases that drawing keeps are drawn in
+        // pieces, so that the items that cover them still fit there:
+        clips = clips.flatMap(clip => splitClip(clip, ratio))
       }
       // Strokes that don't scale change their areas with the zoom:
       const values = drawn?._values
@@ -1504,6 +1508,25 @@ export interface View {
    * the specified type}
    */
   responds(type: string): boolean
+}
+
+// Splits a clip into pieces that the canvases which drawing shares can hold,
+// on whole pixels, with the pixels that items take around a clip, see
+// drawItem():
+export function splitClip(clip: Rectangle, pixelRatio: number): Rectangle[] {
+  const { x, y, width, height } = clip
+  const size = floor(maxPageSize - 6 * pixelRatio) / pixelRatio
+  const pieces = []
+  for (let top = 0; top < height; top += size) {
+    for (let left = 0; left < width; left += size) {
+      pieces.push(
+        new Rectangle(
+          x + left, y + top, min(size, width - left), min(size, height - top)
+        )
+      )
+    }
+  }
+  return pieces
 }
 
 // Adds a clip to those of an update, united with the ones that it touches, so

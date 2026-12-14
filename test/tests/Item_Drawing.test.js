@@ -684,6 +684,90 @@ describe('Item Drawing', () => {
       equals(CanvasProvider.canvases.length, 0, 'no temporary canvases')
     })
 
+    // The strip that the shift uncovers is wider than a shared canvas, and
+    // all of the items cover it:
+    test('when shifting a view wider than a shared canvas below them', () => {
+      const { view } = paper
+      view.viewSize = [2500, 700]
+      for (let i = 0; i < 40; i++) {
+        Path.rectangle({
+          point: [-100, -100],
+          size: [3000 - i, 1000],
+          fillColor: 'red',
+          strokeColor: 'black',
+          opacity: 0.02
+        })
+      }
+      view.update(true)
+      view.update(true)
+      // The first shift releases the shared canvases that drawing all took:
+      view.translate(0, 10)
+      view.update()
+      view.translate(0, 10)
+      CanvasProvider.canvases.length = 0
+      view.update()
+      equals(CanvasProvider.canvases.length, 0, 'no temporary canvases')
+      const partial = getViewPixels()
+      view.update(true)
+      equals(isSame(partial, getViewPixels()), true, 'the same pixels')
+    })
+
+    // Fewer than draw through shared canvases, each larger than one. Their
+    // edges stay outside of the view: at this size, antialiasing differs
+    // with the place of the canvas that they are drawn into.
+    test('with few items larger than the view', () => {
+      const { view, project } = paper
+      view.viewSize = [2600, 500]
+      Path.rectangle({ point: [200, 50], size: [900, 300], fillColor: 'blue' })
+      for (let i = 0; i < 6; i++) {
+        Path.circle({
+          center: [300 + i * 400, 100 + i * 50],
+          radius: 40,
+          fillColor: 'green',
+          strokeColor: 'black',
+          opacity: 0.5
+        })
+      }
+      for (let i = 0; i < 6; i++) {
+        Path.circle({
+          center: [1300 + i * 40, 250],
+          radius: 3000 + i * 10,
+          fillColor: 'red',
+          strokeColor: 'black',
+          opacity: 0.2
+        })
+      }
+      view.update(true)
+      const plain = getViewPixels()
+      equals(project._needsPieces, true, 'needs pieces')
+      view.update(true)
+      equals(isSame(plain, getViewPixels()), true, 'the same pixels in pieces')
+      // The canvases that the large items drew through are kept:
+      view.update(true)
+      for (let i = 0; i < 6; i++) {
+        view.translate(i % 2 ? 0 : 7, 40)
+        CanvasProvider.canvases.length = 0
+        view.update()
+      }
+      equals(
+        CanvasProvider.canvases.filter(canvas => canvas.width === 0).length,
+        0,
+        'no large temporary canvases'
+      )
+      const partial = getViewPixels()
+      view.update(true)
+      equals(isSame(partial, getViewPixels()), true, 'the same after shifting')
+      // Until a view draws all without them:
+      project.clear()
+      view.update(true)
+      view.update(true)
+      equals(
+        CanvasProvider.canvases.filter(canvas => canvas.width === 0).length > 0,
+        true,
+        'released'
+      )
+    })
+
     test('nested in groups with opacities, blend modes, clips and shadows', () => {
       const circles = createCircles(48)
       const translucent = new Group({
