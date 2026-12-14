@@ -456,7 +456,8 @@ export class View extends Emitter {
             addClip(clips, new Rectangle(x1, y1, x2 - x1, y2 - y1))
           }
         }
-        // These touch at the corners of the picture, but stay apart:
+        // These overlap at the corners of the picture, and are drawn one
+        // after the other:
         clips.push(...uncovered)
       }
       // Strokes that don't scale change their areas with the zoom:

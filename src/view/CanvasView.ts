@@ -162,27 +162,33 @@ export class CanvasView extends View {
       this.#drawOverlay(isMoved)
       return isMoved
     }
+    // Forced updates follow changes that the buffers don't know of:
+    if (project && force) {
+      project._bufferVersion++
+    }
     if (clips) {
-      ctx.save()
-      ctx.beginPath()
-      for (const { x, y, width, height } of clips) {
+      // Draw each part on its own, so that items only take canvases of the
+      // size of the part that they cover:
+      const { areas, isMoved, padding } = update!
+      clips.forEach((clip, index) => {
+        const { x, y, width, height } = clip
+        ctx.save()
+        ctx.beginPath()
         ctx.rect(x, y, width, height)
+        ctx.clip()
         ctx.clearRect(x, y, width, height)
-      }
-      ctx.clip()
+        project!.draw(ctx, this._matrix, this._pixelRatio, this, {
+          areas: [areas![index]],
+          clip,
+          isMoved,
+          padding
+        })
+        ctx.restore()
+      })
     } else {
       ctx.clearRect(0, 0, size.width + 1, size.height + 1)
       this.#releaseKept()
-    }
-    if (project) {
-      // Forced updates follow changes that the buffers don't know of:
-      if (force) {
-        project._bufferVersion++
-      }
-      project.draw(ctx, this._matrix, this._pixelRatio, this, update)
-    }
-    if (clips) {
-      ctx.restore()
+      project?.draw(ctx, this._matrix, this._pixelRatio, this, update)
     }
     // Only now, as drawing can change items, e.g. in draw handlers:
     this._needsUpdate = false
