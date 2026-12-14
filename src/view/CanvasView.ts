@@ -184,14 +184,25 @@ export class CanvasView extends View {
     if (clips) {
       ctx.restore()
     }
+    // Keep the picture with its margins, see #_movePicture():
+    const keptMatrix = this.#keptMatrix
+    if (keptMatrix) {
+      this.#keptMatrix = null
+      const kept = this._kept!
+      kept.ctx.globalCompositeOperation = 'copy'
+      kept.ctx.drawImage(this._element, 0, 0)
+      kept.matrix = keptMatrix
+    }
     // Only now, as drawing can change items, e.g. in draw handlers:
     this._needsUpdate = false
     this.#drawOverlay(true)
     return true
   }
 
-  // Whether the update that is under way moved the picture:
+  // Whether the update that is under way moved the picture, and the matrix
+  // to keep its result under:
   #isMoved = false
+  #keptMatrix: Matrix | null = null
 
   #releaseKept() {
     if (this._kept) {
@@ -201,9 +212,10 @@ export class CanvasView extends View {
   }
 
   // Shifts by whole pixels move the canvas itself, without a loss. Fast
-  // zooms are drawn from a copy of the last full picture, scaled only once
-  // however long the zoom goes on, as long as it isn't scaled up too far.
-  // Both need the picture to cover half of what the view shows of the items:
+  // zooms are drawn from a copy of the last full picture, as long as it isn't
+  // scaled up too far. Zooming out keeps the copy with its margins, so that
+  // each step only draws its own. Both need the picture to cover half of what
+  // the view shows of the items:
   // @override
   _movePicture(matrix: Matrix, drawn: Matrix): Rectangle[] | null {
     const ratio = this._pixelRatio
@@ -271,6 +283,9 @@ export class CanvasView extends View {
         this._kept = { ctx, matrix: drawn }
       }
       source = this._kept.ctx.canvas
+      if (a < 1) {
+        this.#keptMatrix = matrix.clone()
+      }
     }
     const ctx = this._context
     ctx.save()

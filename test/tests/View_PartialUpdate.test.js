@@ -599,6 +599,30 @@ describe('View Partial Updates', () => {
     }
   )
 
+  // Each step only draws its own margins. What it draws can only be told by
+  // the areas that it clears, so these are summed up:
+  test('zooming out in steps with fastZoom', () => {
+    const { view } = paper
+    createScene()
+    view.update()
+    view.fastZoom = true
+    view.scale(0.75, [0, 100])
+    view.update()
+    const ctx = view.element.getContext('2d')
+    const { clearRect } = ctx
+    let cleared = 0
+    ctx.clearRect = (x, y, width, height) => {
+      cleared += width * height
+      clearRect.call(ctx, x, y, width, height)
+    }
+    view.scale(0.9, [0, 100])
+    equals(view.update(), true, 'updated')
+    delete ctx.clearRect
+    // The margins of this step, 100 × 100 - 90 × 90 with pixels around them
+    // for antialiasing, not those since the zoom started, 100 × 100 - 67.5²:
+    equals(cleared < 3000, true, `cleared ${cleared}`)
+  })
+
   testMove(
     'shifting the view past most of its items',
     view => view.translate(80, 0),
