@@ -90,10 +90,20 @@ export function createDrawState(version: number): DrawState {
   }
 }
 
-// The items that need a canvas of their own, as functions that draw them,
-// by how deep such items are nested inside of them, and the depth found in
-// the group that is being searched:
-type Isolation = { tasks: ((shelf: Shelf) => void)[][]; depth: number }
+// The items that need a canvas of their own, as tasks to draw them, by how
+// deep such items are nested inside of them, and the depth found in the
+// group that is being searched:
+type Isolation = { tasks: DrawTask[][]; depth: number }
+
+// An item to draw into its area of a shared canvas, with what drawItem() had
+// for it when it found the item:
+type DrawTask = {
+  item: Item
+  ctx: CanvasRenderingContext2D
+  param: DrawParam
+  matrix: Matrix
+  strokeMatrix?: Matrix | null
+}
 
 // Shared canvases of one size that are filled with items in rows, one after
 // the other, with the one that is being filled, the place of the next item
@@ -171,8 +181,17 @@ export function drawIsolatedItems(
       shelf.size = size
     }
     shelf.ctx = null
-    for (const task of tasks) {
-      task(shelf)
+    for (const { item, ctx, param, matrix, strokeMatrix } of tasks) {
+      drawItem(
+        item,
+        ctx,
+        Object.assign(Object.create(param), {
+          isCollecting: false,
+          target: { item, shelf },
+          matrices: [matrix]
+        }),
+        strokeMatrix
+      )
     }
     // Release the canvases that this draw didn't need:
     const count = shelf.ctx ? shelf.pages.indexOf(shelf.ctx) + 1 : 0
@@ -669,18 +688,13 @@ export function drawItem(
     matrices.pop()
     let { depth } = isolation
     if (!isDirect && (isNormalBlend || isNativeBlend) && !item._buffered) {
-      ;(isolation.tasks[depth++] ??= []).push(shelf =>
-        drawItem(
-          item,
-          ctx,
-          Object.assign(Object.create(param), {
-            isCollecting: false,
-            target: { item, shelf },
-            matrices: [parentMatrix]
-          }),
-          parentStrokeMatrix
-        )
-      )
+      ;(isolation.tasks[depth++] ??= []).push({
+        item,
+        ctx,
+        param,
+        matrix: parentMatrix,
+        strokeMatrix: parentStrokeMatrix
+      })
     }
     isolation.depth = max(outer, depth)
     return
