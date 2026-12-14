@@ -79,8 +79,9 @@ export class DocumentHosting {
     shouldDrawItems;
     itemsByKey = {};
     definitionsByKey = {};
-    // The items whose data scripts reached, see Item#data:
-    dataItems = null;
+    // The items whose data scripts reached, see Item#data, with its JSON as it
+    // was then, or when it was last taken as changed:
+    dataItems = new Map();
     constructor(project, host) {
         this.host = host;
         this.project = project;
@@ -178,8 +179,7 @@ export class DocumentHosting {
                 this.loadChildren(item);
             }
             delete this.itemsByKey[item._key];
-            this.dataItems?.delete(item);
-            item._dataJSON = undefined;
+            this.dataItems.delete(item);
             // Its bounds no longer come from the host's boxes:
             item._key = item._boxes = null;
             item._hostBounds = false;
@@ -221,9 +221,8 @@ export class DocumentHosting {
     // gave a new item with data its key, so that Project#takeChanges() can
     // tell whether it changed:
     watchData(item) {
-        if (item._key != null && item._dataJSON === undefined && !isLoading) {
-            item._dataJSON = getDataJSON(item);
-            (this.dataItems ??= new Set()).add(item);
+        if (item._key != null && !isLoading && !this.dataItems.has(item)) {
+            this.dataItems.set(item, getDataJSON(item));
         }
     }
     // Also checks the data that scripts changed in place, which takeChanges()
@@ -231,7 +230,7 @@ export class DocumentHosting {
     hasChanges() {
         const { project } = this;
         return (!!project._changes &&
-            [...(this.dataItems ?? [])].some(item => (item._project === project && getDataJSON(item) !== item._dataJSON)));
+            [...this.dataItems].some(([item, json]) => (item._project === project && getDataJSON(item) !== json)));
     }
     // The new definitions that the changed items use come first, nested ones
     // first, so the host can create them before the items that refer to them.
@@ -239,15 +238,15 @@ export class DocumentHosting {
     takeChanges(take) {
         const { project, dataItems } = this;
         // The data that scripts changed in place, see Item#data:
-        if (project._changes && dataItems) {
-            for (const item of dataItems) {
+        if (project._changes) {
+            for (const [item, taken] of dataItems) {
                 if (item._project !== project) {
                     dataItems.delete(item);
                 }
                 else {
                     const json = getDataJSON(item);
-                    if (json !== item._dataJSON) {
-                        item._dataJSON = json;
+                    if (json !== taken) {
+                        dataItems.set(item, json);
                         project._changed(ChangeFlag.ATTRIBUTE, item);
                     }
                 }
@@ -482,8 +481,7 @@ export class DocumentHosting {
     unload(item) {
         const path = item instanceof TextItem && !item._shell && item.textPath;
         item._edited = false;
-        this.dataItems?.delete(item);
-        item._dataJSON = undefined;
+        this.dataItems.delete(item);
         if (!item._contentFields) {
             this.loadContent(item);
         }

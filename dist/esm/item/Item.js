@@ -161,13 +161,13 @@ export class Item extends Emitter {
         const self = this;
         const serializeFields = (fields) => {
             for (const key in fields) {
-                // Only serialize values that differ from their defaults. Data is
-                // read past its accessor, which creates it for scripts to change:
-                const value = key === 'data' ? (this._data ?? {}) : self[key];
+                // Data is read past its accessor, which creates it for scripts to
+                // change, and is not compacted:
+                const isData = key === 'data';
+                const value = isData ? (this._data ?? {}) : self[key];
+                // Only serialize values that differ from their defaults:
                 if (!equals(value, fields[key])) {
-                    props[key] = serialize(value, options, 
-                    // Do not use compact mode for data
-                    key !== 'data', dictionary);
+                    props[key] = serialize(value, options, !isData, dictionary);
                 }
             }
         };

@@ -49,7 +49,7 @@ export declare class DocumentHosting implements Hosting {
     shouldDrawItems: boolean;
     itemsByKey: Record<number, Item>;
     definitionsByKey: Record<string, HostDefinition>;
-    dataItems: Set<Item> | null;
+    dataItems: Map<Item, string>;
     constructor(project: Project, host: Host);
     importJSON(json: any[] | string, target?: Item): any;
     setChildren(owner: Item | Project, columns: HostColumns): void;
@@ -106,7 +106,6 @@ declare module '../item/Item.ts' {
          */
         get key(): number | null;
         set key(key: number);
-        _dataJSON: string | undefined;
         _contentFields: string[];
         _boxes: ArrayLike<number> | null | undefined;
         _boxIndex: number;

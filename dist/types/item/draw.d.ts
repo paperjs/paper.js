@@ -32,8 +32,15 @@ export type DrawState = {
 };
 export declare function createDrawState(version: number): DrawState;
 type Isolation = {
-    tasks: ((shelf: Shelf) => void)[][];
+    tasks: DrawTask[][];
     depth: number;
+};
+type DrawTask = {
+    item: Item;
+    ctx: CanvasRenderingContext2D;
+    param: DrawParam;
+    matrix: Matrix;
+    strokeMatrix?: Matrix | null;
 };
 type Shelf = {
     pages: CanvasRenderingContext2D[];

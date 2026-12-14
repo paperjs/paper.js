@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Mon Dec 14 20:04:07 2026 +0100
+ * Date: Mon Dec 14 18:23:52 2026 +0100
  *
  ***
  *
@@ -11462,8 +11462,9 @@ var paper = (function() {
 			const self = this;
 			const serializeFields = (fields) => {
 				for (const key in fields) {
-					const value = key === "data" ? this._data ?? {} : self[key];
-					if (!equals(value, fields[key])) props[key] = serialize(value, options, key !== "data", dictionary);
+					const isData = key === "data";
+					const value = isData ? this._data ?? {} : self[key];
+					if (!equals(value, fields[key])) props[key] = serialize(value, options, !isData, dictionary);
 				}
 			};
 			serializeFields(this._serializeFields);
@@ -17105,7 +17106,14 @@ var paper = (function() {
 				shelf.size = size;
 			}
 			shelf.ctx = null;
-			for (const task of tasks) task(shelf);
+			for (const { item, ctx, param, matrix, strokeMatrix } of tasks) drawItem(item, ctx, Object.assign(Object.create(param), {
+				isCollecting: false,
+				target: {
+					item,
+					shelf
+				},
+				matrices: [matrix]
+			}), strokeMatrix);
 			const count = shelf.ctx ? shelf.pages.indexOf(shelf.ctx) + 1 : 0;
 			shelf.pages.splice(count).forEach(releaseCanvas);
 		});
@@ -17321,14 +17329,13 @@ var paper = (function() {
 			if (item instanceof Group && !item._buffered) item._draw(ctx, param);
 			matrices.pop();
 			let { depth } = isolation;
-			if (!isDirect && (isNormalBlend || isNativeBlend) && !item._buffered) (isolation.tasks[depth++] ??= []).push((shelf) => drawItem(item, ctx, Object.assign(Object.create(param), {
-				isCollecting: false,
-				target: {
-					item,
-					shelf
-				},
-				matrices: [parentMatrix]
-			}), parentStrokeMatrix));
+			if (!isDirect && (isNormalBlend || isNativeBlend) && !item._buffered) (isolation.tasks[depth++] ??= []).push({
+				item,
+				ctx,
+				param,
+				matrix: parentMatrix,
+				strokeMatrix: parentStrokeMatrix
+			});
 			isolation.depth = max$14(outer, depth);
 			return;
 		}
@@ -29393,7 +29400,7 @@ var paper = (function() {
 		shouldDrawItems;
 		itemsByKey = {};
 		definitionsByKey = {};
-		dataItems = null;
+		dataItems = /* @__PURE__ */ new Map();
 		constructor(project, host) {
 			this.host = host;
 			this.project = project;
@@ -29455,8 +29462,7 @@ var paper = (function() {
 				if (item._shell) this.load(item);
 				if (item._contentFields && !Object.hasOwn(item, "_children") && item._hasChildren) this.loadChildren(item);
 				delete this.itemsByKey[item._key];
-				this.dataItems?.delete(item);
-				item._dataJSON = void 0;
+				this.dataItems.delete(item);
 				item._key = item._boxes = null;
 				item._hostBounds = false;
 			}
@@ -29482,22 +29488,19 @@ var paper = (function() {
 			setReordered(item);
 		}
 		watchData(item) {
-			if (item._key != null && item._dataJSON === void 0 && !isLoading) {
-				item._dataJSON = getDataJSON(item);
-				(this.dataItems ??= /* @__PURE__ */ new Set()).add(item);
-			}
+			if (item._key != null && !isLoading && !this.dataItems.has(item)) this.dataItems.set(item, getDataJSON(item));
 		}
 		hasChanges() {
 			const { project } = this;
-			return !!project._changes && [...this.dataItems ?? []].some((item) => item._project === project && getDataJSON(item) !== item._dataJSON);
+			return !!project._changes && [...this.dataItems].some(([item, json]) => item._project === project && getDataJSON(item) !== json);
 		}
 		takeChanges(take) {
 			const { project, dataItems } = this;
-			if (project._changes && dataItems) for (const item of dataItems) if (item._project !== project) dataItems.delete(item);
+			if (project._changes) for (const [item, taken] of dataItems) if (item._project !== project) dataItems.delete(item);
 			else {
 				const json = getDataJSON(item);
-				if (json !== item._dataJSON) {
-					item._dataJSON = json;
+				if (json !== taken) {
+					dataItems.set(item, json);
 					project._changed(ChangeFlag.ATTRIBUTE, item);
 				}
 			}
@@ -29627,8 +29630,7 @@ var paper = (function() {
 		unload(item) {
 			const path = item instanceof TextItem && !item._shell && item.textPath;
 			item._edited = false;
-			this.dataItems?.delete(item);
-			item._dataJSON = void 0;
+			this.dataItems.delete(item);
 			if (!item._contentFields) this.loadContent(item);
 			else if (!item._shell) {
 				for (const name of item._contentFields) delete item[name];
