@@ -104,8 +104,11 @@ export class Project extends PaperScopeItem {
   _drawCount = 0
   // See drawItem() in draw.ts for an explanation of _updateVersion
   _updateVersion = 0
-  // The most items that a draw drew into a canvas, of their own or shared:
+  // The most items that a draw drew into a canvas, of their own or shared,
+  // and whether one of them was larger than the canvases that keep their
+  // pixels when released, see releaseCanvas():
   _isolations = 0
+  _hasLargeIsolations = false
   // Whether items were drawn through canvases larger than those that are
   // kept, for views to draw in pieces that fit, see CanvasView#update():
   _needsPieces = false
@@ -1225,10 +1228,12 @@ export class Project extends PaperScopeItem {
     }
     // Finding these items takes a pass over all items, which pays with many.
     // Take the most that a draw found: one that shows few of them says
-    // nothing about the next, e.g. when the view scrolls back to them.
+    // nothing about the next, e.g. when the view scrolls back to them. It
+    // also pays with few that are large: drawn one after the other through
+    // the same canvases, each waits for the one before in Safari.
     const isolations = this._isolations
     this._isolations = 0
-    if (isolations >= 32) {
+    if (isolations >= 32 || this._hasLargeIsolations) {
       drawIsolatedItems(this._children, ctx, param)
     }
     for (const child of this._children) {

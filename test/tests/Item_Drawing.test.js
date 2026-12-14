@@ -768,6 +768,60 @@ describe('Item Drawing', () => {
       )
     })
 
+    // Fewer than share canvases by their number, but larger than the canvases
+    // that keep their pixels when released:
+    test('with few large items', () => {
+      const { view, project } = paper
+      view.viewSize = [1200, 800]
+      Path.rectangle({ point: [100, 50], size: [900, 300], fillColor: 'blue' })
+      const circles = []
+      for (let i = 0; i < 6; i++) {
+        circles.push(
+          Path.circle({
+            center: [300 + i * 120, 300 + i * 40],
+            radius: 200,
+            fillColor: 'red',
+            strokeColor: 'black',
+            opacity: 0.2
+          })
+        )
+      }
+      view.update(true)
+      const plain = getViewPixels()
+      equals(circles[0]._drawnArea, undefined, 'drawn on their own at first')
+      view.update(true)
+      equals(
+        circles.every(circle => !!circle._drawnArea),
+        true,
+        'drawn into shared canvases'
+      )
+      equals(isSame(plain, getViewPixels()), true, 'the same pixels')
+      view.translate(7, 40)
+      view.update()
+      const partial = getViewPixels()
+      view.update(true)
+      equals(isSame(partial, getViewPixels()), true, 'the same after shifting')
+      equals(project._isolations, 6, 'each counted once')
+    })
+
+    // Items that the shared canvases decline for their size count once:
+    test('counting items larger than a shared canvas', () => {
+      const { view, project } = paper
+      view.viewSize = [1800, 900]
+      for (let i = 0; i < 40; i++) {
+        Path.circle({
+          center: [900 + i * 4, 450],
+          radius: 3000 + i * 10,
+          fillColor: 'red',
+          strokeColor: 'black',
+          opacity: 0.2
+        })
+      }
+      view.update(true)
+      view.update(true)
+      equals(project._isolations, 40)
+    })
+
     test('nested in groups with opacities, blend modes, clips and shadows', () => {
       const circles = createCircles(48)
       const translucent = new Group({
