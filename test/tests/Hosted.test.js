@@ -2283,6 +2283,25 @@ describe('Hosted', () => {
     )
   })
 
+  test('takeChanges() lists the new definitions that linked text uses', () => {
+    const res = createLinkedText(),
+      { project } = res,
+      item = project.getItemByKey(res.frames[0].id)
+    project.trackChanges = true
+    const pattern = new PatternDefinition(
+      Path.rectangle({ point: [0, 0], size: [5, 5], fillColor: 'blue' })
+    )
+    // The runs of linked text are those of its story, which its items share:
+    item.getRange(2, 7).fillColor = { pattern }
+    const changes = project.takeChanges()
+    equals(changes[0].definition === pattern, true, 'the pattern first')
+    equals(
+      changes.some(change => change.item === item),
+      true,
+      'followed by the text'
+    )
+  })
+
   test(`takeChanges() lists the changes of the host's definitions`, () => {
     const res = createHostedDefinitions(),
       { project } = res,

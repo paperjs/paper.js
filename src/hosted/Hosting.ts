@@ -448,7 +448,7 @@ export class DocumentHosting implements Hosting {
     function addDefinitions(item: Item) {
       if (!item._shell) {
         addDefinition(item._definition)
-        for (const color of getColors(item)) {
+        for (const color of getColors(item, true)) {
           addDefinition(color.type === 'pattern' ? color.pattern : null)
           addDefinition(color.swatch)
         }
@@ -1153,11 +1153,12 @@ function whileEntering<T>(callback: () => T): T {
 }
 
 // Returns the fill and stroke colors of an item, with those of the runs of its
-// text. Linked text shares its runs with the other items of its story:
-function getColors(item: Item): Color[] {
+// text. Linked text shares its runs with the other items of its story, so
+// only those who read the colors include them:
+function getColors(item: Item, includeLinked = false): Color[] {
   const styles = [item._style]
   const colors: Color[] = []
-  if (item instanceof TextItem && !item.isLinked()) {
+  if (item instanceof TextItem && (includeLinked || !item.isLinked())) {
     for (const run of item._story._runs) {
       styles.push(run.style)
     }
