@@ -106,6 +106,9 @@ export class Project extends PaperScopeItem {
   _updateVersion = 0
   // The most items that a draw drew into a canvas, of their own or shared:
   _isolations = 0
+  // Whether items were drawn through canvases larger than those that are
+  // kept, for views to draw in pieces that fit, see CanvasView#update():
+  _needsPieces = false
   // Counts the changes that make all buffers stale, as no item reports them,
   // see Group#buffered:
   _bufferVersion = 0
