@@ -1,9 +1,11 @@
 ### Added
 
 - `view.fastZoom`: while it is `true`, updates that follow a change of the
-  zoom scale the last picture of the view instead of drawing it anew, and
-  only draw the areas around it when zooming out. Turning it off draws the
-  view in full again.
+  zoom show the last picture of the view scaled, and draw the next one behind
+  it over as many frames as it takes, a few milliseconds in each. While
+  zooming out, pictures are drawn for a zoom further out, so that they cover
+  the view when they arrive, and a picture of all items shows around them
+  until then. Turning it off draws the view in full again.
 
 ### Changed
 

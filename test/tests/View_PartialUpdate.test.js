@@ -554,17 +554,138 @@ describe('View Partial Updates', () => {
     }
   )
 
-  testMove(
-    'zooming out with fastZoom',
-    view => {
-      view.fastZoom = true
-      view.scale(0.75, [0, 100])
-    },
+  // Fast zooms show the last picture scaled, and draw the next one behind it
+  // in steps, for a few milliseconds in each update. Enough items for two
+  // steps, and a clock that lets each update take one, show them apart.
+  // Stubbed, as the time that drawing takes can't be set otherwise:
+  function testFastZoom(name, factor, expected) {
+    const { now } = performance
+    testMove(
+      name,
+      view => {
+        for (let i = 0; i < 40; i++) {
+          Path.rectangle({
+            point: [40 + (i % 8) * 2, 40 + Math.floor(i / 8) * 2],
+            size: [1, 1],
+            fillColor: 'black'
+          })
+        }
+        view.update()
+        view.element.getContext('2d').fillRect(0, 96, 4, 4)
+        view.fastZoom = true
+        view.scale(factor, [0, 100])
+        let time = 0
+        performance.now = () => (time += 10)
+      },
+      (getAlpha, isSame, view, scene) => {
+        try {
+          expected(getAlpha, isSame, view, scene)
+        } finally {
+          performance.now = now
+        }
+      }
+    )
+  }
+
+  // Updates the view until the next picture is taken, and tells whether one
+  // was:
+  function takePicture(view) {
+    const kept = view._kept
+    for (let i = 0; i < 10 && view._kept === kept; i++) {
+      view.update()
+    }
+    return view._kept !== kept
+  }
+
+  testFastZoom('zooming out with fastZoom', 0.75, (getAlpha, isSame, view) => {
+    equals(getAlpha(1, 98), 255, 'the picture was scaled')
+    equals(getAlpha(86, 43), 0, 'the uncovered area waits')
+    // A picture of all items comes first, and shows around the scaled one:
+    equals(view.update(), false, 'the overview is still being drawn')
+    equals(view.update(), true, 'and then shown')
+    equals(getAlpha(1, 98), 255, 'around the scaled picture')
+    equals(getAlpha(86, 43), 255, 'with the uncovered area')
+    // The next picture is drawn for a zoom further out, to cover the view if
+    // the zoom goes on. As it doesn't, the picture for this zoom follows:
+    for (const name of ['next picture', 'picture after it']) {
+      equals(view.update(), false, `the ${name} is started`)
+      equals(view.update(), false, 'and drawn')
+      equals(view.update(), true, 'and taken')
+      equals(getAlpha(1, 98), 0, 'drawn anew')
+    }
+    equals(view.update(), false, 'and stays')
+    equals(isSame(), true, 'the same as drawn in full')
+  })
+
+  testFastZoom(
+    'zooming out further with fastZoom',
+    0.75,
+    (getAlpha, isSame, view) => {
+      takePicture(view)
+      view.scale(0.8, [0, 100])
+      equals(view.update(), true, 'and scaled')
+      // The picture was drawn for a zoom further out than the view's, so it
+      // still covers the view, which the overview doesn't tell apart:
+      equals(
+        view._kept.matrix.a < view.matrix.a,
+        true,
+        'it covers what the zoom uncovered'
+      )
+    }
+  )
+
+  testFastZoom('zooming in with fastZoom', 1.5, (getAlpha, isSame, view) => {
+    equals(getAlpha(1, 98), 255, 'the picture was scaled')
+    equals(takePicture(view), true, 'the next picture is taken')
+    equals(getAlpha(1, 98), 0, 'drawn anew')
+    equals(view.update(), false, 'and stays')
+    equals(isSame(), true, 'the same as drawn in full')
+  })
+
+  // The overview takes too long to be there for the start of a zoom, so it
+  // is kept for the next ones, until items change:
+  testFastZoom(
+    'zooming out again with fastZoom',
+    1.5,
     (getAlpha, isSame, view, { box }) => {
-      equals(getAlpha(1, 98), 255, 'the picture was scaled')
-      equals(getAlpha(86, 43), 255, 'the uncovered area is drawn')
-      equals(view.update(), false, 'the scaled picture stays')
-      // Changes of items draw in full, as the picture doesn't have them:
+      takePicture(view)
+      view.fastZoom = false
+      view.update()
+      const zoomOut = () => {
+        view.fastZoom = true
+        view.scale(0.5, [0, 100])
+        view.update()
+        return getAlpha(86, 43)
+      }
+      equals(zoomOut(), 255, 'the overview shows at once')
+      view.fastZoom = false
+      box.fillColor = 'orange'
+      view.update()
+      equals(zoomOut(), 0, 'but not after items changed')
+    }
+  )
+
+  testFastZoom(
+    'zooming on with fastZoom before the next picture is there',
+    0.75,
+    (getAlpha, isSame, view) => {
+      view.scale(0.75, [0, 100])
+      equals(view.update(), true, 'the kept picture is scaled on')
+      takePicture(view)
+      equals(getAlpha(0, 99), 0, 'drawn anew')
+      // It was drawn for where the zoom was heading. As it ends there, the
+      // picture for where it ended follows:
+      equals(takePicture(view), true, 'the one after it is taken')
+      equals(takePicture(view), false, 'which stays')
+      equals(isSame(), true, 'the same as drawn in full')
+    }
+  )
+
+  // Changes of items draw in full, as the pictures don't have them:
+  testFastZoom(
+    'changing an item while fastZoom draws the next picture',
+    0.75,
+    (getAlpha, isSame, view, { box }) => {
       box.fillColor = 'orange'
       equals(view.update(), true, 'updated')
       equals(getAlpha(1, 98), 0, 'drawn in full')
@@ -572,31 +693,14 @@ describe('View Partial Updates', () => {
     }
   )
 
-  testMove(
-    'zooming in with fastZoom',
-    view => {
-      view.fastZoom = true
-      view.scale(1.2, [0, 100])
-    },
+  testFastZoom(
+    'turning fastZoom off while it draws the next picture',
+    1.5,
     (getAlpha, isSame, view) => {
-      equals(getAlpha(1, 98), 255, 'the picture was scaled')
       view.fastZoom = false
-      equals(view.update(), true, 'turning it off draws in full')
+      equals(view.update(), true, 'updated')
       equals(getAlpha(1, 98), 0, 'drawn in full')
       equals(isSame(), true, 'the same as drawn in full')
-    }
-  )
-
-  // The picture is kept however small, while it covers half of the items:
-  testMove(
-    'zooming out far with fastZoom',
-    view => {
-      view.fastZoom = true
-      view.scale(0.25, [0, 100])
-    },
-    getAlpha => {
-      equals(getAlpha(0, 99), 255, 'the picture was scaled')
-      equals(getAlpha(28, 81), 255, 'the uncovered area is drawn')
     }
   )
 
@@ -606,25 +710,6 @@ describe('View Partial Updates', () => {
     (getAlpha, isSame) => {
       equals(getAlpha(81, 98), 0, 'the picture did not move')
       equals(isSame(), true, 'drawn in full')
-    }
-  )
-
-  // Scaled up further, the picture would show its pixels:
-  testMove(
-    'zooming in far with fastZoom',
-    view => {
-      view.fastZoom = true
-      view.scale(1.2, [0, 100])
-      view.update()
-      view.scale(1.2, [0, 100])
-    },
-    (getAlpha, isSame, view) => {
-      equals(getAlpha(1, 98), 0, 'drawn in full')
-      // The next steps scale the new picture:
-      view.element.getContext('2d').fillRect(0, 96, 4, 4)
-      view.scale(1.2, [0, 100])
-      equals(view.update(), true, 'updated')
-      equals(getAlpha(1, 98), 255, 'the new picture was scaled')
     }
   )
 

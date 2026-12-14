@@ -65,6 +65,9 @@ export type DrawParam = {
   // ones ahead of the others, see drawIsolatedItems():
   isolation?: Isolation
   isCollecting?: boolean
+  // The children that a group draws, from one index up to another, for
+  // drawing it in steps, see Project#_drawSteps():
+  range?: { from: number; to: number }
   target?: { item: Item; shelf: Shelf }
 }
 
@@ -119,7 +122,7 @@ type Shelf = {
 
 // The shared canvases, for each depth of nesting, so that none is drawn into
 // after it was drawn from:
-const shelves: Shelf[] = []
+const sharedShelves: Shelf[] = []
 
 // In Chrome, each image drawn from a canvas of more than about 32 MB waits
 // for the GPU, so the shared canvases stay well below that:
@@ -156,18 +159,27 @@ function getPageSize({ width, height }: { width: number; height: number }) {
 // place among the others. In Chrome, each change between drawing into a
 // canvas and drawing from it waits for the GPU, which this does once for each
 // depth of nesting instead of once for each item.
-export function drawIsolatedItems(
+// This happens in steps, one for each item, for callers that spread a draw
+// across frames. Those pass shelves of their own, as another draw in between
+// would fill the shared ones again, and release them once they are through,
+// see releaseShelves():
+export function* drawIsolatedItems(
   items: Item[],
   ctx: CanvasRenderingContext2D,
-  param: DrawParam
-) {
+  param: DrawParam,
+  shelves = sharedShelves
+): Generator<void> {
   const isolation: Isolation = (param.isolation = { tasks: [], depth: 0 })
   const collecting = Object.assign(Object.create(param), { isCollecting: true })
   for (const item of items) {
     drawItem(item, ctx, collecting)
   }
   const size = getPageSize(ctx.canvas)
-  isolation.tasks.forEach((tasks, depth) => {
+  for (const [depth, tasks] of isolation.tasks.entries()) {
+    // Groups without such items of their own leave their depth empty:
+    if (!tasks) {
+      continue
+    }
     const shelf = (shelves[depth] ??= {
       pages: [],
       size,
@@ -192,11 +204,36 @@ export function drawIsolatedItems(
         }),
         strokeMatrix
       )
+      yield
     }
     // Release the canvases that this draw didn't need:
     const count = shelf.ctx ? shelf.pages.indexOf(shelf.ctx) + 1 : 0
     shelf.pages.splice(count).forEach(releaseCanvas)
-  })
+  }
+}
+
+// Releases the canvases of shelves that a draw in steps had for itself:
+export function releaseShelves(shelves: Shelf[]) {
+  for (const shelf of shelves.splice(0)) {
+    shelf?.pages.forEach(releaseCanvas)
+  }
+}
+
+// Whether an item draws its children directly into the canvas that it is
+// drawn into, one after the other, so that it can be drawn in steps of some
+// of them, see Project#_drawSteps(). The others need them all at once: on a
+// canvas of their own, in a draw handler or as the input of effects:
+export function canDrawInSteps(item: Item): boolean {
+  return (
+    item instanceof Group &&
+    item._opacity === 1 &&
+    item._blendMode === 'normal' &&
+    !item.isolated &&
+    !item._buffered &&
+    !item.responds('draw') &&
+    !item.getEffectOutput() &&
+    !item._style._getOwn('shadowColor')
+  )
 }
 
 // Returns the bounds of what the item draws, in the coordinates of the canvas.

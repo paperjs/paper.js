@@ -15,6 +15,7 @@ import paper, {
   Color,
   Group,
   Item,
+  Layer,
   Matrix,
   Path,
   Point,
@@ -833,6 +834,59 @@ describe('Item Drawing', () => {
       }
       view.update(true)
       equals(project._isolations, 8, 'after rasterizing')
+    })
+
+    // Views spread draws across frames, see CanvasView#update(), with other
+    // draws of the project in between:
+    test('in steps', () => {
+      const { view, project } = paper
+      const circles = createCircles(48)
+      new Group({
+        children: [
+          Path.rectangle({ point: [8, 8], size: [30, 30] }),
+          ...circles.slice(0, 8)
+        ],
+        clipped: true
+      })
+      new Layer({ children: circles.slice(40), opacity: 0.5 })
+      circles[20].selected = true
+      view.update(true)
+      view.update(true)
+      const full = getViewPixels()
+      const { width, height } = view.element
+      const getPixels = ctx => ctx.getImageData(0, 0, width, height).data
+      const draw = (count, between) => {
+        const ctx = CanvasProvider.getCanvas(view.viewSize).getContext('2d')
+        const update = { areas: [view.bounds], isMoved: true, padding: 0 }
+        const steps = project._drawSteps(ctx, view.matrix, 1, view, update, 4)
+        let taken = 0
+        while (taken !== count && !steps.next().done) {
+          if (++taken % 5 === 0) {
+            between?.()
+          }
+        }
+        steps.return()
+        return { taken, pixels: getPixels(ctx) }
+      }
+      const whole = draw()
+      equals(whole.taken > 10, true, 'in several steps')
+      equals(whole.pixels.join() === full.join(), true, 'the same pixels')
+      let isSameBetween = true
+      const mixed = draw(undefined, () => {
+        view.update(true)
+        isSameBetween &&= getViewPixels().join() === full.join()
+      })
+      equals(isSameBetween, true, 'the view draws the same in between')
+      // Items that lost their place in a shared canvas to the other draw are
+      // drawn through one of their own:
+      equals(isSame(full, mixed.pixels), true, 'the same pixels with them')
+      draw(8)
+      view.update(true)
+      equals(
+        getViewPixels().join() === full.join(),
+        true,
+        'the same after a draw that was dropped'
+      )
     })
 
     test('nested in groups with opacities, blend modes, clips and shadows', () => {
