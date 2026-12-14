@@ -49,10 +49,10 @@ export type DrawParam = {
   clipItem?: Item | null
   dontShadow?: boolean
   // The areas that a view draws, in project coordinates: items outside of
-  // them are skipped. With `clips`, the parts of the view that an update
+  // them are skipped. With `clip`, the part of the view that an update
   // draws again, in view coordinates, see CanvasView#update():
   areas?: Rectangle[]
-  clips?: Rectangle[]
+  clip?: Rectangle
   // Whether the item is drawn elsewhere than before, through the changes of
   // its parents or the zoom of the view:
   isMoved?: boolean
@@ -180,11 +180,11 @@ function takeArea(shelf: Shelf, { width, height }: Size): Point | null {
   return origin
 }
 
-// What a view passes on to drawing when it updates, see View#_takeUpdate():
-export type ViewUpdate = Pick<
-  DrawParam,
-  'areas' | 'clips' | 'isMoved' | 'padding'
->
+// What a view passes on to drawing when it updates, see View#_takeUpdate(),
+// with the parts of the view that it draws again, each on its own:
+export type ViewUpdate = Pick<DrawParam, 'areas' | 'isMoved' | 'padding'> & {
+  clips?: Rectangle[]
+}
 
 // Returns the area that an item covers when its project draws it, in project
 // coordinates, with what its selection draws around it:
@@ -531,6 +531,10 @@ export function drawItem(
       )
     }
     if (!intersectsAny(bounds!, areas)) {
+      // Its children don't know yet that they are drawn elsewhere:
+      if (isMoved && item._children) {
+        item._drawnBounds = null
+      }
       return
     }
     if (isMoved && !param.isMoved && item._children) {
@@ -685,6 +689,12 @@ export function drawItem(
         new Size(canvas.width, canvas.height).divide(pixelRatio)
       )
     )
+    // Nor more than the part of the view that an update draws, with two
+    // pixels around it: where a canvas cuts a curve, its antialiasing differs.
+    // Shadows are cast by all of the item, and buffers are kept:
+    if (param.clip && !hasShadow && !buffer) {
+      bounds = bounds.intersect(param.clip.expand(4))
+    }
     if (bounds.width <= 0 || bounds.height <= 0) {
       // Item won't be drawn so its global matrix needs to be removed
       // from the stack (#1561).
@@ -864,9 +874,9 @@ export function drawItem(
       mainCtx.save()
       setShadow(item, mainCtx, param, viewMatrix)
     }
-    // The clips of an update, in the pixels of the canvas that we composite
+    // The clip of an update, in the pixels of the canvas that we composite
     // onto:
-    const { clips } = param
+    const { clip } = param
     const origin = prevOffset ?? new Point()
     // Use blend() even for processing normal blendMode with opacity.
     blend(
@@ -878,12 +888,10 @@ export function drawItem(
       // main canvas. We also need to factor in the pixel-ratio.
       itemOffset.subtract(origin).multiply(pixelRatio),
       itemSize,
-      clips?.map(
-        clip =>
-          new Rectangle(
-            clip.point.subtract(origin).multiply(pixelRatio),
-            clip.size.multiply(pixelRatio)
-          )
+      clip &&
+      new Rectangle(
+        clip.point.subtract(origin).multiply(pixelRatio),
+        clip.size.multiply(pixelRatio)
       ),
       area?.origin
     )

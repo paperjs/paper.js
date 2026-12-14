@@ -42,7 +42,7 @@ import {
   serialize,
   splice
 } from '../internal.ts'
-import type { DrawParam, ViewUpdate } from './draw.ts'
+import type { DrawParam } from './draw.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { Color } from '../style/Color.ts'
 import type { HostDefinition, Hosting } from './hosting.ts'
@@ -1194,7 +1194,7 @@ export class Project extends PaperScopeItem {
     matrix: Matrix,
     pixelRatio: number,
     view?: View,
-    update?: ViewUpdate
+    update?: Pick<DrawParam, 'areas' | 'clip' | 'isMoved' | 'padding'>
   ) {
     // Hosts that draw the items only need the draw handlers called, see
     // #host:

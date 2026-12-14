@@ -22,6 +22,7 @@ import paper, {
   SymbolDefinition
 } from 'paper'
 import { equals, isNodeContext, test } from '../helpers.js'
+import * as CanvasProvider from '../../src/canvas/canvasProvider.ts'
 
 describe('View Partial Updates', () => {
   function getPixels() {
@@ -741,6 +742,102 @@ describe('View Partial Updates', () => {
     for (const corner of corners) {
       corner.translate(2, -1)
     }
+  })
+
+  // Shifts by both axes uncover two parts of the view, which are drawn each
+  // on their own:
+  test('shifting the view below an item with a blend mode of ours', () => {
+    const { view } = paper
+    Path.rectangle({ point: [10, 10], size: [60, 60], fillColor: 'yellow' })
+    Path.rectangle({
+      point: [-50, -50],
+      size: [300, 300],
+      fillColor: 'red',
+      blendMode: 'negation'
+    })
+    view.update()
+    view.translate(10, 5)
+    view.update()
+    const shown = getPixels()
+    view.update(true)
+    equals(shown.join() === getPixels().join(), true, 'as a full update')
+  })
+
+  test('shifting the view below a translucent item larger than it', () => {
+    const { view } = paper
+    // Larger than the canvases that CanvasProvider creates at least, but
+    // not so large that it releases their pixels:
+    view.viewSize = [200, 200]
+    Path.circle({
+      center: [100, 100],
+      radius: 800,
+      fillColor: 'red',
+      strokeColor: 'black',
+      opacity: 0.5
+    })
+    view.update()
+    view.translate(10, 5)
+    CanvasProvider.canvases.length = 0
+    view.update()
+    const sizes = CanvasProvider.canvases.map(
+      ({ width, height }) => Math.min(width, height)
+    )
+    equals(sizes.length > 0, true, 'drawn through temporary canvases')
+    equals(Math.max(...sizes) < 20, true, 'of the size of the uncovered parts')
+    const shown = getPixels()
+    view.update(true)
+    equals(shown.join() === getPixels().join(), true, 'as a full update')
+  })
+
+  // The areas that items with strokes that don't scale were drawn in change
+  // with the zoom, also of those that an update skips:
+  function createUnscaledStroke() {
+    const path = Path.rectangle({
+      point: [40, 40],
+      size: [20, 20],
+      strokeColor: 'black',
+      strokeWidth: 10,
+      strokeScaling: false
+    })
+    new Group([path])
+    return path
+  }
+
+  function isSameAsFullUpdate() {
+    const shown = getPixels()
+    paper.view.update(true)
+    return shown.join() === getPixels().join()
+  }
+
+  test('changing an item after zooming while it was out of the view', () => {
+    const { view } = paper
+    const path = createUnscaledStroke()
+    view.update()
+    view.translate(500, 0)
+    view.update()
+    view.scale(0.25, view.center)
+    view.update()
+    view.center = [50, 50]
+    view.update()
+    path.visible = false
+    view.update()
+    equals(isSameAsFullUpdate(), true, 'as a full update')
+  })
+
+  test('changing an item after zooming out with fastZoom', () => {
+    const { view } = paper
+    const path = createUnscaledStroke()
+    view.update()
+    view.fastZoom = true
+    view.scale(0.8, [50, 50])
+    view.update()
+    view.scale(0.8, [50, 50])
+    view.update()
+    view.fastZoom = false
+    view.update()
+    path.visible = false
+    view.update()
+    equals(isSameAsFullUpdate(), true, 'as a full update')
   })
 
   testUpdate('changing more items apart than areas are kept', true, () => {
