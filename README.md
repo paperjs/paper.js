@@ -148,9 +148,10 @@ with the exported `GlobalFonts`, e.g.
 `GlobalFonts.registerFromPath('fonts/Inter.ttf', 'Inter')`. Paper.js needs
 Node.js 22.22 or newer.
 
-Import untrusted SVG with `importSVG(svg, { fetchImages: false })`: the
-`<image>` elements in it could otherwise read local files and make requests
-from the server.
+SVG imports never load linked image references, so SVG content cannot trigger
+server-side requests or local-file reads through `<image>` elements. Inline
+base64 PNG, GIF, JPEG and WebP images are still imported; embedded SVG images
+are skipped.
 
 #### Running PaperScript on Node.js
 

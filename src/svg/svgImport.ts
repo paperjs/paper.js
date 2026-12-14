@@ -56,7 +56,6 @@ const { min, max } = Math
 export type SVGImportOptions = {
   expandShapes?: boolean
   crossOrigin?: string
-  fetchImages?: boolean
   insert?: boolean
   applyMatrix?: boolean
   processItem?: (arg: { item: Item; node: Element }) => Item | void
@@ -455,8 +454,9 @@ const importers: Record<string, Importer> = {
   // https://www.w3.org/TR/SVG/struct.html#ImageElement
   image(node, type, options) {
     const source = getSvgAttribute(node, 'href') ?? ''
-    // Untrusted SVG may link to local files or internal URLs:
-    if (options.fetchImages === false && !/^data:/.test(source)) {
+    // SVG imports never load linked resources, which could read local files
+    // or make server-side requests. Inline SVG data is excluded as well.
+    if (!isInlineRasterSource(source)) {
       return null
     }
     const raster = new Raster({ crossOrigin: options.crossOrigin, source })
@@ -1147,14 +1147,14 @@ function setSegmentsData(item: PathItem, node: Element) {
 
 // Restores the item that svgExport wrote as what its effects and stroke profile
 // draw, from its JSON, unless another editor changed what it wrote since:
-function restoreItem(node: Element, options: Options): Item | null {
+function restoreItem(node: Element): Item | null {
   const json = node.getAttribute('data-paper-item')
   if (json) {
     const { check, item } = JSON.parse(json)
     // Stored items can hold rasters that link to files or URLs too:
     if (
       check === getGeometryHash(node) &&
-      !(options.fetchImages === false && hasLinkedRaster(item))
+      !hasUnsafeRaster(item)
     ) {
       return importJSON(item) as Item
     }
@@ -1162,14 +1162,18 @@ function restoreItem(node: Element, options: Options): Item | null {
   return null
 }
 
-// Checks if the JSON of items holds a raster with an image to fetch:
-function hasLinkedRaster(json: unknown): boolean {
+function isInlineRasterSource(source: string): boolean {
+  return /^data:image\/(?:png|gif|jpe?g|webp);base64,/i.test(source)
+}
+
+// Checks if stored items contain a raster that would load an unsafe source:
+function hasUnsafeRaster(json: unknown): boolean {
   return Array.isArray(json)
     ? json[0] === 'Raster' &&
       typeof json[1]?.source === 'string' &&
-      !/^data:/.test(json[1].source) ||
-      json.some(hasLinkedRaster)
-    : isPlainObject(json) && Object.values(json as object).some(hasLinkedRaster)
+      !isInlineRasterSource(json[1].source) ||
+      json.some(hasUnsafeRaster)
+    : isPlainObject(json) && Object.values(json as object).some(hasUnsafeRaster)
 }
 
 let sandbox: HTMLIFrameElement | undefined
@@ -1220,7 +1224,7 @@ function importNode(node: Element, options: Options): Item | null {
   try {
     settings.applyMatrix = false
     settings.insertItems = false
-    restored = restoreItem(node, options)
+    restored = restoreItem(node)
     item = restored ?? importer?.(node, type, options) ?? null
   } finally {
     settings.insertItems = insertItems

@@ -465,7 +465,7 @@ describe('SvgExport', () => {
     })
     const node = path.exportSVG()
     equals(
-      paper.project.importSVG(node, { fetchImages: false }).effects.length,
+      paper.project.importSVG(node).effects.length,
       1,
       'restored without rasters'
     )
@@ -475,7 +475,7 @@ describe('SvgExport', () => {
       asString: false
     })
     node.setAttribute('data-paper-item', JSON.stringify(stored))
-    const copy = paper.project.importSVG(node, { fetchImages: false })
+    const copy = paper.project.importSVG(node)
     equals(copy.className, 'Path', 'as drawn')
     // Rasters with their image data need no fetching:
     stored.item = new Raster({
@@ -483,9 +483,18 @@ describe('SvgExport', () => {
     }).exportJSON({ asString: false })
     node.setAttribute('data-paper-item', JSON.stringify(stored))
     equals(
-      paper.project.importSVG(node, { fetchImages: false }).className,
+      paper.project.importSVG(node).className,
       'Raster',
       'restored with image data'
+    )
+    stored.item = new Raster({
+      source: 'data:image/svg+xml;base64,PHN2Zy8+'
+    }).exportJSON({ asString: false })
+    node.setAttribute('data-paper-item', JSON.stringify(stored))
+    equals(
+      paper.project.importSVG(node).className,
+      'Path',
+      'does not restore embedded SVG images'
     )
   })
 

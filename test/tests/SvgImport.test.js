@@ -879,11 +879,27 @@ describe('SvgImport', () => {
       '</svg>'
     )
     const rasters = paper.project
-      .importSVG(svg, { fetchImages: false })
+      .importSVG(svg)
       .getItems({ class: Raster })
     // Only the inlined image is imported:
     equals(rasters.length, 1, 'rasters.length')
     equals(rasters[0].source, url, 'rasters[0].source')
+  })
+
+  test('Import SVG never loads linked or SVG images', () => {
+    const url = CanvasProvider.getCanvas({ width: 4, height: 2 }).toDataURL()
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">' +
+      '<image xlink:href="file:///etc/image.png" width="20" height="10"/>' +
+      '<image xlink:href="http://127.0.0.1/image.png" width="20" height="10"/>' +
+      '<image xlink:href="data:image/svg+xml;base64,PHN2Zy8+" width="20" height="10"/>' +
+      '<image xlink:href="' + url + '" width="20" height="10"/>' +
+      '</svg>'
+    const rasters = paper.project
+      .importSVG(svg, { fetchImages: true })
+      .getItems({ class: Raster })
+    equals(rasters.length, 1, 'only the inline raster is imported')
+    equals(rasters[0].source, url, 'inlined image source')
   })
 
   test('Import SVG Image with preserveAspectRatio (#1129)', assert => {
