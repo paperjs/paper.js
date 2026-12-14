@@ -34,7 +34,7 @@ import type { DashPattern, PathValues } from '../values/path.ts'
 import type { Item } from './Item.ts'
 import type { View } from '../view/View.ts'
 
-const { PI, abs, max } = Math
+const { PI, abs, max, min } = Math
 
 // The state of drawing that items pass on to their content, overriding parts
 // of it in objects that inherit the rest through Object.create(), see
@@ -70,18 +70,25 @@ export type DrawParam = {
 // the group that is being searched:
 type Isolation = { tasks: ((shelf: Shelf) => void)[][]; depth: number }
 
-// A shared canvas that is filled with items in rows, with the place of the
-// next one and the height of its row:
+// Shared canvases of one size that are filled with items in rows, one after
+// the other, with the one that is being filled, the place of the next item
+// on it and the height of its row:
 type Shelf = {
-  ctx: CanvasRenderingContext2D
+  pages: CanvasRenderingContext2D[]
+  size: Size
+  ctx: CanvasRenderingContext2D | null
   x: number
   y: number
   height: number
 }
 
-// The shared canvases, one for each depth of nesting, so that none is drawn
-// into after it was drawn from:
+// The shared canvases, for each depth of nesting, so that none is drawn into
+// after it was drawn from:
 const shelves: Shelf[] = []
+
+// In Chrome, each image drawn from a canvas of more than about 32 MB waits
+// for the GPU, so the shared canvases stay well below that:
+const maxPageSize = 2048
 
 // Draws the items that need a canvas of their own, and those inside of them,
 // into shared canvases, before the project draws them from there in their
@@ -99,25 +106,31 @@ export function drawIsolatedItems(
     drawItem(item, ctx, collecting)
   }
   const { width, height } = ctx.canvas
+  // Items that cover the canvas take a pixel more, see drawItem():
+  const size = new Size(
+    min(width + 1, maxPageSize),
+    min(height + 1, maxPageSize)
+  )
   isolation.tasks.forEach((tasks, depth) => {
     const shelf = (shelves[depth] ??= {
-      ctx: getContext({ width: 0, height: 0 })!,
+      pages: [],
+      size,
+      ctx: null,
       x: 0,
       y: 0,
       height: 0
     })
-    const { canvas } = shelf.ctx
-    if (canvas.width === width && canvas.height === height) {
-      shelf.ctx.clearRect(0, 0, width, shelf.y + shelf.height)
-    } else {
-      // Setting the size clears it too:
-      canvas.width = width
-      canvas.height = height
+    if (!size.equals(shelf.size)) {
+      shelf.pages.splice(0).forEach(releaseCanvas)
+      shelf.size = size
     }
-    shelf.x = shelf.y = shelf.height = 0
+    shelf.ctx = null
     for (const task of tasks) {
       task(shelf)
     }
+    // Release the canvases that this draw didn't need:
+    const count = shelf.ctx ? shelf.pages.indexOf(shelf.ctx) + 1 : 0
+    shelf.pages.splice(count).forEach(releaseCanvas)
   })
 }
 
@@ -139,17 +152,27 @@ function getViewBounds(
     : item.getPreviewBounds(matrix)
 }
 
-// Returns the place of an area of the given size on the shelf's canvas, or
-// null if it is full:
+// Returns the place of an area of the given size on the shelf's canvas that
+// is being filled, moving on to the next one when it is full, or null if the
+// area is larger than these canvases:
 function takeArea(shelf: Shelf, { width, height }: Size): Point | null {
-  const { canvas } = shelf.ctx
-  if (shelf.x + width > canvas.width) {
+  const { pages, size } = shelf
+  if (width > size.width || height > size.height) {
+    return null
+  }
+  if (shelf.x + width > size.width) {
     shelf.x = 0
     shelf.y += shelf.height
     shelf.height = 0
   }
-  if (width > canvas.width || shelf.y + height > canvas.height) {
-    return null
+  if (!shelf.ctx || shelf.y + height > size.height) {
+    const index = shelf.ctx ? pages.indexOf(shelf.ctx) + 1 : 0
+    const ctx = pages[index]
+    if (ctx) {
+      ctx.clearRect(0, 0, size.width, size.height)
+    }
+    shelf.ctx = pages[index] ??= getContext(size)!
+    shelf.x = shelf.y = shelf.height = 0
   }
   const origin = new Point(shelf.x, shelf.y)
   shelf.x += width
@@ -718,7 +741,7 @@ export function drawItem(
         matrices.pop()
         return
       }
-      ctx = shelf.ctx
+      ctx = shelf.ctx!
       item._drawnArea = {
         version: item._project._updateVersion,
         ctx,
