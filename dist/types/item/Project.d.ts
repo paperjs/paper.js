@@ -52,6 +52,7 @@ export declare class Project extends PaperScopeItem {
     _drawCount: number;
     _updateVersion: number;
     _isolations: number;
+    _hasLargeIsolations: boolean;
     _needsPieces: boolean;
     _bufferVersion: number;
     _changeEvent: ChangeEvent;

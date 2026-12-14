@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Mon Dec 14 16:46:01 2026 +0100
+ * Date: Mon Dec 14 17:44:05 2026 +0100
  */
 var paper = (function() {
 
@@ -15964,6 +15964,7 @@ var paper = (function() {
 		_drawCount = 0;
 		_updateVersion = 0;
 		_isolations = 0;
+		_hasLargeIsolations = false;
 		_needsPieces = false;
 		_bufferVersion = 0;
 		_changeEvent = {
@@ -16859,7 +16860,7 @@ var paper = (function() {
 			};
 			const isolations = this._isolations;
 			this._isolations = 0;
-			if (isolations >= 32) drawIsolatedItems(this._children, ctx, param);
+			if (isolations >= 32 || this._hasLargeIsolations) drawIsolatedItems(this._children, ctx, param);
 			for (const child of this._children) drawItem(child, ctx, param);
 			ctx.restore();
 			this._isolations = Math.max(isolations, this._isolations);
@@ -17362,6 +17363,7 @@ var paper = (function() {
 				const { shelf } = target;
 				const origin = takeArea(shelf, itemSize);
 				if (!origin) {
+					item._project._isolations--;
 					matrices.pop();
 					return;
 				}
@@ -17380,7 +17382,9 @@ var paper = (function() {
 				itemOffset = param.offset = itemOffset.subtract(origin.divide(pixelRatio));
 			} else {
 				const size = getPageSize(mainCtx.canvas);
-				isLarge = !!param.view && itemSize.width * itemSize.height > 65536 && itemSize.width <= size.width && itemSize.height <= size.height;
+				const isKept = itemSize.width * itemSize.height <= maxKeptArea;
+				if (!isKept) item._project._hasLargeIsolations = true;
+				isLarge = !!param.view && !isKept && itemSize.width <= size.width && itemSize.height <= size.height;
 				if (isLarge) {
 					hasTakenLarge = true;
 					const kept = largeCanvases.pop();

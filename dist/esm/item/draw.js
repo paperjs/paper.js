@@ -581,7 +581,9 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
             const { shelf } = target;
             const origin = takeArea(shelf, itemSize);
             if (!origin) {
-                // The item is drawn in its place, into a canvas of its own:
+                // The item is drawn in its place, into a canvas of its own, and
+                // counted there:
+                item._project._isolations--;
                 matrices.pop();
                 return;
             }
@@ -604,8 +606,12 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
             // Drawing has canvases. In views, large items take one of those that
             // are kept, which the next uses again:
             const size = getPageSize(mainCtx.canvas);
+            const isKept = itemSize.width * itemSize.height <= maxKeptArea;
+            if (!isKept) {
+                item._project._hasLargeIsolations = true;
+            }
             isLarge = (!!param.view &&
-                itemSize.width * itemSize.height > maxKeptArea &&
+                !isKept &&
                 itemSize.width <= size.width &&
                 itemSize.height <= size.height);
             if (isLarge) {
