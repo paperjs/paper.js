@@ -670,6 +670,20 @@ describe('Item Drawing', () => {
       equals(CanvasProvider.canvases.length, 0, 'no temporary canvases')
     })
 
+    // A draw that shows none of them says nothing about the next one:
+    test('after scrolling away from them and back', () => {
+      createCircles(48)
+      const { view } = paper
+      view.update(true)
+      view.update(true)
+      view.translate(-500, 0)
+      view.update(true)
+      view.translate(500, 0)
+      CanvasProvider.canvases.length = 0
+      view.update()
+      equals(CanvasProvider.canvases.length, 0, 'no temporary canvases')
+    })
+
     test('nested in groups with opacities, blend modes, clips and shadows', () => {
       const circles = createCircles(48)
       const translucent = new Group({
@@ -706,10 +720,11 @@ describe('Item Drawing', () => {
       equals(isSame(separate, shared), true, 'the same pixels')
     })
 
-    test('with more items than the shared canvas holds', () => {
-      // Each covers the view, and the shared canvas has its size:
+    test('with more items than a shared canvas holds', () => {
+      // Each covers the view, and the shared canvases have its size:
       createCircles(40, { center: [50, 50], radius: 200 })
       const { separate, shared } = drawBothWays()
+      equals(CanvasProvider.canvases.length, 0, 'no temporary canvases')
       equals(isSame(separate, shared), true, 'the same pixels')
     })
 
