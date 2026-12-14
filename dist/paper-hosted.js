@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Mon Dec 14 18:23:52 2026 +0100
+ * Date: Mon Dec 14 21:29:29 2026 +0100
  *
  ***
  *
@@ -17106,14 +17106,7 @@ var paper = (function() {
 				shelf.size = size;
 			}
 			shelf.ctx = null;
-			for (const { item, ctx, param, matrix, strokeMatrix } of tasks) drawItem(item, ctx, Object.assign(Object.create(param), {
-				isCollecting: false,
-				target: {
-					item,
-					shelf
-				},
-				matrices: [matrix]
-			}), strokeMatrix);
+			for (const task of tasks) task(shelf);
 			const count = shelf.ctx ? shelf.pages.indexOf(shelf.ctx) + 1 : 0;
 			shelf.pages.splice(count).forEach(releaseCanvas);
 		});
@@ -17329,13 +17322,14 @@ var paper = (function() {
 			if (item instanceof Group && !item._buffered) item._draw(ctx, param);
 			matrices.pop();
 			let { depth } = isolation;
-			if (!isDirect && (isNormalBlend || isNativeBlend) && !item._buffered) (isolation.tasks[depth++] ??= []).push({
-				item,
-				ctx,
-				param,
-				matrix: parentMatrix,
-				strokeMatrix: parentStrokeMatrix
-			});
+			if (!isDirect && (isNormalBlend || isNativeBlend) && !item._buffered) (isolation.tasks[depth++] ??= []).push((shelf) => drawItem(item, ctx, Object.assign(Object.create(param), {
+				isCollecting: false,
+				target: {
+					item,
+					shelf
+				},
+				matrices: [parentMatrix]
+			}), parentStrokeMatrix));
 			isolation.depth = max$14(outer, depth);
 			return;
 		}

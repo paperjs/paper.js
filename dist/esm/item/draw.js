@@ -75,12 +75,8 @@ export function drawIsolatedItems(items, ctx, param) {
             shelf.size = size;
         }
         shelf.ctx = null;
-        for (const { item, ctx, param, matrix, strokeMatrix } of tasks) {
-            drawItem(item, ctx, Object.assign(Object.create(param), {
-                isCollecting: false,
-                target: { item, shelf },
-                matrices: [matrix]
-            }), strokeMatrix);
+        for (const task of tasks) {
+            task(shelf);
         }
         // Release the canvases that this draw didn't need:
         const count = shelf.ctx ? shelf.pages.indexOf(shelf.ctx) + 1 : 0;
@@ -476,13 +472,11 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
         let { depth } = isolation;
         if (!isDirect && (isNormalBlend || isNativeBlend) && !item._buffered) {
             ;
-            (isolation.tasks[depth++] ??= []).push({
-                item,
-                ctx,
-                param,
-                matrix: parentMatrix,
-                strokeMatrix: parentStrokeMatrix
-            });
+            (isolation.tasks[depth++] ??= []).push(shelf => drawItem(item, ctx, Object.assign(Object.create(param), {
+                isCollecting: false,
+                target: { item, shelf },
+                matrices: [parentMatrix]
+            }), parentStrokeMatrix));
         }
         isolation.depth = max(outer, depth);
         return;
