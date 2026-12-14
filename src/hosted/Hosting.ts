@@ -174,8 +174,9 @@ export class DocumentHosting implements Hosting {
   shouldDrawItems: boolean
   itemsByKey: Record<number, Item> = {}
   definitionsByKey: Record<string, HostDefinition> = {}
-  // The items whose data scripts reached, see Item#data:
-  dataItems: Set<Item> | null = null
+  // The items whose data scripts reached, see Item#data, with its JSON as it
+  // was then, or when it was last taken as changed:
+  dataItems = new Map<Item, string>()
 
   constructor(project: Project, host: Host) {
     this.host = host
@@ -283,8 +284,7 @@ export class DocumentHosting implements Hosting {
         this.loadChildren(item)
       }
       delete this.itemsByKey[item._key]
-      this.dataItems?.delete(item)
-      item._dataJSON = undefined
+      this.dataItems.delete(item)
       // Its bounds no longer come from the host's boxes:
       item._key = item._boxes = null
       item._hostBounds = false
@@ -331,9 +331,8 @@ export class DocumentHosting implements Hosting {
   // gave a new item with data its key, so that Project#takeChanges() can
   // tell whether it changed:
   watchData(item: Item) {
-    if (item._key != null && item._dataJSON === undefined && !isLoading) {
-      item._dataJSON = getDataJSON(item)
-      ;(this.dataItems ??= new Set()).add(item)
+    if (item._key != null && !isLoading && !this.dataItems.has(item)) {
+      this.dataItems.set(item, getDataJSON(item))
     }
   }
 
@@ -343,9 +342,9 @@ export class DocumentHosting implements Hosting {
     const { project } = this
     return (
       !!project._changes &&
-      [...(this.dataItems ?? [])].some(
-        item => (
-          item._project === project && getDataJSON(item) !== item._dataJSON
+      [...this.dataItems].some(
+        ([item, json]) => (
+          item._project === project && getDataJSON(item) !== json
         )
       )
     )
@@ -357,14 +356,14 @@ export class DocumentHosting implements Hosting {
   takeChanges(take: () => ProjectChange[] | null): ProjectChange[] | null {
     const { project, dataItems } = this
     // The data that scripts changed in place, see Item#data:
-    if (project._changes && dataItems) {
-      for (const item of dataItems) {
+    if (project._changes) {
+      for (const [item, taken] of dataItems) {
         if (item._project !== project) {
           dataItems.delete(item)
         } else {
           const json = getDataJSON(item)
-          if (json !== item._dataJSON) {
-            item._dataJSON = json
+          if (json !== taken) {
+            dataItems.set(item, json)
             project._changed(ChangeFlag.ATTRIBUTE, item)
           }
         }
@@ -628,8 +627,7 @@ export class DocumentHosting implements Hosting {
   unload(item: Item): (() => void) | null {
     const path = item instanceof TextItem && !item._shell && item.textPath
     item._edited = false
-    this.dataItems?.delete(item)
-    item._dataJSON = undefined
+    this.dataItems.delete(item)
     if (!item._contentFields) {
       this.loadContent(item)
     } else if (!item._shell) {
@@ -1402,8 +1400,6 @@ declare module '../item/Item.ts' {
      */
     get key(): number | null
     set key(key: number)
-    // The JSON of the data when a script first reached it, see Item#data:
-    _dataJSON: string | undefined
     _contentFields: string[]
     // undefined until the host gives them, see DocumentHosting#getBounds():
     _boxes: ArrayLike<number> | null | undefined

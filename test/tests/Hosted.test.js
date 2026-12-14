@@ -802,9 +802,9 @@ describe('Hosted', () => {
     // Exporting them is not reaching their data:
     plain.path.exportJSON()
     project.takeChanges()
-    const watched = [...project._hosting.dataItems]
-    equals(watched.includes(kept.path), true, 'the one with data is checked')
-    equals(watched.includes(plain.path), false, 'the one without is not')
+    const watched = project._hosting.dataItems
+    equals(watched.has(kept.path), true, 'the one with data is checked')
+    equals(watched.has(plain.path), false, 'the one without is not')
     data.profile = [1, 2]
     let changes = project.takeChanges()
     equals(changes.length, 1)
