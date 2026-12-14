@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Mon Dec 14 00:52:02 2026 +0100
+ * Date: Mon Dec 14 12:15:26 2026 +0100
  *
  ***
  *
@@ -16858,7 +16858,7 @@ var paper = (function() {
 				...update
 			};
 			const isolations = this._isolations;
-			this._isolations = 0;
+			if (!update?.clips) this._isolations = 0;
 			if (isolations >= 32) drawIsolatedItems(this._children, ctx, param);
 			for (const child of this._children) drawItem(child, ctx, param);
 			ctx.restore();
