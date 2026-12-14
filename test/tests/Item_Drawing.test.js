@@ -656,6 +656,20 @@ describe('Item Drawing', () => {
       )
     })
 
+    // Partial updates draw few of them, which says nothing about the next
+    // update of all of the view:
+    test('after partial updates', () => {
+      const circles = createCircles(48)
+      const { view } = paper
+      view.update(true)
+      view.update(true)
+      circles[0].fillColor = 'blue'
+      view.update()
+      CanvasProvider.canvases.length = 0
+      view.update(true)
+      equals(CanvasProvider.canvases.length, 0, 'no temporary canvases')
+    })
+
     test('nested in groups with opacities, blend modes, clips and shadows', () => {
       const circles = createCircles(48)
       const translucent = new Group({
