@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Mon Dec 14 14:33:51 2026 +0100
+ * Date: Mon Dec 14 13:59:37 2026 +0100
  *
  ***
  *
@@ -29463,7 +29463,7 @@ var paper = (function() {
 			function addDefinitions(item) {
 				if (!item._shell) {
 					addDefinition(item._definition);
-					for (const color of getColors(item, true)) {
+					for (const color of getColors(item)) {
 						addDefinition(color.type === "pattern" ? color.pattern : null);
 						addDefinition(color.swatch);
 					}
@@ -29881,10 +29881,10 @@ var paper = (function() {
 			definitionCopies = copies;
 		}
 	}
-	function getColors(item, includeLinked = false) {
+	function getColors(item) {
 		const styles = [item._style];
 		const colors = [];
-		if (item instanceof TextItem && (includeLinked || !item.isLinked())) for (const run of item._story._runs) styles.push(run.style);
+		if (item instanceof TextItem && !item.isLinked()) for (const run of item._story._runs) styles.push(run.style);
 		for (const style of styles) for (const key of ["fillColor", "strokeColor"]) {
 			const color = style._getOwn(key);
 			if (color) colors.push(color);

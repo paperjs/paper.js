@@ -316,7 +316,7 @@ export class DocumentHosting {
         function addDefinitions(item) {
             if (!item._shell) {
                 addDefinition(item._definition);
-                for (const color of getColors(item, true)) {
+                for (const color of getColors(item)) {
                     addDefinition(color.type === 'pattern' ? color.pattern : null);
                     addDefinition(color.swatch);
                 }
@@ -949,12 +949,11 @@ function whileEntering(callback) {
     }
 }
 // Returns the fill and stroke colors of an item, with those of the runs of its
-// text. Linked text shares its runs with the other items of its story, so
-// only those who read the colors include them:
-function getColors(item, includeLinked = false) {
+// text. Linked text shares its runs with the other items of its story:
+function getColors(item) {
     const styles = [item._style];
     const colors = [];
-    if (item instanceof TextItem && (includeLinked || !item.isLinked())) {
+    if (item instanceof TextItem && !item.isLinked()) {
         for (const run of item._story._runs) {
             styles.push(run.style);
         }
