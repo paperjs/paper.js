@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Size, View, Rectangle, getCanvas, getContext, getInsets, getStyles, getWindow, hasPaperAttribute, registerClasses, releaseCanvas } from "../internal.js";
+import { Size, View, Rectangle, getCanvas, getContext, getInsets, getStyles, getWindow, hasPaperAttribute, registerClasses, releaseCanvas, splitClip, releaseLargeCanvases } from "../internal.js";
 const { abs, ceil, floor, max, round } = Math;
 // How far a shift may be from whole pixels, in pixels:
 const shiftEpsilon = 1e-6;
@@ -124,30 +124,49 @@ export class CanvasView extends View {
         if (project && force) {
             project._bufferVersion++;
         }
-        if (clips) {
+        const matrix = this._matrix;
+        const ratio = this._pixelRatio;
+        let parts = clips;
+        if (!clips) {
+            ctx.clearRect(0, 0, size.width + 1, size.height + 1);
+            this.#releaseKept();
+            // Where the last draw had items larger than the canvases that drawing
+            // keeps, draw all of the view in pieces that fit too:
+            if (update && project._needsPieces) {
+                parts = splitClip(new Rectangle(size), ratio);
+            }
+            if (project) {
+                project._needsPieces = false;
+            }
+        }
+        if (parts) {
             // Draw each part on its own, so that items only take canvases of the
             // size of the part that they cover:
-            const { areas, isMoved, padding } = update;
-            clips.forEach((clip, index) => {
+            const { isMoved, padding } = update;
+            const inverse = matrix.inverted();
+            for (const clip of parts) {
                 const { x, y, width, height } = clip;
                 ctx.save();
                 ctx.beginPath();
                 ctx.rect(x, y, width, height);
                 ctx.clip();
-                ctx.clearRect(x, y, width, height);
-                project.draw(ctx, this._matrix, this._pixelRatio, this, {
-                    areas: [areas[index]],
+                if (clips) {
+                    ctx.clearRect(x, y, width, height);
+                }
+                project.draw(ctx, matrix, ratio, this, {
+                    areas: [inverse._transformBounds(clip)],
                     clip,
                     isMoved,
                     padding
                 });
                 ctx.restore();
-            });
+            }
         }
         else {
-            ctx.clearRect(0, 0, size.width + 1, size.height + 1);
-            this.#releaseKept();
-            project?.draw(ctx, this._matrix, this._pixelRatio, this, update);
+            project?.draw(ctx, matrix, ratio, this, update);
+        }
+        if (!clips) {
+            releaseLargeCanvases();
         }
         // Only now, as drawing can change items, e.g. in draw handlers:
         this._needsUpdate = false;

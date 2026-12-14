@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { CanvasView, Change, Emitter, Item, KeyEvent, LinkedPoint, LinkedSize, Matrix, MouseEvent, PaperScope, Point, Rectangle, Size, ViewInput, addEvents, addView, createEvent, createTransform, defineEvents, getDocument, getDrawnBounds, getEventOffset, getInsets, getOffset, getOffsetPoint, getPaperAttribute, getWindow, handleKey, hasDisplay, hasPaperAttribute, isInserted, isInView, registerClasses, removeEvents, removeView, requestFrame, resetFocus, setPrefixed, updateFocus } from "../internal.js";
+import { CanvasView, Change, Emitter, Item, KeyEvent, LinkedPoint, LinkedSize, Matrix, MouseEvent, PaperScope, Point, Rectangle, Size, ViewInput, addEvents, addView, createEvent, createTransform, defineEvents, getDocument, getDrawnBounds, getEventOffset, getInsets, getOffset, getOffsetPoint, getPaperAttribute, getWindow, handleKey, hasDisplay, hasPaperAttribute, isInserted, isInView, registerClasses, removeEvents, removeView, requestFrame, resetFocus, setPrefixed, updateFocus, maxPageSize } from "../internal.js";
 const { abs, min, max, floor, ceil, sqrt } = Math;
 // Updates that change more items than this are drawn in full, which is faster
 // than tracking the changes one by one, see View#_invalidate():
@@ -348,6 +348,9 @@ export class View extends Emitter {
                 // These overlap at the corners of the picture, and are drawn one
                 // after the other:
                 clips.push(...uncovered);
+                // Parts larger than the canvases that drawing keeps are drawn in
+                // pieces, so that the items that cover them still fit there:
+                clips = clips.flatMap(clip => splitClip(clip, ratio));
             }
             // Strokes that don't scale change their areas with the zoom:
             const values = drawn?._values;
@@ -935,6 +938,20 @@ export class View extends Emitter {
             ...Object.fromEntries(Item._itemHandlers.map(name => [name, {}]))
         });
     }
+}
+// Splits a clip into pieces that the canvases which drawing shares can hold,
+// on whole pixels, with the pixels that items take around a clip, see
+// drawItem():
+export function splitClip(clip, pixelRatio) {
+    const { x, y, width, height } = clip;
+    const size = floor(maxPageSize - 6 * pixelRatio) / pixelRatio;
+    const pieces = [];
+    for (let top = 0; top < height; top += size) {
+        for (let left = 0; left < width; left += size) {
+            pieces.push(new Rectangle(x + left, y + top, min(size, width - left), min(size, height - top)));
+        }
+    }
+    return pieces;
 }
 // Adds a clip to those of an update, united with the ones that it touches, so
 // that no two overlap, and where there are too many with the one that grows

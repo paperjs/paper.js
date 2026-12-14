@@ -7,6 +7,7 @@ type Options = CanvasRenderingContext2DSettings & {
     minimum?: boolean;
 };
 export declare const canvases: Canvas[];
+export declare const maxKeptArea: number;
 /**
  * Returns a canvas of the given size, reusing one that was released if there
  * is one, or null in workers without OffscreenCanvas.
@@ -17,6 +18,13 @@ export declare const canvases: Canvas[];
  *     pixels
  */
 export declare function getCanvas({ width, height }: Size, options?: Options): Canvas | null;
+/**
+ * Clears the pixels of a canvas that is used again and resets the state of
+ * its context, by hand on canvases without reset().
+ *
+ * @private
+ */
+export declare function resetContext(context: CanvasRenderingContext2D): void;
 /**
  * Returns the 2D context of a canvas of the given size, see getCanvas().
  *

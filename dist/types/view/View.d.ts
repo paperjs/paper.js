@@ -743,4 +743,5 @@ export interface View {
      */
     responds(type: string): boolean;
 }
+export declare function splitClip(clip: Rectangle, pixelRatio: number): Rectangle[];
 export {};

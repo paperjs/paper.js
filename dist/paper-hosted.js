@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Mon Dec 14 14:55:59 2026 +0100
+ * Date: Mon Dec 14 16:46:01 2026 +0100
  *
  ***
  *
@@ -8996,22 +8996,31 @@ var paper = (function() {
 		const canvas = index >= 0 ? canvases.splice(index, 1)[0] : window ? getDocument().createElement("canvas") : new OffscreenCanvas(width, height);
 		const context = canvas.getContext("2d", settings);
 		if (!context) throw new Error("Unable to get the 2D context of a canvas.");
-		if (fits(canvas)) {
-			if (typeof context.reset === "function") context.reset();
-			else {
-				context.setTransform(1, 0, 0, 1, 0, 0);
-				context.clearRect(0, 0, canvas.width, canvas.height);
-				context.globalAlpha = 1;
-				context.globalCompositeOperation = "source-over";
-				context.filter = "none";
-				context.shadowColor = "transparent";
-				context.shadowBlur = context.shadowOffsetX = context.shadowOffsetY = 0;
-			}
-		} else {
+		if (fits(canvas)) resetContext(context);
+		else {
 			canvas.width = width;
 			canvas.height = height;
 		}
 		return canvas;
+	}
+	/**
+	* Clears the pixels of a canvas that is used again and resets the state of
+	* its context, by hand on canvases without reset().
+	*
+	* @private
+	*/
+	function resetContext(context) {
+		if (typeof context.reset === "function") context.reset();
+		else {
+			const { width, height } = context.canvas;
+			context.setTransform(1, 0, 0, 1, 0, 0);
+			context.clearRect(0, 0, width, height);
+			context.globalAlpha = 1;
+			context.globalCompositeOperation = "source-over";
+			context.filter = "none";
+			context.shadowColor = "transparent";
+			context.shadowBlur = context.shadowOffsetX = context.shadowOffsetY = 0;
+		}
 	}
 	/**
 	* Returns the 2D context of a canvas of the given size, see getCanvas().
@@ -9030,7 +9039,7 @@ var paper = (function() {
 	function releaseCanvas(canvasOrContext) {
 		const canvas = canvasOrContext && ("canvas" in canvasOrContext ? canvasOrContext.canvas : canvasOrContext);
 		if (canvas) {
-			if (canvas.width * canvas.height > maxKeptArea) canvas.width = canvas.height = 0;
+			if (canvas.width * canvas.height > 65536) canvas.width = canvas.height = 0;
 			if (canvases.length < maxCanvases) canvases.push(canvas);
 		}
 	}
@@ -15966,6 +15975,7 @@ var paper = (function() {
 		_drawCount = 0;
 		_updateVersion = 0;
 		_isolations = 0;
+		_needsPieces = false;
 		_bufferVersion = 0;
 		_changeEvent = {
 			selection: false,
@@ -17049,6 +17059,17 @@ var paper = (function() {
 	const { PI: PI$3, abs: abs$13, max: max$14, min: min$13 } = Math;
 	const shelves = [];
 	const maxPageSize = 2048;
+	const maxSharedArea = maxPageSize * maxPageSize / 4;
+	const largeCanvases = [];
+	const maxLargeCanvases = 3;
+	let hasTakenLarge = false;
+	function releaseLargeCanvases() {
+		if (!hasTakenLarge) largeCanvases.splice(0).forEach(releaseCanvas);
+		hasTakenLarge = false;
+	}
+	function getPageSize({ width, height }) {
+		return new Size(min$13(width + 1, maxPageSize), min$13(height + 1, maxPageSize));
+	}
 	function drawIsolatedItems(items, ctx, param) {
 		const isolation = param.isolation = {
 			tasks: [],
@@ -17056,8 +17077,7 @@ var paper = (function() {
 		};
 		const collecting = Object.assign(Object.create(param), { isCollecting: true });
 		for (const item of items) drawItem(item, ctx, collecting);
-		const { width, height } = ctx.canvas;
-		const size = new Size(min$13(width + 1, maxPageSize), min$13(height + 1, maxPageSize));
+		const size = getPageSize(ctx.canvas);
 		isolation.tasks.forEach((tasks, depth) => {
 			const shelf = shelves[depth] ??= {
 				pages: [],
@@ -17084,7 +17104,7 @@ var paper = (function() {
 	}
 	function takeArea(shelf, { width, height }) {
 		const { pages, size } = shelf;
-		if (width > size.width || height > size.height) return null;
+		if (width > size.width || height > size.height || width * height > maxSharedArea) return null;
 		if (shelf.x + width > size.width) {
 			shelf.x = 0;
 			shelf.y += shelf.height;
@@ -17306,6 +17326,7 @@ var paper = (function() {
 		let itemSize;
 		let buffer = null;
 		let isFresh = false;
+		let isLarge = false;
 		const area = isolation && item._drawnArea?.version === item._project._updateVersion ? item._drawnArea : null;
 		if (area) {
 			isFresh = true;
@@ -17325,6 +17346,7 @@ var paper = (function() {
 			}
 			const { canvas } = ctx;
 			bounds = bounds.intersect(new Rectangle(new Point(param.offset), new Size(canvas.width, canvas.height).divide(pixelRatio)));
+			if (max$14(bounds.width, bounds.height) * pixelRatio > 2048) item._project._needsPieces = true;
 			if (param.clip && !hasShadow && !buffer) bounds = bounds.intersect(param.clip.expand(4));
 			if (bounds.width <= 0 || bounds.height <= 0) {
 				matrices.pop();
@@ -17367,7 +17389,22 @@ var paper = (function() {
 				ctx.rect(origin.x, origin.y, itemSize.width, itemSize.height);
 				ctx.clip();
 				itemOffset = param.offset = itemOffset.subtract(origin.divide(pixelRatio));
-			} else ctx = getContext(itemSize, { minimum: true });
+			} else {
+				const size = getPageSize(mainCtx.canvas);
+				isLarge = !!param.view && itemSize.width * itemSize.height > 65536 && itemSize.width <= size.width && itemSize.height <= size.height;
+				if (isLarge) {
+					hasTakenLarge = true;
+					const kept = largeCanvases.pop();
+					const canvas = kept?.canvas;
+					if (canvas?.width === size.width && canvas.height === size.height) {
+						ctx = kept;
+						resetContext(ctx);
+					} else {
+						releaseCanvas(kept ?? null);
+						ctx = getContext(size);
+					}
+				} else ctx = getContext(itemSize, { minimum: true });
+			}
 			if (pixelRatio !== 1) ctx.scale(pixelRatio, pixelRatio);
 		}
 		ctx.save();
@@ -17420,7 +17457,8 @@ var paper = (function() {
 			const origin = prevOffset ?? new Point();
 			blend(blendMode, ctx, mainCtx, opacity, itemOffset.subtract(origin).multiply(pixelRatio), itemSize, clip && new Rectangle(clip.point.subtract(origin).multiply(pixelRatio), clip.size.multiply(pixelRatio)), area?.origin);
 			if (hasShadow) mainCtx.restore();
-			if (!buffer && !area) releaseCanvas(ctx);
+			if (isLarge && largeCanvases.length < maxLargeCanvases) largeCanvases.push(ctx);
+			else if (!buffer && !area) releaseCanvas(ctx);
 			param.offset = prevOffset;
 		}
 	}
@@ -25665,6 +25703,7 @@ var paper = (function() {
 						if (x2 > x1 && y2 > y1) addClip(clips, new Rectangle(x1, y1, x2 - x1, y2 - y1));
 					}
 					clips.push(...uncovered);
+					clips = clips.flatMap((clip) => splitClip(clip, ratio));
 				}
 				const values = drawn?._values;
 				const inverse = clips && matrix.inverted();
@@ -26162,6 +26201,13 @@ var paper = (function() {
 			});
 		}
 	};
+	function splitClip(clip, pixelRatio) {
+		const { x, y, width, height } = clip;
+		const size = floor$1(maxPageSize - 6 * pixelRatio) / pixelRatio;
+		const pieces = [];
+		for (let top = 0; top < height; top += size) for (let left = 0; left < width; left += size) pieces.push(new Rectangle(x + left, y + top, min$2(size, width - left), min$2(size, height - top)));
+		return pieces;
+	}
 	function addClip(clips, clip) {
 		for (let i = clips.length - 1; i >= 0; i--) if (clip.intersects(clips[i])) {
 			clip = clip.unite(clips.splice(i, 1)[0]);
@@ -26549,28 +26595,35 @@ var paper = (function() {
 				return isMoved;
 			}
 			if (project && force) project._bufferVersion++;
-			if (clips) {
-				const { areas, isMoved, padding } = update;
-				clips.forEach((clip, index) => {
+			const matrix = this._matrix;
+			const ratio = this._pixelRatio;
+			let parts = clips;
+			if (!clips) {
+				ctx.clearRect(0, 0, size.width + 1, size.height + 1);
+				this.#releaseKept();
+				if (update && project._needsPieces) parts = splitClip(new Rectangle(size), ratio);
+				if (project) project._needsPieces = false;
+			}
+			if (parts) {
+				const { isMoved, padding } = update;
+				const inverse = matrix.inverted();
+				for (const clip of parts) {
 					const { x, y, width, height } = clip;
 					ctx.save();
 					ctx.beginPath();
 					ctx.rect(x, y, width, height);
 					ctx.clip();
-					ctx.clearRect(x, y, width, height);
-					project.draw(ctx, this._matrix, this._pixelRatio, this, {
-						areas: [areas[index]],
+					if (clips) ctx.clearRect(x, y, width, height);
+					project.draw(ctx, matrix, ratio, this, {
+						areas: [inverse._transformBounds(clip)],
 						clip,
 						isMoved,
 						padding
 					});
 					ctx.restore();
-				});
-			} else {
-				ctx.clearRect(0, 0, size.width + 1, size.height + 1);
-				this.#releaseKept();
-				project?.draw(ctx, this._matrix, this._pixelRatio, this, update);
-			}
+				}
+			} else project?.draw(ctx, matrix, ratio, this, update);
+			if (!clips) releaseLargeCanvases();
 			this._needsUpdate = false;
 			this.#drawOverlay(true);
 			return true;

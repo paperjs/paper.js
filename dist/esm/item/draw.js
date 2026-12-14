@@ -9,14 +9,38 @@
  *
  * All rights reserved.
  */
-import { Color, CompoundPath, DrawEvent, Group, ItemSelection, Matrix, Point, Rectangle, Size, blend, clamp, getCanvas, getContext, getDashPattern, getPathSegments, nativeBlendModes, releaseCanvas } from "../internal.js";
+import { Color, CompoundPath, DrawEvent, Group, ItemSelection, Matrix, Point, Rectangle, Size, blend, clamp, getCanvas, getContext, getDashPattern, getPathSegments, nativeBlendModes, releaseCanvas, maxKeptArea, resetContext } from "../internal.js";
 const { PI, abs, max, min } = Math;
 // The shared canvases, for each depth of nesting, so that none is drawn into
 // after it was drawn from:
 const shelves = [];
 // In Chrome, each image drawn from a canvas of more than about 32 MB waits
 // for the GPU, so the shared canvases stay well below that:
-const maxPageSize = 2048;
+export const maxPageSize = 2048;
+// Items above this area gain little from sharing a canvas, of which they
+// would take most. They draw through the large canvases instead:
+const maxSharedArea = maxPageSize * maxPageSize / 4;
+// Canvases of the size of the shared ones, for the items that views draw
+// through a canvas of their own that is too large for releaseCanvas() to keep
+// its pixels. Allocating these anew for each item and update takes Safari
+// tens of milliseconds, so a few are kept until a view draws all without
+// them, see releaseLargeCanvases():
+const largeCanvases = [];
+const maxLargeCanvases = 3;
+let hasTakenLarge = false;
+// Releases the large canvases if none was taken since the last call, for
+// views to call after drawing all:
+export function releaseLargeCanvases() {
+    if (!hasTakenLarge) {
+        largeCanvases.splice(0).forEach(releaseCanvas);
+    }
+    hasTakenLarge = false;
+}
+// Returns the size of the shared canvases for a canvas that is drawn into.
+// Items that cover it take a pixel more, see drawItem():
+function getPageSize({ width, height }) {
+    return new Size(min(width + 1, maxPageSize), min(height + 1, maxPageSize));
+}
 // Draws the items that need a canvas of their own, and those inside of them,
 // into shared canvases, before the project draws them from there in their
 // place among the others. In Chrome, each change between drawing into a
@@ -28,9 +52,7 @@ export function drawIsolatedItems(items, ctx, param) {
     for (const item of items) {
         drawItem(item, ctx, collecting);
     }
-    const { width, height } = ctx.canvas;
-    // Items that cover the canvas take a pixel more, see drawItem():
-    const size = new Size(min(width + 1, maxPageSize), min(height + 1, maxPageSize));
+    const size = getPageSize(ctx.canvas);
     isolation.tasks.forEach((tasks, depth) => {
         const shelf = (shelves[depth] ??= {
             pages: [],
@@ -67,10 +89,12 @@ function getViewBounds(item, matrix, viewMatrix, parentMatrix) {
 }
 // Returns the place of an area of the given size on the shelf's canvas that
 // is being filled, moving on to the next one when it is full, or null if the
-// area is larger than these canvases:
+// area is larger than these canvases, or too large to share one:
 function takeArea(shelf, { width, height }) {
     const { pages, size } = shelf;
-    if (width > size.width || height > size.height) {
+    if (width > size.width ||
+        height > size.height ||
+        width * height > maxSharedArea) {
         return null;
     }
     if (shelf.x + width > size.width) {
@@ -457,6 +481,7 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
     let itemSize;
     let buffer = null;
     let isFresh = false;
+    let isLarge = false;
     // Where the item was drawn into a shared canvas, see drawIsolatedItems():
     const area = isolation && item._drawnArea?.version === item._project._updateVersion
         ? item._drawnArea
@@ -496,6 +521,11 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
         // set param.offset, so new Point() turns it into 0, 0.
         const { canvas } = ctx;
         bounds = bounds.intersect(new Rectangle(new Point(param.offset), new Size(canvas.width, canvas.height).divide(pixelRatio)));
+        // Views draw in pieces what doesn't fit the canvases that are kept, see
+        // CanvasView#update():
+        if (max(bounds.width, bounds.height) * pixelRatio > maxPageSize) {
+            item._project._needsPieces = true;
+        }
         // Nor more than the part of the view that an update draws, with two
         // pixels around it: where a canvas cuts a curve, its antialiasing differs.
         // Shadows are cast by all of the item, and buffers are kept:
@@ -571,8 +601,29 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
             itemOffset = param.offset = itemOffset.subtract(origin.divide(pixelRatio));
         }
         else {
-            // Drawing has canvases:
-            ctx = getContext(itemSize, { minimum: true });
+            // Drawing has canvases. In views, large items take one of those that
+            // are kept, which the next uses again:
+            const size = getPageSize(mainCtx.canvas);
+            isLarge = (!!param.view &&
+                itemSize.width * itemSize.height > maxKeptArea &&
+                itemSize.width <= size.width &&
+                itemSize.height <= size.height);
+            if (isLarge) {
+                hasTakenLarge = true;
+                const kept = largeCanvases.pop();
+                const canvas = kept?.canvas;
+                if (canvas?.width === size.width && canvas.height === size.height) {
+                    ctx = kept;
+                    resetContext(ctx);
+                }
+                else {
+                    releaseCanvas(kept ?? null);
+                    ctx = getContext(size);
+                }
+            }
+            else {
+                ctx = getContext(itemSize, { minimum: true });
+            }
         }
         if (pixelRatio !== 1) {
             ctx.scale(pixelRatio, pixelRatio);
@@ -690,7 +741,10 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
         }
         // Return the temporary context, so it can be reused, unless the
         // group keeps it as its buffer:
-        if (!buffer && !area) {
+        if (isLarge && largeCanvases.length < maxLargeCanvases) {
+            largeCanvases.push(ctx);
+        }
+        else if (!buffer && !area) {
             releaseCanvas(ctx);
         }
         // Restore previous offset.

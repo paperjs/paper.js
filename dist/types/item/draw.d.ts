@@ -35,6 +35,8 @@ type Shelf = {
     y: number;
     height: number;
 };
+export declare const maxPageSize = 2048;
+export declare function releaseLargeCanvases(): void;
 export declare function drawIsolatedItems(items: Item[], ctx: CanvasRenderingContext2D, param: DrawParam): void;
 export type ViewUpdate = Pick<DrawParam, 'areas' | 'isMoved' | 'padding'> & {
     clips?: Rectangle[];

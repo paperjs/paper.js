@@ -14,7 +14,7 @@ import { getDocument, getWindow } from "../internal.js";
 export const canvases = [];
 // The area up to which released canvases keep their pixels, and how many
 // canvases are kept:
-const maxKeptArea = 256 * 256;
+export const maxKeptArea = 256 * 256;
 const maxCanvases = 8;
 /**
  * Returns a canvas of the given size, reusing one that was released if there
@@ -54,20 +54,7 @@ export function getCanvas({ width, height }, options) {
         throw new Error('Unable to get the 2D context of a canvas.');
     }
     if (fits(canvas)) {
-        // Clear the reused pixels and reset the context's state, by hand on
-        // canvases without reset():
-        if (typeof context.reset === 'function') {
-            context.reset();
-        }
-        else {
-            context.setTransform(1, 0, 0, 1, 0, 0);
-            context.clearRect(0, 0, canvas.width, canvas.height);
-            context.globalAlpha = 1;
-            context.globalCompositeOperation = 'source-over';
-            context.filter = 'none';
-            context.shadowColor = 'transparent';
-            context.shadowBlur = context.shadowOffsetX = context.shadowOffsetY = 0;
-        }
+        resetContext(context);
     }
     else {
         // Resizing clears the pixels and resets the context's state.
@@ -75,6 +62,27 @@ export function getCanvas({ width, height }, options) {
         canvas.height = height;
     }
     return canvas;
+}
+/**
+ * Clears the pixels of a canvas that is used again and resets the state of
+ * its context, by hand on canvases without reset().
+ *
+ * @private
+ */
+export function resetContext(context) {
+    if (typeof context.reset === 'function') {
+        context.reset();
+    }
+    else {
+        const { width, height } = context.canvas;
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.clearRect(0, 0, width, height);
+        context.globalAlpha = 1;
+        context.globalCompositeOperation = 'source-over';
+        context.filter = 'none';
+        context.shadowColor = 'transparent';
+        context.shadowBlur = context.shadowOffsetX = context.shadowOffsetY = 0;
+    }
 }
 /**
  * Returns the 2D context of a canvas of the given size, see getCanvas().
