@@ -1,4 +1,4 @@
-import { Matrix, Point, Rectangle } from '../internal.ts';
+import { Matrix, Point, Rectangle, Size } from '../internal.ts';
 import type { Style } from '../style/Style.ts';
 import type { DashPattern, PathValues } from '../values/path.ts';
 import type { Item } from './Item.ts';
@@ -28,7 +28,9 @@ type Isolation = {
     depth: number;
 };
 type Shelf = {
-    ctx: CanvasRenderingContext2D;
+    pages: CanvasRenderingContext2D[];
+    size: Size;
+    ctx: CanvasRenderingContext2D | null;
     x: number;
     y: number;
     height: number;

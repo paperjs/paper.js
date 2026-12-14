@@ -41,7 +41,7 @@ export class Project extends PaperScopeItem {
     _drawCount = 0;
     // See drawItem() in draw.ts for an explanation of _updateVersion
     _updateVersion = 0;
-    // How many items the last draw drew into a canvas, of their own or shared:
+    // The most items that a draw drew into a canvas, of their own or shared:
     _isolations = 0;
     // Counts the changes that make all buffers stale, as no item reports them,
     // see Group#buffered:
@@ -1043,12 +1043,11 @@ export class Project extends PaperScopeItem {
             updateMatrix: true,
             ...update
         };
-        // Finding these items takes a pass over all items, which pays with many,
-        // as the last draw of all of the view found. Partial ones only add theirs:
+        // Finding these items takes a pass over all items, which pays with many.
+        // Take the most that a draw found: one that shows few of them says
+        // nothing about the next, e.g. when the view scrolls back to them.
         const isolations = this._isolations;
-        if (!update?.clips) {
-            this._isolations = 0;
-        }
+        this._isolations = 0;
         if (isolations >= 32) {
             drawIsolatedItems(this._children, ctx, param);
         }
@@ -1056,6 +1055,7 @@ export class Project extends PaperScopeItem {
             drawItem(child, ctx, param);
         }
         ctx.restore();
+        this._isolations = Math.max(isolations, this._isolations);
         // Draw the selection of the selected items in the project:
         if (this._selectionCount > 0) {
             ctx.save();
