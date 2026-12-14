@@ -361,6 +361,10 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
             bounds = item._drawnBounds = getDrawnBounds(item, parentMatrix, param.padding);
         }
         if (!intersectsAny(bounds, areas)) {
+            // Its children don't know yet that they are drawn elsewhere:
+            if (isMoved && item._children) {
+                item._drawnBounds = null;
+            }
             return;
         }
         if (isMoved && !param.isMoved && item._children) {
@@ -492,6 +496,12 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
         // set param.offset, so new Point() turns it into 0, 0.
         const { canvas } = ctx;
         bounds = bounds.intersect(new Rectangle(new Point(param.offset), new Size(canvas.width, canvas.height).divide(pixelRatio)));
+        // Nor more than the part of the view that an update draws, with two
+        // pixels around it: where a canvas cuts a curve, its antialiasing differs.
+        // Shadows are cast by all of the item, and buffers are kept:
+        if (param.clip && !hasShadow && !buffer) {
+            bounds = bounds.intersect(param.clip.expand(4));
+        }
         if (bounds.width <= 0 || bounds.height <= 0) {
             // Item won't be drawn so its global matrix needs to be removed
             // from the stack (#1561).
@@ -665,15 +675,16 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
             mainCtx.save();
             setShadow(item, mainCtx, param, viewMatrix);
         }
-        // The clips of an update, in the pixels of the canvas that we composite
+        // The clip of an update, in the pixels of the canvas that we composite
         // onto:
-        const { clips } = param;
+        const { clip } = param;
         const origin = prevOffset ?? new Point();
         // Use blend() even for processing normal blendMode with opacity.
         blend(blendMode, ctx, mainCtx, opacity, 
         // Calculate the pixel offset of the temporary canvas to the
         // main canvas. We also need to factor in the pixel-ratio.
-        itemOffset.subtract(origin).multiply(pixelRatio), itemSize, clips?.map(clip => new Rectangle(clip.point.subtract(origin).multiply(pixelRatio), clip.size.multiply(pixelRatio))), area?.origin);
+        itemOffset.subtract(origin).multiply(pixelRatio), itemSize, clip &&
+            new Rectangle(clip.point.subtract(origin).multiply(pixelRatio), clip.size.multiply(pixelRatio)), area?.origin);
         if (hasShadow) {
             mainCtx.restore();
         }

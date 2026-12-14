@@ -17,7 +17,7 @@ export declare const nativeBlendModes: Record<BlendMode, boolean>;
  *
  * @private
  */
-export declare function blend(mode: BlendMode, srcContext: CanvasRenderingContext2D, dstContext: CanvasRenderingContext2D, alpha: number, offset: Point, size: Size, clips?: Rectangle[], origin?: {
+export declare function blend(mode: BlendMode, srcContext: CanvasRenderingContext2D, dstContext: CanvasRenderingContext2D, alpha: number, offset: Point, size: Size, clip?: Rectangle, origin?: {
     x: number;
     y: number;
 }): void;

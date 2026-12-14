@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Mon Dec 14 13:59:37 2026 +0100
+ * Date: Mon Dec 14 14:55:59 2026 +0100
  *
  ***
  *
@@ -9125,38 +9125,36 @@ var paper = (function() {
 	*
 	* @private
 	*/
-	function blend(mode, srcContext, dstContext, alpha, offset, size, clips, origin = {
+	function blend(mode, srcContext, dstContext, alpha, offset, size, clip, origin = {
 		x: 0,
 		y: 0
 	}) {
 		const process = modes[mode];
 		if (process) {
 			const area = new Rectangle(offset, size);
-			for (const clip of clips ?? [area]) {
-				const { x, y, width, height } = area.intersect(clip);
-				if (width > 0 && height > 0) {
-					const dstData = dstContext.getImageData(x, y, width, height);
-					const dst = dstData.data;
-					const src = srcContext.getImageData(x - offset.x + origin.x, y - offset.y + origin.y, width, height).data;
-					for (let i = 0, l = dst.length; i < l; i += 4) {
-						sr = src[i];
-						br = dst[i];
-						sg = src[i + 1];
-						bg = dst[i + 1];
-						sb = src[i + 2];
-						bb = dst[i + 2];
-						sa = src[i + 3];
-						ba = dst[i + 3];
-						process();
-						const a1 = sa * alpha / 255;
-						const a2 = 1 - a1;
-						dst[i] = a1 * dr + a2 * br;
-						dst[i + 1] = a1 * dg + a2 * bg;
-						dst[i + 2] = a1 * db + a2 * bb;
-						dst[i + 3] = sa * alpha + a2 * ba;
-					}
-					dstContext.putImageData(dstData, x, y);
+			const { x, y, width, height } = clip ? area.intersect(clip) : area;
+			if (width > 0 && height > 0) {
+				const dstData = dstContext.getImageData(x, y, width, height);
+				const dst = dstData.data;
+				const src = srcContext.getImageData(x - offset.x + origin.x, y - offset.y + origin.y, width, height).data;
+				for (let i = 0, l = dst.length; i < l; i += 4) {
+					sr = src[i];
+					br = dst[i];
+					sg = src[i + 1];
+					bg = dst[i + 1];
+					sb = src[i + 2];
+					bb = dst[i + 2];
+					sa = src[i + 3];
+					ba = dst[i + 3];
+					process();
+					const a1 = sa * alpha / 255;
+					const a2 = 1 - a1;
+					dst[i] = a1 * dr + a2 * br;
+					dst[i + 1] = a1 * dg + a2 * bg;
+					dst[i + 2] = a1 * db + a2 * bb;
+					dst[i + 3] = sa * alpha + a2 * ba;
 				}
+				dstContext.putImageData(dstData, x, y);
 			}
 		} else {
 			const { width, height } = size;
@@ -17261,7 +17259,10 @@ var paper = (function() {
 			let bounds = item._drawnBounds;
 			const isMoved = param.isMoved || !bounds;
 			if (isMoved || item._children) bounds = item._drawnBounds = getDrawnBounds(item, parentMatrix, param.padding);
-			if (!intersectsAny(bounds, areas)) return;
+			if (!intersectsAny(bounds, areas)) {
+				if (isMoved && item._children) item._drawnBounds = null;
+				return;
+			}
 			if (isMoved && !param.isMoved && item._children) param = Object.assign(Object.create(param), { isMoved });
 		}
 		const globalMatrix = parentMatrix.appended(matrix);
@@ -17324,6 +17325,7 @@ var paper = (function() {
 			}
 			const { canvas } = ctx;
 			bounds = bounds.intersect(new Rectangle(new Point(param.offset), new Size(canvas.width, canvas.height).divide(pixelRatio)));
+			if (param.clip && !hasShadow && !buffer) bounds = bounds.intersect(param.clip.expand(4));
 			if (bounds.width <= 0 || bounds.height <= 0) {
 				matrices.pop();
 				return;
@@ -17414,9 +17416,9 @@ var paper = (function() {
 				mainCtx.save();
 				setShadow(item, mainCtx, param, viewMatrix);
 			}
-			const { clips } = param;
+			const { clip } = param;
 			const origin = prevOffset ?? new Point();
-			blend(blendMode, ctx, mainCtx, opacity, itemOffset.subtract(origin).multiply(pixelRatio), itemSize, clips?.map((clip) => new Rectangle(clip.point.subtract(origin).multiply(pixelRatio), clip.size.multiply(pixelRatio))), area?.origin);
+			blend(blendMode, ctx, mainCtx, opacity, itemOffset.subtract(origin).multiply(pixelRatio), itemSize, clip && new Rectangle(clip.point.subtract(origin).multiply(pixelRatio), clip.size.multiply(pixelRatio)), area?.origin);
 			if (hasShadow) mainCtx.restore();
 			if (!buffer && !area) releaseCanvas(ctx);
 			param.offset = prevOffset;
@@ -26546,23 +26548,29 @@ var paper = (function() {
 				this.#drawOverlay(isMoved);
 				return isMoved;
 			}
+			if (project && force) project._bufferVersion++;
 			if (clips) {
-				ctx.save();
-				ctx.beginPath();
-				for (const { x, y, width, height } of clips) {
+				const { areas, isMoved, padding } = update;
+				clips.forEach((clip, index) => {
+					const { x, y, width, height } = clip;
+					ctx.save();
+					ctx.beginPath();
 					ctx.rect(x, y, width, height);
+					ctx.clip();
 					ctx.clearRect(x, y, width, height);
-				}
-				ctx.clip();
+					project.draw(ctx, this._matrix, this._pixelRatio, this, {
+						areas: [areas[index]],
+						clip,
+						isMoved,
+						padding
+					});
+					ctx.restore();
+				});
 			} else {
 				ctx.clearRect(0, 0, size.width + 1, size.height + 1);
 				this.#releaseKept();
+				project?.draw(ctx, this._matrix, this._pixelRatio, this, update);
 			}
-			if (project) {
-				if (force) project._bufferVersion++;
-				project.draw(ctx, this._matrix, this._pixelRatio, this, update);
-			}
-			if (clips) ctx.restore();
 			this._needsUpdate = false;
 			this.#drawOverlay(true);
 			return true;
@@ -29463,7 +29471,7 @@ var paper = (function() {
 			function addDefinitions(item) {
 				if (!item._shell) {
 					addDefinition(item._definition);
-					for (const color of getColors(item)) {
+					for (const color of getColors(item, true)) {
 						addDefinition(color.type === "pattern" ? color.pattern : null);
 						addDefinition(color.swatch);
 					}
@@ -29881,10 +29889,10 @@ var paper = (function() {
 			definitionCopies = copies;
 		}
 	}
-	function getColors(item) {
+	function getColors(item, includeLinked = false) {
 		const styles = [item._style];
 		const colors = [];
-		if (item instanceof TextItem && !item.isLinked()) for (const run of item._story._runs) styles.push(run.style);
+		if (item instanceof TextItem && (includeLinked || !item.isLinked())) for (const run of item._story._runs) styles.push(run.style);
 		for (const style of styles) for (const key of ["fillColor", "strokeColor"]) {
 			const color = style._getOwn(key);
 			if (color) colors.push(color);
