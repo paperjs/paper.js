@@ -782,6 +782,40 @@ describe('Hosted', () => {
     equals(circle.exportJSON({ asString: false })[1].data, { profile: [1] })
   })
 
+  test('takeChanges() only checks the data of items that have any', () => {
+    const { project, host } = createHostedProject()
+    project.trackChanges = true
+    const layer = project.layers[0]
+    const create = () => {
+      const path = Path.circle({ center: [20, 20], radius: 10, parent: layer })
+      const node = path.clone({ insert: false })
+      host.document.layers[0].addChild(node)
+      return { path, node }
+    }
+    // A script creates two paths and keeps the data of one, then the host
+    // gives them their keys:
+    const plain = create()
+    const kept = create()
+    const { data } = kept.path
+    plain.path.key = plain.node.id
+    kept.path.key = kept.node.id
+    // Exporting them is not reaching their data:
+    plain.path.exportJSON()
+    project.takeChanges()
+    const watched = [...project._hosting.dataItems]
+    equals(watched.includes(kept.path), true, 'the one with data is checked')
+    equals(watched.includes(plain.path), false, 'the one without is not')
+    data.profile = [1, 2]
+    let changes = project.takeChanges()
+    equals(changes.length, 1)
+    equals(changes[0].item === kept.path, true, 'the kept data changed')
+    // Until a script reaches its data:
+    plain.path.data.profile = [3]
+    changes = project.takeChanges()
+    equals(changes.length, 1)
+    equals(changes[0].item === plain.path, true, 'its data changed')
+  })
+
   test(`Loaded items take the host's style, not the current style`, () => {
     const { project } = createHostedProject()
     project.currentStyle = { fillColor: 'white', strokeColor: 'black' }

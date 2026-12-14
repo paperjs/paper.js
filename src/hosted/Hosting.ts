@@ -251,7 +251,11 @@ export class DocumentHosting implements Hosting {
     object._key = key as any
     if (object instanceof Item) {
       this.itemsByKey[key as number] = object
-      this.watchData(object)
+      // A script may have kept the data of the item. Without data, none
+      // reached it yet, see Item#data:
+      if (object._data) {
+        this.watchData(object)
+      }
     } else {
       this.definitionsByKey[key] = object
     }
@@ -324,8 +328,8 @@ export class DocumentHosting implements Hosting {
 
   // Scripts change data in place, which no item notices. Keep the data of
   // the host's items as it was when a script first reached it, or when it
-  // gave a new item its key, so that Project#takeChanges() can tell whether
-  // it changed:
+  // gave a new item with data its key, so that Project#takeChanges() can
+  // tell whether it changed:
   watchData(item: Item) {
     if (item._key != null && item._dataJSON === undefined && !isLoading) {
       item._dataJSON = getDataJSON(item)
@@ -1057,18 +1061,6 @@ function getShell(name: string): Item {
         return this._shell && !Object.hasOwn(this, '_children')
           ? this._empty
           : proto.isEmpty.call(this, recursively)
-      },
-
-      // Scripts change data in place, which no item notices, see
-      // DocumentHosting#watchData():
-      get data(): Record<string, any> {
-        getHosting(this._project)!.watchData(this)
-        return Reflect.get(proto, 'data', this)
-      },
-
-      set data(data: Record<string, any>) {
-        getHosting(this._project)!.watchData(this)
-        Reflect.set(proto, 'data', data, this)
       },
 
       // The setter is kept, as an accessor with only a getter would hide it:
