@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Mon Dec 14 01:02:57 2026 +0100
+ * Date: Mon Dec 14 00:52:02 2026 +0100
  *
  ***
  *
@@ -26551,20 +26551,11 @@ var paper = (function() {
 				project.draw(ctx, this._matrix, this._pixelRatio, this, update);
 			}
 			if (clips) ctx.restore();
-			const keptMatrix = this.#keptMatrix;
-			if (keptMatrix) {
-				this.#keptMatrix = null;
-				const kept = this._kept;
-				kept.ctx.globalCompositeOperation = "copy";
-				kept.ctx.drawImage(this._element, 0, 0);
-				kept.matrix = keptMatrix;
-			}
 			this._needsUpdate = false;
 			this.#drawOverlay(true);
 			return true;
 		}
 		#isMoved = false;
-		#keptMatrix = null;
 		#releaseKept() {
 			if (this._kept) {
 				releaseCanvas(this._kept.ctx);
@@ -26612,7 +26603,6 @@ var paper = (function() {
 					};
 				}
 				source = this._kept.ctx.canvas;
-				if (a < 1) this.#keptMatrix = matrix.clone();
 			}
 			const ctx = this._context;
 			ctx.save();
