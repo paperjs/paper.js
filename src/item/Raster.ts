@@ -23,6 +23,7 @@ import {
   Rectangle,
   Size,
   addEvents,
+  createDrawState,
   drawItem,
   drawRectangle,
   getAverageColor,
@@ -958,7 +959,11 @@ export function rasterizeItem(
     // Draw with the resolution as the pixel ratio, as views do:
     ctx.scale(scale, scale)
     matrix.applyToContext(ctx)
-    drawItem(item, ctx, { matrices: [matrix], pixelRatio: scale })
+    drawItem(item, ctx, {
+      state: createDrawState(item._project._updateVersion),
+      matrices: [matrix],
+      pixelRatio: scale
+    })
     ctx.restore()
   }
   raster._matrix.set(

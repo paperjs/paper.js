@@ -43,6 +43,7 @@ const { PI, abs, max, min } = Math
 // Project#draw():
 export type DrawParam = {
   matrices: Matrix[]
+  state: DrawState
   offset?: Point
   pixelRatio?: number
   view?: View
@@ -65,6 +66,28 @@ export type DrawParam = {
   isolation?: Isolation
   isCollecting?: boolean
   target?: { item: Item; shelf: Shelf }
+}
+
+// What a draw finds out for the next one, with the version that marks what it
+// drew. Each draw has its own, so that one in progress isn't affected by
+// another of the same project, see Project#draw():
+export type DrawState = {
+  version: number
+  // The items drawn through a canvas, of their own or shared, whether one of
+  // them was larger than the canvases that keep their pixels when released,
+  // see releaseCanvas(), and whether one didn't fit those that drawing keeps:
+  isolations: number
+  hasLargeIsolations: boolean
+  needsPieces: boolean
+}
+
+export function createDrawState(version: number): DrawState {
+  return {
+    version,
+    isolations: 0,
+    hasLargeIsolations: false,
+    needsPieces: false
+  }
 }
 
 // The items that need a canvas of their own, as functions that draw them,
@@ -523,10 +546,11 @@ export function drawItem(
   param: DrawParam,
   parentStrokeMatrix?: Matrix | null
 ) {
-  // Each time the project gets drawn, its _updateVersion is increased.
-  // Keep the _updateVersion of drawn items in sync, so we have an easy
-  // way to know for which selected items we need to draw selection info.
-  item._updateVersion = item._project._updateVersion
+  // Each draw of a project has a version of its own. Keep the _updateVersion
+  // of drawn items in sync, so we have an easy way to know for which selected
+  // items we need to draw selection info.
+  const { state } = param
+  item._updateVersion = state.version
   // Bail out if no actual drawing is required, or when collecting the items
   // that need a canvas of their own, for those that plainly don't:
   if (
@@ -673,7 +697,7 @@ export function drawItem(
   let isLarge = false
   // Where the item was drawn into a shared canvas, see drawIsolatedItems():
   const area =
-    isolation && item._drawnArea?.version === item._project._updateVersion
+    isolation && item._drawnArea?.version === state.version
       ? item._drawnArea
       : null
   if (area) {
@@ -682,7 +706,7 @@ export function drawItem(
     prevOffset = param.offset
     ;({ ctx, offset: itemOffset, size: itemSize } = area)
   } else if (!isDirect) {
-    item._project._isolations++
+    state.isolations++
     // Buffered groups drawn by a view keep their temporary canvas, and
     // only draw into it again when it's stale, see Group#buffered.
     // A clip item isn't part of the group, so its changes wouldn't
@@ -720,7 +744,7 @@ export function drawItem(
     // Views draw in pieces what doesn't fit the canvases that are kept, see
     // CanvasView#update():
     if (max(bounds.width, bounds.height) * pixelRatio > maxPageSize) {
-      item._project._needsPieces = true
+      state.needsPieces = true
     }
     // Nor more than the part of the view that an update draws, with two
     // pixels around it: where a canvas cuts a curve, its antialiasing differs.
@@ -782,13 +806,13 @@ export function drawItem(
       if (!origin) {
         // The item is drawn in its place, into a canvas of its own, and
         // counted there:
-        item._project._isolations--
+        state.isolations--
         matrices.pop()
         return
       }
       ctx = shelf.ctx!
       item._drawnArea = {
-        version: item._project._updateVersion,
+        version: state.version,
         ctx,
         origin,
         offset: itemOffset,
@@ -808,7 +832,7 @@ export function drawItem(
       const size = getPageSize(mainCtx.canvas)
       const isKept = itemSize.width * itemSize.height <= maxKeptArea
       if (!isKept) {
-        item._project._hasLargeIsolations = true
+        state.hasLargeIsolations = true
       }
       isLarge = (
         !!param.view &&
