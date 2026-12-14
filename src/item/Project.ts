@@ -1220,9 +1220,12 @@ export class Project extends PaperScopeItem {
       updateMatrix: true,
       ...update
     }
-    // Finding these items takes a pass over all items, which pays with many:
+    // Finding these items takes a pass over all items, which pays with many,
+    // as the last draw of all of the view found. Partial ones only add theirs:
     const isolations = this._isolations
-    this._isolations = 0
+    if (!update?.clips) {
+      this._isolations = 0
+    }
     if (isolations >= 32) {
       drawIsolatedItems(this._children, ctx, param)
     }
