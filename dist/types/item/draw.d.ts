@@ -19,6 +19,10 @@ export type DrawParam = {
     padding?: number;
     isolation?: Isolation;
     isCollecting?: boolean;
+    range?: {
+        from: number;
+        to: number;
+    };
     target?: {
         item: Item;
         shelf: Shelf;
@@ -32,8 +36,15 @@ export type DrawState = {
 };
 export declare function createDrawState(version: number): DrawState;
 type Isolation = {
-    tasks: ((shelf: Shelf) => void)[][];
+    tasks: DrawTask[][];
     depth: number;
+};
+type DrawTask = {
+    item: Item;
+    ctx: CanvasRenderingContext2D;
+    param: DrawParam;
+    matrix: Matrix;
+    strokeMatrix?: Matrix | null;
 };
 type Shelf = {
     pages: CanvasRenderingContext2D[];
@@ -45,7 +56,9 @@ type Shelf = {
 };
 export declare const maxPageSize = 2048;
 export declare function releaseLargeCanvases(): void;
-export declare function drawIsolatedItems(items: Item[], ctx: CanvasRenderingContext2D, param: DrawParam): void;
+export declare function drawIsolatedItems(items: Item[], ctx: CanvasRenderingContext2D, param: DrawParam, shelves?: Shelf[]): Generator<void>;
+export declare function releaseShelves(shelves: Shelf[]): void;
+export declare function canDrawInSteps(item: Item): boolean;
 export type ViewUpdate = Pick<DrawParam, 'areas' | 'isMoved' | 'padding'> & {
     clips?: Rectangle[];
 };

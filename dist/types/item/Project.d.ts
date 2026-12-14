@@ -750,6 +750,7 @@ export declare class Project extends PaperScopeItem {
     _removeOn(type: string): void;
     _hasDrawHandlers(): boolean;
     draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number, view?: View, update?: Pick<DrawParam, 'areas' | 'clip' | 'isMoved' | 'padding'>): void;
+    _drawSteps(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number, view?: View, update?: Pick<DrawParam, 'areas' | 'clip' | 'isMoved' | 'padding'>, count?: number): Generator<void>;
 }
 export interface Project {
     /**

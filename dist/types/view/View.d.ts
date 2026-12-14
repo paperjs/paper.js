@@ -96,18 +96,22 @@ export declare class View extends Emitter {
     get partialUpdate(): boolean;
     set partialUpdate(partialUpdate: boolean);
     /**
-     * Controls whether updates that follow a change of the zoom scale the
-     * last picture of the view instead of drawing it anew, with only the areas
-     * around it drawn when zooming out. Set it to `true` while the user zooms
-     * the view, so that each frame of the gesture is quick to draw, and back
-     * to `false` at its end, which draws the view in full again. This has no
-     * effect while {@link #partialUpdate} is `false`.
+     * Controls whether updates that follow a change of the zoom show the last
+     * picture of the view scaled instead of drawing it anew, while the next
+     * picture is drawn behind it over as many frames as it takes, and shown
+     * once it is complete. While zooming out, a picture of all items shows
+     * around it. Set it to `true` while the user zooms the view, so
+     * that each frame of the gesture is quick to draw, and back to `false` at
+     * its end, which draws the view in full again. Changes to items during the
+     * gesture draw the view in full too. This has no effect while
+     * {@link #partialUpdate} is `false`.
      *
      * @default false
      */
     get fastZoom(): boolean;
     set fastZoom(fastZoom: boolean);
     _invalidate(item: Item): void;
+    _getPadding(matrix: Matrix): number;
     _takeUpdate(force?: boolean): ViewUpdate | undefined;
     _movePicture(matrix: Matrix, drawn: Matrix): Rectangle[] | null;
     /**

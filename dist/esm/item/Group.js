@@ -254,9 +254,13 @@ export class Group extends Item {
         if (clipItem && !param.isCollecting) {
             clipToGeometry(clipItem, ctx);
         }
+        // Drawn in steps, the group only draws some of its children in each:
+        const children = this._children;
+        const { from = 0, to = children.length } = param.range ?? {};
         // Children drawn on a canvas of their own clip it again, see drawItem():
-        param = Object.assign(Object.create(param), { clipItem });
-        for (const child of this._children) {
+        param = Object.assign(Object.create(param), { clipItem, range: undefined });
+        for (let i = from; i < to; i++) {
+            const child = children[i];
             if (child !== clipItem) {
                 drawItem(child, ctx, param);
             }

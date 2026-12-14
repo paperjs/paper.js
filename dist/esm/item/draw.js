@@ -21,7 +21,7 @@ export function createDrawState(version) {
 }
 // The shared canvases, for each depth of nesting, so that none is drawn into
 // after it was drawn from:
-const shelves = [];
+const sharedShelves = [];
 // In Chrome, each image drawn from a canvas of more than about 32 MB waits
 // for the GPU, so the shared canvases stay well below that:
 export const maxPageSize = 2048;
@@ -54,14 +54,22 @@ function getPageSize({ width, height }) {
 // place among the others. In Chrome, each change between drawing into a
 // canvas and drawing from it waits for the GPU, which this does once for each
 // depth of nesting instead of once for each item.
-export function drawIsolatedItems(items, ctx, param) {
+// This happens in steps, one for each item, for callers that spread a draw
+// across frames. Those pass shelves of their own, as another draw in between
+// would fill the shared ones again, and release them once they are through,
+// see releaseShelves():
+export function* drawIsolatedItems(items, ctx, param, shelves = sharedShelves) {
     const isolation = (param.isolation = { tasks: [], depth: 0 });
     const collecting = Object.assign(Object.create(param), { isCollecting: true });
     for (const item of items) {
         drawItem(item, ctx, collecting);
     }
     const size = getPageSize(ctx.canvas);
-    isolation.tasks.forEach((tasks, depth) => {
+    for (const [depth, tasks] of isolation.tasks.entries()) {
+        // Groups without such items of their own leave their depth empty:
+        if (!tasks) {
+            continue;
+        }
         const shelf = (shelves[depth] ??= {
             pages: [],
             size,
@@ -75,13 +83,38 @@ export function drawIsolatedItems(items, ctx, param) {
             shelf.size = size;
         }
         shelf.ctx = null;
-        for (const task of tasks) {
-            task(shelf);
+        for (const { item, ctx, param, matrix, strokeMatrix } of tasks) {
+            drawItem(item, ctx, Object.assign(Object.create(param), {
+                isCollecting: false,
+                target: { item, shelf },
+                matrices: [matrix]
+            }), strokeMatrix);
+            yield;
         }
         // Release the canvases that this draw didn't need:
         const count = shelf.ctx ? shelf.pages.indexOf(shelf.ctx) + 1 : 0;
         shelf.pages.splice(count).forEach(releaseCanvas);
-    });
+    }
+}
+// Releases the canvases of shelves that a draw in steps had for itself:
+export function releaseShelves(shelves) {
+    for (const shelf of shelves.splice(0)) {
+        shelf?.pages.forEach(releaseCanvas);
+    }
+}
+// Whether an item draws its children directly into the canvas that it is
+// drawn into, one after the other, so that it can be drawn in steps of some
+// of them, see Project#_drawSteps(). The others need them all at once: on a
+// canvas of their own, in a draw handler or as the input of effects:
+export function canDrawInSteps(item) {
+    return (item instanceof Group &&
+        item._opacity === 1 &&
+        item._blendMode === 'normal' &&
+        !item.isolated &&
+        !item._buffered &&
+        !item.responds('draw') &&
+        !item.getEffectOutput() &&
+        !item._style._getOwn('shadowColor'));
 }
 // Returns the bounds of what the item draws, in the coordinates of the canvas.
 // Items only cache their bounds in the coordinates of their parent, where
@@ -472,11 +505,13 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
         let { depth } = isolation;
         if (!isDirect && (isNormalBlend || isNativeBlend) && !item._buffered) {
             ;
-            (isolation.tasks[depth++] ??= []).push(shelf => drawItem(item, ctx, Object.assign(Object.create(param), {
-                isCollecting: false,
-                target: { item, shelf },
-                matrices: [parentMatrix]
-            }), parentStrokeMatrix));
+            (isolation.tasks[depth++] ??= []).push({
+                item,
+                ctx,
+                param,
+                matrix: parentMatrix,
+                strokeMatrix: parentStrokeMatrix
+            });
         }
         isolation.depth = max(outer, depth);
         return;
