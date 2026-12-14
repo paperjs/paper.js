@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Mon Dec 14 18:40:26 2026 +0100
+ * Date: Mon Dec 14 20:04:07 2026 +0100
  *
  ***
  *
@@ -11462,7 +11462,7 @@ var paper = (function() {
 			const self = this;
 			const serializeFields = (fields) => {
 				for (const key in fields) {
-					const value = self[key];
+					const value = key === "data" ? this._data ?? {} : self[key];
 					if (!equals(value, fields[key])) props[key] = serialize(value, options, key !== "data", dictionary);
 				}
 			};
@@ -11780,9 +11780,11 @@ var paper = (function() {
 		* console.log(path.data.pets.length); // 1
 		*/
 		get data() {
+			this._project._hosting?.watchData(this);
 			return this._data ??= {};
 		}
 		set data(data) {
+			this._project._hosting?.watchData(this);
 			this._data = data;
 		}
 		/**
@@ -29443,7 +29445,7 @@ var paper = (function() {
 			object._key = key;
 			if (object instanceof Item) {
 				this.itemsByKey[key] = object;
-				this.watchData(object);
+				if (object._data) this.watchData(object);
 			} else this.definitionsByKey[key] = object;
 		}
 		leave(item, project) {
@@ -29893,14 +29895,6 @@ var paper = (function() {
 				},
 				isEmpty(recursively) {
 					return this._shell && !Object.hasOwn(this, "_children") ? this._empty : proto.isEmpty.call(this, recursively);
-				},
-				get data() {
-					getHosting(this._project).watchData(this);
-					return Reflect.get(proto, "data", this);
-				},
-				set data(data) {
-					getHosting(this._project).watchData(this);
-					Reflect.set(proto, "data", data, this);
 				},
 				get strokeScaling() {
 					return this._shell ? this._strokeScaling : Reflect.get(proto, "strokeScaling", this);

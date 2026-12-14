@@ -14,6 +14,7 @@ export interface Hosting {
     arrive(item: Item, project: Project): void;
     copied(copy: Item, project: Project): void;
     changed(item: Item): void;
+    watchData(item: Item): void;
     reordered(item: Item): void;
     layOut(item: TextItem): TextLine[] | null;
     embed(raster: Raster): void;
