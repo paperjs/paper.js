@@ -149,8 +149,8 @@ export class View extends Emitter {
   // Item#_drawnBounds:
   _drawnMatrix: Matrix | null = null
   _fastZoom = false
-  // The last picture that was drawn in full, with the matrix of the view
-  // then, while fast zooms are drawn from it, see #_movePicture():
+  // The last picture that was drawn in full, with the matrix that it was
+  // drawn for, while fast zooms show it scaled, see CanvasView#update():
   _kept: { ctx: CanvasRenderingContext2D; matrix: Matrix } | null = null
   // Whether the view handles the user's input, see addView():
   _hasInput = false
@@ -324,12 +324,15 @@ export class View extends Emitter {
   }
 
   /**
-   * Controls whether updates that follow a change of the zoom scale the
-   * last picture of the view instead of drawing it anew, with only the areas
-   * around it drawn when zooming out. Set it to `true` while the user zooms
-   * the view, so that each frame of the gesture is quick to draw, and back
-   * to `false` at its end, which draws the view in full again. This has no
-   * effect while {@link #partialUpdate} is `false`.
+   * Controls whether updates that follow a change of the zoom show the last
+   * picture of the view scaled instead of drawing it anew, while the next
+   * picture is drawn behind it over as many frames as it takes, and shown
+   * once it is complete. While zooming out, a picture of all items shows
+   * around it. Set it to `true` while the user zooms the view, so
+   * that each frame of the gesture is quick to draw, and back to `false` at
+   * its end, which draws the view in full again. Changes to items during the
+   * gesture draw the view in full too. This has no effect while
+   * {@link #partialUpdate} is `false`.
    *
    * @default false
    */
@@ -340,7 +343,7 @@ export class View extends Emitter {
   set fastZoom(fastZoom: boolean) {
     this._fastZoom = fastZoom
     if (!fastZoom && this._kept) {
-      this._needsUpdate = this._updateAll = true
+      this._needsUpdate = true
       if (!this._requested && this._autoUpdate) {
         this.requestUpdate()
       }
@@ -381,6 +384,16 @@ export class View extends Emitter {
     }
   }
 
+  // Returns how far the handles and the cross of the position of selected
+  // items reach beyond their bounds, in project coordinates:
+  _getPadding(matrix: Matrix): number {
+    const project = this._project!
+    const [a, b, c, d] = matrix._values
+    return project._selectionCount > 0
+      ? (project._scope.settings.handleSize + 2) / sqrt(abs(a * d - b * c))
+      : 0
+  }
+
   // Returns what the update that follows needs to draw, for Project#draw(),
   // and starts collecting the changes anew: the areas in project coordinates
   // outside of which items are skipped, and for partial updates the clips,
@@ -412,12 +425,7 @@ export class View extends Emitter {
     )
     let update: ViewUpdate | undefined
     if (!isPlain) {
-      // How far the handles and the cross of the position of selected items
-      // reach beyond their bounds, in project coordinates:
-      const padding =
-        project._selectionCount > 0
-          ? (project._scope.settings.handleSize + 2) / sqrt(abs(a * d - b * c))
-          : 0
+      const padding = this._getPadding(matrix)
       let clips: Rectangle[] | undefined
       // Where only the matrix of the view changed, the picture may move
       // along, which leaves the areas beside it to draw:

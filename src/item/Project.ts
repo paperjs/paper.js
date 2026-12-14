@@ -26,6 +26,7 @@ import {
   SymbolItem,
   View,
   defineEvents,
+  canDrawInSteps,
   createDrawState,
   drawIsolatedItems,
   drawItem,
@@ -40,6 +41,7 @@ import {
   hitTestChildren,
   importJSONInto,
   registerClasses,
+  releaseShelves,
   serialize,
   splice
 } from '../internal.ts'
@@ -1209,6 +1211,26 @@ export class Project extends PaperScopeItem {
     if (hosting && !hosting.shouldDrawItems) {
       return hosting.draw(ctx, matrix, pixelRatio, !view)
     }
+    const steps = this._drawSteps(ctx, matrix, pixelRatio, view, update)
+    while (!steps.next().done) {
+      // All in one go.
+    }
+  }
+
+  // Draws the project in steps, for views that spread a draw across frames,
+  // see CanvasView#update(): one for each item drawn into a shared canvas,
+  // and one for each layer, or for as many of its children as `count` says
+  // where the layer can draw them in steps. Other draws of the project may
+  // come in between: the draw has its state and its shared canvases for
+  // itself. Those are released when it ends, also through return().
+  *_drawSteps(
+    ctx: CanvasRenderingContext2D,
+    matrix: Matrix,
+    pixelRatio: number,
+    view?: View,
+    update?: Pick<DrawParam, 'areas' | 'clip' | 'isMoved' | 'padding'>,
+    count?: number
+  ): Generator<void> {
     // Each draw has a version of its own. After the draw-loop, items that
     // are visible will have their _updateVersion set to it.
     const state = createDrawState(++this._updateVersion)
@@ -1233,13 +1255,34 @@ export class Project extends PaperScopeItem {
     // nothing about the next, e.g. when the view scrolls back to them. It
     // also pays with few that are large: drawn one after the other through
     // the same canvases, each waits for the one before in Safari.
-    if (this._isolations >= 32 || this._hasLargeIsolations) {
-      drawIsolatedItems(this._children, ctx, param)
+    const shelves = count ? [] : undefined
+    try {
+      if (this._isolations >= 32 || this._hasLargeIsolations) {
+        yield* drawIsolatedItems(this._children, ctx, param, shelves)
+      }
+      for (const layer of this._children) {
+        if (count && layer._children.length > count && canDrawInSteps(layer)) {
+          const { length } = layer._children
+          for (let from = 0; from < length; from += count) {
+            const to = Math.min(from + count, length)
+            drawItem(
+              layer,
+              ctx,
+              Object.assign(Object.create(param), { range: { from, to } })
+            )
+            yield
+          }
+        } else {
+          drawItem(layer, ctx, param)
+          yield
+        }
+      }
+    } finally {
+      if (shelves) {
+        releaseShelves(shelves)
+      }
+      ctx.restore()
     }
-    for (const child of this._children) {
-      drawItem(child, ctx, param)
-    }
-    ctx.restore()
     this._isolations = Math.max(this._isolations, state.isolations)
     this._hasLargeIsolations ||= state.hasLargeIsolations
     this._needsPieces ||= state.needsPieces
