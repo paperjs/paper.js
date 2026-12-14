@@ -1,5 +1,5 @@
 ### Fixed
 
-- Hosted: Only check the `data` of items for changes once a script has
-  reached it. The data of every item that a script created was serialized
-  with each `project.takeChanges()`, megabytes per frame in large documents.
+- Hosted: Don't serialize the `data` of items that have none with each
+  `project.takeChanges()`. The data of every item that a script created was
+  serialized there, megabytes per frame in large documents.

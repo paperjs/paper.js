@@ -782,7 +782,7 @@ describe('Hosted', () => {
     equals(circle.exportJSON({ asString: false })[1].data, { profile: [1] })
   })
 
-  test('takeChanges() only checks the data of items that have any', () => {
+  test('takeChanges() lists new items whose data a script changed', () => {
     const { project, host } = createHostedProject()
     project.trackChanges = true
     const layer = project.layers[0]
@@ -793,27 +793,24 @@ describe('Hosted', () => {
       return { path, node }
     }
     // A script creates two paths and keeps the data of one, then the host
-    // gives them their keys:
+    // exports them and gives them their keys:
     const plain = create()
     const kept = create()
     const { data } = kept.path
-    plain.path.key = plain.node.id
-    kept.path.key = kept.node.id
-    // Exporting them is not reaching their data:
-    plain.path.exportJSON()
+    for (const { path, node } of [plain, kept]) {
+      path.exportJSON()
+      path.key = node.id
+    }
     project.takeChanges()
-    const watched = [...project._hosting.dataItems]
-    equals(watched.includes(kept.path), true, 'the one with data is checked')
-    equals(watched.includes(plain.path), false, 'the one without is not')
+    equals(project.hasChanges(), false, 'no data changed')
     data.profile = [1, 2]
     let changes = project.takeChanges()
     equals(changes.length, 1)
     equals(changes[0].item === kept.path, true, 'the kept data changed')
-    // Until a script reaches its data:
     plain.path.data.profile = [3]
     changes = project.takeChanges()
     equals(changes.length, 1)
-    equals(changes[0].item === plain.path, true, 'its data changed')
+    equals(changes[0].item === plain.path, true, 'the other data changed')
   })
 
   test(`Loaded items take the host's style, not the current style`, () => {

@@ -38,8 +38,6 @@ export interface Hosting {
   // The copy of an item of this project was made in another one:
   copied(copy: Item, project: Project): void
   changed(item: Item): void
-  // A script reaches the data of the item, which it may change in place:
-  watchData(item: Item): void
   reordered(item: Item): void
   layOut(item: TextItem): TextLine[] | null
   // Embeds the linked image of a raster, see Raster#linked:

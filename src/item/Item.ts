@@ -376,9 +376,8 @@ export class Item extends Emitter {
     const self: Record<string, any> = this
     const serializeFields = (fields: Record<string, any> | null) => {
       for (const key in fields) {
-        // Only serialize values that differ from their defaults. Data is
-        // read past its accessor, which creates it for scripts to change:
-        const value = key === 'data' ? (this._data ?? {}) : self[key]
+        // Only serialize values that differ from their defaults:
+        const value = self[key]
         if (!equals(value, fields[key])) {
           props[key] = serialize(
             value,
@@ -870,13 +869,10 @@ export class Item extends Emitter {
    * console.log(path.data.pets.length); // 1
    */
   get data(): Record<string, any> {
-    // Scripts change data in place, which no item notices:
-    this._project._hosting?.watchData(this)
     return (this._data ??= {})
   }
 
   set data(data: Record<string, any>) {
-    this._project._hosting?.watchData(this)
     this._data = data
   }
 
