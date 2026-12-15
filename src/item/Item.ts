@@ -236,7 +236,6 @@ export class Item extends Emitter {
   declare _clipMask: boolean
   declare _selection: number
   declare _selectBounds: boolean
-  declare _selectChildren: boolean
   declare _serializeFields: Record<string, any>
   declare _attributes: string[]
   declare _prioritize: string[]
@@ -370,7 +369,12 @@ export class Item extends Emitter {
       : project._currentStyle
   }
 
-  _serialize(options: JSONOptions, dictionary: JSONDictionary): any[] {
+  // Subclasses leave out the fields that `exclude` marks:
+  _serialize(
+    options: JSONOptions,
+    dictionary: JSONDictionary,
+    exclude?: Record<string, boolean>
+  ): any[] {
     const props: Record<string, any> = {}
     // The fields are read by their names:
     const self: Record<string, any> = this
@@ -381,7 +385,7 @@ export class Item extends Emitter {
         const isData = key === 'data'
         const value = isData ? (this._data ?? {}) : self[key]
         // Only serialize values that differ from their defaults:
-        if (!equals(value, fields[key])) {
+        if (!exclude?.[key] && !equals(value, fields[key])) {
           props[key] = serialize(value, options, !isData, dictionary)
         }
       }
@@ -770,18 +774,10 @@ export class Item extends Emitter {
    * path.selected = true; // Select the path
    */
   get selected(): boolean {
-    return (
-      this._selectChildren && this._children!.some(child => child.selected) ||
-      !!(this._selection & ItemSelection.ITEM)
-    )
+    return !!(this._selection & ItemSelection.ITEM)
   }
 
   set selected(selected: boolean) {
-    if (this._selectChildren) {
-      for (const child of this._children!) {
-        child.selected = selected
-      }
-    }
     this._changeSelection(ItemSelection.ITEM, selected)
   }
 
@@ -4030,7 +4026,6 @@ export class Item extends Emitter {
       // where it can be selected separately by setting
       // item.bounds.selected = true;
       _selectBounds: true,
-      _selectChildren: false,
       // Provide information about fields to be serialized, with their
       // defaults that can be omitted. Subclasses spread these into theirs.
       _serializeFields: {
