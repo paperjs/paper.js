@@ -21,6 +21,7 @@ import { LinkedSize, Size } from './Size.ts'
 import { getFactors } from './Matrix.ts'
 import type { PointLike } from './Point.ts'
 import type { SizeLike } from './Size.ts'
+import type { Props } from '../item/props.ts'
 
 const { min, max } = Math
 
@@ -35,7 +36,7 @@ export type RectangleLike =
   | { from: PointLike; to: PointLike }
   // Any other combination of the rectangle's properties, e.g.
   // `{ center, size }`:
-  | { [key: string]: number | PointLike | SizeLike }
+  | Props<Rectangle>
 
 // Where the corners and the centers of the sides lie between the left and the
 // right side and the top and the bottom, as fractions of the width and height:
