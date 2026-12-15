@@ -86,6 +86,29 @@ describe('JSON', () => {
     equals(imported.bounds, path.bounds)
   })
 
+  test('exportJSON() of groups with selected children', () => {
+    const group = new Group([
+      Path.line([0, 0], [10, 10]),
+      Path.line([0, 0], [20, 20])
+    ])
+    group.firstChild.selected = true
+    equals(group.selected, true)
+    equals('selected' in JSON.parse(group.exportJSON())[1], false)
+    const imported = importJSON(group.exportJSON())
+    equals(
+      imported.children.map(child => child.selected),
+      [true, false]
+    )
+    equals(imported.exportJSON(), group.exportJSON())
+    // Selecting the group selects it and its children:
+    group.selected = true
+    equals(JSON.parse(group.exportJSON())[1].selected, true)
+    equals(
+      importJSON(group.exportJSON()).children.map(child => child.selected),
+      [true, true]
+    )
+  })
+
   test('JSON.stringify() of items and values', () => {
     const path = Path.circle({ center: [50, 50], radius: 10 })
     equals(JSON.stringify(path), path.exportJSON())

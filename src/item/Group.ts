@@ -329,6 +329,19 @@ export class Group extends Item {
     this._changed(Change.ATTRIBUTE)
   }
 
+  // Groups also read as selected through their children, and select them:
+  // @override
+  get selected(): boolean {
+    return this._children.some(child => child.selected) || super.selected
+  }
+
+  set selected(selected: boolean) {
+    for (const child of this._children) {
+      child.selected = selected
+    }
+    super.selected = selected
+  }
+
   _remove(options?: Parameters<Item['_remove']>[0]): boolean {
     // Free the buffer of removed groups:
     this._buffer = null
@@ -336,12 +349,12 @@ export class Group extends Item {
   }
 
   _serialize(options: JSONOptions, dictionary: JSONDictionary) {
-    const json = super._serialize(options, dictionary)
-    // #isolated reads true for buffered groups, but store only their own:
-    if (!this._isolated) {
-      delete json[1].isolated
-    }
-    return json
+    // #isolated also reads true for buffered groups, and #selected through
+    // the children, which store their own selection. Only store the group's:
+    return super._serialize(options, dictionary, {
+      isolated: !this._isolated,
+      selected: !super.selected
+    })
   }
 
   _getBounds(
@@ -429,7 +442,6 @@ export class Group extends Item {
     Object.assign(this.prototype, {
       _hasChildren: true,
       _selectBounds: false,
-      _selectChildren: true,
       _serializeFields: {
         ...Item.prototype._serializeFields,
         isolated: false,
