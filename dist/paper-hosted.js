@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Mon Dec 14 21:43:16 2026 +0100
+ * Date: Tue Dec 15 22:21:40 2026 +0100
  *
  ***
  *
@@ -16868,12 +16868,15 @@ var paper = (function() {
 			return this._drawCount > 0 || Item._drawCount > 0 || Object.values(this._selectionItems).some((item) => item.responds("drawselection"));
 		}
 		draw(ctx, matrix, pixelRatio, view, update) {
-			const hosting = this._hosting;
-			if (hosting && !hosting.shouldDrawItems) return hosting.draw(ctx, matrix, pixelRatio, !view);
 			const steps = this._drawSteps(ctx, matrix, pixelRatio, view, update);
 			while (!steps.next().done);
 		}
 		*_drawSteps(ctx, matrix, pixelRatio, view, update, count) {
+			const hosting = this._hosting;
+			if (hosting && !hosting.shouldDrawItems) {
+				hosting.draw(ctx, matrix, pixelRatio, !view);
+				return;
+			}
 			const state = createDrawState(++this._updateVersion);
 			ctx.save();
 			matrix.applyToContext(ctx);
@@ -26592,6 +26595,7 @@ var paper = (function() {
 	const shiftEpsilon = 1e-6;
 	const sliceTime = 5;
 	const sliceCount = 32;
+	const maxAhead = .125;
 	/**
 	* @private
 	*/
@@ -26614,7 +26618,9 @@ var paper = (function() {
 		}
 		remove() {
 			this._context.restore();
-			this.#releaseKept(true);
+			this.#dropOverview();
+			this.#releaseKept();
+			this.#spares.splice(0).forEach(releaseCanvas);
 			this._overlay?.remove();
 			this._overlay = null;
 			return super.remove();
@@ -26658,7 +26664,8 @@ var paper = (function() {
 			if (project && !project._hosting) project.emitChange();
 			const hasChanges = !!force || this._updateAll || this._updateItems.size > 0 || this._updateAreas.length > 0;
 			if (project && this._fastZoom && this._partialUpdate && !hasChanges && (this._kept || this._drawnMatrix)) return this.#updateFast(project);
-			this.#dropNext(hasChanges);
+			this.#dropNext();
+			if (hasChanges) this.#dropOverview();
 			this._updateAll ||= !!this._kept;
 			const ctx = this._context;
 			const size = this._viewSize;
@@ -26672,14 +26679,120 @@ var paper = (function() {
 				return isMoved;
 			}
 			if (project && force) project._bufferVersion++;
-			const matrix = this._matrix;
-			const ratio = this._pixelRatio;
-			let parts = clips;
 			if (!clips) {
 				ctx.clearRect(0, 0, size.width + 1, size.height + 1);
 				this.#releaseKept();
-				if (update && project._needsPieces) parts = splitClip(new Rectangle(size), ratio);
-				if (project) project._needsPieces = false;
+			}
+			if (project) {
+				const steps = this.#drawSteps(project, ctx, this._matrix, update);
+				while (!steps.next().done);
+			}
+			if (!clips) releaseLargeCanvases();
+			this._needsUpdate = false;
+			this.#drawOverlay(true);
+			return true;
+		}
+		#isMoved = false;
+		#next = null;
+		#overview = null;
+		#updates = 8;
+		#shown = null;
+		#spares = [];
+		#updateFast(project) {
+			const matrix = this._matrix;
+			let kept = this._kept ??= this.#copyPicture();
+			const overview = this.#overview ??= this.#startOverview(project);
+			if (!overview?.steps && !this.#next && !matrix.equals(kept.matrix)) this.#next = this.#startPicture(project, this.#getNextMatrix(kept));
+			const drawing = overview?.steps ? overview : this.#next;
+			let isChanged = !this.#shown?.equals(matrix);
+			if (drawing) {
+				const end = performance.now() + sliceTime;
+				let isDone;
+				do
+					isDone = !!drawing.steps.next().done;
+				while (!isDone && performance.now() < end);
+				drawing.updates++;
+				if (isDone) {
+					drawing.steps = null;
+					if (drawing === this.#next) {
+						this.#spares.push(kept.ctx);
+						kept = this._kept = drawing;
+						this.#updates = drawing.updates;
+						this.#next = null;
+					}
+					isChanged = true;
+				}
+			}
+			if (isChanged) {
+				this.#showPictures(kept, overview);
+				this.#shown = matrix.clone();
+			}
+			const isPending = !!this.#next || !!overview?.steps || !matrix.equals(kept.matrix);
+			this._needsUpdate = isPending;
+			if (isPending && !this._requested && this._autoUpdate) this.requestUpdate();
+			this.#drawOverlay(isChanged);
+			return isChanged;
+		}
+		#getNextMatrix(kept) {
+			const matrix = this._matrix;
+			const { a, tx, ty } = matrix.appended(kept.from.inverted());
+			return a < .999999 ? matrix.clone().scale(max$1(a ** (2 * this.#updates / kept.updates), maxAhead), matrix.inverseTransform(new Point(tx / (1 - a), ty / (1 - a)))) : matrix.clone();
+		}
+		#startPicture(project, matrix) {
+			const ctx = this.#takeCanvas();
+			ctx.scale(this._pixelRatio, this._pixelRatio);
+			const update = {
+				areas: [matrix.inverted()._transformBounds(new Rectangle(this._viewSize))],
+				isMoved: true,
+				padding: this._getPadding(matrix)
+			};
+			return {
+				ctx,
+				matrix,
+				from: this._matrix.clone(),
+				updates: 0,
+				steps: this.#drawSteps(project, ctx, matrix, update, sliceCount)
+			};
+		}
+		#showPictures(kept, overview) {
+			const ratio = this._pixelRatio;
+			const matrix = this._matrix;
+			const ctx = this._context;
+			const getPlace = (picture) => {
+				const { a, tx, ty } = matrix.appended(picture.matrix.inverted());
+				return {
+					a,
+					x: tx * ratio,
+					y: ty * ratio
+				};
+			};
+			const draw = (picture) => {
+				const { a, x, y } = getPlace(picture);
+				ctx.setTransform(a, 0, 0, a, x, y);
+				ctx.drawImage(picture.ctx.canvas, 0, 0);
+			};
+			ctx.save();
+			ctx.globalCompositeOperation = "copy";
+			const isCovered = matrix.a >= kept.matrix.a * .999999;
+			if (overview && !overview.steps && !isCovered) {
+				draw(overview);
+				const { width, height } = this._element;
+				const { a, x, y } = getPlace(kept);
+				const left = ceil(x);
+				const top = ceil(y);
+				ctx.setTransform(1, 0, 0, 1, 0, 0);
+				ctx.clearRect(left, top, floor(x + a * width) - left, floor(y + a * height) - top);
+				ctx.globalCompositeOperation = "source-over";
+			}
+			draw(kept);
+			ctx.restore();
+		}
+		*#drawSteps(project, ctx, matrix, update, count) {
+			const ratio = this._pixelRatio;
+			let parts = update?.clips;
+			if (!parts) {
+				if (update && project._needsPieces) parts = splitClip(new Rectangle(this._viewSize), ratio);
+				project._needsPieces = false;
 			}
 			if (parts) {
 				const { isMoved, padding } = update;
@@ -26690,153 +26803,46 @@ var paper = (function() {
 					ctx.beginPath();
 					ctx.rect(x, y, width, height);
 					ctx.clip();
-					if (clips) ctx.clearRect(x, y, width, height);
-					project.draw(ctx, matrix, ratio, this, {
+					ctx.clearRect(x, y, width, height);
+					yield* project._drawSteps(ctx, matrix, ratio, this, {
 						areas: [inverse._transformBounds(clip)],
 						clip,
 						isMoved,
 						padding
-					});
+					}, count);
 					ctx.restore();
 				}
-			} else project?.draw(ctx, matrix, ratio, this, update);
-			if (!clips) releaseLargeCanvases();
-			this._needsUpdate = false;
-			this.#drawOverlay(true);
-			return true;
-		}
-		#isMoved = false;
-		#next = null;
-		#updates = 8;
-		#from = null;
-		#shown = null;
-		#overview = null;
-		#spares = [];
-		#updateFast(project) {
-			const ratio = this._pixelRatio;
-			const matrix = this._matrix;
-			let kept = this._kept ??= this.#copyPicture();
-			const isCovered = matrix.a >= kept.matrix.a * .999999;
-			const overview = this.#overview ??= this.#startOverview(project);
-			if (!overview?.steps && !this.#next && !matrix.equals(kept.matrix)) {
-				const ctx = this.#takeCanvas();
-				ctx.scale(ratio, ratio);
-				const drawn = matrix.clone();
-				const from = this.#from;
-				const { a, tx, ty } = matrix.appended((from ?? kept.matrix).inverted());
-				if (a < .999999) {
-					const center = new Point(tx / (1 - a), ty / (1 - a));
-					drawn.scale(max$1(from ? a * a : a ** (2 * this.#updates), .125), matrix.inverseTransform(center));
-				}
-				this.#next = {
-					ctx,
-					matrix: drawn,
-					from: matrix.clone(),
-					updates: 0,
-					steps: this.#drawPicture(project, ctx, drawn)
-				};
-			}
-			const next = this.#next;
-			const steps = overview?.steps ?? next?.steps;
-			if (next && !overview?.steps) next.updates++;
-			let isChanged = !this.#shown?.equals(matrix);
-			if (steps) {
-				const end = performance.now() + sliceTime;
-				let isDone;
-				do
-					isDone = !!steps.next().done;
-				while (!isDone && performance.now() < end);
-				if (isDone) {
-					if (overview?.steps) overview.steps = null;
-					else if (next) {
-						this.#spares.push(kept.ctx);
-						kept = this._kept = next;
-						this.#from = next.from;
-						this.#updates = next.updates;
-						this.#next = null;
-					}
-					isChanged = true;
-				}
-			}
-			if (isChanged) {
-				const ctx = this._context;
-				const { width, height } = this._element;
-				const show = (picture, isOver = false) => {
-					const { a, tx, ty } = matrix.appended(picture.matrix.inverted());
-					const x = tx * ratio;
-					const y = ty * ratio;
-					if (isOver) {
-						ctx.setTransform(1, 0, 0, 1, 0, 0);
-						ctx.clearRect(ceil(x), ceil(y), floor(x + a * width) - ceil(x), floor(y + a * height) - ceil(y));
-					}
-					ctx.setTransform(a, 0, 0, a, x, y);
-					ctx.globalCompositeOperation = isOver ? "source-over" : "copy";
-					ctx.drawImage(picture.ctx.canvas, 0, 0);
-				};
-				const isUnder = !!overview && !overview.steps && !isCovered;
-				ctx.save();
-				if (isUnder) show(overview);
-				show(kept, isUnder);
-				ctx.restore();
-				this.#shown = matrix.clone();
-			}
-			const isPending = !!this.#next || !!overview?.steps || !matrix.equals(kept.matrix);
-			this._needsUpdate = isPending;
-			if (isPending && !this._requested && this._autoUpdate) this.requestUpdate();
-			this.#drawOverlay(isChanged);
-			return isChanged;
-		}
-		*#drawPicture(project, ctx, matrix) {
-			const ratio = this._pixelRatio;
-			const view = new Rectangle(this._viewSize);
-			const inverse = matrix.inverted();
-			const padding = this._getPadding(matrix);
-			const clips = project._needsPieces ? splitClip(view, ratio) : [null];
-			project._needsPieces = false;
-			for (const clip of clips) {
-				ctx.save();
-				if (clip) {
-					ctx.beginPath();
-					ctx.rect(clip.x, clip.y, clip.width, clip.height);
-					ctx.clip();
-				}
-				yield* project._drawSteps(ctx, matrix, ratio, this, {
-					areas: [inverse._transformBounds(clip ?? view)],
-					clip: clip ?? void 0,
-					isMoved: true,
-					padding
-				}, sliceCount);
-				ctx.restore();
-			}
+			} else yield* project._drawSteps(ctx, matrix, ratio, this, update, count);
 		}
 		#startOverview(project) {
 			const { width, height } = this._viewSize;
+			const content = this.#getContent(project);
+			if (content) {
+				const scale = min$2(width / content.width, height / content.height, this._matrix.a);
+				const { x, y } = content.center;
+				const matrix = this._matrix.clone().set(scale, 0, 0, scale, width / 2 - scale * x, height / 2 - scale * y);
+				return this.#startPicture(project, matrix);
+			}
+			return null;
+		}
+		#getContent(project) {
 			let content;
 			for (const layer of project._children) {
 				const bounds = layer.getPreviewBounds();
 				if (!bounds.isEmpty()) content = content?.unite(bounds) ?? bounds;
 			}
-			if (content) {
-				const scale = min$2(width / content.width, height / content.height, this._matrix.a);
-				const { x, y } = content.center;
-				const matrix = this._matrix.clone().set(scale, 0, 0, scale, width / 2 - scale * x, height / 2 - scale * y);
-				const ctx = this.#takeCanvas();
-				ctx.scale(this._pixelRatio, this._pixelRatio);
-				return {
-					ctx,
-					matrix,
-					steps: this.#drawPicture(project, ctx, matrix)
-				};
-			}
-			return null;
+			return content;
 		}
 		#copyPicture() {
 			const ctx = this.#takeCanvas();
 			ctx.drawImage(this._element, 0, 0);
-			this.#from = null;
+			const matrix = this._drawnMatrix;
 			return {
 				ctx,
-				matrix: this._drawnMatrix
+				matrix,
+				from: matrix,
+				updates: 1,
+				steps: null
 			};
 		}
 		#takeCanvas() {
@@ -26853,28 +26859,27 @@ var paper = (function() {
 				height
 			});
 		}
-		#dropNext(all = false) {
-			const next = this.#next;
-			if (next) {
-				next.steps.return(void 0);
-				this.#spares.push(next.ctx);
-				this.#next = null;
-			}
-			const overview = this.#overview;
-			if (overview && (all || overview.steps)) {
-				overview.steps?.return(void 0);
-				this.#spares.push(overview.ctx);
-				this.#overview = null;
-			}
+		#dropNext() {
+			this.#dropPicture(this.#next);
+			this.#next = null;
+			if (this.#overview?.steps) this.#dropOverview();
 			this.#shown = null;
 		}
-		#releaseKept(all = false) {
-			this.#dropNext(all);
-			if (this._kept) {
-				this.#spares.push(this._kept.ctx);
-				this._kept = null;
+		#dropOverview() {
+			this.#dropPicture(this.#overview);
+			this.#overview = null;
+		}
+		#dropPicture(picture) {
+			if (picture) {
+				picture.steps?.return(void 0);
+				this.#spares.push(picture.ctx);
 			}
-			this.#spares.splice(all ? 0 : 3).forEach(releaseCanvas);
+		}
+		#releaseKept() {
+			this.#dropNext();
+			this.#dropPicture(this._kept);
+			this._kept = null;
+			this.#spares.splice(3).forEach(releaseCanvas);
 		}
 		_movePicture(matrix, drawn) {
 			const ratio = this._pixelRatio;
@@ -26889,11 +26894,7 @@ var paper = (function() {
 			const top = getStart(ty * ratio);
 			const right = getEnd((tx + width) * ratio, element.width);
 			const bottom = getEnd((ty + height) * ratio, element.height);
-			let content;
-			for (const layer of this._project._children) {
-				const bounds = layer.getPreviewBounds();
-				if (!bounds.isEmpty()) content = content?.unite(bounds) ?? bounds;
-			}
+			const content = this.#getContent(this._project);
 			if (content) {
 				const getArea = ({ width, height }) => max$1(width, 0) * max$1(height, 0);
 				const shown = matrix._transformBounds(content).scale(ratio, [0, 0]).intersect(0, 0, element.width, element.height);

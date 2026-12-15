@@ -1025,12 +1025,6 @@ export class Project extends PaperScopeItem {
     // buffers, see Group#buffered, and the area that they draw as update, see
     // CanvasView#update():
     draw(ctx, matrix, pixelRatio, view, update) {
-        // Hosts that draw the items only need the draw handlers called, see
-        // #host:
-        const hosting = this._hosting;
-        if (hosting && !hosting.shouldDrawItems) {
-            return hosting.draw(ctx, matrix, pixelRatio, !view);
-        }
         const steps = this._drawSteps(ctx, matrix, pixelRatio, view, update);
         while (!steps.next().done) {
             // All in one go.
@@ -1043,6 +1037,13 @@ export class Project extends PaperScopeItem {
     // come in between: the draw has its state and its shared canvases for
     // itself. Those are released when it ends, also through return().
     *_drawSteps(ctx, matrix, pixelRatio, view, update, count) {
+        // Hosts that draw the items only need the draw handlers called, see
+        // #host:
+        const hosting = this._hosting;
+        if (hosting && !hosting.shouldDrawItems) {
+            hosting.draw(ctx, matrix, pixelRatio, !view);
+            return;
+        }
         // Each draw has a version of its own. After the draw-loop, items that
         // are visible will have their _updateVersion set to it.
         const state = createDrawState(++this._updateVersion);

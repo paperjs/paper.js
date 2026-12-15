@@ -18,6 +18,9 @@ const shiftEpsilon = 1e-6;
 // at the time:
 const sliceTime = 5;
 const sliceCount = 32;
+// How far ahead of a zoom its pictures are drawn at most, as a factor of the
+// zoom, as they would be too coarse beyond that:
+const maxAhead = 0.125;
 /**
  * @private
  */
@@ -51,7 +54,9 @@ export class CanvasView extends View {
     // @override
     remove() {
         this._context.restore();
-        this.#releaseKept(true);
+        this.#dropOverview();
+        this.#releaseKept();
+        this.#spares.splice(0).forEach(releaseCanvas);
         this._overlay?.remove();
         this._overlay = null;
         return super.remove();
@@ -121,7 +126,11 @@ export class CanvasView extends View {
             (this._kept || this._drawnMatrix)) {
             return this.#updateFast(project);
         }
-        this.#dropNext(hasChanges);
+        this.#dropNext();
+        // The overview stays for the next fast zoom, until items change:
+        if (hasChanges) {
+            this.#dropOverview();
+        }
         // The picture of a fast zoom that ended is scaled, so draw in full:
         this._updateAll ||= !!this._kept;
         const ctx = this._context;
@@ -142,46 +151,15 @@ export class CanvasView extends View {
         if (project && force) {
             project._bufferVersion++;
         }
-        const matrix = this._matrix;
-        const ratio = this._pixelRatio;
-        let parts = clips;
         if (!clips) {
             ctx.clearRect(0, 0, size.width + 1, size.height + 1);
             this.#releaseKept();
-            // Where the last draw had items larger than the canvases that drawing
-            // keeps, draw all of the view in pieces that fit too:
-            if (update && project._needsPieces) {
-                parts = splitClip(new Rectangle(size), ratio);
-            }
-            if (project) {
-                project._needsPieces = false;
-            }
         }
-        if (parts) {
-            // Draw each part on its own, so that items only take canvases of the
-            // size of the part that they cover:
-            const { isMoved, padding } = update;
-            const inverse = matrix.inverted();
-            for (const clip of parts) {
-                const { x, y, width, height } = clip;
-                ctx.save();
-                ctx.beginPath();
-                ctx.rect(x, y, width, height);
-                ctx.clip();
-                if (clips) {
-                    ctx.clearRect(x, y, width, height);
-                }
-                project.draw(ctx, matrix, ratio, this, {
-                    areas: [inverse._transformBounds(clip)],
-                    clip,
-                    isMoved,
-                    padding
-                });
-                ctx.restore();
+        if (project) {
+            const steps = this.#drawSteps(project, ctx, this._matrix, update);
+            while (!steps.next().done) {
+                // All in one go.
             }
-        }
-        else {
-            project?.draw(ctx, matrix, ratio, this, update);
         }
         if (!clips) {
             releaseLargeCanvases();
@@ -193,108 +171,53 @@ export class CanvasView extends View {
     }
     // Whether the update that is under way moved the picture:
     #isMoved = false;
-    // The picture that fast zooms draw in steps, for where the view was when
-    // it was started, while they show the kept one scaled:
+    // The picture that fast zooms draw in steps, while they show the kept one
+    // scaled:
     #next = null;
-    // How many updates the last picture took to draw, with a guess for the
-    // first:
-    #updates = 8;
-    // The matrix of the view when the kept picture was started, if it was
-    // drawn for a fast zoom:
-    #from = null;
-    // The matrix that the kept picture was last shown at:
-    #shown = null;
     // A picture of all items, drawn first in a fast zoom, to show around the
     // kept one where that doesn't cover the view when zooming out. It is kept
     // for the next fast zooms until items change, as it takes too long to be
-    // there for the start of a zoom. Its steps are there while it's being
-    // drawn:
+    // there for the start of a zoom:
     #overview = null;
+    // How many updates the last picture of a fast zoom took to draw, with a
+    // guess for the first:
+    #updates = 8;
+    // The matrix that the kept picture was last shown at:
+    #shown = null;
     // Canvases of the size of the view for these pictures. Allocating them
     // takes Safari longer than a frame, so three are kept between zooms:
     #spares = [];
     #updateFast(project) {
-        const ratio = this._pixelRatio;
         const matrix = this._matrix;
         let kept = (this._kept ??= this.#copyPicture());
-        const isCovered = matrix.a >= kept.matrix.a * (1 - shiftEpsilon);
         const overview = (this.#overview ??= this.#startOverview(project));
-        // Draw the next picture for a while, once the overview is there, and
-        // take it once it's complete:
+        // The overview is drawn first, then the next picture:
         if (!overview?.steps && !this.#next && !matrix.equals(kept.matrix)) {
-            const ctx = this.#takeCanvas();
-            ctx.scale(ratio, ratio);
-            const drawn = matrix.clone();
-            // While zooming out, draw for the zoom that the view has when the
-            // picture after this one arrives, so that it covers the view until
-            // then: twice as far as the zoom went while the kept one was drawn,
-            // around the point that it left in place. For the first picture of a
-            // zoom, that is its first step, for as many updates as the last
-            // picture took. Further out than an eighth, it would be too coarse:
-            const from = this.#from;
-            const { a, tx, ty } = matrix.appended((from ?? kept.matrix).inverted());
-            if (a < 1 - shiftEpsilon) {
-                const center = new Point(tx / (1 - a), ty / (1 - a));
-                drawn.scale(max(from ? a * a : a ** (2 * this.#updates), 0.125), matrix.inverseTransform(center));
-            }
-            this.#next = {
-                ctx,
-                matrix: drawn,
-                from: matrix.clone(),
-                updates: 0,
-                steps: this.#drawPicture(project, ctx, drawn)
-            };
+            this.#next = this.#startPicture(project, this.#getNextMatrix(kept));
         }
-        const next = this.#next;
-        const steps = overview?.steps ?? next?.steps;
-        if (next && !overview?.steps) {
-            next.updates++;
-        }
+        const drawing = overview?.steps ? overview : this.#next;
         let isChanged = !this.#shown?.equals(matrix);
-        if (steps) {
+        if (drawing) {
             const end = performance.now() + sliceTime;
             let isDone;
             do {
-                isDone = !!steps.next().done;
+                isDone = !!drawing.steps.next().done;
             } while (!isDone && performance.now() < end);
+            drawing.updates++;
             if (isDone) {
-                if (overview?.steps) {
-                    overview.steps = null;
-                }
-                else if (next) {
+                drawing.steps = null;
+                // Take the next picture once it's complete:
+                if (drawing === this.#next) {
                     this.#spares.push(kept.ctx);
-                    kept = this._kept = next;
-                    this.#from = next.from;
-                    this.#updates = next.updates;
+                    kept = this._kept = drawing;
+                    this.#updates = drawing.updates;
                     this.#next = null;
                 }
                 isChanged = true;
             }
         }
         if (isChanged) {
-            const ctx = this._context;
-            const { width, height } = this._element;
-            // The kept picture shows over the overview, in place of it. Where its
-            // edges cover pixels in part, the overview stays under them:
-            const show = (picture, isOver = false) => {
-                const { a, tx, ty } = matrix.appended(picture.matrix.inverted());
-                const x = tx * ratio;
-                const y = ty * ratio;
-                if (isOver) {
-                    ctx.setTransform(1, 0, 0, 1, 0, 0);
-                    ctx.clearRect(ceil(x), ceil(y), floor(x + a * width) - ceil(x), floor(y + a * height) - ceil(y));
-                }
-                ctx.setTransform(a, 0, 0, a, x, y);
-                ctx.globalCompositeOperation = isOver ? 'source-over' : 'copy';
-                ctx.drawImage(picture.ctx.canvas, 0, 0);
-            };
-            const isUnder = !!overview && !overview.steps && !isCovered;
-            ctx.save();
-            if (isUnder) {
-                show(overview);
-            }
-            show(kept, isUnder);
-            ctx.restore();
+            this.#showPictures(kept, overview);
             this.#shown = matrix.clone();
         }
         // Go on in the next frame until the view shows where it is:
@@ -308,36 +231,123 @@ export class CanvasView extends View {
         this.#drawOverlay(isChanged);
         return isChanged;
     }
-    // Draws the project as a full update does, in steps:
-    *#drawPicture(project, ctx, matrix) {
+    // Returns the matrix to draw the picture after the kept one for. While
+    // zooming out, that is the zoom that the view has when the picture after
+    // that one arrives, so that it covers the view until then: the zoom of
+    // each update since the kept one was started, for twice as many updates as
+    // a picture takes, around the point that the zoom left in place:
+    #getNextMatrix(kept) {
+        const matrix = this._matrix;
+        const { a, tx, ty } = matrix.appended(kept.from.inverted());
+        return a < 1 - shiftEpsilon
+            ? matrix
+                .clone()
+                .scale(max(a ** (2 * this.#updates / kept.updates), maxAhead), matrix.inverseTransform(new Point(tx / (1 - a), ty / (1 - a))))
+            : matrix.clone();
+    }
+    // Starts a picture of the project for the given matrix, drawn in full:
+    #startPicture(project, matrix) {
+        const ctx = this.#takeCanvas();
+        ctx.scale(this._pixelRatio, this._pixelRatio);
+        const update = {
+            areas: [
+                matrix.inverted()._transformBounds(new Rectangle(this._viewSize))
+            ],
+            isMoved: true,
+            padding: this._getPadding(matrix)
+        };
+        return {
+            ctx,
+            matrix,
+            from: this._matrix.clone(),
+            updates: 0,
+            steps: this.#drawSteps(project, ctx, matrix, update, sliceCount)
+        };
+    }
+    // Shows the kept picture at the zoom of the view, over the overview where
+    // it doesn't cover the view:
+    #showPictures(kept, overview) {
         const ratio = this._pixelRatio;
-        const view = new Rectangle(this._viewSize);
-        const inverse = matrix.inverted();
-        const padding = this._getPadding(matrix);
-        // In pieces, where the last draw had items larger than the canvases
-        // that drawing keeps, see #update():
-        const clips = project._needsPieces ? splitClip(view, ratio) : [null];
-        project._needsPieces = false;
-        for (const clip of clips) {
-            ctx.save();
-            if (clip) {
-                ctx.beginPath();
-                ctx.rect(clip.x, clip.y, clip.width, clip.height);
-                ctx.clip();
+        const matrix = this._matrix;
+        const ctx = this._context;
+        // Where a picture lies on the canvas, and how much it is scaled:
+        const getPlace = (picture) => {
+            const { a, tx, ty } = matrix.appended(picture.matrix.inverted());
+            return { a, x: tx * ratio, y: ty * ratio };
+        };
+        const draw = (picture) => {
+            const { a, x, y } = getPlace(picture);
+            ctx.setTransform(a, 0, 0, a, x, y);
+            ctx.drawImage(picture.ctx.canvas, 0, 0);
+        };
+        ctx.save();
+        ctx.globalCompositeOperation = 'copy';
+        const isCovered = matrix.a >= kept.matrix.a * (1 - shiftEpsilon);
+        if (overview && !overview.steps && !isCovered) {
+            draw(overview);
+            // Clear the place of the kept picture, as the overview would show
+            // through where that has nothing. Where its edges cover pixels in
+            // part, the overview stays under them, or they would show as a seam:
+            const { width, height } = this._element;
+            const { a, x, y } = getPlace(kept);
+            const left = ceil(x);
+            const top = ceil(y);
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.clearRect(left, top, floor(x + a * width) - left, floor(y + a * height) - top);
+            ctx.globalCompositeOperation = 'source-over';
+        }
+        draw(kept);
+        ctx.restore();
+    }
+    // Draws what an update needs to draw in steps, see Project#_drawSteps():
+    *#drawSteps(project, ctx, matrix, update, count) {
+        const ratio = this._pixelRatio;
+        let parts = update?.clips;
+        if (!parts) {
+            // Where the last draw had items larger than the canvases that drawing
+            // keeps, draw all of the view in pieces that fit too:
+            if (update && project._needsPieces) {
+                parts = splitClip(new Rectangle(this._viewSize), ratio);
             }
-            yield* project._drawSteps(ctx, matrix, ratio, this, {
-                areas: [inverse._transformBounds(clip ?? view)],
-                clip: clip ?? undefined,
-                isMoved: true,
-                padding
-            }, sliceCount);
-            ctx.restore();
+            project._needsPieces = false;
+        }
+        if (parts) {
+            // Draw each part on its own, so that items only take canvases of the
+            // size of the part that they cover:
+            const { isMoved, padding } = update;
+            const inverse = matrix.inverted();
+            for (const clip of parts) {
+                const { x, y, width, height } = clip;
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(x, y, width, height);
+                ctx.clip();
+                ctx.clearRect(x, y, width, height);
+                yield* project._drawSteps(ctx, matrix, ratio, this, { areas: [inverse._transformBounds(clip)], clip, isMoved, padding }, count);
+                ctx.restore();
+            }
+        }
+        else {
+            yield* project._drawSteps(ctx, matrix, ratio, this, update, count);
         }
     }
     // Starts the overview, at the zoom that shows all items, or the view's if
     // that is smaller:
     #startOverview(project) {
         const { width, height } = this._viewSize;
+        const content = this.#getContent(project);
+        if (content) {
+            const scale = min(width / content.width, height / content.height, this._matrix.a);
+            const { x, y } = content.center;
+            const matrix = this._matrix
+                .clone()
+                .set(scale, 0, 0, scale, width / 2 - scale * x, height / 2 - scale * y);
+            return this.#startPicture(project, matrix);
+        }
+        return null;
+    }
+    // Returns the bounds of all items, if there are any:
+    #getContent(project) {
         let content;
         for (const layer of project._children) {
             const bounds = layer.getPreviewBounds();
@@ -345,23 +355,15 @@ export class CanvasView extends View {
                 content = content?.unite(bounds) ?? bounds;
             }
         }
-        if (content) {
-            const scale = min(width / content.width, height / content.height, this._matrix.a);
-            const { x, y } = content.center;
-            const matrix = this._matrix
-                .clone()
-                .set(scale, 0, 0, scale, width / 2 - scale * x, height / 2 - scale * y);
-            const ctx = this.#takeCanvas();
-            ctx.scale(this._pixelRatio, this._pixelRatio);
-            return { ctx, matrix, steps: this.#drawPicture(project, ctx, matrix) };
-        }
-        return null;
+        return content;
     }
+    // Returns the picture that the view shows as one to scale, which the last
+    // update drew:
     #copyPicture() {
         const ctx = this.#takeCanvas();
         ctx.drawImage(this._element, 0, 0);
-        this.#from = null;
-        return { ctx, matrix: this._drawnMatrix };
+        const matrix = this._drawnMatrix;
+        return { ctx, matrix, from: matrix, updates: 1, steps: null };
     }
     // Returns a clear canvas of the size of the view's, a spare one where
     // there is one:
@@ -378,30 +380,31 @@ export class CanvasView extends View {
         releaseCanvas(ctx ?? null);
         return getContext({ width, height });
     }
-    // Drops the pictures that are being drawn, and the overview too where
-    // items changed:
-    #dropNext(all = false) {
-        const next = this.#next;
-        if (next) {
-            next.steps.return(undefined);
-            this.#spares.push(next.ctx);
-            this.#next = null;
-        }
-        const overview = this.#overview;
-        if (overview && (all || overview.steps)) {
-            overview.steps?.return(undefined);
-            this.#spares.push(overview.ctx);
-            this.#overview = null;
+    // Drops the pictures that are being drawn:
+    #dropNext() {
+        this.#dropPicture(this.#next);
+        this.#next = null;
+        if (this.#overview?.steps) {
+            this.#dropOverview();
         }
         this.#shown = null;
     }
-    #releaseKept(all = false) {
-        this.#dropNext(all);
-        if (this._kept) {
-            this.#spares.push(this._kept.ctx);
-            this._kept = null;
+    #dropOverview() {
+        this.#dropPicture(this.#overview);
+        this.#overview = null;
+    }
+    // Ends the drawing of a picture and keeps its canvas for the next ones:
+    #dropPicture(picture) {
+        if (picture) {
+            picture.steps?.return(undefined);
+            this.#spares.push(picture.ctx);
         }
-        this.#spares.splice(all ? 0 : 3).forEach(releaseCanvas);
+    }
+    #releaseKept() {
+        this.#dropNext();
+        this.#dropPicture(this._kept);
+        this._kept = null;
+        this.#spares.splice(3).forEach(releaseCanvas);
     }
     // Shifts by whole pixels move the canvas itself, without a loss, as long
     // as the picture covers half of what the view shows of the items:
@@ -430,13 +433,7 @@ export class CanvasView extends View {
         const bottom = getEnd((ty + height) * ratio, element.height);
         // Empty areas of the view don't count, so that a picture that has all
         // items is kept however small it gets:
-        let content;
-        for (const layer of this._project._children) {
-            const bounds = layer.getPreviewBounds();
-            if (!bounds.isEmpty()) {
-                content = content?.unite(bounds) ?? bounds;
-            }
-        }
+        const content = this.#getContent(this._project);
         if (content) {
             const getArea = ({ width, height }) => (max(width, 0) * max(height, 0));
             const shown = matrix

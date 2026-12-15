@@ -25,6 +25,13 @@ export type FrameEvent = {
     time: number;
     count: number;
 };
+export type Picture = {
+    ctx: CanvasRenderingContext2D;
+    matrix: Matrix;
+    from: Matrix;
+    updates: number;
+    steps: Generator<void> | null;
+};
 /**
  * The View object wraps an HTML element and handles drawing and user
  * interaction through mouse and keyboard for it. It offers means to scroll the
@@ -65,10 +72,7 @@ export declare class View extends Emitter {
     _updateItems: Set<Item>;
     _drawnMatrix: Matrix | null;
     _fastZoom: boolean;
-    _kept: {
-        ctx: CanvasRenderingContext2D;
-        matrix: Matrix;
-    } | null;
+    _kept: Picture | null;
     _hasInput: boolean;
     _input: ViewInput;
     constructor(project: Project, element: HTMLCanvasElement | SizeLike);

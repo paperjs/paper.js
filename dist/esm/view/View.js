@@ -67,8 +67,8 @@ export class View extends Emitter {
     // Item#_drawnBounds:
     _drawnMatrix = null;
     _fastZoom = false;
-    // The last picture that was drawn in full, with the matrix that it was
-    // drawn for, while fast zooms show it scaled, see CanvasView#update():
+    // The last picture that was drawn in full, while fast zooms show it
+    // scaled, see CanvasView#update():
     _kept = null;
     // Whether the view handles the user's input, see addView():
     _hasInput = false;
