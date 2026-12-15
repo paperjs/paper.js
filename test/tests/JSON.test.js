@@ -74,6 +74,21 @@ describe('JSON', () => {
     equals(importJSON(exportJSON(values)), values)
   })
 
+  test('importJSON() into an item resets what JSON with a dictionary leaves out', () => {
+    const path = Path.rectangle({
+      point: [0, 0],
+      size: [10, 10],
+      fillColor: new Color(new Gradient(['red', 'blue']), [0, 0], [10, 0])
+    })
+    const json = path.exportJSON()
+    equals(JSON.parse(json)[0][0], 'dictionary')
+    path.strokeColor = 'red'
+    path.opacity = 0.5
+    path.importJSON(json)
+    equals(path.strokeColor, null)
+    equals(path.opacity, 1)
+  })
+
   test('importJSON() of an item creates it without inserting it', () => {
     const layer = paper.project.activeLayer
     const path = Path.circle({ center: [50, 50], radius: 10 })
