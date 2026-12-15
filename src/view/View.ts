@@ -101,6 +101,18 @@ type KeyHandler = ((this: View, event: KeyEvent) => any) | null
 
 export type FrameEvent = { delta: number; time: number; count: number }
 
+// A picture of the project on a canvas of the size of the view's, with the
+// matrix that it was drawn for, the one that the view had when it was
+// started, how many updates it took to draw, and its steps while it is being
+// drawn:
+export type Picture = {
+  ctx: CanvasRenderingContext2D
+  matrix: Matrix
+  from: Matrix
+  updates: number
+  steps: Generator<void> | null
+}
+
 /**
  * The View object wraps an HTML element and handles drawing and user
  * interaction through mouse and keyboard for it. It offers means to scroll the
@@ -149,9 +161,9 @@ export class View extends Emitter {
   // Item#_drawnBounds:
   _drawnMatrix: Matrix | null = null
   _fastZoom = false
-  // The last picture that was drawn in full, with the matrix that it was
-  // drawn for, while fast zooms show it scaled, see CanvasView#update():
-  _kept: { ctx: CanvasRenderingContext2D; matrix: Matrix } | null = null
+  // The last picture that was drawn in full, while fast zooms show it
+  // scaled, see CanvasView#update():
+  _kept: Picture | null = null
   // Whether the view handles the user's input, see addView():
   _hasInput = false
   // The state of the pointer and the handling of the input, see input.ts:
