@@ -4,6 +4,7 @@ import { Point } from './Point.ts';
 import { Size } from './Size.ts';
 import type { PointLike } from './Point.ts';
 import type { SizeLike } from './Size.ts';
+import type { Props } from '../item/props.ts';
 /**
  * What a rectangle can be passed as, where a function takes one.
  */
@@ -18,9 +19,7 @@ export type RectangleLike = Rectangle | number[] | {
 } | {
     from: PointLike;
     to: PointLike;
-} | {
-    [key: string]: number | PointLike | SizeLike;
-};
+} | Props<Rectangle>;
 export declare const corners: {
     topLeft: number[];
     topRight: number[];
