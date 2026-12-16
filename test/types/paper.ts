@@ -92,6 +92,15 @@ path.on({
 path.off({ click: event => console.log(event.count) })
 // Projects and tweens type the events of their handlers too:
 paper.project.on('activate', previous => console.log(previous?.layers.length))
+// Inside of subclasses, where the types of events aren't known, and for
+// custom events, on() takes any handler:
+class Document extends Project {
+  watch() {
+    this.on('change', (event: { content: boolean }) => event.content)
+    this.on('custom', (count: number) => count)
+  }
+}
+new Document().watch()
 const tween = path.tweenTo({ opacity: 0 }, 100)
 tween.on('update', event => console.log(event.progress))
 // @ts-expect-error: not a property of the event
