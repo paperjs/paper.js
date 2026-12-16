@@ -207,18 +207,29 @@ export class Group extends Item {
         this._buffer = null;
         this._changed(Change.ATTRIBUTE);
     }
+    // Groups also read as selected through their children, and select them:
+    // @override
+    get selected() {
+        return this._children.some(child => child.selected) || super.selected;
+    }
+    set selected(selected) {
+        for (const child of this._children) {
+            child.selected = selected;
+        }
+        super.selected = selected;
+    }
     _remove(options) {
         // Free the buffer of removed groups:
         this._buffer = null;
         return super._remove(options);
     }
     _serialize(options, dictionary) {
-        const json = super._serialize(options, dictionary);
-        // #isolated reads true for buffered groups, but store only their own:
-        if (!this._isolated) {
-            delete json[1].isolated;
-        }
-        return json;
+        // #isolated also reads true for buffered groups, and #selected through
+        // the children, which store their own selection. Only store the group's:
+        return super._serialize(options, dictionary, {
+            isolated: !this._isolated,
+            selected: !super.selected
+        });
     }
     _getBounds(matrix, options) {
         const clipItem = this._getClipItem();
@@ -282,7 +293,6 @@ export class Group extends Item {
         Object.assign(this.prototype, {
             _hasChildren: true,
             _selectBounds: false,
-            _selectChildren: true,
             _serializeFields: {
                 ...Item.prototype._serializeFields,
                 isolated: false,

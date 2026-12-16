@@ -127,7 +127,6 @@ export declare class Item extends Emitter {
     _clipMask: boolean;
     _selection: number;
     _selectBounds: boolean;
-    _selectChildren: boolean;
     _serializeFields: Record<string, any>;
     _attributes: string[];
     _prioritize: string[];
@@ -175,7 +174,7 @@ export declare class Item extends Emitter {
     constructor(props?: any, point?: PointLike);
     _initializeContent(project: Project): void;
     _getCurrentStyle(project: Project): Style | null;
-    _serialize(options: JSONOptions, dictionary: JSONDictionary): any[];
+    _serialize(options: JSONOptions, dictionary: JSONDictionary, exclude?: Record<string, boolean>): any[];
     /**
      * Called whenever a change occurs in this item or
      * its sub-elements, such as Segments, Curves, Styles, etc.

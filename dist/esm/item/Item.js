@@ -155,7 +155,8 @@ export class Item extends Emitter {
             ? hosted.getCurrentStyle(this, project)
             : project._currentStyle;
     }
-    _serialize(options, dictionary) {
+    // Subclasses leave out the fields that `exclude` marks:
+    _serialize(options, dictionary, exclude) {
         const props = {};
         // The fields are read by their names:
         const self = this;
@@ -166,7 +167,7 @@ export class Item extends Emitter {
                 const isData = key === 'data';
                 const value = isData ? (this._data ?? {}) : self[key];
                 // Only serialize values that differ from their defaults:
-                if (!equals(value, fields[key])) {
+                if (!exclude?.[key] && !equals(value, fields[key])) {
                     props[key] = serialize(value, options, !isData, dictionary);
                 }
             }
@@ -499,15 +500,9 @@ export class Item extends Emitter {
      * path.selected = true; // Select the path
      */
     get selected() {
-        return (this._selectChildren && this._children.some(child => child.selected) ||
-            !!(this._selection & ItemSelection.ITEM));
+        return !!(this._selection & ItemSelection.ITEM);
     }
     set selected(selected) {
-        if (this._selectChildren) {
-            for (const child of this._children) {
-                child.selected = selected;
-            }
-        }
         this._changeSelection(ItemSelection.ITEM, selected);
     }
     /**
@@ -3169,7 +3164,6 @@ export class Item extends Emitter {
             // where it can be selected separately by setting
             // item.bounds.selected = true;
             _selectBounds: true,
-            _selectChildren: false,
             // Provide information about fields to be serialized, with their
             // defaults that can be omitted. Subclasses spread these into theirs.
             _serializeFields: {

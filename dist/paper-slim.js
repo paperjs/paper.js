@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Dec 15 22:29:23 2026 +0100
+ * Date: Wed Dec 16 00:48:30 2026 +0100
  */
 var paper = (function() {
 
@@ -11446,14 +11446,14 @@ var paper = (function() {
 			const hosted = findFeature("hosted");
 			return hosted ? hosted.getCurrentStyle(this, project) : project._currentStyle;
 		}
-		_serialize(options, dictionary) {
+		_serialize(options, dictionary, exclude) {
 			const props = {};
 			const self = this;
 			const serializeFields = (fields) => {
 				for (const key in fields) {
 					const isData = key === "data";
 					const value = isData ? this._data ?? {} : self[key];
-					if (!equals(value, fields[key])) props[key] = serialize(value, options, !isData, dictionary);
+					if (!exclude?.[key] && !equals(value, fields[key])) props[key] = serialize(value, options, !isData, dictionary);
 				}
 			};
 			serializeFields(this._serializeFields);
@@ -11698,10 +11698,9 @@ var paper = (function() {
 		* path.selected = true; // Select the path
 		*/
 		get selected() {
-			return this._selectChildren && this._children.some((child) => child.selected) || !!(this._selection & ItemSelection.ITEM);
+			return !!(this._selection & ItemSelection.ITEM);
 		}
 		set selected(selected) {
-			if (this._selectChildren) for (const child of this._children) child.selected = selected;
 			this._changeSelection(ItemSelection.ITEM, selected);
 		}
 		/**
@@ -14021,7 +14020,6 @@ var paper = (function() {
 				_clipMask: false,
 				_selection: 0,
 				_selectBounds: true,
-				_selectChildren: false,
 				_serializeFields: {
 					name: null,
 					applyMatrix: null,
@@ -14283,14 +14281,22 @@ var paper = (function() {
 			this._buffer = null;
 			this._changed(Change.ATTRIBUTE);
 		}
+		get selected() {
+			return this._children.some((child) => child.selected) || super.selected;
+		}
+		set selected(selected) {
+			for (const child of this._children) child.selected = selected;
+			super.selected = selected;
+		}
 		_remove(options) {
 			this._buffer = null;
 			return super._remove(options);
 		}
 		_serialize(options, dictionary) {
-			const json = super._serialize(options, dictionary);
-			if (!this._isolated) delete json[1].isolated;
-			return json;
+			return super._serialize(options, dictionary, {
+				isolated: !this._isolated,
+				selected: !super.selected
+			});
 		}
 		_getBounds(matrix, options) {
 			const clipItem = this._getClipItem();
@@ -14339,7 +14345,6 @@ var paper = (function() {
 			Object.assign(this.prototype, {
 				_hasChildren: true,
 				_selectBounds: false,
-				_selectChildren: true,
 				_serializeFields: {
 					...Item.prototype._serializeFields,
 					isolated: false,
