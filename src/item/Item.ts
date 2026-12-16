@@ -198,7 +198,7 @@ export class Item extends Emitter {
    * An object constant that can be passed to the constructors of items to
    * create them without inserting them.
    *
-   * @private
+   * @internal
    */
   static NO_INSERT = { insert: false }
 
