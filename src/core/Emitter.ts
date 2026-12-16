@@ -18,7 +18,12 @@ type Handler = (this: any, ...args: any[]) => any
 // The types of the events that an object has `on…` handler properties for,
 // and the handler that the property of a type takes:
 export type EventType<T> = {
-  [K in keyof T]: K extends `on${infer N}` ? Lowercase<N> : never
+  // Only `onName`, not on() or once():
+  [K in keyof T]: K extends `on${infer N}`
+    ? N extends Uncapitalize<N>
+      ? never
+      : Lowercase<N>
+    : never
 }[keyof T]
 export type EventHandler<T, E> = {
   [K in keyof T]: K extends `on${infer N}`
@@ -32,6 +37,11 @@ export type EventHandler<T, E> = {
 export type EventHandlers<T, H> = {
   [K in EventType<T>]?: EventHandler<T, K>
 } & Record<string, H>
+
+// Any emitter class, whatever its constructor takes, and the handlers by type
+// that its on() and off() take, for the events of its static `on…` properties:
+type EmitterClass = { prototype: Emitter }
+type ClassHandlers<T> = { [K in EventType<T>]?: EventHandler<T, K> }
 
 export interface EventDeclaration {
   // Called when the first handler for the type is added, and when the last
@@ -49,7 +59,11 @@ export interface EventDeclaration {
  * @private
  */
 export class Emitter extends Base {
-  // The declared event types of the class, keyed by type, see defineEvents():
+  /**
+   * The declared event types of the class, keyed by type, see defineEvents().
+   *
+   * @internal
+   */
   declare static events: Record<string, EventDeclaration>
   // The handlers by type, and the ones set through the on… properties. Not
   // private, as class-level handlers live on prototypes, which never get #
@@ -202,12 +216,24 @@ export class Emitter extends Base {
 
   // Attaches and detaches handlers for all objects of the class and its
   // subclasses, for the event types that declare `classLevel: true`:
-  static on(type: string | Record<string, Handler>, func?: Handler) {
+  static on<T extends EmitterClass, K extends EventType<T>>(
+    this: T,
+    type: K,
+    func: EventHandler<T, K>
+  ): T
+  static on<T extends EmitterClass>(this: T, handlers: ClassHandlers<T>): T
+  static on(this: EmitterClass, type: any, func?: Handler) {
     this.prototype.on(type, func)
     return this
   }
 
-  static off(type: string | Record<string, Handler>, func?: Handler) {
+  static off<T extends EmitterClass, K extends EventType<T>>(
+    this: T,
+    type: K,
+    func?: EventHandler<T, K>
+  ): T
+  static off<T extends EmitterClass>(this: T, handlers: ClassHandlers<T>): T
+  static off(this: EmitterClass, type: any, func?: Handler) {
     this.prototype.off(type, func)
     return this
   }

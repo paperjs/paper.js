@@ -92,6 +92,16 @@ path.on({
 path.off({ click: event => console.log(event.count) })
 // Projects and tweens type the events of their handlers too:
 paper.project.on('activate', previous => console.log(previous?.layers.length))
+// Classes take handlers of their own events only, and return themselves:
+Path.on('draw', function (event) {
+  console.log(this.bounds, event)
+}).line([0, 0], [10, 10])
+Project.off('activate', previous => console.log(previous?.layers.length))
+Path.on({ drawselection() {} })
+// @ts-expect-error: not an event of classes
+Path.on('mousedown', () => {})
+// @ts-expect-error: internal
+console.log(Path.NO_INSERT, Path.events)
 // Inside of subclasses, where the types of events aren't known, and for
 // custom events, on() takes any handler:
 class Document extends Project {
