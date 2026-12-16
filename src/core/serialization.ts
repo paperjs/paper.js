@@ -146,10 +146,8 @@ export function deserialize(
   create?: (ctor: any, args: any[], isRoot: boolean) => any,
   resolve?: ((key: string) => any) | null
 ): any {
-  // A stored dictionary comes first, in a lookup table to retrieve the
-  // referenced definitions from:
-  const hasDictionary = Array.isArray(json) && json[0]?.[0] === 'dictionary'
-  const root = hasDictionary ? json[1] : json
+  // The definitions of a dictionary fill a lookup table for the references:
+  const { definitions, root } = splitDictionary(json)
   const dictionary: Record<string, any> = {}
 
   function convert(json: any): any {
@@ -186,15 +184,23 @@ export function deserialize(
     return res
   }
 
-  if (hasDictionary) {
-    // Fill the dictionary as we go, since serialized symbols may contain
-    // references to serialized gradients:
-    const definitions = json[0][1]
-    for (const key in definitions) {
-      dictionary[key] = convert(definitions[key])
-    }
+  // Fill the dictionary as we go, since serialized symbols may contain
+  // references to serialized gradients:
+  for (const key in definitions) {
+    dictionary[key] = convert(definitions[key])
   }
   return convert(root)
+}
+
+// Splits JSON data into the definitions of its dictionary, if it starts with
+// one, and its root:
+export function splitDictionary(json: any): {
+  definitions?: Record<string, any>
+  root: any
+} {
+  return Array.isArray(json) && json[0]?.[0] === 'dictionary'
+    ? { definitions: json[0][1], root: json[1] }
+    : { root: json }
 }
 
 /**
