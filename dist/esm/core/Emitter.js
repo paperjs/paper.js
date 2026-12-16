@@ -152,8 +152,6 @@ export class Emitter extends Base {
             }
         }
     }
-    // Attaches and detaches handlers for all objects of the class and its
-    // subclasses, for the event types that declare `classLevel: true`:
     static on(type, func) {
         this.prototype.on(type, func);
         return this;

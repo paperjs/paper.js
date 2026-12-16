@@ -97,15 +97,6 @@ export type InternalBoundsOptions = BoundsOptions & {
  * console.log(badge.clone().label) // 'New'
  */
 export declare class Item extends Emitter {
-    /**
-     * An object constant that can be passed to the constructors of items to
-     * create them without inserting them.
-     *
-     * @private
-     */
-    static NO_INSERT: {
-        insert: boolean;
-    };
     static _itemHandlers: string[];
     static _drawCount: number;
     _name: string | null;

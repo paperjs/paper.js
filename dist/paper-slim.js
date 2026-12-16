@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 16 20:16:20 2026 +0100
+ * Date: Wed Dec 16 23:03:22 2026 +0100
  */
 var paper = (function() {
 
@@ -11382,7 +11382,7 @@ var paper = (function() {
 		* An object constant that can be passed to the constructors of items to
 		* create them without inserting them.
 		*
-		* @private
+		* @internal
 		*/
 		static NO_INSERT = { insert: false };
 		static _itemHandlers = [
