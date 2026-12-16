@@ -61,6 +61,7 @@ import {
   setMatrix,
   setStrokeBounds,
   splice,
+  splitDictionary,
   transformItem,
   updateBoundsCache
 } from '../internal.ts'
@@ -2331,8 +2332,7 @@ export class Item extends Emitter {
    */
   importJSON(json: string | unknown[]): Item | null {
     const data = typeof json === 'string' ? JSON.parse(json) : json
-    // The item follows the dictionary of its definitions, if it has one:
-    const root = data?.[0]?.[0] === 'dictionary' ? data[1] : data
+    const { root } = splitDictionary(data)
     const props = root?.[0] === this.className && root[1]
     if (isPlainObject(props)) {
       // Importing into this item: first reset the fields that the JSON
