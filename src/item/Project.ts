@@ -62,7 +62,8 @@ import type {
 } from '../core/serialization.ts'
 import type { EventHandler, EventType } from '../core/Emitter.ts'
 
-type Handler = (this: Project, previous?: Project | null) => void
+type Handler = (this: Project, ...args: any[]) => any
+type ActivateHandler = (this: Project, previous?: Project | null) => void
 
 // What changed since the last change event, see Project#emitChange():
 export type ChangeEvent = { selection: boolean; content: boolean }
@@ -133,14 +134,14 @@ export class Project extends PaperScopeItem {
    * `Project.off('activate', handler)` attach and detach them too. Classes
    * are shared by all {@link PaperScope} objects, and so are their handlers.
    */
-  declare static onActivate: Handler | null
+  declare static onActivate: ActivateHandler | null
 
   /**
    * The function to be called when any project is deactivated, as
    * {@link #onDeactivate} is for a single project, see
    * {@link Project.onActivate}.
    */
-  declare static onDeactivate: Handler | null
+  declare static onDeactivate: ActivateHandler | null
 
   /**
    * Creates a Paper.js project containing one empty {@link Layer}, referenced
@@ -1332,16 +1333,16 @@ export interface Project {
    * {@link #activate()}. The function receives the previously active
    * project, which is the project itself when it was already active.
    */
-  get onActivate(): Handler | null
-  set onActivate(func: Handler | null)
+  get onActivate(): ActivateHandler | null
+  set onActivate(func: ActivateHandler | null)
 
   /**
    * The function to be called when another project is activated through
    * {@link #activate()} while this one is active, or when this one is
    * removed while active.
    */
-  get onDeactivate(): Handler | null
-  set onDeactivate(func: Handler | null)
+  get onDeactivate(): ActivateHandler | null
+  set onDeactivate(func: ActivateHandler | null)
 
   /**
    * The function to be called when the selection or the content of the
