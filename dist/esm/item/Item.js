@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, ChangeFlag, CompoundPath, Emitter, Group, HitResult, ItemSelection, Layer, LinkedPoint, LinkedRectangle, Matrix, Path, Point, Rectangle, Size, Style, addNamed, checkName, clearBoundsCache, clone, createTransform, defineEvents, defineStyleAccessors, deserialize, equals, expandItem, exportJSON, findFeature, getCachedBounds, getCombinedBounds, getFeature, getItemBounds, getItems, getScope, getUID, hitTest, hitTestAll, hitTestChildren, hitTestItem, intersectsItem, isPlainObject, isZero, itemStyleDefaults, matchItem, registerClasses, removeNamed, serialize, setMatrix, setStrokeBounds, splice, transformItem, updateBoundsCache } from "../internal.js";
+import { Change, ChangeFlag, CompoundPath, Emitter, Group, HitResult, ItemSelection, Layer, LinkedPoint, LinkedRectangle, Matrix, Path, Point, Rectangle, Size, Style, addNamed, checkName, clearBoundsCache, clone, createTransform, defineEvents, defineStyleAccessors, deserialize, equals, expandItem, exportJSON, findFeature, getCachedBounds, getCombinedBounds, getFeature, getItemBounds, getItems, getScope, getUID, hitTest, hitTestAll, hitTestChildren, hitTestItem, intersectsItem, isPlainObject, isZero, itemStyleDefaults, matchItem, registerClasses, removeNamed, serialize, setMatrix, setStrokeBounds, splice, splitDictionary, transformItem, updateBoundsCache } from "../internal.js";
 const { min, max } = Math;
 /**
  * The Item type allows you to access and modify the items in Paper.js
@@ -1843,8 +1843,7 @@ export class Item extends Emitter {
      */
     importJSON(json) {
         const data = typeof json === 'string' ? JSON.parse(json) : json;
-        // The item follows the dictionary of its definitions, if it has one:
-        const root = data?.[0]?.[0] === 'dictionary' ? data[1] : data;
+        const { root } = splitDictionary(data);
         const props = root?.[0] === this.className && root[1];
         if (isPlainObject(props)) {
             // Importing into this item: first reset the fields that the JSON

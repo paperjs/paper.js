@@ -39,6 +39,10 @@ export declare function serialize(object: any, options?: Partial<JSONOptions> | 
  * `resolve(key)`, for definitions that the importer provides.
  */
 export declare function deserialize(json: any, create?: (ctor: any, args: any[], isRoot: boolean) => any, resolve?: ((key: string) => any) | null): any;
+export declare function splitDictionary(json: any): {
+    definitions?: Record<string, any>;
+    root: any;
+};
 /**
  * Exports (serializes) a value to a JSON data object or string: a Paper.js
  * object, or a value that holds them, such as a plain object or an array.

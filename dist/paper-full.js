@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 16 19:42:05 2026 +0100
+ * Date: Wed Dec 16 20:01:37 2026 +0100
  *
  ***
  *
@@ -957,8 +957,7 @@ var paper = (function() {
 	* `resolve(key)`, for definitions that the importer provides.
 	*/
 	function deserialize(json, create, resolve) {
-		const hasDictionary = Array.isArray(json) && json[0]?.[0] === "dictionary";
-		const root = hasDictionary ? json[1] : json;
+		const { definitions, root } = splitDictionary(json);
 		const dictionary = {};
 		function convert(json) {
 			let res = json;
@@ -975,11 +974,14 @@ var paper = (function() {
 			}
 			return res;
 		}
-		if (hasDictionary) {
-			const definitions = json[0][1];
-			for (const key in definitions) dictionary[key] = convert(definitions[key]);
-		}
+		for (const key in definitions) dictionary[key] = convert(definitions[key]);
 		return convert(root);
+	}
+	function splitDictionary(json) {
+		return Array.isArray(json) && json[0]?.[0] === "dictionary" ? {
+			definitions: json[0][1],
+			root: json[1]
+		} : { root: json };
 	}
 	function exportJSON(value, options) {
 		const json = serialize(value, options);
@@ -12836,7 +12838,7 @@ var paper = (function() {
 		*/
 		importJSON(json) {
 			const data = typeof json === "string" ? JSON.parse(json) : json;
-			const root = data?.[0]?.[0] === "dictionary" ? data[1] : data;
+			const { root } = splitDictionary(data);
 			const props = root?.[0] === this.className && root[1];
 			if (isPlainObject(props)) {
 				const item = new this.constructor(Item.NO_INSERT);
