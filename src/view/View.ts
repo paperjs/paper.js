@@ -1221,6 +1221,12 @@ export interface View {
   /**
    * {@grouptitle Event Handlers}
    * Handler function to be called on each frame of an animation.
+   *
+   * Like the other `on…` properties of the view, it holds a single handler:
+   * setting it replaces the one set before. Where several scripts or parts of
+   * an application share a view, add handlers with `view.on('frame', handler)`
+   * instead, and remove them with `view.off('frame', handler)`.
+   *
    * The function receives an event object which contains information about
    * the frame event:
    *
@@ -1520,6 +1526,8 @@ export interface View {
 
   /**
    * Checks if the view has one or more event handlers of the specified type.
+   * For `'frame'`, the handlers of items count as well, see
+   * {@link Item#onFrame}.
    *
    * @param type the event type: {@values 'frame', 'resize',
    *     'mousedown', 'mouseup', 'mousedrag', 'click', 'doubleclick',
