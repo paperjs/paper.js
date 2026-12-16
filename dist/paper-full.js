@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 16 00:48:30 2026 +0100
+ * Date: Wed Dec 16 19:42:05 2026 +0100
  *
  ***
  *
@@ -12836,7 +12836,8 @@ var paper = (function() {
 		*/
 		importJSON(json) {
 			const data = typeof json === "string" ? JSON.parse(json) : json;
-			const props = data?.[0] === this.className && data[1];
+			const root = data?.[0]?.[0] === "dictionary" ? data[1] : data;
+			const props = root?.[0] === this.className && root[1];
 			if (isPlainObject(props)) {
 				const item = new this.constructor(Item.NO_INSERT);
 				const fields = {

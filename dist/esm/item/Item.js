@@ -1843,7 +1843,9 @@ export class Item extends Emitter {
      */
     importJSON(json) {
         const data = typeof json === 'string' ? JSON.parse(json) : json;
-        const props = data?.[0] === this.className && data[1];
+        // The item follows the dictionary of its definitions, if it has one:
+        const root = data?.[0]?.[0] === 'dictionary' ? data[1] : data;
+        const props = root?.[0] === this.className && root[1];
         if (isPlainObject(props)) {
             // Importing into this item: first reset the fields that the JSON
             // leaves out to the values of a new item, so it ends up the same
