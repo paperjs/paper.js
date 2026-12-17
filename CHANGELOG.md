@@ -1,5 +1,157 @@
 # Change Log
 
+## `1.0.0-rc.3`
+
+### Added
+
+- Project: Add `project.onChange` and `project.emitChange()`, to tell when
+  the selection or the content changed, through `event.selection` and
+  `event.content`. Views emit it before each update, hosts after each unit of
+  work.
+- Add `ChangeFlag.SELECTION` to the flags of selection changes, which still
+  carry `ChangeFlag.ATTRIBUTE` too.
+- Hosted: Let hosts without a renderer of their own leave drawing to the
+  project, with `draw: true` on the host of `Project#host`: the project then
+  draws the items and the selection in its view, and
+  `Project#invalidate()` asks the view to update.
+- Hosted: Hosts without `getChildren()` have no document of their own: the
+  items of the project are the document, without keys or shells, while the
+  host can still share definitions and `project.takeChanges()` lists data
+  changed in place. `getDefinition()` and `getDefinitionKeys()` are optional.
+- Hosted: Add `project.exportContent(item)` and
+  `project.importContent(item, json)`, which export and restore an item's own
+  content without the children of groups and layers, e.g. for a host's undo.
+- PaperScript: Add the options `globals` and `install` to
+  `PaperScript.execute()`, for hosts that run several scripts in one scope:
+  `globals` gives the code further globals for the run, ahead of the scope's,
+  and the `tool` that its tool handlers are for, and `install: false` leaves
+  installing the exported handlers and activating the tool to the host.
+- Add `PathItem#toRegion()` and `PathItem.create(region)`, to convert path items
+  to the plain regions of `paper/boolean` and `paper/offset` and back, e.g. to
+  run their operations in a worker (#2934).
+- Tool: Add `tool.cursor`, the name of the cursor that the tool shows while it
+  is active. In a browser, the views show it where it is a CSS cursor.
+- Tool: Add `tool.onDraw` and `tool.draw()`, to draw over the project what
+  belongs to the tool, such as a marquee, in the coordinates of the view. In
+  a browser it draws into a canvas of its own over the view's, and hosts draw
+  it last in `project.draw()`.
+- `view.fastZoom`: while it is `true`, updates that follow a change of the
+  zoom show the last picture of the view scaled, and draw the next one behind
+  it over as many frames as it takes, a few milliseconds in each. While
+  zooming out, pictures are drawn for a zoom further out, so that they cover
+  the view when they arrive, and a picture of all items shows around them
+  until then. Turning it off draws the view in full again.
+- Add the `PaperScript.Globals` type of the globals that scripts see, for
+  editors that complete PaperScript.
+
+### Changed
+
+- `settings.hitTolerance` is a distance in the view now, the same at any
+  zoom, for hit-tests without a `tolerance` and the mouse events of items.
+  A `tolerance` that is passed stays in project coordinates.
+- Views only redraw the area that changed, and skip the items outside of it and
+  outside of the view: dragging one of 10,000 paths takes 0.2 ms per update
+  instead of 17 ms. Changes far apart are redrawn as separate areas. Projects with `onDraw` handlers and changes of symbol
+  definitions or of the view are drawn in full as before. Set
+  `view.partialUpdate` to `false` to always redraw the whole view (#2932).
+- Keep the outlines of paths that are drawn again without changing, as `Path2D`
+  objects, so views with many static paths redraw faster.
+- Views that are shifted by whole pixels move their picture and only draw
+  the areas that this uncovers, instead of all of the view.
+- Keep the cached bounds of items when their siblings change, and of groups
+  without reading the styles of all their children, so reading bounds after
+  changes is faster, most of all on groups and layers with many items.
+- Draw the items that need a canvas of their own, such as translucent paths
+  with a fill and a stroke or translucent groups, into shared canvases before
+  drawing the project, where a project has many of them. In Chrome, this
+  draws such projects about twice as fast.
+- Keep the dash patterns that `Style#dashAlignment` fits to the paths of an
+  item until it changes, instead of fitting them on each draw.
+- Hosted: Views of projects whose host leaves drawing to Paper.js, with
+  `draw: true`, only draw the areas again in which scripts changed items, as
+  other views do. What the host changes still draws the whole view.
+- Draw items that need a canvas of their own faster in zoomed views, by
+  taking their cached bounds.
+- Activate the tool that `PaperScript.execute()` creates once the code has
+  run, so a scope that runs several scripts sends events to the last one.
+- PaperScript and `PaperScope#install()` no longer expose `agent` and
+  `support` as globals. They remain on the scope as `paper.agent` and
+  `paper.support`.
+
+### Removed
+
+- Remove `Base` from the scope, and with it from the globals of PaperScript.
+  It is still exported by the `paper` module.
+
+### Fixed
+
+- TypeScript: List the properties of rectangles in `RectangleLike`, so that
+  editors suggest the style properties in `Path.rectangle()`,
+  `Path.ellipse()` and the same on `Shape`, and misspelled properties are
+  errors (#2971).
+- TypeScript: Type the `on()` and `off()` of classes, such as
+  `Path.on('draw', handler)`, with the events that their classes handle and
+  the class itself as the result, instead of any string and `Emitter`.
+- TypeScript: Leave the internal `Item.NO_INSERT` and `events` of classes out
+  of the declarations.
+- Fix mixed-case CSS color functions and hue units in `Color`.
+- Draw items without allocating a scope object for each of them on every
+  draw, also for those outside of the area that an update redraws. In a
+  project of 3,000 items, a scroll update allocated about 1 MB, which made
+  garbage collection interrupt scrolling and zooming.
+- JSON: Don't export `selected` for groups that only read as selected
+  through their children, which export their own selection.
+- Hosted: List the new pattern and swatch definitions that the runs of linked
+  text use in `takeChanges()`, as those of other text.
+- Hosted: Only check the `data` of items for changes once a script has
+  reached it. The data of every item that a script created was serialized
+  with each `project.takeChanges()`, megabytes per frame in large documents.
+- JSON: Reset the properties that the JSON leaves out in `item.importJSON()`
+  also when it starts with a dictionary of definitions, e.g. of gradients.
+- Fix translucent items with strokes that don't scale being cut off in zoomed
+  views.
+- View: Keep the canvases that large translucent items, items with blend modes
+  and isolated groups draw through from one update to the next, until a view
+  draws all without them, and draw what is larger than these canvases in
+  pieces. Zoomed far into such items, each update allocated a canvas of up to
+  the size of the view for each of them, which made scrolling and zooming
+  stutter in Safari.
+- Fix the Node.js test setup on Windows and in checkout paths with spaces.
+- Fix the type errors for objects passed to the `Path`, `CompoundPath` and
+  `Color` constructors, which named an unrelated overload instead of the unknown
+  property and the type of the object.
+- Fix stroke profiles with a step where rounding puts the end of a curve
+  just short of it, which drew the whole curve with the pen after the step.
+- TypeScript: Accept handlers of any event in `project.on()` and
+  `project.once()` inside of subclasses of `Project` and for custom events,
+  as the other classes with events do.
+- View: Draw large translucent items, items with blend modes and isolated
+  groups through the shared canvases also when there are fewer than 32 of them.
+  Drawn one after the other through the same few canvases, they made scrolling
+  and zooming stutter in Safari when zoomed far in.
+- Count items that are too large for a shared canvas once, not twice, when
+  deciding whether there are enough of them to share canvases.
+- Keep drawing translucent items through shared canvases after partial view
+  updates, which drew few of them, instead of through a canvas each.
+- Draw translucent items through shared canvases of at most 2048 pixels a
+  side, as many as needed: in Chrome, drawing from one of the size of a large
+  view waited for the GPU with each item, and items that didn't fit in were
+  drawn through a canvas each.
+- Keep drawing translucent items through shared canvases when a view scrolls
+  away from them and back, instead of through a canvas each in the first
+  update that shows them again.
+- View: Draw each part of an update on its own, with items that need a canvas
+  taking one of the size of that part, not of the view. Scrolling below
+  translucent items larger than the view was slow, in Safari most of all.
+- Apply blend modes that browsers don't support once where two parts of an
+  update overlap, e.g. at the corner that scrolling in both directions
+  uncovers.
+- Draw the old area of items with strokes that don't scale again when they
+  change after a zoom during which the update skipped them.
+- Count the items that need a canvas for each draw of a project on its own.
+  `Item#rasterize()` added to the project's count, which could switch a
+  project to shared canvases without it having enough such items.
+
 ## `1.0.0-rc.2`
 
 ### Added
