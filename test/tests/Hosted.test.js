@@ -16,6 +16,7 @@ import paper, {
   ChangeFlag,
   Color,
   CompoundPath,
+  Gradient,
   Group,
   HostItem,
   Layer,
@@ -2697,5 +2698,187 @@ describe('Hosted', () => {
       true,
       'logged in the old project, without the moved item'
     )
+  })
+
+  describe('Without a host document', () => {
+    function createProject() {
+      const definitions = {}
+      const host = {
+        draw: true,
+        getDefinition: key => definitions[key] ?? null,
+        getDefinitionKeys: () => []
+      }
+      const project = new Project()
+      project.host = host
+      const layer = new Layer()
+      project.trackChanges = true
+      return { project, layer, definitions }
+    }
+
+    test('Hosts without shared definitions need no methods for them', () => {
+      const project = new Project()
+      project.host = { draw: true }
+      new Layer()
+      project.trackChanges = true
+      const definition = new SymbolDefinition(Path.circle([0, 0], 10))
+      definition.place([50, 50])
+      equals(project.symbolDefinitions.length, 1)
+      equals(project.symbolDefinitions[0] === definition, true)
+    })
+
+    test('The items of the project are the document', () => {
+      const { project, layer } = createProject()
+      equals(project.layers.length, 1)
+      const path = Path.circle({ center: [50, 50], radius: 10 })
+      equals(path.key, null)
+      equals(path.parent === layer, true)
+      const changes = project.takeChanges()
+      equals(
+        changes.some(change => change.item === path),
+        true
+      )
+      project.importJSON(project.exportJSON())
+      equals(project.layers.length, 2)
+      equals(project.layers[1].firstChild.bounds, path.bounds)
+    })
+
+    test('exportContent() leaves out the children of groups and layers', () => {
+      const { project, layer } = createProject()
+      const group = new Group({
+        children: [Path.line([0, 0], [10, 10])],
+        name: 'group',
+        opacity: 0.5
+      })
+      equals(project.exportContent(group, { asString: false }), [
+        'Group',
+        { name: 'group', applyMatrix: true, opacity: 0.5 }
+      ])
+      equals(project.exportContent(layer), '["Layer",{"applyMatrix":true}]')
+      const compound = new CompoundPath({
+        children: [Path.circle([0, 0], 10), Path.circle([0, 0], 5)]
+      })
+      equals(project.exportContent(compound), compound.exportJSON())
+      // The items of definitions keep their children:
+      const symbol = new SymbolDefinition(
+        new Group([Path.line([0, 0], [10, 10])])
+      )
+      const placed = symbol.place([10, 10])
+      equals(project.exportContent(placed), placed.exportJSON())
+    })
+
+    test('importContent() restores an item and keeps its children', () => {
+      const { project } = createProject()
+      const group = new Group({
+        children: [Path.line([0, 0], [10, 10]), Path.line([0, 0], [20, 20])],
+        name: 'group'
+      })
+      group.firstChild.selected = true
+      const { children } = group
+      const json = project.exportContent(group)
+      group.name = 'changed'
+      group.opacity = 0.5
+      group.blendMode = 'multiply'
+      project.takeChanges()
+      project.importContent(group, json)
+      equals(group.name, 'group')
+      equals(group.opacity, 1)
+      equals(group.blendMode, 'normal')
+      equals(group.children === children && children.length, 2)
+      equals(
+        children.map(child => child.selected),
+        [true, false]
+      )
+      equals(project.exportContent(group), json)
+      equals(project.takeChanges(), [], 'not a change of a script')
+    })
+
+    test('importContent() restores a path with a gradient', () => {
+      const { project } = createProject()
+      const path = Path.rectangle({
+        point: [0, 0],
+        size: [10, 10],
+        fillColor: new Color(new Gradient(['red', 'blue']), [0, 0], [10, 0])
+      })
+      const json = project.exportContent(path)
+      path.strokeColor = 'red'
+      path.segments[0].point = [5, 5]
+      project.importContent(path, json)
+      equals(path.strokeColor, null)
+      equals(path.segments[0].point, new Point(0, 0))
+      equals(path.fillColor.gradient.stops.length, 2)
+    })
+
+    test('importContent() only sets whether a group itself is selected', () => {
+      const { project } = createProject()
+      const group = new Group([
+        Path.line([0, 0], [10, 10]),
+        Path.line([0, 0], [20, 20])
+      ])
+      const json = project.exportContent(group)
+      group.selected = true
+      const selected = project.exportContent(group)
+      group.firstChild.selected = false
+      project.importContent(group, json)
+      equals(
+        group.children.map(child => child.selected),
+        [false, true]
+      )
+      equals(group.selected, true, 'through its child')
+      group.lastChild.selected = false
+      equals(group.selected, false)
+      project.importContent(group, selected)
+      equals(
+        group.children.map(child => child.selected),
+        [false, false]
+      )
+      equals(group.selected, true, 'itself')
+    })
+
+    test('takeChanges() lists data that scripts changed in place', () => {
+      const { project } = createProject()
+      const path = new Path({ data: { count: 1 } })
+      project.takeChanges()
+      path.data.count++
+      equals(project.hasChanges(), true)
+      const changes = project.takeChanges()
+      equals(changes.length, 1)
+      equals(changes[0].item === path, true)
+      equals(changes[0].flags, ChangeFlag.ATTRIBUTE)
+      equals(project.takeChanges(), [])
+      // The host's own content isn't a change:
+      project.importContent(path, '["Path",{"data":{"count":5}}]')
+      equals(path.data.count, 5)
+      equals(project.takeChanges(), [])
+    })
+
+    test('takeChanges() lists the new definitions of inserted items', () => {
+      const { project, layer, definitions } = createProject()
+      project.takeChanges()
+      const symbol = new SymbolDefinition(Path.circle([0, 0], 5))
+      const group = new Group([symbol.place([10, 10])])
+      let changes = project.takeChanges()
+      equals(changes[0].definition === symbol, true)
+      equals(changes[0].flags & ChangeFlag.INSERTION, ChangeFlag.INSERTION)
+      // The items that were there before don't list it again:
+      layer.name = 'layer'
+      group.opacity = 0.5
+      changes = project.takeChanges()
+      equals(
+        changes.map(change => change.item),
+        [layer, group]
+      )
+      // Once it has a key, the content refers to it:
+      definitions['symbol/1'] = [
+        'SymbolDefinition',
+        symbol.item.exportJSON({ asString: false })
+      ]
+      symbol.key = 'symbol/1'
+      const placed = group.firstChild
+      const json = project.exportContent(placed, { asString: false })
+      equals(json[1].definition, ['@symbol/1'])
+      placed.definition = new SymbolDefinition(Path.circle([0, 0], 2))
+      project.importContent(placed, json)
+      equals(placed.definition === symbol, true)
+    })
   })
 })

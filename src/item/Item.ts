@@ -379,6 +379,12 @@ export class Item extends Emitter {
     const props: Record<string, any> = {}
     // The fields are read by their names:
     const self: Record<string, any> = this
+    // Content leaves out the children that are items of their own, but not
+    // those of the items that it holds, e.g. in definitions:
+    const { content } = options
+    const nested = content ? { ...options, content: false } : options
+    const excluded =
+      content && this._hasChildren ? { ...exclude, children: true } : exclude
     const serializeFields = (fields: Record<string, any> | null) => {
       for (const key in fields) {
         // Data is read past its accessor, which creates it for scripts to
@@ -386,8 +392,8 @@ export class Item extends Emitter {
         const isData = key === 'data'
         const value = isData ? (this._data ?? {}) : self[key]
         // Only serialize values that differ from their defaults:
-        if (!exclude?.[key] && !equals(value, fields[key])) {
-          props[key] = serialize(value, options, !isData, dictionary)
+        if (!excluded?.[key] && !equals(value, fields[key])) {
+          props[key] = serialize(value, nested, !isData, dictionary)
         }
       }
     }
@@ -2331,6 +2337,15 @@ export class Item extends Emitter {
    *     imported item added as its child, or `null` if it can't have children
    */
   importJSON(json: string | unknown[]): Item | null {
+    return this._importJSON(json)
+  }
+
+  // Imports the JSON, leaving the fields in `exclude` as they are, see
+  // Project#importContent() of paper/hosted:
+  _importJSON(
+    json: string | unknown[],
+    exclude?: Record<string, boolean>
+  ): Item | null {
     const data = typeof json === 'string' ? JSON.parse(json) : json
     const { root } = splitDictionary(data)
     const props = root?.[0] === this.className && root[1]
@@ -2348,7 +2363,11 @@ export class Item extends Emitter {
       const self: Record<string, any> = this
       const other: Record<string, any> = item
       for (const key in fields) {
-        if (!(key in props) && !equals(self[key], other[key])) {
+        if (
+          !(key in props) &&
+          !exclude?.[key] &&
+          !equals(self[key], other[key])
+        ) {
           defaults[key] = other[key]
         }
       }
@@ -2361,7 +2380,8 @@ export class Item extends Emitter {
     const result = importJSONInto(
       data,
       this,
-      hosting && (key => hosting.getDefinition(key))
+      hosting && (key => hosting.getDefinition(key)),
+      exclude
     )
     return result !== this ? this.addChild(result) : result
   }
@@ -4737,11 +4757,12 @@ export function importJSON(json: string | unknown[]): unknown {
 
 // Imports JSON data into the target if it is of the class of the data's root,
 // see Item#importJSON() and Project#importJSON(). References of the form
-// `['@key']` go to resolve(key):
+// `['@key']` go to resolve(key), and the target keeps the fields in `exclude`:
 export function importJSONInto(
   json: string | any[],
   target?: Item | null,
-  resolve?: ((key: string) => any) | null
+  resolve?: ((key: string) => any) | null,
+  exclude?: Record<string, boolean>
 ): any {
   return deserialize(
     typeof json === 'string' ? JSON.parse(json) : json,
@@ -4753,7 +4774,7 @@ export function importJSONInto(
       if (isRoot && target?.constructor === ctor) {
         const item = target!
         target = null
-        return item.set(args[0])
+        return item.set(args[0], exclude)
       }
       // Insert only layers, created on the fly in the active project into
       // which we're importing:

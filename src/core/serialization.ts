@@ -15,8 +15,13 @@ import { Formatter } from '../util/Formatter.ts'
 
 export type ExportJSONOptions = { asString?: boolean; precision?: number }
 
-// The options of exportJSON(), with the formatter that serialize() adds:
-export type JSONOptions = ExportJSONOptions & { formatter: Formatter }
+// The options of exportJSON(), with the formatter that serialize() adds, and
+// whether an item exports its own content only, without the children that
+// are items of their own, see Project#exportContent() of paper/hosted:
+export type JSONOptions = ExportJSONOptions & {
+  formatter: Formatter
+  content?: boolean
+}
 
 // Holds the definitions that are shared by reference, e.g. symbols and
 // gradients, by their ids:
