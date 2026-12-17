@@ -304,7 +304,8 @@ export class View extends Emitter {
   /**
    * Controls whether the view is automatically updated in the next animation
    * frame on changes, or whether you prefer to manually call
-   * {@link #update()} or {@link #requestUpdate()} after changes.
+   * {@link #update()} after changes. When `false`, {@link #requestUpdate()}
+   * does not update the view either.
    * Note that this is `true` by default, except for Node.js, where manual
    * updates make more sense.
    */
@@ -538,7 +539,9 @@ export class View extends Emitter {
    * Requests an update of the view if there are changes through the browser's
    * requestAnimationFrame() mechanism for smooth animation. Note that when
    * using built-in event handlers for interaction, animation and load events,
-   * updates are invoked for you automatically at the end.
+   * updates are invoked for you automatically at the end. With
+   * {@link #autoUpdate} set to `false`, the frame only emits the `frame`
+   * events of a playing animation, and changes wait for {@link #update()}.
    */
   requestUpdate() {
     // Without a display, as on Node.js, there are no frames to update, and
