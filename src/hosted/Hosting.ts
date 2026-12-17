@@ -44,8 +44,10 @@ import {
   importJSONInto,
   inject,
   serialize,
-  setMatrix
+  setMatrix,
+  splitDictionary
 } from '../internal.ts'
+import type { ExportJSONOptions } from '../core/serialization.ts'
 import type { Color } from '../style/Color.ts'
 import type { TextLine } from '../text/layout.ts'
 import type { BoundsOptions } from '../item/Item.ts'
@@ -88,20 +90,20 @@ export type ChangedColumns =
  * {@link Project#host}.
  */
 export type Host = {
-  getChildren(key: number | null): HostColumns
+  getChildren?(key: number | null): HostColumns
   getBounds?(key: number): ArrayLike<number> | null
-  getContent(key: number): unknown[] | string
+  getContent?(key: number): unknown[] | string
   getImage?(key: number): HTMLCanvasElement
   embed?(key: number): void
   getStory?(key: number): unknown[] | string
-  getAncestorKeys(key: number): number[] | null
+  getAncestorKeys?(key: number): number[] | null
   layOut?(
     json: string | null,
     start: number,
     key: number | null
   ): { end: number; lines: TextLine[] }
-  getDefinition(key: string): unknown[] | string | null
-  getDefinitionKeys(type: string): string[]
+  getDefinition?(key: string): unknown[] | string | null
+  getDefinitionKeys?(type: string): string[]
   draw?: boolean
 }
 
@@ -171,6 +173,10 @@ let definitionCopies: Record<number, HostDefinition> | null = null
 export class DocumentHosting implements Hosting {
   host: Host
   project: Project
+  // Whether the items come from a document of the host, with its keys.
+  // Without one, the items of the project are the document, see
+  // Project#host:
+  hasDocument: boolean
   shouldDrawItems: boolean
   itemsByKey: Record<number, Item> = {}
   definitionsByKey: Record<string, HostDefinition> = {}
@@ -181,16 +187,19 @@ export class DocumentHosting implements Hosting {
   constructor(project: Project, host: Host) {
     this.host = host
     this.project = project
+    this.hasDocument = !!host.getChildren
     this.shouldDrawItems = !!host.draw
     project._hosting = this
     // Views would draw the items that the host draws, and load them all:
     if (!this.shouldDrawItems) {
       project._view!.autoUpdate = false
     }
-    whileLoading(project, () => {
-      this.setChildren(project, host.getChildren(null))
-      project._activeLayer = project._children[0] ?? null
-    })
+    if (this.hasDocument) {
+      whileLoading(project, () => {
+        this.setChildren(project, host.getChildren!(null))
+        project._activeLayer = project._children[0] ?? null
+      })
+    }
   }
 
   // Imports the host's JSON, resolving its references to the definitions
@@ -331,7 +340,11 @@ export class DocumentHosting implements Hosting {
   // gave a new item with data its key, so that Project#takeChanges() can
   // tell whether it changed:
   watchData(item: Item) {
-    if (item._key != null && !isLoading && !this.dataItems.has(item)) {
+    if (
+      (item._key != null || !this.hasDocument) &&
+      !isLoading &&
+      !this.dataItems.has(item)
+    ) {
       this.dataItems.set(item, getDataJSON(item))
     }
   }
@@ -358,7 +371,11 @@ export class DocumentHosting implements Hosting {
     // The data that scripts changed in place, see Item#data:
     if (project._changes) {
       for (const [item, taken] of dataItems) {
-        if (item._project !== project) {
+        // Without a document, removed items would stay here for good:
+        if (
+          item._project !== project ||
+          !this.hasDocument && !item.isInserted()
+        ) {
           dataItems.delete(item)
         } else {
           const json = getDataJSON(item)
@@ -399,7 +416,7 @@ export class DocumentHosting implements Hosting {
       // Project#symbolDefinitions loads them outside of items, too. The host
       // gives the definitions that its items refer to:
       whileLoading(this.project, () => {
-        const json = this.host.getDefinition(key)
+        const json = this.host.getDefinition?.(key)
         const loaded = json && this.importJSON(json)
         // Hosts give empty definitions for the keys that they have none of,
         // so nothing is a mistake of the host, e.g. in the form of its keys:
@@ -419,7 +436,7 @@ export class DocumentHosting implements Hosting {
   getDefinitions<T extends HostDefinition>(
     ctor: new (...args: any[]) => T
   ): T[] {
-    const keys = this.host.getDefinitionKeys(ctor.prototype.className)
+    const keys = this.host.getDefinitionKeys?.(ctor.prototype.className) ?? []
     return keys
       .map(key => this.getDefinition(key) as T)
       .concat(
@@ -434,6 +451,7 @@ export class DocumentHosting implements Hosting {
   // still shells use only the host's:
   getNewDefinitions(): HostDefinition[] {
     const changes = this.project._changes ?? []
+    const { hasDocument } = this
     const definitions: HostDefinition[] = []
     // Marked before their items are visited, but listed after them:
     const ids = new Set<number>()
@@ -442,13 +460,20 @@ export class DocumentHosting implements Hosting {
       if (definition && definition._key == null && !ids.has(definition._id)) {
         ids.add(definition._id)
         if (definition instanceof ItemDefinition) {
-          addDefinitions(definition._item)
+          addDefinitions(definition._item, true)
         }
         definitions.push(definition)
       }
     }
 
-    function addDefinitions(item: Item) {
+    // The items that the host doesn't have yet: those without a key, or
+    // without a document, those that were inserted since it took the
+    // changes, with their children:
+    function isNewItem(item: Item, isInserted: boolean) {
+      return hasDocument ? item._key == null : isInserted
+    }
+
+    function addDefinitions(item: Item, isNew: boolean) {
       if (!item._shell) {
         addDefinition(item._definition)
         for (const color of getColors(item, true)) {
@@ -456,24 +481,27 @@ export class DocumentHosting implements Hosting {
           addDefinition(color.swatch)
         }
         // The children of the host's items are logged themselves:
-        if (item._key == null && item._children) {
-          item._children.forEach(addDefinitions)
+        if (isNew && item._children) {
+          for (const child of item._children) {
+            addDefinitions(child, isNewItem(child, true))
+          }
         }
       }
     }
 
     // The changes are of items or of definitions, of which swatches hold
     // no items that could use new definitions:
-    for (const { item, definition } of changes) {
+    for (const { item, definition, flags } of changes) {
       if (item) {
         if (item.isInserted()) {
-          addDefinitions(item)
+          const isInserted = !!(flags & ChangeFlag.INSERTION)
+          addDefinitions(item, isNewItem(item, isInserted))
         }
       } else if (
         definition instanceof ItemDefinition &&
         definition._key != null
       ) {
-        addDefinitions(definition._item)
+        addDefinitions(definition._item, true)
       }
     }
     return definitions
@@ -483,7 +511,7 @@ export class DocumentHosting implements Hosting {
   // items that use it change along with it. One that the host no longer
   // has is emptied, and draws nothing:
   reloadDefinition(definition: HostDefinition) {
-    const json = this.host.getDefinition(definition._key!)
+    const json = this.host.getDefinition?.(definition._key!)
     if (definition instanceof SwatchDefinition) {
       const loaded: SwatchDefinition = json
         ? this.importJSON(json)
@@ -515,7 +543,7 @@ export class DocumentHosting implements Hosting {
     const { itemsByKey } = this
     let item = itemsByKey[key]
     if (!item || !item.isInserted()) {
-      for (const ancestorKey of this.host.getAncestorKeys(key) ?? []) {
+      for (const ancestorKey of this.host.getAncestorKeys?.(key) ?? []) {
         const ancestor = itemsByKey[ancestorKey]
         if (ancestor) {
           // Reading the children loads them:
@@ -527,6 +555,33 @@ export class DocumentHosting implements Hosting {
     return item?.isInserted() ? item : null
   }
 
+  // Exports the item's own content, see Project#exportContent():
+  exportContent(item: Item, options?: ExportJSONOptions) {
+    const json = serialize(item, { ...options, content: true })
+    return options?.asString === false ? json : JSON.stringify(json)
+  }
+
+  // Imports the item's own content as the host's, which isn't a change of a
+  // script, see Project#importContent():
+  importContent(item: Item, json: string | any[]) {
+    const data = typeof json === 'string' ? JSON.parse(json) : json
+    whileLoading(this.project, () => {
+      if (item._hasChildren) {
+        // Containers keep their children and what is selected of them, and
+        // only take whether they are selected themselves:
+        const { root } = splitDictionary(data)
+        item._changeSelection(ItemSelection.ITEM, !!root[1].selected)
+        item._importJSON(data, { children: true, selected: true })
+      } else {
+        item._importJSON(data)
+      }
+    })
+    // The data is the host's as it is now:
+    if (this.dataItems.has(item)) {
+      this.dataItems.set(item, getDataJSON(item))
+    }
+  }
+
   load(item: Item) {
     whileLoading(this.project, () => this.loadContent(item))
   }
@@ -536,7 +591,7 @@ export class DocumentHosting implements Hosting {
   loadContent(item: Item) {
     const { project } = this
     // Only keyed items load content:
-    const value = this.host.getContent(item._key!)
+    const value = this.host.getContent!(item._key!)
     const json = typeof value === 'string' ? JSON.parse(value) : value
     // Start shells from the class defaults, so loading doesn't recurse when
     // it reads fields that it hasn't filled in yet:
@@ -563,7 +618,7 @@ export class DocumentHosting implements Hosting {
   }
 
   loadChildren(item: Item) {
-    const columns = this.host.getChildren(item._key)
+    const columns = this.host.getChildren!(item._key)
     whileLoading(this.project, () => this.setChildren(item, columns))
   }
 
@@ -674,9 +729,9 @@ export class DocumentHosting implements Hosting {
         project._updateSelection(child)
       }
       if (owner instanceof Item) {
-        this.setChildren(owner, this.host.getChildren(owner._key))
+        this.setChildren(owner, this.host.getChildren!(owner._key))
       } else {
-        this.setChildren(project, this.host.getChildren(null))
+        this.setChildren(project, this.host.getChildren!(null))
         // The first layer becomes active when the active one is gone:
         const active = project._activeLayer
         if (!active || !project._children.includes(active)) {
@@ -1287,6 +1342,22 @@ inject(Project.prototype, {
     return getHosting(this)?.getItemByKey(key) ?? null
   },
 
+  exportContent(this: Project, item: Item, options?: ExportJSONOptions) {
+    const hosting = getHosting(this)
+    if (!hosting) {
+      throw new Error('Unable to export content in a project without a host.')
+    }
+    return hosting.exportContent(item, options)
+  },
+
+  importContent(this: Project, item: Item, json: string | unknown[]) {
+    const hosting = getHosting(this)
+    if (!hosting) {
+      throw new Error('Unable to import content in a project without a host.')
+    }
+    hosting.importContent(item, json)
+  },
+
   hasDrawHandlers(this: Project): boolean {
     return this._hasDrawHandlers() || !!this._scope.tool?.responds('draw')
   },
@@ -1437,6 +1508,16 @@ declare module '../item/Project.ts' {
      * load them in full, unless the host leaves drawing to the project with
      * `draw: true`.
      *
+     * A host without `getChildren()` has no document of its own: the items
+     * of the project are the document, which starts empty and loads through
+     * {@link #importJSON(json)}. Its items have no keys and are never
+     * shells, so the host needs none of `getBounds()`, `getContent()`,
+     * `getImage()`, `getStory()` and `getAncestorKeys()`. It can still share
+     * definitions by their keys, and {@link #takeChanges()} lists the
+     * data that scripts changed in place for all items. For its undo, it
+     * keeps the content of the changed items, see
+     * {@link #exportContent(item, options)}.
+     *
      * The host provides:
      * - `getChildren(key)`, which returns the records of the children of
      *   the node with the given key, or of the top level for `null`, as
@@ -1494,9 +1575,9 @@ declare module '../item/Project.ts' {
      *   loading the items that it draws. {@link View#autoUpdate} stays as
      *   it is, and {@link #invalidate(columns)} asks the view to update.
      *   Nodes that Paper.js has no class for draw nothing.
-     * - `getDefinition(key)`, for the pattern and symbol definitions that
-     *   the host shares between its items, which the JSON of its items
-     *   refers to as `['@key']`, as in `fillColor: ['pattern',
+     * - Optionally `getDefinition(key)`, for the pattern and symbol
+     *   definitions that the host shares between its items, which the JSON
+     *   of its items refers to as `['@key']`, as in `fillColor: ['pattern',
      *   ['@pattern/Dots'], matrix]` or `definition: ['@symbol/Star']`.
      *   It returns the definition in the form of
      *   {@link Item#exportJSON(options)}, with its whole item:
@@ -1513,8 +1594,8 @@ declare module '../item/Project.ts' {
      *   `{ definition, flags }` with the `ChangeFlag.INSERTION` flag,
      *   followed by the changes of the host's definitions. Renaming those
      *   isn't supported.
-     * - `getDefinitionKeys(type)`, which returns the keys of all the
-     *   host's definitions of the type, `'SymbolDefinition'` or
+     * - Optionally `getDefinitionKeys(type)`, which returns the keys of all
+     *   the host's definitions of the type, `'SymbolDefinition'` or
      *   `'PatternDefinition'`, for {@link #symbolDefinitions} and
      *   {@link #patternDefinitions}.
      *
@@ -1555,6 +1636,39 @@ declare module '../item/Project.ts' {
      * @return the item, or `null` if the host has no such node
      */
     getItemByKey(key: number): Item | null
+
+    /**
+     * Exports the item's own content as JSON, as
+     * {@link Item#exportJSON(options)} does, but without the children of
+     * groups and layers, which are items with content of their own. Compound
+     * paths keep their paths. The definitions of the host are referred to by
+     * their keys, see {@link #host}.
+     *
+     * @param item the item to export the content of
+     * @param [options] the serialization options, see
+     *     {@link Item#exportJSON(options)}
+     * @return the exported JSON data
+     */
+    exportContent(
+      item: Item,
+      options?: ExportJSONOptions & { asString?: true }
+    ): string
+    exportContent(
+      item: Item,
+      options: ExportJSONOptions & { asString: false }
+    ): unknown[]
+
+    /**
+     * Imports content that {@link #exportContent(item, options)} gave into
+     * the item, e.g. to undo a change. What the JSON leaves out is reset, as
+     * {@link Item#importJSON(json)} does, but groups and layers keep their
+     * children, with what is selected of them. The import is the host's,
+     * not a change of a script, so {@link #takeChanges()} doesn't list it.
+     *
+     * @param item the item to import the content into
+     * @param json the JSON data to import from
+     */
+    importContent(item: Item, json: string | unknown[]): void
 
     /**
      * Checks whether any item of the project or class has draw handlers,
