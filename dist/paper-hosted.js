@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 16 20:16:15 2026 +0000
+ * Date: Thu Dec 17 17:06:55 2026 +0800
  *
  ***
  *
@@ -25709,7 +25709,8 @@ var paper = (function() {
 		/**
 		* Controls whether the view is automatically updated in the next animation
 		* frame on changes, or whether you prefer to manually call
-		* {@link #update()} or {@link #requestUpdate()} after changes.
+		* {@link #update()} after changes. When `false`, {@link #requestUpdate()}
+		* does not update the view either.
 		* Note that this is `true` by default, except for Node.js, where manual
 		* updates make more sense.
 		*/
@@ -25848,7 +25849,9 @@ var paper = (function() {
 		* Requests an update of the view if there are changes through the browser's
 		* requestAnimationFrame() mechanism for smooth animation. Note that when
 		* using built-in event handlers for interaction, animation and load events,
-		* updates are invoked for you automatically at the end.
+		* updates are invoked for you automatically at the end. With
+		* {@link #autoUpdate} set to `false`, the frame only emits the `frame`
+		* events of a playing animation, and changes wait for {@link #update()}.
 		*/
 		requestUpdate() {
 			if (!this._requested && hasDisplay()) {
