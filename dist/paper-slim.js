@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 16 23:03:22 2026 +0100
+ * Date: Thu Dec 17 01:45:59 2026 +0100
  */
 var paper = (function() {
 
@@ -11451,11 +11451,20 @@ var paper = (function() {
 		_serialize(options, dictionary, exclude) {
 			const props = {};
 			const self = this;
+			const { content } = options;
+			const nested = content ? {
+				...options,
+				content: false
+			} : options;
+			const excluded = content && this._hasChildren ? {
+				...exclude,
+				children: true
+			} : exclude;
 			const serializeFields = (fields) => {
 				for (const key in fields) {
 					const isData = key === "data";
 					const value = isData ? this._data ?? {} : self[key];
-					if (!exclude?.[key] && !equals(value, fields[key])) props[key] = serialize(value, options, !isData, dictionary);
+					if (!excluded?.[key] && !equals(value, fields[key])) props[key] = serialize(value, nested, !isData, dictionary);
 				}
 			};
 			serializeFields(this._serializeFields);
@@ -12829,6 +12838,9 @@ var paper = (function() {
 		*     imported item added as its child, or `null` if it can't have children
 		*/
 		importJSON(json) {
+			return this._importJSON(json);
+		}
+		_importJSON(json, exclude) {
 			const data = typeof json === "string" ? JSON.parse(json) : json;
 			const { root } = splitDictionary(data);
 			const props = root?.[0] === this.className && root[1];
@@ -12841,11 +12853,11 @@ var paper = (function() {
 				const defaults = {};
 				const self = this;
 				const other = item;
-				for (const key in fields) if (!(key in props) && !equals(self[key], other[key])) defaults[key] = other[key];
+				for (const key in fields) if (!(key in props) && !exclude?.[key] && !equals(self[key], other[key])) defaults[key] = other[key];
 				this.set(defaults);
 			}
 			const hosting = this._project._hosting;
-			const result = importJSONInto(data, this, hosting && ((key) => hosting.getDefinition(key)));
+			const result = importJSONInto(data, this, hosting && ((key) => hosting.getDefinition(key)), exclude);
 			return result !== this ? this.addChild(result) : result;
 		}
 		/**
@@ -14096,12 +14108,12 @@ var paper = (function() {
 	function importJSON(json) {
 		return importJSONInto(json);
 	}
-	function importJSONInto(json, target, resolve) {
+	function importJSONInto(json, target, resolve, exclude) {
 		return deserialize(typeof json === "string" ? JSON.parse(json) : json, (ctor, args, isRoot) => {
 			if (isRoot && target?.constructor === ctor) {
 				const item = target;
 				target = null;
-				return item.set(args[0]);
+				return item.set(args[0], exclude);
 			}
 			const isLayer = ctor === Layer || ctor.prototype instanceof Layer;
 			if (args.length === 1 && ctor.prototype instanceof Item && !isLayer && isPlainObject(args[0])) args[0].insert = false;

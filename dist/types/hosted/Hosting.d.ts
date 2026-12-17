@@ -1,4 +1,5 @@
 import { Item, Matrix, Project, Raster, Rectangle, Style, TextItem } from '../internal.ts';
+import type { ExportJSONOptions } from '../core/serialization.ts';
 import type { TextLine } from '../text/layout.ts';
 import type { BoundsOptions } from '../item/Item.ts';
 import type { HostDefinition, Hosting } from '../item/hosting.ts';
@@ -28,24 +29,25 @@ export type ChangedColumns = HostColumns | Pick<HostColumns, 'definitions' | 'la
  * {@link Project#host}.
  */
 export type Host = {
-    getChildren(key: number | null): HostColumns;
+    getChildren?(key: number | null): HostColumns;
     getBounds?(key: number): ArrayLike<number> | null;
-    getContent(key: number): unknown[] | string;
+    getContent?(key: number): unknown[] | string;
     getImage?(key: number): HTMLCanvasElement;
     embed?(key: number): void;
     getStory?(key: number): unknown[] | string;
-    getAncestorKeys(key: number): number[] | null;
+    getAncestorKeys?(key: number): number[] | null;
     layOut?(json: string | null, start: number, key: number | null): {
         end: number;
         lines: TextLine[];
     };
-    getDefinition(key: string): unknown[] | string | null;
-    getDefinitionKeys(type: string): string[];
+    getDefinition?(key: string): unknown[] | string | null;
+    getDefinitionKeys?(type: string): string[];
     draw?: boolean;
 };
 export declare class DocumentHosting implements Hosting {
     host: Host;
     project: Project;
+    hasDocument: boolean;
     shouldDrawItems: boolean;
     itemsByKey: Record<number, Item>;
     definitionsByKey: Record<string, HostDefinition>;
@@ -67,6 +69,8 @@ export declare class DocumentHosting implements Hosting {
     getNewDefinitions(): HostDefinition[];
     reloadDefinition(definition: HostDefinition): void;
     getItemByKey(key: number): Item | null;
+    exportContent(item: Item, options?: ExportJSONOptions): any;
+    importContent(item: Item, json: string | any[]): void;
     load(item: Item): void;
     loadContent(item: Item): void;
     loadChildren(item: Item): void;
@@ -136,6 +140,16 @@ declare module '../item/Project.ts' {
          * load them in full, unless the host leaves drawing to the project with
          * `draw: true`.
          *
+         * A host without `getChildren()` has no document of its own: the items
+         * of the project are the document, which starts empty and loads through
+         * {@link #importJSON(json)}. Its items have no keys and are never
+         * shells, so the host needs none of `getBounds()`, `getContent()`,
+         * `getImage()`, `getStory()` and `getAncestorKeys()`. It can still share
+         * definitions by their keys, and {@link #takeChanges()} lists the
+         * data that scripts changed in place for all items. For its undo, it
+         * keeps the content of the changed items, see
+         * {@link #exportContent(item, options)}.
+         *
          * The host provides:
          * - `getChildren(key)`, which returns the records of the children of
          *   the node with the given key, or of the top level for `null`, as
@@ -193,9 +207,9 @@ declare module '../item/Project.ts' {
          *   loading the items that it draws. {@link View#autoUpdate} stays as
          *   it is, and {@link #invalidate(columns)} asks the view to update.
          *   Nodes that Paper.js has no class for draw nothing.
-         * - `getDefinition(key)`, for the pattern and symbol definitions that
-         *   the host shares between its items, which the JSON of its items
-         *   refers to as `['@key']`, as in `fillColor: ['pattern',
+         * - Optionally `getDefinition(key)`, for the pattern and symbol
+         *   definitions that the host shares between its items, which the JSON
+         *   of its items refers to as `['@key']`, as in `fillColor: ['pattern',
          *   ['@pattern/Dots'], matrix]` or `definition: ['@symbol/Star']`.
          *   It returns the definition in the form of
          *   {@link Item#exportJSON(options)}, with its whole item:
@@ -212,8 +226,8 @@ declare module '../item/Project.ts' {
          *   `{ definition, flags }` with the `ChangeFlag.INSERTION` flag,
          *   followed by the changes of the host's definitions. Renaming those
          *   isn't supported.
-         * - `getDefinitionKeys(type)`, which returns the keys of all the
-         *   host's definitions of the type, `'SymbolDefinition'` or
+         * - Optionally `getDefinitionKeys(type)`, which returns the keys of all
+         *   the host's definitions of the type, `'SymbolDefinition'` or
          *   `'PatternDefinition'`, for {@link #symbolDefinitions} and
          *   {@link #patternDefinitions}.
          *
@@ -253,6 +267,35 @@ declare module '../item/Project.ts' {
          * @return the item, or `null` if the host has no such node
          */
         getItemByKey(key: number): Item | null;
+        /**
+         * Exports the item's own content as JSON, as
+         * {@link Item#exportJSON(options)} does, but without the children of
+         * groups and layers, which are items with content of their own. Compound
+         * paths keep their paths. The definitions of the host are referred to by
+         * their keys, see {@link #host}.
+         *
+         * @param item the item to export the content of
+         * @param [options] the serialization options, see
+         *     {@link Item#exportJSON(options)}
+         * @return the exported JSON data
+         */
+        exportContent(item: Item, options?: ExportJSONOptions & {
+            asString?: true;
+        }): string;
+        exportContent(item: Item, options: ExportJSONOptions & {
+            asString: false;
+        }): unknown[];
+        /**
+         * Imports content that {@link #exportContent(item, options)} gave into
+         * the item, e.g. to undo a change. What the JSON leaves out is reset, as
+         * {@link Item#importJSON(json)} does, but groups and layers keep their
+         * children, with what is selected of them. The import is the host's,
+         * not a change of a script, so {@link #takeChanges()} doesn't list it.
+         *
+         * @param item the item to import the content into
+         * @param json the JSON data to import from
+         */
+        importContent(item: Item, json: string | unknown[]): void;
         /**
          * Checks whether any item of the project or class has draw handlers,
          * {@link Item#onDraw} or, for the selected items,

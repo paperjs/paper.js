@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 16 23:03:22 2026 +0100
+ * Date: Thu Dec 17 01:45:59 2026 +0100
  *
  ***
  *
@@ -11462,11 +11462,20 @@ var paper = (function() {
 		_serialize(options, dictionary, exclude) {
 			const props = {};
 			const self = this;
+			const { content } = options;
+			const nested = content ? {
+				...options,
+				content: false
+			} : options;
+			const excluded = content && this._hasChildren ? {
+				...exclude,
+				children: true
+			} : exclude;
 			const serializeFields = (fields) => {
 				for (const key in fields) {
 					const isData = key === "data";
 					const value = isData ? this._data ?? {} : self[key];
-					if (!exclude?.[key] && !equals(value, fields[key])) props[key] = serialize(value, options, !isData, dictionary);
+					if (!excluded?.[key] && !equals(value, fields[key])) props[key] = serialize(value, nested, !isData, dictionary);
 				}
 			};
 			serializeFields(this._serializeFields);
@@ -12840,6 +12849,9 @@ var paper = (function() {
 		*     imported item added as its child, or `null` if it can't have children
 		*/
 		importJSON(json) {
+			return this._importJSON(json);
+		}
+		_importJSON(json, exclude) {
 			const data = typeof json === "string" ? JSON.parse(json) : json;
 			const { root } = splitDictionary(data);
 			const props = root?.[0] === this.className && root[1];
@@ -12852,11 +12864,11 @@ var paper = (function() {
 				const defaults = {};
 				const self = this;
 				const other = item;
-				for (const key in fields) if (!(key in props) && !equals(self[key], other[key])) defaults[key] = other[key];
+				for (const key in fields) if (!(key in props) && !exclude?.[key] && !equals(self[key], other[key])) defaults[key] = other[key];
 				this.set(defaults);
 			}
 			const hosting = this._project._hosting;
-			const result = importJSONInto(data, this, hosting && ((key) => hosting.getDefinition(key)));
+			const result = importJSONInto(data, this, hosting && ((key) => hosting.getDefinition(key)), exclude);
 			return result !== this ? this.addChild(result) : result;
 		}
 		/**
@@ -14107,12 +14119,12 @@ var paper = (function() {
 	function importJSON(json) {
 		return importJSONInto(json);
 	}
-	function importJSONInto(json, target, resolve) {
+	function importJSONInto(json, target, resolve, exclude) {
 		return deserialize(typeof json === "string" ? JSON.parse(json) : json, (ctor, args, isRoot) => {
 			if (isRoot && target?.constructor === ctor) {
 				const item = target;
 				target = null;
-				return item.set(args[0]);
+				return item.set(args[0], exclude);
 			}
 			const isLayer = ctor === Layer || ctor.prototype instanceof Layer;
 			if (args.length === 1 && ctor.prototype instanceof Item && !isLayer && isPlainObject(args[0])) args[0].insert = false;
@@ -29603,6 +29615,7 @@ var paper = (function() {
 	var DocumentHosting = class {
 		host;
 		project;
+		hasDocument;
 		shouldDrawItems;
 		itemsByKey = {};
 		definitionsByKey = {};
@@ -29610,10 +29623,11 @@ var paper = (function() {
 		constructor(project, host) {
 			this.host = host;
 			this.project = project;
+			this.hasDocument = !!host.getChildren;
 			this.shouldDrawItems = !!host.draw;
 			project._hosting = this;
 			if (!this.shouldDrawItems) project._view.autoUpdate = false;
-			whileLoading(project, () => {
+			if (this.hasDocument) whileLoading(project, () => {
 				this.setChildren(project, host.getChildren(null));
 				project._activeLayer = project._children[0] ?? null;
 			});
@@ -29694,7 +29708,7 @@ var paper = (function() {
 			setReordered(item);
 		}
 		watchData(item) {
-			if (item._key != null && !isLoading && !this.dataItems.has(item)) this.dataItems.set(item, getDataJSON(item));
+			if ((item._key != null || !this.hasDocument) && !isLoading && !this.dataItems.has(item)) this.dataItems.set(item, getDataJSON(item));
 		}
 		hasChanges() {
 			const { project } = this;
@@ -29702,7 +29716,7 @@ var paper = (function() {
 		}
 		takeChanges(take) {
 			const { project, dataItems } = this;
-			if (project._changes) for (const [item, taken] of dataItems) if (item._project !== project) dataItems.delete(item);
+			if (project._changes) for (const [item, taken] of dataItems) if (item._project !== project || !this.hasDocument && !item.isInserted()) dataItems.delete(item);
 			else {
 				const json = getDataJSON(item);
 				if (json !== taken) {
@@ -29723,7 +29737,7 @@ var paper = (function() {
 			let definition = definitionsByKey[key];
 			if (!definition) {
 				whileLoading(this.project, () => {
-					const json = this.host.getDefinition(key);
+					const json = this.host.getDefinition?.(key);
 					const loaded = json && this.importJSON(json);
 					if (!loaded) throw new Error(`Unknown host definition: '${key}'.`);
 					loaded._key = key;
@@ -29734,36 +29748,40 @@ var paper = (function() {
 			return definition;
 		}
 		getDefinitions(ctor) {
-			return this.host.getDefinitionKeys(ctor.prototype.className).map((key) => this.getDefinition(key)).concat(this.getNewDefinitions().filter((definition) => definition instanceof ctor));
+			return (this.host.getDefinitionKeys?.(ctor.prototype.className) ?? []).map((key) => this.getDefinition(key)).concat(this.getNewDefinitions().filter((definition) => definition instanceof ctor));
 		}
 		getNewDefinitions() {
 			const changes = this.project._changes ?? [];
+			const { hasDocument } = this;
 			const definitions = [];
 			const ids = /* @__PURE__ */ new Set();
 			function addDefinition(definition) {
 				if (definition && definition._key == null && !ids.has(definition._id)) {
 					ids.add(definition._id);
-					if (definition instanceof ItemDefinition) addDefinitions(definition._item);
+					if (definition instanceof ItemDefinition) addDefinitions(definition._item, true);
 					definitions.push(definition);
 				}
 			}
-			function addDefinitions(item) {
+			function isNewItem(item, isInserted) {
+				return hasDocument ? item._key == null : isInserted;
+			}
+			function addDefinitions(item, isNew) {
 				if (!item._shell) {
 					addDefinition(item._definition);
 					for (const color of getColors(item, true)) {
 						addDefinition(color.type === "pattern" ? color.pattern : null);
 						addDefinition(color.swatch);
 					}
-					if (item._key == null && item._children) item._children.forEach(addDefinitions);
+					if (isNew && item._children) for (const child of item._children) addDefinitions(child, isNewItem(child, true));
 				}
 			}
-			for (const { item, definition } of changes) if (item) {
-				if (item.isInserted()) addDefinitions(item);
-			} else if (definition instanceof ItemDefinition && definition._key != null) addDefinitions(definition._item);
+			for (const { item, definition, flags } of changes) if (item) {
+				if (item.isInserted()) addDefinitions(item, isNewItem(item, !!(flags & ChangeFlag.INSERTION)));
+			} else if (definition instanceof ItemDefinition && definition._key != null) addDefinitions(definition._item, true);
 			return definitions;
 		}
 		reloadDefinition(definition) {
-			const json = this.host.getDefinition(definition._key);
+			const json = this.host.getDefinition?.(definition._key);
 			if (definition instanceof SwatchDefinition) {
 				const loaded = json ? this.importJSON(json) : new SwatchDefinition();
 				if (loaded.gradient) definition.gradient = loaded.gradient.clone();
@@ -29782,13 +29800,34 @@ var paper = (function() {
 			const { itemsByKey } = this;
 			let item = itemsByKey[key];
 			if (!item || !item.isInserted()) {
-				for (const ancestorKey of this.host.getAncestorKeys(key) ?? []) {
+				for (const ancestorKey of this.host.getAncestorKeys?.(key) ?? []) {
 					const ancestor = itemsByKey[ancestorKey];
 					if (ancestor) ancestor.children;
 				}
 				item = itemsByKey[key];
 			}
 			return item?.isInserted() ? item : null;
+		}
+		exportContent(item, options) {
+			const json = serialize(item, {
+				...options,
+				content: true
+			});
+			return options?.asString === false ? json : JSON.stringify(json);
+		}
+		importContent(item, json) {
+			const data = typeof json === "string" ? JSON.parse(json) : json;
+			whileLoading(this.project, () => {
+				if (item._hasChildren) {
+					const { root } = splitDictionary(data);
+					item._changeSelection(ItemSelection.ITEM, !!root[1].selected);
+					item._importJSON(data, {
+						children: true,
+						selected: true
+					});
+				} else item._importJSON(data);
+			});
+			if (this.dataItems.has(item)) this.dataItems.set(item, getDataJSON(item));
 		}
 		load(item) {
 			whileLoading(this.project, () => this.loadContent(item));
@@ -30240,6 +30279,16 @@ var paper = (function() {
 		},
 		getItemByKey(key) {
 			return getHosting(this)?.getItemByKey(key) ?? null;
+		},
+		exportContent(item, options) {
+			const hosting = getHosting(this);
+			if (!hosting) throw new Error("Unable to export content in a project without a host.");
+			return hosting.exportContent(item, options);
+		},
+		importContent(item, json) {
+			const hosting = getHosting(this);
+			if (!hosting) throw new Error("Unable to import content in a project without a host.");
+			hosting.importContent(item, json);
 		},
 		hasDrawHandlers() {
 			return this._hasDrawHandlers() || !!this._scope.tool?.responds("draw");

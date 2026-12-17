@@ -5,6 +5,7 @@ export type ExportJSONOptions = {
 };
 export type JSONOptions = ExportJSONOptions & {
     formatter: Formatter;
+    content?: boolean;
 };
 export type JSONDictionary = {
     definitions: Record<string, unknown[]>;

@@ -1237,6 +1237,7 @@ export declare class Item extends Emitter {
      *     imported item added as its child, or `null` if it can't have children
      */
     importJSON(json: string | unknown[]): Item | null;
+    _importJSON(json: string | unknown[], exclude?: Record<string, boolean>): Item | null;
     /**
      * Exports the item with its content and child items as an SVG DOM. With
      * `options.bounds` or `options.matrix`, the item is wrapped in an `<svg>`
@@ -2932,5 +2933,5 @@ export interface Item extends ItemStyleProperties {
  * @return the imported value
  */
 export declare function importJSON(json: string | unknown[]): unknown;
-export declare function importJSONInto(json: string | any[], target?: Item | null, resolve?: ((key: string) => any) | null): any;
+export declare function importJSONInto(json: string | any[], target?: Item | null, resolve?: ((key: string) => any) | null, exclude?: Record<string, boolean>): any;
 export {};
