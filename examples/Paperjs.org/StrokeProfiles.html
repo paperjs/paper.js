@@ -555,8 +555,7 @@
 
         document.getElementById('canvas').addEventListener('wheel',
             function(event) {
-                var point = view.viewToProject(
-                        DomEvent.getOffset(event, view.element));
+                var point = view.getEventPoint(event);
                 view.scale(Math.pow(1.002, -event.deltaY), point);
                 event.preventDefault();
                 update();
