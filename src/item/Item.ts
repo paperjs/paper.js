@@ -3133,6 +3133,10 @@ export class Item extends Emitter {
    * that keep their matrix draw all their content through it, so their
    * strokes scale along, unless {@link #strokeScaling} is `false`.
    *
+   * The options that are left out take their values from `settings.transform`
+   * of {@link PaperScope#settings}, also in everything else that transforms
+   * items, such as {@link #scale(scale)} or setting {@link #position}.
+   *
    * @param matrix the matrix by which the item shall be transformed
    * @param [options] controls what the transformation includes
    * @option [options.strokes=false] {Boolean} whether to scale the
@@ -3149,7 +3153,13 @@ export class Item extends Emitter {
    * path.transform(new Matrix().scale(2, path.position), { strokes: true });
    */
   transform(matrix: Matrix, options?: TransformOptions): this {
-    return transformItem(this, matrix, options)
+    // The settings of the scope hold the defaults of the options:
+    const { transform } = this._project._scope.settings
+    return transformItem(
+      this,
+      matrix,
+      options ? { ...transform, ...options } : transform
+    )
   }
 
   _transformContent(

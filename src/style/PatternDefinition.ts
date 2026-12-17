@@ -27,7 +27,8 @@ import {
   getCanvas,
   getWindow,
   registerClasses,
-  serialize
+  serialize,
+  transformItem
 } from '../internal.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { SizeLike } from '../basic/Size.ts'
@@ -446,7 +447,7 @@ export class PatternDefinition extends ItemDefinition {
       for (const offset of this._getOffsets(inverse._transformBounds(bounds))) {
         tiles.addChild(this._item.clone(false).translate(offset))
       }
-      tiles.transform(matrix)
+      transformItem(tiles, matrix)
     }
     return tiles
   }

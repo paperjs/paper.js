@@ -17,7 +17,8 @@ import {
   Matrix,
   Point,
   Rectangle,
-  isInheritingStyle
+  isInheritingStyle,
+  transformItem
 } from '../internal.ts'
 import type { InternalBoundsOptions, Item } from './Item.ts'
 import type { ItemDefinition } from './ItemDefinition.ts'
@@ -272,7 +273,8 @@ export function setStrokeBounds(item: Item, rect: Rectangle) {
   }
   // Scale the item, and move the center of its stroke bounds to the
   // rectangle's center, which centers what can't be reached:
-  item.transform(
+  transformItem(
+    item,
     new Matrix()
       .translate(rect.center.subtract(getStrokeBounds(sx, sy).center))
       .append(getMatrix(sx, sy))

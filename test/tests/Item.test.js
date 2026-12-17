@@ -2136,6 +2136,52 @@ describe('Item', () => {
     equals(path.strokeWidth, 2, 'setting matrix with applyMatrix')
   })
 
+  test('PaperScope#settings.transform', () => {
+    const matrix = new Matrix().scale(2)
+    const settings = paper.settings.transform
+
+    function createPath() {
+      return Path.rectangle({
+        point: [0, 0],
+        size: [10, 10],
+        strokeColor: 'black',
+        fillColor: {
+          gradient: { stops: ['red', 'blue'] },
+          origin: [0, 0],
+          destination: [10, 0]
+        }
+      })
+    }
+
+    equals(settings, {}, 'no defaults at first')
+    settings.strokes = true
+    settings.gradients = false
+    try {
+      let path = createPath().transform(matrix)
+      equals(path.strokeWidth, 2, 'strokes from the settings')
+      equals(path.fillColor.destination, new Point(10, 0), 'gradients too')
+      path = createPath().transform(matrix, { strokes: false })
+      equals(path.strokeWidth, 1, 'the option wins')
+      equals(path.fillColor.destination, new Point(10, 0), 'the rest stays')
+      path = createPath().scale(2, [0, 0])
+      equals(path.strokeWidth, 2, 'scale() follows the settings')
+      path = createPath()
+      path.position = [15, 5]
+      equals(path.fillColor.origin, new Point(0, 0), 'and so does #position')
+      // What the library transforms itself stays as it is:
+      path = createPath()
+      path.strokeBounds = new Rectangle(0, 0, 40, 40)
+      equals(path.strokeWidth, 1, 'setting #strokeBounds keeps the stroke')
+      equals(path.strokeBounds, new Rectangle(0, 0, 40, 40), 'and fits')
+    } finally {
+      delete settings.strokes
+      delete settings.gradients
+    }
+    const path = createPath().transform(matrix)
+    equals(path.strokeWidth, 1, 'back to the defaults')
+    equals(path.fillColor.destination, new Point(20, 0), 'back to the defaults')
+  })
+
   test('item.transform() with options.gradients and options.patterns', () => {
     const matrix = new Matrix().translate(5, 0)
     const definition = new PatternDefinition(

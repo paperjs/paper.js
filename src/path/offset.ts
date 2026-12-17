@@ -24,7 +24,8 @@ import {
   getPathValues,
   getRegion,
   getStrokeProfileEntries,
-  placeResult
+  placeResult,
+  transformItem
 } from '../internal.ts'
 import type { Item } from '../item/Item.ts'
 import type { StrokeProfileStop } from './StrokeProfileStop.ts'
@@ -98,7 +99,7 @@ export function outlinePathItem(
     )
   }
   if (isScaling) {
-    result.transform(item._matrix)
+    transformItem(result, item._matrix)
   }
   result = placeResult(item, result, { insert })
   result.fillColor = item.strokeColor

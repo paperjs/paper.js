@@ -48,7 +48,8 @@ import {
   takeStrokeProfile,
   traceBoolean,
   tracePaths,
-  writeSVGPath
+  writeSVGPath,
+  transformItem
 } from '../internal.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { SizeLike } from '../basic/Size.ts'
@@ -1681,7 +1682,7 @@ export abstract class PathItem extends Item {
     )
     result.dashArray = []
     if (isScaling) {
-      result.transform(this._matrix)
+      transformItem(result, this._matrix)
     }
     return result
   }
