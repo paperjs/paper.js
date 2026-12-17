@@ -19,7 +19,8 @@ import {
   drawItem,
   groupStyleDefaults,
   isPlainObject,
-  registerClasses
+  registerClasses,
+  transformItem
 } from '../internal.ts'
 import type { ItemProps } from './props.ts'
 import type { Point } from '../basic/Point.ts'
@@ -234,7 +235,7 @@ export class Group extends Item {
     // their content or their own matrix, depending on their applyMatrix:
     if (!matrix.isIdentity()) {
       for (const child of children) {
-        child.transform(matrix)
+        transformItem(child, matrix)
       }
     }
     return this.replaceWith(...children) ? children : null
