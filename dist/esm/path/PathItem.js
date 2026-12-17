@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { CompoundPath, Curve, Formatter, GEOMETRIC_EPSILON, Group, Item, Path, Point, closePaths, containsPoint, createPathItem, createResult, expandStroke, findItemBoundsCollisions, getAppliedCopy, getCurveValues, getEpsilon, getFeature, getLocalCopy, getOperands, getPathDashes, getPathValues, getRegion, getScope, getSegmentValues, isPlainObject, offsetPathItem, outlinePathItem, placeResult, readSVGPath, registerClasses, reorientPaths, setStrokeProfileRuns, splitBoolean, takeStrokeProfile, traceBoolean, tracePaths, writeSVGPath } from "../internal.js";
+import { CompoundPath, Curve, Formatter, GEOMETRIC_EPSILON, Group, Item, Path, Point, closePaths, containsPoint, createPathItem, createResult, expandStroke, findItemBoundsCollisions, getAppliedCopy, getCurveValues, getEpsilon, getFeature, getLocalCopy, getOperands, getPathDashes, getPathValues, getRegion, getScope, getSegmentValues, isPlainObject, offsetPathItem, outlinePathItem, placeResult, readSVGPath, registerClasses, reorientPaths, setStrokeProfileRuns, splitBoolean, takeStrokeProfile, traceBoolean, tracePaths, writeSVGPath, transformItem } from "../internal.js";
 const { abs, max } = Math;
 /**
  * The PathItem class is the base for any items that describe paths and
@@ -683,7 +683,7 @@ export class PathItem extends Item {
         }), options);
         result.dashArray = [];
         if (isScaling) {
-            result.transform(this._matrix);
+            transformItem(result, this._matrix);
         }
         return result;
     }

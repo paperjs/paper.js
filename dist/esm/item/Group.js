@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, ChangeFlag, Item, clipToGeometry, drawGeometry, drawItem, groupStyleDefaults, isPlainObject, registerClasses } from "../internal.js";
+import { Change, ChangeFlag, Item, clipToGeometry, drawGeometry, drawItem, groupStyleDefaults, isPlainObject, registerClasses, transformItem } from "../internal.js";
 /**
  * A Group is a collection of items. When you transform a Group, its children
  * are treated as a single unit without changing their relative positions.
@@ -117,7 +117,7 @@ export class Group extends Item {
         // their content or their own matrix, depending on their applyMatrix:
         if (!matrix.isIdentity()) {
             for (const child of children) {
-                child.transform(matrix);
+                transformItem(child, matrix);
             }
         }
         return this.replaceWith(...children) ? children : null;

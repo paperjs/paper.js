@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Thu Dec 17 01:52:27 2026 +0100
+ * Date: Thu Dec 17 02:48:14 2026 +0100
  */
 var paper = (function() {
 
@@ -10528,7 +10528,7 @@ var paper = (function() {
 			const tiles = new Group({ insert: false });
 			if (inverse) {
 				for (const offset of this._getOffsets(inverse._transformBounds(bounds))) tiles.addChild(this._item.clone(false).translate(offset));
-				tiles.transform(matrix);
+				transformItem(tiles, matrix);
 			}
 			return tiles;
 		}
@@ -11103,13 +11103,18 @@ var paper = (function() {
 		* @option [settings.hitTolerance=0] {Number} the default tolerance for hit-
 		*     tests, when no value is specified, and for the mouse events of items,
 		*     as a distance in the view, which stays the same at any zoom
+		* @option [settings.transform={}] {Object} the defaults of the options of
+		*     {@link Item#transform(matrix, options)}, `strokes`, `gradients` and
+		*     `patterns`, for all transformations of items that leave them out,
+		*     e.g. `settings.transform.patterns = false`
 		*/
 		settings = {
 			applyMatrix: true,
 			insertItems: true,
 			handleSize: 4,
 			segmentSize: null,
-			hitTolerance: 0
+			hitTolerance: 0,
+			transform: {}
 		};
 		/**
 		* The list of all open projects within the current Paper.js context.
@@ -13424,6 +13429,10 @@ var paper = (function() {
 		* that keep their matrix draw all their content through it, so their
 		* strokes scale along, unless {@link #strokeScaling} is `false`.
 		*
+		* The options that are left out take their values from `settings.transform`
+		* of {@link PaperScope#settings}, also in everything else that transforms
+		* items, such as {@link #scale(scale)} or setting {@link #position}.
+		*
 		* @param matrix the matrix by which the item shall be transformed
 		* @param [options] controls what the transformation includes
 		* @option [options.strokes=false] {Boolean} whether to scale the
@@ -13440,7 +13449,11 @@ var paper = (function() {
 		* path.transform(new Matrix().scale(2, path.position), { strokes: true });
 		*/
 		transform(matrix, options) {
-			return transformItem(this, matrix, options);
+			const { transform } = this._project._scope.settings;
+			return transformItem(this, matrix, options ? {
+				...transform,
+				...options
+			} : transform);
 		}
 		_transformContent(matrix, options) {
 			const children = this._children;
@@ -14209,7 +14222,7 @@ var paper = (function() {
 			const clipItem = this._getClipItem();
 			const matrix = this._matrix;
 			if (clipItem) clipItem.clipMask = false;
-			if (!matrix.isIdentity()) for (const child of children) child.transform(matrix);
+			if (!matrix.isIdentity()) for (const child of children) transformItem(child, matrix);
 			return this.replaceWith(...children) ? children : null;
 		}
 		/**
@@ -17747,7 +17760,7 @@ var paper = (function() {
 			sx = nx;
 			sy = ny;
 		}
-		item.transform(new Matrix().translate(rect.center.subtract(getStrokeBounds(sx, sy).center)).append(getMatrix(sx, sy)));
+		transformItem(item, new Matrix().translate(rect.center.subtract(getStrokeBounds(sx, sy).center)).append(getMatrix(sx, sy)));
 	}
 	/**
 	* Sets up a boundsCache structure that keeps track of items that keep
@@ -20586,7 +20599,7 @@ var paper = (function() {
 				insert: false
 			}), options);
 			result.dashArray = [];
-			if (isScaling) result.transform(this._matrix);
+			if (isScaling) transformItem(result, this._matrix);
 			return result;
 		}
 		static {
@@ -22785,7 +22798,7 @@ var paper = (function() {
 		let result;
 		if (!item._children && (isScaling || item._matrix.isIdentity()) && Object.values(strokeOptions).every((value) => value == null)) result = item._getStrokeOutline().clone({ insert: false });
 		else result = outlinePaths(isScaling ? getLocalCopy(item) : getAppliedCopy(item), getStrokeOptions(item, strokeOptions));
-		if (isScaling) result.transform(item._matrix);
+		if (isScaling) transformItem(result, item._matrix);
 		result = placeResult(item, result, { insert });
 		result.fillColor = item.strokeColor;
 		result.strokeColor = null;
@@ -28945,7 +28958,7 @@ var paper = (function() {
 			const rect = new Rectangle(convertValue(viewBox, "array"));
 			matrix.scale(tile.size.divide(rect.size)).translate(rect.point.negate());
 		}
-		item.transform(matrix);
+		transformItem(item, matrix);
 		const content = tile.contains(item.strokeBounds) ? item : new Group({
 			children: [Path.rectangle(tile), item],
 			clipped: true,
@@ -29144,7 +29157,8 @@ var paper = (function() {
 					case "skewY": matrix.skew(0, v[0]);
 				}
 			}
-			item.transform(matrix);
+			if (item instanceof Item) transformItem(item, matrix);
+			else item.transform(matrix);
 		}
 	}
 	function applyClipMask(item, value, name, node, styles, options) {
@@ -29265,7 +29279,7 @@ var paper = (function() {
 					clip.clipMask = true;
 					item.addChild(clip);
 				}
-				item.transform(new Matrix().scale(size?.divide(rect.size) ?? 1).translate(rect.point.negate()));
+				transformItem(item, new Matrix().scale(size?.divide(rect.size) ?? 1).translate(rect.point.negate()));
 			}
 		}
 	});
@@ -29422,7 +29436,7 @@ var paper = (function() {
 					children: others,
 					insert: false
 				}));
-				if (!matrix.isIdentity()) for (const layer of layers) layer.transform(matrix);
+				if (!matrix.isIdentity()) for (const layer of layers) transformItem(layer, matrix);
 			}
 		}
 		return layers;

@@ -70,13 +70,18 @@ export class PaperScope extends Base {
      * @option [settings.hitTolerance=0] {Number} the default tolerance for hit-
      *     tests, when no value is specified, and for the mouse events of items,
      *     as a distance in the view, which stays the same at any zoom
+     * @option [settings.transform={}] {Object} the defaults of the options of
+     *     {@link Item#transform(matrix, options)}, `strokes`, `gradients` and
+     *     `patterns`, for all transformations of items that leave them out,
+     *     e.g. `settings.transform.patterns = false`
      */
     settings = {
         applyMatrix: true,
         insertItems: true,
         handleSize: 4,
         segmentSize: null,
-        hitTolerance: 0
+        hitTolerance: 0,
+        transform: {}
     };
     /**
      * The list of all open projects within the current Paper.js context.

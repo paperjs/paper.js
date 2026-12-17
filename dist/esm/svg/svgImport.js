@@ -215,7 +215,7 @@ function importPattern(node, type, options) {
             .scale(tile.size.divide(rect.size))
             .translate(rect.point.negate());
     }
-    item.transform(matrix);
+    transformItem(item, matrix);
     // SVG clips the content of patterns by their tiles:
     const content = tile.contains(item.strokeBounds)
         ? item
@@ -515,7 +515,13 @@ function applyTransform(item, value, name, node) {
                     break;
             }
         }
-        item.transform(matrix);
+        // Items transform as SVG describes it, whatever the settings say:
+        if (item instanceof Item) {
+            transformItem(item, matrix);
+        }
+        else {
+            item.transform(matrix);
+        }
     }
 }
 function applyClipMask(item, value, name, node, styles, options) {
@@ -709,7 +715,7 @@ Object.assign(attributes, {
                 clip.clipMask = true;
                 item.addChild(clip);
             }
-            item.transform(new Matrix()
+            transformItem(item, new Matrix()
                 .scale(size?.divide(rect.size) ?? 1)
                 .translate(rect.point.negate()));
         }
@@ -960,7 +966,7 @@ function takeLayers(root) {
             }
             if (!matrix.isIdentity()) {
                 for (const layer of layers) {
-                    layer.transform(matrix);
+                    transformItem(layer, matrix);
                 }
             }
         }

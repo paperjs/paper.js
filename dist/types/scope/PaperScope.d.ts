@@ -1,4 +1,5 @@
 import { Base, Project } from '../internal.ts';
+import type { TransformOptions } from '../item/Item.ts';
 import type { Tool } from '../tool/Tool.ts';
 import type { View } from '../view/View.ts';
 import type { SizeLike } from '../basic/Size.ts';
@@ -72,6 +73,10 @@ export declare class PaperScope extends Base {
      * @option [settings.hitTolerance=0] {Number} the default tolerance for hit-
      *     tests, when no value is specified, and for the mouse events of items,
      *     as a distance in the view, which stays the same at any zoom
+     * @option [settings.transform={}] {Object} the defaults of the options of
+     *     {@link Item#transform(matrix, options)}, `strokes`, `gradients` and
+     *     `patterns`, for all transformations of items that leave them out,
+     *     e.g. `settings.transform.patterns = false`
      */
     settings: {
         applyMatrix: boolean;
@@ -79,6 +84,7 @@ export declare class PaperScope extends Base {
         handleSize: number;
         segmentSize: number | null;
         hitTolerance: number;
+        transform: TransformOptions;
     };
     /**
      * The list of all open projects within the current Paper.js context.

@@ -11,7 +11,7 @@
  */
 // The offsets and stroke outlines of path items, through the outlines of
 // strokes on plain paths, see outlineStroke().
-import { Group, Path, Point, createPathItem, getAppliedCopy, getFeature, getLocalCopy, getPathValues, getRegion, getStrokeProfileEntries, placeResult } from "../internal.js";
+import { Group, Path, Point, createPathItem, getAppliedCopy, getFeature, getLocalCopy, getPathValues, getRegion, getStrokeProfileEntries, placeResult, transformItem } from "../internal.js";
 const { abs } = Math;
 export function offsetPathItem(item, distance, options) {
     const { offset, offsetPath } = getFeature('offset');
@@ -58,7 +58,7 @@ export function outlinePathItem(item, options) {
         result = outlinePaths(isScaling ? getLocalCopy(item) : getAppliedCopy(item), getStrokeOptions(item, strokeOptions));
     }
     if (isScaling) {
-        result.transform(item._matrix);
+        transformItem(result, item._matrix);
     }
     result = placeResult(item, result, { insert });
     result.fillColor = item.strokeColor;

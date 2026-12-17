@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, ChangeFlag, EPSILON, GEOMETRIC_EPSILON, Group, ItemDefinition, Matrix, Point, Rectangle, Size, createDrawState, drawItem, equals, getCanvas, getWindow, registerClasses, serialize } from "../internal.js";
+import { Change, ChangeFlag, EPSILON, GEOMETRIC_EPSILON, Group, ItemDefinition, Matrix, Point, Rectangle, Size, createDrawState, drawItem, equals, getCanvas, getWindow, registerClasses, serialize, transformItem } from "../internal.js";
 const { abs, ceil, floor, hypot, log2, max, round } = Math;
 // The resolutions per octave of scale that the tiles are drawn at:
 const levelsPerOctave = 4;
@@ -351,7 +351,7 @@ export class PatternDefinition extends ItemDefinition {
             for (const offset of this._getOffsets(inverse._transformBounds(bounds))) {
                 tiles.addChild(this._item.clone(false).translate(offset));
             }
-            tiles.transform(matrix);
+            transformItem(tiles, matrix);
         }
         return tiles;
     }

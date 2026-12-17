@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { EPSILON, GEOMETRIC_EPSILON, Group, Matrix, Point, Rectangle, isInheritingStyle } from "../internal.js";
+import { EPSILON, GEOMETRIC_EPSILON, Group, Matrix, Point, Rectangle, isInheritingStyle, transformItem } from "../internal.js";
 const { abs, min, max } = Math;
 // NOTE: Documentation is in Item#getBounds()
 export function getItemBounds(item, matrix, options) {
@@ -208,7 +208,7 @@ export function setStrokeBounds(item, rect) {
     }
     // Scale the item, and move the center of its stroke bounds to the
     // rectangle's center, which centers what can't be reached:
-    item.transform(new Matrix()
+    transformItem(item, new Matrix()
         .translate(rect.center.subtract(getStrokeBounds(sx, sy).center))
         .append(getMatrix(sx, sy)));
 }
