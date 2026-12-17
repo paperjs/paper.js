@@ -156,12 +156,11 @@ jobs:
           repository: paperjs/sketch.paperjs.org
           ssh-key: ${{ secrets.SKETCH_DEPLOY_KEY }}
       # The sketch loads the versions from npm. List the new one after
-      # prebuilt, in place of the prerelease listed before it, if any:
+      # prebuilt:
       - name: Add version and push sketch
         run: |
           VERSION=${GITHUB_REF_NAME#v}
-          sed -i "/^\t'[0-9.]*-[^']*',$/d" assets/js/main.js
-          sed -i "s/^\t'prebuilt',$/&\n\t'$VERSION',/" assets/js/main.js
+          sed -i "s/^  'prebuilt',$/&\n  '$VERSION',/" src/versions.js
           git config user.name "Paper.js Bot"
           git config user.email "bot@paperjs.org"
           git commit -am "Add v$VERSION"
