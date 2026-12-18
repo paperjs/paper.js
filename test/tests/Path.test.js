@@ -1357,4 +1357,56 @@ describe('Path', () => {
     equals(path.segments[1].handleIn, new Point(0, 0))
     equals(path.segments[1].handleOut, new Point(0, 0))
   })
+
+  test('Path#reverse() swaps handle selection and updates CurveLocation', () => {
+    const path = new Path([
+      [[0, 0], [10, 0], [0, 0]],
+      [[100, 0], [0, 0], [0, 10]]
+    ])
+    path.firstSegment.handleIn.selected = true
+    const location = path.getLocationAt(25)
+    path.reverse()
+    equals(path.firstSegment.handleIn.selected, false)
+    equals(path.firstSegment.handleOut.selected, false)
+    equals(path.lastSegment.handleIn.selected, false)
+    equals(path.lastSegment.handleOut.selected, true)
+    equals(location.curve, path.firstCurve)
+    equals(location.offset, 75)
+  })
+
+  test('Path#removeSegments() keeps curves in sync when to exceeds count', () => {
+    const path = new Path([[0, 0], [50, 0], [100, 0], [150, 0]])
+    equals(path.curves.length, 3)
+    path.removeSegments(2, 10)
+    equals(path.segments.length, 2)
+    equals(path.curves.length, 1)
+    equals(path.lastCurve.point2, new Point(50, 0))
+  })
+
+  test('Path#join() prepending a closed path closes the loop at the start', () => {
+    const path = new Path([[0, 100], [200, 100]])
+    const loop = Path.rectangle([0, 0], [100, 100])
+    path.join(loop)
+    equals(path.segments.length, 6)
+    equals(path.firstSegment.point, new Point(0, 100))
+    equals(path.lastSegment.point, new Point(200, 100))
+    equals(path.length, 600)
+  })
+
+  test('Path#resolveCrossings() closes an open path resolved to one path', () => {
+    const path = new Path([
+      [0, 0],
+      [100, 0],
+      [100, 100],
+      [50, 100],
+      [50, 50],
+      [80, 50],
+      [80, 80],
+      [0, 80]
+    ])
+    const resolved = path.resolveCrossings()
+    equals(resolved, path)
+    equals(resolved.closed, true)
+    equals(resolved.area, 9000)
+  })
 })

@@ -686,7 +686,7 @@ export class Path extends PathItem {
     if (fullySelected) {
       this.fullySelected = true
     }
-    if (profile) {
+    if (profile && this._segments.length) {
       this._strokeProfile = profile
       pathLength = this.length
       const stops = profile._stops
@@ -1198,8 +1198,9 @@ export class Path extends PathItem {
     }
     const segments = this._segments
     const count = segments.length // segment count before removal
-    if (this._strokeProfile && from < min(to, count)) {
-      this._strokeProfile.remove(from, min(to, count))
+    to = min(to, count)
+    if (this._strokeProfile && from < to) {
+      this._strokeProfile.remove(from, to)
     }
     // Moving the stroke profile may have created the curves:
     let curves = this._curves
@@ -1223,12 +1224,10 @@ export class Path extends PathItem {
     }
     // Keep curves in sync
     if (curves) {
-      // If we're removing the last segment, remove the last curve (the
-      // one to the left of the segment, not to the right, as normally).
-      // Also take into account closed paths, which have one curve more
-      // than segments.
-      const index =
-        from > 0 && to === count + (this._closed ? 1 : 0) ? from - 1 : from
+      // If we're removing the last segment on an open path, remove the last
+      // curve (the one to the left of the segment, not to the right, as
+      // normally).
+      const index = !this._closed && from > 0 && to === count ? from - 1 : from
       curves = curves.splice(index, amount)
       // Unlink the removed curves from the path.
       for (const curve of curves) {
@@ -1520,7 +1519,7 @@ export class Path extends PathItem {
       // Add dividing segment again. In case of a closed path, that's the
       // beginning segment again at the end, since we opened it.
       this.addSegment(removed[0])
-      if (profile) {
+      if (profile && this._segments.length) {
         const { length } = profile
         if (path === this) {
           setStrokeProfileRuns(this, [{ part: profile, start: cut, length }])
@@ -1626,6 +1625,7 @@ export class Path extends PathItem {
       if (last1?._point.isClose(last2._point, tolerance)) {
         path.reverse()
       }
+      let isPrepended = false
       const first2 = path.firstSegment!
       if (last1?._point.isClose(first2._point, tolerance)) {
         if (parts) {
@@ -1649,12 +1649,17 @@ export class Path extends PathItem {
           first1.handleIn = last2._handleIn
           // Prepend all segments from path except the last one.
           this._add(segments.slice(0, segments.length - 1), 0)
+          isPrepended = true
         } else {
           this._add(segments.slice())
         }
       }
       if (path._closed) {
-        this._add([segments[0]])
+        if (isPrepended) {
+          this._add([last2], 0)
+        } else {
+          this._add([segments[0]])
+        }
       }
       path.remove()
     }
@@ -1731,18 +1736,24 @@ export class Path extends PathItem {
   // NOTE: Documentation is in PathItem#reverse()
   reverse(): this {
     this._segments.reverse()
-    // Reverse the handles:
+    // Reverse the handles and their selection flags:
+    const handleMask = SegmentSelection.HANDLE_IN | SegmentSelection.HANDLE_OUT
     for (let i = 0, l = this._segments.length; i < l; i++) {
       const segment = this._segments[i]
       const handleIn = segment._handleIn
       segment._handleIn = segment._handleOut
       segment._handleOut = handleIn
+      const selection = segment._selection
+      const handles = selection & handleMask
+      if (handles && handles !== handleMask) {
+        segment._selection = selection ^ handleMask
+      }
       segment._index = i
     }
     // Clear curves since it all has changed.
     this._curves = undefined
     this._strokeProfile?.reverse()
-    this._changed(Change.GEOMETRY)
+    this._changed(Change.SEGMENTS)
     return this
   }
 

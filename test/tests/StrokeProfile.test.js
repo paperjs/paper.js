@@ -799,4 +799,12 @@ describe('StrokeProfile', () => {
     const outlined = path.outline({ insert: false })
     equals(outlined.segments.length, 4)
   })
+
+  test('Path#segments = [] clears strokeProfile', () => {
+    const path = createTaper()
+    equals(path.strokeProfile != null, true)
+    path.segments = []
+    equals(path.strokeProfile, null)
+    equals(path._hasStrokeProfile(), false)
+  })
 })
