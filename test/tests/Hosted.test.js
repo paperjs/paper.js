@@ -2700,6 +2700,60 @@ describe('Hosted', () => {
     )
   })
 
+  test('invalidate() keeps moved child parent when old parent reloads second', () => {
+    const res = createHostedProject()
+    const { project } = res
+    const { document } = res.host
+    const layer = project.layers[0]
+    const groupNode = document.getItem({ name: 'group' })
+    const circleNode = document.getItem({ name: 'circle' })
+    const { group, circle } = layer.children
+    // Load group's children so both layer and group hold _children:
+    equals(group.children.length > 0, true)
+    groupNode.addChild(circleNode)
+    const columns = res.host.getColumns([groupNode, document.layers[0]])
+    columns.flags[0] |= 32
+    columns.flags[1] |= 32
+    project.invalidate(columns)
+    equals(circle.parent === group, true)
+    equals(circle.index, group.children.length - 1)
+  })
+
+  test('scale() on a shell clears cached stroke bounds', () => {
+    const doc = new Project()
+    Path.rectangle({
+      point: [10, 10],
+      size: [20, 20],
+      strokeColor: 'black',
+      strokeWidth: 4,
+      parent: doc.layers[0]
+    })
+    const host = createHost(doc)
+    const project = new Project()
+    project.host = host
+    const rect = project.layers[0].children[0]
+    // Seed cached bounds before scaling without scaling strokes:
+    equals(rect.strokeBounds, new Rectangle(8, 8, 24, 24))
+    rect.scale(2)
+    equals(rect.strokeBounds, new Rectangle(-2, -2, 44, 44))
+  })
+
+  test('Group#isolated and #buffered load content on a shell', () => {
+    const doc = new Project()
+    new Group({
+      isolated: true,
+      buffered: true,
+      children: [Path.circle([0, 0], 5)],
+      parent: doc.layers[0]
+    })
+    const host = createHost(doc)
+    const project = new Project()
+    project.host = host
+    const group = project.layers[0].children[0]
+    equals(group.isolated, true)
+    equals(group.buffered, true)
+  })
+
   describe('Without a host document', () => {
     function createProject() {
       const definitions = {}
