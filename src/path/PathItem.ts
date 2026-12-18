@@ -13,6 +13,7 @@
 import {
   CompoundPath,
   Curve,
+  CurveLocation,
   Formatter,
   GEOMETRIC_EPSILON,
   Group,
@@ -26,6 +27,7 @@ import {
   createResult,
   expandStroke,
   findItemBoundsCollisions,
+  findNearestCurve,
   getAppliedCopy,
   getCurveValues,
   getCurvesIntersections,
@@ -56,7 +58,6 @@ import {
 import type { PointLike } from '../basic/Point.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { Matrix } from '../basic/Matrix.ts'
-import type { CurveLocation } from './CurveLocation.ts'
 import type { SegmentLike } from './Segment.ts'
 import type { BooleanOptions } from './boolean.ts'
 import type { Graph } from '../boolean/graph.ts'
@@ -455,21 +456,30 @@ export abstract class PathItem extends Item {
     y?: number
   ): CurveLocation | null {
     const target = Point.from(point, y)
-    let minDistance = Infinity
-    let minLocation: CurveLocation | null = null
-    for (const path of this._getPaths()) {
-      const matrix = this._getChildMatrix(path)
-      for (const curve of path.curves) {
-        const location = curve._getNearestLocation(target, matrix)
-        // Nearest locations have distances:
-        const distance = location._distance!
-        if (distance < minDistance) {
-          minDistance = distance
-          minLocation = location
-        }
-      }
+    const best = {
+      curve: null as Curve | null,
+      time: 0,
+      point: null as Point | null,
+      matrix: null as Matrix | null,
+      distance: Infinity,
+      distanceSq: Infinity
     }
-    return minLocation
+    for (const path of this._getPaths()) {
+      findNearestCurve(
+        path.curves,
+        target,
+        this._getChildMatrix(path),
+        best
+      )
+    }
+    if (!best.curve) return null
+    const location = new CurveLocation(
+      best.curve,
+      best.time,
+      best.matrix ? null : best.point
+    )
+    location._distance = best.distance
+    return location
   }
 
   /**

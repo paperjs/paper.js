@@ -22,6 +22,7 @@ import {
   Size,
   addBevelJoin,
   addSquareCap,
+  getCurveControlBoundsDistanceSquared,
   getCurvePoint,
   getCurveValues,
   getNearestCurveTime
@@ -29,6 +30,51 @@ import {
 import type { StrokeCap, StrokeJoin } from '../values/path.ts'
 import type { HitTestOptions, HitType } from '../item/HitResult.ts'
 import type { SelectablePoint } from '../basic/Point.ts'
+
+export type NearestCurveState = {
+  curve: Curve | null
+  time: number
+  point: Point | null
+  matrix: Matrix | null
+  distance: number
+  distanceSq: number
+}
+
+/**
+ * Updates `best` with the closest curve among `curves` (optionally transformed
+ * by `matrix`) to `target`, skipping curves whose control-point bounds exceed
+ * the best distance found so far.
+ *
+ * @private
+ */
+export function findNearestCurve(
+  curves: Curve[],
+  target: Point,
+  matrix: Matrix | null | undefined,
+  best: NearestCurveState
+) {
+  const { x, y } = target
+  for (const curve of curves) {
+    const values = getCurveValues(curve._segment1, curve._segment2, matrix)
+    if (
+      getCurveControlBoundsDistanceSquared(values, x, y) >
+      best.distanceSq * (1 + 1e-12)
+    ) {
+      continue
+    }
+    const time = getNearestCurveTime(values, target)
+    const point = getCurvePoint(values, time)
+    const distance = point.getDistance(target)
+    if (distance < best.distance) {
+      best.distance = distance
+      best.distanceSq = distance * distance
+      best.curve = curve
+      best.time = time
+      best.point = point
+      best.matrix = matrix ?? null
+    }
+  }
+}
 
 const { max } = Math
 
@@ -227,20 +273,18 @@ export function hitTestPath(
   if (strokeRadius !== null) {
     // Find the nearest location where the stroke is measured, as
     // PathItem#getNearestLocation() does in the item's coordinates:
-    let minDistance = Infinity
-    // Set along with location:
-    let nearest!: Point
-    for (const curve of path.curves) {
-      const { _segment1, _segment2 } = curve
-      const values = getCurveValues(_segment1, _segment2, strokeSpace)
-      const t = getNearestCurveTime(values, strokePoint)
-      const point = getCurvePoint(values, t)
-      const distance = point.getDistance(strokePoint)
-      if (distance < minDistance) {
-        minDistance = distance
-        location = new CurveLocation(curve, t)
-        nearest = point
-      }
+    const best: NearestCurveState = {
+      curve: null,
+      time: 0,
+      point: null,
+      matrix: null,
+      distance: Infinity,
+      distanceSq: Infinity
+    }
+    findNearestCurve(path.curves, strokePoint, strokeSpace, best)
+    const nearest = best.point!
+    if (best.curve) {
+      location = new CurveLocation(best.curve, best.time)
     }
     // Note that paths need at least two segments to have an actual
     // stroke. But we still check for segments with the radius fallback
@@ -255,13 +299,15 @@ export function hitTestPath(
       // The outline is in the item's coordinates, also for non-scaling
       // strokes, as the profile scales with the view:
       const padding = options._tolerancePadding!
-      if (
-        !outline.contains(point) &&
+      if (!outline.contains(point)) {
+        const outlineNearest = outline.getNearestPoint(point)
         // The outline of a path with curves has curves too:
-        point.subtract(outline.getNearestPoint(point)!).divide(padding)
-          .length > 1
-      ) {
-        location = null
+        if (
+          !outlineNearest ||
+          point.subtract(outlineNearest).divide(padding).length > 1
+        ) {
+          location = null
+        }
       }
     } else if (location) {
       // See if we're on a segment, and if so, check for its

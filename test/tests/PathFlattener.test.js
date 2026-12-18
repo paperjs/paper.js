@@ -11,7 +11,7 @@
  */
 
 import { describe } from 'vitest'
-import { Path, PathFlattener } from 'paper'
+import { Path, PathFlattener, Point } from 'paper'
 import { equals, test } from '../helpers.js'
 
 describe('PathFlattener', () => {
@@ -54,5 +54,8 @@ describe('PathFlattener', () => {
   test('Flattening an empty closed path', () => {
     const path = new Path({ closed: true })
     equals(() => new PathFlattener(path).length, 0)
+    equals(new PathFlattener(path).getPointAt(0), null)
+    const zero = new Path([[10, 10], [10, 10]])
+    equals(new PathFlattener(zero).getPointAt(0), new Point(10, 10))
   })
 })

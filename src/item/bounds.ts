@@ -41,14 +41,16 @@ export function getItemBounds(
   options?: InternalBoundsOptions
 ): Rectangle {
   const hasMatrix = options || matrix instanceof Matrix
+  const rawOptions = hasMatrix ? options : (matrix as InternalBoundsOptions)
+  const itemOptions = item._boundsOptions
   // Pass on the item as cacheItem, so the children can setup _boundsCache
   // structures for it. Whether the bounds can be cached is only known once
   // they are calculated, see getCachedBounds():
-  const boundsOptions = {
-    ...(hasMatrix ? options : (matrix as InternalBoundsOptions)),
-    ...item._boundsOptions,
-    cacheItem: item
-  }
+  const boundsOptions: InternalBoundsOptions = itemOptions
+    ? { ...rawOptions, ...itemOptions, cacheItem: item }
+    : rawOptions
+      ? { ...rawOptions, cacheItem: item }
+      : { cacheItem: item }
   return item._getCachedBounds(
     hasMatrix ? (matrix as Matrix) : null,
     boundsOptions
@@ -113,10 +115,17 @@ export function getCachedBounds(
       nonscaling: cached.nonscaling
     }
   }
-  const result = item._getBounds(
-    transform,
-    isIntermediate ? { ...options, cacheItem: item } : options
-  )
+  if (isIntermediate) {
+    options.cacheItem = item
+  }
+  let result: ReturnType<Item['_getBounds']>
+  try {
+    result = item._getBounds(transform, options)
+  } finally {
+    if (isIntermediate) {
+      options.cacheItem = cacheItem
+    }
+  }
   // _getBounds() returns either a Rectangle or { rect, nonscaling }:
   let { rect, nonscaling = false } =
     result instanceof Rectangle ? { rect: result } : result
