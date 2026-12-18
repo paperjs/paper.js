@@ -378,7 +378,8 @@ export class Style extends Base {
               owner,
               // Only provide a key for the owner to set the color again if the
               // style is to be applied to the children:
-              styles && key
+              styles && key,
+              true
             )
           }
         }

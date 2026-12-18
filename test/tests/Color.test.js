@@ -20,7 +20,8 @@ import paper, {
   Path,
   PatternDefinition,
   Point,
-  Shape
+  Shape,
+  SwatchDefinition
 } from 'paper'
 import { comparePixels, equals, test } from '../helpers.js'
 
@@ -713,5 +714,71 @@ describe('Color', () => {
     view.update()
     gradient.radial = false
     equals(view.update(), false, 'by another type')
+  })
+
+  test('Colors of a swatch that changes between a color and a gradient', () => {
+    const swatch = new SwatchDefinition({ color: new Color(0.2, 0.4, 0.6) })
+    const path = Path.rectangle({
+      point: [0, 0],
+      size: [50, 50],
+      fillColor: { swatch }
+    })
+    equals(path.fillColor, new Color(0.2, 0.4, 0.6))
+    swatch.gradient = { stops: ['red', 'blue'] }
+    equals(path.fillColor.type, 'gradient')
+    equals(path.fillColor.origin, new Point(0, 0), 'without a placement')
+    equals(path.fillColor.destination, new Point(0, 0))
+    swatch.color = 'red'
+    equals(path.fillColor, new Color('red'), 'a color again')
+  })
+
+  test('Patterns redraw when a swatch of their item changes', () => {
+    const swatch = new SwatchDefinition({ color: 'red' })
+    const pattern = new PatternDefinition(
+      Path.rectangle({
+        point: [0, 0],
+        size: [20, 20],
+        fillColor: { swatch },
+        insert: false
+      }),
+      { size: [20, 20] }
+    )
+    Path.rectangle({ point: [0, 0], size: [40, 40], fillColor: pattern })
+    const getPixel = () =>
+      paper.project.activeLayer
+        .rasterize({ resolution: 72, insert: false })
+        .getPixel(10, 10)
+    equals(getPixel(), new Color(1, 0, 0, 1), null, { tolerance: 2 / 255 })
+    swatch.color = 'green'
+    equals(getPixel(), new Color(0, 0.5, 0, 1), null, { tolerance: 2 / 255 })
+  })
+
+  test('Switching a solid swatch to a gradient resets placement', () => {
+    const swatch = new SwatchDefinition({ color: new Color(0.2, 0.4, 0.6) })
+    const path = Path.rectangle({
+      point: [0, 0],
+      size: [50, 50],
+      fillColor: { swatch }
+    })
+    equals(path.fillColor, new Color(0.2, 0.4, 0.6))
+    swatch.gradient = { stops: ['red', 'blue'] }
+    equals(path.fillColor.type, 'gradient')
+    equals(path.fillColor.origin, new Point(0, 0))
+    equals(path.fillColor.destination, new Point(0, 0))
+  })
+
+  test('A color set as fill and stroke of one item', () => {
+    const path = Path.rectangle({ point: [0, 0], size: [50, 50] })
+    path.fillColor = new Color('red')
+    path.strokeColor = path.fillColor
+    equals(path.fillColor === path.strokeColor, false)
+    path.fillColor.green = 1
+    equals(path.strokeColor, new Color('red'))
+    const group = new Group([path, path.clone()])
+    const color = new Color('blue')
+    group.fillColor = color
+    group.strokeColor = color
+    path.fillColor.green = 1
+    equals(path.strokeColor, new Color('blue'), 'through a group')
   })
 })

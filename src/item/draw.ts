@@ -796,7 +796,10 @@ export function drawItem(
       ) ||
       // If native blending is possible, see if the item allows it
       (isNativeBlend || isNormalBlend && opacity < 1) &&
-      item._canComposite()
+      item._canComposite() &&
+      // The output of effects is drawn as an item of its own, which sets
+      // its own opacity and blend mode:
+      !item.getEffectOutput()
     )
   )
   const { isolation, target } = param
