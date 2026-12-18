@@ -17,11 +17,11 @@ import {
   PathItem,
   Point,
   drawGeometry,
+  drawOutlined,
   getCommandPoints,
   getStrokeOutline,
   interpolateParts,
   isPlainObject,
-  paintItem,
   push,
   registerClasses
 } from '../internal.ts'
@@ -356,17 +356,14 @@ export class CompoundPath extends PathItem {
   _draw(
     ctx: CanvasRenderingContext2D,
     param: DrawParam,
-    viewMatrix: Matrix,
-    strokeMatrix: Matrix | null | undefined
+    strokeMatrix?: Matrix | null
   ) {
     if (this._children.length) {
-      ctx.beginPath()
-      this._drawGeometry(ctx, strokeMatrix ?? null)
-      paintItem(this, ctx, param, viewMatrix, strokeMatrix)
+      drawOutlined(this, ctx, param, strokeMatrix)
     }
   }
 
-  _drawGeometry(ctx: CanvasRenderingContext2D, matrix: Matrix | null) {
+  _drawGeometry(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null) {
     for (const child of this._children) {
       drawGeometry(child, ctx, matrix)
     }

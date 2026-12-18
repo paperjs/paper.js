@@ -22,13 +22,13 @@ import {
   Size,
   createEllipse,
   createRectangle,
+  drawOutlined,
   drawPathValues,
   equals,
   getScope,
   getStrokeMatrix,
   isPlainObject,
   isRectangle,
-  paintItem,
   readEllipse,
   readRectangle,
   registerClasses,
@@ -451,18 +451,12 @@ export class Shape extends Item {
   _draw(
     ctx: CanvasRenderingContext2D,
     param: DrawParam,
-    viewMatrix: Matrix,
     strokeMatrix?: Matrix | null
   ) {
-    const style = this._style
-    if (style.hasFill() || style.hasStroke()) {
-      ctx.beginPath()
-      this._drawGeometry(ctx, strokeMatrix ?? null)
-      paintItem(this, ctx, param, viewMatrix, strokeMatrix)
-    }
+    drawOutlined(this, ctx, param, strokeMatrix)
   }
 
-  _drawGeometry(ctx: CanvasRenderingContext2D, matrix: Matrix | null) {
+  _drawGeometry(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null) {
     const type = this._type
     const radius = this._radius
     if (!matrix && type === 'circle') {

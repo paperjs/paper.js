@@ -26,6 +26,8 @@ import {
   getContext,
   getDashPattern,
   getPathSegments,
+  getWindow,
+  isInheritingStyle,
   nativeBlendModes,
   releaseCanvas,
   maxKeptArea,
@@ -37,6 +39,8 @@ import type { Item } from './Item.ts'
 import type { View } from '../view/View.ts'
 
 const { PI, abs, max, min } = Math
+const zeroPoint = new Point()
+const pathCoords: number[] = []
 
 // The state of drawing that items pass on to their content, overriding parts
 // of it in objects that inherit the rest through Object.create(), see
@@ -177,7 +181,7 @@ export function* drawIsolatedItems(
   const size = getPageSize(ctx.canvas)
   for (const [depth, tasks] of isolation.tasks.entries()) {
     // Groups without such items of their own leave their depth empty:
-    if (!tasks) {
+    if (!tasks?.length) {
       continue
     }
     const shelf = (shelves[depth] ??= {
@@ -193,17 +197,24 @@ export function* drawIsolatedItems(
       shelf.size = size
     }
     shelf.ctx = null
-    for (const { item, ctx, param, matrix, strokeMatrix } of tasks) {
-      drawItem(
-        item,
-        ctx,
-        Object.assign(Object.create(param), {
-          isCollecting: false,
-          target: { item, shelf },
-          matrices: [matrix]
-        }),
-        strokeMatrix
-      )
+    const first = tasks[0]
+    const taskParam = Object.assign(Object.create(param), {
+      isCollecting: false,
+      target: { item: first.item, shelf },
+      matrices: [first.matrix]
+    })
+    for (const { item, ctx, param: itemParam, matrix, strokeMatrix } of tasks) {
+      const drawParam =
+        itemParam === collecting
+          ? taskParam
+          : Object.assign(Object.create(itemParam), {
+              isCollecting: false,
+              target: taskParam.target,
+              matrices: taskParam.matrices
+            })
+      drawParam.target!.item = item
+      drawParam.matrices[0] = matrix
+      drawItem(item, ctx, drawParam, strokeMatrix)
       yield
     }
     // Release the canvases that this draw didn't need:
@@ -314,8 +325,17 @@ export function getDrawnBounds(
       bounds = bounds.include(item.position)
     }
   }
-  bounds = parentMatrix._transformBounds(bounds)
+  if (!parentMatrix.isIdentity()) {
+    bounds = parentMatrix._transformBounds(bounds, bounds)
+  }
   return isSelected ? bounds.expand(padding * 2) : bounds
+}
+
+export function getViewMatrix(param: DrawParam): Matrix {
+  const globalMatrix = param.matrices.at(-1)!
+  return param.viewMatrix
+    ? param.viewMatrix.appended(globalMatrix)
+    : globalMatrix
 }
 
 // Sets the styles of path-like items on the canvas context, also for text,
@@ -324,7 +344,6 @@ export function setStyles(
   item: Item,
   ctx: CanvasRenderingContext2D,
   param: DrawParam,
-  viewMatrix: Matrix,
   strokeMatrix?: Matrix | null,
   style: Style = item._style
 ) {
@@ -332,90 +351,146 @@ export function setStyles(
   // items without children, where styles would be merged. Text passes
   // the style of each of its runs.
   const matrix = item._matrix
-  // hasFill() and hasStroke() ensure their colors:
-  if (style.hasFill()) {
-    ctx.fillStyle = style.fillColor!._toCanvasStyle(ctx, matrix, strokeMatrix)
+  const { fillColor, strokeColor } = style
+  if (fillColor && fillColor.alpha > 0) {
+    ctx.fillStyle = fillColor._toCanvasStyle(ctx, matrix, strokeMatrix)
   }
-  if (style.hasStroke()) {
-    ctx.strokeStyle = style.strokeColor!._toCanvasStyle(
-      ctx, matrix, strokeMatrix
-    )
-    ctx.lineWidth = style.strokeWidth
-    const { strokeJoin, strokeCap, miterLimit, dashArray } = style
-    if (strokeJoin) {
-      ctx.lineJoin = strokeJoin
-    }
-    if (strokeCap) {
-      ctx.lineCap = strokeCap
-    }
-    if (miterLimit) {
-      ctx.miterLimit = miterLimit
-    }
-    if (dashArray?.length) {
-      ctx.setLineDash(dashArray)
-      ctx.lineDashOffset = style.dashOffset
+  if (strokeColor && strokeColor.alpha > 0) {
+    const { strokeWidth } = style
+    if (strokeWidth > 0) {
+      setStrokeStyle(ctx, style, matrix, strokeColor, strokeWidth, strokeMatrix)
     }
   }
   // The shadow is the item's, also for text, which passes the styles of
   // its runs. Items whose shadow is cast when compositing them don't
   // draw it, see drawItem():
-  if (item._style.hasShadow() && !param.dontShadow) {
-    setShadow(item, ctx, param, viewMatrix)
+  if (!param.dontShadow && item._style.hasShadow()) {
+    setShadow(item, ctx, param)
   }
 }
 
-// Fills and strokes the path defined on the canvas context, shared by Path,
-// CompoundPath and Shape:
-export function paintItem(
+function setStrokeStyle(
+  ctx: CanvasRenderingContext2D,
+  style: Style,
+  matrix: Matrix,
+  strokeColor: Color,
+  strokeWidth: number,
+  strokeMatrix?: Matrix | null
+) {
+  ctx.strokeStyle = strokeColor._toCanvasStyle(ctx, matrix, strokeMatrix)
+  ctx.lineWidth = strokeWidth
+  const { strokeJoin, strokeCap, miterLimit } = style
+  if (strokeJoin) {
+    ctx.lineJoin = strokeJoin
+  }
+  if (strokeCap) {
+    ctx.lineCap = strokeCap
+  }
+  if (miterLimit) {
+    ctx.miterLimit = miterLimit
+  }
+  if (style._values.dashArray !== undefined || isInheritingStyle()) {
+    const { dashArray } = style
+    if (dashArray?.length) {
+      ctx.setLineDash(dashArray)
+      ctx.lineDashOffset = style.dashOffset
+    }
+  }
+}
+
+// Fills and strokes the geometry of Path, CompoundPath and Shape, keeping a
+// Path2D outline across redraws when it isn't transformed per view:
+export function drawOutlined(
   item: Item,
   ctx: CanvasRenderingContext2D,
   param: DrawParam,
-  viewMatrix: Matrix,
-  strokeMatrix?: Matrix | null,
-  outline?: Path2D
+  strokeMatrix?: Matrix | null
 ) {
   const style = item._style
-  const hasFill = style.hasFill()
-  const hasStroke = style.hasStroke()
+  const { fillColor, strokeColor } = style
+  const hasFill = !!fillColor && fillColor.alpha > 0
+  const strokeWidth =
+    strokeColor && strokeColor.alpha > 0 ? style.strokeWidth : 0
+  const hasStroke = strokeWidth > 0
   if (hasFill || hasStroke) {
+    // Hosts and workers without a window provide Path2D globally. Not where
+    // drawn through the stroke matrix, which changes with the view:
+    const Path2D = !strokeMatrix && (getWindow()?.Path2D ?? globalThis.Path2D)
+    let outline = Path2D ? item._outline : undefined
+    if (Path2D) {
+      // Items drawn again without changing keep their outline. The first draw
+      // after a change only marks them, so items that change on each frame
+      // don't build outlines they never reuse:
+      if (outline === null) {
+        outline = item._outline = new Path2D()
+        item._drawGeometry!(outline, null)
+      } else if (!outline) {
+        item._outline = null
+      }
+    }
+    if (!outline) {
+      ctx.beginPath()
+      item._drawGeometry!(ctx, strokeMatrix ?? null)
+    }
+    const matrix = item._matrix
     const isStrokeFirst = hasStroke && style.paintOrder === 'stroke'
-    setStyles(item, ctx, param, viewMatrix, strokeMatrix)
+    const hasShadow = !param.dontShadow && style.hasShadow()
+    if (hasFill) {
+      ctx.fillStyle = fillColor._toCanvasStyle(ctx, matrix, strokeMatrix)
+    }
+    if (hasStroke) {
+      setStrokeStyle(
+        ctx,
+        style,
+        matrix,
+        strokeColor!,
+        strokeWidth,
+        strokeMatrix
+      )
+    }
+    if (hasShadow) {
+      setShadow(item, ctx, param)
+    }
+    const outlineArg = outline || undefined
     // If shadowColor is defined, clear it after the first paint, so it
     // won't be applied to both fill and stroke.
     if (isStrokeFirst) {
-      strokeItem(item, ctx, strokeMatrix, hasFill && !outline, outline)
-      ctx.shadowColor = 'rgba(0,0,0,0)'
+      strokeItem(item, ctx, strokeMatrix, hasFill && !outlineArg, outlineArg)
+      if (hasShadow) {
+        ctx.shadowColor = 'rgba(0,0,0,0)'
+      }
     }
     if (hasFill) {
       // Elliptical radial gradients are drawn as circles, through
       // the matrix that stretches them, see Color#_toCanvasStyle():
-      const fillColor = style.fillColor!
-      const ellipse = fillColor._getEllipseMatrix(item._matrix, strokeMatrix)
+      const ellipse = fillColor._getEllipseMatrix(matrix, strokeMatrix)
       if (ellipse) {
         // An outline would be filled through the matrix too, so define the
         // geometry on the context before it's applied:
-        if (outline) {
+        if (outlineArg) {
           ctx.beginPath()
           item._drawGeometry!(ctx, null)
         }
         ctx.save()
         ellipse.applyToContext(ctx)
         ctx.fillStyle = fillColor._toCanvasStyle(
-          ctx, item._matrix, strokeMatrix, ellipse
+          ctx, matrix, strokeMatrix, ellipse
         )
       }
-      if (outline && !ellipse) {
-        ctx.fill(outline, style.fillRule)
+      if (outlineArg && !ellipse) {
+        ctx.fill(outlineArg, style.fillRule)
       } else {
         ctx.fill(style.fillRule)
       }
       if (ellipse) {
         ctx.restore()
       }
-      ctx.shadowColor = 'rgba(0,0,0,0)'
+      if (hasShadow) {
+        ctx.shadowColor = 'rgba(0,0,0,0)'
+      }
     }
     if (hasStroke && !isStrokeFirst) {
-      strokeItem(item, ctx, strokeMatrix, false, outline)
+      strokeItem(item, ctx, strokeMatrix, false, outlineArg)
     }
   }
 }
@@ -479,36 +554,41 @@ function getAlignedDashes(
 
 // Draws the path, transformed by the matrix if there is one:
 export function drawPathValues(
-  ctx: CanvasRenderingContext2D,
+  ctx: CanvasRenderingContext2D | Path2D,
   path: PathValues,
   matrix?: Matrix | null
 ) {
-  // prettier-ignore
-  const coords = getPathSegments(path).flatMap(
-    ([[x, y], [inX, inY], [outX, outY]]) => [
-      x + inX, y + inY, x, y, x + outX, y + outY
-    ]
-  )
-  matrix?.transform(coords, coords, coords.length / 2)
-  const { length } = coords
-  ctx.moveTo(coords[2], coords[3])
-  for (let i = 0, l = path.closed ? length : length - 6; i < l; i += 6) {
+  const segments = getPathSegments(path)
+  if (!segments.length) return
+  let length = 0
+  for (const [[x, y], [inX, inY], [outX, outY]] of segments) {
+    pathCoords[length++] = x + inX
+    pathCoords[length++] = y + inY
+    pathCoords[length++] = x
+    pathCoords[length++] = y
+    pathCoords[length++] = x + outX
+    pathCoords[length++] = y + outY
+  }
+  matrix?.transform(pathCoords, pathCoords, length / 2)
+  ctx.moveTo(pathCoords[2], pathCoords[3])
+  const end = path.closed ? length : length - 6
+  for (let i = 0; i < end; i += 6) {
     const j = (i + 6) % length
+    const x = pathCoords[j + 2]
+    const y = pathCoords[j + 3]
     // Straight sides are lines, as paths draw them:
-    const isStraight = (
-      coords[i + 4] === coords[i + 2] &&
-      coords[i + 5] === coords[i + 3] &&
-      coords[j] === coords[j + 2] &&
-      coords[j + 1] === coords[j + 3]
-    )
-    if (isStraight) {
-      ctx.lineTo(coords[j + 2], coords[j + 3])
+    if (
+      pathCoords[j] === x &&
+      pathCoords[j + 1] === y &&
+      pathCoords[i + 4] === pathCoords[i + 2] &&
+      pathCoords[i + 5] === pathCoords[i + 3]
+    ) {
+      ctx.lineTo(x, y)
     } else {
-      // prettier-ignore
       ctx.bezierCurveTo(
-        coords[i + 4], coords[i + 5],
-        coords[j], coords[j + 1],
-        coords[j + 2], coords[j + 3]
+        pathCoords[i + 4], pathCoords[i + 5],
+        pathCoords[j], pathCoords[j + 1],
+        x, y
       )
     }
   }
@@ -521,7 +601,7 @@ export function setShadow(
   item: Item,
   ctx: CanvasRenderingContext2D,
   param: DrawParam,
-  viewMatrix: Matrix
+  viewMatrix = getViewMatrix(param)
 ) {
   // In Canvas, shadows unfortunately ignore all transformations
   // completely. As almost no browser supports ctx.currentTransform,
@@ -543,13 +623,11 @@ export function setShadow(
 }
 
 // Adds the geometry of the item, or of what its effects make of it, to the
-// current path of the context, through its matrix: the context's
-// transformation, or, for strokes that don't scale, the matrix that the
-// coordinates of its parent are transformed with. Items that aren't drawn add
-// none:
+// current path of the context, through its matrix, or `parentMatrix` appended
+// with it. Items that aren't drawn add none:
 export function drawGeometry(
   item: Item,
-  ctx: CanvasRenderingContext2D,
+  ctx: CanvasRenderingContext2D | Path2D,
   parentMatrix?: Matrix | null
 ) {
   if (isDrawn(item)) {
@@ -558,14 +636,10 @@ export function drawGeometry(
     const output = item.getEffectOutput()
     const target = output ?? item
     const matrix = output ? item._matrix.appended(output._matrix) : item._matrix
-    if (parentMatrix) {
-      target._drawGeometry?.(ctx, parentMatrix.appended(matrix))
-    } else {
-      ctx.save()
-      matrix.applyToContext(ctx)
-      target._drawGeometry?.(ctx, null)
-      ctx.restore()
-    }
+    const mx = parentMatrix
+      ? parentMatrix.appended(matrix)
+      : matrix._orNullIfIdentity()
+    target._drawGeometry?.(ctx, mx)
   }
 }
 
@@ -582,7 +656,7 @@ export function clipToGeometry(item: Item, ctx: CanvasRenderingContext2D) {
 // Adds the rectangle to the current path of the context, through the matrix
 // if there is one:
 export function drawRectangle(
-  ctx: CanvasRenderingContext2D,
+  ctx: CanvasRenderingContext2D | Path2D,
   rect: Rectangle,
   matrix?: Matrix | null
 ) {
@@ -657,22 +731,15 @@ export function drawItem(
       param = Object.assign(Object.create(param), { isMoved })
     }
   }
-  const globalMatrix = parentMatrix.appended(matrix)
+  const globalMatrix = matrix.isIdentity()
+    ? parentMatrix
+    : parentMatrix.appended(matrix)
   // If the item is not invertible, do not draw it. It appears to be a
   // good idea generally to not draw in such circumstances, e.g. SVG
   // handles it the same way.
   if (!globalMatrix.isInvertible()) {
     return
   }
-
-  // Since globalMatrix does not take the view's matrix into account (we
-  // could have multiple views with different zooms), we may have to
-  // prepend the view's matrix.
-  // NOTE: param.viewMatrix is only provided if it isn't the identity
-  // matrix.
-  const viewMatrix = param.viewMatrix
-    ? param.viewMatrix.appended(globalMatrix)
-    : globalMatrix
 
   // Only keep track of transformation if told so. See Project#draw()
   matrices.push(globalMatrix)
@@ -701,7 +768,8 @@ export function drawItem(
   // (#892):
   const hasShadow = (
     (isNormalBlend || isNativeBlend) &&
-    style._getOwn('shadowColor') &&
+    (style._values.shadowColor != null || isInheritingStyle()) &&
+    !!style._getOwn('shadowColor') &&
     style.hasShadow() &&
     style.hasFill() &&
     style.hasStroke()
@@ -755,6 +823,7 @@ export function drawItem(
   let buffer: NonNullable<Item['_buffer']> | null = null
   let isFresh = false
   let isLarge = false
+  let viewMatrix: Matrix | undefined
   // Where the item was drawn into a shared canvas, see drawIsolatedItems():
   const area =
     isolation && item._drawnArea?.version === state.version
@@ -776,6 +845,7 @@ export function drawItem(
         ? (item._buffer ??= {})
         : null
     const version = item._project._bufferVersion
+    viewMatrix = getViewMatrix(param)
     isFresh = (
       !!buffer &&
       viewMatrix.equals(buffer.matrix) &&
@@ -795,11 +865,12 @@ export function drawItem(
     // that we're drawing into (#1644). NOTE: Item#rasterize() doesn't
     // set param.offset, so new Point() turns it into 0, 0.
     const { canvas } = ctx
+    const { offset } = param
     bounds = bounds.intersect(
-      new Rectangle(
-        new Point(param.offset),
-        new Size(canvas.width, canvas.height).divide(pixelRatio)
-      )
+      offset?.x ?? 0,
+      offset?.y ?? 0,
+      canvas.width / pixelRatio,
+      canvas.height / pixelRatio
     )
     // Views draw in pieces what doesn't fit the canvases that are kept, see
     // CanvasView#update():
@@ -922,25 +993,38 @@ export function drawItem(
   ctx.save()
   // Get the transformation matrix for non-scaling strokes, set on the item
   // itself:
+  const needsStrokeMatrix = (
+    !parentStrokeMatrix &&
+    item._canScaleStroke &&
+    (style._values.strokeScaling !== undefined || isInheritingStyle()) &&
+    !style._getOwn('strokeScaling')
+  )
+  const hasDraw = !isFresh && item.responds('draw')
+  // Since globalMatrix does not take the view's matrix into account (we
+  // could have multiple views with different zooms), we may have to prepend
+  // the view's matrix when drawing non-directly, with non-scaling strokes,
+  // or with a draw handler:
+  if (!viewMatrix && (!isDirect || needsStrokeMatrix || hasDraw)) {
+    viewMatrix = getViewMatrix(param)
+  }
   const strokeMatrix = parentStrokeMatrix
     ? parentStrokeMatrix.appended(matrix)
-    : item._canScaleStroke && !item._style._getOwn('strokeScaling')
+    : needsStrokeMatrix
       ? viewMatrix
       : null
   // If we're drawing into a separate canvas and a clipItem is defined
   // for the current rendering loop, we need to draw the clip item
   // again.
   const clip = !isDirect && !isFresh && param.clipItem
-  const event =
-    item.responds('draw') && !isFresh
-      ? new DrawEvent({
-          item,
-          context: ctx,
-          matrix: viewMatrix.clone(),
-          pixelRatio,
-          view: param.view ?? null
-        })
-      : null
+  const event = hasDraw
+    ? new DrawEvent({
+        item,
+        context: ctx,
+        matrix: viewMatrix!.clone(),
+        pixelRatio,
+        view: param.view ?? null
+      })
+    : null
   // If we're drawing with a strokeMatrix, the CTM is reset either way
   // so we don't need to set it, except when we also have to draw a
   // clipItem, or emit the draw event in the item's coordinates.
@@ -968,7 +1052,7 @@ export function drawItem(
     matrix.applyToContext(ctx)
   } else if (shouldTransform) {
     // Apply viewMatrix when drawing into temporary canvas.
-    ;(isDirect ? matrix : viewMatrix).applyToContext(ctx)
+    ;(isDirect ? matrix : viewMatrix!).applyToContext(ctx)
   }
   if (event) {
     // Don't let the handler's state leak into the default drawing:
@@ -1003,7 +1087,7 @@ export function drawItem(
         strokeMatrix
       )
     } else {
-      item._draw(ctx, drawParam, viewMatrix, strokeMatrix)
+      item._draw(ctx, drawParam, strokeMatrix)
     }
   }
   ctx.restore()
@@ -1021,7 +1105,7 @@ export function drawItem(
     // The clip of an update, in the pixels of the canvas that we composite
     // onto:
     const { clip } = param
-    const origin = prevOffset ?? new Point()
+    const origin = prevOffset ?? zeroPoint
     // Use blend() even for processing normal blendMode with opacity.
     blend(
       blendMode,
@@ -1104,8 +1188,8 @@ export function emitDrawSelection(
     // Allow definition of selected color on a per item and per
     // layer level, with a fallback to #009dec
     const color = (
-      item._style._getOwn('selectedColor') ||
-      item.layer?._style._getOwn('selectedColor')
+      getSelectedColor(item._style) ||
+      item.layer && getSelectedColor(item.layer._style)
     )
     ctx.strokeStyle = ctx.fillStyle = color
       ? color._toCanvasStyle(ctx)
@@ -1164,31 +1248,44 @@ export function drawSelection(
       ctx.arc(x, y, half, 0, PI * 2, true)
       ctx.stroke()
       const deltas = [[0, -1], [1, 0], [0, 1], [-1, 0]]
-      const start = half
       const end = size + 1
       for (const [dx, dy] of deltas) {
-        ctx.moveTo(x + dx * start, y + dy * start)
+        ctx.moveTo(x + dx * half, y + dy * half)
         ctx.lineTo(x + dx * end, y + dy * end)
         ctx.stroke()
       }
     }
-    const drawBounds = (bounds: Rectangle) => {
-      // Draw the transformed bounds, and squares on their corners:
-      ctx.beginPath()
-      drawRectangle(ctx, bounds, mx)
-      ctx.stroke()
-      const coords = mx._transformCorners(bounds)
-      for (let i = 0; i < 8; i += 2) {
-        ctx.fillRect(coords[i] - half, coords[i + 1] - half, size, size)
-      }
-    }
     if (boundsSelected) {
-      drawBounds(item.internalBounds)
+      drawSelectedBounds(ctx, item.internalBounds, mx, size)
     }
     if (strokeBoundsSelected) {
-      drawBounds(item.getBounds({ internal: true, stroke: true }))
+      drawSelectedBounds(
+        ctx, item.getBounds({ internal: true, stroke: true }), mx, size
+      )
     }
   }
+}
+
+function drawSelectedBounds(
+  ctx: CanvasRenderingContext2D,
+  bounds: Rectangle,
+  matrix: Matrix,
+  size: number
+) {
+  const half = size / 2
+  ctx.beginPath()
+  drawRectangle(ctx, bounds, matrix)
+  ctx.stroke()
+  const coords = matrix._transformCorners(bounds)
+  for (let i = 0; i < 8; i += 2) {
+    ctx.fillRect(coords[i] - half, coords[i + 1] - half, size, size)
+  }
+}
+
+function getSelectedColor(style: Style): Color | null {
+  return style._values.selectedColor !== undefined || isInheritingStyle()
+    ? style._getOwn('selectedColor')
+    : null
 }
 
 function intersectsAny(bounds: Rectangle, areas: Rectangle[]): boolean {

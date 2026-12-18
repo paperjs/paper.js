@@ -98,8 +98,10 @@ export function blend(
   offset: Point,
   size: Size,
   clip?: Rectangle,
-  origin: { x: number; y: number } = { x: 0, y: 0 }
+  origin?: { x: number; y: number }
 ) {
+  const ox = origin?.x ?? 0
+  const oy = origin?.y ?? 0
   const process = modes[mode]
   if (process) {
     // The pixels are written past the clip of the context, so only process
@@ -110,7 +112,7 @@ export function blend(
       const dstData = dstContext.getImageData(x, y, width, height)
       const dst = dstData.data
       const src = srcContext.getImageData(
-        x - offset.x + origin.x, y - offset.y + origin.y, width, height
+        x - offset.x + ox, y - offset.y + oy, width, height
       ).data
       for (let i = 0, l = dst.length; i < l; i += 4) {
         sr = src[i]
@@ -144,8 +146,8 @@ export function blend(
     }
     dstContext.drawImage(
       srcContext.canvas,
-      origin.x,
-      origin.y,
+      ox,
+      oy,
       width,
       height,
       offset.x,

@@ -158,6 +158,8 @@ export type InternalBoundsOptions = BoundsOptions & {
   transform?: { matrix: Matrix; item: Item }
 }
 
+const previewBoundsOptions = { stroke: true, shadow: true }
+
 /**
  * The Item type allows you to access and modify the items in Paper.js
  * projects. Its functionality is inherited by different project item types
@@ -292,6 +294,7 @@ export class Item extends Emitter {
   // undefined until getEffectOutput() makes it:
   declare _effectOutput: Item | null | undefined
   declare _effectVersion: number
+  declare _outline: Path2D | null | undefined
 
   // The subclasses read the arguments of their constructors as props, and
   // keep their fields as `declare`: The fields are set up here, by
@@ -421,6 +424,9 @@ export class Item extends Emitter {
       // Clear cached bounds, position and decomposed matrix whenever
       // geometry changes.
       this._bounds = this._position = this._decomposed = undefined
+      if (!(flags & ChangeFlag.MATRIX)) {
+        this._outline = undefined
+      }
     } else if (flags & ChangeFlag.STROKE) {
       // Strokes change the stroke bounds, but not the position:
       this._bounds = undefined
@@ -1474,8 +1480,9 @@ export class Item extends Emitter {
    */
   getPreviewBounds(matrix?: Matrix | null): Rectangle {
     return (
-      findFeature('effects')?.getPreviewBounds(this, matrix) ??
-      this.getBounds(matrix, { stroke: true, shadow: true })
+      (this._hasEffects() || this._children) &&
+      findFeature('effects')?.getPreviewBounds(this, matrix) ||
+      this.getBounds(matrix, previewBoundsOptions)
     )
   }
 
@@ -4740,10 +4747,12 @@ export interface Item extends ItemStyleProperties {
   _draw(
     ctx: CanvasRenderingContext2D,
     param: DrawParam,
-    viewMatrix: Matrix,
     strokeMatrix?: Matrix | null
   ): void
-  _drawGeometry?(ctx: CanvasRenderingContext2D, matrix: Matrix | null): void
+  _drawGeometry?(
+    ctx: CanvasRenderingContext2D | Path2D,
+    matrix: Matrix | null
+  ): void
   _getPathValues?(matrix: Matrix | null): PathValues[]
   _drawSelected?(
     ctx: CanvasRenderingContext2D,

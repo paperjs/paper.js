@@ -10,50 +10,12 @@
  * All rights reserved.
  */
 
-import { SegmentSelection, getWindow, paintItem } from '../internal.ts'
+import { SegmentSelection } from '../internal.ts'
 import type { Matrix } from '../basic/Matrix.ts'
-import type { DrawParam } from '../item/draw.ts'
 import type { Path } from './Path.ts'
-import type { Segment } from './Segment.ts'
 
 const { PI, abs, max } = Math
-
-export function drawPath(
-  path: Path,
-  ctx: CanvasRenderingContext2D,
-  param: DrawParam,
-  viewMatrix: Matrix,
-  strokeMatrix: Matrix | null | undefined
-) {
-  ctx.beginPath()
-  let outline: Path2D | null | undefined
-  if (path.hasFill() || path.hasStroke()) {
-    // Not where it's drawn through the stroke matrix, which changes with the
-    // view:
-    const Path2D = !strokeMatrix && getPath2D()
-    if (Path2D) {
-      // Paths drawn again without changing keep their outline. The first draw
-      // after a change only marks them, so paths that change on each frame
-      // don't build outlines they never reuse:
-      outline = path._outline
-      if (outline === null) {
-        outline = path._outline = new Path2D()
-        drawPathGeometry(path, outline, null)
-      } else if (!outline) {
-        path._outline = null
-      }
-    }
-    if (!outline) {
-      drawPathGeometry(path, ctx, strokeMatrix)
-    }
-  }
-  paintItem(path, ctx, param, viewMatrix, strokeMatrix, outline || undefined)
-}
-
-// Hosts and workers without a window provide Path2D globally:
-function getPath2D(): typeof Path2D | undefined {
-  return getWindow()?.Path2D ?? globalThis.Path2D
-}
+const coords = new Array<number>(6)
 
 // NOTE: See Item#_drawGeometry()
 export function drawPathGeometry(
@@ -92,7 +54,7 @@ export function drawPathSelection(
     ctx.beginPath()
     drawSegments(ctx, path, matrix)
     ctx.stroke()
-    drawHandles(ctx, path._segments, matrix, handleSize, size)
+    drawHandles(ctx, path, matrix, handleSize, size)
   }
 }
 
@@ -115,48 +77,62 @@ function drawPoint(
   }
 }
 
+function drawHandle(
+  ctx: CanvasRenderingContext2D,
+  pX: number,
+  pY: number,
+  hX: number,
+  hY: number,
+  half: number
+) {
+  if (pX !== hX || pY !== hY) {
+    ctx.beginPath()
+    ctx.moveTo(pX, pY)
+    ctx.lineTo(hX, hY)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.arc(hX, hY, half, 0, PI * 2, true)
+    ctx.fill()
+  }
+}
+
 function drawHandles(
   ctx: CanvasRenderingContext2D,
-  segments: Segment[],
+  path: Path,
   matrix: Matrix,
   handleSize: number,
   segmentSize: number
 ) {
-  // Only draw the handles and segments whose size is positive.
   const handleHalf = handleSize / 2
   const half = segmentSize / 2
-  const coords = new Array(6)
-  let pX: number
-  let pY: number
+  const hasSelection = path._segmentSelection > 0
+  const [a, b, c, d, tx, ty] = matrix._values
   // The last point that was drawn:
   let lastX = NaN
   let lastY = NaN
   let lastSelection = 0
 
-  function drawHandle(index: number) {
-    const hX = coords[index]
-    const hY = coords[index + 1]
-    if (handleSize > 0 && (pX !== hX || pY !== hY)) {
-      ctx.beginPath()
-      ctx.moveTo(pX, pY)
-      ctx.lineTo(hX, hY)
-      ctx.stroke()
-      ctx.beginPath()
-      ctx.arc(hX, hY, handleHalf, 0, PI * 2, true)
-      ctx.fill()
-    }
-  }
-
-  for (const segment of segments) {
-    const selection = segment._selection
-    segment._getCoordinates(matrix, coords)
-    pX = coords[0]
-    pY = coords[1]
-    if (selection & SegmentSelection.HANDLE_IN) {
-      drawHandle(2)
-    }
-    if (selection & SegmentSelection.HANDLE_OUT) {
-      drawHandle(4)
+  for (const segment of path._segments) {
+    let selection = 0
+    let pX: number
+    let pY: number
+    if (hasSelection) {
+      selection = segment._selection
+      segment._getCoordinates(matrix, coords)
+      pX = coords[0]
+      pY = coords[1]
+      if (handleSize > 0) {
+        if (selection & SegmentSelection.HANDLE_IN) {
+          drawHandle(ctx, pX, pY, coords[2], coords[3], handleHalf)
+        }
+        if (selection & SegmentSelection.HANDLE_OUT) {
+          drawHandle(ctx, pX, pY, coords[4], coords[5], handleHalf)
+        }
+      }
+    } else {
+      const { _x: x, _y: y } = segment._point
+      pX = x * a + y * c + tx
+      pY = x * b + y * d + ty
     }
     // Points of the same kind inside the square of the one before them
     // would only cover it, so paths with many points close to each other
@@ -190,20 +166,20 @@ function drawSegments(
   matrix: Matrix | null | undefined
 ) {
   const segments = path._segments
-  const coords = new Array(6)
-  let first = true
+  const { length } = segments
+  if (!length) return
+  const end = path._closed ? length + 1 : length
   let curX: number
   let curY: number
-  let prevX: number
-  let prevY: number
+  let prevX = 0
+  let prevY = 0
   let inX: number
   let inY: number
-  let outX: number
-  let outY: number
+  let outX = 0
+  let outY = 0
 
-  function drawSegment(segment: Segment) {
-    // Optimize for drawing paths without a matrix, which is only used for
-    // selections and when #strokeScaling is false:
+  for (let i = 0; i < end; i++) {
+    const segment = segments[i === length ? 0 : i]
     if (matrix) {
       segment._getCoordinates(matrix, coords)
       curX = coords[0]
@@ -213,17 +189,16 @@ function drawSegments(
       curX = point._x
       curY = point._y
     }
-    if (first) {
+    if (i === 0) {
       ctx.moveTo(curX, curY)
-      first = false
     } else {
       if (matrix) {
         inX = coords[2]
         inY = coords[3]
       } else {
-        const handle = segment._handleIn
-        inX = curX + handle._x
-        inY = curY + handle._y
+        const handleIn = segment._handleIn
+        inX = curX + handleIn._x
+        inY = curY + handleIn._y
       }
       if (inX === curX && inY === curY && outX === prevX && outY === prevY) {
         ctx.lineTo(curX, curY)
@@ -237,17 +212,9 @@ function drawSegments(
       outX = coords[4]
       outY = coords[5]
     } else {
-      const handle = segment._handleOut
-      outX = prevX + handle._x
-      outY = prevY + handle._y
+      const handleOut = segment._handleOut
+      outX = prevX + handleOut._x
+      outY = prevY + handleOut._y
     }
-  }
-
-  for (const segment of segments) {
-    drawSegment(segment)
-  }
-  // Close path by drawing first segment again
-  if (path._closed && segments.length > 0) {
-    drawSegment(segments[0])
   }
 }

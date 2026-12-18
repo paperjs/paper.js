@@ -34,7 +34,7 @@ import {
   isPlainObject,
   registerClasses,
   releaseCanvas,
-  setStyles
+  setShadow
 } from '../internal.ts'
 import type { Handler } from './Item.ts'
 import type { ItemProps } from './props.ts'
@@ -873,16 +873,18 @@ export class Raster extends Item {
   }
 
   // Clip with the raster's rectangle (#1845):
-  _drawGeometry(ctx: CanvasRenderingContext2D, matrix: Matrix | null) {
+  _drawGeometry(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null) {
     drawRectangle(ctx, this.internalBounds, matrix)
   }
 
-  _draw(ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix) {
+  _draw(ctx: CanvasRenderingContext2D, param: DrawParam) {
     const { element } = this
     if (element && element.width > 0 && element.height > 0) {
       // Only draw if image is not empty (#1320).
-      // Call setStyles() to make sure shadow is drawn (#1437).
-      setStyles(this, ctx, param, viewMatrix)
+      // Call setShadow() to make sure shadow is drawn (#1437).
+      if (!param.dontShadow && this._style.hasShadow()) {
+        setShadow(this, ctx, param)
+      }
 
       // `Raster#smoothing` controls both the `imageSmoothingQuality` and
       // `imageSmoothingEnabled` canvas context properties:

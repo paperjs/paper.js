@@ -45,7 +45,7 @@ import {
   createRegularPolygonPath,
   createShape,
   createStarPath,
-  drawPath,
+  drawOutlined,
   drawPathGeometry,
   drawPathSelection,
   equals,
@@ -114,7 +114,6 @@ export class Path extends PathItem {
   declare _area: number | undefined
   declare _strokeProfile: StrokeProfile | null
   declare _strokeOutline: PathItem | undefined
-  declare _outline: Path2D | null | undefined
 
   /**
    * Creates a new path item and places it at the top of the active layer.
@@ -588,21 +587,29 @@ export class Path extends PathItem {
 
   _changed(flags: number) {
     super._changed(flags)
-    if (flags & ChangeFlag.GEOMETRY) {
-      this._length = this._area = this._outline = undefined
-      // Compound paths fit their aligned dashes to their paths, see
-      // strokeItem(), but only hear of their changes through their bounds:
+    if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.ATTRIBUTE)) {
+      // Compound paths fit their aligned dashes and outlines to their paths,
+      // see strokeItem() and drawOutlined(), and leave out children with
+      // opacity 0:
       const parent = this._parent
       if (parent instanceof CompoundPath) {
-        parent._alignedDashes = undefined
+        parent._outline = undefined
+        if (flags & ChangeFlag.GEOMETRY) {
+          parent._alignedDashes = undefined
+        }
       }
-      if (flags & ChangeFlag.SEGMENTS) {
-        this._version++ // See CurveLocation
-      } else if (this._curves) {
-        // Only notify all curves if we're not told that only segments
-        // have changed and took already care of notifications.
-        for (const curve of this._curves) {
-          curve._changed()
+    }
+    if (flags & ChangeFlag.GEOMETRY) {
+      if (!(flags & ChangeFlag.MATRIX)) {
+        this._length = this._area = undefined
+        if (flags & ChangeFlag.SEGMENTS) {
+          this._version++ // See CurveLocation
+        } else if (this._curves) {
+          // Only notify all curves if we're not told that only segments
+          // have changed and took already care of notifications.
+          for (const curve of this._curves) {
+            curve._changed()
+          }
         }
       }
     }
@@ -795,6 +802,12 @@ export class Path extends PathItem {
     }
     if (options?.strokes) {
       this._scaleStroke(matrix)
+    }
+    this._length = this._area = this._outline = undefined
+    if (this._curves) {
+      for (const curve of this._curves) {
+        curve._changed()
+      }
     }
     return true
   }
@@ -1923,13 +1936,12 @@ export class Path extends PathItem {
   _draw(
     ctx: CanvasRenderingContext2D,
     param: DrawParam,
-    viewMatrix: Matrix,
-    strokeMatrix: Matrix | null | undefined
+    strokeMatrix?: Matrix | null
   ) {
-    drawPath(this, ctx, param, viewMatrix, strokeMatrix)
+    drawOutlined(this, ctx, param, strokeMatrix)
   }
 
-  _drawGeometry(ctx: CanvasRenderingContext2D, matrix: Matrix | null) {
+  _drawGeometry(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null) {
     drawPathGeometry(this, ctx, matrix)
   }
 
