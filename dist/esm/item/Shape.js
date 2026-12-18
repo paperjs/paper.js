@@ -301,7 +301,8 @@ export class Shape extends Item {
     _hitTestSelf(point, options, viewMatrix, strokeMatrix) {
         // Hit-test the shape as its path, see #toPath(), which measures strokes
         // and tolerance where they're drawn (#2334), but without its segments,
-        // handles and curves, which shapes don't have:
+        // handles and curves, which shapes don't have. Only the point of the hit
+        // is kept, as its location is on that path:
         const hit = this._asPathItem()._hitTestSelf(point, Object.assign(Object.create(options), {
             segments: false,
             handles: false,
@@ -309,7 +310,9 @@ export class Shape extends Item {
             curves: false,
             all: false
         }), viewMatrix, strokeMatrix);
-        return hit && new HitResult(hit.type, this);
+        return hit
+            ? new HitResult(hit.type, this, hit.point && { point: hit.point })
+            : null;
     }
     static {
         registerClasses({ Shape: this });

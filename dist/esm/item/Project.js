@@ -29,7 +29,7 @@ import { Change, ChangeFlag, Item, ItemSelection, Layer, Matrix, PaperScopeItem,
  */
 export class Project extends PaperScopeItem {
     _children = [];
-    _namedChildren = {};
+    _namedChildren = Object.create(null);
     _activeLayer = null;
     _currentStyle;
     // The project's hosting by a host document, see #host:

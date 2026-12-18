@@ -93,7 +93,7 @@ export class Item extends Emitter {
         // Children that aren't content, as Group's, which loading keeps:
         if (this._hasChildren) {
             this._children = [];
-            this._namedChildren = {};
+            this._namedChildren = Object.create(null);
         }
         const hasProps = isPlainObject(props);
         const { insert, parent } = hasProps ? props : {};

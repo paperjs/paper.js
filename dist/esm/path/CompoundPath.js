@@ -35,7 +35,7 @@ export class CompoundPath extends PathItem {
         // content, which loading resets, unlike a group's, and which the style
         // that it takes from the project changes already, see #_changed():
         this._children = [];
-        this._namedChildren = {};
+        this._namedChildren = Object.create(null);
         super._initializeContent(project);
     }
     _transformContent(matrix, options) {

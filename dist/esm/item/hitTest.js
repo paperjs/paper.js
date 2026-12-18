@@ -85,9 +85,11 @@ export function hitTestItem(item, point, options, parentViewMatrix) {
     const tolerancePadding = (options._tolerancePadding = new Size(Matrix._getCircleExtents(tolerance, viewMatrix.prepended(item.view._matrix.inverted())._shiftless().invert())));
     // Transform point to local coordinates.
     const localPoint = pointMatrix._inverseTransform(point);
-    // If the matrix is non-reversible, point will now be `null`:
+    // If the matrix is non-reversible, point will now be `null`. A pivot can
+    // lie outside the bounds, and is hit there as the position:
     if (!localPoint ||
         (item._shell || !item._children) &&
+            !(options.position && item._pivot) &&
             !item
                 .getBounds({ internal: true, stroke: true, handle: true })
                 .expand(tolerancePadding.multiply(2))

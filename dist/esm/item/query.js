@@ -49,7 +49,7 @@ export function matchItem(item, name, compare) {
                 return compare.test(value);
             }
             else if (isPlainObject(compare)) {
-                return matchObject(compare, value);
+                return value != null && matchObject(compare, value);
             }
         }
         return equals(value, compare);

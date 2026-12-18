@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Dec 18 19:09:28 2026 +0100
+ * Date: Fri Dec 18 19:16:33 2026 +0100
  */
 var paper = (function() {
 
@@ -246,7 +246,8 @@ var paper = (function() {
 	* Looks up items of a list by name, as in
 	* `list[name]`. The first item with a name wins, the others wait in the
 	* `named` lookup to take over when it is removed. Used for Item#children and
-	* Path#segments.
+	* Path#segments. The lookup has no prototype, so that names like 'constructor'
+	* don't find the properties of objects in it.
 	*/
 	function addNamed(list, named, name, item) {
 		(named[name] ??= []).push(item);
@@ -11466,7 +11467,7 @@ var paper = (function() {
 			super();
 			if (this._hasChildren) {
 				this._children = [];
-				this._namedChildren = {};
+				this._namedChildren = Object.create(null);
 			}
 			const hasProps = isPlainObject(props);
 			const { insert, parent } = hasProps ? props : {};
@@ -14696,7 +14697,7 @@ var paper = (function() {
 				curves: false,
 				all: false
 			}), viewMatrix, strokeMatrix);
-			return hit && new HitResult(hit.type, this);
+			return hit ? new HitResult(hit.type, this, hit.point && { point: hit.point }) : null;
 		}
 		static {
 			registerClasses$1({ Shape: this });
@@ -16038,7 +16039,7 @@ var paper = (function() {
 	*/
 	var Project = class extends PaperScopeItem {
 		_children = [];
-		_namedChildren = {};
+		_namedChildren = Object.create(null);
 		_activeLayer = null;
 		_currentStyle;
 		_hosting = null;
@@ -17015,7 +17016,7 @@ var paper = (function() {
 			if (typeof compare === "function") return !!compare(value);
 			else if (compare) {
 				if (compare.test) return compare.test(value);
-				else if (isPlainObject(compare)) return matchObject(compare, value);
+				else if (isPlainObject(compare)) return value != null && matchObject(compare, value);
 			}
 			return equals(value, compare);
 		}
@@ -17095,7 +17096,7 @@ var paper = (function() {
 		const tolerance = max$16(options.tolerance, EPSILON);
 		const tolerancePadding = options._tolerancePadding = new Size(Matrix._getCircleExtents(tolerance, viewMatrix.prepended(item.view._matrix.inverted())._shiftless().invert()));
 		const localPoint = pointMatrix._inverseTransform(point);
-		if (!localPoint || (item._shell || !item._children) && !item.getBounds({
+		if (!localPoint || (item._shell || !item._children) && !(options.position && item._pivot) && !item.getBounds({
 			internal: true,
 			stroke: true,
 			handle: true
@@ -17799,9 +17800,10 @@ var paper = (function() {
 	* @private
 	*/
 	function getStrokeMatrix(item, matrix, options) {
-		const parent = item.strokeScaling ? null : options?.internal ? item : item._parent ?? item._symbol?._item;
-		let mx = parent ? parent.viewMatrix.invert() : matrix;
-		const transform = !parent && options?.transform;
+		const isScaling = item.strokeScaling;
+		const parent = options?.internal ? item : item._parent ?? item._symbol?._item;
+		let mx = isScaling ? matrix : (parent?.viewMatrix ?? item.view._matrix.clone()).invert();
+		const transform = isScaling && options?.transform;
 		if (transform) {
 			for (let owner = item; owner?._applyMatrix; owner = owner._parent) if (owner === transform.item) {
 				mx = transform.matrix.inverted()?.appended(mx) ?? null;
@@ -18295,7 +18297,7 @@ var paper = (function() {
 			const path = this._path;
 			const named = path?._namedSegments;
 			if (this._name && named) removeNamed(path._segments, named, this._name, this);
-			if (name && path) addNamed(path._segments, named || (path._namedSegments = {}), name, this);
+			if (name && path) addNamed(path._segments, named || (path._namedSegments = Object.create(null)), name, this);
 			this._name = name || null;
 		}
 		/**
@@ -22449,7 +22451,7 @@ var paper = (function() {
 		}
 		_initializeContent(project) {
 			this._children = [];
-			this._namedChildren = {};
+			this._namedChildren = Object.create(null);
 			super._initializeContent(project);
 		}
 		_transformContent(matrix, options) {

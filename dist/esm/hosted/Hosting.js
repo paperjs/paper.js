@@ -116,7 +116,7 @@ export class DocumentHosting {
         const names = columns.names ?? {};
         const parent = owner instanceof Item ? owner : null;
         const children = [];
-        const namedChildren = {};
+        const namedChildren = Object.create(null);
         for (let i = 0, l = keys.length; i < l; i++) {
             const key = keys[i];
             const type = typeNames[types[i]];

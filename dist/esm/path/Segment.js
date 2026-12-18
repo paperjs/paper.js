@@ -146,7 +146,7 @@ export class Segment extends Base {
             removeNamed(path._segments, named, this._name, this);
         }
         if (name && path) {
-            addNamed(path._segments, named || (path._namedSegments = {}), name, this);
+            addNamed(path._segments, named || (path._namedSegments = Object.create(null)), name, this);
         }
         this._name = name || null;
     }
