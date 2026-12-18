@@ -264,7 +264,7 @@ export class Segment extends Base {
     if (name && path) {
       addNamed(
         path._segments,
-        named || (path._namedSegments = {}),
+        named || (path._namedSegments = Object.create(null)),
         name,
         this
       )

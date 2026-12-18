@@ -72,7 +72,7 @@ export function matchItem(
         // RegExp-ish
         return compare.test(value)
       } else if (isPlainObject(compare)) {
-        return matchObject(compare, value)
+        return value != null && matchObject(compare, value)
       }
     }
     return equals(value, compare)

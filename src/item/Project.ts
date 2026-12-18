@@ -96,7 +96,7 @@ export type ProjectChange = {
 export class Project extends PaperScopeItem {
   declare _compactSerialize: boolean
   _children: Layer[] = []
-  _namedChildren: Record<string, Layer[]> = {}
+  _namedChildren: Record<string, Layer[]> = Object.create(null)
   _activeLayer: Layer | null = null
   _currentStyle: Style
   // The project's hosting by a host document, see #host:

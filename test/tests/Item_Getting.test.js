@@ -483,4 +483,13 @@ describe('Getting and Matching Items', () => {
       }
     })
   })
+
+  test('Project#getItems() with an object for a property without a value', () => {
+    const path1 = new Path({ pivot: [0, 3], data: { a: { b: 1 } } })
+    new Path()
+    const { project } = paper
+    // The second path has no pivot, and nothing at data.a:
+    equals(project.getItems({ pivot: { x: 0 } }), [path1])
+    equals(project.getItems({ data: { a: { b: 1 } } }), [path1])
+  })
 })

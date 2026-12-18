@@ -2359,4 +2359,27 @@ describe('Item', () => {
     }).toThrow(`Unsupported name: '1', names can't consist of numbers only.`)
     equals(path.parent.children.path === path, true)
   })
+
+  test('Names that are properties of objects and arrays', () => {
+    const { project } = paper
+    const layer = project.activeLayer
+    const path1 = new Path({ name: 'constructor' })
+    const path2 = new Path({ name: 'toString' })
+    const path3 = new Path({ name: 'hasOwnProperty' })
+    equals(project.getItem({ name: 'constructor' }) === path1, true)
+    // Such names can't replace what the list of children has itself:
+    equals(layer.children.constructor === Array, true)
+    equals(typeof layer.children.toString, 'function')
+    const copy = path1.clone()
+    equals(copy.name, 'constructor 1')
+    path2.name = null
+    path3.remove()
+    path1.remove()
+    equals(layer.children.length, 2)
+    const path = new Path([[0, 0], [10, 0]])
+    path.firstSegment.name = 'valueOf'
+    path.firstSegment.name = null
+    equals(path.segments.length, 2)
+    new Layer({ name: 'constructor' }).remove()
+  })
 })
