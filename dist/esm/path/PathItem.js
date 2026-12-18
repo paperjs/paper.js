@@ -528,6 +528,7 @@ export class PathItem extends Item {
         else if (length === 1 && this instanceof Path) {
             // With the stroke profile as traced, by its offsets:
             const { entries } = takeStrokeProfile(paths[0]);
+            this.closed = true;
             this.segments = paths[0].removeSegments();
             this.strokeProfile = entries;
             return this;

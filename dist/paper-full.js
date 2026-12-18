@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Dec 18 19:42:52 2026 +0100
+ * Date: Fri Dec 18 19:21:02 2026 +0100
  *
  ***
  *
@@ -18811,7 +18811,7 @@ var paper = (function() {
 					return curve;
 				}
 			};
-			return this.#curve || trySegment(this.#segment) || trySegment(this.#segment1) || trySegment(this.#segment2?.previous ?? null) || null;
+			return this.#curve || trySegment(this.#segment) || trySegment(this.#segment1) || trySegment(this.#segment2?.previous ?? null) || trySegment(this.#segment2) || null;
 		}
 		/**
 		* The path that this location is situated on.
@@ -20572,6 +20572,7 @@ var paper = (function() {
 				return this;
 			} else if (length === 1 && this instanceof Path) {
 				const { entries } = takeStrokeProfile(paths[0]);
+				this.closed = true;
 				this.segments = paths[0].removeSegments();
 				this.strokeProfile = entries;
 				return this;
@@ -21188,7 +21189,7 @@ var paper = (function() {
 			this.removeSegments();
 			this._add(added);
 			if (fullySelected) this.fullySelected = true;
-			if (profile) {
+			if (profile && this._segments.length) {
 				this._strokeProfile = profile;
 				pathLength = this.length;
 				const stops = profile._stops;
@@ -21453,7 +21454,8 @@ var paper = (function() {
 			if (from > to && this._closed) return this.removeSegments(from).concat(this.removeSegments(0, to));
 			const segments = this._segments;
 			const count = segments.length;
-			if (this._strokeProfile && from < min$11(to, count)) this._strokeProfile.remove(from, min$11(to, count));
+			to = min$11(to, count);
+			if (this._strokeProfile && from < to) this._strokeProfile.remove(from, to);
 			let curves = this._curves;
 			const removed = segments.splice(from, to - from);
 			const amount = removed.length;
@@ -21465,7 +21467,7 @@ var paper = (function() {
 			}
 			for (let i = from; i < segments.length; i++) segments[i]._index = i;
 			if (curves) {
-				const index = from > 0 && to === count + (this._closed ? 1 : 0) ? from - 1 : from;
+				const index = !this._closed && from > 0 && to === count ? from - 1 : from;
 				curves = curves.splice(index, amount);
 				for (const curve of curves) curve._path = null;
 				this._adjustCurves(index, index);
@@ -21684,7 +21686,7 @@ var paper = (function() {
 				}
 				path._add(removed, 0, moved);
 				this.addSegment(removed[0]);
-				if (profile) {
+				if (profile && this._segments.length) {
 					const { length } = profile;
 					if (path === this) setStrokeProfileRuns(this, [{
 						part: profile,
@@ -21790,6 +21792,7 @@ var paper = (function() {
 				if (!last2) return this;
 				if (this._strokeProfile || path._strokeProfile) parts = [takeStrokeProfile(this)];
 				if (last1?._point.isClose(last2._point, tolerance)) path.reverse();
+				let isPrepended = false;
 				const first2 = path.firstSegment;
 				if (last1?._point.isClose(first2._point, tolerance)) {
 					if (parts) parts.push(takeStrokeProfile(path));
@@ -21804,9 +21807,13 @@ var paper = (function() {
 						if (parts) parts.reverse();
 						first1.handleIn = last2._handleIn;
 						this._add(segments.slice(0, segments.length - 1), 0);
+						isPrepended = true;
 					} else this._add(segments.slice());
 				}
-				if (path._closed) this._add([segments[0]]);
+				if (path._closed) {
+					if (isPrepended) this._add([last2], 0);
+					else this._add([segments[0]]);
+				}
 				path.remove();
 			}
 			const first = this.firstSegment;
@@ -21859,16 +21866,20 @@ var paper = (function() {
 		}
 		reverse() {
 			this._segments.reverse();
+			const handleMask = SegmentSelection.HANDLE_IN | SegmentSelection.HANDLE_OUT;
 			for (let i = 0, l = this._segments.length; i < l; i++) {
 				const segment = this._segments[i];
 				const handleIn = segment._handleIn;
 				segment._handleIn = segment._handleOut;
 				segment._handleOut = handleIn;
+				const selection = segment._selection;
+				const handles = selection & handleMask;
+				if (handles && handles !== handleMask) segment._selection = selection ^ handleMask;
 				segment._index = i;
 			}
 			this._curves = void 0;
 			this._strokeProfile?.reverse();
-			this._changed(Change.GEOMETRY);
+			this._changed(Change.SEGMENTS);
 			return this;
 		}
 		interpolate(from, to, factor) {
