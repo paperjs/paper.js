@@ -2277,4 +2277,19 @@ describe('Item Bounds', () => {
       'changed stroke of child'
     )
   })
+
+  test('shape.strokeBounds without strokeScaling and without a parent', () => {
+    const shape = Shape.rectangle({
+      point: [5, 5],
+      size: [20, 20],
+      strokeScaling: false,
+      strokeColor: 'black',
+      strokeWidth: 10,
+      insert: false
+    })
+    shape.scale(2, 2, [5, 5])
+    equals(shape.strokeBounds, new Rectangle(0, 0, 50, 50), 'not inserted')
+    paper.project.activeLayer.addChild(shape)
+    equals(shape.strokeBounds, new Rectangle(0, 0, 50, 50), 'inserted')
+  })
 })

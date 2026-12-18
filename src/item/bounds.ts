@@ -175,13 +175,13 @@ export function getStrokeMatrix(
   matrix: Matrix | null | undefined,
   options?: InternalBoundsOptions
 ): Matrix | null {
-  const parent = item.strokeScaling
-    ? null
-    : options?.internal
-      ? item
-      : item._parent ?? item._symbol?._item
-  let mx = parent ? parent.viewMatrix.invert() : matrix
-  const transform = !parent && options?.transform
+  const isScaling = item.strokeScaling
+  const parent = options?.internal ? item : item._parent ?? item._symbol?._item
+  // Without a parent, only the view scales the item:
+  let mx = isScaling
+    ? matrix
+    : (parent?.viewMatrix ?? item.view._matrix.clone()).invert()
+  const transform = isScaling && options?.transform
   // When predicting the bounds after a transformation, see
   // Item#strokeBounds, it doesn't scale the strokes of items that apply it
   // to their content, all the way up to the transformed item:

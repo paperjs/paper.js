@@ -1640,4 +1640,40 @@ describe('HitResult', () => {
       scale
     )
   })
+
+  test('hit-testing the stroke of a shape returns the point on it', () => {
+    const shape = Shape.circle({
+      center: [50, 50],
+      radius: 20,
+      strokeColor: 'black',
+      strokeWidth: 4
+    })
+    shape.translate(100, 0)
+    const hit = shape.hitTest([171, 50], { stroke: true, fill: false })
+    equals(hit.type, 'stroke')
+    equals(hit.item === shape, true)
+    equals(hit.point, new Point(170, 50))
+    // The location would be on the path that stands in for the shape:
+    equals(hit.location, undefined)
+    // All hits get their point in project coordinates too:
+    const [hitOfAll] = shape.hitTestAll([171, 50], {
+      stroke: true,
+      fill: false
+    })
+    equals(hitOfAll.point, new Point(170, 50))
+  })
+
+  test('hit-testing the position at a pivot outside the bounds', () => {
+    const path = Path.rectangle({
+      point: [10, 10],
+      size: [20, 20],
+      fillColor: 'red'
+    })
+    path.pivot = [100, 100]
+    const options = { position: true, fill: false, tolerance: 2 }
+    const hit = paper.project.hitTest([101, 100], options)
+    equals(hit?.type, 'position')
+    equals(hit?.item === path, true)
+    equals(paper.project.hitTest([110, 100], options), null)
+  })
 })

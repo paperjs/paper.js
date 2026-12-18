@@ -80,7 +80,8 @@ export function splice<T extends { _index: number | null }>(
  * Looks up items of a list by name, as in
  * `list[name]`. The first item with a name wins, the others wait in the
  * `named` lookup to take over when it is removed. Used for Item#children and
- * Path#segments.
+ * Path#segments. The lookup has no prototype, so that names like 'constructor'
+ * don't find the properties of objects in it.
  */
 export function addNamed<T>(
   list: Record<string, any>,
