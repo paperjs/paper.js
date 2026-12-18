@@ -2381,5 +2381,11 @@ describe('Item', () => {
     path.firstSegment.name = null
     equals(path.segments.length, 2)
     new Layer({ name: 'constructor' }).remove()
+    // Removing the first of two items named after an array method preserves it:
+    const s1 = new Path({ name: 'slice' })
+    const s2 = new Path({ name: 'slice' })
+    s1.remove()
+    equals(typeof layer.children.slice, 'function')
+    s2.remove()
   })
 })
