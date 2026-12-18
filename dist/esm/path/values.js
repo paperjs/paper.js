@@ -31,13 +31,13 @@ export function transformSegments(segments, matrix) {
         return [[px, py], [ix - px, iy - py], [ox - px, oy - py]];
     });
 }
-export function getPathValues(path) {
-    return { closed: path._closed, segments: getSegmentValues(path) };
+export function getPathValues(path, matrix) {
+    return { closed: path._closed, segments: getSegmentValues(path, matrix) };
 }
 export function getRegion(item) {
     return {
         fillRule: item.fillRule,
-        paths: item._getPaths().map(getPathValues)
+        paths: item._getPaths().map(path => getPathValues(path))
     };
 }
 // Returns the region as a path item: a path, or a compound path of several:

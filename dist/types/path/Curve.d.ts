@@ -414,6 +414,7 @@ export declare class Curve extends Base {
      * the specified point
      */
     getNearestLocation(point: PointLike | number, y?: number): CurveLocation;
+    _getNearestLocation(target: Point, matrix?: Matrix | null): CurveLocation;
     /**
      * Returns the nearest point on the curve to the specified point.
      *
@@ -569,3 +570,5 @@ export declare class Curve extends Base {
     getCurvatureAtTime(time: number): number | null;
 }
 export declare function getCurveValues(segment1: Segment, segment2: Segment, matrix?: Matrix | null, straight?: boolean): CurveValues;
+export declare function getCurvesValues(curves: Curve[], matrix?: Matrix | null, values?: CurveValues[]): CurveValues[];
+export declare function getCurvesIntersections(curves1: Curve[], values1: CurveValues[], curves2: Curve[] | null, values2: CurveValues[] | null, include?: ((location: CurveLocation) => boolean) | null, _returnFirst?: boolean): CurveLocation[];

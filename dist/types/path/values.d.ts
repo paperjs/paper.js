@@ -5,6 +5,6 @@ import type { PathValues, SegmentValues } from '../values/path.ts';
 import type { RegionValues } from '../values/region.ts';
 export declare function getSegmentValues(path: Path, matrix?: Matrix | null): SegmentValues[];
 export declare function transformSegments(segments: SegmentValues[], matrix: Matrix): SegmentValues[];
-export declare function getPathValues(path: Path): PathValues;
+export declare function getPathValues(path: Path, matrix?: Matrix | null): PathValues;
 export declare function getRegion(item: PathItem): RegionValues;
 export declare function createPathItem({ paths, fillRule }: RegionValues): Path | CompoundPath;

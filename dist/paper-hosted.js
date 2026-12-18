@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Dec 18 19:36:53 2026 +0100
+ * Date: Fri Dec 18 19:42:52 2026 +0100
  *
  ***
  *
@@ -19844,11 +19844,13 @@ var paper = (function() {
 		* the specified point
 		*/
 		getNearestLocation(point, y) {
-			const target = Point.from(point, y);
-			const { values } = this;
+			return this._getNearestLocation(Point.from(point, y));
+		}
+		_getNearestLocation(target, matrix) {
+			const values = getCurveValues(this._segment1, this._segment2, matrix);
 			const t = getNearestCurveTime(values, target);
 			const nearest = getCurvePoint(values, t);
-			const location = new CurveLocation(this, t, nearest);
+			const location = new CurveLocation(this, t, matrix ? null : nearest);
 			location._distance = target.getDistance(nearest);
 			return location;
 		}
@@ -19863,24 +19865,7 @@ var paper = (function() {
 			return this.getNearestLocation(point, y).point;
 		}
 		static getIntersections(curves1, curves2, include, matrix1, matrix2, _returnFirst) {
-			const isSelf = !curves2;
-			const others = curves2 ?? curves1;
-			const getValues = (curves, matrix) => curves.map((curve) => getCurveValues(curve._segment1, curve._segment2, matrix));
-			const values1 = getValues(curves1, matrix1);
-			const values2 = isSelf ? values1 : getValues(others, matrix2);
-			const locations = [];
-			const boundsCollisions = findCurveBoundsCollisions(values1, values2, GEOMETRIC_EPSILON);
-			for (let index1 = 0; index1 < curves1.length; index1++) {
-				const curve1 = curves1[index1];
-				const v1 = values1[index1];
-				if (isSelf) addIntersections(locations, include, curve1, v1);
-				const collisions1 = boundsCollisions[index1];
-				if (collisions1) for (const index2 of collisions1) {
-					if (_returnFirst && locations.length) return locations;
-					if (!isSelf || index2 > index1) addIntersections(locations, include, curve1, v1, others[index2], values2[index2]);
-				}
-			}
-			return locations;
+			return getCurvesIntersections(curves1, getCurvesValues(curves1, matrix1), curves2, curves2 ? getCurvesValues(curves2, matrix2) : null, include, _returnFirst);
 		}
 		/**
 		* Returns all intersections between two {@link Curve} objects as an
@@ -20115,6 +20100,28 @@ var paper = (function() {
 		if (matrix) matrix._transformCoordinates(values, values, 4);
 		return values;
 	}
+	function getCurvesValues(curves, matrix, values = []) {
+		for (const curve of curves) values.push(getCurveValues(curve._segment1, curve._segment2, matrix));
+		return values;
+	}
+	function getCurvesIntersections(curves1, values1, curves2, values2, include, _returnFirst) {
+		const isSelf = !curves2;
+		const others = curves2 ?? curves1;
+		const otherValues = isSelf ? values1 : values2;
+		const locations = [];
+		const boundsCollisions = findCurveBoundsCollisions(values1, otherValues, GEOMETRIC_EPSILON);
+		for (let index1 = 0; index1 < curves1.length; index1++) {
+			const curve1 = curves1[index1];
+			const v1 = values1[index1];
+			if (isSelf) addIntersections(locations, include, curve1, v1);
+			const collisions1 = boundsCollisions[index1];
+			if (collisions1) for (const index2 of collisions1) {
+				if (_returnFirst && locations.length) return locations;
+				if (!isSelf || index2 > index1) addIntersections(locations, include, curve1, v1, others[index2], otherValues[index2]);
+			}
+		}
+		return locations;
+	}
 	function getLocationTime(curve, location) {
 		return location?.curve === curve ? location.time : curve.getTimeAt(location);
 	}
@@ -20248,9 +20255,10 @@ var paper = (function() {
 			}))) {
 				const curves = [];
 				for (const path of this._getPaths()) {
+					const matrix = this._getChildMatrix(path);
+					getCurvesValues(path.curves, matrix, curves);
 					const segments = path._segments;
-					for (const curve of path.curves) curves.push(curve.values);
-					if (!path._closed && segments.length > 1) curves.push(getCurveValues(segments.at(-1), segments[0], null, true));
+					if (!path._closed && segments.length > 1) curves.push(getCurveValues(segments.at(-1), segments[0], matrix, true));
 				}
 				return containsPoint(curves, this.fillRule, point);
 			} else return false;
@@ -20302,7 +20310,7 @@ var paper = (function() {
 				const epsilon = getEpsilon(max$13(abs$9(bounds1.left), abs$9(bounds1.right), abs$9(bounds1.top), abs$9(bounds1.bottom), abs$9(bounds2.left), abs$9(bounds2.right), abs$9(bounds2.top), abs$9(bounds2.bottom)));
 				if (!bounds1.intersects(bounds2, epsilon)) return [];
 			}
-			return Curve.getIntersections(this.curves, self ? null : path.curves, include, matrix1, matrix2, _returnFirst);
+			return getCurvesIntersections(this.curves, getItemCurveValues(this, matrix1), self ? null : path.curves, self ? null : getItemCurveValues(path, matrix2), include, _returnFirst);
 		}
 		/**
 		* Returns all crossings between two {@link PathItem} items as an array of
@@ -20329,12 +20337,15 @@ var paper = (function() {
 			const target = Point.from(point, y);
 			let minDistance = Infinity;
 			let minLocation = null;
-			for (const curve of this.curves) {
-				const location = curve.getNearestLocation(target);
-				const distance = location._distance;
-				if (distance < minDistance) {
-					minDistance = distance;
-					minLocation = location;
+			for (const path of this._getPaths()) {
+				const matrix = this._getChildMatrix(path);
+				for (const curve of path.curves) {
+					const location = curve._getNearestLocation(target, matrix);
+					const distance = location._distance;
+					if (distance < minDistance) {
+						minDistance = distance;
+						minLocation = location;
+					}
 				}
 			}
 			return minLocation;
@@ -20371,7 +20382,11 @@ var paper = (function() {
 		* }
 		*/
 		getNearestPoint(point, y) {
-			return this.getNearestLocation(point, y)?.point ?? null;
+			const location = this.getNearestLocation(point, y);
+			if (location) {
+				const matrix = this._getChildMatrix(location.path);
+				return matrix ? location.point.transform(matrix) : location.point;
+			} else return null;
 		}
 		/**
 		* Compares the geometry of two paths to see if they describe the same
@@ -20390,18 +20405,21 @@ var paper = (function() {
 				const overlaps = findItemBoundsCollisions(paths1, paths2, GEOMETRIC_EPSILON);
 				const matched = /* @__PURE__ */ new Set();
 				return paths1.every((path1, i) => {
-					const index = overlaps[i]?.find((j) => path1.compare(paths2[j]));
+					const index = overlaps[i]?.find((j) => compareCurves(getCurvesValues(path1.curves, this._getChildMatrix(path1)), getCurvesValues(paths2[j].curves, path._getChildMatrix(paths2[j]))));
 					if (index !== void 0) matched.add(index);
 					return index !== void 0;
 				}) && matched.size === paths2.length;
 			}
 			return false;
 		}
+		_getChildMatrix(path, matrix = null) {
+			if (this._children && !path._applyMatrix) {
+				const childMatrix = path._matrix;
+				return (matrix?.appended(childMatrix) ?? childMatrix)._orNullIfIdentity();
+			} else return matrix;
+		}
 		_getPathValues(matrix) {
-			return this._getPaths().map((path) => ({
-				closed: path._closed,
-				segments: getSegmentValues(path, this._children ? matrix?.appended(path._matrix) ?? path._matrix : matrix)
-			}));
+			return this._getPaths().map((path) => getPathValues(path, this._getChildMatrix(path, matrix)));
 		}
 		static _createGraph(path1, path2) {
 			const { createGraph } = getFeature("boolean");
@@ -20731,7 +20749,11 @@ var paper = (function() {
 	};
 	function getPathData(item, precision) {
 		const formatter = new Formatter(precision);
-		return item._getPaths().map(({ _segments: segments, _closed: closed }) => writeSVGPath(segments.length, closed, (index, coordinates) => segments[index]._getCoordinates(null, coordinates), formatter)).join("");
+		return item._getPaths().map((path) => {
+			const { _segments: segments, _closed: closed } = path;
+			const matrix = item._getChildMatrix(path);
+			return writeSVGPath(segments.length, closed, (index, coordinates) => segments[index]._getCoordinates(matrix, coordinates), formatter);
+		}).join("");
 	}
 	function interpolateParts(from, to, factor, [parts, partsFrom, partsTo], add, remove) {
 		if (!partsFrom || !partsTo || partsFrom.length !== partsTo.length) throw new Error(`Invalid operands in interpolate() call: '${from}', '${to}'.`);
@@ -20758,6 +20780,11 @@ var paper = (function() {
 				return dash;
 			});
 		});
+	}
+	function getItemCurveValues(item, matrix) {
+		const values = [];
+		for (const path of item._getPaths()) getCurvesValues(path.curves, item._getChildMatrix(path, matrix), values);
+		return values;
 	}
 
 //#endregion
@@ -22583,7 +22610,10 @@ var paper = (function() {
 		*/
 		get area() {
 			let area = 0;
-			for (const child of this._children) area += child.area;
+			for (const child of this._children) {
+				const matrix = this._getChildMatrix(child);
+				area += matrix ? getPathArea(getPathValues(child, matrix)) : child.area;
+			}
 			return area;
 		}
 		/**
@@ -22592,7 +22622,10 @@ var paper = (function() {
 		*/
 		get length() {
 			let length = 0;
-			for (const child of this._children) length += child.length;
+			for (const child of this._children) {
+				const matrix = this._getChildMatrix(child);
+				length += matrix ? getPathLength(getPathValues(child, matrix)) : child.length;
+			}
 			return length;
 		}
 		_changed(flags) {
@@ -22732,6 +22765,10 @@ var paper = (function() {
 	function getLocalCopy(item) {
 		const copy = item.clone({ insert: false });
 		copy.matrix.reset();
+		if (copy._children) transformItem(copy, null, {
+			recursively: true,
+			setApplyMatrix: true
+		});
 		return copy.reduce();
 	}
 	function getAppliedCopy(item, options) {
@@ -22860,11 +22897,13 @@ var paper = (function() {
 	}
 	function reorientPaths(paths, fillRule, clockwise) {
 		if (paths.length) {
-			clockwise ??= paths.reduce((largest, path) => abs$7(path.area) > abs$7(largest.area) ? path : largest).clockwise;
+			const values = paths.map((path) => getPathValues(path, path._matrix._orNullIfIdentity()));
+			const largest = values.map(getPathArea).reduce((largest, area) => abs$7(area) > abs$7(largest) ? area : largest);
+			clockwise ??= largest >= 0;
 			const outlines = getFeature("boolean").traceGraph([{
 				fillRule,
-				paths: paths.map((path) => ({
-					...getPathValues(path),
+				paths: values.map((path) => ({
+					...path,
 					closed: true
 				}))
 			}], (inside) => inside);
@@ -23702,16 +23741,16 @@ var paper = (function() {
 			];
 		});
 	}
-	function getPathValues(path) {
+	function getPathValues(path, matrix) {
 		return {
 			closed: path._closed,
-			segments: getSegmentValues(path)
+			segments: getSegmentValues(path, matrix)
 		};
 	}
 	function getRegion(item) {
 		return {
 			fillRule: item.fillRule,
-			paths: item._getPaths().map(getPathValues)
+			paths: item._getPaths().map((path) => getPathValues(path))
 		};
 	}
 	function createPathItem({ paths, fillRule }) {

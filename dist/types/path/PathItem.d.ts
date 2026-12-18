@@ -971,6 +971,7 @@ export declare abstract class PathItem extends Item {
     abstract quadraticCurveBy(handle: PointLike, to: PointLike): this;
     abstract quadraticCurveBy(...coordinates: QuadraticCoordinates): this;
     abstract _getPaths(): Path[];
+    _getChildMatrix(path: Path, matrix?: Matrix | null): Matrix | null;
     _getPathValues(matrix: Matrix | null): PathValues[];
     static _createGraph(path1: PathItem, path2?: PathItem): Graph;
     /**

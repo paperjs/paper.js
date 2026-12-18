@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { CompoundPath, Curve, Formatter, GEOMETRIC_EPSILON, Group, Item, Path, Point, closePaths, containsPoint, createPathItem, createResult, expandStroke, findItemBoundsCollisions, getAppliedCopy, getCurveValues, getEpsilon, getFeature, getLocalCopy, getOperands, getPathDashes, getPathValues, getRegion, getScope, getSegmentValues, isPlainObject, offsetPathItem, outlinePathItem, placeResult, readSVGPath, registerClasses, reorientPaths, setStrokeProfileRuns, splitBoolean, takeStrokeProfile, traceBoolean, tracePaths, writeSVGPath, transformItem } from "../internal.js";
+import { CompoundPath, Curve, Formatter, GEOMETRIC_EPSILON, Group, Item, Path, Point, closePaths, compareCurves, containsPoint, createPathItem, createResult, expandStroke, findItemBoundsCollisions, getAppliedCopy, getCurveValues, getCurvesIntersections, getCurvesValues, getEpsilon, getFeature, getLocalCopy, getOperands, getPathDashes, getPathValues, getRegion, getScope, isPlainObject, offsetPathItem, outlinePathItem, placeResult, readSVGPath, registerClasses, reorientPaths, setStrokeProfileRuns, splitBoolean, takeStrokeProfile, traceBoolean, tracePaths, writeSVGPath, transformItem } from "../internal.js";
 const { abs, max } = Math;
 /**
  * The PathItem class is the base for any items that describe paths and
@@ -161,12 +161,11 @@ export class PathItem extends Item {
             // With the lines that close open paths, as filling them does:
             const curves = [];
             for (const path of this._getPaths()) {
+                const matrix = this._getChildMatrix(path);
+                getCurvesValues(path.curves, matrix, curves);
                 const segments = path._segments;
-                for (const curve of path.curves) {
-                    curves.push(curve.values);
-                }
                 if (!path._closed && segments.length > 1) {
-                    curves.push(getCurveValues(segments.at(-1), segments[0], null, true));
+                    curves.push(getCurveValues(segments.at(-1), segments[0], matrix, true));
                 }
             }
             return containsPoint(curves, this.fillRule, point);
@@ -233,7 +232,7 @@ export class PathItem extends Item {
             if (!bounds1.intersects(bounds2, epsilon))
                 return [];
         }
-        return Curve.getIntersections(this.curves, self ? null : path.curves, include, matrix1, matrix2, _returnFirst);
+        return getCurvesIntersections(this.curves, getItemCurveValues(this, matrix1), self ? null : path.curves, self ? null : getItemCurveValues(path, matrix2), include, _returnFirst);
     }
     /**
      * Returns all crossings between two {@link PathItem} items as an array of
@@ -260,13 +259,16 @@ export class PathItem extends Item {
         const target = Point.from(point, y);
         let minDistance = Infinity;
         let minLocation = null;
-        for (const curve of this.curves) {
-            const location = curve.getNearestLocation(target);
-            // Nearest locations have distances:
-            const distance = location._distance;
-            if (distance < minDistance) {
-                minDistance = distance;
-                minLocation = location;
+        for (const path of this._getPaths()) {
+            const matrix = this._getChildMatrix(path);
+            for (const curve of path.curves) {
+                const location = curve._getNearestLocation(target, matrix);
+                // Nearest locations have distances:
+                const distance = location._distance;
+                if (distance < minDistance) {
+                    minDistance = distance;
+                    minLocation = location;
+                }
             }
         }
         return minLocation;
@@ -304,7 +306,14 @@ export class PathItem extends Item {
      */
     getNearestPoint(point, y) {
         const location = this.getNearestLocation(point, y);
-        return location?.point ?? null;
+        if (location) {
+            // Locations are in the coordinates of their path:
+            const matrix = this._getChildMatrix(location.path);
+            return matrix ? location.point.transform(matrix) : location.point;
+        }
+        else {
+            return null;
+        }
     }
     /**
      * Compares the geometry of two paths to see if they describe the same
@@ -325,7 +334,7 @@ export class PathItem extends Item {
             // Each path in paths1 needs to match one in paths2, and each path in
             // paths2 needs to be matched at least once:
             return (paths1.every((path1, i) => {
-                const index = overlaps[i]?.find(j => path1.compare(paths2[j]));
+                const index = overlaps[i]?.find(j => compareCurves(getCurvesValues(path1.curves, this._getChildMatrix(path1)), getCurvesValues(paths2[j].curves, path._getChildMatrix(paths2[j]))));
                 if (index !== undefined) {
                     matched.add(index);
                 }
@@ -335,16 +344,24 @@ export class PathItem extends Item {
         }
         return false;
     }
+    // Returns the matrix that brings the path from _getPaths() into the
+    // coordinates of this item, appended to the given one if any, or null if
+    // there is nothing to transform. Only the children of compound paths that
+    // don't apply their matrix have one:
+    _getChildMatrix(path, matrix = null) {
+        if (this._children && !path._applyMatrix) {
+            const childMatrix = path._matrix;
+            return (matrix?.appended(childMatrix) ?? childMatrix)._orNullIfIdentity();
+        }
+        else {
+            return matrix;
+        }
+    }
     // Returns the paths of the item as values, as _drawGeometry() draws them,
     // also through the matrices that the children of compound paths keep. See
     // strokeItem():
     _getPathValues(matrix) {
-        return this._getPaths().map(path => ({
-            closed: path._closed,
-            segments: getSegmentValues(path, this._children
-                ? (matrix?.appended(path._matrix) ?? path._matrix)
-                : matrix)
-        }));
+        return this._getPaths().map(path => getPathValues(path, this._getChildMatrix(path, matrix)));
     }
     // Returns the graph of a boolean operation, to check its planarity in the
     // tests:
@@ -701,7 +718,11 @@ export function getPathData(item, precision) {
     const formatter = new Formatter(precision);
     const paths = item._getPaths();
     return paths
-        .map(({ _segments: segments, _closed: closed }) => writeSVGPath(segments.length, closed, (index, coordinates) => segments[index]._getCoordinates(null, coordinates), formatter))
+        .map(path => {
+        const { _segments: segments, _closed: closed } = path;
+        const matrix = item._getChildMatrix(path);
+        return writeSVGPath(segments.length, closed, (index, coordinates) => segments[index]._getCoordinates(matrix, coordinates), formatter);
+    })
         .join('');
 }
 // Interpolates the parts of path items, the segments of paths or the children
@@ -741,4 +762,12 @@ function getDashes(paths, dashArray, dashOffset, dashAlignment) {
             return dash;
         });
     });
+}
+// Returns the values of the item's curves, in the order of PathItem#curves:
+function getItemCurveValues(item, matrix) {
+    const values = [];
+    for (const path of item._getPaths()) {
+        getCurvesValues(path.curves, item._getChildMatrix(path, matrix), values);
+    }
+    return values;
 }

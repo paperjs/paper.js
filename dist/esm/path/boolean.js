@@ -17,14 +17,17 @@
  * @author Jan Boesenberg <jan.boesenberg@gmail.com>
  * @author Jürg Lehni <juerg@scratchdisk.com>
  */
-import { CompoundPath, EPSILON, Item, Path, createPathItem, getFeature, getPathValues, getRegion, getRegionBounds, getScope, getStrokeProfilePart, setStrokeProfileRuns, transformItem } from "../internal.js";
+import { CompoundPath, EPSILON, Item, Path, createPathItem, getFeature, getPathArea, getPathValues, getRegion, getRegionBounds, getScope, getStrokeProfilePart, setStrokeProfileRuns, transformItem } from "../internal.js";
 const { abs, min } = Math;
-// Returns a copy of the path item in its own coordinates, without its matrix,
-// and without curves of zero length, which have no directions for joins and
-// caps:
+// Returns a copy of the path item in its own coordinates, without its matrix
+// but with those of its children applied, and without curves of zero length,
+// which have no directions for joins and caps:
 export function getLocalCopy(item) {
     const copy = item.clone({ insert: false });
     copy.matrix.reset();
+    if (copy._children) {
+        transformItem(copy, null, { recursively: true, setApplyMatrix: true });
+    }
     return copy.reduce();
 }
 // Returns a copy of the path item with all its matrices applied to its
@@ -222,14 +225,16 @@ export function splitBoolean(path1, path2, operation, options) {
 // orientation, by default that of the largest path.
 export function reorientPaths(paths, fillRule, clockwise) {
     if (paths.length) {
-        clockwise ??= paths.reduce((largest, path) => abs(path.area) > abs(largest.area) ? path : largest).clockwise;
+        // As the children of a compound path, through their matrices:
+        const values = paths.map(path => getPathValues(path, path._matrix._orNullIfIdentity()));
+        const largest = values
+            .map(getPathArea)
+            .reduce((largest, area) => (abs(area) > abs(largest) ? area : largest));
+        clockwise ??= largest >= 0;
         const outlines = getFeature('boolean').traceGraph([
             {
                 fillRule,
-                paths: paths.map(path => ({
-                    ...getPathValues(path),
-                    closed: true
-                }))
+                paths: values.map(path => ({ ...path, closed: true }))
             }
         ], inside => inside);
         // How many outlines run along each path:
