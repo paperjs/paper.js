@@ -32,24 +32,26 @@ export function drawPathSelection(path, ctx, matrix) {
     const extent = path._segmentSelection || path.isEmpty()
         ? Infinity
         : max(abs(a) * width + abs(c) * height, abs(b) * width + abs(d) * height);
+    // Reading the fill style back from the context is slow, so the points get it
+    // once per path, to set it again after their white squares:
+    const { fillStyle } = ctx;
     if (extent < size) {
         const { x, y } = matrix._transformPoint(center);
-        drawPoint(ctx, x, y, size, false);
+        drawPoint(ctx, x, y, size, fillStyle, false);
     }
     else {
         ctx.beginPath();
         drawSegments(ctx, path, matrix);
         ctx.stroke();
-        drawHandles(ctx, path, matrix, handleSize, size);
+        drawHandles(ctx, path, matrix, handleSize, size, fillStyle);
     }
 }
 // Draws the square of a point, with a white square inside that is 1px smaller
 // on all sides if the point isn't selected and the size is big enough:
-function drawPoint(ctx, x, y, size, isSelected) {
+function drawPoint(ctx, x, y, size, fillStyle, isSelected) {
     const half = size / 2;
     ctx.fillRect(x - half, y - half, size, size);
     if (!isSelected && size > 2) {
-        const { fillStyle } = ctx;
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(x - half + 1, y - half + 1, size - 2, size - 2);
         ctx.fillStyle = fillStyle;
@@ -66,7 +68,7 @@ function drawHandle(ctx, pX, pY, hX, hY, half) {
         ctx.fill();
     }
 }
-function drawHandles(ctx, path, matrix, handleSize, segmentSize) {
+function drawHandles(ctx, path, matrix, handleSize, segmentSize, fillStyle) {
     const handleHalf = handleSize / 2;
     const half = segmentSize / 2;
     const hasSelection = path._segmentSelection > 0;
@@ -105,7 +107,7 @@ function drawHandles(ctx, path, matrix, handleSize, segmentSize) {
             !(selection === lastSelection &&
                 abs(pX - lastX) < half &&
                 abs(pY - lastY) < half)) {
-            drawPoint(ctx, pX, pY, segmentSize, !!(selection & SegmentSelection.POINT));
+            drawPoint(ctx, pX, pY, segmentSize, fillStyle, !!(selection & SegmentSelection.POINT));
             lastX = pX;
             lastY = pY;
             lastSelection = selection;

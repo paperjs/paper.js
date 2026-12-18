@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Dec 18 17:30:52 2026 +0100
+ * Date: Fri Dec 18 19:09:28 2026 +0100
  */
 var paper = (function() {
 
@@ -17677,8 +17677,8 @@ var paper = (function() {
 		return false;
 	}
 	function drawSelection(item, ctx, matrix, size, selectionItems, updateVersion) {
-		const mx = matrix.appended(item._getGlobalMatrix());
-		if (emitDrawSelection(item, ctx, mx, size, updateVersion)) {
+		const mx = item._selection && isItemUpdated(item, updateVersion) ? matrix.appended(item._getGlobalMatrix()) : null;
+		if (mx && emitDrawSelection(item, ctx, mx, size, updateVersion)) {
 			const selection = item._selection;
 			const itemSelected = selection & ItemSelection.ITEM;
 			const boundsSelected = selection & ItemSelection.BOUNDS || itemSelected && item._selectBounds;
@@ -23469,21 +23469,22 @@ var paper = (function() {
 		const size = segmentSize ?? handleSize;
 		const { width, height, center } = path.internalBounds;
 		const { a, b, c, d } = matrix;
-		if ((path._segmentSelection || path.isEmpty() ? Infinity : max$9(abs$4(a) * width + abs$4(c) * height, abs$4(b) * width + abs$4(d) * height)) < size) {
+		const extent = path._segmentSelection || path.isEmpty() ? Infinity : max$9(abs$4(a) * width + abs$4(c) * height, abs$4(b) * width + abs$4(d) * height);
+		const { fillStyle } = ctx;
+		if (extent < size) {
 			const { x, y } = matrix._transformPoint(center);
-			drawPoint(ctx, x, y, size, false);
+			drawPoint(ctx, x, y, size, fillStyle, false);
 		} else {
 			ctx.beginPath();
 			drawSegments(ctx, path, matrix);
 			ctx.stroke();
-			drawHandles(ctx, path, matrix, handleSize, size);
+			drawHandles(ctx, path, matrix, handleSize, size, fillStyle);
 		}
 	}
-	function drawPoint(ctx, x, y, size, isSelected) {
+	function drawPoint(ctx, x, y, size, fillStyle, isSelected) {
 		const half = size / 2;
 		ctx.fillRect(x - half, y - half, size, size);
 		if (!isSelected && size > 2) {
-			const { fillStyle } = ctx;
 			ctx.fillStyle = "#ffffff";
 			ctx.fillRect(x - half + 1, y - half + 1, size - 2, size - 2);
 			ctx.fillStyle = fillStyle;
@@ -23500,7 +23501,7 @@ var paper = (function() {
 			ctx.fill();
 		}
 	}
-	function drawHandles(ctx, path, matrix, handleSize, segmentSize) {
+	function drawHandles(ctx, path, matrix, handleSize, segmentSize, fillStyle) {
 		const handleHalf = handleSize / 2;
 		const half = segmentSize / 2;
 		const hasSelection = path._segmentSelection > 0;
@@ -23527,7 +23528,7 @@ var paper = (function() {
 				pY = x * b + y * d + ty;
 			}
 			if (segmentSize > 0 && !(selection === lastSelection && abs$4(pX - lastX) < half && abs$4(pY - lastY) < half)) {
-				drawPoint(ctx, pX, pY, segmentSize, !!(selection & SegmentSelection.POINT));
+				drawPoint(ctx, pX, pY, segmentSize, fillStyle, !!(selection & SegmentSelection.POINT));
 				lastX = pX;
 				lastY = pY;
 				lastSelection = selection;
