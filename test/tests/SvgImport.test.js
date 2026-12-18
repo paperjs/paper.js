@@ -13,6 +13,7 @@
 import { describe, expect } from 'vitest'
 import paper, {
   Color,
+  Group,
   Matrix,
   Path,
   PathText,
@@ -1450,6 +1451,55 @@ describe('SvgImport', () => {
     equals(() => document.getElementsByTagName('svg').length, count)
     equals(() => settings.applyMatrix, true)
     equals(() => settings.insertItems, true)
+  })
+
+  test('Import SVG clip-path preserves filter, fill-opacity and font-style', () => {
+    const svg = (
+      '<svg xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><clipPath id="clip"><rect width="50" height="50"/></clipPath></defs>' +
+      '<rect width="40" height="40" fill="red" fill-opacity="0.5"' +
+      ' filter="drop-shadow(1px 2px 3px black)" clip-path="url(#clip)"/>' +
+      '<text x="10" y="20" font-weight="bold" font-style="italic"' +
+      ' clip-path="url(#clip)">Hi</text>' +
+      '</svg>'
+    )
+    const imported = paper.project.importSVG(svg)
+    const rectGroup = imported.children[0]
+    const rect = rectGroup.children[1]
+    equals(rectGroup.clipped, true)
+    equals(rect.fillColor.alpha, 0.5)
+    equals(rect.shadowBlur, 3)
+    const text = imported.children[1].children[1]
+    equals(text.fontWeight, 'bold italic')
+  })
+
+  test('Import SVG font-style="normal" clears inherited italic', () => {
+    const svg = (
+      '<svg xmlns="http://www.w3.org/2000/svg">' +
+      '<g font-style="italic"><text x="10" y="20" font-style="normal">Hi</text></g>' +
+      '</svg>'
+    )
+    const text = paper.project.importSVG(svg).firstChild.firstChild
+    equals(text.fontWeight, 'normal')
+  })
+
+  test('Import SVG skips self-referential symbols and handles 0/1-stop gradients', () => {
+    const svg = (
+      '<svg xmlns="http://www.w3.org/2000/svg">' +
+      '<defs>' +
+      '<symbol id="sym"><use href="#sym"/></symbol>' +
+      '<linearGradient id="grad" href="#grad"/>' +
+      '<linearGradient id="oneStop"><stop stop-color="red" stop-opacity="0.5"/></linearGradient>' +
+      '</defs>' +
+      '<use href="#sym"/>' +
+      '<rect width="10" height="10" fill="url(#grad)"/>' +
+      '<rect width="10" height="10" fill="url(#oneStop)"/>' +
+      '</svg>'
+    )
+    const imported = paper.project.importSVG(svg)
+    equals(imported instanceof Group, true)
+    equals(imported.children[1].fillColor, new Color(0, 0, 0, 0))
+    equals(imported.children[2].fillColor, new Color(1, 0, 0, 0.5))
   })
 
   if (!isNodeContext) {
