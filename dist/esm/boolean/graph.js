@@ -387,25 +387,24 @@ function mergeVertices(graph, points, collisions) {
                 for (const index of candidates) {
                     const vertex = graph.vertices[index];
                     if (isNearPiece(piece, index, vertex)) {
+                        const point = new Point(vertex.x, vertex.y);
                         const t = getNearestCurveTimeCoordinates(piece.values, vertex.x, vertex.y, epsilon);
                         // Cut where the piece passes within epsilon of the vertex, or
                         // where it passed over it, as it moved to its vertices:
-                        if (t > 0 && t < 1) {
-                            const point = new Point(vertex.x, vertex.y);
-                            if (point.isClose(getCurvePoint(piece.values, t), epsilon) ||
-                                isPassed(piece, point)) {
-                                const { cut1, cut2 } = piece;
-                                const cut = {
-                                    time: curves[i].hasHandles
-                                        ? cut1.time + (cut2.time - cut1.time) * t
-                                        : getNearestCurveTimeCoordinates(values[i], vertex.x, vertex.y, epsilon),
-                                    point: vertex.point
-                                };
-                                cuts[i].push(cut);
-                                addPiece(pieces, i, cut1, cut);
-                                addPiece(pieces, i, cut, cut2);
-                                break;
-                            }
+                        if (t > 0 &&
+                            t < 1 && (point.isClose(getCurvePoint(piece.values, t), epsilon) ||
+                            isPassed(piece, point))) {
+                            const { cut1, cut2 } = piece;
+                            const cut = {
+                                time: curves[i].hasHandles
+                                    ? cut1.time + (cut2.time - cut1.time) * t
+                                    : getNearestCurveTimeCoordinates(values[i], vertex.x, vertex.y, epsilon),
+                                point: vertex.point
+                            };
+                            cuts[i].push(cut);
+                            addPiece(pieces, i, cut1, cut);
+                            addPiece(pieces, i, cut, cut2);
+                            break;
                         }
                     }
                 }

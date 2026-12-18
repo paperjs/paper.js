@@ -86,11 +86,10 @@ export function getContacts(v, t, pen) {
         const normalX = -tangent.y;
         const normalY = tangent.x;
         const curvature = getCurvature(v, t);
-        const cosAngle = cos(pen.angle);
-        const sinAngle = sin(pen.angle);
-        // The tangent in the pen's axes (cos, sin) and (-sin, cos), and its changes:
-        const t1 = tangent.x * cosAngle + tangent.y * sinAngle;
-        const t2 = tangent.x * -sinAngle + tangent.y * cosAngle;
+        const [{ x: x1, y: y1 }, { x: x2, y: y2 }] = getAxes(pen);
+        // The tangent in the pen's axes, and its changes:
+        const t1 = tangent.x * x1 + tangent.y * y1;
+        const t2 = tangent.x * x2 + tangent.y * y2;
         const dt1 = (dAngle - curvature) * t2;
         const dt2 = (curvature - dAngle) * t1;
         // In cosines and sines of φ and 2φ, f(φ) is
@@ -128,14 +127,14 @@ export function getContacts(v, t, pen) {
                     c);
             const dfphi = df(phi);
             const dphi = dfphi ? -dfs / dfphi : 0;
-            const edgeX = pointX + cosAngle * (a * c) + -sinAngle * (b * s);
-            const edgeY = pointY + sinAngle * (a * c) + cosAngle * (b * s);
+            const edgeX = pointX + x1 * (a * c) + x2 * (b * s);
+            const edgeY = pointY + y1 * (a * c) + y2 * (b * s);
             const delta1 = t1 + da * c - (a * dphi + dAngle * b) * s;
             const delta2 = t2 + db * s + (b * dphi + dAngle * a) * c;
             roots.push({
                 phi,
                 point: new Point(edgeX, edgeY),
-                derivative: new Point(cosAngle * delta1 + -sinAngle * delta2, sinAngle * delta1 + cosAngle * delta2),
+                derivative: new Point(x1 * delta1 + x2 * delta2, y1 * delta1 + y2 * delta2),
                 distance: (edgeX - pointX) * normalX + (edgeY - pointY) * normalY
             });
         };
@@ -207,8 +206,8 @@ export function getContacts(v, t, pen) {
                 contacts.strips.push({
                     from,
                     to,
-                    distance: ((cosAngle * radiusCos + -sinAngle * radiusSin) * normalX +
-                        (sinAngle * radiusCos + cosAngle * radiusSin) * normalY)
+                    distance: ((x1 * radiusCos + x2 * radiusSin) * normalX +
+                        (y1 * radiusCos + y2 * radiusSin) * normalY)
                 });
             }
         }

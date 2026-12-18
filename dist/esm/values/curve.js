@@ -316,7 +316,7 @@ export function getCurveTimeAt(v, offset, start = offset < 0 ? 1 : 0) {
 export function getCurveTimeOf(v, point, tolerance) {
     return getCurveTimeOfCoordinates(v, point.x, point.y, tolerance);
 }
-// Monomorphic coordinate variant for hot intersection and graph callers:
+// As getCurveTimeOf(), for callers that have coordinates and no point:
 export function getCurveTimeOfCoordinates(v, px, py, tolerance) {
     // Compare the beginning and end of the curve first, with the same
     // geometric epsilon as the solutions below: On straight curves,
@@ -330,63 +330,47 @@ export function getCurveTimeOfCoordinates(v, px, py, tolerance) {
     const y3 = v[7];
     const epsilon = (tolerance ||
         getEpsilon(max(abs(x0), abs(y0), abs(v[2]), abs(v[3]), abs(v[4]), abs(v[5]), abs(x3), abs(y3)), GEOMETRIC_EPSILON));
-    const deltaStartX = x0 - px;
-    const deltaStartY = y0 - py;
-    if (sqrt(deltaStartX * deltaStartX + deltaStartY * deltaStartY) <= epsilon) {
+    function isClose(x, y) {
+        const dx = x - px;
+        const dy = y - py;
+        return sqrt(dx * dx + dy * dy) <= epsilon;
+    }
+    if (isClose(x0, y0))
         return 0;
-    }
-    const deltaEndX = x3 - px;
-    const deltaEndY = y3 - py;
-    if (sqrt(deltaEndX * deltaEndX + deltaEndY * deltaEndY) <= epsilon) {
+    if (isClose(x3, y3))
         return 1;
-    }
     // Solve the cubic for both x- and y-coordinates and consider all
     // solutions, testing them with the same epsilon. Calculate the
     // curve points as in evaluate(), but without creating them:
-    let ax = 0;
-    let bx = 0;
-    let cx = 0;
-    let ay = 0;
-    let by = 0;
-    let cy = 0;
-    let hasCoefficients = false;
+    const c = getCoefficients(v);
+    const ax = c[0];
+    const bx = c[1];
+    const cx = c[2];
+    const ay = c[3];
+    const by = c[4];
+    const cy = c[5];
     const roots = [];
     for (let i = 0; i < 2; i++) {
         const count = solveCurve(v, i, i ? py : px, roots, 0, 1);
-        if (count > 0) {
-            if (!hasCoefficients) {
-                const c = getCoefficients(v);
-                ax = c[0];
-                bx = c[1];
-                cx = c[2];
-                ay = c[3];
-                by = c[4];
-                cy = c[5];
-                hasCoefficients = true;
-            }
-            for (let j = 0; j < count; j++) {
-                let t = roots[j];
-                const x = getCoordinate(x0, x3, ax, bx, cx, t);
-                const y = getCoordinate(y0, y3, ay, by, cy, t);
-                const deltaX = x - px;
-                const deltaY = y - py;
-                if (sqrt(deltaX * deltaX + deltaY * deltaY) <= epsilon)
+        for (let j = 0; j < count; j++) {
+            let t = roots[j];
+            const x = getCoordinate(x0, x3, ax, bx, cx, t);
+            const y = getCoordinate(y0, y3, ay, by, cy, t);
+            if (isClose(x, y))
+                return t;
+            // A point off a slanted curve is further from the
+            // solution of one coordinate than from the curve: Move
+            // along the tangent to the foot of its normal, and test
+            // that one too:
+            const dx = (3 * ax * t + 2 * bx) * t + cx;
+            const dy = (3 * ay * t + 2 * by) * t + cy;
+            const length2 = dx * dx + dy * dy;
+            if (length2) {
+                t = clamp(t + ((px - x) * dx + (py - y) * dy) / length2, 0, 1);
+                const footX = getCoordinate(x0, x3, ax, bx, cx, t);
+                const footY = getCoordinate(y0, y3, ay, by, cy, t);
+                if (isClose(footX, footY))
                     return t;
-                // A point off a slanted curve is further from the
-                // solution of one coordinate than from the curve: Move
-                // along the tangent to the foot of its normal, and test
-                // that one too:
-                const dx = (3 * ax * t + 2 * bx) * t + cx;
-                const dy = (3 * ay * t + 2 * by) * t + cy;
-                const length2 = dx * dx + dy * dy;
-                if (length2) {
-                    t = clamp(t + ((px - x) * dx + (py - y) * dy) / length2, 0, 1);
-                    const footX = getCoordinate(x0, x3, ax, bx, cx, t) - px;
-                    const footY = getCoordinate(y0, y3, ay, by, cy, t) - py;
-                    if (sqrt(footX * footX + footY * footY) <= epsilon) {
-                        return t;
-                    }
-                }
             }
         }
     }

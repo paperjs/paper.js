@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Dec 18 17:05:01 2026 +0100
+ * Date: Fri Dec 18 17:40:50 2026 +0100
  *
  ***
  *
@@ -3698,49 +3698,34 @@ var paper = (function() {
 		const x3 = v[6];
 		const y3 = v[7];
 		const epsilon = tolerance || getEpsilon(max$29(abs$27(x0), abs$27(y0), abs$27(v[2]), abs$27(v[3]), abs$27(v[4]), abs$27(v[5]), abs$27(x3), abs$27(y3)), 1e-7);
-		const deltaStartX = x0 - px;
-		const deltaStartY = y0 - py;
-		if (sqrt$9(deltaStartX * deltaStartX + deltaStartY * deltaStartY) <= epsilon) return 0;
-		const deltaEndX = x3 - px;
-		const deltaEndY = y3 - py;
-		if (sqrt$9(deltaEndX * deltaEndX + deltaEndY * deltaEndY) <= epsilon) return 1;
-		let ax = 0;
-		let bx = 0;
-		let cx = 0;
-		let ay = 0;
-		let by = 0;
-		let cy = 0;
-		let hasCoefficients = false;
+		function isClose(x, y) {
+			const dx = x - px;
+			const dy = y - py;
+			return sqrt$9(dx * dx + dy * dy) <= epsilon;
+		}
+		if (isClose(x0, y0)) return 0;
+		if (isClose(x3, y3)) return 1;
+		const c = getCoefficients(v);
+		const ax = c[0];
+		const bx = c[1];
+		const cx = c[2];
+		const ay = c[3];
+		const by = c[4];
+		const cy = c[5];
 		const roots = [];
 		for (let i = 0; i < 2; i++) {
 			const count = solveCurve(v, i, i ? py : px, roots, 0, 1);
-			if (count > 0) {
-				if (!hasCoefficients) {
-					const c = getCoefficients(v);
-					ax = c[0];
-					bx = c[1];
-					cx = c[2];
-					ay = c[3];
-					by = c[4];
-					cy = c[5];
-					hasCoefficients = true;
-				}
-				for (let j = 0; j < count; j++) {
-					let t = roots[j];
-					const x = getCoordinate(x0, x3, ax, bx, cx, t);
-					const y = getCoordinate(y0, y3, ay, by, cy, t);
-					const deltaX = x - px;
-					const deltaY = y - py;
-					if (sqrt$9(deltaX * deltaX + deltaY * deltaY) <= epsilon) return t;
-					const dx = (3 * ax * t + 2 * bx) * t + cx;
-					const dy = (3 * ay * t + 2 * by) * t + cy;
-					const length2 = dx * dx + dy * dy;
-					if (length2) {
-						t = clamp(t + ((px - x) * dx + (py - y) * dy) / length2, 0, 1);
-						const footX = getCoordinate(x0, x3, ax, bx, cx, t) - px;
-						const footY = getCoordinate(y0, y3, ay, by, cy, t) - py;
-						if (sqrt$9(footX * footX + footY * footY) <= epsilon) return t;
-					}
+			for (let j = 0; j < count; j++) {
+				let t = roots[j];
+				const x = getCoordinate(x0, x3, ax, bx, cx, t);
+				const y = getCoordinate(y0, y3, ay, by, cy, t);
+				if (isClose(x, y)) return t;
+				const dx = (3 * ax * t + 2 * bx) * t + cx;
+				const dy = (3 * ay * t + 2 * by) * t + cy;
+				const length2 = dx * dx + dy * dy;
+				if (length2) {
+					t = clamp(t + ((px - x) * dx + (py - y) * dy) / length2, 0, 1);
+					if (isClose(getCoordinate(x0, x3, ax, bx, cx, t), getCoordinate(y0, y3, ay, by, cy, t))) return t;
 				}
 			}
 		}
@@ -6691,20 +6676,18 @@ var paper = (function() {
 					for (const index of candidates) {
 						const vertex = graph.vertices[index];
 						if (isNearPiece(piece, index, vertex)) {
+							const point = new Point(vertex.x, vertex.y);
 							const t = getNearestCurveTimeCoordinates(piece.values, vertex.x, vertex.y, epsilon);
-							if (t > 0 && t < 1) {
-								const point = new Point(vertex.x, vertex.y);
-								if (point.isClose(getCurvePoint(piece.values, t), epsilon) || isPassed(piece, point)) {
-									const { cut1, cut2 } = piece;
-									const cut = {
-										time: curves[i].hasHandles ? cut1.time + (cut2.time - cut1.time) * t : getNearestCurveTimeCoordinates(values[i], vertex.x, vertex.y, epsilon),
-										point: vertex.point
-									};
-									cuts[i].push(cut);
-									addPiece(pieces, i, cut1, cut);
-									addPiece(pieces, i, cut, cut2);
-									break;
-								}
+							if (t > 0 && t < 1 && (point.isClose(getCurvePoint(piece.values, t), epsilon) || isPassed(piece, point))) {
+								const { cut1, cut2 } = piece;
+								const cut = {
+									time: curves[i].hasHandles ? cut1.time + (cut2.time - cut1.time) * t : getNearestCurveTimeCoordinates(values[i], vertex.x, vertex.y, epsilon),
+									point: vertex.point
+								};
+								cuts[i].push(cut);
+								addPiece(pieces, i, cut1, cut);
+								addPiece(pieces, i, cut, cut2);
+								break;
 							}
 						}
 					}
@@ -7937,10 +7920,9 @@ var paper = (function() {
 			const normalX = -tangent.y;
 			const normalY = tangent.x;
 			const curvature = getCurvature(v, t);
-			const cosAngle = cos$3(pen.angle);
-			const sinAngle = sin$2(pen.angle);
-			const t1 = tangent.x * cosAngle + tangent.y * sinAngle;
-			const t2 = tangent.x * -sinAngle + tangent.y * cosAngle;
+			const [{ x: x1, y: y1 }, { x: x2, y: y2 }] = getAxes(pen);
+			const t1 = tangent.x * x1 + tangent.y * y1;
+			const t2 = tangent.x * x2 + tangent.y * y2;
 			const dt1 = (dAngle - curvature) * t2;
 			const dt2 = (curvature - dAngle) * t1;
 			const k1 = t1 * b;
@@ -7966,14 +7948,14 @@ var paper = (function() {
 				const dfs = (dt1 * b + t1 * db) * c + (dt2 * a + t2 * da) * s + da * db + dda * b * c * c + a * ddb * s * s + (ddAngle * (a * a - b * b) + 2 * dAngle * (a * da - b * db)) * s * c;
 				const dfphi = df(phi);
 				const dphi = dfphi ? -dfs / dfphi : 0;
-				const edgeX = pointX + cosAngle * (a * c) + -sinAngle * (b * s);
-				const edgeY = pointY + sinAngle * (a * c) + cosAngle * (b * s);
+				const edgeX = pointX + x1 * (a * c) + x2 * (b * s);
+				const edgeY = pointY + y1 * (a * c) + y2 * (b * s);
 				const delta1 = t1 + da * c - (a * dphi + dAngle * b) * s;
 				const delta2 = t2 + db * s + (b * dphi + dAngle * a) * c;
 				roots.push({
 					phi,
 					point: new Point(edgeX, edgeY),
-					derivative: new Point(cosAngle * delta1 + -sinAngle * delta2, sinAngle * delta1 + cosAngle * delta2),
+					derivative: new Point(x1 * delta1 + x2 * delta2, y1 * delta1 + y2 * delta2),
 					distance: (edgeX - pointX) * normalX + (edgeY - pointY) * normalY
 				});
 			};
@@ -8035,7 +8017,7 @@ var paper = (function() {
 					contacts.strips.push({
 						from,
 						to,
-						distance: (cosAngle * radiusCos + -sinAngle * radiusSin) * normalX + (sinAngle * radiusCos + cosAngle * radiusSin) * normalY
+						distance: (x1 * radiusCos + x2 * radiusSin) * normalX + (y1 * radiusCos + y2 * radiusSin) * normalY
 					});
 				}
 			}
