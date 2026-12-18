@@ -126,7 +126,8 @@ export function findBoundsCollisions(
   // Create array with all indices sorted by lower boundary on primary axis.
   const allIndicesByPri0 = Array.from(allBounds, (_, i) => i)
   allIndicesByPri0.sort((i1, i2) => allBounds[i1][pri0] - allBounds[i2][pri0])
-  // Sweep along primary axis, pruning expired active bounds in-place as we scan.
+  // Sweep along primary axis, pruning expired active bounds in-place as we
+  // scan:
   const activeIndices: number[] = []
   const allCollisions: number[][] = new Array(lengthA)
   for (let i = 0; i < lengthAll; i++) {
