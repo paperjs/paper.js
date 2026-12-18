@@ -351,12 +351,13 @@ export function setStyles(
   // items without children, where styles would be merged. Text passes
   // the style of each of its runs.
   const matrix = item._matrix
-  const { fillColor, strokeColor } = style
+  const fillColor = style._getOwn('fillColor')
+  const strokeColor = style._getOwn('strokeColor')
   if (fillColor && fillColor.alpha > 0) {
     ctx.fillStyle = fillColor._toCanvasStyle(ctx, matrix, strokeMatrix)
   }
   if (strokeColor && strokeColor.alpha > 0) {
-    const { strokeWidth } = style
+    const strokeWidth = style._getOwn('strokeWidth')
     if (strokeWidth > 0) {
       setStrokeStyle(ctx, style, matrix, strokeColor, strokeWidth, strokeMatrix)
     }
@@ -379,7 +380,9 @@ function setStrokeStyle(
 ) {
   ctx.strokeStyle = strokeColor._toCanvasStyle(ctx, matrix, strokeMatrix)
   ctx.lineWidth = strokeWidth
-  const { strokeJoin, strokeCap, miterLimit } = style
+  const strokeJoin = style._getOwn('strokeJoin')
+  const strokeCap = style._getOwn('strokeCap')
+  const miterLimit = style._getOwn('miterLimit')
   if (strokeJoin) {
     ctx.lineJoin = strokeJoin
   }
@@ -407,10 +410,11 @@ export function drawOutlined(
   strokeMatrix?: Matrix | null
 ) {
   const style = item._style
-  const { fillColor, strokeColor } = style
+  const fillColor = style._getOwn('fillColor')
+  const strokeColor = style._getOwn('strokeColor')
   const hasFill = !!fillColor && fillColor.alpha > 0
   const strokeWidth =
-    strokeColor && strokeColor.alpha > 0 ? style.strokeWidth : 0
+    strokeColor && strokeColor.alpha > 0 ? style._getOwn('strokeWidth') : 0
   const hasStroke = strokeWidth > 0
   if (hasFill || hasStroke) {
     // Hosts and workers without a window provide Path2D globally. Not where
@@ -433,7 +437,7 @@ export function drawOutlined(
       item._drawGeometry!(ctx, strokeMatrix ?? null)
     }
     const matrix = item._matrix
-    const isStrokeFirst = hasStroke && style.paintOrder === 'stroke'
+    const isStrokeFirst = hasStroke && style._getOwn('paintOrder') === 'stroke'
     const hasShadow = !param.dontShadow && style.hasShadow()
     if (hasFill) {
       ctx.fillStyle = fillColor._toCanvasStyle(ctx, matrix, strokeMatrix)
@@ -477,10 +481,11 @@ export function drawOutlined(
           ctx, matrix, strokeMatrix, ellipse
         )
       }
+      const fillRule = style._getOwn('fillRule')
       if (outlineArg && !ellipse) {
-        ctx.fill(outlineArg, style.fillRule)
+        ctx.fill(outlineArg, fillRule)
       } else {
-        ctx.fill(style.fillRule)
+        ctx.fill(fillRule)
       }
       if (ellipse) {
         ctx.restore()
@@ -510,14 +515,18 @@ function strokeItem(
   isFillAfter: boolean,
   outline?: Path2D
 ) {
-  const { dashArray, dashAlignment } = item._style
+  const style = item._style
   const matrix = strokeMatrix ?? null
-  const dashes =
-    dashAlignment === 'corners' && dashArray.length
-      ? matrix
-        ? getAlignedDashes(item, matrix)
-        : (item._alignedDashes ??= getAlignedDashes(item, null))
-      : null
+  let dashes: AlignedDash[] | null = null
+  if (
+    (style._values.dashArray !== undefined || isInheritingStyle()) &&
+    style._getOwn('dashAlignment') === 'corners' &&
+    style._getOwn('dashArray').length
+  ) {
+    dashes = matrix
+      ? getAlignedDashes(item, matrix)
+      : (item._alignedDashes ??= getAlignedDashes(item, null))
+  }
   if (dashes) {
     for (const { path, pattern } of dashes) {
       ctx.beginPath()
@@ -731,7 +740,8 @@ export function drawItem(
       param = Object.assign(Object.create(param), { isMoved })
     }
   }
-  const globalMatrix = matrix.isIdentity()
+  const isIdentity = matrix.isIdentity()
+  const globalMatrix = isIdentity
     ? parentMatrix
     : parentMatrix.appended(matrix)
   // If the item is not invertible, do not draw it. It appears to be a
@@ -990,7 +1000,6 @@ export function drawItem(
       ctx.scale(pixelRatio, pixelRatio)
     }
   }
-  ctx.save()
   // Get the transformation matrix for non-scaling strokes, set on the item
   // itself:
   const needsStrokeMatrix = (
@@ -1025,6 +1034,31 @@ export function drawItem(
         view: param.view ?? null
       })
     : null
+  const output = !isFresh ? item.getEffectOutput() : null
+  // Path, CompoundPath and Shape leaves (the classes implementing
+  // _getPathValues) that leave transform, clip, shadows and dashes untouched
+  // set every style they use, so they don't need ctx.save() / ctx.restore():
+  const savesContext = !(
+    isDirect &&
+    isIdentity &&
+    isNormalBlend &&
+    opacity === 1 &&
+    !strokeMatrix &&
+    !hasDraw &&
+    !output &&
+    item._getPathValues &&
+    !(
+      (style._values.shadowColor != null || isInheritingStyle()) &&
+      style.hasShadow()
+    ) &&
+    !(
+      (style._values.dashArray !== undefined || isInheritingStyle()) &&
+      style._getOwn('dashArray')?.length
+    )
+  )
+  if (savesContext) {
+    ctx.save()
+  }
   // If we're drawing with a strokeMatrix, the CTM is reset either way
   // so we don't need to set it, except when we also have to draw a
   // clipItem, or emit the draw event in the item's coordinates.
@@ -1050,7 +1084,7 @@ export function drawItem(
     clipMatrix.applyToContext(ctx)
     clipToGeometry(clip, ctx)
     matrix.applyToContext(ctx)
-  } else if (shouldTransform) {
+  } else if (shouldTransform && !(isDirect && isIdentity)) {
     // Apply viewMatrix when drawing into temporary canvas.
     ;(isDirect ? matrix : viewMatrix!).applyToContext(ctx)
   }
@@ -1076,7 +1110,6 @@ export function drawItem(
       hasShadow && !isDirect
         ? Object.assign(Object.create(param), { dontShadow: true })
         : param
-    const output = item.getEffectOutput()
     if (output) {
       // The output of the effects is drawn in the item's place, in
       // its coordinates, see Item#effects:
@@ -1090,7 +1123,9 @@ export function drawItem(
       item._draw(ctx, drawParam, strokeMatrix)
     }
   }
-  ctx.restore()
+  if (savesContext) {
+    ctx.restore()
+  }
   matrices.pop()
   if (isTarget) {
     // Drawn into its area of the shared canvas, for later:
