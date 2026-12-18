@@ -719,6 +719,82 @@ describe('Item Drawing', () => {
     equals(getViewPixel(50, 45).alpha, 0)
   })
 
+  test('Direct path drawing resets and isolates state across siblings', () => {
+    const { view } = paper
+    view.viewSize = [100, 100]
+    // First path sets dashed stroke, opacity and shadow; next paths skip save()
+    // and must not inherit any of them or external canvas state:
+    Path.line({
+      from: [10, 20.5],
+      to: [90, 20.5],
+      strokeColor: 'blue',
+      strokeWidth: 4,
+      dashArray: [6, 6],
+      opacity: 0.5,
+      shadowColor: 'green',
+      shadowBlur: 4
+    })
+    Path.line({
+      from: [10, 50.5],
+      to: [90, 50.5],
+      strokeColor: 'red',
+      strokeWidth: 1,
+      strokeCap: 'butt',
+      strokeJoin: 'miter'
+    })
+    // A leaf first in its group must reset outside lineJoin, and a group
+    // draw handler modifying the context must not affect plain children:
+    new Group([
+      new Path({
+        segments: [[20, 90], [50, 60], [80, 90]],
+        strokeColor: 'red',
+        strokeWidth: 10
+      })
+    ])
+    const group = new Group([
+      Path.line({
+        from: [10, 75.5],
+        to: [90, 75.5],
+        fillColor: 'red',
+        strokeColor: 'red',
+        strokeWidth: 1
+      })
+    ])
+    group.onDraw = event => {
+      event.context.lineWidth = 20
+      event.context.fillStyle = '#00ff00'
+    }
+    const ctx = view.element.getContext('2d')
+    ctx.lineWidth = 20
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    ctx.globalAlpha = 0.25
+    view.update(true)
+    equals(getViewPixel(50, 50), red)
+    equals(getViewPixel(50, 45).alpha, 0)
+    equals(getViewPixel(9, 50).alpha, 0)
+    equals(getViewPixel(50, 54), red)
+    equals(getViewPixel(50, 75), red)
+    equals(getViewPixel(50, 70).alpha, 0)
+  })
+
+  test('Direct path drawing leaves styles on context for draw handlers', () => {
+    const { view } = paper
+    view.viewSize = [100, 100]
+    Path.rectangle({
+      from: [0, 0],
+      to: [10, 10],
+      fillColor: 'blue'
+    })
+    new Group({
+      onDraw: event => {
+        event.context.fillRect(20, 20, 10, 10)
+      }
+    })
+    view.update(true)
+    equals(getViewPixel(25, 25), blue)
+  })
+
   test('drawselection listeners receive a copy of the item matrix', () => {
     const { view } = paper
     view.viewSize = [100, 100]
