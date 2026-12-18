@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Dec 18 16:11:30 2026 +0100
+ * Date: Fri Dec 18 16:23:42 2026 +0100
  */
 var paper = (function() {
 
@@ -344,7 +344,7 @@ var paper = (function() {
 		.27970539148927664,
 		.1294849661688697
 	];
-	const { abs: abs$31, cbrt, ceil: ceil$10, log2: log2$1, max: max$34, pow, round: round$5, sqrt: sqrt$13 } = Math;
+	const { abs: abs$31, cbrt, ceil: ceil$10, log2: log2$1, max: max$34, pow, round: round$6, sqrt: sqrt$13 } = Math;
 	/**
 	* Returns a number whose value is clamped by the given range.
 	*
@@ -838,7 +838,7 @@ var paper = (function() {
 	const maxNorm = 1e8;
 	function getNormalizationFactor(...values) {
 		const norm = max$34(...values);
-		return norm && (norm < minNorm || norm > maxNorm) ? pow(2, -round$5(log2$1(norm))) : 0;
+		return norm && (norm < minNorm || norm > maxNorm) ? pow(2, -round$6(log2$1(norm))) : 0;
 	}
 
 //#endregion
@@ -993,7 +993,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/basic/Size.ts
-	const { abs: abs$30, ceil: ceil$9, floor: floor$8, min: min$33, max: max$33, random: random$2, round: round$4 } = Math;
+	const { abs: abs$30, ceil: ceil$9, floor: floor$9, min: min$33, max: max$33, random: random$2, round: round$5 } = Math;
 	/**
 	* The Size object is used to describe the size or dimensions of something,
 	* through its {@link #width} and {@link #height} properties.
@@ -1222,7 +1222,7 @@ var paper = (function() {
 		* console.log(roundSize); // {width: 10, height: 11}
 		*/
 		round() {
-			return new Size(round$4(this.width), round$4(this.height));
+			return new Size(round$5(this.width), round$5(this.height));
 		}
 		/**
 		* Returns a new size with the nearest greater non-fractional values to the
@@ -1250,7 +1250,7 @@ var paper = (function() {
 		* console.log(floorSize); // {width: 10, height: 10}
 		*/
 		floor() {
-			return new Size(floor$8(this.width), floor$8(this.height));
+			return new Size(floor$9(this.width), floor$9(this.height));
 		}
 		/**
 		* Returns a new size with the absolute values of the specified
@@ -2599,7 +2599,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/basic/Point.ts
-	const { abs: abs$28, acos: acos$2, atan2: atan2$5, ceil: ceil$8, cos: cos$7, floor: floor$7, min: min$30, max: max$30, random: random$1, round: round$3, sin: sin$6, sqrt: sqrt$11 } = Math;
+	const { abs: abs$28, acos: acos$2, atan2: atan2$5, ceil: ceil$8, cos: cos$7, floor: floor$8, min: min$30, max: max$30, random: random$1, round: round$4, sin: sin$6, sqrt: sqrt$11 } = Math;
 	/**
 	* The Point object represents a point in the two dimensional space
 	* of the Paper.js project. It is also used to represent two dimensional
@@ -3148,7 +3148,7 @@ var paper = (function() {
 		* console.log(roundPoint); // {x: 10, y: 11}
 		*/
 		round() {
-			return new Point(round$3(this.x), round$3(this.y));
+			return new Point(round$4(this.x), round$4(this.y));
 		}
 		/**
 		* Returns a new point with the nearest greater non-fractional values to the
@@ -3176,7 +3176,7 @@ var paper = (function() {
 		* console.log(floorPoint); // {x: 10, y: 10}
 		*/
 		floor() {
-			return new Point(floor$7(this.x), floor$7(this.y));
+			return new Point(floor$8(this.x), floor$8(this.y));
 		}
 		/**
 		* Returns a new point with the absolute values of the specified {@link #x}
@@ -4688,7 +4688,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/values/color.ts
-	const { floor: floor$6, min: min$27, max: max$28, PI: PI$10 } = Math;
+	const { floor: floor$7, min: min$27, max: max$28, PI: PI$10 } = Math;
 	const colorTypes = {
 		gray: ["gray"],
 		rgb: [
@@ -4800,7 +4800,7 @@ var paper = (function() {
 		},
 		"hsb-rgb"(h, s, b) {
 			h = modulo(h / 60, 6);
-			const i = floor$6(h);
+			const i = floor$7(h);
 			const f = h - i;
 			const indices = hsbIndices[i];
 			const v = [
@@ -5049,7 +5049,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/values/fit.ts
-	const { abs: abs$24, floor: floor$5, max: max$27, sqrt: sqrt$6 } = Math;
+	const { abs: abs$24, floor: floor$6, max: max$27, sqrt: sqrt$6 } = Math;
 	const add$1 = ([x1, y1], [x2, y2]) => [x1 + x2, y1 + y2];
 	const subtract = ([x1, y1], [x2, y2]) => [x1 - x2, y1 - y2];
 	const multiply$1 = ([x, y], f) => [x * f, y * f];
@@ -5138,7 +5138,7 @@ var paper = (function() {
 		const point2 = points[last];
 		const C = [[0, 0], [0, 0]];
 		const X = [0, 0];
-		for (let i = 0, l = last - first + 1; i < l; i++) {
+		for (let i = 0; i <= last - first; i++) {
 			const u = uPrime[i];
 			const t = 1 - u;
 			const b = 3 * u * t;
@@ -5217,7 +5217,7 @@ var paper = (function() {
 		return u;
 	}
 	function findMaxError(points, first, last, curve, u) {
-		let index = floor$5((last - first + 1) / 2);
+		let index = floor$6((last - first + 1) / 2);
 		let maxDistance = 0;
 		for (let i = first + 1; i < last; i++) {
 			const [x, y] = subtract(evaluate(3, curve, u[i - first]), points[i]);
@@ -5771,7 +5771,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/values/path.ts
-	const { hypot: hypot$2, min: min$24, max: max$25 } = Math;
+	const { hypot: hypot$2, min: min$24, max: max$25, round: round$3 } = Math;
 	function getPathSegments({ segments }) {
 		return segments.map((segment) => {
 			const [point, handleIn, handleOut] = segment;
@@ -5871,7 +5871,7 @@ var paper = (function() {
 			length += curve.length;
 			run += curve.length;
 			if (step === count - 1 || isCornerAfter(i)) {
-				const periods = Math.max(1, Math.round(run / period));
+				const periods = max$25(1, round$3(run / period));
 				const scale = run / (periods * period);
 				for (let j = 0; j < periods; j++) {
 					pattern.forEach((dash, k) => add(k ? dash * scale : dash * scale / 2, !(k % 2)));
@@ -5914,7 +5914,7 @@ var paper = (function() {
 		for (const j of others) {
 			const x = v[j] - v[i];
 			const y = v[j + 1] - v[i + 1];
-			if (Math.hypot(x, y) > 1e-7) return isEnd ? [-x, -y] : [x, y];
+			if (hypot$2(x, y) > 1e-7) return isEnd ? [-x, -y] : [x, y];
 		}
 		return [0, 0];
 	}
@@ -6027,6 +6027,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/values/profile.ts
+	const { floor: floor$5 } = Math;
 	const penDefaults = {
 		width: 1,
 		aspect: 1,
@@ -6073,7 +6074,7 @@ var paper = (function() {
 		const epsilon = GEOMETRIC_EPSILON;
 		let index = -1;
 		const getStop = (index) => {
-			const turns = Math.floor(index / count);
+			const turns = floor$5(index / count);
 			const stop = stops[index - turns * count];
 			return {
 				offset: stop.offset + turns * length,
@@ -25341,8 +25342,8 @@ var paper = (function() {
 		}
 		#split(index) {
 			const runs = this._runs;
-			for (let i = 0, l = runs.length, start = 0; i < l; i++) {
-				const run = runs[i];
+			let start = 0;
+			for (const [i, run] of runs.entries()) {
 				if (start === index) return i;
 				if (index < start + run.length) {
 					runs.splice(i + 1, 0, {
@@ -25426,8 +25427,9 @@ var paper = (function() {
 		_getRuns() {
 			const runs = this._runs;
 			const joined = [];
-			for (let i = 0, l = runs.length, start = 0, end = 0; i < l; i++) {
-				const run = runs[i];
+			let start = 0;
+			let end = 0;
+			for (const [i, run] of runs.entries()) {
 				const next = runs[i + 1];
 				end += run.length;
 				if (!next || !run.style.equals(next.style)) {
@@ -28738,10 +28740,11 @@ var paper = (function() {
 			const { justification } = item;
 			const anchor = justification && justification !== "left" && { "text-anchor": "start" };
 			for (const line of lines) {
-				const span = createSvgElement("tspan", Object.assign({
+				const span = createSvgElement("tspan", {
 					x: attrs.x + line.x,
-					y: attrs.y + line.y
-				}, anchor), options.formatter);
+					y: attrs.y + line.y,
+					...anchor
+				}, options.formatter);
 				for (const piece of line.pieces) {
 					const angle = piece.rotation;
 					const origin = new Point(piece.dx, 0).rotate(angle).add(piece.x, line.y + piece.y);
@@ -28944,15 +28947,18 @@ var paper = (function() {
 		const length = value == null ? optional ? null : 0 : parseLength(value);
 		return value && /%\s*$/.test(value) ? length / 100 * (relative ? 1 : options.rootSize[/x|^width/.test(name) ? "width" : "height"]) : length;
 	}
-	function getPoint(node, options, [nameX, nameY] = ["x", "y"], read = {}) {
-		const x = getValue(node, options, nameX, read);
-		const y = getValue(node, options, nameY, read);
-		return x == null || y == null ? null : new Point(x, y);
+	function getLengthPair(node, options, [name1, name2], read) {
+		const value1 = getValue(node, options, name1, read);
+		const value2 = getValue(node, options, name2, read);
+		return value1 == null || value2 == null ? null : [value1, value2];
 	}
-	function getSize(node, options, [nameWidth, nameHeight] = ["width", "height"], read = {}) {
-		const width = getValue(node, options, nameWidth, read);
-		const height = getValue(node, options, nameHeight, read);
-		return width == null || height == null ? null : new Size(width, height);
+	function getPoint(node, options, names = ["x", "y"], read = {}) {
+		const pair = getLengthPair(node, options, names, read);
+		return pair && new Point(pair);
+	}
+	function getSize(node, options, names = ["width", "height"], read = {}) {
+		const pair = getLengthPair(node, options, names, read);
+		return pair && new Size(pair);
 	}
 	function convertValue(value, type, lookup, options) {
 		return type === "lookup" ? lookup[value] : value === "none" ? type === "array" ? [] : null : type === "number" ? parseLength(value) : type === "array" ? value.split(/[\s,]+/g).map(parseLength) : type === "color" ? getDefinition(value, options) || value : type === "order" ? /^(markers\s+)?stroke\b/.test(value) ? "stroke" : "fill" : value;
@@ -28994,7 +29000,7 @@ var paper = (function() {
 	function importPoly(node, type) {
 		const coords = node.getAttribute("points")?.match(/[+-]?(?:\d*\.\d+|\d+\.?)(?:[eE][+-]?\d+)?/g) ?? [];
 		const points = [];
-		for (let i = 0, l = coords.length; i < l; i += 2) points.push(new Point(parseFloat(coords[i]), parseFloat(coords[i + 1])));
+		for (let i = 0; i < coords.length; i += 2) points.push(new Point(parseFloat(coords[i]), parseFloat(coords[i + 1])));
 		const path = new Path(points);
 		if (type === "polygon") path.closePath();
 		return path;

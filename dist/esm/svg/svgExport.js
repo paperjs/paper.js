@@ -550,10 +550,11 @@ function exportText(item, options) {
             justification !== 'left' &&
             { 'text-anchor': 'start' });
         for (const line of lines) {
-            const span = createSvgElement('tspan', Object.assign({
+            const span = createSvgElement('tspan', {
                 x: attrs.x + line.x,
-                y: attrs.y + line.y
-            }, anchor), options.formatter);
+                y: attrs.y + line.y,
+                ...anchor
+            }, options.formatter);
             for (const piece of line.pieces) {
                 const angle = piece.rotation;
                 const origin = new Point(piece.dx, 0)

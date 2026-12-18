@@ -735,7 +735,7 @@ export class DocumentHosting {
             }
             if ('keys' in columns && columns.keys) {
                 const { keys, names = {} } = columns;
-                for (let i = 0, l = keys.length; i < l; i++) {
+                for (let i = 0; i < keys.length; i++) {
                     const item = itemsByKey[keys[i]];
                     const flags = columns.flags[i];
                     if (item) {
@@ -746,8 +746,9 @@ export class DocumentHosting {
                         if (flags & recordFlags.children) {
                             this.reloadChildren(item);
                         }
-                        if ((names[i] || null) !== item._name) {
-                            item.name = names[i] || null;
+                        const name = names[i] || null;
+                        if (name !== item._name) {
+                            item.name = name;
                         }
                         if (item._parent) {
                             clearBoundsCache(item._parent);
@@ -773,6 +774,14 @@ export class DocumentHosting {
 // Returns the host of the project, if it has one:
 function getHost(project) {
     return getHosting(project)?.host;
+}
+// Throws when a hosted-only operation is called on a project without a host:
+function requireHosting(project, action) {
+    const hosting = getHosting(project);
+    if (!hosting) {
+        throw new Error(`Unable to ${action} in a project without a host.`);
+    }
+    return hosting;
 }
 // Projects only get their hosting from a host document:
 export function getHosting(project) {
@@ -1114,18 +1123,10 @@ inject(Project.prototype, {
         return getHosting(this)?.getItemByKey(key) ?? null;
     },
     exportContent(item, options) {
-        const hosting = getHosting(this);
-        if (!hosting) {
-            throw new Error('Unable to export content in a project without a host.');
-        }
-        return hosting.exportContent(item, options);
+        return requireHosting(this, 'export content').exportContent(item, options);
     },
     importContent(item, json) {
-        const hosting = getHosting(this);
-        if (!hosting) {
-            throw new Error('Unable to import content in a project without a host.');
-        }
-        hosting.importContent(item, json);
+        requireHosting(this, 'import content').importContent(item, json);
     },
     hasDrawHandlers() {
         return this._hasDrawHandlers() || !!this._scope.tool?.responds('draw');
@@ -1144,11 +1145,7 @@ inject(Item.prototype, {
         return this._key;
     },
     set key(key) {
-        const hosting = getHosting(this._project);
-        if (!hosting) {
-            throw new Error('Unable to set a key in a project without a host.');
-        }
-        hosting.setKey(this, key);
+        requireHosting(this._project, 'set a key').setKey(this, key);
     }
 });
 inject(Definition.prototype, {
@@ -1156,12 +1153,8 @@ inject(Definition.prototype, {
         return this._key ?? null;
     },
     set key(key) {
-        const hosting = getHosting(this.project);
-        if (!hosting) {
-            throw new Error('Unable to set a key in a project without a host.');
-        }
         // Definitions are symbol or pattern definitions, never the base class:
-        hosting.setKey(this, key);
+        requireHosting(this.project, 'set a key').setKey(this, key);
     }
 });
 // Hosts' swatches can be spot colors, and not global, so that colors set to

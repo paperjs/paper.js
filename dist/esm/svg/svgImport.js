@@ -34,15 +34,18 @@ function getValue(node, options, name, { optional, relative, fallback } = {}) {
             : options.rootSize[/x|^width/.test(name) ? 'width' : 'height'])
         : length;
 }
-function getPoint(node, options, [nameX, nameY] = ['x', 'y'], read = {}) {
-    const x = getValue(node, options, nameX, read);
-    const y = getValue(node, options, nameY, read);
-    return x == null || y == null ? null : new Point(x, y);
+function getLengthPair(node, options, [name1, name2], read) {
+    const value1 = getValue(node, options, name1, read);
+    const value2 = getValue(node, options, name2, read);
+    return value1 == null || value2 == null ? null : [value1, value2];
 }
-function getSize(node, options, [nameWidth, nameHeight] = ['width', 'height'], read = {}) {
-    const width = getValue(node, options, nameWidth, read);
-    const height = getValue(node, options, nameHeight, read);
-    return width == null || height == null ? null : new Size(width, height);
+function getPoint(node, options, names = ['x', 'y'], read = {}) {
+    const pair = getLengthPair(node, options, names, read);
+    return pair && new Point(pair);
+}
+function getSize(node, options, names = ['width', 'height'], read = {}) {
+    const pair = getLengthPair(node, options, names, read);
+    return pair && new Size(pair);
 }
 // Converts a string attribute value to the given type:
 function convertValue(value, type, lookup, options) {
@@ -143,7 +146,7 @@ function isClipMask(item, isAlpha) {
 function importPoly(node, type) {
     const coords = node.getAttribute('points')?.match(/[+-]?(?:\d*\.\d+|\d+\.?)(?:[eE][+-]?\d+)?/g) ?? [];
     const points = [];
-    for (let i = 0, l = coords.length; i < l; i += 2) {
+    for (let i = 0; i < coords.length; i += 2) {
         points.push(new Point(parseFloat(coords[i]), parseFloat(coords[i + 1])));
     }
     const path = new Path(points);

@@ -14,7 +14,7 @@
 import { GEOMETRIC_EPSILON, clamp, isZero, modulo } from "../util/numerical.js";
 import { Point } from "../basic/Point.js";
 import { getCurveArea, getCurveLength, getCurvePart, getCurveTimeAt, hasStraightHandles } from "./curve.js";
-const { hypot, min, max } = Math;
+const { hypot, min, max, round } = Math;
 // Returns the segments of the path as their points with both handles, from any
 // of their forms. Added handles are new arrays, as results may hand them out:
 export function getPathSegments({ segments }) {
@@ -128,7 +128,7 @@ export function getDashPattern(path, dashArray, dashOffset = 0, dashAlignment = 
         if (step === count - 1 || isCornerAfter(i)) {
             // Each period runs from the middle of its first dash to the middle of
             // the next one, so that the run starts and ends in a dash:
-            const periods = Math.max(1, Math.round(run / period));
+            const periods = max(1, round(run / period));
             const scale = run / (periods * period);
             for (let j = 0; j < periods; j++) {
                 pattern.forEach((dash, k) => add(k ? dash * scale : dash * scale / 2, !(k % 2)));
@@ -163,7 +163,7 @@ function getEndDirection(v, isEnd) {
     for (const j of others) {
         const x = v[j] - v[i];
         const y = v[j + 1] - v[i + 1];
-        if (Math.hypot(x, y) > GEOMETRIC_EPSILON) {
+        if (hypot(x, y) > GEOMETRIC_EPSILON) {
             return isEnd ? [-x, -y] : [x, y];
         }
     }

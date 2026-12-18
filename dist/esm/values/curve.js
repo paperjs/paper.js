@@ -20,10 +20,6 @@ const { abs, min, max, sqrt } = Math;
 export function isStraightCurve(v) {
     return testHandles(hasStraightHandles, v);
 }
-// Checks whether the curve is parametrically linear, see Curve#isLinear():
-export function isLinearCurve(v) {
-    return testHandles(hasLinearHandles, v);
-}
 export function subdivideCurve(v, t = 0.5) {
     const x0 = v[0];
     const y0 = v[1];
