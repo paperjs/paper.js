@@ -75,7 +75,7 @@ export declare class SymbolItem extends Item {
     };
     _hitTestSelf(point: Point, options: HitTestOptions, viewMatrix?: Matrix | null): HitResult | null;
     _draw(ctx: CanvasRenderingContext2D, param: DrawParam): void;
-    _drawGeometry(ctx: CanvasRenderingContext2D, matrix: Matrix | null): void;
+    _drawGeometry(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null): void;
     /**
      * Replaces the symbol item with a copy of its definition's item, which
      * keeps the symbol item's appearance: its matrix is applied to the copy,

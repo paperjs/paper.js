@@ -11,6 +11,11 @@
  */
 import { Curve, Line, Matrix, Point, Rectangle, Segment, Size, addCurveBounds, getCurveTangent, getStrokeMatrix } from "../internal.js";
 const { SQRT2, min, max } = Math;
+let scratchCoords = new Array(6);
+let scratchPrevCoords = new Array(6);
+const scratchMin = new Array(2);
+const scratchMax = new Array(2);
+const scratchRoots = new Array(2);
 // All bounds functions below have the same first four parameters: segments,
 // closed, path, matrix, so they can be called from Path#_getBounds() and also
 // be used in Curve. But not all of them use all these parameters, and some
@@ -26,12 +31,14 @@ export function getSegmentBounds(segments, closed, path, matrix, options, stroke
     // since #bounds is assumed to never return null.
     if (!first)
         return new Rectangle();
-    let coords = new Array(6);
     // Make coordinates for first segment available in prevCoords.
-    let prevCoords = first._getCoordinates(matrix, new Array(6));
-    const minCoords = prevCoords.slice(0, 2); // Start with the first point
-    const maxCoords = minCoords.slice();
-    const roots = new Array(2);
+    let coords = scratchCoords;
+    let prevCoords = first._getCoordinates(matrix, scratchPrevCoords);
+    const minCoords = scratchMin;
+    const maxCoords = scratchMax;
+    minCoords[0] = maxCoords[0] = prevCoords[0];
+    minCoords[1] = maxCoords[1] = prevCoords[1];
+    const roots = scratchRoots;
     function processSegment(segment) {
         segment._getCoordinates(matrix, coords);
         for (let i = 0; i < 2; i++) {
@@ -50,6 +57,8 @@ export function getSegmentBounds(segments, closed, path, matrix, options, stroke
     if (closed) {
         processSegment(first);
     }
+    scratchCoords = coords;
+    scratchPrevCoords = prevCoords;
     return new Rectangle(minCoords[0], minCoords[1], maxCoords[0] - minCoords[0], maxCoords[1] - minCoords[1]);
 }
 /**
@@ -59,10 +68,10 @@ export function getSegmentBounds(segments, closed, path, matrix, options, stroke
  */
 export function getSegmentStrokeBounds(segments, closed, path, matrix, options) {
     const { style } = path;
-    const stroke = style.hasStroke();
-    const strokeRadius = style.strokeWidth / 2;
-    if (!stroke)
+    if (!style.hasStroke()) {
         return getSegmentBounds(segments, closed, path, matrix, options);
+    }
+    const strokeRadius = style.strokeWidth / 2;
     const strokeMatrix = getStrokeMatrix(path, matrix, options);
     const strokePadding = Matrix._getCircleExtents(strokeRadius, strokeMatrix);
     // Start with normal path bounds with added stroke padding. Then we
@@ -202,7 +211,7 @@ export function getSegmentHandleBounds(segments, closed, path, matrix, options) 
         strokePadding = Matrix._getCircleExtents(strokeRadius, strokeMatrix);
         joinPadding = Matrix._getCircleExtents(joinRadius, strokeMatrix);
     }
-    const coords = new Array(6);
+    const coords = scratchCoords;
     let x1 = Infinity;
     let x2 = -x1;
     let y1 = x1;

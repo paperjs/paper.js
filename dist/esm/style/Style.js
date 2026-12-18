@@ -323,9 +323,8 @@ export class Style extends Base {
     }
     _getOwn(key) {
         let value;
-        const owner = this.#owner;
-        const isColor = colorKeys.has(key);
-        if (key in this._defaults) {
+        const defaults = this._defaults;
+        if (key in defaults) {
             value = this._values[key];
             if (value === undefined) {
                 // An unset value comes from the symbol items around the style, if
@@ -336,11 +335,16 @@ export class Style extends Base {
                         return style._get(key);
                     }
                 }
-                value = cloneValue(this._defaults[key]);
+                const def = defaults[key];
+                value = def !== null && typeof def === 'object' ? cloneValue(def) : def;
             }
-            else {
-                const ctor = isColor ? Color : key === 'shadowOffset' ? Point : null;
-                if (ctor && value != null && value.constructor !== ctor) {
+            else if (value !== null) {
+                const ctor = colorKeys.has(key)
+                    ? Color
+                    : key === 'shadowOffset'
+                        ? Point
+                        : null;
+                if (ctor && value.constructor !== ctor) {
                     // Convert to a Color / Point, and store the result of the conversion.
                     this._values[key] = value = new ctor(value);
                 }
@@ -348,7 +352,7 @@ export class Style extends Base {
         }
         // Color._setOwner() may clone the color if it already has a different
         // owner:
-        return value && isColor ? Color._setOwner(value, owner) : value;
+        return value instanceof Color ? Color._setOwner(value, this.#owner) : value;
     }
     // Transforms the gradients and patterns among the style's own fill and
     // stroke colors, see Item#transform():

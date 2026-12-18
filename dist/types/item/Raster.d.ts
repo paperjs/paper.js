@@ -395,8 +395,8 @@ export declare class Raster extends Item {
     setImageData(data: ImageData): void;
     _getBounds(matrix: Matrix | null): Rectangle;
     _hitTestSelf(point: Point): HitResult | null;
-    _drawGeometry(ctx: CanvasRenderingContext2D, matrix: Matrix | null): void;
-    _draw(ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix): void;
+    _drawGeometry(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null): void;
+    _draw(ctx: CanvasRenderingContext2D, param: DrawParam): void;
     _canComposite(): boolean;
 }
 export declare function rasterizeItem(item: Item, options?: {

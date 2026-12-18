@@ -162,6 +162,7 @@ export declare class Item extends Emitter {
     _drawnBounds: Rectangle | null | undefined;
     _effectOutput: Item | null | undefined;
     _effectVersion: number;
+    _outline: Path2D | null | undefined;
     constructor(props?: any, point?: PointLike);
     _initializeContent(project: Project): void;
     _getCurrentStyle(project: Project): Style | null;
@@ -2922,8 +2923,8 @@ export interface Item extends ItemStyleProperties {
      * the specified type}
      */
     responds(type: string): boolean;
-    _draw(ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix, strokeMatrix?: Matrix | null): void;
-    _drawGeometry?(ctx: CanvasRenderingContext2D, matrix: Matrix | null): void;
+    _draw(ctx: CanvasRenderingContext2D, param: DrawParam, strokeMatrix?: Matrix | null): void;
+    _drawGeometry?(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null): void;
     _getPathValues?(matrix: Matrix | null): PathValues[];
     _drawSelected?(ctx: CanvasRenderingContext2D, matrix: Matrix, selectionItems: Record<string, Item>): void;
 }

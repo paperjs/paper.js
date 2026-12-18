@@ -11,6 +11,7 @@
  */
 import { Change, ChangeFlag, CompoundPath, Emitter, Group, HitResult, ItemSelection, Layer, LinkedPoint, LinkedRectangle, Matrix, Path, Point, Rectangle, Size, Style, addNamed, checkName, clearBoundsCache, clone, createTransform, defineEvents, defineStyleAccessors, deserialize, equals, expandItem, exportJSON, findFeature, getCachedBounds, getCombinedBounds, getFeature, getItemBounds, getItems, getScope, getUID, hitTest, hitTestAll, hitTestChildren, hitTestItem, intersectsItem, isPlainObject, isZero, itemStyleDefaults, matchItem, registerClasses, removeNamed, serialize, setMatrix, setStrokeBounds, splice, splitDictionary, transformItem, updateBoundsCache } from "../internal.js";
 const { min, max } = Math;
+const previewBoundsOptions = { stroke: true, shadow: true };
 /**
  * The Item type allows you to access and modify the items in Paper.js
  * projects. Its functionality is inherited by different project item types
@@ -199,6 +200,9 @@ export class Item extends Emitter {
             // Clear cached bounds, position and decomposed matrix whenever
             // geometry changes.
             this._bounds = this._position = this._decomposed = undefined;
+            if (!(flags & ChangeFlag.MATRIX)) {
+                this._outline = undefined;
+            }
         }
         else if (flags & ChangeFlag.STROKE) {
             // Strokes change the stroke bounds, but not the position:
@@ -1099,8 +1103,9 @@ export class Item extends Emitter {
      * @param matrix the matrix to transform the bounds with
      */
     getPreviewBounds(matrix) {
-        return (findFeature('effects')?.getPreviewBounds(this, matrix) ??
-            this.getBounds(matrix, { stroke: true, shadow: true }));
+        return ((this._hasEffects() || this._children) &&
+            findFeature('effects')?.getPreviewBounds(this, matrix) ||
+            this.getBounds(matrix, previewBoundsOptions));
     }
     /**
      * {@grouptitle Project Hierarchy}

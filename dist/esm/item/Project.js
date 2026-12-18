@@ -1103,8 +1103,8 @@ export class Project extends PaperScopeItem {
             ctx.lineWidth = 1;
             const items = this._selectionItems;
             const size = this._scope.settings.handleSize;
-            for (const item of Object.values(items)) {
-                drawSelection(item, ctx, matrix, size, items, state.version);
+            for (const key in items) {
+                drawSelection(items[key], ctx, matrix, size, items, state.version);
             }
             ctx.restore();
         }

@@ -63,17 +63,18 @@ export type ViewUpdate = Pick<DrawParam, 'areas' | 'isMoved' | 'padding'> & {
     clips?: Rectangle[];
 };
 export declare function getDrawnBounds(item: Item, parentMatrix: Matrix, padding?: number): Rectangle;
-export declare function setStyles(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix, strokeMatrix?: Matrix | null, style?: Style): void;
-export declare function paintItem(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix, strokeMatrix?: Matrix | null, outline?: Path2D): void;
+export declare function getViewMatrix(param: DrawParam): Matrix;
+export declare function setStyles(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, strokeMatrix?: Matrix | null, style?: Style): void;
+export declare function drawOutlined(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, strokeMatrix?: Matrix | null): void;
 export type AlignedDash = {
     path: PathValues;
     pattern: DashPattern;
 };
-export declare function drawPathValues(ctx: CanvasRenderingContext2D, path: PathValues, matrix?: Matrix | null): void;
-export declare function setShadow(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix): void;
-export declare function drawGeometry(item: Item, ctx: CanvasRenderingContext2D, parentMatrix?: Matrix | null): void;
+export declare function drawPathValues(ctx: CanvasRenderingContext2D | Path2D, path: PathValues, matrix?: Matrix | null): void;
+export declare function setShadow(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix?: Matrix): void;
+export declare function drawGeometry(item: Item, ctx: CanvasRenderingContext2D | Path2D, parentMatrix?: Matrix | null): void;
 export declare function clipToGeometry(item: Item, ctx: CanvasRenderingContext2D): void;
-export declare function drawRectangle(ctx: CanvasRenderingContext2D, rect: Rectangle, matrix?: Matrix | null): void;
+export declare function drawRectangle(ctx: CanvasRenderingContext2D | Path2D, rect: Rectangle, matrix?: Matrix | null): void;
 export declare function drawItem(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, parentStrokeMatrix?: Matrix | null): void;
 export declare function isItemUpdated(item: Item, updateVersion: number): boolean;
 export declare function emitDrawSelection(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, updateVersion: number): boolean;

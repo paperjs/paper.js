@@ -19,7 +19,7 @@ import { Base } from "../core/Base.js";
 import { Point } from "./Point.js";
 import { Rectangle } from "./Rectangle.js";
 import { appendMatrix, createMatrix, inverseTransformPoint, invertMatrix, prependMatrix, resetMatrix, rotateMatrix, scaleMatrix, setMatrix, shearMatrix, transformPoint, translateMatrix } from "../values/matrix.js";
-const { abs, acos, asin, atan2, sqrt, tan } = Math;
+const { abs, acos, asin, atan2, min, max, sqrt, tan } = Math;
 /**
  * An affine transformation matrix performs a linear mapping from 2D
  * coordinates to other 2D coordinates that preserves the "straightness" and
@@ -353,20 +353,42 @@ export class Matrix extends Base {
      * really the transformed rectangle!
      */
     _transformBounds(bounds, dest) {
-        const coords = this._transformCorners(bounds);
-        const min = coords.slice(0, 2);
-        const max = min.slice();
-        for (let i = 2; i < 8; i++) {
-            const val = coords[i];
-            const j = i & 1;
-            if (val < min[j]) {
-                min[j] = val;
-            }
-            else if (val > max[j]) {
-                max[j] = val;
+        const { x, y, width, height } = bounds;
+        // Read values by index rather than destructuring for speed, as elsewhere
+        // here:
+        const v = this._values;
+        const a = v[0];
+        const b = v[1];
+        const c = v[2];
+        const d = v[3];
+        const tx = v[4];
+        const ty = v[5];
+        let minX;
+        let minY;
+        let maxX;
+        let maxY;
+        if (b === 0 && c === 0) {
+            const x1 = x * a + tx;
+            const x2 = (x + width) * a + tx;
+            const y1 = y * d + ty;
+            const y2 = (y + height) * d + ty;
+            minX = min(x1, x2);
+            maxX = max(x1, x2);
+            minY = min(y1, y2);
+            maxY = max(y1, y2);
+        }
+        else {
+            const coords = this._transformCorners(bounds);
+            minX = maxX = coords[0];
+            minY = maxY = coords[1];
+            for (let i = 2; i < 8; i += 2) {
+                minX = min(minX, coords[i]);
+                maxX = max(maxX, coords[i]);
+                minY = min(minY, coords[i + 1]);
+                maxY = max(maxY, coords[i + 1]);
             }
         }
-        return (dest ?? new Rectangle())._set(min[0], min[1], max[0] - min[0], max[1] - min[1]);
+        return (dest ?? new Rectangle())._set(minX, minY, maxX - minX, maxY - minY);
     }
     /**
      * Inverse transforms a point and returns the result.

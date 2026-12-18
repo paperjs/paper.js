@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Item, Path, PathItem, Point, drawGeometry, getCommandPoints, getStrokeOutline, interpolateParts, isPlainObject, paintItem, push, registerClasses } from "../internal.js";
+import { ChangeFlag, Item, Path, PathItem, Point, drawGeometry, drawOutlined, getCommandPoints, getStrokeOutline, interpolateParts, isPlainObject, push, registerClasses } from "../internal.js";
 /**
  * A compound path is a complex path that is made up of one or more
  * simple sub-paths. It can have the `nonzero` fill rule, or the `evenodd` rule
@@ -217,11 +217,9 @@ export class CompoundPath extends PathItem {
             ? options
             : Object.assign(Object.create(options), { fill: false }), viewMatrix);
     }
-    _draw(ctx, param, viewMatrix, strokeMatrix) {
+    _draw(ctx, param, strokeMatrix) {
         if (this._children.length) {
-            ctx.beginPath();
-            this._drawGeometry(ctx, strokeMatrix ?? null);
-            paintItem(this, ctx, param, viewMatrix, strokeMatrix);
+            drawOutlined(this, ctx, param, strokeMatrix);
         }
     }
     _drawGeometry(ctx, matrix) {

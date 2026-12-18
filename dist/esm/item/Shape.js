@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, HitResult, Item, LinkedSize, Matrix, Path, Point, Rectangle, Size, createEllipse, createRectangle, drawPathValues, equals, getScope, getStrokeMatrix, isPlainObject, isRectangle, paintItem, readEllipse, readRectangle, registerClasses, transformSegments } from "../internal.js";
+import { Change, HitResult, Item, LinkedSize, Matrix, Path, Point, Rectangle, Size, createEllipse, createRectangle, drawOutlined, drawPathValues, equals, getScope, getStrokeMatrix, isPlainObject, isRectangle, readEllipse, readRectangle, registerClasses, transformSegments } from "../internal.js";
 const { PI } = Math;
 /**
  * The Shape item represents a rectangle, with optionally rounded corners, a
@@ -218,13 +218,8 @@ export class Shape extends Item {
         path.copyAttributes(this);
         return path;
     }
-    _draw(ctx, param, viewMatrix, strokeMatrix) {
-        const style = this._style;
-        if (style.hasFill() || style.hasStroke()) {
-            ctx.beginPath();
-            this._drawGeometry(ctx, strokeMatrix ?? null);
-            paintItem(this, ctx, param, viewMatrix, strokeMatrix);
-        }
+    _draw(ctx, param, strokeMatrix) {
+        drawOutlined(this, ctx, param, strokeMatrix);
     }
     _drawGeometry(ctx, matrix) {
         const type = this._type;

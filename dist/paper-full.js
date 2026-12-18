@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Dec 18 13:05:17 2026 +0100
+ * Date: Fri Dec 18 16:11:30 2026 +0100
  *
  ***
  *
@@ -352,7 +352,7 @@ var paper = (function() {
 		.27970539148927664,
 		.1294849661688697
 	];
-	const { abs: abs$32, cbrt, ceil: ceil$10, log2: log2$1, max: max$33, pow, round: round$5, sqrt: sqrt$13 } = Math;
+	const { abs: abs$32, cbrt, ceil: ceil$10, log2: log2$1, max: max$34, pow, round: round$5, sqrt: sqrt$13 } = Math;
 	/**
 	* Returns a number whose value is clamped by the given range.
 	*
@@ -431,7 +431,7 @@ var paper = (function() {
 	* (#1940).
 	*/
 	function getEpsilon(magnitude, epsilon) {
-		return max$33(EPSILON, magnitude * 4 * MACHINE_EPSILON, epsilon || 0);
+		return max$34(EPSILON, magnitude * 4 * MACHINE_EPSILON, epsilon || 0);
 	}
 	/**
 	* Checks if the value is 0, within a tolerance defined by
@@ -500,7 +500,7 @@ var paper = (function() {
 	*/
 	function findSignChange(f, a, b, fa, fb, tolerance) {
 		const sign = fa < 0 ? 1 : -1;
-		const steps = max$33(ceil$10(log2$1((b - a) / tolerance)) - 1, 0);
+		const steps = max$34(ceil$10(log2$1((b - a) / tolerance)) - 1, 0);
 		let scaled = tolerance * pow(2, steps + 1);
 		const k1 = .2 / (b - a);
 		fa *= sign;
@@ -845,7 +845,7 @@ var paper = (function() {
 	const minNorm = 1e-8;
 	const maxNorm = 1e8;
 	function getNormalizationFactor(...values) {
-		const norm = max$33(...values);
+		const norm = max$34(...values);
 		return norm && (norm < minNorm || norm > maxNorm) ? pow(2, -round$5(log2$1(norm))) : 0;
 	}
 
@@ -1001,7 +1001,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/basic/Size.ts
-	const { abs: abs$31, ceil: ceil$9, floor: floor$8, min: min$32, max: max$32, random: random$2, round: round$4 } = Math;
+	const { abs: abs$31, ceil: ceil$9, floor: floor$8, min: min$33, max: max$33, random: random$2, round: round$4 } = Math;
 	/**
 	* The Size object is used to describe the size or dimensions of something,
 	* through its {@link #width} and {@link #height} properties.
@@ -1175,7 +1175,7 @@ var paper = (function() {
 		static min(size1, size2) {
 			const first = Size.from(size1);
 			const second = Size.from(size2);
-			return new Size(min$32(first.width, second.width), min$32(first.height, second.height));
+			return new Size(min$33(first.width, second.width), min$33(first.height, second.height));
 		}
 		/**
 		* Returns a new size object with the largest {@link #width} and
@@ -1201,7 +1201,7 @@ var paper = (function() {
 		static max(size1, size2) {
 			const first = Size.from(size1);
 			const second = Size.from(size2);
-			return new Size(max$32(first.width, second.width), max$32(first.height, second.height));
+			return new Size(max$33(first.width, second.width), max$33(first.height, second.height));
 		}
 		/**
 		* Returns a size object with random {@link #width} and {@link #height}
@@ -1447,7 +1447,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/basic/Matrix.ts
-	const { abs: abs$30, acos: acos$3, asin, atan2: atan2$6, sqrt: sqrt$12, tan } = Math;
+	const { abs: abs$30, acos: acos$3, asin, atan2: atan2$6, min: min$32, max: max$32, sqrt: sqrt$12, tan } = Math;
 	/**
 	* An affine transformation matrix performs a linear mapping from 2D
 	* coordinates to other 2D coordinates that preserves the "straightness" and
@@ -1773,16 +1773,39 @@ var paper = (function() {
 		* really the transformed rectangle!
 		*/
 		_transformBounds(bounds, dest) {
-			const coords = this._transformCorners(bounds);
-			const min = coords.slice(0, 2);
-			const max = min.slice();
-			for (let i = 2; i < 8; i++) {
-				const val = coords[i];
-				const j = i & 1;
-				if (val < min[j]) min[j] = val;
-				else if (val > max[j]) max[j] = val;
+			const { x, y, width, height } = bounds;
+			const v = this._values;
+			const a = v[0];
+			const b = v[1];
+			const c = v[2];
+			const d = v[3];
+			const tx = v[4];
+			const ty = v[5];
+			let minX;
+			let minY;
+			let maxX;
+			let maxY;
+			if (b === 0 && c === 0) {
+				const x1 = x * a + tx;
+				const x2 = (x + width) * a + tx;
+				const y1 = y * d + ty;
+				const y2 = (y + height) * d + ty;
+				minX = min$32(x1, x2);
+				maxX = max$32(x1, x2);
+				minY = min$32(y1, y2);
+				maxY = max$32(y1, y2);
+			} else {
+				const coords = this._transformCorners(bounds);
+				minX = maxX = coords[0];
+				minY = maxY = coords[1];
+				for (let i = 2; i < 8; i += 2) {
+					minX = min$32(minX, coords[i]);
+					maxX = max$32(maxX, coords[i]);
+					minY = min$32(minY, coords[i + 1]);
+					maxY = max$32(maxY, coords[i + 1]);
+				}
 			}
-			return (dest ?? new Rectangle())._set(min[0], min[1], max[0] - min[0], max[1] - min[1]);
+			return (dest ?? new Rectangle())._set(minX, minY, maxX - minX, maxY - minY);
 		}
 		/**
 		* Inverse transforms a point and returns the result.
@@ -9133,10 +9156,9 @@ var paper = (function() {
 	*
 	* @private
 	*/
-	function blend(mode, srcContext, dstContext, alpha, offset, size, clip, origin = {
-		x: 0,
-		y: 0
-	}) {
+	function blend(mode, srcContext, dstContext, alpha, offset, size, clip, origin) {
+		const ox = origin?.x ?? 0;
+		const oy = origin?.y ?? 0;
 		const process = modes[mode];
 		if (process) {
 			const area = new Rectangle(offset, size);
@@ -9144,7 +9166,7 @@ var paper = (function() {
 			if (width > 0 && height > 0) {
 				const dstData = dstContext.getImageData(x, y, width, height);
 				const dst = dstData.data;
-				const src = srcContext.getImageData(x - offset.x + origin.x, y - offset.y + origin.y, width, height).data;
+				const src = srcContext.getImageData(x - offset.x + ox, y - offset.y + oy, width, height).data;
 				for (let i = 0, l = dst.length; i < l; i += 4) {
 					sr = src[i];
 					br = dst[i];
@@ -9170,7 +9192,7 @@ var paper = (function() {
 			dstContext.setTransform(1, 0, 0, 1, 0, 0);
 			dstContext.globalAlpha = alpha;
 			if (mode !== "normal") dstContext.globalCompositeOperation = mode;
-			dstContext.drawImage(srcContext.canvas, origin.x, origin.y, width, height, offset.x, offset.y, width, height);
+			dstContext.drawImage(srcContext.canvas, ox, oy, width, height, offset.x, offset.y, width, height);
 			dstContext.restore();
 		}
 	}
@@ -10933,22 +10955,22 @@ var paper = (function() {
 		}
 		_getOwn(key) {
 			let value;
-			const owner = this.#owner;
-			const isColor = colorKeys.has(key);
-			if (key in this._defaults) {
+			const defaults = this._defaults;
+			if (key in defaults) {
 				value = this._values[key];
 				if (value === void 0) {
 					for (let i = inheritedStyles.length - 1; i >= 0; i--) {
 						const style = inheritedStyles[i];
 						if (style._values[key] !== void 0) return style._get(key);
 					}
-					value = cloneValue(this._defaults[key]);
-				} else {
-					const ctor = isColor ? Color : key === "shadowOffset" ? Point : null;
-					if (ctor && value != null && value.constructor !== ctor) this._values[key] = value = new ctor(value);
+					const def = defaults[key];
+					value = def !== null && typeof def === "object" ? cloneValue(def) : def;
+				} else if (value !== null) {
+					const ctor = colorKeys.has(key) ? Color : key === "shadowOffset" ? Point : null;
+					if (ctor && value.constructor !== ctor) this._values[key] = value = new ctor(value);
 				}
 			}
-			return value && isColor ? Color._setOwner(value, owner) : value;
+			return value instanceof Color ? Color._setOwner(value, this.#owner) : value;
 		}
 		_transformColors(matrix, options) {
 			for (const key of ["fillColor", "strokeColor"]) {
@@ -11355,6 +11377,10 @@ var paper = (function() {
 //#endregion
 //#region src/item/Item.ts
 	const { min: min$16, max: max$17 } = Math;
+	const previewBoundsOptions = {
+		stroke: true,
+		shadow: true
+	};
 	/**
 	* The Item type allows you to access and modify the items in Paper.js
 	* projects. Its functionality is inherited by different project item types
@@ -11494,8 +11520,10 @@ var paper = (function() {
 			const symbol = this._symbol;
 			const cacheParent = this._parent ?? symbol;
 			const project = this._project;
-			if (flags & ChangeFlag.GEOMETRY) this._bounds = this._position = this._decomposed = void 0;
-			else if (flags & ChangeFlag.STROKE) this._bounds = void 0;
+			if (flags & ChangeFlag.GEOMETRY) {
+				this._bounds = this._position = this._decomposed = void 0;
+				if (!(flags & ChangeFlag.MATRIX)) this._outline = void 0;
+			} else if (flags & ChangeFlag.STROKE) this._bounds = void 0;
 			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) this._alignedDashes = void 0;
 			if (flags & ChangeFlag.MATRIX) this._globalMatrix = void 0;
 			if (cacheParent && flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) clearBoundsCache(cacheParent);
@@ -12224,10 +12252,7 @@ var paper = (function() {
 		* @param matrix the matrix to transform the bounds with
 		*/
 		getPreviewBounds(matrix) {
-			return findFeature("effects")?.getPreviewBounds(this, matrix) ?? this.getBounds(matrix, {
-				stroke: true,
-				shadow: true
-			});
+			return (this._hasEffects() || this._children) && findFeature("effects")?.getPreviewBounds(this, matrix) || this.getBounds(matrix, previewBoundsOptions);
 		}
 		/**
 		* {@grouptitle Project Hierarchy}
@@ -14607,13 +14632,8 @@ var paper = (function() {
 			path.copyAttributes(this);
 			return path;
 		}
-		_draw(ctx, param, viewMatrix, strokeMatrix) {
-			const style = this._style;
-			if (style.hasFill() || style.hasStroke()) {
-				ctx.beginPath();
-				this._drawGeometry(ctx, strokeMatrix ?? null);
-				paintItem(this, ctx, param, viewMatrix, strokeMatrix);
-			}
+		_draw(ctx, param, strokeMatrix) {
+			drawOutlined(this, ctx, param, strokeMatrix);
 		}
 		_drawGeometry(ctx, matrix) {
 			const type = this._type;
@@ -15250,10 +15270,10 @@ var paper = (function() {
 		_drawGeometry(ctx, matrix) {
 			drawRectangle(ctx, this.internalBounds, matrix);
 		}
-		_draw(ctx, param, viewMatrix) {
+		_draw(ctx, param) {
 			const { element } = this;
 			if (element && element.width > 0 && element.height > 0) {
-				setStyles(this, ctx, param, viewMatrix);
+				if (!param.dontShadow && this._style.hasShadow()) setShadow(this, ctx, param);
 				const smoothing = this._smoothing;
 				if (smoothing === "off") ctx.imageSmoothingEnabled = false;
 				else ctx.imageSmoothingQuality = smoothing;
@@ -16949,7 +16969,7 @@ var paper = (function() {
 				ctx.lineWidth = 1;
 				const items = this._selectionItems;
 				const size = this._scope.settings.handleSize;
-				for (const item of Object.values(items)) drawSelection(item, ctx, matrix, size, items, state.version);
+				for (const key in items) drawSelection(items[key], ctx, matrix, size, items, state.version);
 				ctx.restore();
 			}
 		}
@@ -17126,6 +17146,8 @@ var paper = (function() {
 //#endregion
 //#region src/item/draw.ts
 	const { PI: PI$3, abs: abs$14, max: max$15, min: min$14 } = Math;
+	const zeroPoint = new Point();
+	const pathCoords = [];
 	function createDrawState(version) {
 		return {
 			version,
@@ -17156,7 +17178,7 @@ var paper = (function() {
 		for (const item of items) drawItem(item, ctx, collecting);
 		const size = getPageSize(ctx.canvas);
 		for (const [depth, tasks] of isolation.tasks.entries()) {
-			if (!tasks) continue;
+			if (!tasks?.length) continue;
 			const shelf = shelves[depth] ??= {
 				pages: [],
 				size,
@@ -17170,15 +17192,24 @@ var paper = (function() {
 				shelf.size = size;
 			}
 			shelf.ctx = null;
-			for (const { item, ctx, param, matrix, strokeMatrix } of tasks) {
-				drawItem(item, ctx, Object.assign(Object.create(param), {
+			const first = tasks[0];
+			const taskParam = Object.assign(Object.create(param), {
+				isCollecting: false,
+				target: {
+					item: first.item,
+					shelf
+				},
+				matrices: [first.matrix]
+			});
+			for (const { item, ctx, param: itemParam, matrix, strokeMatrix } of tasks) {
+				const drawParam = itemParam === collecting ? taskParam : Object.assign(Object.create(itemParam), {
 					isCollecting: false,
-					target: {
-						item,
-						shelf
-					},
-					matrices: [matrix]
-				}), strokeMatrix);
+					target: taskParam.target,
+					matrices: taskParam.matrices
+				});
+				drawParam.target.item = item;
+				drawParam.matrices[0] = matrix;
+				drawItem(item, ctx, drawParam, strokeMatrix);
 				yield;
 			}
 			const count = shelf.ctx ? shelf.pages.indexOf(shelf.ctx) + 1 : 0;
@@ -17223,55 +17254,85 @@ var paper = (function() {
 			bounds = bounds.unite(item.getBounds({ handle: true }));
 			if (item._selection & ItemSelection.POSITION) bounds = bounds.include(item.position);
 		}
-		bounds = parentMatrix._transformBounds(bounds);
+		if (!parentMatrix.isIdentity()) bounds = parentMatrix._transformBounds(bounds, bounds);
 		return isSelected ? bounds.expand(padding * 2) : bounds;
 	}
-	function setStyles(item, ctx, param, viewMatrix, strokeMatrix, style = item._style) {
+	function getViewMatrix(param) {
+		const globalMatrix = param.matrices.at(-1);
+		return param.viewMatrix ? param.viewMatrix.appended(globalMatrix) : globalMatrix;
+	}
+	function setStyles(item, ctx, param, strokeMatrix, style = item._style) {
 		const matrix = item._matrix;
-		if (style.hasFill()) ctx.fillStyle = style.fillColor._toCanvasStyle(ctx, matrix, strokeMatrix);
-		if (style.hasStroke()) {
-			ctx.strokeStyle = style.strokeColor._toCanvasStyle(ctx, matrix, strokeMatrix);
-			ctx.lineWidth = style.strokeWidth;
-			const { strokeJoin, strokeCap, miterLimit, dashArray } = style;
-			if (strokeJoin) ctx.lineJoin = strokeJoin;
-			if (strokeCap) ctx.lineCap = strokeCap;
-			if (miterLimit) ctx.miterLimit = miterLimit;
+		const { fillColor, strokeColor } = style;
+		if (fillColor && fillColor.alpha > 0) ctx.fillStyle = fillColor._toCanvasStyle(ctx, matrix, strokeMatrix);
+		if (strokeColor && strokeColor.alpha > 0) {
+			const { strokeWidth } = style;
+			if (strokeWidth > 0) setStrokeStyle(ctx, style, matrix, strokeColor, strokeWidth, strokeMatrix);
+		}
+		if (!param.dontShadow && item._style.hasShadow()) setShadow(item, ctx, param);
+	}
+	function setStrokeStyle(ctx, style, matrix, strokeColor, strokeWidth, strokeMatrix) {
+		ctx.strokeStyle = strokeColor._toCanvasStyle(ctx, matrix, strokeMatrix);
+		ctx.lineWidth = strokeWidth;
+		const { strokeJoin, strokeCap, miterLimit } = style;
+		if (strokeJoin) ctx.lineJoin = strokeJoin;
+		if (strokeCap) ctx.lineCap = strokeCap;
+		if (miterLimit) ctx.miterLimit = miterLimit;
+		if (style._values.dashArray !== void 0 || isInheritingStyle()) {
+			const { dashArray } = style;
 			if (dashArray?.length) {
 				ctx.setLineDash(dashArray);
 				ctx.lineDashOffset = style.dashOffset;
 			}
 		}
-		if (item._style.hasShadow() && !param.dontShadow) setShadow(item, ctx, param, viewMatrix);
 	}
-	function paintItem(item, ctx, param, viewMatrix, strokeMatrix, outline) {
+	function drawOutlined(item, ctx, param, strokeMatrix) {
 		const style = item._style;
-		const hasFill = style.hasFill();
-		const hasStroke = style.hasStroke();
+		const { fillColor, strokeColor } = style;
+		const hasFill = !!fillColor && fillColor.alpha > 0;
+		const strokeWidth = strokeColor && strokeColor.alpha > 0 ? style.strokeWidth : 0;
+		const hasStroke = strokeWidth > 0;
 		if (hasFill || hasStroke) {
+			const Path2D = !strokeMatrix && (getWindow()?.Path2D ?? globalThis.Path2D);
+			let outline = Path2D ? item._outline : void 0;
+			if (Path2D) {
+				if (outline === null) {
+					outline = item._outline = new Path2D();
+					item._drawGeometry(outline, null);
+				} else if (!outline) item._outline = null;
+			}
+			if (!outline) {
+				ctx.beginPath();
+				item._drawGeometry(ctx, strokeMatrix ?? null);
+			}
+			const matrix = item._matrix;
 			const isStrokeFirst = hasStroke && style.paintOrder === "stroke";
-			setStyles(item, ctx, param, viewMatrix, strokeMatrix);
+			const hasShadow = !param.dontShadow && style.hasShadow();
+			if (hasFill) ctx.fillStyle = fillColor._toCanvasStyle(ctx, matrix, strokeMatrix);
+			if (hasStroke) setStrokeStyle(ctx, style, matrix, strokeColor, strokeWidth, strokeMatrix);
+			if (hasShadow) setShadow(item, ctx, param);
+			const outlineArg = outline || void 0;
 			if (isStrokeFirst) {
-				strokeItem(item, ctx, strokeMatrix, hasFill && !outline, outline);
-				ctx.shadowColor = "rgba(0,0,0,0)";
+				strokeItem(item, ctx, strokeMatrix, hasFill && !outlineArg, outlineArg);
+				if (hasShadow) ctx.shadowColor = "rgba(0,0,0,0)";
 			}
 			if (hasFill) {
-				const fillColor = style.fillColor;
-				const ellipse = fillColor._getEllipseMatrix(item._matrix, strokeMatrix);
+				const ellipse = fillColor._getEllipseMatrix(matrix, strokeMatrix);
 				if (ellipse) {
-					if (outline) {
+					if (outlineArg) {
 						ctx.beginPath();
 						item._drawGeometry(ctx, null);
 					}
 					ctx.save();
 					ellipse.applyToContext(ctx);
-					ctx.fillStyle = fillColor._toCanvasStyle(ctx, item._matrix, strokeMatrix, ellipse);
+					ctx.fillStyle = fillColor._toCanvasStyle(ctx, matrix, strokeMatrix, ellipse);
 				}
-				if (outline && !ellipse) ctx.fill(outline, style.fillRule);
+				if (outlineArg && !ellipse) ctx.fill(outlineArg, style.fillRule);
 				else ctx.fill(style.fillRule);
 				if (ellipse) ctx.restore();
-				ctx.shadowColor = "rgba(0,0,0,0)";
+				if (hasShadow) ctx.shadowColor = "rgba(0,0,0,0)";
 			}
-			if (hasStroke && !isStrokeFirst) strokeItem(item, ctx, strokeMatrix, false, outline);
+			if (hasStroke && !isStrokeFirst) strokeItem(item, ctx, strokeMatrix, false, outlineArg);
 		}
 	}
 	function strokeItem(item, ctx, strokeMatrix, isFillAfter, outline) {
@@ -17301,25 +17362,30 @@ var paper = (function() {
 		})) ?? null;
 	}
 	function drawPathValues(ctx, path, matrix) {
-		const coords = getPathSegments(path).flatMap(([[x, y], [inX, inY], [outX, outY]]) => [
-			x + inX,
-			y + inY,
-			x,
-			y,
-			x + outX,
-			y + outY
-		]);
-		matrix?.transform(coords, coords, coords.length / 2);
-		const { length } = coords;
-		ctx.moveTo(coords[2], coords[3]);
-		for (let i = 0, l = path.closed ? length : length - 6; i < l; i += 6) {
+		const segments = getPathSegments(path);
+		if (!segments.length) return;
+		let length = 0;
+		for (const [[x, y], [inX, inY], [outX, outY]] of segments) {
+			pathCoords[length++] = x + inX;
+			pathCoords[length++] = y + inY;
+			pathCoords[length++] = x;
+			pathCoords[length++] = y;
+			pathCoords[length++] = x + outX;
+			pathCoords[length++] = y + outY;
+		}
+		matrix?.transform(pathCoords, pathCoords, length / 2);
+		ctx.moveTo(pathCoords[2], pathCoords[3]);
+		const end = path.closed ? length : length - 6;
+		for (let i = 0; i < end; i += 6) {
 			const j = (i + 6) % length;
-			if (coords[i + 4] === coords[i + 2] && coords[i + 5] === coords[i + 3] && coords[j] === coords[j + 2] && coords[j + 1] === coords[j + 3]) ctx.lineTo(coords[j + 2], coords[j + 3]);
-			else ctx.bezierCurveTo(coords[i + 4], coords[i + 5], coords[j], coords[j + 1], coords[j + 2], coords[j + 3]);
+			const x = pathCoords[j + 2];
+			const y = pathCoords[j + 3];
+			if (pathCoords[j] === x && pathCoords[j + 1] === y && pathCoords[i + 4] === pathCoords[i + 2] && pathCoords[i + 5] === pathCoords[i + 3]) ctx.lineTo(x, y);
+			else ctx.bezierCurveTo(pathCoords[i + 4], pathCoords[i + 5], pathCoords[j], pathCoords[j + 1], x, y);
 		}
 		if (path.closed) ctx.closePath();
 	}
-	function setShadow(item, ctx, param, viewMatrix) {
+	function setShadow(item, ctx, param, viewMatrix = getViewMatrix(param)) {
 		const style = item._style;
 		const pixelRatio = param.pixelRatio || 1;
 		const mx = viewMatrix._shiftless().prepend(new Matrix().scale(pixelRatio, pixelRatio));
@@ -17335,13 +17401,8 @@ var paper = (function() {
 			const output = item.getEffectOutput();
 			const target = output ?? item;
 			const matrix = output ? item._matrix.appended(output._matrix) : item._matrix;
-			if (parentMatrix) target._drawGeometry?.(ctx, parentMatrix.appended(matrix));
-			else {
-				ctx.save();
-				matrix.applyToContext(ctx);
-				target._drawGeometry?.(ctx, null);
-				ctx.restore();
-			}
+			const mx = parentMatrix ? parentMatrix.appended(matrix) : matrix._orNullIfIdentity();
+			target._drawGeometry?.(ctx, mx);
 		}
 	}
 	function clipToGeometry(item, ctx) {
@@ -17381,9 +17442,8 @@ var paper = (function() {
 			}
 			if (isMoved && !param.isMoved && item._children) param = Object.assign(Object.create(param), { isMoved });
 		}
-		const globalMatrix = parentMatrix.appended(matrix);
+		const globalMatrix = matrix.isIdentity() ? parentMatrix : parentMatrix.appended(matrix);
 		if (!globalMatrix.isInvertible()) return;
-		const viewMatrix = param.viewMatrix ? param.viewMatrix.appended(globalMatrix) : globalMatrix;
 		matrices.push(globalMatrix);
 		if (param.updateMatrix) {
 			item._globalMatrix = globalMatrix;
@@ -17394,7 +17454,7 @@ var paper = (function() {
 		const isNormalBlend = blendMode === "normal";
 		const isNativeBlend = !isNormalBlend && nativeBlendModes[blendMode];
 		const style = item._style;
-		const hasShadow = (isNormalBlend || isNativeBlend) && style._getOwn("shadowColor") && style.hasShadow() && style.hasFill() && style.hasStroke();
+		const hasShadow = (isNormalBlend || isNativeBlend) && (style._values.shadowColor != null || isInheritingStyle()) && !!style._getOwn("shadowColor") && style.hasShadow() && style.hasFill() && style.hasStroke();
 		const isDirect = !hasShadow && (isNormalBlend && opacity === 1 && !(item instanceof Group && item.isolated) || (isNativeBlend || isNormalBlend && opacity < 1) && item._canComposite());
 		const { isolation, target } = param;
 		if (isolation && param.isCollecting) {
@@ -17422,6 +17482,7 @@ var paper = (function() {
 		let buffer = null;
 		let isFresh = false;
 		let isLarge = false;
+		let viewMatrix;
 		const area = isolation && item._drawnArea?.version === state.version ? item._drawnArea : null;
 		if (area) {
 			isFresh = true;
@@ -17432,6 +17493,7 @@ var paper = (function() {
 			state.isolations++;
 			buffer = item._buffered && param.view && !param.clipItem ? item._buffer ??= {} : null;
 			const version = item._project._bufferVersion;
+			viewMatrix = getViewMatrix(param);
 			isFresh = !!buffer && viewMatrix.equals(buffer.matrix) && buffer.version === version;
 			let bounds = isFresh ? buffer.bounds : getViewBounds(item, viewMatrix, param.viewMatrix, parentMatrix);
 			if (buffer) {
@@ -17440,7 +17502,8 @@ var paper = (function() {
 				buffer.bounds = bounds;
 			}
 			const { canvas } = ctx;
-			bounds = bounds.intersect(new Rectangle(new Point(param.offset), new Size(canvas.width, canvas.height).divide(pixelRatio)));
+			const { offset } = param;
+			bounds = bounds.intersect(offset?.x ?? 0, offset?.y ?? 0, canvas.width / pixelRatio, canvas.height / pixelRatio);
 			if (max$15(bounds.width, bounds.height) * pixelRatio > 2048) state.needsPieces = true;
 			if (param.clip && !hasShadow && !buffer) bounds = bounds.intersect(param.clip.expand(4));
 			if (bounds.width <= 0 || bounds.height <= 0) {
@@ -17506,9 +17569,12 @@ var paper = (function() {
 			if (pixelRatio !== 1) ctx.scale(pixelRatio, pixelRatio);
 		}
 		ctx.save();
-		const strokeMatrix = parentStrokeMatrix ? parentStrokeMatrix.appended(matrix) : item._canScaleStroke && !item._style._getOwn("strokeScaling") ? viewMatrix : null;
+		const needsStrokeMatrix = !parentStrokeMatrix && item._canScaleStroke && (style._values.strokeScaling !== void 0 || isInheritingStyle()) && !style._getOwn("strokeScaling");
+		const hasDraw = !isFresh && item.responds("draw");
+		if (!viewMatrix && (!isDirect || needsStrokeMatrix || hasDraw)) viewMatrix = getViewMatrix(param);
+		const strokeMatrix = parentStrokeMatrix ? parentStrokeMatrix.appended(matrix) : needsStrokeMatrix ? viewMatrix : null;
 		const clip = !isDirect && !isFresh && param.clipItem;
-		const event = item.responds("draw") && !isFresh ? new DrawEvent({
+		const event = hasDraw ? new DrawEvent({
 			item,
 			context: ctx,
 			matrix: viewMatrix.clone(),
@@ -17539,7 +17605,7 @@ var paper = (function() {
 			const drawParam = hasShadow && !isDirect ? Object.assign(Object.create(param), { dontShadow: true }) : param;
 			const output = item.getEffectOutput();
 			if (output) drawItem(output, ctx, Object.assign(Object.create(drawParam), { updateMatrix: false }), strokeMatrix);
-			else item._draw(ctx, drawParam, viewMatrix, strokeMatrix);
+			else item._draw(ctx, drawParam, strokeMatrix);
 		}
 		ctx.restore();
 		matrices.pop();
@@ -17552,7 +17618,7 @@ var paper = (function() {
 				setShadow(item, mainCtx, param, viewMatrix);
 			}
 			const { clip } = param;
-			const origin = prevOffset ?? new Point();
+			const origin = prevOffset ?? zeroPoint;
 			blend(blendMode, ctx, mainCtx, opacity, itemOffset.subtract(origin).multiply(pixelRatio), itemSize, clip && new Rectangle(clip.point.subtract(origin).multiply(pixelRatio), clip.size.multiply(pixelRatio)), area?.origin);
 			if (hasShadow) mainCtx.restore();
 			if (isLarge && largeCanvases.length < maxLargeCanvases) largeCanvases.push(ctx);
@@ -17573,7 +17639,7 @@ var paper = (function() {
 	}
 	function emitDrawSelection(item, ctx, matrix, size, updateVersion) {
 		if (item._selection && isItemUpdated(item, updateVersion) && item.isInserted()) {
-			const color = item._style._getOwn("selectedColor") || item.layer?._style._getOwn("selectedColor");
+			const color = getSelectedColor(item._style) || item.layer && getSelectedColor(item.layer._style);
 			ctx.strokeStyle = ctx.fillStyle = color ? color._toCanvasStyle(ctx) : "#009dec";
 			const event = item.responds("drawselection") ? new DrawEvent({
 				item,
@@ -17614,27 +17680,30 @@ var paper = (function() {
 					[0, 1],
 					[-1, 0]
 				];
-				const start = half;
 				const end = size + 1;
 				for (const [dx, dy] of deltas) {
-					ctx.moveTo(x + dx * start, y + dy * start);
+					ctx.moveTo(x + dx * half, y + dy * half);
 					ctx.lineTo(x + dx * end, y + dy * end);
 					ctx.stroke();
 				}
 			}
-			const drawBounds = (bounds) => {
-				ctx.beginPath();
-				drawRectangle(ctx, bounds, mx);
-				ctx.stroke();
-				const coords = mx._transformCorners(bounds);
-				for (let i = 0; i < 8; i += 2) ctx.fillRect(coords[i] - half, coords[i + 1] - half, size, size);
-			};
-			if (boundsSelected) drawBounds(item.internalBounds);
-			if (strokeBoundsSelected) drawBounds(item.getBounds({
+			if (boundsSelected) drawSelectedBounds(ctx, item.internalBounds, mx, size);
+			if (strokeBoundsSelected) drawSelectedBounds(ctx, item.getBounds({
 				internal: true,
 				stroke: true
-			}));
+			}), mx, size);
 		}
+	}
+	function drawSelectedBounds(ctx, bounds, matrix, size) {
+		const half = size / 2;
+		ctx.beginPath();
+		drawRectangle(ctx, bounds, matrix);
+		ctx.stroke();
+		const coords = matrix._transformCorners(bounds);
+		for (let i = 0; i < 8; i += 2) ctx.fillRect(coords[i] - half, coords[i + 1] - half, size, size);
+	}
+	function getSelectedColor(style) {
+		return style._values.selectedColor !== void 0 || isInheritingStyle() ? style._getOwn("selectedColor") : null;
 	}
 	function intersectsAny(bounds, areas) {
 		for (const area of areas) if (bounds.intersects(area)) return true;
@@ -20992,12 +21061,19 @@ var paper = (function() {
 		}
 		_changed(flags) {
 			super._changed(flags);
-			if (flags & ChangeFlag.GEOMETRY) {
-				this._length = this._area = this._outline = void 0;
+			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.ATTRIBUTE)) {
 				const parent = this._parent;
-				if (parent instanceof CompoundPath) parent._alignedDashes = void 0;
-				if (flags & ChangeFlag.SEGMENTS) this._version++;
-				else if (this._curves) for (const curve of this._curves) curve._changed();
+				if (parent instanceof CompoundPath) {
+					parent._outline = void 0;
+					if (flags & ChangeFlag.GEOMETRY) parent._alignedDashes = void 0;
+				}
+			}
+			if (flags & ChangeFlag.GEOMETRY) {
+				if (!(flags & ChangeFlag.MATRIX)) {
+					this._length = this._area = void 0;
+					if (flags & ChangeFlag.SEGMENTS) this._version++;
+					else if (this._curves) for (const curve of this._curves) curve._changed();
+				}
 			}
 			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) this._strokeOutline = void 0;
 		}
@@ -21132,6 +21208,8 @@ var paper = (function() {
 			const coords = new Array(6);
 			for (const segment of this._segments) segment._transformCoordinates(matrix, coords);
 			if (options?.strokes) this._scaleStroke(matrix);
+			this._length = this._area = this._outline = void 0;
+			if (this._curves) for (const curve of this._curves) curve._changed();
 			return true;
 		}
 		_add(added, index, moved) {
@@ -21863,8 +21941,8 @@ var paper = (function() {
 			}
 			return offsets;
 		}
-		_draw(ctx, param, viewMatrix, strokeMatrix) {
-			drawPath(this, ctx, param, viewMatrix, strokeMatrix);
+		_draw(ctx, param, strokeMatrix) {
+			drawOutlined(this, ctx, param, strokeMatrix);
 		}
 		_drawGeometry(ctx, matrix) {
 			drawPathGeometry(this, ctx, matrix);
@@ -22490,12 +22568,8 @@ var paper = (function() {
 		_hitTestChildren(point, options, viewMatrix) {
 			return super._hitTestChildren(point, options.class === Path ? options : Object.assign(Object.create(options), { fill: false }), viewMatrix);
 		}
-		_draw(ctx, param, viewMatrix, strokeMatrix) {
-			if (this._children.length) {
-				ctx.beginPath();
-				this._drawGeometry(ctx, strokeMatrix ?? null);
-				paintItem(this, ctx, param, viewMatrix, strokeMatrix);
-			}
+		_draw(ctx, param, strokeMatrix) {
+			if (this._children.length) drawOutlined(this, ctx, param, strokeMatrix);
 		}
 		_drawGeometry(ctx, matrix) {
 			for (const child of this._children) drawGeometry(child, ctx, matrix);
@@ -22883,6 +22957,11 @@ var paper = (function() {
 //#endregion
 //#region src/path/bounds.ts
 	const { SQRT2, min: min$9, max: max$11 } = Math;
+	let scratchCoords = new Array(6);
+	let scratchPrevCoords = new Array(6);
+	const scratchMin = new Array(2);
+	const scratchMax = new Array(2);
+	const scratchRoots = new Array(2);
 	/**
 	* Returns the bounding rectangle of the item excluding stroke width.
 	*
@@ -22891,11 +22970,13 @@ var paper = (function() {
 	function getSegmentBounds(segments, closed, path, matrix, options, strokePadding) {
 		const first = segments[0];
 		if (!first) return new Rectangle();
-		let coords = new Array(6);
-		let prevCoords = first._getCoordinates(matrix, new Array(6));
-		const minCoords = prevCoords.slice(0, 2);
-		const maxCoords = minCoords.slice();
-		const roots = new Array(2);
+		let coords = scratchCoords;
+		let prevCoords = first._getCoordinates(matrix, scratchPrevCoords);
+		const minCoords = scratchMin;
+		const maxCoords = scratchMax;
+		minCoords[0] = maxCoords[0] = prevCoords[0];
+		minCoords[1] = maxCoords[1] = prevCoords[1];
+		const roots = scratchRoots;
 		function processSegment(segment) {
 			segment._getCoordinates(matrix, coords);
 			for (let i = 0; i < 2; i++) addCurveBounds(prevCoords[i], prevCoords[i + 4], coords[i + 2], coords[i], i, strokePadding?.[i] ?? 0, minCoords, maxCoords, roots);
@@ -22903,6 +22984,8 @@ var paper = (function() {
 		}
 		for (let i = 1, l = segments.length; i < l; i++) processSegment(segments[i]);
 		if (closed) processSegment(first);
+		scratchCoords = coords;
+		scratchPrevCoords = prevCoords;
 		return new Rectangle(minCoords[0], minCoords[1], maxCoords[0] - minCoords[0], maxCoords[1] - minCoords[1]);
 	}
 	/**
@@ -22912,9 +22995,8 @@ var paper = (function() {
 	*/
 	function getSegmentStrokeBounds(segments, closed, path, matrix, options) {
 		const { style } = path;
-		const stroke = style.hasStroke();
+		if (!style.hasStroke()) return getSegmentBounds(segments, closed, path, matrix, options);
 		const strokeRadius = style.strokeWidth / 2;
-		if (!stroke) return getSegmentBounds(segments, closed, path, matrix, options);
 		const strokeMatrix = getStrokeMatrix(path, matrix, options);
 		const strokePadding = Matrix._getCircleExtents(strokeRadius, strokeMatrix);
 		let bounds = getSegmentBounds(segments, closed, path, matrix, options, strokePadding);
@@ -23000,7 +23082,7 @@ var paper = (function() {
 			strokePadding = Matrix._getCircleExtents(strokeRadius, strokeMatrix);
 			joinPadding = Matrix._getCircleExtents(joinRadius, strokeMatrix);
 		}
-		const coords = new Array(6);
+		const coords = scratchCoords;
 		let x1 = Infinity;
 		let x2 = -x1;
 		let y1 = x1;
@@ -23359,25 +23441,7 @@ var paper = (function() {
 //#endregion
 //#region src/path/draw.ts
 	const { PI: PI$2, abs: abs$5, max: max$9 } = Math;
-	function drawPath(path, ctx, param, viewMatrix, strokeMatrix) {
-		ctx.beginPath();
-		let outline;
-		if (path.hasFill() || path.hasStroke()) {
-			const Path2D = !strokeMatrix && getPath2D();
-			if (Path2D) {
-				outline = path._outline;
-				if (outline === null) {
-					outline = path._outline = new Path2D();
-					drawPathGeometry(path, outline, null);
-				} else if (!outline) path._outline = null;
-			}
-			if (!outline) drawPathGeometry(path, ctx, strokeMatrix);
-		}
-		paintItem(path, ctx, param, viewMatrix, strokeMatrix, outline || void 0);
-	}
-	function getPath2D() {
-		return getWindow()?.Path2D ?? globalThis.Path2D;
-	}
+	const coords = new Array(6);
 	function drawPathGeometry(path, ctx, matrix) {
 		drawSegments(ctx, path, matrix);
 		if (path._closed) ctx.closePath();
@@ -23394,7 +23458,7 @@ var paper = (function() {
 			ctx.beginPath();
 			drawSegments(ctx, path, matrix);
 			ctx.stroke();
-			drawHandles(ctx, path._segments, matrix, handleSize, size);
+			drawHandles(ctx, path, matrix, handleSize, size);
 		}
 	}
 	function drawPoint(ctx, x, y, size, isSelected) {
@@ -23407,35 +23471,43 @@ var paper = (function() {
 			ctx.fillStyle = fillStyle;
 		}
 	}
-	function drawHandles(ctx, segments, matrix, handleSize, segmentSize) {
+	function drawHandle(ctx, pX, pY, hX, hY, half) {
+		if (pX !== hX || pY !== hY) {
+			ctx.beginPath();
+			ctx.moveTo(pX, pY);
+			ctx.lineTo(hX, hY);
+			ctx.stroke();
+			ctx.beginPath();
+			ctx.arc(hX, hY, half, 0, PI$2 * 2, true);
+			ctx.fill();
+		}
+	}
+	function drawHandles(ctx, path, matrix, handleSize, segmentSize) {
 		const handleHalf = handleSize / 2;
 		const half = segmentSize / 2;
-		const coords = new Array(6);
-		let pX;
-		let pY;
+		const hasSelection = path._segmentSelection > 0;
+		const [a, b, c, d, tx, ty] = matrix._values;
 		let lastX = NaN;
 		let lastY = NaN;
 		let lastSelection = 0;
-		function drawHandle(index) {
-			const hX = coords[index];
-			const hY = coords[index + 1];
-			if (handleSize > 0 && (pX !== hX || pY !== hY)) {
-				ctx.beginPath();
-				ctx.moveTo(pX, pY);
-				ctx.lineTo(hX, hY);
-				ctx.stroke();
-				ctx.beginPath();
-				ctx.arc(hX, hY, handleHalf, 0, PI$2 * 2, true);
-				ctx.fill();
+		for (const segment of path._segments) {
+			let selection = 0;
+			let pX;
+			let pY;
+			if (hasSelection) {
+				selection = segment._selection;
+				segment._getCoordinates(matrix, coords);
+				pX = coords[0];
+				pY = coords[1];
+				if (handleSize > 0) {
+					if (selection & SegmentSelection.HANDLE_IN) drawHandle(ctx, pX, pY, coords[2], coords[3], handleHalf);
+					if (selection & SegmentSelection.HANDLE_OUT) drawHandle(ctx, pX, pY, coords[4], coords[5], handleHalf);
+				}
+			} else {
+				const { _x: x, _y: y } = segment._point;
+				pX = x * a + y * c + tx;
+				pY = x * b + y * d + ty;
 			}
-		}
-		for (const segment of segments) {
-			const selection = segment._selection;
-			segment._getCoordinates(matrix, coords);
-			pX = coords[0];
-			pY = coords[1];
-			if (selection & SegmentSelection.HANDLE_IN) drawHandle(2);
-			if (selection & SegmentSelection.HANDLE_OUT) drawHandle(4);
 			if (segmentSize > 0 && !(selection === lastSelection && abs$5(pX - lastX) < half && abs$5(pY - lastY) < half)) {
 				drawPoint(ctx, pX, pY, segmentSize, !!(selection & SegmentSelection.POINT));
 				lastX = pX;
@@ -23446,17 +23518,19 @@ var paper = (function() {
 	}
 	function drawSegments(ctx, path, matrix) {
 		const segments = path._segments;
-		const coords = new Array(6);
-		let first = true;
+		const { length } = segments;
+		if (!length) return;
+		const end = path._closed ? length + 1 : length;
 		let curX;
 		let curY;
-		let prevX;
-		let prevY;
+		let prevX = 0;
+		let prevY = 0;
 		let inX;
 		let inY;
-		let outX;
-		let outY;
-		function drawSegment(segment) {
+		let outX = 0;
+		let outY = 0;
+		for (let i = 0; i < end; i++) {
+			const segment = segments[i === length ? 0 : i];
 			if (matrix) {
 				segment._getCoordinates(matrix, coords);
 				curX = coords[0];
@@ -23466,17 +23540,15 @@ var paper = (function() {
 				curX = point._x;
 				curY = point._y;
 			}
-			if (first) {
-				ctx.moveTo(curX, curY);
-				first = false;
-			} else {
+			if (i === 0) ctx.moveTo(curX, curY);
+			else {
 				if (matrix) {
 					inX = coords[2];
 					inY = coords[3];
 				} else {
-					const handle = segment._handleIn;
-					inX = curX + handle._x;
-					inY = curY + handle._y;
+					const handleIn = segment._handleIn;
+					inX = curX + handleIn._x;
+					inY = curY + handleIn._y;
 				}
 				if (inX === curX && inY === curY && outX === prevX && outY === prevY) ctx.lineTo(curX, curY);
 				else ctx.bezierCurveTo(outX, outY, inX, inY, curX, curY);
@@ -23487,13 +23559,11 @@ var paper = (function() {
 				outX = coords[4];
 				outY = coords[5];
 			} else {
-				const handle = segment._handleOut;
-				outX = prevX + handle._x;
-				outY = prevY + handle._y;
+				const handleOut = segment._handleOut;
+				outX = prevX + handleOut._x;
+				outY = prevY + handleOut._y;
 			}
 		}
-		for (const segment of segments) drawSegment(segment);
-		if (path._closed && segments.length > 0) drawSegment(segments[0]);
 	}
 
 //#endregion
@@ -24069,12 +24139,12 @@ var paper = (function() {
 		_drawGeometry(ctx, matrix) {
 			drawRectangle(ctx, this.internalBounds, matrix);
 		}
-		_draw(ctx, param, viewMatrix) {
+		_draw(ctx, param) {
 			if (this._story._content) {
 				const story = this._story;
 				const lines = this._getLayout();
 				let paragraph = null;
-				const scale = !this._style.strokeScaling && viewMatrix._getMeanScale();
+				const scale = !this._style.strokeScaling && getViewMatrix(param)._getMeanScale();
 				ctx.textAlign = "left";
 				for (const line of lines) {
 					if (!paragraph || line.start > paragraph.end) {
@@ -24088,13 +24158,13 @@ var paper = (function() {
 						const hasStroke = style.hasStroke();
 						const isStrokeFirst = hasStroke && style.paintOrder === "stroke";
 						let x = piece.dx;
-						setStyles(this, ctx, param, viewMatrix, null, style);
+						ctx.save();
+						setStyles(this, ctx, param, null, style);
 						if (hasStroke && scale) {
 							ctx.lineWidth /= scale;
 							ctx.setLineDash(ctx.getLineDash().map((dash) => dash / scale));
 							ctx.lineDashOffset /= scale;
 						}
-						ctx.save();
 						ctx.translate(piece.x, line.y + piece.y);
 						if (piece.rotation) ctx.rotate(piece.rotation * PI$1 / 180);
 						if (hasFill) {

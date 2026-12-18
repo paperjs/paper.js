@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, Color, Event, HitResult, Item, LinkedSize, Matrix, PathItem, Point, Rectangle, Size, addEvents, createDrawState, drawItem, drawRectangle, getAverageColor, getCanvas, getContext, getDocument, getScope, isPlainObject, registerClasses, releaseCanvas, setStyles } from "../internal.js";
+import { Change, Color, Event, HitResult, Item, LinkedSize, Matrix, PathItem, Point, Rectangle, Size, addEvents, createDrawState, drawItem, drawRectangle, getAverageColor, getCanvas, getContext, getDocument, getScope, isPlainObject, registerClasses, releaseCanvas, setShadow } from "../internal.js";
 const { ceil, floor } = Math;
 /**
  * The Raster item represents an image in a Paper.js project.
@@ -652,12 +652,14 @@ export class Raster extends Item {
     _drawGeometry(ctx, matrix) {
         drawRectangle(ctx, this.internalBounds, matrix);
     }
-    _draw(ctx, param, viewMatrix) {
+    _draw(ctx, param) {
         const { element } = this;
         if (element && element.width > 0 && element.height > 0) {
             // Only draw if image is not empty (#1320).
-            // Call setStyles() to make sure shadow is drawn (#1437).
-            setStyles(this, ctx, param, viewMatrix);
+            // Call setShadow() to make sure shadow is drawn (#1437).
+            if (!param.dontShadow && this._style.hasShadow()) {
+                setShadow(this, ctx, param);
+            }
             // `Raster#smoothing` controls both the `imageSmoothingQuality` and
             // `imageSmoothingEnabled` canvas context properties:
             const smoothing = this._smoothing;

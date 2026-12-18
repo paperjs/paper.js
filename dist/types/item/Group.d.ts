@@ -223,7 +223,7 @@ export declare class Group extends Item {
     _hitTestChildren(point: Point, options: HitTestOptions, viewMatrix?: Matrix | null): HitResult | null;
     _hitTestSelf(point: Point, options: HitTestOptions, viewMatrix?: Matrix | null): HitResult | null;
     _draw(ctx: CanvasRenderingContext2D, param: DrawParam): void;
-    _drawGeometry(ctx: CanvasRenderingContext2D, matrix: Matrix | null): void;
+    _drawGeometry(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null): void;
 }
 export interface Group extends TextStyleProperties {
 }

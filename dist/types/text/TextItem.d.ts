@@ -112,8 +112,8 @@ export declare class TextItem extends Item {
      * follows its path: these describe it laid out straight.
      */
     get lines(): TextRange[];
-    _drawGeometry(ctx: CanvasRenderingContext2D, matrix: Matrix | null): void;
-    _draw(ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix): void;
+    _drawGeometry(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null): void;
+    _draw(ctx: CanvasRenderingContext2D, param: DrawParam): void;
     _hitTestSelf(point: Point, options: HitTestOptions): HitResult | null;
     /**
      * {@grouptitle Content}

@@ -31,7 +31,6 @@ export declare class Path extends PathItem {
     _area: number | undefined;
     _strokeProfile: StrokeProfile | null;
     _strokeOutline: PathItem | undefined;
-    _outline: Path2D | null | undefined;
     /**
      * Creates a new path item and places it at the top of the active layer.
      *
@@ -1014,8 +1013,8 @@ export declare class Path extends PathItem {
      * provided tangent
      */
     getOffsetsWithTangent(tangent: PointLike | number, y?: number): number[];
-    _draw(ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix, strokeMatrix: Matrix | null | undefined): void;
-    _drawGeometry(ctx: CanvasRenderingContext2D, matrix: Matrix | null): void;
+    _draw(ctx: CanvasRenderingContext2D, param: DrawParam, strokeMatrix?: Matrix | null): void;
+    _drawGeometry(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null): void;
     _drawSelected(ctx: CanvasRenderingContext2D, matrix: Matrix): void;
     moveTo(point: PointLike | number, y?: number): this;
     moveBy(): never;

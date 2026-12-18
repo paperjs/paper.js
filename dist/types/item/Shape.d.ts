@@ -211,8 +211,8 @@ export declare class Shape extends Item {
     toPath(insert?: boolean): Path;
     toShape(insert?: boolean): Shape;
     _asPathItem(): Path;
-    _draw(ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix, strokeMatrix?: Matrix | null): void;
-    _drawGeometry(ctx: CanvasRenderingContext2D, matrix: Matrix | null): void;
+    _draw(ctx: CanvasRenderingContext2D, param: DrawParam, strokeMatrix?: Matrix | null): void;
+    _drawGeometry(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null): void;
     _getPathValues(matrix: Matrix | null): PathValues[];
     _canComposite(): boolean;
     _getBounds(matrix: Matrix | null, options: BoundsOptions): Rectangle;
