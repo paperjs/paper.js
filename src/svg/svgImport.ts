@@ -147,6 +147,17 @@ function getValue(
     : length
 }
 
+function getLengthPair(
+  node: Element,
+  options: Options,
+  [name1, name2]: [string, string],
+  read: LengthOptions
+): [number, number] | null {
+  const value1 = getValue(node, options, name1, read)
+  const value2 = getValue(node, options, name2, read)
+  return value1 == null || value2 == null ? null : [value1, value2]
+}
+
 function getPoint(
   node: Element,
   options: Options,
@@ -162,12 +173,11 @@ function getPoint(
 function getPoint(
   node: Element,
   options: Options,
-  [nameX, nameY]: [string, string] = ['x', 'y'],
+  names: [string, string] = ['x', 'y'],
   read: LengthOptions = {}
 ): Point | null {
-  const x = getValue(node, options, nameX, read)
-  const y = getValue(node, options, nameY, read)
-  return x == null || y == null ? null : new Point(x, y)
+  const pair = getLengthPair(node, options, names, read)
+  return pair && new Point(pair)
 }
 
 function getSize(
@@ -185,12 +195,11 @@ function getSize(
 function getSize(
   node: Element,
   options: Options,
-  [nameWidth, nameHeight]: [string, string] = ['width', 'height'],
+  names: [string, string] = ['width', 'height'],
   read: LengthOptions = {}
 ): Size | null {
-  const width = getValue(node, options, nameWidth, read)
-  const height = getValue(node, options, nameHeight, read)
-  return width == null || height == null ? null : new Size(width, height)
+  const pair = getLengthPair(node, options, names, read)
+  return pair && new Size(pair)
 }
 
 // Converts a string attribute value to the given type:
@@ -320,7 +329,7 @@ function importPoly(node: Element, type: string): Path {
     /[+-]?(?:\d*\.\d+|\d+\.?)(?:[eE][+-]?\d+)?/g
   ) ?? []
   const points: Point[] = []
-  for (let i = 0, l = coords.length; i < l; i += 2) {
+  for (let i = 0; i < coords.length; i += 2) {
     points.push(new Point(parseFloat(coords[i]), parseFloat(coords[i + 1])))
   }
   const path = new Path(points)

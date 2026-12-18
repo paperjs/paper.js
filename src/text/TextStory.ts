@@ -246,8 +246,8 @@ export class TextStory extends Base {
   // there:
   #split(index: number): number {
     const runs = this._runs
-    for (let i = 0, l = runs.length, start = 0; i < l; i++) {
-      const run = runs[i]
+    let start = 0
+    for (const [i, run] of runs.entries()) {
       if (start === index) return i
       if (index < start + run.length) {
         runs.splice(i + 1, 0, {
@@ -346,8 +346,9 @@ export class TextStory extends Base {
   _getRuns(): StyledRange[] {
     const runs = this._runs
     const joined: StyledRange[] = []
-    for (let i = 0, l = runs.length, start = 0, end = 0; i < l; i++) {
-      const run = runs[i]
+    let start = 0
+    let end = 0
+    for (const [i, run] of runs.entries()) {
       const next = runs[i + 1]
       end += run.length
       if (!next || !run.style.equals(next.style)) {

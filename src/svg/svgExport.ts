@@ -674,13 +674,11 @@ function exportText(item: TextItem, options: Options): SVGElement {
     for (const line of lines) {
       const span = createSvgElement(
         'tspan',
-        Object.assign(
-          {
-            x: attrs.x + line.x,
-            y: attrs.y + line.y
-          },
-          anchor
-        ),
+        {
+          x: attrs.x + line.x,
+          y: attrs.y + line.y,
+          ...anchor
+        },
         options.formatter
       )
       for (const piece of line.pieces) {

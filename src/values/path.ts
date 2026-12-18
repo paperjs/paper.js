@@ -23,7 +23,7 @@ import {
 } from './curve.ts'
 import type { CurveValues } from './curve.ts'
 
-const { hypot, min, max } = Math
+const { hypot, min, max, round } = Math
 
 // The joins and caps of strokes, as in canvas and SVG:
 export type StrokeJoin = 'miter' | 'round' | 'bevel'
@@ -197,7 +197,7 @@ export function getDashPattern(
     if (step === count - 1 || isCornerAfter(i)) {
       // Each period runs from the middle of its first dash to the middle of
       // the next one, so that the run starts and ends in a dash:
-      const periods = Math.max(1, Math.round(run / period))
+      const periods = max(1, round(run / period))
       const scale = run / (periods * period)
       for (let j = 0; j < periods; j++) {
         pattern.forEach((dash, k) =>
@@ -236,7 +236,7 @@ function getEndDirection(v: CurveValues, isEnd: boolean): number[] {
   for (const j of others) {
     const x = v[j] - v[i]
     const y = v[j + 1] - v[i + 1]
-    if (Math.hypot(x, y) > GEOMETRIC_EPSILON) {
+    if (hypot(x, y) > GEOMETRIC_EPSILON) {
       return isEnd ? [-x, -y] : [x, y]
     }
   }
