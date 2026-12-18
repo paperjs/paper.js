@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Dec 18 19:09:39 2026 +0100
+ * Date: Fri Dec 18 19:36:53 2026 +0100
  *
  ***
  *
@@ -5030,7 +5030,8 @@ var paper = (function() {
 				const vx = x0 - x2;
 				const vy = y0 - y2;
 				const t = factor ?? .4;
-				const k = t * d1 / (d1 + d2);
+				const total = d1 + d2;
+				const k = total ? t * d1 / total : 0;
 				handles.handleIn = [vx * k, vy * k];
 				handles.handleOut = [vx * (k - t), vy * (k - t)];
 			}
@@ -7251,12 +7252,15 @@ var paper = (function() {
 			const curvature = getCurvature(v, t) * radius;
 			return 1 - curvature * curvature;
 		}
-		for (let i = 1, l = times.length; i < l; i++) {
+		for (let i = 1, l = times.length, previous = 0; i < l; i++) {
 			const t0 = times[i - 1];
 			const t1 = times[i];
 			const f0 = f(t0);
 			const f1 = f(t1);
-			if (f0 * f1 < 0) cusps.push(findSignChange(f, t0, t1, f0, f1, EPSILON));
+			if (f0 === 0) {
+				if (i > 1 && previous * f1 < 0) cusps.push(t0);
+			} else if (f0 * f1 < 0) cusps.push(findSignChange(f, t0, t1, f0, f1, EPSILON));
+			previous = f0;
 		}
 		return cusps;
 	}
@@ -7297,11 +7301,14 @@ var paper = (function() {
 		function f(t) {
 			return getCurvatureChange(v, t).change;
 		}
-		for (let i = 1, f0 = f(0); i <= extremaSpans; i++) {
+		for (let i = 1, f0 = f(0), previous = 0; i <= extremaSpans; i++) {
 			const t0 = (i - 1) / extremaSpans;
 			const t1 = i / extremaSpans;
 			const f1 = f(t1);
-			if (f0 * f1 < 0) times.push(findSignChange(f, t0, t1, f0, f1, EPSILON));
+			if (f0 === 0) {
+				if (i > 1 && previous * f1 < 0) times.push(t0);
+			} else if (f0 * f1 < 0) times.push(findSignChange(f, t0, t1, f0, f1, EPSILON));
+			previous = f0;
 			f0 = f1;
 		}
 		return times;
@@ -8326,8 +8333,9 @@ var paper = (function() {
 				const size = max$22(pen.a, pen.b);
 				if (size * (abs$20(pen.da - before.da) + abs$20(pen.db - before.db) + size * abs$20(pen.dAngle - before.dAngle)) > 1e-7) {
 					let j = 0;
-					while (parts[j].offset + parts[j].length <= offset) j++;
+					while (j < parts.length && parts[j].offset + parts[j].length <= offset) j++;
 					const part = parts[j];
+					if (!part) continue;
 					const t = this.#getTime(part, offset);
 					const previous = t ? part : parts[j - 1] ?? parts.at(-1);
 					this.#addPen(getCurvePoint(part.v, t), pen, this.getContacts(previous, t || 1, this.#getSpan(offset, "before")).strips.concat(this.getContacts(part, t, this.#getSpan(offset, "after")).strips));
@@ -8952,7 +8960,7 @@ var paper = (function() {
 		const isCap = (segment1, segment2) => !hasHandles(segment1, segment2) && caps.some(([point, normal]) => {
 			const vector1 = new Point(segment1[0]).subtract(point);
 			const vector2 = new Point(segment2[0]).subtract(point);
-			return abs$18(vector1.cross(normal)) < tolerance && abs$18(vector2.cross(normal)) < tolerance;
+			return abs$18(vector1.cross(normal)) < tolerance && abs$18(vector2.cross(normal)) < tolerance && abs$18(vector1.dot(normal)) <= radius + tolerance && abs$18(vector2.dot(normal)) <= radius + tolerance;
 		});
 		const isOnSide = (segment1, segment2) => {
 			if (isCap(segment1, segment2)) return false;

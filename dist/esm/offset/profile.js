@@ -329,10 +329,15 @@ export class ProfileSweep extends Sweep {
                     // The part that the stop lies on, and the one before it where the
                     // stop starts it:
                     let j = 0;
-                    while (parts[j].offset + parts[j].length <= offset) {
+                    while (j < parts.length &&
+                        parts[j].offset + parts[j].length <= offset) {
                         j++;
                     }
                     const part = parts[j];
+                    // Skip when trailing curves were shorter than geometric precision:
+                    if (!part) {
+                        continue;
+                    }
                     const t = this.#getTime(part, offset);
                     const previous = t
                         ? part

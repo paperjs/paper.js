@@ -91,7 +91,9 @@ export function offsetPath(path, distance, { join = 'miter', miterLimit = 10 } =
             const vector1 = new Point(segment1[0]).subtract(point);
             const vector2 = new Point(segment2[0]).subtract(point);
             return (abs(vector1.cross(normal)) < tolerance &&
-                abs(vector2.cross(normal)) < tolerance);
+                abs(vector2.cross(normal)) < tolerance &&
+                abs(vector1.dot(normal)) <= radius + tolerance &&
+                abs(vector2.dot(normal)) <= radius + tolerance);
         }));
     const isOnSide = (segment1, segment2) => {
         if (isCap(segment1, segment2)) {
