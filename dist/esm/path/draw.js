@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 import { SegmentSelection, getWindow, paintItem } from "../internal.js";
-const { PI } = Math;
+const { PI, abs, max } = Math;
 export function drawPath(path, ctx, param, viewMatrix, strokeMatrix) {
     ctx.beginPath();
     let outline;
@@ -49,23 +49,52 @@ export function drawPathGeometry(path, ctx, matrix) {
     }
 }
 export function drawPathSelection(path, ctx, matrix) {
-    ctx.beginPath();
-    drawSegments(ctx, path, matrix);
-    // Stroke it and draw its handles:
-    ctx.stroke();
     const { handleSize, segmentSize } = path._project._scope.settings;
     // segmentSize is null by default, which falls back on handleSize:
-    drawHandles(ctx, path._segments, matrix, handleSize, segmentSize ?? handleSize);
+    const size = segmentSize ?? handleSize;
+    // Paths smaller than the square of a point disappear under it, so one
+    // square in their middle stands for the outline and all points, which keeps
+    // large selections of small paths fast. Those with selected segments are
+    // being edited and keep it all, and empty paths draw nothing:
+    const { width, height, center } = path.internalBounds;
+    const { a, b, c, d } = matrix;
+    const extent = path._segmentSelection || path.isEmpty()
+        ? Infinity
+        : max(abs(a) * width + abs(c) * height, abs(b) * width + abs(d) * height);
+    if (extent < size) {
+        const { x, y } = matrix._transformPoint(center);
+        drawPoint(ctx, x, y, size, false);
+    }
+    else {
+        ctx.beginPath();
+        drawSegments(ctx, path, matrix);
+        ctx.stroke();
+        drawHandles(ctx, path._segments, matrix, handleSize, size);
+    }
+}
+// Draws the square of a point, with a white square inside that is 1px smaller
+// on all sides if the point isn't selected and the size is big enough:
+function drawPoint(ctx, x, y, size, isSelected) {
+    const half = size / 2;
+    ctx.fillRect(x - half, y - half, size, size);
+    if (!isSelected && size > 2) {
+        const { fillStyle } = ctx;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x - half + 1, y - half + 1, size - 2, size - 2);
+        ctx.fillStyle = fillStyle;
+    }
 }
 function drawHandles(ctx, segments, matrix, handleSize, segmentSize) {
     // Only draw the handles and segments whose size is positive.
     const handleHalf = handleSize / 2;
     const half = segmentSize / 2;
-    const miniSize = segmentSize - 2;
-    const miniHalf = half - 1;
     const coords = new Array(6);
     let pX;
     let pY;
+    // The last point that was drawn:
+    let lastX = NaN;
+    let lastY = NaN;
+    let lastSelection = 0;
     function drawHandle(index) {
         const hX = coords[index];
         const hY = coords[index + 1];
@@ -90,17 +119,17 @@ function drawHandles(ctx, segments, matrix, handleSize, segmentSize) {
         if (selection & SegmentSelection.HANDLE_OUT) {
             drawHandle(4);
         }
-        if (segmentSize > 0) {
-            // Draw a rectangle at segment.point:
-            ctx.fillRect(pX - half, pY - half, segmentSize, segmentSize);
-            // If the point is not selected, draw a white square that is 1px
-            // smaller on all sides, but only draw it if size is big enough.
-            if (miniSize > 0 && !(selection & SegmentSelection.POINT)) {
-                const { fillStyle } = ctx;
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(pX - miniHalf, pY - miniHalf, miniSize, miniSize);
-                ctx.fillStyle = fillStyle;
-            }
+        // Points of the same kind inside the square of the one before them
+        // would only cover it, so paths with many points close to each other
+        // draw few of them:
+        if (segmentSize > 0 &&
+            !(selection === lastSelection &&
+                abs(pX - lastX) < half &&
+                abs(pY - lastY) < half)) {
+            drawPoint(ctx, pX, pY, segmentSize, !!(selection & SegmentSelection.POINT));
+            lastX = pX;
+            lastY = pY;
+            lastSelection = selection;
         }
     }
 }

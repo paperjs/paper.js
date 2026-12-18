@@ -161,8 +161,10 @@ function takeArea(shelf, { width, height }) {
 // coordinates, with what its selection draws around it:
 export function getDrawnBounds(item, parentMatrix, padding) {
     let bounds = item.getPreviewBounds();
-    // Groups hold selected items too, once there are any:
-    const isSelected = padding && (item._selection || item._children);
+    // Groups hold selected items too, once there are any. Hosts load theirs
+    // while they are drawn, so the project is only asked now:
+    const isSelected = (padding && (item._selection ||
+        item._children && item._project._selectionCount > 0));
     if (isSelected) {
         bounds = bounds.unite(item.getBounds({ handle: true }));
         if (item._selection & ItemSelection.POSITION) {
@@ -427,6 +429,9 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
             bounds = item._drawnBounds = getDrawnBounds(item, parentMatrix, param.padding);
         }
         if (!intersectsAny(bounds, areas)) {
+            // Leave out the selections of the item and its children too, see
+            // isItemUpdated():
+            item._updateVersion = -state.version;
             // Its children don't know yet that they are drawn elsewhere:
             if (isMoved && item._children) {
                 item._drawnBounds = null;
@@ -815,8 +820,12 @@ export function isItemUpdated(item, updateVersion) {
     // _updateVersion of all its children will not be updated, but the
     // children should still be considered updated, and selections should be
     // drawn for them. Excluded are only items with _visible == false:
-    let updated = item._updateVersion === updateVersion;
+    // Items outside of the areas that a view draws carry the negated version,
+    // which also leaves out their children, see drawItem().
+    const version = item._updateVersion;
+    let updated = version === updateVersion;
     if (!updated &&
+        version !== -updateVersion &&
         parent?._visible &&
         isItemUpdated(parent, updateVersion)) {
         item._updateVersion = updateVersion;

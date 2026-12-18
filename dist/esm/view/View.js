@@ -286,11 +286,9 @@ export class View extends Emitter {
     // Returns how far the handles and the cross of the position of selected
     // items reach beyond their bounds, in project coordinates:
     _getPadding(matrix) {
-        const project = this._project;
         const [a, b, c, d] = matrix._values;
-        return project._selectionCount > 0
-            ? (project._scope.settings.handleSize + 2) / sqrt(abs(a * d - b * c))
-            : 0;
+        const { handleSize } = this._project._scope.settings;
+        return (handleSize + 2) / sqrt(abs(a * d - b * c));
     }
     // Returns what the update that follows needs to draw, for Project#draw(),
     // and starts collecting the changes anew: the areas in project coordinates
