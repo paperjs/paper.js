@@ -226,6 +226,15 @@ describe('Style', () => {
     equals(path.fillColor, new Color(0, 0, 1), 'path.fillColor')
   })
 
+  test('Colors set as numbers', () => {
+    const path = new Path({ fillColor: 0.5, strokeColor: 0 })
+    equals(path.fillColor, new Color(0.5))
+    equals(path.strokeColor, new Color(0))
+    path.fillColor = 1
+    equals(path.fillColor, new Color(1))
+    equals(path.style.hasFill(), true)
+  })
+
   test('Reusing a replaced Color on another item', () => {
     const color = new Color(1, 0, 0),
       path1 = new Path({ fillColor: color }),

@@ -108,6 +108,11 @@ export function getEffectArt(item: Item): Item {
       if (output) {
         output = output.clone({ insert: false })
         output.transform(child._matrix)
+        // The output takes the child's place in how the item draws it:
+        output.opacity = child._opacity
+        output.blendMode = child._blendMode
+        output.visible = child._visible
+        output.clipMask = child._clipMask
         copied.replaceWith(output)
       } else {
         expand(child, copied)

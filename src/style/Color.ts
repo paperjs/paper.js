@@ -758,7 +758,12 @@ export class Color extends Base {
   // The values of a color that refers to a swatch, which it keeps when the
   // swatch changes: its tint, or the placement of the swatch's gradient:
   #getReferenceValues(): any[] {
-    return this.#swatch!.gradient ? this.#components.slice(1) : [this.#tint]
+    return !this.#swatch!.gradient
+      ? [this.#tint]
+      : // A color that isn't a gradient yet has no placement to keep:
+        this.#type === 'gradient'
+        ? this.#components.slice(1)
+        : []
   }
 
   // Stops referring to the swatch, keeping its color:
@@ -806,14 +811,15 @@ export class Color extends Base {
   }
 
   // Called by the swatch that the color refers to when it changes, which
-  // redraws the items that use it, see SwatchDefinition#_changed(). Colors
-  // that share its gradient already have it, and its stops:
+  // redraws the items of the project that use it, see
+  // SwatchDefinition#_changed(). The items of patterns hear of it through
+  // the color. Colors that share its gradient already have it, and its stops:
   _swatchChanged() {
     const swatch = this.#swatch!
     if (swatch.gradient !== this.#components[0]) {
       this.#apply(...getSwatchColor(swatch, this.#getReferenceValues()))
     }
-    this._canvasStyle = null
+    this._changed()
   }
 
   _changed() {
@@ -1181,10 +1187,12 @@ export class Color extends Base {
   static _setOwner(
     color: Color,
     owner: ColorOwner | null | undefined,
-    key?: StyleKey | null
+    key?: StyleKey | null,
+    isNew?: boolean
   ): Color {
-    // Clone color if owner changes:
-    if (color.#owner && owner && color.#owner !== owner) {
+    // Clone the color if its owner changes, or if the same owner sets it
+    // anew, as another of its colors:
+    if (color.#owner && owner && (isNew || color.#owner !== owner)) {
       color = color.clone()
     }
     if (!color.#owner !== !owner) {

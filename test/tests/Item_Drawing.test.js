@@ -1198,4 +1198,60 @@ describe('Item Drawing', () => {
       equals(calls, 2)
     })
   })
+
+  test('Opacity of items that draw the output of effects', () => {
+    const layer = new Layer()
+    const path = Path.rectangle({
+      point: [10, 10],
+      size: [80, 80],
+      strokeColor: 'red',
+      strokeWidth: 20,
+      opacity: 0.5
+    })
+    path.strokeProfile = [{ offset: 0, width: 1 }]
+    const raster = layer.rasterize({ resolution: 72, insert: false })
+    equals(raster.getPixel(10, 10), new Color(1, 0, 0, 0.5), null, {
+      tolerance: 2 / 255
+    })
+  })
+
+  test('Opacity of children with effects in groups with effects', () => {
+    const layer = new Layer()
+    const child = Path.rectangle({
+      point: [10, 10],
+      size: [80, 80],
+      fillColor: 'red',
+      strokeColor: 'red',
+      strokeWidth: 4,
+      opacity: 0.25,
+      insert: false
+    })
+    child.strokeProfile = [{ offset: 0, width: 1 }]
+    new Group({
+      children: [child],
+      effects: [{ type: 'blur', radius: 0 }]
+    })
+    const raster = layer.rasterize({ resolution: 72, insert: false })
+    equals(raster.getPixel(50, 50), new Color(1, 0, 0, 0.25), null, {
+      tolerance: 2 / 255
+    })
+  })
+
+  test('Colors set as numbers', () => {
+    const layer = new Layer()
+    Path.rectangle({
+      point: [0, 0],
+      size: [50, 50],
+      fillColor: 0.5,
+      strokeColor: 0,
+      strokeWidth: 10
+    })
+    const raster = layer.rasterize({ resolution: 72, insert: false })
+    equals(raster.getPixel(25, 25), new Color(0.5, 0.5, 0.5, 1), 'fill', {
+      tolerance: 2 / 255
+    })
+    equals(raster.getPixel(2, 25), new Color(0, 0, 0, 1), 'stroke', {
+      tolerance: 2 / 255
+    })
+  })
 })
