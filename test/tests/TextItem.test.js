@@ -12,9 +12,11 @@
 
 import { describe } from 'vitest'
 import paper, {
+  AreaText,
   Color,
   Group,
   Path,
+  PathText,
   Point,
   PointText,
   Rectangle,
@@ -433,5 +435,35 @@ describe('TextItem', () => {
       true,
       'measured in it, not a fallback'
     )
+  })
+
+  test('TextItem#equals() compares textPath and layout properties', () => {
+    const p1 = new PointText({ point: [0, 0], content: 'Hi' })
+    const p2 = new PointText({
+      point: [0, 0],
+      content: 'Hi',
+      orientation: 'vertical'
+    })
+    equals(p1.equals(p2), false, 'orientation')
+
+    const a1 = new AreaText(new Rectangle(0, 0, 100, 100))
+    a1.content = 'Hello'
+    const a2 = a1.clone({ insert: false })
+    equals(a1.equals(a2), true, 'equal AreaText')
+    a2.columns = 2
+    equals(a1.equals(a2), false, 'AreaText columns')
+    a2.columns = 1
+    a2.verticalAlign = 'center'
+    equals(a1.equals(a2), false, 'AreaText verticalAlign')
+
+    const pt1 = new PathText(Path.line([0, 0], [100, 0]))
+    pt1.content = 'Hello'
+    const pt2 = pt1.clone({ insert: false })
+    equals(pt1.equals(pt2), true, 'equal PathText')
+    pt2.startOffset = 10
+    equals(pt1.equals(pt2), false, 'PathText startOffset')
+    pt2.startOffset = 0
+    pt2.textPath = Path.line([0, 0], [200, 0])
+    equals(pt1.equals(pt2), false, 'PathText textPath')
   })
 })
