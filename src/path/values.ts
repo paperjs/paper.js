@@ -50,14 +50,14 @@ export function transformSegments(
   })
 }
 
-export function getPathValues(path: Path): PathValues {
-  return { closed: path._closed, segments: getSegmentValues(path) }
+export function getPathValues(path: Path, matrix?: Matrix | null): PathValues {
+  return { closed: path._closed, segments: getSegmentValues(path, matrix) }
 }
 
 export function getRegion(item: PathItem): RegionValues {
   return {
     fillRule: item.fillRule,
-    paths: item._getPaths().map(getPathValues)
+    paths: item._getPaths().map(path => getPathValues(path))
   }
 }
 

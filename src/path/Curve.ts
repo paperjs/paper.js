@@ -857,11 +857,14 @@ export class Curve extends Base {
    * the specified point
    */
   getNearestLocation(point: PointLike | number, y?: number): CurveLocation {
-    const target = Point.from(point, y)
-    const { values } = this
+    return this._getNearestLocation(Point.from(point, y))
+  }
+
+  _getNearestLocation(target: Point, matrix?: Matrix | null): CurveLocation {
+    const values = getCurveValues(this._segment1, this._segment2, matrix)
     const t = getNearestCurveTime(values, target)
     const nearest = getCurvePoint(values, t)
-    const location = new CurveLocation(this, t, nearest)
+    const location = new CurveLocation(this, t, matrix ? null : nearest)
     location._distance = target.getDistance(nearest)
     return location
   }
@@ -885,41 +888,14 @@ export class Curve extends Base {
     matrix2?: Matrix | null,
     _returnFirst?: boolean
   ): CurveLocation[] {
-    const isSelf = !curves2
-    const others = curves2 ?? curves1
-    const getValues = (curves: Curve[], matrix?: Matrix | null) =>
-      curves.map(curve =>
-        getCurveValues(curve._segment1, curve._segment2, matrix)
-      )
-    const values1 = getValues(curves1, matrix1)
-    const values2 = isSelf ? values1 : getValues(others, matrix2)
-    const locations: CurveLocation[] = []
-    const boundsCollisions = findCurveBoundsCollisions(
-      values1, values2, GEOMETRIC_EPSILON
+    return getCurvesIntersections(
+      curves1,
+      getCurvesValues(curves1, matrix1),
+      curves2,
+      curves2 ? getCurvesValues(curves2, matrix2) : null,
+      include,
+      _returnFirst
     )
-    for (let index1 = 0; index1 < curves1.length; index1++) {
-      const curve1 = curves1[index1]
-      const v1 = values1[index1]
-      if (isSelf) {
-        // First check for self-intersections within the same curve.
-        addIntersections(locations, include, curve1, v1)
-      }
-      // Check for intersections with potentially intersecting curves.
-      const collisions1 = boundsCollisions[index1]
-      if (collisions1) {
-        for (const index2 of collisions1) {
-          // There might be already one location from the above
-          // self-intersection check:
-          if (_returnFirst && locations.length) return locations
-          if (!isSelf || index2 > index1) {
-            addIntersections(
-              locations, include, curve1, v1, others[index2], values2[index2]
-            )
-          }
-        }
-      }
-    }
-    return locations
   }
 
   /**
@@ -1198,6 +1174,57 @@ export function getCurveValues(
     matrix._transformCoordinates(values, values, 4)
   }
   return values
+}
+
+export function getCurvesValues(
+  curves: Curve[],
+  matrix?: Matrix | null,
+  values: CurveValues[] = []
+): CurveValues[] {
+  for (const curve of curves) {
+    values.push(getCurveValues(curve._segment1, curve._segment2, matrix))
+  }
+  return values
+}
+
+export function getCurvesIntersections(
+  curves1: Curve[],
+  values1: CurveValues[],
+  curves2: Curve[] | null,
+  values2: CurveValues[] | null,
+  include?: ((location: CurveLocation) => boolean) | null,
+  _returnFirst?: boolean
+): CurveLocation[] {
+  const isSelf = !curves2
+  const others = curves2 ?? curves1
+  const otherValues = isSelf ? values1 : values2!
+  const locations: CurveLocation[] = []
+  const boundsCollisions = findCurveBoundsCollisions(
+    values1, otherValues, GEOMETRIC_EPSILON
+  )
+  for (let index1 = 0; index1 < curves1.length; index1++) {
+    const curve1 = curves1[index1]
+    const v1 = values1[index1]
+    if (isSelf) {
+      // First check for self-intersections within the same curve.
+      addIntersections(locations, include, curve1, v1)
+    }
+    // Check for intersections with potentially intersecting curves.
+    const collisions1 = boundsCollisions[index1]
+    if (collisions1) {
+      for (const index2 of collisions1) {
+        // There might be already one location from the above
+        // self-intersection check:
+        if (_returnFirst && locations.length) return locations
+        if (!isSelf || index2 > index1) {
+          addIntersections(
+            locations, include, curve1, v1, others[index2], otherValues[index2]
+          )
+        }
+      }
+    }
+  }
+  return locations
 }
 
 // Returns the curve-time of an offset on the curve, or of a location on it, as

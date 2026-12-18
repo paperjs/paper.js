@@ -19,6 +19,9 @@ import {
   drawGeometry,
   drawOutlined,
   getCommandPoints,
+  getPathArea,
+  getPathLength,
+  getPathValues,
   getStrokeOutline,
   interpolateParts,
   isPlainObject,
@@ -295,7 +298,8 @@ export class CompoundPath extends PathItem {
   get area(): number {
     let area = 0
     for (const child of this._children) {
-      area += child.area
+      const matrix = this._getChildMatrix(child)
+      area += matrix ? getPathArea(getPathValues(child, matrix)) : child.area
     }
     return area
   }
@@ -307,7 +311,10 @@ export class CompoundPath extends PathItem {
   get length(): number {
     let length = 0
     for (const child of this._children) {
-      length += child.length
+      const matrix = this._getChildMatrix(child)
+      length += matrix
+        ? getPathLength(getPathValues(child, matrix))
+        : child.length
     }
     return length
   }
