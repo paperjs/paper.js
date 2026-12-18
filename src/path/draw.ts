@@ -47,14 +47,17 @@ export function drawPathSelection(
     path._segmentSelection || path.isEmpty()
       ? Infinity
       : max(abs(a) * width + abs(c) * height, abs(b) * width + abs(d) * height)
+  // Reading the fill style back from the context is slow, so the points get it
+  // once per path, to set it again after their white squares:
+  const { fillStyle } = ctx
   if (extent < size) {
     const { x, y } = matrix._transformPoint(center)
-    drawPoint(ctx, x, y, size, false)
+    drawPoint(ctx, x, y, size, fillStyle, false)
   } else {
     ctx.beginPath()
     drawSegments(ctx, path, matrix)
     ctx.stroke()
-    drawHandles(ctx, path, matrix, handleSize, size)
+    drawHandles(ctx, path, matrix, handleSize, size, fillStyle)
   }
 }
 
@@ -65,12 +68,12 @@ function drawPoint(
   x: number,
   y: number,
   size: number,
+  fillStyle: CanvasRenderingContext2D['fillStyle'],
   isSelected: boolean
 ) {
   const half = size / 2
   ctx.fillRect(x - half, y - half, size, size)
   if (!isSelected && size > 2) {
-    const { fillStyle } = ctx
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(x - half + 1, y - half + 1, size - 2, size - 2)
     ctx.fillStyle = fillStyle
@@ -101,7 +104,8 @@ function drawHandles(
   path: Path,
   matrix: Matrix,
   handleSize: number,
-  segmentSize: number
+  segmentSize: number,
+  fillStyle: CanvasRenderingContext2D['fillStyle']
 ) {
   const handleHalf = handleSize / 2
   const half = segmentSize / 2
@@ -150,6 +154,7 @@ function drawHandles(
         pX,
         pY,
         segmentSize,
+        fillStyle,
         !!(selection & SegmentSelection.POINT)
       )
       lastX = pX

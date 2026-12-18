@@ -1258,8 +1258,12 @@ export function drawSelection(
   selectionItems: Record<string, Item>,
   updateVersion: number
 ) {
-  const mx = matrix.appended(item._getGlobalMatrix())
-  if (emitDrawSelection(item, ctx, mx, size, updateVersion)) {
+  // Only the items that were drawn need their matrix, see emitDrawSelection():
+  const mx =
+    item._selection && isItemUpdated(item, updateVersion)
+      ? matrix.appended(item._getGlobalMatrix())
+      : null
+  if (mx && emitDrawSelection(item, ctx, mx, size, updateVersion)) {
     const selection = item._selection
     const itemSelected = selection & ItemSelection.ITEM
     const boundsSelected = (
