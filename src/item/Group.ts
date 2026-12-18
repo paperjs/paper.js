@@ -13,6 +13,7 @@
 import {
   Change,
   ChangeFlag,
+  HitResult,
   Item,
   clipToGeometry,
   drawGeometry,
@@ -31,7 +32,7 @@ import type {
   StyleValues,
   TextStyleProperties
 } from '../style/Style.ts'
-import type { HitResult, HitTestOptions } from './HitResult.ts'
+import type { HitTestOptions } from './HitResult.ts'
 import type { DrawParam } from './draw.ts'
 import type { BoundsOptions } from './Item.ts'
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
@@ -390,6 +391,27 @@ export class Group extends Item {
     // A group is hit wherever one of its children is hit, as in Illustrator.
     // Without filters or the collecting of all hits, the children were
     // already tested without result:
+    const childHit = options._childHit
+    if (childHit !== undefined) {
+      if (!childHit) return null
+      const hit = new HitResult(
+        childHit.type,
+        this,
+        childHit.point
+          ? {
+              point: this._getGlobalMatrix()._inverseTransform(childHit.point)!,
+              name: childHit.name,
+              segment: childHit.segment,
+              location: childHit.location
+            }
+          : {
+              name: childHit.name,
+              segment: childHit.segment,
+              location: childHit.location
+            }
+      )
+      return hit
+    }
     if (options.match || options.class || options.all) {
       const result = this._hitTestChildren(
         point,

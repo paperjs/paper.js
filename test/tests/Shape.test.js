@@ -215,4 +215,12 @@ describe('Shape', () => {
     rectangle.type = 'circle'
     equals([rectangle.size, rectangle.radius], [new Size(30, 30), 15])
   })
+
+  test('new Shape() with radius before size initializes size', () => {
+    const ellipse = new Shape({ type: 'ellipse', radius: [20, 10] })
+    equals(ellipse.size, new Size(40, 20))
+    equals(ellipse.contains([10, 0]), true)
+    const zero = Shape.ellipse({ center: [0, 0], radius: [10, 0] })
+    equals(zero.contains([0, 0]), false)
+  })
 })

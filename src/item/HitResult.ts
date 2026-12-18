@@ -11,6 +11,7 @@
  */
 
 import { Base, getScope, registerClasses } from '../internal.ts'
+import type { Matrix } from '../basic/Matrix.ts'
 import type { Point } from '../basic/Point.ts'
 import type { Color } from '../style/Color.ts'
 import type { CurveLocation } from '../path/CurveLocation.ts'
@@ -54,6 +55,9 @@ export type HitTestOptions = {
   // coordinates of the item, see hitTestItem():
   all?: HitResult[]
   _tolerancePadding?: Size
+  _viewMatrix?: Matrix | null
+  _viewMatrixInverse?: Matrix | null
+  _childHit?: HitResult | false
 }
 
 /**
