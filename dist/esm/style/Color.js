@@ -343,7 +343,12 @@ export class Color extends Base {
     // The values of a color that refers to a swatch, which it keeps when the
     // swatch changes: its tint, or the placement of the swatch's gradient:
     #getReferenceValues() {
-        return this.#swatch.gradient ? this.#components.slice(1) : [this.#tint];
+        return !this.#swatch.gradient
+            ? [this.#tint]
+            : // A color that isn't a gradient yet has no placement to keep:
+                this.#type === 'gradient'
+                    ? this.#components.slice(1)
+                    : [];
     }
     // Stops referring to the swatch, keeping its color:
     #unlink() {
@@ -382,14 +387,19 @@ export class Color extends Base {
             : [this.#type, ...components], options, true, dictionary);
     }
     // Called by the swatch that the color refers to when it changes, which
-    // redraws the items that use it, see SwatchDefinition#_changed(). Colors
-    // that share its gradient already have it, and its stops:
+    // redraws the items of the project that use it, see
+    // SwatchDefinition#_changed(). The items of patterns hear of it through
+    // the color. Colors that share its gradient already have it, and its stops:
     _swatchChanged() {
         const swatch = this.#swatch;
         if (swatch.gradient !== this.#components[0]) {
             this.#apply(...getSwatchColor(swatch, this.#getReferenceValues()));
         }
         this._canvasStyle = null;
+        // Merged group colors (#key) must not write back onto their children:
+        if (!this.#key) {
+            this.#owner?._changed(Change.STYLE);
+        }
     }
     _changed() {
         this._canvasStyle = null;
@@ -700,9 +710,10 @@ export class Color extends Base {
     static random() {
         return new _a(random(), random(), random());
     }
-    static _setOwner(color, owner, key) {
-        // Clone color if owner changes:
-        if (color.#owner && owner && color.#owner !== owner) {
+    static _setOwner(color, owner, key, isNew) {
+        // Clone the color if its owner changes, or if the same owner sets it
+        // anew, as another of its colors:
+        if (color.#owner && owner && (isNew || color.#owner !== owner)) {
             color = color.clone();
         }
         if (!color.#owner !== !owner) {

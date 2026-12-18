@@ -23,6 +23,13 @@ export type ProjectChange = {
     reordered?: boolean;
 };
 /**
+ * Calls the callback without logging item or definition changes in
+ * {@link Project#takeChanges()} or marking host items as edited.
+ *
+ * @private
+ */
+export declare function withoutChangeLogging(callback: () => void): void;
+/**
  * A Project object in Paper.js is what usually is referred to as the document:
  * The top level object that holds all the items contained in the scene graph.
  * As the term document is already taken in the browser context, it is called

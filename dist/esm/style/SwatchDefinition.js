@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, Color, Definition, Gradient, registerClasses, serialize } from "../internal.js";
+import { Change, Color, Definition, Gradient, registerClasses, serialize, withoutChangeLogging } from "../internal.js";
 /**
  * A swatch definition is a named color or gradient that colors refer to, see
  * {@link Color#swatch}. Changing the swatch's color or gradient changes all
@@ -73,12 +73,15 @@ export class SwatchDefinition extends Definition {
     }
     // Gradients pass on their changes without flags. The colors that refer to
     // the swatch take its color again, and the project redraws the items that
-    // use them, as for patterns:
+    // use them, as for patterns. Suppress change logging so referring items and
+    // definitions clear their caches without logging changes of their own:
     // @override
     _changed(flags = Change.STYLE) {
-        for (const color of this.#owners) {
-            color._swatchChanged();
-        }
+        withoutChangeLogging(() => {
+            for (const color of this.#owners) {
+                color._swatchChanged();
+            }
+        });
         super._changed(flags);
     }
     /**

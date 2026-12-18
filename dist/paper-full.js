@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Dec 18 19:21:02 2026 +0100
+ * Date: Sat Dec 19 00:25:35 2026 +0100
  *
  ***
  *
@@ -9619,7 +9619,7 @@ var paper = (function() {
 			] : [arg.tint]] : null;
 		}
 		#getReferenceValues() {
-			return this.#swatch.gradient ? this.#components.slice(1) : [this.#tint];
+			return !this.#swatch.gradient ? [this.#tint] : this.#type === "gradient" ? this.#components.slice(1) : [];
 		}
 		#unlink() {
 			this.#swatch?._removeOwner(this);
@@ -9646,6 +9646,7 @@ var paper = (function() {
 			const swatch = this.#swatch;
 			if (swatch.gradient !== this.#components[0]) this.#apply(...getSwatchColor(swatch, this.#getReferenceValues()));
 			this._canvasStyle = null;
+			if (!this.#key) this.#owner?._changed(Change.STYLE);
 		}
 		_changed() {
 			this._canvasStyle = null;
@@ -9894,8 +9895,8 @@ var paper = (function() {
 		static random() {
 			return new Color(random(), random(), random());
 		}
-		static _setOwner(color, owner, key) {
-			if (color.#owner && owner && color.#owner !== owner) color = color.clone();
+		static _setOwner(color, owner, key, isNew) {
+			if (color.#owner && owner && (isNew || color.#owner !== owner)) color = color.clone();
 			if (!color.#owner !== !owner) {
 				color.#owner = owner ?? null;
 				color.#key = key ?? null;
@@ -10667,7 +10668,9 @@ var paper = (function() {
 			return props;
 		}
 		_changed(flags = Change.STYLE) {
-			for (const color of this.#owners) color._swatchChanged();
+			withoutChangeLogging(() => {
+				for (const color of this.#owners) color._swatchChanged();
+			});
 			super._changed(flags);
 		}
 		/**
@@ -10966,7 +10969,7 @@ var paper = (function() {
 							Color._setOwner(old, null);
 							old._canvasStyle = null;
 						}
-						if (value instanceof Color) value = Color._setOwner(value, owner, styles && key);
+						if (value instanceof Color) value = Color._setOwner(value, owner, styles && key, true);
 					}
 					this._values[key] = value;
 					owner?._changed(flags[key] || Change.STYLE);
@@ -16037,7 +16040,23 @@ var paper = (function() {
 
 //#endregion
 //#region src/item/Project.ts
-/**
+	let isLoggingChanges = true;
+	/**
+	* Calls the callback without logging item or definition changes in
+	* {@link Project#takeChanges()} or marking host items as edited.
+	*
+	* @private
+	*/
+	function withoutChangeLogging(callback) {
+		const prev = isLoggingChanges;
+		isLoggingChanges = false;
+		try {
+			callback();
+		} finally {
+			isLoggingChanges = prev;
+		}
+	}
+	/**
 	* A Project object in Paper.js is what usually is referred to as the document:
 	* The top level object that holds all the items contained in the scene graph.
 	* As the term document is already taken in the browser context, it is called
@@ -16118,13 +16137,13 @@ var paper = (function() {
 					if (!view._requested && view._autoUpdate) view.requestUpdate();
 				}
 			}
-			if (item) {
+			if (item && isLoggingChanges) {
 				if (item.isInserted()) this._logChange("item", item, flags);
 				this._hosting?.changed(item);
 			}
 		}
 		_logChange(name, object, flags) {
-			const changes = this._changes;
+			const changes = isLoggingChanges && this._changes;
 			if (changes) {
 				const changesById = this._changesById;
 				const id = object._id;
@@ -17490,7 +17509,7 @@ var paper = (function() {
 		const isNativeBlend = !isNormalBlend && nativeBlendModes[blendMode];
 		const style = item._style;
 		const hasShadow = (isNormalBlend || isNativeBlend) && (style._values.shadowColor != null || isInheritingStyle()) && !!style._getOwn("shadowColor") && style.hasShadow() && style.hasFill() && style.hasStroke();
-		const isDirect = !hasShadow && (isNormalBlend && opacity === 1 && !(item instanceof Group && item.isolated) || (isNativeBlend || isNormalBlend && opacity < 1) && item._canComposite());
+		const isDirect = !hasShadow && (isNormalBlend && opacity === 1 && !(item instanceof Group && item.isolated) || (isNativeBlend || isNormalBlend && opacity < 1) && item._canComposite() && !item.getEffectOutput());
 		const { isolation, target } = param;
 		if (isolation && param.isCollecting) {
 			const outer = isolation.depth;
@@ -18059,6 +18078,10 @@ var paper = (function() {
 				if (output) {
 					output = output.clone({ insert: false });
 					output.transform(child._matrix);
+					output.opacity = child._opacity;
+					output.blendMode = child._blendMode;
+					output.visible = child._visible;
+					output.clipMask = child._clipMask;
 					copied.replaceWith(output);
 				} else expand(child, copied);
 			}

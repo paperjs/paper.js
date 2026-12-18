@@ -497,7 +497,7 @@ export declare class Color extends Base {
      * circle.fillColor = Color.random();
      */
     static random(): Color;
-    static _setOwner(color: Color, owner: ColorOwner | null | undefined, key?: StyleKey | null): Color;
+    static _setOwner(color: Color, owner: ColorOwner | null | undefined, key?: StyleKey | null, isNew?: boolean): Color;
     /**
      * Returns the addition of the supplied value to all components of
      * the color as a new color.

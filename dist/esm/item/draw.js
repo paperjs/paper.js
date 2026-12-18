@@ -566,7 +566,10 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
         !(item instanceof Group && item.isolated)) ||
         // If native blending is possible, see if the item allows it
         (isNativeBlend || isNormalBlend && opacity < 1) &&
-            item._canComposite()));
+            item._canComposite() &&
+            // The output of effects is drawn as an item of its own, which sets
+            // its own opacity and blend mode:
+            !item.getEffectOutput()));
     const { isolation, target } = param;
     if (isolation && param.isCollecting) {
         // Find the items to draw into shared canvases inside of groups first,

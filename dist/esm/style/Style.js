@@ -293,7 +293,7 @@ export class Style extends Base {
                         value = Color._setOwner(value, owner, 
                         // Only provide a key for the owner to set the color again if the
                         // style is to be applied to the children:
-                        styles && key);
+                        styles && key, true);
                     }
                 }
                 // NOTE: We do not convert the values to Colors here. This only happens
