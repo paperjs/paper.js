@@ -135,14 +135,19 @@ export function getCuspTimes(v: CurveValues, radius: number): number[] {
     return 1 - curvature * curvature
   }
 
-  for (let i = 1, l = times.length; i < l; i++) {
+  for (let i = 1, l = times.length, previous = 0; i < l; i++) {
     const t0 = times[i - 1]
     const t1 = times[i]
     const f0 = f(t0)
     const f1 = f(t1)
-    if (f0 * f1 < 0) {
+    if (f0 === 0) {
+      if (i > 1 && previous * f1 < 0) {
+        cusps.push(t0)
+      }
+    } else if (f0 * f1 < 0) {
       cusps.push(findSignChange(f, t0, t1, f0, f1, EPSILON))
     }
+    previous = f0
   }
   return cusps
 }
@@ -204,13 +209,18 @@ export function getCurvatureExtrema(v: CurveValues): number[] {
     return getCurvatureChange(v, t).change
   }
 
-  for (let i = 1, f0 = f(0); i <= extremaSpans; i++) {
+  for (let i = 1, f0 = f(0), previous = 0; i <= extremaSpans; i++) {
     const t0 = (i - 1) / extremaSpans
     const t1 = i / extremaSpans
     const f1 = f(t1)
-    if (f0 * f1 < 0) {
+    if (f0 === 0) {
+      if (i > 1 && previous * f1 < 0) {
+        times.push(t0)
+      }
+    } else if (f0 * f1 < 0) {
       times.push(findSignChange(f, t0, t1, f0, f1, EPSILON))
     }
+    previous = f0
     f0 = f1
   }
   return times

@@ -236,7 +236,8 @@ export function getSmoothHandles(
       const vx = x0 - x2
       const vy = y0 - y2
       const t = factor ?? 0.4
-      const k = t * d1 / (d1 + d2)
+      const total = d1 + d2
+      const k = total ? t * d1 / total : 0
       handles.handleIn = [vx * k, vy * k]
       handles.handleOut = [vx * (k - t), vy * (k - t)]
     }

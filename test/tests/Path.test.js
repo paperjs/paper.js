@@ -1350,4 +1350,11 @@ describe('Path', () => {
       'Invalid coordinates: expected 6 numbers.'
     )
   })
+
+  test('Path#smooth() with geometric type avoids NaN on coincident segments', () => {
+    const path = new Path([[10, 10], [10, 10], [10, 10]])
+    path.smooth({ type: 'geometric' })
+    equals(path.segments[1].handleIn, new Point(0, 0))
+    equals(path.segments[1].handleOut, new Point(0, 0))
+  })
 })

@@ -116,7 +116,9 @@ export function offsetPath(
       const vector2 = new Point(segment2[0]).subtract(point)
       return (
         abs(vector1.cross(normal)) < tolerance &&
-        abs(vector2.cross(normal)) < tolerance
+        abs(vector2.cross(normal)) < tolerance &&
+        abs(vector1.dot(normal)) <= radius + tolerance &&
+        abs(vector2.dot(normal)) <= radius + tolerance
       )
     })
   )
