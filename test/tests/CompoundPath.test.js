@@ -373,4 +373,146 @@ describe('Compound Path', () => {
     expected.quadraticCurveBy([0, 10], [-10, 10])
     equals(path.pathData, expected.pathData)
   })
+
+  test('CompoundPath methods with transformed child matrix', () => {
+    const create = applyMatrix => {
+      const child1 = Path.circle({
+        center: [0, 0],
+        radius: 40,
+        applyMatrix: false,
+        insert: false
+      })
+      child1.translate(100, 80).rotate(25).scale(1.5, 0.7)
+      if (applyMatrix) {
+        child1.applyMatrix = true
+      }
+      const child2 = Path.rectangle({
+        point: [80, 60],
+        size: [30, 30],
+        insert: false
+      })
+      return new CompoundPath({
+        children: [child1, child2],
+        strokeColor: 'black',
+        strokeWidth: 4,
+        insert: false
+      })
+    }
+
+    const unapplied = create(false)
+    const applied = create(true)
+    const childMatrix = unapplied.firstChild.matrix
+
+    equals(
+      unapplied.contains([130, 80]),
+      applied.contains([130, 80]),
+      'contains inside'
+    )
+    equals(
+      unapplied.contains([20, 0]),
+      applied.contains([20, 0]),
+      'contains outside'
+    )
+
+    const other = Path.rectangle([90, 50], [60, 60], { insert: false })
+    const intersections1 = unapplied.getIntersections(other)
+    const intersections2 = applied.getIntersections(other)
+    equals(intersections1.length, intersections2.length, 'intersections length')
+    equals(
+      unapplied.getIntersections().length,
+      applied.getIntersections().length,
+      'self-intersections'
+    )
+    // CurveLocation#point uses the child curve's own coordinates, like a Path
+    // in a Group:
+    equals(
+      intersections1[0].point.transform(childMatrix),
+      intersections2[0].point,
+      'intersection point',
+      { tolerance: 1e-6 }
+    )
+
+    const nearest1 = unapplied.getNearestLocation([130, 120])
+    const nearest2 = applied.getNearestLocation([130, 120])
+    equals(nearest1.distance, nearest2.distance, 'nearest distance', {
+      tolerance: 1e-6
+    })
+    equals(nearest1.time, nearest2.time, 'nearest time', { tolerance: 1e-6 })
+    equals(
+      unapplied.getNearestPoint([130, 120]),
+      applied.getNearestPoint([130, 120]),
+      'nearest point',
+      { tolerance: 1e-6 }
+    )
+
+    equals(unapplied.pathData, applied.pathData, 'pathData')
+    equals(
+      unapplied.exportSVG({ asString: true }),
+      applied.exportSVG({ asString: true }),
+      'exportSVG'
+    )
+    equals(unapplied.area, applied.area, 'area', { tolerance: 1e-6 })
+    equals(unapplied.length, applied.length, 'length', { tolerance: 1e-6 })
+    equals(unapplied.compare(applied), true, 'compare')
+    equals(
+      unapplied.outline({ insert: false }).area,
+      applied.outline({ insert: false }).area,
+      'outline area',
+      { tolerance: 1e-3 }
+    )
+
+    unapplied.dashArray = [10, 5]
+    applied.dashArray = [10, 5]
+    equals(
+      unapplied.dash({ insert: false }).children.length,
+      applied.dash({ insert: false }).children.length,
+      'dash'
+    )
+    equals(
+      unapplied.clone({ insert: false }).reorient().area,
+      applied.clone({ insert: false }).reorient().area,
+      'reorient',
+      { tolerance: 1e-3 }
+    )
+  })
+
+  test('CompoundPath with open and mirrored children that keep a matrix', () => {
+    const create = applyMatrix => {
+      const outer = Path.rectangle({
+        point: [0, 0],
+        size: [100, 100],
+        insert: false
+      })
+      // Mirrored by its matrix, so it runs against its own orientation:
+      const inner = Path.rectangle({
+        point: [-30, 30],
+        size: [20, 40],
+        applyMatrix: false,
+        insert: false
+      })
+      inner.matrix.scale(-1, 1)
+      const open = new Path({
+        segments: [[0, 0], [20, 0], [0, 20]],
+        applyMatrix: false,
+        insert: false
+      })
+      open.translate(200, 0)
+      if (applyMatrix) {
+        inner.applyMatrix = open.applyMatrix = true
+      }
+      return new CompoundPath({
+        children: [outer, inner, open],
+        fillColor: 'black',
+        insert: false
+      })
+    }
+    const unapplied = create(false)
+    const applied = create(true)
+    equals(unapplied.contains([205, 5]), true, 'inside the open child')
+    equals(unapplied.contains([20, 50]), applied.contains([20, 50]))
+    equals(unapplied.area, applied.area, 'area')
+    equals(unapplied.length, applied.length, 'length')
+    equals(unapplied.compare(applied), true, 'compare')
+    equals(unapplied.reorient().area, applied.reorient().area, 'reorient')
+  })
 })
