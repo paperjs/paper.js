@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Dec 18 19:16:33 2026 +0100
+ * Date: Fri Dec 18 19:09:39 2026 +0100
  *
  ***
  *
@@ -5650,12 +5650,13 @@ var paper = (function() {
 			p3
 		]];
 		else {
-			const ratio = distance1 / distance2;
-			hull = [ratio >= 2 ? [
+			const abs1 = abs$24(distance1);
+			const abs2 = abs$24(distance2);
+			hull = [!abs1 && !abs2 ? [p0, p3] : abs1 >= 2 * abs2 ? [
 				p0,
 				p1,
 				p3
-			] : ratio <= .5 ? [
+			] : abs2 >= 2 * abs1 ? [
 				p0,
 				p2,
 				p3

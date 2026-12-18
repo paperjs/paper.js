@@ -634,13 +634,16 @@ function getConvexHull(dq0, dq1, dq2, dq3) {
         // p1 and p2 lie on the same side of [p0, p3], so it is part of the hull,
         // which is a triangle if one of them is at most half as far from it as
         // the other:
-        const ratio = distance1 / distance2;
+        const abs1 = abs(distance1);
+        const abs2 = abs(distance2);
         hull = [
-            // p2 is inside, the hull is a triangle:
-            ratio >= 2
-                ? [p0, p1, p3]
-                : // p1 is inside, the hull is a triangle:
-                    ratio <= 0.5
+            // If both distances are 0, both handles lie on [p0, p3]. Otherwise
+            // drop whichever handle is at most half as far from it as the other:
+            !abs1 && !abs2
+                ? [p0, p3]
+                : abs1 >= 2 * abs2
+                    ? [p0, p1, p3]
+                    : abs2 >= 2 * abs1
                         ? [p0, p2, p3]
                         : // The hull is a quadrilateral, with all lines in order:
                             [p0, p1, p2, p3],
