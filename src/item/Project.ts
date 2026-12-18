@@ -76,6 +76,26 @@ export type ProjectChange = {
   reordered?: boolean
 }
 
+// Turned off while swatches update referring colors, so items and definitions
+// aren't logged as changed themselves:
+let isLoggingChanges = true
+
+/**
+ * Calls the callback without logging item or definition changes in
+ * {@link Project#takeChanges()} or marking host items as edited.
+ *
+ * @private
+ */
+export function withoutChangeLogging(callback: () => void) {
+  const prev = isLoggingChanges
+  isLoggingChanges = false
+  try {
+    callback()
+  } finally {
+    isLoggingChanges = prev
+  }
+}
+
 /**
  * A Project object in Paper.js is what usually is referred to as the document:
  * The top level object that holds all the items contained in the scene graph.
@@ -211,7 +231,7 @@ export class Project extends PaperScopeItem {
         }
       }
     }
-    if (item) {
+    if (item && isLoggingChanges) {
       // Log changes of inserted items, see #trackChanges:
       if (item.isInserted()) {
         this._logChange('item', item, flags)
@@ -227,7 +247,7 @@ export class Project extends PaperScopeItem {
     object: { _id: number | string | null },
     flags: number
   ) {
-    const changes = this._changes
+    const changes = isLoggingChanges && this._changes
     if (changes) {
       // Set along with the changes, see #trackChanges:
       const changesById = this._changesById!

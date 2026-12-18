@@ -819,7 +819,11 @@ export class Color extends Base {
     if (swatch.gradient !== this.#components[0]) {
       this.#apply(...getSwatchColor(swatch, this.#getReferenceValues()))
     }
-    this._changed()
+    this._canvasStyle = null
+    // Merged group colors (#key) must not write back onto their children:
+    if (!this.#key) {
+      this.#owner?._changed(Change.STYLE)
+    }
   }
 
   _changed() {

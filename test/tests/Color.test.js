@@ -781,4 +781,25 @@ describe('Color', () => {
     path.fillColor.green = 1
     equals(path.strokeColor, new Color('blue'), 'through a group')
   })
+
+  test('Reading a group swatch color does not clobber children when the swatch changes', () => {
+    const swatch = new SwatchDefinition({ color: 'red' })
+    const first = Path.rectangle({
+      point: [0, 0],
+      size: [20, 20],
+      fillColor: { swatch }
+    })
+    const group = new Group([first])
+    // Cache merged group color (with key), then add an untinted sibling:
+    equals(group.fillColor, new Color('red'))
+    const second = Path.rectangle({
+      point: [20, 0],
+      size: [20, 20],
+      fillColor: 'yellow',
+      parent: group
+    })
+    swatch.color = 'blue'
+    equals(first.fillColor, new Color('blue'))
+    equals(second.fillColor, new Color('yellow'))
+  })
 })
