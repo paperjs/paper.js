@@ -25,6 +25,10 @@ import cases from '../offsetting/cases.json'
 import { outline } from '../../src/offset/index.ts'
 import { getPathArea } from '../../src/values/path.ts'
 import { getRegionBounds } from '../../src/values/region.ts'
+import {
+  getCurvatureExtrema,
+  getCuspTimes
+} from '../../src/offset/curves.ts'
 import known from '../offsetting/known.json'
 import {
   caps,
@@ -1586,4 +1590,17 @@ describe('PathItem offsetting', () => {
       }
     }
   }
+
+  test('Path#offset() keeps straight segments collinear with butt caps', () => {
+    const path = new Path([[0, 0], [50, 0], [50, 100], [10, 100], [10, 200]])
+    const offset = path.offset(-10, { insert: false })
+    equals(offset.segments.length, 5)
+    equals(offset.length, 270)
+  })
+
+  test('getCurvatureExtrema() and getCuspTimes() find exact grid extrema', () => {
+    const arch = [0, 0, 30, -60, 70, -60, 100, 0]
+    equals(getCurvatureExtrema(arch), [0.5])
+    equals(getCuspTimes(arch, 40).length, 2)
+  })
 })

@@ -786,4 +786,17 @@ describe('StrokeProfile', () => {
       true
     )
   })
+
+  test('Path#outline() skips trailing curves within GEOMETRIC_EPSILON', () => {
+    const path = new Path([[0, 0], [100, 0], [100, 8e-8], [100, 1.6e-7]])
+    path.strokeColor = 'black'
+    path.strokeWidth = 20
+    path.strokeProfile = [
+      { offset: 0, width: 1, smooth: false },
+      { offset: 100, width: 2, smooth: false },
+      { offset: 100 + 1.6e-7, width: 1, smooth: false }
+    ]
+    const outlined = path.outline({ insert: false })
+    equals(outlined.segments.length, 4)
+  })
 })
