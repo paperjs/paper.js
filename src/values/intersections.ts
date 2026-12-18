@@ -31,6 +31,7 @@ import {
   getCurvePoint,
   getCurveTimeAt,
   getCurveTimeOf,
+  getCurveTimeOfCoordinates,
   isStraightCurve,
   solveCurve,
   subdivideCurve
@@ -163,9 +164,10 @@ export function getCurveIntersections(
                 y >= minY2 - endEpsilon &&
                 y <= maxY2 + endEpsilon
           ) {
-            const u = getCurveTimeOf(
+            const u = getCurveTimeOfCoordinates(
               isSecond ? v1 : v2,
-              new Point(x, y),
+              x,
+              y,
               endEpsilon
             )
             if (u !== null) {
@@ -271,12 +273,10 @@ export function getCurveOverlaps(
     const i1 = i & 1 // 0, 1, 0, 1
     const i2 = i1 ^ 1 // 1, 0, 1, 0
     const t1 = i >> 1 // 0, 0, 1, 1
-    const t2 = getCurveTimeOf(
+    const t2 = getCurveTimeOfCoordinates(
       v[i1],
-      new Point(
-        v[i2][t1 ? 6 : 0],
-        v[i2][t1 ? 7 : 1]
-      ),
+      v[i2][t1 ? 6 : 0],
+      v[i2][t1 ? 7 : 1],
       geometricEpsilon
     )
     if (t2 != null) {
@@ -953,7 +953,7 @@ function getCurveLineIntersections(
   if (isZero(vx) && isZero(vy)) {
     // Handle special case of a line with no direction as a point,
     // and check if it is on the curve.
-    const t = getCurveTimeOf(v, new Point(px, py))
+    const t = getCurveTimeOfCoordinates(v, px, py)
     return t === null ? [] : [t]
   }
   // Rotate the curve so that the line runs along the x-axis:
@@ -1002,7 +1002,7 @@ function addCurveLineIntersections(
     // For each found solution on the rotated curve, get the point on
     // the real curve and with that the location on the line.
     const p1 = getCurvePoint(v1, t1)
-    const t2 = getCurveTimeOf(v2, p1, tolerance)
+    const t2 = getCurveTimeOfCoordinates(v2, p1.x, p1.y, tolerance)
     if (t2 !== null) {
       addLocation(pair, t1, t2, flip)
     }

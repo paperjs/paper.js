@@ -118,22 +118,6 @@ export function findBoundsCollisions(
   const lengthA = boundsA.length
   const lengthAll = allBounds.length
 
-  // Finds the rightmost of multiple same entries through binary search:
-  // https://en.wikipedia.org/wiki/Binary_search_algorithm#Procedure_for_finding_the_rightmost_element
-  function binarySearch(indices: number[], coord: number, value: number) {
-    let low = 0
-    let high = indices.length
-    while (low < high) {
-      const middle = (high + low) >>> 1 // Same as Math.floor((high + low) / 2)
-      if (allBounds[indices[middle]][coord] < value) {
-        low = middle + 1
-      } else {
-        high = middle
-      }
-    }
-    return low - 1
-  }
-
   // The primary axis is the one we sweep along:
   const pri0 = axis === 'y' ? 1 : 0
   const pri1 = pri0 + 2
@@ -142,9 +126,8 @@ export function findBoundsCollisions(
   // Create array with all indices sorted by lower boundary on primary axis.
   const allIndicesByPri0 = Array.from(allBounds, (_, i) => i)
   allIndicesByPri0.sort((i1, i2) => allBounds[i1][pri0] - allBounds[i2][pri0])
-  // Sweep along primary axis. Indices of active bounds are kept in an
-  // array sorted by higher boundary on primary axis.
-  const activeIndicesByPri1: number[] = []
+  // Sweep along primary axis, pruning expired active bounds in-place as we scan.
+  const activeIndices: number[] = []
   const allCollisions: number[][] = new Array(lengthA)
   for (let i = 0; i < lengthAll; i++) {
     const currentIndex = allIndicesByPri0[i]
@@ -154,19 +137,20 @@ export function findBoundsCollisions(
     const isCurrentA = currentIndex < lengthA
     const isCurrentB = isSame || !isCurrentA
     const currentCollisions: number[] | null = isCurrentA ? [] : null
-    if (activeIndicesByPri1.length) {
-      // Remove (prune) indices that are no longer active.
-      const pruneCount = binarySearch(
-        activeIndicesByPri1,
-        pri1,
-        currentBounds[pri0] - tolerance
-      ) + 1
-      activeIndicesByPri1.splice(0, pruneCount)
-      // Add collisions for current index.
+    if (activeIndices.length) {
+      const minPri1 = currentBounds[pri0] - tolerance
       const currentSec1 = currentBounds[sec1]
       const currentSec0 = currentBounds[sec0]
-      for (const activeIndex of activeIndicesByPri1) {
+      for (let j = 0; j < activeIndices.length;) {
+        const activeIndex = activeIndices[j]
         const activeBounds = allBounds[activeIndex]
+        if (activeBounds[pri1] < minPri1) {
+          const last = activeIndices.pop()!
+          if (j < activeIndices.length) {
+            activeIndices[j] = last
+          }
+          continue
+        }
         const isActiveA = activeIndex < lengthA
         const isActiveB = isSame || activeIndex >= lengthA
 
@@ -190,6 +174,7 @@ export function findBoundsCollisions(
             allCollisions[activeIndex].push(originalIndex)
           }
         }
+        j++
       }
     }
     if (currentCollisions) {
@@ -200,15 +185,7 @@ export function findBoundsCollisions(
       // Add collisions for current index.
       allCollisions[currentIndex] = currentCollisions
     }
-    // Add current index to active indices. Keep array sorted by
-    // their higher boundary on the primary axis.
-    if (activeIndicesByPri1.length) {
-      const currentPri1 = currentBounds[pri1]
-      const index = binarySearch(activeIndicesByPri1, pri1, currentPri1)
-      activeIndicesByPri1.splice(index + 1, 0, currentIndex)
-    } else {
-      activeIndicesByPri1.push(currentIndex)
-    }
+    activeIndices.push(currentIndex)
   }
   // Sort collision indices in ascending order.
   for (const collisions of allCollisions) {
