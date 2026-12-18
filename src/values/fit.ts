@@ -174,7 +174,7 @@ function generateBezier(
   // Sum up the normal equations of the two alphas, the lengths of the handles:
   const C = [[0, 0], [0, 0]]
   const X = [0, 0]
-  for (let i = 0, l = last - first + 1; i < l; i++) {
+  for (let i = 0; i <= last - first; i++) {
     const u = uPrime[i]
     const t = 1 - u
     const b = 3 * u * t

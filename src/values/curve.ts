@@ -49,11 +49,6 @@ export function isStraightCurve(v: CurveValues): boolean {
   return testHandles(hasStraightHandles, v)
 }
 
-// Checks whether the curve is parametrically linear, see Curve#isLinear():
-export function isLinearCurve(v: CurveValues): boolean {
-  return testHandles(hasLinearHandles, v)
-}
-
 export function subdivideCurve(
   v: CurveValues,
   t = 0.5

@@ -14,6 +14,8 @@
 // path, and how they change between them, see StrokeProfile.
 import { GEOMETRIC_EPSILON } from '../util/numerical.ts'
 
+const { floor } = Math
+
 // The values of the pen, with their defaults where no stop sets them:
 export const penDefaults = { width: 1, aspect: 1, angle: 0 }
 
@@ -131,7 +133,7 @@ function getValue(
 
   // Returns the stop at the index, also beyond the ends of closed paths:
   const getStop = (index: number) => {
-    const turns = Math.floor(index / count)
+    const turns = floor(index / count)
     const stop = stops[index - turns * count]
     return {
       offset: stop.offset + turns * length,
