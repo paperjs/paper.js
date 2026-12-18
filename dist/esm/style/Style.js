@@ -322,32 +322,35 @@ export class Style extends Base {
         }
     }
     _getOwn(key) {
-        let value;
         const defaults = this._defaults;
-        if (key in defaults) {
-            value = this._values[key];
-            if (value === undefined) {
-                // An unset value comes from the symbol items around the style, if
-                // one of them sets it, as their own:
-                for (let i = inheritedStyles.length - 1; i >= 0; i--) {
-                    const style = inheritedStyles[i];
-                    if (style._values[key] !== undefined) {
-                        return style._get(key);
-                    }
+        let value = this._values[key];
+        if (value === undefined) {
+            if (!(key in defaults))
+                return undefined;
+            // An unset value comes from the symbol items around the style, if
+            // one of them sets it, as their own:
+            for (let i = inheritedStyles.length - 1; i >= 0; i--) {
+                const style = inheritedStyles[i];
+                if (style._values[key] !== undefined) {
+                    return style._get(key);
                 }
-                const def = defaults[key];
-                value = def !== null && typeof def === 'object' ? cloneValue(def) : def;
             }
-            else if (value !== null) {
-                const ctor = colorKeys.has(key)
-                    ? Color
-                    : key === 'shadowOffset'
-                        ? Point
-                        : null;
-                if (ctor && value.constructor !== ctor) {
-                    // Convert to a Color / Point, and store the result of the conversion.
-                    this._values[key] = value = new ctor(value);
-                }
+            const def = defaults[key];
+            if (def === null || typeof def !== 'object')
+                return def;
+            value = cloneValue(def);
+        }
+        else if (value !== null) {
+            const ctor = colorKeys.has(key)
+                ? Color
+                : key === 'shadowOffset'
+                    ? Point
+                    : null;
+            if (!ctor)
+                return value;
+            if (value.constructor !== ctor) {
+                // Convert to a Color / Point, and store the result of the conversion.
+                this._values[key] = value = new ctor(value);
             }
         }
         // Color._setOwner() may clone the color if it already has a different

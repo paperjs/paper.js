@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Dec 18 17:40:50 2026 +0100
+ * Date: Fri Dec 18 17:30:52 2026 +0100
  */
 var paper = (function() {
 
@@ -10964,21 +10964,21 @@ var paper = (function() {
 			} else return this._getOwn(key);
 		}
 		_getOwn(key) {
-			let value;
 			const defaults = this._defaults;
-			if (key in defaults) {
-				value = this._values[key];
-				if (value === void 0) {
-					for (let i = inheritedStyles.length - 1; i >= 0; i--) {
-						const style = inheritedStyles[i];
-						if (style._values[key] !== void 0) return style._get(key);
-					}
-					const def = defaults[key];
-					value = def !== null && typeof def === "object" ? cloneValue(def) : def;
-				} else if (value !== null) {
-					const ctor = colorKeys.has(key) ? Color : key === "shadowOffset" ? Point : null;
-					if (ctor && value.constructor !== ctor) this._values[key] = value = new ctor(value);
+			let value = this._values[key];
+			if (value === void 0) {
+				if (!(key in defaults)) return void 0;
+				for (let i = inheritedStyles.length - 1; i >= 0; i--) {
+					const style = inheritedStyles[i];
+					if (style._values[key] !== void 0) return style._get(key);
 				}
+				const def = defaults[key];
+				if (def === null || typeof def !== "object") return def;
+				value = cloneValue(def);
+			} else if (value !== null) {
+				const ctor = colorKeys.has(key) ? Color : key === "shadowOffset" ? Point : null;
+				if (!ctor) return value;
+				if (value.constructor !== ctor) this._values[key] = value = new ctor(value);
 			}
 			return value instanceof Color ? Color._setOwner(value, this.#owner) : value;
 		}
@@ -17273,10 +17273,11 @@ var paper = (function() {
 	}
 	function setStyles(item, ctx, param, strokeMatrix, style = item._style) {
 		const matrix = item._matrix;
-		const { fillColor, strokeColor } = style;
+		const fillColor = style._getOwn("fillColor");
+		const strokeColor = style._getOwn("strokeColor");
 		if (fillColor && fillColor.alpha > 0) ctx.fillStyle = fillColor._toCanvasStyle(ctx, matrix, strokeMatrix);
 		if (strokeColor && strokeColor.alpha > 0) {
-			const { strokeWidth } = style;
+			const strokeWidth = style._getOwn("strokeWidth");
 			if (strokeWidth > 0) setStrokeStyle(ctx, style, matrix, strokeColor, strokeWidth, strokeMatrix);
 		}
 		if (!param.dontShadow && item._style.hasShadow()) setShadow(item, ctx, param);
@@ -17284,7 +17285,9 @@ var paper = (function() {
 	function setStrokeStyle(ctx, style, matrix, strokeColor, strokeWidth, strokeMatrix) {
 		ctx.strokeStyle = strokeColor._toCanvasStyle(ctx, matrix, strokeMatrix);
 		ctx.lineWidth = strokeWidth;
-		const { strokeJoin, strokeCap, miterLimit } = style;
+		const strokeJoin = style._getOwn("strokeJoin");
+		const strokeCap = style._getOwn("strokeCap");
+		const miterLimit = style._getOwn("miterLimit");
 		if (strokeJoin) ctx.lineJoin = strokeJoin;
 		if (strokeCap) ctx.lineCap = strokeCap;
 		if (miterLimit) ctx.miterLimit = miterLimit;
@@ -17298,9 +17301,10 @@ var paper = (function() {
 	}
 	function drawOutlined(item, ctx, param, strokeMatrix) {
 		const style = item._style;
-		const { fillColor, strokeColor } = style;
+		const fillColor = style._getOwn("fillColor");
+		const strokeColor = style._getOwn("strokeColor");
 		const hasFill = !!fillColor && fillColor.alpha > 0;
-		const strokeWidth = strokeColor && strokeColor.alpha > 0 ? style.strokeWidth : 0;
+		const strokeWidth = strokeColor && strokeColor.alpha > 0 ? style._getOwn("strokeWidth") : 0;
 		const hasStroke = strokeWidth > 0;
 		if (hasFill || hasStroke) {
 			const Path2D = !strokeMatrix && (getWindow()?.Path2D ?? globalThis.Path2D);
@@ -17316,7 +17320,7 @@ var paper = (function() {
 				item._drawGeometry(ctx, strokeMatrix ?? null);
 			}
 			const matrix = item._matrix;
-			const isStrokeFirst = hasStroke && style.paintOrder === "stroke";
+			const isStrokeFirst = hasStroke && style._getOwn("paintOrder") === "stroke";
 			const hasShadow = !param.dontShadow && style.hasShadow();
 			if (hasFill) ctx.fillStyle = fillColor._toCanvasStyle(ctx, matrix, strokeMatrix);
 			if (hasStroke) setStrokeStyle(ctx, style, matrix, strokeColor, strokeWidth, strokeMatrix);
@@ -17337,8 +17341,9 @@ var paper = (function() {
 					ellipse.applyToContext(ctx);
 					ctx.fillStyle = fillColor._toCanvasStyle(ctx, matrix, strokeMatrix, ellipse);
 				}
-				if (outlineArg && !ellipse) ctx.fill(outlineArg, style.fillRule);
-				else ctx.fill(style.fillRule);
+				const fillRule = style._getOwn("fillRule");
+				if (outlineArg && !ellipse) ctx.fill(outlineArg, fillRule);
+				else ctx.fill(fillRule);
 				if (ellipse) ctx.restore();
 				if (hasShadow) ctx.shadowColor = "rgba(0,0,0,0)";
 			}
@@ -17346,9 +17351,10 @@ var paper = (function() {
 		}
 	}
 	function strokeItem(item, ctx, strokeMatrix, isFillAfter, outline) {
-		const { dashArray, dashAlignment } = item._style;
+		const style = item._style;
 		const matrix = strokeMatrix ?? null;
-		const dashes = dashAlignment === "corners" && dashArray.length ? matrix ? getAlignedDashes(item, matrix) : item._alignedDashes ??= getAlignedDashes(item, null) : null;
+		let dashes = null;
+		if ((style._values.dashArray !== void 0 || isInheritingStyle()) && style._getOwn("dashAlignment") === "corners" && style._getOwn("dashArray").length) dashes = matrix ? getAlignedDashes(item, matrix) : item._alignedDashes ??= getAlignedDashes(item, null);
 		if (dashes) {
 			for (const { path, pattern } of dashes) {
 				ctx.beginPath();
@@ -17452,7 +17458,8 @@ var paper = (function() {
 			}
 			if (isMoved && !param.isMoved && item._children) param = Object.assign(Object.create(param), { isMoved });
 		}
-		const globalMatrix = matrix.isIdentity() ? parentMatrix : parentMatrix.appended(matrix);
+		const isIdentity = matrix.isIdentity();
+		const globalMatrix = isIdentity ? parentMatrix : parentMatrix.appended(matrix);
 		if (!globalMatrix.isInvertible()) return;
 		matrices.push(globalMatrix);
 		if (param.updateMatrix) {
@@ -17578,7 +17585,6 @@ var paper = (function() {
 			}
 			if (pixelRatio !== 1) ctx.scale(pixelRatio, pixelRatio);
 		}
-		ctx.save();
 		const needsStrokeMatrix = !parentStrokeMatrix && item._canScaleStroke && (style._values.strokeScaling !== void 0 || isInheritingStyle()) && !style._getOwn("strokeScaling");
 		const hasDraw = !isFresh && item.responds("draw");
 		if (!viewMatrix && (!isDirect || needsStrokeMatrix || hasDraw)) viewMatrix = getViewMatrix(param);
@@ -17591,6 +17597,9 @@ var paper = (function() {
 			pixelRatio,
 			view: param.view ?? null
 		}) : null;
+		const output = !isFresh ? item.getEffectOutput() : null;
+		const savesContext = !(isDirect && isIdentity && isNormalBlend && opacity === 1 && !strokeMatrix && !hasDraw && !output && item._getPathValues && !((style._values.shadowColor != null || isInheritingStyle()) && style.hasShadow()) && !((style._values.dashArray !== void 0 || isInheritingStyle()) && style._getOwn("dashArray")?.length));
+		if (savesContext) ctx.save();
 		const shouldTransform = !strokeMatrix || clip || event;
 		if (isDirect) {
 			ctx.globalAlpha = opacity;
@@ -17600,7 +17609,7 @@ var paper = (function() {
 			(param.viewMatrix ? param.viewMatrix.appended(parentMatrix) : parentMatrix).applyToContext(ctx);
 			clipToGeometry(clip, ctx);
 			matrix.applyToContext(ctx);
-		} else if (shouldTransform) (isDirect ? matrix : viewMatrix).applyToContext(ctx);
+		} else if (shouldTransform && !(isDirect && isIdentity)) (isDirect ? matrix : viewMatrix).applyToContext(ctx);
 		if (event) {
 			ctx.save();
 			item.emit("draw", event);
@@ -17613,11 +17622,10 @@ var paper = (function() {
 		}
 		if (!isFresh && !event?.prevented) {
 			const drawParam = hasShadow && !isDirect ? Object.assign(Object.create(param), { dontShadow: true }) : param;
-			const output = item.getEffectOutput();
 			if (output) drawItem(output, ctx, Object.assign(Object.create(drawParam), { updateMatrix: false }), strokeMatrix);
 			else item._draw(ctx, drawParam, strokeMatrix);
 		}
-		ctx.restore();
+		if (savesContext) ctx.restore();
 		matrices.pop();
 		if (isTarget) {
 			ctx.restore();
