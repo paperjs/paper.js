@@ -1758,4 +1758,29 @@ describe('SvgExport', () => {
       ['non-scaling-stroke', 'non-scaling-stroke', null]
     )
   })
+
+  test('Export SVG symbol keeps opacity, blendMode and text styles', () => {
+    const group = new Group({
+      children: [Path.circle({ center: [0, 0], radius: 10, fillColor: 'red' })],
+      opacity: 0.5,
+      blendMode: 'multiply'
+    })
+    const text = new PointText({
+      point: [0, 20],
+      content: 'Hi',
+      fontFamily: 'Georgia',
+      fontSize: 18,
+      fillColor: 'blue'
+    })
+    const symbol = new SymbolDefinition(new Group([group, text]))
+    symbol.place([50, 50])
+    const svg = paper.project.exportSVG()
+    const symGroup = svg.querySelector('symbol g g')
+    equals(symGroup.getAttribute('opacity'), '0.5')
+    equals(symGroup.getAttribute('style'), 'mix-blend-mode: multiply')
+    const symText = svg.querySelector('symbol text')
+    equals(symText.getAttribute('font-family'), 'Georgia')
+    equals(symText.getAttribute('font-size'), '18')
+    equals(symText.getAttribute('fill'), '#0000ff')
+  })
 })

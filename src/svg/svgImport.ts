@@ -72,8 +72,8 @@ type Options = SVGImportOptions & {
   // The element that the import starts from:
   root: Element
   definitions: Record<string, Target>
-  // The ids of the elements that <use> elements are importing, to skip
-  // circular references, as SVG does:
+  // The ids of the elements that <use> elements or getDefinitionById() are
+  // currently importing, to skip circular references, as SVG does:
   used: Set<string>
   // The size that percentages refer to:
   rootSize?: Size
@@ -348,10 +348,10 @@ function importGradient(node: Element, type: string, options: Options): null {
   const definition = getDefinitionById(id, options)
   const radial = type === 'radialgradient'
   let gradient: Gradient
-  if (definition instanceof Color) {
+  if (definition instanceof Color && definition.gradient) {
     // Gradients are always wrapped in a Color object, so get the
     // gradient object from there.
-    gradient = definition.gradient!
+    gradient = definition.gradient
     // Create a clone if radial setting is different:
     if (gradient.radial !== radial) {
       gradient = gradient.clone()
@@ -361,6 +361,17 @@ function importGradient(node: Element, type: string, options: Options): null {
     const stops: GradientStop[] = []
     for (const child of node.children) {
       stops.push(applyAttributes(new GradientStop(), child, options))
+    }
+    if (stops.length < 2) {
+      // SVG paints single-stop gradients as a solid fill of that stop's color,
+      // and zero-stop gradients as transparent ('none'):
+      const solid = stops.length
+        ? stops[0].color.clone()
+        : definition instanceof Color
+          ? definition.clone()
+          : new Color(0, 0, 0, 0)
+      applyAttributes(solid, node, options)
+      return null
     }
     gradient = new Gradient(stops, radial)
   }
@@ -476,16 +487,19 @@ const importers: Record<string, Importer> = {
       ) ||
       [null, 'Mid', 'Mid']
     )
+    const { rootSize } = options
     raster.on('load', () => {
+      // Snapshot enclosing rootSize before importGroup restores parentSize:
+      const imageOptions = { ...options, rootSize }
       // Keep the image's own pixels, and scale it to the size given
       // in SVG, instead of resampling it to that size. Without a
       // size, use the image's own, as browsers do (SVG 2):
       const imageSize = raster.size
       let size = (
-        getSize(node, options, ['width', 'height'], { optional: true }) ??
+        getSize(node, imageOptions, ['width', 'height'], { optional: true }) ??
         imageSize
       )
-      let point = getPoint(node, options)
+      let point = getPoint(node, imageOptions)
       if (align[0] !== 'none') {
         // Scale uniformly, and align the image in its box:
         const factors: Record<string, number> = { Min: 0, Mid: 0.5, Max: 1 }
@@ -903,14 +917,6 @@ Object.assign(attributes, {
     }
   },
 
-  'clip-path': applyClipMask,
-  // Masks can only be approximated as clip masks, see isClipMask():
-  'mask': applyClipMask,
-
-  'gradientTransform': applyTransform,
-  'patternTransform': applyTransform,
-  'transform': applyTransform,
-
   'fill-opacity': applyOpacity,
   'stroke-opacity': applyOpacity,
 
@@ -956,14 +962,19 @@ Object.assign(attributes, {
     // Paper.js combines the font style with the weight. Applied after
     // font-weight, which comes first as one of the svgStyles. Browsers
     // report the computed weight, so normal comes as 400:
-    if ('fontWeight' in item && /^(italic|oblique)$/.test(value)) {
+    if ('fontWeight' in item) {
       const weight = `${item.fontWeight}`.replace(
         /\s*\b(italic|oblique)\b/gi,
         ''
       )
-      item.fontWeight = /^(normal|400)$/.test(weight)
-        ? value
-        : `${weight} ${value}`
+      if (/^(italic|oblique)$/i.test(value)) {
+        const style = value.toLowerCase()
+        item.fontWeight = /^(normal|400)$/.test(weight)
+          ? style
+          : `${weight} ${style}`
+      } else if (value === 'normal') {
+        item.fontWeight = weight || 'normal'
+      }
     }
   },
 
@@ -1002,6 +1013,16 @@ Object.assign(attributes, {
       item.offset = parseFloat(value) / (/%$/.test(value) ? 100 : 1)
     }
   },
+
+  // Wrap items with clip-path/mask after element-level styles, filters and
+  // opacities have applied, before transforms wrap the clipped group:
+  'clip-path': applyClipMask,
+  // Masks can only be approximated as clip masks, see isClipMask():
+  'mask': applyClipMask,
+
+  'gradientTransform': applyTransform,
+  'patternTransform': applyTransform,
+  'transform': applyTransform,
 
   'viewBox'(item, value, name, node, styles, options) {
     // https://www.w3.org/TR/SVG/coords.html#ViewBoxAttribute
@@ -1083,8 +1104,8 @@ function applyAttributes<T extends Target>(
 
 function getDefinitionById(id: string, options: Options): Target | undefined {
   // Definitions can be referenced before they appear in the document,
-  // so import them on demand, see #1146:
-  if (id && !options.definitions[id]) {
+  // so import them on demand, see #1146. Guard against cyclic references:
+  if (id && !options.definitions[id] && !options.used.has(id)) {
     const node = getElementById(id)
     if (node) {
       importNode(node, options)
@@ -1230,14 +1251,22 @@ function importNode(node: Element, options: Options): Item | null {
   const { settings } = getScope()
   const { applyMatrix, insertItems } = settings
   const importer = importers[type]
+  const { id } = node
+  const wasUsed = !!id && options.used.has(id)
   let item: Item | null
   let restored: Item | null = null
+  if (id && !wasUsed) {
+    options.used.add(id)
+  }
   try {
     settings.applyMatrix = false
     settings.insertItems = false
     restored = restoreItem(node, options)
     item = restored ?? importer?.(node, type, options) ?? null
   } finally {
+    if (id && !wasUsed) {
+      options.used.delete(id)
+    }
     settings.insertItems = insertItems
     settings.applyMatrix = applyMatrix
   }
