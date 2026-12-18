@@ -16,7 +16,7 @@
 import { CURVETIME_EPSILON, GEOMETRIC_EPSILON, MACHINE_EPSILON, getEpsilon, isZero, solveBernstein } from "../util/numerical.js";
 import { Point } from "../basic/Point.js";
 import { Line } from "../basic/Line.js";
-import { classifyCurve, getCurveControlBounds, getCurvePart, getCurvePoint, getCurveTimeAt, getCurveTimeOf, isStraightCurve, solveCurve, subdivideCurve } from "./curve.js";
+import { classifyCurve, getCurveControlBounds, getCurvePart, getCurvePoint, getCurveTimeAt, getCurveTimeOf, getCurveTimeOfCoordinates, isStraightCurve, solveCurve, subdivideCurve } from "./curve.js";
 const { abs, atan2, hypot, min, max, sqrt } = Math;
 // Returns the intersections of the two curves, and the ends of their overlaps:
 export function getCurveIntersections(v1, v2, options) {
@@ -96,7 +96,7 @@ export function getCurveIntersections(v1, v2, options) {
                             x <= maxX2 + endEpsilon &&
                             y >= minY2 - endEpsilon &&
                             y <= maxY2 + endEpsilon) {
-                        const u = getCurveTimeOf(isSecond ? v1 : v2, new Point(x, y), endEpsilon);
+                        const u = getCurveTimeOfCoordinates(isSecond ? v1 : v2, x, y, endEpsilon);
                         if (u !== null) {
                             addLocation(pair, t, u, !!isSecond);
                         }
@@ -185,7 +185,7 @@ export function getCurveOverlaps(v1, v2, tolerance) {
         const i1 = i & 1; // 0, 1, 0, 1
         const i2 = i1 ^ 1; // 1, 0, 1, 0
         const t1 = i >> 1; // 0, 0, 1, 1
-        const t2 = getCurveTimeOf(v[i1], new Point(v[i2][t1 ? 6 : 0], v[i2][t1 ? 7 : 1]), geometricEpsilon);
+        const t2 = getCurveTimeOfCoordinates(v[i1], v[i2][t1 ? 6 : 0], v[i2][t1 ? 7 : 1], geometricEpsilon);
         if (t2 != null) {
             const pair = i1 ? [t1, t2] : [t2, t1];
             // Filter out tiny overlaps:
@@ -691,7 +691,7 @@ function getCurveLineIntersections(v, px, py, vx, vy) {
     if (isZero(vx) && isZero(vy)) {
         // Handle special case of a line with no direction as a point,
         // and check if it is on the curve.
-        const t = getCurveTimeOf(v, new Point(px, py));
+        const t = getCurveTimeOfCoordinates(v, px, py);
         return t === null ? [] : [t];
     }
     // Rotate the curve so that the line runs along the x-axis:
@@ -733,7 +733,7 @@ function addCurveLineIntersections(v1, v2, pair, flip, tolerance) {
         // For each found solution on the rotated curve, get the point on
         // the real curve and with that the location on the line.
         const p1 = getCurvePoint(v1, t1);
-        const t2 = getCurveTimeOf(v2, p1, tolerance);
+        const t2 = getCurveTimeOfCoordinates(v2, p1.x, p1.y, tolerance);
         if (t2 !== null) {
             addLocation(pair, t1, t2, flip);
         }

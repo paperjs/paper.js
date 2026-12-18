@@ -16,6 +16,9 @@ import { CURVETIME_EPSILON, EPSILON, GEOMETRIC_EPSILON, clamp, findRoot, gauss, 
 import { Point } from "../basic/Point.js";
 import { Line } from "../basic/Line.js";
 const { abs, min, max, sqrt } = Math;
+// Non-reentrant sample distance buffer for getNearestCurveTime():
+const nearestSampleCount = 100;
+const nearestDistances = new Float64Array(nearestSampleCount + 1);
 // Checks whether the curve appears as a straight line, see Curve#isStraight():
 export function isStraightCurve(v) {
     return testHandles(hasStraightHandles, v);
@@ -311,6 +314,10 @@ export function getCurveTimeAt(v, offset, start = offset < 0 ? 1 : 0) {
     return findRoot(f, ds, start + guess, a, b, rootIterations, CURVETIME_EPSILON);
 }
 export function getCurveTimeOf(v, point, tolerance) {
+    return getCurveTimeOfCoordinates(v, point.x, point.y, tolerance);
+}
+// Monomorphic coordinate variant for hot intersection and graph callers:
+export function getCurveTimeOfCoordinates(v, px, py, tolerance) {
     // Compare the beginning and end of the curve first, with the same
     // geometric epsilon as the solutions below: On straight curves,
     // which have no handles, a point near an end solves to a time far
@@ -321,49 +328,64 @@ export function getCurveTimeOf(v, point, tolerance) {
     const y0 = v[1];
     const x3 = v[6];
     const y3 = v[7];
-    const px = point.x;
-    const py = point.y;
     const epsilon = (tolerance ||
         getEpsilon(max(abs(x0), abs(y0), abs(v[2]), abs(v[3]), abs(v[4]), abs(v[5]), abs(x3), abs(y3)), GEOMETRIC_EPSILON));
-    function isClose(x, y) {
-        const dx = x - px;
-        const dy = y - py;
-        return sqrt(dx * dx + dy * dy) <= epsilon;
-    }
-    if (isClose(x0, y0))
+    const deltaStartX = x0 - px;
+    const deltaStartY = y0 - py;
+    if (sqrt(deltaStartX * deltaStartX + deltaStartY * deltaStartY) <= epsilon) {
         return 0;
-    if (isClose(x3, y3))
+    }
+    const deltaEndX = x3 - px;
+    const deltaEndY = y3 - py;
+    if (sqrt(deltaEndX * deltaEndX + deltaEndY * deltaEndY) <= epsilon) {
         return 1;
+    }
     // Solve the cubic for both x- and y-coordinates and consider all
     // solutions, testing them with the same epsilon. Calculate the
     // curve points as in evaluate(), but without creating them:
-    const c = getCoefficients(v);
-    const ax = c[0];
-    const bx = c[1];
-    const cx = c[2];
-    const ay = c[3];
-    const by = c[4];
-    const cy = c[5];
+    let ax = 0;
+    let bx = 0;
+    let cx = 0;
+    let ay = 0;
+    let by = 0;
+    let cy = 0;
+    let hasCoefficients = false;
     const roots = [];
     for (let i = 0; i < 2; i++) {
         const count = solveCurve(v, i, i ? py : px, roots, 0, 1);
-        for (let j = 0; j < count; j++) {
-            let t = roots[j];
-            const x = getCoordinate(x0, x3, ax, bx, cx, t);
-            const y = getCoordinate(y0, y3, ay, by, cy, t);
-            if (isClose(x, y))
-                return t;
-            // A point off a slanted curve is further from the
-            // solution of one coordinate than from the curve: Move
-            // along the tangent to the foot of its normal, and test
-            // that one too:
-            const dx = (3 * ax * t + 2 * bx) * t + cx;
-            const dy = (3 * ay * t + 2 * by) * t + cy;
-            const length2 = dx * dx + dy * dy;
-            if (length2) {
-                t = clamp(t + ((px - x) * dx + (py - y) * dy) / length2, 0, 1);
-                if (isClose(getCoordinate(x0, x3, ax, bx, cx, t), getCoordinate(y0, y3, ay, by, cy, t))) {
+        if (count > 0) {
+            if (!hasCoefficients) {
+                const c = getCoefficients(v);
+                ax = c[0];
+                bx = c[1];
+                cx = c[2];
+                ay = c[3];
+                by = c[4];
+                cy = c[5];
+                hasCoefficients = true;
+            }
+            for (let j = 0; j < count; j++) {
+                let t = roots[j];
+                const x = getCoordinate(x0, x3, ax, bx, cx, t);
+                const y = getCoordinate(y0, y3, ay, by, cy, t);
+                const deltaX = x - px;
+                const deltaY = y - py;
+                if (sqrt(deltaX * deltaX + deltaY * deltaY) <= epsilon)
                     return t;
+                // A point off a slanted curve is further from the
+                // solution of one coordinate than from the curve: Move
+                // along the tangent to the foot of its normal, and test
+                // that one too:
+                const dx = (3 * ax * t + 2 * bx) * t + cx;
+                const dy = (3 * ay * t + 2 * by) * t + cy;
+                const length2 = dx * dx + dy * dy;
+                if (length2) {
+                    t = clamp(t + ((px - x) * dx + (py - y) * dy) / length2, 0, 1);
+                    const footX = getCoordinate(x0, x3, ax, bx, cx, t) - px;
+                    const footY = getCoordinate(y0, y3, ay, by, cy, t) - py;
+                    if (sqrt(footX * footX + footY * footY) <= epsilon) {
+                        return t;
+                    }
                 }
             }
         }
@@ -374,12 +396,13 @@ export function getCurveTimeOf(v, point, tolerance) {
 // on straight curves near their ends snap to them within the tolerance, see
 // getCurveTimeOf():
 export function getNearestCurveTime(v, point, tolerance) {
+    return getNearestCurveTimeCoordinates(v, point.x, point.y, tolerance);
+}
+export function getNearestCurveTimeCoordinates(v, px, py, tolerance) {
     const x0 = v[0];
     const y0 = v[1];
     const x3 = v[6];
     const y3 = v[7];
-    const px = point.x;
-    const py = point.y;
     if (isStraightCurve(v)) {
         const vx = x3 - x0;
         const vy = y3 - y0;
@@ -394,7 +417,7 @@ export function getNearestCurveTime(v, point, tolerance) {
             ? 0
             : u > 1 - EPSILON
                 ? 1
-                : getCurveTimeOf(v, new Point(x0 + u * vx, y0 + u * vy), tolerance);
+                : getCurveTimeOfCoordinates(v, x0 + u * vx, y0 + u * vy, tolerance);
     }
     // Calculate curve points as in evaluate(), but without creating
     // them, as getDistance() is called a lot:
@@ -405,8 +428,7 @@ export function getNearestCurveTime(v, point, tolerance) {
     const ay = c[3];
     const by = c[4];
     const cy = c[5];
-    const count = 100;
-    const distances = [];
+    const count = nearestSampleCount;
     let minDistance = Infinity;
     let minT = 0;
     function getDistance(t) {
@@ -415,15 +437,15 @@ export function getNearestCurveTime(v, point, tolerance) {
         return dx * dx + dy * dy;
     }
     for (let i = 0; i <= count; i++) {
-        distances.push(getDistance(i / count));
+        nearestDistances[i] = getDistance(i / count);
     }
     // Refine the solution around each sample closer than its
     // neighbors until we reach the desired precision, as the nearest
     // point may lie between any of these and the next samples:
     for (let i = 0; i <= count; i++) {
-        let distance = distances[i];
-        if ((i === 0 || distance < distances[i - 1]) &&
-            (i === count || distance <= distances[i + 1])) {
+        let distance = nearestDistances[i];
+        if ((i === 0 || distance < nearestDistances[i - 1]) &&
+            (i === count || distance <= nearestDistances[i + 1])) {
             let t = i / count;
             let step = 1 / (count * 2);
             while (step > CURVETIME_EPSILON) {

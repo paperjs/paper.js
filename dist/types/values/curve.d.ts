@@ -24,7 +24,9 @@ export declare function classifyCurve(v: CurveValues): {
 export declare function getCurveLength(v: CurveValues, a?: number, b?: number): number;
 export declare function getCurveTimeAt(v: CurveValues, offset: number, start?: number): number | null;
 export declare function getCurveTimeOf(v: CurveValues, point: Point, tolerance?: number): number | null;
+export declare function getCurveTimeOfCoordinates(v: CurveValues, px: number, py: number, tolerance?: number): number | null;
 export declare function getNearestCurveTime(v: CurveValues, point: Point, tolerance?: number): number;
+export declare function getNearestCurveTimeCoordinates(v: CurveValues, px: number, py: number, tolerance?: number): number;
 export declare function refineNearestCurveTime(v: CurveValues, point: Point, t: number): number;
 export declare function getCurvePoint(v: CurveValues, t: number): Point;
 export declare function getCurveTangent(v: CurveValues, t: number): Point;

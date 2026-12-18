@@ -15,7 +15,7 @@
 import { CURVETIME_EPSILON, GEOMETRIC_EPSILON, getEpsilon } from "../util/numerical.js";
 import { findBoundsCollisions, findCurveBoundsCollisions } from "../util/collisions.js";
 import { Point } from "../basic/Point.js";
-import { getCurve, getCurveArea, getCurveControlBounds, getCurveIntersections, getCurveLength, getCurvePart, getCurvePoint, getCurveRayWinding, getCurveReversals, getCurveSelfIntersection, getCurveTangent, getCurveTimeAt, getNearestCurveTime, getPathSegments, getRegionBounds, hasHandles } from "../values/index.js";
+import { getCurve, getCurveArea, getCurveControlBounds, getCurveIntersections, getCurveLength, getCurvePart, getCurvePoint, getCurveRayWinding, getCurveReversals, getCurveSelfIntersection, getCurveTangent, getCurveTimeAt, getNearestCurveTime, getNearestCurveTimeCoordinates, getPathSegments, getRegionBounds, hasHandles } from "../values/index.js";
 const { abs, atan2, cos, min, max, PI, sign, sin, sqrt } = Math;
 // Pieces shorter than this many epsilons merge into their vertices, see
 // mergeVertices():
@@ -43,7 +43,7 @@ export function createGraph(operands) {
         ys: [],
         isEnds: [],
         parents: [],
-        vertexIndices: {}
+        vertexIndices: []
     };
     const collisions = cutCurves(graph, points);
     mergeVertices(graph, points, collisions);
@@ -337,8 +337,8 @@ function mergeVertices(graph, points, collisions) {
     // Checks whether a vertex may cut the piece of a curve, as one that doesn't
     // end in it, and whose bounds contain it:
     function isNearPiece(piece, index, vertex) {
-        return (getVertex(points, piece.cut1.point) !== index &&
-            getVertex(points, piece.cut2.point) !== index &&
+        return (piece.from !== index &&
+            piece.to !== index &&
             isInBounds(piece.bounds, vertex.x, vertex.y));
     }
     // Checks whether the cut's point moved to its vertex by more than epsilon in
@@ -364,7 +364,15 @@ function mergeVertices(graph, points, collisions) {
         if (part) {
             uniteBounds(bounds, getCurveControlBounds(part, epsilon));
         }
-        pieces.push({ values: v, part, bounds, cut1, cut2 });
+        pieces.push({
+            values: v,
+            part,
+            bounds,
+            cut1,
+            cut2,
+            from: getVertex(points, cut1.point),
+            to: getVertex(points, cut2.point)
+        });
     }
     function cutAtHotPixels(i) {
         const candidates = getHotPixels(i);
@@ -379,24 +387,25 @@ function mergeVertices(graph, points, collisions) {
                 for (const index of candidates) {
                     const vertex = graph.vertices[index];
                     if (isNearPiece(piece, index, vertex)) {
-                        const point = new Point(vertex.x, vertex.y);
-                        const t = getNearestCurveTime(piece.values, point, epsilon);
+                        const t = getNearestCurveTimeCoordinates(piece.values, vertex.x, vertex.y, epsilon);
                         // Cut where the piece passes within epsilon of the vertex, or
                         // where it passed over it, as it moved to its vertices:
-                        if (t > 0 &&
-                            t < 1 && (point.isClose(getCurvePoint(piece.values, t), epsilon) ||
-                            isPassed(piece, point))) {
-                            const { cut1, cut2 } = piece;
-                            const cut = {
-                                time: curves[i].hasHandles
-                                    ? cut1.time + (cut2.time - cut1.time) * t
-                                    : getNearestCurveTime(values[i], point, epsilon),
-                                point: vertex.point
-                            };
-                            cuts[i].push(cut);
-                            addPiece(pieces, i, cut1, cut);
-                            addPiece(pieces, i, cut, cut2);
-                            break;
+                        if (t > 0 && t < 1) {
+                            const point = new Point(vertex.x, vertex.y);
+                            if (point.isClose(getCurvePoint(piece.values, t), epsilon) ||
+                                isPassed(piece, point)) {
+                                const { cut1, cut2 } = piece;
+                                const cut = {
+                                    time: curves[i].hasHandles
+                                        ? cut1.time + (cut2.time - cut1.time) * t
+                                        : getNearestCurveTimeCoordinates(values[i], vertex.x, vertex.y, epsilon),
+                                    point: vertex.point
+                                };
+                                cuts[i].push(cut);
+                                addPiece(pieces, i, cut1, cut);
+                                addPiece(pieces, i, cut, cut2);
+                                break;
+                            }
                         }
                     }
                 }
@@ -835,17 +844,21 @@ function getRoot(parents, i) {
     }
     return i;
 }
+// Relies on createVertices() having flattened parents since the last merge:
 function getVertex(points, point) {
-    return points.vertexIndices[getRoot(points.parents, point)];
+    return points.vertexIndices[points.parents[point]];
 }
 // Creates the vertices of the points as they are merged so far, each at the
 // position of a curve end if it has one:
 function createVertices(graph, points) {
     const { xs, ys, isEnds, parents } = points;
-    const vertexIndices = {};
+    const count = xs.length;
+    const vertexIndices = new Array(count);
     const vertices = [];
-    for (let i = 0, l = xs.length; i < l; i++) {
+    for (let i = 0; i < count; i++) {
         const root = getRoot(parents, i);
+        // Flatten links so getVertex() can index vertexIndices via parents[point]:
+        parents[i] = root;
         const index = vertexIndices[root];
         if (index === undefined || isEnds[i] && !vertices[index].isEnd) {
             vertices[(vertexIndices[root] ??= vertices.length)] = {

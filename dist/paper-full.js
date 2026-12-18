@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Dec 18 16:23:42 2026 +0100
+ * Date: Fri Dec 18 17:05:01 2026 +0100
  *
  ***
  *
@@ -557,7 +557,7 @@ var paper = (function() {
 			b *= -.5;
 			let D = getDiscriminant(a, b, c);
 			if (D && abs$32(D) < 112e-18) {
-				const f = getNormalizationFactor(abs$32(a), abs$32(b), abs$32(c));
+				const f = getNormalizationFactor(Math.max(abs$32(a), abs$32(b), abs$32(c)));
 				if (f) {
 					a *= f;
 					b *= f;
@@ -614,7 +614,7 @@ var paper = (function() {
 	* @author Harikrishnan Gopalakrishnan <hari.exeption@gmail.com>
 	*/
 	function solveCubic(a, b, c, d, roots, min = -Infinity, max = Infinity) {
-		const f = getNormalizationFactor(abs$32(a), abs$32(b), abs$32(c), abs$32(d));
+		const f = getNormalizationFactor(Math.max(abs$32(a), abs$32(b), abs$32(c), abs$32(d)));
 		let x;
 		let b1;
 		let c2;
@@ -741,21 +741,28 @@ var paper = (function() {
 	*/
 	function solveBernstein(coefficients, errors, roots, width) {
 		let count = 0;
+		const { length } = coefficients;
+		const evaluationBuffer = new Array(length);
+		const subdivideValues = new Array(length);
+		const subdivideErrors = new Array(length);
 		function subdivide(values, bounds) {
-			const left = [];
-			const right = [];
-			const leftBounds = [];
-			const rightBounds = [];
-			const v = values.slice();
-			const e = bounds.slice();
-			for (let n = v.length; n > 0; n--) {
-				left.push(v[0]);
-				right.unshift(v[n - 1]);
-				leftBounds.push(e[0]);
-				rightBounds.unshift(e[n - 1]);
+			const left = new Array(length);
+			const right = new Array(length);
+			const leftBounds = new Array(length);
+			const rightBounds = new Array(length);
+			for (let i = 0; i < length; i++) {
+				subdivideValues[i] = values[i];
+				subdivideErrors[i] = bounds[i];
+			}
+			for (let k = 0, n = length; n > 0; k++, n--) {
+				left[k] = subdivideValues[0];
+				right[n - 1] = subdivideValues[n - 1];
+				leftBounds[k] = subdivideErrors[0];
+				rightBounds[n - 1] = subdivideErrors[n - 1];
 				for (let i = 0; i < n - 1; i++) {
-					v[i] = (v[i] + v[i + 1]) / 2;
-					e[i] = (e[i] + e[i + 1]) / 2 + MACHINE_EPSILON * abs$32(v[i]);
+					const value = (subdivideValues[i] + subdivideValues[i + 1]) / 2;
+					subdivideValues[i] = value;
+					subdivideErrors[i] = (subdivideErrors[i] + subdivideErrors[i + 1]) / 2 + MACHINE_EPSILON * abs$32(value);
 				}
 			}
 			return [
@@ -766,15 +773,15 @@ var paper = (function() {
 			];
 		}
 		function evaluate(values, t) {
-			const v = values.slice();
-			for (let n = v.length - 1; n > 0; n--) for (let i = 0; i < n; i++) v[i] = v[i] + (v[i + 1] - v[i]) * t;
-			return v[0];
+			for (let i = 0; i < length; i++) evaluationBuffer[i] = values[i];
+			for (let n = length - 1; n > 0; n--) for (let i = 0; i < n; i++) evaluationBuffer[i] = evaluationBuffer[i] + (evaluationBuffer[i + 1] - evaluationBuffer[i]) * t;
+			return evaluationBuffer[0];
 		}
 		function solve(values, bounds, from, to) {
 			let changes = 0;
 			let zeros = 0;
 			let sign = 0;
-			for (let i = 0, l = values.length; i < l; i++) {
+			for (let i = 0; i < length; i++) {
 				const value = values[i];
 				if (abs$32(value) <= bounds[i]) zeros++;
 				else {
@@ -783,17 +790,19 @@ var paper = (function() {
 					sign = s;
 				}
 			}
-			if (zeros === values.length || (changes || zeros) && to - from <= width) roots[count++] = (from + to) / 2;
+			if (zeros === length || (changes || zeros) && to - from <= width) roots[count++] = (from + to) / 2;
 			else if (changes === 1 && !zeros) {
 				let a = 0;
 				let b = 1;
+				const span = to - from;
 				const isNegative = values[0] < 0;
-				while (from + (to - from) * a < from + (to - from) * b && (a + b) / 2 > a && (a + b) / 2 < b) {
-					const t = (a + b) / 2;
+				let t = (a + b) / 2;
+				while (from + span * a < from + span * b && t > a && t < b) {
 					if (evaluate(values, t) < 0 === isNegative) a = t;
 					else b = t;
+					t = (a + b) / 2;
 				}
-				roots[count++] = from + (to - from) * (a + b) / 2;
+				roots[count++] = from + span * t;
 			} else if (changes || zeros) {
 				const parts = subdivide(values, bounds);
 				const middle = (from + to) / 2;
@@ -844,8 +853,7 @@ var paper = (function() {
 	}
 	const minNorm = 1e-8;
 	const maxNorm = 1e8;
-	function getNormalizationFactor(...values) {
-		const norm = max$34(...values);
+	function getNormalizationFactor(norm) {
 		return norm && (norm < minNorm || norm > maxNorm) ? pow(2, -round$6(log2$1(norm))) : 0;
 	}
 
@@ -3467,6 +3475,8 @@ var paper = (function() {
 //#endregion
 //#region src/values/curve.ts
 	const { abs: abs$27, min: min$29, max: max$29, sqrt: sqrt$9 } = Math;
+	const nearestSampleCount = 100;
+	const nearestDistances = /* @__PURE__ */ new Float64Array(101);
 	function isStraightCurve(v) {
 		return testHandles(hasStraightHandles, v);
 	}
@@ -3677,60 +3687,77 @@ var paper = (function() {
 		return findRoot$1(f, ds, start + guess, a, b, rootIterations$1, CURVETIME_EPSILON);
 	}
 	function getCurveTimeOf(v, point, tolerance) {
+		return getCurveTimeOfCoordinates(v, point.x, point.y, tolerance);
+	}
+	function getCurveTimeOfCoordinates(v, px, py, tolerance) {
 		const x0 = v[0];
 		const y0 = v[1];
 		const x3 = v[6];
 		const y3 = v[7];
-		const px = point.x;
-		const py = point.y;
 		const epsilon = tolerance || getEpsilon(max$29(abs$27(x0), abs$27(y0), abs$27(v[2]), abs$27(v[3]), abs$27(v[4]), abs$27(v[5]), abs$27(x3), abs$27(y3)), 1e-7);
-		function isClose(x, y) {
-			const dx = x - px;
-			const dy = y - py;
-			return sqrt$9(dx * dx + dy * dy) <= epsilon;
-		}
-		if (isClose(x0, y0)) return 0;
-		if (isClose(x3, y3)) return 1;
-		const c = getCoefficients(v);
-		const ax = c[0];
-		const bx = c[1];
-		const cx = c[2];
-		const ay = c[3];
-		const by = c[4];
-		const cy = c[5];
+		const deltaStartX = x0 - px;
+		const deltaStartY = y0 - py;
+		if (sqrt$9(deltaStartX * deltaStartX + deltaStartY * deltaStartY) <= epsilon) return 0;
+		const deltaEndX = x3 - px;
+		const deltaEndY = y3 - py;
+		if (sqrt$9(deltaEndX * deltaEndX + deltaEndY * deltaEndY) <= epsilon) return 1;
+		let ax = 0;
+		let bx = 0;
+		let cx = 0;
+		let ay = 0;
+		let by = 0;
+		let cy = 0;
+		let hasCoefficients = false;
 		const roots = [];
 		for (let i = 0; i < 2; i++) {
 			const count = solveCurve(v, i, i ? py : px, roots, 0, 1);
-			for (let j = 0; j < count; j++) {
-				let t = roots[j];
-				const x = getCoordinate(x0, x3, ax, bx, cx, t);
-				const y = getCoordinate(y0, y3, ay, by, cy, t);
-				if (isClose(x, y)) return t;
-				const dx = (3 * ax * t + 2 * bx) * t + cx;
-				const dy = (3 * ay * t + 2 * by) * t + cy;
-				const length2 = dx * dx + dy * dy;
-				if (length2) {
-					t = clamp(t + ((px - x) * dx + (py - y) * dy) / length2, 0, 1);
-					if (isClose(getCoordinate(x0, x3, ax, bx, cx, t), getCoordinate(y0, y3, ay, by, cy, t))) return t;
+			if (count > 0) {
+				if (!hasCoefficients) {
+					const c = getCoefficients(v);
+					ax = c[0];
+					bx = c[1];
+					cx = c[2];
+					ay = c[3];
+					by = c[4];
+					cy = c[5];
+					hasCoefficients = true;
+				}
+				for (let j = 0; j < count; j++) {
+					let t = roots[j];
+					const x = getCoordinate(x0, x3, ax, bx, cx, t);
+					const y = getCoordinate(y0, y3, ay, by, cy, t);
+					const deltaX = x - px;
+					const deltaY = y - py;
+					if (sqrt$9(deltaX * deltaX + deltaY * deltaY) <= epsilon) return t;
+					const dx = (3 * ax * t + 2 * bx) * t + cx;
+					const dy = (3 * ay * t + 2 * by) * t + cy;
+					const length2 = dx * dx + dy * dy;
+					if (length2) {
+						t = clamp(t + ((px - x) * dx + (py - y) * dy) / length2, 0, 1);
+						const footX = getCoordinate(x0, x3, ax, bx, cx, t) - px;
+						const footY = getCoordinate(y0, y3, ay, by, cy, t) - py;
+						if (sqrt$9(footX * footX + footY * footY) <= epsilon) return t;
+					}
 				}
 			}
 		}
 		return null;
 	}
 	function getNearestCurveTime(v, point, tolerance) {
+		return getNearestCurveTimeCoordinates(v, point.x, point.y, tolerance);
+	}
+	function getNearestCurveTimeCoordinates(v, px, py, tolerance) {
 		const x0 = v[0];
 		const y0 = v[1];
 		const x3 = v[6];
 		const y3 = v[7];
-		const px = point.x;
-		const py = point.y;
 		if (isStraightCurve(v)) {
 			const vx = x3 - x0;
 			const vy = y3 - y0;
 			const det = vx * vx + vy * vy;
 			if (det === 0) return 0;
 			const u = ((px - x0) * vx + (py - y0) * vy) / det;
-			return u < 1e-12 ? 0 : u > 1 - 1e-12 ? 1 : getCurveTimeOf(v, new Point(x0 + u * vx, y0 + u * vy), tolerance);
+			return u < 1e-12 ? 0 : u > 1 - 1e-12 ? 1 : getCurveTimeOfCoordinates(v, x0 + u * vx, y0 + u * vy, tolerance);
 		}
 		const c = getCoefficients(v);
 		const ax = c[0];
@@ -3739,8 +3766,7 @@ var paper = (function() {
 		const ay = c[3];
 		const by = c[4];
 		const cy = c[5];
-		const count = 100;
-		const distances = [];
+		const count = nearestSampleCount;
 		let minDistance = Infinity;
 		let minT = 0;
 		function getDistance(t) {
@@ -3748,10 +3774,10 @@ var paper = (function() {
 			const dy = getCoordinate(y0, y3, ay, by, cy, t) - py;
 			return dx * dx + dy * dy;
 		}
-		for (let i = 0; i <= count; i++) distances.push(getDistance(i / count));
+		for (let i = 0; i <= count; i++) nearestDistances[i] = getDistance(i / count);
 		for (let i = 0; i <= count; i++) {
-			let distance = distances[i];
-			if ((i === 0 || distance < distances[i - 1]) && (i === count || distance <= distances[i + 1])) {
+			let distance = nearestDistances[i];
+			if ((i === 0 || distance < nearestDistances[i - 1]) && (i === count || distance <= nearestDistances[i + 1])) {
 				let t = i / count;
 				let step = 1 / 200;
 				while (step > CURVETIME_EPSILON) {
@@ -4210,23 +4236,13 @@ var paper = (function() {
 		const allBounds = isSame ? boundsA : boundsA.concat(boundsB);
 		const lengthA = boundsA.length;
 		const lengthAll = allBounds.length;
-		function binarySearch(indices, coord, value) {
-			let low = 0;
-			let high = indices.length;
-			while (low < high) {
-				const middle = high + low >>> 1;
-				if (allBounds[indices[middle]][coord] < value) low = middle + 1;
-				else high = middle;
-			}
-			return low - 1;
-		}
 		const pri0 = axis === "y" ? 1 : 0;
 		const pri1 = pri0 + 2;
 		const sec0 = 1 - pri0;
 		const sec1 = sec0 + 2;
 		const allIndicesByPri0 = Array.from(allBounds, (_, i) => i);
 		allIndicesByPri0.sort((i1, i2) => allBounds[i1][pri0] - allBounds[i2][pri0]);
-		const activeIndicesByPri1 = [];
+		const activeIndices = [];
 		const allCollisions = new Array(lengthA);
 		for (let i = 0; i < lengthAll; i++) {
 			const currentIndex = allIndicesByPri0[i];
@@ -4235,30 +4251,32 @@ var paper = (function() {
 			const isCurrentA = currentIndex < lengthA;
 			const isCurrentB = isSame || !isCurrentA;
 			const currentCollisions = isCurrentA ? [] : null;
-			if (activeIndicesByPri1.length) {
-				const pruneCount = binarySearch(activeIndicesByPri1, pri1, currentBounds[pri0] - tolerance) + 1;
-				activeIndicesByPri1.splice(0, pruneCount);
+			if (activeIndices.length) {
+				const minPri1 = currentBounds[pri0] - tolerance;
 				const currentSec1 = currentBounds[sec1];
 				const currentSec0 = currentBounds[sec0];
-				for (const activeIndex of activeIndicesByPri1) {
+				for (let j = 0; j < activeIndices.length;) {
+					const activeIndex = activeIndices[j];
 					const activeBounds = allBounds[activeIndex];
+					if (activeBounds[pri1] < minPri1) {
+						const last = activeIndices.pop();
+						if (j < activeIndices.length) activeIndices[j] = last;
+						continue;
+					}
 					const isActiveA = activeIndex < lengthA;
 					const isActiveB = isSame || activeIndex >= lengthA;
 					if ((isCurrentA && isActiveB || isCurrentB && isActiveA) && currentSec1 >= activeBounds[sec0] - tolerance && currentSec0 <= activeBounds[sec1] + tolerance) {
 						if (currentCollisions && isActiveB) currentCollisions.push(isSame ? activeIndex : activeIndex - lengthA);
 						if (isCurrentB && isActiveA) allCollisions[activeIndex].push(originalIndex);
 					}
+					j++;
 				}
 			}
 			if (currentCollisions) {
 				if (isSame) currentCollisions.push(currentIndex);
 				allCollisions[currentIndex] = currentCollisions;
 			}
-			if (activeIndicesByPri1.length) {
-				const currentPri1 = currentBounds[pri1];
-				const index = binarySearch(activeIndicesByPri1, pri1, currentPri1);
-				activeIndicesByPri1.splice(index + 1, 0, currentIndex);
-			} else activeIndicesByPri1.push(currentIndex);
+			activeIndices.push(currentIndex);
 		}
 		for (const collisions of allCollisions) collisions.sort((i1, i2) => i1 - i2);
 		return allCollisions;
@@ -5311,7 +5329,7 @@ var paper = (function() {
 						const x = v[t * 6];
 						const y = v[t * 6 + 1];
 						if (isSecond ? x >= minX1 - endEpsilon && x <= maxX1 + endEpsilon && y >= minY1 - endEpsilon && y <= maxY1 + endEpsilon : x >= minX2 - endEpsilon && x <= maxX2 + endEpsilon && y >= minY2 - endEpsilon && y <= maxY2 + endEpsilon) {
-							const u = getCurveTimeOf(isSecond ? v1 : v2, new Point(x, y), endEpsilon);
+							const u = getCurveTimeOfCoordinates(isSecond ? v1 : v2, x, y, endEpsilon);
 							if (u !== null) addLocation(pair, t, u, !!isSecond);
 						}
 					}
@@ -5364,7 +5382,7 @@ var paper = (function() {
 			const i1 = i & 1;
 			const i2 = i1 ^ 1;
 			const t1 = i >> 1;
-			const t2 = getCurveTimeOf(v[i1], new Point(v[i2][t1 ? 6 : 0], v[i2][t1 ? 7 : 1]), geometricEpsilon);
+			const t2 = getCurveTimeOfCoordinates(v[i1], v[i2][t1 ? 6 : 0], v[i2][t1 ? 7 : 1], geometricEpsilon);
 			if (t2 != null) {
 				const pair = i1 ? [t1, t2] : [t2, t1];
 				if (!pairs.length || abs$24(pair[0] - pairs[0][0]) > 1e-8 && abs$24(pair[1] - pairs[0][1]) > 1e-8) pairs.push(pair);
@@ -5683,7 +5701,7 @@ var paper = (function() {
 	}
 	function getCurveLineIntersections(v, px, py, vx, vy) {
 		if (isZero(vx) && isZero(vy)) {
-			const t = getCurveTimeOf(v, new Point(px, py));
+			const t = getCurveTimeOfCoordinates(v, px, py);
 			return t === null ? [] : [t];
 		}
 		const angle = atan2$4(-vy, vx);
@@ -5719,7 +5737,7 @@ var paper = (function() {
 		const roots = getCurveLineIntersections(v1, x1, y1, x2 - x1, y2 - y1);
 		for (const t1 of roots) {
 			const p1 = getCurvePoint(v1, t1);
-			const t2 = getCurveTimeOf(v2, p1, tolerance);
+			const t2 = getCurveTimeOfCoordinates(v2, p1.x, p1.y, tolerance);
 			if (t2 !== null) addLocation(pair, t1, t2, flip);
 		}
 	}
@@ -6389,7 +6407,7 @@ var paper = (function() {
 			ys: [],
 			isEnds: [],
 			parents: [],
-			vertexIndices: {}
+			vertexIndices: []
 		};
 		mergeVertices(graph, points, cutCurves(graph, points));
 		createEdges(graph, points);
@@ -6633,7 +6651,7 @@ var paper = (function() {
 			return hotPixels.sort((a, b) => a - b);
 		}
 		function isNearPiece(piece, index, vertex) {
-			return getVertex(points, piece.cut1.point) !== index && getVertex(points, piece.cut2.point) !== index && isInBounds(piece.bounds, vertex.x, vertex.y);
+			return piece.from !== index && piece.to !== index && isInBounds(piece.bounds, vertex.x, vertex.y);
 		}
 		function isMoved({ point }) {
 			const vertex = graph.vertices[getVertex(points, point)];
@@ -6654,7 +6672,9 @@ var paper = (function() {
 				part,
 				bounds,
 				cut1,
-				cut2
+				cut2,
+				from: getVertex(points, cut1.point),
+				to: getVertex(points, cut2.point)
 			});
 		}
 		function cutAtHotPixels(i) {
@@ -6668,18 +6688,20 @@ var paper = (function() {
 					for (const index of candidates) {
 						const vertex = graph.vertices[index];
 						if (isNearPiece(piece, index, vertex)) {
-							const point = new Point(vertex.x, vertex.y);
-							const t = getNearestCurveTime(piece.values, point, epsilon);
-							if (t > 0 && t < 1 && (point.isClose(getCurvePoint(piece.values, t), epsilon) || isPassed(piece, point))) {
-								const { cut1, cut2 } = piece;
-								const cut = {
-									time: curves[i].hasHandles ? cut1.time + (cut2.time - cut1.time) * t : getNearestCurveTime(values[i], point, epsilon),
-									point: vertex.point
-								};
-								cuts[i].push(cut);
-								addPiece(pieces, i, cut1, cut);
-								addPiece(pieces, i, cut, cut2);
-								break;
+							const t = getNearestCurveTimeCoordinates(piece.values, vertex.x, vertex.y, epsilon);
+							if (t > 0 && t < 1) {
+								const point = new Point(vertex.x, vertex.y);
+								if (point.isClose(getCurvePoint(piece.values, t), epsilon) || isPassed(piece, point)) {
+									const { cut1, cut2 } = piece;
+									const cut = {
+										time: curves[i].hasHandles ? cut1.time + (cut2.time - cut1.time) * t : getNearestCurveTimeCoordinates(values[i], vertex.x, vertex.y, epsilon),
+										point: vertex.point
+									};
+									cuts[i].push(cut);
+									addPiece(pieces, i, cut1, cut);
+									addPiece(pieces, i, cut, cut2);
+									break;
+								}
 							}
 						}
 					}
@@ -7025,14 +7047,16 @@ var paper = (function() {
 		return i;
 	}
 	function getVertex(points, point) {
-		return points.vertexIndices[getRoot(points.parents, point)];
+		return points.vertexIndices[points.parents[point]];
 	}
 	function createVertices(graph, points) {
 		const { xs, ys, isEnds, parents } = points;
-		const vertexIndices = {};
+		const count = xs.length;
+		const vertexIndices = new Array(count);
 		const vertices = [];
-		for (let i = 0, l = xs.length; i < l; i++) {
+		for (let i = 0; i < count; i++) {
 			const root = getRoot(parents, i);
+			parents[i] = root;
 			const index = vertexIndices[root];
 			if (index === void 0 || isEnds[i] && !vertices[index].isEnd) vertices[vertexIndices[root] ??= vertices.length] = {
 				x: xs[i],
@@ -7904,12 +7928,16 @@ var paper = (function() {
 		};
 		if (a > 0) {
 			const point = getCurvePoint(v, t);
+			const pointX = point.x;
+			const pointY = point.y;
 			const tangent = getCurveTangent(v, t);
-			const normal = new Point(-tangent.y, tangent.x);
+			const normalX = -tangent.y;
+			const normalY = tangent.x;
 			const curvature = getCurvature(v, t);
-			const axes = getAxes(pen);
-			const t1 = tangent.dot(axes[0]);
-			const t2 = tangent.dot(axes[1]);
+			const cosAngle = cos$3(pen.angle);
+			const sinAngle = sin$2(pen.angle);
+			const t1 = tangent.x * cosAngle + tangent.y * sinAngle;
+			const t2 = tangent.x * -sinAngle + tangent.y * cosAngle;
 			const dt1 = (dAngle - curvature) * t2;
 			const dt2 = (curvature - dAngle) * t1;
 			const k1 = t1 * b;
@@ -7935,12 +7963,15 @@ var paper = (function() {
 				const dfs = (dt1 * b + t1 * db) * c + (dt2 * a + t2 * da) * s + da * db + dda * b * c * c + a * ddb * s * s + (ddAngle * (a * a - b * b) + 2 * dAngle * (a * da - b * db)) * s * c;
 				const dfphi = df(phi);
 				const dphi = dfphi ? -dfs / dfphi : 0;
-				const edge = point.add(axes[0].multiply(a * c)).add(axes[1].multiply(b * s));
+				const edgeX = pointX + cosAngle * (a * c) + -sinAngle * (b * s);
+				const edgeY = pointY + sinAngle * (a * c) + cosAngle * (b * s);
+				const delta1 = t1 + da * c - (a * dphi + dAngle * b) * s;
+				const delta2 = t2 + db * s + (b * dphi + dAngle * a) * c;
 				roots.push({
 					phi,
-					point: edge,
-					derivative: axes[0].multiply(t1 + da * c - (a * dphi + dAngle * b) * s).add(axes[1].multiply(t2 + db * s + (b * dphi + dAngle * a) * c)),
-					distance: edge.subtract(point).dot(normal)
+					point: new Point(edgeX, edgeY),
+					derivative: new Point(cosAngle * delta1 + -sinAngle * delta2, sinAngle * delta1 + cosAngle * delta2),
+					distance: (edgeX - pointX) * normalX + (edgeY - pointY) * normalY
 				});
 			};
 			if (isZero(k3) && isZero(k4)) {
@@ -7995,11 +8026,15 @@ var paper = (function() {
 					from,
 					to
 				}) / 2;
-				if (f(phi) > 0) contacts.strips.push({
-					from,
-					to,
-					distance: axes[0].multiply(a * cos$3(phi)).add(axes[1].multiply(b * sin$2(phi))).dot(normal)
-				});
+				if (f(phi) > 0) {
+					const radiusCos = a * cos$3(phi);
+					const radiusSin = b * sin$2(phi);
+					contacts.strips.push({
+						from,
+						to,
+						distance: (cosAngle * radiusCos + -sinAngle * radiusSin) * normalX + (sinAngle * radiusCos + cosAngle * radiusSin) * normalY
+					});
+				}
 			}
 			contacts.strips.sort((strip1, strip2) => strip2.distance - strip1.distance);
 			if (count > 1) {

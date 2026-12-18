@@ -80,13 +80,17 @@ export function getContacts(v, t, pen) {
     const contacts = { sides: null, strips: [] };
     if (a > 0) {
         const point = getCurvePoint(v, t);
+        const pointX = point.x;
+        const pointY = point.y;
         const tangent = getCurveTangent(v, t);
-        const normal = new Point(-tangent.y, tangent.x);
+        const normalX = -tangent.y;
+        const normalY = tangent.x;
         const curvature = getCurvature(v, t);
-        const axes = getAxes(pen);
-        // The tangent in the pen's axes, and its changes:
-        const t1 = tangent.dot(axes[0]);
-        const t2 = tangent.dot(axes[1]);
+        const cosAngle = cos(pen.angle);
+        const sinAngle = sin(pen.angle);
+        // The tangent in the pen's axes (cos, sin) and (-sin, cos), and its changes:
+        const t1 = tangent.x * cosAngle + tangent.y * sinAngle;
+        const t2 = tangent.x * -sinAngle + tangent.y * cosAngle;
         const dt1 = (dAngle - curvature) * t2;
         const dt2 = (curvature - dAngle) * t1;
         // In cosines and sines of φ and 2φ, f(φ) is
@@ -124,20 +128,15 @@ export function getContacts(v, t, pen) {
                     c);
             const dfphi = df(phi);
             const dphi = dfphi ? -dfs / dfphi : 0;
-            const edge = point
-                .add(axes[0].multiply(a * c))
-                .add(axes[1].multiply(b * s));
+            const edgeX = pointX + cosAngle * (a * c) + -sinAngle * (b * s);
+            const edgeY = pointY + sinAngle * (a * c) + cosAngle * (b * s);
+            const delta1 = t1 + da * c - (a * dphi + dAngle * b) * s;
+            const delta2 = t2 + db * s + (b * dphi + dAngle * a) * c;
             roots.push({
                 phi,
-                point: edge,
-                derivative: axes[0]
-                    .multiply(t1 +
-                    da * c -
-                    (a * dphi + dAngle * b) * s)
-                    .add(axes[1].multiply(t2 +
-                    db * s +
-                    (b * dphi + dAngle * a) * c)),
-                distance: edge.subtract(point).dot(normal)
+                point: new Point(edgeX, edgeY),
+                derivative: new Point(cosAngle * delta1 + -sinAngle * delta2, sinAngle * delta1 + cosAngle * delta2),
+                distance: (edgeX - pointX) * normalX + (edgeY - pointY) * normalY
             });
         };
         if (isZero(k3) && isZero(k4)) {
@@ -203,13 +202,13 @@ export function getContacts(v, t, pen) {
             const to = roots[(i + 1) % count];
             const phi = from.phi + getStripWidth({ from, to }) / 2;
             if (f(phi) > 0) {
+                const radiusCos = a * cos(phi);
+                const radiusSin = b * sin(phi);
                 contacts.strips.push({
                     from,
                     to,
-                    distance: axes[0]
-                        .multiply(a * cos(phi))
-                        .add(axes[1].multiply(b * sin(phi)))
-                        .dot(normal)
+                    distance: ((cosAngle * radiusCos + -sinAngle * radiusSin) * normalX +
+                        (sinAngle * radiusCos + cosAngle * radiusSin) * normalY)
                 });
             }
         }
