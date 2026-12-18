@@ -337,6 +337,59 @@ describe('Item Drawing', () => {
     })
   })
 
+  describe('Selections', () => {
+    test('draw points in the same place once', () => {
+      const create = (x, size) =>
+        Path.rectangle({ point: [x, 10], size: [size, size], selected: true })
+      create(10, 6)
+      create(30, 2)
+      create(50, 2).firstSegment.selected = true
+      new Path({ segments: [[10, 40], [11, 40], [30, 40]], selected: true })
+      new Path({ selected: true })
+      paper.view.update(true)
+      const selection = new Color(0, 157 / 255, 236 / 255, 1)
+      // The squares of the points reach 2px beyond the corners of the paths:
+      equals(getViewPixel(8.5, 8.5), selection, 'each point of a small path')
+      // Paths smaller than the square of a point draw one in their middle:
+      equals(getViewPixel(29.5, 9.5), selection, 'one point for a tiny path')
+      equals(getViewPixel(28.5, 8.5), empty, 'but not one for each')
+      equals(getViewPixel(48.5, 8.5), selection, 'each point of an edited path')
+      // The second point lies inside the square of the first:
+      equals(
+        getViewPixel(8.5, 38.5),
+        selection,
+        'the first of two close points'
+      )
+      equals(getViewPixel(12.5, 38.5), empty, 'but not the second')
+      equals(getViewPixel(0.5, 0.5), empty, 'nothing for an empty path')
+    })
+
+    test('are left out with the items outside of the drawn areas', () => {
+      const { project, view } = paper
+      const create = x => Path.rectangle({ point: [x, 10], size: [10, 10] })
+      create(10).selected = true
+      create(40).selected = true
+      new Group([create(70)]).selected = true
+      new Group([create(25), create(85)]).selected = true
+      // Draw the areas on a canvas without the clip of the view's updates,
+      // which hides what is drawn outside of them:
+      const ctx = CanvasProvider.getCanvas(view.viewSize).getContext('2d')
+      const areas = [new Rectangle(0, 0, 28, 40)]
+      project.draw(ctx, view.matrix, 1, view, {
+        areas,
+        isMoved: true,
+        padding: 4
+      })
+      const isDrawn = x => ctx.getImageData(x, 15, 1, 1).data[3] > 0
+      // The left sides of the selected outlines:
+      equals(isDrawn(10), true, 'an item inside')
+      equals(isDrawn(40), false, 'an item outside')
+      equals(isDrawn(70), false, 'the child of a group outside')
+      equals(isDrawn(25), true, 'a child inside')
+      equals(isDrawn(85), false, 'a child outside of a group inside')
+    })
+  })
+
   describe('Class-level handlers', () => {
     // Classes are shared by all tests, so remove their handlers again:
     function withHandlers(callback) {
