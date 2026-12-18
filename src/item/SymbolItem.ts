@@ -177,7 +177,7 @@ export class SymbolItem extends Item {
     )
   }
 
-  _drawGeometry(ctx: CanvasRenderingContext2D, matrix: Matrix | null) {
+  _drawGeometry(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null) {
     drawGeometry(this._definition._item, ctx, matrix)
   }
 

@@ -23,6 +23,7 @@ import {
   drawRectangle,
   equals,
   getTextBox,
+  getViewMatrix,
   itemKeys,
   paragraphKeys,
   registerClasses,
@@ -454,13 +455,13 @@ export class TextItem extends Item {
   }
 
   // The glyph outlines aren't known, so clip with the bounds (#1845):
-  _drawGeometry(ctx: CanvasRenderingContext2D, matrix: Matrix | null) {
+  _drawGeometry(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null) {
     drawRectangle(ctx, this.internalBounds, matrix)
   }
 
   // Draws the pieces of the text's layout, see #_getLayout(), each in its
   // style, at its place and angle:
-  _draw(ctx: CanvasRenderingContext2D, param: DrawParam, viewMatrix: Matrix) {
+  _draw(ctx: CanvasRenderingContext2D, param: DrawParam) {
     if (this._story._content) {
       const story = this._story
       const lines = this._getLayout()
@@ -468,7 +469,10 @@ export class TextItem extends Item {
       // Glyphs can only be stroked through the transformation, unlike paths,
       // so approximate non-scaling strokes by dividing the width and the
       // dashes by the scale (#1703):
-      const scale = !this._style.strokeScaling && viewMatrix._getMeanScale()
+      const scale = (
+        !this._style.strokeScaling &&
+        getViewMatrix(param)._getMeanScale()
+      )
       ctx.textAlign = 'left'
       for (const line of lines) {
         // Canvas orders the letters within the pieces by their paragraph's
@@ -486,13 +490,13 @@ export class TextItem extends Item {
           const hasStroke = style.hasStroke()
           const isStrokeFirst = hasStroke && style.paintOrder === 'stroke'
           let x = piece.dx
-          setStyles(this, ctx, param, viewMatrix, null, style)
+          ctx.save()
+          setStyles(this, ctx, param, null, style)
           if (hasStroke && scale) {
             ctx.lineWidth /= scale
             ctx.setLineDash(ctx.getLineDash().map(dash => dash / scale))
             ctx.lineDashOffset /= scale
           }
-          ctx.save()
           ctx.translate(piece.x, line.y + piece.y)
           if (piece.rotation) {
             ctx.rotate(piece.rotation * PI / 180)
@@ -511,7 +515,7 @@ export class TextItem extends Item {
           x /= piece.scale.x
           ctx.font = piece.font
           ctx.letterSpacing = piece.tracking
-          // Cast the shadow of the first paint only, see paintItem():
+          // Cast the shadow of the first paint only, see drawOutlined():
           if (isStrokeFirst) {
             ctx.strokeText(piece.content, x, 0)
             ctx.shadowColor = 'rgba(0,0,0,0)'

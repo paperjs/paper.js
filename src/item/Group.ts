@@ -429,7 +429,7 @@ export class Group extends Item {
   // The geometry of a group is that of its children, as in a compound path. A
   // single path can only add up shapes, so a nested clip item can't intersect
   // them. Leave it out, which clips with all of the clipped content (#1618):
-  _drawGeometry(ctx: CanvasRenderingContext2D, matrix: Matrix | null) {
+  _drawGeometry(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null) {
     const clipItem = this._getClipItem()
     for (const child of this._children) {
       if (child !== clipItem) {

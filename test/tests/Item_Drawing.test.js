@@ -13,6 +13,7 @@
 import { describe } from 'vitest'
 import paper, {
   Color,
+  CompoundPath,
   Group,
   Item,
   Layer,
@@ -21,6 +22,7 @@ import paper, {
   Point,
   Raster,
   Rectangle,
+  Shape,
   SymbolDefinition,
   registerClasses
 } from 'paper'
@@ -642,6 +644,115 @@ describe('Item Drawing', () => {
     const expected = getAlphas()
     path.opacity = 0.5
     equals(getAlphas().join(), expected.join())
+  })
+
+  test('Shapes and compound paths draw their geometry after it changes', () => {
+    const { view } = paper
+    view.viewSize = [100, 100]
+    const shape = Shape.rectangle({
+      point: [10, 10],
+      size: [20, 20],
+      radius: 4,
+      fillColor: 'red'
+    })
+    const compound = new CompoundPath({
+      children: [
+        Path.rectangle({ point: [50, 10], size: [30, 30] }),
+        Path.rectangle({ point: [58, 18], size: [14, 14] })
+      ],
+      fillColor: 'blue',
+      fillRule: 'evenodd'
+    })
+    // Draw twice so both build and reuse their cached Path2D outlines:
+    view.update(true)
+    view.update(true)
+    equals(getViewPixel(20, 20), red)
+    equals(getViewPixel(65, 25).alpha, 0)
+
+    shape.size = [40, 20]
+    compound.children[1].remove()
+    view.update(true)
+    equals(getViewPixel(35, 20), red)
+    equals(getViewPixel(65, 25), new Color(0, 0, 1, 1))
+  })
+
+  test('Compound paths invalidate cached outlines when a child opacity becomes 0', () => {
+    const { view } = paper
+    view.viewSize = [100, 100]
+    const compound = new CompoundPath({
+      children: [
+        Path.rectangle({ point: [20, 20], size: [60, 60] }),
+        Path.rectangle({ point: [35, 35], size: [30, 30] })
+      ],
+      fillColor: 'red',
+      fillRule: 'evenodd'
+    })
+    view.update(true)
+    view.update(true)
+    equals(getViewPixel(50, 50).alpha, 0)
+
+    compound.children[1].opacity = 0
+    view.update(true)
+    equals(getViewPixel(50, 50), red)
+
+    compound.children[1].opacity = 1
+    view.update(true)
+    equals(getViewPixel(50, 50).alpha, 0)
+  })
+
+  test('Drawing resets canvas defaults set from outside', () => {
+    const { view } = paper
+    view.viewSize = [100, 100]
+    Path.line({
+      from: [10, 50.5],
+      to: [90, 50.5],
+      strokeColor: 'red',
+      strokeWidth: 1,
+      strokeCap: 'butt',
+      strokeJoin: 'miter'
+    })
+    const ctx = view.element.getContext('2d')
+    ctx.lineWidth = 20
+    ctx.globalAlpha = 0.25
+    view.update(true)
+    equals(getViewPixel(50, 50), red)
+    equals(getViewPixel(50, 45).alpha, 0)
+  })
+
+  test('drawselection listeners receive a copy of the item matrix', () => {
+    const { view } = paper
+    view.viewSize = [100, 100]
+    const path = Path.rectangle({
+      point: [10, 10],
+      size: [20, 20],
+      fillColor: 'red',
+      selected: true
+    })
+    path.onDrawSelection = event => {
+      event.matrix.translate(50, 50)
+    }
+    view.update(true)
+    equals(path.globalMatrix, new Matrix())
+  })
+
+  test('Paths with applyMatrix = false keep and invalidate geometry across transforms', () => {
+    const { view } = paper
+    view.viewSize = [100, 100]
+    const path = Path.rectangle({
+      point: [10, 10],
+      size: [20, 20],
+      fillColor: 'red',
+      applyMatrix: false
+    })
+    view.update(true)
+    view.update(true)
+    path.position = [40, 20]
+    view.update(true)
+    equals(getViewPixel(20, 20).alpha, 0)
+    equals(getViewPixel(40, 20), red)
+    path.segments[1].point.x += 20
+    view.update(true)
+    equals(getViewPixel(55, 20), red)
   })
 
   // Projects with many items that need a canvas of their own draw them into
