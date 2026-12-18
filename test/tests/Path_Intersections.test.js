@@ -996,4 +996,22 @@ describe('Path Intersections', () => {
     equals(getCurveIntersections(v1, v2, { sharesEnd: true }).length, 0)
     equals(getCurveIntersections(v2, v1, { sharesStart: true }).length, 0)
   })
+
+  test('Fat-line convex hull when handle distance1 < 0 and distance2 === 0', () => {
+    // Curve 1 dips across Curve 2 with distance1 < 0 and distance2 = 0 from
+    // Curve 2's baseline; dropping the first handle misses both intersections.
+    const path1 = new Path({
+      segments: [
+        [[0, -10], [0, 0], [30, 35]],
+        [[100, -10], [-30, 0], [0, 0]]
+      ]
+    })
+    const path2 = new Path({
+      segments: [
+        [[0, 0], [0, 0], [30, 0.05]],
+        [[100, 0], [-30, 0.05], [0, 0]]
+      ]
+    })
+    equals(path1.getIntersections(path2).length, 2)
+  })
 })
