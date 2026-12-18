@@ -37,6 +37,7 @@ import {
   getCurveTangent,
   getCurveTimeAt,
   getNearestCurveTime,
+  getNearestCurveTimeCoordinates,
   getPathSegments,
   getRegionBounds,
   hasHandles
@@ -171,7 +172,7 @@ type Points = {
   ys: number[]
   isEnds: boolean[]
   parents: number[]
-  vertexIndices: Record<number, number>
+  vertexIndices: number[]
 }
 
 const { abs, atan2, cos, min, max, PI, sign, sin, sqrt } = Math
@@ -203,7 +204,7 @@ export function createGraph(operands: Operand[]): Graph {
     ys: [],
     isEnds: [],
     parents: [],
-    vertexIndices: {}
+    vertexIndices: []
   }
   const collisions = cutCurves(graph, points)
   mergeVertices(graph, points, collisions)
@@ -572,6 +573,8 @@ function mergeVertices(graph: Graph, points: Points, collisions: number[][]) {
     bounds: number[]
     cut1: Cut
     cut2: Cut
+    from: number
+    to: number
   }
 
   // Checks whether a vertex may cut the piece of a curve, as one that doesn't
@@ -582,8 +585,8 @@ function mergeVertices(graph: Graph, points: Points, collisions: number[][]) {
     vertex: Vertex
   ): boolean {
     return (
-      getVertex(points, piece.cut1.point) !== index &&
-      getVertex(points, piece.cut2.point) !== index &&
+      piece.from !== index &&
+      piece.to !== index &&
       isInBounds(piece.bounds, vertex.x, vertex.y)
     )
   }
@@ -616,7 +619,15 @@ function mergeVertices(graph: Graph, points: Points, collisions: number[][]) {
     if (part) {
       uniteBounds(bounds, getCurveControlBounds(part, epsilon))
     }
-    pieces.push({ values: v, part, bounds, cut1, cut2 })
+    pieces.push({
+      values: v,
+      part,
+      bounds,
+      cut1,
+      cut2,
+      from: getVertex(points, cut1.point),
+      to: getVertex(points, cut2.point)
+    })
   }
 
   function cutAtHotPixels(i: number) {
@@ -632,28 +643,37 @@ function mergeVertices(graph: Graph, points: Points, collisions: number[][]) {
         for (const index of candidates) {
           const vertex = graph.vertices[index]
           if (isNearPiece(piece, index, vertex)) {
-            const point = new Point(vertex.x, vertex.y)
-            const t = getNearestCurveTime(piece.values, point, epsilon)
+            const t = getNearestCurveTimeCoordinates(
+              piece.values,
+              vertex.x,
+              vertex.y,
+              epsilon
+            )
             // Cut where the piece passes within epsilon of the vertex, or
             // where it passed over it, as it moved to its vertices:
-            if (
-              t > 0 &&
-              t < 1 && (
+            if (t > 0 && t < 1) {
+              const point = new Point(vertex.x, vertex.y)
+              if (
                 point.isClose(getCurvePoint(piece.values, t), epsilon) ||
                 isPassed(piece, point)
-              )
-            ) {
-              const { cut1, cut2 } = piece
-              const cut = {
-                time: curves[i].hasHandles
-                  ? cut1.time + (cut2.time - cut1.time) * t
-                  : getNearestCurveTime(values[i], point, epsilon),
-                point: vertex.point
+              ) {
+                const { cut1, cut2 } = piece
+                const cut = {
+                  time: curves[i].hasHandles
+                    ? cut1.time + (cut2.time - cut1.time) * t
+                    : getNearestCurveTimeCoordinates(
+                        values[i],
+                        vertex.x,
+                        vertex.y,
+                        epsilon
+                      ),
+                  point: vertex.point
+                }
+                cuts[i].push(cut)
+                addPiece(pieces, i, cut1, cut)
+                addPiece(pieces, i, cut, cut2)
+                break
               }
-              cuts[i].push(cut)
-              addPiece(pieces, i, cut1, cut)
-              addPiece(pieces, i, cut, cut2)
-              break
             }
           }
         }
@@ -1148,18 +1168,22 @@ function getRoot(parents: number[], i: number): number {
   return i
 }
 
+// Relies on createVertices() having flattened parents since the last merge:
 function getVertex(points: Points, point: number): number {
-  return points.vertexIndices[getRoot(points.parents, point)]
+  return points.vertexIndices[points.parents[point]]
 }
 
 // Creates the vertices of the points as they are merged so far, each at the
 // position of a curve end if it has one:
 function createVertices(graph: Graph, points: Points) {
   const { xs, ys, isEnds, parents } = points
-  const vertexIndices: Record<number, number> = {}
+  const count = xs.length
+  const vertexIndices: number[] = new Array(count)
   const vertices: Vertex[] = []
-  for (let i = 0, l = xs.length; i < l; i++) {
+  for (let i = 0; i < count; i++) {
     const root = getRoot(parents, i)
+    // Flatten links so getVertex() can index vertexIndices via parents[point]:
+    parents[i] = root
     const index = vertexIndices[root]
     if (index === undefined || isEnds[i] && !vertices[index].isEnd) {
       vertices[(vertexIndices[root] ??= vertices.length)] = {

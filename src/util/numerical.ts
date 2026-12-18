@@ -302,7 +302,7 @@ export function solveQuadratic(
     // If the discriminant is very small, we can try to normalize
     // the coefficients, so that we may get better accuracy.
     if (D && abs(D) < MACHINE_EPSILON) {
-      const f = getNormalizationFactor(abs(a), abs(b), abs(c))
+      const f = getNormalizationFactor(Math.max(abs(a), abs(b), abs(c)))
       if (f) {
         a *= f
         b *= f
@@ -377,7 +377,7 @@ export function solveCubic(
   roots: number[],
   min = -Infinity, max = Infinity
 ): number {
-  const f = getNormalizationFactor(abs(a), abs(b), abs(c), abs(d))
+  const f = getNormalizationFactor(Math.max(abs(a), abs(b), abs(c), abs(d)))
   let x!: number
   let b1!: number
   let c2!: number
@@ -579,27 +579,34 @@ export function solveBernstein(
   width: number
 ): number {
   let count = 0
+  const { length } = coefficients
+  const evaluationBuffer = new Array(length)
+  const subdivideValues = new Array(length)
+  const subdivideErrors = new Array(length)
 
   // Splits the coefficients at the middle through the algorithm of
   // de Casteljau, and their errors with them, plus the rounding of
   // each step:
   function subdivide(values: number[], bounds: number[]) {
-    const left: number[] = []
-    const right: number[] = []
-    const leftBounds: number[] = []
-    const rightBounds: number[] = []
-    const v = values.slice()
-    const e = bounds.slice()
-    for (let n = v.length; n > 0; n--) {
-      left.push(v[0])
-      right.unshift(v[n - 1])
-      leftBounds.push(e[0])
-      rightBounds.unshift(e[n - 1])
+    const left = new Array(length)
+    const right = new Array(length)
+    const leftBounds = new Array(length)
+    const rightBounds = new Array(length)
+    for (let i = 0; i < length; i++) {
+      subdivideValues[i] = values[i]
+      subdivideErrors[i] = bounds[i]
+    }
+    for (let k = 0, n = length; n > 0; k++, n--) {
+      left[k] = subdivideValues[0]
+      right[n - 1] = subdivideValues[n - 1]
+      leftBounds[k] = subdivideErrors[0]
+      rightBounds[n - 1] = subdivideErrors[n - 1]
       for (let i = 0; i < n - 1; i++) {
-        v[i] = (v[i] + v[i + 1]) / 2
-        e[i] = (
-          (e[i] + e[i + 1]) / 2 +
-          MACHINE_EPSILON * abs(v[i])
+        const value = (subdivideValues[i] + subdivideValues[i + 1]) / 2
+        subdivideValues[i] = value
+        subdivideErrors[i] = (
+          (subdivideErrors[i] + subdivideErrors[i + 1]) / 2 +
+          MACHINE_EPSILON * abs(value)
         )
       }
     }
@@ -607,13 +614,18 @@ export function solveBernstein(
   }
 
   function evaluate(values: number[], t: number) {
-    const v = values.slice()
-    for (let n = v.length - 1; n > 0; n--) {
+    for (let i = 0; i < length; i++) {
+      evaluationBuffer[i] = values[i]
+    }
+    for (let n = length - 1; n > 0; n--) {
       for (let i = 0; i < n; i++) {
-        v[i] = v[i] + (v[i + 1] - v[i]) * t
+        evaluationBuffer[i] = (
+          evaluationBuffer[i] +
+          (evaluationBuffer[i + 1] - evaluationBuffer[i]) * t
+        )
       }
     }
-    return v[0]
+    return evaluationBuffer[0]
   }
 
   function solve(
@@ -625,7 +637,7 @@ export function solveBernstein(
     let changes = 0
     let zeros = 0
     let sign = 0
-    for (let i = 0, l = values.length; i < l; i++) {
+    for (let i = 0; i < length; i++) {
       const value = values[i]
       if (abs(value) <= bounds[i]) {
         zeros++
@@ -638,7 +650,7 @@ export function solveBernstein(
       }
     }
     if (
-      zeros === values.length ||
+      zeros === length ||
       (changes || zeros) && to - from <= width
     ) {
       roots[count++] = (from + to) / 2
@@ -647,20 +659,18 @@ export function solveBernstein(
       // which bisection refines to the precision of the numbers:
       let a = 0
       let b = 1
+      const span = to - from
       const isNegative = values[0] < 0
-      while (
-        from + (to - from) * a < from + (to - from) * b &&
-        (a + b) / 2 > a &&
-        (a + b) / 2 < b
-      ) {
-        const t = (a + b) / 2
+      let t = (a + b) / 2
+      while (from + span * a < from + span * b && t > a && t < b) {
         if (evaluate(values, t) < 0 === isNegative) {
           a = t
         } else {
           b = t
         }
+        t = (a + b) / 2
       }
-      roots[count++] = from + (to - from) * (a + b) / 2
+      roots[count++] = from + span * t
     } else if (changes || zeros) {
       const parts = subdivide(values, bounds)
       const middle = (from + to) / 2
@@ -744,13 +754,12 @@ function getDiscriminant(a: number, b: number, c: number): number {
 const minNorm = 1e-8
 const maxNorm = 1e8
 
-function getNormalizationFactor(...values: number[]) {
+function getNormalizationFactor(norm: number) {
   // Normalize coefficients à la Jenkins & Traub's RPOLY.
   // Normalization is done by scaling coefficients with a power of 2, so
   // that all the bits in the mantissa remain unchanged.
   // Use the infinity norm (max(sum(abs(a)…)) to determine the appropriate
   // scale factor. See @hkrish in #1087#issuecomment-231526156
-  const norm = max(...values)
   return norm && (norm < minNorm || norm > maxNorm)
     ? pow(2, -round(log2(norm)))
     : 0
