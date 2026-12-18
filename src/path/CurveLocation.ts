@@ -172,12 +172,13 @@ export class CurveLocation extends Base {
       }
     }
 
-    // A location stays on a curve, also after splitting and dividing:
+    // A location stays on a curve after splitting, dividing or reversing:
     return (
       this.#curve ||
       trySegment(this.#segment) ||
       trySegment(this.#segment1) ||
       trySegment(this.#segment2?.previous ?? null) ||
+      trySegment(this.#segment2) ||
       null
     )
   }
