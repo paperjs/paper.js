@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 19 00:47:20 2026 +0100
+ * Date: Sat Dec 19 00:54:10 2026 +0100
  */
 var paper = (function() {
 
@@ -29080,7 +29080,9 @@ var paper = (function() {
 			const value = dashes?.[property] ?? values[property];
 			const isPaintServer = entry.type === "color" && value && (value.gradient || value.pattern);
 			if (parent && !(property in parentStyle)) parentStyle[property] = parentValues[property];
-			if (value !== void 0 && !(options.isInSymbol && (isGroup || item._style._values[property] === void 0)) && (isPaintServer ? !isGroup : entry.exportFilter ? entry.exportFilter(item, value) : options.reduceAttributes === false || !parent || !equals(parentStyle[property], value))) setAttributes(attrs, style, entry, value, values.direction, options);
+			const key = property;
+			const isInheritedStyle = options.isInSymbol && property in item._style._defaults && (isGroup || (item._getStyles(key)?.every((s) => s._values[key] === void 0) ?? item._style._values[key] === void 0));
+			if (value !== void 0 && !isInheritedStyle && (isPaintServer ? !isGroup : entry.exportFilter ? entry.exportFilter(item, value) : options.reduceAttributes === false || !parent || !equals(parentStyle[property], value))) setAttributes(attrs, style, entry, value, values.direction, options);
 		}
 		const filter = item._style._getOwn("shadowColor") && item.hasShadow() && exportShadow(item, options);
 		if (filter) attrs.filter = filter;
@@ -29270,7 +29272,7 @@ var paper = (function() {
 		const definition = getDefinitionById((getSvgAttribute(node, "href") ?? "").substring(1), options);
 		const radial = type === "radialgradient";
 		let gradient;
-		if (definition instanceof Color) {
+		if (definition instanceof Color && definition.gradient) {
 			gradient = definition.gradient;
 			if (gradient.radial !== radial) {
 				gradient = gradient.clone();
@@ -29279,6 +29281,10 @@ var paper = (function() {
 		} else {
 			const stops = [];
 			for (const child of node.children) stops.push(applyAttributes(new GradientStop(), child, options));
+			if (stops.length < 2) {
+				applyAttributes(stops.length ? stops[0].color.clone() : definition instanceof Color ? definition.clone() : new Color(0, 0, 0, 0), node, options);
+				return null;
+			}
 			gradient = new Gradient(stops, radial);
 		}
 		let origin;
@@ -29346,10 +29352,15 @@ var paper = (function() {
 				"Mid",
 				"Mid"
 			];
+			const { rootSize } = options;
 			raster.on("load", () => {
+				const imageOptions = {
+					...options,
+					rootSize
+				};
 				const imageSize = raster.size;
-				let size = getSize(node, options, ["width", "height"], { optional: true }) ?? imageSize;
-				let point = getPoint(node, options);
+				let size = getSize(node, imageOptions, ["width", "height"], { optional: true }) ?? imageSize;
+				let point = getPoint(node, imageOptions);
 				if (align[0] !== "none") {
 					const factors = {
 						Min: 0,
@@ -29580,11 +29591,6 @@ var paper = (function() {
 			options.definitions[value] = item;
 			if ("name" in item && value !== String(Number(value))) item.name = value;
 		},
-		"clip-path": applyClipMask,
-		"mask": applyClipMask,
-		"gradientTransform": applyTransform,
-		"patternTransform": applyTransform,
-		"transform": applyTransform,
 		"fill-opacity": applyOpacity,
 		"stroke-opacity": applyOpacity,
 		"visibility"(item, value) {
@@ -29605,9 +29611,12 @@ var paper = (function() {
 			if ("blendMode" in item) item.blendMode = value;
 		},
 		"font-style"(item, value) {
-			if ("fontWeight" in item && /^(italic|oblique)$/.test(value)) {
+			if ("fontWeight" in item) {
 				const weight = `${item.fontWeight}`.replace(/\s*\b(italic|oblique)\b/gi, "");
-				item.fontWeight = /^(normal|400)$/.test(weight) ? value : `${weight} ${value}`;
+				if (/^(italic|oblique)$/i.test(value)) {
+					const style = value.toLowerCase();
+					item.fontWeight = /^(normal|400)$/.test(weight) ? style : `${weight} ${style}`;
+				} else if (value === "normal") item.fontWeight = weight || "normal";
 			}
 		},
 		"letter-spacing"(item, value) {
@@ -29625,6 +29634,11 @@ var paper = (function() {
 		"offset"(item, value) {
 			if ("offset" in item) item.offset = parseFloat(value) / (/%$/.test(value) ? 100 : 1);
 		},
+		"clip-path": applyClipMask,
+		"mask": applyClipMask,
+		"gradientTransform": applyTransform,
+		"patternTransform": applyTransform,
+		"transform": applyTransform,
 		"viewBox"(item, value, name, node, styles, options) {
 			if (item instanceof Group) {
 				const rect = new Rectangle(convertValue(value, "array"));
@@ -29662,7 +29676,7 @@ var paper = (function() {
 		return result;
 	}
 	function getDefinitionById(id, options) {
-		if (id && !options.definitions[id]) {
+		if (id && !options.definitions[id] && !options.used.has(id)) {
 			const node = getElementById(id);
 			if (node) importNode(node, options);
 		}
@@ -29742,14 +29756,18 @@ var paper = (function() {
 		const { settings } = getScope();
 		const { applyMatrix, insertItems } = settings;
 		const importer = importers[type];
+		const { id } = node;
+		const wasUsed = !!id && options.used.has(id);
 		let item;
 		let restored = null;
+		if (id && !wasUsed) options.used.add(id);
 		try {
 			settings.applyMatrix = false;
 			settings.insertItems = false;
 			restored = restoreItem(node, options);
 			item = restored ?? importer?.(node, type, options) ?? null;
 		} finally {
+			if (id && !wasUsed) options.used.delete(id);
 			settings.insertItems = insertItems;
 			settings.applyMatrix = applyMatrix;
 		}

@@ -686,11 +686,15 @@ function applyStyle(item, node, options) {
             parentStyle[property] = parentValues[property];
         }
         // Skip undefined values, as found on groups with mixed children, and in
-        // symbols, the values that items leave unset and the merged ones of
-        // groups, as the <use> elements provide them:
+        // symbols, the style values that items leave unset and the merged ones of
+        // groups, as the <use> elements provide them (keep opacity/blendMode and
+        // TextItem styles stored on the story):
+        const key = property;
+        const isInheritedStyle = (options.isInSymbol &&
+            property in item._style._defaults && (isGroup || (item._getStyles(key)?.every(s => s._values[key] === undefined) ??
+            item._style._values[key] === undefined)));
         if (value !== undefined &&
-            !(options.isInSymbol &&
-                (isGroup || item._style._values[property] === undefined)) && (isPaintServer
+            !isInheritedStyle && (isPaintServer
             ? !isGroup
             : entry.exportFilter
                 ? entry.exportFilter(item, value)
