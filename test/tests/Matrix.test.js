@@ -145,4 +145,14 @@ describe('Matrix', () => {
       equals(m.rotation, angle, `rotate(${angle}).scale(0, 1).rotation`)
     }
   })
+
+  test('decompose() reads the scaling of matrices without rotation exactly', () => {
+    // 7.7 * 7.7 / 7.7 is 7.700000000000001:
+    const values = [7.7, -7.7].flatMap(a => [[a, 7.7], [a, -7.7], [a, 0.3]])
+    for (const [a, d] of values) {
+      const { scaling } = new Matrix(a, 0, 0, d, 0, 0)
+      const expected = a > 0 ? d : -d
+      equals(scaling.y === expected, true, `(${a}, ${d}).scaling.y`)
+    }
+  })
 })

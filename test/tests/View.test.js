@@ -53,6 +53,30 @@ describe('View', () => {
     )
   })
 
+  test('view.zoom reads back exactly what was set', () => {
+    // 0.91 * (2 / 0.91) is 1.9999999999999998:
+    const { view } = paper
+    view.zoom = 0.91
+    view.zoom = 2
+    equals(view.zoom === 2, true, 'from 0.91')
+    // Across zooms, including mirrored views, keeping the center:
+    const misses = []
+    for (const scale of [1, -1]) {
+      view.matrix = new Matrix(1, 0, 0, scale, 0, 0)
+      view.center = [10, 20]
+      for (let i = 1; i <= 2000; i++) {
+        view.zoom = i / 100
+        if (view.zoom !== i / 100) {
+          misses.push(view.zoom)
+        }
+      }
+      equals(view.center, new Point(10, 20), `view.center, scale ${scale}`)
+      equals(view.scaling.y, 20 * scale, `view.scaling.y, scale ${scale}`)
+    }
+    equals(misses, [])
+    view.matrix = new Matrix()
+  })
+
   test('view.rotation of mirrored view (#1893)', () => {
     // The view is 100x100, so it rotates around (50, 50), which stays in place:
     // (x, y) -> (cos * x - sin * y, sin * x + cos * y) when not mirrored, and
