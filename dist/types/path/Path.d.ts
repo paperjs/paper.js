@@ -12,7 +12,7 @@ import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts';
 import type { StrokeProfileStopProps } from './StrokeProfileStop.ts';
 import type { DrawParam } from '../item/draw.ts';
 import type { HitTestOptions } from '../item/HitResult.ts';
-import type { BoundsOptions, TransformOptions } from '../item/Item.ts';
+import type { InternalBoundsOptions, TransformOptions } from '../item/Item.ts';
 /**
  * The path item represents a path in a Paper.js project. Paths are created
  * with `new Path()` or {@link PathItem.create(segments)}, and shapes with
@@ -30,7 +30,6 @@ export declare class Path extends PathItem {
     _length: number | undefined;
     _area: number | undefined;
     _strokeProfile: StrokeProfile | null;
-    _strokeOutline: PathItem | undefined;
     /**
      * Creates a new path item and places it at the top of the active layer.
      *
@@ -1038,8 +1037,7 @@ export declare class Path extends PathItem {
     arcBy(through: PointLike, to: PointLike): this;
     arcBy(to: PointLike, clockwise?: boolean): this;
     closePath(tolerance?: number): this;
-    _getBounds(matrix: Matrix | null, options: BoundsOptions): Rectangle;
-    _getStrokeOutline(): PathItem;
+    _getBounds(matrix: Matrix | null, options: InternalBoundsOptions): Rectangle;
     /**
      * {@grouptitle Stroke Profile}
      *
@@ -1068,13 +1066,13 @@ export declare class Path extends PathItem {
      * and {@link Item#strokeBounds} and hit-testing measure that area.
      * The children of compound paths are drawn with the stroke of their
      * parent, each with its own profile. With {@link Style#strokeScaling}
-     * off, the profile scales with the view. The boolean operations and
-     * {@link PathItem#resolveCrossings()} return paths with the profile
-     * of each path that they run along, with a step where two of them
-     * meet, and {@link PathItem#offset()} carries each stop over along
-     * its normal. {@link PathItem#interpolate()} blends the profiles of
-     * both paths at the stops of each. SVG export returns paths without the
-     * profile.
+     * off, the profile keeps its width in the view, as plain strokes do.
+     * The boolean operations and {@link PathItem#resolveCrossings()}
+     * return paths with the profile of each path that they run along, with
+     * a step where two of them meet, and {@link PathItem#offset()} carries
+     * each stop over along its normal. {@link PathItem#interpolate()}
+     * blends the profiles of both paths at the stops of each. SVG export
+     * returns paths without the profile.
      *
      * @example
      * var path = Path.line([20, 50], [180, 50]);

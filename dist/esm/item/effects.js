@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, Effect, EffectInstance, Group, Matrix, splice } from "../internal.js";
+import { Change, Effect, EffectInstance, Group, Matrix, PathItem, splice } from "../internal.js";
 /**
  * The live effects of items, for `use(effects)` with `paper/core`, see the
  * `use()` function there.
@@ -56,12 +56,18 @@ export function removeEffects(item, start = 0, end) {
     return removed;
 }
 // NOTE: Documentation is in Item#getEffectOutput()
-export function getEffectOutput(item) {
+export function getEffectOutput(item, matrix) {
+    const mx = hasNonScalingProfile(item)
+        ? matrix?._orNullIfIdentity()?._shiftless() ?? null
+        : null;
     let output = item._effectOutput;
-    if (output === undefined || item._effectVersion !== Effect._version) {
-        const art = item._hasEffects() && getEffectArt(item);
-        output = art ? item._applyEffects(art) ?? art : null;
+    if (output === undefined ||
+        item._effectVersion !== Effect._version ||
+        (mx ? !mx.equals(item._effectMatrix) : item._effectMatrix != null)) {
+        const art = item._hasEffects() && getEffectArt(item, matrix);
+        output = art ? item._applyEffects(art, mx) ?? art : null;
         item._effectOutput = output;
+        item._effectMatrix = mx?.clone() ?? null;
         item._effectVersion = Effect._version;
     }
     return output;
@@ -69,17 +75,22 @@ export function getEffectOutput(item) {
 // Returns a copy of the item for its effects to apply to, in its own
 // coordinates, with the effects of its content expanded and without its own.
 // Drawing the item applies its opacity and blend mode, so the copy has none:
-export function getEffectArt(item) {
+export function getEffectArt(item, matrix) {
     const art = item.clone({ insert: false });
     art.effects = null;
     art.matrix = new Matrix();
     art.opacity = 1;
     art.blendMode = 'normal';
-    function expand(source, copy) {
+    function expand(source, copy, parentMatrix) {
         for (const [i, child] of (source._children ?? []).entries()) {
             // The copy has the same children as its source:
             const copied = copy._children[i];
-            let output = getEffectOutput(child);
+            const childMatrix = parentMatrix
+                ? parentMatrix.appended(child._matrix)
+                : hasNonScalingProfile(child) && child.view
+                    ? child.viewMatrix
+                    : null;
+            let output = getEffectOutput(child, childMatrix);
             if (output) {
                 output = output.clone({ insert: false });
                 output.transform(child._matrix);
@@ -91,16 +102,16 @@ export function getEffectArt(item) {
                 copied.replaceWith(output);
             }
             else {
-                expand(child, copied);
+                expand(child, copied, childMatrix);
             }
         }
     }
-    expand(item, art);
+    expand(item, art, matrix);
     return art;
 }
 // NOTE: Documentation is in Item#getPreviewBounds()
 export function getPreviewBounds(item, matrix) {
-    const output = getEffectOutput(item);
+    const output = getEffectOutput(item, hasNonScalingProfile(item) && item.view ? item.viewMatrix : null);
     const children = item._children;
     const clipItem = item instanceof Group ? item._getClipItem() : null;
     // Without effects in it, it's the item's own, and a clipped group's is its
@@ -130,4 +141,9 @@ export function getPreviewBounds(item, matrix) {
 }
 function containsEffects(item) {
     return item._hasEffects() || !!item._children?.some(containsEffects);
+}
+function hasNonScalingProfile(item) {
+    return item instanceof PathItem
+        ? !item.style.strokeScaling && item._hasStrokeProfile()
+        : !!item._children?.some(hasNonScalingProfile);
 }

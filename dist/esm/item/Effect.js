@@ -232,21 +232,21 @@ function registerEffects() {
         type: 'outline',
         label: 'Outline Stroke',
         onApply(event) {
-            return applyToPaths(event.art, expandStroke);
+            return applyToPaths(event.art, expandStroke, event.matrix);
         }
     });
 }
 // Applies the function to the paths in the art, and returns the art with the
 // paths replaced by what it returns:
-function applyToPaths(art, func) {
+function applyToPaths(art, func, matrix) {
     if (art instanceof PathItem) {
-        return func(art);
+        return func(art, matrix);
     }
     const children = art._children;
     if (children) {
         for (let i = children.length - 1; i >= 0; i--) {
             const child = children[i];
-            const result = applyToPaths(child, func);
+            const result = applyToPaths(child, func, matrix?.appended(child._matrix));
             if (result !== child) {
                 child.replaceWith(result);
             }

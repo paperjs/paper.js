@@ -161,6 +161,7 @@ export declare class Item extends Emitter {
     _effects: EffectInstance[] | null;
     _drawnBounds: Rectangle | null | undefined;
     _effectOutput: Item | null | undefined;
+    _effectMatrix: Matrix | null | undefined;
     _effectVersion: number;
     _outline: Path2D | null | undefined;
     constructor(props?: any, point?: PointLike);
@@ -688,7 +689,8 @@ export declare class Item extends Emitter {
      * @return the output of the effects
      */
     getEffectOutput(): Item | null;
-    _applyEffects(art: Item): Item | null;
+    _getEffectOutput(matrix?: Matrix | null): Item | null;
+    _applyEffects(art: Item, matrix?: Matrix | null): Item | null;
     /**
      * The bounds of what the item looks like with its effects and shadows, in
      * the coordinate space of its parent: of their output with its strokes and

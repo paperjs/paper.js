@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Item, Path, PathItem, Point, drawGeometry, drawOutlined, getCommandPoints, getPathArea, getPathLength, getPathValues, getStrokeOutline, interpolateParts, isPlainObject, push, registerClasses } from "../internal.js";
+import { ChangeFlag, Item, Path, PathItem, Point, drawGeometry, drawOutlined, getCommandPoints, getPathArea, getPathLength, getPathValues, interpolateParts, isPlainObject, push, registerClasses } from "../internal.js";
 /**
  * A compound path is a complex path that is made up of one or more
  * simple sub-paths. It can have the `nonzero` fill rule, or the `evenodd` rule
@@ -195,6 +195,9 @@ export class CompoundPath extends PathItem {
     }
     _changed(flags) {
         super._changed(flags);
+        if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) {
+            this._strokeOutline = undefined;
+        }
         // The children have their strokes in the compound path's style, so
         // their bounds and outlines change with it:
         if (flags & ChangeFlag.STROKE) {
@@ -207,10 +210,6 @@ export class CompoundPath extends PathItem {
     _hasStrokeProfile() {
         return (this.hasStroke() &&
             this._children.some(child => child._strokeProfile));
-    }
-    // @override
-    _getStrokeOutline() {
-        return getStrokeOutline(this);
     }
     _hitTestChildren(point, options, viewMatrix) {
         return super._hitTestChildren(point, 

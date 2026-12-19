@@ -44,6 +44,10 @@ export type ArcByArguments = [through: PointLike, to: PointLike] | [to: PointLik
  * {@link Path} and {@link CompoundPath}.
  */
 export declare abstract class PathItem extends Item {
+    _strokeOutline: {
+        outline: PathItem;
+        matrix: Matrix | null;
+    } | undefined;
     _scaleStroke(matrix: Matrix): void;
     /**
      * Creates a path item from the given SVG path-data, determining if the
@@ -134,9 +138,9 @@ export declare abstract class PathItem extends Item {
      */
     toRegion(): RegionValues;
     abstract _hasStrokeProfile(): boolean;
-    abstract _getStrokeOutline(): PathItem;
+    _getStrokeOutline(matrix?: Matrix | null): PathItem;
     _hasEffects(): boolean;
-    _applyEffects(art: Item): Item | null;
+    _applyEffects(art: Item, matrix?: Matrix | null): Item | null;
     _canComposite(): boolean;
     _contains(point: Point): boolean;
     /**

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 19 14:03:46 2026 +0100
+ * Date: Sat Dec 19 16:36:23 2026 +0100
  *
  ***
  *
@@ -12268,9 +12268,12 @@ var paper = (function() {
 		* @return the output of the effects
 		*/
 		getEffectOutput() {
-			return this._hasEffects() ? getFeature("effects").getEffectOutput(this) : null;
+			return this._getEffectOutput(this.view ? this.viewMatrix : null);
 		}
-		_applyEffects(art) {
+		_getEffectOutput(matrix) {
+			return this._hasEffects() ? getFeature("effects").getEffectOutput(this, matrix) : null;
+		}
+		_applyEffects(art, matrix) {
 			let output = null;
 			for (const instance of this._effects ?? []) {
 				const { effect } = instance;
@@ -12279,7 +12282,8 @@ var paper = (function() {
 					output ??= art;
 					output = onApply.call(instance, {
 						art: output,
-						item: this
+						item: this,
+						matrix
 					}) || output;
 				}
 			}
@@ -16094,16 +16098,16 @@ var paper = (function() {
 			type: "outline",
 			label: "Outline Stroke",
 			onApply(event) {
-				return applyToPaths(event.art, expandStroke);
+				return applyToPaths(event.art, expandStroke, event.matrix);
 			}
 		});
 	}
-	function applyToPaths(art, func) {
-		if (art instanceof PathItem) return func(art);
+	function applyToPaths(art, func, matrix) {
+		if (art instanceof PathItem) return func(art, matrix);
 		const children = art._children;
 		if (children) for (let i = children.length - 1; i >= 0; i--) {
 			const child = children[i];
-			const result = applyToPaths(child, func);
+			const result = applyToPaths(child, func, matrix?.appended(child._matrix));
 			if (result !== child) child.replaceWith(result);
 		}
 		return art;
@@ -17279,7 +17283,7 @@ var paper = (function() {
 			}
 			result = filter(result);
 		}
-		if (!result) result = item._hitTestChildren(localPoint, options, viewMatrix) || shouldCheckSelf && filter(item._hitTestSelf(localPoint, options, viewMatrix, item.strokeScaling ? null : viewMatrix._shiftless().invert())) || null;
+		if (!result) result = item._hitTestChildren(localPoint, options, viewMatrix) || shouldCheckSelf && filter(item._hitTestSelf(localPoint, options, viewMatrix, item.style.strokeScaling ? null : viewMatrix._shiftless().invert())) || null;
 		if (result?.point && !options.all) result.point = pointMatrix.transform(result.point);
 		return result;
 	}
@@ -17644,7 +17648,12 @@ var paper = (function() {
 		const isNativeBlend = !isNormalBlend && nativeBlendModes[blendMode];
 		const style = item._style;
 		const hasShadow = (isNormalBlend || isNativeBlend) && (style._values.shadowColor != null || isInheritingStyle()) && !!style._getOwn("shadowColor") && style.hasShadow() && style.hasFill() && style.hasStroke();
-		const isDirect = !hasShadow && (isNormalBlend && opacity === 1 && !(item instanceof Group && item.isolated) || (isNativeBlend || isNormalBlend && opacity < 1) && item._canComposite() && !item.getEffectOutput());
+		const needsStrokeMatrix = !parentStrokeMatrix && item._canScaleStroke && (style._values.strokeScaling !== void 0 || isInheritingStyle()) && !style._getOwn("strokeScaling");
+		const hasEffects = item._hasEffects();
+		let viewMatrix = needsStrokeMatrix || hasEffects ? getViewMatrix(param) : void 0;
+		const strokeMatrix = parentStrokeMatrix ? parentStrokeMatrix.appended(matrix) : needsStrokeMatrix ? viewMatrix : null;
+		const effectMatrix = strokeMatrix ?? (hasEffects ? viewMatrix : null);
+		const isDirect = !hasShadow && (isNormalBlend && opacity === 1 && !(item instanceof Group && item.isolated) || (isNativeBlend || isNormalBlend && opacity < 1) && item._canComposite() && !item._getEffectOutput(effectMatrix));
 		const { isolation, target } = param;
 		if (isolation && param.isCollecting) {
 			const outer = isolation.depth;
@@ -17671,7 +17680,6 @@ var paper = (function() {
 		let buffer = null;
 		let isFresh = false;
 		let isLarge = false;
-		let viewMatrix;
 		const area = isolation && item._drawnArea?.version === state.version ? item._drawnArea : null;
 		if (area) {
 			isFresh = true;
@@ -17757,10 +17765,8 @@ var paper = (function() {
 			}
 			if (pixelRatio !== 1) ctx.scale(pixelRatio, pixelRatio);
 		}
-		const needsStrokeMatrix = !parentStrokeMatrix && item._canScaleStroke && (style._values.strokeScaling !== void 0 || isInheritingStyle()) && !style._getOwn("strokeScaling");
 		const hasDraw = !isFresh && item.responds("draw");
-		if (!viewMatrix && (!isDirect || needsStrokeMatrix || hasDraw)) viewMatrix = getViewMatrix(param);
-		const strokeMatrix = parentStrokeMatrix ? parentStrokeMatrix.appended(matrix) : needsStrokeMatrix ? viewMatrix : null;
+		if (!viewMatrix && (!isDirect || hasDraw)) viewMatrix = getViewMatrix(param);
 		const clip = !isDirect && !isFresh && param.clipItem;
 		const event = hasDraw ? new DrawEvent({
 			item,
@@ -17769,10 +17775,11 @@ var paper = (function() {
 			pixelRatio,
 			view: param.view ?? null
 		}) : null;
-		const output = !isFresh ? item.getEffectOutput() : null;
+		const output = !isFresh ? item._getEffectOutput(effectMatrix) : null;
 		const savesContext = !(isDirect && isIdentity && isNormalBlend && opacity === 1 && !strokeMatrix && !hasDraw && !output && item._getPathValues && !((style._values.shadowColor != null || isInheritingStyle()) && style.hasShadow()) && !((style._values.dashArray !== void 0 || isInheritingStyle()) && style._getOwn("dashArray")?.length));
 		if (savesContext) ctx.save();
-		const shouldTransform = !strokeMatrix || clip || event;
+		const hasStrokeTransform = !!(strokeMatrix && !output);
+		const shouldTransform = !hasStrokeTransform || clip || event;
 		if (isDirect) {
 			ctx.globalAlpha = opacity;
 			if (isNativeBlend) ctx.globalCompositeOperation = blendMode;
@@ -17787,14 +17794,14 @@ var paper = (function() {
 			item.emit("draw", event);
 			ctx.restore();
 		}
-		if (strokeMatrix) {
+		if (hasStrokeTransform) {
 			ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
 			const { offset } = param;
 			if (offset) ctx.translate(-offset.x, -offset.y);
 		}
 		if (!isFresh && !event?.prevented) {
 			const drawParam = hasShadow && !isDirect ? Object.assign(Object.create(param), { dontShadow: true }) : param;
-			if (output) drawItem(output, ctx, Object.assign(Object.create(drawParam), { updateMatrix: false }), strokeMatrix);
+			if (output) drawItem(output, ctx, Object.assign(Object.create(drawParam), { updateMatrix: false }));
 			else item._draw(ctx, drawParam, strokeMatrix);
 		}
 		if (savesContext) ctx.restore();
@@ -17939,7 +17946,7 @@ var paper = (function() {
 		let { rect, nonscaling = false } = result instanceof Rectangle ? { rect: result } : result;
 		if (options.shadow) rect = uniteShadow(item, rect, transform);
 		if (!(item instanceof Group)) {
-			const style = item._style;
+			const { style } = item;
 			nonscaling ||= style.hasStroke() && !style.strokeScaling;
 		}
 		if (cacheKey && !(options.stroke && nonscaling)) {
@@ -17969,7 +17976,7 @@ var paper = (function() {
 	* @private
 	*/
 	function getStrokeMatrix(item, matrix, options) {
-		const isScaling = item.strokeScaling;
+		const isScaling = item.style.strokeScaling;
 		const parent = options?.internal ? item : item._parent ?? item._symbol?._item;
 		let mx = isScaling ? matrix : (parent?.viewMatrix ?? item.view._matrix.clone()).invert();
 		const transform = isScaling && options?.transform;
@@ -18192,26 +18199,29 @@ var paper = (function() {
 		}
 		return removed;
 	}
-	function getEffectOutput(item) {
+	function getEffectOutput(item, matrix) {
+		const mx = hasNonScalingProfile(item) ? matrix?._orNullIfIdentity()?._shiftless() ?? null : null;
 		let output = item._effectOutput;
-		if (output === void 0 || item._effectVersion !== Effect._version) {
-			const art = item._hasEffects() && getEffectArt(item);
-			output = art ? item._applyEffects(art) ?? art : null;
+		if (output === void 0 || item._effectVersion !== Effect._version || (mx ? !mx.equals(item._effectMatrix) : item._effectMatrix != null)) {
+			const art = item._hasEffects() && getEffectArt(item, matrix);
+			output = art ? item._applyEffects(art, mx) ?? art : null;
 			item._effectOutput = output;
+			item._effectMatrix = mx?.clone() ?? null;
 			item._effectVersion = Effect._version;
 		}
 		return output;
 	}
-	function getEffectArt(item) {
+	function getEffectArt(item, matrix) {
 		const art = item.clone({ insert: false });
 		art.effects = null;
 		art.matrix = new Matrix();
 		art.opacity = 1;
 		art.blendMode = "normal";
-		function expand(source, copy) {
+		function expand(source, copy, parentMatrix) {
 			for (const [i, child] of (source._children ?? []).entries()) {
 				const copied = copy._children[i];
-				let output = getEffectOutput(child);
+				const childMatrix = parentMatrix ? parentMatrix.appended(child._matrix) : hasNonScalingProfile(child) && child.view ? child.viewMatrix : null;
+				let output = getEffectOutput(child, childMatrix);
 				if (output) {
 					output = output.clone({ insert: false });
 					output.transform(child._matrix);
@@ -18220,14 +18230,14 @@ var paper = (function() {
 					output.visible = child._visible;
 					output.clipMask = child._clipMask;
 					copied.replaceWith(output);
-				} else expand(child, copied);
+				} else expand(child, copied, childMatrix);
 			}
 		}
-		expand(item, art);
+		expand(item, art, matrix);
 		return art;
 	}
 	function getPreviewBounds(item, matrix) {
-		const output = getEffectOutput(item);
+		const output = getEffectOutput(item, hasNonScalingProfile(item) && item.view ? item.viewMatrix : null);
 		const children = item._children;
 		const clipItem = item instanceof Group ? item._getClipItem() : null;
 		if (output || children && containsEffects(clipItem ?? item)) {
@@ -18250,6 +18260,9 @@ var paper = (function() {
 	}
 	function containsEffects(item) {
 		return item._hasEffects() || !!item._children?.some(containsEffects);
+	}
+	function hasNonScalingProfile(item) {
+		return item instanceof PathItem ? !item.style.strokeScaling && item._hasStrokeProfile() : !!item._children?.some(hasNonScalingProfile);
 	}
 
 //#endregion
@@ -20381,24 +20394,27 @@ var paper = (function() {
 				fillRule: this.fillRule
 			};
 		}
+		_getStrokeOutline(matrix) {
+			const mx = matrix?._orNullIfIdentity()?._shiftless() ?? null;
+			let cached = this._strokeOutline;
+			if (!cached || (mx ? !mx.equals(cached.matrix) : cached.matrix !== null)) this._strokeOutline = cached = {
+				outline: getStrokeOutline(this, mx),
+				matrix: mx?.clone() ?? null
+			};
+			return cached.outline;
+		}
 		_hasEffects() {
 			return super._hasEffects() || this._hasStrokeProfile() && !(this._parent instanceof CompoundPath);
 		}
-		_applyEffects(art) {
-			let output = super._applyEffects(art);
+		_applyEffects(art, matrix) {
+			let output = super._applyEffects(art, matrix);
 			if (this._hasStrokeProfile()) {
 				if (output) output = getFeature("effects").Effect.get("outline")?.onApply?.({
 					art: output,
-					item: this
+					item: this,
+					matrix
 				}) || output;
-				else {
-					const outline = this._getStrokeOutline().clone({ insert: false });
-					outline.set({
-						fillColor: this.strokeColor,
-						strokeColor: null
-					});
-					output = expandStroke(art, outline);
-				}
+				else output = expandStroke(art, matrix, this);
 			}
 			return output;
 		}
@@ -21302,7 +21318,10 @@ var paper = (function() {
 					else if (this._curves) for (const curve of this._curves) curve._changed();
 				}
 			}
-			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) this._strokeOutline = void 0;
+			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) {
+				this._strokeOutline = void 0;
+				if (this._parent instanceof CompoundPath) this._parent._strokeOutline = void 0;
+			}
 		}
 		_getPaths() {
 			return [this];
@@ -22290,10 +22309,8 @@ var paper = (function() {
 		_getBounds(matrix, options) {
 			const segments = this._segments;
 			const closed = this._closed;
-			return options.handle ? getSegmentHandleBounds(segments, closed, this, matrix, options) : options.stroke ? this._hasStrokeProfile() ? this._getStrokeOutline().getBounds(matrix) : getSegmentStrokeBounds(segments, closed, this, matrix, options) : getSegmentBounds(segments, closed, this, matrix, options);
-		}
-		_getStrokeOutline() {
-			return this._strokeOutline ??= getStrokeOutline(this);
+			const strokeMatrix = options.stroke && this._hasStrokeProfile() && !this.style.strokeScaling ? getStrokeMatrix(this, matrix, options)?.inverted() : null;
+			return options.handle ? getSegmentHandleBounds(segments, closed, this, matrix, options) : options.stroke ? this._hasStrokeProfile() ? this._getStrokeOutline(options.internal ? strokeMatrix : strokeMatrix?.appended(this._matrix)).getBounds(matrix) : getSegmentStrokeBounds(segments, closed, this, matrix, options) : getSegmentBounds(segments, closed, this, matrix, options);
 		}
 		/**
 		* {@grouptitle Stroke Profile}
@@ -22323,13 +22340,13 @@ var paper = (function() {
 		* and {@link Item#strokeBounds} and hit-testing measure that area.
 		* The children of compound paths are drawn with the stroke of their
 		* parent, each with its own profile. With {@link Style#strokeScaling}
-		* off, the profile scales with the view. The boolean operations and
-		* {@link PathItem#resolveCrossings()} return paths with the profile
-		* of each path that they run along, with a step where two of them
-		* meet, and {@link PathItem#offset()} carries each stop over along
-		* its normal. {@link PathItem#interpolate()} blends the profiles of
-		* both paths at the stops of each. SVG export returns paths without the
-		* profile.
+		* off, the profile keeps its width in the view, as plain strokes do.
+		* The boolean operations and {@link PathItem#resolveCrossings()}
+		* return paths with the profile of each path that they run along, with
+		* a step where two of them meet, and {@link PathItem#offset()} carries
+		* each stop over along its normal. {@link PathItem#interpolate()}
+		* blends the profiles of both paths at the stops of each. SVG export
+		* returns paths without the profile.
 		*
 		* @example
 		* var path = Path.line([20, 50], [180, 50]);
@@ -22800,13 +22817,11 @@ var paper = (function() {
 		}
 		_changed(flags) {
 			super._changed(flags);
+			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) this._strokeOutline = void 0;
 			if (flags & ChangeFlag.STROKE) for (const child of this._children) child._bounds = child._strokeOutline = void 0;
 		}
 		_hasStrokeProfile() {
 			return this.hasStroke() && this._children.some((child) => child._strokeProfile);
-		}
-		_getStrokeOutline() {
-			return getStrokeOutline(this);
 		}
 		_hitTestChildren(point, options, viewMatrix) {
 			return super._hitTestChildren(point, options.class === Path ? options : Object.assign(Object.create(options), { fill: false }), viewMatrix);
@@ -23137,9 +23152,16 @@ var paper = (function() {
 		result.strokeColor = null;
 		return result;
 	}
-	function expandStroke(path, outline) {
+	function expandStroke(path, matrix, source = path) {
 		if (path.hasStroke()) {
-			outline ??= path.outline({ insert: false });
+			let outline;
+			if (matrix || source !== path) {
+				outline = source._getStrokeOutline(matrix).clone({ insert: false });
+				outline.set({
+					fillColor: path.strokeColor,
+					strokeColor: null
+				});
+			} else outline = path.outline({ insert: false });
 			if (path.hasFill()) {
 				path.strokeColor = null;
 				return new Group({
@@ -23151,12 +23173,28 @@ var paper = (function() {
 		}
 		return path;
 	}
-	function getStrokeOutline(item) {
+	function getStrokeOutline(item, matrix) {
+		const mx = matrix?._orNullIfIdentity()?._shiftless();
+		const inv = mx?.inverted();
 		const copy = getLocalCopy(item);
 		const alignment = getStrokeAlignment(item);
 		const parent = item._parent;
 		const area = alignment !== "center" && parent instanceof CompoundPath ? getLocalCopy(parent) : copy;
-		return outlinePaths(copy, getStrokeOptions(item), alignment, area);
+		if (mx && inv) {
+			transformItem(copy, mx, {
+				recursively: true,
+				setApplyMatrix: true
+			});
+			if (area !== copy) transformItem(area, item._matrix.isIdentity() ? mx : mx.appended(item._matrix.inverted()), {
+				recursively: true,
+				setApplyMatrix: true
+			});
+		}
+		const outline = outlinePaths(copy, getStrokeOptions(item), alignment, area);
+		return mx && inv ? transformItem(outline, inv, {
+			recursively: true,
+			setApplyMatrix: true
+		}) : outline;
 	}
 	function outlinePaths(item, options, alignment, area = item) {
 		const isAligned = alignment !== "center";
@@ -23506,7 +23544,7 @@ var paper = (function() {
 			findNearestCurve(path.curves, strokePoint, strokeSpace, best);
 			const nearest = best.point;
 			if (best.curve) location = new CurveLocation(best.curve, best.time);
-			const outline = hitStroke && path._hasStrokeProfile() && path._getStrokeOutline();
+			const outline = hitStroke && path._hasStrokeProfile() && path._getStrokeOutline(strokeSpace);
 			if (location && outline) {
 				const padding = options._tolerancePadding;
 				if (!outline.contains(point)) {

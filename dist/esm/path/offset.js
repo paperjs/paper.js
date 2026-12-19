@@ -67,10 +67,18 @@ export function outlinePathItem(item, options) {
 }
 // Returns the path with its stroke outlined next to its fill in its paint
 // order, as filled areas following its stroke profile, see the outline effect,
-// Item#expand() and PathItem#_applyEffects(), which passes its kept outline:
-export function expandStroke(path, outline) {
+// Item#expand() and PathItem#_applyEffects():
+export function expandStroke(path, matrix, source = path) {
     if (path.hasStroke()) {
-        outline ??= path.outline({ insert: false });
+        let outline;
+        if (matrix || source !== path) {
+            outline = source._getStrokeOutline(matrix).clone({ insert: false });
+            outline.set({ fillColor: path.strokeColor, strokeColor: null });
+        }
+        else {
+            // path.outline() handles path._matrix (which _getStrokeOutline() skips):
+            outline = path.outline({ insert: false });
+        }
         if (path.hasFill()) {
             path.strokeColor = null;
             return new Group({
@@ -82,7 +90,9 @@ export function expandStroke(path, outline) {
     }
     return path;
 }
-export function getStrokeOutline(item) {
+export function getStrokeOutline(item, matrix) {
+    const mx = matrix?._orNullIfIdentity()?._shiftless();
+    const inv = mx?.inverted();
     const copy = getLocalCopy(item);
     const alignment = getStrokeAlignment(item);
     // The paths of compound paths are aligned to the whole compound path:
@@ -90,7 +100,16 @@ export function getStrokeOutline(item) {
     const area = alignment !== 'center' && parent instanceof CompoundPath
         ? getLocalCopy(parent)
         : copy;
-    return outlinePaths(copy, getStrokeOptions(item), alignment, area);
+    if (mx && inv) {
+        transformItem(copy, mx, { recursively: true, setApplyMatrix: true });
+        if (area !== copy) {
+            transformItem(area, item._matrix.isIdentity() ? mx : mx.appended(item._matrix.inverted()), { recursively: true, setApplyMatrix: true });
+        }
+    }
+    const outline = outlinePaths(copy, getStrokeOptions(item), alignment, area);
+    return mx && inv
+        ? transformItem(outline, inv, { recursively: true, setApplyMatrix: true })
+        : outline;
 }
 // Outlines the strokes of the paths of the path item, a copy, cut into their
 // dashes first, see outline() of paper/offset. Aligned strokes are outlined

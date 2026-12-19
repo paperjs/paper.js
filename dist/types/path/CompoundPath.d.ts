@@ -152,7 +152,6 @@ export declare class CompoundPath extends PathItem {
     get length(): number;
     _changed(flags: number): void;
     _hasStrokeProfile(): boolean;
-    _getStrokeOutline(): PathItem;
     _hitTestChildren(point: Point, options: HitTestOptions, viewMatrix?: Matrix | null): HitResult | null;
     _draw(ctx: CanvasRenderingContext2D, param: DrawParam, strokeMatrix?: Matrix | null): void;
     _drawGeometry(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null): void;

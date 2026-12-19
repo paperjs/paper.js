@@ -1,3 +1,4 @@
+import type { Matrix } from '../basic/Matrix.ts';
 import type { Item } from '../item/Item.ts';
 import type { PathItem } from './PathItem.ts';
 import type { OffsetOptions } from '../offset/offset.ts';
@@ -10,5 +11,5 @@ export type PathOutlineOptions = OutlineOptions & {
 };
 export declare function offsetPathItem(item: PathItem, distance: number, options?: PathOffsetOptions | null): PathItem;
 export declare function outlinePathItem(item: PathItem, options?: PathOutlineOptions | null): PathItem;
-export declare function expandStroke(path: PathItem, outline?: PathItem): Item;
-export declare function getStrokeOutline(item: PathItem): PathItem;
+export declare function expandStroke(path: PathItem, matrix?: Matrix | null, source?: PathItem): Item;
+export declare function getStrokeOutline(item: PathItem, matrix?: Matrix | null): PathItem;

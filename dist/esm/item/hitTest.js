@@ -214,7 +214,7 @@ export function hitTestItem(item, point, options, parentViewMatrix) {
             filter(item._hitTestSelf(localPoint, options, viewMatrix, 
             // If the item has a non-scaling stroke, we need to
             // apply the inverted viewMatrix to stroke dimensions.
-            item.strokeScaling ? null : viewMatrix._shiftless().invert()))) ||
+            item.style.strokeScaling ? null : viewMatrix._shiftless().invert()))) ||
             null);
     }
     // Transform the point back to the outer coordinate system, unless it

@@ -1,9 +1,11 @@
 import { Base, EffectInstance } from '../internal.ts';
+import type { Matrix } from '../basic/Matrix.ts';
 import type { Item } from './Item.ts';
 type EffectParameter = Record<string, unknown>;
 type EffectEvent = {
     art: Item;
     item: Item;
+    matrix?: Matrix | null;
 };
 type EffectProps = {
     type: string;

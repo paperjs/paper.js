@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { CURVETIME_EPSILON, Change, ChangeFlag, CompoundPath, Curve, CurveLocation, GEOMETRIC_EPSILON, HitResult, Item, ItemSelection, Matrix, PathFlattener, PathItem, Point, Rectangle, Segment, SegmentSelection, Shape, Size, StrokeProfile, StrokeProfileStop, compareCurves, createArcAround, createArcPath, createArcThrough, createArcTowards, createCirclePath, createEllipsePath, createEllipticArc, createLinePath, createRectanglePath, createRegularPolygonPath, createShape, createStarPath, drawOutlined, drawPathGeometry, drawPathSelection, equals, getCurveArea, getCurveTangent, getCurveValues, getSegmentBounds, getSegmentHandleBounds, getSegmentStrokeBounds, getStrokeOutline, getStrokeProfileAt, hitTestPath, interpolateParts, interpolateStrokeProfiles, isPlainObject, push, registerClasses, removeNamed, setStrokeProfileRuns, simplifyPath, smoothPath, takeStrokeProfile } from "../internal.js";
+import { CURVETIME_EPSILON, Change, ChangeFlag, CompoundPath, Curve, CurveLocation, GEOMETRIC_EPSILON, HitResult, Item, ItemSelection, Matrix, PathFlattener, PathItem, Point, Rectangle, Segment, SegmentSelection, Shape, Size, StrokeProfile, StrokeProfileStop, compareCurves, createArcAround, createArcPath, createArcThrough, createArcTowards, createCirclePath, createEllipsePath, createEllipticArc, createLinePath, createRectanglePath, createRegularPolygonPath, createShape, createStarPath, drawOutlined, drawPathGeometry, drawPathSelection, equals, getCurveArea, getCurveTangent, getCurveValues, getSegmentBounds, getSegmentHandleBounds, getSegmentStrokeBounds, getStrokeMatrix, getStrokeProfileAt, hitTestPath, interpolateParts, interpolateStrokeProfiles, isPlainObject, push, registerClasses, removeNamed, setStrokeProfileRuns, simplifyPath, smoothPath, takeStrokeProfile } from "../internal.js";
 const { min, max } = Math;
 /**
  * The path item represents a path in a Paper.js project. Paths are created
@@ -131,6 +131,9 @@ export class Path extends PathItem {
         }
         if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) {
             this._strokeOutline = undefined;
+            if (this._parent instanceof CompoundPath) {
+                this._parent._strokeOutline = undefined;
+            }
         }
     }
     // @override
@@ -1370,19 +1373,19 @@ export class Path extends PathItem {
     _getBounds(matrix, options) {
         const segments = this._segments;
         const closed = this._closed;
+        const strokeMatrix = options.stroke && this._hasStrokeProfile() && !this.style.strokeScaling
+            ? getStrokeMatrix(this, matrix, options)?.inverted()
+            : null;
         return options.handle
             ? getSegmentHandleBounds(segments, closed, this, matrix, options)
             : options.stroke
                 ? this._hasStrokeProfile()
                     ? // Stroke profiles cover the outline of their stroke:
-                        this._getStrokeOutline().getBounds(matrix)
+                        this._getStrokeOutline(options.internal
+                            ? strokeMatrix
+                            : strokeMatrix?.appended(this._matrix)).getBounds(matrix)
                     : getSegmentStrokeBounds(segments, closed, this, matrix, options)
                 : getSegmentBounds(segments, closed, this, matrix, options);
-    }
-    // @override
-    // Kept until the path's geometry or its stroke changes, see #_changed():
-    _getStrokeOutline() {
-        return (this._strokeOutline ??= getStrokeOutline(this));
     }
     /**
      * {@grouptitle Stroke Profile}
@@ -1412,13 +1415,13 @@ export class Path extends PathItem {
      * and {@link Item#strokeBounds} and hit-testing measure that area.
      * The children of compound paths are drawn with the stroke of their
      * parent, each with its own profile. With {@link Style#strokeScaling}
-     * off, the profile scales with the view. The boolean operations and
-     * {@link PathItem#resolveCrossings()} return paths with the profile
-     * of each path that they run along, with a step where two of them
-     * meet, and {@link PathItem#offset()} carries each stop over along
-     * its normal. {@link PathItem#interpolate()} blends the profiles of
-     * both paths at the stops of each. SVG export returns paths without the
-     * profile.
+     * off, the profile keeps its width in the view, as plain strokes do.
+     * The boolean operations and {@link PathItem#resolveCrossings()}
+     * return paths with the profile of each path that they run along, with
+     * a step where two of them meet, and {@link PathItem#offset()} carries
+     * each stop over along its normal. {@link PathItem#interpolate()}
+     * blends the profiles of both paths at the stops of each. SVG export
+     * returns paths without the profile.
      *
      * @example
      * var path = Path.line([20, 50], [180, 50]);

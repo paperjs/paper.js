@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { CompoundPath, Curve, CurveLocation, Formatter, GEOMETRIC_EPSILON, Group, Item, Path, Point, closePaths, compareCurves, containsPoint, createPathItem, createResult, expandStroke, findItemBoundsCollisions, findNearestCurve, getAppliedCopy, getCurveValues, getCurvesIntersections, getCurvesValues, getEpsilon, getFeature, getLocalCopy, getOperands, getPathDashes, getPathValues, getRegion, getScope, isPlainObject, offsetPathItem, outlinePathItem, placeResult, readSVGPath, registerClasses, reorientPaths, setStrokeProfileRuns, splitBoolean, takeStrokeProfile, traceBoolean, tracePaths, writeSVGPath, transformItem } from "../internal.js";
+import { CompoundPath, Curve, CurveLocation, Formatter, GEOMETRIC_EPSILON, Group, Item, Path, Point, closePaths, compareCurves, containsPoint, createPathItem, createResult, expandStroke, findItemBoundsCollisions, findNearestCurve, getAppliedCopy, getCurveValues, getCurvesIntersections, getCurvesValues, getEpsilon, getFeature, getLocalCopy, getOperands, getPathDashes, getPathValues, getRegion, getScope, getStrokeOutline, isPlainObject, offsetPathItem, outlinePathItem, placeResult, readSVGPath, registerClasses, reorientPaths, setStrokeProfileRuns, splitBoolean, takeStrokeProfile, traceBoolean, tracePaths, writeSVGPath, transformItem } from "../internal.js";
 const { abs, max } = Math;
 /**
  * The PathItem class is the base for any items that describe paths and
@@ -123,6 +123,22 @@ export class PathItem extends Item {
             fillRule: this.fillRule
         };
     }
+    // Returns the outline of the path item's stroke in its own coordinates, with
+    // its dashes, outlined in the coordinates of `matrix` when given (see
+    // Style#strokeScaling). With a stroke profile, the stroke is drawn, bound
+    // and hit-tested with it:
+    _getStrokeOutline(matrix) {
+        const mx = matrix?._orNullIfIdentity()?._shiftless() ?? null;
+        let cached = this._strokeOutline;
+        if (!cached ||
+            (mx ? !mx.equals(cached.matrix) : cached.matrix !== null)) {
+            this._strokeOutline = cached = {
+                outline: getStrokeOutline(this, mx),
+                matrix: mx?.clone() ?? null
+            };
+        }
+        return cached.outline;
+    }
     // Path items with a stroke profile draw their stroke as its outline, filled
     // with the stroke color, after their effects. Compound paths draw the
     // strokes of their children as one:
@@ -130,18 +146,20 @@ export class PathItem extends Item {
         return (super._hasEffects() ||
             this._hasStrokeProfile() && !(this._parent instanceof CompoundPath));
     }
-    _applyEffects(art) {
-        let output = super._applyEffects(art);
+    _applyEffects(art, matrix) {
+        let output = super._applyEffects(art, matrix);
         if (this._hasStrokeProfile()) {
             if (output) {
                 const effect = getFeature('effects').Effect.get('outline');
-                output = effect?.onApply?.({ art: output, item: this }) || output;
+                output = (effect?.onApply?.({
+                    art: output,
+                    item: this,
+                    matrix
+                }) || output);
             }
             else {
-                // Without effects, it's the path item's own outline:
-                const outline = this._getStrokeOutline().clone({ insert: false });
-                outline.set({ fillColor: this.strokeColor, strokeColor: null });
-                output = expandStroke(art, outline);
+                // Without prior effects, reuse the path item's cached outline:
+                output = expandStroke(art, matrix, this);
             }
         }
         return output;

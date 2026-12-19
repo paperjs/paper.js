@@ -18,6 +18,6 @@ export declare const effects: {
 };
 export declare function insertEffects(item: Item, index: number, effects: EffectInstanceProps[]): EffectInstance[];
 export declare function removeEffects(item: Item, start?: number, end?: number): EffectInstance[];
-export declare function getEffectOutput(item: Item): Item | null;
-export declare function getEffectArt(item: Item): Item;
+export declare function getEffectOutput(item: Item, matrix?: Matrix | null): Item | null;
+export declare function getEffectArt(item: Item, matrix?: Matrix | null): Item;
 export declare function getPreviewBounds(item: Item, matrix?: Matrix | null): Rectangle;

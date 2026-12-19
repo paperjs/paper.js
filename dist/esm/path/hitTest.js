@@ -220,10 +220,10 @@ export function hitTestPath(path, point, options, strokeMatrix) {
         // Stroke profiles are hit within the outline of their stroke:
         const outline = (hitStroke &&
             path._hasStrokeProfile() &&
-            path._getStrokeOutline());
+            path._getStrokeOutline(strokeSpace));
         if (location && outline) {
-            // The outline is in the item's coordinates, also for non-scaling
-            // strokes, as the profile scales with the view:
+            // The outline is in the item's coordinates (outlined in the view's
+            // coordinates when strokeScaling is false):
             const padding = options._tolerancePadding;
             if (!outline.contains(point)) {
                 const outlineNearest = outline.getNearestPoint(point);
