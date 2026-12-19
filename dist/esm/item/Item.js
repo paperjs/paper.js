@@ -1665,7 +1665,7 @@ export class Item extends Emitter {
     }
     // Returns the item as a path, its bounds by default, see Shape and PathItem:
     _asPathItem() {
-        // Keep the matrix unapplied, so getIntersections() can override it:
+        // Keep the matrix unapplied, so getPathIntersections() can override it:
         return Path.rectangle({
             rectangle: this.internalBounds,
             applyMatrix: false,

@@ -571,4 +571,4 @@ export declare class Curve extends Base {
 }
 export declare function getCurveValues(segment1: Segment, segment2: Segment, matrix?: Matrix | null, straight?: boolean): CurveValues;
 export declare function getCurvesValues(curves: Curve[], matrix?: Matrix | null, values?: CurveValues[]): CurveValues[];
-export declare function getCurvesIntersections(curves1: Curve[], values1: CurveValues[], curves2: Curve[] | null, values2: CurveValues[] | null, include?: ((location: CurveLocation) => boolean) | null, _returnFirst?: boolean): CurveLocation[];
+export declare function getCurvesIntersections(curves1: Curve[], values1: CurveValues[], curves2: Curve[] | null, values2: CurveValues[] | null, include?: ((location: CurveLocation) => boolean) | null, returnFirst?: boolean): CurveLocation[];

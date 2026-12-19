@@ -176,7 +176,7 @@ export declare abstract class PathItem extends Item {
      *     }
      * }
      */
-    getIntersections(path?: PathItem, include?: ((location: CurveLocation) => boolean) | null, _matrix?: Matrix | null, _returnFirst?: boolean): CurveLocation[];
+    getIntersections(path?: PathItem, include?: ((location: CurveLocation) => boolean) | null): CurveLocation[];
     /**
      * Returns all crossings between two {@link PathItem} items as an array of
      * {@link CurveLocation} objects. {@link CompoundPath} items are also
@@ -1258,3 +1258,4 @@ export declare function getPathData(item: PathItem, precision?: number): string;
 export declare function interpolateParts<T extends {
     interpolate(from: T, to: T, factor: number): void;
 }>(from: PathItem, to: PathItem, factor: number, [parts, partsFrom, partsTo]: [T[], T[] | undefined, T[] | undefined], add: () => void, remove: (start: number) => void): void;
+export declare function getPathIntersections(path1: PathItem, path2?: PathItem, include?: ((location: CurveLocation) => boolean) | null, matrix?: Matrix | null, returnFirst?: boolean): CurveLocation[];

@@ -949,7 +949,7 @@ export function getCurvesValues(curves, matrix, values = []) {
     }
     return values;
 }
-export function getCurvesIntersections(curves1, values1, curves2, values2, include, _returnFirst) {
+export function getCurvesIntersections(curves1, values1, curves2, values2, include, returnFirst) {
     const isSelf = !curves2;
     const others = curves2 ?? curves1;
     const otherValues = isSelf ? values1 : values2;
@@ -968,7 +968,7 @@ export function getCurvesIntersections(curves1, values1, curves2, values2, inclu
             for (const index2 of collisions1) {
                 // There might be already one location from the above
                 // self-intersection check:
-                if (_returnFirst && locations.length)
+                if (returnFirst && locations.length)
                     return locations;
                 if (!isSelf || index2 > index1) {
                     addIntersections(locations, include, curve1, v1, others[index2], otherValues[index2]);

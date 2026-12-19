@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 19 13:42:48 2026 +0100
+ * Date: Sat Dec 19 14:03:46 2026 +0100
  */
 var paper = (function() {
 
@@ -17285,7 +17285,7 @@ var paper = (function() {
 			}
 			return false;
 		}
-		return path1.getIntersections(path2, null, matrix, true).length > 0 || contains(path2, matrix2, path1, matrix1) || contains(path1, matrix1, path2, matrix2);
+		return getPathIntersections(path1, path2, null, matrix, true).length > 0 || contains(path2, matrix2, path1, matrix1) || contains(path1, matrix1, path2, matrix2);
 	}
 
 //#endregion
@@ -20250,7 +20250,7 @@ var paper = (function() {
 		for (const curve of curves) values.push(getCurveValues(curve._segment1, curve._segment2, matrix));
 		return values;
 	}
-	function getCurvesIntersections(curves1, values1, curves2, values2, include, _returnFirst) {
+	function getCurvesIntersections(curves1, values1, curves2, values2, include, returnFirst) {
 		const isSelf = !curves2;
 		const others = curves2 ?? curves1;
 		const otherValues = isSelf ? values1 : values2;
@@ -20262,7 +20262,7 @@ var paper = (function() {
 			if (isSelf) addIntersections(locations, include, curve1, v1);
 			const collisions1 = boundsCollisions[index1];
 			if (collisions1) for (const index2 of collisions1) {
-				if (_returnFirst && locations.length) return locations;
+				if (returnFirst && locations.length) return locations;
 				if (!isSelf || index2 > index1) addIntersections(locations, include, curve1, v1, others[index2], otherValues[index2]);
 			}
 		}
@@ -20446,17 +20446,8 @@ var paper = (function() {
 		*     }
 		* }
 		*/
-		getIntersections(path, include, _matrix, _returnFirst) {
-			const self = !path || this === path;
-			const matrix1 = this._matrix._orNullIfIdentity();
-			const matrix2 = self ? matrix1 : (_matrix ?? path._matrix)._orNullIfIdentity();
-			if (!self) {
-				const bounds1 = this.getBounds(matrix1);
-				const bounds2 = path.getBounds(matrix2);
-				const epsilon = getEpsilon(max$13(abs$8(bounds1.left), abs$8(bounds1.right), abs$8(bounds1.top), abs$8(bounds1.bottom), abs$8(bounds2.left), abs$8(bounds2.right), abs$8(bounds2.top), abs$8(bounds2.bottom)));
-				if (!bounds1.intersects(bounds2, epsilon)) return [];
-			}
-			return getCurvesIntersections(this.curves, getItemCurveValues(this, matrix1), self ? null : path.curves, self ? null : getItemCurveValues(path, matrix2), include, _returnFirst);
+		getIntersections(path, include) {
+			return getPathIntersections(this, path, include);
 		}
 		/**
 		* Returns all crossings between two {@link PathItem} items as an array of
@@ -20926,6 +20917,18 @@ var paper = (function() {
 				return dash;
 			});
 		});
+	}
+	function getPathIntersections(path1, path2, include, matrix, returnFirst) {
+		const self = !path2 || path1 === path2;
+		const matrix1 = path1._matrix._orNullIfIdentity();
+		const matrix2 = self ? matrix1 : (matrix ?? path2._matrix)._orNullIfIdentity();
+		if (!self) {
+			const bounds1 = path1.getBounds(matrix1);
+			const bounds2 = path2.getBounds(matrix2);
+			const epsilon = getEpsilon(max$13(abs$8(bounds1.left), abs$8(bounds1.right), abs$8(bounds1.top), abs$8(bounds1.bottom), abs$8(bounds2.left), abs$8(bounds2.right), abs$8(bounds2.top), abs$8(bounds2.bottom)));
+			if (!bounds1.intersects(bounds2, epsilon)) return [];
+		}
+		return getCurvesIntersections(path1.curves, getItemCurveValues(path1, matrix1), self ? null : path2.curves, self ? null : getItemCurveValues(path2, matrix2), include, returnFirst);
 	}
 	function getItemCurveValues(item, matrix) {
 		const values = [];
