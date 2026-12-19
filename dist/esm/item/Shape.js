@@ -10,8 +10,7 @@
  * All rights reserved.
  */
 import { Change, HitResult, Item, LinkedSize, Matrix, Path, Point, Rectangle, Size, createEllipse, createRectangle, drawOutlined, drawPathValues, equals, getScope, getStrokeAlignment, getStrokeMatrix, isPlainObject, isRectangle, readEllipse, readRectangle, registerClasses, transformSegments } from "../internal.js";
-const { hypot, min, max, PI } = Math;
-const cornerSigns = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+const { hypot, max, PI } = Math;
 /**
  * The Shape item represents a rectangle, with optionally rounded corners, a
  * circle or an ellipse, described by its {@link #type}, {@link #size} and
@@ -406,23 +405,17 @@ function createShape(type, point, size, radius, props) {
 function getCornerCenter(shape, point) {
     const radius = shape._radius;
     if (!radius.isZero()) {
-        const hx = shape._size.width / 2;
-        const hy = shape._size.height / 2;
-        const rx = radius.width;
-        const ry = radius.height;
-        const { x, y } = point;
-        for (const [dx, dy] of cornerSigns) {
+        const halfSize = shape._size.divide(2);
+        for (let q = 1; q <= 4; q++) {
             // Calculate the bounding boxes of the four quarter ellipses that
             // define the rounded rectangle, and hit-test these.
-            const cornerX = dx * hx;
-            const centerX = cornerX - dx * rx;
-            const cornerY = dy * hy;
-            const centerY = cornerY - dy * ry;
-            if (x >= min(cornerX, centerX) &&
-                x <= max(cornerX, centerX) &&
-                y >= min(cornerY, centerY) &&
-                y <= max(cornerY, centerY)) {
-                return new Point(centerX, centerY);
+            // Setup `dir` to be in quadrant `q` (See Point#isInQuadrant()):
+            const dir = new Point(q > 1 && q < 4 ? -1 : 1, q > 2 ? -1 : 1);
+            const corner = dir.multiply(halfSize);
+            const center = corner.subtract(dir.multiply(radius));
+            const rect = new Rectangle(corner, center);
+            if (rect.contains(point)) {
+                return center;
             }
         }
     }

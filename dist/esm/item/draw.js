@@ -13,7 +13,6 @@ import { Color, CompoundPath, DrawEvent, Group, ItemSelection, Matrix, Point, Re
 const { PI, abs, hypot, max, min } = Math;
 const zeroPoint = new Point();
 const pathCoords = [];
-const positionDeltas = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 export function createDrawState(version) {
     return {
         version,
@@ -1029,14 +1028,16 @@ export function drawSelection(item, ctx, matrix, size, selectionItems, updateVer
             // view's:
             const { position } = item;
             const { x, y } = matrix._transformPoint(item._parent?.localToGlobal(position) ?? position);
-            const end = size + 1;
             ctx.beginPath();
             ctx.arc(x, y, half, 0, PI * 2, true);
-            for (const [dx, dy] of positionDeltas) {
+            ctx.stroke();
+            const deltas = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+            const end = size + 1;
+            for (const [dx, dy] of deltas) {
                 ctx.moveTo(x + dx * half, y + dy * half);
                 ctx.lineTo(x + dx * end, y + dy * end);
+                ctx.stroke();
             }
-            ctx.stroke();
         }
         if (boundsSelected) {
             drawSelectedBounds(ctx, item.internalBounds, mx, size);
