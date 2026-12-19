@@ -1676,4 +1676,27 @@ describe('HitResult', () => {
     equals(hit?.item === path, true)
     equals(paper.project.hitTest([110, 100], options), null)
   })
+
+  test('hitTest() of strokes with strokeAlignment', () => {
+    const style = { strokeColor: 'red', strokeWidth: 4 }
+    const items = [
+      Path.rectangle({ point: [-10, -10], size: [20, 20], ...style }),
+      Shape.circle({ center: [0, 0], radius: 10, ...style })
+    ]
+    const getHit = (item, x) => item.hitTest([x, 0])?.type ?? null
+    for (const item of items) {
+      const name = item.className
+      equals(getHit(item, 9), 'stroke', `${name} center inside`)
+      equals(getHit(item, 11), 'stroke', `${name} center outside`)
+      item.strokeAlignment = 'inside'
+      equals(getHit(item, 7), 'stroke', `${name} inside`)
+      equals(getHit(item, 11), null, `${name} inside, outside`)
+      item.strokeAlignment = 'outside'
+      equals(getHit(item, 13), 'stroke', `${name} outside`)
+      equals(getHit(item, 9), null, `${name} outside, inside`)
+      // The fill is hit where the stroke isn't:
+      item.fillColor = 'blue'
+      equals(getHit(item, 9), 'fill', `${name} outside, fill`)
+    }
+  })
 })

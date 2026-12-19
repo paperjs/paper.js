@@ -1783,4 +1783,42 @@ describe('SvgExport', () => {
     equals(symText.getAttribute('font-size'), '18')
     equals(symText.getAttribute('fill'), '#0000ff')
   })
+
+  test('Export SVG of aligned strokes, clipped', () => {
+    const path = Path.rectangle({
+      point: [0, 0],
+      size: [20, 20],
+      fillColor: 'blue',
+      strokeColor: 'red',
+      strokeWidth: 4,
+      strokeAlignment: 'inside'
+    })
+    // exportSVG() wraps the node in <svg> with the definitions of the clips:
+    const getNode = () => path.exportSVG().lastChild
+    let node = getNode()
+    equals(node.getAttribute('stroke-width'), '8', 'inside: twice as wide')
+    equals(node.hasAttribute('clip-path'), true, 'inside: clipped')
+    // A clip to the outside would hide the fill too:
+    path.strokeAlignment = 'outside'
+    node = getNode()
+    equals(node.nodeName, 'g', 'outside: grouped with the fill')
+    const [fill, stroke] = node.children
+    equals(fill.getAttribute('stroke'), 'none', 'outside: fill')
+    equals(stroke.getAttribute('fill'), 'none', 'outside: stroke')
+    equals(stroke.hasAttribute('clip-path'), true, 'outside: clipped')
+    // Paper.js restores the items, shapes too:
+    const circle = Shape.circle({
+      center: [10, 10],
+      radius: 10,
+      fillColor: 'blue',
+      strokeColor: 'red',
+      strokeAlignment: 'inside'
+    })
+    for (const item of [path, circle]) {
+      const svg = item.exportSVG({ asString: true, matchShapes: true })
+      // In the <svg> element with the definitions:
+      const copy = paper.project.importSVG(svg).firstChild
+      equals(copy.exportJSON(), item.exportJSON(), item.className)
+    }
+  })
 })

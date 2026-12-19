@@ -30,7 +30,12 @@ import type { Project } from '../item/Project.ts'
 import type { Props } from '../item/props.ts'
 import type { View } from '../view/View.ts'
 import type { FillRule } from '../values/region.ts'
-import type { DashAlignment, StrokeCap, StrokeJoin } from '../values/path.ts'
+import type {
+  DashAlignment,
+  StrokeAlignment,
+  StrokeCap,
+  StrokeJoin
+} from '../values/path.ts'
 
 // The values of the style properties that take one of a set of strings:
 export type PaintOrder = 'fill' | 'stroke'
@@ -71,6 +76,7 @@ export const itemStyleDefaults = {
   strokeWidth: 1,
   strokeCap: 'butt',
   strokeJoin: 'miter',
+  strokeAlignment: 'center',
   strokeScaling: true,
   miterLimit: 10,
   dashOffset: 0,
@@ -141,6 +147,7 @@ const flags: StyleValues<number> = {
   strokeWidth: Change.STROKE,
   strokeCap: Change.STROKE,
   strokeJoin: Change.STROKE,
+  strokeAlignment: Change.STROKE,
   // The dashes of strokes are their geometry too, see PathItem#dash():
   dashArray: Change.STROKE,
   dashOffset: Change.STROKE,
@@ -712,6 +719,40 @@ export interface ItemStyleProperties {
    * path3.strokeJoin = 'bevel';
    */
   strokeJoin: StrokeJoin
+
+  /**
+   * Where the stroke sits on closed paths, compound paths and shapes:
+   * `'center'` centres it on the path, `'inside'` and `'outside'` place its
+   * whole width inside or outside the area the fill covers, following the
+   * {@link #fillRule}. Strokes of open paths and of text are always centred.
+   *
+   * Outside strokes are drawn clipped to the outside of the path under the
+   * `'evenodd'` rule, also in SVG, so on `'nonzero'` paths that overlap
+   * themselves, they also show inside the areas that the path winds around
+   * twice. Their outlines are exact.
+   *
+   * @values 'center', 'inside', 'outside'
+   * @default 'center'
+   *
+   * @example {@paperscript height=120}
+   * // A look at the different stroke alignments:
+   * var path = Path.rectangle({
+   *     point: [40, 30],
+   *     size: [60, 60],
+   *     strokeColor: 'black',
+   *     strokeWidth: 10,
+   *     selected: true
+   * });
+   *
+   * var path2 = path.clone();
+   * path2.position.x += 100;
+   * path2.strokeAlignment = 'inside';
+   *
+   * var path3 = path2.clone();
+   * path3.position.x += 100;
+   * path3.strokeAlignment = 'outside';
+   */
+  strokeAlignment: StrokeAlignment
 
   /**
    * The dash offset of the stroke.
