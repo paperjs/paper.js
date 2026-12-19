@@ -1699,4 +1699,9 @@ describe('HitResult', () => {
       equals(getHit(item, 9), 'fill', `${name} outside, fill`)
     }
   })
+
+  test('hitTest() with ends on an empty path returns null', () => {
+    const empty = new Path()
+    equals(empty.hitTest([0, 0], { ends: true, segments: false }), null)
+  })
 })

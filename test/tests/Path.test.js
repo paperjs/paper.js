@@ -1484,4 +1484,12 @@ describe('Path', () => {
     path.strokeAlignment = 'outside'
     equals(getArea(), 28 * 28 - 20 * 20, 'outside')
   })
+
+  test('CurveLocation#split() and #divide() return null after segments are removed', () => {
+    const path = new Path([[0, 0], [100, 0]])
+    const location = path.getLocationAt(50)
+    path.removeSegments()
+    equals(location.split(), null)
+    equals(location.divide(), null)
+  })
 })

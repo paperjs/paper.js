@@ -1519,6 +1519,17 @@ describe('SvgImport', () => {
     equals(imported.firstChild.strokeColor, new Color('red'))
   })
 
+  test('Import SVG ignores empty filter url() references', () => {
+    const svg = (
+      '<svg xmlns="http://www.w3.org/2000/svg">' +
+      '<defs><filter id="undefined"><feDropShadow dx="5" dy="5" stdDeviation="2"/></filter></defs>' +
+      '<rect width="10" height="10" filter="url()"/>' +
+      '</svg>'
+    )
+    const imported = paper.project.importSVG(svg)
+    equals(imported.firstChild.shadowColor, null)
+  })
+
   if (!isNodeContext) {
     // happy-dom doesn't apply style sheets to SVG, and these tests need a
     // browser's handling of style sheets and scripts, so they only run there.
