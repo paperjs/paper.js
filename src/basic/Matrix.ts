@@ -15,6 +15,7 @@
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 
+import { clamp } from '../util/numerical.ts'
 import { Formatter } from '../util/Formatter.ts'
 import { registerClasses, serialize } from '../core/serialization.ts'
 import { Base } from '../core/Base.ts'
@@ -38,7 +39,7 @@ import type { PointLike } from './Point.ts'
 import type { MatrixValues } from '../values/matrix.ts'
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
-const { abs, acos, atan2, min, max, sqrt, tan } = Math
+const { abs, acos, atan2, min, max, PI, sqrt, tan } = Math
 
 // What a matrix belongs to, an item or a view, which handles its changes and
 // applies it to its content, if it can:
@@ -365,7 +366,7 @@ export class Matrix extends Base {
     arg2?: PointLike
   ): this {
     const [skew, center] = getFactors(arg0, arg1, arg2)
-    const toRadians = Math.PI / 180
+    const toRadians = PI / 180
     const shear = new Point(tan(skew.x * toRadians), tan(skew.y * toRadians))
     return this.shear(shear, center)
   }
@@ -649,13 +650,13 @@ export class Matrix extends Base {
     const c = v[2]
     const d = v[3]
     const det = a * d - b * c
-    const degrees = 180 / Math.PI
+    const degrees = 180 / PI
     let rotate
     let scale
     let skew
     if (a !== 0 || b !== 0) {
       const r = sqrt(a * a + b * b)
-      rotate = acos(max(-1, min(1, a / r))) * (b > 0 ? 1 : -1)
+      rotate = acos(clamp(a / r, -1, 1)) * (b > 0 ? 1 : -1)
       // Without rotation, det / r is d with the sign of a, which the
       // division could round off:
       scale = [r, b === 0 ? (a > 0 ? d : -d) : det / r]

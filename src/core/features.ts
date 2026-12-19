@@ -62,7 +62,7 @@ export function use(...list: { feature: Feature }[]) {
  * @private
  */
 export function getFeature<K extends keyof Features>(name: K): Features[K] {
-  const feature = features[name] as Features[K]
+  const feature = features[name]
   if (!feature) {
     throw new Error(
       `Unable to use ${name} without use(${name}) from 'paper/${
@@ -82,5 +82,5 @@ export function getFeature<K extends keyof Features>(name: K): Features[K] {
 export function findFeature<K extends keyof Features>(
   name: K
 ): Features[K] | undefined {
-  return features[name] as Features[K]
+  return features[name]
 }
