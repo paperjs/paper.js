@@ -1,8 +1,7 @@
-import { CompoundPath, Curve, Group, Item, Path, Point } from '../internal.ts';
+import { CompoundPath, Curve, CurveLocation, Group, Item, Path, Point } from '../internal.ts';
 import type { PointLike } from '../basic/Point.ts';
 import type { SizeLike } from '../basic/Size.ts';
 import type { Matrix } from '../basic/Matrix.ts';
-import type { CurveLocation } from './CurveLocation.ts';
 import type { SegmentLike } from './Segment.ts';
 import type { BooleanOptions } from './boolean.ts';
 import type { Graph } from '../boolean/graph.ts';

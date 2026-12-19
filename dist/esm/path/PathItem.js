@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { CompoundPath, Curve, Formatter, GEOMETRIC_EPSILON, Group, Item, Path, Point, closePaths, compareCurves, containsPoint, createPathItem, createResult, expandStroke, findItemBoundsCollisions, getAppliedCopy, getCurveValues, getCurvesIntersections, getCurvesValues, getEpsilon, getFeature, getLocalCopy, getOperands, getPathDashes, getPathValues, getRegion, getScope, isPlainObject, offsetPathItem, outlinePathItem, placeResult, readSVGPath, registerClasses, reorientPaths, setStrokeProfileRuns, splitBoolean, takeStrokeProfile, traceBoolean, tracePaths, writeSVGPath, transformItem } from "../internal.js";
+import { CompoundPath, Curve, CurveLocation, Formatter, GEOMETRIC_EPSILON, Group, Item, Path, Point, closePaths, compareCurves, containsPoint, createPathItem, createResult, expandStroke, findItemBoundsCollisions, findNearestCurve, getAppliedCopy, getCurveValues, getCurvesIntersections, getCurvesValues, getEpsilon, getFeature, getLocalCopy, getOperands, getPathDashes, getPathValues, getRegion, getScope, isPlainObject, offsetPathItem, outlinePathItem, placeResult, readSVGPath, registerClasses, reorientPaths, setStrokeProfileRuns, splitBoolean, takeStrokeProfile, traceBoolean, tracePaths, writeSVGPath, transformItem } from "../internal.js";
 const { abs, max } = Math;
 /**
  * The PathItem class is the base for any items that describe paths and
@@ -257,21 +257,22 @@ export class PathItem extends Item {
      */
     getNearestLocation(point, y) {
         const target = Point.from(point, y);
-        let minDistance = Infinity;
-        let minLocation = null;
+        const best = {
+            curve: null,
+            time: 0,
+            point: null,
+            matrix: null,
+            distance: Infinity,
+            distanceSq: Infinity
+        };
         for (const path of this._getPaths()) {
-            const matrix = this._getChildMatrix(path);
-            for (const curve of path.curves) {
-                const location = curve._getNearestLocation(target, matrix);
-                // Nearest locations have distances:
-                const distance = location._distance;
-                if (distance < minDistance) {
-                    minDistance = distance;
-                    minLocation = location;
-                }
-            }
+            findNearestCurve(path.curves, target, this._getChildMatrix(path), best);
         }
-        return minLocation;
+        if (!best.curve)
+            return null;
+        const location = new CurveLocation(best.curve, best.time, best.matrix ? null : best.point);
+        location._distance = best.distance;
+        return location;
     }
     /**
      * Returns the nearest point on the path item to the specified point.

@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 import { Change, HitResult, Item, LinkedSize, Matrix, Path, Point, Rectangle, Size, createEllipse, createRectangle, drawOutlined, drawPathValues, equals, getScope, getStrokeMatrix, isPlainObject, isRectangle, readEllipse, readRectangle, registerClasses, transformSegments } from "../internal.js";
-const { PI } = Math;
+const { hypot, max, PI } = Math;
 /**
  * The Shape item represents a rectangle, with optionally rounded corners, a
  * circle or an ellipse, described by its {@link #type}, {@link #size} and
@@ -161,12 +161,19 @@ export class Shape extends Item {
                     return;
                 }
                 ownRadius.set(radius);
-                if (type === 'rectangle') {
-                    // Grow size accordingly
-                    this._size.set(Size.max(this._size, radius.multiply(2)));
-                }
-                else if (type === 'ellipse') {
+            }
+            if (type === 'rectangle') {
+                // Grow size accordingly
+                this._size = this._size
+                    ? Size.max(this._size, radius.multiply(2))
+                    : radius.multiply(2);
+            }
+            else if (type === 'ellipse') {
+                if (this._size) {
                     this._size._set(radius.width * 2, radius.height * 2);
+                }
+                else {
+                    this._size = new Size(radius.width * 2, radius.height * 2);
                 }
             }
         }
@@ -288,17 +295,62 @@ export class Shape extends Item {
     _contains(point) {
         if (this._type === 'rectangle') {
             const center = getCornerCenter(this, point);
-            return center
-                ? // If there's a quarter ellipse center, use the same check as for
-                    // ellipses below.
-                    point.subtract(center).divide(this._radius).length <= 1
-                : super._contains(point);
+            if (center) {
+                const radius = this._radius;
+                // Quarter-ellipse corner check, guarding degenerate 0-axis radii:
+                const dx = radius.width ? (point.x - center.x) / radius.width : 0;
+                const dy = radius.height ? (point.y - center.y) / radius.height : 0;
+                return dx * dx + dy * dy <= 1;
+            }
+            return super._contains(point);
         }
         else {
-            return point.divide(this._size).length <= 0.5;
+            const { width, height } = this._size;
+            if (!width || !height)
+                return false;
+            const dx = point.x / width;
+            const dy = point.y / height;
+            return dx * dx + dy * dy <= 0.25;
         }
     }
     _hitTestSelf(point, options, viewMatrix, strokeMatrix) {
+        const style = this._style;
+        const hitStroke = options.stroke && style.hasStroke();
+        const hitFill = options.fill && !!style.fillColor;
+        // Analytic fill-only hit avoids allocating a Path:
+        if (hitFill && !hitStroke && this._contains(point)) {
+            return new HitResult('fill', this);
+        }
+        // Analytic hit-testing for circles with scaling strokes:
+        if (this._type === 'circle' && !strokeMatrix) {
+            const r = this._radius;
+            const tolerance = max(options.tolerance, 0);
+            const strokeRadius = hitStroke
+                ? style.strokeWidth / 2
+                : hitFill && tolerance > 0
+                    ? 0
+                    : null;
+            const { x, y } = point;
+            const d = hypot(x, y);
+            if (strokeRadius !== null) {
+                const pad = options._tolerancePadding;
+                const nx = r === 0 ? 0 : d ? x * r / d : r;
+                const ny = r === 0 ? 0 : d ? y * r / d : 0;
+                const sx = pad.width + strokeRadius;
+                const sy = pad.height + strokeRadius;
+                const dx = (x - nx) / sx;
+                const dy = (y - ny) / sy;
+                if (dx * dx + dy * dy <= 1) {
+                    return hitStroke
+                        ? new HitResult('stroke', this, { point: new Point(nx, ny) })
+                        : new HitResult('fill', this);
+                }
+            }
+            return hitFill && d <= r ? new HitResult('fill', this) : null;
+        }
+        if (!hitStroke && !hitFill) {
+            return null;
+        }
         // Hit-test the shape as its path, see #toPath(), which measures strokes
         // and tolerance where they're drawn (#2334), but without its segments,
         // handles and curves, which shapes don't have. Only the point of the hit

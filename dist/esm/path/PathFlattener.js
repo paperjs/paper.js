@@ -145,8 +145,10 @@ export class PathFlattener extends Base {
                 };
             }
         }
-        // If we're still here, return last one
-        return { index: parts.at(-1).index, time: 1 };
+        // If we're still here, return last one (or start if zero-length)
+        return length
+            ? { index: parts[length - 1].index, time: 1 }
+            : { index: 0, time: 0 };
     }
     // Returns the point of the path at the offset:
     getPointAt(offset) {
@@ -173,6 +175,8 @@ export class PathFlattener extends Base {
         return this.#evaluate(offset, getCurvature);
     }
     #evaluate(offset, evaluate) {
+        if (!this.#curves.length)
+            return null;
         const { index, time } = this.#get(offset);
         return evaluate(this.#curves[index], time);
     }

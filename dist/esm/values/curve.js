@@ -604,6 +604,17 @@ export function getCurveControlBounds(v, padding = 0) {
         max(v[1], v[3], v[5], v[7]) + padding
     ];
 }
+// Returns the squared distance from (px, py) to the bounding box of the
+// curve's control points (a guaranteed lower bound on distance to the curve):
+export function getCurveControlBoundsDistanceSquared(v, px, py) {
+    const minX = min(v[0], v[2], v[4], v[6]);
+    const maxX = max(v[0], v[2], v[4], v[6]);
+    const dx = px < minX ? minX - px : px > maxX ? px - maxX : 0;
+    const minY = min(v[1], v[3], v[5], v[7]);
+    const maxY = max(v[1], v[3], v[5], v[7]);
+    const dy = py < minY ? minY - py : py > maxY ? py - maxY : 0;
+    return dx * dx + dy * dy;
+}
 // Extends the bounds in min and max by the curve's values in one coordinate:
 // by its end, and by its extrema between its ends, padded by half the stroke
 // width, which it finds as the roots of its derivative. The start is only

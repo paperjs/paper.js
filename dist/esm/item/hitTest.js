@@ -9,8 +9,9 @@
  *
  * All rights reserved.
  */
-import { EPSILON, HitResult, Matrix, Point, Size, corners, hyphenate } from "../internal.js";
-const { max } = Math;
+import { EPSILON, HitResult, Matrix, Point, Size, corners, getItemBounds, hyphenate } from "../internal.js";
+const { abs, hypot, max } = Math;
+const hitTestBoundsOptions = { internal: true, stroke: true, handle: true };
 // NOTE: Documentation is in Item#hitTest(), which Project shares
 export function hitTest(owner, point, options) {
     return owner._hitTest(Point.from(point), getOptions(owner, options));
@@ -25,8 +26,15 @@ export function hitTestAll(owner, point, options) {
 // seen there, while hit-tests take theirs in project coordinates:
 function getOptions(owner, options) {
     const merged = HitResult.getOptions(options);
-    if (options?.tolerance == null && merged.tolerance) {
-        merged.tolerance /= owner.view?.zoom || 1;
+    const { view } = owner;
+    if (view) {
+        if (options?.tolerance == null && merged.tolerance) {
+            merged.tolerance /= view.zoom || 1;
+        }
+        const viewMatrix = view._matrix;
+        if (!viewMatrix.isIdentity()) {
+            merged._viewMatrix = viewMatrix;
+        }
     }
     return merged;
 }
@@ -58,43 +66,76 @@ export function hitTestItem(item, point, options, parentViewMatrix) {
         !item._shell && item.isEmpty()) {
         return null;
     }
-    // Check if the point is within the bounds including stroke and handles
-    // + tolerance, but only if the item does not have children, since
-    // we'd have to travel up the chain already to determine these bounds.
-    // Shells of hosted items know them without loading their children.
+    // Transform point to local coordinates first so singular matrices bail early
+    // without allocating view/tolerance/bounds structures:
     const matrix = item._matrix;
+    const isIdentity = parentViewMatrix && matrix.isIdentity();
     // If this is the first one in the recursion, the point is in global
     // coordinates, so transform it by the item's globalMatrix:
-    const pointMatrix = parentViewMatrix ? matrix : item.globalMatrix;
+    const pointMatrix = parentViewMatrix ? matrix : item._getGlobalMatrix();
+    const localPoint = isIdentity ? point : pointMatrix._inverseTransform(point);
+    if (!localPoint) {
+        return null;
+    }
     // Keep the accumulated matrices up to this item in options, so we
     // can keep calculating the correct _tolerancePadding values.
+    const itemViewMatrix = item.view._matrix;
+    if (itemViewMatrix !== options._viewMatrix && !itemViewMatrix.isIdentity()) {
+        options._viewMatrix = itemViewMatrix;
+        options._viewMatrixInverse = itemViewMatrix.inverted();
+    }
+    const hasViewMatrix = !!options._viewMatrix;
     const viewMatrix = parentViewMatrix
-        ? parentViewMatrix.appended(matrix)
-        : // If this is the first one in the recursion, factor in the
-            // zoom of the view and the globalMatrix of the item.
-            pointMatrix.prepended(item.view._matrix);
+        ? isIdentity
+            ? parentViewMatrix
+            : parentViewMatrix.appended(matrix)
+        : hasViewMatrix
+            ? pointMatrix.prepended(options._viewMatrix)
+            : pointMatrix;
     // Calculate the transformed padding as 2D size that describes the
     // transformed tolerance circle / ellipse. Make sure it's never 0
     // since we're using it for division (see checkPoint()).
     // HitResult.getOptions() sets the tolerance:
     const tolerance = max(options.tolerance, EPSILON);
     // Hit-tests are performed in the item's local coordinate space,
-    // while the tolerance is in project coordinates. To calculate the
-    // correct 2D padding for tolerance, we therefore need to apply the
-    // inverted accumulated matrices without the view's matrix.
-    const tolerancePadding = (options._tolerancePadding = new Size(Matrix._getCircleExtents(tolerance, viewMatrix.prepended(item.view._matrix.inverted())._shiftless().invert())));
-    // Transform point to local coordinates.
-    const localPoint = pointMatrix._inverseTransform(point);
-    // If the matrix is non-reversible, point will now be `null`. A pivot can
-    // lie outside the bounds, and is hit there as the position:
-    if (!localPoint ||
-        (item._shell || !item._children) &&
-            !(options.position && item._pivot) &&
-            !item
-                .getBounds({ internal: true, stroke: true, handle: true })
-                .expand(tolerancePadding.multiply(2))
-                ._containsPoint(localPoint)) {
-        return null;
+    // while the tolerance is in project coordinates. Extract the shiftless global
+    // matrix directly to avoid intermediate Matrix allocations:
+    const vv = viewMatrix._values;
+    let ga = vv[0];
+    let gb = vv[1];
+    let gc = vv[2];
+    let gd = vv[3];
+    if (hasViewMatrix) {
+        const viewInv = (options._viewMatrixInverse ??=
+            options._viewMatrix.inverted());
+        const iv = viewInv._values;
+        const a = ga;
+        const b = gb;
+        const c = gc;
+        const d = gd;
+        ga = iv[0] * a + iv[2] * b;
+        gb = iv[1] * a + iv[3] * b;
+        gc = iv[0] * c + iv[2] * d;
+        gd = iv[1] * c + iv[3] * d;
+    }
+    const det = abs(ga * gd - gb * gc);
+    const padX = max(det ? tolerance * hypot(gd, gc) / det : tolerance, EPSILON);
+    const padY = max(det ? tolerance * hypot(gb, ga) / det : tolerance, EPSILON);
+    options._tolerancePadding = new Size(padX, padY);
+    // Check if the point is within the bounds including stroke and handles
+    // + tolerance, but only if the item does not have children, since
+    // we'd have to travel up the chain already to determine these bounds.
+    // Shells of hosted items know them without loading their children, and
+    // a pivot can lie outside the bounds, to be hit there as the position:
+    if ((item._shell || !item._children) &&
+        !(options.position && item._pivot)) {
+        const rect = getItemBounds(item, null, hitTestBoundsOptions);
+        if (localPoint.x < rect.x - padX ||
+            localPoint.x > rect.x + rect.width + padX ||
+            localPoint.y < rect.y - padY ||
+            localPoint.y > rect.y + rect.height + padY) {
+            return null;
+        }
     }
     // See if we should check self (own content), by filtering for type,
     // guides and selected items if that's required.
@@ -130,7 +171,9 @@ export function hitTestItem(item, point, options, parentViewMatrix) {
             : matrix._inverseTransform(item.position);
         // Since there are transformations, we cannot simply use a numerical
         // tolerance value. Instead, we divide by a padding size, see above.
-        if (localPoint.subtract(target).divide(tolerancePadding).length <= 1) {
+        const dx = (localPoint.x - target.x) / padX;
+        const dy = (localPoint.y - target.y) / padY;
+        if (dx * dx + dy * dy <= 1) {
             return new HitResult(type, item, {
                 name: part ? hyphenate(part) : type,
                 point: target
@@ -164,15 +207,27 @@ export function hitTestItem(item, point, options, parentViewMatrix) {
         result = filter(result);
     }
     if (!result) {
-        result = (item._hitTestChildren(localPoint, options, viewMatrix) || (
-        // NOTE: We don't call match on _hitTestChildren() because
-        // it is already called internally.
-        shouldCheckSelf &&
-            filter(item._hitTestSelf(localPoint, options, viewMatrix, 
-            // If the item has a non-scaling stroke, we need to
-            // apply the inverted viewMatrix to stroke dimensions.
-            item.strokeScaling ? null : viewMatrix._shiftless().invert()))) ||
-            null);
+        const { all } = options;
+        const hitCount = all ? all.length : 0;
+        result = item._hitTestChildren(localPoint, options, viewMatrix);
+        if (!result && shouldCheckSelf) {
+            // Reuse child hit status for hitTestAll() without filters so containers
+            // (Group#_hitTestSelf) don't re-traverse their subtrees a second time:
+            const prevChildHit = options._childHit;
+            options._childHit =
+                all && !options.match && !options.class
+                    ? (all[hitCount] ?? false)
+                    : undefined;
+            try {
+                result = filter(item._hitTestSelf(localPoint, options, viewMatrix, 
+                // If the item has a non-scaling stroke, we need to
+                // apply the inverted viewMatrix to stroke dimensions.
+                item.strokeScaling ? null : viewMatrix._shiftless().invert()));
+            }
+            finally {
+                options._childHit = prevChildHit;
+            }
+        }
     }
     // Transform the point back to the outer coordinate system, unless it
     // was collected in project coordinates already, see filter():
