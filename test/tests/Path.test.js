@@ -1409,4 +1409,79 @@ describe('Path', () => {
     equals(resolved.closed, true)
     equals(resolved.area, 9000)
   })
+
+  test('Path#strokeAlignment draws the stroke inside or outside', () => {
+    const layer = new Layer()
+    const red = new Color(1, 0, 0, 1)
+    const none = new Color(0, 0, 0, 0)
+    // An empty frame keeps the raster at the origin, whatever the strokes:
+    Path.rectangle({ point: [0, 0], size: [60, 60] })
+    const path = Path.rectangle({
+      point: [20, 20],
+      size: [20, 20],
+      strokeColor: 'red',
+      strokeWidth: 8
+    })
+    const testPixels = (pixels, message) => {
+      const raster = layer.rasterize({ resolution: 72, insert: false })
+      for (const x in pixels) {
+        equals(
+          raster.getPixel(+x, 30),
+          pixels[x] ? red : none,
+          `${message}: pixel at ${x}`
+        )
+      }
+    }
+    testPixels({ 13: 0, 17: 1, 22: 1, 26: 0 }, 'center')
+    path.strokeAlignment = 'inside'
+    testPixels({ 17: 0, 21: 1, 26: 1, 29: 0 }, 'inside')
+    path.strokeAlignment = 'outside'
+    testPixels({ 10: 0, 13: 1, 18: 1, 21: 0 }, 'outside')
+    // Open paths have no inside, so their strokes stay centred:
+    path.remove()
+    new Path({
+      segments: [[20, 10], [20, 50]],
+      strokeColor: 'red',
+      strokeWidth: 8,
+      strokeAlignment: 'inside'
+    })
+    testPixels({ 13: 0, 17: 1, 22: 1, 26: 0 }, 'open')
+  })
+
+  test('CompoundPath#strokeAlignment follows the fill rule', () => {
+    const layer = new Layer()
+    const red = new Color(1, 0, 0, 1)
+    const none = new Color(0, 0, 0, 0)
+    new CompoundPath({
+      children: [
+        Path.rectangle({ point: [0, 0], size: [60, 60], insert: false }),
+        Path.rectangle({ point: [20, 20], size: [20, 20], insert: false })
+      ],
+      fillRule: 'evenodd',
+      strokeColor: 'red',
+      strokeWidth: 4,
+      strokeAlignment: 'inside'
+    })
+    const raster = layer.rasterize({ resolution: 72, insert: false })
+    // The inside of the hole's edge is on the side of the frame:
+    equals(raster.getPixel(1, 30), red, 'outer edge')
+    equals(raster.getPixel(10, 30), none, 'frame')
+    equals(raster.getPixel(17, 30), red, 'hole edge')
+    equals(raster.getPixel(22, 30), none, 'hole')
+  })
+
+  test('Path#strokeAlignment in Path#outline()', () => {
+    const path = Path.rectangle({
+      point: [0, 0],
+      size: [20, 20],
+      strokeColor: 'red',
+      strokeWidth: 4
+    })
+    const getArea = () => Math.abs(path.outline({ insert: false }).area)
+    equals(getArea(), 24 * 24 - 16 * 16, 'center')
+    path.strokeAlignment = 'inside'
+    equals(getArea(), 20 * 20 - 12 * 12, 'inside')
+    path.strokeAlignment = 'outside'
+    equals(getArea(), 28 * 28 - 20 * 20, 'outside')
+  })
 })

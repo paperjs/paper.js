@@ -26,6 +26,7 @@ import {
   drawPathValues,
   equals,
   getScope,
+  getStrokeAlignment,
   getStrokeMatrix,
   isPlainObject,
   isRectangle,
@@ -514,10 +515,14 @@ export class Shape extends Item {
     const { width, height } = this._size ?? new Size()
     let rect = new Rectangle(-width / 2, -height / 2, width, height)
     const style = this._style
+    // Inside strokes stay within the shape, outside strokes reach as far as
+    // centred strokes of twice their width:
+    const alignment = getStrokeAlignment(this)
     const strokeRadius = (
       options.stroke &&
       style.hasStroke() &&
-      style.strokeWidth / 2
+      alignment !== 'inside' &&
+      style.strokeWidth / (alignment === 'outside' ? 1 : 2)
     )
     // If we're getting the strokeBounds, include the stroke width before
     // or after transforming the rect, based on strokeScaling.
@@ -587,14 +592,20 @@ export class Shape extends Item {
       }
       if (!strokeMatrix) {
         const tolerance = max(options.tolerance!, 0)
+        // Aligned strokes as in hitTestPath(), on their side only:
+        const alignment = hitStroke ? getStrokeAlignment(this) : 'center'
         const strokeRadius = hitStroke
-          ? style.strokeWidth / 2
+          ? style.strokeWidth / (alignment === 'center' ? 2 : 1)
           : hitFill && tolerance > 0
             ? 0
             : null
         const { x, y } = point
         const d = hypot(x, y)
-        if (strokeRadius !== null) {
+        const isOnSide = (
+          alignment === 'center' ||
+          alignment === (d <= r ? 'inside' : 'outside')
+        )
+        if (strokeRadius !== null && isOnSide) {
           const pad = options._tolerancePadding!
           const nx = d ? x * r / d : r
           const ny = d ? y * r / d : 0

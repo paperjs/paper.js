@@ -20,6 +20,7 @@ import {
   Size,
   addCurveBounds,
   getCurveTangent,
+  getStrokeAlignment,
   getStrokeMatrix
 } from '../internal.ts'
 import type { BoundsOptions } from '../item/Item.ts'
@@ -112,10 +113,13 @@ export function getSegmentStrokeBounds(
   options?: BoundsOptions
 ): Rectangle {
   const { style } = path
-  if (!style.hasStroke()) {
+  // Inside strokes stay within the path:
+  const alignment = getStrokeAlignment(path)
+  if (!style.hasStroke() || alignment === 'inside') {
     return getSegmentBounds(segments, closed, path, matrix, options)
   }
-  const strokeRadius = style.strokeWidth / 2
+  // Outside strokes reach as far as centred strokes of twice their width:
+  const strokeRadius = style.strokeWidth / (alignment === 'outside' ? 1 : 2)
   const strokeMatrix = getStrokeMatrix(path, matrix, options)
   const strokePadding = Matrix._getCircleExtents(strokeRadius, strokeMatrix)
   // Start with normal path bounds with added stroke padding. Then we
@@ -278,12 +282,14 @@ export function getSegmentHandleBounds(
   // If there are no segments, return "empty" rectangle, as getBounds().
   if (!segments.length) return new Rectangle()
   const { style } = path
-  const stroke = options.stroke && style.hasStroke()
+  // As in getSegmentStrokeBounds():
+  const alignment = getStrokeAlignment(path)
+  const stroke = options.stroke && style.hasStroke() && alignment !== 'inside'
   let strokePadding: number[] | undefined
   let joinPadding: number[] | undefined
   if (stroke) {
     const strokeMatrix = getStrokeMatrix(path, matrix, options)
-    const strokeRadius = style.strokeWidth / 2
+    const strokeRadius = style.strokeWidth / (alignment === 'outside' ? 1 : 2)
     let joinRadius = strokeRadius
     if (style.strokeJoin === 'miter') {
       joinRadius = strokeRadius * style.miterLimit

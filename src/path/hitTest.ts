@@ -11,6 +11,7 @@
  */
 
 import {
+  CompoundPath,
   Curve,
   CurveLocation,
   EPSILON,
@@ -25,7 +26,8 @@ import {
   getCurveControlBoundsDistanceSquared,
   getCurvePoint,
   getCurveValues,
-  getNearestCurveTime
+  getNearestCurveTime,
+  getStrokeAlignment
 } from '../internal.ts'
 import type { StrokeCap, StrokeJoin } from '../values/path.ts'
 import type { HitTestOptions, HitType } from '../item/HitResult.ts'
@@ -126,8 +128,11 @@ export function hitTestPath(
   // (#1157):
   const hitFill = options.fill && !!style.fillColor
   const hitCurves = options.curves
+  // Aligned strokes are hit as centred strokes of twice their width, on their
+  // side of the path only, see strokeItem():
+  const alignment = hitStroke ? getStrokeAlignment(path) : 'center'
   const strokeRadius = hitStroke
-    ? style.strokeWidth / 2
+    ? style.strokeWidth / (alignment === 'center' ? 2 : 1)
     : // Set radius to 0 when we're hit-testing fills with
       // tolerance, to handle tolerance through stroke hit-test
       // functionality. Also use 0 when hit-testing curves.
@@ -337,6 +342,12 @@ export function hitTestPath(
           break
         }
       }
+    }
+  }
+  if (location && alignment !== 'center') {
+    const owner = path._parent instanceof CompoundPath ? path._parent : path
+    if (owner._contains(point) !== (alignment === 'inside')) {
+      location = null
     }
   }
   // Skip the fill query if we already have a matching stroke. A location

@@ -18,6 +18,7 @@ import {
   Item,
   Layer,
   Matrix,
+  PathItem,
   Point,
   PointText,
   Project,
@@ -33,6 +34,7 @@ import {
   getJustificationSide,
   getJustifiedOffset,
   getPathData,
+  getStrokeAlignment,
   isZero,
   paragraphKeys,
   setSvgAttributes,
@@ -228,8 +230,9 @@ function exportRaster(item: Raster, options: Options): SVGElement {
 function exportPath(item: Path, options: Options): SVGElement {
   const { matchShapes } = options
   const segmentsData = getSegmentsData(item)
-  // Shapes have no segments that could keep their names and data:
-  if (matchShapes && !segmentsData) {
+  // Shapes have no segments that could keep their names and data, and their
+  // own coordinates, which the clip of aligned strokes can't follow:
+  if (matchShapes && !segmentsData && !hasAlignedStroke(item)) {
     const shape = item.toShape(false)
     if (shape) {
       return exportShape(shape, options)
@@ -718,6 +721,17 @@ const exporters: Record<string, (item: any, options: Options) => SVGElement> = {
 
 // The blend modes of CSS's mix-blend-mode, which other SVG viewers render.
 // Paper.js's own ones go into an attribute that only it reads (#1296):
+// The attributes of an item's element that apply to the item as a whole, see
+// exportAlignedStroke():
+const itemAttributes = [
+  'id',
+  'opacity',
+  'style',
+  'filter',
+  'visibility',
+  'data-paper-data'
+]
+
 const cssBlendModes = new Set([
   'normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten',
   'color-dodge', 'color-burn', 'hard-light', 'soft-light', 'difference',
@@ -929,19 +943,21 @@ function exportDefinitions(
 }
 
 function exportSVG(item: Item, options: Options): SVGElement | null {
-  const output = getEffectReplacement(item)
-  if (output) {
-    // Write the output of the item's effects in its place, expanded, and the
-    // item itself as JSON, for svgImport to restore it from, as long as the
-    // geometry written for it stays the same:
-    const node = exportSVG(output, options)
-    node?.setAttribute(
-      'data-paper-item',
-      JSON.stringify({
-        check: getGeometryHash(node),
-        item: item.exportJSON({ asString: false, precision: options.precision })
-      })
+  // Write the output of the item's effects in its place, expanded, and shapes
+  // with aligned strokes as paths, see exportAlignedStroke(), with the item
+  // itself stored:
+  const output = (
+    getEffectReplacement(item) ?? (
+      item instanceof Shape && hasAlignedStroke(item)
+        ? item.toPath(false)
+        : null
     )
+  )
+  if (output) {
+    const node = exportSVG(output, options)
+    if (node) {
+      storeItem(item, node, options)
+    }
     return node
   }
   // Subclasses of items that apps define export as the class they extend:
@@ -966,7 +982,82 @@ function exportSVG(item: Item, options: Options): SVGElement | null {
       node.setAttribute('data-paper-layer', '')
     }
   }
-  return node && applyStyle(item, node, options)
+  if (node) {
+    applyStyle(item, node, options)
+    if (item instanceof PathItem && hasAlignedStroke(item)) {
+      node = exportAlignedStroke(item, node, options)
+      storeItem(item, node, options)
+    }
+  }
+  return node
+}
+
+// Stores the item as JSON on the node written for it, for svgImport to restore
+// it from, as long as the geometry written for it stays the same:
+function storeItem(item: Item, node: SVGElement, options: Options) {
+  node.setAttribute(
+    'data-paper-item',
+    JSON.stringify({
+      check: getGeometryHash(node),
+      item: item.exportJSON({ asString: false, precision: options.precision })
+    })
+  )
+}
+
+function hasAlignedStroke(item: Item): boolean {
+  return item.hasStroke() && getStrokeAlignment(item) !== 'center'
+}
+
+// SVG can't align strokes, so write them as on canvas, see strokeItem(): twice
+// as wide, clipped to the inside of the path, or to the outside of it under
+// the even-odd rule. As that clip would hide the fill too, outside strokes go
+// on an element of their own then, grouped with the fill:
+function exportAlignedStroke(
+  item: PathItem,
+  node: SVGElement,
+  options: Options
+): SVGElement {
+  const { formatter } = options
+  const isInside = getStrokeAlignment(item) === 'inside'
+  let data = getPathData(item, options.precision)
+  if (!isInside) {
+    const { x, y, width, height } = item.getStrokeBounds(new Matrix())
+    data = `M${formatter.point({ x, y })}h${formatter.number(width)}v${
+      formatter.number(height)
+    }h${formatter.number(-width)}z${data}`
+  }
+  const clip = createSvgElement('clipPath')
+  clip.appendChild(
+    createSvgElement('path', {
+      'd': data,
+      'clip-rule': isInside ? item.fillRule : 'evenodd'
+    })
+  )
+  setDefinition(clip, clip, 'clip', options)
+  const attrs = {
+    'stroke-width': item.strokeWidth * 2,
+    'clip-path': `url(#${clip.id})`
+  }
+  if (isInside || !item.hasFill()) {
+    return setSvgAttributes(node, attrs, formatter)
+  }
+  // The group takes what applies to the item as a whole:
+  const group = createSvgElement('g')
+  for (const name of itemAttributes) {
+    const value = node.getAttribute(name)
+    if (value !== null) {
+      group.setAttribute(name, value)
+      node.removeAttribute(name)
+    }
+  }
+  const stroke = node.cloneNode() as SVGElement
+  stroke.removeAttribute('data-paper-segments')
+  node.setAttribute('stroke', 'none')
+  group.append(
+    node,
+    setSvgAttributes(stroke, { fill: 'none', ...attrs }, formatter)
+  )
+  return group
 }
 
 // Each export keeps its state in its own copy of the options, so that exports

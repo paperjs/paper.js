@@ -29,6 +29,10 @@ const { hypot, min, max, round } = Math
 export type StrokeJoin = 'miter' | 'round' | 'bevel'
 export type StrokeCap = 'round' | 'square' | 'butt'
 
+// Where strokes of closed paths sit: centred on the path, or inside or
+// outside it:
+export type StrokeAlignment = 'center' | 'inside' | 'outside'
+
 // How dashes sit along a path: as the dash array and offset give them, or
 // with each run between corners and path ends fitted to a whole number of
 // periods, and a dash centred on each corner and end:

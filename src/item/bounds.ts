@@ -11,17 +11,21 @@
  */
 
 import {
+  CompoundPath,
   EPSILON,
   GEOMETRIC_EPSILON,
   Group,
   Matrix,
+  PathItem,
   Point,
   Rectangle,
+  Shape,
   isInheritingStyle,
   transformItem
 } from '../internal.ts'
 import type { InternalBoundsOptions, Item } from './Item.ts'
 import type { ItemDefinition } from './ItemDefinition.ts'
+import type { StrokeAlignment } from '../values/path.ts'
 
 const { abs, min, max } = Math
 
@@ -200,6 +204,17 @@ export function getStrokeMatrix(
     }
   }
   return mx?._shiftless() ?? null
+}
+
+// Returns where the stroke of the item sits, see Style#strokeAlignment. Only
+// closed paths, compound paths of them and shapes have an inside, so other
+// strokes stay centred. The paths of compound paths follow their compound
+// path, in its style:
+export function getStrokeAlignment(item: Item): StrokeAlignment {
+  const owner = item._parent instanceof CompoundPath ? item._parent : item
+  const isClosed =
+    owner instanceof PathItem ? owner.closed : owner instanceof Shape
+  return isClosed ? owner._style._getOwn('strokeAlignment') : 'center'
 }
 
 // The steps that setStrokeBounds() takes at most, and the change of the

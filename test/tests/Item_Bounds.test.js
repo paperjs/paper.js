@@ -2292,4 +2292,29 @@ describe('Item Bounds', () => {
     paper.project.activeLayer.addChild(shape)
     equals(shape.strokeBounds, new Rectangle(0, 0, 50, 50), 'inserted')
   })
+
+  test('item.strokeBounds with strokeAlignment', () => {
+    const style = { strokeColor: 'red', strokeWidth: 4 }
+    const items = [
+      Path.rectangle({ point: [0, 0], size: [20, 20], ...style }),
+      Shape.rectangle({ point: [0, 0], size: [20, 20], ...style }),
+      Shape.circle({ center: [10, 10], radius: 10, ...style })
+    ]
+    for (const item of items) {
+      const testBounds = (alignment, rect) => {
+        item.strokeAlignment = alignment
+        equals(item.strokeBounds, rect, `${item.className} ${alignment}`)
+      }
+      testBounds('center', new Rectangle(-2, -2, 24, 24))
+      testBounds('inside', new Rectangle(0, 0, 20, 20))
+      testBounds('outside', new Rectangle(-4, -4, 28, 28))
+    }
+    // Open paths have no inside, so their strokes stay centred:
+    const line = new Path({
+      segments: [[0, 0], [20, 0]],
+      strokeAlignment: 'outside',
+      ...style
+    })
+    equals(line.strokeBounds, new Rectangle(0, -2, 20, 4), 'open path')
+  })
 })

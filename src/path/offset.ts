@@ -14,6 +14,7 @@
 // strokes on plain paths, see outlineStroke().
 
 import {
+  CompoundPath,
   Group,
   Path,
   Point,
@@ -23,6 +24,7 @@ import {
   getLocalCopy,
   getPathValues,
   getRegion,
+  getStrokeAlignment,
   getStrokeProfileEntries,
   placeResult,
   transformItem
@@ -32,6 +34,7 @@ import type { StrokeProfileStop } from './StrokeProfileStop.ts'
 import type { PathItem } from './PathItem.ts'
 import type { OffsetOptions } from '../offset/offset.ts'
 import type { OutlineOptions } from '../offset/outline.ts'
+import type { StrokeAlignment } from '../values/path.ts'
 
 export type PathOffsetOptions = OffsetOptions & { insert?: boolean }
 
@@ -95,7 +98,8 @@ export function outlinePathItem(
   } else {
     result = outlinePaths(
       isScaling ? getLocalCopy(item) : getAppliedCopy(item),
-      getStrokeOptions(item, strokeOptions)
+      getStrokeOptions(item, strokeOptions),
+      getStrokeAlignment(item)
     )
   }
   if (isScaling) {
@@ -127,22 +131,45 @@ export function expandStroke(path: PathItem, outline?: PathItem): Item {
 }
 
 export function getStrokeOutline(item: PathItem): PathItem {
-  return outlinePaths(getLocalCopy(item), getStrokeOptions(item))
+  const copy = getLocalCopy(item)
+  const alignment = getStrokeAlignment(item)
+  // The paths of compound paths are aligned to the whole compound path:
+  const parent = item._parent
+  const area =
+    alignment !== 'center' && parent instanceof CompoundPath
+      ? getLocalCopy(parent)
+      : copy
+  return outlinePaths(copy, getStrokeOptions(item), alignment, area)
 }
 
 // Outlines the strokes of the paths of the path item, a copy, cut into their
-// dashes first, see outline() of paper/offset:
-function outlinePaths(item: PathItem, options: OutlineOptions): PathItem {
+// dashes first, see outline() of paper/offset. Aligned strokes are outlined
+// at twice their width, and intersected with the area that the fill covers,
+// or subtracted from it:
+function outlinePaths(
+  item: PathItem,
+  options: OutlineOptions,
+  alignment: StrokeAlignment,
+  area: PathItem = item
+): PathItem {
+  const isAligned = alignment !== 'center'
   const region = getFeature('offset').outline(
     item._getPaths().map(path => ({
       ...getPathValues(path),
       profile: path._strokeProfile ? getStrokeProfileEntries(path) : undefined
     })),
-    options
+    isAligned ? { ...options, width: options.width! * 2 } : options
   )
-  return (
-    region.paths.length ? createPathItem(region) : new Path({ insert: false })
-  ).reduce()
+  let result: PathItem = region.paths.length
+    ? createPathItem(region)
+    : new Path({ insert: false })
+  if (isAligned) {
+    result =
+      alignment === 'inside'
+        ? result.intersect(area, { insert: false })
+        : result.subtract(area, { insert: false })
+  }
+  return result.reduce()
 }
 
 // Takes the stroke profiles off the paths, as their stops with the points
