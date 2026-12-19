@@ -1174,11 +1174,18 @@ describe.skipIf(isNodeContext)('Interactions', () => {
   })
 
   test('Meta auto-repeat still releases previously pressed keys', () => {
-    triggerKeyEvent('keydown', 'Meta', { metaKey: true })
-    triggerKeyEvent('keydown', 'a', { metaKey: true })
-    triggerKeyEvent('keydown', 'Meta', { metaKey: true, repeat: true })
-    equals(Key.isDown('a'), true)
-    triggerKeyEvent('keyup', 'Meta')
-    equals(Key.isDown('a'), false)
+    const { agent } = paper
+    const { mac } = agent
+    agent.mac = true
+    try {
+      triggerKeyEvent('keydown', 'Meta', { metaKey: true })
+      triggerKeyEvent('keydown', 'a', { metaKey: true })
+      triggerKeyEvent('keydown', 'Meta', { metaKey: true, repeat: true })
+      equals(Key.isDown('a'), true)
+      triggerKeyEvent('keyup', 'Meta')
+      equals(Key.isDown('a'), false)
+    } finally {
+      agent.mac = mac
+    }
   })
 })

@@ -148,7 +148,7 @@ export class Emitter extends Base {
   emit(type: string, event?: unknown, ...args: unknown[]): boolean
   emit(type: string, event?: any, ...args: any[]): boolean {
     if (!this._callbacks) return false
-    const handlers = this.#getHandlers(type)
+    const handlers = collectHandlers(this, type)
     if (!handlers) return false
     // Set the current target to `this` if the event object defines #target
     // but not #currentTarget.
@@ -193,26 +193,11 @@ export class Emitter extends Base {
     return false
   }
 
-  #getHandlers(type: string): Handler[] | undefined {
-    let handlers: Handler[] | undefined
-    for (let obj = this; obj?._callbacks; obj = Object.getPrototypeOf(obj)) {
-      const callbacks = getOwn(obj, '_callbacks')?.[type]
-      if (callbacks?.length) {
-        if (handlers) {
-          handlers.push(...callbacks)
-        } else {
-          handlers = callbacks.slice()
-        }
-      }
-    }
-    return handlers
-  }
-
   // Collects the object's own handlers and then the ones of its prototypes, in
   // a new list that changes caused by on / off won't affect. Not private, as
   // hosted shells of items are created without the constructor:
   _getHandlers(type: string): Handler[] {
-    return this.#getHandlers(type) ?? []
+    return collectHandlers(this, type) ?? []
   }
 
   _installEvents(install: boolean) {
@@ -301,6 +286,30 @@ export function defineEvents(
     }
   }
   ctor.events = events
+}
+
+// Collects the own and prototype handlers matching `type` without invoking
+// private brand checks on hosted shells created via Object.create():
+function collectHandlers(
+  emitter: Emitter,
+  type: string
+): Handler[] | undefined {
+  let handlers: Handler[] | undefined
+  for (
+    let obj: Emitter | null = emitter;
+    obj?._callbacks;
+    obj = Object.getPrototypeOf(obj)
+  ) {
+    const callbacks = getOwn(obj, '_callbacks')?.[type]
+    if (callbacks?.length) {
+      if (handlers) {
+        handlers.push(...callbacks)
+      } else {
+        handlers = callbacks.slice()
+      }
+    }
+  }
+  return handlers
 }
 
 // Class-level handlers live on prototypes, which objects inherit from, so
