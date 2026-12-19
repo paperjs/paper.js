@@ -982,15 +982,23 @@ export class Color extends Base {
    * @return {@true if the colors are the same}
    */
   equals(color: ColorLike | null | undefined): boolean {
-    const other = color != null ? Color.from(color) : null
-    return (
-      other === this || (
-        !!other &&
-        this.#type === other.#type &&
-        this.alpha === other.alpha &&
-        equals(this.#components, other.#components)
-      )
-    )
+    if (color === this) return true
+    if (color == null) return false
+    const other = Color.from(color)
+    if (other === this) return true
+    if (!other || this.#type !== other.#type || this.alpha !== other.alpha) {
+      return false
+    }
+    const c1 = this.#components
+    const c2 = other.#components
+    if (this.#type === 'gradient' || this.#type === 'pattern') {
+      return equals(c1, c2)
+    }
+    if (c1.length !== c2.length) return false
+    for (let i = 0; i < c1.length; i++) {
+      if (c1[i] !== c2[i]) return false
+    }
+    return true
   }
 
   /**
@@ -1034,15 +1042,27 @@ export class Color extends Base {
    * @return a CSS string representation of the color
    */
   toCSS(hex?: boolean): string {
+    if (
+      !hex &&
+      typeof this._canvasStyle === 'string' &&
+      this.#type !== 'gradient' &&
+      this.#type !== 'pattern'
+    ) {
+      return this._canvasStyle
+    }
     const convert = (value: number) => round(clamp(value, 0, 1) * 255)
     const [red, green, blue] = this._convert('rgb').map(convert)
     const { alpha } = this
-    return hex
+    const css = hex
       ? '#' +
         ((1 << 24) + (red << 16) + (green << 8) + blue).toString(16).slice(1)
       : alpha < 1
         ? `rgba(${red},${green},${blue},${alpha})`
         : `rgb(${red},${green},${blue})`
+    if (!hex && this.#type !== 'gradient' && this.#type !== 'pattern') {
+      this._canvasStyle = css
+    }
+    return css
   }
 
   // Returns the components of a gradient color in the coordinates it's drawn

@@ -296,7 +296,11 @@ export class CanvasView extends View {
   // a picture takes, around the point that the zoom left in place:
   #getNextMatrix(kept: Picture): Matrix {
     const matrix = this._matrix
-    const { a, tx, ty } = matrix.appended(kept.from.inverted()!)
+    const fromInverse = kept.from.inverted()
+    if (!fromInverse) {
+      return matrix.clone()
+    }
+    const { a, tx, ty } = matrix.appended(fromInverse)
     return a < 1 - shiftEpsilon
       ? matrix
           .clone()
@@ -333,38 +337,68 @@ export class CanvasView extends View {
     const ratio = this._pixelRatio
     const matrix = this._matrix
     const ctx = this._context
-    // Where a picture lies on the canvas, and how much it is scaled:
+    // Where a picture lies on the canvas, and how its transform maps it:
     const getPlace = (picture: Picture) => {
-      const { a, tx, ty } = matrix.appended(picture.matrix.inverted()!)
-      return { a, x: tx * ratio, y: ty * ratio }
+      const inverse = picture.matrix.inverted()
+      if (!inverse) return null
+      const { a, b, c, d, tx, ty } = matrix.appended(inverse)
+      return { a, b, c, d, x: tx * ratio, y: ty * ratio }
     }
-    const draw = (picture: Picture) => {
-      const { a, x, y } = getPlace(picture)
-      ctx.setTransform(a, 0, 0, a, x, y)
+    const draw = (
+      picture: Picture,
+      place: NonNullable<ReturnType<typeof getPlace>>
+    ) => {
+      ctx.setTransform(place.a, place.b, place.c, place.d, place.x, place.y)
       ctx.drawImage(picture.ctx.canvas, 0, 0)
     }
+    const keptPlace = getPlace(kept)
+    const { width, height } = this._element
+    const isAligned = (
+      !!keptPlace &&
+      abs(keptPlace.b) < shiftEpsilon &&
+      abs(keptPlace.c) < shiftEpsilon &&
+      abs(keptPlace.a - keptPlace.d) < shiftEpsilon
+    )
+    const isCovered = (
+      isAligned &&
+      keptPlace!.x <= shiftEpsilon &&
+      keptPlace!.y <= shiftEpsilon &&
+      keptPlace!.x + keptPlace!.a * width >= width - shiftEpsilon &&
+      keptPlace!.y + keptPlace!.d * height >= height - shiftEpsilon
+    )
     ctx.save()
     ctx.globalCompositeOperation = 'copy'
-    const isCovered = matrix.a >= kept.matrix.a * (1 - shiftEpsilon)
     if (overview && !overview.steps && !isCovered) {
-      draw(overview)
-      // Clear the place of the kept picture, as the overview would show
-      // through where that has nothing. Where its edges cover pixels in
-      // part, the overview stays under them, or they would show as a seam:
-      const { width, height } = this._element
-      const { a, x, y } = getPlace(kept)
-      const left = ceil(x)
-      const top = ceil(y)
-      ctx.setTransform(1, 0, 0, 1, 0, 0)
-      ctx.clearRect(
-        left,
-        top,
-        floor(x + a * width) - left,
-        floor(y + a * height) - top
-      )
-      ctx.globalCompositeOperation = 'source-over'
+      const overviewPlace = getPlace(overview)
+      if (overviewPlace) {
+        draw(overview, overviewPlace)
+        if (keptPlace) {
+          // Clear the place of the kept picture, as the overview would show
+          // through where that has nothing. Where its edges cover pixels in
+          // part, the overview stays under them, or they would show as a seam:
+          const { a, b, c, d, x, y } = keptPlace
+          if (isAligned) {
+            const left = ceil(x)
+            const top = ceil(y)
+            ctx.setTransform(1, 0, 0, 1, 0, 0)
+            ctx.clearRect(
+              left,
+              top,
+              floor(x + a * width) - left,
+              floor(y + d * height) - top
+            )
+          } else {
+            ctx.setTransform(a, b, c, d, x, y)
+            ctx.globalCompositeOperation = 'destination-out'
+            ctx.fillRect(0, 0, width, height)
+          }
+          ctx.globalCompositeOperation = 'source-over'
+        }
+      }
     }
-    draw(kept)
+    if (keptPlace) {
+      draw(kept, keptPlace)
+    }
     ctx.restore()
   }
 

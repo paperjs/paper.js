@@ -27,6 +27,7 @@ import {
   View,
   defineEvents,
   canDrawInSteps,
+  drawInSteps,
   createDrawState,
   drawIsolatedItems,
   drawItem,
@@ -1282,6 +1283,7 @@ export class Project extends PaperScopeItem {
       if (this._isolations >= 32 || this._hasLargeIsolations) {
         yield* drawIsolatedItems(this._children, ctx, param, shelves)
       }
+      const stepCounter = count ? { remaining: count } : null
       for (const layer of this._children) {
         if (count && layer._children.length > count && canDrawInSteps(layer)) {
           const { length } = layer._children
@@ -1294,6 +1296,9 @@ export class Project extends PaperScopeItem {
             )
             yield
           }
+        } else if (count) {
+          yield* drawInSteps(layer, ctx, param, count, stepCounter!)
+          yield
         } else {
           drawItem(layer, ctx, param)
           yield

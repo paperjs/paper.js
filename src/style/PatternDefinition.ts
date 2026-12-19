@@ -27,6 +27,7 @@ import {
   getCanvas,
   getWindow,
   registerClasses,
+  releaseCanvas,
   serialize,
   transformItem
 } from '../internal.ts'
@@ -42,6 +43,8 @@ const { abs, ceil, floor, hypot, log2, max, round } = Math
 const levelsPerOctave = 4
 // The largest denominator of the fractions that shifts are taken to:
 const maxDenominator = 24
+// The maximum number of zoom mip levels retained per pattern:
+const maxPatternLevels = 8
 
 /**
  * A pattern definition repeats an item as the tile of pattern colors, which
@@ -90,7 +93,7 @@ export class PatternDefinition extends ItemDefinition {
   #shift = new Point()
   #rightInFront = false
   #bottomInFront = false
-  #canvases: Record<number, HTMLCanvasElement | OffscreenCanvas> = {}
+  #canvases = new Map<number, HTMLCanvasElement | OffscreenCanvas>()
 
   /**
    * Creates a pattern definition.
@@ -166,11 +169,18 @@ export class PatternDefinition extends ItemDefinition {
     }
   }
 
+  #clearCanvases() {
+    for (const canvas of this.#canvases.values()) {
+      releasePatternCanvas(canvas)
+    }
+    this.#canvases.clear()
+  }
+
   _changed(flags: number) {
     super._changed(flags)
     // Draw the tiles again at each resolution that they're needed in:
     if (flags & ChangeFlag.APPEARANCE) {
-      this.#canvases = {}
+      this.#clearCanvases()
     }
   }
 
@@ -330,15 +340,21 @@ export class PatternDefinition extends ItemDefinition {
     const size = bounds.size
       .multiply(2 ** (level / levelsPerOctave))
       .ceil()
-    let canvas = this.#canvases[level]
-    if (!canvas) {
-      // The tiles are kept for as long as the pattern doesn't change, so
-      // they're never released to the canvas provider's pool, as with the
-      // buffers of groups, see Item#draw():
+    let canvas = this.#canvases.get(level)
+    if (canvas) {
+      this.#canvases.delete(level)
+      this.#canvases.set(level, canvas)
+    } else {
+      if (this.#canvases.size >= maxPatternLevels) {
+        const oldest = this.#canvases.keys().next().value!
+        releasePatternCanvas(this.#canvases.get(oldest)!)
+        this.#canvases.delete(oldest)
+      }
       const OffscreenCanvas = getWindow()?.OffscreenCanvas
-      canvas = this.#canvases[level] = OffscreenCanvas
+      canvas = OffscreenCanvas
         ? new OffscreenCanvas(size.width, size.height)
         : getCanvas(size)!
+      this.#canvases.set(level, canvas)
       const tileCtx = canvas.getContext('2d') as CanvasRenderingContext2D
       const tileMatrix = new Matrix()
         .scale(size.divide(bounds.size))
@@ -502,4 +518,13 @@ function getFraction(value: number): [number, number] {
     }
   }
   return fraction
+}
+
+function releasePatternCanvas(canvas: HTMLCanvasElement | OffscreenCanvas) {
+  const Offscreen = getWindow()?.OffscreenCanvas
+  if (Offscreen && canvas instanceof Offscreen) {
+    canvas.width = canvas.height = 0
+  } else {
+    releaseCanvas(canvas as HTMLCanvasElement)
+  }
 }

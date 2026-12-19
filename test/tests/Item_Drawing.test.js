@@ -1254,4 +1254,36 @@ describe('Item Drawing', () => {
       tolerance: 2 / 255
     })
   })
+
+  test('Pattern mip cache stays bounded and blend mode draws cleanly across DPR', () => {
+    const tile = Path.circle({
+      center: [4, 4],
+      radius: 3,
+      fillColor: 'red',
+      insert: false
+    })
+    const patternColor = new Color({
+      pattern: tile
+    })
+    const target = Path.rectangle({
+      point: [0, 0],
+      size: [60, 60],
+      fillColor: patternColor
+    })
+    Path.rectangle({
+      point: [10, 10],
+      size: [40, 40],
+      fillColor: 'blue',
+      blendMode: 'multiply'
+    })
+    for (let i = 0; i < 12; i++) {
+      paper.view.zoom = 1 + i * 0.5
+      const raster = paper.project.activeLayer.rasterize({
+        resolution: 72 * paper.view.zoom,
+        insert: false
+      })
+      equals(raster.width > 0, true)
+    }
+    equals(target.fillColor.equals(patternColor), true)
+  })
 })

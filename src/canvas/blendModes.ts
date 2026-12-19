@@ -10,8 +10,8 @@
  * All rights reserved.
  */
 
-import { Rectangle } from '../internal.ts'
 import type { Point } from '../basic/Point.ts'
+import type { Rectangle } from '../basic/Rectangle.ts'
 import type { Size } from '../basic/Size.ts'
 
 // The blend modes of items, see Item#blendMode:
@@ -26,7 +26,7 @@ const blendModes = [
 
 export type BlendMode = (typeof blendModes)[number]
 
-const { abs, min, max } = Math
+const { abs, ceil, floor, min, max } = Math
 // The channels of the source, backdrop and destination:
 let sr: number
 let sg: number
@@ -105,14 +105,36 @@ export function blend(
   const process = modes[mode]
   if (process) {
     // The pixels are written past the clip of the context, so only process
-    // those inside of the area that a view updates:
-    const area = new Rectangle(offset, size)
-    const { x, y, width, height } = clip ? area.intersect(clip) : area
+    // integer pixels inside both the source and destination canvases and clip:
+    const dstCanvas = dstContext.canvas
+    const srcCanvas = srcContext.canvas
+    const offsetX = floor(offset.x)
+    const offsetY = floor(offset.y)
+    let left = max(offsetX, 0)
+    let top = max(offsetY, 0)
+    let right = min(
+      ceil(offset.x + size.width),
+      dstCanvas.width,
+      srcCanvas.width - ox + offsetX
+    )
+    let bottom = min(
+      ceil(offset.y + size.height),
+      dstCanvas.height,
+      srcCanvas.height - oy + offsetY
+    )
+    if (clip) {
+      left = max(left, floor(clip.left))
+      top = max(top, floor(clip.top))
+      right = min(right, ceil(clip.right))
+      bottom = min(bottom, ceil(clip.bottom))
+    }
+    const width = right - left
+    const height = bottom - top
     if (width > 0 && height > 0) {
-      const dstData = dstContext.getImageData(x, y, width, height)
+      const dstData = dstContext.getImageData(left, top, width, height)
       const dst = dstData.data
       const src = srcContext.getImageData(
-        x - offset.x + ox, y - offset.y + oy, width, height
+        left - offsetX + ox, top - offsetY + oy, width, height
       ).data
       for (let i = 0, l = dst.length; i < l; i += 4) {
         sr = src[i]
@@ -131,7 +153,7 @@ export function blend(
         dst[i + 2] = a1 * db + a2 * bb
         dst[i + 3] = sa * alpha + a2 * ba
       }
-      dstContext.putImageData(dstData, x, y)
+      dstContext.putImageData(dstData, left, top)
     }
   } else {
     const { width, height } = size

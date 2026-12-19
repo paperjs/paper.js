@@ -38,7 +38,7 @@ import type { DashPattern, PathValues } from '../values/path.ts'
 import type { Item } from './Item.ts'
 import type { View } from '../view/View.ts'
 
-const { PI, abs, max, min } = Math
+const { PI, abs, hypot, max, min } = Math
 const zeroPoint = new Point()
 const pathCoords: number[] = []
 
@@ -227,6 +227,80 @@ export function* drawIsolatedItems(
 export function releaseShelves(shelves: Shelf[]) {
   for (const shelf of shelves.splice(0)) {
     shelf?.pages.forEach(releaseCanvas)
+  }
+}
+
+function hasSteppableGroup(item: Item, count: number): boolean {
+  if (
+    !(item instanceof Group) ||
+    item._clipMask ||
+    !canDrawInSteps(item) ||
+    item._getClipItem()
+  ) {
+    return false
+  }
+  const children = item._children
+  if (children.length > count) return true
+  for (let i = 0; i < children.length; i++) {
+    if (hasSteppableGroup(children[i], count)) return true
+  }
+  return false
+}
+
+// Draws a group recursively in chunks of `count` leaf items so progressive
+// fast-zoom slices yield even when an SVG wraps thousands of nodes in groups:
+export function* drawInSteps(
+  group: Group,
+  ctx: CanvasRenderingContext2D,
+  param: DrawParam,
+  count: number,
+  counter = { remaining: count }
+): Generator<void> {
+  if (!hasSteppableGroup(group, count)) {
+    drawItem(group, ctx, param)
+    return
+  }
+  group._updateVersion = param.state.version
+  if (!group._visible || group._opacity === 0) return
+  const entered = enterItem(group, param)
+  if (!entered) return
+  const { param: nextParam, matrix } = entered
+  const clipItem = group._getClipItem()
+  const saves = !matrix.isIdentity() || !!clipItem
+  try {
+    if (saves) {
+      ctx.save()
+      if (!matrix.isIdentity()) {
+        matrix.applyToContext(ctx)
+      }
+      if (clipItem) {
+        clipToGeometry(clipItem, ctx)
+      }
+    }
+    const childParam = Object.assign(Object.create(nextParam), {
+      clipItem,
+      range: undefined
+    })
+    for (const child of group._children) {
+      if (child !== clipItem) {
+        if (hasSteppableGroup(child, count)) {
+          yield* drawInSteps(child as Group, ctx, childParam, count, counter)
+        } else {
+          if (counter.remaining <= 0) {
+            counter.remaining = count
+            yield
+            group._updateVersion = param.state.version
+          }
+          drawItem(child, ctx, childParam)
+          counter.remaining--
+        }
+      }
+    }
+  } finally {
+    if (saves) {
+      ctx.restore()
+    }
+    param.matrices.pop()
   }
 }
 
@@ -618,17 +692,13 @@ export function setShadow(
   // the shadow-blur and offset accordingly.
   const style = item._style
   const pixelRatio = param.pixelRatio || 1
-  const mx = viewMatrix
-    ._shiftless()
-    .prepend(new Matrix().scale(pixelRatio, pixelRatio))
-  // Transform the blur value as a vector and use its new length:
-  const blur = mx.transform(new Point(style.shadowBlur, 0))
-  const offset = mx.transform(item.shadowOffset)
+  const [a, b, c, d] = viewMatrix._values
+  const { x, y } = item.shadowOffset
   // Only items with shadows draw them, see hasShadow():
   ctx.shadowColor = style.shadowColor!._toCanvasStyle(ctx) as string
-  ctx.shadowBlur = blur.length
-  ctx.shadowOffsetX = offset.x
-  ctx.shadowOffsetY = offset.y
+  ctx.shadowBlur = abs(style.shadowBlur) * pixelRatio * hypot(a, b)
+  ctx.shadowOffsetX = (a * x + c * y) * pixelRatio
+  ctx.shadowOffsetY = (b * x + d * y) * pixelRatio
 }
 
 // Adds the geometry of the item, or of what its effects make of it, to the
@@ -685,6 +755,64 @@ function isDrawn(item: Item): boolean {
   return item._visible && item._opacity !== 0 && item._matrix.isInvertible()
 }
 
+function enterItem(
+  item: Item,
+  param: DrawParam
+): {
+  param: DrawParam
+  matrix: Matrix
+  globalMatrix: Matrix
+  isIdentity: boolean
+} | null {
+  const { state, matrices, areas } = param
+  const matrix = item._matrix
+  const parentMatrix = matrices.at(-1)!
+  // Views skip the items outside of the area that they draw, and keep the
+  // area of each item for when it changes, see View#_invalidate(). Unchanged
+  // items keep theirs, but those of groups change with their children:
+  if (areas && param.updateMatrix && !item._clipMask) {
+    let bounds = item._drawnBounds
+    const isMoved = param.isMoved || !bounds
+    if (isMoved || item._children) {
+      bounds = item._drawnBounds = getDrawnBounds(
+        item, parentMatrix, param.padding
+      )
+    }
+    if (!intersectsAny(bounds!, areas)) {
+      // Leave out the selections of the item and its children too, see
+      // isItemUpdated():
+      item._updateVersion = -state.version
+      // Its children don't know yet that they are drawn elsewhere:
+      if (isMoved && item._children) {
+        item._drawnBounds = null
+      }
+      return null
+    }
+    if (isMoved && !param.isMoved && item._children) {
+      param = Object.assign(Object.create(param), { isMoved })
+    }
+  }
+  const isIdentity = matrix.isIdentity()
+  const globalMatrix = isIdentity
+    ? parentMatrix
+    : parentMatrix.appended(matrix)
+  // If the item is not invertible, do not draw it. It appears to be a
+  // good idea generally to not draw in such circumstances, e.g. SVG
+  // handles it the same way.
+  if (!globalMatrix.isInvertible()) {
+    return null
+  }
+  // Only keep track of transformation if told so. See Project#draw()
+  matrices.push(globalMatrix)
+  if (param.updateMatrix) {
+    // Remember the parent's global matrix that this one is built from,
+    // see Item#globalMatrix. Layers start from identity, not a parent.
+    item._globalMatrix = globalMatrix
+    item._parentGlobalMatrix = item._parent && parentMatrix
+  }
+  return { param, matrix, globalMatrix, isIdentity }
+}
+
 export function drawItem(
   item: Item,
   ctx: CanvasRenderingContext2D,
@@ -709,56 +837,12 @@ export function drawItem(
   ) {
     return
   }
-  // Keep calculating the current global matrix, by keeping a history
-  // and pushing / popping as we go along.
+  const parentMatrix = param.matrices.at(-1)!
+  const entered = enterItem(item, param)
+  if (!entered) return
+  ;({ param } = entered)
+  const { matrix, isIdentity } = entered
   const { matrices } = param
-  const matrix = item._matrix
-  const parentMatrix = matrices.at(-1)!
-  // Views skip the items outside of the area that they draw, and keep the
-  // area of each item for when it changes, see View#_invalidate(). Unchanged
-  // items keep theirs, but those of groups change with their children:
-  const { areas } = param
-  if (areas && param.updateMatrix && !item._clipMask) {
-    let bounds = item._drawnBounds
-    const isMoved = param.isMoved || !bounds
-    if (isMoved || item._children) {
-      bounds = item._drawnBounds = getDrawnBounds(
-        item, parentMatrix, param.padding
-      )
-    }
-    if (!intersectsAny(bounds!, areas)) {
-      // Leave out the selections of the item and its children too, see
-      // isItemUpdated():
-      item._updateVersion = -state.version
-      // Its children don't know yet that they are drawn elsewhere:
-      if (isMoved && item._children) {
-        item._drawnBounds = null
-      }
-      return
-    }
-    if (isMoved && !param.isMoved && item._children) {
-      param = Object.assign(Object.create(param), { isMoved })
-    }
-  }
-  const isIdentity = matrix.isIdentity()
-  const globalMatrix = isIdentity
-    ? parentMatrix
-    : parentMatrix.appended(matrix)
-  // If the item is not invertible, do not draw it. It appears to be a
-  // good idea generally to not draw in such circumstances, e.g. SVG
-  // handles it the same way.
-  if (!globalMatrix.isInvertible()) {
-    return
-  }
-
-  // Only keep track of transformation if told so. See Project#draw()
-  matrices.push(globalMatrix)
-  if (param.updateMatrix) {
-    // Remember the parent's global matrix that this one is built from,
-    // see Item#globalMatrix. Layers start from identity, not a parent.
-    item._globalMatrix = globalMatrix
-    item._parentGlobalMatrix = item._parent && parentMatrix
-  }
 
   // If the item has a blendMode or is defining an opacity, draw it on
   // a temporary canvas first and composite the canvas afterwards.
@@ -999,135 +1083,137 @@ export function drawItem(
         ctx = getContext(itemSize, { minimum: true })!
       }
     }
-    if (pixelRatio !== 1) {
+    if (pixelRatio !== 1 && !isFresh) {
       ctx.scale(pixelRatio, pixelRatio)
     }
   }
-  // Get the transformation matrix for non-scaling strokes, set on the item
-  // itself:
-  const needsStrokeMatrix = (
-    !parentStrokeMatrix &&
-    item._canScaleStroke &&
-    (style._values.strokeScaling !== undefined || isInheritingStyle()) &&
-    !style._getOwn('strokeScaling')
-  )
-  const hasDraw = !isFresh && item.responds('draw')
-  // Since globalMatrix does not take the view's matrix into account (we
-  // could have multiple views with different zooms), we may have to prepend
-  // the view's matrix when drawing non-directly, with non-scaling strokes,
-  // or with a draw handler:
-  if (!viewMatrix && (!isDirect || needsStrokeMatrix || hasDraw)) {
-    viewMatrix = getViewMatrix(param)
-  }
-  const strokeMatrix = parentStrokeMatrix
-    ? parentStrokeMatrix.appended(matrix)
-    : needsStrokeMatrix
-      ? viewMatrix
-      : null
-  // If we're drawing into a separate canvas and a clipItem is defined
-  // for the current rendering loop, we need to draw the clip item
-  // again.
-  const clip = !isDirect && !isFresh && param.clipItem
-  const event = hasDraw
-    ? new DrawEvent({
-        item,
-        context: ctx,
-        matrix: viewMatrix!.clone(),
-        pixelRatio,
-        view: param.view ?? null
-      })
-    : null
-  const output = !isFresh ? item.getEffectOutput() : null
-  // Path, CompoundPath and Shape leaves (the classes implementing
-  // _getPathValues) that leave transform, clip, shadows and dashes untouched
-  // set every style they use, so they don't need ctx.save() / ctx.restore():
-  const savesContext = !(
-    isDirect &&
-    isIdentity &&
-    isNormalBlend &&
-    opacity === 1 &&
-    !strokeMatrix &&
-    !hasDraw &&
-    !output &&
-    item._getPathValues &&
-    !(
-      (style._values.shadowColor != null || isInheritingStyle()) &&
-      style.hasShadow()
-    ) &&
-    !(
-      (style._values.dashArray !== undefined || isInheritingStyle()) &&
-      style._getOwn('dashArray')?.length
+  if (!isFresh) {
+    // Get the transformation matrix for non-scaling strokes, set on the item
+    // itself:
+    const needsStrokeMatrix = (
+      !parentStrokeMatrix &&
+      item._canScaleStroke &&
+      (style._values.strokeScaling !== undefined || isInheritingStyle()) &&
+      !style._getOwn('strokeScaling')
     )
-  )
-  if (savesContext) {
-    ctx.save()
-  }
-  // If we're drawing with a strokeMatrix, the CTM is reset either way
-  // so we don't need to set it, except when we also have to draw a
-  // clipItem, or emit the draw event in the item's coordinates.
-  const shouldTransform = !strokeMatrix || clip || event
-  // If drawing directly, handle opacity and native blending now,
-  // otherwise we will do it later when the temporary canvas is composited.
-  if (isDirect) {
-    ctx.globalAlpha = opacity
-    if (isNativeBlend) {
-      ctx.globalCompositeOperation = blendMode as GlobalCompositeOperation
+    const hasDraw = item.responds('draw')
+    // Since globalMatrix does not take the view's matrix into account (we
+    // could have multiple views with different zooms), we may have to prepend
+    // the view's matrix when drawing non-directly, with non-scaling strokes,
+    // or with a draw handler:
+    if (!viewMatrix && (!isDirect || needsStrokeMatrix || hasDraw)) {
+      viewMatrix = getViewMatrix(param)
     }
-  } else if (shouldTransform) {
-    // Translate the context so the topLeft of the item is at (0, 0)
-    // on the temporary canvas.
-    ctx.translate(-itemOffset.x, -itemOffset.y)
-  }
-  if (clip) {
-    // The clip item is a sibling of this item, so draw it with the
-    // parent's matrices before applying this item's matrix (#1594):
-    const clipMatrix = param.viewMatrix
-      ? param.viewMatrix.appended(parentMatrix)
-      : parentMatrix
-    clipMatrix.applyToContext(ctx)
-    clipToGeometry(clip, ctx)
-    matrix.applyToContext(ctx)
-  } else if (shouldTransform && !(isDirect && isIdentity)) {
-    // Apply viewMatrix when drawing into temporary canvas.
-    ;(isDirect ? matrix : viewMatrix!).applyToContext(ctx)
-  }
-  if (event) {
-    // Don't let the handler's state leak into the default drawing:
-    ctx.save()
-    item.emit('draw', event)
-    ctx.restore()
-  }
-  if (strokeMatrix) {
-    // Reset the transformation but take HiDPI pixel ratio into account.
-    ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
-    // Also offset again when drawing non-directly.
-    // NOTE: Don't use itemOffset since offset might be from the parent,
-    // e.g. CompoundPath
-    const { offset } = param
-    if (offset) {
-      ctx.translate(-offset.x, -offset.y)
-    }
-  }
-  if (!isFresh && !event?.prevented) {
-    const drawParam =
-      hasShadow && !isDirect
-        ? Object.assign(Object.create(param), { dontShadow: true })
-        : param
-    if (output) {
-      // The output of the effects is drawn in the item's place, in
-      // its coordinates, see Item#effects:
-      drawItem(
-        output,
-        ctx,
-        Object.assign(Object.create(drawParam), { updateMatrix: false }),
-        strokeMatrix
+    const strokeMatrix = parentStrokeMatrix
+      ? parentStrokeMatrix.appended(matrix)
+      : needsStrokeMatrix
+        ? viewMatrix
+        : null
+    // If we're drawing into a separate canvas and a clipItem is defined
+    // for the current rendering loop, we need to draw the clip item
+    // again.
+    const clip = !isDirect && param.clipItem
+    const event = hasDraw
+      ? new DrawEvent({
+          item,
+          context: ctx,
+          matrix: viewMatrix!.clone(),
+          pixelRatio,
+          view: param.view ?? null
+        })
+      : null
+    const output = item.getEffectOutput()
+    // Path, CompoundPath and Shape leaves (the classes implementing
+    // _getPathValues) that leave transform, clip, shadows and dashes untouched
+    // set every style they use, so they don't need ctx.save() / ctx.restore():
+    const savesContext = !(
+      isDirect &&
+      isIdentity &&
+      isNormalBlend &&
+      opacity === 1 &&
+      !strokeMatrix &&
+      !hasDraw &&
+      !output &&
+      item._getPathValues &&
+      !(
+        (style._values.shadowColor != null || isInheritingStyle()) &&
+        style.hasShadow()
+      ) &&
+      !(
+        (style._values.dashArray !== undefined || isInheritingStyle()) &&
+        style._getOwn('dashArray')?.length
       )
-    } else {
-      item._draw(ctx, drawParam, strokeMatrix)
+    )
+    if (savesContext) {
+      ctx.save()
     }
-  }
-  if (savesContext) {
-    ctx.restore()
+    // If we're drawing with a strokeMatrix, the CTM is reset either way
+    // so we don't need to set it, except when we also have to draw a
+    // clipItem, or emit the draw event in the item's coordinates.
+    const shouldTransform = !strokeMatrix || clip || event
+    // If drawing directly, handle opacity and native blending now,
+    // otherwise we will do it later when the temporary canvas is composited.
+    if (isDirect) {
+      ctx.globalAlpha = opacity
+      if (isNativeBlend) {
+        ctx.globalCompositeOperation = blendMode as GlobalCompositeOperation
+      }
+    } else if (shouldTransform) {
+      // Translate the context so the topLeft of the item is at (0, 0)
+      // on the temporary canvas.
+      ctx.translate(-itemOffset.x, -itemOffset.y)
+    }
+    if (clip) {
+      // The clip item is a sibling of this item, so draw it with the
+      // parent's matrices before applying this item's matrix (#1594):
+      const clipMatrix = param.viewMatrix
+        ? param.viewMatrix.appended(parentMatrix)
+        : parentMatrix
+      clipMatrix.applyToContext(ctx)
+      clipToGeometry(clip, ctx)
+      matrix.applyToContext(ctx)
+    } else if (shouldTransform && !(isDirect && isIdentity)) {
+      // Apply viewMatrix when drawing into temporary canvas.
+      ;(isDirect ? matrix : viewMatrix!).applyToContext(ctx)
+    }
+    if (event) {
+      // Don't let the handler's state leak into the default drawing:
+      ctx.save()
+      item.emit('draw', event)
+      ctx.restore()
+    }
+    if (strokeMatrix) {
+      // Reset the transformation but take HiDPI pixel ratio into account.
+      ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
+      // Also offset again when drawing non-directly.
+      // NOTE: Don't use itemOffset since offset might be from the parent,
+      // e.g. CompoundPath
+      const { offset } = param
+      if (offset) {
+        ctx.translate(-offset.x, -offset.y)
+      }
+    }
+    if (!event?.prevented) {
+      const drawParam =
+        hasShadow && !isDirect
+          ? Object.assign(Object.create(param), { dontShadow: true })
+          : param
+      if (output) {
+        // The output of the effects is drawn in the item's place, in
+        // its coordinates, see Item#effects:
+        drawItem(
+          output,
+          ctx,
+          Object.assign(Object.create(drawParam), { updateMatrix: false }),
+          strokeMatrix
+        )
+      } else {
+        item._draw(ctx, drawParam, strokeMatrix)
+      }
+    }
+    if (savesContext) {
+      ctx.restore()
+    }
   }
   matrices.pop()
   if (isTarget) {

@@ -997,4 +997,66 @@ describe('View Partial Updates', () => {
     paper.view.update()
     equals(drawn.length, 0, 'outside, with many changes')
   })
+
+  test('Project#_drawSteps slices nested groups progressively', () => {
+    const { project, view } = paper
+    const nested = new Group(
+      Array.from({ length: 20 }, (_, i) =>
+        Path.rectangle({
+          point: [i * 2, 10],
+          size: [2, 2],
+          fillColor: 'black'
+        })
+      )
+    )
+    new Group([nested])
+    view.update(true)
+    const ctx = CanvasProvider.getCanvas(view.viewSize).getContext('2d')
+    const update = { areas: [view.bounds], isMoved: true, padding: 0 }
+    const steps = project._drawSteps(ctx, view.matrix, 1, view, update, 4)
+    let taken = 0
+    while (!steps.next().done) {
+      taken++
+    }
+    equals(taken > 4, true, 'yields across nested groups')
+  })
+
+  test('fastZoom with panning still renders overview around kept edges', () => {
+    const { now } = performance
+    const rect = Path.rectangle({
+      point: [0, 0],
+      size: [100, 100],
+      fillColor: 'black'
+    })
+    const { view } = paper
+    for (let i = 0; i < 40; i++) {
+      Path.rectangle({
+        point: [i, i],
+        size: [1, 1],
+        fillColor: 'black'
+      })
+    }
+    view.update()
+    view.fastZoom = true
+    // Zoom out slightly first so overview starts, then zoom in & pan right
+    view.scale(0.8, [50, 50])
+    let time = 0
+    performance.now = () => (time += 10)
+    try {
+      while (view.update()) {
+        // draw overview + next
+      }
+      for (let i = 0; i < 10 && !view.update(); i++) {
+        // finish next picture
+      }
+      view.scale(1.1, [50, 50])
+      view.translate(-40, 0)
+      view.update()
+      const data = view.element.getContext('2d').getImageData(10, 50, 1, 1).data
+      equals(data[3], 255, 'uncovered left strip filled by overview')
+    } finally {
+      performance.now = now
+      rect.remove()
+    }
+  })
 })
