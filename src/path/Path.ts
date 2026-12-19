@@ -1411,7 +1411,7 @@ export class Path extends PathItem {
    */
   divideAt(location: number | CurveLocation): Segment | null {
     const loc = this.getLocationAt(location)
-    return loc?.curve!.divideAt(loc.curveOffset)?._segment1 ?? null
+    return loc?.curve?.divideAt(loc.curveOffset)?._segment1 ?? null
   }
 
   /**

@@ -16,6 +16,7 @@ import paper, {
   Group,
   Matrix,
   Path,
+  PatternDefinition,
   Point,
   Rectangle,
   SymbolDefinition,
@@ -532,5 +533,12 @@ describe('Symbol & Placed Symbol', () => {
       shadowOffset: [0, 20]
     })
     equals(other.previewBounds, new Rectangle(45, 45, 10, 30))
+  })
+
+  test('SymbolDefinition#equals() checks instance type', () => {
+    const item = Path.circle({ center: [0, 0], radius: 10, fillColor: 'red' })
+    const symbol = new SymbolDefinition(item)
+    const pattern = new PatternDefinition(item)
+    equals(symbol.equals(pattern), false)
   })
 })
