@@ -88,6 +88,7 @@ export class ViewInput {
     // The pressed view receives the keyboard input, and drags until release:
     if (isDown) {
       focusedView = this.#view
+      prevFocus = tempFocus = null
       this.isDragging = true
     }
 
@@ -536,7 +537,7 @@ const viewEvents: Record<string, Listener> = {
         // Clear temporary focus again and switch back to previous
         // focus but only if it is still valid (still in the DOM).
         focusedView = prevFocus?.isInserted() ? prevFocus : null
-        prevFocus = null
+        prevFocus = tempFocus = null
         updateFocus()
       }
     }
@@ -597,8 +598,15 @@ export function removeView(view: View) {
     viewsByElement.delete(element)
     removeEvents(element, viewEvents)
   }
+  if (prevFocus === view) {
+    prevFocus = null
+  }
+  if (tempFocus === view) {
+    tempFocus = null
+  }
   if (focusedView === view) {
     focusedView = null
+    updateFocus()
   }
 }
 
