@@ -67,7 +67,7 @@ export class Line extends Base {
      * The length of the line, from its point to its second point.
      */
     get length() {
-        return this.vector.length;
+        return hypot(this.#vx, this.#vy);
     }
     /**
      * Specifies whether the line runs on through its points in both

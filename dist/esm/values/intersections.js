@@ -17,7 +17,7 @@ import { CURVETIME_EPSILON, GEOMETRIC_EPSILON, MACHINE_EPSILON, getEpsilon, isZe
 import { Point } from "../basic/Point.js";
 import { Line } from "../basic/Line.js";
 import { classifyCurve, getCurveControlBounds, getCurvePart, getCurvePoint, getCurveTimeAt, getCurveTimeOf, getCurveTimeOfCoordinates, isStraightCurve, solveCurve, subdivideCurve } from "./curve.js";
-const { abs, atan2, hypot, min, max, sqrt } = Math;
+const { abs, atan2, cos, hypot, min, max, sin, sqrt } = Math;
 // Returns the intersections of the two curves, and the ends of their overlaps:
 export function getCurveIntersections(v1, v2, options) {
     const { sharesStart, sharesEnd, tolerance } = options ?? {};
@@ -569,7 +569,7 @@ function multiply(a, b) {
 function add(a, b, sign) {
     const coefficients = [];
     const errors = [];
-    for (let i = 0, l = a.coefficients.length; i < l; i++) {
+    for (let i = 0; i < a.coefficients.length; i++) {
         const sum = a.coefficients[i] + sign * b.coefficients[i];
         coefficients.push(sum);
         errors.push(a.errors[i] +
@@ -699,15 +699,15 @@ function getCurveLineIntersections(v, px, py, vx, vy) {
     }
     // Rotate the curve so that the line runs along the x-axis:
     const angle = atan2(-vy, vx);
-    const sin = Math.sin(angle);
-    const cos = Math.cos(angle);
+    const s = sin(angle);
+    const c = cos(angle);
     const rotated = [0, 0, 0, 0, 0, 0, 0, 0];
     const roots = [];
     for (let i = 0; i < 8; i += 2) {
         const x = v[i] - px;
         const y = v[i + 1] - py;
-        rotated[i] = x * cos - y * sin;
-        rotated[i + 1] = x * sin + y * cos;
+        rotated[i] = x * c - y * s;
+        rotated[i + 1] = x * s + y * c;
     }
     // Solve it for y = 0. We need to include t = 0, 1 and let addLocation()
     // do the filtering, to catch important edge cases.

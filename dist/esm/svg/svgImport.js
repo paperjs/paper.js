@@ -656,10 +656,11 @@ Object.assign(attributes, {
     'filter'(item, value) {
         // Read shadows, as svgExport writes them, or as CSS drop-shadow().
         // Groups don't draw shadows, so leave them out (#1003):
+        const id = value && getDefinitionId(value);
         const shadow = (value &&
             !(item instanceof Group) &&
             'shadowColor' in item && (/^url\(/.test(value)
-            ? getFilterShadow(getElementById(getDefinitionId(value)))
+            ? id && getFilterShadow(getElementById(id))
             : getCssShadow(value)));
         if (shadow) {
             item.shadowColor = shadow.color;

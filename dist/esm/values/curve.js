@@ -496,7 +496,22 @@ export function getWeightedCurveNormal(v, t) {
     return evaluate(v, t, 'normal', false);
 }
 export function getCurvature(v, t) {
-    return evaluate(v, t, 'curvature', false).x;
+    const c = getCoefficients(v);
+    const ax = c[0];
+    const bx = c[1];
+    const cx = c[2];
+    const ay = c[3];
+    const by = c[4];
+    const cy = c[5];
+    // Calculate 1st and 2nd derivatives, and curvature from there:
+    // http://cagd.cs.byu.edu/~557/text/ch2.pdf page#31
+    // k = (dx * d2y - dy * d2x) / ((dx^2 + dy^2)^(3/2))
+    const dx = getDerivative(ax, bx, cx, c[8], v[6], t);
+    const dy = getDerivative(ay, by, cy, c[9], v[7], t);
+    const d2x = 6 * ax * t + 2 * bx;
+    const d2y = 6 * ay * t + 2 * by;
+    const d = (dx * dx + dy * dy) ** (3 / 2);
+    return d !== 0 ? (dx * d2y - dy * d2x) / d : 0;
 }
 // Returns the times of the peaks of the curve, the roots of the dot product of
 // its first and second derivative. Peaks share some qualities of curvature
@@ -910,6 +925,15 @@ function getCoordinate(v0, v3, a, b, c, t) {
     // handling at t === 0 / 1, to avoid imprecisions. See #960
     return t === 0 ? v0 : t === 1 ? v3 : ((a * t + b) * t + c) * t + v0;
 }
+function getDerivative(a, b, c, v2, v3, t) {
+    // Prevent tangents and normals of length 0 at the ends:
+    // https://stackoverflow.com/questions/10506868/
+    return t < CURVETIME_EPSILON
+        ? c
+        : t > 1 - CURVETIME_EPSILON
+            ? 3 * (v3 - v2)
+            : (3 * a * t + 2 * b) * t + c;
+}
 function evaluate(v, t, kind, normalized) {
     const x0 = v[0];
     const y0 = v[1];
@@ -924,8 +948,8 @@ function evaluate(v, t, kind, normalized) {
     const cy = c[5];
     const x1 = c[6];
     const y1 = c[7];
-    let x2 = c[8];
-    let y2 = c[9];
+    const x2 = c[8];
+    const y2 = c[9];
     let x;
     let y;
     if (kind === 'point') {
@@ -933,27 +957,15 @@ function evaluate(v, t, kind, normalized) {
         y = getCoordinate(y0, y3, ay, by, cy, t);
     }
     else {
-        const tMin = CURVETIME_EPSILON;
-        const tMax = 1 - tMin;
-        // Prevent tangents and normals of length 0:
-        // https://stackoverflow.com/questions/10506868/
-        if (t < tMin) {
-            x = cx;
-            y = cy;
-        }
-        else if (t > tMax) {
-            x = 3 * (x3 - x2);
-            y = 3 * (y3 - y2);
-        }
-        else {
-            x = (3 * ax * t + 2 * bx) * t + cx;
-            y = (3 * ay * t + 2 * by) * t + cy;
-        }
+        x = getDerivative(ax, bx, cx, x2, x3, t);
+        y = getDerivative(ay, by, cy, y2, y3, t);
         if (normalized) {
             // When the tangent at t is zero and we're at the beginning
             // or the end, we can use the vector between the handles,
             // but only when normalizing as its weighted length is 0.
-            if (x === 0 && y === 0 && (t < tMin || t > tMax)) {
+            if (x === 0 &&
+                y === 0 &&
+                (t < CURVETIME_EPSILON || t > 1 - CURVETIME_EPSILON)) {
                 x = x2 - x1;
                 y = y2 - y1;
             }
@@ -962,18 +974,6 @@ function evaluate(v, t, kind, normalized) {
                 x /= length;
                 y /= length;
             }
-        }
-        if (kind === 'curvature') {
-            // Calculate 2nd derivative, and curvature from there:
-            // http://cagd.cs.byu.edu/~557/text/ch2.pdf page#31
-            // k = |dx * d2y - dy * d2x| / (( dx^2 + dy^2 )^(3/2))
-            x2 = 6 * ax * t + 2 * bx;
-            y2 = 6 * ay * t + 2 * by;
-            const d = (x * x + y * y) ** (3 / 2);
-            // For JS optimizations we always return a Point, although
-            // curvature is just a numeric value, stored in x:
-            x = d !== 0 ? (x * y2 - y * x2) / d : 0;
-            y = 0;
         }
     }
     // The normal is the rotated tangent:

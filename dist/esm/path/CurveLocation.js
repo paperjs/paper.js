@@ -255,9 +255,9 @@ export class CurveLocation extends Base {
      * @return the newly created path after splitting, if any
      */
     split() {
-        const curve = this.curve;
-        const path = curve._path;
-        const result = curve.splitAtTime(this.time);
+        const { curve } = this;
+        const path = curve?._path;
+        const result = curve?.splitAtTime(this.time) ?? null;
         if (result) {
             // Set the segment to the end-segment of the path after splitting,
             // which only happens to curves on paths:

@@ -96,13 +96,17 @@ export class SymbolItem extends Item {
         const item = this._definition._item.clone(false);
         // The copy takes the values that its content took from the symbol item:
         const values = this._style._values;
+        const keys = Object.keys(values);
         for (const child of [item, ...item.getItems({ match: () => true })]) {
             if (!(child instanceof Group)) {
-                for (const key of Object.keys(values)) {
-                    const value = values[key];
+                let props = null;
+                for (const key of keys) {
                     if (child._style._values[key] === undefined) {
-                        child._style.set({ [key]: cloneValue(value) });
+                        Reflect.set((props ??= {}), key, cloneValue(values[key]));
                     }
+                }
+                if (props) {
+                    child._style.set(props);
                 }
             }
         }

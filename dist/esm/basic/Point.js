@@ -15,7 +15,7 @@ import { Formatter } from "../util/Formatter.js";
 import { Base } from "../core/Base.js";
 import { registerClasses } from "../core/serialization.js";
 import { Rectangle } from "./Rectangle.js";
-const { abs, acos, atan2, ceil, cos, floor, min, max, random, round, sin, sqrt } = Math;
+const { abs, acos, atan2, ceil, cos, floor, min, max, PI, random, round, sin, sqrt } = Math;
 /**
  * The Point object represents a point in the two dimensional space
  * of the Paper.js project. It is also used to represent two dimensional
@@ -161,10 +161,10 @@ export class Point extends Base {
      * The vector's angle in degrees, measured from the x-axis to the vector.
      */
     get angle() {
-        return this.angleInRadians * 180 / Math.PI;
+        return this.angleInRadians * 180 / PI;
     }
     set angle(angle) {
-        this.angleInRadians = angle * Math.PI / 180;
+        this.angleInRadians = angle * PI / 180;
     }
     /**
      * The vector's angle in radians, measured from the x-axis to the vector.
@@ -198,7 +198,7 @@ export class Point extends Base {
      * @return the angle in degrees
      */
     getAngle(point, y) {
-        return this.getAngleInRadians(point, y) * 180 / Math.PI;
+        return this.getAngleInRadians(point, y) * 180 / PI;
     }
     /**
      * Returns the smaller angle between two vectors in radians. The angle is
@@ -258,7 +258,7 @@ export class Point extends Base {
      */
     getDirectedAngle(point, y) {
         const other = Point.from(point, y);
-        return atan2(this.cross(other), this.dot(other)) * 180 / Math.PI;
+        return atan2(this.cross(other), this.dot(other)) * 180 / PI;
     }
     /**
      * Returns the distance between the point and another point.
@@ -308,11 +308,11 @@ export class Point extends Base {
     rotate(angle, center) {
         if (angle === 0)
             return this.clone();
-        angle = angle * Math.PI / 180;
+        angle = angle * PI / 180;
         let point = center ? this.subtract(center) : this;
-        const sin = Math.sin(angle);
-        const cos = Math.cos(angle);
-        point = new Point(point.x * cos - point.y * sin, point.x * sin + point.y * cos);
+        const s = sin(angle);
+        const c = cos(angle);
+        point = new Point(point.x * c - point.y * s, point.x * s + point.y * c);
         return center ? point.add(center) : point;
     }
     /**

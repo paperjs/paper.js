@@ -21,15 +21,7 @@ let timer = null;
  * @private
  */
 export function addEvents(element, events) {
-    // Do not fail if element is not defined, that way we can keep the code that
-    // should not fail in web-workers to a minimum.
-    if (element) {
-        for (const [types, listener] of Object.entries(events)) {
-            for (const type of types.split(/[\s,]+/g)) {
-                element.addEventListener(type, listener, false);
-            }
-        }
-    }
+    updateEvents(element, events, 'addEventListener');
 }
 /**
  * Removes the listeners that {@link addEvents()} added.
@@ -37,11 +29,15 @@ export function addEvents(element, events) {
  * @private
  */
 export function removeEvents(element, events) {
-    // See addEvents() for an explanation of this check:
+    updateEvents(element, events, 'removeEventListener');
+}
+function updateEvents(element, events, method) {
+    // Do not fail if element is not defined, that way we can keep the code that
+    // should not fail in web-workers to a minimum.
     if (element) {
         for (const [types, listener] of Object.entries(events)) {
             for (const type of types.split(/[\s,]+/g)) {
-                element.removeEventListener(type, listener, false);
+                element[method](type, listener, false);
             }
         }
     }
@@ -92,14 +88,17 @@ function handleCallbacks() {
     // See if the above calls have collected new callbacks. Keep requesting
     // new frames as long as we have callbacks.
     const window = getWindow();
-    isRequested = !!window?.requestAnimationFrame && callbacks.length > 0;
-    if (isRequested) {
+    if (window?.requestAnimationFrame && callbacks.length > 0) {
+        isRequested = true;
         window.requestAnimationFrame(handleCallbacks);
     }
-    else if (timer && !callbacks.length) {
-        // Stop the interval timer of the fallback when there's nothing left to
-        // do, so it doesn't keep hosts running. The next request starts it again:
-        clearInterval(timer);
-        timer = null;
+    else {
+        isRequested = false;
+        if (timer && !callbacks.length) {
+            // Stop the interval timer of the fallback when there's nothing left to
+            // do, so it doesn't keep hosts running. The next request starts it again:
+            clearInterval(timer);
+            timer = null;
+        }
     }
 }

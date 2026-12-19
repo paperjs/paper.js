@@ -717,7 +717,7 @@ export class Path extends PathItem {
      */
     divideAt(location) {
         const loc = this.getLocationAt(location);
-        return loc?.curve.divideAt(loc.curveOffset)?._segment1 ?? null;
+        return loc?.curve?.divideAt(loc.curveOffset)?._segment1 ?? null;
     }
     /**
      * Splits the path at the given offset or location. After splitting, the

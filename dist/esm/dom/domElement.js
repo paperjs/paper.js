@@ -74,8 +74,7 @@ export function setPrefixed(element, name, value) {
         const prefixed = `webkit${name[0].toUpperCase()}${name.substring(1)}`;
         const key = name in element ? name : prefixed in element ? prefixed : null;
         if (key) {
-            ;
-            element[key] = value;
+            Reflect.set(element, key, value);
         }
     }
 }

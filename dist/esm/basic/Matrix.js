@@ -13,13 +13,14 @@
 // Copyright 2008 The Closure Library Authors. All Rights Reserved.
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
+import { clamp } from "../util/numerical.js";
 import { Formatter } from "../util/Formatter.js";
 import { registerClasses, serialize } from "../core/serialization.js";
 import { Base } from "../core/Base.js";
 import { Point } from "./Point.js";
 import { Rectangle } from "./Rectangle.js";
 import { appendMatrix, createMatrix, inverseTransformPoint, invertMatrix, prependMatrix, resetMatrix, rotateMatrix, scaleMatrix, setMatrix, shearMatrix, transformPoint, translateMatrix } from "../values/matrix.js";
-const { abs, acos, atan2, min, max, sqrt, tan } = Math;
+const { abs, acos, atan2, min, max, PI, sqrt, tan } = Math;
 /**
  * An affine transformation matrix performs a linear mapping from 2D
  * coordinates to other 2D coordinates that preserves the "straightness" and
@@ -186,7 +187,7 @@ export class Matrix extends Base {
     }
     skew(arg0, arg1, arg2) {
         const [skew, center] = getFactors(arg0, arg1, arg2);
-        const toRadians = Math.PI / 180;
+        const toRadians = PI / 180;
         const shear = new Point(tan(skew.x * toRadians), tan(skew.y * toRadians));
         return this.shear(shear, center);
     }
@@ -420,13 +421,13 @@ export class Matrix extends Base {
         const c = v[2];
         const d = v[3];
         const det = a * d - b * c;
-        const degrees = 180 / Math.PI;
+        const degrees = 180 / PI;
         let rotate;
         let scale;
         let skew;
         if (a !== 0 || b !== 0) {
             const r = sqrt(a * a + b * b);
-            rotate = acos(max(-1, min(1, a / r))) * (b > 0 ? 1 : -1);
+            rotate = acos(clamp(a / r, -1, 1)) * (b > 0 ? 1 : -1);
             // Without rotation, det / r is d with the sign of a, which the
             // division could round off:
             scale = [r, b === 0 ? (a > 0 ? d : -d) : det / r];

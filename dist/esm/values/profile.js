@@ -45,7 +45,7 @@ export function getProfilePens({ entries, length, closed }) {
         length
     ];
     const offsets = [];
-    for (let i = 0, l = stopOffsets.length; i < l; i++) {
+    for (let i = 0; i < stopOffsets.length; i++) {
         const offset = stopOffsets[i];
         if (!i || offset > stopOffsets[i - 1]) {
             if (offset > 0) {
@@ -141,8 +141,10 @@ function getValue(stops, key, offset, length, closed, side) {
 }
 // Returns the values of the profile at the offset, as an entry:
 export function getPenAt({ entries, length, closed }, offset, side) {
+    return getPenValues(length, closed, getStops(entries), offset, side);
+}
+function getPenValues(length, closed, stops, offset, side) {
     const values = { offset };
-    const stops = getStops(entries);
     for (const key of penKeys) {
         const value = getValue(stops[key], key, offset, length, closed, side);
         values[key] = value?.[0] ?? null;
@@ -157,8 +159,9 @@ export function getPenAt({ entries, length, closed }, offset, side) {
 // otherwise not, so that values in straight lines stay as they are:
 export function getProfileEntries(part, from, to, hasStart = part.closed || from > 0, hasEnd = part.closed || to < part.length, fallbacks = {}) {
     const { entries, length, closed } = part;
+    const stops = hasStart || hasEnd ? getStops(entries) : null;
     const getEnd = (offset, side) => {
-        const values = setPenFallbacks(getPenAt(part, offset, side), fallbacks);
+        const values = setPenFallbacks(getPenValues(length, closed, stops, offset, side), fallbacks);
         let stop = null;
         for (const entry of entries) {
             if (entry.offset === offset && (side === 'after' || !stop)) {

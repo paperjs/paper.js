@@ -17,8 +17,7 @@ import { getWindow } from "../internal.js";
  */
 export async function fetchText(url) {
     // On Node.js, fetch() comes with the DOM's window, which loads files:
-    const { fetch } = (getWindow() || globalThis);
-    const response = await fetch(url);
+    const response = await (getWindow() || globalThis).fetch(url);
     if (!response.ok) {
         throw new Error(`Unable to load '${url}' (status ${response.status}).`);
     }

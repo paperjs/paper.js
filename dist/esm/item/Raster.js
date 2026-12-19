@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 import { Change, Color, Event, HitResult, Item, LinkedSize, Matrix, PathItem, Point, Rectangle, Size, addEvents, createDrawState, drawItem, drawRectangle, getAverageColor, getCanvas, getContext, getDocument, getScope, isPlainObject, registerClasses, releaseCanvas, setShadow } from "../internal.js";
-const { ceil, floor } = Math;
+const { ceil, floor, hypot } = Math;
 /**
  * The Raster item represents an image in a Paper.js project.
  */
@@ -192,11 +192,8 @@ export class Raster extends Item {
      * inch).
      */
     get resolution() {
-        const matrix = this._matrix;
-        const origin = new Point(0, 0).transform(matrix);
-        const u = new Point(1, 0).transform(matrix).subtract(origin);
-        const v = new Point(0, 1).transform(matrix).subtract(origin);
-        return new Size(72 / u.length, 72 / v.length);
+        const [a, b, c, d] = this._matrix._values;
+        return new Size(72 / hypot(a, b), 72 / hypot(c, d));
     }
     /**
      * The image element of the raster, or `null` where a canvas holds its

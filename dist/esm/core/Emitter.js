@@ -75,8 +75,8 @@ export class Emitter extends Base {
             }
             // Detaching the handler of the on… property clears the property too:
             const properties = getOwn(this, '_handlers');
-            if (!func || properties?.[type] === func) {
-                delete properties?.[type];
+            if (properties && (!func || properties[type] === func)) {
+                delete properties[type];
             }
         }
         return this;
@@ -190,9 +190,9 @@ ctor, declarations) {
                 }
                 if (func) {
                     this.on(type, func);
+                    const handlers = getOwn(this, '_handlers') ?? (this._handlers = {});
+                    handlers[type] = func;
                 }
-                const handlers = getOwn(this, '_handlers') ?? (this._handlers = {});
-                handlers[type] = func;
             }
         });
         // And on the class, for the types that support it:

@@ -49,7 +49,7 @@ export function combineBalanced(values, combine, getBounds) {
         if (entries.length > 1) {
             if (getBounds) {
                 let bounds = entries[0].bounds;
-                for (let i = 1, l = entries.length; i < l; i++) {
+                for (let i = 1; i < entries.length; i++) {
                     bounds = bounds.unite(entries[i].bounds);
                 }
                 const key = bounds.width > bounds.height ? 'x' : 'y';

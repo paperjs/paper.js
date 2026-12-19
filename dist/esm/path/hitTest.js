@@ -182,17 +182,19 @@ export function hitTestPath(path, point, options, strokeMatrix) {
     }
     // If we're asked to query for segments, ends or handles, do all that
     // before stroke or fill.
-    if (options.ends && !options.segments && !closed) {
-        const hit = (checkSegmentPoints(segments[0], true) ||
-            checkSegmentPoints(segments.at(-1), true));
-        if (hit)
-            return hit;
-    }
-    else if (options.segments || options.handles) {
-        for (const segment of segments) {
-            const hit = checkSegmentPoints(segment);
+    if (segments.length) {
+        if (options.ends && !options.segments && !closed) {
+            const hit = (checkSegmentPoints(segments[0], true) ||
+                checkSegmentPoints(segments.at(-1), true));
             if (hit)
                 return hit;
+        }
+        else if (options.segments || options.handles) {
+            for (const segment of segments) {
+                const hit = checkSegmentPoints(segment);
+                if (hit)
+                    return hit;
+            }
         }
     }
     // If we're querying for stroke, perform that before fill

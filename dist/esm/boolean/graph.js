@@ -90,7 +90,7 @@ export function traceGraph(operands, operator) {
     }
     const paths = [];
     const isVisited = [];
-    for (let i = 0, l = halfEdges.length; i < l; i++) {
+    for (let i = 0; i < halfEdges.length; i++) {
         if (!isVisited[i] && isBoundary(i)) {
             const contour = [];
             let index = i;
@@ -141,10 +141,10 @@ export function joinPieces(graph, pieces) {
     const segments = [];
     const parts = [];
     let handleIn = [0, 0];
-    for (let i = 0, l = pieces.length; i < l;) {
+    for (let i = 0; i < pieces.length;) {
         const first = pieces[i];
         let last = first;
-        while (++i < l &&
+        while (++i < pieces.length &&
             pieces[i].curve === first.curve &&
             pieces[i].time1 === last.time2) {
             last = pieces[i];
@@ -162,7 +162,7 @@ export function joinPieces(graph, pieces) {
         ]);
         handleIn = hasHandles ? [v[4] - v[6], v[5] - v[7]] : [0, 0];
         parts.push({ curve, time1, time2 });
-        if (i === l) {
+        if (i === pieces.length) {
             segments.push([[v[6], v[7]], handleIn, [0, 0]]);
         }
     }
@@ -175,11 +175,11 @@ function readCurves(operands) {
     const curves = [];
     const values = [];
     const nonZeros = [];
-    for (let i = 0, l = operands.length; i < l; i++) {
+    for (let i = 0; i < operands.length; i++) {
         const operand = operands[i];
         const { paths } = operand;
         nonZeros.push(operand.fillRule === 'nonzero');
-        for (let j = 0, k = paths.length; j < k; j++) {
+        for (let j = 0; j < paths.length; j++) {
             // Open paths of regions are filled as if closed by a straight line:
             const isClosing = !paths[j].closed && !!operand.fillRule;
             const closed = paths[j].closed || isClosing;
@@ -223,7 +223,7 @@ function readCurves(operands) {
 function cutCurves(graph, points) {
     const { curves, values, epsilon } = graph;
     const { cuts } = points;
-    for (let i = 0, l = curves.length; i < l; i++) {
+    for (let i = 0; i < curves.length; i++) {
         const v = values[i];
         cuts.push([]);
         addCut(points, i, 0, new Point(v[0], v[1]), true);
@@ -278,7 +278,7 @@ function cutCurves(graph, points) {
     // they reverse, so that their pieces run in one direction, and the
     // hot pixels of mergeVertices() cut the curves they overlap at the same
     // vertices:
-    for (let i = 0, l = curves.length; i < l; i++) {
+    for (let i = 0; i < curves.length; i++) {
         for (const time of getCurveReversals(values[i], epsilon)) {
             addCut(points, i, time, getCurvePoint(values[i], time), false);
         }
@@ -419,9 +419,9 @@ function mergeVertices(graph, points, collisions) {
     function mergeShortPieces() {
         const pieces = [];
         let isMerged = false;
-        for (let i = 0, l = curves.length; i < l; i++) {
+        for (let i = 0; i < curves.length; i++) {
             const list = sortCuts(cuts[i]);
-            for (let j = 1, k = list.length; j < k; j++) {
+            for (let j = 1; j < list.length; j++) {
                 const cut1 = list[j - 1];
                 const cut2 = list[j];
                 if (getVertex(points, cut1.point) !== getVertex(points, cut2.point)) {
@@ -458,7 +458,7 @@ function mergeVertices(graph, points, collisions) {
     // fewer of them, this ends:
     do {
         marks = new Array(graph.vertices.length);
-        for (let i = 0, l = curves.length; i < l; i++) {
+        for (let i = 0; i < curves.length; i++) {
             cutAtHotPixels(i);
         }
     } while (mergeShortPieces());
@@ -639,7 +639,7 @@ function sortHalfEdges(graph) {
         }
         return false;
     }
-    for (let i = 0, l = edges.length; i < l; i++) {
+    for (let i = 0; i < edges.length; i++) {
         const edge = edges[i];
         const v = edge.values;
         const reversed = getCurvePart(v, 1, 0);
@@ -672,9 +672,9 @@ function sortHalfEdges(graph) {
             outgoing.sort((a, b) => halfEdges[a].angle - halfEdges[b].angle);
             let start = -PI;
             let gap = 0;
-            for (let j = 0, k = outgoing.length; j < k; j++) {
+            for (let j = 0; j < outgoing.length; j++) {
                 const { angle } = halfEdges[outgoing[j]];
-                const previous = halfEdges[outgoing[(j || k) - 1]].angle;
+                const previous = halfEdges[outgoing[(j || outgoing.length) - 1]].angle;
                 const difference = ((angle - previous + 2 * PI) % (2 * PI) ||
                     2 * PI);
                 if (difference > gap) {
@@ -694,14 +694,14 @@ function sortHalfEdges(graph) {
                     halfEdge1.angle - halfEdge2.angle);
             });
         }
-        for (let j = 0, k = outgoing.length; j < k; j++) {
+        for (let j = 0; j < outgoing.length; j++) {
             halfEdges[outgoing[j]].position = j;
         }
     }
     // Walking along a face with the face on the left, the next half-edge
     // leaves the reached vertex right before the one we came back on, in
     // counter-clockwise order:
-    for (let i = 0, l = halfEdges.length; i < l; i++) {
+    for (let i = 0; i < halfEdges.length; i++) {
         const { outgoing } = vertices[halfEdges[i].to];
         const { position } = halfEdges[i ^ 1];
         halfEdges[i].next = outgoing[(position || outgoing.length) - 1];
@@ -712,7 +712,7 @@ function sortHalfEdges(graph) {
 // component of the graph:
 function collectFaces(graph) {
     const { halfEdges, faces } = graph;
-    for (let i = 0, l = halfEdges.length; i < l; i++) {
+    for (let i = 0; i < halfEdges.length; i++) {
         if (halfEdges[i].face === undefined) {
             const face = {
                 halfEdges: [],
@@ -771,7 +771,7 @@ function propagateWindings(graph) {
     }
     // Collect the edges and bounds of each component, to cast each ray
     // only against the components whose bounds it reaches:
-    for (let i = 0, l = edges.length; i < l; i++) {
+    for (let i = 0; i < edges.length; i++) {
         const edge = edges[i];
         // All faces belong to components now:
         const component = halfEdges[2 * i].face.component;
@@ -779,7 +779,7 @@ function propagateWindings(graph) {
         uniteBounds(component.bounds, getCurveControlBounds(edge.values));
     }
     const rayCollisions = findBoundsCollisions(rays, componentBounds, 0, 'y');
-    for (let i = 0, l = components.length; i < l; i++) {
+    for (let i = 0; i < components.length; i++) {
         const { outside } = components[i];
         const point = new Point(rays[i][0], rays[i][1]);
         const indices = rayCollisions[i];

@@ -62,7 +62,6 @@ export class SymbolDefinition extends ItemDefinition {
      */
     equals(symbol) {
         return (symbol === this ||
-            symbol && this._item.equals(symbol._item) ||
-            false);
+            (symbol instanceof SymbolDefinition && this._item.equals(symbol._item)));
     }
 }
