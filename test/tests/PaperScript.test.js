@@ -1159,6 +1159,11 @@ describe('PaperScript', () => {
       { specifier: 'a.js', attributes: undefined }
     ])
     equals(PaperScript.compile('var a = 1').imports, [])
+    equals(
+      PaperScript.compile('var a = /x/g').imports,
+      [],
+      'regular expressions'
+    )
   })
 
   test('PaperScript.execute() with an asynchronous evaluator', async () => {
