@@ -823,10 +823,22 @@ export class View extends Emitter {
   }
 
   set zoom(zoom: number) {
-    // Negative factors would turn the view upside down, and transform()
-    // refuses 0 (#1433):
-    if (zoom > 0) {
-      this.transform(new Matrix().scale(zoom / this.zoom, this.center))
+    // Negative factors would turn the view upside down, and infinite ones
+    // leave no inverse (#1433):
+    if (zoom > 0 && zoom < Infinity) {
+      const matrix = this._matrix
+      const [a, b, c, d] = matrix._values
+      const { center } = this
+      if (b === 0 && c === 0 && abs(a) === abs(d)) {
+        // Set the scaling of views without rotation directly, keeping the
+        // center in place, as scaling by zoom / this.zoom rounds it off:
+        const { x, y } = matrix._transformPoint(center)
+        const sx = a > 0 ? zoom : -zoom
+        const sy = d > 0 ? zoom : -zoom
+        matrix._set(sx, 0, 0, sy, x - sx * center.x, y - sy * center.y)
+      } else {
+        this.transform(new Matrix().scale(zoom / this.zoom, center))
+      }
     }
   }
 
