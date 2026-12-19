@@ -22,7 +22,6 @@ import {
   getPathArea,
   getPathLength,
   getPathValues,
-  getStrokeOutline,
   interpolateParts,
   isPlainObject,
   push,
@@ -321,6 +320,9 @@ export class CompoundPath extends PathItem {
 
   _changed(flags: number) {
     super._changed(flags)
+    if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) {
+      this._strokeOutline = undefined
+    }
     // The children have their strokes in the compound path's style, so
     // their bounds and outlines change with it:
     if (flags & ChangeFlag.STROKE) {
@@ -336,11 +338,6 @@ export class CompoundPath extends PathItem {
       this.hasStroke() &&
       this._children.some(child => child._strokeProfile)
     )
-  }
-
-  // @override
-  _getStrokeOutline(): PathItem {
-    return getStrokeOutline(this)
   }
 
   _hitTestChildren(

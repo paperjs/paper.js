@@ -132,7 +132,7 @@ export function getCachedBounds(
   // The style of a group merges those of its children at a cost, and they
   // have told already:
   if (!(item instanceof Group)) {
-    const style = item._style
+    const { style } = item
     nonscaling ||= style.hasStroke() && !style.strokeScaling
   }
   // If we can cache the result, update the _bounds cache structure before
@@ -181,7 +181,7 @@ export function getStrokeMatrix(
   matrix: Matrix | null | undefined,
   options?: InternalBoundsOptions
 ): Matrix | null {
-  const isScaling = item.strokeScaling
+  const isScaling = item.style.strokeScaling
   const parent = options?.internal ? item : item._parent ?? item._symbol?._item
   // Without a parent, only the view scales the item:
   let mx = isScaling

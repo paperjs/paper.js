@@ -510,4 +510,66 @@ describe('Effect', () => {
     path.addEffect({ type: 'offset', parameters: { distance: 1 } })
     equals(path.previewBounds, new Rectangle(0, 0, 80, 80))
   })
+
+  test('Group effects update when zooming non-scaling stroke profiles', () => {
+    const path = new Path({
+      segments: [[0, 0], [200, 0]],
+      strokeColor: 'black',
+      strokeWidth: 10,
+      strokeScaling: false,
+      strokeProfile: [
+        { offset: 0, width: 0.5, smooth: false },
+        { offset: 200, width: 2, smooth: false }
+      ]
+    })
+    const group = new Group([path])
+    group.addEffect({ type: 'outline' })
+    const { view } = paper
+    view.viewSize = [1000, 100]
+    view.center = [100, 0]
+    view.zoom = 4
+    const options = { tolerance: 0.1 }
+    equals(group.previewBounds.height, 5, null, options)
+    view.update(true)
+    equals(getViewPixel(860, 56).alpha, 1, null, { tolerance: 0.01 })
+    equals(getViewPixel(860, 65).alpha, 0)
+    // Zooming again rebuilds the group's effect output:
+    view.zoom = 1
+    equals(group.previewBounds.height, 20, null, options)
+    view.update(true)
+    equals(getViewPixel(590, 56).alpha, 1, null, { tolerance: 0.01 })
+  })
+
+  test('Profiled paths with in-place effects outline the changed art', () => {
+    const type = 'test-in-place-scale'
+    const effect = new Effect({
+      type,
+      onApply(event) {
+        event.art.scale(2, [0, 0])
+      }
+    })
+    onTestFinished(() => Effect.remove(effect))
+    const path = new Path({
+      segments: [[0, 0], [200, 0]],
+      strokeColor: 'black',
+      strokeWidth: 10,
+      strokeProfile: [
+        { offset: 0, width: 0.5, smooth: false },
+        { offset: 200, width: 2, smooth: false }
+      ]
+    })
+    path.addEffect({ type })
+    equals(
+      path.getEffectOutput().bounds.width,
+      path.strokeBounds.width * 2,
+      null,
+      { tolerance: 0.5 }
+    )
+    equals(
+      path.previewBounds.width,
+      path.strokeBounds.width * 2,
+      null,
+      { tolerance: 0.5 }
+    )
+  })
 })

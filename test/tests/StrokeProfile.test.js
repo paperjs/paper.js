@@ -713,14 +713,82 @@ describe('StrokeProfile', () => {
     equals([isHit([10, 0]), isHit([30, 0])], [false, true])
   })
 
-  test('Paths hit-test the outline of their profile in their own coordinates', () => {
-    // Without stroke scaling, the profile scales with the view:
+  test('Paths with strokeScaling: false outline their profile in view coordinates', () => {
     const path = createTaper()
     path.strokeColor = 'black'
     path.strokeScaling = false
-    path.view.zoom = 4
+    const { view } = path
+    view.viewSize = [1000, 100]
+    view.center = [100, 0]
+    view.zoom = 4
+    const options = { tolerance: 0.1 }
+    equals(path.strokeBounds.height, 5, null, options)
+    equals(path.previewBounds, path.strokeBounds)
     const isHit = point => !!path.hitTest(point, { stroke: true, tolerance: 0 })
-    equals([isHit([190, 8]), isHit([10, 8])], [true, false])
+    equals([isHit([190, 2]), isHit([190, 8])], [true, false])
+    // Check that the rendered view keeps its unscaled profile thickness:
+    view.update(true)
+    const ctx = view.element.getContext('2d')
+    const hasInk = (x, y) => {
+      const point = view.projectToView(new Point(x, 0)).add(0, y)
+      const { pixelRatio } = view
+      const { data } = ctx.getImageData(
+        Math.round(point.x * pixelRatio),
+        Math.round(point.y * pixelRatio),
+        1,
+        1
+      )
+      return data[3] > 0
+    }
+    equals([hasInk(190, 6), hasInk(190, 15)], [true, false])
+    // Resetting the zoom updates bounds, hits, and rendered pixels:
+    view.zoom = 1
+    equals(path.strokeBounds.height, 20, null, options)
+    equals(isHit([190, 8]), true)
+    // Scaled items with both fill and stroke keep the view profile thickness:
+    const filled = createTaper()
+    filled.set({
+      fillColor: 'red',
+      strokeColor: 'black',
+      strokeScaling: false,
+      applyMatrix: false
+    })
+    filled.scale(2, [0, 0])
+    view.center = [200, 0]
+    view.zoom = 2
+    equals(filled.strokeBounds.height, 10, null, options)
+    const isFilledStrokeHit = point =>
+      !!filled.hitTest(point, { stroke: true, tolerance: 0 })
+    equals(
+      [isFilledStrokeHit([380, 3]), isFilledStrokeHit([380, 8])],
+      [true, false]
+    )
+    view.update(true)
+    equals([hasInk(380, 6), hasInk(380, 15)], [true, false])
+  })
+
+  test('Compound paths with strokeScaling: false outline profiles in view coordinates', () => {
+    const compound = new CompoundPath({
+      strokeColor: 'black',
+      strokeWidth: 10,
+      strokeScaling: false,
+      children: [createTaper(), new Path([[0, 50], [200, 50]])]
+    })
+    compound.view.zoom = 4
+    const getSides = rectangle => [rectangle.top, rectangle.bottom]
+    const isHit = point =>
+      !!compound.hitTest(point, { stroke: true, tolerance: 0 })
+    const options = { tolerance: 0.1 }
+    equals(getSides(compound.strokeBounds), [-2.5, 51.25], null, options)
+    equals(
+      [
+        isHit([190, 2]),
+        isHit([190, 8]),
+        isHit([100, 51]),
+        isHit([100, 53])
+      ],
+      [true, false, true, false]
+    )
   })
 
   test('Compound paths draw the profiles of their children as one', () => {

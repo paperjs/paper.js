@@ -29,6 +29,7 @@ import {
   placeResult,
   transformItem
 } from '../internal.ts'
+import type { Matrix } from '../basic/Matrix.ts'
 import type { Item } from '../item/Item.ts'
 import type { StrokeProfileStop } from './StrokeProfileStop.ts'
 import type { PathItem } from './PathItem.ts'
@@ -113,10 +114,21 @@ export function outlinePathItem(
 
 // Returns the path with its stroke outlined next to its fill in its paint
 // order, as filled areas following its stroke profile, see the outline effect,
-// Item#expand() and PathItem#_applyEffects(), which passes its kept outline:
-export function expandStroke(path: PathItem, outline?: PathItem): Item {
+// Item#expand() and PathItem#_applyEffects():
+export function expandStroke(
+  path: PathItem,
+  matrix?: Matrix | null,
+  source: PathItem = path
+): Item {
   if (path.hasStroke()) {
-    outline ??= path.outline({ insert: false })
+    let outline: PathItem
+    if (matrix || source !== path) {
+      outline = source._getStrokeOutline(matrix).clone({ insert: false })
+      outline.set({ fillColor: path.strokeColor, strokeColor: null })
+    } else {
+      // path.outline() handles path._matrix (which _getStrokeOutline() skips):
+      outline = path.outline({ insert: false })
+    }
     if (path.hasFill()) {
       path.strokeColor = null
       return new Group({
@@ -130,7 +142,12 @@ export function expandStroke(path: PathItem, outline?: PathItem): Item {
   return path
 }
 
-export function getStrokeOutline(item: PathItem): PathItem {
+export function getStrokeOutline(
+  item: PathItem,
+  matrix?: Matrix | null
+): PathItem {
+  const mx = matrix?._orNullIfIdentity()?._shiftless()
+  const inv = mx?.inverted()
   const copy = getLocalCopy(item)
   const alignment = getStrokeAlignment(item)
   // The paths of compound paths are aligned to the whole compound path:
@@ -139,7 +156,20 @@ export function getStrokeOutline(item: PathItem): PathItem {
     alignment !== 'center' && parent instanceof CompoundPath
       ? getLocalCopy(parent)
       : copy
-  return outlinePaths(copy, getStrokeOptions(item), alignment, area)
+  if (mx && inv) {
+    transformItem(copy, mx, { recursively: true, setApplyMatrix: true })
+    if (area !== copy) {
+      transformItem(
+        area,
+        item._matrix.isIdentity() ? mx : mx.appended(item._matrix.inverted()!),
+        { recursively: true, setApplyMatrix: true }
+      )
+    }
+  }
+  const outline = outlinePaths(copy, getStrokeOptions(item), alignment, area)
+  return mx && inv
+    ? transformItem(outline, inv, { recursively: true, setApplyMatrix: true })
+    : outline
 }
 
 // Outlines the strokes of the paths of the path item, a copy, cut into their

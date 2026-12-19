@@ -17,12 +17,13 @@ import {
   expandStroke,
   registerClasses
 } from '../internal.ts'
+import type { Matrix } from '../basic/Matrix.ts'
 import type { Item } from './Item.ts'
 
 // The description of a parameter, e.g. `{ label, type, range, value }`:
 type EffectParameter = Record<string, unknown>
 
-type EffectEvent = { art: Item; item: Item }
+type EffectEvent = { art: Item; item: Item; matrix?: Matrix | null }
 
 type EffectProps = {
   type: string
@@ -279,22 +280,26 @@ function registerEffects() {
     label: 'Outline Stroke',
 
     onApply(event) {
-      return applyToPaths(event.art, expandStroke)
+      return applyToPaths(event.art, expandStroke, event.matrix)
     }
   })
 }
 
 // Applies the function to the paths in the art, and returns the art with the
 // paths replaced by what it returns:
-function applyToPaths(art: Item, func: (path: PathItem) => Item): Item {
+function applyToPaths(
+  art: Item,
+  func: (path: PathItem, matrix?: Matrix | null) => Item,
+  matrix?: Matrix | null
+): Item {
   if (art instanceof PathItem) {
-    return func(art)
+    return func(art, matrix)
   }
   const children = art._children
   if (children) {
     for (let i = children.length - 1; i >= 0; i--) {
       const child = children[i]
-      const result = applyToPaths(child, func)
+      const result = applyToPaths(child, func, matrix?.appended(child._matrix))
       if (result !== child) {
         child.replaceWith(result)
       }

@@ -55,7 +55,7 @@ import {
   getSegmentBounds,
   getSegmentHandleBounds,
   getSegmentStrokeBounds,
-  getStrokeOutline,
+  getStrokeMatrix,
   getStrokeProfileAt,
   hitTestPath,
   interpolateParts,
@@ -89,7 +89,7 @@ import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts'
 import type { StrokeProfileStopProps } from './StrokeProfileStop.ts'
 import type { DrawParam } from '../item/draw.ts'
 import type { HitTestOptions } from '../item/HitResult.ts'
-import type { BoundsOptions, TransformOptions } from '../item/Item.ts'
+import type { InternalBoundsOptions, TransformOptions } from '../item/Item.ts'
 
 const { min, max } = Math
 
@@ -113,7 +113,6 @@ export class Path extends PathItem {
   declare _length: number | undefined
   declare _area: number | undefined
   declare _strokeProfile: StrokeProfile | null
-  declare _strokeOutline: PathItem | undefined
 
   /**
    * Creates a new path item and places it at the top of the active layer.
@@ -615,6 +614,9 @@ export class Path extends PathItem {
     }
     if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) {
       this._strokeOutline = undefined
+      if (this._parent instanceof CompoundPath) {
+        this._parent._strokeOutline = undefined
+      }
     }
   }
 
@@ -2148,23 +2150,28 @@ export class Path extends PathItem {
     return this
   }
 
-  _getBounds(matrix: Matrix | null, options: BoundsOptions): Rectangle {
+  _getBounds(
+    matrix: Matrix | null,
+    options: InternalBoundsOptions
+  ): Rectangle {
     const segments = this._segments
     const closed = this._closed
+    const strokeMatrix =
+      options.stroke && this._hasStrokeProfile() && !this.style.strokeScaling
+        ? getStrokeMatrix(this, matrix, options)?.inverted()
+        : null
     return options.handle
       ? getSegmentHandleBounds(segments, closed, this, matrix, options)
       : options.stroke
         ? this._hasStrokeProfile()
           ? // Stroke profiles cover the outline of their stroke:
-            this._getStrokeOutline().getBounds(matrix)
+            this._getStrokeOutline(
+              options.internal
+                ? strokeMatrix
+                : strokeMatrix?.appended(this._matrix)
+            ).getBounds(matrix)
           : getSegmentStrokeBounds(segments, closed, this, matrix, options)
         : getSegmentBounds(segments, closed, this, matrix, options)
-  }
-
-  // @override
-  // Kept until the path's geometry or its stroke changes, see #_changed():
-  _getStrokeOutline(): PathItem {
-    return (this._strokeOutline ??= getStrokeOutline(this))
   }
 
   /**
@@ -2195,13 +2202,13 @@ export class Path extends PathItem {
    * and {@link Item#strokeBounds} and hit-testing measure that area.
    * The children of compound paths are drawn with the stroke of their
    * parent, each with its own profile. With {@link Style#strokeScaling}
-   * off, the profile scales with the view. The boolean operations and
-   * {@link PathItem#resolveCrossings()} return paths with the profile
-   * of each path that they run along, with a step where two of them
-   * meet, and {@link PathItem#offset()} carries each stop over along
-   * its normal. {@link PathItem#interpolate()} blends the profiles of
-   * both paths at the stops of each. SVG export returns paths without the
-   * profile.
+   * off, the profile keeps its width in the view, as plain strokes do.
+   * The boolean operations and {@link PathItem#resolveCrossings()}
+   * return paths with the profile of each path that they run along, with
+   * a step where two of them meet, and {@link PathItem#offset()} carries
+   * each stop over along its normal. {@link PathItem#interpolate()}
+   * blends the profiles of both paths at the stops of each. SVG export
+   * returns paths without the profile.
    *
    * @example
    * var path = Path.line([20, 50], [180, 50]);

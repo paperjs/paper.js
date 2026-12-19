@@ -293,6 +293,7 @@ export class Item extends Emitter {
   declare _drawnBounds: Rectangle | null | undefined
   // undefined until getEffectOutput() makes it:
   declare _effectOutput: Item | null | undefined
+  declare _effectMatrix: Matrix | null | undefined
   declare _effectVersion: number
   declare _outline: Path2D | null | undefined
 
@@ -1438,14 +1439,18 @@ export class Item extends Emitter {
    * @return the output of the effects
    */
   getEffectOutput(): Item | null {
+    return this._getEffectOutput(this.view ? this.viewMatrix : null)
+  }
+
+  _getEffectOutput(matrix?: Matrix | null): Item | null {
     return this._hasEffects()
-      ? getFeature('effects').getEffectOutput(this)
+      ? getFeature('effects').getEffectOutput(this, matrix)
       : null
   }
 
   // Applies the visible effects to the art in turn, and returns what they make
   // of it, or null if none applied:
-  _applyEffects(art: Item): Item | null {
+  _applyEffects(art: Item, matrix?: Matrix | null): Item | null {
     let output: Item | null = null
     for (const instance of this._effects ?? []) {
       const { effect } = instance
@@ -1453,7 +1458,10 @@ export class Item extends Emitter {
       // Unknown effects leave the art as it is:
       if (instance._visible && onApply) {
         output ??= art
-        output = onApply.call(instance, { art: output, item: this }) || output
+        output = (
+          onApply.call(instance, { art: output, item: this, matrix }) ||
+          output
+        )
       }
     }
     return output
