@@ -825,6 +825,23 @@ export function drawItem(
     style.hasFill() &&
     style.hasStroke()
   )
+  // Get the transformation matrix for non-scaling strokes, set on the item
+  // itself:
+  const needsStrokeMatrix = (
+    !parentStrokeMatrix &&
+    item._canScaleStroke &&
+    (style._values.strokeScaling !== undefined || isInheritingStyle()) &&
+    !style._getOwn('strokeScaling')
+  )
+  const hasEffects = item._hasEffects()
+  let viewMatrix =
+    needsStrokeMatrix || hasEffects ? getViewMatrix(param) : undefined
+  const strokeMatrix = parentStrokeMatrix
+    ? parentStrokeMatrix.appended(matrix)
+    : needsStrokeMatrix
+      ? viewMatrix
+      : null
+  const effectMatrix = strokeMatrix ?? (hasEffects ? viewMatrix : null)
   // Determine if we can draw directly, or if we need to draw into a
   // separate canvas and then composite onto the main canvas.
   const isDirect = (
@@ -840,7 +857,7 @@ export function drawItem(
       item._canComposite() &&
       // The output of effects is drawn as an item of its own, which sets
       // its own opacity and blend mode:
-      !item.getEffectOutput()
+      !item._getEffectOutput(effectMatrix)
     )
   )
   const { isolation, target } = param
@@ -877,7 +894,6 @@ export function drawItem(
   let buffer: NonNullable<Item['_buffer']> | null = null
   let isFresh = false
   let isLarge = false
-  let viewMatrix: Matrix | undefined
   // Where the item was drawn into a shared canvas, see drawIsolatedItems():
   const area =
     isolation && item._drawnArea?.version === state.version
@@ -1044,27 +1060,14 @@ export function drawItem(
       ctx.scale(pixelRatio, pixelRatio)
     }
   }
-  // Get the transformation matrix for non-scaling strokes, set on the item
-  // itself:
-  const needsStrokeMatrix = (
-    !parentStrokeMatrix &&
-    item._canScaleStroke &&
-    (style._values.strokeScaling !== undefined || isInheritingStyle()) &&
-    !style._getOwn('strokeScaling')
-  )
   const hasDraw = !isFresh && item.responds('draw')
   // Since globalMatrix does not take the view's matrix into account (we
   // could have multiple views with different zooms), we may have to prepend
   // the view's matrix when drawing non-directly, with non-scaling strokes,
   // or with a draw handler:
-  if (!viewMatrix && (!isDirect || needsStrokeMatrix || hasDraw)) {
+  if (!viewMatrix && (!isDirect || hasDraw)) {
     viewMatrix = getViewMatrix(param)
   }
-  const strokeMatrix = parentStrokeMatrix
-    ? parentStrokeMatrix.appended(matrix)
-    : needsStrokeMatrix
-      ? viewMatrix
-      : null
   // If we're drawing into a separate canvas and a clipItem is defined
   // for the current rendering loop, we need to draw the clip item
   // again.
@@ -1078,7 +1081,7 @@ export function drawItem(
         view: param.view ?? null
       })
     : null
-  const output = !isFresh ? item.getEffectOutput() : null
+  const output = !isFresh ? item._getEffectOutput(effectMatrix) : null
   // Path, CompoundPath and Shape leaves (the classes implementing
   // _getPathValues) that leave transform, clip, shadows and dashes untouched
   // set every style they use, so they don't need ctx.save() / ctx.restore():
@@ -1103,10 +1106,13 @@ export function drawItem(
   if (savesContext) {
     ctx.save()
   }
+  // Effects already produce their output in the item's own coordinates, so
+  // only raw non-scaling strokes reset the CTM to apply strokeMatrix:
+  const hasStrokeTransform = !!(strokeMatrix && !output)
   // If we're drawing with a strokeMatrix, the CTM is reset either way
   // so we don't need to set it, except when we also have to draw a
   // clipItem, or emit the draw event in the item's coordinates.
-  const shouldTransform = !strokeMatrix || clip || event
+  const shouldTransform = !hasStrokeTransform || clip || event
   // If drawing directly, handle opacity and native blending now,
   // otherwise we will do it later when the temporary canvas is composited.
   if (isDirect) {
@@ -1138,7 +1144,7 @@ export function drawItem(
     item.emit('draw', event)
     ctx.restore()
   }
-  if (strokeMatrix) {
+  if (hasStrokeTransform) {
     // Reset the transformation but take HiDPI pixel ratio into account.
     ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
     // Also offset again when drawing non-directly.
@@ -1160,8 +1166,7 @@ export function drawItem(
       drawItem(
         output,
         ctx,
-        Object.assign(Object.create(drawParam), { updateMatrix: false }),
-        strokeMatrix
+        Object.assign(Object.create(drawParam), { updateMatrix: false })
       )
     } else {
       item._draw(ctx, drawParam, strokeMatrix)

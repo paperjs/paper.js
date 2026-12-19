@@ -40,6 +40,7 @@ import {
   getPathValues,
   getRegion,
   getScope,
+  getStrokeOutline,
   isPlainObject,
   offsetPathItem,
   outlinePathItem,
@@ -113,6 +114,10 @@ export type ArcByArguments =
  * {@link Path} and {@link CompoundPath}.
  */
 export abstract class PathItem extends Item {
+  declare _strokeOutline:
+    | { outline: PathItem; matrix: Matrix | null }
+    | undefined
+
   // Scales the stroke and its dashes with the matrix that is applied to the
   // content, see Item#transform(). Non-scaling strokes keep their width:
   _scaleStroke(matrix: Matrix) {
@@ -287,9 +292,23 @@ export abstract class PathItem extends Item {
   abstract _hasStrokeProfile(): boolean
 
   // Returns the outline of the path item's stroke in its own coordinates, with
-  // its dashes. With a stroke profile, the stroke is drawn, bound and
-  // hit-tested with it:
-  abstract _getStrokeOutline(): PathItem
+  // its dashes, outlined in the coordinates of `matrix` when given (see
+  // Style#strokeScaling). With a stroke profile, the stroke is drawn, bound
+  // and hit-tested with it:
+  _getStrokeOutline(matrix?: Matrix | null): PathItem {
+    const mx = matrix?._orNullIfIdentity()?._shiftless() ?? null
+    let cached = this._strokeOutline
+    if (
+      !cached ||
+      (mx ? !mx.equals(cached.matrix) : cached.matrix !== null)
+    ) {
+      this._strokeOutline = cached = {
+        outline: getStrokeOutline(this, mx),
+        matrix: mx?.clone() ?? null
+      }
+    }
+    return cached.outline
+  }
 
   // Path items with a stroke profile draw their stroke as its outline, filled
   // with the stroke color, after their effects. Compound paths draw the
@@ -301,17 +320,21 @@ export abstract class PathItem extends Item {
     )
   }
 
-  _applyEffects(art: Item): Item | null {
-    let output = super._applyEffects(art)
+  _applyEffects(art: Item, matrix?: Matrix | null): Item | null {
+    let output = super._applyEffects(art, matrix)
     if (this._hasStrokeProfile()) {
       if (output) {
         const effect = getFeature('effects').Effect.get('outline')
-        output = effect?.onApply?.({ art: output, item: this }) || output
+        output = (
+          effect?.onApply?.({
+            art: output,
+            item: this,
+            matrix
+          }) || output
+        )
       } else {
-        // Without effects, it's the path item's own outline:
-        const outline = this._getStrokeOutline().clone({ insert: false })
-        outline.set({ fillColor: this.strokeColor, strokeColor: null })
-        output = expandStroke(art as PathItem, outline)
+        // Without prior effects, reuse the path item's cached outline:
+        output = expandStroke(art as PathItem, matrix, this)
       }
     }
     return output

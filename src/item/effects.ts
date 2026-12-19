@@ -16,6 +16,7 @@ import {
   EffectInstance,
   Group,
   Matrix,
+  PathItem,
   splice
 } from '../internal.ts'
 import type { Rectangle } from '../basic/Rectangle.ts'
@@ -79,12 +80,23 @@ export function removeEffects(
 }
 
 // NOTE: Documentation is in Item#getEffectOutput()
-export function getEffectOutput(item: Item): Item | null {
+export function getEffectOutput(
+  item: Item,
+  matrix?: Matrix | null
+): Item | null {
+  const mx = hasNonScalingProfile(item)
+    ? matrix?._orNullIfIdentity()?._shiftless() ?? null
+    : null
   let output = item._effectOutput
-  if (output === undefined || item._effectVersion !== Effect._version) {
-    const art = item._hasEffects() && getEffectArt(item)
-    output = art ? item._applyEffects(art) ?? art : null
+  if (
+    output === undefined ||
+    item._effectVersion !== Effect._version ||
+    (mx ? !mx.equals(item._effectMatrix) : item._effectMatrix != null)
+  ) {
+    const art = item._hasEffects() && getEffectArt(item, matrix)
+    output = art ? item._applyEffects(art, mx) ?? art : null
     item._effectOutput = output
+    item._effectMatrix = mx?.clone() ?? null
     item._effectVersion = Effect._version
   }
   return output
@@ -93,18 +105,23 @@ export function getEffectOutput(item: Item): Item | null {
 // Returns a copy of the item for its effects to apply to, in its own
 // coordinates, with the effects of its content expanded and without its own.
 // Drawing the item applies its opacity and blend mode, so the copy has none:
-export function getEffectArt(item: Item): Item {
+export function getEffectArt(item: Item, matrix?: Matrix | null): Item {
   const art = item.clone({ insert: false })
   art.effects = null
   art.matrix = new Matrix()
   art.opacity = 1
   art.blendMode = 'normal'
 
-  function expand(source: Item, copy: Item) {
+  function expand(source: Item, copy: Item, parentMatrix?: Matrix | null) {
     for (const [i, child] of (source._children ?? []).entries()) {
       // The copy has the same children as its source:
       const copied = copy._children![i]
-      let output = getEffectOutput(child)
+      const childMatrix = parentMatrix
+        ? parentMatrix.appended(child._matrix)
+        : hasNonScalingProfile(child) && child.view
+          ? child.viewMatrix
+          : null
+      let output = getEffectOutput(child, childMatrix)
       if (output) {
         output = output.clone({ insert: false })
         output.transform(child._matrix)
@@ -115,12 +132,12 @@ export function getEffectArt(item: Item): Item {
         output.clipMask = child._clipMask
         copied.replaceWith(output)
       } else {
-        expand(child, copied)
+        expand(child, copied, childMatrix)
       }
     }
   }
 
-  expand(item, art)
+  expand(item, art, matrix)
   return art
 }
 
@@ -129,7 +146,10 @@ export function getPreviewBounds(
   item: Item,
   matrix?: Matrix | null
 ): Rectangle {
-  const output = getEffectOutput(item)
+  const output = getEffectOutput(
+    item,
+    hasNonScalingProfile(item) && item.view ? item.viewMatrix : null
+  )
   const children = item._children
   const clipItem = item instanceof Group ? item._getClipItem() : null
   // Without effects in it, it's the item's own, and a clipped group's is its
@@ -158,4 +178,10 @@ export function getPreviewBounds(
 
 function containsEffects(item: Item): boolean {
   return item._hasEffects() || !!item._children?.some(containsEffects)
+}
+
+function hasNonScalingProfile(item: Item): boolean {
+  return item instanceof PathItem
+    ? !item.style.strokeScaling && item._hasStrokeProfile()
+    : !!item._children?.some(hasNonScalingProfile)
 }
