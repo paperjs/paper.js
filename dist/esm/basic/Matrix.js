@@ -427,7 +427,9 @@ export class Matrix extends Base {
         if (a !== 0 || b !== 0) {
             const r = sqrt(a * a + b * b);
             rotate = acos(max(-1, min(1, a / r))) * (b > 0 ? 1 : -1);
-            scale = [r, det / r];
+            // Without rotation, det / r is d with the sign of a, which the
+            // division could round off:
+            scale = [r, b === 0 ? (a > 0 ? d : -d) : det / r];
             skew = [atan2(a * c + b * d, r * r), 0];
         }
         else if (c !== 0 || d !== 0) {

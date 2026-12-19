@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 19 02:25:50 2026 +0100
+ * Date: Sat Dec 19 03:03:40 2026 +0100
  *
  ***
  *
@@ -1848,7 +1848,7 @@ var paper = (function() {
 			if (a !== 0 || b !== 0) {
 				const r = sqrt$12(a * a + b * b);
 				rotate = acos$3(max$33(-1, min$32(1, a / r))) * (b > 0 ? 1 : -1);
-				scale = [r, det / r];
+				scale = [r, b === 0 ? a > 0 ? d : -d : det / r];
 				skew = [atan2$6(a * c + b * d, r * r), 0];
 			} else if (c !== 0 || d !== 0) {
 				const s = sqrt$12(c * c + d * d);
@@ -26420,7 +26420,17 @@ var paper = (function() {
 			return (abs$3(scaling.x) + abs$3(scaling.y)) / 2;
 		}
 		set zoom(zoom) {
-			if (zoom > 0) this.transform(new Matrix().scale(zoom / this.zoom, this.center));
+			if (zoom > 0 && zoom < Infinity) {
+				const matrix = this._matrix;
+				const [a, b, c, d] = matrix._values;
+				const { center } = this;
+				if (b === 0 && c === 0 && abs$3(a) === abs$3(d)) {
+					const { x, y } = matrix._transformPoint(center);
+					const sx = a > 0 ? zoom : -zoom;
+					const sy = d > 0 ? zoom : -zoom;
+					matrix._set(sx, 0, 0, sy, x - sx * center.x, y - sy * center.y);
+				} else this.transform(new Matrix().scale(zoom / this.zoom, center));
+			}
 		}
 		/**
 		* The current rotation angle of the view, as described by its
