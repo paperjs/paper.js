@@ -274,22 +274,35 @@ export function compile(code, options) {
     // module's 'default' export or its 'namespace', see __$import__(), and
     // the import attributes are passed on as an object:
     function getImport(node, as) {
-        const attributes = node.attributes ?? [];
+        const attributes = getAttributes(node);
         const args = [JSON.stringify(node.source.value)];
-        if (as || attributes.length) {
+        if (as || attributes) {
             args.push(as ? `"${as}"` : 'undefined');
         }
-        if (attributes.length) {
-            const values = {};
-            for (const { key, value } of attributes) {
-                values[key.name || key.value] = value.value;
-            }
-            args.push(JSON.stringify(values));
+        if (attributes) {
+            args.push(JSON.stringify(attributes));
         }
         identifiers.add('__$import__');
         return `__$import__(${args.join(', ')})`;
     }
+    // Returns the import attributes of the declaration as an object, if any:
+    function getAttributes(node) {
+        const attributes = node.attributes ?? [];
+        return attributes.length
+            ? Object.fromEntries(attributes.map(({ key, value }) => [
+                key.name || key.value,
+                value.value
+            ]))
+            : undefined;
+    }
     function handleModules(node) {
+        // Imports and exports from other modules, but not dynamic imports:
+        if (node.source && node.type !== 'ImportExpression') {
+            imports.push({
+                specifier: node.source.value,
+                attributes: getAttributes(node)
+            });
+        }
         switch (node.type) {
             case 'ImportExpression':
                 // `import(specifier)` resolves to the module's namespace, as a
@@ -398,6 +411,7 @@ export function compile(code, options) {
     // inserts, so execute() knows which globals and handlers the code uses:
     const identifiers = new Set();
     let createsTool = false;
+    const imports = [];
     // Walks the AST recursively and replaces the code of certain nodes:
     function walkAST(node, parent) {
         if (node) {
@@ -564,7 +578,8 @@ export function compile(code, options) {
         async: isAsync,
         identifiers: [...identifiers],
         declared: declaredSet.size ? [...declaredSet] : undefined,
-        createsTool
+        createsTool,
+        imports
     };
 }
 /**
@@ -598,7 +613,8 @@ export function compile(code, options) {
  * @option options.evaluate {Function} the evaluator for hosts that
  *     evaluate code their own way: called with the source of a function
  *     expression and the url of the code, and returning the function, e.g. by
- *     evaluating the source as a script of that url
+ *     evaluating the source as a script of that url, or a Promise of it, if
+ *     it evaluates asynchronously. The code then runs once that resolves
  * @option options.importModule {Function} the loader for static `import`
  *     statements, called with the specifier as written, the url of the
  *     importing code, and the import attributes as an object,
@@ -618,7 +634,8 @@ export function compile(code, options) {
  * @param scope the scope for which the code is executed
  * @param options the compilation options
  * @return the exports defined in the executed code, or
- *     with top-level `await`, a Promise of them
+ *     with top-level `await` or an asynchronous `options.evaluate`, a
+ *     Promise of them
  */
 export function execute(code, scope, options) {
     options ||= {};
@@ -768,18 +785,29 @@ export function execute(code, scope, options) {
         }
         return exports;
     }
-    const exports = func.apply(scope, args);
-    // Focus handling only exists in the browser, not in web workers:
-    if (getWindow()) {
-        updateFocus();
+    const shouldInstall = options.install !== false;
+    function run(func) {
+        const exports = func.apply(scope, args);
+        // Focus handling only exists in the browser, not in web workers:
+        if (getWindow()) {
+            updateFocus();
+        }
+        // Async functions return a Promise of the exports. Hosts that install the
+        // handlers themselves only need these:
+        return !shouldInstall
+            ? exports
+            : compiled.async
+                ? exports.then(install)
+                : install(exports);
     }
-    // Async functions return a Promise of the exports. Hosts that install the
-    // handlers themselves only need these:
-    return options.install === false
-        ? exports
-        : compiled.async
-            ? exports.then(install)
-            : install(exports);
+    // Hosts that evaluate asynchronously, e.g. by loading the code as a script,
+    // return a Promise of the function. Another scope may be active by then:
+    return typeof func === 'function'
+        ? run(func)
+        : Promise.resolve(func).then(func => {
+            scope.activate();
+            return run(func);
+        });
 }
 /**
  * Loads, compiles and executes PaperScript code in the HTML document. The

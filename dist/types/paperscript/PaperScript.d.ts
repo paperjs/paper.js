@@ -16,12 +16,17 @@ export interface CompileOptions {
         moduleExports?: boolean;
     };
 }
+type EvaluatedFunction = (...args: unknown[]) => unknown;
 export interface ExecuteOptions extends CompileOptions {
     handlerNames?: string[];
     globals?: Record<string, unknown>;
     install?: boolean;
-    evaluate?(source: string, url: string): (...args: unknown[]) => unknown;
+    evaluate?(source: string, url: string): EvaluatedFunction | PromiseLike<EvaluatedFunction>;
     importModule?(specifier: string, url: string, attributes?: Record<string, string>): unknown;
+}
+export interface CompiledImport {
+    specifier: string;
+    attributes: Record<string, string> | undefined;
 }
 export interface Compiled {
     url: string;
@@ -32,6 +37,7 @@ export interface Compiled {
     identifiers: string[];
     declared?: string[];
     createsTool: boolean;
+    imports: CompiledImport[];
 }
 /**
  * The globals of PaperScript code, see execute(): the scope's objects, and
@@ -93,7 +99,8 @@ export declare function compile(code: string, options?: CompileOptions): Compile
  * @option options.evaluate {Function} the evaluator for hosts that
  *     evaluate code their own way: called with the source of a function
  *     expression and the url of the code, and returning the function, e.g. by
- *     evaluating the source as a script of that url
+ *     evaluating the source as a script of that url, or a Promise of it, if
+ *     it evaluates asynchronously. The code then runs once that resolves
  * @option options.importModule {Function} the loader for static `import`
  *     statements, called with the specifier as written, the url of the
  *     importing code, and the import attributes as an object,
@@ -113,7 +120,8 @@ export declare function compile(code: string, options?: CompileOptions): Compile
  * @param scope the scope for which the code is executed
  * @param options the compilation options
  * @return the exports defined in the executed code, or
- *     with top-level `await`, a Promise of them
+ *     with top-level `await` or an asynchronous `options.evaluate`, a
+ *     Promise of them
  */
 export declare function execute(code: string | Compiled, scope: PaperScope, options?: ExecuteOptions): unknown;
 /**
@@ -133,3 +141,4 @@ export declare function execute(code: string | Compiled, scope: PaperScope, opti
  *     `undefined` if multiple scripts are loaded
  */
 export declare function load(script?: HTMLScriptElement): PaperScope | undefined;
+export {};
