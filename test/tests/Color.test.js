@@ -802,4 +802,15 @@ describe('Color', () => {
     equals(first.fillColor, new Color('blue'))
     equals(second.fillColor, new Color('yellow'))
   })
+
+  test('Color#toCSS() stays current after hex and color mutations', () => {
+    const color = new Color('red')
+    equals(color.toCSS(), 'rgb(255,0,0)')
+    equals(color.toCSS(true), '#ff0000', 'hex after cached CSS')
+    equals(color.toCSS(), 'rgb(255,0,0)', 'CSS preserved after hex')
+    color.green = 1
+    equals(color.toCSS(), 'rgb(255,255,0)', 'updated after component change')
+    color.alpha = 0.5
+    equals(color.toCSS(), 'rgba(255,255,0,0.5)', 'updated after alpha change')
+  })
 })
