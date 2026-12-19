@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 import { Color, CompoundPath, DrawEvent, Group, ItemSelection, Matrix, Point, Rectangle, Size, blend, clamp, getCanvas, getContext, getDashPattern, getPathSegments, getWindow, isInheritingStyle, nativeBlendModes, releaseCanvas, maxKeptArea, resetContext } from "../internal.js";
-const { PI, abs, max, min } = Math;
+const { PI, abs, hypot, max, min } = Math;
 const zeroPoint = new Point();
 const pathCoords = [];
 export function createDrawState(version) {
@@ -416,17 +416,13 @@ export function setShadow(item, ctx, param, viewMatrix = getViewMatrix(param)) {
     // the shadow-blur and offset accordingly.
     const style = item._style;
     const pixelRatio = param.pixelRatio || 1;
-    const mx = viewMatrix
-        ._shiftless()
-        .prepend(new Matrix().scale(pixelRatio, pixelRatio));
-    // Transform the blur value as a vector and use its new length:
-    const blur = mx.transform(new Point(style.shadowBlur, 0));
-    const offset = mx.transform(item.shadowOffset);
+    const [a, b, c, d] = viewMatrix._values;
+    const { x, y } = item.shadowOffset;
     // Only items with shadows draw them, see hasShadow():
     ctx.shadowColor = style.shadowColor._toCanvasStyle(ctx);
-    ctx.shadowBlur = blur.length;
-    ctx.shadowOffsetX = offset.x;
-    ctx.shadowOffsetY = offset.y;
+    ctx.shadowBlur = abs(style.shadowBlur) * pixelRatio * hypot(a, b);
+    ctx.shadowOffsetX = (a * x + c * y) * pixelRatio;
+    ctx.shadowOffsetY = (b * x + d * y) * pixelRatio;
 }
 // Adds the geometry of the item, or of what its effects make of it, to the
 // current path of the context, through its matrix, or `parentMatrix` appended

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 19 03:03:40 2026 +0100
+ * Date: Sat Dec 19 02:58:40 2026 +0100
  */
 var paper = (function() {
 
@@ -3255,7 +3255,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/basic/Line.ts
-	const { abs: abs$28, hypot: hypot$6, sqrt: sqrt$10 } = Math;
+	const { abs: abs$28, hypot: hypot$7, sqrt: sqrt$10 } = Math;
 	/**
 	* The Line object represents a straight line from a point to a second point,
 	* or from a point in the direction of a vector. It ends at its two points,
@@ -3365,7 +3365,7 @@ var paper = (function() {
 				const dx = other.x - px;
 				const dy = other.y - py;
 				const u = clamp((dx * vx + dy * vy) / (vx * vx + vy * vy) || 0, 0, 1);
-				return hypot$6(dx - u * vx, dy - u * vy);
+				return hypot$7(dx - u * vx, dy - u * vy);
 			}
 		}
 		/**
@@ -5276,7 +5276,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/values/intersections.ts
-	const { abs: abs$24, atan2: atan2$4, hypot: hypot$5, min: min$25, max: max$27, sqrt: sqrt$5 } = Math;
+	const { abs: abs$24, atan2: atan2$4, hypot: hypot$6, min: min$25, max: max$27, sqrt: sqrt$5 } = Math;
 	function getCurveIntersections(v1, v2, options) {
 		const { sharesStart, sharesEnd, tolerance } = options ?? {};
 		const pair = {
@@ -5417,7 +5417,7 @@ var paper = (function() {
 		const dx = v2[6] - v2[0];
 		const dy = v2[7] - v2[1];
 		const magnitude = max$27(abs$24(v2[0]), abs$24(v2[1]), abs$24(v2[6]), abs$24(v2[7]));
-		if (hypot$5(dx, dy) < pointEpsilon * magnitude) {
+		if (hypot$6(dx, dy) < pointEpsilon * magnitude) {
 			const t = getCurveTimeOf(v1, getCurvePoint(v2, .5));
 			if (t !== null) addLocation(pair, tMin + (tMax - tMin) * t, (uMin + uMax) / 2, flip);
 			return;
@@ -5786,7 +5786,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/values/path.ts
-	const { hypot: hypot$4, min: min$24, max: max$26, round: round$3 } = Math;
+	const { hypot: hypot$5, min: min$24, max: max$26, round: round$3 } = Math;
 	function getPathSegments({ segments }) {
 		return segments.map((segment) => {
 			const [point, handleIn, handleOut] = segment;
@@ -5929,7 +5929,7 @@ var paper = (function() {
 		for (const j of others) {
 			const x = v[j] - v[i];
 			const y = v[j + 1] - v[i + 1];
-			if (hypot$4(x, y) > 1e-7) return isEnd ? [-x, -y] : [x, y];
+			if (hypot$5(x, y) > 1e-7) return isEnd ? [-x, -y] : [x, y];
 		}
 		return [0, 0];
 	}
@@ -6020,7 +6020,7 @@ var paper = (function() {
 				const [point2] = list[next];
 				const x = point2[0] - point1[0];
 				const y = point2[1] - point1[1];
-				const hasLength = hypot$4(x, y) > GEOMETRIC_EPSILON;
+				const hasLength = hypot$5(x, y) > GEOMETRIC_EPSILON;
 				const after = i + 1 < count ? i + 1 : closed ? 0 : -1;
 				if (!hasLength || after >= 0 && isCollinear(list, x, y, after)) {
 					const [removed] = list.splice(next, 1);
@@ -7872,7 +7872,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/offset/pen.ts
-	const { abs: abs$21, acos: acos$1, atan, atan2: atan2$1, ceil: ceil$6, cos: cos$3, hypot: hypot$3, min: min$21, PI: PI$7, sin: sin$2 } = Math;
+	const { abs: abs$21, acos: acos$1, atan, atan2: atan2$1, ceil: ceil$6, cos: cos$3, hypot: hypot$4, min: min$21, PI: PI$7, sin: sin$2 } = Math;
 	const full = 2 * PI$7;
 	const rootIterations = 32;
 	function getStripWidth({ from, to }) {
@@ -7967,7 +7967,7 @@ var paper = (function() {
 				});
 			};
 			if (isZero(k3) && isZero(k4)) {
-				const cosine = -k5 / hypot$3(k1, k2);
+				const cosine = -k5 / hypot$4(k1, k2);
 				if (abs$21(cosine) < 1) {
 					const peak = atan2$1(k2, k1);
 					const angle = acos$1(cosine);
@@ -9813,10 +9813,14 @@ var paper = (function() {
 		* @return a CSS string representation of the color
 		*/
 		toCSS(hex) {
+			const isCached = !hex && this.#type !== "gradient" && this.#type !== "pattern";
+			if (isCached && typeof this._canvasStyle === "string") return this._canvasStyle;
 			const convert = (value) => round$2(clamp(value, 0, 1) * 255);
 			const [red, green, blue] = this._convert("rgb").map(convert);
 			const { alpha } = this;
-			return hex ? "#" + ((1 << 24) + (red << 16) + (green << 8) + blue).toString(16).slice(1) : alpha < 1 ? `rgba(${red},${green},${blue},${alpha})` : `rgb(${red},${green},${blue})`;
+			const css = hex ? "#" + ((1 << 24) + (red << 16) + (green << 8) + blue).toString(16).slice(1) : alpha < 1 ? `rgba(${red},${green},${blue},${alpha})` : `rgb(${red},${green},${blue})`;
+			if (isCached) this._canvasStyle = css;
+			return css;
 		}
 		#getCanvasComponents(matrix, strokeMatrix) {
 			const components = this.#components;
@@ -10309,7 +10313,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/style/PatternDefinition.ts
-	const { abs: abs$15, ceil: ceil$4, floor: floor$4, hypot: hypot$2, log2, max: max$19, round: round$1 } = Math;
+	const { abs: abs$15, ceil: ceil$4, floor: floor$4, hypot: hypot$3, log2, max: max$19, round: round$1 } = Math;
 	const levelsPerOctave = 4;
 	const maxDenominator = 24;
 	/**
@@ -10518,7 +10522,7 @@ var paper = (function() {
 		_toCanvasStyle(ctx, matrix) {
 			const transform = ctx.getTransform();
 			const device = new Matrix(transform.a, transform.b, transform.c, transform.d, 0, 0).append(matrix);
-			const scale = max$19(hypot$2(device.a, device.b), hypot$2(device.c, device.d));
+			const scale = max$19(hypot$3(device.a, device.b), hypot$3(device.c, device.d));
 			const level = ceil$4(log2(scale) * levelsPerOctave - EPSILON);
 			const repeat = this._getRepeat();
 			if (!repeat) return "rgba(0,0,0,0)";
@@ -14515,7 +14519,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/item/Shape.ts
-	const { hypot: hypot$1, max: max$17, PI: PI$4 } = Math;
+	const { hypot: hypot$2, max: max$17, PI: PI$4 } = Math;
 	/**
 	* The Shape item represents a rectangle, with optionally rounded corners, a
 	* circle or an ellipse, described by its {@link #type}, {@link #size} and
@@ -14737,7 +14741,7 @@ var paper = (function() {
 					const tolerance = max$17(options.tolerance, 0);
 					const strokeRadius = hitStroke ? style.strokeWidth / 2 : hitFill && tolerance > 0 ? 0 : null;
 					const { x, y } = point;
-					const d = hypot$1(x, y);
+					const d = hypot$2(x, y);
 					if (strokeRadius !== null) {
 						const pad = options._tolerancePadding;
 						const nx = d ? x * r / d : r;
@@ -17143,7 +17147,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/item/hitTest.ts
-	const { abs: abs$14, hypot, max: max$16 } = Math;
+	const { abs: abs$14, hypot: hypot$1, max: max$16 } = Math;
 	const hitTestBoundsOptions = {
 		internal: true,
 		stroke: true,
@@ -17208,8 +17212,8 @@ var paper = (function() {
 			gd = iv[1] * c + iv[3] * d;
 		}
 		const det = abs$14(ga * gd - gb * gc);
-		const padX = max$16(det ? tolerance * hypot(gd, gc) / det : tolerance, EPSILON);
-		const padY = max$16(det ? tolerance * hypot(gb, ga) / det : tolerance, EPSILON);
+		const padX = max$16(det ? tolerance * hypot$1(gd, gc) / det : tolerance, EPSILON);
+		const padY = max$16(det ? tolerance * hypot$1(gb, ga) / det : tolerance, EPSILON);
 		options._tolerancePadding = new Size(padX, padY);
 		if ((item._shell || !item._children) && !(options.position && item._pivot)) {
 			const rect = getItemBounds(item, null, hitTestBoundsOptions);
@@ -17272,7 +17276,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/item/draw.ts
-	const { PI: PI$3, abs: abs$13, max: max$15, min: min$14 } = Math;
+	const { PI: PI$3, abs: abs$13, hypot, max: max$15, min: min$14 } = Math;
 	const zeroPoint = new Point();
 	const pathCoords = [];
 	function createDrawState(version) {
@@ -17521,13 +17525,12 @@ var paper = (function() {
 	function setShadow(item, ctx, param, viewMatrix = getViewMatrix(param)) {
 		const style = item._style;
 		const pixelRatio = param.pixelRatio || 1;
-		const mx = viewMatrix._shiftless().prepend(new Matrix().scale(pixelRatio, pixelRatio));
-		const blur = mx.transform(new Point(style.shadowBlur, 0));
-		const offset = mx.transform(item.shadowOffset);
+		const [a, b, c, d] = viewMatrix._values;
+		const { x, y } = item.shadowOffset;
 		ctx.shadowColor = style.shadowColor._toCanvasStyle(ctx);
-		ctx.shadowBlur = blur.length;
-		ctx.shadowOffsetX = offset.x;
-		ctx.shadowOffsetY = offset.y;
+		ctx.shadowBlur = abs$13(style.shadowBlur) * pixelRatio * hypot(a, b);
+		ctx.shadowOffsetX = (a * x + c * y) * pixelRatio;
+		ctx.shadowOffsetY = (b * x + d * y) * pixelRatio;
 	}
 	function drawGeometry(item, ctx, parentMatrix) {
 		if (isDrawn(item)) {
