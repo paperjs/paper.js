@@ -83,7 +83,15 @@ export class TextItem extends Item {
         const runs2 = story2._getRuns();
         const paragraphs1 = story1._paragraphs;
         const paragraphs2 = story2._paragraphs;
-        return (story1._content === story2._content &&
+        for (const name in this._layoutFields) {
+            const key = `_${name}`;
+            if (!equals(this[key], item[key])) {
+                return false;
+            }
+        }
+        return (this._orientation === item._orientation &&
+            equals(this.textPath, item.textPath) &&
+            story1._content === story2._content &&
             runs1.length === runs2.length &&
             runs1.every((run, i) => {
                 const other = runs2[i];

@@ -25,16 +25,39 @@ export function layOutArea(areaText) {
     const content = story._content;
     const regions = getRegions(areaText);
     const wraps = getTextWraps(areaText);
+    const rectBounds = !wraps.length && areaText.textPath && isRectanglePath(areaText.textPath)
+        ? areaText.textPath.bounds
+        : null;
+    const wordEndsCache = new Map();
     // How far each region's first line moves down, to align its lines
     // vertically:
     const offsets = regions.map(() => 0);
     let state;
+    const getWordEnds = (paragraph) => {
+        const { start, end, style } = paragraph;
+        const key = `${start}:${end}:${style.hyphenation}`;
+        let ends = wordEndsCache.get(key);
+        if (!ends) {
+            ends = [];
+            const words = style.hyphenation === 'none'
+                ? /\S+\s*|\s+/g
+                : /[^\s\u00ad]*\u00ad|\S+\s*|\s+/g;
+            const text = content.slice(start, end);
+            let match;
+            while ((match = words.exec(text))) {
+                ends.push(start + match.index + match[0].length);
+            }
+            wordEndsCache.set(key, ends);
+        }
+        return ends;
+    };
     // Lays out the paragraph from `state`, each line's room narrowed by
     // `getCut(index)` to break it, see breakLine():
     const lay = (getCut) => {
         let { pos, region, y } = state;
         const paragraph = story._getParagraph(pos);
         const { style } = paragraph;
+        const wordEnds = getWordEnds(paragraph);
         // The space between paragraphs, once, unless at the top:
         let space = pos === paragraph.start && y !== null
             ? max(state.spaceAfter, style.spaceBefore)
@@ -59,14 +82,15 @@ export function layOutArea(areaText) {
             }
             // Fill the spans at this height in reading order, each as far as it
             // goes, then go on further down:
-            const spans = getSpans(areaText, bounds, baseline, next, wraps);
+            const spans = getSpans(areaText, bounds, baseline, next, wraps, rectBounds);
             if (style.direction === 'rtl') {
                 spans.reverse();
             }
-            for (const span of spans) {
+            for (let s = 0; s < spans.length; s++) {
                 if (isComplete)
                     break;
-                const line = breakLine(areaText, pos, paragraph, span, getCut?.(result.length) ?? 0, {
+                const span = spans[s];
+                const line = breakLine(areaText, pos, paragraph, wordEnds, span, getCut?.(result.length) ?? 0, {
                     // A word too wide for any line takes one of its own where
                     // nothing narrows the region:
                     canForce: span[1] - span[0] >= bounds.width - GEOMETRIC_EPSILON
@@ -211,12 +235,39 @@ function getRegions(areaText) {
     }
     return regions;
 }
+function isRectanglePath(path) {
+    if (!(path instanceof Path) || !path._closed || !path._matrix.isIdentity()) {
+        return false;
+    }
+    const segments = path._segments;
+    if (segments.length !== 4)
+        return false;
+    for (const segment of segments) {
+        if (segment.hasHandles())
+            return false;
+    }
+    const p0 = segments[0]._point;
+    const p1 = segments[1]._point;
+    const p2 = segments[2]._point;
+    const p3 = segments[3]._point;
+    return (p0.x === p1.x && p1.y === p2.y && p2.x === p3.x && p3.y === p0.y ||
+        p0.y === p1.y && p1.x === p2.x && p2.y === p3.y && p3.x === p0.x);
+}
 // Returns the spans of the line at `baseline` in the region, from left to
 // right: where the area holds all of the line's band, from its ascent to its
 // descent, without the text wraps, or only within them when inverted:
-function getSpans(areaText, region, baseline, line, wraps) {
+function getSpans(areaText, region, baseline, line, wraps, rectBounds) {
     const top = baseline - line.ascent;
     const bottom = baseline + line.descent;
+    if (rectBounds) {
+        if (top < rectBounds.top - GEOMETRIC_EPSILON ||
+            bottom > rectBounds.bottom + GEOMETRIC_EPSILON) {
+            return [];
+        }
+        const left = max(region.left, rectBounds.left);
+        const right = min(region.right, rectBounds.right);
+        return right > left ? [[left, right]] : [];
+    }
     const middle = (top + bottom) / 2;
     const unite = (stretches1, stretches2) => {
         const all = stretches1.concat(stretches2).sort((a, b) => a[0] - b[0]);
@@ -260,6 +311,10 @@ function getSpans(areaText, region, baseline, line, wraps) {
         const stretches = [];
         for (const path of paths) {
             const { bounds } = path;
+            if (y < bounds.top - GEOMETRIC_EPSILON ||
+                y > bounds.bottom + GEOMETRIC_EPSILON) {
+                continue;
+            }
             const xs = path
                 .getIntersections(Path.line({
                 from: [bounds.left - 1, y],
@@ -359,20 +414,26 @@ function getTextWraps(areaText) {
 // the room, and places it by the paragraph's justification and indents.
 // Spaces at its end hang outside the room. If not even the first word
 // fits, it takes the line alone if `canForce`, else there's no line:
-function breakLine(areaText, start, paragraph, room, cut, { canForce }) {
+function breakLine(areaText, start, paragraph, wordEnds, room, cut, { canForce }) {
     const content = areaText._story._content;
     const { style } = paragraph;
     const { direction } = style;
     const indented = getIndentRoom(style, room[0], room[1], {
         isFirst: start === paragraph.start
     });
-    // Soft hyphens are breaks, unless hyphenation is 'none':
-    const words = style.hyphenation === 'none'
-        ? /\S+\s*|\s+/g
-        : /[^\s\u00ad]*\u00ad|\S+\s*|\s+/g;
-    const text = content.slice(start, paragraph.end);
-    const ends = [];
-    let match;
+    // Binary-search the first cached word end after `start`:
+    let firstIndex = 0;
+    let rightIndex = wordEnds.length;
+    while (firstIndex < rightIndex) {
+        const middle = (firstIndex + rightIndex) >> 1;
+        if (wordEnds[middle] <= start) {
+            firstIndex = middle + 1;
+        }
+        else {
+            rightIndex = middle;
+        }
+    }
+    const count = wordEnds.length - firstIndex;
     // Returns the line up to `end` without its trailing spaces, with a hyphen
     // where it ends at a soft hyphen, in the font of the letter before:
     const measure = (end) => {
@@ -394,21 +455,18 @@ function breakLine(areaText, start, paragraph, room, cut, { canForce }) {
         }
         return line;
     };
-    while ((match = words.exec(text))) {
-        ends.push(start + match.index + match[0].length);
-    }
     // Search for the last end that fits, as the lines only get wider: first
     // by doubling steps, so nothing much longer than the line is measured,
     // then by halving them between the last two:
     const width = indented[1] - indented[0] - cut;
-    const fits = (index) => measure(ends[index]).width <= width;
+    const fits = (index) => (measure(wordEnds[firstIndex + index]).width <= width);
     let low = -1;
     let high = 0;
-    while (high < ends.length && fits(high)) {
+    while (high < count && fits(high)) {
         low = high;
         high = 2 * high + 1;
     }
-    high = min(high, ends.length);
+    high = min(high, count);
     while (high - low > 1) {
         const middle = (low + high) >> 1;
         if (fits(middle)) {
@@ -418,11 +476,11 @@ function breakLine(areaText, start, paragraph, room, cut, { canForce }) {
             high = middle;
         }
     }
-    let end = low >= 0 ? ends[low] : start;
-    if (end === start && ends.length) {
+    let end = low >= 0 ? wordEnds[firstIndex + low] : start;
+    if (end === start && count) {
         if (!canForce)
             return null;
-        end = ends[0];
+        end = wordEnds[firstIndex];
     }
     const line = measure(end);
     placeLine(areaText, line, style, indented, { isLast: end === paragraph.end });

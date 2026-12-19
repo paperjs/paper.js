@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 19 00:54:10 2026 +0100
+ * Date: Sat Dec 19 00:59:00 2026 +0100
  *
  ***
  *
@@ -24188,7 +24188,11 @@ var paper = (function() {
 			const runs2 = story2._getRuns();
 			const paragraphs1 = story1._paragraphs;
 			const paragraphs2 = story2._paragraphs;
-			return story1._content === story2._content && runs1.length === runs2.length && runs1.every((run, i) => {
+			for (const name in this._layoutFields) {
+				const key = `_${name}`;
+				if (!equals(this[key], item[key])) return false;
+			}
+			return this._orientation === item._orientation && equals(this.textPath, item.textPath) && story1._content === story2._content && runs1.length === runs2.length && runs1.every((run, i) => {
 				const other = runs2[i];
 				return run.end === other.end && run.style.equals(other.style);
 			}) && paragraphs1.length === paragraphs2.length && paragraphs1.every((style, i) => style.equals(paragraphs2[i]));
@@ -24789,12 +24793,29 @@ var paper = (function() {
 		const content = story._content;
 		const regions = getRegions(areaText);
 		const wraps = getTextWraps(areaText);
+		const rectBounds = !wraps.length && areaText.textPath && isRectanglePath(areaText.textPath) ? areaText.textPath.bounds : null;
+		const wordEndsCache = /* @__PURE__ */ new Map();
 		const offsets = regions.map(() => 0);
 		let state;
+		const getWordEnds = (paragraph) => {
+			const { start, end, style } = paragraph;
+			const key = `${start}:${end}:${style.hyphenation}`;
+			let ends = wordEndsCache.get(key);
+			if (!ends) {
+				ends = [];
+				const words = style.hyphenation === "none" ? /\S+\s*|\s+/g : /[^\s\u00ad]*\u00ad|\S+\s*|\s+/g;
+				const text = content.slice(start, end);
+				let match;
+				while (match = words.exec(text)) ends.push(start + match.index + match[0].length);
+				wordEndsCache.set(key, ends);
+			}
+			return ends;
+		};
 		const lay = (getCut) => {
 			let { pos, region, y } = state;
 			const paragraph = story._getParagraph(pos);
 			const { style } = paragraph;
+			const wordEnds = getWordEnds(paragraph);
 			let space = pos === paragraph.start && y !== null ? max$6(state.spaceAfter, style.spaceBefore) : 0;
 			const result = [];
 			let isComplete = false;
@@ -24808,11 +24829,12 @@ var paper = (function() {
 					y = null;
 					continue;
 				}
-				const spans = getSpans(areaText, bounds, baseline, next, wraps);
+				const spans = getSpans(areaText, bounds, baseline, next, wraps, rectBounds);
 				if (style.direction === "rtl") spans.reverse();
-				for (const span of spans) {
+				for (let s = 0; s < spans.length; s++) {
 					if (isComplete) break;
-					const line = breakLine(areaText, pos, paragraph, span, getCut?.(result.length) ?? 0, { canForce: span[1] - span[0] >= bounds.width - GEOMETRIC_EPSILON });
+					const span = spans[s];
+					const line = breakLine(areaText, pos, paragraph, wordEnds, span, getCut?.(result.length) ?? 0, { canForce: span[1] - span[0] >= bounds.width - GEOMETRIC_EPSILON });
 					if (line) {
 						line.y = baseline;
 						line.region = region;
@@ -24915,9 +24937,26 @@ var paper = (function() {
 		}
 		return regions;
 	}
-	function getSpans(areaText, region, baseline, line, wraps) {
+	function isRectanglePath(path) {
+		if (!(path instanceof Path) || !path._closed || !path._matrix.isIdentity()) return false;
+		const segments = path._segments;
+		if (segments.length !== 4) return false;
+		for (const segment of segments) if (segment.hasHandles()) return false;
+		const p0 = segments[0]._point;
+		const p1 = segments[1]._point;
+		const p2 = segments[2]._point;
+		const p3 = segments[3]._point;
+		return p0.x === p1.x && p1.y === p2.y && p2.x === p3.x && p3.y === p0.y || p0.y === p1.y && p1.x === p2.x && p2.y === p3.y && p3.x === p0.x;
+	}
+	function getSpans(areaText, region, baseline, line, wraps, rectBounds) {
 		const top = baseline - line.ascent;
 		const bottom = baseline + line.descent;
+		if (rectBounds) {
+			if (top < rectBounds.top - 1e-7 || bottom > rectBounds.bottom + 1e-7) return [];
+			const left = max$6(region.left, rectBounds.left);
+			const right = min$6(region.right, rectBounds.right);
+			return right > left ? [[left, right]] : [];
+		}
 		const middle = (top + bottom) / 2;
 		const unite = (stretches1, stretches2) => {
 			const all = stretches1.concat(stretches2).sort((a, b) => a[0] - b[0]);
@@ -24946,6 +24985,7 @@ var paper = (function() {
 			const stretches = [];
 			for (const path of paths) {
 				const { bounds } = path;
+				if (y < bounds.top - 1e-7 || y > bounds.bottom + 1e-7) continue;
 				const xs = path.getIntersections(Path.line({
 					from: [bounds.left - 1, y],
 					to: [bounds.right + 1, y],
@@ -25014,15 +25054,19 @@ var paper = (function() {
 		}
 		return wraps;
 	}
-	function breakLine(areaText, start, paragraph, room, cut, { canForce }) {
+	function breakLine(areaText, start, paragraph, wordEnds, room, cut, { canForce }) {
 		const content = areaText._story._content;
 		const { style } = paragraph;
 		const { direction } = style;
 		const indented = getIndentRoom(style, room[0], room[1], { isFirst: start === paragraph.start });
-		const words = style.hyphenation === "none" ? /\S+\s*|\s+/g : /[^\s\u00ad]*\u00ad|\S+\s*|\s+/g;
-		const text = content.slice(start, paragraph.end);
-		const ends = [];
-		let match;
+		let firstIndex = 0;
+		let rightIndex = wordEnds.length;
+		while (firstIndex < rightIndex) {
+			const middle = firstIndex + rightIndex >> 1;
+			if (wordEnds[middle] <= start) firstIndex = middle + 1;
+			else rightIndex = middle;
+		}
+		const count = wordEnds.length - firstIndex;
 		const measure = (end) => {
 			const line = measureLine(areaText, start, start + content.slice(start, end).replace(/\s+$/, "").length, direction);
 			if (content[end - 1] === "­") {
@@ -25040,25 +25084,24 @@ var paper = (function() {
 			}
 			return line;
 		};
-		while (match = words.exec(text)) ends.push(start + match.index + match[0].length);
 		const width = indented[1] - indented[0] - cut;
-		const fits = (index) => measure(ends[index]).width <= width;
+		const fits = (index) => measure(wordEnds[firstIndex + index]).width <= width;
 		let low = -1;
 		let high = 0;
-		while (high < ends.length && fits(high)) {
+		while (high < count && fits(high)) {
 			low = high;
 			high = 2 * high + 1;
 		}
-		high = min$6(high, ends.length);
+		high = min$6(high, count);
 		while (high - low > 1) {
 			const middle = low + high >> 1;
 			if (fits(middle)) low = middle;
 			else high = middle;
 		}
-		let end = low >= 0 ? ends[low] : start;
-		if (end === start && ends.length) {
+		let end = low >= 0 ? wordEnds[firstIndex + low] : start;
+		if (end === start && count) {
 			if (!canForce) return null;
-			end = ends[0];
+			end = wordEnds[firstIndex];
 		}
 		const line = measure(end);
 		placeLine(areaText, line, style, indented, { isLast: end === paragraph.end });
