@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 19 02:58:40 2026 +0100
+ * Date: Sat Dec 19 04:10:35 2026 +0100
  *
  ***
  *
@@ -35348,7 +35348,7 @@ var paper = (function() {
 			return attributes.length ? Object.fromEntries(attributes.map(({ key, value }) => [key.name || key.value, value.value])) : void 0;
 		}
 		function handleModules(node) {
-			if (node.source && node.type !== "ImportExpression") imports.push({
+			if (node.source && /^(Import|Export(All|Named))Declaration$/.test(node.type)) imports.push({
 				specifier: node.source.value,
 				attributes: getAttributes(node)
 			});

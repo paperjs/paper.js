@@ -296,8 +296,10 @@ export function compile(code, options) {
             : undefined;
     }
     function handleModules(node) {
-        // Imports and exports from other modules, but not dynamic imports:
-        if (node.source && node.type !== 'ImportExpression') {
+        // Imports and exports from other modules, but not dynamic imports, nor
+        // the RegExp values of literals, which walkAST() reaches too:
+        if (node.source &&
+            /^(Import|Export(All|Named))Declaration$/.test(node.type)) {
             imports.push({
                 specifier: node.source.value,
                 attributes: getAttributes(node)
