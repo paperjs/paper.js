@@ -147,16 +147,21 @@ export class Emitter extends Base {
 
   emit(type: string, event?: unknown, ...args: unknown[]): boolean
   emit(type: string, event?: any, ...args: any[]): boolean {
-    const handlers = this._getHandlers(type)
-    if (!handlers.length) return false
+    if (!this._callbacks) return false
+    const handlers = this.#getHandlers(type)
+    if (!handlers) return false
     // Set the current target to `this` if the event object defines #target
     // but not #currentTarget.
     const setTarget = event?.target && !event.currentTarget
     if (setTarget) {
       event.currentTarget = this
     }
+    const hasArgs = args.length > 0
     for (const handler of handlers) {
-      if (handler.call(this, event, ...args) === false) {
+      const result = hasArgs
+        ? handler.call(this, event, ...args)
+        : handler.call(this, event)
+      if (result === false) {
         // If the handler returns false, prevent the default behavior and stop
         // propagation of the event by calling stop()
         event?.stop?.()
@@ -188,18 +193,26 @@ export class Emitter extends Base {
     return false
   }
 
+  #getHandlers(type: string): Handler[] | undefined {
+    let handlers: Handler[] | undefined
+    for (let obj = this; obj?._callbacks; obj = Object.getPrototypeOf(obj)) {
+      const callbacks = getOwn(obj, '_callbacks')?.[type]
+      if (callbacks?.length) {
+        if (handlers) {
+          handlers.push(...callbacks)
+        } else {
+          handlers = callbacks.slice()
+        }
+      }
+    }
+    return handlers
+  }
+
   // Collects the object's own handlers and then the ones of its prototypes, in
   // a new list that changes caused by on / off won't affect. Not private, as
   // hosted shells of items are created without the constructor:
   _getHandlers(type: string): Handler[] {
-    const handlers: Handler[] = []
-    for (let obj = this; obj; obj = Object.getPrototypeOf(obj)) {
-      const callbacks = getOwn(obj, '_callbacks')?.[type]
-      if (callbacks) {
-        handlers.push(...callbacks)
-      }
-    }
-    return handlers
+    return this.#getHandlers(type) ?? []
   }
 
   _installEvents(install: boolean) {

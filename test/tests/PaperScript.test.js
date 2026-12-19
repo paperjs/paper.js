@@ -1284,4 +1284,32 @@ describe('PaperScript', () => {
     )
     equals(exports.sum, new paper.Point(4, 5))
   })
+
+  test('PaperScript binary operators skip matching tokens in comments', () => {
+    executeCode(
+      'var p = new Point(4, 2) /* 1 / 2 */ / 2;\nmodule.exports = p',
+      new Point(2, 1)
+    )
+    executeCode(
+      'var p = new Point(1, 2) // 3 + 4\n + 3;\nmodule.exports = p',
+      new Point(4, 5)
+    )
+  })
+
+  test('PaperScript supports top-level let and const for handlers and globals', () => {
+    const onFrame = () => {}
+    const onMouseDown = () => {}
+    const exports = PaperScript.execute(
+      `const onFrame = (${onFrame.toString()});\n` +
+      `let onMouseDown = (${onMouseDown.toString()});\n` +
+      'const Point = 42;\n' +
+      'module.exports.pointValue = Point;',
+      paper,
+      { install: false }
+    )
+    equals(typeof exports.onFrame, 'function')
+    equals(typeof exports.onMouseDown, 'function')
+    equals(exports.pointValue, 42)
+    paper.tool?.remove()
+  })
 })

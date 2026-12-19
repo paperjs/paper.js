@@ -16,12 +16,10 @@ import {
   KeyEvent,
   MouseEvent,
   Point,
-  Size,
   View,
   addEvents,
   getDocument,
-  getInsets,
-  getSize,
+  getStyles,
   getWindow,
   installKeyEvents,
   removeEvents
@@ -85,11 +83,6 @@ export class ViewInput {
     const isMove = type === 'mousemove'
     const isDown = type === 'mousedown'
     const { tool } = this.#view.scope
-    // The pressed view receives the keyboard input, and drags until release:
-    if (isDown) {
-      focusedView = this.#view
-      this.isDragging = true
-    }
 
     const responds = (type: string) => (
       itemEvents.virtual[type] ||
@@ -141,14 +134,20 @@ export class ViewInput {
       !!this.lastPoint &&
       getDocument()!.pointerLockElement === this.#view._element
     )
-    point ??= isLocked
-      ? this.lastPoint!.add(
+    if (!point) {
+      if (isLocked) {
+        const rect = this.#view._element!.getBoundingClientRect()
+        point = this.lastPoint!.add(
           getOffsetPoint(
             this.#view,
-            new Point(event.movementX, event.movementY)
-          ).subtract(getOffsetPoint(this.#view, new Point()))
+            new Point(event.movementX, event.movementY),
+            rect
+          ).subtract(getOffsetPoint(this.#view, new Point(), rect))
         )
-      : this.#view.getEventPoint(event)
+      } else {
+        point = this.#view.getEventPoint(event)
+      }
+    }
 
     // The view only receives the moves of pointers over it and of those
     // that it captured, which are still dragging outside of it. The last
@@ -159,6 +158,12 @@ export class ViewInput {
       isLocked ||
       event.type !== 'pointerleave' && this.#view.bounds.contains(point)
     )
+    // The pressed view receives the keyboard input, and drags until release:
+    if (isDown && inView) {
+      focusedView = this.#view
+      prevFocus = tempFocus = null
+      this.isDragging = true
+    }
     // Run the hit-test on items first, but only if this mouse event
     // requires it, see hitItems and countItemEvent():
     const hit =
@@ -246,9 +251,9 @@ export class ViewInput {
         }
         this.#downPoint = point
       } else {
-        // Emulate click / doubleclick, but only on the hit-item,
-        // not the view.
-        if (!this.#prevented && hitItem === this.#downItem) {
+        // Emulate click / doubleclick, but only when released inside the view
+        // on the hit-item (or empty view background):
+        if (!this.#prevented && inView && hitItem === this.#downItem) {
           this.#emitMouseEvents(
             hitItem,
             this.#isDoubleClick ? 'doubleclick' : 'click',
@@ -437,20 +442,43 @@ export class ViewInput {
 
 // Returns the point in project coordinates at the offset from the top left
 // of the view's element on screen:
-export function getOffsetPoint(view: View, offset: Point): Point {
+export function getOffsetPoint(
+  view: View,
+  offset: Point,
+  rect?: DOMRect
+): Point {
   // Only views with elements receive the events of pointers:
   const element = view._element!
-  const size = getSize(element)
+  const { width, height } = rect ?? element.getBoundingClientRect()
   // Map the offset on screen, with CSS sizes and transforms applied, to
   // the content box in view coordinates (#549, #1729). Elements that
   // aren't rendered have no size to map from:
-  if (!size.isZero()) {
-    const cssSize = new Size(element.offsetWidth, element.offsetHeight)
-    const { start, total } = getInsets(element)
-    offset = offset
-      .multiply(cssSize.divide(size))
-      .subtract(start)
-      .multiply(view.viewSize.divide(cssSize.subtract(total)))
+  if (width || height) {
+    const htmlElement = element as HTMLElement
+    const { offsetWidth: cssWidth, offsetHeight: cssHeight } = htmlElement
+    const style = getStyles(element) as Record<string, any>
+    const left = (
+      parseFloat(style.paddingLeft) +
+      parseFloat(style.borderLeftWidth)
+    )
+    const top = parseFloat(style.paddingTop) + parseFloat(style.borderTopWidth)
+    const right = (
+      parseFloat(style.paddingRight) +
+      parseFloat(style.borderRightWidth)
+    )
+    const bottom = (
+      parseFloat(style.paddingBottom) +
+      parseFloat(style.borderBottomWidth)
+    )
+    const { width: viewWidth, height: viewHeight } = view.viewSize
+    return view.viewToProject(
+      new Point(
+        (offset.x * (cssWidth / width) - left) *
+        (viewWidth / (cssWidth - (left + right))),
+        (offset.y * (cssHeight / height) - top) *
+        (viewHeight / (cssHeight - (top + bottom)))
+      )
+    )
   }
   return view.viewToProject(offset)
 }
@@ -536,7 +564,7 @@ const viewEvents: Record<string, Listener> = {
         // Clear temporary focus again and switch back to previous
         // focus but only if it is still valid (still in the DOM).
         focusedView = prevFocus?.isInserted() ? prevFocus : null
-        prevFocus = null
+        prevFocus = tempFocus = null
         updateFocus()
       }
     }
@@ -592,13 +620,23 @@ export function addView(view: View) {
 
 export function removeView(view: View) {
   const element = view._element
-  views.splice(views.indexOf(view), 1)
+  const index = views.indexOf(view)
+  if (index !== -1) {
+    views.splice(index, 1)
+  }
   if (element) {
     viewsByElement.delete(element)
     removeEvents(element, viewEvents)
   }
+  if (prevFocus === view) {
+    prevFocus = null
+  }
+  if (tempFocus === view) {
+    tempFocus = null
+  }
   if (focusedView === view) {
     focusedView = null
+    updateFocus()
   }
 }
 

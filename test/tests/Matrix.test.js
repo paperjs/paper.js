@@ -138,4 +138,13 @@ describe('Matrix', () => {
     equals(paper.view.zoom, 2)
     matrix.reset()
   })
+
+  test('decompose() handles x-collapsed transforms in all quadrants', () => {
+    for (const angle of [-135, -120, -90, -45, 45, 90, 120, 180]) {
+      const m = new Matrix().rotate(angle).scale(0, 1)
+      equals(m.rotation, angle, `rotate(${angle}).scale(0, 1).rotation`)
+    }
+    const unit = new Matrix(1, 1e-16, 0, 1, 0, 0)
+    equals(Number.isNaN(unit.rotation), false)
+  })
 })

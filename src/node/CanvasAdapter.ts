@@ -145,6 +145,13 @@ export class CanvasAdapter implements ICanvasAdapter {
           }
         }
       }
+    } else {
+      if (backing.width !== canvas.width) {
+        backing.width = canvas.width
+      }
+      if (backing.height !== canvas.height) {
+        backing.height = canvas.height
+      }
     }
     return backing
   }
@@ -156,9 +163,10 @@ export class CanvasAdapter implements ICanvasAdapter {
   decodeImage(
     image: InstanceType<typeof happyDom.HTMLImageElement>
   ): Promise<void> {
-    return this.#getImage(
-      (image as unknown as Internals)[happyDom.PropertySymbol.buffer]
-    ).decode()
+    const buffer: Buffer | null = (image as unknown as Internals)[
+      happyDom.PropertySymbol.buffer
+    ]
+    return buffer ? this.#getImage(buffer).decode() : Promise.resolve()
   }
 
   #getImage(buffer: Buffer): Image {

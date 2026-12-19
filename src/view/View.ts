@@ -1071,7 +1071,20 @@ export class View extends Emitter {
    * @return the event point in project coordinates.
    */
   getEventPoint(event: globalThis.MouseEvent): Point {
-    return getOffsetPoint(this, getEventOffset(event, this._element))
+    const element = this._element
+    if (element) {
+      const rect = element.getBoundingClientRect()
+      const { scrollX, scrollY } = element.ownerDocument.defaultView!
+      return getOffsetPoint(
+        this,
+        new Point(
+          event.pageX - (rect.left + scrollX),
+          event.pageY - (rect.top + scrollY)
+        ),
+        rect
+      )
+    }
+    return getOffsetPoint(this, getEventOffset(event, element))
   }
 
   /**

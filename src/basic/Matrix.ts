@@ -38,7 +38,47 @@ import type { PointLike } from './Point.ts'
 import type { MatrixValues } from '../values/matrix.ts'
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
-const { abs, acos, asin, atan2, min, max, sqrt, tan } = Math
+const { abs, acos, atan2, min, max, sqrt, tan } = Math
+
+// Reused as the default center when transform methods omit one:
+const origin = { x: 0, y: 0 }
+
+function resolvePoint(point: PointLike): { x: number; y: number } {
+  return point instanceof Point ? point : Point.from(point)
+}
+
+function applyFactorTransform(
+  values: MatrixValues,
+  fn: (
+    values: MatrixValues,
+    x: number,
+    y: number,
+    cx: number,
+    cy: number
+  ) => void,
+  arg0: PointLike | number,
+  arg1?: PointLike | number,
+  arg2?: PointLike
+) {
+  let x: number
+  let y: number
+  let center: PointLike | undefined
+  if (typeof arg0 === 'number') {
+    if (typeof arg1 === 'number') {
+      x = arg0
+      y = arg1
+      center = arg2
+    } else {
+      x = y = arg0
+      center = arg1
+    }
+  } else {
+    ;({ x, y } = resolvePoint(arg0))
+    center = arg1 as PointLike | undefined
+  }
+  const { x: cx, y: cy } = center ? resolvePoint(center) : origin
+  fn(values, x, y, cx, cy)
+}
 
 // What a matrix belongs to, an item or a view, which handles its changes and
 // applies it to its content, if it can:
@@ -260,8 +300,12 @@ export class Matrix extends Base {
    */
   translate(dx: number, dy: number): this
   translate(arg0: PointLike | number, arg1?: number): this {
-    const { x, y } = Point.coerce(arg0, arg1)
-    translateMatrix(this._values, x, y)
+    if (typeof arg0 === 'number') {
+      translateMatrix(this._values, arg0, arg1 ?? arg0)
+    } else {
+      const { x, y } = resolvePoint(arg0)
+      translateMatrix(this._values, x, y)
+    }
     this.#changed()
     return this
   }
@@ -289,9 +333,7 @@ export class Matrix extends Base {
     arg1?: PointLike | number,
     arg2?: PointLike
   ): this {
-    const [scale, center] = getFactors(arg0, arg1, arg2)
-    const { x, y } = Point.from(center)
-    scaleMatrix(this._values, scale.x, scale.y, x, y)
+    applyFactorTransform(this._values, scaleMatrix, arg0, arg1, arg2)
     this.#changed()
     return this
   }
@@ -305,7 +347,7 @@ export class Matrix extends Base {
    * @return this affine transform
    */
   rotate(angle: number, center?: PointLike): this {
-    const { x, y } = Point.from(center)
+    const { x, y } = center ? resolvePoint(center) : origin
     rotateMatrix(this._values, angle, x, y)
     this.#changed()
     return this
@@ -334,9 +376,7 @@ export class Matrix extends Base {
     arg1?: PointLike | number,
     arg2?: PointLike
   ): this {
-    const [shear, center] = getFactors(arg0, arg1, arg2)
-    const { x, y } = Point.from(center)
-    shearMatrix(this._values, shear.x, shear.y, x, y)
+    applyFactorTransform(this._values, shearMatrix, arg0, arg1, arg2)
     this.#changed()
     return this
   }
@@ -366,8 +406,11 @@ export class Matrix extends Base {
   ): this {
     const [skew, center] = getFactors(arg0, arg1, arg2)
     const toRadians = Math.PI / 180
-    const shear = new Point(tan(skew.x * toRadians), tan(skew.y * toRadians))
-    return this.shear(shear, center)
+    return this.shear(
+      tan(skew.x * toRadians),
+      tan(skew.y * toRadians),
+      center
+    )
   }
 
   /**
@@ -655,12 +698,12 @@ export class Matrix extends Base {
     let skew
     if (a !== 0 || b !== 0) {
       const r = sqrt(a * a + b * b)
-      rotate = acos(a / r) * (b > 0 ? 1 : -1)
+      rotate = acos(max(-1, min(1, a / r))) * (b > 0 ? 1 : -1)
       scale = [r, det / r]
       skew = [atan2(a * c + b * d, r * r), 0]
     } else if (c !== 0 || d !== 0) {
       const s = sqrt(c * c + d * d)
-      rotate = asin(c / s) * (d > 0 ? 1 : -1)
+      rotate = atan2(-c, d)
       scale = [det / s, s]
       skew = [0, atan2(a * c + b * d, s * s)]
     } else {
