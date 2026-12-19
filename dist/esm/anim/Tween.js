@@ -333,6 +333,9 @@ export class Tween extends Emitter {
         for (const key of this.#keys) {
             const path = this.#parsedKeys[key];
             const current = this.#getProperty(path);
+            // Clone upfront so in-place setters (e.g. Matrix) don't mutate the
+            // saved snapshot before we restore it.
+            const saved = cloneValue(current);
             let value;
             if (state) {
                 const resolved = this.#resolveValue(current, state[key]);
@@ -341,12 +344,10 @@ export class Tween extends Emitter {
                 this.#setProperty(path, resolved);
                 // Clone the value if possible to prevent future changes.
                 value = cloneValue(this.#getProperty(path));
-                this.#setProperty(path, current);
+                this.#setProperty(path, saved);
             }
             else {
-                // We want to get the current state at the time of the call, so
-                // we have to clone if possible to prevent future changes.
-                value = cloneValue(current);
+                value = saved;
             }
             result[key] = value;
         }

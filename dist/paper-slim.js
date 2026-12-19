@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 19 00:59:00 2026 +0100
+ * Date: Sat Dec 19 02:02:46 2026 +0100
  */
 var paper = (function() {
 
@@ -1448,7 +1448,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/basic/Matrix.ts
-	const { abs: abs$30, acos: acos$3, asin, atan2: atan2$6, min: min$32, max: max$33, sqrt: sqrt$12, tan } = Math;
+	const { abs: abs$30, acos: acos$3, atan2: atan2$6, min: min$32, max: max$33, sqrt: sqrt$12, tan } = Math;
 	/**
 	* An affine transformation matrix performs a linear mapping from 2D
 	* coordinates to other 2D coordinates that preserves the "straightness" and
@@ -1839,12 +1839,12 @@ var paper = (function() {
 			let skew;
 			if (a !== 0 || b !== 0) {
 				const r = sqrt$12(a * a + b * b);
-				rotate = acos$3(a / r) * (b > 0 ? 1 : -1);
+				rotate = acos$3(max$33(-1, min$32(1, a / r))) * (b > 0 ? 1 : -1);
 				scale = [r, det / r];
 				skew = [atan2$6(a * c + b * d, r * r), 0];
 			} else if (c !== 0 || d !== 0) {
 				const s = sqrt$12(c * c + d * d);
-				rotate = asin(c / s) * (d > 0 ? 1 : -1);
+				rotate = atan2$6(-c, d);
 				scale = [det / s, s];
 				skew = [0, atan2$6(a * c + b * d, s * s)];
 			} else {
@@ -26754,6 +26754,7 @@ var paper = (function() {
 			const { tool } = this.#view.scope;
 			if (isDown) {
 				focusedView = this.#view;
+				prevFocus = tempFocus = null;
 				this.isDragging = true;
 			}
 			const responds = (type) => itemEvents.virtual[type] || this.#view.responds(type) || tool?.responds(type);
@@ -26934,7 +26935,7 @@ var paper = (function() {
 				view._input.handleMouseEvent("mousemove", event, event.pointerType === "touch" ? view._input.lastPoint : void 0);
 				if (tempFocus === view) {
 					focusedView = prevFocus?.isInserted() ? prevFocus : null;
-					prevFocus = null;
+					prevFocus = tempFocus = null;
 					updateFocus();
 				}
 			}
@@ -26969,7 +26970,12 @@ var paper = (function() {
 			viewsByElement.delete(element);
 			removeEvents(element, viewEvents);
 		}
-		if (focusedView === view) focusedView = null;
+		if (prevFocus === view) prevFocus = null;
+		if (tempFocus === view) tempFocus = null;
+		if (focusedView === view) {
+			focusedView = null;
+			updateFocus();
+		}
 	}
 	function getView(event) {
 		return viewsByElement.get(event.currentTarget);
@@ -27737,7 +27743,7 @@ var paper = (function() {
 		if (name && Object.hasOwn(modifiers, name)) {
 			modifiers[name] = isDown;
 			if (name === "meta" && getAgent().mac) {
-				if (isDown) metaFixMap = /* @__PURE__ */ new Map();
+				if (isDown) metaFixMap ??= /* @__PURE__ */ new Map();
 				else {
 					for (const [pressed, character] of metaFixMap ?? []) if (charMap.has(pressed)) handleKey("keyup", pressed, character, event, view);
 					metaFixMap = null;
@@ -28447,13 +28453,14 @@ var paper = (function() {
 			for (const key of this.#keys) {
 				const path = this.#parsedKeys[key];
 				const current = this.#getProperty(path);
+				const saved = cloneValue(current);
 				let value;
 				if (state) {
 					const resolved = this.#resolveValue(current, state[key]);
 					this.#setProperty(path, resolved);
 					value = cloneValue(this.#getProperty(path));
-					this.#setProperty(path, current);
-				} else value = cloneValue(current);
+					this.#setProperty(path, saved);
+				} else value = saved;
 				result[key] = value;
 			}
 			return result;

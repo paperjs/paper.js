@@ -19,7 +19,7 @@ import { Base } from "../core/Base.js";
 import { Point } from "./Point.js";
 import { Rectangle } from "./Rectangle.js";
 import { appendMatrix, createMatrix, inverseTransformPoint, invertMatrix, prependMatrix, resetMatrix, rotateMatrix, scaleMatrix, setMatrix, shearMatrix, transformPoint, translateMatrix } from "../values/matrix.js";
-const { abs, acos, asin, atan2, min, max, sqrt, tan } = Math;
+const { abs, acos, atan2, min, max, sqrt, tan } = Math;
 /**
  * An affine transformation matrix performs a linear mapping from 2D
  * coordinates to other 2D coordinates that preserves the "straightness" and
@@ -426,13 +426,13 @@ export class Matrix extends Base {
         let skew;
         if (a !== 0 || b !== 0) {
             const r = sqrt(a * a + b * b);
-            rotate = acos(a / r) * (b > 0 ? 1 : -1);
+            rotate = acos(max(-1, min(1, a / r))) * (b > 0 ? 1 : -1);
             scale = [r, det / r];
             skew = [atan2(a * c + b * d, r * r), 0];
         }
         else if (c !== 0 || d !== 0) {
             const s = sqrt(c * c + d * d);
-            rotate = asin(c / s) * (d > 0 ? 1 : -1);
+            rotate = atan2(-c, d);
             scale = [det / s, s];
             skew = [0, atan2(a * c + b * d, s * s)];
         }

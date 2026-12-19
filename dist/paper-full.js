@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 19 00:59:00 2026 +0100
+ * Date: Sat Dec 19 02:02:46 2026 +0100
  *
  ***
  *
@@ -1456,7 +1456,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/basic/Matrix.ts
-	const { abs: abs$31, acos: acos$3, asin, atan2: atan2$6, min: min$32, max: max$33, sqrt: sqrt$12, tan } = Math;
+	const { abs: abs$31, acos: acos$3, atan2: atan2$6, min: min$32, max: max$33, sqrt: sqrt$12, tan } = Math;
 	/**
 	* An affine transformation matrix performs a linear mapping from 2D
 	* coordinates to other 2D coordinates that preserves the "straightness" and
@@ -1847,12 +1847,12 @@ var paper = (function() {
 			let skew;
 			if (a !== 0 || b !== 0) {
 				const r = sqrt$12(a * a + b * b);
-				rotate = acos$3(a / r) * (b > 0 ? 1 : -1);
+				rotate = acos$3(max$33(-1, min$32(1, a / r))) * (b > 0 ? 1 : -1);
 				scale = [r, det / r];
 				skew = [atan2$6(a * c + b * d, r * r), 0];
 			} else if (c !== 0 || d !== 0) {
 				const s = sqrt$12(c * c + d * d);
-				rotate = asin(c / s) * (d > 0 ? 1 : -1);
+				rotate = atan2$6(-c, d);
 				scale = [det / s, s];
 				skew = [0, atan2$6(a * c + b * d, s * s)];
 			} else {
@@ -26762,6 +26762,7 @@ var paper = (function() {
 			const { tool } = this.#view.scope;
 			if (isDown) {
 				focusedView = this.#view;
+				prevFocus = tempFocus = null;
 				this.isDragging = true;
 			}
 			const responds = (type) => itemEvents.virtual[type] || this.#view.responds(type) || tool?.responds(type);
@@ -26942,7 +26943,7 @@ var paper = (function() {
 				view._input.handleMouseEvent("mousemove", event, event.pointerType === "touch" ? view._input.lastPoint : void 0);
 				if (tempFocus === view) {
 					focusedView = prevFocus?.isInserted() ? prevFocus : null;
-					prevFocus = null;
+					prevFocus = tempFocus = null;
 					updateFocus();
 				}
 			}
@@ -26977,7 +26978,12 @@ var paper = (function() {
 			viewsByElement.delete(element);
 			removeEvents(element, viewEvents);
 		}
-		if (focusedView === view) focusedView = null;
+		if (prevFocus === view) prevFocus = null;
+		if (tempFocus === view) tempFocus = null;
+		if (focusedView === view) {
+			focusedView = null;
+			updateFocus();
+		}
 	}
 	function getView(event) {
 		return viewsByElement.get(event.currentTarget);
@@ -27745,7 +27751,7 @@ var paper = (function() {
 		if (name && Object.hasOwn(modifiers, name)) {
 			modifiers[name] = isDown;
 			if (name === "meta" && getAgent().mac) {
-				if (isDown) metaFixMap = /* @__PURE__ */ new Map();
+				if (isDown) metaFixMap ??= /* @__PURE__ */ new Map();
 				else {
 					for (const [pressed, character] of metaFixMap ?? []) if (charMap.has(pressed)) handleKey("keyup", pressed, character, event, view);
 					metaFixMap = null;
@@ -28455,13 +28461,14 @@ var paper = (function() {
 			for (const key of this.#keys) {
 				const path = this.#parsedKeys[key];
 				const current = this.#getProperty(path);
+				const saved = cloneValue(current);
 				let value;
 				if (state) {
 					const resolved = this.#resolveValue(current, state[key]);
 					this.#setProperty(path, resolved);
 					value = cloneValue(this.#getProperty(path));
-					this.#setProperty(path, current);
-				} else value = cloneValue(current);
+					this.#setProperty(path, saved);
+				} else value = saved;
 				result[key] = value;
 			}
 			return result;
@@ -35294,7 +35301,7 @@ var paper = (function() {
 				case "BinaryExpression":
 					if (node.operator in binaryOperators && node.left.type !== "Literal") {
 						const { operator } = node;
-						const between = getBetween(node.left, node.right).replace(new RegExp("\\" + operator), `"${operator}"`);
+						const between = replaceBinaryOperator(getBetween(node.left, node.right), operator);
 						replaceCode(node, `__$__(${getCode(node.left)},${between}, ${getCode(node.right)})`);
 						identifiers.add("__$__");
 					}
@@ -35461,6 +35468,7 @@ var paper = (function() {
 				sourcesContent: [source]
 			};
 		}
+		const declaredSet = /* @__PURE__ */ new Set();
 		{
 			let ast;
 			try {
@@ -35477,6 +35485,14 @@ var paper = (function() {
 				throw error;
 			}
 			walkAST(ast, null);
+			const collectLexical = (decl) => {
+				if (decl.type === "VariableDeclaration" && decl.kind !== "var") {
+					const names = [];
+					for (const { id } of decl.declarations) collectNames(id, names);
+					for (const name of names) declaredSet.add(name);
+				} else if (decl.type === "ClassDeclaration" && decl.id) declaredSet.add(decl.id.name);
+			};
+			for (const stmt of ast.body) collectLexical(stmt.type === "ExportNamedDeclaration" && stmt.declaration ? stmt.declaration : stmt);
 			if (isModule) code += "\nObject.defineProperty(module.exports, \"__esModule\", { value: true });";
 		}
 		if (map && (sourceMaps === "inline" || sourceMaps === "both")) code += "\n//# sourceMappingURL=data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(map));
@@ -35488,6 +35504,7 @@ var paper = (function() {
 			map,
 			async: isAsync,
 			identifiers: [...identifiers],
+			declared: declaredSet.size ? [...declaredSet] : void 0,
 			createsTool
 		};
 	}
@@ -35552,6 +35569,7 @@ var paper = (function() {
 		let body = compiled.code;
 		const toolNames = Object.getOwnPropertyNames(Tool.prototype).filter((name) => /^on[A-Z]/.test(name) && name.slice(2).toLowerCase() in Tool.events);
 		const identifiers = new Set(compiled.identifiers);
+		const declared = new Set(compiled.declared);
 		const { importModule, globals = {} } = options;
 		const usesTool = !compiled.createsTool && (identifiers.has("tool") || toolNames.some((name) => identifiers.has(name)));
 		const tool = globals.tool instanceof Tool ? globals.tool : usesTool ? new Tool() : null;
@@ -35560,7 +35578,7 @@ var paper = (function() {
 		const params = [];
 		const args = [];
 		function expose(values, key) {
-			if (identifiers.has(key)) {
+			if (identifiers.has(key) && !declared.has(key)) {
 				params.push(key);
 				args.push(values[key]);
 			}
@@ -35591,7 +35609,7 @@ var paper = (function() {
 		for (const key in scope) if (!/^_/.test(key) && !(key in internals) && (!(key in globalThis) || Object.hasOwn(scope, key))) expose(scope, key);
 		body = "var module = { exports: {} }; " + body;
 		for (const key of handlers) if (identifiers.has(key)) {
-			params.push(key);
+			if (!declared.has(key)) params.push(key);
 			body += `\nmodule.exports.${key} = ${key};`;
 		}
 		body += "\nreturn module.exports;";
@@ -35674,6 +35692,18 @@ var paper = (function() {
 	}
 	function isOperand(value) {
 		return value instanceof Point || value instanceof Size || value instanceof Color;
+	}
+	function replaceBinaryOperator(between, operator) {
+		const escaped = operator.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+		const pattern = new RegExp(`//[^\\n\\r]*|/\\*[\\s\\S]*?\\*/|(${escaped})`, "g");
+		let replaced = false;
+		return between.replace(pattern, (match, op) => {
+			if (op && !replaced) {
+				replaced = true;
+				return `"${operator}"`;
+			}
+			return match;
+		});
 	}
 	function isPropertyName(node, parent) {
 		return !!parent && !parent.computed && (parent.type === "MemberExpression" && parent.property === node || /^(Property|MethodDefinition|PropertyDefinition)$/.test(parent.type) && parent.key === node && !parent.shorthand);
