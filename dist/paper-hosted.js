@@ -1,5 +1,5 @@
 /*!
- * Paper.js v1.0.0-rc.3 - The Swiss Army Knife of Vector Graphics Scripting.
+ * Paper.js v1.0.0-rc.4 - The Swiss Army Knife of Vector Graphics Scripting.
  * http://paperjs.org/
  *
  * Copyright (c) 2011 - 2026, Jürg Lehni & Jonathan Puckey
@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 19 02:15:13 2026 +0100
+ * Date: Sat Dec 19 02:25:50 2026 +0100
  *
  ***
  *
@@ -11114,7 +11114,7 @@ var paper = (function() {
 
 //#endregion
 //#region package.json
-	var version$1 = "1.0.0-rc.3";
+	var version$1 = "1.0.0-rc.4";
 
 //#endregion
 //#region src/scope/PaperScope.ts

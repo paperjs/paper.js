@@ -1,5 +1,114 @@
 # Change Log
 
+## `1.0.0-rc.4`
+
+### Added
+
+- PaperScript: Accept a Promise of the function from `options.evaluate` in
+  `PaperScript.execute()`, for hosts that evaluate code asynchronously, e.g.
+  by loading it as a script. `execute()` then returns a Promise of the
+  exports.
+- PaperScript: List the static imports of the code in the result of
+  `PaperScript.compile()`, as `imports`, with their specifiers and import
+  attributes in the order of the source.
+- Add `settings.transform` to the settings of the scope, with the defaults of
+  the `strokes`, `gradients` and `patterns` options of `item.transform()`, for
+  all transformations of items that leave them out, e.g.
+  `paper.settings.transform.patterns = false`.
+
+### Changed
+
+- Draw the selections of paths faster where many are selected: views leave out
+  those of the items that they don't draw, also in partial updates, points
+  inside the square of the point before them are drawn once, and paths
+  smaller than the square of a point draw one square in their middle instead
+  of their outline and points.
+- `PathFlattener`: Return `null` from the methods that evaluate the path, e.g.
+  `getPointAt()`, on paths without curves, instead of throwing.
+- Text: Speed up line wrapping for rectangular `AreaText` frames and long
+  paragraphs by resolving rectangle spans directly and caching paragraph word
+  boundaries.
+- Speed up boolean operations and the offsetting and outlining of strokes by
+  about 15%, without changes to their results.
+- Speed up the drawing of plain paths, shapes and compound paths by about 30%.
+- Speed up the drawing of shapes, compound paths and isolated items further,
+  and keep the cached outlines of paths with `applyMatrix: false` across
+  transformations.
+- Speed up the drawing of selections: partial updates of views with many
+  selected items by about 30%, and the squares of points by about 20%.
+
+### Fixed
+
+- Fix intersections that were missed when a handle of one curve lies on the
+  line between its ends.
+- Respect the matrices that the children of compound paths keep with
+  `applyMatrix: false` in `contains()`, `getIntersections()`,
+  `getNearestLocation()`, `getNearestPoint()`, `compare()`, `reorient()`,
+  `outline()`, `dash()`, `pathData`, `area`, `length` and SVG export.
+- Fix errors with items and segments named like the properties of objects, e.g.
+  `'constructor'` or `'toString'`.
+- Fix an error in `getItems()` when matching an object against a property
+  without a value, e.g. `{ pivot: { x: 0 } }` with items without a pivot.
+- Return the `point` in the hit results of strokes of `Shape` items.
+- Hit-test the `position` of items at a pivot outside their bounds.
+- Fix `strokeBounds` of items without a parent that have `strokeScaling` set to
+  `false`, which scaled their strokes.
+- Stop hit-testing `Shape.circle()` strokes and fills when `radius` is `0` or
+  negative.
+- Report the same hit for groups in `hitTestAll()` as in `hitTest()`.
+- Keep the keyboard focus on a clicked view when the pointer leaves it, and
+  move it away from views that are removed.
+- On macOS, release the keys held with Meta also after Meta repeats.
+- Fix the rotation in `Matrix#decompose()` of matrices that scale x to 0.
+- Fix `Tween` changing its start values when the tweened object is changed in
+  place before it starts.
+- PaperScript: Ignore operators in comments between the operands of
+  overloaded operators, and support top-level `let`, `const` and `class`
+  declarations of names that PaperScript also passes in, such as handlers.
+- Fix `Path#offset()` dropping straight segments in line with the cap of an
+  open path.
+- Fix missed cusps in offsets of symmetric curves.
+- Fix an error in `Path#outline()` of paths with stroke profiles that end in
+  very short curves.
+- Fix `Path#smooth({ type: 'geometric' })` producing `NaN` handles where
+  segments coincide.
+- Keep the selection of handles and the locations of curves right when
+  reversing a `Path`.
+- Keep `Path#curves` in sync after `Path#removeSegments()` with an end beyond
+  the last segment.
+- Close the loop at the start of the path when `Path#join()` prepends a closed
+  path instead of closing it at the end.
+- Clear a path's `strokeProfile` when setting `Path#segments` to an empty
+  array.
+- Mark the resulting `Path` as closed when `PathItem#resolveCrossings()`
+  resolves an open path to a single closed loop.
+- Fix the opacity and blend mode of items with a stroke profile or effects,
+  which drew fully opaque, and of such items inside groups with effects.
+- Fix fill and stroke sharing one color when the same `Color` is assigned to
+  both, so that changing one changed the other.
+- Redraw patterns when a swatch that their item uses changes, and reset
+  gradient placement when switching a solid swatch to a gradient.
+- Fix the gradient placement of colors whose swatch changes from a color to a
+  gradient.
+- Hosted: Keep the parent of items that the host moved to another parent that
+  was reloaded first.
+- Hosted: Update the stroke bounds of items that are scaled before their content
+  is loaded.
+- Hosted: Load `Group#isolated` and `Group#buffered` from the host.
+- Fix `children.slice` and other array methods being overwritten when one of
+  several items named after them is removed.
+- SVG Import: Preserve element styles, opacities and shadows when wrapping an
+  element in a `clip-path` or `mask` group.
+- SVG Import: Skip `<use>` and gradient references that refer to themselves
+  instead of overflowing the stack, and import gradients with one stop as its
+  color and those without stops as transparent.
+- SVG Import: Clear inherited italic/oblique styles on `font-style="normal"`,
+  and resolve `<image>` percentage sizes against the root SVG size.
+- SVG Export: Preserve opacity, blend modes and text styles on symbol
+  definitions.
+- Compare `orientation`, `textPath`, and layout properties (`AreaText` and
+  `PathText` fields) in `TextItem#equals()`.
+
 ## `1.0.0-rc.3`
 
 ### Added
