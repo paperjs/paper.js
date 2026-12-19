@@ -1319,6 +1319,28 @@ describe('Hosted', () => {
     )
   })
 
+  test('Items that move to another host keep where they came from', () => {
+    const from = createHostedProject()
+    const to = createHostedProject()
+    const { group } = from.project.layers[0].children
+    const [child] = group.children
+    const keys = [group.key, child.key]
+    to.project.layers[0].addChild(group)
+    equals(group._source, [from.host, keys[0]])
+    equals(child._source, [from.host, keys[1]])
+    // Until the new host gives them keys:
+    group.key = 1000
+    equals(group._source, null)
+    // A project without a host has no one to tell, also before the new host
+    // gave the item a key:
+    const plain = new Project()
+    const path = from.project.layers[0].firstChild
+    plain.activeLayer.addChild(path)
+    equals(path._source, null)
+    plain.activeLayer.addChild(child)
+    equals(child._source, null)
+  })
+
   test('Changes mark the children reordered other than by inserts', () => {
     const res = createHostedProject()
     const { project } = res
