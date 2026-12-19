@@ -1034,15 +1034,27 @@ export class Color extends Base {
    * @return a CSS string representation of the color
    */
   toCSS(hex?: boolean): string {
+    const isCached = (
+      !hex &&
+      this.#type !== 'gradient' &&
+      this.#type !== 'pattern'
+    )
+    if (isCached && typeof this._canvasStyle === 'string') {
+      return this._canvasStyle
+    }
     const convert = (value: number) => round(clamp(value, 0, 1) * 255)
     const [red, green, blue] = this._convert('rgb').map(convert)
     const { alpha } = this
-    return hex
+    const css = hex
       ? '#' +
         ((1 << 24) + (red << 16) + (green << 8) + blue).toString(16).slice(1)
       : alpha < 1
         ? `rgba(${red},${green},${blue},${alpha})`
         : `rgb(${red},${green},${blue})`
+    if (isCached) {
+      this._canvasStyle = css
+    }
+    return css
   }
 
   // Returns the components of a gradient color in the coordinates it's drawn

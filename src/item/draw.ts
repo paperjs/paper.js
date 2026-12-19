@@ -38,7 +38,7 @@ import type { DashPattern, PathValues } from '../values/path.ts'
 import type { Item } from './Item.ts'
 import type { View } from '../view/View.ts'
 
-const { PI, abs, max, min } = Math
+const { PI, abs, hypot, max, min } = Math
 const zeroPoint = new Point()
 const pathCoords: number[] = []
 
@@ -618,17 +618,13 @@ export function setShadow(
   // the shadow-blur and offset accordingly.
   const style = item._style
   const pixelRatio = param.pixelRatio || 1
-  const mx = viewMatrix
-    ._shiftless()
-    .prepend(new Matrix().scale(pixelRatio, pixelRatio))
-  // Transform the blur value as a vector and use its new length:
-  const blur = mx.transform(new Point(style.shadowBlur, 0))
-  const offset = mx.transform(item.shadowOffset)
+  const [a, b, c, d] = viewMatrix._values
+  const { x, y } = item.shadowOffset
   // Only items with shadows draw them, see hasShadow():
   ctx.shadowColor = style.shadowColor!._toCanvasStyle(ctx) as string
-  ctx.shadowBlur = blur.length
-  ctx.shadowOffsetX = offset.x
-  ctx.shadowOffsetY = offset.y
+  ctx.shadowBlur = abs(style.shadowBlur) * pixelRatio * hypot(a, b)
+  ctx.shadowOffsetX = (a * x + c * y) * pixelRatio
+  ctx.shadowOffsetY = (b * x + d * y) * pixelRatio
 }
 
 // Adds the geometry of the item, or of what its effects make of it, to the

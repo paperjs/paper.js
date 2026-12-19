@@ -27,6 +27,7 @@ import paper, {
   registerClasses
 } from 'paper'
 import * as CanvasProvider from '../../src/canvas/canvasProvider.ts'
+import { setShadow } from '../../src/item/draw.ts'
 import { equals, test } from '../helpers.js'
 
 describe('Item Drawing', () => {
@@ -1253,5 +1254,28 @@ describe('Item Drawing', () => {
     equals(raster.getPixel(2, 25), new Color(0, 0, 0, 1), 'stroke', {
       tolerance: 2 / 255
     })
+  })
+
+  test('setShadow() transforms blur and offset with scaled and rotated view matrices', () => {
+    const path = Path.rectangle({
+      point: [0, 0],
+      size: [10, 10],
+      fillColor: 'red',
+      shadowColor: 'rgba(0,0,0,0.5)',
+      shadowBlur: 5,
+      shadowOffset: [4, -2]
+    })
+    const ctx = {
+      shadowColor: '',
+      shadowBlur: 0,
+      shadowOffsetX: 0,
+      shadowOffsetY: 0
+    }
+    const viewMatrix = new Matrix().rotate(90).scale(2, -3).translate(10, 20)
+    setShadow(path, ctx, { pixelRatio: 2 }, viewMatrix)
+    equals(ctx.shadowColor, 'rgba(0,0,0,0.5)')
+    equals(ctx.shadowBlur, 20, 'blur magnitude')
+    equals(ctx.shadowOffsetX, -12, 'transformed offset x')
+    equals(ctx.shadowOffsetY, 16, 'transformed offset y')
   })
 })
