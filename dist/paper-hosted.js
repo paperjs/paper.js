@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 19 16:36:23 2026 +0100
+ * Date: Sat Dec 19 19:01:09 2026 +0100
  *
  ***
  *
@@ -30255,20 +30255,23 @@ var paper = (function() {
 			object._key = key;
 			if (object instanceof Item) {
 				this.itemsByKey[key] = object;
+				object._source = null;
 				if (object._data) this.watchData(object);
 			} else this.definitionsByKey[key] = object;
 		}
 		leave(item, project) {
-			const isNewHost = this.host !== getHost(project);
+			const host = getHost(project);
+			const isNewHost = this.host !== host;
 			if (isNewHost && item._key != null) {
 				if (item instanceof Raster) item.element;
 				if (item._shell) this.load(item);
 				if (item._contentFields && !Object.hasOwn(item, "_children") && item._hasChildren) this.loadChildren(item);
 				delete this.itemsByKey[item._key];
 				this.dataItems.delete(item);
+				item._source = host ? [this.host, item._key] : null;
 				item._key = item._boxes = null;
 				item._hostBounds = false;
-			}
+			} else if (isNewHost && !host) item._source = null;
 			return isNewHost;
 		}
 		arrive(item, project) {
@@ -30889,6 +30892,7 @@ var paper = (function() {
 	});
 	inject(Item.prototype, {
 		_key: null,
+		_source: null,
 		get key() {
 			return this._key;
 		},

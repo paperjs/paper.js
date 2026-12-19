@@ -102,6 +102,7 @@ export declare const hosted: {
 declare module '../item/Item.ts' {
     interface Item {
         _key: number | null;
+        _source: [host: Host, key: number] | null;
         /**
          * The key of the host's node that the item represents, in a project
          * backed by a host document, see {@link Project#host}. It can only be
