@@ -262,6 +262,7 @@ export class DocumentHosting implements Hosting {
     object._key = key as any
     if (object instanceof Item) {
       this.itemsByKey[key as number] = object
+      object._source = null
       // A script may have kept the data of the item. Without data, none
       // reached it yet, see Item#data:
       if (object._data) {
@@ -277,7 +278,8 @@ export class DocumentHosting implements Hosting {
   // drops its key. Rasters bring their pixels along. The children follow as
   // _setProject() reaches them:
   leave(item: Item, project: Project): boolean {
-    const isNewHost = this.host !== getHost(project)
+    const host = getHost(project)
+    const isNewHost = this.host !== host
     if (isNewHost && item._key != null) {
       if (item instanceof Raster) {
         // Reading the element loads the pixels:
@@ -295,9 +297,15 @@ export class DocumentHosting implements Hosting {
       }
       delete this.itemsByKey[item._key]
       this.dataItems.delete(item)
+      // A new host can tell where the item came from until it gives it a
+      // key, see setKey():
+      item._source = host ? [this.host, item._key] : null
       // Its bounds no longer come from the host's boxes:
       item._key = item._boxes = null
       item._hostBounds = false
+    } else if (isNewHost && !host) {
+      // An item without a key yet may still hold where it came from:
+      item._source = null
     }
     return isNewHost
   }
@@ -1385,6 +1393,7 @@ inject(Project.prototype, {
 
 inject(Item.prototype, {
   _key: null,
+  _source: null,
 
   get key(): number | null {
     return this._key
@@ -1470,6 +1479,9 @@ inject(SwatchDefinition.prototype, {
 declare module '../item/Item.ts' {
   interface Item {
     _key: number | null
+    // The host and key that the item moved from, until its new host gives
+    // it a key, see DocumentHosting#leave():
+    _source: [host: Host, key: number] | null
     /**
      * The key of the host's node that the item represents, in a project
      * backed by a host document, see {@link Project#host}. It can only be
