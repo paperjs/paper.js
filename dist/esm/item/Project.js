@@ -1015,21 +1015,19 @@ export class Project extends PaperScopeItem {
         if (sets) {
             // Always clear the drag set on mouseup
             if (type === 'mouseup') {
-                sets.mousedrag = null;
+                delete sets.mousedrag;
             }
             const set = sets[type];
             if (set) {
-                for (const item of Object.values(set)) {
+                delete sets[type];
+                for (const item of set) {
                     // If we remove this item, we also need to erase it from all other
                     // sets.
                     for (const other of Object.values(sets)) {
-                        if (other && other !== set) {
-                            delete other[item.id];
-                        }
+                        other.delete(item);
                     }
                     item.remove();
                 }
-                sets[type] = null;
             }
         }
     }

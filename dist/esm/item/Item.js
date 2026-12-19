@@ -271,22 +271,21 @@ export class Item extends Emitter {
     }
     set(props, exclude) {
         // The properties are set by their names:
-        const self = this;
         if (props) {
             const prioritize = this._prioritize;
-            // If there are prioritized keys, process them first.
-            for (const key of prioritize) {
+            const assign = (key) => {
                 const value = props[key];
                 if (value !== undefined && !(exclude && key in exclude)) {
-                    self[key] = value;
+                    Reflect.set(this, key, value);
                 }
+            };
+            // If there are prioritized keys, process them first.
+            for (const key of prioritize) {
+                assign(key);
             }
             for (const key in props) {
-                const value = props[key];
-                if (value !== undefined &&
-                    !(exclude && key in exclude) &&
-                    !prioritize.includes(key)) {
-                    self[key] = value;
+                if (!prioritize.includes(key)) {
+                    assign(key);
                 }
             }
         }
@@ -1769,7 +1768,7 @@ export class Item extends Emitter {
     }
     _hitTestSelf(point, options, 
     // Used by the overrides:
-    _viewMatrix, _strokeMatrix) {
+    viewMatrix, strokeMatrix) {
         // The default implementation only handles 'fill' through #_contains(),
         // transparent fills too, see Path#_hitTestSelf():
         return options.fill && this.fillColor && this._contains(point)
@@ -2775,7 +2774,7 @@ export class Item extends Emitter {
         for (const [name, value] of Object.entries(options)) {
             if (value) {
                 ;
-                (sets['mouse' + name] ??= {})[this.id] = this;
+                (sets[`mouse${name}`] ??= new Set()).add(this);
             }
         }
         return this;

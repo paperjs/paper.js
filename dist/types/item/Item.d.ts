@@ -1119,7 +1119,7 @@ export declare class Item extends Emitter {
     hitTestAll(point: PointLike, options?: HitTestOptions): HitResult[];
     _hitTestChildren(point: Point, options: HitTestOptions, viewMatrix?: Matrix | null, exclude?: Item | null): HitResult | null;
     _hitTest(point: Point, options: HitTestOptions, parentViewMatrix?: Matrix | null): HitResult | null;
-    _hitTestSelf(point: Point, options: HitTestOptions, _viewMatrix?: Matrix | null, _strokeMatrix?: Matrix | null): HitResult | HitResult[] | null;
+    _hitTestSelf(point: Point, options: HitTestOptions, viewMatrix?: Matrix | null, strokeMatrix?: Matrix | null): HitResult | HitResult[] | null;
     /**
      * Checks whether the item matches the criteria described by the given
      * object, by iterating over all of its properties and matching against

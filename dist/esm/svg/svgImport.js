@@ -870,7 +870,9 @@ function restoreItem(node, options) {
         // Stored items can hold rasters that link to files or URLs too:
         if (check === getGeometryHash(node) &&
             !(options.fetchImages === false && hasLinkedRaster(item))) {
-            return importJSON(item);
+            // Restore against clean Paper defaults so enclosing SVG styles (e.g.
+            // black default fill on a <defs> wrapper <svg>) don't leak into items:
+            return importWithStyle(new Style(), () => importJSON(item));
         }
     }
     return null;
