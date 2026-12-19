@@ -1,5 +1,20 @@
 # Change Log
 
+## `1.0.0-rc.5`
+
+### Changed
+
+- Speed up `Color#toCSS()` and the drawing of shadows.
+
+### Fixed
+
+- PaperScript: Leave regular expressions out of the `imports` that
+  `PaperScript.compile()` lists, which made scripts with one fail to run in
+  hosts that load the imports first.
+- Read back `view.zoom` exactly as set on views without rotation, which could
+  differ in the last digit, e.g. `1.9999999999999998` for `2`, and the
+  `scaling` of matrices without rotation exactly too.
+
 ## `1.0.0-rc.4`
 
 ### Added
