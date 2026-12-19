@@ -73,10 +73,14 @@ export function layOutPath(pathText) {
             index++;
         }
         const flattener = flatteners[index];
-        const tangent = flattener.getTangentAt(middle).normalize();
-        const point = flattener
-            .getPointAt(middle)
-            .add(tangent.rotate(90).multiply(below + piece.y));
+        const tangent = flattener.getTangentAt(middle)?.normalize();
+        const point = (tangent &&
+            flattener
+                .getPointAt(middle)
+                ?.add(tangent.rotate(90).multiply(below + piece.y)));
+        if (!tangent || !point) {
+            continue;
+        }
         piece.x = point.x;
         piece.y = point.y;
         piece.dx = -piece.width / 2;

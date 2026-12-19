@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, ChangeFlag, HitResult, Item, clipToGeometry, drawGeometry, drawItem, groupStyleDefaults, isPlainObject, registerClasses, transformItem } from "../internal.js";
+import { Change, ChangeFlag, Item, clipToGeometry, drawGeometry, drawItem, groupStyleDefaults, isPlainObject, registerClasses, transformItem } from "../internal.js";
 /**
  * A Group is a collection of items. When you transform a Group, its children
  * are treated as a single unit without changing their relative positions.
@@ -247,24 +247,6 @@ export class Group extends Item {
         // A group is hit wherever one of its children is hit, as in Illustrator.
         // Without filters or the collecting of all hits, the children were
         // already tested without result:
-        const childHit = options._childHit;
-        if (childHit !== undefined) {
-            if (!childHit)
-                return null;
-            const hit = new HitResult(childHit.type, this, childHit.point
-                ? {
-                    point: this._getGlobalMatrix()._inverseTransform(childHit.point),
-                    name: childHit.name,
-                    segment: childHit.segment,
-                    location: childHit.location
-                }
-                : {
-                    name: childHit.name,
-                    segment: childHit.segment,
-                    location: childHit.location
-                });
-            return hit;
-        }
         if (options.match || options.class || options.all) {
             const result = this._hitTestChildren(point, Object.assign(Object.create(options), {
                 all: null,

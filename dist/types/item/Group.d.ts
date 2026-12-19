@@ -1,10 +1,10 @@
-import { HitResult, Item } from '../internal.ts';
+import { Item } from '../internal.ts';
 import type { ItemProps } from './props.ts';
 import type { Point } from '../basic/Point.ts';
 import type { Matrix } from '../basic/Matrix.ts';
 import type { Rectangle } from '../basic/Rectangle.ts';
 import type { Style, StyleValues, TextStyleProperties } from '../style/Style.ts';
-import type { HitTestOptions } from './HitResult.ts';
+import type { HitResult, HitTestOptions } from './HitResult.ts';
 import type { DrawParam } from './draw.ts';
 import type { BoundsOptions } from './Item.ts';
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';

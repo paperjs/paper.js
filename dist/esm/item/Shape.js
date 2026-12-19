@@ -322,31 +322,36 @@ export class Shape extends Item {
             return new HitResult('fill', this);
         }
         // Analytic hit-testing for circles with scaling strokes:
-        if (this._type === 'circle' && !strokeMatrix) {
+        if (this._type === 'circle') {
             const r = this._radius;
-            const tolerance = max(options.tolerance, 0);
-            const strokeRadius = hitStroke
-                ? style.strokeWidth / 2
-                : hitFill && tolerance > 0
-                    ? 0
-                    : null;
-            const { x, y } = point;
-            const d = hypot(x, y);
-            if (strokeRadius !== null) {
-                const pad = options._tolerancePadding;
-                const nx = r === 0 ? 0 : d ? x * r / d : r;
-                const ny = r === 0 ? 0 : d ? y * r / d : 0;
-                const sx = pad.width + strokeRadius;
-                const sy = pad.height + strokeRadius;
-                const dx = (x - nx) / sx;
-                const dy = (y - ny) / sy;
-                if (dx * dx + dy * dy <= 1) {
-                    return hitStroke
-                        ? new HitResult('stroke', this, { point: new Point(nx, ny) })
-                        : new HitResult('fill', this);
-                }
+            if (r <= 0) {
+                return null;
             }
-            return hitFill && d <= r ? new HitResult('fill', this) : null;
+            if (!strokeMatrix) {
+                const tolerance = max(options.tolerance, 0);
+                const strokeRadius = hitStroke
+                    ? style.strokeWidth / 2
+                    : hitFill && tolerance > 0
+                        ? 0
+                        : null;
+                const { x, y } = point;
+                const d = hypot(x, y);
+                if (strokeRadius !== null) {
+                    const pad = options._tolerancePadding;
+                    const nx = d ? x * r / d : r;
+                    const ny = d ? y * r / d : 0;
+                    const sx = pad.width + strokeRadius;
+                    const sy = pad.height + strokeRadius;
+                    const dx = (x - nx) / sx;
+                    const dy = (y - ny) / sy;
+                    if (dx * dx + dy * dy <= 1) {
+                        return hitStroke
+                            ? new HitResult('stroke', this, { point: new Point(nx, ny) })
+                            : new HitResult('fill', this);
+                    }
+                }
+                return hitFill && d <= r ? new HitResult('fill', this) : null;
+            }
         }
         if (!hitStroke && !hitFill) {
             return null;

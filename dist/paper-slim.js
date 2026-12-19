@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 19 02:03:31 2026 +0100
+ * Date: Sat Dec 19 02:15:13 2026 +0100
  */
 var paper = (function() {
 
@@ -14404,20 +14404,6 @@ var paper = (function() {
 			return !clipItem || clipItem.contains(point) ? super._hitTestChildren(point, options, viewMatrix, clipItem) : null;
 		}
 		_hitTestSelf(point, options, viewMatrix) {
-			const childHit = options._childHit;
-			if (childHit !== void 0) {
-				if (!childHit) return null;
-				return new HitResult(childHit.type, this, childHit.point ? {
-					point: this._getGlobalMatrix()._inverseTransform(childHit.point),
-					name: childHit.name,
-					segment: childHit.segment,
-					location: childHit.location
-				} : {
-					name: childHit.name,
-					segment: childHit.segment,
-					location: childHit.location
-				});
-			}
 			if (options.match || options.class || options.all) {
 				const result = this._hitTestChildren(point, Object.assign(Object.create(options), {
 					all: null,
@@ -14744,23 +14730,26 @@ var paper = (function() {
 			const hitStroke = options.stroke && style.hasStroke();
 			const hitFill = options.fill && !!style.fillColor;
 			if (hitFill && !hitStroke && this._contains(point)) return new HitResult("fill", this);
-			if (this._type === "circle" && !strokeMatrix) {
+			if (this._type === "circle") {
 				const r = this._radius;
-				const tolerance = max$17(options.tolerance, 0);
-				const strokeRadius = hitStroke ? style.strokeWidth / 2 : hitFill && tolerance > 0 ? 0 : null;
-				const { x, y } = point;
-				const d = hypot$1(x, y);
-				if (strokeRadius !== null) {
-					const pad = options._tolerancePadding;
-					const nx = r === 0 ? 0 : d ? x * r / d : r;
-					const ny = r === 0 ? 0 : d ? y * r / d : 0;
-					const sx = pad.width + strokeRadius;
-					const sy = pad.height + strokeRadius;
-					const dx = (x - nx) / sx;
-					const dy = (y - ny) / sy;
-					if (dx * dx + dy * dy <= 1) return hitStroke ? new HitResult("stroke", this, { point: new Point(nx, ny) }) : new HitResult("fill", this);
+				if (r <= 0) return null;
+				if (!strokeMatrix) {
+					const tolerance = max$17(options.tolerance, 0);
+					const strokeRadius = hitStroke ? style.strokeWidth / 2 : hitFill && tolerance > 0 ? 0 : null;
+					const { x, y } = point;
+					const d = hypot$1(x, y);
+					if (strokeRadius !== null) {
+						const pad = options._tolerancePadding;
+						const nx = d ? x * r / d : r;
+						const ny = d ? y * r / d : 0;
+						const sx = pad.width + strokeRadius;
+						const sy = pad.height + strokeRadius;
+						const dx = (x - nx) / sx;
+						const dy = (y - ny) / sy;
+						if (dx * dx + dy * dy <= 1) return hitStroke ? new HitResult("stroke", this, { point: new Point(nx, ny) }) : new HitResult("fill", this);
+					}
+					return hitFill && d <= r ? new HitResult("fill", this) : null;
 				}
-				return hitFill && d <= r ? new HitResult("fill", this) : null;
 			}
 			if (!hitStroke && !hitFill) return null;
 			const hit = this._asPathItem()._hitTestSelf(point, Object.assign(Object.create(options), {
@@ -17261,20 +17250,7 @@ var paper = (function() {
 			}
 			result = filter(result);
 		}
-		if (!result) {
-			const { all } = options;
-			const hitCount = all ? all.length : 0;
-			result = item._hitTestChildren(localPoint, options, viewMatrix);
-			if (!result && shouldCheckSelf) {
-				const prevChildHit = options._childHit;
-				options._childHit = all && !options.match && !options.class ? all[hitCount] ?? false : void 0;
-				try {
-					result = filter(item._hitTestSelf(localPoint, options, viewMatrix, item.strokeScaling ? null : viewMatrix._shiftless().invert()));
-				} finally {
-					options._childHit = prevChildHit;
-				}
-			}
-		}
+		if (!result) result = item._hitTestChildren(localPoint, options, viewMatrix) || shouldCheckSelf && filter(item._hitTestSelf(localPoint, options, viewMatrix, item.strokeScaling ? null : viewMatrix._shiftless().invert())) || null;
 		if (result?.point && !options.all) result.point = pointMatrix.transform(result.point);
 		return result;
 	}
@@ -17908,13 +17884,10 @@ var paper = (function() {
 			rect: cached.rect.clone(),
 			nonscaling: cached.nonscaling
 		};
-		if (isIntermediate) options.cacheItem = item;
-		let result;
-		try {
-			result = item._getBounds(transform, options);
-		} finally {
-			if (isIntermediate) options.cacheItem = cacheItem;
-		}
+		const result = item._getBounds(transform, isIntermediate ? {
+			...options,
+			cacheItem: item
+		} : options);
 		let { rect, nonscaling = false } = result instanceof Rectangle ? { rect: result } : result;
 		if (options.shadow) rect = uniteShadow(item, rect, transform);
 		if (!(item instanceof Group)) {
@@ -25138,8 +25111,9 @@ var paper = (function() {
 				index++;
 			}
 			const flattener = flatteners[index];
-			const tangent = flattener.getTangentAt(middle).normalize();
-			const point = flattener.getPointAt(middle).add(tangent.rotate(90).multiply(below + piece.y));
+			const tangent = flattener.getTangentAt(middle)?.normalize();
+			const point = tangent && flattener.getPointAt(middle)?.add(tangent.rotate(90).multiply(below + piece.y));
+			if (!tangent || !point) continue;
 			piece.x = point.x;
 			piece.y = point.y;
 			piece.dx = -piece.width / 2;

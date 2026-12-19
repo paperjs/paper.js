@@ -44,11 +44,11 @@ export declare class PathFlattener extends Base {
         ignoreStraight?: boolean;
         matrix?: Matrix | null;
     });
-    getPointAt(offset: number): Point;
-    getTangentAt(offset: number): Point;
-    getNormalAt(offset: number): Point;
-    getWeightedTangentAt(offset: number): Point;
-    getWeightedNormalAt(offset: number): Point;
-    getCurvatureAt(offset: number): number;
+    getPointAt(offset: number): Point | null;
+    getTangentAt(offset: number): Point | null;
+    getNormalAt(offset: number): Point | null;
+    getWeightedTangentAt(offset: number): Point | null;
+    getWeightedNormalAt(offset: number): Point | null;
+    getCurvatureAt(offset: number): number | null;
 }
 export {};
