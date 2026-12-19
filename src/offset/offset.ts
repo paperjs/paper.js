@@ -78,7 +78,7 @@ export function offsetPath(
     let time = 0
     let nearest: Point | null = null
     let minDistance = Infinity
-    for (let i = 0, l = curves.length; i < l; i++) {
+    for (let i = 0; i < curves.length; i++) {
       const t = getNearestCurveTime(curves[i], point)
       const pt = getCurvePoint(curves[i], t)
       const distance = point.getDistance(pt)

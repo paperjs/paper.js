@@ -38,7 +38,7 @@ import {
 } from './curve.ts'
 import type { CurveValues } from './curve.ts'
 
-const { abs, atan2, hypot, min, max, sqrt } = Math
+const { abs, atan2, cos, hypot, min, max, sin, sqrt } = Math
 
 // An intersection of two curves by the times on them, or one end of an
 // overlap of them:
@@ -797,7 +797,7 @@ function multiply(a: Polynomial, b: Polynomial): Polynomial {
 function add(a: Polynomial, b: Polynomial, sign: number): Polynomial {
   const coefficients: number[] = []
   const errors: number[] = []
-  for (let i = 0, l = a.coefficients.length; i < l; i++) {
+  for (let i = 0; i < a.coefficients.length; i++) {
     const sum = a.coefficients[i] + sign * b.coefficients[i]
     coefficients.push(sum)
     errors.push(
@@ -961,15 +961,15 @@ function getCurveLineIntersections(
   }
   // Rotate the curve so that the line runs along the x-axis:
   const angle = atan2(-vy, vx)
-  const sin = Math.sin(angle)
-  const cos = Math.cos(angle)
+  const s = sin(angle)
+  const c = cos(angle)
   const rotated: CurveValues = [0, 0, 0, 0, 0, 0, 0, 0]
   const roots: number[] = []
   for (let i = 0; i < 8; i += 2) {
     const x = v[i] - px
     const y = v[i + 1] - py
-    rotated[i] = x * cos - y * sin
-    rotated[i + 1] = x * sin + y * cos
+    rotated[i] = x * c - y * s
+    rotated[i + 1] = x * s + y * c
   }
   // Solve it for y = 0. We need to include t = 0, 1 and let addLocation()
   // do the filtering, to catch important edge cases.

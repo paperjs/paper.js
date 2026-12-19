@@ -955,7 +955,7 @@ function getSplits(
       t0 = u
       s0 = next
     }
-    for (let j = 0, l = s0.length; j < l; j++) {
+    for (let j = 0; j < s0.length; j++) {
       const m0 = getMotions(s0[j])
       const m1 = getMotions(s1[j])
       const getMotion = (t: number, k: number) => {
