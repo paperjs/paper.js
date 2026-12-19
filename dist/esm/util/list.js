@@ -108,11 +108,11 @@ export function removeNamed(list, named, name, item) {
         // Remove this entry
         namedArray.splice(index, 1);
         // If there are any items left in the named array, set the first of them
-        // to be list[name]
-        if (namedArray.length) {
+        // to be list[name] (without shadowing inherited array properties):
+        if (namedArray.length && !(name in list)) {
             list[name] = namedArray[0];
         }
-        else {
+        else if (!namedArray.length) {
             // Otherwise delete the empty array
             delete named[name];
         }

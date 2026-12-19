@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 19 00:41:11 2026 +0100
+ * Date: Sat Dec 19 00:47:20 2026 +0100
  *
  ***
  *
@@ -277,8 +277,8 @@ var paper = (function() {
 		if (index !== -1) {
 			if (list[name] === item) delete list[name];
 			namedArray.splice(index, 1);
-			if (namedArray.length) list[name] = namedArray[0];
-			else delete named[name];
+			if (namedArray.length && !(name in list)) list[name] = namedArray[0];
+			else if (!namedArray.length) delete named[name];
 		}
 	}
 
@@ -29930,6 +29930,7 @@ var paper = (function() {
 			"_segmentSelection",
 			"_strokeProfile"
 		]],
+		[Group, ["_isolated", "_buffered"]],
 		[CompoundPath, ["_children", "_namedChildren"]],
 		[SymbolItem, ["_definition"]],
 		[HostItem, ["_values"]],
@@ -30267,7 +30268,8 @@ var paper = (function() {
 		reloadChildren(owner) {
 			if (Object.hasOwn(owner, "_children")) {
 				const { project } = this;
-				for (const child of owner._children) {
+				const expectedParent = owner instanceof Item ? owner : null;
+				for (const child of owner._children) if (child._parent === expectedParent) {
 					child._parent = child._index = null;
 					project._updateSelection(child);
 				}
@@ -30306,11 +30308,13 @@ var paper = (function() {
 				bounds[getBoundsCacheKey(options, true)] = {
 					rect,
 					nonscaling,
+					stroke,
 					internal: true
 				};
 				if (isIdentity) bounds[getBoundsCacheKey(options, false)] = {
 					rect: rect.clone(),
 					nonscaling,
+					stroke,
 					internal: false
 				};
 			}

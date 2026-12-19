@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 19 00:41:11 2026 +0100
+ * Date: Sat Dec 19 00:47:20 2026 +0100
  *
  ***
  *
@@ -277,8 +277,8 @@ var paper = (function() {
 		if (index !== -1) {
 			if (list[name] === item) delete list[name];
 			namedArray.splice(index, 1);
-			if (namedArray.length) list[name] = namedArray[0];
-			else delete named[name];
+			if (namedArray.length && !(name in list)) list[name] = namedArray[0];
+			else if (!namedArray.length) delete named[name];
 		}
 	}
 

@@ -27,6 +27,7 @@ const contentFields = [
             '_strokeProfile'
         ]
     ],
+    [Group, ['_isolated', '_buffered']],
     [CompoundPath, ['_children', '_namedChildren']],
     [SymbolItem, ['_definition']],
     [HostItem, ['_values']],
@@ -568,9 +569,13 @@ export class DocumentHosting {
     reloadChildren(owner) {
         if (Object.hasOwn(owner, '_children')) {
             const { project } = this;
+            const expectedParent = owner instanceof Item ? owner : null;
             for (const child of owner._children) {
-                child._parent = child._index = null;
-                project._updateSelection(child);
+                // Items that already moved into another reloaded parent keep it:
+                if (child._parent === expectedParent) {
+                    child._parent = child._index = null;
+                    project._updateSelection(child);
+                }
             }
             if (owner instanceof Item) {
                 this.setChildren(owner, this.host.getChildren(owner._key));
@@ -615,12 +620,14 @@ export class DocumentHosting {
             bounds[getBoundsCacheKey(options, true)] = {
                 rect,
                 nonscaling,
+                stroke,
                 internal: true
             };
             if (isIdentity) {
                 bounds[getBoundsCacheKey(options, false)] = {
                     rect: rect.clone(),
                     nonscaling,
+                    stroke,
                     internal: false
                 };
             }
