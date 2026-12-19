@@ -1192,7 +1192,9 @@ function restoreItem(node: Element, options: Options): Item | null {
       check === getGeometryHash(node) &&
       !(options.fetchImages === false && hasLinkedRaster(item))
     ) {
-      return importJSON(item) as Item
+      // Restore against clean Paper defaults so enclosing SVG styles (e.g.
+      // black default fill on a <defs> wrapper <svg>) don't leak into items:
+      return importWithStyle(new Style(), () => importJSON(item) as Item)
     }
   }
   return null
