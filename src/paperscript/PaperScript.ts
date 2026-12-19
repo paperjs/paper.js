@@ -41,16 +41,27 @@ export interface CompileOptions {
   paperFeatures?: { operatorOverloading?: boolean; moduleExports?: boolean }
 }
 
+type EvaluatedFunction = (...args: unknown[]) => unknown
+
 export interface ExecuteOptions extends CompileOptions {
   handlerNames?: string[]
   globals?: Record<string, unknown>
   install?: boolean
-  evaluate?(source: string, url: string): (...args: unknown[]) => unknown
+  evaluate?(
+    source: string,
+    url: string
+  ): EvaluatedFunction | PromiseLike<EvaluatedFunction>
   importModule?(
     specifier: string,
     url: string,
     attributes?: Record<string, string>
   ): unknown
+}
+
+export interface CompiledImport {
+  specifier: string
+  // The import attributes, e.g. `{ type: 'paperscript' }`, if any:
+  attributes: Record<string, string> | undefined
 }
 
 export interface Compiled {
@@ -68,6 +79,10 @@ export interface Compiled {
   declared?: string[]
   // Whether the code creates its own tools:
   createsTool: boolean
+  // The modules that the code imports and re-exports from statically, in
+  // the order of the source, for hosts that load them before it runs.
+  // Dynamic `import()` isn't among them:
+  imports: CompiledImport[]
 }
 
 /**
@@ -409,23 +424,39 @@ export function compile(code: string, options?: CompileOptions): Compiled {
   // module's 'default' export or its 'namespace', see __$import__(), and
   // the import attributes are passed on as an object:
   function getImport(node: Node, as?: string): string {
-    const attributes = node.attributes ?? []
+    const attributes = getAttributes(node)
     const args = [JSON.stringify(node.source.value)]
-    if (as || attributes.length) {
+    if (as || attributes) {
       args.push(as ? `"${as}"` : 'undefined')
     }
-    if (attributes.length) {
-      const values: Record<string, any> = {}
-      for (const { key, value } of attributes) {
-        values[key.name || key.value] = value.value
-      }
-      args.push(JSON.stringify(values))
+    if (attributes) {
+      args.push(JSON.stringify(attributes))
     }
     identifiers.add('__$import__')
     return `__$import__(${args.join(', ')})`
   }
 
+  // Returns the import attributes of the declaration as an object, if any:
+  function getAttributes(node: Node): Record<string, string> | undefined {
+    const attributes = node.attributes ?? []
+    return attributes.length
+      ? Object.fromEntries(
+          attributes.map(({ key, value }: any) => [
+            key.name || key.value,
+            value.value
+          ])
+        )
+      : undefined
+  }
+
   function handleModules(node: Node) {
+    // Imports and exports from other modules, but not dynamic imports:
+    if (node.source && node.type !== 'ImportExpression') {
+      imports.push({
+        specifier: node.source.value,
+        attributes: getAttributes(node)
+      })
+    }
     switch (node.type) {
       case 'ImportExpression':
         // `import(specifier)` resolves to the module's namespace, as a
@@ -566,6 +597,7 @@ export function compile(code: string, options?: CompileOptions): Compiled {
   // inserts, so execute() knows which globals and handlers the code uses:
   const identifiers = new Set<string>()
   let createsTool = false
+  const imports: CompiledImport[] = []
 
   // Walks the AST recursively and replaces the code of certain nodes:
   function walkAST(node: Node, parent: Node) {
@@ -748,7 +780,8 @@ export function compile(code: string, options?: CompileOptions): Compiled {
     async: isAsync,
     identifiers: [...identifiers],
     declared: declaredSet.size ? [...declaredSet] : undefined,
-    createsTool
+    createsTool,
+    imports
   }
 }
 
@@ -783,7 +816,8 @@ export function compile(code: string, options?: CompileOptions): Compiled {
  * @option options.evaluate {Function} the evaluator for hosts that
  *     evaluate code their own way: called with the source of a function
  *     expression and the url of the code, and returning the function, e.g. by
- *     evaluating the source as a script of that url
+ *     evaluating the source as a script of that url, or a Promise of it, if
+ *     it evaluates asynchronously. The code then runs once that resolves
  * @option options.importModule {Function} the loader for static `import`
  *     statements, called with the specifier as written, the url of the
  *     importing code, and the import attributes as an object,
@@ -803,7 +837,8 @@ export function compile(code: string, options?: CompileOptions): Compiled {
  * @param scope the scope for which the code is executed
  * @param options the compilation options
  * @return the exports defined in the executed code, or
- *     with top-level `await`, a Promise of them
+ *     with top-level `await` or an asynchronous `options.evaluate`, a
+ *     Promise of them
  */
 export function execute(
   code: string | Compiled,
@@ -943,9 +978,10 @@ export function execute(
   // Evaluated globally as a script through an indirect eval, which, unlike
   // Function(), adds no header before the code, so that its lines keep their
   // numbers in every engine:
-  const func = options.evaluate
-    ? options.evaluate(source, compiled.url)
-    : (0, eval)(source)
+  const func: EvaluatedFunction | PromiseLike<EvaluatedFunction> =
+    options.evaluate
+      ? options.evaluate(source, compiled.url)
+      : (0, eval)(source)
 
   // Installs the 'global' tool and view handlers:
   function install(exports: any) {
@@ -979,18 +1015,30 @@ export function execute(
     return exports
   }
 
-  const exports = func.apply(scope, args)
-  // Focus handling only exists in the browser, not in web workers:
-  if (getWindow()) {
-    updateFocus()
+  const shouldInstall = options.install !== false
+  function run(func: EvaluatedFunction) {
+    const exports: any = func.apply(scope, args)
+    // Focus handling only exists in the browser, not in web workers:
+    if (getWindow()) {
+      updateFocus()
+    }
+    // Async functions return a Promise of the exports. Hosts that install the
+    // handlers themselves only need these:
+    return !shouldInstall
+      ? exports
+      : compiled.async
+        ? exports.then(install)
+        : install(exports)
   }
-  // Async functions return a Promise of the exports. Hosts that install the
-  // handlers themselves only need these:
-  return options.install === false
-    ? exports
-    : compiled.async
-      ? exports.then(install)
-      : install(exports)
+
+  // Hosts that evaluate asynchronously, e.g. by loading the code as a script,
+  // return a Promise of the function. Another scope may be active by then:
+  return typeof func === 'function'
+    ? run(func)
+    : Promise.resolve(func).then(func => {
+        scope.activate()
+        return run(func)
+      })
 }
 
 /**
