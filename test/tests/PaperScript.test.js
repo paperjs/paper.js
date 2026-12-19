@@ -1140,6 +1140,92 @@ describe('PaperScript', () => {
     other.remove()
   })
 
+  test('PaperScript.compile() lists the static imports', () => {
+    const { imports } = PaperScript.compile(
+      'import { x } from "a.js" with { type: "paperscript" };\n' +
+      'import b, * as c from "b.js";\n' +
+      'import "c.js";\n' +
+      'const later = import("dynamic.js");\n' +
+      'export { x as y } from "d.js";\n' +
+      'export * from "e.js" with { "type": "javascript" };\n' +
+      'export * as f from "a.js";'
+    )
+    equals(imports, [
+      { specifier: 'a.js', attributes: { type: 'paperscript' } },
+      { specifier: 'b.js', attributes: undefined },
+      { specifier: 'c.js', attributes: undefined },
+      { specifier: 'd.js', attributes: undefined },
+      { specifier: 'e.js', attributes: { type: 'javascript' } },
+      { specifier: 'a.js', attributes: undefined }
+    ])
+    equals(PaperScript.compile('var a = 1').imports, [])
+  })
+
+  test('PaperScript.execute() with an asynchronous evaluator', async () => {
+    const scope = paper
+    const other = new PaperScope()
+    const evaluate = source => Promise.resolve((0, eval)(source))
+    const promise = PaperScript.execute(
+      'function onFrame() {}\nmodule.exports = { scope: paper }',
+      scope,
+      { evaluate }
+    )
+    equals(promise instanceof Promise, true, 'returns a Promise')
+    // The code runs in its scope, also if another one is active by then:
+    other.activate()
+    const exports = await promise
+    equals(exports.scope === scope, true)
+    equals(paper === scope, true, 'the scope is active again')
+    equals(typeof scope.view.onFrame, 'function', 'handlers are installed')
+    scope.view.onFrame = null
+    // With top-level await, the exports are not a Promise of a Promise:
+    const awaited = await PaperScript.execute(
+      'module.exports = await Promise.resolve(42)',
+      scope,
+      { evaluate }
+    )
+    equals(awaited, 42)
+    // Errors reject, also those of the evaluator:
+    const getError = promise =>
+      promise.then(
+        () => null,
+        error => error.message
+      )
+    equals(
+      await getError(
+        PaperScript.execute('throw new Error("code")', scope, {
+          evaluate
+        })
+      ),
+      'code'
+    )
+    equals(
+      await getError(
+        PaperScript.execute('var a', scope, {
+          evaluate: () => Promise.reject(new Error('evaluate'))
+        })
+      ),
+      'evaluate'
+    )
+    // Synchronous evaluators keep throwing and returning directly:
+    equals(
+      PaperScript.execute('module.exports = 1', scope, {
+        evaluate: source => (0, eval)(source)
+      }),
+      1
+    )
+    let thrown
+    try {
+      PaperScript.execute('throw new Error("sync")', scope, {
+        evaluate: source => (0, eval)(source)
+      })
+    } catch (error) {
+      thrown = error.message
+    }
+    equals(thrown, 'sync')
+    other.remove()
+  })
+
   test('PaperScript.execute() with an evaluator', () => {
     let evaluated
     const stack = PaperScript.execute(
