@@ -389,44 +389,10 @@ export abstract class PathItem extends Item {
    */
   getIntersections(
     path?: PathItem,
-    include?: ((location: CurveLocation) => boolean) | null,
-    _matrix?: Matrix | null,
-    _returnFirst?: boolean
+    include?: ((location: CurveLocation) => boolean) | null
   ): CurveLocation[] {
-    // NOTE: For self-intersection, path is null. This means you can also
-    // call path.getIntersections() without an argument to get self
-    // intersections.
-    // NOTE: The hidden argument _matrix is used internally to override the
-    // passed path's transformation matrix.
-    const self = !path || this === path // self-intersections?
-    const matrix1 = this._matrix._orNullIfIdentity()
-    const matrix2 = self
-      ? matrix1
-      : (_matrix ?? path._matrix)._orNullIfIdentity()
-    if (!self) {
-      // First check the bounds of the two paths. If they don't intersect,
-      // we don't need to iterate through their curves. Bounds that only
-      // touch need a tolerance, also at large coordinates:
-      const bounds1 = this.getBounds(matrix1)
-      const bounds2 = path.getBounds(matrix2)
-      const epsilon = getEpsilon(
-        max(
-          abs(bounds1.left), abs(bounds1.right),
-          abs(bounds1.top), abs(bounds1.bottom),
-          abs(bounds2.left), abs(bounds2.right),
-          abs(bounds2.top), abs(bounds2.bottom)
-        )
-      )
-      if (!bounds1.intersects(bounds2, epsilon)) return []
-    }
-    return getCurvesIntersections(
-      this.curves,
-      getItemCurveValues(this, matrix1),
-      self ? null : path.curves,
-      self ? null : getItemCurveValues(path, matrix2),
-      include,
-      _returnFirst
-    )
+    // Without a path, or with itself, return the path's self-intersections:
+    return getPathIntersections(this, path, include)
   }
 
   /**
@@ -1825,6 +1791,47 @@ function getDashes(
       return dash
     })
   })
+}
+
+// Returns the intersections of the two path items, or the self-intersections
+// of the first one. Hit-testing overrides the second item's matrix with
+// `matrix`, and stops at the first intersection with `returnFirst`:
+export function getPathIntersections(
+  path1: PathItem,
+  path2?: PathItem,
+  include?: ((location: CurveLocation) => boolean) | null,
+  matrix?: Matrix | null,
+  returnFirst?: boolean
+): CurveLocation[] {
+  const self = !path2 || path1 === path2
+  const matrix1 = path1._matrix._orNullIfIdentity()
+  const matrix2 = self
+    ? matrix1
+    : (matrix ?? path2._matrix)._orNullIfIdentity()
+  if (!self) {
+    // First check the bounds of the two paths. If they don't intersect,
+    // we don't need to iterate through their curves. Bounds that only
+    // touch need a tolerance, also at large coordinates:
+    const bounds1 = path1.getBounds(matrix1)
+    const bounds2 = path2.getBounds(matrix2)
+    const epsilon = getEpsilon(
+      max(
+        abs(bounds1.left), abs(bounds1.right),
+        abs(bounds1.top), abs(bounds1.bottom),
+        abs(bounds2.left), abs(bounds2.right),
+        abs(bounds2.top), abs(bounds2.bottom)
+      )
+    )
+    if (!bounds1.intersects(bounds2, epsilon)) return []
+  }
+  return getCurvesIntersections(
+    path1.curves,
+    getItemCurveValues(path1, matrix1),
+    self ? null : path2.curves,
+    self ? null : getItemCurveValues(path2, matrix2),
+    include,
+    returnFirst
+  )
 }
 
 // Returns the values of the item's curves, in the order of PathItem#curves:
