@@ -1,9 +1,8 @@
 ### Changed
 
-- Write acronyms in camel case in the names that Paper.js defines:
-  `Item#exportJson()`, `importJson()`, `exportSvg()` and `importSvg()`, the
-  same on `Project`, `Color#toCss()`, `loadSvg()`, `SvgExportOptions`,
-  `SvgImportOptions` and `ExportJsonOptions`.
+- Write acronyms in camel case in the names that Paper.js defines, e.g.
+  `exportJson()`, `importJson()`, `exportSvg()` and `importSvg()` of items and
+  projects, and `Color#toCss()`.
 
 ### Deprecated
 
