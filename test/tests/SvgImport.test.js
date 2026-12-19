@@ -1502,6 +1502,23 @@ describe('SvgImport', () => {
     equals(imported.children[2].fillColor, new Color(1, 0, 0, 0.5))
   })
 
+  test('Restore data-paper-item inside <svg> with <defs> without inheriting SVG black fill', () => {
+    const circle = Path.circle({
+      center: [50, 50],
+      radius: 20,
+      strokeColor: 'red',
+      strokeWidth: 4,
+      shadowColor: 'black',
+      shadowBlur: 5,
+      effects: [{ type: 'offset', distance: 5 }],
+      insert: false
+    })
+    const svg = circle.exportSVG({ asString: true })
+    const imported = paper.project.importSVG(svg, { insert: false })
+    equals(imported.firstChild.fillColor, null)
+    equals(imported.firstChild.strokeColor, new Color('red'))
+  })
+
   if (!isNodeContext) {
     // happy-dom doesn't apply style sheets to SVG, and these tests need a
     // browser's handling of style sheets and scripts, so they only run there.
