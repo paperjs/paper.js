@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Curve, Line, Matrix, Point, Rectangle, Segment, Size, addCurveBounds, getCurveTangent, getStrokeMatrix } from "../internal.js";
+import { Curve, Line, Matrix, Point, Rectangle, Segment, Size, addCurveBounds, getCurveTangent, getStrokeAlignment, getStrokeMatrix } from "../internal.js";
 const { SQRT2, min, max } = Math;
 let scratchCoords = new Array(6);
 let scratchPrevCoords = new Array(6);
@@ -68,10 +68,13 @@ export function getSegmentBounds(segments, closed, path, matrix, options, stroke
  */
 export function getSegmentStrokeBounds(segments, closed, path, matrix, options) {
     const { style } = path;
-    if (!style.hasStroke()) {
+    // Inside strokes stay within the path:
+    const alignment = getStrokeAlignment(path);
+    if (!style.hasStroke() || alignment === 'inside') {
         return getSegmentBounds(segments, closed, path, matrix, options);
     }
-    const strokeRadius = style.strokeWidth / 2;
+    // Outside strokes reach as far as centred strokes of twice their width:
+    const strokeRadius = style.strokeWidth / (alignment === 'outside' ? 1 : 2);
     const strokeMatrix = getStrokeMatrix(path, matrix, options);
     const strokePadding = Matrix._getCircleExtents(strokeRadius, strokeMatrix);
     // Start with normal path bounds with added stroke padding. Then we
@@ -195,12 +198,14 @@ export function getSegmentHandleBounds(segments, closed, path, matrix, options) 
     if (!segments.length)
         return new Rectangle();
     const { style } = path;
-    const stroke = options.stroke && style.hasStroke();
+    // As in getSegmentStrokeBounds():
+    const alignment = getStrokeAlignment(path);
+    const stroke = options.stroke && style.hasStroke() && alignment !== 'inside';
     let strokePadding;
     let joinPadding;
     if (stroke) {
         const strokeMatrix = getStrokeMatrix(path, matrix, options);
-        const strokeRadius = style.strokeWidth / 2;
+        const strokeRadius = style.strokeWidth / (alignment === 'outside' ? 1 : 2);
         let joinRadius = strokeRadius;
         if (style.strokeJoin === 'miter') {
             joinRadius = strokeRadius * style.miterLimit;

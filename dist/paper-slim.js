@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 19 04:21:30 2026 +0100
+ * Date: Sat Dec 19 13:23:01 2026 +0100
  */
 var paper = (function() {
 
@@ -10755,6 +10755,7 @@ var paper = (function() {
 		strokeWidth: 1,
 		strokeCap: "butt",
 		strokeJoin: "miter",
+		strokeAlignment: "center",
 		strokeScaling: true,
 		miterLimit: 10,
 		dashOffset: 0,
@@ -10820,6 +10821,7 @@ var paper = (function() {
 		strokeWidth: Change.STROKE,
 		strokeCap: Change.STROKE,
 		strokeJoin: Change.STROKE,
+		strokeAlignment: Change.STROKE,
 		dashArray: Change.STROKE,
 		dashOffset: Change.STROKE,
 		dashAlignment: Change.STROKE,
@@ -14701,7 +14703,8 @@ var paper = (function() {
 			const { width, height } = this._size ?? new Size();
 			let rect = new Rectangle(-width / 2, -height / 2, width, height);
 			const style = this._style;
-			const strokeRadius = options.stroke && style.hasStroke() && style.strokeWidth / 2;
+			const alignment = getStrokeAlignment(this);
+			const strokeRadius = options.stroke && style.hasStroke() && alignment !== "inside" && style.strokeWidth / (alignment === "outside" ? 1 : 2);
 			if (matrix) {
 				if (this._type === "rectangle") rect = matrix._transformBounds(rect);
 				else {
@@ -14739,10 +14742,11 @@ var paper = (function() {
 				if (r <= 0) return null;
 				if (!strokeMatrix) {
 					const tolerance = max$17(options.tolerance, 0);
-					const strokeRadius = hitStroke ? style.strokeWidth / 2 : hitFill && tolerance > 0 ? 0 : null;
+					const alignment = hitStroke ? getStrokeAlignment(this) : "center";
+					const strokeRadius = hitStroke ? style.strokeWidth / (alignment === "center" ? 2 : 1) : hitFill && tolerance > 0 ? 0 : null;
 					const { x, y } = point;
 					const d = hypot$2(x, y);
-					if (strokeRadius !== null) {
+					if (strokeRadius !== null && (alignment === "center" || alignment === (d <= r ? "inside" : "outside"))) {
 						const pad = options._tolerancePadding;
 						const nx = d ? x * r / d : r;
 						const ny = d ? y * r / d : 0;
@@ -17442,13 +17446,14 @@ var paper = (function() {
 			}
 			const matrix = item._matrix;
 			const isStrokeFirst = hasStroke && style._getOwn("paintOrder") === "stroke";
+			const alignment = hasStroke ? getStrokeAlignment(item) : "center";
 			const hasShadow = !param.dontShadow && style.hasShadow();
 			if (hasFill) ctx.fillStyle = fillColor._toCanvasStyle(ctx, matrix, strokeMatrix);
-			if (hasStroke) setStrokeStyle(ctx, style, matrix, strokeColor, strokeWidth, strokeMatrix);
+			if (hasStroke) setStrokeStyle(ctx, style, matrix, strokeColor, alignment === "center" ? strokeWidth : strokeWidth * 2, strokeMatrix);
 			if (hasShadow) setShadow(item, ctx, param);
 			const outlineArg = outline || void 0;
 			if (isStrokeFirst) {
-				strokeItem(item, ctx, strokeMatrix, hasFill && !outlineArg, outlineArg);
+				strokeItem(item, ctx, strokeMatrix, alignment, hasFill && !outlineArg, outlineArg);
 				if (hasShadow) ctx.shadowColor = "rgba(0,0,0,0)";
 			}
 			if (hasFill) {
@@ -17468,12 +17473,31 @@ var paper = (function() {
 				if (ellipse) ctx.restore();
 				if (hasShadow) ctx.shadowColor = "rgba(0,0,0,0)";
 			}
-			if (hasStroke && !isStrokeFirst) strokeItem(item, ctx, strokeMatrix, false, outlineArg);
+			if (hasStroke && !isStrokeFirst) strokeItem(item, ctx, strokeMatrix, alignment, false, outlineArg);
 		}
 	}
-	function strokeItem(item, ctx, strokeMatrix, isFillAfter, outline) {
+	function strokeItem(item, ctx, strokeMatrix, alignment, isFillAfter, outline) {
 		const style = item._style;
 		const matrix = strokeMatrix ?? null;
+		const isAligned = alignment !== "center";
+		if (isAligned) {
+			ctx.save();
+			if (alignment === "inside") {
+				const fillRule = style._getOwn("fillRule");
+				if (outline) ctx.clip(outline, fillRule);
+				else ctx.clip(fillRule);
+			} else {
+				ctx.beginPath();
+				ctx.save();
+				ctx.setTransform(1, 0, 0, 1, 0, 0);
+				ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
+				ctx.restore();
+				item._drawGeometry(ctx, matrix);
+				ctx.clip("evenodd");
+				ctx.beginPath();
+				item._drawGeometry(ctx, matrix);
+			}
+		}
 		let dashes = null;
 		if ((style._values.dashArray !== void 0 || isInheritingStyle()) && style._getOwn("dashAlignment") === "corners" && style._getOwn("dashArray").length) dashes = matrix ? getAlignedDashes(item, matrix) : item._alignedDashes ??= getAlignedDashes(item, null);
 		if (dashes) {
@@ -17490,6 +17514,7 @@ var paper = (function() {
 			}
 		} else if (outline) ctx.stroke(outline);
 		else ctx.stroke();
+		if (isAligned) ctx.restore();
 	}
 	function getAlignedDashes(item, matrix) {
 		const { dashArray } = item._style;
@@ -17935,6 +17960,10 @@ var paper = (function() {
 			}
 		}
 		return mx?._shiftless() ?? null;
+	}
+	function getStrokeAlignment(item) {
+		const owner = item._parent instanceof CompoundPath ? item._parent : item;
+		return (owner instanceof PathItem ? owner.closed : owner instanceof Shape) ? owner._style._getOwn("strokeAlignment") : "center";
 	}
 	const maxSolverSteps = 16;
 	const derivativeStep = 1e-6;
@@ -23078,7 +23107,7 @@ var paper = (function() {
 		const isScaling = item.strokeScaling;
 		let result;
 		if (!item._children && (isScaling || item._matrix.isIdentity()) && Object.values(strokeOptions).every((value) => value == null)) result = item._getStrokeOutline().clone({ insert: false });
-		else result = outlinePaths(isScaling ? getLocalCopy(item) : getAppliedCopy(item), getStrokeOptions(item, strokeOptions));
+		else result = outlinePaths(isScaling ? getLocalCopy(item) : getAppliedCopy(item), getStrokeOptions(item, strokeOptions), getStrokeAlignment(item));
 		if (isScaling) transformItem(result, item._matrix);
 		result = placeResult(item, result, { insert });
 		result.fillColor = item.strokeColor;
@@ -23100,14 +23129,24 @@ var paper = (function() {
 		return path;
 	}
 	function getStrokeOutline(item) {
-		return outlinePaths(getLocalCopy(item), getStrokeOptions(item));
+		const copy = getLocalCopy(item);
+		const alignment = getStrokeAlignment(item);
+		const parent = item._parent;
+		const area = alignment !== "center" && parent instanceof CompoundPath ? getLocalCopy(parent) : copy;
+		return outlinePaths(copy, getStrokeOptions(item), alignment, area);
 	}
-	function outlinePaths(item, options) {
+	function outlinePaths(item, options, alignment, area = item) {
+		const isAligned = alignment !== "center";
 		const region = getFeature("offset").outline(item._getPaths().map((path) => ({
 			...getPathValues(path),
 			profile: path._strokeProfile ? getStrokeProfileEntries(path) : void 0
-		})), options);
-		return (region.paths.length ? createPathItem(region) : new Path({ insert: false })).reduce();
+		})), isAligned ? {
+			...options,
+			width: options.width * 2
+		} : options);
+		let result = region.paths.length ? createPathItem(region) : new Path({ insert: false });
+		if (isAligned) result = alignment === "inside" ? result.intersect(area, { insert: false }) : result.subtract(area, { insert: false });
+		return result.reduce();
 	}
 	function takeProfileStops(paths) {
 		const stops = [];
@@ -23192,8 +23231,9 @@ var paper = (function() {
 	*/
 	function getSegmentStrokeBounds(segments, closed, path, matrix, options) {
 		const { style } = path;
-		if (!style.hasStroke()) return getSegmentBounds(segments, closed, path, matrix, options);
-		const strokeRadius = style.strokeWidth / 2;
+		const alignment = getStrokeAlignment(path);
+		if (!style.hasStroke() || alignment === "inside") return getSegmentBounds(segments, closed, path, matrix, options);
+		const strokeRadius = style.strokeWidth / (alignment === "outside" ? 1 : 2);
 		const strokeMatrix = getStrokeMatrix(path, matrix, options);
 		const strokePadding = Matrix._getCircleExtents(strokeRadius, strokeMatrix);
 		let bounds = getSegmentBounds(segments, closed, path, matrix, options, strokePadding);
@@ -23267,12 +23307,13 @@ var paper = (function() {
 	function getSegmentHandleBounds(segments, closed, path, matrix, options) {
 		if (!segments.length) return new Rectangle();
 		const { style } = path;
-		const stroke = options.stroke && style.hasStroke();
+		const alignment = getStrokeAlignment(path);
+		const stroke = options.stroke && style.hasStroke() && alignment !== "inside";
 		let strokePadding;
 		let joinPadding;
 		if (stroke) {
 			const strokeMatrix = getStrokeMatrix(path, matrix, options);
-			const strokeRadius = style.strokeWidth / 2;
+			const strokeRadius = style.strokeWidth / (alignment === "outside" ? 1 : 2);
 			let joinRadius = strokeRadius;
 			if (style.strokeJoin === "miter") joinRadius = strokeRadius * style.miterLimit;
 			if (style.strokeCap === "square") joinRadius = max$11(joinRadius, strokeRadius * SQRT2);
@@ -23365,7 +23406,8 @@ var paper = (function() {
 		const hitStroke = options.stroke && style.hasStroke();
 		const hitFill = options.fill && !!style.fillColor;
 		const hitCurves = options.curves;
-		const strokeRadius = hitStroke ? style.strokeWidth / 2 : hitFill && tolerance > 0 || hitCurves ? 0 : null;
+		const alignment = hitStroke ? getStrokeAlignment(path) : "center";
+		const strokeRadius = hitStroke ? style.strokeWidth / (alignment === "center" ? 2 : 1) : hitFill && tolerance > 0 || hitCurves ? 0 : null;
 		if (strokeRadius) {
 			join = style.strokeJoin;
 			cap = style.strokeCap;
@@ -23458,6 +23500,9 @@ var paper = (function() {
 					break;
 				}
 			}
+		}
+		if (location && alignment !== "center") {
+			if ((path._parent instanceof CompoundPath ? path._parent : path)._contains(point) !== (alignment === "inside")) location = null;
 		}
 		const result = !location && hitFill && path._contains(point) || location && !hitStroke && !hitCurves ? new HitResult("fill", path) : location ? new HitResult(hitStroke ? "stroke" : "curve", path, {
 			location,
@@ -28746,7 +28791,7 @@ var paper = (function() {
 	function exportPath(item, options) {
 		const { matchShapes } = options;
 		const segmentsData = getSegmentsData(item);
-		if (matchShapes && !segmentsData) {
+		if (matchShapes && !segmentsData && !hasAlignedStroke(item)) {
 			const shape = item.toShape(false);
 			if (shape) return exportShape(shape, options);
 		}
@@ -29067,6 +29112,14 @@ var paper = (function() {
 		PathText: exportText,
 		AreaText: exportText
 	};
+	const itemAttributes = [
+		"id",
+		"opacity",
+		"style",
+		"filter",
+		"visibility",
+		"data-paper-data"
+	];
 	const cssBlendModes = /* @__PURE__ */ new Set([
 		"normal",
 		"multiply",
@@ -29149,16 +29202,10 @@ var paper = (function() {
 		return options.asString ? new (getDocument()).defaultView.XMLSerializer().serializeToString(svg).replace(/<defs>|<\/filter>|<\/defs>/g, "$&\n") : svg;
 	}
 	function exportSVG(item, options) {
-		const output = getEffectReplacement(item);
+		const output = getEffectReplacement(item) ?? (item instanceof Shape && hasAlignedStroke(item) ? item.toPath(false) : null);
 		if (output) {
 			const node = exportSVG(output, options);
-			node?.setAttribute("data-paper-item", JSON.stringify({
-				check: getGeometryHash(node),
-				item: item.exportJSON({
-					asString: false,
-					precision: options.precision
-				})
-			}));
+			if (node) storeItem(item, node, options);
 			return node;
 		}
 		let proto = Object.getPrototypeOf(item);
@@ -29174,7 +29221,65 @@ var paper = (function() {
 			if (data && data !== "{}" && data !== "null") node.setAttribute("data-paper-data", data);
 			if (item instanceof Layer) node.setAttribute("data-paper-layer", "");
 		}
-		return node && applyStyle(item, node, options);
+		if (node) {
+			applyStyle(item, node, options);
+			if (item instanceof PathItem && hasAlignedStroke(item)) {
+				node = exportAlignedStroke(item, node, options);
+				storeItem(item, node, options);
+			}
+		}
+		return node;
+	}
+	function storeItem(item, node, options) {
+		node.setAttribute("data-paper-item", JSON.stringify({
+			check: getGeometryHash(node),
+			item: item.exportJSON({
+				asString: false,
+				precision: options.precision
+			})
+		}));
+	}
+	function hasAlignedStroke(item) {
+		return item.hasStroke() && getStrokeAlignment(item) !== "center";
+	}
+	function exportAlignedStroke(item, node, options) {
+		const { formatter } = options;
+		const isInside = getStrokeAlignment(item) === "inside";
+		let data = getPathData(item, options.precision);
+		if (!isInside) {
+			const { x, y, width, height } = item.getStrokeBounds(new Matrix());
+			data = `M${formatter.point({
+				x,
+				y
+			})}h${formatter.number(width)}v${formatter.number(height)}h${formatter.number(-width)}z${data}`;
+		}
+		const clip = createSvgElement("clipPath");
+		clip.appendChild(createSvgElement("path", {
+			"d": data,
+			"clip-rule": isInside ? item.fillRule : "evenodd"
+		}));
+		setDefinition(clip, clip, "clip", options);
+		const attrs = {
+			"stroke-width": item.strokeWidth * 2,
+			"clip-path": `url(#${clip.id})`
+		};
+		if (isInside || !item.hasFill()) return setSvgAttributes(node, attrs, formatter);
+		const group = createSvgElement("g");
+		for (const name of itemAttributes) {
+			const value = node.getAttribute(name);
+			if (value !== null) {
+				group.setAttribute(name, value);
+				node.removeAttribute(name);
+			}
+		}
+		const stroke = node.cloneNode();
+		stroke.removeAttribute("data-paper-segments");
+		node.setAttribute("stroke", "none");
+		group.append(node, setSvgAttributes(stroke, {
+			fill: "none",
+			...attrs
+		}, formatter));
+		return group;
 	}
 	function createOptions(options) {
 		return {

@@ -11,7 +11,7 @@
  */
 // The offsets and stroke outlines of path items, through the outlines of
 // strokes on plain paths, see outlineStroke().
-import { Group, Path, Point, createPathItem, getAppliedCopy, getFeature, getLocalCopy, getPathValues, getRegion, getStrokeProfileEntries, placeResult, transformItem } from "../internal.js";
+import { CompoundPath, Group, Path, Point, createPathItem, getAppliedCopy, getFeature, getLocalCopy, getPathValues, getRegion, getStrokeAlignment, getStrokeProfileEntries, placeResult, transformItem } from "../internal.js";
 const { abs } = Math;
 export function offsetPathItem(item, distance, options) {
     const { offset, offsetPath } = getFeature('offset');
@@ -55,7 +55,7 @@ export function outlinePathItem(item, options) {
         result = item._getStrokeOutline().clone({ insert: false });
     }
     else {
-        result = outlinePaths(isScaling ? getLocalCopy(item) : getAppliedCopy(item), getStrokeOptions(item, strokeOptions));
+        result = outlinePaths(isScaling ? getLocalCopy(item) : getAppliedCopy(item), getStrokeOptions(item, strokeOptions), getStrokeAlignment(item));
     }
     if (isScaling) {
         transformItem(result, item._matrix);
@@ -83,16 +83,35 @@ export function expandStroke(path, outline) {
     return path;
 }
 export function getStrokeOutline(item) {
-    return outlinePaths(getLocalCopy(item), getStrokeOptions(item));
+    const copy = getLocalCopy(item);
+    const alignment = getStrokeAlignment(item);
+    // The paths of compound paths are aligned to the whole compound path:
+    const parent = item._parent;
+    const area = alignment !== 'center' && parent instanceof CompoundPath
+        ? getLocalCopy(parent)
+        : copy;
+    return outlinePaths(copy, getStrokeOptions(item), alignment, area);
 }
 // Outlines the strokes of the paths of the path item, a copy, cut into their
-// dashes first, see outline() of paper/offset:
-function outlinePaths(item, options) {
+// dashes first, see outline() of paper/offset. Aligned strokes are outlined
+// at twice their width, and intersected with the area that the fill covers,
+// or subtracted from it:
+function outlinePaths(item, options, alignment, area = item) {
+    const isAligned = alignment !== 'center';
     const region = getFeature('offset').outline(item._getPaths().map(path => ({
         ...getPathValues(path),
         profile: path._strokeProfile ? getStrokeProfileEntries(path) : undefined
-    })), options);
-    return (region.paths.length ? createPathItem(region) : new Path({ insert: false })).reduce();
+    })), isAligned ? { ...options, width: options.width * 2 } : options);
+    let result = region.paths.length
+        ? createPathItem(region)
+        : new Path({ insert: false });
+    if (isAligned) {
+        result =
+            alignment === 'inside'
+                ? result.intersect(area, { insert: false })
+                : result.subtract(area, { insert: false });
+    }
+    return result.reduce();
 }
 // Takes the stroke profiles off the paths, as their stops with the points
 // and normals of the paths there:

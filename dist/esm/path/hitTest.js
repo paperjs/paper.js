@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Curve, CurveLocation, EPSILON, HitResult, Matrix, Path, Point, Segment, Size, addBevelJoin, addSquareCap, getCurveControlBoundsDistanceSquared, getCurvePoint, getCurveValues, getNearestCurveTime } from "../internal.js";
+import { CompoundPath, Curve, CurveLocation, EPSILON, HitResult, Matrix, Path, Point, Segment, Size, addBevelJoin, addSquareCap, getCurveControlBoundsDistanceSquared, getCurvePoint, getCurveValues, getNearestCurveTime, getStrokeAlignment } from "../internal.js";
 /**
  * Updates `best` with the closest curve among `curves` (optionally transformed
  * by `matrix`) to `target`, skipping curves whose control-point bounds exceed
@@ -77,8 +77,11 @@ export function hitTestPath(path, point, options, strokeMatrix) {
     // (#1157):
     const hitFill = options.fill && !!style.fillColor;
     const hitCurves = options.curves;
+    // Aligned strokes are hit as centred strokes of twice their width, on their
+    // side of the path only, see strokeItem():
+    const alignment = hitStroke ? getStrokeAlignment(path) : 'center';
     const strokeRadius = hitStroke
-        ? style.strokeWidth / 2
+        ? style.strokeWidth / (alignment === 'center' ? 2 : 1)
         : // Set radius to 0 when we're hit-testing fills with
             // tolerance, to handle tolerance through stroke hit-test
             // functionality. Also use 0 when hit-testing curves.
@@ -254,6 +257,12 @@ export function hitTestPath(path, point, options, strokeMatrix) {
                     break;
                 }
             }
+        }
+    }
+    if (location && alignment !== 'center') {
+        const owner = path._parent instanceof CompoundPath ? path._parent : path;
+        if (owner._contains(point) !== (alignment === 'inside')) {
+            location = null;
         }
     }
     // Skip the fill query if we already have a matching stroke. A location

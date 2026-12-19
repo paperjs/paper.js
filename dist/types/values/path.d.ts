@@ -1,6 +1,7 @@
 import type { CurveValues } from './curve.ts';
 export type StrokeJoin = 'miter' | 'round' | 'bevel';
 export type StrokeCap = 'round' | 'square' | 'butt';
+export type StrokeAlignment = 'center' | 'inside' | 'outside';
 export type DashAlignment = 'exact' | 'corners';
 export type DashPattern = {
     dashArray: number[];

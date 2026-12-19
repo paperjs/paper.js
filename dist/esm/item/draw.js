@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Color, CompoundPath, DrawEvent, Group, ItemSelection, Matrix, Point, Rectangle, Size, blend, clamp, getCanvas, getContext, getDashPattern, getPathSegments, getWindow, isInheritingStyle, nativeBlendModes, releaseCanvas, maxKeptArea, resetContext } from "../internal.js";
+import { Color, CompoundPath, DrawEvent, Group, ItemSelection, Matrix, Point, Rectangle, Size, blend, clamp, getCanvas, getContext, getDashPattern, getPathSegments, getStrokeAlignment, getWindow, isInheritingStyle, nativeBlendModes, releaseCanvas, maxKeptArea, resetContext } from "../internal.js";
 const { PI, abs, hypot, max, min } = Math;
 const zeroPoint = new Point();
 const pathCoords = [];
@@ -275,12 +275,16 @@ export function drawOutlined(item, ctx, param, strokeMatrix) {
         }
         const matrix = item._matrix;
         const isStrokeFirst = hasStroke && style._getOwn('paintOrder') === 'stroke';
+        const alignment = hasStroke ? getStrokeAlignment(item) : 'center';
         const hasShadow = !param.dontShadow && style.hasShadow();
         if (hasFill) {
             ctx.fillStyle = fillColor._toCanvasStyle(ctx, matrix, strokeMatrix);
         }
         if (hasStroke) {
-            setStrokeStyle(ctx, style, matrix, strokeColor, strokeWidth, strokeMatrix);
+            setStrokeStyle(ctx, style, matrix, strokeColor, 
+            // Aligned strokes are centred strokes of twice the width, clipped to
+            // one side of the path, see strokeItem():
+            alignment === 'center' ? strokeWidth : strokeWidth * 2, strokeMatrix);
         }
         if (hasShadow) {
             setShadow(item, ctx, param);
@@ -289,7 +293,7 @@ export function drawOutlined(item, ctx, param, strokeMatrix) {
         // If shadowColor is defined, clear it after the first paint, so it
         // won't be applied to both fill and stroke.
         if (isStrokeFirst) {
-            strokeItem(item, ctx, strokeMatrix, hasFill && !outlineArg, outlineArg);
+            strokeItem(item, ctx, strokeMatrix, alignment, hasFill && !outlineArg, outlineArg);
             if (hasShadow) {
                 ctx.shadowColor = 'rgba(0,0,0,0)';
             }
@@ -324,7 +328,7 @@ export function drawOutlined(item, ctx, param, strokeMatrix) {
             }
         }
         if (hasStroke && !isStrokeFirst) {
-            strokeItem(item, ctx, strokeMatrix, false, outlineArg);
+            strokeItem(item, ctx, strokeMatrix, alignment, false, outlineArg);
         }
     }
 }
@@ -332,10 +336,37 @@ export function drawOutlined(item, ctx, param, strokeMatrix) {
 // are fitted to each path of the item, so each is stroked on its own with its
 // pattern, and the item's geometry is defined again for a fill after it. The
 // item keeps the patterns until it changes, except where the stroke matrix
-// fits them to the view:
-function strokeItem(item, ctx, strokeMatrix, isFillAfter, outline) {
+// fits them to the view. Aligned strokes are clipped to the inside or the
+// outside of the item's geometry:
+function strokeItem(item, ctx, strokeMatrix, alignment, isFillAfter, outline) {
     const style = item._style;
     const matrix = strokeMatrix ?? null;
+    const isAligned = alignment !== 'center';
+    if (isAligned) {
+        ctx.save();
+        if (alignment === 'inside') {
+            const fillRule = style._getOwn('fillRule');
+            if (outline) {
+                ctx.clip(outline, fillRule);
+            }
+            else {
+                ctx.clip(fillRule);
+            }
+        }
+        else {
+            // The outside is the canvas around the geometry, under the even-odd
+            // rule. Define the geometry again after it, for the stroke:
+            ctx.beginPath();
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
+            ctx.restore();
+            item._drawGeometry(ctx, matrix);
+            ctx.clip('evenodd');
+            ctx.beginPath();
+            item._drawGeometry(ctx, matrix);
+        }
+    }
     let dashes = null;
     if ((style._values.dashArray !== undefined || isInheritingStyle()) &&
         style._getOwn('dashAlignment') === 'corners' &&
@@ -362,6 +393,9 @@ function strokeItem(item, ctx, strokeMatrix, isFillAfter, outline) {
     }
     else {
         ctx.stroke();
+    }
+    if (isAligned) {
+        ctx.restore();
     }
 }
 // Returns the paths of the item with their dash patterns aligned to their

@@ -1,6 +1,7 @@
 import { Matrix, Rectangle } from '../internal.ts';
 import type { InternalBoundsOptions, Item } from './Item.ts';
 import type { ItemDefinition } from './ItemDefinition.ts';
+import type { StrokeAlignment } from '../values/path.ts';
 export type CachedBounds = {
     rect: Rectangle;
     nonscaling: boolean;
@@ -30,6 +31,7 @@ export declare function getBoundsCacheKey(options: InternalBoundsOptions, intern
  * @private
  */
 export declare function getStrokeMatrix(item: Item, matrix: Matrix | null | undefined, options?: InternalBoundsOptions): Matrix | null;
+export declare function getStrokeAlignment(item: Item): StrokeAlignment;
 export declare function setStrokeBounds(item: Item, rect: Rectangle): void;
 /**
  * Sets up a boundsCache structure that keeps track of items that keep

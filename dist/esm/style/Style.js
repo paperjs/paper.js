@@ -19,6 +19,7 @@ export const itemStyleDefaults = {
     strokeWidth: 1,
     strokeCap: 'butt',
     strokeJoin: 'miter',
+    strokeAlignment: 'center',
     strokeScaling: true,
     miterLimit: 10,
     dashOffset: 0,
@@ -85,6 +86,7 @@ const flags = {
     strokeWidth: Change.STROKE,
     strokeCap: Change.STROKE,
     strokeJoin: Change.STROKE,
+    strokeAlignment: Change.STROKE,
     // The dashes of strokes are their geometry too, see PathItem#dash():
     dashArray: Change.STROKE,
     dashOffset: Change.STROKE,
