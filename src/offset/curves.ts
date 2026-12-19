@@ -81,6 +81,10 @@ const minBalance = 0.1
 // side's cubic is fitted to and measured at, and the points of the least
 // squares fit of an offset:
 const extremaSpans = 32
+const extremaTimes = Array.from(
+  { length: extremaSpans + 1 },
+  (_, i) => i / extremaSpans
+)
 const sideSamples = 16
 const fitPoints = 8
 // The part of half the tolerance from which isThin() takes a point as thick:
@@ -110,7 +114,7 @@ export function getTurn(v: CurveValues, t1: number, t2: number): number {
     t2
   )
   let turn = 0
-  for (let i = 1, l = times.length; i < l; i++) {
+  for (let i = 1; i < times.length; i++) {
     turn += abs(
       getCurveTangent(v, times[i - 1]).getDirectedAngle(
         getCurveTangent(v, times[i])
@@ -118,6 +122,30 @@ export function getTurn(v: CurveValues, t1: number, t2: number): number {
     )
   }
   return turn * PI / 180
+}
+
+function findSignChanges(
+  f: (t: number) => number,
+  times: number[]
+): number[] {
+  const roots: number[] = []
+  let f0 = f(times[0])
+  let previous = 0
+  for (let i = 1; i < times.length; i++) {
+    const t0 = times[i - 1]
+    const t1 = times[i]
+    const f1 = f(t1)
+    if (f0 === 0) {
+      if (i > 1 && previous * f1 < 0) {
+        roots.push(t0)
+      }
+    } else if (f0 * f1 < 0) {
+      roots.push(findSignChange(f, t0, t1, f0, f1, EPSILON))
+    }
+    previous = f0
+    f0 = f1
+  }
+  return roots
 }
 
 // Returns the times where the offsets on either side of the curve have a
@@ -128,28 +156,10 @@ export function getCuspTimes(v: CurveValues, radius: number): number[] {
   const times = getCurvatureExtrema(v)
     .concat(getInflections(v), 0, 1)
     .sort((a, b) => a - b)
-  const cusps: number[] = []
-
-  function f(t: number): number {
+  return findSignChanges(t => {
     const curvature = getCurvature(v, t) * radius
     return 1 - curvature * curvature
-  }
-
-  for (let i = 1, l = times.length, previous = 0; i < l; i++) {
-    const t0 = times[i - 1]
-    const t1 = times[i]
-    const f0 = f(t0)
-    const f1 = f(t1)
-    if (f0 === 0) {
-      if (i > 1 && previous * f1 < 0) {
-        cusps.push(t0)
-      }
-    } else if (f0 * f1 < 0) {
-      cusps.push(findSignChange(f, t0, t1, f0, f1, EPSILON))
-    }
-    previous = f0
-  }
-  return cusps
+  }, times)
 }
 
 // Returns the first derivative of the curve with the values v at t, its cross
@@ -203,27 +213,7 @@ function getEvoluteAt(
 
 // Returns the times where the curvature of the curve has its extrema:
 export function getCurvatureExtrema(v: CurveValues): number[] {
-  const times: number[] = []
-
-  function f(t: number): number {
-    return getCurvatureChange(v, t).change
-  }
-
-  for (let i = 1, f0 = f(0), previous = 0; i <= extremaSpans; i++) {
-    const t0 = (i - 1) / extremaSpans
-    const t1 = i / extremaSpans
-    const f1 = f(t1)
-    if (f0 === 0) {
-      if (i > 1 && previous * f1 < 0) {
-        times.push(t0)
-      }
-    } else if (f0 * f1 < 0) {
-      times.push(findSignChange(f, t0, t1, f0, f1, EPSILON))
-    }
-    previous = f0
-    f0 = f1
-  }
-  return times
+  return findSignChanges(t => getCurvatureChange(v, t).change, extremaTimes)
 }
 
 // Returns a side that starts at the point, to add its curves to:

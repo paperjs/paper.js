@@ -103,7 +103,7 @@ export function getProfilePens({
     length
   ]
   const offsets: number[] = []
-  for (let i = 0, l = stopOffsets.length; i < l; i++) {
+  for (let i = 0; i < stopOffsets.length; i++) {
     const offset = stopOffsets[i]
     if (!i || offset > stopOffsets[i - 1]) {
       if (offset > 0) {
@@ -219,8 +219,17 @@ export function getPenAt(
   offset: number,
   side: StepSide
 ): ProfileEntry {
+  return getPenValues(length, closed, getStops(entries), offset, side)
+}
+
+function getPenValues(
+  length: number,
+  closed: boolean,
+  stops: Record<PenKey, ProfileEntry[]>,
+  offset: number,
+  side: StepSide
+): ProfileEntry {
   const values: ProfileEntry = { offset }
-  const stops = getStops(entries)
   for (const key of penKeys) {
     const value = getValue(stops[key], key, offset, length, closed, side)
     values[key] = value?.[0] ?? null
@@ -243,8 +252,12 @@ export function getProfileEntries(
   fallbacks: PenFallbacks = {}
 ): ProfileEntry[] {
   const { entries, length, closed } = part
+  const stops = hasStart || hasEnd ? getStops(entries) : null
   const getEnd = (offset: number, side: StepSide) => {
-    const values = setPenFallbacks(getPenAt(part, offset, side), fallbacks)
+    const values = setPenFallbacks(
+      getPenValues(length, closed, stops!, offset, side),
+      fallbacks
+    )
     let stop: ProfileEntry | null = null
     for (const entry of entries) {
       if (entry.offset === offset && (side === 'after' || !stop)) {

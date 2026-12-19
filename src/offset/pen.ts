@@ -269,16 +269,16 @@ export function getContacts(v: CurveValues, t: number, pen: Pen): Contacts {
       // only touches zero:
       const middles: number[] = []
       const values: number[] = []
-      for (let i = 0, l = phis.length; i < l; i++) {
+      for (let i = 0; i < phis.length; i++) {
         const phi = (
-          (phis[i] + (i < l - 1 ? phis[i + 1] : phis[0] + full)) /
+          (phis[i] + (i < phis.length - 1 ? phis[i + 1] : phis[0] + full)) /
           2
         )
         middles.push(phi)
         values.push(f(phi))
       }
-      for (let i = 0, l = phis.length; i < l; i++) {
-        const j = i ? i - 1 : l - 1
+      for (let i = 0; i < phis.length; i++) {
+        const j = i ? i - 1 : phis.length - 1
         const phi0 = i ? middles[j] : middles[j] - full
         const f0 = values[j]
         if (f0 * values[i] < 0) {

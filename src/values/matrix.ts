@@ -16,6 +16,8 @@
 // slower here.
 import { Point } from '../basic/Point.ts'
 
+const { cos, PI, sin } = Math
+
 // The values of a matrix, as Matrix#values has them:
 export type MatrixValues = [
   a: number,
@@ -135,20 +137,20 @@ export function shearMatrix(
 
 // Rotates by the angle in degrees, around the point (x, y):
 export function rotateMatrix(v: MatrixValues, angle: number, x = 0, y = 0) {
-  angle *= Math.PI / 180
-  const cos = Math.cos(angle)
-  const sin = Math.sin(angle)
-  const tx = x - x * cos + y * sin
-  const ty = y - x * sin - y * cos
+  angle *= PI / 180
+  const c = cos(angle)
+  const s = sin(angle)
+  const tx = x - x * c + y * s
+  const ty = y - x * s - y * c
   const a = v[0]
   const b = v[1]
-  const c = v[2]
+  const c1 = v[2]
   const d = v[3]
-  v[0] = cos * a + sin * c
-  v[1] = cos * b + sin * d
-  v[2] = -sin * a + cos * c
-  v[3] = -sin * b + cos * d
-  v[4] += tx * a + ty * c
+  v[0] = c * a + s * c1
+  v[1] = c * b + s * d
+  v[2] = -s * a + c * c1
+  v[3] = -s * b + c * d
+  v[4] += tx * a + ty * c1
   v[5] += tx * b + ty * d
 }
 
