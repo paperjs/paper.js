@@ -144,7 +144,7 @@ export class Project extends PaperScopeItem {
   // Only declared, as activation handlers may set them during super():
   declare _changes: ProjectChange[] | null
   declare _changesById: Record<string, ProjectChange> | null
-  declare _removeSets?: Record<string, Record<string, Item> | null>
+  declare _removeSets?: Record<string, Set<Item>>
 
   /**
    * The function to be called when any project is activated, as
@@ -1185,21 +1185,19 @@ export class Project extends PaperScopeItem {
     if (sets) {
       // Always clear the drag set on mouseup
       if (type === 'mouseup') {
-        sets.mousedrag = null
+        delete sets.mousedrag
       }
       const set = sets[type]
       if (set) {
-        for (const item of Object.values(set)) {
+        delete sets[type]
+        for (const item of set) {
           // If we remove this item, we also need to erase it from all other
           // sets.
           for (const other of Object.values(sets)) {
-            if (other && other !== set) {
-              delete other[item.id]
-            }
+            other.delete(item)
           }
           item.remove()
         }
-        sets[type] = null
       }
     }
   }

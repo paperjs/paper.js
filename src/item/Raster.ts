@@ -45,7 +45,7 @@ import type { ColorLike } from '../style/Color.ts'
 import type { Project } from './Project.ts'
 import type { DrawParam } from './draw.ts'
 
-const { ceil, floor } = Math
+const { ceil, floor, hypot } = Math
 
 // The quality of the image smoothing of rasters:
 export type RasterSmoothing = 'low' | 'medium' | 'high' | 'off'
@@ -335,11 +335,8 @@ export class Raster extends Item {
    * inch).
    */
   get resolution(): Size {
-    const matrix = this._matrix
-    const origin = new Point(0, 0).transform(matrix)
-    const u = new Point(1, 0).transform(matrix).subtract(origin)
-    const v = new Point(0, 1).transform(matrix).subtract(origin)
-    return new Size(72 / u.length, 72 / v.length)
+    const [a, b, c, d] = this._matrix._values
+    return new Size(72 / hypot(a, b), 72 / hypot(c, d))
   }
 
   /**

@@ -522,24 +522,21 @@ export class Item extends Emitter {
   set(props: ItemProps<this>, exclude?: Record<string, boolean>): this
   set(props: Record<string, any>, exclude?: Record<string, boolean>): this {
     // The properties are set by their names:
-    const self: Record<string, any> = this
     if (props) {
       const prioritize = this._prioritize
-      // If there are prioritized keys, process them first.
-      for (const key of prioritize) {
+      const assign = (key: string) => {
         const value = props[key]
         if (value !== undefined && !(exclude && key in exclude)) {
-          self[key] = value
+          Reflect.set(this, key, value)
         }
       }
+      // If there are prioritized keys, process them first.
+      for (const key of prioritize) {
+        assign(key)
+      }
       for (const key in props) {
-        const value = props[key]
-        if (
-          value !== undefined &&
-          !(exclude && key in exclude) &&
-          !prioritize.includes(key)
-        ) {
-          self[key] = value
+        if (!prioritize.includes(key)) {
+          assign(key)
         }
       }
     }
@@ -2203,8 +2200,8 @@ export class Item extends Emitter {
     point: Point,
     options: HitTestOptions,
     // Used by the overrides:
-    _viewMatrix?: Matrix | null,
-    _strokeMatrix?: Matrix | null
+    viewMatrix?: Matrix | null,
+    strokeMatrix?: Matrix | null
   ): HitResult | HitResult[] | null {
     // The default implementation only handles 'fill' through #_contains(),
     // transparent fills too, see Path#_hitTestSelf():
@@ -3384,7 +3381,7 @@ export class Item extends Emitter {
     const sets = (this._project._removeSets ??= {})
     for (const [name, value] of Object.entries(options)) {
       if (value) {
-        ;(sets['mouse' + name] ??= {})[this.id] = this
+        ;(sets[`mouse${name}`] ??= new Set()).add(this)
       }
     }
     return this
