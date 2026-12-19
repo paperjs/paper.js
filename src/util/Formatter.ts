@@ -10,6 +10,8 @@
  * All rights reserved.
  */
 
+const { round } = Math
+
 /**
  * @private
  */
@@ -37,7 +39,7 @@ export class Formatter {
     // If precision is >= 16, don't do anything at all, since that appears
     // to be the limit of the precision (it actually varies).
     return this.precision < 16
-      ? Math.round(value * this.multiplier) / this.multiplier
+      ? round(value * this.multiplier) / this.multiplier
       : value
   }
 

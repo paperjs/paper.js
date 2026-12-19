@@ -36,8 +36,8 @@ export function getSize(element: Element): Size {
  */
 export function getInsets(element: Element): { start: Size; total: Size } {
   // Elements in a document always have styles:
-  const style: Record<string, any> = getStyles(element)!
-  function get(side: string) {
+  const style = getStyles(element)!
+  function get(side: 'Left' | 'Top' | 'Right' | 'Bottom') {
     return (
       parseFloat(style[`padding${side}`]) +
       parseFloat(style[`border${side}Width`])
@@ -90,7 +90,7 @@ export function setPrefixed(
     const prefixed = `webkit${name[0].toUpperCase()}${name.substring(1)}`
     const key = name in element ? name : prefixed in element ? prefixed : null
     if (key) {
-      ;(element as Record<string, any>)[key] = value
+      Reflect.set(element, key, value)
     }
   }
 }

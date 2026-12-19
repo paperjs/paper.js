@@ -30,6 +30,7 @@ const {
   floor,
   min,
   max,
+  PI,
   random,
   round,
   sin,
@@ -351,11 +352,11 @@ export class Point extends Base {
    * The vector's angle in degrees, measured from the x-axis to the vector.
    */
   get angle(): number {
-    return this.angleInRadians * 180 / Math.PI
+    return this.angleInRadians * 180 / PI
   }
 
   set angle(angle: number) {
-    this.angleInRadians = angle * Math.PI / 180
+    this.angleInRadians = angle * PI / 180
   }
 
   /**
@@ -392,7 +393,7 @@ export class Point extends Base {
    * @return the angle in degrees
    */
   getAngle(point: PointLike | number, y?: number): number {
-    return this.getAngleInRadians(point, y) * 180 / Math.PI
+    return this.getAngleInRadians(point, y) * 180 / PI
   }
 
   /**
@@ -454,7 +455,7 @@ export class Point extends Base {
    */
   getDirectedAngle(point: PointLike | number, y?: number): number {
     const other = Point.from(point, y)
-    return atan2(this.cross(other), this.dot(other)) * 180 / Math.PI
+    return atan2(this.cross(other), this.dot(other)) * 180 / PI
   }
 
   /**
@@ -506,13 +507,13 @@ export class Point extends Base {
    */
   rotate(angle: number, center?: PointLike): Point {
     if (angle === 0) return this.clone()
-    angle = angle * Math.PI / 180
+    angle = angle * PI / 180
     let point = center ? this.subtract(center) : this
-    const sin = Math.sin(angle)
-    const cos = Math.cos(angle)
+    const s = sin(angle)
+    const c = cos(angle)
     point = new Point(
-      point.x * cos - point.y * sin,
-      point.x * sin + point.y * cos
+      point.x * c - point.y * s,
+      point.x * s + point.y * c
     )
     return center ? point.add(center) : point
   }

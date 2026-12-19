@@ -71,12 +71,12 @@ export function serialize(
   compact?: boolean,
   dictionary?: JSONDictionary
 ): any {
-  options ??= {}
   const isRoot = !dictionary
+  const formatter = options?.formatter ?? new Formatter(options?.precision)
   let result: any
-  if (isRoot) {
+  if (!dictionary) {
     // Leave the caller's options untouched:
-    options = { ...options, formatter: new Formatter(options.precision) }
+    options = { ...options, formatter }
     // Create a simple dictionary object that handles all the storing and
     // retrieving of dictionary definitions and references, e.g. for symbols
     // and gradients. Items that want to support this need to define globally
@@ -128,12 +128,12 @@ export function serialize(
       result[key] = serialize(value, options, compact, dictionary)
     }
   } else if (typeof object === 'number') {
-    result = options.formatter!.number(object)
+    result = formatter.number(object)
   } else {
     result = object
   }
-  return isRoot && Object.keys(dictionary!.definitions).length > 0
-    ? [['dictionary', dictionary!.definitions], result]
+  return isRoot && Object.keys(dictionary.definitions).length > 0
+    ? [['dictionary', dictionary.definitions], result]
     : result
 }
 
@@ -164,11 +164,13 @@ export function deserialize(
       const name = json[0]
       // First see if this is perhaps a dictionary reference, and if so return
       // its definition instead.
-      if (json.length === 1 && /^#/.test(name)) {
-        return dictionary[name]
-      }
-      if (json.length === 1 && resolve && /^@/.test(name)) {
-        return resolve(name.slice(1))
+      if (json.length === 1 && typeof name === 'string') {
+        if (name.startsWith('#')) {
+          return dictionary[name]
+        }
+        if (resolve && name.startsWith('@')) {
+          return resolve(name.slice(1))
+        }
       }
       const ctor = classes[name]
       // Skip first type entry for arguments.
@@ -182,8 +184,8 @@ export function deserialize(
       }
     } else if (isPlainObject(json)) {
       res = {}
-      for (const key in json) {
-        res[key] = convert(json[key])
+      for (const [key, value] of Object.entries(json)) {
+        res[key] = convert(value)
       }
     }
     return res
@@ -191,8 +193,10 @@ export function deserialize(
 
   // Fill the dictionary as we go, since serialized symbols may contain
   // references to serialized gradients:
-  for (const key in definitions) {
-    dictionary[key] = convert(definitions[key])
+  if (definitions) {
+    for (const [key, value] of Object.entries(definitions)) {
+      dictionary[key] = convert(value)
+    }
   }
   return convert(root)
 }

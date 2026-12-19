@@ -118,7 +118,7 @@ export class Line extends Base {
    * The length of the line, from its point to its second point.
    */
   get length(): number {
-    return this.vector.length
+    return hypot(this.#vx, this.#vy)
   }
 
   /**
