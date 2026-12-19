@@ -45,7 +45,8 @@ import type { ItemProps } from './props.ts'
 import type { RectangleProps } from '../path/shapes.ts'
 import type { PathValues } from '../values/path.ts'
 
-const { hypot, max, PI } = Math
+const { hypot, min, max, PI } = Math
+const cornerSigns = [[1, 1], [-1, 1], [-1, -1], [1, -1]]
 
 // The types of shapes:
 export type ShapeType = 'rectangle' | 'circle' | 'ellipse'
@@ -680,17 +681,25 @@ function createShape(
 function getCornerCenter(shape: Shape, point: Point): Point | undefined {
   const radius = shape._radius as Size
   if (!radius.isZero()) {
-    const halfSize = shape._size.divide(2)
-    for (let q = 1; q <= 4; q++) {
+    const hx = shape._size.width / 2
+    const hy = shape._size.height / 2
+    const rx = radius.width
+    const ry = radius.height
+    const { x, y } = point
+    for (const [dx, dy] of cornerSigns) {
       // Calculate the bounding boxes of the four quarter ellipses that
       // define the rounded rectangle, and hit-test these.
-      // Setup `dir` to be in quadrant `q` (See Point#isInQuadrant()):
-      const dir = new Point(q > 1 && q < 4 ? -1 : 1, q > 2 ? -1 : 1)
-      const corner = dir.multiply(halfSize)
-      const center = corner.subtract(dir.multiply(radius))
-      const rect = new Rectangle(corner, center)
-      if (rect.contains(point)) {
-        return center
+      const cornerX = dx * hx
+      const centerX = cornerX - dx * rx
+      const cornerY = dy * hy
+      const centerY = cornerY - dy * ry
+      if (
+        x >= min(cornerX, centerX) &&
+        x <= max(cornerX, centerX) &&
+        y >= min(cornerY, centerY) &&
+        y <= max(cornerY, centerY)
+      ) {
+        return new Point(centerX, centerY)
       }
     }
   }
