@@ -57,7 +57,6 @@ export type HitTestOptions = {
   _tolerancePadding?: Size
   _viewMatrix?: Matrix | null
   _viewMatrixInverse?: Matrix | null
-  _childHit?: HitResult | false
 }
 
 /**

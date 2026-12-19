@@ -115,17 +115,10 @@ export function getCachedBounds(
       nonscaling: cached.nonscaling
     }
   }
-  if (isIntermediate) {
-    options.cacheItem = item
-  }
-  let result: ReturnType<Item['_getBounds']>
-  try {
-    result = item._getBounds(transform, options)
-  } finally {
-    if (isIntermediate) {
-      options.cacheItem = cacheItem
-    }
-  }
+  const result = item._getBounds(
+    transform,
+    isIntermediate ? { ...options, cacheItem: item } : options
+  )
   // _getBounds() returns either a Rectangle or { rect, nonscaling }:
   let { rect, nonscaling = false } =
     result instanceof Rectangle ? { rect: result } : result
