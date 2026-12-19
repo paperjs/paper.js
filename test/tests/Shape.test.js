@@ -223,4 +223,26 @@ describe('Shape', () => {
     const zero = Shape.ellipse({ center: [0, 0], radius: [10, 0] })
     equals(zero.contains([0, 0]), false)
   })
+
+  test('Shape.circle() with zero radius does not hit-test stroke or fill', () => {
+    const circle = Shape.circle({
+      center: [50, 50],
+      radius: 0,
+      fillColor: 'red',
+      strokeColor: 'black',
+      strokeWidth: 12
+    })
+    equals(circle.hitTest([53, 50]), null, 'stroke hit with zero radius')
+    equals(
+      circle.hitTest([50, 50], { fill: true, tolerance: 5 }),
+      null,
+      'fill hit with zero radius'
+    )
+    circle.strokeScaling = false
+    equals(
+      circle.hitTest([53, 50]),
+      null,
+      'non-scaling stroke hit with zero radius'
+    )
+  })
 })

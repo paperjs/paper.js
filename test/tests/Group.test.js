@@ -596,4 +596,22 @@ describe('Group', () => {
     equals(result.strokeBounds, bounds)
     equals(result.strokeWidth, 4, 'the scaled stroke')
   })
+
+  test('group.hitTestAll() returns the same group segment hit as group.hitTest()', () => {
+    const group = new Group([
+      new Path({
+        segments: [
+          [10, 10],
+          [20, 10]
+        ],
+        strokeColor: 'black'
+      })
+    ])
+    const options = { segments: true, tolerance: 8 }
+    const single = group.hitTest([16, 10], options)
+    const all = group.hitTestAll([16, 10], options)
+    const groupHit = all.find(hit => hit.item === group)
+    equals(groupHit?.type, single?.type)
+    equals(groupHit?.segment?.index, single?.segment?.index)
+  })
 })

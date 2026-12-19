@@ -210,40 +210,40 @@ export class PathFlattener extends Base {
   }
 
   // Returns the point of the path at the offset:
-  getPointAt(offset: number): Point {
+  getPointAt(offset: number): Point | null {
     return this.#evaluate(offset, getCurvePoint)
   }
 
   // Returns the normalized tangent of the path at the offset:
-  getTangentAt(offset: number): Point {
+  getTangentAt(offset: number): Point | null {
     return this.#evaluate(offset, getCurveTangent)
   }
 
   // Returns the normal of the path at the offset:
-  getNormalAt(offset: number): Point {
+  getNormalAt(offset: number): Point | null {
     return this.#evaluate(offset, getCurveNormal)
   }
 
   // Returns the weighted tangent of the path at the offset:
-  getWeightedTangentAt(offset: number): Point {
+  getWeightedTangentAt(offset: number): Point | null {
     return this.#evaluate(offset, getWeightedCurveTangent)
   }
 
   // Returns the weighted normal of the path at the offset:
-  getWeightedNormalAt(offset: number): Point {
+  getWeightedNormalAt(offset: number): Point | null {
     return this.#evaluate(offset, getWeightedCurveNormal)
   }
 
   // Returns the curvature of the path at the offset:
-  getCurvatureAt(offset: number): number {
+  getCurvatureAt(offset: number): number | null {
     return this.#evaluate(offset, getCurvature)
   }
 
   #evaluate<T>(
     offset: number,
     evaluate: (values: CurveValues, time: number) => T
-  ): T {
-    if (!this.#curves.length) return null!
+  ): T | null {
+    if (!this.#curves.length) return null
     const { index, time } = this.#get(offset)
     return evaluate(this.#curves[index], time)
   }

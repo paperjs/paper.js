@@ -275,19 +275,12 @@ export function hitTestItem(
   }
 
   if (!result) {
-    const { all } = options
-    const hitCount = all ? all.length : 0
-    result = item._hitTestChildren(localPoint, options, viewMatrix)
-    if (!result && shouldCheckSelf) {
-      // Reuse child hit status for hitTestAll() without filters so containers
-      // (Group#_hitTestSelf) don't re-traverse their subtrees a second time:
-      const prevChildHit = options._childHit
-      options._childHit =
-        all && !options.match && !options.class
-          ? (all[hitCount] ?? false)
-          : undefined
-      try {
-        result = filter(
+    result = (
+      item._hitTestChildren(localPoint, options, viewMatrix) || (
+        // NOTE: We don't call match on _hitTestChildren() because
+        // it is already called internally.
+        shouldCheckSelf &&
+        filter(
           item._hitTestSelf(
             localPoint,
             options,
@@ -297,10 +290,9 @@ export function hitTestItem(
             item.strokeScaling ? null : viewMatrix._shiftless().invert()
           )
         )
-      } finally {
-        options._childHit = prevChildHit
-      }
-    }
+      ) ||
+      null
+    )
   }
   // Transform the point back to the outer coordinate system, unless it
   // was collected in project coordinates already, see filter():
