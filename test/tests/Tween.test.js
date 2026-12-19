@@ -284,4 +284,22 @@ describe('Tween', () => {
     path.tween({ position: [0, 0] }, { position: [100, 0] }, 0)
     equals(path.position, new Point(100, 0))
   })
+
+  test('Tween preserves live object properties mutated in place before start', () => {
+    const point = new Point(0, 0)
+    const target = {
+      get pos() {
+        return point
+      },
+      set pos(value) {
+        point.set(value)
+      }
+    }
+    const tween = new Tween(target, null, { pos: new Point(100, 0) }, 1000)
+    equals(target.pos, new Point(0, 0))
+    tween.start().update(0.5)
+    equals(target.pos, new Point(50, 0))
+    tween.update(1)
+    equals(target.pos, new Point(100, 0))
+  })
 })

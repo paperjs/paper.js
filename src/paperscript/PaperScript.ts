@@ -63,6 +63,9 @@ export interface Compiled {
   // The names that the code refers to, not as property names, including
   // the helpers that compiling inserts, see execute():
   identifiers: string[]
+  // Top-level lexical declarations (`let`/`const`/`class`), which must not be
+  // shadowed by execute() wrapper parameters:
+  declared?: string[]
   // Whether the code creates its own tools:
   createsTool: boolean
 }
@@ -285,11 +288,11 @@ export function compile(code: string, options?: CompileOptions): Compiled {
         ) {
           const { operator } = node
           // To preserve line-breaks, get the code in between
-          // left & right, and replace the occurrence of the
-          // operator with its string counterpart:
-          const between = getBetween(node.left, node.right).replace(
-            new RegExp('\\' + operator),
-            `"${operator}"`
+          // left & right, and replace the operator outside any comments
+          // with its string counterpart:
+          const between = replaceBinaryOperator(
+            getBetween(node.left, node.right),
+            operator
           )
           replaceCode(
             node,
@@ -670,6 +673,9 @@ export function compile(code: string, options?: CompileOptions): Compiled {
       sourcesContent: [source]
     }
   }
+  // Collect top-level lexical bindings (`let`/`const`/`class`) so
+  // execute() does not re-declare them in its wrapper parameter list.
+  const declaredSet = new Set<string>()
   // Parse the code also without these features, for its identifiers:
   {
     let ast: acorn.Program
@@ -691,6 +697,26 @@ export function compile(code: string, options?: CompileOptions): Compiled {
       throw error
     }
     walkAST(ast, null)
+    const collectLexical = (decl: Node) => {
+      if (decl.type === 'VariableDeclaration' && decl.kind !== 'var') {
+        const names: string[] = []
+        for (const { id } of decl.declarations) {
+          collectNames(id, names)
+        }
+        for (const name of names) {
+          declaredSet.add(name)
+        }
+      } else if (decl.type === 'ClassDeclaration' && decl.id) {
+        declaredSet.add(decl.id.name)
+      }
+    }
+    for (const stmt of ast.body) {
+      collectLexical(
+        stmt.type === 'ExportNamedDeclaration' && stmt.declaration
+          ? stmt.declaration
+          : stmt
+      )
+    }
     // Mark ES modules like Babel and TypeScript do, so importers can
     // tell their default export from CommonJS-style exports. Added on
     // a new line at the end, so the lines before keep their numbers:
@@ -721,6 +747,7 @@ export function compile(code: string, options?: CompileOptions): Compiled {
     map,
     async: isAsync,
     identifiers: [...identifiers],
+    declared: declaredSet.size ? [...declaredSet] : undefined,
     createsTool
   }
 }
@@ -795,6 +822,7 @@ export function execute(
   )
   // The names that the code refers to, see compile():
   const identifiers = new Set(compiled.identifiers)
+  const declared = new Set(compiled.declared)
   const { importModule, globals = {} } = options
   // Only create a tool if the code refers to the tool or defines a global
   // tool handler, but creates no tools itself, and the host passes none:
@@ -820,9 +848,10 @@ export function execute(
   // function call.
   const params: string[] = []
   const args: any[] = []
-  // Expose the values as pseudo-globals, but only if they seem to be in use:
+  // Expose the values as pseudo-globals, but only if they seem to be in use
+  // and aren't shadowed by a top-level lexical declaration:
   function expose(values: Record<string, any>, key: string) {
-    if (identifiers.has(key)) {
+    if (identifiers.has(key) && !declared.has(key)) {
       params.push(key)
       args.push(values[key])
     }
@@ -898,7 +927,9 @@ export function execute(
   for (const key of handlers) {
     // Only export the handlers that the code defines or refers to:
     if (identifiers.has(key)) {
-      params.push(key)
+      if (!declared.has(key)) {
+        params.push(key)
+      }
       body += `\nmodule.exports.${key} = ${key};`
     }
   }
@@ -1059,6 +1090,24 @@ function isOperand(value: any): value is Point | Size | Color {
     value instanceof Size ||
     value instanceof Color
   )
+}
+
+// Replaces the binary operator token in `between`, skipping any preceding
+// single-line or multi-line comments that may contain the same character.
+function replaceBinaryOperator(between: string, operator: string): string {
+  const escaped = operator.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const pattern = new RegExp(
+    `//[^\\n\\r]*|/\\*[\\s\\S]*?\\*/|(${escaped})`,
+    'g'
+  )
+  let replaced = false
+  return between.replace(pattern, (match, op) => {
+    if (op && !replaced) {
+      replaced = true
+      return `"${operator}"`
+    }
+    return match
+  })
 }
 
 // Checks whether the identifier is the name of a property, which code doesn't

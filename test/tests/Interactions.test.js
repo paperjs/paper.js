@@ -1147,4 +1147,69 @@ describe.skipIf(isNodeContext)('Interactions', () => {
       container.remove()
     })
   }
+
+  test('pointerleave after clicking keeps focus on the clicked view', () => {
+    const view1 = paper.view
+    const project2 = new Project(new Size(100, 100))
+    const view2 = project2.view
+    const keys = []
+    currentProject.activate()
+    ;[view1, view2].forEach((view, index) => {
+      const { element } = view
+      element.style.position = 'fixed'
+      element.style.top = element.style.left = 0
+      document.body.appendChild(element)
+      view.onKeyDown = event => keys.push(`view${index + 1} ${event.key}`)
+    })
+    triggerPointerEvent('pointermove', new Point(10, 10), view2.element)
+    triggerPointerEvent('pointerdown', new Point(10, 10), view2.element)
+    triggerPointerEvent('pointerup', new Point(10, 10), view2.element)
+    triggerPointerEvent('pointerleave', new Point(-5, 10), view2.element)
+    triggerKeyEvent('keydown', 'a')
+    triggerKeyEvent('keyup', 'a')
+    equals(keys.join(), 'view2 a')
+    document.body.removeChild(view1.element)
+    document.body.removeChild(view2.element)
+    project2.remove()
+  })
+
+  test('removing the focused view restores focus to a remaining view', () => {
+    const view1 = paper.view
+    const project2 = new Project(new Size(100, 100))
+    const view2 = project2.view
+    const keys = []
+    currentProject.activate()
+    ;[view1, view2].forEach((view, index) => {
+      const { element } = view
+      element.style.position = 'fixed'
+      element.style.top = element.style.left = 0
+      document.body.appendChild(element)
+      view.onKeyDown = event => keys.push(`view${index + 1} ${event.key}`)
+    })
+    triggerPointerEvent('pointermove', new Point(10, 10), view2.element)
+    triggerPointerEvent('pointerdown', new Point(10, 10), view2.element)
+    triggerPointerEvent('pointerup', new Point(10, 10), view2.element)
+    document.body.removeChild(view2.element)
+    project2.remove()
+    triggerKeyEvent('keydown', 'b')
+    triggerKeyEvent('keyup', 'b')
+    equals(keys.join(), 'view1 b')
+    document.body.removeChild(view1.element)
+  })
+
+  test('Meta auto-repeat still releases previously pressed keys', () => {
+    const { agent } = paper
+    const { mac } = agent
+    agent.mac = true
+    try {
+      triggerKeyEvent('keydown', 'Meta', { metaKey: true })
+      triggerKeyEvent('keydown', 'a', { metaKey: true })
+      triggerKeyEvent('keydown', 'Meta', { metaKey: true, repeat: true })
+      equals(Key.isDown('a'), true)
+      triggerKeyEvent('keyup', 'Meta')
+      equals(Key.isDown('a'), false)
+    } finally {
+      agent.mac = mac
+    }
+  })
 })

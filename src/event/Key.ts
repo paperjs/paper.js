@@ -230,7 +230,7 @@ export function handleKey(
       // Keep track of the normal keys being pressed and trigger keyup
       // events for all these keys when meta is released:
       if (isDown) {
-        metaFixMap = new Map()
+        metaFixMap ??= new Map()
       } else {
         for (const [pressed, character] of metaFixMap ?? []) {
           // Make sure it wasn't released already in the meantime:
