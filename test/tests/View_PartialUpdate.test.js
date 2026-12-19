@@ -1052,7 +1052,7 @@ describe('View Partial Updates', () => {
       view.scale(1.1, [50, 50])
       view.translate(-40, 0)
       view.update()
-      const data = view.element.getContext('2d').getImageData(10, 50, 1, 1).data
+      const { data } = view.element.getContext('2d').getImageData(10, 50, 1, 1)
       equals(data[3], 255, 'uncovered left strip filled by overview')
     } finally {
       performance.now = now
