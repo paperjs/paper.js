@@ -18,6 +18,7 @@ import {
   Size,
   corners,
   getItemBounds,
+  getPathIntersections,
   hyphenate
 } from '../internal.ts'
 import type { PointLike } from '../basic/Point.ts'
@@ -332,10 +333,10 @@ export function intersectsItem(
     return false
   }
 
-  // Tell getIntersections() to return as soon as some intersections are
+  // Tell getPathIntersections() to return as soon as some intersections are
   // found, because all we care for here is there are some or none:
   return (
-    path1.getIntersections(path2, null, matrix, true).length > 0 ||
+    getPathIntersections(path1, path2, null, matrix, true).length > 0 ||
     contains(path2, matrix2, path1, matrix1) ||
     contains(path1, matrix1, path2, matrix2)
   )

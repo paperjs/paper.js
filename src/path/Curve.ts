@@ -1193,7 +1193,7 @@ export function getCurvesIntersections(
   curves2: Curve[] | null,
   values2: CurveValues[] | null,
   include?: ((location: CurveLocation) => boolean) | null,
-  _returnFirst?: boolean
+  returnFirst?: boolean
 ): CurveLocation[] {
   const isSelf = !curves2
   const others = curves2 ?? curves1
@@ -1215,7 +1215,7 @@ export function getCurvesIntersections(
       for (const index2 of collisions1) {
         // There might be already one location from the above
         // self-intersection check:
-        if (_returnFirst && locations.length) return locations
+        if (returnFirst && locations.length) return locations
         if (!isSelf || index2 > index1) {
           addIntersections(
             locations, include, curve1, v1, others[index2], otherValues[index2]
