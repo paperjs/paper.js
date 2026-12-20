@@ -466,4 +466,18 @@ describe('TextItem', () => {
     pt2.textPath = Path.line([0, 0], [200, 0])
     equals(pt1.equals(pt2), false, 'PathText textPath')
   })
+
+  test('PointText justifies without counting trailing whitespace', () => {
+    const createText = content =>
+      new PointText({
+        point: [210, 30],
+        content,
+        fontFamily: testFontFamily,
+        fontSize: 12,
+        justification: 'justify',
+        justificationLast: 'justify',
+        indentStart: -200
+      })
+    comparePixels(createText('a b   '), createText('a b'))
+  })
 })

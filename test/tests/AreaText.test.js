@@ -713,4 +713,57 @@ describe('AreaText', () => {
     text.scale(0)
     equals(text.lines.length > 0, true)
   })
+
+  test('Mixed font sizes in a row use the tallest run for baseline and fit', () => {
+    const text = createAreaText(new Rectangle(0, 0, 200, 120), 'a B\nC')
+    text.words[1].fontSize = 48
+    text.words[2].fontSize = 48
+    const tall = getFontMetrics(text.view, 'normal 48px ' + testFontFamily)
+    equals(
+      text.lines[0].baseline.point.y,
+      tall.ascent,
+      'first baseline follows the taller run',
+      { tolerance: 0.01 }
+    )
+    equals(
+      text.lines[1].baseline.point.y - text.lines[0].baseline.point.y,
+      48 * 1.2,
+      'second line clears the taller row',
+      { tolerance: 0.01 }
+    )
+    const clipped = createAreaText(new Rectangle(0, 0, 200, 30), 'a B')
+    clipped.words[1].fontSize = 48
+    equals(
+      clipped.lines.length,
+      0,
+      'row that grows past the area height overflows instead of sticking'
+    )
+  })
+
+  test('Soft hyphens do not affect piece width or rendered SVG text', () => {
+    const plain = createAreaText(
+      new Rectangle(0, 0, 200, 100),
+      'pneumonoultra'
+    )
+    const hyphenated = createAreaText(
+      new Rectangle(0, 0, 200, 100),
+      'pneu\u00admo\u00adno\u00adul\u00adtra'
+    )
+    equals(
+      hyphenated.lines.length,
+      1,
+      'soft hyphens on a single line take no width'
+    )
+    equals(
+      hyphenated.lines[0].bounds.width,
+      plain.lines[0].bounds.width,
+      'line bounds match without soft hyphens',
+      { tolerance: 0.01 }
+    )
+    equals(
+      hyphenated.exportSVG().textContent,
+      'pneumonoultra',
+      'exported SVG omits unsplit soft hyphens'
+    )
+  })
 })

@@ -101,61 +101,86 @@ export function layOutArea(areaText: AreaText): TextLine[] {
     let isComplete = false
     while (regions[region]) {
       const bounds = regions[region]
-      // The extent of what comes next, to find room:
-      const next = measureLine(
+      // Start with the metrics of the next character, then grow if runs
+      // on the row turn out taller:
+      const metrics = measureLine(
         areaText,
         pos,
         min(pos + 1, paragraph.end),
         style.direction
       )
-      const baseline =
-        y === null
-          ? bounds.top + offsets[region] + next.ascent
-          : y + next.lineHeight + space
       // Nothing without a height fits anywhere:
-      if (!next.lineHeight || next.lineHeight < 0) break
-      if (baseline + next.descent > bounds.bottom) {
+      if (!metrics.lineHeight || metrics.lineHeight < 0) break
+      const rowPos = pos
+      const rowLines = result.length
+      let baseline: number
+      for (;;) {
+        baseline =
+          y === null
+            ? bounds.top + offsets[region] + metrics.ascent
+            : y + metrics.lineHeight + space
+        if (baseline + metrics.descent > bounds.bottom) {
+          break
+        }
+        // Fill the spans at this height in reading order, each as far as it
+        // goes, then go on further down:
+        const spans = getSpans(
+          areaText,
+          bounds,
+          baseline,
+          metrics,
+          wraps,
+          rectBounds
+        )
+        if (style.direction === 'rtl') {
+          spans.reverse()
+        }
+        let hasGrown = false
+        for (let s = 0; s < spans.length; s++) {
+          if (isComplete) break
+          const span = spans[s]
+          const line = breakLine(
+            areaText,
+            pos,
+            paragraph,
+            wordEnds,
+            span,
+            getCut?.(result.length) ?? 0,
+            {
+              // A word too wide for any line takes one of its own where
+              // nothing narrows the region:
+              canForce: span[1] - span[0] >= bounds.width - GEOMETRIC_EPSILON
+            }
+          )
+          if (line) {
+            if (
+              line.ascent > metrics.ascent ||
+              line.descent > metrics.descent ||
+              line.lineHeight > metrics.lineHeight
+            ) {
+              metrics.ascent = max(metrics.ascent, line.ascent)
+              metrics.descent = max(metrics.descent, line.descent)
+              metrics.lineHeight = max(metrics.lineHeight, line.lineHeight)
+              hasGrown = true
+              break
+            }
+            line.y = baseline
+            line.region = region
+            result.push(line)
+            pos = line.end
+            isComplete = pos === paragraph.end
+          }
+        }
+        if (!hasGrown) break
+        pos = rowPos
+        result.length = rowLines
+        isComplete = false
+      }
+      if (baseline + metrics.descent > bounds.bottom) {
         // The region is full: on to the next one.
         region++
         y = null
         continue
-      }
-      // Fill the spans at this height in reading order, each as far as it
-      // goes, then go on further down:
-      const spans = getSpans(
-        areaText,
-        bounds,
-        baseline,
-        next,
-        wraps,
-        rectBounds
-      )
-      if (style.direction === 'rtl') {
-        spans.reverse()
-      }
-      for (let s = 0; s < spans.length; s++) {
-        if (isComplete) break
-        const span = spans[s]
-        const line = breakLine(
-          areaText,
-          pos,
-          paragraph,
-          wordEnds,
-          span,
-          getCut?.(result.length) ?? 0,
-          {
-            // A word too wide for any line takes one of its own where
-            // nothing narrows the region:
-            canForce: span[1] - span[0] >= bounds.width - GEOMETRIC_EPSILON
-          }
-        )
-        if (line) {
-          line.y = baseline
-          line.region = region
-          result.push(line)
-          pos = line.end
-          isComplete = pos === paragraph.end
-        }
       }
       y = baseline
       space = 0
