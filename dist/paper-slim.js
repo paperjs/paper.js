@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sun Dec 20 01:35:27 2026 +0100
+ * Date: Sun Dec 20 01:43:34 2026 +0100
  */
 var paper = (function() {
 
@@ -28659,7 +28659,8 @@ var paper = (function() {
 		dashOffset: ["stroke-dashoffset", "number"],
 		paintOrder: ["paint-order", "order"],
 		fontFamily: ["font-family", "string"],
-		fontWeight: ["font-weight", "font"],
+		fontStyle: ["font-style", "string"],
+		fontWeight: ["font-weight", "string"],
 		fontSize: ["font-size", "number"],
 		letterTracking: ["letter-spacing", "tracking"],
 		justification: [
@@ -29229,10 +29230,6 @@ var paper = (function() {
 		if (type === "style") {
 			if (cssBlendModes.has(value)) style.push(`${attribute}: ${value}`);
 			else attrs["data-paper-blend-mode"] = value;
-		} else if (type === "font") {
-			const font = `${value}`.match(/^(.*?)\s*\b(italic|oblique)\b\s*(.*)$/i);
-			attrs[attribute] = font ? `${font[1]} ${font[3]}`.trim() || "normal" : value;
-			if (font) attrs["font-style"] = font[2].toLowerCase();
 		} else attrs[attribute] = value == null ? "none" : type === "color" ? value.gradient ? exportGradient(value, options) : value.pattern ? exportPattern(value, options) : value.toCSS(true) : type === "array" ? value.join(",") : type === "lookup" ? entry.toSVG[value] : type === "tracking" ? value && `${value / 1e3}em` : value;
 	}
 	function applyStyle(item, node, options) {
@@ -29833,15 +29830,6 @@ var paper = (function() {
 		},
 		"data-paper-blend-mode"(item, value) {
 			if ("blendMode" in item) item.blendMode = value;
-		},
-		"font-style"(item, value) {
-			if ("fontWeight" in item) {
-				const weight = `${item.fontWeight}`.replace(/\s*\b(italic|oblique)\b/gi, "");
-				if (/^(italic|oblique)$/i.test(value)) {
-					const style = value.toLowerCase();
-					item.fontWeight = /^(normal|400)$/.test(weight) ? style : `${weight} ${style}`;
-				} else if (value === "normal") item.fontWeight = weight || "normal";
-			}
 		},
 		"letter-spacing"(item, value) {
 			if ("letterTracking" in item) {

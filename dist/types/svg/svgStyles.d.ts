@@ -1,5 +1,5 @@
 import type { Item } from '../item/Item.ts';
-export type SvgStyleType = 'string' | 'number' | 'color' | 'array' | 'lookup' | 'order' | 'font' | 'tracking' | 'style';
+export type SvgStyleType = 'string' | 'number' | 'color' | 'array' | 'lookup' | 'order' | 'tracking' | 'style';
 /**
  * How a style property of Paper.js maps to an SVG attribute.
  *

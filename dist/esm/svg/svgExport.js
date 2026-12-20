@@ -630,17 +630,6 @@ function setAttributes(attrs, style, entry, value, direction, options) {
             attrs['data-paper-blend-mode'] = value;
         }
     }
-    else if (type === 'font') {
-        // Paper.js combines the font style with the weight, while
-        // SVG keeps it in its own attribute:
-        const font = `${value}`.match(/^(.*?)\s*\b(italic|oblique)\b\s*(.*)$/i);
-        attrs[attribute] = font
-            ? `${font[1]} ${font[3]}`.trim() || 'normal'
-            : value;
-        if (font) {
-            attrs['font-style'] = font[2].toLowerCase();
-        }
-    }
     else {
         attrs[attribute] =
             value == null
