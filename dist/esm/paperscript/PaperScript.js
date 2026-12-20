@@ -579,7 +579,7 @@ export function compile(code, options) {
         map,
         async: isAsync,
         identifiers: [...identifiers],
-        declared: declaredSet.size ? [...declaredSet] : undefined,
+        declared: [...declaredSet],
         createsTool,
         imports
     };

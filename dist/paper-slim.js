@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sun Dec 20 02:11:02 2026 +0100
+ * Date: Sun Dec 20 09:43:48 2026 +0100
  */
 var paper = (function() {
 
@@ -25346,7 +25346,7 @@ var paper = (function() {
 			return layOutPath(this);
 		}
 		_getBounds(matrix, options) {
-			const { pieces } = this._getLayout()[0];
+			const pieces = this._getLayout()[0]?.pieces ?? [];
 			const strokeWidth = this._getStrokeWidth(options);
 			let bounds = new Rectangle();
 			for (const [i, piece] of pieces.entries()) {

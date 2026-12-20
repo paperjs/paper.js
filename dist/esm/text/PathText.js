@@ -41,7 +41,7 @@ export class PathText extends TextItem {
     }
     // Returns the letters' boxes, turned with them:
     _getBounds(matrix, options) {
-        const { pieces } = this._getLayout()[0];
+        const pieces = this._getLayout()[0]?.pieces ?? [];
         const strokeWidth = this._getStrokeWidth(options);
         let bounds = new Rectangle();
         for (const [i, piece] of pieces.entries()) {

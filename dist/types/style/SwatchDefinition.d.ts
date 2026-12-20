@@ -74,10 +74,10 @@ export interface SwatchDefinition {
      *
      * @readonly
      */
-    project: Project;
+    readonly project: Project;
     /**
      * The name of the swatch.
      */
-    get name(): string;
-    set name(name: string);
+    get name(): string | null;
+    set name(name: string | null);
 }

@@ -35,7 +35,7 @@ export interface Compiled {
     map: Record<string, unknown> | undefined;
     async: boolean;
     identifiers: string[];
-    declared?: string[];
+    declared: string[];
     createsTool: boolean;
     imports: CompiledImport[];
 }
