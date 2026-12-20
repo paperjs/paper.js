@@ -247,9 +247,15 @@ export function getProfileEntries(
   part: ProfilePart,
   from: number,
   to: number,
-  hasStart = part.closed || from > 0,
-  hasEnd = part.closed || to < part.length,
-  fallbacks: PenFallbacks = {}
+  {
+    hasStart = part.closed || from > 0,
+    hasEnd = part.closed || to < part.length,
+    fallbacks = {}
+  }: {
+    hasStart?: boolean
+    hasEnd?: boolean
+    fallbacks?: PenFallbacks
+  } = {}
 ): ProfileEntry[] {
   const { entries, length, closed } = part
   const stops = hasStart || hasEnd ? getStops(entries) : null
