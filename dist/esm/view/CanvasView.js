@@ -282,18 +282,25 @@ export class CanvasView extends View {
         };
         ctx.save();
         ctx.globalCompositeOperation = 'copy';
-        const isCovered = matrix.a >= kept.matrix.a * (1 - shiftEpsilon);
+        // The pixels that the kept picture covers in full. Where its edges cover
+        // pixels in part, the overview stays under them, or they would show as a
+        // seam:
+        const { width, height } = this._element;
+        const { a, x, y } = getPlace(kept);
+        const left = ceil(x);
+        const top = ceil(y);
+        const right = floor(x + a * width);
+        const bottom = floor(y + a * height);
+        const isCovered = (left <= 0 &&
+            top <= 0 &&
+            right >= width &&
+            bottom >= height);
         if (overview && !overview.steps && !isCovered) {
             draw(overview);
             // Clear the place of the kept picture, as the overview would show
-            // through where that has nothing. Where its edges cover pixels in
-            // part, the overview stays under them, or they would show as a seam:
-            const { width, height } = this._element;
-            const { a, x, y } = getPlace(kept);
-            const left = ceil(x);
-            const top = ceil(y);
+            // through where that has nothing:
             ctx.setTransform(1, 0, 0, 1, 0, 0);
-            ctx.clearRect(left, top, floor(x + a * width) - left, floor(y + a * height) - top);
+            ctx.clearRect(left, top, right - left, bottom - top);
             ctx.globalCompositeOperation = 'source-over';
         }
         draw(kept);

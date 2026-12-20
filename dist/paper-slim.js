@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sun Dec 20 01:25:36 2026 +0100
+ * Date: Sun Dec 20 01:27:49 2026 +0100
  */
 var paper = (function() {
 
@@ -17817,10 +17817,13 @@ var paper = (function() {
 		const parent = item._parent;
 		if (parent instanceof CompoundPath) return isItemUpdated(parent, updateVersion);
 		const version = item._updateVersion;
-		let updated = version === updateVersion;
-		if (!updated && version !== -updateVersion && parent?._visible && isItemUpdated(parent, updateVersion)) {
-			item._updateVersion = updateVersion;
-			updated = true;
+		let updated = false;
+		if (item._visible) {
+			updated = version === updateVersion;
+			if (!updated && version !== -updateVersion && parent && isItemUpdated(parent, updateVersion)) {
+				item._updateVersion = updateVersion;
+				updated = true;
+			}
 		}
 		return updated;
 	}
@@ -27281,15 +27284,17 @@ var paper = (function() {
 			};
 			ctx.save();
 			ctx.globalCompositeOperation = "copy";
-			const isCovered = matrix.a >= kept.matrix.a * .999999;
+			const { width, height } = this._element;
+			const { a, x, y } = getPlace(kept);
+			const left = ceil(x);
+			const top = ceil(y);
+			const right = floor(x + a * width);
+			const bottom = floor(y + a * height);
+			const isCovered = left <= 0 && top <= 0 && right >= width && bottom >= height;
 			if (overview && !overview.steps && !isCovered) {
 				draw(overview);
-				const { width, height } = this._element;
-				const { a, x, y } = getPlace(kept);
-				const left = ceil(x);
-				const top = ceil(y);
 				ctx.setTransform(1, 0, 0, 1, 0, 0);
-				ctx.clearRect(left, top, floor(x + a * width) - left, floor(y + a * height) - top);
+				ctx.clearRect(left, top, right - left, bottom - top);
 				ctx.globalCompositeOperation = "source-over";
 			}
 			draw(kept);
