@@ -1159,6 +1159,7 @@ describe('PaperScript', () => {
       { specifier: 'a.js', attributes: undefined }
     ])
     equals(PaperScript.compile('var a = 1').imports, [])
+    equals(PaperScript.compile('var a = 1').declared, [])
     equals(
       PaperScript.compile('var a = /x/g').imports,
       [],

@@ -192,9 +192,13 @@ path.fillColor = { hue: 90, saturation: 1, brightness: 1 }
 path.fillColor = { cyan: 1 }
 // Or a swatch that they refer to:
 const ink = new SwatchDefinition({ color: 'red', name: 'Ink' })
+const inkName: string | null = ink.name
+ink.name = null
+// @ts-expect-error: project on a swatch definition is read-only
+ink.project = paper.project
 path.fillColor = { swatch: ink, tint: 0.5 }
 const swatch: SwatchDefinition | null | undefined = path.fillColor?.swatch
-console.log(swatch, paper.project.swatchDefinitions)
+console.log(swatch, inkName, paper.project.swatchDefinitions)
 new Curve(path.firstSegment!, path.lastSegment!)
 // @ts-expect-error: curves of paths are created by the paths
 new Curve(path, path.firstSegment!, path.lastSegment!)
