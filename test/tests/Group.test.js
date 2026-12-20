@@ -19,6 +19,7 @@ import paper, {
   Point,
   PointText,
   Rectangle,
+  Shape,
   SymbolDefinition
 } from 'paper'
 import { comparePixels, equals, test } from '../helpers.js'
@@ -169,6 +170,78 @@ describe('Group', () => {
     group2.addChild(Path.circle([50, 50], 40))
     group2.selectedColor = 'black'
     comparePixels(group1, group2)
+  })
+
+  test('group.selected draws selection of visible children', () => {
+    const createGroup = () => {
+      const group = new Group({
+        children: [
+          Path.rectangle({ point: [10, 10], size: [30, 20] }),
+          Shape.circle({ center: [65, 25], radius: 12 }),
+          new Group([Path.line([15, 50], [75, 50])]),
+          Path.rectangle({ point: [10, 70], size: [20, 20], visible: false })
+        ]
+      })
+      group.translate(5, 5)
+      return group
+    }
+    const group1 = createGroup()
+    group1.selected = true
+    equals(
+      group1.children.map(child => child.selected),
+      [false, false, false, false]
+    )
+
+    const group2 = createGroup()
+    group2.children[0].selected = true
+    group2.children[1].selected = true
+    group2.children[2].firstChild.selected = true
+    comparePixels(group1, group2)
+  })
+
+  test('group.selected respects child selectedColor', () => {
+    const createGroup = () =>
+      new Group([
+        Path.rectangle({
+          point: [10, 10],
+          size: [30, 20],
+          selectedColor: 'red'
+        }),
+        Path.rectangle({ point: [50, 10], size: [30, 20] })
+      ])
+    const group1 = createGroup()
+    group1.selected = true
+    const group2 = createGroup()
+    group2.children[0].selected = true
+    group2.children[1].selected = true
+    comparePixels(group1, group2)
+  })
+
+  test('hitTest() with selected: true hits a selected group', () => {
+    const path = Path.rectangle({
+      point: [10, 10],
+      size: [40, 40],
+      fillColor: 'red'
+    })
+    const group = new Group([path])
+    group.selected = true
+    equals(path.selected, false)
+
+    const hit = paper.project.hitTest([30, 30], { fill: true, selected: true })
+    equals(hit?.item === group, true, 'hitTest selected')
+
+    const hitGroup = paper.project.hitTest([30, 30], {
+      fill: true,
+      selected: true,
+      class: Group
+    })
+    equals(hitGroup?.item === group, true, 'hitTest selected class: Group')
+
+    const hits = paper.project.hitTestAll([30, 30], {
+      fill: true,
+      selected: true
+    })
+    equals(hits.length === 1 && hits[0].item === group, true, 'hitTestAll')
   })
 
   test('Group#isEmpty(recursively)', () => {

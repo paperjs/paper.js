@@ -342,6 +342,12 @@ Text styles take their names from CSS where it has them:
   smaller and a larger value, so such strokes get a different outline.
 - `Project#selectedItems` lists items in drawing order, groups before their
   children, instead of in the order they were created.
+- `Group#selected` (and `Layer#selected`) reads and sets only the group's own
+  selection state when `true`, matching `Project#selectedItems` and
+  `CompoundPath#selected`, while drawing its children's selection outlines.
+  Setting `selected` to `false` on a group or compound path still deselects
+  its descendants (just as `Path#selected = false` deselects its segments). Use
+  `fullySelected` to select or check a group and all its descendants.
 
 **Projects in another app** (`paper/hosted`)
 

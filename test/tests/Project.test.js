@@ -499,6 +499,7 @@ describe('Project', () => {
     path2.selected = true
     path1.selected = true
     group.selected = true
+    child.selected = true
     path1.bringToFront()
     equals(project.selectedItems, [path2, group, child, path1])
   })

@@ -101,7 +101,7 @@ describe('Getting and Matching Items', () => {
         paper.project.getItems({
           selected: true
         }).length,
-      2
+      1
     )
 
     raster.selected = true

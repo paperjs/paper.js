@@ -336,6 +336,31 @@ describe('View Partial Updates', () => {
     scene.box.selected = false
   })
 
+  testUpdate('moving a child of a selected group', true, ({ group }) => {
+    group.selected = true
+    settle()
+    group.firstChild.translate(-10, -10)
+  })
+
+  testUpdate('selecting and deselecting a clipped group', true, () => {
+    const clip = Path.rectangle({ point: [15, 65], size: [20, 20] })
+    const art = Path.rectangle({
+      point: [5, 60],
+      size: [45, 30],
+      fillColor: 'orange'
+    })
+    const line = Path.line({
+      from: [5, 92],
+      to: [85, 92],
+      strokeColor: 'black'
+    })
+    const group = new Group({ children: [clip, art, line], clipped: true })
+    settle()
+    group.selected = true
+    settle()
+    group.selected = false
+  })
+
   testUpdate('moving a selected path', true, ({ box }) => {
     box.fullySelected = true
     settle()

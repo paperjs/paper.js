@@ -72,10 +72,8 @@ describe('Hosted', () => {
           }
           columns.keys[i] = item.id
           columns.types[i] = index
-          // A container's own selection, not its children's:
-          const selected = item.selected && !(item instanceof Group)
           columns.flags[i] = (
-            (selected ? 1 : 0) |
+            (item.selected ? 1 : 0) |
             (item.visible ? 2 : 0) |
             (item.locked ? 4 : 0) |
             (item.strokeScaling !== false ? 8 : 0) |
@@ -2901,15 +2899,14 @@ describe('Hosted', () => {
       const json = project.exportContent(group)
       group.selected = true
       const selected = project.exportContent(group)
-      group.firstChild.selected = false
+      group.lastChild.selected = true
       project.importContent(group, json)
       equals(
         group.children.map(child => child.selected),
         [false, true]
       )
-      equals(group.selected, true, 'through its child')
-      group.lastChild.selected = false
       equals(group.selected, false)
+      group.lastChild.selected = false
       project.importContent(group, selected)
       equals(
         group.children.map(child => child.selected),
