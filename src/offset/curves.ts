@@ -1073,11 +1073,12 @@ export function isThin({ paths }: RegionValues, tolerance: number): boolean {
     area += getCurveArea(v)
     length += getCurveLength(v)
   }
+  const sign = area < 0 ? -1 : 1
   return (
     abs(area) <= half * length &&
     !curves.some(v => {
       const inside = getCurvePoint(v, 0.5).subtract(
-        getCurveNormal(v, 0.5).multiply(half)
+        getCurveNormal(v, 0.5).multiply(sign * half)
       )
       let winding = 0
       let distance = Infinity

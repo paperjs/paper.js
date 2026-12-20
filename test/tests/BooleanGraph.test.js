@@ -14,7 +14,7 @@ import { describe } from 'vitest'
 import { createGraph, traceGraph } from '../../src/boolean/graph.ts'
 import { splitGraph } from '../../src/boolean/split.ts'
 import { uniteRegions } from '../../src/boolean/operations.ts'
-import { getPathSegments } from '../../src/values/path.ts'
+import { getPathArea, getPathSegments } from '../../src/values/path.ts'
 import { reduceRegion } from '../../src/values/region.ts'
 import { equals, test } from '../helpers.js'
 
@@ -317,6 +317,44 @@ describe('Boolean graph', () => {
         [[[60, 20], [60, 60]], true, false],
         [[[60, 60], [60, 80]], false, false]
       ]
+    )
+  })
+
+  test('traceGraph() keeps merged straight hot-pixel cuts in order', () => {
+    const e = 1.56e-5
+    const rect = {
+      fillRule: 'nonzero',
+      paths: [
+        { closed: true, segments: [[0, 0], [55, 0], [55, 100], [0, 100]] }
+      ]
+    }
+    const chain = {
+      closed: true,
+      segments: [
+        [50 - 6 * e, -2.5 * e],
+        [50 - 5.5 * e, 0],
+        [50 - 2.5 * e, 2.5 * e],
+        [50, 0],
+        [50, 20],
+        [50 - 6 * e, 20]
+      ]
+    }
+    const adjacent = {
+      closed: true,
+      segments: [
+        [50 - 0.5 * e, -2 * e],
+        [50 - 0.5 * e, -40],
+        [100, -40],
+        [100, -2 * e]
+      ]
+    }
+    const united = traceGraph(
+      [rect, { fillRule: 'nonzero', paths: [chain, adjacent] }],
+      (a, b) => a || b
+    )
+    equals(
+      Math.round(united.reduce((sum, path) => sum + getPathArea(path), 0)),
+      7500
     )
   })
 })

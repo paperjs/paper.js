@@ -661,14 +661,7 @@ function mergeVertices(graph: Graph, points: Points, collisions: number[][]) {
             ) {
               const { cut1, cut2 } = piece
               const cut = {
-                time: curves[i].hasHandles
-                  ? cut1.time + (cut2.time - cut1.time) * t
-                  : getNearestCurveTimeCoordinates(
-                      values[i],
-                      vertex.x,
-                      vertex.y,
-                      epsilon
-                    ),
+                time: cut1.time + (cut2.time - cut1.time) * t,
                 point: vertex.point
               }
               cuts[i].push(cut)
