@@ -759,24 +759,55 @@ describe('SvgExport', () => {
     equals(text.exportSVG().getAttribute('letter-spacing'), '0.1em')
   })
 
-  test('Export SVG text with italic font weights', () => {
+  test('Export SVG text with fontStyle', () => {
     const text = new PointText({
       point: [10, 20],
       content: 'One',
-      fontWeight: 'bold italic'
+      fontWeight: 'bold',
+      fontStyle: 'italic'
     })
-    // SVG keeps the font style apart from the weight:
     let node = text.exportSVG()
     equals(node.getAttribute('font-weight'), 'bold')
     equals(node.getAttribute('font-style'), 'italic')
-    text.fontWeight = 'oblique'
+    text.fontWeight = 'normal'
+    text.fontStyle = 'oblique'
     node = text.exportSVG()
     equals(node.getAttribute('font-weight'), 'normal')
     equals(node.getAttribute('font-style'), 'oblique')
     text.fontWeight = 600
-    node = text.exportSVG()
+    text.fontStyle = 'normal'
+    new PointText({
+      point: [10, 40],
+      content: 'Two',
+      fontWeight: 'bold'
+    })
+    node = paper.project.exportSVG().querySelector('text')
     equals(node.getAttribute('font-weight'), '600')
-    equals(node.getAttribute('font-style'), null)
+    equals(
+      node.getAttribute('font-style'),
+      null,
+      'default normal reduces under layer'
+    )
+    const group = new Group([text])
+    group.fontStyle = 'italic'
+    node = group.exportSVG()
+    equals(node.getAttribute('font-style'), 'italic', 'group sets italic')
+    equals(
+      node.firstChild.getAttribute('font-style'),
+      null,
+      'child reduces matching font-style'
+    )
+    const mixed = new PointText({
+      point: [10, 20],
+      content: 'One Two'
+    })
+    mixed.getRange(4, 7).fontStyle = 'italic'
+    node = mixed.exportSVG()
+    equals(
+      node.childNodes[1].getAttribute('font-style'),
+      'italic',
+      'styled span exports italic'
+    )
   })
 
   test('Export SVG rasters with reuseImages (#1993)', assert => {

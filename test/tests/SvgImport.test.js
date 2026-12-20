@@ -619,30 +619,30 @@ describe('SvgImport', () => {
       ).firstChild
     }
 
-    // Paper.js combines the font style with the weight:
-    equals(
-      importText('font-weight="bold" font-style="italic"').fontWeight,
-      'bold italic'
-    )
-    equals(importText('font-style="oblique"').fontWeight, 'oblique')
-    equals(
-      importText('style="font-weight: 600; font-style: italic"').fontWeight,
-      '600 italic'
-    )
-    equals(
-      importText('font-weight="bold" font-style="normal"').fontWeight,
-      'bold'
-    )
+    let text = importText('font-weight="bold" font-style="italic"')
+    equals(text.fontWeight, 'bold')
+    equals(text.fontStyle, 'italic')
+    text = importText('font-style="oblique"')
+    equals(/^(normal|400)$/.test(`${text.fontWeight}`), true)
+    equals(text.fontStyle, 'oblique')
+    text = importText('style="font-weight: 600; font-style: italic"')
+    equals(text.fontWeight, '600')
+    equals(text.fontStyle, 'italic')
+    text = importText('font-weight="bold" font-style="normal"')
+    equals(text.fontWeight, 'bold')
+    equals(text.fontStyle, 'normal')
   })
 
-  test('Export and import SVG text with italic font weights', () => {
+  test('Export and import SVG text with fontStyle', () => {
     const text = new PointText({
       point: [10, 20],
       content: 'One',
-      fontWeight: 'bold italic'
+      fontWeight: 'bold',
+      fontStyle: 'italic'
     })
     const imported = paper.project.importSVG(text.exportSVG())
-    equals(imported.fontWeight, 'bold italic')
+    equals(imported.fontWeight, 'bold')
+    equals(imported.fontStyle, 'italic')
   })
 
   test('Import SVG Image', assert => {
@@ -1470,7 +1470,8 @@ describe('SvgImport', () => {
     equals(rect.fillColor.alpha, 0.5)
     equals(rect.shadowBlur, 3)
     const text = imported.children[1].children[1]
-    equals(text.fontWeight, 'bold italic')
+    equals(text.fontWeight, 'bold')
+    equals(text.fontStyle, 'italic')
   })
 
   test('Import SVG font-style="normal" clears inherited italic', () => {
@@ -1480,7 +1481,7 @@ describe('SvgImport', () => {
       '</svg>'
     )
     const text = paper.project.importSVG(svg).firstChild.firstChild
-    equals(text.fontWeight, 'normal')
+    equals(text.fontStyle, 'normal')
   })
 
   test('Import SVG skips self-referential symbols and handles 0/1-stop gradients', () => {

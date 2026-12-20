@@ -959,26 +959,6 @@ Object.assign(attributes, {
     }
   },
 
-  'font-style'(item, value) {
-    // Paper.js combines the font style with the weight. Applied after
-    // font-weight, which comes first as one of the svgStyles. Browsers
-    // report the computed weight, so normal comes as 400:
-    if ('fontWeight' in item) {
-      const weight = `${item.fontWeight}`.replace(
-        /\s*\b(italic|oblique)\b/gi,
-        ''
-      )
-      if (/^(italic|oblique)$/i.test(value)) {
-        const style = value.toLowerCase()
-        item.fontWeight = /^(normal|400)$/.test(weight)
-          ? style
-          : `${weight} ${style}`
-      } else if (value === 'normal') {
-        item.fontWeight = weight || 'normal'
-      }
-    }
-  },
-
   'letter-spacing'(item, value) {
     // Convert to letter tracking, in thousandths of an em. 'normal' is 0:
     if ('letterTracking' in item) {
