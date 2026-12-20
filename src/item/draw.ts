@@ -1235,19 +1235,23 @@ export function isItemUpdated(item: Item, updateVersion: number): boolean {
   // In case a parent is visible but isn't drawn (e.g. opacity == 0), the
   // _updateVersion of all its children will not be updated, but the
   // children should still be considered updated, and selections should be
-  // drawn for them. Excluded are only items with _visible == false:
+  // drawn for them. Excluded are only items with _visible == false, and with
+  // them their children.
   // Items outside of the areas that a view draws carry the negated version,
   // which also leaves out their children, see drawItem().
   const version = item._updateVersion
-  let updated = version === updateVersion
-  if (
-    !updated &&
-    version !== -updateVersion &&
-    parent?._visible &&
-    isItemUpdated(parent, updateVersion)
-  ) {
-    item._updateVersion = updateVersion
-    updated = true
+  let updated = false
+  if (item._visible) {
+    updated = version === updateVersion
+    if (
+      !updated &&
+      version !== -updateVersion &&
+      parent &&
+      isItemUpdated(parent, updateVersion)
+    ) {
+      item._updateVersion = updateVersion
+      updated = true
+    }
   }
   return updated
 }

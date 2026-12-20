@@ -391,6 +391,23 @@ describe('Item Drawing', () => {
       equals(isDrawn(25), true, 'a child inside')
       equals(isDrawn(85), false, 'a child outside of a group inside')
     })
+
+    test('are left out with hidden items, but not transparent ones', () => {
+      const create = (x, options) =>
+        Path.rectangle({
+          point: [x, 10],
+          size: [10, 10],
+          selected: true,
+          ...options
+        })
+      create(10, { visible: false })
+      create(30, { opacity: 0 })
+      paper.view.update(true)
+      const selection = new Color(0, 157 / 255, 236 / 255, 1)
+      // The squares of their first points:
+      equals(getViewPixel(8.5, 8.5), empty, 'a hidden item')
+      equals(getViewPixel(28.5, 8.5), selection, 'a transparent item')
+    })
   })
 
   describe('Class-level handlers', () => {

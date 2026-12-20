@@ -665,6 +665,16 @@ describe('View Partial Updates', () => {
     }
   )
 
+  testFastZoom('panning with fastZoom', 1.5, (getAlpha, isSame, view) => {
+    takePicture(view)
+    // The square outside of the view moves in, beside the kept picture:
+    view.translate(30, 0)
+    equals(view.update(), true, 'the picture was moved')
+    equals(getAlpha(7, 77), 255, 'the overview shows beside it')
+    takePicture(view)
+    equals(isSame(), true, 'the same as drawn in full')
+  })
+
   testFastZoom(
     'zooming on with fastZoom before the next picture is there',
     0.75,
