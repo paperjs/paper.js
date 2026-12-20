@@ -484,6 +484,19 @@ describe('Path', () => {
     equals(() => handleOut.normalize(), new Point(0, 1))
   })
 
+  test('Path#simplify() keeps a single-point closed path', () => {
+    const path = new Path({ segments: [[10, 10]], closed: true })
+    equals(path.simplify(), true)
+    equals(path.segments.length, 1)
+    equals(path.firstSegment.point, new Point(10, 10))
+  })
+
+  test('Path#getLocationAt() returns null for negative offsets', () => {
+    const path = Path.line([0, 0], [100, 0])
+    equals(path.getLocationAt(-20), null)
+    equals(path.getLocationAt(-200), null)
+  })
+
   test('Path#smooth(options) up to a negative index on a closed path', () => {
     const path = Path.rectangle({ point: [0, 0], size: [100, 100] })
     path.smooth({ type: 'continuous', from: 0, to: -1 })

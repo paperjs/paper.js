@@ -754,6 +754,31 @@ describe('Curve', () => {
       new Rectangle(0, -5, 100, 10),
       'path.firstCurve.strokeBounds'
     )
+    // Curves of multi-curve paths cap both ends using their own tangents:
+    const corner = new Path({
+      segments: [[0, 0], [100, 0], [100, 100]],
+      strokeColor: 'black',
+      strokeWidth: 20,
+      strokeCap: 'butt'
+    })
+    equals(
+      corner.firstCurve.strokeBounds,
+      new Rectangle(0, -10, 100, 20),
+      'multi-curve butt end cap'
+    )
+    const diagonal = new Path({
+      segments: [[0, 0], [100, 100], [200, 100]],
+      strokeColor: 'black',
+      strokeWidth: 20,
+      strokeCap: 'square'
+    })
+    const pad = 10 * Math.SQRT2
+    equals(
+      diagonal.firstCurve.strokeBounds,
+      new Rectangle(-pad, -pad, 100 + 2 * pad, 100 + 2 * pad),
+      'multi-curve square end cap',
+      { tolerance: 0.01 }
+    )
   })
 
   test('Curve#getNearestPoint() between the first samples of a fast curve', () => {
