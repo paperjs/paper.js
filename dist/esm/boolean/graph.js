@@ -396,9 +396,7 @@ function mergeVertices(graph, points, collisions) {
                             isPassed(piece, point))) {
                             const { cut1, cut2 } = piece;
                             const cut = {
-                                time: curves[i].hasHandles
-                                    ? cut1.time + (cut2.time - cut1.time) * t
-                                    : getNearestCurveTimeCoordinates(values[i], vertex.x, vertex.y, epsilon),
+                                time: cut1.time + (cut2.time - cut1.time) * t,
                                 point: vertex.point
                             };
                             cuts[i].push(cut);

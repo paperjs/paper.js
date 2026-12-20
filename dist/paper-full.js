@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sun Dec 20 01:43:34 2026 +0100
+ * Date: Sun Dec 20 02:04:47 2026 +0100
  *
  ***
  *
@@ -6698,7 +6698,7 @@ var paper = (function() {
 							if (t > 0 && t < 1 && (point.isClose(getCurvePoint(piece.values, t), epsilon) || isPassed(piece, point))) {
 								const { cut1, cut2 } = piece;
 								const cut = {
-									time: curves[i].hasHandles ? cut1.time + (cut2.time - cut1.time) * t : getNearestCurveTimeCoordinates(values[i], vertex.x, vertex.y, epsilon),
+									time: cut1.time + (cut2.time - cut1.time) * t,
 									point: vertex.point
 								};
 								cuts[i].push(cut);
@@ -7864,8 +7864,9 @@ var paper = (function() {
 			area += getCurveArea(v);
 			length += getCurveLength(v);
 		}
+		const sign = area < 0 ? -1 : 1;
 		return abs$23(area) <= half * length && !curves.some((v) => {
-			const inside = getCurvePoint(v, .5).subtract(getCurveNormal(v, .5).multiply(half));
+			const inside = getCurvePoint(v, .5).subtract(getCurveNormal(v, .5).multiply(sign * half));
 			let winding = 0;
 			let distance = Infinity;
 			for (const other of curves) {
