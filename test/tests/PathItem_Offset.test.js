@@ -1603,4 +1603,25 @@ describe('PathItem offsetting', () => {
     equals(getCurvatureExtrema(arch), [0.5])
     equals(getCuspTimes(arch, 40).length, 2)
   })
+
+  test('Path#outline() keeps wide bulbs of thin-ratio CCW holes', () => {
+    const path = new Path({
+      segments: [
+        [0, 0],
+        [2000, 0],
+        [2000, 20.02],
+        [1012, 20.02],
+        [1012, 42.02],
+        [990, 42.02],
+        [990, 20.02],
+        [0, 20.02]
+      ],
+      closed: true,
+      strokeWidth: 20,
+      insert: false
+    })
+    const outlined = path.outline({ insert: false })
+    equals(outlined.className, 'CompoundPath')
+    equals(outlined.children.length, 2, 'keeps the inner hole')
+  })
 })
