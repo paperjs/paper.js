@@ -76,7 +76,7 @@ export interface Compiled {
   identifiers: string[]
   // Top-level lexical declarations (`let`/`const`/`class`), which must not be
   // shadowed by execute() wrapper parameters:
-  declared?: string[]
+  declared: string[]
   // Whether the code creates its own tools:
   createsTool: boolean
   // The modules that the code imports and re-exports from statically, in
@@ -783,7 +783,7 @@ export function compile(code: string, options?: CompileOptions): Compiled {
     map,
     async: isAsync,
     identifiers: [...identifiers],
-    declared: declaredSet.size ? [...declaredSet] : undefined,
+    declared: [...declaredSet],
     createsTool,
     imports
   }

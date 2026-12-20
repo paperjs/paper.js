@@ -6,6 +6,8 @@ import type { Host } from 'paper/hosted'
 
 paper.setup(new Size(100, 100))
 const compiled = PaperScript.compile('var point = new Point(10, 20) * 2')
+const declared: string[] = compiled.declared
+console.log(declared)
 const result: unknown = PaperScript.execute(compiled, paper, {
   url: 'script.js'
 })

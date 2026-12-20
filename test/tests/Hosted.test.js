@@ -1639,6 +1639,14 @@ describe('Hosted', () => {
     equals(getLines(area), getLines(original))
   })
 
+  test('Hosted PathText handles an empty layout', () => {
+    const res = createHostedText(),
+      { path } = res.project.layers[0].children
+    res.host.layOut = () => ({ end: 0, lines: [] })
+    path.content = ''
+    equals(path.bounds, new Rectangle())
+  })
+
   test('invalidate() reloads the story of hosted text', () => {
     const res = createHostedText(),
       { point } = res.project.layers[0].children,
