@@ -20,7 +20,6 @@ export type SvgStyleType =
   | 'array'
   | 'lookup'
   | 'order'
-  | 'font'
   | 'tracking'
   | 'style'
 
@@ -81,7 +80,8 @@ const entries: Record<
   paintOrder: ['paint-order', 'order'],
   // Text
   fontFamily: ['font-family', 'string'],
-  fontWeight: ['font-weight', 'font'],
+  fontStyle: ['font-style', 'string'],
+  fontWeight: ['font-weight', 'string'],
   fontSize: ['font-size', 'number'],
   letterTracking: ['letter-spacing', 'tracking'],
   // Exported by the side they resolve to, see setAttributes(), and the later
