@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sun Dec 20 01:27:49 2026 +0100
+ * Date: Sun Dec 20 01:35:27 2026 +0100
  */
 var paper = (function() {
 
@@ -24702,7 +24702,7 @@ var paper = (function() {
 			return groupWidth - before;
 		}
 		function add(piece, text, from, to, extra) {
-			const shown = piece.isUppercase ? text.toUpperCase() : text;
+			const shown = formatPieceText(text, piece.isUppercase);
 			const width = advance(piece, shown) + extra;
 			pieces.push(previous = {
 				...piece,
@@ -24801,9 +24801,10 @@ var paper = (function() {
 	function justifyLine(item, line, width, direction) {
 		const { pieces } = line;
 		const content = item._story._content;
-		const spaces = content.slice(line.start, line.end).match(/\s+/g)?.length ?? 0;
+		const trimmedEnd = line.start + content.slice(line.start, line.end).trimEnd().length;
+		const spaces = content.slice(line.start, trimmedEnd).match(/\s+/g)?.length ?? 0;
 		if (spaces && width > line.width) {
-			const extra = (width - line.width) / spaces;
+			const extra = (width - (trimmedEnd < line.end ? measureLine(item, line.start, trimmedEnd, direction).width : line.width)) / spaces;
 			let moved = 0;
 			const result = [];
 			for (const piece of pieces) {
@@ -24820,7 +24821,7 @@ var paper = (function() {
 						if (from === line.start || /\S/.test(content[from - 1])) moved += extra;
 					} else result.push({
 						...piece,
-						content: piece.isUppercase ? part.toUpperCase() : part,
+						content: formatPieceText(part, piece.isUppercase),
 						start: from,
 						end: from + part.length,
 						x: x + moved,
@@ -24833,6 +24834,9 @@ var paper = (function() {
 			line.pieces = result;
 			line.width = width;
 		}
+	}
+	function formatPieceText(text, isUppercase) {
+		return (isUppercase ? text.toUpperCase() : text).replace(/\u00ad/g, "");
 	}
 	function mirrorPieces(pieces, width) {
 		for (const piece of pieces) piece.x = width - piece.x - piece.width;
@@ -24891,27 +24895,45 @@ var paper = (function() {
 			let isComplete = false;
 			while (regions[region]) {
 				const bounds = regions[region];
-				const next = measureLine(areaText, pos, min$6(pos + 1, paragraph.end), style.direction);
-				const baseline = y === null ? bounds.top + offsets[region] + next.ascent : y + next.lineHeight + space;
-				if (!next.lineHeight || next.lineHeight < 0) break;
-				if (baseline + next.descent > bounds.bottom) {
+				const metrics = measureLine(areaText, pos, min$6(pos + 1, paragraph.end), style.direction);
+				if (!metrics.lineHeight || metrics.lineHeight < 0) break;
+				const rowPos = pos;
+				const rowLines = result.length;
+				let baseline;
+				for (;;) {
+					baseline = y === null ? bounds.top + offsets[region] + metrics.ascent : y + metrics.lineHeight + space;
+					if (baseline + metrics.descent > bounds.bottom) break;
+					const spans = getSpans(areaText, bounds, baseline, metrics, wraps, rectBounds);
+					if (style.direction === "rtl") spans.reverse();
+					let hasGrown = false;
+					for (let s = 0; s < spans.length; s++) {
+						if (isComplete) break;
+						const span = spans[s];
+						const line = breakLine(areaText, pos, paragraph, wordEnds, span, getCut?.(result.length) ?? 0, { canForce: span[1] - span[0] >= bounds.width - GEOMETRIC_EPSILON });
+						if (line) {
+							if (line.ascent > metrics.ascent || line.descent > metrics.descent || line.lineHeight > metrics.lineHeight) {
+								metrics.ascent = max$6(metrics.ascent, line.ascent);
+								metrics.descent = max$6(metrics.descent, line.descent);
+								metrics.lineHeight = max$6(metrics.lineHeight, line.lineHeight);
+								hasGrown = true;
+								break;
+							}
+							line.y = baseline;
+							line.region = region;
+							result.push(line);
+							pos = line.end;
+							isComplete = pos === paragraph.end;
+						}
+					}
+					if (!hasGrown) break;
+					pos = rowPos;
+					result.length = rowLines;
+					isComplete = false;
+				}
+				if (baseline + metrics.descent > bounds.bottom) {
 					region++;
 					y = null;
 					continue;
-				}
-				const spans = getSpans(areaText, bounds, baseline, next, wraps, rectBounds);
-				if (style.direction === "rtl") spans.reverse();
-				for (let s = 0; s < spans.length; s++) {
-					if (isComplete) break;
-					const span = spans[s];
-					const line = breakLine(areaText, pos, paragraph, wordEnds, span, getCut?.(result.length) ?? 0, { canForce: span[1] - span[0] >= bounds.width - GEOMETRIC_EPSILON });
-					if (line) {
-						line.y = baseline;
-						line.region = region;
-						result.push(line);
-						pos = line.end;
-						isComplete = pos === paragraph.end;
-					}
 				}
 				y = baseline;
 				space = 0;

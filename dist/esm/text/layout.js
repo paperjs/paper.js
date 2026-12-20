@@ -51,7 +51,7 @@ export function measureLine(item, start, end, direction, { byLetter } = {}) {
     // Adds the piece of `text`, from `from` to `to` in the story, with
     // `extra` space after it:
     function add(piece, text, from, to, extra) {
-        const shown = piece.isUppercase ? text.toUpperCase() : text;
+        const shown = formatPieceText(text, piece.isUppercase);
         const width = advance(piece, shown) + extra;
         pieces.push((previous = {
             ...piece,
@@ -189,9 +189,16 @@ export function placeLine(item, line, paragraph, room, { isLast }) {
 function justifyLine(item, line, width, direction) {
     const { pieces } = line;
     const content = item._story._content;
-    const spaces = content.slice(line.start, line.end).match(/\s+/g)?.length ?? 0;
+    const trimmedEnd = (line.start +
+        content.slice(line.start, line.end).trimEnd().length);
+    const spaces = (content.slice(line.start, trimmedEnd).match(/\s+/g)?.length ?? 0);
     if (spaces && width > line.width) {
-        const extra = (width - line.width) / spaces;
+        // Trailing whitespace isn't drawn at the end of a justified line, so
+        // measure up to the last word before distributing the extra width:
+        const trimmedWidth = trimmedEnd < line.end
+            ? measureLine(item, line.start, trimmedEnd, direction).width
+            : line.width;
+        const extra = (width - trimmedWidth) / spaces;
         let moved = 0;
         const result = [];
         for (const piece of pieces) {
@@ -216,7 +223,7 @@ function justifyLine(item, line, width, direction) {
                         else {
                             result.push({
                                 ...piece,
-                                content: piece.isUppercase ? part.toUpperCase() : part,
+                                content: formatPieceText(part, piece.isUppercase),
                                 start: from,
                                 end: from + part.length,
                                 x: x + moved,
@@ -232,6 +239,11 @@ function justifyLine(item, line, width, direction) {
         line.pieces = result;
         line.width = width;
     }
+}
+// Soft hyphens only break lines with a visible '-' at the break, never
+// inside measured or drawn pieces:
+function formatPieceText(text, isUppercase) {
+    return (isUppercase ? text.toUpperCase() : text).replace(/\u00ad/g, '');
 }
 // Places the pieces of a line as wide as `width`, laid out from the left
 // in reading order, from the right, as right-to-left paragraphs read:
