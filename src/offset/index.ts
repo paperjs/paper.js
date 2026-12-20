@@ -28,7 +28,11 @@ import { offsetPath } from './offset.ts'
 import type { OffsetOptions } from './offset.ts'
 import { outlineStroke } from './outline.ts'
 import type { OutlineOptions, StrokePath } from './outline.ts'
-import { subtractRegions, uniteRegions } from '../boolean/operations.ts'
+import {
+  booleanOperators,
+  traceRegions,
+  uniteRegions
+} from '../boolean/operations.ts'
 
 import { getPathDashes, getPathLength } from '../values/path.ts'
 import { getProfileEntries, getProfilePens } from '../values/profile.ts'
@@ -79,7 +83,7 @@ export function offset(
     )
     return distance > 0
       ? uniteRegions([region, stroke])
-      : subtractRegions(region, stroke)
+      : traceRegions(region, stroke, booleanOperators.subtract)
   } else {
     return region
   }
