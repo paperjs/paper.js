@@ -11,7 +11,7 @@
  */
 import { offsetPath } from "./offset.js";
 import { outlineStroke } from "./outline.js";
-import { subtractRegions, uniteRegions } from "../boolean/operations.js";
+import { booleanOperators, traceRegions, uniteRegions } from "../boolean/operations.js";
 import { getPathDashes, getPathLength } from "../values/path.js";
 import { getProfileEntries, getProfilePens } from "../values/profile.js";
 export { formatSVGPath, parseSVGPath } from "../values/index.js";
@@ -32,7 +32,7 @@ export function offset(region, distance, { join = 'miter', miterLimit = 10 } = {
         const stroke = outlineStroke(region.paths, abs(distance), join, 'butt', miterLimit);
         return distance > 0
             ? uniteRegions([region, stroke])
-            : subtractRegions(region, stroke);
+            : traceRegions(region, stroke, booleanOperators.subtract);
     }
     else {
         return region;

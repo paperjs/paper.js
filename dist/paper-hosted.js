@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sun Dec 20 02:04:47 2026 +0100
+ * Date: Sun Dec 20 02:08:14 2026 +0100
  *
  ***
  *
@@ -7188,8 +7188,8 @@ var paper = (function() {
 		exclude: (inside1, inside2) => inside1 !== inside2
 	};
 	function uniteRegions(regions) {
-		const [first, ...others] = regions;
-		return unite(first, others.length ? combineBalanced(others, unite, getRegionBounds) : null);
+		const [first, ...others] = regions.map(reduceRegion);
+		return trace(first, others.length ? combineBalanced(others, (region1, region2) => trace(region1, region2, booleanOperators.unite), getRegionBounds) : null, booleanOperators.unite);
 	}
 	function combineBalanced(values, combine, getBounds) {
 		function combineEntries(entries) {
@@ -7213,15 +7213,8 @@ var paper = (function() {
 			};
 		}));
 	}
-	function subtractRegions(region1, region2) {
-		return traceRegions(region1, region2, booleanOperators.subtract);
-	}
-	function unite(region1, region2) {
-		return traceRegions(region1, region2, booleanOperators.unite);
-	}
-	function traceRegions(region1, region2, operator) {
-		const operands = [reduceRegion(region1)];
-		if (region2) operands.push(reduceRegion(region2));
+	function trace(region1, region2, operator) {
+		const operands = region2 ? [region1, region2] : [region1];
 		const paths = [];
 		for (const { segments } of traceGraph(operands, operator)) {
 			const path = {
@@ -7234,6 +7227,9 @@ var paper = (function() {
 			paths,
 			fillRule: region1.fillRule
 		});
+	}
+	function traceRegions(region1, region2, operator) {
+		return trace(reduceRegion(region1), region2 && reduceRegion(region2), operator);
 	}
 
 //#endregion
@@ -31055,7 +31051,7 @@ var paper = (function() {
 	function offset(region, distance, { join = "miter", miterLimit = 10 } = {}) {
 		if (distance) {
 			const stroke = outlineStroke(region.paths, abs$1(distance), join, "butt", miterLimit);
-			return distance > 0 ? uniteRegions([region, stroke]) : subtractRegions(region, stroke);
+			return distance > 0 ? uniteRegions([region, stroke]) : traceRegions(region, stroke, booleanOperators.subtract);
 		} else return region;
 	}
 	offset.feature = {

@@ -27,16 +27,25 @@ export const booleanOperators = {
 // and resolved on its own if it is the only one. Between the steps, the results
 // are reduced as path items are:
 export function uniteRegions(regions) {
-    const [first, ...others] = regions;
-    return unite(first, others.length ? combineBalanced(others, unite, getRegionBounds) : null);
+    const [first, ...others] = regions.map(reduceRegion);
+    return trace(first, others.length
+        ? combineBalanced(others, (region1, region2) => trace(region1, region2, booleanOperators.unite), getRegionBounds)
+        : null, booleanOperators.unite);
+}
+// Intersects the regions in order, reducing each operand once:
+export function intersectRegions(regions) {
+    const [first, ...others] = regions.map(reduceRegion);
+    return others.length
+        ? others.reduce((result, other) => trace(result, other, booleanOperators.intersect), first)
+        : trace(first, null, booleanOperators.intersect);
 }
 // Excludes the regions from each other: Resolved on its own, each region fills
 // where its winding is odd, so together they fill where an odd number of them
 // do, as one region with the even-odd rule:
 export function excludeRegions(regions) {
-    const paths = regions.flatMap(region => unite(region, null).paths);
+    const paths = regions.flatMap(region => traceRegions(region, null, booleanOperators.unite).paths);
     return {
-        ...unite({ paths, fillRule: 'evenodd' }, null),
+        ...trace({ paths, fillRule: 'evenodd' }, null, booleanOperators.unite),
         fillRule: regions[0].fillRule
     };
 }
@@ -67,22 +76,10 @@ export function combineBalanced(values, combine, getBounds) {
         return { value, bounds, center: bounds?.center };
     }));
 }
-// Subtracts the second region from the first one:
-export function subtractRegions(region1, region2) {
-    return traceRegions(region1, region2, booleanOperators.subtract);
-}
-// Unites the two regions, or resolves the first one on its own:
-function unite(region1, region2) {
-    return traceRegions(region1, region2, booleanOperators.unite);
-}
-// Traces the areas of the regions that the operator includes, reducing them
-// before and the result after, as path items are, and leaving out paths
-// without an area:
-export function traceRegions(region1, region2, operator) {
-    const operands = [reduceRegion(region1)];
-    if (region2) {
-        operands.push(reduceRegion(region2));
-    }
+// Traces the areas of the reduced regions that the operator includes, reducing
+// the result after, as path items are, and leaving out paths without an area:
+function trace(region1, region2, operator) {
+    const operands = region2 ? [region1, region2] : [region1];
     const paths = [];
     for (const { segments } of traceGraph(operands, operator)) {
         const path = { segments, closed: true };
@@ -91,4 +88,9 @@ export function traceRegions(region1, region2, operator) {
         }
     }
     return reduceRegion({ paths, fillRule: region1.fillRule });
+}
+// Traces the areas of the regions that the operator includes, reducing them
+// before and the result after:
+export function traceRegions(region1, region2, operator) {
+    return trace(reduceRegion(region1), region2 && reduceRegion(region2), operator);
 }

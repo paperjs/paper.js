@@ -65,7 +65,7 @@
 import { Point } from "../basic/Point.js";
 import { createGraph, traceGraph } from "./graph.js";
 import { splitGraph } from "./split.js";
-import { booleanOperators, combineBalanced, excludeRegions, subtractRegions, traceRegions, uniteRegions } from "./operations.js";
+import { booleanOperators, combineBalanced, excludeRegions, intersectRegions, traceRegions, uniteRegions } from "./operations.js";
 import { containsPoint, getPathCurves } from "../values/index.js";
 export { formatSVGPath, parseSVGPath } from "../values/index.js";
 /**
@@ -93,7 +93,7 @@ export function subtract(region, others) {
     const list = toList(others);
     // The union of the others, as path items subtract it:
     return list.length
-        ? subtractRegions(region, uniteRegions(list))
+        ? traceRegions(region, uniteRegions(list), booleanOperators.subtract)
         : uniteRegions([region]);
 }
 /**
@@ -106,7 +106,7 @@ export function subtract(region, others) {
 export function intersect(region, others) {
     const list = toList(others);
     return list.length
-        ? list.reduce((result, other) => traceRegions(result, other, booleanOperators.intersect), region)
+        ? intersectRegions([region, ...list])
         : uniteRegions([region]);
 }
 /**
