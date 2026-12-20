@@ -157,12 +157,14 @@ export function getSegmentStrokeBounds(
     }
   }
 
-  function addCap(segment: Segment) {
+  function addCap(segment: Segment, curve: Curve) {
     if (cap === 'round') {
       addRound(segment)
     } else {
       // addSquareCap() handles both 'square' and 'butt' caps.
-      addSquareCap(segment, cap, strokeRadius, matrix, strokeMatrix, addPoint)
+      addSquareCap(
+        segment, curve, cap, strokeRadius, matrix, strokeMatrix, addPoint
+      )
     }
   }
 
@@ -175,9 +177,10 @@ export function getSegmentStrokeBounds(
       // Go back to the beginning
       addJoin(segments[0])
     } else {
-      // Handle caps on open paths
-      addCap(segments[0])
-      addCap(segments.at(-1)!)
+      // Handle caps on open paths: segments.at(-2) owns the curve ending at
+      // segments.at(-1), even when measuring a single curve of a path.
+      addCap(segments[0], segments[0].curve!)
+      addCap(segments.at(-1)!, segments.at(-2)!.curve!)
     }
   }
   return bounds
@@ -228,6 +231,7 @@ export function addBevelJoin(
 
 export function addSquareCap(
   segment: Segment,
+  curve: Curve,
   cap: StrokeCap,
   radius: number,
   matrix: Matrix | null | undefined,
@@ -240,13 +244,12 @@ export function addSquareCap(
   // Style#strokeScaling.
   let point = segment._point.transform(matrix)
   // Caps lie at the ends of curves:
-  const location = segment.location!
-  const { time } = location
+  const time = segment === curve._segment1 ? 0 : 1
   // Checking the time for 0 is to see whether this is the first or
   // the last segment of the open path, in order to determine in which
   // direction to flip the normal.
   const vector = getStrokeNormal(
-    location.curve!,
+    curve,
     time,
     time === 0 ? radius : -radius,
     matrix,
