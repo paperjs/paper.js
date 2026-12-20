@@ -572,4 +572,46 @@ describe('Effect', () => {
       { tolerance: 0.5 }
     )
   })
+
+  test('Group outline effect keeps child matrix and filled paths', () => {
+    paper.view.zoom = 4
+    const profiled = Path.rectangle({
+      point: [0, 0],
+      size: [40, 40],
+      strokeColor: 'black',
+      strokeWidth: 8,
+      strokeScaling: false,
+      strokeProfile: [{ offset: 0, width: 1 }],
+      applyMatrix: false
+    }).translate([100, 0])
+    const moved = Path.rectangle({
+      point: [0, 0],
+      size: [40, 40],
+      fillColor: 'blue',
+      strokeColor: 'red',
+      strokeWidth: 8,
+      strokeScaling: false,
+      applyMatrix: false
+    }).translate([200, 0])
+    const movedStroked = Path.rectangle({
+      point: [0, 0],
+      size: [40, 40],
+      strokeColor: 'red',
+      strokeWidth: 8,
+      strokeScaling: false,
+      applyMatrix: false
+    }).translate([300, 0])
+    const group = new Group({
+      children: [profiled, moved, movedStroked],
+      effects: [{ type: 'outline' }]
+    })
+    const output = group.getEffectOutput()
+    equals(output.children.length, 3, 'keeps all children')
+    equals(output.children[1].bounds, new Rectangle(199, -1, 42, 42), null, {
+      tolerance: 0.1
+    })
+    equals(output.children[2].bounds, new Rectangle(299, -1, 42, 42), null, {
+      tolerance: 0.1
+    })
+  })
 })
