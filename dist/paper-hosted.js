@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sun Dec 20 02:08:14 2026 +0100
+ * Date: Sun Dec 20 02:11:02 2026 +0100
  *
  ***
  *
@@ -6164,7 +6164,7 @@ var paper = (function() {
 		for (const key of penKeys) values[key] = getValue$1(stops[key], key, offset, length, closed, side)?.[0] ?? null;
 		return values;
 	}
-	function getProfileEntries(part, from, to, hasStart = part.closed || from > 0, hasEnd = part.closed || to < part.length, fallbacks = {}) {
+	function getProfileEntries(part, from, to, { hasStart = part.closed || from > 0, hasEnd = part.closed || to < part.length, fallbacks = {} } = {}) {
 		const { entries, length, closed } = part;
 		const stops = hasStart || hasEnd ? getStops(entries) : null;
 		const getEnd = (offset, side) => {
@@ -21187,7 +21187,11 @@ var paper = (function() {
 			const end = start + length;
 			const before = closed || i > 0 ? !(isCyclic && i === 0) : void 0;
 			const after = closed || i < count - 1 ? !(isCyclic && i === count - 1) : void 0;
-			const list = part ? getProfileEntries(part, start, end, reversed ? after : before, reversed ? before : after, fallbacks) : [];
+			const list = part ? getProfileEntries(part, start, end, {
+				hasStart: reversed ? after : before,
+				hasEnd: reversed ? before : after,
+				fallbacks
+			}) : [];
 			if (reversed) list.reverse();
 			for (const entry of list) {
 				entry.offset = offset + (reversed ? length - entry.offset : entry.offset);

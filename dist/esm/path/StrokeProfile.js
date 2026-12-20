@@ -324,7 +324,11 @@ export function setStrokeProfileRuns(path, runs) {
         const before = closed || i > 0 ? !(isCyclic && i === 0) : undefined;
         const after = closed || i < count - 1 ? !(isCyclic && i === count - 1) : undefined;
         const list = part
-            ? getProfileEntries(part, start, end, reversed ? after : before, reversed ? before : after, fallbacks)
+            ? getProfileEntries(part, start, end, {
+                hasStart: reversed ? after : before,
+                hasEnd: reversed ? before : after,
+                fallbacks
+            })
             : [];
         if (reversed) {
             list.reverse();

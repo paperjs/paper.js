@@ -157,7 +157,7 @@ function getPenValues(length, closed, stops, offset, side) {
 // as entries, so that the part keeps them, with the fallbacks for the ones
 // that it doesn't set. These entries are as smooth as a stop there, and
 // otherwise not, so that values in straight lines stay as they are:
-export function getProfileEntries(part, from, to, hasStart = part.closed || from > 0, hasEnd = part.closed || to < part.length, fallbacks = {}) {
+export function getProfileEntries(part, from, to, { hasStart = part.closed || from > 0, hasEnd = part.closed || to < part.length, fallbacks = {} } = {}) {
     const { entries, length, closed } = part;
     const stops = hasStart || hasEnd ? getStops(entries) : null;
     const getEnd = (offset, side) => {
