@@ -248,7 +248,13 @@ function applyToPaths(art, func, matrix) {
             const child = children[i];
             const result = applyToPaths(child, func, matrix?.appended(child._matrix));
             if (result !== child) {
-                child.replaceWith(result);
+                if (child._parent === art) {
+                    child.replaceWith(result);
+                }
+                else {
+                    // expandStroke() may move a filled child into a new Group:
+                    art.insertChild(i, result);
+                }
             }
         }
     }

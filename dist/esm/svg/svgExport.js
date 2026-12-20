@@ -843,7 +843,8 @@ function exportAlignedStroke(item, node, options) {
     const stroke = node.cloneNode();
     stroke.removeAttribute('data-paper-segments');
     node.setAttribute('stroke', 'none');
-    group.append(node, setSvgAttributes(stroke, { fill: 'none', ...attrs }, formatter));
+    setSvgAttributes(stroke, { fill: 'none', ...attrs }, formatter);
+    group.append(...(item.paintOrder === 'stroke' ? [stroke, node] : [node, stroke]));
     return group;
 }
 // Each export keeps its state in its own copy of the options, so that exports

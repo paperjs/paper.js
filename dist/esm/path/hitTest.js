@@ -262,8 +262,11 @@ export function hitTestPath(path, point, options, strokeMatrix) {
         }
     }
     if (location && alignment !== 'center') {
-        const owner = path._parent instanceof CompoundPath ? path._parent : path;
-        if (owner._contains(point) !== (alignment === 'inside')) {
+        const parent = path._parent;
+        const isInside = parent instanceof CompoundPath
+            ? parent._contains(point.transform(path._matrix))
+            : path._contains(point);
+        if (isInside !== (alignment === 'inside')) {
             location = null;
         }
     }

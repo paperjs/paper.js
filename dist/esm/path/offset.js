@@ -71,9 +71,12 @@ export function outlinePathItem(item, options) {
 export function expandStroke(path, matrix, source = path) {
     if (path.hasStroke()) {
         let outline;
-        if (matrix || source !== path) {
+        if (source !== path || matrix && !path.strokeScaling) {
             outline = source._getStrokeOutline(matrix).clone({ insert: false });
             outline.set({ fillColor: path.strokeColor, strokeColor: null });
+            if (source === path) {
+                transformItem(outline, path._matrix);
+            }
         }
         else {
             // path.outline() handles path._matrix (which _getStrokeOutline() skips):

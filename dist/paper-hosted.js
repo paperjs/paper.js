@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sun Dec 20 09:43:48 2026 +0100
+ * Date: Sun Dec 20 22:39:24 2026 +0100
  *
  ***
  *
@@ -16106,7 +16106,10 @@ var paper = (function() {
 		if (children) for (let i = children.length - 1; i >= 0; i--) {
 			const child = children[i];
 			const result = applyToPaths(child, func, matrix?.appended(child._matrix));
-			if (result !== child) child.replaceWith(result);
+			if (result !== child) {
+				if (child._parent === art) child.replaceWith(result);
+				else art.insertChild(i, result);
+			}
 		}
 		return art;
 	}
@@ -23162,12 +23165,13 @@ var paper = (function() {
 	function expandStroke(path, matrix, source = path) {
 		if (path.hasStroke()) {
 			let outline;
-			if (matrix || source !== path) {
+			if (source !== path || matrix && !path.strokeScaling) {
 				outline = source._getStrokeOutline(matrix).clone({ insert: false });
 				outline.set({
 					fillColor: path.strokeColor,
 					strokeColor: null
 				});
+				if (source === path) transformItem(outline, path._matrix);
 			} else outline = path.outline({ insert: false });
 			if (path.hasFill()) {
 				path.strokeColor = null;
@@ -23571,7 +23575,8 @@ var paper = (function() {
 			}
 		}
 		if (location && alignment !== "center") {
-			if ((path._parent instanceof CompoundPath ? path._parent : path)._contains(point) !== (alignment === "inside")) location = null;
+			const parent = path._parent;
+			if ((parent instanceof CompoundPath ? parent._contains(point.transform(path._matrix)) : path._contains(point)) !== (alignment === "inside")) location = null;
 		}
 		const result = !location && hitFill && path._contains(point) || location && !hitStroke && !hitCurves ? new HitResult("fill", path) : location ? new HitResult(hitStroke ? "stroke" : "curve", path, {
 			location,
@@ -29365,10 +29370,11 @@ var paper = (function() {
 		const stroke = node.cloneNode();
 		stroke.removeAttribute("data-paper-segments");
 		node.setAttribute("stroke", "none");
-		group.append(node, setSvgAttributes(stroke, {
+		setSvgAttributes(stroke, {
 			fill: "none",
 			...attrs
-		}, formatter));
+		}, formatter);
+		group.append(...item.paintOrder === "stroke" ? [stroke, node] : [node, stroke]);
 		return group;
 	}
 	function createOptions(options) {
