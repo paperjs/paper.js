@@ -41,19 +41,20 @@ export function fitCurves(points, closed, tolerance, tangent1, tangent2) {
             list.push(point);
         }
     }
+    if (!list.length) {
+        return [];
+    }
     // Closed paths are fitted with their first and last points duplicated:
-    if (closed) {
+    const wrap = closed && list.length > 1;
+    if (wrap) {
         list.unshift(list.at(-1));
         list.push(list[1]);
     }
     const { length } = list;
-    if (!length) {
-        return [];
-    }
     const segments = [[list[0], [0, 0], [0, 0]]];
     if (length > 1) {
         fitCubic(list, segments, tolerance, 0, length - 1, tangent1 ?? subtract(list[1], list[0]), tangent2 ?? subtract(list[length - 2], list[length - 1]));
-        if (closed) {
+        if (wrap) {
             segments.shift();
             segments.pop();
         }

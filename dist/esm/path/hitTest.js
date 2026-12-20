@@ -168,7 +168,7 @@ export function hitTestPath(path, point, options, strokeMatrix) {
             }
             else {
                 // addSquareCap() handles both 'square' and 'butt' caps.
-                addSquareCap(segment, cap, radius, strokeSpace, null, addToArea);
+                addSquareCap(segment, segment.location.curve, cap, radius, strokeSpace, null, addToArea);
             }
             // See if the above produced an area to check for
             if (!area.isEmpty()) {

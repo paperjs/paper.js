@@ -1171,20 +1171,22 @@ export class Path extends PathItem {
      */
     getLocationAt(offset) {
         if (typeof offset === 'number') {
-            const { curves } = this;
-            let length = 0;
-            for (const curve of curves) {
-                const start = length;
-                length += curve.length;
-                if (length > offset) {
-                    // Found the segment within which the length lies
-                    return curve.getLocationAt(offset - start);
+            if (offset >= 0) {
+                const { curves } = this;
+                let length = 0;
+                for (const curve of curves) {
+                    const start = length;
+                    length += curve.length;
+                    if (length > offset) {
+                        // Found the segment within which the length lies
+                        return curve.getLocationAt(offset - start);
+                    }
                 }
-            }
-            // Through imprecision of getLength(), the end of the last curve may
-            // have been missed:
-            if (curves.length > 0 && offset <= this.length) {
-                return new CurveLocation(curves.at(-1), 1);
+                // Through imprecision of getLength(), the end of the last curve may
+                // have been missed:
+                if (curves.length > 0 && offset <= this.length) {
+                    return new CurveLocation(curves.at(-1), 1);
+                }
             }
         }
         else if (offset instanceof CurveLocation && offset.path === this) {

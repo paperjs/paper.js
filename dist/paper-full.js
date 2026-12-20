@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Dec 19 19:01:09 2026 +0100
+ * Date: Sun Dec 20 01:25:36 2026 +0100
  *
  ***
  *
@@ -5096,12 +5096,13 @@ var paper = (function() {
 			const previous = list.at(-1);
 			if (!previous || previous[0] !== point[0] || previous[1] !== point[1]) list.push(point);
 		}
-		if (closed) {
+		if (!list.length) return [];
+		const wrap = closed && list.length > 1;
+		if (wrap) {
 			list.unshift(list.at(-1));
 			list.push(list[1]);
 		}
 		const { length } = list;
-		if (!length) return [];
 		const segments = [[
 			list[0],
 			[0, 0],
@@ -5109,7 +5110,7 @@ var paper = (function() {
 		]];
 		if (length > 1) {
 			fitCubic(list, segments, tolerance, 0, length - 1, tangent1 ?? subtract(list[1], list[0]), tangent2 ?? subtract(list[length - 2], list[length - 1]));
-			if (closed) {
+			if (wrap) {
 				segments.shift();
 				segments.pop();
 			}
@@ -22159,14 +22160,16 @@ var paper = (function() {
 		*/
 		getLocationAt(offset) {
 			if (typeof offset === "number") {
-				const { curves } = this;
-				let length = 0;
-				for (const curve of curves) {
-					const start = length;
-					length += curve.length;
-					if (length > offset) return curve.getLocationAt(offset - start);
+				if (offset >= 0) {
+					const { curves } = this;
+					let length = 0;
+					for (const curve of curves) {
+						const start = length;
+						length += curve.length;
+						if (length > offset) return curve.getLocationAt(offset - start);
+					}
+					if (curves.length > 0 && offset <= this.length) return new CurveLocation(curves.at(-1), 1);
 				}
-				if (curves.length > 0 && offset <= this.length) return new CurveLocation(curves.at(-1), 1);
 			} else if (offset instanceof CurveLocation && offset.path === this) return offset;
 			return null;
 		}
@@ -23310,17 +23313,17 @@ var paper = (function() {
 			if (join === "round" || segment.isSmooth()) addRound(segment);
 			else addBevelJoin(segment, join, strokeRadius, miterLimit, matrix, strokeMatrix, addPoint);
 		}
-		function addCap(segment) {
+		function addCap(segment, curve) {
 			if (cap === "round") addRound(segment);
-			else addSquareCap(segment, cap, strokeRadius, matrix, strokeMatrix, addPoint);
+			else addSquareCap(segment, curve, cap, strokeRadius, matrix, strokeMatrix, addPoint);
 		}
 		const length = segments.length - (closed ? 0 : 1);
 		if (length > 0) {
 			for (let i = 1; i < length; i++) addJoin(segments[i]);
 			if (closed) addJoin(segments[0]);
 			else {
-				addCap(segments[0]);
-				addCap(segments.at(-1));
+				addCap(segments[0], segments[0].curve);
+				addCap(segments.at(-1), segments.at(-2).curve);
 			}
 		}
 		return bounds;
@@ -23343,11 +23346,10 @@ var paper = (function() {
 		}
 		addPoint(point.add(normal2.transform(strokeMatrix)));
 	}
-	function addSquareCap(segment, cap, radius, matrix, strokeMatrix, addPoint) {
+	function addSquareCap(segment, curve, cap, radius, matrix, strokeMatrix, addPoint) {
 		let point = segment._point.transform(matrix);
-		const location = segment.location;
-		const { time } = location;
-		const vector = getStrokeNormal(location.curve, time, time === 0 ? radius : -radius, matrix, strokeMatrix);
+		const time = segment === curve._segment1 ? 0 : 1;
+		const vector = getStrokeNormal(curve, time, time === 0 ? radius : -radius, matrix, strokeMatrix);
 		const normal = vector.transform(strokeMatrix);
 		if (cap === "square") {
 			addPoint(point.subtract(normal));
@@ -23516,7 +23518,7 @@ var paper = (function() {
 				if (isJoin) {
 					addToArea(segment._point.transform(strokeSpace));
 					addBevelJoin(segment, join, radius, miterLimit, strokeSpace, null, addToArea);
-				} else addSquareCap(segment, cap, radius, strokeSpace, null, addToArea);
+				} else addSquareCap(segment, segment.location.curve, cap, radius, strokeSpace, null, addToArea);
 				if (!area.isEmpty()) return area.contains(strokePoint) || isCloseEnough(area.getNearestPoint(strokePoint), tolerancePadding);
 			}
 		}
