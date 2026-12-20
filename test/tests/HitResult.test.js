@@ -1698,6 +1698,24 @@ describe('HitResult', () => {
       item.fillColor = 'blue'
       equals(getHit(item, 9), 'fill', `${name} outside, fill`)
     }
+    // Children of a compound path that keep their own matrix align to the
+    // compound path in its coordinates:
+    const child = Path.rectangle({
+      point: [-10, -10],
+      size: [20, 20],
+      applyMatrix: false
+    }).translate([100, 0])
+    const compound = new CompoundPath({
+      children: [child],
+      fillColor: 'blue',
+      strokeAlignment: 'inside',
+      ...style
+    })
+    equals(getHit(compound, 107), 'stroke', 'CompoundPath child inside')
+    equals(getHit(compound, 111), null, 'CompoundPath child inside, outside')
+    compound.strokeAlignment = 'outside'
+    equals(getHit(compound, 113), 'stroke', 'CompoundPath child outside')
+    equals(getHit(compound, 109), 'fill', 'CompoundPath child outside, fill')
   })
 
   test('hitTest() with ends on an empty path returns null', () => {

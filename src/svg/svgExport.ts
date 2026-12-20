@@ -1043,9 +1043,9 @@ function exportAlignedStroke(
   const stroke = node.cloneNode() as SVGElement
   stroke.removeAttribute('data-paper-segments')
   node.setAttribute('stroke', 'none')
+  setSvgAttributes(stroke, { fill: 'none', ...attrs }, formatter)
   group.append(
-    node,
-    setSvgAttributes(stroke, { fill: 'none', ...attrs }, formatter)
+    ...(item.paintOrder === 'stroke' ? [stroke, node] : [node, stroke])
   )
   return group
 }

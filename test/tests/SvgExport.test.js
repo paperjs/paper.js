@@ -1837,6 +1837,20 @@ describe('SvgExport', () => {
     equals(fill.getAttribute('stroke'), 'none', 'outside: fill')
     equals(stroke.getAttribute('fill'), 'none', 'outside: stroke')
     equals(stroke.hasAttribute('clip-path'), true, 'outside: clipped')
+    // paintOrder: 'stroke' places the stroke element before the fill element:
+    path.paintOrder = 'stroke'
+    const [strokeFirst, fillSecond] = getNode().children
+    equals(
+      strokeFirst.getAttribute('fill'),
+      'none',
+      'outside stroke-first: stroke'
+    )
+    equals(
+      fillSecond.getAttribute('stroke'),
+      'none',
+      'outside stroke-first: fill'
+    )
+    path.paintOrder = 'fill'
     // Paper.js restores the items, shapes too:
     const circle = Shape.circle({
       center: [10, 10],
