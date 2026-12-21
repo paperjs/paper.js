@@ -143,10 +143,12 @@ describe('Symbol & Placed Symbol', () => {
       return count
     }
 
-    const group = new Group(Path.rectangle([0, 0], [20, 20])),
-      definition = new SymbolDefinition(group),
+    const group = new Group(Path.rectangle([0, 0], [20, 20]))
+    group.firstChild.selected = true
+    const definition = new SymbolDefinition(group),
       placed = definition.place([50, 50]),
       path = group.firstChild
+    equals(path.selected, false, 'SymbolDefinition deselects descendants')
     equals(countPixels(), 0, 'nothing selected')
     path.selected = true
     equals(countPixels(), 0, 'path.selected = true')

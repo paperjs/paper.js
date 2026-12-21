@@ -451,16 +451,52 @@ describe('Item', () => {
     const path2 = new Path([0, 0])
     const group = new Group([path, path2])
     path.selected = true
-    equals(() => group.selected, true)
+    equals(() => group.selected, false)
+    equals(paper.project.selectedItems, [path])
 
     path.selected = false
     equals(() => group.selected, false)
 
     group.selected = true
-    equals(() => path.selected, true)
-    equals(() => path2.selected, true)
+    equals(() => group.selected, true)
+    equals(() => path.selected, false)
+    equals(() => path2.selected, false)
+    equals(paper.project.selectedItems, [group])
 
     group.selected = false
+    equals(() => group.selected, false)
+    equals(paper.project.selectedItems, [])
+
+    // Setting selected = false also deselects descendants and their segments,
+    // even when the group itself was not selected:
+    path.segments[0].selected = true
+    equals(() => group.selected, false)
+    equals(() => path.selected, true)
+    equals(() => path.segments[0].selected, true)
+    group.selected = false
+    equals(() => path.selected, false)
+    equals(() => path.segments[0].selected, false)
+    equals(paper.project.selectedItems, [])
+
+    const compound = new CompoundPath([
+      Path.rectangle([0, 0], [10, 10]),
+      Path.rectangle([20, 0], [10, 10])
+    ])
+    compound.firstChild.segments[0].selected = true
+    equals(() => compound.selected, false)
+    compound.selected = false
+    equals(() => compound.firstChild.selected, false)
+    equals(() => compound.firstChild.segments[0].selected, false)
+    compound.remove()
+
+    group.fullySelected = true
+    equals(() => group.selected, true)
+    equals(() => path.selected, true)
+    equals(() => path2.selected, true)
+    equals(paper.project.selectedItems, [group, path, path2])
+
+    group.fullySelected = false
+    equals(() => group.selected, false)
     equals(() => path.selected, false)
     equals(() => path2.selected, false)
   })

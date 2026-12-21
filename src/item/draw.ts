@@ -317,16 +317,27 @@ export function getDrawnBounds(
   padding?: number
 ): Rectangle {
   let bounds = item.getPreviewBounds()
-  // Groups hold selected items too, once there are any. Hosts load theirs
-  // while they are drawn, so the project is only asked now:
+  // Groups hold selected items too, once there are any, and a selected group
+  // draws the selection of its children. Hosts load theirs while they are
+  // drawn, so the project is only asked now:
   const isSelected = (
     padding && (
       item._selection ||
-      item._children && item._project!._selectionCount > 0
+      item._project!._selectionCount > 0 && (
+        item._children ||
+        hasSelectedAncestor(item)
+      )
     )
   )
   if (isSelected) {
-    bounds = bounds.unite(item.getBounds({ handle: true }))
+    bounds = bounds.unite(
+      (
+        item instanceof Group &&
+        (item._selection & ItemSelection.ITEM || hasSelectedAncestor(item))
+      )
+        ? getUnclippedHandleBounds(item)
+        : item.getBounds({ handle: true })
+    )
     if (item._selection & ItemSelection.POSITION) {
       bounds = bounds.include(item.position)
     }
@@ -1308,7 +1319,6 @@ export function drawSelection(
   ctx: CanvasRenderingContext2D,
   matrix: Matrix,
   size: number,
-  selectionItems: Record<string, Item>,
   updateVersion: number
 ) {
   // Only the items that were drawn need their matrix, see emitDrawSelection():
@@ -1327,7 +1337,7 @@ export function drawSelection(
     const positionSelected = selection & ItemSelection.POSITION
     const half = size / 2
     if (itemSelected) {
-      item._drawSelected?.(ctx, mx, selectionItems)
+      item._drawSelected?.(ctx, mx, size, updateVersion)
     }
     if (positionSelected) {
       // Convert the position from the parent's coordinate system to the
@@ -1354,6 +1364,61 @@ export function drawSelection(
       )
     }
   }
+}
+
+export function drawItemSelected(
+  item: Item,
+  ctx: CanvasRenderingContext2D,
+  matrix: Matrix,
+  size: number,
+  updateVersion: number
+) {
+  const color = getSelectedColor(item._style)
+  let prevStyle: string | CanvasGradient | CanvasPattern | undefined
+  if (color) {
+    prevStyle = ctx.strokeStyle
+    ctx.strokeStyle = ctx.fillStyle = color._toCanvasStyle(ctx)
+  }
+  if (item._drawSelected) {
+    item._drawSelected(ctx, matrix, size, updateVersion)
+  } else if (
+    item._selectBounds &&
+    !(item._selection & ItemSelection.BOUNDS)
+  ) {
+    drawSelectedBounds(ctx, item.internalBounds, matrix, size)
+  }
+  if (prevStyle !== undefined) {
+    ctx.strokeStyle = ctx.fillStyle = prevStyle
+  }
+}
+
+function hasSelectedAncestor(item: Item): boolean {
+  for (let parent = item._parent; parent; parent = parent._parent) {
+    if (parent._selection & ItemSelection.ITEM) {
+      return true
+    }
+  }
+  return false
+}
+
+// Clipped groups clip their painted bounds to their clip item, while selected
+// groups draw all visible children's selection outlines unclipped:
+function getUnclippedHandleBounds(item: Item): Rectangle {
+  if (item instanceof Group) {
+    let bounds: Rectangle | null = null
+    const matrix = item._matrix
+    for (const child of item._children) {
+      if (child._visible && !child.isEmpty(true)) {
+        const childBounds = getUnclippedHandleBounds(child)
+        const rect = matrix.isIdentity()
+          ? childBounds
+          : matrix._transformBounds(childBounds)
+        bounds = bounds ? bounds.unite(rect) : rect
+      }
+    }
+    return bounds ?? new Rectangle()
+  }
+  return item.getBounds({ handle: true })
 }
 
 function drawSelectedBounds(

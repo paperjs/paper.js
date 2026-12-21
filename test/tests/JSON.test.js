@@ -107,20 +107,24 @@ describe('JSON', () => {
       Path.line([0, 0], [20, 20])
     ])
     group.firstChild.selected = true
-    equals(group.selected, true)
+    equals(group.selected, false)
     equals('selected' in JSON.parse(group.exportJSON())[1], false)
     const imported = importJSON(group.exportJSON())
+    equals(imported.selected, false)
     equals(
       imported.children.map(child => child.selected),
       [true, false]
     )
     equals(imported.exportJSON(), group.exportJSON())
-    // Selecting the group selects it and its children:
+    // Selecting the group selects only the group itself:
+    group.firstChild.selected = false
     group.selected = true
     equals(JSON.parse(group.exportJSON())[1].selected, true)
+    const importedSelected = importJSON(group.exportJSON())
+    equals(importedSelected.selected, true)
     equals(
-      importJSON(group.exportJSON()).children.map(child => child.selected),
-      [true, true]
+      importedSelected.children.map(child => child.selected),
+      [false, false]
     )
   })
 

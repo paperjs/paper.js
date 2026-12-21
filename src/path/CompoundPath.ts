@@ -13,6 +13,7 @@
 import {
   ChangeFlag,
   Item,
+  ItemSelection,
   Path,
   PathItem,
   Point,
@@ -373,16 +374,12 @@ export class CompoundPath extends PathItem {
     }
   }
 
-  _drawSelected(
-    ctx: CanvasRenderingContext2D,
-    matrix: Matrix,
-    selectionItems: Record<string, Item>
-  ) {
+  _drawSelected(ctx: CanvasRenderingContext2D, matrix: Matrix) {
     for (const child of this._children) {
       const childMatrix = child._matrix
       // Do not draw this child now if it's separately marked as selected,
       // as it would be drawn twice otherwise.
-      if (!selectionItems[child.id]) {
+      if (!(child._selection & ItemSelection.ITEM)) {
         child._drawSelected(
           ctx,
           childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix)
