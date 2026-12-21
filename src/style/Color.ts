@@ -821,14 +821,13 @@ export class Color extends Base {
   // the color. Colors that share its gradient already have it, and its stops:
   _swatchChanged() {
     const swatch = this.#swatch!
-    // Colors that share its gradient hear of its stops from the gradient:
     if (swatch.gradient !== this.#components[0]) {
       this.#apply(...getSwatchColor(swatch, this.#getReferenceValues()))
-      this._canvasStyle = null
-      // Merged group colors (#key) must not write back onto their children:
-      if (!this.#key) {
-        this.#owner?._changed(ChangeFlag.PAINT)
-      }
+    }
+    this._canvasStyle = null
+    // Merged group colors (#key) must not write back onto their children:
+    if (!this.#key) {
+      this.#owner?._changed(ChangeFlag.PAINT)
     }
   }
 

@@ -175,9 +175,11 @@ export class PatternDefinition extends ItemDefinition {
       // Draw the tiles again at each resolution that they're needed in, and
       // the items whose colors use them:
       this.#canvases = {}
-      for (const color of this.#owners) {
-        color._changed()
-      }
+      this._notifyUsers(() => {
+        for (const color of this.#owners) {
+          color._changed()
+        }
+      })
     }
   }
 

@@ -409,54 +409,47 @@ describe('Project', () => {
     equals(removed.find(({ item }) => item !== path).flags, ChangeFlag.CHILDREN)
   })
 
-  test('trackChanges logs the items that place a definition', () => {
+  test('trackChanges logs only definitions, not the items using them', () => {
     const project = new Project()
     const symbol = new SymbolDefinition(Path.rectangle([0, 0], [10, 10]))
     const outer = new SymbolDefinition(new Group([symbol.place([0, 0])]))
-    const placed = symbol.place([20, 20])
-    const nested = outer.place([40, 40])
+    symbol.place([20, 20])
+    outer.place([40, 40])
     const pattern = new PatternDefinition(Path.rectangle([0, 0], [5, 5]))
-    const filled = Path.rectangle({
-      point: [60, 60],
-      size: [10, 10],
-      fillColor: { pattern }
+    Path.rectangle({ point: [60, 60], size: [10, 10], fillColor: { pattern } })
+    const swatch = new SwatchDefinition({
+      gradient: { stops: ['red', 'blue'] }
     })
-    const swatch = new SwatchDefinition({ color: 'red' })
-    const tinted = Path.rectangle({
+    Path.rectangle({
       point: [80, 80],
       size: [10, 10],
-      fillColor: { swatch, tint: 0.5 }
+      fillColor: { swatch, origin: [80, 80], destination: [90, 90] }
     })
     project.trackChanges = true
-    const getItems = flags =>
+    const getLogged = () =>
       project
         .takeChanges()
-        .filter(change => change.item && change.flags === flags)
-        .map(({ item }) => item)
-        .sort((a, b) => a.id - b.id)
-    symbol.item.fillColor = 'red'
-    equals(getItems(ChangeFlag.PAINT), [placed, nested], 'paint')
-    symbol.item.scale(2)
-    equals(getItems(ChangeFlag.GEOMETRY), [placed, nested], 'geometry')
-    symbol.name = 'Box'
-    equals(getItems(ChangeFlag.METADATA), [], 'nothing that draws')
-    pattern.spacing = 10
-    equals(getItems(ChangeFlag.PAINT), [filled], 'pattern')
-    swatch.color = 'blue'
-    equals(getItems(ChangeFlag.PAINT), [tinted], 'swatch')
-    placed.remove()
-    project.takeChanges()
-    symbol.item.fillColor = 'blue'
-    equals(getItems(ChangeFlag.PAINT), [nested], 'removed placements')
+        .map(({ item, definition }) => item ?? definition)
+    // The items that use a definition keep their content, and only draw
+    // again:
+    const change = (name, edit, definition) => {
+      project.view.update()
+      edit()
+      equals(project.view._needsUpdate, true, `${name}: drawn again`)
+      equals(getLogged(), [definition], `${name}: logged`)
+    }
+    change('symbol paint', () => (symbol.item.fillColor = 'red'), symbol)
+    change('symbol geometry', () => symbol.item.scale(2), symbol)
+    change('pattern', () => (pattern.spacing = 10), pattern)
+    change('swatch', () => (swatch.gradient.stops[0].color = 'green'), swatch)
   })
 
-  test('trackChanges logs placements only while they place', () => {
+  test('Definitions draw their users only while they use them', () => {
     const project = new Project()
     const first = new SymbolDefinition(Path.rectangle([0, 0], [10, 10]))
     const second = new SymbolDefinition(Path.rectangle([0, 0], [20, 20]))
     const inner = first.place()
-    const outer = new SymbolDefinition(inner)
-    const placed = outer.place()
+    new SymbolDefinition(inner).place()
     const nested = new SymbolDefinition(new Group([second.place()]))
     nested.item = Path.rectangle([0, 0], [5, 5])
     // Definitions hold symbol items without definitions too:
@@ -468,22 +461,21 @@ describe('Project', () => {
       fillColor: { pattern }
     })
     filled.fillColor.red = 1
-    project.trackChanges = true
-    const getItems = () =>
-      project
-        .takeChanges()
-        .filter(change => change.item)
-        .map(({ item }) => item)
     inner.definition = second
-    project.takeChanges()
-    first.item.fillColor = 'red'
-    equals(getItems(), [], 'the replaced definition')
-    second.item.fillColor = 'red'
-    equals(getItems(), [placed], 'the new definition')
-    pattern.spacing = 10
-    equals(getItems(), [], 'the converted color')
-    // The placements of replaced items aren't observable otherwise:
-    equals([...second._placements], [inner], 'the replaced item')
+    const isDrawn = edit => {
+      project.view.update()
+      edit()
+      return project.view._needsUpdate
+    }
+    equals(
+      isDrawn(() => (pattern.spacing = 10)),
+      false,
+      'converted color'
+    )
+    // The items of symbols draw again on their own changes, so the
+    // placements aren't observable otherwise:
+    equals([...first._placements], [], 'the replaced definition')
+    equals([...second._placements], [inner], 'the new definition')
   })
 
   test('trackChanges logs changes of definitions', () => {
