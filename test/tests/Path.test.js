@@ -340,20 +340,59 @@ describe('Path', () => {
     equals(() => path.length, 20)
   })
 
-  test('Setting Path#fullySelected=true on an empty path should only set path#selected=true', () => {
+  test('Setting Path#fullySelected=true on an empty path selects nothing', () => {
     const path = new Path()
     path.fullySelected = true
     equals(() => path.fullySelected, false)
-    equals(() => path.selected, true)
+    equals(() => path.selected, false)
   })
 
-  test('After removing all segments of a fully selected path, it should still be selected.', () => {
+  test('After removing all segments of a fully selected path, it is no longer selected', () => {
     const path = new Path([10, 20], [30, 40])
     path.fullySelected = true
     equals(() => path.fullySelected, true)
     path.removeSegments()
     equals(() => path.fullySelected, false)
+    equals(() => path.selected, false)
+  })
+
+  test('A path is selected by its own state or while any segment is', () => {
+    const path = new Path([10, 20], [30, 40])
+    path.segments[0].selected = true
     equals(() => path.selected, true)
+    equals(paper.project.selectedItems, [path])
+    path.segments[0].selected = false
+    equals(() => path.selected, false)
+    equals(paper.project.selectedItems, [])
+
+    path.selected = true
+    path.segments[0].selected = true
+    path.segments[0].selected = false
+    equals(() => path.selected, true)
+
+    path.segments[1].selected = true
+    path.selected = false
+    equals(() => path.selected, false)
+    equals(() => path.segments[1].selected, false)
+    equals(paper.project.selectedItems, [])
+
+    path.fullySelected = true
+    path.segments[0].selected = false
+    path.segments[1].selected = false
+    equals(() => path.selected, false)
+  })
+
+  test('Path#clone() and bounds.selected keep the segment selection', () => {
+    const path = new Path([10, 20], [30, 40])
+    path.segments[1].selected = true
+    const copy = path.clone()
+    equals(() => copy.selected, true)
+    equals(() => copy.segments[1].selected, true)
+    path.bounds.selected = true
+    path.bounds.selected = false
+    equals(() => path.segments[1].selected, true)
+    copy.segments[1].selected = false
+    equals(() => copy.selected, false)
   })
 
   test('After removing all segments of a selected path, it should still be selected.', () => {

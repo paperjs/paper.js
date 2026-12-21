@@ -128,6 +128,18 @@ describe('JSON', () => {
     )
   })
 
+  test('exportJson() of paths with selected segments', () => {
+    const path = Path.line([0, 0], [10, 10])
+    path.segments[1].selected = true
+    equals('selected' in JSON.parse(path.exportJson())[1], false)
+    const imported = importJson(path.exportJson())
+    equals(imported.selected, true)
+    equals(imported.segments[1].selected, true)
+    // Deselecting the segment deselects the imported path, as the original:
+    imported.segments[1].selected = false
+    equals(imported.selected, false)
+  })
+
   test('JSON.stringify() of items and values', () => {
     const path = Path.circle({ center: [50, 50], radius: 10 })
     equals(JSON.stringify(path), path.exportJson())
