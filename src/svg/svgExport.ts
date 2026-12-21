@@ -24,11 +24,10 @@ import {
   Project,
   Rectangle,
   Shape,
-  createSvgElement,
+  createSvgNodes,
   equals,
   getCombinedBounds,
   getDashPattern,
-  getDocument,
   getEffectReplacement,
   getGeometryHash,
   getJustificationSide,
@@ -37,12 +36,13 @@ import {
   getStrokeAlignment,
   isZero,
   paragraphKeys,
-  setSvgAttributes,
+  serializeSvg,
   svgNamespace,
   svgStyles,
   transformItem,
   xlinkNamespace
 } from '../internal.ts'
+import type { SvgNode } from './svgElement.ts'
 import type { SvgStyle } from './svgStyles.ts'
 import type { RectangleLike } from '../basic/Rectangle.ts'
 import type { Raster } from '../item/Raster.ts'
@@ -66,7 +66,13 @@ export type SVGExportOptions = {
   reuseImages?: boolean
   idPrefix?: string
   reduceAttributes?: boolean
-  processNode?: (arg: { item: Item; node: SVGElement }) => SVGElement | void
+  processNode?: (arg: { item: Item; node: SvgNode }) => SvgNode | void
+}
+
+type Definitions = {
+  prefix: string
+  nodes: SvgNode[]
+  byType: Record<string, Map<unknown, SvgNode>>
 }
 
 // The options of an export with its state, see createOptions():
@@ -75,10 +81,8 @@ type Options = SVGExportOptions & {
   root?: Item
   isInSymbol?: boolean
   formatter: Formatter
-  // The <defs> element, and the definitions in it by type, by what they
-  // define, see setDefinition():
-  defs: SVGElement
-  definitions: Record<string, Map<unknown, SVGElement>>
+  definitions: Definitions
+  exportChild: (item: Item, options: Options) => SvgNode | null
   parentStyles: Record<number, Record<string, any>>
   elementMatrix: Matrix
 }
@@ -139,28 +143,26 @@ function getTransform(
   return attrs
 }
 
-function exportGroup(item: Group, options: Options): SVGElement {
+function exportGroup(item: Group, options: Options): SvgNode {
   const attrs = getTransform(item._matrix, options)
-  const node = createSvgElement('g', attrs, options.formatter)
+  const node = createNode('g', attrs, options.formatter)
   for (const child of item._children) {
     if (child.clipMask) {
       const clip = exportClip(child, options)
-      setDefinition(child, clip, 'clip', options)
-      setSvgAttributes(node, {
-        'clip-path': `url(#${clip.id})`
-      })
+      const id = addDefinition(options.definitions, 'clip', child, clip)
+      node.attributes['clip-path'] = `url(#${id})`
     } else {
-      const childNode = exportSVG(child, options)
+      const childNode = options.exportChild(child, options)
       if (childNode) {
-        node.appendChild(childNode)
+        node.children.push(childNode)
       }
     }
   }
   return node
 }
 
-function exportClip(item: Item, options: Options): SVGElement {
-  const clip = createSvgElement('clipPath')
+function exportClip(item: Item, options: Options): SvgNode {
+  const clip = createNode('clipPath')
 
   function addItem(item: Item) {
     if (item instanceof Group) {
@@ -172,9 +174,9 @@ function exportClip(item: Item, options: Options): SVGElement {
         }
       }
     } else {
-      const node = exportSVG(item, options)
+      const node = options.exportChild(item, options)
       if (node) {
-        clip.appendChild(node)
+        clip.children.push(node)
       }
     }
   }
@@ -191,7 +193,7 @@ function exportClip(item: Item, options: Options): SVGElement {
   return clip
 }
 
-function exportRaster(item: Raster, options: Options): SVGElement {
+function exportRaster(item: Raster, options: Options): SvgNode {
   const attrs = getTransform(item._matrix, options, ['x', 'y'])
   const { size, image } = item
   const href = (
@@ -204,9 +206,9 @@ function exportRaster(item: Raster, options: Options): SVGElement {
   if (options.reuseImages) {
     // Export each image only once into the definitions, along with
     // its size, as <use> can't size images:
-    let node = getDefinition(href, 'image', options)
+    let node = getDefinition(options.definitions, 'image', href)
     if (!node) {
-      node = createSvgElement(
+      node = createNode(
         'image',
         {
           width: size.width,
@@ -215,19 +217,19 @@ function exportRaster(item: Raster, options: Options): SVGElement {
         },
         options.formatter
       )
-      setDefinition(href, node, 'image', options)
+      addDefinition(options.definitions, 'image', href, node)
     }
-    attrs.href = `#${node.id}`
-    return createSvgElement('use', attrs, options.formatter)
+    attrs.href = `#${node.attributes.id}`
+    return createNode('use', attrs, options.formatter)
   } else {
     attrs.width = size.width
     attrs.height = size.height
     attrs.href = href
-    return createSvgElement('image', attrs, options.formatter)
+    return createNode('image', attrs, options.formatter)
   }
 }
 
-function exportPath(item: Path, options: Options): SVGElement {
+function exportPath(item: Path, options: Options): SvgNode {
   const { matchShapes } = options
   const segmentsData = getSegmentsData(item)
   // Shapes have no segments that could keep their names and data, and their
@@ -266,10 +268,10 @@ function exportPath(item: Path, options: Options): SVGElement {
   if (segmentsData) {
     attrs['data-paper-segments'] = segmentsData
   }
-  return createSvgElement(type, attrs, options.formatter)
+  return createNode(type, attrs, options.formatter)
 }
 
-function exportShape(item: Shape, options: Options): SVGElement {
+function exportShape(item: Shape, options: Options): SvgNode {
   const type = item._type
   const radius = item._radius
   const isRectangle = type === 'rectangle'
@@ -293,10 +295,10 @@ function exportShape(item: Shape, options: Options): SVGElement {
     attrs.rx = radius.width
     attrs.ry = radius.height
   }
-  return createSvgElement(isRectangle ? 'rect' : type, attrs, options.formatter)
+  return createNode(isRectangle ? 'rect' : type, attrs, options.formatter)
 }
 
-function exportCompoundPath(item: CompoundPath, options: Options): SVGElement {
+function exportCompoundPath(item: CompoundPath, options: Options): SvgNode {
   const attrs = getTransform(item._matrix, options)
   const data = getPathData(item, options.precision)
   const segmentsData = getSegmentsData(item)
@@ -306,7 +308,7 @@ function exportCompoundPath(item: CompoundPath, options: Options): SVGElement {
   if (segmentsData) {
     attrs['data-paper-segments'] = segmentsData
   }
-  return createSvgElement('path', attrs, options.formatter)
+  return createNode('path', attrs, options.formatter)
 }
 
 // Path data has no place for the names and data of segments, so store them
@@ -336,31 +338,34 @@ function getSegmentsData(item: Path | CompoundPath): string | null {
   return entries && JSON.stringify(entries)
 }
 
-function exportSymbolItem(item: SymbolItem, options: Options): SVGElement {
+function exportSymbolItem(item: SymbolItem, options: Options): SvgNode {
   const attrs = getTransform(item._matrix, options, ['x', 'y'])
   const definition = item._definition
-  let node = getDefinition(definition, 'symbol', options)
+  let node = getDefinition(options.definitions, 'symbol', definition)
   const definitionItem = definition._item
   const bounds = definitionItem.strokeBounds
   if (!node) {
-    node = createSvgElement('symbol', {
+    node = createNode('symbol', {
       viewBox: options.formatter.rectangle(bounds)
     })
     // The content leaves the styles that it doesn't set to each <use>
     // element, see SymbolItem:
-    const content = exportSVG(definitionItem, { ...options, isInSymbol: true })
+    const content = options.exportChild(definitionItem, {
+      ...options,
+      isInSymbol: true
+    })
     if (content) {
-      node.appendChild(content)
+      node.children.push(content)
     }
-    setDefinition(definition, node, 'symbol', options)
+    addDefinition(options.definitions, 'symbol', definition, node)
   }
-  attrs.href = `#${node.id}`
+  attrs.href = `#${node.attributes.id}`
   attrs.x += bounds.x
   attrs.y += bounds.y
   attrs.width = bounds.width
   attrs.height = bounds.height
   attrs.overflow = 'visible'
-  return createSvgElement('use', attrs, options.formatter)
+  return createNode('use', attrs, options.formatter)
 }
 
 // Gradients and patterns are in the coordinates of the item's parent, but
@@ -381,7 +386,7 @@ function exportGradient(color: Color, options: Options): string {
   // we need to create a separate gradient object for each gradient,
   // even when they share the same gradient definition.
   // http://www.svgopen.org/2011/papers/20-Separating_gradients_from_geometry/
-  let gradientNode = getDefinition(color, 'color', options)
+  let gradientNode = getDefinition(options.definitions, 'color', color)
   if (!gradientNode) {
     const { gradient, origin, destination } = color
     const { radial } = gradient
@@ -424,7 +429,7 @@ function exportGradient(color: Color, options: Options): string {
       }
     }
     attrs.gradientUnits = 'userSpaceOnUse'
-    gradientNode = createSvgElement(
+    gradientNode = createNode(
       `${radial ? 'radial' : 'linear'}Gradient`,
       attrs,
       options.formatter
@@ -440,13 +445,11 @@ function exportGradient(color: Color, options: Options): string {
       if (alpha < 1) {
         attrs['stop-opacity'] = alpha
       }
-      gradientNode.appendChild(
-        createSvgElement('stop', attrs, options.formatter)
-      )
+      gradientNode.children.push(createNode('stop', attrs, options.formatter))
     }
-    setDefinition(color, gradientNode, 'color', options)
+    addDefinition(options.definitions, 'color', color, gradientNode)
   }
-  return `url(#${gradientNode.id})`
+  return `url(#${gradientNode.attributes.id})`
 }
 
 function exportPattern(color: Color, options: Options): string {
@@ -454,7 +457,7 @@ function exportPattern(color: Color, options: Options): string {
   // other color of the element:
   const matrix = options.elementMatrix
   color = getElementColor(color, options)
-  let patternNode = getDefinition(color, 'pattern', options)
+  let patternNode = getDefinition(options.definitions, 'pattern', color)
   if (!patternNode) {
     const { pattern } = color
     // Patterns without an area to repeat in draw nothing:
@@ -473,29 +476,30 @@ function exportPattern(color: Color, options: Options): string {
     if (transform) {
       attrs.patternTransform = transform
     }
-    patternNode = createSvgElement('pattern', attrs, options.formatter)
+    patternNode = createNode('pattern', attrs, options.formatter)
     // SVG clips the content of patterns by their tiles, so write each tile
     // whose item reaches into the cell, in the order of drawing:
-    const content = exportSVG(pattern._item, options)
+    const content = options.exportChild(pattern._item, options)
     if (content) {
       for (const offset of pattern._getOffsets(cell)) {
         if (offset.isZero()) {
-          patternNode.appendChild(content)
+          patternNode.children.push(content)
         } else {
-          const group = createSvgElement(
-            'g',
-            getTransform(new Matrix().translate(offset), options),
-            options.formatter
+          patternNode.children.push(
+            createNode(
+              'g',
+              getTransform(new Matrix().translate(offset), options),
+              options.formatter,
+              [content]
+            )
           )
-          group.appendChild(content.cloneNode(true))
-          patternNode.appendChild(group)
         }
       }
     }
-    setDefinition(color, patternNode, 'pattern', options)
+    addDefinition(options.definitions, 'pattern', color, patternNode)
   }
   options.elementMatrix = matrix
-  return `url(#${patternNode.id})`
+  return `url(#${patternNode.attributes.id})`
 }
 
 function exportShadow(item: Item, options: Options): string | null {
@@ -522,14 +526,14 @@ function exportShadow(item: Item, options: Options): string | null {
     .scale(100 / box.width, 100 / box.height)
     .translate(box.point.negate())
     ._transformBounds(rect)
-  const filter = createSvgElement('filter')
+  const filter = createNode('filter')
 
   function add(type: string, attrs: Attributes) {
-    filter.appendChild(createSvgElement(type, attrs, options.formatter))
+    filter.children.push(createNode(type, attrs, options.formatter))
   }
 
   for (const key of ['x', 'y', 'width', 'height'] as const) {
-    filter.setAttribute(key, `${options.formatter.number(region[key])}%`)
+    filter.attributes[key] = `${options.formatter.number(region[key])}%`
   }
 
   // SVG 1.1 renders a blur of 0 as nothing, so leave it out then:
@@ -562,11 +566,11 @@ function exportShadow(item: Item, options: Options): string | null {
     in2: 'shadow',
     operator: 'over'
   })
-  setDefinition(item, filter, 'filter', options)
-  return `url(#${filter.id})`
+  const id = addDefinition(options.definitions, 'filter', item, filter)
+  return `url(#${id})`
 }
 
-function exportText(item: TextItem, options: Options): SVGElement {
+function exportText(item: TextItem, options: Options): SvgNode {
   const attrs = getTransform(item._matrix, options, ['x', 'y'])
   const isPointText = item instanceof PointText
   // SVG turns the letters of a text through `rotate`, which isn't a style.
@@ -575,7 +579,7 @@ function exportText(item: TextItem, options: Options): SVGElement {
   if (isPointText && item.letterRotation) {
     attrs.rotate = item.letterRotation
   }
-  const node = createSvgElement('text', attrs, options.formatter)
+  const node = createNode('text', attrs, options.formatter)
   const story = item._story
   const lines = item._getLayout()
 
@@ -586,7 +590,7 @@ function exportText(item: TextItem, options: Options): SVGElement {
     style: Style,
     attributes: Attributes | null,
     content?: string
-  ) {
+  ): SvgNode {
     const isRun = content != null
     const spanAttrs = { ...attributes }
     for (const entry of Object.values(svgStyles)) {
@@ -613,16 +617,17 @@ function exportText(item: TextItem, options: Options): SVGElement {
     if (isPointText && isRun && item.letterRotation === undefined) {
       spanAttrs.rotate = style.letterRotation
     }
-    const span = createSvgElement('tspan', spanAttrs, options.formatter)
-    if (isRun) {
-      span.textContent = content
-    }
-    return span
+    return createNode(
+      'tspan',
+      spanAttrs,
+      options.formatter,
+      content ? [content] : []
+    )
   }
 
   // Adds the line's content to the parent, in <tspan> elements for runs of
   // mixed styles, or as text, if they share them all:
-  function addRuns(parent: SVGElement, line: TextLine) {
+  function addRuns(parent: SvgNode, line: TextLine) {
     const runs: { content: string; style: Style }[] = []
     for (const piece of line.pieces) {
       const last = runs.at(-1)
@@ -633,12 +638,13 @@ function exportText(item: TextItem, options: Options): SVGElement {
       }
     }
     const spans = runs.map(run => createSpan(run.style, null, run.content))
-    if (spans.some(span => span.attributes.length > 0)) {
-      for (const span of spans) {
-        parent.appendChild(span)
-      }
+    if (spans.some(span => Object.keys(span.attributes).length > 0)) {
+      parent.children.push(...spans)
     } else {
-      parent.textContent = runs.map(run => run.content).join('')
+      const content = runs.map(run => run.content).join('')
+      if (content) {
+        parent.children.push(content)
+      }
     }
   }
 
@@ -657,9 +663,9 @@ function exportText(item: TextItem, options: Options): SVGElement {
       if (lines.length > 1) {
         const span = createSpan(paragraph, { x, y: attrs.y + line.y })
         addRuns(span, line)
-        node.appendChild(span)
+        node.children.push(span)
       } else {
-        setSvgAttributes(node, { x }, options.formatter)
+        addAttributes(node.attributes, { x }, options.formatter)
         addRuns(node, line)
       }
     }
@@ -675,7 +681,7 @@ function exportText(item: TextItem, options: Options): SVGElement {
       { 'text-anchor': 'start' }
     )
     for (const line of lines) {
-      const span = createSvgElement(
+      const span = createNode(
         'tspan',
         {
           x: attrs.x + line.x,
@@ -696,17 +702,17 @@ function exportText(item: TextItem, options: Options): SVGElement {
         if (angle) {
           pieceAttrs.rotate = angle
         }
-        span.appendChild(
+        span.children.push(
           createSpan(piece.style, pieceAttrs, piece.content)
         )
       }
-      node.appendChild(span)
+      node.children.push(span)
     }
   }
   return node
 }
 
-const exporters: Record<string, (item: any, options: Options) => SVGElement> = {
+const exporters: Record<string, (item: any, options: Options) => SvgNode> = {
   Group: exportGroup,
   Layer: exportGroup,
   Raster: exportRaster,
@@ -791,11 +797,7 @@ function setAttributes(
   }
 }
 
-function applyStyle(
-  item: Item,
-  node: SVGElement,
-  options: Options
-): SVGElement {
+function applyStyle(item: Item, node: SvgNode, options: Options): SvgNode {
   const attrs: Attributes = {}
   // Top-level layers have no _parent, only the project as their parent, which
   // has no style:
@@ -883,56 +885,56 @@ function applyStyle(
     attrs.visibility = 'hidden'
   }
 
-  return setSvgAttributes(node, attrs, options.formatter)
+  addAttributes(node.attributes, attrs, options.formatter)
+  return node
+}
+
+function createDefinitions(prefix = ''): Definitions {
+  return { prefix, nodes: [], byType: {} }
 }
 
 function getDefinition(
-  key: unknown,
+  definitions: Definitions,
   type: string,
-  options: Options
-): SVGElement | undefined {
-  return options.definitions[type]?.get(key)
+  key: unknown
+): SvgNode | undefined {
+  return definitions.byType[type]?.get(key)
 }
 
 // Adds the node to the definitions, with an id in the range of its type, for
 // the object or the href that it defines:
-function setDefinition(
-  key: unknown,
-  node: SVGElement,
+function addDefinition(
+  definitions: Definitions,
   type: string,
-  options: Options
-) {
-  const definitions = (options.definitions[type] ??= new Map())
-  node.id = `${options.idPrefix || ''}${type}-${definitions.size + 1}`
-  definitions.set(key, node)
-  options.defs.appendChild(node)
+  key: unknown,
+  node: SvgNode
+): string {
+  const map = (definitions.byType[type] ??= new Map())
+  const id = `${definitions.prefix}${type}-${map.size + 1}`
+  node.attributes.id = id
+  map.set(key, node)
+  definitions.nodes.push(node)
+  return id
 }
 
 function exportDefinitions(
-  node: SVGElement,
+  node: SvgNode,
   options: Options
 ): SVGElement | string {
   let svg = node
-  const { defs } = options
-  if (defs.firstChild) {
+  const { nodes } = options.definitions
+  if (nodes.length) {
     // We can only use svg nodes as definition containers. Wrap the node in
-    // one if it's a single item of another type, from Item#exportSVG().
-    // Some DOMs, such as jsdom, use uppercase values for nodeName:
-    if (node.nodeName.toLowerCase() !== 'svg') {
-      svg = createSvgElement('svg')
-      svg.appendChild(node)
+    // one if it's a single item of another type, from Item#exportSVG():
+    if (svg.tag !== 'svg') {
+      svg = createNode('svg', undefined, undefined, [node])
     }
-    svg.insertBefore(defs, svg.firstChild)
+    svg.children.unshift(createNode('defs', undefined, undefined, nodes))
   }
-  // Illustrator ignores filters without line breaks around them:
-  return options.asString
-    ? new (getDocument()!.defaultView!.XMLSerializer)()
-        .serializeToString(svg)
-        .replace(/<defs>|<\/filter>|<\/defs>/g, '$&\n')
-    : svg
+  return options.asString ? serializeSvg(svg) : createSvgNodes(svg)
 }
 
-function exportSVG(item: Item, options: Options): SVGElement | null {
+function exportSVG(item: Item, options: Options): SvgNode | null {
   // Write the output of the item's effects in its place, expanded, and shapes
   // with aligned strokes as paths, see exportAlignedStroke(), with the item
   // itself stored:
@@ -965,11 +967,11 @@ function exportSVG(item: Item, options: Options): SVGElement | null {
     }
     const data = JSON.stringify(item._data)
     if (data && data !== '{}' && data !== 'null') {
-      node.setAttribute('data-paper-data', data)
+      node.attributes['data-paper-data'] = data
     }
     // Mark layers, so svgImport can tell them from groups (#483):
     if (item instanceof Layer) {
-      node.setAttribute('data-paper-layer', '')
+      node.attributes['data-paper-layer'] = ''
     }
   }
   if (node) {
@@ -984,14 +986,11 @@ function exportSVG(item: Item, options: Options): SVGElement | null {
 
 // Stores the item as JSON on the node written for it, for svgImport to restore
 // it from, as long as the geometry written for it stays the same:
-function storeItem(item: Item, node: SVGElement, options: Options) {
-  node.setAttribute(
-    'data-paper-item',
-    JSON.stringify({
-      check: getGeometryHash(node),
-      item: item.exportJSON({ asString: false, precision: options.precision })
-    })
-  )
+function storeItem(item: Item, node: SvgNode, options: Options) {
+  node.attributes['data-paper-item'] = JSON.stringify({
+    check: getGeometryHash(node),
+    item: item.exportJSON({ asString: false, precision: options.precision })
+  })
 }
 
 function hasAlignedStroke(item: Item): boolean {
@@ -1004,9 +1003,9 @@ function hasAlignedStroke(item: Item): boolean {
 // on an element of their own then, grouped with the fill:
 function exportAlignedStroke(
   item: PathItem,
-  node: SVGElement,
+  node: SvgNode,
   options: Options
-): SVGElement {
+): SvgNode {
   const { formatter } = options
   const isInside = getStrokeAlignment(item) === 'inside'
   let data = getPathData(item, options.precision)
@@ -1016,35 +1015,38 @@ function exportAlignedStroke(
       formatter.number(height)
     }h${formatter.number(-width)}z${data}`
   }
-  const clip = createSvgElement('clipPath')
-  clip.appendChild(
-    createSvgElement('path', {
+  const clip = createNode('clipPath', undefined, undefined, [
+    createNode('path', {
       'd': data,
       'clip-rule': isInside ? item.fillRule : 'evenodd'
     })
-  )
-  setDefinition(clip, clip, 'clip', options)
+  ])
+  const id = addDefinition(options.definitions, 'clip', clip, clip)
   const attrs = {
     'stroke-width': item.strokeWidth * 2,
-    'clip-path': `url(#${clip.id})`
+    'clip-path': `url(#${id})`
   }
   if (isInside || !item.hasFill()) {
-    return setSvgAttributes(node, attrs, formatter)
+    addAttributes(node.attributes, attrs, formatter)
+    return node
   }
   // The group takes what applies to the item as a whole:
-  const group = createSvgElement('g')
+  const group = createNode('g')
   for (const name of itemAttributes) {
-    const value = node.getAttribute(name)
-    if (value !== null) {
-      group.setAttribute(name, value)
-      node.removeAttribute(name)
+    if (name in node.attributes) {
+      group.attributes[name] = node.attributes[name]
+      delete node.attributes[name]
     }
   }
-  const stroke = node.cloneNode() as SVGElement
-  stroke.removeAttribute('data-paper-segments')
-  node.setAttribute('stroke', 'none')
-  setSvgAttributes(stroke, { fill: 'none', ...attrs }, formatter)
-  group.append(
+  const stroke: SvgNode = {
+    tag: node.tag,
+    attributes: { ...node.attributes },
+    children: []
+  }
+  delete stroke.attributes['data-paper-segments']
+  node.attributes.stroke = 'none'
+  addAttributes(stroke.attributes, { fill: 'none', ...attrs }, formatter)
+  group.children.push(
     ...(item.paintOrder === 'stroke' ? [stroke, node] : [node, stroke])
   )
   return group
@@ -1056,8 +1058,8 @@ function createOptions(options?: SVGExportOptions): Options {
   return {
     ...options,
     formatter: new Formatter(options?.precision),
-    defs: createSvgElement('defs'),
-    definitions: {},
+    definitions: createDefinitions(options?.idPrefix),
+    exportChild: exportSVG,
     // Getting the style values of groups walks all their children, so
     // cache the values of parents during each export:
     parentStyles: {},
@@ -1086,28 +1088,28 @@ function exportRoot(
             { stroke: true }
           ).rect
         : bounds && Rectangle.from(bounds)
+  // DOMs write the namespaces first, so the string does too:
   const attrs: Attributes = {
-    'version': '1.1',
     'xmlns': svgNamespace,
-    'xmlns:xlink': xlinkNamespace
+    'xmlns:xlink': xlinkNamespace,
+    'version': '1.1'
   }
   if (rect) {
     attrs.width = rect.width
     attrs.height = rect.height
     attrs.viewBox = options.formatter.rectangle(rect)
   }
-  const node = createSvgElement('svg', attrs, options.formatter)
+  const node = createNode('svg', attrs, options.formatter)
   let parent = node
   // Wrap all items in a group with the matrix as its transformation:
   if (matrix && !matrix.isIdentity()) {
-    parent = node.appendChild(
-      createSvgElement('g', getTransform(matrix, options), options.formatter)
-    )
+    parent = createNode('g', getTransform(matrix, options), options.formatter)
+    node.children.push(parent)
   }
   for (const item of items) {
-    const child = exportSVG(item, options)
+    const child = options.exportChild(item, options)
     if (child) {
-      parent.appendChild(child)
+      parent.children.push(child)
     }
   }
   return exportDefinitions(node, options)
@@ -1138,4 +1140,29 @@ export function exportProjectSVG(
     options.bounds ?? 'view',
     options
   )
+}
+
+function createNode(
+  tag: string,
+  attributes?: Attributes,
+  formatter?: Formatter,
+  children: (SvgNode | string)[] = []
+): SvgNode {
+  const formatted: Record<string, string> = {}
+  if (attributes) {
+    addAttributes(formatted, attributes, formatter)
+  }
+  return { tag, attributes: formatted, children }
+}
+
+function addAttributes(
+  target: Record<string, string>,
+  attributes: Attributes,
+  formatter?: Formatter
+) {
+  for (const [name, value] of Object.entries(attributes)) {
+    target[name] = `${
+      typeof value === 'number' && formatter ? formatter.number(value) : value
+    }`
+  }
 }

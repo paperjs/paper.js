@@ -27,6 +27,124 @@ const attributeNamespace: Record<string, string> = {
 }
 
 /**
+ * Plain description of an SVG element and its children, used by SVG export
+ * before serializing to a string or building DOM nodes.
+ */
+export interface SvgNode {
+  tag: string
+  attributes: Record<string, string>
+  children: (SvgNode | string)[]
+}
+
+const entities: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;'
+}
+
+/**
+ * Serializes an SVG node description to an XML string, with no document.
+ *
+ * @private
+ */
+export function serializeSvg(node: SvgNode): string {
+  const escape = (value: string, isAttribute: boolean) =>
+    value.replace(isAttribute ? /[&"<>]/g : /[&<>]/g, char => entities[char])
+
+  function serialize(
+    current: SvgNode,
+    isRoot: boolean,
+    hasXlink: boolean
+  ): string {
+    const { tag, attributes, children } = current
+    const usesXlink = hasXlink || 'xmlns:xlink' in attributes
+    let result = `<${tag}`
+    if (isRoot && !('xmlns' in attributes)) {
+      result += ` xmlns="${svgNamespace}"`
+    }
+    for (const [name, value] of Object.entries(attributes)) {
+      const attrName = name === 'href' && usesXlink ? 'xlink:href' : name
+      result += ` ${attrName}="${escape(value, true)}"`
+    }
+    if (children.length) {
+      // Illustrator ignores filters without line breaks around them:
+      result += tag === 'defs' ? '>\n' : '>'
+      for (const child of children) {
+        result +=
+          typeof child === 'string'
+            ? escape(child, false)
+            : serialize(child, false, usesXlink)
+      }
+      result += `</${tag}>`
+      if (tag === 'defs' || tag === 'filter') {
+        result += '\n'
+      }
+    } else {
+      result += '/>'
+    }
+    return result
+  }
+
+  return serialize(node, true, false)
+}
+
+/**
+ * Builds an SVG DOM tree from a node description in the given document.
+ *
+ * @private
+ */
+export function createSvgNodes(
+  node: SvgNode,
+  document: Document = getDocument()!
+): SVGElement {
+  function create(
+    current: SvgNode,
+    namespaces: Record<string, string>
+  ): SVGElement {
+    const element = document.createElementNS(svgNamespace, current.tag)
+    // Collect xmlns:<prefix> declarations first so prefixed attributes on
+    // the same element resolve their namespace too:
+    let ownNamespaces = namespaces
+    for (const [name, value] of Object.entries(current.attributes)) {
+      if (name.startsWith('xmlns:')) {
+        if (ownNamespaces === namespaces) {
+          ownNamespaces = { ...namespaces }
+        }
+        ownNamespaces[name.slice(6)] = value
+      }
+    }
+    for (const [name, value] of Object.entries(current.attributes)) {
+      const colon = name.indexOf(':')
+      const namespace = (
+        attributeNamespace[name] ?? (
+          name.startsWith('xmlns:')
+            ? xmlnsNamespace
+            : colon > 0
+              ? ownNamespaces[name.slice(0, colon)]
+              : undefined
+        )
+      )
+      if (namespace) {
+        element.setAttributeNS(namespace, name, value)
+      } else {
+        element.setAttribute(name, value)
+      }
+    }
+    for (const child of current.children) {
+      element.appendChild(
+        typeof child === 'string'
+          ? document.createTextNode(child)
+          : create(child, ownNamespaces)
+      )
+    }
+    return element
+  }
+
+  return create(node, {})
+}
+
+/**
  * Creates an SVG element with the tag and the attributes, with their numbers
  * formatted by the formatter.
  *
@@ -98,17 +216,32 @@ const geometryAttributes = [
  *
  * @private
  */
-export function getGeometryHash(node: Element): string {
+export function getGeometryHash(node: Element | SvgNode): string {
   // FNV-1a, over the geometry attributes of the elements in document order:
   let hash = 0x811c9dc5
-  for (const element of [node, ...node.querySelectorAll('*')]) {
+  const hashAttributes = (get: (name: string) => string | null | undefined) => {
     for (const name of geometryAttributes) {
-      const value = element.getAttribute(name)
+      const value = get(name)
       if (value != null) {
         for (const char of `${name}=${value};`) {
           hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193)
         }
       }
+    }
+  }
+  if ('tag' in node) {
+    const visit = (current: SvgNode) => {
+      hashAttributes(name => current.attributes[name])
+      for (const child of current.children) {
+        if (typeof child !== 'string') {
+          visit(child)
+        }
+      }
+    }
+    visit(node)
+  } else {
+    for (const element of [node, ...node.querySelectorAll('*')]) {
+      hashAttributes(name => element.getAttribute(name))
     }
   }
   return (hash >>> 0).toString(16).padStart(8, '0')

@@ -2436,11 +2436,12 @@ export class Item extends Emitter {
    *     style attributes in the SVG output that differ from their parents,
    *     or to always include them (much faster but leading to redundancies).
    * @option [options.processNode] {Function} the function to process the
-   *     SVG node made for each exported item, receiving an object with the
-   *     `item` and its `node`: It can change the node, e.g. to add attributes
-   *     that Paper.js doesn't export, or return a node to replace it with. It
-   *     is called before the item's name, style, visibility and data are set
-   *     on the node, which replace attributes of the same names.
+   *     SVG node description `{ tag, attributes, children }` made for each
+   *     exported item, receiving an object with the `item` and its `node`: It
+   *     can change the node, e.g. to add attributes that Paper.js doesn't
+   *     export, or return a node to replace it with. It is called before the
+   *     item's name, style, visibility and data are set on the node, which
+   *     replace attributes of the same names.
    *
    * @param [options] the export options
    * @return the item converted to an SVG node or a `String`, depending on
