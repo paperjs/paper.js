@@ -39,7 +39,7 @@ import type { BufferPatch, PackedScene } from '../gpu/SceneSync.ts'
 
 export { MAX_WORK_PER_TILE }
 
-const { abs, ceil, floor, hypot, max, min, sqrt } = Math
+const { abs, ceil, floor, hypot, max, min, sqrt, SQRT2 } = Math
 
 export interface SceneBufferBounds {
   flatSegs: number
@@ -125,6 +125,8 @@ export class WebGpuPipeline {
     texInfos: { buf: null, cap: 0 }
   }
   #cpuScene: CpuSceneData | null = null
+  // The scene's local curve sums, computed again when its curves change:
+  #itemStats: Float64Array | null = null
   #numCubics = 0
   #numItems = 0
   #numDraws = 0
@@ -357,6 +359,7 @@ export class WebGpuPipeline {
         itemCount: scene.itemCount,
         cubicCount: scene.cubicCount
       }
+      this.#itemStats = null
 
       let grewSceneBuf = false
       for (const [key, minBytes] of SCENE_BUF_SPECS) {
@@ -409,6 +412,9 @@ export class WebGpuPipeline {
           if (cpu) {
             const target = buf === 'paints' ? cpu.paintU : cpu[buf]
             target.set(data, offsetBytes / 4)
+            if (buf === 'segs') {
+              this.#itemStats = null
+            }
           }
         }
       }
@@ -445,7 +451,8 @@ export class WebGpuPipeline {
       viewMatrix,
       pixelRatio,
       this.#width,
-      this.#height
+      this.#height,
+      (this.#itemStats ??= computeItemStats(this.#cpuScene))
     )
     if (bounds.tileCapped && !this.#warnedTileCap) {
       this.#warnedTileCap = true
@@ -645,6 +652,7 @@ export class WebGpuPipeline {
     this.#device = null
     this.#context = null
     this.#cpuScene = null
+    this.#itemStats = null
   }
 
   #ensureAtlasTexture(w: number, h: number): boolean {
@@ -834,6 +842,71 @@ export class WebGpuPipeline {
   }
 }
 
+// Per item: local control-point bounds (x0, y0, x1, y1), the sum of the square
+// roots of the curves' flatness errors, the numbers of curves and lines, the
+// length of their control polygons, the numbers of their caps and joins, and
+// the indices of its first and last curve:
+const ITEM_STATS_STRIDE = 12
+
+/**
+ * Sums up the curves of each packed item in its local coordinates, for
+ * computeSceneBufferBounds() to bound its shader counts under any view.
+ */
+export function computeItemStats(
+  scene: PackedScene | CpuSceneData
+): Float64Array {
+  const { segs, cubics, itemCount, cubicCount } = scene
+  const stats = new Float64Array(itemCount * ITEM_STATS_STRIDE)
+  for (let i = 0; i < itemCount; i++) {
+    const so = i * ITEM_STATS_STRIDE
+    stats[so] = stats[so + 1] = stats[so + 10] = Infinity
+    stats[so + 2] = stats[so + 3] = -Infinity
+  }
+  for (let i = 0; i < cubicCount; i++) {
+    const ci = i * 4
+    const o1 = cubics[ci] * 6
+    const o2 = cubics[ci + 1] * 6
+    const info = cubics[ci + 3]
+    const so = (info & 0x0fffffff) * ITEM_STATS_STRIDE
+    const x0 = segs[o1]
+    const y0 = segs[o1 + 1]
+    const x3 = segs[o2]
+    const y3 = segs[o2 + 1]
+    const x1 = x0 + segs[o1 + 4]
+    const y1 = y0 + segs[o1 + 5]
+    const x2 = x3 + segs[o2 + 2]
+    const y2 = y3 + segs[o2 + 3]
+    stats[so] = min(stats[so], x0, x1, x2, x3)
+    stats[so + 1] = min(stats[so + 1], y0, y1, y2, y3)
+    stats[so + 2] = max(stats[so + 2], x0, x1, x2, x3)
+    stats[so + 3] = max(stats[so + 3], y0, y1, y2, y3)
+    if (x1 === x0 && y1 === y0 && x2 === x3 && y2 === y3) {
+      stats[so + 6]++
+    } else {
+      stats[so + 4] += sqrt(
+        max(
+          hypot(x0 - 2 * x1 + x2, y0 - 2 * y1 + y2),
+          hypot(x1 - 2 * x2 + x3, y1 - 2 * y2 + y3)
+        )
+      )
+      stats[so + 5]++
+    }
+    stats[so + 7] += (
+      hypot(x1 - x0, y1 - y0) +
+      hypot(x2 - x1, y2 - y1) +
+      hypot(x3 - x2, y3 - y2)
+    )
+    stats[so + 8] += (
+      (info & CUBIC_START_CAP ? 1 : 0) +
+      (info & CUBIC_END_CAP ? 1 : 0)
+    )
+    stats[so + 9] += cubics[ci + 2] !== INVALID_U32 ? 1 : 0
+    stats[so + 10] = min(stats[so + 10], i)
+    stats[so + 11] = i
+  }
+  return stats
+}
+
 /**
  * Evaluates whether a packed item renders as a sub-pixel dot at the given
  * view transform and pixel ratio, returning its device-space center, coverage,
@@ -958,9 +1031,10 @@ export function computeSceneBufferBounds(
   viewMatrix: readonly number[],
   pixelRatio: number,
   width: number,
-  height: number
+  height: number,
+  itemStats = computeItemStats(scene)
 ): SceneBufferBounds {
-  const { segs, cubics, transforms, itemCount, cubicCount } = scene
+  const { segs, cubics, transforms, itemCount } = scene
   const paintF =
     'paintF' in scene ? scene.paintF : new Float32Array(scene.paints)
   const paintU =
@@ -1062,17 +1136,28 @@ export function computeSceneBufferBounds(
     const minTy = new Int32Array(numDraws).fill(0x7fffffff)
     const maxTx = new Int32Array(numDraws).fill(-0x7fffffff)
     const maxTy = new Int32Array(numDraws).fill(-0x7fffffff)
-
-    for (let i = 0; i < cubicCount; i++) {
+    // Grows the tile range of a draw to cover the given device box:
+    const addTiles = (
+      drawId: number,
+      x0: number,
+      y0: number,
+      x1: number,
+      y1: number
+    ) => {
+      minTx[drawId] = min(minTx[drawId], floor(x0 / 16))
+      minTy[drawId] = min(minTy[drawId], floor(y0 / 16))
+      maxTx[drawId] = max(maxTx[drawId], floor(x1 / 16))
+      maxTy[drawId] = max(maxTy[drawId], floor(y1 / 16))
+    }
+    // Counts one curve as the shaders do, for items that cross the edges
+    // where the shaders cull curves:
+    const addCurve = (i: number) => {
       const ci = i * 4
       const seg0 = cubics[ci]
       const seg1 = cubics[ci + 1]
       const nextSeg = cubics[ci + 2]
       const info = cubics[ci + 3]
       const itemIdx = info & 0x0fffffff
-      if (isDot[itemIdx]) {
-        continue
-      }
       const po = itemIdx * PAINT_STRIDE
       const flags = paintU[po + 11]
       const fillOnly = (info & CUBIC_FILL_ONLY) !== 0
@@ -1085,7 +1170,7 @@ export function computeSceneBufferBounds(
         strokeW > 0
       )
       if (!hasFill && !hasStroke) {
-        continue
+        return
       }
 
       const to = itemIdx * 8
@@ -1153,7 +1238,7 @@ export function computeSceneBufferBounds(
         cMinY - padMax - 2 > height ||
         cMinX - padMax - 2 > width
       ) {
-        continue
+        return
       }
 
       let n = 1
@@ -1250,40 +1335,156 @@ export function computeSceneBufferBounds(
         tiledSegs += cFillTiled + cStrokeTiled
       }
       if (hasFill) {
-        const t0x = floor((cMinX - 1) / 16)
-        const t0y = floor((cMinY - 1) / 16)
-        const t1x = floor((cMaxX + 1) / 16)
-        const t1y = floor((cMaxY + 1) / 16)
-        if (t0x < minTx[fillDrawId]) {
-          minTx[fillDrawId] = t0x
-        }
-        if (t0y < minTy[fillDrawId]) {
-          minTy[fillDrawId] = t0y
-        }
-        if (t1x > maxTx[fillDrawId]) {
-          maxTx[fillDrawId] = t1x
-        }
-        if (t1y > maxTy[fillDrawId]) {
-          maxTy[fillDrawId] = t1y
-        }
+        addTiles(fillDrawId, cMinX - 1, cMinY - 1, cMaxX + 1, cMaxY + 1)
       }
       if (hasStroke) {
-        const t0x = floor((cMinX - padMax - 1) / 16)
-        const t0y = floor((cMinY - padMax - 1) / 16)
-        const t1x = floor((cMaxX + padMax + 1) / 16)
-        const t1y = floor((cMaxY + padMax + 1) / 16)
-        if (t0x < minTx[strokeDrawId]) {
-          minTx[strokeDrawId] = t0x
+        addTiles(
+          strokeDrawId,
+          cMinX - padMax - 1,
+          cMinY - padMax - 1,
+          cMaxX + padMax + 1,
+          cMaxY + padMax + 1
+        )
+      }
+    }
+
+    // Bound the shader counts of the other items from their local curve sums,
+    // scaled by the largest stretch of their device matrix:
+    for (let itemIdx = 0; itemIdx < itemCount; itemIdx++) {
+      const so = itemIdx * ITEM_STATS_STRIDE
+      const curves = itemStats[so + 5]
+      const lines = itemStats[so + 6]
+      const count = curves + lines
+      if (isDot[itemIdx] || !count) {
+        continue
+      }
+      const po = itemIdx * PAINT_STRIDE
+      const flags = paintU[po + 11]
+      const strokeW = paintF[po + 8]
+      const hasFill = (flags & PAINT_HAS_FILL) !== 0
+      const hasStroke = (flags & PAINT_HAS_STROKE) !== 0 && strokeW > 0
+      if (!hasFill && !hasStroke) {
+        continue
+      }
+      const to = itemIdx * 8
+      const wa = transforms[to]
+      const wc = transforms[to + 1]
+      const wtx = transforms[to + 2]
+      const wb = transforms[to + 4]
+      const wd = transforms[to + 5]
+      const wty = transforms[to + 6]
+      const ma = a * wa + c * wb
+      const mc = a * wc + c * wd
+      const mtx = a * wtx + c * wty + tx
+      const mb = b * wa + d * wb
+      const md = b * wc + d * wd
+      const mty = b * wtx + d * wty + ty
+
+      // Device bounds of the item's control points, from its local box:
+      const lx0 = itemStats[so]
+      const ly0 = itemStats[so + 1]
+      const lx1 = itemStats[so + 2]
+      const ly1 = itemStats[so + 3]
+      const minX = min(ma * lx0, ma * lx1) + min(mc * ly0, mc * ly1) + mtx
+      const maxX = max(ma * lx0, ma * lx1) + max(mc * ly0, mc * ly1) + mtx
+      const minY = min(mb * lx0, mb * lx1) + min(md * ly0, md * ly1) + mty
+      const maxY = max(mb * lx0, mb * lx1) + max(md * ly0, md * ly1) + mty
+
+      const itemScale = sqrt(max(abs(wa * wd - wc * wb), 1e-8))
+      const strokeScale =
+        flags & PAINT_STROKE_SCALING ? viewScale * itemScale : pixelRatio
+      const halfW = hasStroke ? strokeW * 0.5 * strokeScale : 0
+      const miterLimit = paintF[po + 9]
+      const padMax = halfW * max(miterLimit, 2) + 1.5
+      // Match SHADER_FLATTEN viewport cull with a 2 px float-rounding margin,
+      // skipping items that it culls whole and counting the curves of items
+      // that it culls in part:
+      if (
+        maxY + padMax + 2 < 0 ||
+        minY - padMax - 2 > height ||
+        minX - padMax - 2 > width
+      ) {
+        continue
+      }
+      if (
+        minY - padMax - 2 < 0 ||
+        maxY + padMax + 2 > height ||
+        maxX + padMax + 2 > width
+      ) {
+        for (let i = itemStats[so + 10]; i <= itemStats[so + 11]; i++) {
+          if ((cubics[i * 4 + 3] & 0x0fffffff) === itemIdx) {
+            addCurve(i)
+          }
         }
-        if (t0y < minTy[strokeDrawId]) {
-          minTy[strokeDrawId] = t0y
-        }
-        if (t1x > maxTx[strokeDrawId]) {
-          maxTx[strokeDrawId] = t1x
-        }
-        if (t1y > maxTy[strokeDrawId]) {
-          maxTy[strokeDrawId] = t1y
-        }
+        continue
+      }
+
+      // The largest singular value of the device matrix bounds how much it
+      // stretches the curves' flatness errors and control polygons, with a
+      // margin for f32 rounding on the GPU:
+      const sumSq = ma * ma + mb * mb + mc * mc + md * md
+      const det = ma * md - mb * mc
+      const stretch = (
+        sqrt((sumSq + sqrt(max(sumSq * sumSq - 4 * det * det, 0))) / 2) *
+        1.001
+      )
+      // Each curve flattens into ceil(sqrt(3 * err)) + 1 <= sqrt(3 * err) + 2
+      // segments, each line into one:
+      const segments = (
+        sqrt(3 * stretch) * itemStats[so + 4] +
+        2 * curves +
+        lines
+      )
+      const polygon = SQRT2 * stretch * itemStats[so + 7]
+      const caps = itemStats[so + 8]
+      const joins = itemStats[so + 9]
+      const capType = (flags >> 5) & 3
+      const joinType = (flags >> 7) & 3
+      const capSegs = capType === 1 ? 4 : capType === 2 ? 3 : 1
+      const joinSegs = joinType === 1 ? 4 : joinType === 0 ? 3 : 2
+      const fillFlat = hasFill ? ceil(segments) : 0
+      const strokeFlat = hasStroke
+        ? ceil(2 * segments + caps * capSegs + joins * joinSegs)
+        : 0
+      flatSegs += fillFlat + strokeFlat
+
+      const clipSum = (
+        (min(maxX + padMax + 1, width) - max(minX - padMax - 1, 0)) / 16 +
+        (min(maxY + padMax + 1, height) - max(minY - padMax - 1, 0)) / 16 +
+        4
+      )
+      const strokeFirst = (flags & PAINT_STROKE_FIRST) !== 0
+      const fillDrawId = strokeFirst ? itemIdx * 2 + 1 : itemIdx * 2
+      const strokeDrawId = strokeFirst ? itemIdx * 2 : itemIdx * 2 + 1
+      // Per curve, the shaders cross at most n + |dx| / 16 + |dy| / 16 + 6
+      // tiles for fills, per line |dx| / 16 + |dy| / 16 + 3, and twice that,
+      // widened by the stroke, for strokes:
+      if (hasFill) {
+        drawFlatSegs[fillDrawId] += fillFlat
+        tiledSegs += ceil(segments + polygon / 16 + 6 * curves + 3 * lines)
+        addTiles(fillDrawId, minX - 1, minY - 1, maxX + 1, maxY + 1)
+      }
+      if (hasStroke) {
+        const capPer = min(floor(3 * halfW / 16) + 3, clipSum)
+        const joinPer = min(floor(3 * padMax / 16) + 3, clipSum)
+        drawFlatSegs[strokeDrawId] += strokeFlat
+        tiledSegs += ceil(
+          2 * (
+            segments +
+            (polygon + 12 * halfW * curves) / 16 +
+            14 * curves +
+            3 * lines
+          ) +
+          caps * capSegs * capPer +
+          joins * joinSegs * joinPer
+        )
+        addTiles(
+          strokeDrawId,
+          minX - padMax - 1,
+          minY - padMax - 1,
+          maxX + padMax + 1,
+          maxY + padMax + 1
+        )
       }
     }
 

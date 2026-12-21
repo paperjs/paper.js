@@ -1653,6 +1653,28 @@ describe('SceneSync', () => {
     })
     verifyScene('thick 45deg butt cap @ 1x', [1, 0, 0, 1, 0, 0])
     verifyScene('thick 45deg butt cap @ 4x', [4, 0, 0, 4, -200, -200])
+
+    // 5. Stretched, sheared and rotated items inside the view, bounded per item
+    // through the largest stretch of their matrices:
+    paper.project.clear()
+    for (let i = 0; i < 6; i++) {
+      const path = Path.ellipse({
+        center: [256, 60 + i * 75],
+        size: [40, 12],
+        fillColor: 'red',
+        strokeColor: 'black',
+        strokeWidth: 1 + i,
+        applyMatrix: false
+      })
+      path.scale(8, 1)
+      path.shear(0.1 * i, 0)
+      path.rotate(i * 3)
+    }
+    verifyScene('stretched items @ 1x', [1, 0, 0, 1, 0, 0])
+    verifyScene(
+      'stretched items rotated @ 0.6x',
+      [0.4, 0.45, -0.45, 0.4, 250, 0]
+    )
   })
 
   test('SceneSync invalidates clearing blends on pan, zooms text/patterns past 4x without pointless repacks, and caches symbol text', () => {
