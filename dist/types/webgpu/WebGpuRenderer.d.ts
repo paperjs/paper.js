@@ -1,62 +1,28 @@
-import { MAX_WORK_PER_TILE } from './shaders.ts';
-import type { BufferPatch, PackedScene } from '../gpu/SceneSync.ts';
-export { MAX_WORK_PER_TILE };
-export interface SceneBufferBounds {
-    flatSegs: number;
-    pathTiles: number;
-    tiledSegs: number;
-    tileCmds: number;
-    tileOffsets: Uint32Array;
-    dotCount: number;
-    maxTileCmds: number;
-    maxTileWork: number;
-    tileCapped: boolean;
-}
-export interface DotEvalResult {
-    isDot: boolean;
-    cx: number;
-    cy: number;
-    maxDim: number;
-    coverage: number;
-    alpha: number;
-    rgb: [number, number, number];
-}
-interface CpuSceneData {
-    segs: Float32Array;
-    cubics: Uint32Array;
-    transforms: Float32Array;
-    paintF: Float32Array;
-    paintU: Uint32Array;
-    itemCount: number;
-    cubicCount: number;
-}
+import type { ViewRenderer, ViewRendererFactory } from '../core/renderers.ts';
+import type { Item } from '../item/Item.ts';
+import type { Project } from '../item/Project.ts';
+import type { View } from '../view/View.ts';
 /**
- * Self-contained pure WebGPU compute vector renderer. Sizes all working
- * storage buffers from CPU upper bounds before each submit so frames present
- * directly into the swapchain texture with no counter readback and no partial
- * frames; scenes exceeding device buffer limits fall back to Canvas 2D.
+ * Pure-JS + WGSL WebGPU renderer for {@link View}. Automatically
+ * falls back to the Canvas 2D renderer if adapter acquisition or the GPU device
+ * fails. Item `onDraw` handlers run on the 2D overlay above WebGPU geometry
+ * and honour `event.preventDefault()`.
  */
-export declare class WebGpuRenderer {
+export declare class WebGpuRenderer implements ViewRenderer {
     #private;
-    init(canvas: HTMLCanvasElement, width: number, height: number, onDeviceLost?: () => void): Promise<void>;
-    get isReady(): boolean;
-    get maxTextureDimension(): number;
-    resize(width: number, height: number): void;
-    uploadScene(scene: PackedScene): void;
-    patchScene(patches: readonly BufferPatch[]): void;
-    render(viewMatrix: readonly number[], pixelRatio: number): boolean;
-    waitIdle(): Promise<void>;
-    destroy(): void;
+    readonly name = "webgpu";
+    readonly element: HTMLCanvasElement;
+    readonly context: null;
+    readonly ready: Promise<void>;
+    constructor(view: View, element: HTMLCanvasElement);
+    resize(width: number, height: number, pixelRatio: number): void;
+    invalidate(item?: Item, flags?: number): void;
+    update(project: Project | null, force?: boolean): boolean;
+    /**
+     * Waits for WebGPU initialization and completion of all submitted GPU work.
+     */
+    flush(): Promise<void>;
+    remove(): void;
 }
-/**
- * Evaluates whether a packed item renders as a sub-pixel dot at the given
- * view transform and pixel ratio, returning its device-space center, coverage,
- * effective alpha, and weighted RGB color (matching WGSL `evalDot`).
- */
-export declare function evaluateDotItem(scene: PackedScene | CpuSceneData, itemIdx: number, viewMatrix: readonly number[], pixelRatio: number): DotEvalResult;
-/**
- * Computes safe upper bounds on all four GPU working storage buffer counts
- * (`flatSegs`, `pathTiles`, `tiledSegs`, `tileCmds`), sub-pixel dot counts,
- * and per-tile cap status from the packed scene and view matrix.
- */
-export declare function computeSceneBufferBounds(scene: PackedScene | CpuSceneData, viewMatrix: readonly number[], pixelRatio: number, width: number, height: number): SceneBufferBounds;
+export declare function createWebGpuRenderer(): ViewRendererFactory;
+export declare const webGpuRendererFactory: ViewRendererFactory;

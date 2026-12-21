@@ -9,1104 +9,265 @@
  *
  * All rights reserved.
  */
-import { MAX_WORK_PER_TILE, SHADER_ALLOC_TILES, SHADER_CLEAR, SHADER_COARSE, SHADER_FLATTEN, SHADER_TILE_SEGS, createFineShader } from "./shaders.js";
-import { CUBIC_END_CAP, CUBIC_FILL_ONLY, CUBIC_START_CAP, CUBIC_STROKE_ONLY, DOT_MAX_AREA, DOT_MAX_PX, INVALID_U32, PAINT_AS_DOT, PAINT_BYTES, PAINT_HAS_FILL, PAINT_HAS_STROKE, PAINT_STRIDE, PAINT_STROKE_FIRST, PAINT_STROKE_SCALING } from "../gpu/SceneSync.js";
-export { MAX_WORK_PER_TILE };
-const { abs, ceil, floor, hypot, max, min, sqrt } = Math;
-const SCENE_BUF_SPECS = [
-    ['segs', 24],
-    ['cubics', 16],
-    ['transforms', 32],
-    ['paints', PAINT_BYTES],
-    ['gradients', 48],
-    ['gradStops', 32],
-    ['texInfos', 48]
-];
+import { DrawEvent, drawOverlay, drawSelection, getRendererFactory, getWindow, resolveCanvasElement } from "../internal.js";
+import { SceneSync } from "../gpu/SceneSync.js";
+import { WebGpuPipeline } from "./WebGpuPipeline.js";
 /**
- * Self-contained pure WebGPU compute vector renderer. Sizes all working
- * storage buffers from CPU upper bounds before each submit so frames present
- * directly into the swapchain texture with no counter readback and no partial
- * frames; scenes exceeding device buffer limits fall back to Canvas 2D.
+ * Pure-JS + WGSL WebGPU renderer for {@link View}. Automatically
+ * falls back to the Canvas 2D renderer if adapter acquisition or the GPU device
+ * fails. Item `onDraw` handlers run on the 2D overlay above WebGPU geometry
+ * and honour `event.preventDefault()`.
  */
 export class WebGpuRenderer {
-    #device = null;
-    #context = null;
-    #onDeviceLost = null;
-    #format = 'rgba8unorm';
-    #atlasTex = null;
-    #atlasView = null;
-    #atlasSamp = null;
-    #atlasW = 0;
-    #atlasH = 0;
-    #maxBindBytes = 256 * 1024 * 1024;
-    #maxTexDim = 8192;
-    #width = 1;
-    #height = 1;
-    #tilesX = 1;
-    #tilesY = 1;
-    #numTiles = 1;
-    #sceneBufs = {
-        segs: { buf: null, cap: 0 },
-        cubics: { buf: null, cap: 0 },
-        transforms: { buf: null, cap: 0 },
-        paints: { buf: null, cap: 0 },
-        gradients: { buf: null, cap: 0 },
-        gradStops: { buf: null, cap: 0 },
-        texInfos: { buf: null, cap: 0 }
-    };
-    #cpuScene = null;
-    #numCubics = 0;
-    #numItems = 0;
-    #numDraws = 0;
-    #uniformBuf = null;
-    #countersBuf = null;
-    #bindGroupsDirty = true;
-    #drawBboxBuf = null;
-    #drawMetaBuf = null;
-    #flatSegsBuf = null;
-    #pathTileHeadBuf = null;
-    #pathTileBackdropBuf = null;
-    #tiledSegsBuf = null;
-    #tileCmdOffsetBuf = null;
-    #tileCmdCountBuf = null;
-    #tileCmdsBuf = null;
-    #warnedTileCap = false;
-    #maxFlatSegs = 0;
-    #maxPathTiles = 0;
-    #maxTiledSegs = 0;
-    #maxTileCmds = 0;
-    #allocatedDraws = 0;
-    #pClear;
-    #pFlatten;
-    #pAllocTiles;
-    #pTileSegs;
-    #pCoarse;
-    #pFine;
-    #bgClear = null;
-    #bgFlatten = null;
-    #bgAllocTiles = null;
-    #bgTileSegs = null;
-    #bgCoarse = null;
-    #bgFine = null;
-    #uniformAB = new ArrayBuffer(112);
-    #uniformF = new Float32Array(this.#uniformAB);
-    #uniformU = new Uint32Array(this.#uniformAB);
-    #destroyed = false;
-    async init(canvas, width, height, onDeviceLost) {
-        const gpu = typeof navigator !== 'undefined' ? navigator.gpu : null;
-        if (!gpu) {
-            throw new Error('WebGPU is not available in this environment.');
-        }
-        const adapter = await gpu.requestAdapter();
-        if (!adapter) {
-            throw new Error('Unable to acquire a WebGPU adapter.');
-        }
-        if (this.#destroyed) {
-            return;
-        }
-        this.#maxBindBytes = min(adapter.limits.maxStorageBufferBindingSize, adapter.limits.maxBufferSize, 512 * 1024 * 1024);
-        this.#maxTexDim = adapter.limits.maxTextureDimension2D ?? 8192;
-        const preferred = gpu.getPreferredCanvasFormat();
-        const useBgraStorage = (preferred === 'bgra8unorm' &&
-            adapter.features.has('bgra8unorm-storage'));
-        this.#format = useBgraStorage ? 'bgra8unorm' : 'rgba8unorm';
-        const device = await adapter.requestDevice({
-            requiredFeatures: useBgraStorage ? ['bgra8unorm-storage'] : [],
-            requiredLimits: {
-                maxStorageBufferBindingSize: this.#maxBindBytes,
-                maxBufferSize: min(adapter.limits.maxBufferSize, 512 * 1024 * 1024)
+    name = 'webgpu';
+    element;
+    context = null;
+    ready;
+    #view;
+    #sync = new SceneSync();
+    #overlay = null;
+    #renderer = new WebGpuPipeline();
+    #pixelWidth = 1;
+    #pixelHeight = 1;
+    #scaleClamp = 1;
+    #needsRender = true;
+    #preventedItems = new Set();
+    #ready = false;
+    #inFlight = false;
+    #removed = false;
+    constructor(view, element) {
+        this.#view = view;
+        this.element = element;
+        this.#pixelWidth = Math.max(1, element.width || 1);
+        this.#pixelHeight = Math.max(1, element.height || 1);
+        const handleFailure = (err) => {
+            if (this.#removed) {
+                return true;
             }
-        });
-        if (this.#destroyed) {
-            device.destroy();
-            return;
-        }
-        this.#device = device;
-        this.#onDeviceLost = onDeviceLost ?? null;
-        device.onuncapturederror = ev => {
-            const err = ev.error;
-            const msg = err?.message ?? String(err);
-            // Only OOM and device loss fall back to Canvas 2D; validation errors log:
-            if (err?.constructor?.name === 'GPUOutOfMemoryError') {
-                this.#handleFatalError(`Out of memory: ${msg}`);
+            const canvasFactory = getRendererFactory('canvas');
+            if (canvasFactory?.isSupported()) {
+                console.warn('Paper.js WebGPU renderer unavailable, falling back to Canvas 2D:', err);
+                this.#view._setRenderer(canvasFactory);
+                return true;
             }
-            else {
-                console.error('Paper.js WebGPU error:', msg);
-            }
+            return false;
         };
-        device.lost?.then(info => {
-            if (this.#device === device) {
-                this.#device = null;
-                this.#context = null;
-                if (!this.#destroyed && info.reason !== 'destroyed') {
-                    this.#onDeviceLost?.();
-                }
-            }
-        });
-        const context = canvas.getContext('webgpu');
-        if (!context) {
-            throw new Error('Unable to acquire a WebGPU canvas context.');
-        }
-        this.#atlasSamp = device.createSampler({
-            magFilter: 'linear',
-            minFilter: 'linear'
-        });
-        this.#ensureAtlasTexture(1, 1);
-        const mkCompute = (code) => device.createComputePipeline({
-            layout: 'auto',
-            compute: {
-                module: device.createShaderModule({ code }),
-                entryPoint: 'main'
-            }
-        });
-        this.#pClear = mkCompute(SHADER_CLEAR);
-        this.#pFlatten = mkCompute(SHADER_FLATTEN);
-        this.#pAllocTiles = mkCompute(SHADER_ALLOC_TILES);
-        this.#pTileSegs = mkCompute(SHADER_TILE_SEGS);
-        this.#pCoarse = mkCompute(SHADER_COARSE);
-        this.#pFine = mkCompute(createFineShader(this.#format));
-        this.#uniformBuf = device.createBuffer({
-            size: 112,
-            usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
-        });
-        this.#countersBuf = device.createBuffer({
-            size: 16,
-            usage: GPUBufferUsage.STORAGE
-        });
-        // Probe swapchain STORAGE_BINDING + bind group under a validation scope so
-        // drivers that reject storage swapchains reject init() and fall back to 2D:
-        device.pushErrorScope('validation');
-        context.configure({
-            device,
-            format: this.#format,
-            usage: (GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.STORAGE_BINDING),
-            alphaMode: 'premultiplied'
-        });
-        device.createBindGroup({
-            layout: this.#pFine.getBindGroupLayout(1),
-            entries: [
-                { binding: 0, resource: context.getCurrentTexture().createView() }
-            ]
-        });
-        const validationErr = await device.popErrorScope();
-        if (this.#destroyed) {
-            return;
-        }
-        if (validationErr) {
-            this.#device = null;
-            device.destroy();
-            throw new Error(`WebGPU storage swapchain unsupported: ${validationErr.message}`);
-        }
-        // Size the tile grid from the canvas's current dimensions and only expose
-        // isReady after the swapchain probe passes:
-        this.resize(canvas.width || width, canvas.height || height);
-        this.#context = context;
-    }
-    get isReady() {
-        return !!this.#device && !!this.#context && !this.#destroyed;
-    }
-    get maxTextureDimension() {
-        return this.#maxTexDim;
-    }
-    resize(width, height) {
-        const w = max(1, min(floor(width), this.#maxTexDim));
-        const h = max(1, min(floor(height), this.#maxTexDim));
-        const device = this.#device;
-        if (device &&
-            this.#tileCmdOffsetBuf &&
-            w === this.#width &&
-            h === this.#height) {
-            return;
-        }
-        this.#width = w;
-        this.#height = h;
-        this.#tilesX = ceil(w / 16);
-        this.#tilesY = ceil(h / 16);
-        this.#numTiles = this.#tilesX * this.#tilesY;
-        if (device) {
-            this.#tileCmdOffsetBuf?.destroy();
-            this.#tileCmdCountBuf?.destroy();
-            this.#tileCmdOffsetBuf = device.createBuffer({
-                size: (this.#numTiles + 1) * 4,
-                usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
-            });
-            this.#tileCmdCountBuf = device.createBuffer({
-                size: this.#numTiles * 4,
-                usage: GPUBufferUsage.STORAGE
-            });
-            this.#bindGroupsDirty = true;
-        }
-    }
-    uploadScene(scene) {
-        const device = this.#device;
-        if (device) {
-            this.#numItems = scene.itemCount;
-            this.#numDraws = max(scene.itemCount * 2, 1);
-            this.#numCubics = scene.cubicCount;
-            this.#cpuScene = {
-                segs: scene.segs,
-                cubics: scene.cubics,
-                transforms: scene.transforms,
-                paintF: new Float32Array(scene.paints),
-                paintU: new Uint32Array(scene.paints),
-                itemCount: scene.itemCount,
-                cubicCount: scene.cubicCount
-            };
-            let grewSceneBuf = false;
-            for (const [key, minBytes] of SCENE_BUF_SPECS) {
-                const data = scene[key];
-                const slot = this.#sceneBufs[key];
-                const need = ceil(max(data.byteLength, minBytes) / 4) * 4;
-                if (!slot.buf || need > slot.cap) {
-                    slot.buf?.destroy();
-                    slot.cap = ceil(need * 1.25 / 4) * 4;
-                    slot.buf = device.createBuffer({
-                        size: slot.cap,
-                        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
-                    });
-                    grewSceneBuf = true;
-                }
-                if (data.byteLength > 0) {
-                    device.queue.writeBuffer(slot.buf, 0, data);
-                }
-            }
-            if (scene.atlasCanvas &&
-                scene.atlasWidth > 0 &&
-                scene.atlasHeight > 0) {
-                if (this.#ensureAtlasTexture(scene.atlasWidth, scene.atlasHeight)) {
-                    grewSceneBuf = true;
-                }
-                device.queue.copyExternalImageToTexture({ source: scene.atlasCanvas }, { texture: this.#atlasTex, premultipliedAlpha: true }, [scene.atlasWidth, scene.atlasHeight]);
-            }
-            if (grewSceneBuf) {
-                this.#bindGroupsDirty = true;
-            }
-        }
-    }
-    patchScene(patches) {
-        const device = this.#device;
-        const cpu = this.#cpuScene;
-        if (device) {
-            for (const { buf, offsetBytes, data } of patches) {
-                const gpuBuf = this.#sceneBufs[buf].buf;
-                if (gpuBuf) {
-                    device.queue.writeBuffer(gpuBuf, offsetBytes, data);
-                    if (cpu) {
-                        const target = buf === 'paints' ? cpu.paintU : cpu[buf];
-                        target.set(data, offsetBytes / 4);
-                    }
-                }
-            }
-        }
-    }
-    render(viewMatrix, pixelRatio) {
-        const device = this.#device;
-        const context = this.#context;
-        if (!device || !context) {
-            return false;
-        }
-        const enc = device.createCommandEncoder();
-        if (this.#numCubics === 0 || !this.#cpuScene) {
-            const rp = enc.beginRenderPass({
-                colorAttachments: [
-                    {
-                        view: context.getCurrentTexture().createView(),
-                        loadOp: 'clear',
-                        storeOp: 'store',
-                        clearValue: { r: 0, g: 0, b: 0, a: 0 }
-                    }
-                ]
-            });
-            rp.end();
-            device.queue.submit([enc.finish()]);
-            return true;
-        }
-        const bounds = computeSceneBufferBounds(this.#cpuScene, viewMatrix, pixelRatio, this.#width, this.#height);
-        if (bounds.tileCapped && !this.#warnedTileCap) {
-            this.#warnedTileCap = true;
-            console.warn(`Paper.js WebGPU: Tile work budget (${MAX_WORK_PER_TILE} ops/tile) ` +
-                `exceeded (max ${bounds.maxTileWork}/tile); extra work in crowded ` +
-                `tiles is skipped.`);
-        }
-        const caps = this.#getBufferCaps();
-        if (bounds.flatSegs > caps.maxFlat ||
-            bounds.pathTiles > caps.maxPathTiles ||
-            bounds.tiledSegs > caps.maxTiled ||
-            bounds.tileCmds > caps.maxCmds) {
-            // Scene working buffers exceed device limits; fall back to Canvas 2D
-            // instead of submitting a partial frame:
-            this.#handleFatalError('WebGPU scene working buffers exceed device storage buffer limits.', false);
-            return false;
-        }
-        const grew = this.#ensureWorkingBuffers(bounds.flatSegs, bounds.pathTiles, bounds.tiledSegs, bounds.tileCmds);
-        if (grew || this.#bindGroupsDirty || !this.#bgClear) {
-            this.#rebuildBindGroups();
-            this.#bindGroupsDirty = false;
-        }
-        // View matrix scaled by pixelRatio maps project coords -> physical pixels:
-        const a = viewMatrix[0] * pixelRatio;
-        const b = viewMatrix[1] * pixelRatio;
-        const c = viewMatrix[2] * pixelRatio;
-        const d = viewMatrix[3] * pixelRatio;
-        const tx = viewMatrix[4] * pixelRatio;
-        const ty = viewMatrix[5] * pixelRatio;
-        const viewScale = hypot(a, b);
-        const det = a * d - b * c;
-        const invDet = det !== 0 ? 1 / det : 0;
-        const ia = d * invDet;
-        const ib = -b * invDet;
-        const ic = -c * invDet;
-        const id = a * invDet;
-        const itx = (c * ty - d * tx) * invDet;
-        const ity = (b * tx - a * ty) * invDet;
-        const f = this.#uniformF;
-        const u = this.#uniformU;
-        f[0] = a;
-        f[1] = c;
-        f[2] = tx;
-        f[3] = viewScale;
-        f[4] = b;
-        f[5] = d;
-        f[6] = ty;
-        f[7] = pixelRatio;
-        f[8] = ia;
-        f[9] = ic;
-        f[10] = itx;
-        f[11] = 0;
-        f[12] = ib;
-        f[13] = id;
-        f[14] = ity;
-        f[15] = 0;
-        u[16] = this.#width;
-        u[17] = this.#height;
-        u[18] = this.#tilesX;
-        u[19] = this.#tilesY;
-        u[20] = this.#numCubics;
-        u[21] = this.#numItems;
-        u[22] = this.#numDraws;
-        u[23] = this.#numTiles;
-        u[24] = this.#maxFlatSegs;
-        u[25] = this.#maxPathTiles;
-        u[26] = this.#maxTiledSegs;
-        u[27] = this.#maxTileCmds;
-        device.queue.writeBuffer(this.#uniformBuf, 0, this.#uniformAB);
-        device.queue.writeBuffer(this.#tileCmdOffsetBuf, 0, bounds.tileOffsets);
-        const bgOutput = device.createBindGroup({
-            layout: this.#pFine.getBindGroupLayout(1),
-            entries: [
-                { binding: 0, resource: context.getCurrentTexture().createView() }
-            ]
-        });
-        const dispatch1D = (count) => {
-            if (count > 0) {
-                const groups = ceil(count / 256);
-                if (groups <= 65535) {
-                    cp.dispatchWorkgroups(groups);
+        this.ready = this.#renderer
+            .init(element, this.#pixelWidth, this.#pixelHeight, () => {
+            handleFailure(new Error('WebGPU device was lost.'));
+        })
+            .then(() => {
+            if (!this.#removed) {
+                this.#sync.setMaxTextureDimension(this.#renderer.maxTextureDimension);
+                const { width, height } = this.#view._viewSize;
+                if (width > 0 && height > 0) {
+                    this.resize(width, height, this.#view._pixelRatio);
                 }
                 else {
-                    cp.dispatchWorkgroups(65535, ceil(groups / 65535));
+                    this.#renderer.resize(this.#pixelWidth, this.#pixelHeight);
+                }
+                this.#ready = true;
+                if (this.#view._project) {
+                    this.#view._needsUpdate = true;
+                    this.update(this.#view._project, true);
                 }
             }
-        };
-        const cp = enc.beginComputePass();
-        cp.setPipeline(this.#pClear);
-        cp.setBindGroup(0, this.#bgClear);
-        dispatch1D(max(this.#numDraws, this.#numTiles));
-        if (bounds.flatSegs > 0) {
-            cp.setPipeline(this.#pFlatten);
-            cp.setBindGroup(0, this.#bgFlatten);
-            dispatch1D(this.#numCubics);
+        })
+            .catch(err => {
+            if (!handleFailure(err)) {
+                throw err;
+            }
+        });
+    }
+    resize(width, height, pixelRatio) {
+        const { element } = this;
+        const rawW = Math.max(1, Math.floor(width * pixelRatio));
+        const rawH = Math.max(1, Math.floor(height * pixelRatio));
+        // Uniformly scale down the render target when either dimension exceeds
+        // maxTextureDimension2D so the frame keeps its aspect ratio without crop:
+        const maxDim = this.#renderer.maxTextureDimension;
+        const scaleClamp = Math.min(1, maxDim / rawW, maxDim / rawH);
+        const pixelWidth = Math.max(1, Math.floor(rawW * scaleClamp));
+        const pixelHeight = Math.max(1, Math.floor(rawH * scaleClamp));
+        this.#scaleClamp = scaleClamp;
+        this.#pixelWidth = pixelWidth;
+        this.#pixelHeight = pixelHeight;
+        if (element.width !== pixelWidth) {
+            element.width = pixelWidth;
         }
-        cp.setPipeline(this.#pAllocTiles);
-        cp.setBindGroup(0, this.#bgAllocTiles);
-        dispatch1D(this.#numDraws);
-        if (bounds.flatSegs > 0) {
-            cp.setPipeline(this.#pTileSegs);
-            cp.setBindGroup(0, this.#bgTileSegs);
-            dispatch1D(this.#maxFlatSegs);
+        if (element.height !== pixelHeight) {
+            element.height = pixelHeight;
         }
-        cp.setPipeline(this.#pCoarse);
-        cp.setBindGroup(0, this.#bgCoarse);
-        dispatch1D(this.#numDraws);
-        cp.setPipeline(this.#pFine);
-        cp.setBindGroup(0, this.#bgFine);
-        cp.setBindGroup(1, bgOutput);
-        cp.dispatchWorkgroups(this.#tilesX, this.#tilesY);
-        cp.end();
-        device.queue.submit([enc.finish()]);
+        if (this.#renderer.isReady) {
+            this.#renderer.resize(pixelWidth, pixelHeight);
+        }
+        this.#needsRender = true;
+    }
+    invalidate(item, flags) {
+        if (this.#sync.invalidate(item, flags)) {
+            this.#needsRender = true;
+        }
+    }
+    update(project, force) {
+        const view = this.#view;
+        if (!view._needsUpdate && !force) {
+            this.#drawOverlays(project, false);
+            return false;
+        }
+        if (!this.#ready || !this.#renderer.isReady || this.#inFlight) {
+            // Keep _needsUpdate true so ready.then() or the in-flight frame renders
+            // the latest state once the GPU is ready:
+            view._needsUpdate = true;
+            if (force) {
+                this.#sync.reset();
+                this.#needsRender = true;
+            }
+            return false;
+        }
+        if (project && !project._hosting) {
+            project.emitChange();
+        }
+        if (project) {
+            const hosting = project._hosting;
+            if (!hosting || hosting.shouldDrawItems) {
+                if (force) {
+                    this.#sync.reset();
+                }
+                const effectiveRatio = view._pixelRatio * this.#scaleClamp;
+                const scale = Math.max(1, Math.hypot(view._matrix._values[0], view._matrix._values[1]) *
+                    effectiveRatio);
+                let delta = this.#sync.sync(project, scale, view.bounds, view._matrix, this.#preventedItems);
+                view._needsUpdate = false;
+                // Draw the overlay synchronously in this update before upload so any
+                // item calling event.preventDefault() is omitted on this frame while
+                // keeping overlay and GPU presentation aligned in the same frame:
+                const nextPrevented = this.#drawOverlays(project, true);
+                if (!setsEqual(nextPrevented, this.#preventedItems)) {
+                    this.#preventedItems = nextPrevented;
+                    this.#sync.invalidate();
+                    delta = this.#sync.sync(project, scale, view.bounds, view._matrix, this.#preventedItems);
+                }
+                if (delta.kind === 'full') {
+                    this.#renderer.uploadScene(delta.scene);
+                }
+                else if (delta.kind === 'patch') {
+                    this.#renderer.patchScene(delta.patches);
+                }
+                if (delta.kind !== 'none' || this.#needsRender) {
+                    this.#needsRender = false;
+                    if (this.#renderer.render(view._matrix._values, effectiveRatio)) {
+                        this.#inFlight = true;
+                        const finish = () => {
+                            this.#inFlight = false;
+                            if (!this.#removed && this.#view._needsUpdate) {
+                                this.update(this.#view._project, false);
+                            }
+                        };
+                        this.#renderer.waitIdle().then(finish, finish);
+                    }
+                }
+                return true;
+            }
+        }
+        view._needsUpdate = false;
+        this.#drawOverlays(project, true);
         return true;
     }
-    #getBufferCaps() {
-        return {
-            maxFlat: floor(this.#maxBindBytes / 24),
-            maxPathTiles: floor(this.#maxBindBytes / 4),
-            maxTiled: floor(this.#maxBindBytes / 16),
-            maxCmds: floor(this.#maxBindBytes / 16)
-        };
+    // Draws what the scene can't hold on the overlay: item draw handlers, the
+    // selection, and with hosts that draw their own items, theirs:
+    #drawOverlays(project, isViewDrawn) {
+        const view = this.#view;
+        const hosting = project?._hosting;
+        const handlers = this.#sync.drawHandlers;
+        const hasSelection = !!project && project._selectionCount > 0;
+        const prevented = new Set();
+        let draw = null;
+        if (hosting && !hosting.shouldDrawItems) {
+            draw = ctx => hosting.draw(ctx, view._matrix, view._pixelRatio, false);
+        }
+        else if (handlers.length || hasSelection) {
+            draw = ctx => {
+                for (const { item, worldMatrix } of handlers) {
+                    const matrix = view._matrix.appended(worldMatrix);
+                    const event = new DrawEvent({
+                        item,
+                        context: ctx,
+                        matrix,
+                        pixelRatio: view._pixelRatio,
+                        view
+                    });
+                    ctx.save();
+                    matrix.applyToContext(ctx);
+                    item.emit('draw', event);
+                    ctx.restore();
+                    if (event.prevented) {
+                        prevented.add(item);
+                    }
+                }
+                if (hasSelection) {
+                    const { handleSize } = project._scope.settings;
+                    const version = project._updateVersion;
+                    ctx.save();
+                    ctx.lineWidth = 1;
+                    for (const item of Object.values(project._selectionItems)) {
+                        drawSelection(item, ctx, view._matrix, handleSize, version);
+                    }
+                    ctx.restore();
+                }
+            };
+        }
+        this.#overlay = drawOverlay(view, this.element, this.#overlay, isViewDrawn, draw);
+        return prevented;
     }
-    async waitIdle() {
-        if (this.#device && !this.#destroyed) {
-            await this.#device.queue.onSubmittedWorkDone();
+    /**
+     * Waits for WebGPU initialization and completion of all submitted GPU work.
+     */
+    async flush() {
+        await this.ready;
+        while (!this.#removed && (this.#inFlight || this.#view._needsUpdate)) {
+            if (!this.#inFlight) {
+                this.update(this.#view._project, false);
+            }
+            await this.#renderer.waitIdle();
+        }
+        if (!this.#removed) {
+            await this.#renderer.waitIdle();
         }
     }
-    #handleFatalError(reason, logError = true) {
-        if (logError) {
-            console.error('Paper.js WebGPU error:', reason);
-        }
-        const device = this.#device;
-        if (!this.#destroyed && device) {
-            this.#device = null;
-            this.#context = null;
-            device.destroy();
-            this.#onDeviceLost?.();
-        }
+    remove() {
+        this.#removed = true;
+        this.#ready = false;
+        this.#inFlight = false;
+        this.#needsRender = true;
+        this.#overlay?.remove();
+        this.#overlay = null;
+        this.#preventedItems.clear();
+        this.#renderer.destroy();
+        this.#sync.reset();
     }
-    destroy() {
-        this.#destroyed = true;
-        for (const { buf } of Object.values(this.#sceneBufs)) {
-            buf?.destroy();
-        }
-        for (const buf of [
-            this.#uniformBuf,
-            this.#countersBuf,
-            this.#drawBboxBuf,
-            this.#drawMetaBuf,
-            this.#flatSegsBuf,
-            this.#pathTileHeadBuf,
-            this.#pathTileBackdropBuf,
-            this.#tiledSegsBuf,
-            this.#tileCmdOffsetBuf,
-            this.#tileCmdCountBuf,
-            this.#tileCmdsBuf
-        ]) {
-            buf?.destroy();
-        }
-        this.#atlasTex?.destroy();
-        this.#device?.destroy();
-        this.#device = null;
-        this.#context = null;
-        this.#cpuScene = null;
-    }
-    #ensureAtlasTexture(w, h) {
-        const device = this.#device;
-        if (device &&
-            !(this.#atlasTex && this.#atlasW === w && this.#atlasH === h)) {
-            this.#atlasTex?.destroy();
-            this.#atlasTex = device.createTexture({
-                size: [w, h],
-                format: 'rgba8unorm',
-                usage: (GPUTextureUsage.TEXTURE_BINDING |
-                    GPUTextureUsage.COPY_DST |
-                    GPUTextureUsage.RENDER_ATTACHMENT)
-            });
-            this.#atlasView = this.#atlasTex.createView();
-            this.#atlasW = w;
-            this.#atlasH = h;
-            return true;
-        }
+}
+function setsEqual(a, b) {
+    if (a.size !== b.size) {
         return false;
     }
-    // Allocates or grows working storage buffers from exact CPU upper bounds so
-    // shaders never overflow (no readback, no partial frames). If any required
-    // bound exceeds device maxStorageBufferBindingSize / maxBufferSize, render()
-    // falls back to Canvas 2D before submitting.
-    #ensureWorkingBuffers(minFlat, minPathTiles, minTiled, minCmds) {
-        const device = this.#device;
-        const caps = this.#getBufferCaps();
-        const grow = (need, cap) => min(cap, max(ceil(need * 1.25), min(4096, cap)));
-        let grew = false;
-        if (this.#numDraws > this.#allocatedDraws) {
-            this.#allocatedDraws = max(this.#numDraws, 256);
-            this.#drawBboxBuf?.destroy();
-            this.#drawMetaBuf?.destroy();
-            this.#drawBboxBuf = device.createBuffer({
-                size: this.#allocatedDraws * 16,
-                usage: GPUBufferUsage.STORAGE
-            });
-            this.#drawMetaBuf = device.createBuffer({
-                size: this.#allocatedDraws * 32,
-                usage: GPUBufferUsage.STORAGE
-            });
-            grew = true;
-        }
-        if (minFlat > this.#maxFlatSegs) {
-            this.#maxFlatSegs = grow(minFlat, caps.maxFlat);
-            this.#flatSegsBuf?.destroy();
-            this.#flatSegsBuf = device.createBuffer({
-                size: this.#maxFlatSegs * 24,
-                usage: GPUBufferUsage.STORAGE
-            });
-            grew = true;
-        }
-        if (minPathTiles > this.#maxPathTiles) {
-            this.#maxPathTiles = grow(minPathTiles, caps.maxPathTiles);
-            this.#pathTileHeadBuf?.destroy();
-            this.#pathTileBackdropBuf?.destroy();
-            this.#pathTileHeadBuf = device.createBuffer({
-                size: this.#maxPathTiles * 4,
-                usage: GPUBufferUsage.STORAGE
-            });
-            this.#pathTileBackdropBuf = device.createBuffer({
-                size: this.#maxPathTiles * 4,
-                usage: GPUBufferUsage.STORAGE
-            });
-            grew = true;
-        }
-        if (minTiled > this.#maxTiledSegs) {
-            this.#maxTiledSegs = grow(minTiled, caps.maxTiled);
-            this.#tiledSegsBuf?.destroy();
-            this.#tiledSegsBuf = device.createBuffer({
-                size: this.#maxTiledSegs * 16,
-                usage: GPUBufferUsage.STORAGE
-            });
-            grew = true;
-        }
-        if (minCmds > this.#maxTileCmds) {
-            this.#maxTileCmds = grow(minCmds, caps.maxCmds);
-            this.#tileCmdsBuf?.destroy();
-            this.#tileCmdsBuf = device.createBuffer({
-                size: this.#maxTileCmds * 16,
-                usage: GPUBufferUsage.STORAGE
-            });
-            grew = true;
-        }
-        return grew;
-    }
-    #rebuildBindGroups() {
-        const device = this.#device;
-        const sb = this.#sceneBufs;
-        if (device &&
-            this.#drawBboxBuf &&
-            this.#tileCmdOffsetBuf &&
-            this.#tileCmdCountBuf) {
-            this.#bgClear = device.createBindGroup({
-                layout: this.#pClear.getBindGroupLayout(0),
-                entries: [
-                    { binding: 0, resource: { buffer: this.#uniformBuf } },
-                    { binding: 1, resource: { buffer: this.#countersBuf } },
-                    { binding: 2, resource: { buffer: this.#drawBboxBuf } },
-                    { binding: 3, resource: { buffer: this.#tileCmdCountBuf } }
-                ]
-            });
-            this.#bgFlatten = device.createBindGroup({
-                layout: this.#pFlatten.getBindGroupLayout(0),
-                entries: [
-                    { binding: 0, resource: { buffer: this.#uniformBuf } },
-                    { binding: 1, resource: { buffer: sb.segs.buf } },
-                    { binding: 2, resource: { buffer: sb.cubics.buf } },
-                    { binding: 3, resource: { buffer: sb.transforms.buf } },
-                    { binding: 4, resource: { buffer: sb.paints.buf } },
-                    { binding: 5, resource: { buffer: this.#countersBuf } },
-                    { binding: 6, resource: { buffer: this.#drawBboxBuf } },
-                    { binding: 7, resource: { buffer: this.#flatSegsBuf } }
-                ]
-            });
-            this.#bgAllocTiles = device.createBindGroup({
-                layout: this.#pAllocTiles.getBindGroupLayout(0),
-                entries: [
-                    { binding: 0, resource: { buffer: this.#uniformBuf } },
-                    { binding: 1, resource: { buffer: this.#countersBuf } },
-                    { binding: 2, resource: { buffer: this.#drawBboxBuf } },
-                    { binding: 3, resource: { buffer: this.#drawMetaBuf } },
-                    { binding: 4, resource: { buffer: this.#pathTileHeadBuf } },
-                    { binding: 5, resource: { buffer: this.#pathTileBackdropBuf } },
-                    { binding: 6, resource: { buffer: sb.transforms.buf } },
-                    { binding: 7, resource: { buffer: sb.paints.buf } }
-                ]
-            });
-            this.#bgTileSegs = device.createBindGroup({
-                layout: this.#pTileSegs.getBindGroupLayout(0),
-                entries: [
-                    { binding: 0, resource: { buffer: this.#uniformBuf } },
-                    { binding: 1, resource: { buffer: this.#countersBuf } },
-                    { binding: 2, resource: { buffer: this.#flatSegsBuf } },
-                    { binding: 3, resource: { buffer: this.#drawMetaBuf } },
-                    { binding: 4, resource: { buffer: this.#pathTileHeadBuf } },
-                    { binding: 5, resource: { buffer: this.#pathTileBackdropBuf } },
-                    { binding: 6, resource: { buffer: this.#tiledSegsBuf } }
-                ]
-            });
-            this.#bgCoarse = device.createBindGroup({
-                layout: this.#pCoarse.getBindGroupLayout(0),
-                entries: [
-                    { binding: 0, resource: { buffer: this.#uniformBuf } },
-                    { binding: 2, resource: { buffer: this.#drawMetaBuf } },
-                    { binding: 3, resource: { buffer: this.#pathTileHeadBuf } },
-                    { binding: 4, resource: { buffer: this.#pathTileBackdropBuf } },
-                    { binding: 5, resource: { buffer: this.#tileCmdOffsetBuf } },
-                    { binding: 6, resource: { buffer: this.#tileCmdsBuf } },
-                    { binding: 7, resource: { buffer: sb.paints.buf } },
-                    { binding: 8, resource: { buffer: this.#tileCmdCountBuf } }
-                ]
-            });
-            this.#bgFine = device.createBindGroup({
-                layout: this.#pFine.getBindGroupLayout(0),
-                entries: [
-                    { binding: 0, resource: { buffer: this.#uniformBuf } },
-                    { binding: 1, resource: { buffer: sb.paints.buf } },
-                    { binding: 2, resource: { buffer: sb.gradients.buf } },
-                    { binding: 3, resource: { buffer: sb.gradStops.buf } },
-                    { binding: 4, resource: { buffer: this.#tileCmdOffsetBuf } },
-                    { binding: 5, resource: { buffer: this.#tileCmdCountBuf } },
-                    { binding: 6, resource: { buffer: this.#tileCmdsBuf } },
-                    { binding: 7, resource: { buffer: this.#tiledSegsBuf } },
-                    { binding: 8, resource: { buffer: sb.texInfos.buf } },
-                    { binding: 9, resource: this.#atlasView },
-                    { binding: 10, resource: this.#atlasSamp }
-                ]
-            });
+    for (const item of a) {
+        if (!b.has(item)) {
+            return false;
         }
     }
+    return true;
 }
-/**
- * Evaluates whether a packed item renders as a sub-pixel dot at the given
- * view transform and pixel ratio, returning its device-space center, coverage,
- * effective alpha, and weighted RGB color (matching WGSL `evalDot`).
- */
-export function evaluateDotItem(scene, itemIdx, viewMatrix, pixelRatio) {
-    const { transforms } = scene;
-    const paintF = 'paintF' in scene ? scene.paintF : new Float32Array(scene.paints);
-    const paintU = 'paintU' in scene ? scene.paintU : new Uint32Array(scene.paints);
-    const po = itemIdx * PAINT_STRIDE;
-    const flags = paintU[po + 11];
-    if (!(flags & PAINT_AS_DOT)) {
-        return {
-            isDot: false,
-            cx: 0,
-            cy: 0,
-            maxDim: Infinity,
-            coverage: 0,
-            alpha: 0,
-            rgb: [0, 0, 0]
-        };
-    }
-    const va = viewMatrix[0] * pixelRatio;
-    const vb = viewMatrix[1] * pixelRatio;
-    const vc = viewMatrix[2] * pixelRatio;
-    const vd = viewMatrix[3] * pixelRatio;
-    const vtx = viewMatrix[4] * pixelRatio;
-    const vty = viewMatrix[5] * pixelRatio;
-    const viewScale = hypot(va, vb);
-    const to = itemIdx * 8;
-    const wa = transforms[to];
-    const wc = transforms[to + 1];
-    const wtx = transforms[to + 2];
-    const wb = transforms[to + 4];
-    const wd = transforms[to + 5];
-    const wty = transforms[to + 6];
-    const ma = va * wa + vc * wb;
-    const mc = va * wc + vc * wd;
-    const mtx = va * wtx + vc * wty + vtx;
-    const mb = vb * wa + vd * wb;
-    const md = vb * wc + vd * wd;
-    const mty = vb * wtx + vd * wty + vty;
-    const lcx = paintF[po + 16];
-    const lcy = paintF[po + 17];
-    const lhx = paintF[po + 18];
-    const lhy = paintF[po + 19];
-    const cx = ma * lcx + mc * lcy + mtx;
-    const cy = mb * lcx + md * lcy + mty;
-    const devHx = abs(ma) * lhx + abs(mc) * lhy;
-    const devHy = abs(mb) * lhx + abs(md) * lhy;
-    const detTotal = abs(ma * md - mc * mb);
-    const strokeW = paintF[po + 8];
-    const hasFill = (flags & PAINT_HAS_FILL) !== 0;
-    const hasStroke = (flags & PAINT_HAS_STROKE) !== 0 && strokeW > 0;
-    const itemScale = sqrt(max(abs(wa * wd - wc * wb), 1e-8));
-    const strokeScale = flags & PAINT_STROKE_SCALING ? viewScale * itemScale : pixelRatio;
-    const halfW = hasStroke ? strokeW * 0.5 * strokeScale : 0;
-    const maxDim = 2 * (max(devHx, devHy) + halfW);
-    const devFillArea = hasFill ? paintF[po + 14] * detTotal : 0;
-    const scale1D = sqrt(detTotal);
-    const devStrokeArea = hasStroke
-        ? paintF[po + 15] * scale1D * strokeW * strokeScale
-        : 0;
-    const totalArea = devFillArea + devStrokeArea;
-    const isDot = maxDim <= DOT_MAX_PX && totalArea <= DOT_MAX_AREA;
-    if (!isDot) {
-        return {
-            isDot: false,
-            cx,
-            cy,
-            maxDim,
-            coverage: 0,
-            alpha: 0,
-            rgb: [0, 0, 0]
-        };
-    }
-    if (totalArea <= 0) {
-        return {
-            isDot: true,
-            cx,
-            cy,
-            maxDim,
-            coverage: 0,
-            alpha: 0,
-            rgb: [0, 0, 0]
-        };
-    }
-    const wStroke = min(max(devStrokeArea / totalArea, 0), 1);
-    const wFill = 1 - wStroke;
-    const fa = paintF[po + 3];
-    const sa = paintF[po + 7];
-    const combAlpha = fa * wFill + sa * wStroke;
-    const coverage = min(totalArea, 1);
-    const alpha = combAlpha * paintF[po + 10] * coverage;
-    const invDen = combAlpha > 1e-6 ? 1 / combAlpha : 0;
-    const rgb = [
-        (paintF[po] * fa * wFill + paintF[po + 4] * sa * wStroke) * invDen,
-        (paintF[po + 1] * fa * wFill + paintF[po + 5] * sa * wStroke) * invDen,
-        (paintF[po + 2] * fa * wFill + paintF[po + 6] * sa * wStroke) * invDen
-    ];
-    return { isDot: true, cx, cy, maxDim, coverage, alpha, rgb };
-}
-/**
- * Computes safe upper bounds on all four GPU working storage buffer counts
- * (`flatSegs`, `pathTiles`, `tiledSegs`, `tileCmds`), sub-pixel dot counts,
- * and per-tile cap status from the packed scene and view matrix.
- */
-export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, height) {
-    const { segs, cubics, transforms, itemCount, cubicCount } = scene;
-    const paintF = 'paintF' in scene ? scene.paintF : new Float32Array(scene.paints);
-    const paintU = 'paintU' in scene ? scene.paintU : new Uint32Array(scene.paints);
-    const tilesX = ceil(width / 16);
-    const tilesY = ceil(height / 16);
-    const numTiles = tilesX * tilesY;
-    const a = viewMatrix[0] * pixelRatio;
-    const b = viewMatrix[1] * pixelRatio;
-    const c = viewMatrix[2] * pixelRatio;
-    const d = viewMatrix[3] * pixelRatio;
-    const tx = viewMatrix[4] * pixelRatio;
-    const ty = viewMatrix[5] * pixelRatio;
-    const viewScale = hypot(a, b);
-    const numDraws = max(itemCount * 2, 1);
-    const tileCounts = new Uint32Array(numTiles);
-    const tileWork = new Uint32Array(numTiles);
-    const isDot = new Uint8Array(itemCount);
-    let dotCount = 0;
-    // Use a 0.99 safety factor on CPU so f32/f64 rounding near the boundary
-    // never causes CPU bounds to underestimate GPU segment/tile allocations:
-    const cpuDotMax = DOT_MAX_PX * 0.99;
-    const cpuAreaMax = DOT_MAX_AREA * 0.99;
-    for (let itemIdx = 0; itemIdx < itemCount; itemIdx++) {
-        const po = itemIdx * PAINT_STRIDE;
-        const flags = paintU[po + 11];
-        if (!(flags & PAINT_AS_DOT)) {
-            continue;
-        }
-        const to = itemIdx * 8;
-        const wa = transforms[to];
-        const wc = transforms[to + 1];
-        const wtx = transforms[to + 2];
-        const wb = transforms[to + 4];
-        const wd = transforms[to + 5];
-        const wty = transforms[to + 6];
-        const ma = a * wa + c * wb;
-        const mc = a * wc + c * wd;
-        const mtx = a * wtx + c * wty + tx;
-        const mb = b * wa + d * wb;
-        const md = b * wc + d * wd;
-        const mty = b * wtx + d * wty + ty;
-        const lhx = paintF[po + 18];
-        const lhy = paintF[po + 19];
-        const devHx = abs(ma) * lhx + abs(mc) * lhy;
-        const devHy = abs(mb) * lhx + abs(md) * lhy;
-        const detTotal = abs(ma * md - mc * mb);
-        const strokeW = paintF[po + 8];
-        const hasFill = (flags & PAINT_HAS_FILL) !== 0;
-        const hasStroke = (flags & PAINT_HAS_STROKE) !== 0 && strokeW > 0;
-        const itemScale = sqrt(max(abs(wa * wd - wc * wb), 1e-8));
-        const strokeScale = flags & PAINT_STROKE_SCALING ? viewScale * itemScale : pixelRatio;
-        const halfW = hasStroke ? strokeW * 0.5 * strokeScale : 0;
-        const maxDim = 2 * (max(devHx, devHy) + halfW);
-        const devFillArea = hasFill ? paintF[po + 14] * detTotal : 0;
-        const devStrokeArea = hasStroke
-            ? paintF[po + 15] * sqrt(detTotal) * strokeW * strokeScale
-            : 0;
-        if (maxDim <= cpuDotMax && devFillArea + devStrokeArea <= cpuAreaMax) {
-            isDot[itemIdx] = 1;
-            dotCount++;
-            const lcx = paintF[po + 16];
-            const lcy = paintF[po + 17];
-            const cx = ma * lcx + mc * lcy + mtx;
-            const cy = mb * lcx + md * lcy + mty;
-            // Pad dot centers by 0.01 px so f64/f32 rounding on tile boundaries never
-            // leaves a tile's contiguous command slice short on GPU:
-            if (cx + 0.01 >= 0 &&
-                cy + 0.01 >= 0 &&
-                cx - 0.01 < width &&
-                cy - 0.01 < height) {
-                const t0x = max(floor((cx - 0.01) / 16), 0);
-                const t1x = min(floor((cx + 0.01) / 16), tilesX - 1);
-                const t0y = max(floor((cy - 0.01) / 16), 0);
-                const t1y = min(floor((cy + 0.01) / 16), tilesY - 1);
-                for (let tyIdx = t0y; tyIdx <= t1y; tyIdx++) {
-                    const row = tyIdx * tilesX;
-                    for (let txIdx = t0x; txIdx <= t1x; txIdx++) {
-                        const tile = row + txIdx;
-                        tileCounts[tile]++;
-                        tileWork[tile]++;
-                    }
-                }
-            }
-        }
-    }
-    let flatSegs = 0;
-    let tiledSegs = 0;
-    let pathTiles = 0;
-    if (dotCount < itemCount) {
-        const drawFlatSegs = new Uint32Array(numDraws);
-        const minTx = new Int32Array(numDraws).fill(0x7fffffff);
-        const minTy = new Int32Array(numDraws).fill(0x7fffffff);
-        const maxTx = new Int32Array(numDraws).fill(-0x7fffffff);
-        const maxTy = new Int32Array(numDraws).fill(-0x7fffffff);
-        for (let i = 0; i < cubicCount; i++) {
-            const ci = i * 4;
-            const seg0 = cubics[ci];
-            const seg1 = cubics[ci + 1];
-            const nextSeg = cubics[ci + 2];
-            const info = cubics[ci + 3];
-            const itemIdx = info & 0x0fffffff;
-            if (isDot[itemIdx]) {
-                continue;
-            }
-            const po = itemIdx * PAINT_STRIDE;
-            const flags = paintU[po + 11];
-            const fillOnly = (info & CUBIC_FILL_ONLY) !== 0;
-            const strokeOnly = (info & CUBIC_STROKE_ONLY) !== 0;
-            const hasFill = !strokeOnly && (flags & PAINT_HAS_FILL) !== 0;
-            const strokeW = paintF[po + 8];
-            const hasStroke = (!fillOnly &&
-                (flags & PAINT_HAS_STROKE) !== 0 &&
-                strokeW > 0);
-            if (!hasFill && !hasStroke) {
-                continue;
-            }
-            const to = itemIdx * 8;
-            const m0 = transforms[to];
-            const m1 = transforms[to + 1];
-            const m2 = transforms[to + 2];
-            const m4 = transforms[to + 4];
-            const m5 = transforms[to + 5];
-            const m6 = transforms[to + 6];
-            const o1 = seg0 * 6;
-            const o2 = seg1 * 6;
-            const rx0 = segs[o1];
-            const ry0 = segs[o1 + 1];
-            const hOutX = segs[o1 + 4];
-            const hOutY = segs[o1 + 5];
-            const rx3 = segs[o2];
-            const ry3 = segs[o2 + 1];
-            const hInX = segs[o2 + 2];
-            const hInY = segs[o2 + 3];
-            const isLine = hOutX === 0 && hOutY === 0 && hInX === 0 && hInY === 0;
-            const wx0 = m0 * rx0 + m1 * ry0 + m2;
-            const wy0 = m4 * rx0 + m5 * ry0 + m6;
-            const wx3 = m0 * rx3 + m1 * ry3 + m2;
-            const wy3 = m4 * rx3 + m5 * ry3 + m6;
-            const p0x = a * wx0 + c * wy0 + tx;
-            const p0y = b * wx0 + d * wy0 + ty;
-            const p3x = a * wx3 + c * wy3 + tx;
-            const p3y = b * wx3 + d * wy3 + ty;
-            let p1x = p0x;
-            let p1y = p0y;
-            let p2x = p3x;
-            let p2y = p3y;
-            if (!isLine) {
-                const rx1 = rx0 + hOutX;
-                const ry1 = ry0 + hOutY;
-                const rx2 = rx3 + hInX;
-                const ry2 = ry3 + hInY;
-                const wx1 = m0 * rx1 + m1 * ry1 + m2;
-                const wy1 = m4 * rx1 + m5 * ry1 + m6;
-                const wx2 = m0 * rx2 + m1 * ry2 + m2;
-                const wy2 = m4 * rx2 + m5 * ry2 + m6;
-                p1x = a * wx1 + c * wy1 + tx;
-                p1y = b * wx1 + d * wy1 + ty;
-                p2x = a * wx2 + c * wy2 + tx;
-                p2y = b * wx2 + d * wy2 + ty;
-            }
-            const itemScale = sqrt(max(abs(m0 * m5 - m1 * m4), 1e-8));
-            const strokeScale = flags & PAINT_STROKE_SCALING ? viewScale * itemScale : pixelRatio;
-            const halfW = hasStroke ? strokeW * 0.5 * strokeScale : 0;
-            const miterLimit = paintF[po + 9];
-            const padMax = halfW * max(miterLimit, 2) + 1.5;
-            const cMinX = min(p0x, p1x, p2x, p3x);
-            const cMinY = min(p0y, p1y, p2y, p3y);
-            const cMaxX = max(p0x, p1x, p2x, p3x);
-            const cMaxY = max(p0y, p1y, p2y, p3y);
-            // Match SHADER_FLATTEN viewport cull with a 2 px float-rounding margin:
-            if (cMaxY + padMax + 2 < 0 ||
-                cMinY - padMax - 2 > height ||
-                cMinX - padMax - 2 > width) {
-                continue;
-            }
-            let n = 1;
-            if (!isLine) {
-                const e0x = p0x - 2 * p1x + p2x;
-                const e0y = p0y - 2 * p1y + p2y;
-                const e1x = p1x - 2 * p2x + p3x;
-                const e1y = p1y - 2 * p2y + p3y;
-                const maxErr = max(hypot(e0x, e0y), hypot(e1x, e1y));
-                if (maxErr > 0) {
-                    n = min(512, max(1, ceil(sqrt(3 * maxErr)) + 1));
-                }
-            }
-            const capType = (flags >> 5) & 3;
-            const joinType = (flags >> 7) & 3;
-            const strokeFirst = (flags & PAINT_STROKE_FIRST) !== 0;
-            const capSegs = capType === 1 ? 4 : capType === 2 ? 3 : 1;
-            const startCap = hasStroke && (info & CUBIC_START_CAP) !== 0 ? capSegs : 0;
-            const endCap = hasStroke && (info & CUBIC_END_CAP) !== 0 ? capSegs : 0;
-            const joinSegs = hasStroke && nextSeg !== INVALID_U32
-                ? joinType === 1
-                    ? 4
-                    : joinType === 0
-                        ? 3
-                        : 2
-                : 0;
-            const cFillFlat = hasFill ? n : 0;
-            const cStrokeFlat = hasStroke ? n * 2 + startCap + endCap + joinSegs : 0;
-            flatSegs += cFillFlat + cStrokeFlat;
-            const clipX0 = max(floor((cMinX - padMax - 1) / 16), 0);
-            const clipY0 = max(floor((cMinY - padMax - 1) / 16), 0);
-            const clipX1 = min(floor((cMaxX + padMax + 1) / 16), tilesX - 1);
-            const clipY1 = min(floor((cMaxY + padMax + 1) / 16), tilesY - 1);
-            const clipW = clipX1 >= clipX0 ? clipX1 - clipX0 + 1 : 0;
-            const clipH = clipY1 >= clipY0 ? clipY1 - clipY0 + 1 : 0;
-            const fillDrawId = strokeFirst ? itemIdx * 2 + 1 : itemIdx * 2;
-            const strokeDrawId = strokeFirst ? itemIdx * 2 : itemIdx * 2 + 1;
-            if (clipW > 0 && clipH > 0) {
-                drawFlatSegs[fillDrawId] += cFillFlat;
-                drawFlatSegs[strokeDrawId] += cStrokeFlat;
-                let cFillTiled = 0;
-                let cStrokeTiled = 0;
-                if (isLine) {
-                    const lineCross = (min(floor(abs(p3x - p0x) / 16) + 1, clipW) +
-                        min(floor(abs(p3y - p0y) / 16) + 1, clipH) +
-                        1);
-                    if (hasFill) {
-                        cFillTiled = lineCross;
-                    }
-                    if (hasStroke) {
-                        cStrokeTiled = 2 * lineCross;
-                    }
-                }
-                else {
-                    const vx = abs(p1x - p0x) + abs(p2x - p1x) + abs(p3x - p2x);
-                    const vy = abs(p1y - p0y) + abs(p2y - p1y) + abs(p3y - p2y);
-                    if (hasFill) {
-                        const cx = min(floor(vx / 16) + 3, 3 * clipW);
-                        const cy = min(floor(vy / 16) + 3, 3 * clipH);
-                        cFillTiled = min(n + cx + cy, n * (clipW + clipH));
-                    }
-                    if (hasStroke) {
-                        const scx = min(floor((vx + 6 * halfW) / 16) + 7, 7 * clipW);
-                        const scy = min(floor((vy + 6 * halfW) / 16) + 7, 7 * clipH);
-                        cStrokeTiled = 2 * min(n + scx + scy, n * (clipW + clipH));
-                    }
-                }
-                if (hasStroke && (startCap || endCap || joinSegs)) {
-                    const p0Vis = (p0x + padMax + 1 >= 0 &&
-                        p0x - padMax - 1 <= width &&
-                        p0y + padMax + 1 >= 0 &&
-                        p0y - padMax - 1 <= height);
-                    const p3Vis = (p3x + padMax + 1 >= 0 &&
-                        p3x - padMax - 1 <= width &&
-                        p3y + padMax + 1 >= 0 &&
-                        p3y - padMax - 1 <= height);
-                    const capPer = min(floor(3 * halfW / 16) + 3, clipW + clipH);
-                    const joinPer = min(floor(3 * padMax / 16) + 3, clipW + clipH);
-                    cStrokeTiled += ((p0Vis ? startCap * capPer : 0) +
-                        (p3Vis ? endCap * capPer + joinSegs * joinPer : 0));
-                }
-                tiledSegs += cFillTiled + cStrokeTiled;
-            }
-            if (hasFill) {
-                const t0x = floor((cMinX - 1) / 16);
-                const t0y = floor((cMinY - 1) / 16);
-                const t1x = floor((cMaxX + 1) / 16);
-                const t1y = floor((cMaxY + 1) / 16);
-                if (t0x < minTx[fillDrawId]) {
-                    minTx[fillDrawId] = t0x;
-                }
-                if (t0y < minTy[fillDrawId]) {
-                    minTy[fillDrawId] = t0y;
-                }
-                if (t1x > maxTx[fillDrawId]) {
-                    maxTx[fillDrawId] = t1x;
-                }
-                if (t1y > maxTy[fillDrawId]) {
-                    maxTy[fillDrawId] = t1y;
-                }
-            }
-            if (hasStroke) {
-                const t0x = floor((cMinX - padMax - 1) / 16);
-                const t0y = floor((cMinY - padMax - 1) / 16);
-                const t1x = floor((cMaxX + padMax + 1) / 16);
-                const t1y = floor((cMaxY + padMax + 1) / 16);
-                if (t0x < minTx[strokeDrawId]) {
-                    minTx[strokeDrawId] = t0x;
-                }
-                if (t0y < minTy[strokeDrawId]) {
-                    minTy[strokeDrawId] = t0y;
-                }
-                if (t1x > maxTx[strokeDrawId]) {
-                    maxTx[strokeDrawId] = t1x;
-                }
-                if (t1y > maxTy[strokeDrawId]) {
-                    maxTy[strokeDrawId] = t1y;
-                }
-            }
-        }
-        for (let drawId = 0; drawId < numDraws; drawId++) {
-            const mnX = max(minTx[drawId], 0);
-            const mnY = max(minTy[drawId], 0);
-            const mxX = min(maxTx[drawId], tilesX - 1);
-            const mxY = min(maxTy[drawId], tilesY - 1);
-            if (mnX <= mxX && mnY <= mxY) {
-                const area = (mxX - mnX + 1) * (mxY - mnY + 1);
-                const workPerTile = max(1, ceil(drawFlatSegs[drawId] / area));
-                pathTiles += area;
-                for (let tyIdx = mnY; tyIdx <= mxY; tyIdx++) {
-                    const row = tyIdx * tilesX;
-                    for (let txIdx = mnX; txIdx <= mxX; txIdx++) {
-                        const tile = row + txIdx;
-                        tileCounts[tile]++;
-                        tileWork[tile] += workPerTile;
-                    }
-                }
-            }
-        }
-    }
-    let tileCmds = 0;
-    let maxTileCmds = 0;
-    let maxTileWork = 0;
-    const tileOffsets = new Uint32Array(numTiles + 1);
-    for (let t = 0; t < numTiles; t++) {
-        const cnt = tileCounts[t];
-        const work = tileWork[t];
-        if (cnt > maxTileCmds) {
-            maxTileCmds = cnt;
-        }
-        if (work > maxTileWork) {
-            maxTileWork = work;
-        }
-        tileOffsets[t] = tileCmds;
-        tileCmds += min(cnt, MAX_WORK_PER_TILE);
-    }
-    tileOffsets[numTiles] = tileCmds;
-    // SHADER_COARSE writes each tile into its contiguous [offset, nextOffset)
-    // slice capped at MAX_WORK_PER_TILE, and SHADER_FINE stops past that budget:
+export function createWebGpuRenderer() {
     return {
-        flatSegs,
-        pathTiles,
-        tiledSegs,
-        tileCmds,
-        tileOffsets,
-        dotCount,
-        maxTileCmds,
-        maxTileWork,
-        tileCapped: maxTileWork > MAX_WORK_PER_TILE
+        name: 'webgpu',
+        isSupported() {
+            return (!!getWindow() &&
+                typeof navigator !== 'undefined' &&
+                !!navigator.gpu);
+        },
+        create(view, target) {
+            return new WebGpuRenderer(view, resolveCanvasElement(target));
+        }
     };
 }
+export const webGpuRendererFactory = createWebGpuRenderer();

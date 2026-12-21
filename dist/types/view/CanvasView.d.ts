@@ -2,7 +2,7 @@ import { View } from '../internal.ts';
 import type { SizeLike } from '../basic/Size.ts';
 import type { Project } from '../item/Project.ts';
 /**
- * A {@link View} backed by the Canvas 2D rendering backend.
+ * A {@link View} backed by the Canvas 2D renderer.
  *
  * @private
  */

@@ -18,11 +18,11 @@
 import * as core from "./core.js";
 import { PaperScope, getDocument, getWindow, inject } from "./internal.js";
 import { boolean } from "./boolean/index.js";
-import { canvas, CanvasView as CanvasViewClass } from "./canvas/index.js";
+import { canvasRenderer, CanvasView as CanvasViewClass } from "./renderers/canvas.js";
 import { offset } from "./offset/index.js";
 import { svg } from "./svg/index.js";
 // The full library has all the features that paper/core leaves to use():
-core.use(canvas, boolean, offset, svg, core.effects, core.raster, core.tween);
+core.use(canvasRenderer, boolean, offset, svg, core.effects, core.raster, core.tween);
 const { Base, registerClasses, use, effects, raster, tween, ...classes } = core;
 const members = {
     ...classes,

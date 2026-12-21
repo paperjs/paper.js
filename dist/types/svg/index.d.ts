@@ -1,13 +1,11 @@
-import { SvgBackend, createSvgBackend, exportItemSvg, exportProjectSvg, importSvg, loadSvg, svgBackendFactory } from '../internal.ts';
-export { SvgBackend, createSvgBackend, svgBackendFactory };
+import { exportItemSvg, exportProjectSvg, importSvg, loadSvg } from '../internal.ts';
 /**
- * The import, export and live SVG rendering backend, for `use(svg)` with
- * `paper/core`.
+ * The import and export of SVG, for `use(svg)` with `paper/core`, see the
+ * `use()` function there.
  */
 export declare const svg: {
     feature: {
         name: "svg";
-        backend: import("../internal.ts").ViewBackendFactory;
         exportItemSvg: typeof exportItemSvg;
         exportProjectSvg: typeof exportProjectSvg;
         importSvg: typeof importSvg;

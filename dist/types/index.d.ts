@@ -5,7 +5,7 @@
  * @module paper
  */
 import * as core from './core.ts';
-import { CanvasView as CanvasViewClass } from './canvas/index.ts';
+import { CanvasView as CanvasViewClass } from './renderers/canvas.ts';
 type Members = Omit<typeof core, 'Base' | 'registerClasses' | 'use' | 'effects' | 'raster' | 'tween'> & {
     CanvasView: typeof CanvasViewClass;
     readonly document: Document | null;

@@ -3,7 +3,7 @@ import type { TransformOptions } from '../item/Item.ts';
 import type { Tool } from '../tool/Tool.ts';
 import type { View } from '../view/View.ts';
 import type { SizeLike } from '../basic/Size.ts';
-import type { BackendPreference } from '../core/backends.ts';
+import type { RendererPreference } from '../core/renderers.ts';
 import type { BlendMode } from '../canvas/blendModes.ts';
 /**
  * The currently active scope, which PaperScope#activate() sets.
@@ -158,7 +158,7 @@ export declare class PaperScope extends Base {
      * canvas to be created for usage in a web worker.
      */
     setup(element: HTMLCanvasElement | OffscreenCanvas | string | SizeLike, options?: {
-        backend?: BackendPreference;
+        renderer?: RendererPreference;
     }): this;
     /**
      * Creates a canvas of the given size, or reuses one that was released

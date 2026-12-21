@@ -30,11 +30,11 @@ const sliceCount = 32;
 // zoom, as they would be too coarse beyond that:
 const maxAhead = 0.125;
 /**
- * The Canvas 2D rendering backend for {@link View}. Owns the 2D rendering
+ * The Canvas 2D renderer for {@link View}. Owns the 2D rendering
  * context, partial dirty-rect updates, fast-zoom picture caching, and tool
  * overlay canvas.
  */
-export class CanvasBackend {
+export class CanvasRenderer {
     name = 'canvas';
     element;
     context;
@@ -542,13 +542,13 @@ export function resolveCanvasElement(target) {
     }
     return canvas;
 }
-export const canvasBackendFactory = {
+export const canvasRendererFactory = {
     name: 'canvas',
     isSupported() {
         return !!getWindow();
     },
     create(view, target) {
-        return new CanvasBackend(view, resolveCanvasElement(target));
+        return new CanvasRenderer(view, resolveCanvasElement(target));
     }
 };
 function splitClip(clip, pixelRatio) {

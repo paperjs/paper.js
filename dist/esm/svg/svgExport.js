@@ -83,7 +83,7 @@ function exportGroup(item, options) {
         }
     }
     else {
-        // Live backend manages child elements directly; only resolve the group's
+        // Live renderer manages child elements directly; only resolve the group's
         // clip mask in O(1) via Group#_getClipItem():
         const clipItem = item._getClipItem();
         if (clipItem) {
@@ -938,7 +938,7 @@ function exportRoot(items, view, bounds, options) {
     return exportDefinitions(node, options);
 }
 /**
- * Exports a single item's SVG description for the live SVG backend, without
+ * Exports a single item's SVG description for the live SVG renderer, without
  * recursing into live group children.
  *
  * @private

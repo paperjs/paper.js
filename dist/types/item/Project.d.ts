@@ -1,5 +1,5 @@
 import { Item, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Style, SwatchDefinition, SymbolDefinition, View } from '../internal.ts';
-import type { BackendPreference } from '../core/backends.ts';
+import type { RendererPreference } from '../core/renderers.ts';
 import type { DrawParam } from './draw.ts';
 import type { PointLike } from '../basic/Point.ts';
 import type { HostDefinition, Hosting } from './hosting.ts';
@@ -94,7 +94,7 @@ export declare class Project extends PaperScopeItem {
      */
     constructor(element?: HTMLCanvasElement | OffscreenCanvas | string | SizeLike | null, options?: {
         activate?: boolean;
-        backend?: BackendPreference;
+        renderer?: RendererPreference;
     });
     _serialize(options: JsonOptions, dictionary: JsonDictionary): any;
     /**

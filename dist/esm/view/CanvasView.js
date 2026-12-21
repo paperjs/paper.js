@@ -9,9 +9,9 @@
  *
  * All rights reserved.
  */
-import { View, canvasBackendFactory, registerClasses } from "../internal.js";
+import { View, canvasRendererFactory, registerClasses } from "../internal.js";
 /**
- * A {@link View} backed by the Canvas 2D rendering backend.
+ * A {@link View} backed by the Canvas 2D renderer.
  *
  * @private
  */
@@ -20,6 +20,6 @@ export class CanvasView extends View {
         registerClasses({ CanvasView: this });
     }
     constructor(project, canvas) {
-        super(project, canvas, canvasBackendFactory);
+        super(project, canvas, canvasRendererFactory);
     }
 }

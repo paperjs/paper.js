@@ -1,8 +1,8 @@
-import type { ViewBackendFactory } from './backends.ts';
+import type { ViewRendererFactory } from './renderers.ts';
 import type { boolean } from '../boolean/index.ts';
 import type { offset } from '../offset/index.ts';
 import type { svg } from '../svg/index.ts';
-import type { canvas } from '../canvas/index.ts';
+import type { canvasRenderer } from '../renderers/canvas.ts';
 import type { effects } from '../item/effects.ts';
 import type { raster } from '../item/Raster.ts';
 import type { tween } from '../anim/Tween.ts';
@@ -11,23 +11,23 @@ type Features = {
     boolean: typeof boolean.feature;
     offset: typeof offset.feature;
     svg: typeof svg.feature;
-    canvas: typeof canvas.feature;
+    canvasRenderer: typeof canvasRenderer.feature;
     effects: typeof effects.feature;
     tween: typeof tween.feature;
     raster: typeof raster.feature;
     hosted: typeof hosted.feature;
 };
-type BackendFeature = {
+type RendererFeature = {
     readonly name: string;
-    readonly backend: ViewBackendFactory;
+    readonly renderer: ViewRendererFactory;
 };
-type Feature = Features[keyof Features] | BackendFeature;
+type Feature = Features[keyof Features] | RendererFeature;
 /**
  * Adds the features to the library that `paper/core` leaves out, e.g.
  * `use(boolean)` with `boolean` from `paper/boolean` for the boolean
- * operations of path items, or `use(canvas)` / `use(webgpu)` for rendering
- * backends. The `paper` entry adds all built-ins except `hosted` and GPU
- * backends.
+ * operations of path items, or `use(webGpuRenderer)` with `webGpuRenderer`
+ * from `paper/renderers/webgpu` for a renderer. The `paper` entry adds all
+ * built-ins except `hosted`, and of the renderers the canvas renderer.
  *
  * @param list the features to add
  */

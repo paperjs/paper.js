@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Emitter, Item, KeyEvent, LinkedPoint, LinkedSize, Matrix, MouseEvent, PaperScope, Point, Rectangle, Size, ViewInput, addEvents, addView, createEvent, createTransform, defineEvents, findFeature, getDocument, getEventOffset, getInsets, getStyles, getOffset, getOffsetPoint, getPaperAttribute, getWindow, handleKey, hasDisplay, hasPaperAttribute, isInserted, isInView, registerClasses, removeEvents, removeView, requestFrame, resetFocus, resolveBackendFactory, setPrefixed, updateFocus } from "../internal.js";
+import { Emitter, Item, KeyEvent, LinkedPoint, LinkedSize, Matrix, MouseEvent, PaperScope, Point, Rectangle, Size, ViewInput, addEvents, addView, createEvent, createTransform, defineEvents, findFeature, getDocument, getEventOffset, getInsets, getStyles, getOffset, getOffsetPoint, getPaperAttribute, getWindow, handleKey, hasDisplay, hasPaperAttribute, isInserted, isInView, registerClasses, removeEvents, removeView, requestFrame, resetFocus, resolveRendererFactory, setPrefixed, updateFocus } from "../internal.js";
 const { abs, min, max } = Math;
 /**
  * The View object wraps an HTML element and handles drawing and user
@@ -38,8 +38,8 @@ export class View extends Emitter {
     _project;
     // Views in workers have no element:
     _element;
-    // The active rendering backend, or null for headless views:
-    _backend = null;
+    // The active renderer, or null for headless views:
+    _renderer = null;
     _pixelRatio;
     _viewSize;
     _matrix;
@@ -67,10 +67,10 @@ export class View extends Emitter {
     #last = 0;
     constructor(project, element, factory) {
         super();
-        // The backend takes the canvas, or creates one of the given size:
-        this._backend = factory?.create(this, element) ?? null;
+        // The renderer takes the canvas, or creates one of the given size:
+        this._renderer = factory?.create(this, element) ?? null;
         const window = getWindow();
-        const canvas = this._backend?.element;
+        const canvas = this._renderer?.element;
         let size;
         if (window && canvas) {
             const getSizeAttribute = (name) => (canvas[name] || parseInt(canvas.getAttribute(name) ?? '', 10));
@@ -149,30 +149,30 @@ export class View extends Emitter {
         // Without a display, as on Node.js, views don't update by themselves:
         this._autoUpdate = hasDisplay();
         // The canvas may not be clear yet:
-        this._needsUpdate = !!this._backend;
+        this._needsUpdate = !!this._renderer;
     }
     /**
-     * The 2D rendering context of the view's canvas, or `null` for backends
+     * The 2D rendering context of the view's canvas, or `null` for renderers
      * that don't draw with one, such as WebGPU.
      */
     get context() {
-        return this._backend?.context ?? null;
+        return this._renderer?.context ?? null;
     }
     /**
-     * The name of the view's rendering backend, e.g. `'canvas'` or `'webgpu'`,
+     * The name of the view's renderer, e.g. `'canvas'` or `'webgpu'`,
      * or `null` for views without one, as in workers.
      */
-    get backend() {
-        return this._backend?.name ?? null;
+    get renderer() {
+        return this._renderer?.name ?? null;
     }
-    // Replaces the backend on a new canvas in place of the old one, as canvases
+    // Replaces the renderer on a new canvas in place of the old one, as canvases
     // keep their first kind of context, e.g. when WebGPU fails to start:
-    _setBackend(factory) {
+    _setRenderer(factory) {
         const element = this._element;
         const canvas = element?.cloneNode(false);
-        this._backend?.remove();
+        this._renderer?.remove();
         removeView(this);
-        this._backend = factory.create(this, canvas ?? this._viewSize);
+        this._renderer = factory.create(this, canvas ?? this._viewSize);
         if (element && canvas) {
             element.replaceWith(canvas);
             this._element = canvas;
@@ -188,8 +188,8 @@ export class View extends Emitter {
         if (!this._project) {
             return false;
         }
-        this._backend?.remove();
-        this._backend = null;
+        this._renderer?.remove();
+        this._renderer = null;
         removeView(this);
         // Unlink from project
         const project = this._project;
@@ -256,12 +256,12 @@ export class View extends Emitter {
     }
     set fastZoom(fastZoom) {
         this._fastZoom = fastZoom;
-        this._backend?.onFastZoomChange?.(fastZoom);
+        this._renderer?.onFastZoomChange?.(fastZoom);
     }
-    // Tells the backend what to draw again, all of it without an item, and
+    // Tells the renderer what to draw again, all of it without an item, and
     // requests an update:
     _invalidate(item, flags) {
-        this._backend?.invalidate(item, flags);
+        this._renderer?.invalidate(item, flags);
         this.#requestUpdate();
     }
     // Never draw changes right away: mark the view as "dirty" and request an
@@ -284,7 +284,7 @@ export class View extends Emitter {
      */
     // @overridable
     update(force) {
-        return this._backend?.update(this._project, force) ?? false;
+        return this._renderer?.update(this._project, force) ?? false;
     }
     /**
      * Requests an update of the view if there are changes through the browser's
@@ -393,7 +393,7 @@ export class View extends Emitter {
         this._changed();
     }
     _changed() {
-        // The backends compare the view's matrix with the one they drew with:
+        // The renderers compare the view's matrix with the one they drew with:
         this.#requestUpdate();
         // Force recalculation of these values next time they are requested.
         this.#bounds = this.#decomposed = undefined;
@@ -458,7 +458,7 @@ export class View extends Emitter {
         }
     }
     _setElementSize(width, height) {
-        this._backend?.resize(width, height, this._pixelRatio);
+        this._renderer?.resize(width, height, this._pixelRatio);
         // Set the size of non-resizable canvases through their style, as they
         // would appear too big on HiDPI screens otherwise. Also at a pixel
         // ratio of 1, so they behave the same on every screen (#2088):
@@ -808,14 +808,15 @@ export class View extends Emitter {
             }
         }
         const window = getWindow();
-        // The backend comes from the options, or from the canvas's attribute:
-        const backend = (options?.backend ?? (window && canvas instanceof window.HTMLCanvasElement
-            ? getPaperAttribute(canvas, 'backend')
+        // The renderer comes from the options, or from the canvas's attribute:
+        const renderer = (options?.renderer ?? (window && canvas instanceof window.HTMLCanvasElement
+            ? getPaperAttribute(canvas, 'renderer')
             : null));
         // Workers without a window get plain views, unless they ask for more:
-        const factory = window || backend ? resolveBackendFactory(backend) : null;
+        const factory = window || renderer ? resolveRendererFactory(renderer) : null;
         if (factory?.name === 'canvas') {
-            const ViewClass = View._canvasView ?? findFeature('canvas').CanvasView;
+            const ViewClass = (View._canvasView ??
+                findFeature('canvasRenderer').CanvasView);
             return new ViewClass(project, canvas);
         }
         else {

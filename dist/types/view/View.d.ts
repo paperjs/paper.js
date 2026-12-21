@@ -1,6 +1,6 @@
 import { Emitter, Item, KeyEvent, Matrix, MouseEvent, PaperScope, Point, Rectangle, Size, ViewInput } from '../internal.ts';
 import type { EventHandler, EventHandlers, EventType } from '../core/Emitter.ts';
-import type { BackendPreference, ViewBackend, ViewBackendFactory } from '../core/backends.ts';
+import type { RendererPreference, ViewRenderer, ViewRendererFactory } from '../core/renderers.ts';
 import type { PointLike } from '../basic/Point.ts';
 import type { SizeLike } from '../basic/Size.ts';
 import type { RectangleLike } from '../basic/Rectangle.ts';
@@ -59,7 +59,7 @@ export declare class View extends Emitter {
     #private;
     _project: Project | null;
     _element: HTMLCanvasElement | null;
-    _backend: ViewBackend | null;
+    _renderer: ViewRenderer | null;
     _pixelRatio: number;
     _viewSize: Size;
     _matrix: Matrix;
@@ -71,18 +71,18 @@ export declare class View extends Emitter {
     _fastZoom: boolean;
     _hasInput: boolean;
     _input: ViewInput;
-    constructor(project: Project, element: HTMLCanvasElement | OffscreenCanvas | SizeLike | null, factory?: ViewBackendFactory | null);
+    constructor(project: Project, element: HTMLCanvasElement | OffscreenCanvas | SizeLike | null, factory?: ViewRendererFactory | null);
     /**
-     * The 2D rendering context of the view's canvas, or `null` for backends
+     * The 2D rendering context of the view's canvas, or `null` for renderers
      * that don't draw with one, such as WebGPU.
      */
     get context(): CanvasRenderingContext2D | null;
     /**
-     * The name of the view's rendering backend, e.g. `'canvas'` or `'webgpu'`,
+     * The name of the view's renderer, e.g. `'canvas'` or `'webgpu'`,
      * or `null` for views without one, as in workers.
      */
-    get backend(): string | null;
-    _setBackend(factory: ViewBackendFactory): void;
+    get renderer(): string | null;
+    _setRenderer(factory: ViewRendererFactory): void;
     /**
      * Removes this view from the project and frees the associated element.
      */
@@ -444,7 +444,7 @@ export declare class View extends Emitter {
     }): boolean;
     static _canvasView: typeof CanvasView | undefined;
     static create(project: Project, element: HTMLCanvasElement | OffscreenCanvas | string | SizeLike | null, options?: {
-        backend?: BackendPreference;
+        renderer?: RendererPreference;
     }): View;
     /**
      * Loops through all views and sets the focus on the first

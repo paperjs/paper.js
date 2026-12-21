@@ -12,10 +12,10 @@
 import { ChangeFlag, DrawEvent, Formatter, Group, Item, Matrix, Raster, createSvgNodes, drawOverlay, drawSelection, exportSvgNode, getDocument, getEffectReplacement, getSvgTransform, positionOverlay, removeSvgAttribute, resolveCanvasElement, setSvgAttribute, svgNamespace, xlinkNamespace } from "../internal.js";
 // Non-CSS blend modes in svgExport write `data-paper-blend-mode`, which SVG
 // viewers ignore and draw as `normal`.
-const blendModeWarning = ('Paper.js SVG backend: Blend modes outside CSS mix-blend-mode draw as ' +
+const blendModeWarning = ('Paper.js SVG renderer: Blend modes outside CSS mix-blend-mode draw as ' +
     "'normal'.");
 /**
- * Live SVG rendering backend for {@link View}. Keeps one SVG element per item
+ * Live SVG renderer for {@link View}. Keeps one SVG element per item
  * in a sibling `<svg>` placed over the view's canvas and updates changed items
  * in place. Selection, item `onDraw` handlers, and the tool's `draw` handler
  * render on a 2D overlay canvas above the `<svg>`.
@@ -23,7 +23,7 @@ const blendModeWarning = ('Paper.js SVG backend: Blend modes outside CSS mix-ble
  * Blend modes outside CSS `mix-blend-mode` draw as `'normal'` with a single
  * warning. Best suited for scenes up to ~10,000 elements.
  */
-export class SvgBackend {
+export class SvgRenderer {
     name = 'svg';
     element;
     context = null;
@@ -667,18 +667,18 @@ export class SvgBackend {
         this.#preventedItems = nextPrevented;
     }
 }
-export function createSvgBackend() {
+export function createSvgRenderer() {
     return {
         name: 'svg',
         isSupported() {
             return !!getDocument();
         },
         create(view, target) {
-            return new SvgBackend(view, resolveCanvasElement(target));
+            return new SvgRenderer(view, resolveCanvasElement(target));
         }
     };
 }
-export const svgBackendFactory = createSvgBackend();
+export const svgRendererFactory = createSvgRenderer();
 function isLiveContainer(item) {
     return item instanceof Group && !getEffectReplacement(item);
 }

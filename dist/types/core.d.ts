@@ -10,7 +10,7 @@ export type { RasterSmoothing } from './item/Raster.ts';
 export type { ShapeType } from './item/Shape.ts';
 export type { HitTestOptions, HitType } from './item/HitResult.ts';
 export type { FrameEvent } from './view/View.ts';
-export type { BackendName, BackendPreference, ViewBackend, ViewBackendFactory } from './core/backends.ts';
+export type { RendererName, RendererPreference, ViewRenderer, ViewRendererFactory } from './core/renderers.ts';
 export type { ChangeEvent } from './item/Project.ts';
 export type { ItemProps, Props } from './item/props.ts';
 export type { ExportJsonOptions } from './core/serialization.ts';

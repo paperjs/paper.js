@@ -9,30 +9,30 @@
  *
  * All rights reserved.
  */
-const backends = new Map();
-// Registers the backend of a feature, see use():
-export function registerBackend(factory) {
-    backends.set(factory.name, factory);
+const renderers = new Map();
+// Registers the renderer of a feature, see use():
+export function registerRenderer(factory) {
+    renderers.set(factory.name, factory);
 }
 /**
- * Returns the registered backend factory for the given name, if any.
+ * Returns the registered renderer factory for the given name, if any.
  *
  * @private
  */
-export function getBackendFactory(name) {
-    return backends.get(name);
+export function getRendererFactory(name) {
+    return renderers.get(name);
 }
 /**
- * Resolves a backend preference (name, fallback list, or factory) to the
- * first supported {@link ViewBackendFactory} in it, or without a preference to
- * the canvas backend or else any registered one, and to `null` if there is none
+ * Resolves a renderer preference (name, fallback list, or factory) to the
+ * first supported {@link ViewRendererFactory} in it, or without a preference to
+ * the canvas renderer or else any registered one, and to `null` if there is none
  * (headless `paper/core`).
  *
  * @private
  */
-export function resolveBackendFactory(preference) {
+export function resolveRendererFactory(preference) {
     const entries = !preference
-        ? ['canvas', ...backends.keys()]
+        ? ['canvas', ...renderers.keys()]
         : Array.isArray(preference)
             ? preference
             : typeof preference === 'string'
@@ -43,7 +43,7 @@ export function resolveBackendFactory(preference) {
                 : [preference];
     let missing;
     for (const entry of entries) {
-        const factory = typeof entry === 'string' ? backends.get(entry) : entry;
+        const factory = typeof entry === 'string' ? renderers.get(entry) : entry;
         if (factory?.isSupported()) {
             return factory;
         }
@@ -53,10 +53,10 @@ export function resolveBackendFactory(preference) {
         return null;
     }
     else if (missing) {
-        throw new Error(`Unable to use ${missing} without use(${missing}) from 'paper/${missing}'.`);
+        throw new Error(`Unable to use the ${missing} renderer without use() of 'paper/renderers/${missing}'.`);
     }
     else {
         const names = entries.map(entry => typeof entry === 'string' ? entry : entry.name);
-        throw new Error(`Unsupported backend: '${names.join(', ')}'.`);
+        throw new Error(`Unsupported renderer: '${names.join(', ')}'.`);
     }
 }

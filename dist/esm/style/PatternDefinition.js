@@ -253,7 +253,7 @@ export class PatternDefinition extends ItemDefinition {
             equals(this._getOptions(), pattern._getOptions())));
     }
     // Returns the cached tile canvas for the given device scale (rounded up to
-    // quarter octaves), shared by Canvas 2D and WebGPU backends and cleared
+    // quarter octaves), shared by Canvas 2D and WebGPU renderers and cleared
     // automatically by _changed() whenever the pattern or its item changes:
     _getTileCanvas(scale) {
         const repeat = this._getRepeat();

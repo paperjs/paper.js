@@ -12,7 +12,7 @@
 import { getInsets, getStyles } from "../internal.js";
 // Places `layer` over `element`, sized to `width` x `height`, right after
 // `anchor` (which defaults to `element`, or the `<svg>` element for the SVG
-// backend so the 2D overlay sits above it):
+// renderer so the 2D overlay sits above it):
 export function positionOverlay(element, layer, width, height, anchor = element) {
     if (element.parentNode && layer.previousElementSibling !== anchor) {
         anchor.after(layer);
@@ -35,9 +35,9 @@ export function positionOverlay(element, layer, width, height, anchor = element)
     }
 }
 // Draws the draw handler of the scope's tool on a canvas over the view's
-// element, after what backends that can't draw it themselves pass as `draw`,
+// element, after what renderers that can't draw it themselves pass as `draw`,
 // e.g. the selection. It creates the canvas when there is something to draw
-// and removes it when there isn't, and returns it for the backend to keep:
+// and removes it when there isn't, and returns it for the renderer to keep:
 export function drawOverlay(view, element, overlay, isViewDrawn, draw, anchor = element) {
     const tool = view._project?._scope.tool;
     const isToolDrawing = !!tool?.responds('draw');

@@ -25,7 +25,7 @@ export type SvgDefinitions = {
     add?: (type: string, key: unknown, node: SvgNode) => string;
 };
 /**
- * Exports a single item's SVG description for the live SVG backend, without
+ * Exports a single item's SVG description for the live SVG renderer, without
  * recursing into live group children.
  *
  * @private

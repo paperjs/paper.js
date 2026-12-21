@@ -9,19 +9,16 @@
  *
  * All rights reserved.
  */
-// The entry of SVG import, export and the live SVG backend, for `use(svg)`
-// with `paper/core`, see the `use()` function there. The `paper` entry has it
-// already.
-import { SvgBackend, createSvgBackend, exportItemSvg, exportProjectSvg, importSvg, loadSvg, svgBackendFactory } from "../internal.js";
-export { SvgBackend, createSvgBackend, svgBackendFactory };
+// The entry of SVG import and export, for `use(svg)` with `paper/core`, see
+// the `use()` function there. The `paper` entry has it already.
+import { exportItemSvg, exportProjectSvg, importSvg, loadSvg } from "../internal.js";
 /**
- * The import, export and live SVG rendering backend, for `use(svg)` with
- * `paper/core`.
+ * The import and export of SVG, for `use(svg)` with `paper/core`, see the
+ * `use()` function there.
  */
 export const svg = {
     feature: {
         name: 'svg',
-        backend: svgBackendFactory,
         exportItemSvg,
         exportProjectSvg,
         importSvg,
