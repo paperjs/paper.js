@@ -24,13 +24,6 @@ export type ProjectChange = {
     reordered?: boolean;
 };
 /**
- * Calls the callback without logging item or definition changes in
- * {@link Project#takeChanges()} or marking host items as edited.
- *
- * @private
- */
-export declare function withoutChangeLogging(callback: () => void): void;
-/**
  * A Project object in Paper.js is what usually is referred to as the document:
  * The top level object that holds all the items contained in the scene graph.
  * As the term document is already taken in the browser context, it is called
@@ -63,7 +56,6 @@ export declare class Project extends PaperScopeItem {
     _isolations: number;
     _hasLargeIsolations: boolean;
     _needsPieces: boolean;
-    _bufferVersion: number;
     _changeEvent: ChangeEvent;
     _changes: ProjectChange[] | null;
     _changesById: Record<string, ProjectChange> | null;
@@ -127,7 +119,7 @@ export declare class Project extends PaperScopeItem {
      * Returns the changes logged since tracking was activated or since the
      * last call, and clears the log. Each item is listed once, with the
      * {@link ChangeFlag} values of all its changes combined. Removed items are
-     * listed with the `ChangeFlag.INSERTION` flag, and items that moved to
+     * listed with the `ChangeFlag.STRUCTURE` flag, and items that moved to
      * another project are left out, as that one lists them. Symbol and pattern
      * definitions whose item, tile, spacing or name changed are listed too,
      * as `{ definition, flags }`.
@@ -760,7 +752,7 @@ export declare class Project extends PaperScopeItem {
     _removeOn(type: string): void;
     _hasDrawHandlers(): boolean;
     draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number, view?: View, update?: Pick<DrawParam, 'areas' | 'clip' | 'isMoved' | 'padding'>): void;
-    _drawSteps(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number, view?: View, update?: Pick<DrawParam, 'areas' | 'clip' | 'isMoved' | 'padding'>, count?: number): Generator<void>;
+    _drawSteps(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number, view?: View, update?: Pick<DrawParam, 'areas' | 'clip' | 'isMoved' | 'padding' | 'bufferVersion'>, count?: number): Generator<void>;
 }
 export interface Project {
     /**

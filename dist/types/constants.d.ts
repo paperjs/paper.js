@@ -1,65 +1,53 @@
 /**
  * The flags that describe what has changed in an item, as reported by
  * {@link Project#takeChanges()}. They are bit flags that can be combined.
+ * All of them but `METADATA` change what the item draws.
  */
 export declare const ChangeFlag: {
     /**
-     * Anything affecting the appearance of an item, including GEOMETRY,
-     * STROKE, STYLE and ATTRIBUTE (except for the invisible ones: locked, name)
+     * The item's place in the scene graph: inserted, removed or moved
      *
      * @property
      */
-    APPEARANCE: number;
+    STRUCTURE: number;
     /**
-     * A change in the item's children
+     * The item's stored {@link Item#matrix}
      *
      * @property
      */
-    CHILDREN: number;
+    TRANSFORM: number;
     /**
-     * A change of the item's place in the scene graph (removed, inserted,
-     * moved)
-     *
-     * @property
-     */
-    INSERTION: number;
-    /**
-     * Item geometry (path, bounds)
+     * The item's own content: segments, shape, text layout, raster size, or
+     * the definition that a symbol item places
      *
      * @property
      */
     GEOMETRY: number;
     /**
-     * The item's matrix has changed
-     *
-     * @property
-     */
-    MATRIX: number;
-    /**
-     * Only segment(s) have changed, and affected curves have already been
-     * notified. This is to implement an optimization in _changed() calls
-     *
-     * @property
-     */
-    SEGMENTS: number;
-    /**
-     * Stroke geometry (excluding color)
+     * The geometry of the stroke, including whether there is one
      *
      * @property
      */
     STROKE: number;
     /**
-     * Fill style or stroke color / dash
+     * The fill and stroke colors, gradients and patterns
      *
      * @property
      */
-    STYLE: number;
+    PAINT: number;
     /**
-     * Item attributes: visible, blendMode, locked, name, opacity, clipMask ...
+     * How the item is composited: opacity, blend mode, visibility, clip mask,
+     * guide, isolation, buffering, effects
      *
      * @property
      */
-    ATTRIBUTE: number;
+    COMPOSITE: number;
+    /**
+     * What doesn't draw: name, locked, data
+     *
+     * @property
+     */
+    METADATA: number;
     /**
      * Text content
      *
@@ -73,38 +61,18 @@ export declare const ChangeFlag: {
      */
     PIXELS: number;
     /**
-     * Clipping in one of the child items
-     *
-     * @property
-     */
-    CLIPPING: number;
-    /**
-     * The view has been transformed
-     *
-     * @property
-     */
-    VIEW: number;
-    /**
-     * The selection of the item or of its segments has changed. Selection
-     * changes also carry `ATTRIBUTE`.
+     * The selection of the item or of its segments, which draws over the items
      *
      * @property
      */
     SELECTION: number;
-};
-export declare const Change: {
+    /**
+     * The item's children: inserted, removed or reordered. Their own changes
+     * tell what they draw
+     *
+     * @property
+     */
     CHILDREN: number;
-    INSERTION: number;
-    GEOMETRY: number;
-    MATRIX: number;
-    SEGMENTS: number;
-    STROKE: number;
-    STYLE: number;
-    ATTRIBUTE: number;
-    CONTENT: number;
-    PIXELS: number;
-    VIEW: number;
-    SELECTION: number;
 };
 export declare const ItemSelection: {
     ITEM: number;

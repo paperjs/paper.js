@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Base, Change, ChangeFlag, getScope, getUID } from "../internal.js";
+import { Base, ChangeFlag, getScope, getUID } from "../internal.js";
 // The private base of all definitions, which items and colors share by
 // reference: their name, project and id, the key of the host's definition
 // that they load from, and the changes that they log:
@@ -29,16 +29,11 @@ export class Definition extends Base {
     set(props) {
         return Object.assign(this, props);
     }
-    // Called whenever the definition changes:
+    // Called whenever the definition changes. The subclasses pass it on to the
+    // items that use them:
     // @overridable
     _changed(flags) {
-        const { project } = this;
-        if (flags & ChangeFlag.APPEARANCE) {
-            // Its items may be drawn in any buffered group:
-            project._bufferVersion++;
-            project._changed(flags);
-        }
-        project._logChange('definition', this, flags);
+        this.project._logChange('definition', this, flags);
     }
     get name() {
         return this._name;
@@ -48,7 +43,7 @@ export class Definition extends Base {
             throw new Error('Unable to rename a definition of the host.');
         }
         this._name = name || null;
-        this._changed(Change.ATTRIBUTE);
+        this._changed(ChangeFlag.METADATA);
     }
     // Definitions that the host shares export as references to their keys:
     _serialize(options, dictionary) {

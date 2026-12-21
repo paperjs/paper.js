@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, Color, Event, HitResult, Item, LinkedSize, Matrix, PathItem, Point, Rectangle, Size, addEvents, createDrawState, drawItem, drawRectangle, getAverageColor, getCanvas, getContext, getDocument, getScope, isPlainObject, registerClasses, releaseCanvas, setShadow } from "../internal.js";
+import { ChangeFlag, Color, Event, HitResult, Item, LinkedSize, Matrix, PathItem, Point, Rectangle, Size, addEvents, createDrawState, drawItem, drawRectangle, getAverageColor, getCanvas, getContext, getDocument, getScope, isPlainObject, registerClasses, releaseCanvas, setShadow } from "../internal.js";
 const { ceil, floor, hypot } = Math;
 /**
  * The Raster item represents an image in a Paper.js project.
@@ -174,7 +174,7 @@ export class Raster extends Item {
         if (this._link) {
             this._project._hosting?.embed(this);
             this._link = null;
-            this._changed(Change.ATTRIBUTE);
+            this._changed(ChangeFlag.METADATA);
         }
     }
     // Linked images only change in their files, see #linked:
@@ -291,7 +291,7 @@ export class Raster extends Item {
             }
         }
         this._context = null;
-        this._changed(Change.GEOMETRY | Change.PIXELS);
+        this._changed(ChangeFlag.GEOMETRY | ChangeFlag.PIXELS);
     }
     /**
      * The Canvas object of the raster. If the raster was created from an image,
@@ -344,7 +344,7 @@ export class Raster extends Item {
         const ctx = this._getContext();
         // The raster stops representing its image:
         this._image = null;
-        this._changed(Change.PIXELS);
+        this._changed(ChangeFlag.PIXELS);
         return ctx;
     }
     /**
@@ -445,7 +445,7 @@ export class Raster extends Item {
     set smoothing(smoothing) {
         this._smoothing =
             typeof smoothing === 'string' ? smoothing : smoothing ? 'low' : 'off';
-        this._changed(Change.ATTRIBUTE);
+        this._changed(ChangeFlag.COMPOSITE);
     }
     /**
      * The image or canvas that holds the pixels of the raster, once they are

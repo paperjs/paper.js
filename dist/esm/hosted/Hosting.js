@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { AreaText, Change, ChangeFlag, CompoundPath, Definition, DrawEvent, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SwatchDefinition, SymbolItem, TextItem, addNamed, clearBoundsCache, emitDrawSelection, getBoundsCacheKey, getClass, getScope, getTextSetting, getUID, importJSONInto, inject, serialize, setMatrix, splitDictionary } from "../internal.js";
+import { AreaText, ChangeFlag, CompoundPath, Definition, DrawEvent, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SwatchDefinition, SymbolItem, TextItem, addNamed, clearBoundsCache, emitDrawSelection, getBoundsCacheKey, getClass, getScope, getTextSetting, getUID, importJSONInto, inject, serialize, setMatrix, splitDictionary } from "../internal.js";
 import { HostItem } from "./HostItem.js";
 // The fields that #loadContent() fills in, by the class that defines them:
 const contentFields = [
@@ -68,8 +68,12 @@ const recordFlags = {
     guide: 128,
     empty: 256
 };
-// The changes that outdate the host's boxes:
-const boundsFlags = ChangeFlag.GEOMETRY | ChangeFlag.STROKE;
+// The changes that outdate the host's boxes, with COMPOSITE for visible:
+const boundsFlags = (ChangeFlag.GEOMETRY |
+    ChangeFlag.TRANSFORM |
+    ChangeFlag.STROKE |
+    ChangeFlag.COMPOSITE |
+    ChangeFlag.CHILDREN);
 // The copies of definitions that one insertion or copy brings into a
 // project with another host, for the duration of it, see whileEntering():
 let definitionCopies = null;
@@ -212,7 +216,7 @@ export class DocumentHosting {
             const items = story._items;
             items.splice(items.indexOf(item), 1);
             item._story = story._clone([item]);
-            story._changed(Change.CONTENT);
+            story._changed(ChangeFlag.CONTENT | ChangeFlag.GEOMETRY);
         }
         copyDefinitions(project, item);
     }
@@ -224,9 +228,10 @@ export class DocumentHosting {
         }
     }
     // Items that the script changes are no longer as the host has them, see
-    // #layOut(), until the host takes the changes:
-    changed(item) {
-        if (!isLoading) {
+    // #layOut(), until the host takes the changes. Their paint and selection
+    // don't change how the host lays them out:
+    changed(item, flags) {
+        if (!isLoading && flags & ~(ChangeFlag.PAINT | ChangeFlag.SELECTION)) {
             item._edited = true;
         }
     }
@@ -268,7 +273,7 @@ export class DocumentHosting {
                     const json = getDataJSON(item);
                     if (json !== taken) {
                         dataItems.set(item, json);
-                        project._changed(ChangeFlag.ATTRIBUTE, item);
+                        project._changed(ChangeFlag.METADATA, item);
                     }
                 }
             }
@@ -284,7 +289,7 @@ export class DocumentHosting {
             ? definitions
                 .map((definition) => ({
                 definition,
-                flags: Change.INSERTION
+                flags: ChangeFlag.STRUCTURE
             }))
                 .concat(changes.filter(change => change.item || change.definition._key != null))
             : changes;
@@ -364,7 +369,7 @@ export class DocumentHosting {
         for (const { item, definition, flags } of changes) {
             if (item) {
                 if (item.isInserted()) {
-                    const isInserted = !!(flags & ChangeFlag.INSERTION);
+                    const isInserted = !!(flags & ChangeFlag.STRUCTURE);
                     addDefinitions(item, isNewItem(item, isInserted));
                 }
             }
@@ -783,7 +788,7 @@ export class DocumentHosting {
         });
         // What the host changed needs drawing again:
         if (this.shouldDrawItems) {
-            project._changed(ChangeFlag.APPEARANCE);
+            project._view?._invalidate();
         }
     }
 }
@@ -927,8 +932,11 @@ function getShell(name) {
             _changed(flags) {
                 if (!isLoading) {
                     if (flags & boundsFlags) {
+                        // Bounds from the host boxes don't know of the children that
+                        // they depend on, see _getCachedBounds():
                         for (let item = this; item; item = item._parent) {
                             item._hostBounds = false;
+                            item._bounds = item._position = undefined;
                         }
                     }
                     proto._changed.call(this, flags);
@@ -1188,14 +1196,14 @@ inject(SwatchDefinition.prototype, {
         if (!global) {
             this._unlink();
         }
-        this._changed(Change.ATTRIBUTE);
+        this._changed(ChangeFlag.METADATA);
     },
     get spot() {
         return this._spot;
     },
     set spot(spot) {
         this._spot = spot;
-        this._changed(Change.ATTRIBUTE);
+        this._changed(ChangeFlag.METADATA);
     },
     // @override
     clone() {

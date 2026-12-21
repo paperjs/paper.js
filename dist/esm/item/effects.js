@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, Effect, EffectInstance, Group, Matrix, PathItem, splice } from "../internal.js";
+import { ChangeFlag, Effect, EffectInstance, Group, Matrix, PathItem, splice } from "../internal.js";
 /**
  * The live effects of items, for `use(effects)` with `paper/core`, see the
  * `use()` function there.
@@ -34,7 +34,7 @@ export function insertEffects(item, index, effects) {
     });
     // Keeps the indices of the effects up to date:
     splice(list, inserted, index, 0);
-    item._changed(Change.ATTRIBUTE);
+    item._changed(ChangeFlag.COMPOSITE);
     return inserted;
 }
 // NOTE: Documentation is in Item#removeEffects()
@@ -47,7 +47,7 @@ export function removeEffects(item, start = 0, end) {
             instance._item = instance._index = null;
         }
         if (removed.length) {
-            item._changed(Change.ATTRIBUTE);
+            item._changed(ChangeFlag.COMPOSITE);
         }
         if (!list.length) {
             item._effects = null;

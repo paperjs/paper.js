@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, ChangeFlag, HitResult, Item, Line, Point, Style, TextRange, TextStory, drawRectangle, equals, getTextBox, getViewMatrix, itemKeys, paragraphKeys, registerClasses, serialize, setStyles, textStyleDefaults } from "../internal.js";
+import { ChangeFlag, HitResult, Item, Line, Point, Style, TextRange, TextStory, drawRectangle, equals, getTextBox, getViewMatrix, itemKeys, paragraphKeys, registerClasses, serialize, setStyles, textStyleDefaults } from "../internal.js";
 const { max, PI } = Math;
 // The thickness of underlines and strikethroughs and the underline's distance
 // below the baseline, as divisors of the font size, and the rise of the
@@ -104,11 +104,11 @@ export class TextItem extends Item {
         super._changed(flags);
         // The layout follows the content and the styles of the runs, and where
         // the text starts in its story, which the item before it decides:
-        if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STYLE)) {
+        if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE | ChangeFlag.PAINT)) {
             this._layout = this._fontMetrics = null;
             const next = this.nextTextItem;
             if (next) {
-                next._changed(Change.GEOMETRY);
+                next._changed(ChangeFlag.GEOMETRY);
             }
         }
     }
@@ -121,7 +121,7 @@ export class TextItem extends Item {
             const key = `_${name}`;
             this[key] = source[key];
         }
-        this._changed(Change.CONTENT);
+        this._changed(ChangeFlag.CONTENT | ChangeFlag.GEOMETRY);
     }
     // @override
     _getStyleDefaults() {
@@ -152,7 +152,7 @@ export class TextItem extends Item {
     set orientation(orientation) {
         if (orientation !== this._orientation) {
             this._orientation = orientation;
-            this._changed(Change.GEOMETRY);
+            this._changed(ChangeFlag.GEOMETRY);
         }
     }
     /**
@@ -167,7 +167,7 @@ export class TextItem extends Item {
         if (path) {
             this.addChild(path);
         }
-        this._changed(Change.GEOMETRY);
+        this._changed(ChangeFlag.GEOMETRY);
     }
     // The text path is the text's child, but it guides the text instead of
     // being one of its parts, so text items show no children, and they're
@@ -220,7 +220,7 @@ export class TextItem extends Item {
         for (const item of joined) {
             item._story = story;
         }
-        story._changed(Change.CONTENT);
+        story._changed(ChangeFlag.CONTENT | ChangeFlag.GEOMETRY);
         return true;
     }
     /**
@@ -256,8 +256,8 @@ export class TextItem extends Item {
                 own._paragraphs[0] = Style._create(story._getParagraph(start).style, own);
                 items.splice(index, 1);
                 this._story = own;
-                story._changed(Change.CONTENT);
-                this._changed(Change.CONTENT);
+                story._changed(ChangeFlag.CONTENT | ChangeFlag.GEOMETRY);
+                this._changed(ChangeFlag.CONTENT | ChangeFlag.GEOMETRY);
             }
             else {
                 // Break the story where the items after the break start:
@@ -268,8 +268,8 @@ export class TextItem extends Item {
                 for (const item of moved) {
                     item._story = rest;
                 }
-                story._changed(Change.CONTENT);
-                rest._changed(Change.CONTENT);
+                story._changed(ChangeFlag.CONTENT | ChangeFlag.GEOMETRY);
+                rest._changed(ChangeFlag.CONTENT | ChangeFlag.GEOMETRY);
             }
             return true;
         }
@@ -522,7 +522,7 @@ export class TextItem extends Item {
     // AreaText. Not #private, as hosted shells skip the constructor:
     _setLayoutField(key, value) {
         this[key] = value;
-        this._changed(Change.GEOMETRY);
+        this._changed(ChangeFlag.GEOMETRY);
     }
     static {
         registerClasses({ TextItem: this });

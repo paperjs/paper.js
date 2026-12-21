@@ -68,6 +68,7 @@ export declare class SymbolItem extends Item {
      */
     get definition(): SymbolDefinition;
     set definition(definition: SymbolDefinition);
+    _installEvents(install: boolean): void;
     isEmpty(): boolean;
     _getBounds(matrix: Matrix | null, options: BoundsOptions): {
         rect: Rectangle;

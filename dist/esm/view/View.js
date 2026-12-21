@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, Emitter, Item, KeyEvent, LinkedPoint, LinkedSize, Matrix, MouseEvent, PaperScope, Point, Rectangle, Size, ViewInput, addEvents, addView, createEvent, createTransform, defineEvents, findFeature, getDocument, getEventOffset, getInsets, getStyles, getOffset, getOffsetPoint, getPaperAttribute, getWindow, handleKey, hasDisplay, hasPaperAttribute, isInserted, isInView, registerClasses, removeEvents, removeView, requestFrame, resetFocus, resolveBackendFactory, setPrefixed, updateFocus } from "../internal.js";
+import { Emitter, Item, KeyEvent, LinkedPoint, LinkedSize, Matrix, MouseEvent, PaperScope, Point, Rectangle, Size, ViewInput, addEvents, addView, createEvent, createTransform, defineEvents, findFeature, getDocument, getEventOffset, getInsets, getStyles, getOffset, getOffsetPoint, getPaperAttribute, getWindow, handleKey, hasDisplay, hasPaperAttribute, isInserted, isInView, registerClasses, removeEvents, removeView, requestFrame, resetFocus, resolveBackendFactory, setPrefixed, updateFocus } from "../internal.js";
 const { abs, min, max } = Math;
 /**
  * The View object wraps an HTML element and handles drawing and user
@@ -258,9 +258,19 @@ export class View extends Emitter {
         this._fastZoom = fastZoom;
         this._backend?.onFastZoomChange?.(fastZoom);
     }
-    // Notifies the active backend that an item or the view changed:
+    // Tells the backend what to draw again, all of it without an item, and
+    // requests an update:
     _invalidate(item, flags) {
         this._backend?.invalidate(item, flags);
+        this.#requestUpdate();
+    }
+    // Never draw changes right away: mark the view as "dirty" and request an
+    // update through #requestUpdate():
+    #requestUpdate() {
+        this._needsUpdate = true;
+        if (!this._requested && this._autoUpdate) {
+            this.requestUpdate();
+        }
     }
     /**
      * Updates the view if there are changes. Note that when using built-in
@@ -383,7 +393,8 @@ export class View extends Emitter {
         this._changed();
     }
     _changed() {
-        this._project?._changed(Change.VIEW);
+        // The backends compare the view's matrix with the one they drew with:
+        this.#requestUpdate();
         // Force recalculation of these values next time they are requested.
         this.#bounds = this.#decomposed = undefined;
     }

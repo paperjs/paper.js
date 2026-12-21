@@ -43,11 +43,21 @@ export interface PackedScene {
     stopCount: number;
     texCount: number;
 }
+export interface BufferPatch {
+    buf: 'segs' | 'transforms' | 'paints';
+    offsetBytes: number;
+    data: Float32Array | Uint32Array;
+}
 export type SceneDelta = {
     kind: 'none';
 } | {
+    kind: 'view';
+} | {
     kind: 'full';
     scene: PackedScene;
+} | {
+    kind: 'patch';
+    patches: BufferPatch[];
 };
 export interface DrawHandlerEntry {
     item: Item;
@@ -55,7 +65,8 @@ export interface DrawHandlerEntry {
 }
 /**
  * Tracks Paper.js scene graph invalidations and packs the project into flat
- * GPU-ready typed arrays for WebGPU rendering.
+ * GPU-ready typed arrays, emitting surgical buffer patches when only
+ * transforms, solid paints, or same-length path segments change.
  */
 export declare class SceneSync {
     #private;

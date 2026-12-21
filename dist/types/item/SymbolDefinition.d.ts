@@ -11,6 +11,7 @@ import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
  * to be updated with every transformation.
  */
 export declare class SymbolDefinition extends ItemDefinition {
+    _placements: Set<SymbolItem>;
     /**
      * Creates a Symbol definition.
      *
@@ -59,6 +60,7 @@ export declare class SymbolDefinition extends ItemDefinition {
     constructor(item: Item, props: {
         name?: string | null;
     });
+    _changed(flags: number): void;
     _serializeDefinition(options: JSONOptions, dictionary: JSONDictionary): [string];
     /**
      * Places an instance of the symbol in the project.

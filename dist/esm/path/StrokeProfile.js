@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { CURVETIME_EPSILON, Change, GEOMETRIC_EPSILON, StrokeProfileStop, clamp, getPenAt, getPenFallbacks, getProfileEntries, modulo, penDefaults, penKeys, setPenFallbacks } from "../internal.js";
+import { CURVETIME_EPSILON, ChangeFlag, GEOMETRIC_EPSILON, StrokeProfileStop, clamp, getPenAt, getPenFallbacks, getProfileEntries, modulo, penDefaults, penKeys, setPenFallbacks } from "../internal.js";
 const { abs, floor, min } = Math;
 const tMin = CURVETIME_EPSILON;
 const tMax = 1 - tMin;
@@ -90,7 +90,7 @@ export class StrokeProfile {
         if (!stops.length) {
             path._strokeProfile = null;
         }
-        path._changed(Change.STROKE);
+        path._changed(ChangeFlag.STROKE);
     }
     // Lets go of the stops that aren't among the given ones, which keep their
     // offsets:

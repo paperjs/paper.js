@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, HitResult, Item, LinkedSize, Matrix, Path, Point, Rectangle, Size, createEllipse, createRectangle, drawOutlined, drawPathValues, equals, getScope, getStrokeAlignment, getStrokeMatrix, isPlainObject, isRectangle, readEllipse, readRectangle, registerClasses, transformSegments } from "../internal.js";
+import { ChangeFlag, HitResult, Item, LinkedSize, Matrix, Path, Point, Rectangle, Size, createEllipse, createRectangle, drawOutlined, drawPathValues, equals, getScope, getStrokeAlignment, getStrokeMatrix, isPlainObject, isRectangle, readEllipse, readRectangle, registerClasses, transformSegments } from "../internal.js";
 const { hypot, min, max, PI } = Math;
 const cornerSigns = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
 /**
@@ -85,7 +85,7 @@ export class Shape extends Item {
                         ? new Size(width / 2, height / 2)
                         : Size.coerce(this._radius);
             }
-            this._changed(Change.GEOMETRY);
+            this._changed(ChangeFlag.GEOMETRY);
         }
     }
     /**
@@ -121,7 +121,7 @@ export class Shape extends Item {
                 this._radius._set(width / 2, height / 2);
             }
             this._size._set(width, height);
-            this._changed(Change.GEOMETRY);
+            this._changed(ChangeFlag.GEOMETRY);
         }
     }
     /**
@@ -178,7 +178,7 @@ export class Shape extends Item {
                 }
             }
         }
-        this._changed(Change.GEOMETRY);
+        this._changed(ChangeFlag.GEOMETRY);
     }
     isEmpty() {
         // A shape can never be "empty" in the sense that it always holds a

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Base, Change, CurveLocation, SegmentPoint, SegmentSelection, addNamed, checkName, clone, equals, getSmoothHandles, registerClasses, removeNamed, serialize } from "../internal.js";
+import { Base, ChangeFlag, CurveLocation, SegmentPoint, SegmentSelection, addNamed, checkName, clone, equals, getSmoothHandles, registerClasses, removeNamed, serialize } from "../internal.js";
 /**
  * The Segment object represents the points of a path through which its
  * {@link Curve} objects pass. The segments of a path can be accessed through
@@ -116,7 +116,7 @@ export class Segment extends Base {
                     curves[index]?._changed();
                 }
             }
-            path._changed(Change.SEGMENTS);
+            path._changed(ChangeFlag.GEOMETRY);
         }
     }
     /**
@@ -269,7 +269,7 @@ export class Segment extends Base {
             // Item#selection:
             const project = path._project;
             if (project) {
-                project._changed(Change.SELECTION, path._getChangeOwner());
+                project._changed(ChangeFlag.SELECTION, path._getChangeOwner());
             }
         }
     }

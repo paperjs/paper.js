@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, Group, Item, SymbolDefinition, cloneValue, drawGeometry, drawItem, isPlainObject, registerClasses, withInheritedStyle } from "../internal.js";
+import { ChangeFlag, Group, Item, SymbolDefinition, cloneValue, drawGeometry, drawItem, isPlainObject, registerClasses, withInheritedStyle } from "../internal.js";
 /**
  * A symbol item represents an instance of a symbol which has been placed in a
  * Paper.js project. All instances share the symbol's definition. Like
@@ -41,8 +41,27 @@ export class SymbolItem extends Item {
         return this._definition;
     }
     set definition(definition) {
+        // Placements are inserted or part of a definition, see _installEvents():
+        if (this._parent || this._symbol) {
+            this._definition?._placements.delete(this);
+            definition._placements.add(this);
+        }
         this._definition = definition;
-        this._changed(Change.GEOMETRY);
+        this._changed(ChangeFlag.GEOMETRY);
+    }
+    // Inserted symbol items place their definition, which tells them of its
+    // changes, see SymbolDefinition#_changed(). The constructor inserts them
+    // before it sets their definition:
+    // @override
+    _installEvents(install) {
+        super._installEvents(install);
+        const placements = this._definition?._placements;
+        if (install) {
+            placements?.add(this);
+        }
+        else {
+            placements?.delete(this);
+        }
     }
     isEmpty() {
         return this._definition._item.isEmpty();

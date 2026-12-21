@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 var _a;
-import { Base, Change, EPSILON, Formatter, Gradient, Matrix, PatternDefinition, Point, SwatchDefinition, clamp, colorTypes, convertColor, equals, getContext, inject, isPlainObject, parseCSSColor, registerClasses, serialize } from "../internal.js";
+import { Base, ChangeFlag, EPSILON, Formatter, Gradient, Matrix, PatternDefinition, Point, SwatchDefinition, clamp, colorTypes, convertColor, equals, getContext, inject, isPlainObject, parseCSSColor, registerClasses, serialize } from "../internal.js";
 const { abs, min, random, round } = Math;
 // How far inside the radius the highlight of a radial gradient is kept:
 const highlightInset = 0.1;
@@ -297,16 +297,20 @@ export class Color extends Base {
         this._changed();
         return this;
     }
+    // Releases the gradient or pattern before the components change type, as
+    // they pass on their changes to the colors that use them:
+    #release() {
+        if (this.#type === 'gradient' || this.#type === 'pattern') {
+            const shared = this.#components[0];
+            shared?._removeOwner(this);
+        }
+    }
     // Sets the type, the components that the type's parsers read from the
     // values, and the alpha:
     #apply(type, values, alpha) {
-        // Release the old gradient, as the gradient parser only sees the new,
-        // empty components. Parsing also clones the points and the matrix of
-        // other colors:
-        if (this.#type === 'gradient') {
-            const gradient = this.#components[0];
-            gradient?._removeOwner(this);
-        }
+        // The parsers only see the new, empty components. Parsing also clones the
+        // points and the matrix of other colors:
+        this.#release();
         const components = (this.#components = []);
         for (const [i, parser] of componentParsers[type].entries()) {
             const value = parser.call(this, values[i]);
@@ -392,13 +396,14 @@ export class Color extends Base {
     // the color. Colors that share its gradient already have it, and its stops:
     _swatchChanged() {
         const swatch = this.#swatch;
+        // Colors that share its gradient hear of its stops from the gradient:
         if (swatch.gradient !== this.#components[0]) {
             this.#apply(...getSwatchColor(swatch, this.#getReferenceValues()));
-        }
-        this._canvasStyle = null;
-        // Merged group colors (#key) must not write back onto their children:
-        if (!this.#key) {
-            this.#owner?._changed(Change.STYLE);
+            this._canvasStyle = null;
+            // Merged group colors (#key) must not write back onto their children:
+            if (!this.#key) {
+                this.#owner?._changed(ChangeFlag.PAINT);
+            }
         }
     }
     _changed() {
@@ -409,7 +414,7 @@ export class Color extends Base {
                 owner[this.#key] = this;
             }
             else {
-                owner._changed(Change.STYLE);
+                owner._changed(ChangeFlag.PAINT);
             }
         }
     }
@@ -444,6 +449,9 @@ export class Color extends Base {
     }
     set type(type) {
         this.#unlink();
+        if (type !== this.#type) {
+            this.#release();
+        }
         this.#components = this._convert(type);
         this.#type = type;
         this._changed();
@@ -778,17 +786,20 @@ export class Color extends Base {
                 // hsl, so skip conversion between these:
                 const hasOverlap = /^(hue|saturation)$/.test(name);
                 const isOwnType = (color) => (color.#type === type || hasOverlap && /^hs[bl]$/.test(color.#type));
+                // Gradients and patterns are shared, and pass on their changes to the
+                // colors that use them:
+                const parseShared = (from) => function (value) {
+                    const current = this.#components[0];
+                    const shared = value == null ? null : from(value);
+                    if (current !== shared) {
+                        current?._removeOwner(this);
+                        shared?._addOwner(this);
+                    }
+                    return shared;
+                };
                 const parser = type === 'gradient'
                     ? name === 'gradient'
-                        ? function (value) {
-                            const current = this.#components[0];
-                            const gradient = value == null ? null : Gradient.from(value);
-                            if (current !== gradient) {
-                                current?._removeOwner(this);
-                                gradient?._addOwner(this);
-                            }
-                            return gradient;
-                        }
+                        ? parseShared(value => Gradient.from(value))
                         : name === 'aspect'
                             ? // The aspect of radial gradients, 1 for circles:
                                 (value) => Number(value ?? 1)
@@ -798,9 +809,7 @@ export class Color extends Base {
                                     : new Point(value)
                     : type === 'pattern'
                         ? name === 'pattern'
-                            ? (value) => value == null
-                                ? null
-                                : PatternDefinition.from(value)
+                            ? parseShared(value => PatternDefinition.from(value))
                             : // The matrix that places the tiles, a copy:
                                 (value) => value ? new Matrix(value) : new Matrix()
                         : // Numbers aren't clamped here, only when producing CSS:
@@ -821,6 +830,7 @@ export class Color extends Base {
                         }
                         // Convert to the requested type before setting the value
                         if (!isOwnType(this)) {
+                            this.#release();
                             this.#components = this._convert(type);
                             this.#type = type;
                         }

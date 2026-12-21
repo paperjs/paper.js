@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, ChangeFlag, EPSILON, GEOMETRIC_EPSILON, Group, ItemDefinition, Matrix, Point, Rectangle, Size, createDrawState, drawItem, equals, getCanvas, getWindow, registerClasses, serialize, transformItem } from "../internal.js";
+import { ChangeFlag, EPSILON, GEOMETRIC_EPSILON, Group, ItemDefinition, Matrix, Point, Rectangle, Size, createDrawState, drawItem, equals, getCanvas, getWindow, registerClasses, serialize, transformItem } from "../internal.js";
 const { abs, ceil, floor, hypot, log2, max, round } = Math;
 // The resolutions per octave of scale that the tiles are drawn at:
 const levelsPerOctave = 4;
@@ -62,6 +62,8 @@ export class PatternDefinition extends ItemDefinition {
     #rightInFront = false;
     #bottomInFront = false;
     #canvases = {};
+    // The colors that use the pattern:
+    #owners = new Set();
     /**
      * Creates a pattern definition.
      *
@@ -117,12 +119,24 @@ export class PatternDefinition extends ItemDefinition {
             bottomInFront: this.#bottomInFront
         };
     }
+    // @override
     _changed(flags) {
         super._changed(flags);
-        // Draw the tiles again at each resolution that they're needed in:
-        if (flags & ChangeFlag.APPEARANCE) {
+        if (flags & ~ChangeFlag.METADATA) {
+            // Draw the tiles again at each resolution that they're needed in, and
+            // the items whose colors use them:
             this.#canvases = {};
+            for (const color of this.#owners) {
+                color._changed();
+            }
         }
+    }
+    // Called by the pattern colors, to pass on _changed() notifications:
+    _addOwner(color) {
+        this.#owners.add(color);
+    }
+    _removeOwner(color) {
+        this.#owners.delete(color);
     }
     /**
      * The size of the tiles, without their {@link #spacing}. The item isn't
@@ -136,7 +150,7 @@ export class PatternDefinition extends ItemDefinition {
     }
     set size(size) {
         this.#size = size == null ? null : new Size(size);
-        this._changed(Change.STYLE);
+        this._changed(ChangeFlag.PAINT);
     }
     /**
      * The gap between the tiles, horizontally and vertically, e.g. to leave
@@ -150,7 +164,7 @@ export class PatternDefinition extends ItemDefinition {
     }
     set spacing(spacing) {
         this.#spacing = spacing == null ? null : new Size(spacing);
-        this._changed(Change.STYLE);
+        this._changed(ChangeFlag.PAINT);
     }
     /**
      * The distance between the columns and between the rows of tiles, in tiles
@@ -164,7 +178,7 @@ export class PatternDefinition extends ItemDefinition {
     }
     set pitch(pitch) {
         this.#pitch = new Size(pitch);
-        this._changed(Change.STYLE);
+        this._changed(ChangeFlag.PAINT);
     }
     /**
      * The shift of each row of tiles against the row above it, as `x`, or of
@@ -185,7 +199,7 @@ export class PatternDefinition extends ItemDefinition {
             throw new Error(`Invalid shift: '${point}', rows and columns can't both be shifted.`);
         }
         this.#shift = point;
-        this._changed(Change.STYLE);
+        this._changed(ChangeFlag.PAINT);
     }
     /**
      * Specifies whether the tiles on the right lie over the tiles on their left
@@ -200,7 +214,7 @@ export class PatternDefinition extends ItemDefinition {
     }
     set rightInFront(rightInFront) {
         this.#rightInFront = rightInFront;
-        this._changed(Change.STYLE);
+        this._changed(ChangeFlag.PAINT);
     }
     /**
      * Specifies whether the rows of tiles lie over the rows above them where
@@ -214,7 +228,7 @@ export class PatternDefinition extends ItemDefinition {
     }
     set bottomInFront(bottomInFront) {
         this.#bottomInFront = bottomInFront;
-        this._changed(Change.STYLE);
+        this._changed(ChangeFlag.PAINT);
     }
     /**
      * Returns a copy of the pattern, with a copy of its item and its name.

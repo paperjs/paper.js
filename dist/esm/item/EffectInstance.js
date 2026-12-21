@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Base, Change, Effect, equals, registerClasses, serialize } from "../internal.js";
+import { Base, ChangeFlag, Effect, equals, registerClasses, serialize } from "../internal.js";
 /**
  * The use of an {@link Effect} on an item, see {@link Item#effects}, with its
  * parameters. The parameters that the effect declares are also its
@@ -71,7 +71,7 @@ export class EffectInstance extends Base {
         return serialize(this._getProps(), options, true, dictionary);
     }
     _changed() {
-        this._item?._changed(Change.ATTRIBUTE);
+        this._item?._changed(ChangeFlag.COMPOSITE);
     }
     /**
      * The type of the effect that the instance uses, also when it isn't

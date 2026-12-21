@@ -2340,7 +2340,7 @@ export declare class Item extends Emitter {
      * }
      */
     removeOnUp(): this;
-    _setAttribute<K extends '_locked' | '_visible' | '_blendMode' | '_opacity' | '_guide'>(key: K, value: this[K], flags: number): void;
+    _setAttribute<K extends '_locked' | '_blendMode' | '_opacity' | '_guide'>(key: K, value: this[K], flags: number): void;
 }
 export interface Item extends ItemStyleProperties {
     /**

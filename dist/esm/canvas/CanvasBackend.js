@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Matrix, Point, Rectangle, Size, createCanvas, getContext, drawOverlay, getDrawnBounds, getWindow, maxPageSize, releaseCanvas, releaseLargeCanvases, resetContext } from "../internal.js";
+import { Matrix, Point, Rectangle, Size, createCanvas, getContext, drawOverlay, getDrawnBounds, getWindow, maxPageSize, releaseCanvas, releaseLargeCanvases, resetContext } from "../internal.js";
 const { abs, ceil, floor, max, min, round, sqrt } = Math;
 // Updates that change more items than this are drawn in full, which is faster
 // than tracking the changes one by one:
@@ -41,6 +41,7 @@ export class CanvasBackend {
     #view;
     #overlay = null;
     #updateAll = true;
+    #bufferVersion = 0;
     #updateAreas = [];
     #updateItems = new Set();
     #drawnMatrix = null;
@@ -83,10 +84,9 @@ export class CanvasBackend {
     }
     invalidate(item, flags) {
         if (!item) {
-            this.#updateAll ||= !(flags && flags & ChangeFlag.VIEW);
-            return;
-        }
-        if (flags && flags & ChangeFlag.CHILDREN) {
+            // Changes that no item reports make all buffers stale too:
+            this.#updateAll = true;
+            this.#bufferVersion++;
             return;
         }
         const items = this.#updateItems;
@@ -166,14 +166,14 @@ export class CanvasBackend {
             this.#overlay = drawOverlay(this.#view, this.element, this.#overlay, isMoved);
             return isMoved;
         }
-        if (project && force) {
-            project._bufferVersion++;
-        }
         if (!clips) {
             ctx.clearRect(0, 0, size.width + 1, size.height + 1);
             this.#releaseKept();
         }
         if (project) {
+            if (force) {
+                this.#bufferVersion++;
+            }
             const steps = this.#drawSteps(project, ctx, view._matrix, update);
             while (!steps.next().done) {
                 // All in one go.
@@ -380,6 +380,7 @@ export class CanvasBackend {
     *#drawSteps(project, ctx, matrix, update, count) {
         const view = this.#view;
         const ratio = view._pixelRatio;
+        const bufferVersion = this.#bufferVersion;
         let parts = update?.clips;
         if (!parts) {
             if (update && project._needsPieces) {
@@ -397,12 +398,18 @@ export class CanvasBackend {
                 ctx.rect(x, y, width, height);
                 ctx.clip();
                 ctx.clearRect(x, y, width, height);
-                yield* project._drawSteps(ctx, matrix, ratio, view, { areas: [inverse._transformBounds(clip)], clip, isMoved, padding }, count);
+                yield* project._drawSteps(ctx, matrix, ratio, view, {
+                    areas: [inverse._transformBounds(clip)],
+                    clip,
+                    isMoved,
+                    padding,
+                    bufferVersion
+                }, count);
                 ctx.restore();
             }
         }
         else {
-            yield* project._drawSteps(ctx, matrix, ratio, view, update, count);
+            yield* project._drawSteps(ctx, matrix, ratio, view, { ...update, bufferVersion }, count);
         }
     }
     #startOverview(project) {

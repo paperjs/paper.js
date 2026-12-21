@@ -59,7 +59,7 @@ export declare class DocumentHosting implements Hosting {
     leave(item: Item, project: Project): boolean;
     arrive(item: Item, project: Project): void;
     copied(copy: Item, project: Project): void;
-    changed(item: Item): void;
+    changed(item: Item, flags: number): void;
     reordered(item: Item): void;
     watchData(item: Item): void;
     hasChanges(): boolean;
@@ -224,7 +224,7 @@ declare module '../item/Project.ts' {
          *   written out whole, until the host sets their `key`, which it can
          *   only set once. {@link Project#takeChanges()} lists those that the
          *   changed items use first, nested ones first, as
-         *   `{ definition, flags }` with the `ChangeFlag.INSERTION` flag,
+         *   `{ definition, flags }` with the `ChangeFlag.STRUCTURE` flag,
          *   followed by the changes of the host's definitions. Renaming those
          *   isn't supported.
          * - Optionally `getDefinitionKeys(type)`, which returns the keys of all

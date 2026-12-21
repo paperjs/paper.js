@@ -1,4 +1,4 @@
-import type { PackedScene } from '../gpu/SceneSync.ts';
+import type { BufferPatch, PackedScene } from '../gpu/SceneSync.ts';
 export interface SceneBufferBounds {
     flatSegs: number;
     pathTiles: number;
@@ -27,6 +27,7 @@ export declare class WebGPURenderer {
     get maxTextureDimension(): number;
     resize(width: number, height: number): void;
     uploadScene(scene: PackedScene): void;
+    patchScene(patches: readonly BufferPatch[]): void;
     render(viewMatrix: readonly number[], pixelRatio: number): void;
     waitIdle(): Promise<void>;
     destroy(): void;

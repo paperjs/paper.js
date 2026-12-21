@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, Color, Definition, Gradient, registerClasses, serialize, withoutChangeLogging } from "../internal.js";
+import { ChangeFlag, Color, Definition, Gradient, registerClasses, serialize } from "../internal.js";
 /**
  * A swatch definition is a named color or gradient that colors refer to, see
  * {@link Color#swatch}. Changing the swatch's color or gradient changes all
@@ -72,17 +72,15 @@ export class SwatchDefinition extends Definition {
         return props;
     }
     // Gradients pass on their changes without flags. The colors that refer to
-    // the swatch take its color again, and the project redraws the items that
-    // use them, as for patterns. Suppress change logging so referring items and
-    // definitions clear their caches without logging changes of their own:
+    // the swatch take its color again, and pass it on to their items:
     // @override
-    _changed(flags = Change.STYLE) {
-        withoutChangeLogging(() => {
+    _changed(flags = ChangeFlag.PAINT) {
+        super._changed(flags);
+        if (flags & ~ChangeFlag.METADATA) {
             for (const color of this.#owners) {
                 color._swatchChanged();
             }
-        });
-        super._changed(flags);
+        }
     }
     /**
      * Returns a copy of the swatch, which colors don't refer to.
@@ -140,7 +138,7 @@ export class SwatchDefinition extends Definition {
         if (value) {
             this.#setGradient(null);
         }
-        this._changed(Change.STYLE);
+        this._changed(ChangeFlag.PAINT);
     }
     /**
      * The gradient of a gradient swatch, or `null` for a solid swatch. Setting
@@ -156,7 +154,7 @@ export class SwatchDefinition extends Definition {
             Color._setOwner(this.#color, null);
             this.#color = null;
         }
-        this._changed(Change.STYLE);
+        this._changed(ChangeFlag.PAINT);
     }
     #setGradient(gradient) {
         if (gradient !== this.#gradient) {

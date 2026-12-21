@@ -268,6 +268,22 @@ export class WebGPURenderer {
             }
         }
     }
+    patchScene(patches) {
+        const device = this.#device;
+        const cpu = this.#cpuScene;
+        if (device) {
+            for (const { buf, offsetBytes, data } of patches) {
+                const gpuBuf = this.#sceneBufs[buf].buf;
+                if (gpuBuf) {
+                    device.queue.writeBuffer(gpuBuf, offsetBytes, data);
+                    if (cpu) {
+                        const target = buf === 'paints' ? cpu.paintU : cpu[buf];
+                        target.set(data, offsetBytes / 4);
+                    }
+                }
+            }
+        }
+    }
     render(viewMatrix, pixelRatio) {
         const device = this.#device;
         const context = this.#context;

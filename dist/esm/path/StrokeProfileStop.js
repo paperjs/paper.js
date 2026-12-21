@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Base, Change, penKeys, registerClasses, serialize } from "../internal.js";
+import { Base, ChangeFlag, penKeys, registerClasses, serialize } from "../internal.js";
 /**
  * A stop of the stroke profile of a path, see {@link Path#strokeProfile}: the
  * pen that draws its stroke at an offset along the path, an ellipse with a
@@ -98,7 +98,7 @@ export class StrokeProfileStop extends Base {
         this._index = this._path = null;
     }
     #changed() {
-        this._path?._changed(Change.STROKE);
+        this._path?._changed(ChangeFlag.STROKE);
     }
     /**
      * The path whose stroke profile the stop is part of.

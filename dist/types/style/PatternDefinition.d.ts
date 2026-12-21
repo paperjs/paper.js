@@ -2,6 +2,7 @@ import { Group, ItemDefinition, Matrix, Point, Rectangle, Size } from '../intern
 import type { PointLike } from '../basic/Point.ts';
 import type { SizeLike } from '../basic/Size.ts';
 import type { Item } from '../item/Item.ts';
+import type { Color } from './Color.ts';
 import type { Project } from '../item/Project.ts';
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
 /**
@@ -80,6 +81,8 @@ export declare class PatternDefinition extends ItemDefinition {
         bottomInFront: boolean;
     };
     _changed(flags: number): void;
+    _addOwner(color: Color): void;
+    _removeOwner(color: Color): void;
     /**
      * The size of the tiles, without their {@link #spacing}. The item isn't
      * clipped by its tile: parts that reach beyond it lie over the tiles around

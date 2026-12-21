@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { CURVETIME_EPSILON, Change, ChangeFlag, CompoundPath, Curve, CurveLocation, GEOMETRIC_EPSILON, HitResult, Item, ItemSelection, Matrix, PathFlattener, PathItem, Point, Rectangle, Segment, SegmentSelection, Shape, Size, StrokeProfile, StrokeProfileStop, compareCurves, createArcAround, createArcPath, createArcThrough, createArcTowards, createCirclePath, createEllipsePath, createEllipticArc, createLinePath, createRectanglePath, createRegularPolygonPath, createShape, createStarPath, drawOutlined, drawPathGeometry, drawPathSelection, equals, getCurveArea, getCurveTangent, getCurveValues, getSegmentBounds, getSegmentHandleBounds, getSegmentStrokeBounds, getStrokeMatrix, getStrokeProfileAt, hitTestPath, interpolateParts, interpolateStrokeProfiles, isPlainObject, push, registerClasses, removeNamed, setStrokeProfileRuns, simplifyPath, smoothPath, takeStrokeProfile } from "../internal.js";
+import { CURVETIME_EPSILON, ChangeFlag, CompoundPath, Curve, CurveLocation, GEOMETRIC_EPSILON, HitResult, Item, ItemSelection, Matrix, PathFlattener, PathItem, Point, Rectangle, Segment, SegmentSelection, Shape, Size, StrokeProfile, StrokeProfileStop, compareCurves, createArcAround, createArcPath, createArcThrough, createArcTowards, createCirclePath, createEllipsePath, createEllipticArc, createLinePath, createRectanglePath, createRegularPolygonPath, createShape, createStarPath, drawOutlined, drawPathGeometry, drawPathSelection, equals, getCurveArea, getCurveTangent, getCurveValues, getSegmentBounds, getSegmentHandleBounds, getSegmentStrokeBounds, getStrokeMatrix, getStrokeProfileAt, hitTestPath, interpolateParts, interpolateStrokeProfiles, isPlainObject, push, registerClasses, removeNamed, setStrokeProfileRuns, simplifyPath, smoothPath, takeStrokeProfile } from "../internal.js";
 const { min, max } = Math;
 /**
  * The path item represents a path in a Paper.js project. Paths are created
@@ -102,38 +102,26 @@ export class Path extends PathItem {
     }
     _changed(flags) {
         super._changed(flags);
-        if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.ATTRIBUTE)) {
-            // Compound paths fit their aligned dashes and outlines to their paths,
-            // see strokeItem() and drawOutlined(), and leave out children with
-            // opacity 0:
-            const parent = this._parent;
-            if (parent instanceof CompoundPath) {
-                parent._outline = undefined;
-                if (flags & ChangeFlag.GEOMETRY) {
-                    parent._alignedDashes = undefined;
-                }
-            }
+        // Compound paths fit their aligned dashes and outlines to their paths,
+        // see strokeItem() and drawOutlined(), and leave out hidden children and
+        // those with opacity 0:
+        const parent = this._parent;
+        if (parent instanceof CompoundPath &&
+            flags & (ChangeFlag.GEOMETRY |
+                ChangeFlag.TRANSFORM |
+                ChangeFlag.STROKE |
+                ChangeFlag.COMPOSITE)) {
+            parent._outline = undefined;
+            parent._alignedDashes = undefined;
+            parent._strokeOutline = undefined;
         }
         if (flags & ChangeFlag.GEOMETRY) {
-            if (!(flags & ChangeFlag.MATRIX)) {
-                this._length = this._area = undefined;
-                if (flags & ChangeFlag.SEGMENTS) {
-                    this._version++; // See CurveLocation
-                }
-                else if (this._curves) {
-                    // Only notify all curves if we're not told that only segments
-                    // have changed and took already care of notifications.
-                    for (const curve of this._curves) {
-                        curve._changed();
-                    }
-                }
-            }
+            // The curves are notified where the segments change:
+            this._length = this._area = undefined;
+            this._version++; // See CurveLocation
         }
         if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) {
             this._strokeOutline = undefined;
-            if (this._parent instanceof CompoundPath) {
-                this._parent._strokeOutline = undefined;
-            }
         }
     }
     // @override
@@ -282,9 +270,7 @@ export class Path extends PathItem {
                     this._curves[length - 1] = new Curve(this, this._segments[length - 1], this._segments[0]);
                 }
             }
-            // Use SEGMENTS notification instead of GEOMETRY since curves are
-            // up-to-date and don't need notification.
-            this._changed(Change.SEGMENTS);
+            this._changed(ChangeFlag.GEOMETRY);
         }
     }
     isEmpty() {
@@ -298,8 +284,6 @@ export class Path extends PathItem {
         if (options?.strokes) {
             this._scaleStroke(matrix);
         }
-        this._length = this._area = this._outline = undefined;
-        this._version++; // See CurveLocation
         if (this._curves) {
             for (const curve of this._curves) {
                 curve._changed();
@@ -370,9 +354,7 @@ export class Path extends PathItem {
             this._adjustCurves(start, end);
         }
         this._strokeProfile?.insert(index, amount);
-        // Use SEGMENTS notification instead of GEOMETRY since curves are kept
-        // up-to-date by _adjustCurves() and don't need notification.
-        this._changed(Change.SEGMENTS);
+        this._changed(ChangeFlag.GEOMETRY);
         return added;
     }
     // Adjusts the segments of the curves around inserted or removed segments:
@@ -571,9 +553,7 @@ export class Path extends PathItem {
             // Adjust segments for the curves before and after the removed ones
             this._adjustCurves(index, index);
         }
-        // Use SEGMENTS notification instead of GEOMETRY since curves are kept
-        // up-to-date by _adjustCurves() and don't need notification.
-        this._changed(Change.SEGMENTS);
+        this._changed(ChangeFlag.GEOMETRY);
         return removed;
     }
     /**
@@ -1060,7 +1040,7 @@ export class Path extends PathItem {
         // Clear curves since it all has changed.
         this._curves = undefined;
         this._strokeProfile?.reverse();
-        this._changed(Change.SEGMENTS);
+        this._changed(ChangeFlag.GEOMETRY);
         return this;
     }
     // NOTE: Documentation is in PathItem#interpolate()
@@ -1071,7 +1051,7 @@ export class Path extends PathItem {
         interpolateParts(from, to, factor, [this._segments, from._segments, to._segments], () => this.add(new Segment()), start => this.removeSegments(start));
         this.closed = from._closed;
         this.strokeProfile = profile;
-        this._changed(Change.GEOMETRY);
+        this._changed(ChangeFlag.GEOMETRY);
     }
     // NOTE: Documentation is in PathItem#flatten()
     flatten(flatness) {
@@ -1444,7 +1424,7 @@ export class Path extends PathItem {
         const profile = stops?.length ? new StrokeProfile(this, stops) : null;
         this._strokeProfile?.release(profile?._stops ?? []);
         this._strokeProfile = profile;
-        this._changed(Change.STROKE);
+        this._changed(ChangeFlag.STROKE);
     }
     /**
      * Returns the pen of the {@link #strokeProfile} at the given offset

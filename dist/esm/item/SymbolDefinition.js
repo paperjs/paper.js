@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ItemDefinition, SymbolItem, registerClasses, serialize } from "../internal.js";
+import { ChangeFlag, ItemDefinition, SymbolItem, registerClasses, serialize } from "../internal.js";
 /**
  * Symbols allow you to place multiple instances of an item in your project.
  * This can save memory, since all instances of a symbol simply refer to the
@@ -21,12 +21,29 @@ export class SymbolDefinition extends ItemDefinition {
     static {
         registerClasses({ SymbolDefinition: this });
     }
+    // The inserted symbol items that place the definition, including those in
+    // the items of other definitions, see SymbolItem#_installEvents():
+    _placements = new Set();
     constructor(item, props) {
         super();
         if (item) {
             this._setItem(item);
         }
         this.set(props);
+    }
+    // @override
+    _changed(flags) {
+        super._changed(flags);
+        if (flags & ~ChangeFlag.METADATA) {
+            // To the items that place it, the definition's item is their geometry,
+            // unless only its paint changed:
+            const placedFlags = flags & ~ChangeFlag.PAINT
+                ? ChangeFlag.GEOMETRY
+                : ChangeFlag.PAINT;
+            for (const placement of this._placements) {
+                placement._changed(placedFlags);
+            }
+        }
     }
     // @override
     _serializeDefinition(options, dictionary) {

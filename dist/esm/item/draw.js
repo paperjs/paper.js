@@ -675,11 +675,10 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
             item._buffered && param.view && !param.clipItem
                 ? (item._buffer ??= {})
                 : null;
-        const version = item._project._bufferVersion;
         viewMatrix = getViewMatrix(param);
         isFresh = (!!buffer &&
-            viewMatrix.equals(buffer.matrix) &&
-            buffer.version === version);
+            buffer.version === param.bufferVersion &&
+            viewMatrix.equals(buffer.matrix));
         // Apply the parent's global matrix to the calculation of correct
         // bounds, with what effects and shadows draw (#1628).
         let bounds = isFresh
@@ -687,7 +686,7 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
             : getViewBounds(item, viewMatrix, param.viewMatrix, parentMatrix);
         if (buffer) {
             buffer.matrix = viewMatrix;
-            buffer.version = version;
+            buffer.version = param.bufferVersion;
             buffer.bounds = bounds;
         }
         // Only cover the part of the bounds that is visible on the canvas

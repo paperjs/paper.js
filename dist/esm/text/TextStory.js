@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Base, Change, Style, TextRange, clamp, registerClasses, textStyleDefaults } from "../internal.js";
+import { Base, ChangeFlag, Style, TextRange, clamp, registerClasses, textStyleDefaults } from "../internal.js";
 const { min, max } = Math;
 // The line breaks that end paragraphs:
 export const lineBreak = /\r\n|\n|\r/;
@@ -170,7 +170,7 @@ export class TextStory extends Base {
         const inserted = Array.from({ length: added }, () => Style._create(style, this));
         paragraphs.splice(first + 1, removed, ...inserted);
         this._content = old.slice(0, from) + text + old.slice(to);
-        this._changed(Change.CONTENT);
+        this._changed(ChangeFlag.CONTENT | ChangeFlag.GEOMETRY);
     }
     // Returns the paragraph that `pos` is in: its style, and where it starts and
     // ends, before its line break:
@@ -287,7 +287,7 @@ export class TextStory extends Base {
         });
         this.content = styled.map(run => run.content).join('');
         this.#setRuns(styled.map(({ content, style }) => ({ length: content.length, style })), { length: 0, style: Style._create(null, this) });
-        this._changed(Change.CONTENT);
+        this._changed(ChangeFlag.CONTENT | ChangeFlag.GEOMETRY);
     }
     // Returns the runs, with the neighbors that share a style joined:
     _getRuns() {

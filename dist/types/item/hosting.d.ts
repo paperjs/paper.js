@@ -13,7 +13,7 @@ export interface Hosting {
     leave(item: Item, project: Project): boolean;
     arrive(item: Item, project: Project): void;
     copied(copy: Item, project: Project): void;
-    changed(item: Item): void;
+    changed(item: Item, flags: number): void;
     watchData(item: Item): void;
     reordered(item: Item): void;
     layOut(item: TextItem): TextLine[] | null;

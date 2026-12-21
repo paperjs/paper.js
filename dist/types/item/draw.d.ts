@@ -17,6 +17,7 @@ export type DrawParam = {
     clip?: Rectangle;
     isMoved?: boolean;
     padding?: number;
+    bufferVersion?: number;
     isolation?: Isolation;
     isCollecting?: boolean;
     range?: {

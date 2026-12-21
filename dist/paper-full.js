@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Mon Dec 21 19:03:01 2026 +0100
+ * Date: Mon Dec 21 18:27:45 2026 +0100
  *
  ***
  *
@@ -42,110 +42,78 @@ var paper = (function() {
 /**
 	* The flags that describe what has changed in an item, as reported by
 	* {@link Project#takeChanges()}. They are bit flags that can be combined.
+	* All of them but `METADATA` change what the item draws.
 	*/
 	const ChangeFlag = {
 		/**
-		* Anything affecting the appearance of an item, including GEOMETRY,
-		* STROKE, STYLE and ATTRIBUTE (except for the invisible ones: locked, name)
+		* The item's place in the scene graph: inserted, removed or moved
 		*
 		* @property
 		*/
-		APPEARANCE: 1,
+		STRUCTURE: 1,
 		/**
-		* A change in the item's children
+		* The item's stored {@link Item#matrix}
 		*
 		* @property
 		*/
-		CHILDREN: 2,
+		TRANSFORM: 2,
 		/**
-		* A change of the item's place in the scene graph (removed, inserted,
-		* moved)
+		* The item's own content: segments, shape, text layout, raster size, or
+		* the definition that a symbol item places
 		*
 		* @property
 		*/
-		INSERTION: 4,
+		GEOMETRY: 4,
 		/**
-		* Item geometry (path, bounds)
+		* The geometry of the stroke, including whether there is one
 		*
 		* @property
 		*/
-		GEOMETRY: 8,
+		STROKE: 8,
 		/**
-		* The item's matrix has changed
+		* The fill and stroke colors, gradients and patterns
 		*
 		* @property
 		*/
-		MATRIX: 16,
+		PAINT: 16,
 		/**
-		* Only segment(s) have changed, and affected curves have already been
-		* notified. This is to implement an optimization in _changed() calls
+		* How the item is composited: opacity, blend mode, visibility, clip mask,
+		* guide, isolation, buffering, effects
 		*
 		* @property
 		*/
-		SEGMENTS: 32,
+		COMPOSITE: 32,
 		/**
-		* Stroke geometry (excluding color)
+		* What doesn't draw: name, locked, data
 		*
 		* @property
 		*/
-		STROKE: 64,
-		/**
-		* Fill style or stroke color / dash
-		*
-		* @property
-		*/
-		STYLE: 128,
-		/**
-		* Item attributes: visible, blendMode, locked, name, opacity, clipMask ...
-		*
-		* @property
-		*/
-		ATTRIBUTE: 256,
+		METADATA: 64,
 		/**
 		* Text content
 		*
 		* @property
 		*/
-		CONTENT: 512,
+		CONTENT: 128,
 		/**
 		* Raster pixels
 		*
 		* @property
 		*/
-		PIXELS: 1024,
+		PIXELS: 256,
 		/**
-		* Clipping in one of the child items
+		* The selection of the item or of its segments, which draws over the items
 		*
 		* @property
 		*/
-		CLIPPING: 2048,
+		SELECTION: 512,
 		/**
-		* The view has been transformed
+		* The item's children: inserted, removed or reordered. Their own changes
+		* tell what they draw
 		*
 		* @property
 		*/
-		VIEW: 4096,
-		/**
-		* The selection of the item or of its segments has changed. Selection
-		* changes also carry `ATTRIBUTE`.
-		*
-		* @property
-		*/
-		SELECTION: 8192
-	};
-	const Change = {
-		CHILDREN: ChangeFlag.CHILDREN | ChangeFlag.GEOMETRY | ChangeFlag.APPEARANCE,
-		INSERTION: ChangeFlag.INSERTION | ChangeFlag.APPEARANCE,
-		GEOMETRY: ChangeFlag.GEOMETRY | ChangeFlag.APPEARANCE,
-		MATRIX: ChangeFlag.MATRIX | ChangeFlag.GEOMETRY | ChangeFlag.APPEARANCE,
-		SEGMENTS: ChangeFlag.SEGMENTS | ChangeFlag.GEOMETRY | ChangeFlag.APPEARANCE,
-		STROKE: ChangeFlag.STROKE | ChangeFlag.STYLE | ChangeFlag.APPEARANCE,
-		STYLE: ChangeFlag.STYLE | ChangeFlag.APPEARANCE,
-		ATTRIBUTE: ChangeFlag.ATTRIBUTE | ChangeFlag.APPEARANCE,
-		CONTENT: ChangeFlag.CONTENT | ChangeFlag.GEOMETRY | ChangeFlag.APPEARANCE,
-		PIXELS: ChangeFlag.PIXELS | ChangeFlag.APPEARANCE,
-		VIEW: ChangeFlag.VIEW | ChangeFlag.APPEARANCE,
-		SELECTION: ChangeFlag.SELECTION | ChangeFlag.ATTRIBUTE | ChangeFlag.APPEARANCE
+		CHILDREN: 1024
 	};
 	const ItemSelection = {
 		ITEM: 1,
@@ -9353,6 +9321,7 @@ var paper = (function() {
 		#view;
 		#overlay = null;
 		#updateAll = true;
+		#bufferVersion = 0;
 		#updateAreas = [];
 		#updateItems = /* @__PURE__ */ new Set();
 		#drawnMatrix = null;
@@ -9389,10 +9358,10 @@ var paper = (function() {
 		}
 		invalidate(item, flags) {
 			if (!item) {
-				this.#updateAll ||= !(flags && flags & ChangeFlag.VIEW);
+				this.#updateAll = true;
+				this.#bufferVersion++;
 				return;
 			}
-			if (flags && flags & ChangeFlag.CHILDREN) return;
 			const items = this.#updateItems;
 			const isTracked = items.size <= maxTrackedChanges;
 			if (!isTracked || this.#kept) this.#updateAll = true;
@@ -9438,12 +9407,12 @@ var paper = (function() {
 				this.#overlay = drawOverlay(this.#view, this.element, this.#overlay, isMoved);
 				return isMoved;
 			}
-			if (project && force) project._bufferVersion++;
 			if (!clips) {
 				ctx.clearRect(0, 0, size.width + 1, size.height + 1);
 				this.#releaseKept();
 			}
 			if (project) {
+				if (force) this.#bufferVersion++;
 				const steps = this.#drawSteps(project, ctx, view._matrix, update);
 				while (!steps.next().done);
 			}
@@ -9612,6 +9581,7 @@ var paper = (function() {
 		*#drawSteps(project, ctx, matrix, update, count) {
 			const view = this.#view;
 			const ratio = view._pixelRatio;
+			const bufferVersion = this.#bufferVersion;
 			let parts = update?.clips;
 			if (!parts) {
 				if (update && project._needsPieces) parts = splitClip(new Rectangle(view._viewSize), ratio);
@@ -9631,11 +9601,15 @@ var paper = (function() {
 						areas: [inverse._transformBounds(clip)],
 						clip,
 						isMoved,
-						padding
+						padding,
+						bufferVersion
 					}, count);
 					ctx.restore();
 				}
-			} else yield* project._drawSteps(ctx, matrix, ratio, view, update, count);
+			} else yield* project._drawSteps(ctx, matrix, ratio, view, {
+				...update,
+				bufferVersion
+			}, count);
 		}
 		#startOverview(project) {
 			const view = this.#view;
@@ -10160,8 +10134,11 @@ var paper = (function() {
 			this._changed();
 			return this;
 		}
+		#release() {
+			if (this.#type === "gradient" || this.#type === "pattern") this.#components[0]?._removeOwner(this);
+		}
 		#apply(type, values, alpha) {
-			if (this.#type === "gradient") this.#components[0]?._removeOwner(this);
+			this.#release();
 			const components = this.#components = [];
 			for (const [i, parser] of componentParsers[type].entries()) {
 				const value = parser.call(this, values[i]);
@@ -10209,16 +10186,18 @@ var paper = (function() {
 		}
 		_swatchChanged() {
 			const swatch = this.#swatch;
-			if (swatch.gradient !== this.#components[0]) this.#apply(...getSwatchColor(swatch, this.#getReferenceValues()));
-			this._canvasStyle = null;
-			if (!this.#key) this.#owner?._changed(Change.STYLE);
+			if (swatch.gradient !== this.#components[0]) {
+				this.#apply(...getSwatchColor(swatch, this.#getReferenceValues()));
+				this._canvasStyle = null;
+				if (!this.#key) this.#owner?._changed(ChangeFlag.PAINT);
+			}
 		}
 		_changed() {
 			this._canvasStyle = null;
 			const owner = this.#owner;
 			if (owner) {
 				if (this.#key) owner[this.#key] = this;
-				else owner._changed(Change.STYLE);
+				else owner._changed(ChangeFlag.PAINT);
 			}
 		}
 		_convert(type) {
@@ -10250,6 +10229,7 @@ var paper = (function() {
 		}
 		set type(type) {
 			this.#unlink();
+			if (type !== this.#type) this.#release();
 			this.#components = this._convert(type);
 			this.#type = type;
 			this._changed();
@@ -10506,15 +10486,16 @@ var paper = (function() {
 				for (const [index, name] of names.entries()) {
 					const hasOverlap = /^(hue|saturation)$/.test(name);
 					const isOwnType = (color) => color.#type === type || hasOverlap && /^hs[bl]$/.test(color.#type);
-					const parser = type === "gradient" ? name === "gradient" ? function(value) {
+					const parseShared = (from) => function(value) {
 						const current = this.#components[0];
-						const gradient = value == null ? null : Gradient.from(value);
-						if (current !== gradient) {
+						const shared = value == null ? null : from(value);
+						if (current !== shared) {
 							current?._removeOwner(this);
-							gradient?._addOwner(this);
+							shared?._addOwner(this);
 						}
-						return gradient;
-					} : name === "aspect" ? (value) => Number(value ?? 1) : (value) => value == null && name === "highlight" ? null : new Point(value) : type === "pattern" ? name === "pattern" ? (value) => value == null ? null : PatternDefinition.from(value) : (value) => value ? new Matrix(value) : new Matrix() : (value) => Number(value) || 0;
+						return shared;
+					};
+					const parser = type === "gradient" ? name === "gradient" ? parseShared((value) => Gradient.from(value)) : name === "aspect" ? (value) => Number(value ?? 1) : (value) => value == null && name === "highlight" ? null : new Point(value) : type === "pattern" ? name === "pattern" ? parseShared((value) => PatternDefinition.from(value)) : (value) => value ? new Matrix(value) : new Matrix() : (value) => Number(value) || 0;
 					componentParsers[type][index] = parser;
 					inject(this.prototype, {
 						get [name]() {
@@ -10523,6 +10504,7 @@ var paper = (function() {
 						set [name](value) {
 							if (!this.#swatch?.gradient || type !== "gradient" || name === "gradient") this.#unlink();
 							if (!isOwnType(this)) {
+								this.#release();
 								this.#components = this._convert(type);
 								this.#type = type;
 							}
@@ -10826,12 +10808,7 @@ var paper = (function() {
 			return Object.assign(this, props);
 		}
 		_changed(flags) {
-			const { project } = this;
-			if (flags & ChangeFlag.APPEARANCE) {
-				project._bufferVersion++;
-				project._changed(flags);
-			}
-			project._logChange("definition", this, flags);
+			this.project._logChange("definition", this, flags);
 		}
 		get name() {
 			return this._name;
@@ -10839,7 +10816,7 @@ var paper = (function() {
 		set name(name) {
 			if (this._key != null) throw new Error("Unable to rename a definition of the host.");
 			this._name = name || null;
-			this._changed(Change.ATTRIBUTE);
+			this._changed(ChangeFlag.METADATA);
 		}
 		_serialize(options, dictionary) {
 			return this._key != null ? ["@" + this._key] : this._serializeDefinition(options, dictionary);
@@ -10855,7 +10832,7 @@ var paper = (function() {
 	var ItemDefinition = class extends Definition {
 		_item;
 		_changed(flags) {
-			if (flags & ChangeFlag.GEOMETRY) clearBoundsCache(this);
+			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.TRANSFORM | ChangeFlag.CHILDREN)) clearBoundsCache(this);
 			super._changed(flags);
 		}
 		get item() {
@@ -10866,12 +10843,21 @@ var paper = (function() {
 		}
 		_setItem(item) {
 			if (item._symbol) item = item.clone(false);
-			if (this._item) this._item._symbol = null;
+			const getPlacements = (item) => {
+				const placements = item.getItems({ class: SymbolItem });
+				if (item instanceof SymbolItem) placements.push(item);
+				return placements;
+			};
+			if (this._item) {
+				this._item._symbol = null;
+				for (const placement of getPlacements(this._item)) placement._definition?._placements.delete(placement);
+			}
 			this._item = item;
 			item.remove();
 			item.selected = false;
 			item._symbol = this;
-			this._changed(Change.GEOMETRY);
+			for (const placement of getPlacements(item)) placement._definition?._placements.add(placement);
+			this._changed(ChangeFlag.GEOMETRY);
 		}
 	};
 
@@ -10927,6 +10913,7 @@ var paper = (function() {
 		#rightInFront = false;
 		#bottomInFront = false;
 		#canvases = {};
+		#owners = /* @__PURE__ */ new Set();
 		/**
 		* Creates a pattern definition.
 		*
@@ -10973,7 +10960,16 @@ var paper = (function() {
 		}
 		_changed(flags) {
 			super._changed(flags);
-			if (flags & ChangeFlag.APPEARANCE) this.#canvases = {};
+			if (flags & ~ChangeFlag.METADATA) {
+				this.#canvases = {};
+				for (const color of this.#owners) color._changed();
+			}
+		}
+		_addOwner(color) {
+			this.#owners.add(color);
+		}
+		_removeOwner(color) {
+			this.#owners.delete(color);
 		}
 		/**
 		* The size of the tiles, without their {@link #spacing}. The item isn't
@@ -10987,7 +10983,7 @@ var paper = (function() {
 		}
 		set size(size) {
 			this.#size = size == null ? null : new Size(size);
-			this._changed(Change.STYLE);
+			this._changed(ChangeFlag.PAINT);
 		}
 		/**
 		* The gap between the tiles, horizontally and vertically, e.g. to leave
@@ -11001,7 +10997,7 @@ var paper = (function() {
 		}
 		set spacing(spacing) {
 			this.#spacing = spacing == null ? null : new Size(spacing);
-			this._changed(Change.STYLE);
+			this._changed(ChangeFlag.PAINT);
 		}
 		/**
 		* The distance between the columns and between the rows of tiles, in tiles
@@ -11015,7 +11011,7 @@ var paper = (function() {
 		}
 		set pitch(pitch) {
 			this.#pitch = new Size(pitch);
-			this._changed(Change.STYLE);
+			this._changed(ChangeFlag.PAINT);
 		}
 		/**
 		* The shift of each row of tiles against the row above it, as `x`, or of
@@ -11034,7 +11030,7 @@ var paper = (function() {
 			const point = new Point(shift);
 			if (point.x && point.y) throw new Error(`Invalid shift: '${point}', rows and columns can't both be shifted.`);
 			this.#shift = point;
-			this._changed(Change.STYLE);
+			this._changed(ChangeFlag.PAINT);
 		}
 		/**
 		* Specifies whether the tiles on the right lie over the tiles on their left
@@ -11049,7 +11045,7 @@ var paper = (function() {
 		}
 		set rightInFront(rightInFront) {
 			this.#rightInFront = rightInFront;
-			this._changed(Change.STYLE);
+			this._changed(ChangeFlag.PAINT);
 		}
 		/**
 		* Specifies whether the rows of tiles lie over the rows above them where
@@ -11063,7 +11059,7 @@ var paper = (function() {
 		}
 		set bottomInFront(bottomInFront) {
 			this.#bottomInFront = bottomInFront;
-			this._changed(Change.STYLE);
+			this._changed(ChangeFlag.PAINT);
 		}
 		/**
 		* Returns a copy of the pattern, with a copy of its item and its name.
@@ -11246,11 +11242,9 @@ var paper = (function() {
 			if (this._name) props.name = this._name;
 			return props;
 		}
-		_changed(flags = Change.STYLE) {
-			withoutChangeLogging(() => {
-				for (const color of this.#owners) color._swatchChanged();
-			});
+		_changed(flags = ChangeFlag.PAINT) {
 			super._changed(flags);
+			if (flags & ~ChangeFlag.METADATA) for (const color of this.#owners) color._swatchChanged();
 		}
 		/**
 		* Returns a copy of the swatch, which colors don't refer to.
@@ -11293,7 +11287,7 @@ var paper = (function() {
 			if (value && /^(gradient|pattern)$/.test(value.type)) throw new Error(`Invalid swatch color: '${value.type}'.`);
 			this.#color = value && Color._setOwner(value, this);
 			if (value) this.#setGradient(null);
-			this._changed(Change.STYLE);
+			this._changed(ChangeFlag.PAINT);
 		}
 		/**
 		* The gradient of a gradient swatch, or `null` for a solid swatch. Setting
@@ -11309,7 +11303,7 @@ var paper = (function() {
 				Color._setOwner(this.#color, null);
 				this.#color = null;
 			}
-			this._changed(Change.STYLE);
+			this._changed(ChangeFlag.PAINT);
 		}
 		#setGradient(gradient) {
 			if (gradient !== this.#gradient) {
@@ -11392,23 +11386,23 @@ var paper = (function() {
 	};
 	const autoLineHeight = 1.2;
 	const flags = {
-		strokeColor: Change.STROKE,
-		strokeWidth: Change.STROKE,
-		strokeCap: Change.STROKE,
-		strokeJoin: Change.STROKE,
-		strokeAlignment: Change.STROKE,
-		dashArray: Change.STROKE,
-		dashOffset: Change.STROKE,
-		dashAlignment: Change.STROKE,
-		strokeScaling: Change.STROKE | Change.GEOMETRY,
-		miterLimit: Change.STROKE,
-		shadowColor: Change.STROKE,
-		shadowBlur: Change.STROKE,
-		shadowOffset: Change.STROKE
+		strokeColor: ChangeFlag.STROKE | ChangeFlag.PAINT,
+		strokeWidth: ChangeFlag.STROKE,
+		strokeCap: ChangeFlag.STROKE,
+		strokeJoin: ChangeFlag.STROKE,
+		strokeAlignment: ChangeFlag.STROKE,
+		dashArray: ChangeFlag.STROKE,
+		dashOffset: ChangeFlag.STROKE,
+		dashAlignment: ChangeFlag.STROKE,
+		strokeScaling: ChangeFlag.STROKE | ChangeFlag.GEOMETRY,
+		miterLimit: ChangeFlag.STROKE,
+		shadowColor: ChangeFlag.STROKE | ChangeFlag.PAINT,
+		shadowBlur: ChangeFlag.STROKE,
+		shadowOffset: ChangeFlag.STROKE
 	};
 	const styleKeys = Object.keys(groupStyleDefaults);
 	const colorKeys = new Set(styleKeys.filter((key) => key.endsWith("Color")));
-	for (const key of styleKeys) if (!(key in itemStyleDefaults) && key !== "underline" && key !== "strikethrough") flags[key] = Change.GEOMETRY;
+	for (const key of styleKeys) if (!(key in itemStyleDefaults) && key !== "underline" && key !== "strikethrough") flags[key] = ChangeFlag.GEOMETRY;
 	function defineStyleAccessors(ctor) {
 		for (const key of Style.keys) inject(ctor.prototype, {
 			get [key]() {
@@ -11551,10 +11545,11 @@ var paper = (function() {
 							Color._setOwner(old, null);
 							old._canvasStyle = null;
 						}
+						if (isSharedColor(value)) value = new Color(value);
 						if (value instanceof Color) value = Color._setOwner(value, owner, styles && key, true);
 					}
 					this._values[key] = value;
-					owner?._changed(flags[key] || Change.STYLE);
+					owner?._changed(flags[key] || ChangeFlag.PAINT);
 				}
 			}
 		}
@@ -11676,6 +11671,10 @@ var paper = (function() {
 	};
 	function hasUnit(size) {
 		return isNaN(+size);
+	}
+	function isSharedColor(value) {
+		const [first] = Array.isArray(value) ? value : [value];
+		return first instanceof Base$1 && !(first instanceof Color) || /^(swatch|gradient|pattern)$/.test(first) || isPlainObject(first) && !!(first.swatch || first.gradient || first.pattern || first.stops);
 	}
 	function getMergedValue(styles, key) {
 		const value = styles[0]?._get(key);
@@ -12133,23 +12132,24 @@ var paper = (function() {
 			const symbol = this._symbol;
 			const cacheParent = this._parent ?? symbol;
 			const project = this._project;
-			if (flags & ChangeFlag.GEOMETRY) {
-				this._bounds = this._position = this._decomposed = void 0;
-				if (!(flags & ChangeFlag.MATRIX)) this._outline = void 0;
-			} else if (flags & ChangeFlag.STROKE) this._bounds = void 0;
-			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) this._alignedDashes = void 0;
-			if (flags & ChangeFlag.MATRIX) this._globalMatrix = void 0;
-			if (cacheParent && flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) clearBoundsCache(cacheParent);
+			const isGeometry = flags & (ChangeFlag.GEOMETRY | ChangeFlag.CHILDREN);
+			if (isGeometry || flags & ChangeFlag.TRANSFORM) this._bounds = this._position = this._decomposed = void 0;
+			else if (flags & ChangeFlag.STROKE) this._bounds = void 0;
+			if (isGeometry) this._outline = void 0;
+			if (isGeometry || flags & (ChangeFlag.TRANSFORM | ChangeFlag.STROKE)) {
+				this._alignedDashes = void 0;
+				if (cacheParent) clearBoundsCache(cacheParent);
+			}
+			if (flags & ChangeFlag.TRANSFORM) this._globalMatrix = void 0;
 			if (flags & ChangeFlag.CHILDREN) clearBoundsCache(this);
-			if (flags & ChangeFlag.APPEARANCE) for (let item = this; item; item = item._parent) {
+			if (flags & ~ChangeFlag.METADATA) for (let item = this; item; item = item._parent) {
 				if (item._buffer) item._buffer.matrix = null;
 				item._effectOutput = void 0;
 				if (item._symbol && item !== this) item._symbol._changed(flags);
 				if (!(item instanceof Layer) && item._textWrap) item.layer?._updateTextWrap();
 			}
-			const isOwner = this._getChangeOwner() === this;
-			if (project) project._changed(flags, isOwner ? this : void 0);
-			if (!isOwner) this._parent._changed(flags);
+			if (this._getChangeOwner() === this) project?._changed(flags, this);
+			else this._parent._changed(flags);
 			if (symbol) symbol._changed(flags);
 		}
 		_getChangeOwner() {
@@ -12213,7 +12213,7 @@ var paper = (function() {
 			const owner = this._getOwner();
 			if (name && owner) addNamed(owner._children, owner._namedChildren, name, this);
 			this._name = name || null;
-			this._changed(ChangeFlag.ATTRIBUTE);
+			this._changed(ChangeFlag.METADATA);
 		}
 		/**
 		* The path style of the item.
@@ -12312,7 +12312,7 @@ var paper = (function() {
 					...isPlainObject(wrap) ? wrap : null
 				} : null;
 				this.layer?._updateTextWrap(this);
-				this._changed(Change.ATTRIBUTE);
+				this._changed(ChangeFlag.METADATA);
 			}
 		}
 		/**
@@ -12328,7 +12328,7 @@ var paper = (function() {
 			if (selection !== this._selection) {
 				this._selection = selection;
 				this._project._updateSelection(this);
-				this._project._changed(Change.SELECTION, this._getChangeOwner());
+				this._project._changed(ChangeFlag.SELECTION, this._getChangeOwner());
 			}
 		}
 		_changeSelection(flag, selected) {
@@ -12397,8 +12397,8 @@ var paper = (function() {
 					this.fillColor = null;
 					this.strokeColor = null;
 				}
-				this._changed(Change.ATTRIBUTE);
-				this._parent?._changed(ChangeFlag.CLIPPING);
+				this._changed(ChangeFlag.COMPOSITE);
+				this._parent?._changed(ChangeFlag.CHILDREN);
 			}
 		}
 		/**
@@ -12720,7 +12720,7 @@ var paper = (function() {
 				recursively: true,
 				isDirect: true
 			});
-			else this._changed(Change.MATRIX);
+			else this._changed(ChangeFlag.TRANSFORM);
 		}
 		_bakeMatrix() {
 			transformItem(this, null, {
@@ -13700,10 +13700,10 @@ var paper = (function() {
 					item._setProject(project);
 					item._installEvents(true);
 					if (name) item.name = name;
-					if (notifySelf) item._changed(Change.INSERTION);
+					if (notifySelf) item._changed(ChangeFlag.STRUCTURE);
 					project._view?._invalidate(item);
 				}
-				this._changed(Change.CHILDREN);
+				this._changed(ChangeFlag.CHILDREN);
 				return list;
 			}
 			return null;
@@ -13823,13 +13823,13 @@ var paper = (function() {
 			if (owner) {
 				if (this._name) this._removeNamed();
 				this._installEvents(false);
-				if (notifySelf && project._changes) this._changed(Change.INSERTION);
+				if (notifySelf && project._changes) this._changed(ChangeFlag.STRUCTURE);
 				project._view?._invalidate(this);
 				if (index != null) {
 					if (project._activeLayer === this) project._activeLayer = this.nextSibling ?? this.previousSibling;
 					splice(owner._children, null, index, 1);
 				}
-				if (notifyParent) owner._changed(Change.CHILDREN, this);
+				if (notifyParent) owner._changed(ChangeFlag.CHILDREN, this);
 				this._parent = null;
 				return true;
 			}
@@ -13863,7 +13863,7 @@ var paper = (function() {
 			if (!children) return null;
 			const removed = splice(children, null, start, (end ?? children.length) - start);
 			for (let i = removed.length - 1; i >= 0; i--) removed[i]._remove({ notifyParent: false });
-			if (removed.length > 0) this._changed(Change.CHILDREN);
+			if (removed.length > 0) this._changed(ChangeFlag.CHILDREN);
 			return removed;
 		}
 		/**
@@ -13882,8 +13882,11 @@ var paper = (function() {
 			const children = this._children;
 			if (children) {
 				children.reverse();
-				for (const [i, child] of children.entries()) child._index = i;
-				this._changed(Change.CHILDREN);
+				for (const [i, child] of children.entries()) {
+					child._index = i;
+					child._changed(ChangeFlag.STRUCTURE);
+				}
+				this._changed(ChangeFlag.CHILDREN);
 				this._project._hosting?.reordered(this);
 			}
 		}
@@ -14381,7 +14384,7 @@ var paper = (function() {
 			return this._locked;
 		}
 		set locked(locked) {
-			this._setAttribute("_locked", locked, ChangeFlag.ATTRIBUTE);
+			this._setAttribute("_locked", locked, ChangeFlag.METADATA);
 		}
 		/**
 		* Specifies whether the item is visible. When set to `false`, the item
@@ -14404,7 +14407,12 @@ var paper = (function() {
 			return this._visible;
 		}
 		set visible(visible) {
-			this._setAttribute("_visible", visible, Change.ATTRIBUTE | Change.GEOMETRY);
+			if (visible !== this._visible) {
+				this._visible = visible;
+				this._changed(ChangeFlag.COMPOSITE);
+				const cacheParent = this._parent ?? this._symbol;
+				if (cacheParent) clearBoundsCache(cacheParent);
+			}
 		}
 		/**
 		* The blend mode with which the item is composited onto the canvas. Both
@@ -14450,7 +14458,7 @@ var paper = (function() {
 			return this._blendMode;
 		}
 		set blendMode(blendMode) {
-			this._setAttribute("_blendMode", blendMode, Change.ATTRIBUTE);
+			this._setAttribute("_blendMode", blendMode, ChangeFlag.COMPOSITE);
 		}
 		/**
 		* The opacity of the item as a value between `0` and `1`.
@@ -14480,7 +14488,7 @@ var paper = (function() {
 			return this._opacity;
 		}
 		set opacity(opacity) {
-			this._setAttribute("_opacity", opacity, Change.ATTRIBUTE);
+			this._setAttribute("_opacity", opacity, ChangeFlag.COMPOSITE);
 		}
 		/**
 		* Specifies whether the item functions as a guide. When set to `true`, the
@@ -14494,7 +14502,7 @@ var paper = (function() {
 			return this._guide;
 		}
 		set guide(guide) {
-			this._setAttribute("_guide", guide, Change.ATTRIBUTE);
+			this._setAttribute("_guide", guide, ChangeFlag.COMPOSITE);
 		}
 		/**
 		* The bounding rectangle of the item including handles.
@@ -14811,7 +14819,7 @@ var paper = (function() {
 		}
 		_changed(flags) {
 			super._changed(flags);
-			if (flags & (ChangeFlag.CHILDREN | ChangeFlag.CLIPPING)) this._clipItem = void 0;
+			if (flags & ChangeFlag.CHILDREN) this._clipItem = void 0;
 		}
 		_getClipItem() {
 			let clipItem = this._clipItem;
@@ -14891,7 +14899,7 @@ var paper = (function() {
 		}
 		set isolated(isolated) {
 			this._isolated = !!isolated;
-			this._changed(Change.ATTRIBUTE);
+			this._changed(ChangeFlag.COMPOSITE);
 		}
 		/**
 		* Specifies whether the group is buffered: when a view draws it, it draws
@@ -14957,7 +14965,7 @@ var paper = (function() {
 		set buffered(buffered) {
 			this._buffered = !!buffered;
 			this._buffer = null;
-			this._changed(Change.ATTRIBUTE);
+			this._changed(ChangeFlag.COMPOSITE);
 		}
 		_remove(options) {
 			this._buffer = null;
@@ -15088,6 +15096,7 @@ var paper = (function() {
 				else delete items[item.id];
 			}
 			this._textWrapVersion++;
+			this._project._view?._invalidate();
 		}
 		static {
 			registerClasses$1({ Layer: this });
@@ -15161,7 +15170,7 @@ var paper = (function() {
 					size._set(radius * 2, radius * 2);
 					this._radius = radius;
 				} else this._radius = type === "ellipse" ? new Size(width / 2, height / 2) : Size.coerce(this._radius);
-				this._changed(Change.GEOMETRY);
+				this._changed(ChangeFlag.GEOMETRY);
 			}
 		}
 		/**
@@ -15185,7 +15194,7 @@ var paper = (function() {
 					this._radius = width / 2;
 				} else if (type === "ellipse") this._radius._set(width / 2, height / 2);
 				this._size._set(width, height);
-				this._changed(Change.GEOMETRY);
+				this._changed(ChangeFlag.GEOMETRY);
 			}
 		}
 		/**
@@ -15218,7 +15227,7 @@ var paper = (function() {
 					else this._size = new Size(radius.width * 2, radius.height * 2);
 				}
 			}
-			this._changed(Change.GEOMETRY);
+			this._changed(ChangeFlag.GEOMETRY);
 		}
 		isEmpty() {
 			return false;
@@ -15539,7 +15548,7 @@ var paper = (function() {
 			if (this._link) {
 				this._project._hosting?.embed(this);
 				this._link = null;
-				this._changed(Change.ATTRIBUTE);
+				this._changed(ChangeFlag.METADATA);
 			}
 		}
 		_assertEmbedded() {
@@ -15626,7 +15635,7 @@ var paper = (function() {
 				if (!image || this._loaded) this._size = image ? new Size(image.naturalWidth || image.width, image.naturalHeight || image.height) : new Size();
 			}
 			this._context = null;
-			this._changed(Change.GEOMETRY | Change.PIXELS);
+			this._changed(ChangeFlag.GEOMETRY | ChangeFlag.PIXELS);
 		}
 		/**
 		* The Canvas object of the raster. If the raster was created from an image,
@@ -15667,7 +15676,7 @@ var paper = (function() {
 			this._assertEmbedded();
 			const ctx = this._getContext();
 			this._image = null;
-			this._changed(Change.PIXELS);
+			this._changed(ChangeFlag.PIXELS);
 			return ctx;
 		}
 		/**
@@ -15755,7 +15764,7 @@ var paper = (function() {
 		}
 		set smoothing(smoothing) {
 			this._smoothing = typeof smoothing === "string" ? smoothing : smoothing ? "low" : "off";
-			this._changed(Change.ATTRIBUTE);
+			this._changed(ChangeFlag.COMPOSITE);
 		}
 		/**
 		* The image or canvas that holds the pixels of the raster, once they are
@@ -16069,10 +16078,18 @@ var paper = (function() {
 		static {
 			registerClasses$1({ SymbolDefinition: this });
 		}
+		_placements = /* @__PURE__ */ new Set();
 		constructor(item, props) {
 			super();
 			if (item) this._setItem(item);
 			this.set(props);
+		}
+		_changed(flags) {
+			super._changed(flags);
+			if (flags & ~ChangeFlag.METADATA) {
+				const placedFlags = flags & ~ChangeFlag.PAINT ? ChangeFlag.GEOMETRY : ChangeFlag.PAINT;
+				for (const placement of this._placements) placement._changed(placedFlags);
+			}
 		}
 		_serializeDefinition(options, dictionary) {
 			return dictionary.add(this, () => {
@@ -16131,8 +16148,18 @@ var paper = (function() {
 			return this._definition;
 		}
 		set definition(definition) {
+			if (this._parent || this._symbol) {
+				this._definition?._placements.delete(this);
+				definition._placements.add(this);
+			}
 			this._definition = definition;
-			this._changed(Change.GEOMETRY);
+			this._changed(ChangeFlag.GEOMETRY);
+		}
+		_installEvents(install) {
+			super._installEvents(install);
+			const placements = this._definition?._placements;
+			if (install) placements?.add(this);
+			else placements?.delete(this);
 		}
 		isEmpty() {
 			return this._definition._item.isEmpty();
@@ -16337,7 +16364,7 @@ var paper = (function() {
 			return serialize(this._getProps(), options, true, dictionary);
 		}
 		_changed() {
-			this._item?._changed(Change.ATTRIBUTE);
+			this._item?._changed(ChangeFlag.COMPOSITE);
 		}
 		/**
 		* The type of the effect that the instance uses, also when it isn't
@@ -16679,23 +16706,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/item/Project.ts
-	let isLoggingChanges = true;
-	/**
-	* Calls the callback without logging item or definition changes in
-	* {@link Project#takeChanges()} or marking host items as edited.
-	*
-	* @private
-	*/
-	function withoutChangeLogging(callback) {
-		const prev = isLoggingChanges;
-		isLoggingChanges = false;
-		try {
-			callback();
-		} finally {
-			isLoggingChanges = prev;
-		}
-	}
-	/**
+/**
 	* A Project object in Paper.js is what usually is referred to as the document:
 	* The top level object that holds all the items contained in the scene graph.
 	* As the term document is already taken in the browser context, it is called
@@ -16726,7 +16737,6 @@ var paper = (function() {
 		_isolations = 0;
 		_hasLargeIsolations = false;
 		_needsPieces = false;
-		_bufferVersion = 0;
 		_changeEvent = {
 			selection: false,
 			content: false
@@ -16763,22 +16773,16 @@ var paper = (function() {
 		*/
 		_changed(flags, item) {
 			if (flags & ChangeFlag.SELECTION) this._changeEvent.selection = true;
-			else if (!(flags & ChangeFlag.VIEW)) this._changeEvent.content = true;
-			if (flags & ChangeFlag.APPEARANCE) {
-				const view = this._view;
-				if (view) {
-					view._needsUpdate = true;
-					view._invalidate(item, flags);
-					if (!view._requested && view._autoUpdate) view.requestUpdate();
-				}
-			}
-			if (item && isLoggingChanges) {
+			else this._changeEvent.content = true;
+			const drawnFlags = flags & ~(ChangeFlag.METADATA | ChangeFlag.CHILDREN);
+			if (drawnFlags) this._view?._invalidate(item, drawnFlags);
+			if (item) {
 				if (item.isInserted()) this._logChange("item", item, flags);
-				this._hosting?.changed(item);
+				this._hosting?.changed(item, flags);
 			}
 		}
 		_logChange(name, object, flags) {
-			const changes = isLoggingChanges && this._changes;
+			const changes = this._changes;
 			if (changes) {
 				const changesById = this._changesById;
 				const id = object._id;
@@ -16813,7 +16817,7 @@ var paper = (function() {
 		* Returns the changes logged since tracking was activated or since the
 		* last call, and clears the log. Each item is listed once, with the
 		* {@link ChangeFlag} values of all its changes combined. Removed items are
-		* listed with the `ChangeFlag.INSERTION` flag, and items that moved to
+		* listed with the `ChangeFlag.STRUCTURE` flag, and items that moved to
 		* another project are left out, as that one lists them. Symbol and pattern
 		* definitions whose item, tile, spacing or name changed are listed too,
 		* as `{ definition, flags }`.
@@ -17072,7 +17076,7 @@ var paper = (function() {
 				layer._installEvents(true);
 				const name = layer._name;
 				if (name) layer.name = name;
-				if (this._changes) layer._changed(Change.INSERTION);
+				if (this._changes) layer._changed(ChangeFlag.STRUCTURE);
 				if (isActive || !this._activeLayer) this._activeLayer = layer;
 				return layer;
 			} else return null;
@@ -18249,13 +18253,12 @@ var paper = (function() {
 		} else if (!isDirect) {
 			state.isolations++;
 			buffer = item._buffered && param.view && !param.clipItem ? item._buffer ??= {} : null;
-			const version = item._project._bufferVersion;
 			viewMatrix = getViewMatrix(param);
-			isFresh = !!buffer && viewMatrix.equals(buffer.matrix) && buffer.version === version;
+			isFresh = !!buffer && buffer.version === param.bufferVersion && viewMatrix.equals(buffer.matrix);
 			let bounds = isFresh ? buffer.bounds : getViewBounds(item, viewMatrix, param.viewMatrix, parentMatrix);
 			if (buffer) {
 				buffer.matrix = viewMatrix;
-				buffer.version = version;
+				buffer.version = param.bufferVersion;
 				buffer.bounds = bounds;
 			}
 			const { canvas } = ctx;
@@ -18709,9 +18712,10 @@ var paper = (function() {
 	function transformItem(item, matrix, options) {
 		const { _matrix } = item;
 		const { recursively, setApplyMatrix, isDirect, strokes } = options ?? {};
-		const isKept = !isDirect && !_matrix.isIdentity();
+		const hasMatrix = !_matrix.isIdentity();
+		const isKept = !isDirect && hasMatrix;
 		const transformMatrix = matrix && !matrix.isIdentity();
-		let applyMatrix = setApplyMatrix && item._canApplyMatrix || item._applyMatrix && (transformMatrix || !_matrix.isIdentity() || recursively && item._children);
+		let applyMatrix = setApplyMatrix && item._canApplyMatrix || item._applyMatrix && (transformMatrix || hasMatrix || recursively && item._children);
 		if (!transformMatrix && !applyMatrix) return item;
 		if (transformMatrix) {
 			if (!matrix.isInvertible() && _matrix.isInvertible()) _matrix._backup = _matrix.values;
@@ -18730,7 +18734,8 @@ var paper = (function() {
 		const bounds = item._bounds;
 		const boundsCache = item._boundsCache;
 		const position = item._position;
-		if (transformMatrix || applyMatrix) item._changed(Change.MATRIX);
+		if (applyMatrix) item._changed(hasMatrix ? ChangeFlag.GEOMETRY | ChangeFlag.TRANSFORM : ChangeFlag.GEOMETRY);
+		else if (transformMatrix) item._changed(ChangeFlag.TRANSFORM);
 		const values = transformMatrix && bounds && matrix._values;
 		const isUpright = values && values[1] === 0 && values[2] === 0;
 		if (values && (isUpright || values[0] === 0 && values[3] === 0)) {
@@ -18776,7 +18781,7 @@ var paper = (function() {
 			return instance;
 		});
 		splice(list, inserted, index, 0);
-		item._changed(Change.ATTRIBUTE);
+		item._changed(ChangeFlag.COMPOSITE);
 		return inserted;
 	}
 	function removeEffects(item, start = 0, end) {
@@ -18785,7 +18790,7 @@ var paper = (function() {
 		if (list) {
 			removed = splice(list, null, start, (end ?? list.length) - start);
 			for (const instance of removed) instance._item = instance._index = null;
-			if (removed.length) item._changed(Change.ATTRIBUTE);
+			if (removed.length) item._changed(ChangeFlag.COMPOSITE);
 			if (!list.length) item._effects = null;
 		}
 		return removed;
@@ -19054,7 +19059,7 @@ var paper = (function() {
 					if (point !== this._handleOut && (index > 0 || path._closed)) curves.at(index - 1)?._changed();
 					if (point !== this._handleIn) curves[index]?._changed();
 				}
-				path._changed(Change.SEGMENTS);
+				path._changed(ChangeFlag.GEOMETRY);
 			}
 		}
 		/**
@@ -19189,7 +19194,7 @@ var paper = (function() {
 			if (path && selection !== oldSelection) {
 				path._updateSelection(this, oldSelection, selection);
 				const project = path._project;
-				if (project) project._changed(Change.SELECTION, path._getChangeOwner());
+				if (project) project._changed(ChangeFlag.SELECTION, path._getChangeOwner());
 			}
 		}
 		_changeSelection(flag, selected) {
@@ -19907,7 +19912,7 @@ var paper = (function() {
 			this._index = this._path = null;
 		}
 		#changed() {
-			this._path?._changed(Change.STROKE);
+			this._path?._changed(ChangeFlag.STROKE);
 		}
 		/**
 		* The path whose stroke profile the stop is part of.
@@ -21610,7 +21615,7 @@ var paper = (function() {
 			this.release(stops);
 			this._stops = stops;
 			if (!stops.length) path._strokeProfile = null;
-			path._changed(Change.STROKE);
+			path._changed(ChangeFlag.STROKE);
 		}
 		release(stops) {
 			for (const stop of this._stops) if (!stops.includes(stop)) stop._detach();
@@ -21899,24 +21904,17 @@ var paper = (function() {
 		}
 		_changed(flags) {
 			super._changed(flags);
-			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.ATTRIBUTE)) {
-				const parent = this._parent;
-				if (parent instanceof CompoundPath) {
-					parent._outline = void 0;
-					if (flags & ChangeFlag.GEOMETRY) parent._alignedDashes = void 0;
-				}
+			const parent = this._parent;
+			if (parent instanceof CompoundPath && flags & (ChangeFlag.GEOMETRY | ChangeFlag.TRANSFORM | ChangeFlag.STROKE | ChangeFlag.COMPOSITE)) {
+				parent._outline = void 0;
+				parent._alignedDashes = void 0;
+				parent._strokeOutline = void 0;
 			}
 			if (flags & ChangeFlag.GEOMETRY) {
-				if (!(flags & ChangeFlag.MATRIX)) {
-					this._length = this._area = void 0;
-					if (flags & ChangeFlag.SEGMENTS) this._version++;
-					else if (this._curves) for (const curve of this._curves) curve._changed();
-				}
+				this._length = this._area = void 0;
+				this._version++;
 			}
-			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) {
-				this._strokeOutline = void 0;
-				if (this._parent instanceof CompoundPath) this._parent._strokeOutline = void 0;
-			}
+			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) this._strokeOutline = void 0;
 		}
 		_getPaths() {
 			return [this];
@@ -22039,7 +22037,7 @@ var paper = (function() {
 					const length = this._curves.length = this._countCurves();
 					if (isClosed && length) this._curves[length - 1] = new Curve(this, this._segments[length - 1], this._segments[0]);
 				}
-				this._changed(Change.SEGMENTS);
+				this._changed(ChangeFlag.GEOMETRY);
 			}
 		}
 		isEmpty() {
@@ -22049,8 +22047,6 @@ var paper = (function() {
 			const coords = new Array(6);
 			for (const segment of this._segments) segment._transformCoordinates(matrix, coords);
 			if (options?.strokes) this._scaleStroke(matrix);
-			this._length = this._area = this._outline = void 0;
-			this._version++;
 			if (this._curves) for (const curve of this._curves) curve._changed();
 			return true;
 		}
@@ -22086,7 +22082,7 @@ var paper = (function() {
 				this._adjustCurves(start, end);
 			}
 			this._strokeProfile?.insert(index, amount);
-			this._changed(Change.SEGMENTS);
+			this._changed(ChangeFlag.GEOMETRY);
 			return added;
 		}
 		_adjustCurves(start, end) {
@@ -22249,7 +22245,7 @@ var paper = (function() {
 				for (const curve of curves) curve._path = null;
 				this._adjustCurves(index, index);
 			}
-			this._changed(Change.SEGMENTS);
+			this._changed(ChangeFlag.GEOMETRY);
 			return removed;
 		}
 		/**
@@ -22656,7 +22652,7 @@ var paper = (function() {
 			}
 			this._curves = void 0;
 			this._strokeProfile?.reverse();
-			this._changed(Change.SEGMENTS);
+			this._changed(ChangeFlag.GEOMETRY);
 			return this;
 		}
 		interpolate(from, to, factor) {
@@ -22668,7 +22664,7 @@ var paper = (function() {
 			], () => this.add(new Segment()), (start) => this.removeSegments(start));
 			this.closed = from._closed;
 			this.strokeProfile = profile;
-			this._changed(Change.GEOMETRY);
+			this._changed(ChangeFlag.GEOMETRY);
 		}
 		flatten(flatness) {
 			const { parts } = new PathFlattener(this, {
@@ -22964,7 +22960,7 @@ var paper = (function() {
 			const profile = stops?.length ? new StrokeProfile(this, stops) : null;
 			this._strokeProfile?.release(profile?._stops ?? []);
 			this._strokeProfile = profile;
-			this._changed(Change.STROKE);
+			this._changed(ChangeFlag.STROKE);
 		}
 		/**
 		* Returns the pen of the {@link #strokeProfile} at the given offset
@@ -23415,7 +23411,7 @@ var paper = (function() {
 		}
 		_changed(flags) {
 			super._changed(flags);
-			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) this._strokeOutline = void 0;
+			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE | ChangeFlag.CHILDREN)) this._strokeOutline = void 0;
 			if (flags & ChangeFlag.STROKE) for (const child of this._children) child._bounds = child._strokeOutline = void 0;
 		}
 		_hasStrokeProfile() {
@@ -24874,10 +24870,10 @@ var paper = (function() {
 		}
 		_changed(flags) {
 			super._changed(flags);
-			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STYLE)) {
+			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE | ChangeFlag.PAINT)) {
 				this._layout = this._fontMetrics = null;
 				const next = this.nextTextItem;
-				if (next) next._changed(Change.GEOMETRY);
+				if (next) next._changed(ChangeFlag.GEOMETRY);
 			}
 		}
 		copyContent(source) {
@@ -24888,7 +24884,7 @@ var paper = (function() {
 				const key = `_${name}`;
 				this[key] = source[key];
 			}
-			this._changed(Change.CONTENT);
+			this._changed(ChangeFlag.CONTENT | ChangeFlag.GEOMETRY);
 		}
 		_getStyleDefaults() {
 			return textStyleDefaults;
@@ -24911,7 +24907,7 @@ var paper = (function() {
 		set orientation(orientation) {
 			if (orientation !== this._orientation) {
 				this._orientation = orientation;
-				this._changed(Change.GEOMETRY);
+				this._changed(ChangeFlag.GEOMETRY);
 			}
 		}
 		/**
@@ -24924,7 +24920,7 @@ var paper = (function() {
 		set textPath(path) {
 			this.removeChildren();
 			if (path) this.addChild(path);
-			this._changed(Change.GEOMETRY);
+			this._changed(ChangeFlag.GEOMETRY);
 		}
 		get children() {
 			return null;
@@ -24966,7 +24962,7 @@ var paper = (function() {
 			story._append(other);
 			items.splice(items.indexOf(this) + 1, 0, ...joined);
 			for (const item of joined) item._story = story;
-			story._changed(Change.CONTENT);
+			story._changed(ChangeFlag.CONTENT | ChangeFlag.GEOMETRY);
 			return true;
 		}
 		/**
@@ -24998,16 +24994,16 @@ var paper = (function() {
 					own._paragraphs[0] = Style._create(story._getParagraph(start).style, own);
 					items.splice(index, 1);
 					this._story = own;
-					story._changed(Change.CONTENT);
-					this._changed(Change.CONTENT);
+					story._changed(ChangeFlag.CONTENT | ChangeFlag.GEOMETRY);
+					this._changed(ChangeFlag.CONTENT | ChangeFlag.GEOMETRY);
 				} else {
 					const at = which === "before" ? index : index + 1;
 					const start = items[at].visibleRange._start;
 					const moved = items.splice(at, items.length - at);
 					const rest = story._extract(start, moved);
 					for (const item of moved) item._story = rest;
-					story._changed(Change.CONTENT);
-					rest._changed(Change.CONTENT);
+					story._changed(ChangeFlag.CONTENT | ChangeFlag.GEOMETRY);
+					rest._changed(ChangeFlag.CONTENT | ChangeFlag.GEOMETRY);
 				}
 				return true;
 			}
@@ -25208,7 +25204,7 @@ var paper = (function() {
 		}
 		_setLayoutField(key, value) {
 			this[key] = value;
-			this._changed(Change.GEOMETRY);
+			this._changed(ChangeFlag.GEOMETRY);
 		}
 		static {
 			registerClasses$1({ TextItem: this });
@@ -26327,7 +26323,7 @@ var paper = (function() {
 			const inserted = Array.from({ length: added }, () => Style._create(style, this));
 			paragraphs.splice(first + 1, removed, ...inserted);
 			this._content = old.slice(0, from) + text + old.slice(to);
-			this._changed(Change.CONTENT);
+			this._changed(ChangeFlag.CONTENT | ChangeFlag.GEOMETRY);
 		}
 		_getParagraph(pos) {
 			const content = this._content;
@@ -26429,7 +26425,7 @@ var paper = (function() {
 				length: 0,
 				style: Style._create(null, this)
 			});
-			this._changed(Change.CONTENT);
+			this._changed(ChangeFlag.CONTENT | ChangeFlag.GEOMETRY);
 		}
 		_getRuns() {
 			const runs = this._runs;
@@ -26865,6 +26861,11 @@ var paper = (function() {
 		}
 		_invalidate(item, flags) {
 			this._backend?.invalidate(item, flags);
+			this.#requestUpdate();
+		}
+		#requestUpdate() {
+			this._needsUpdate = true;
+			if (!this._requested && this._autoUpdate) this.requestUpdate();
 		}
 		/**
 		* Updates the view if there are changes. Note that when using built-in
@@ -26952,7 +26953,7 @@ var paper = (function() {
 			this._changed();
 		}
 		_changed() {
-			this._project?._changed(Change.VIEW);
+			this.#requestUpdate();
 			this.#bounds = this.#decomposed = void 0;
 		}
 		/**

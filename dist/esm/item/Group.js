@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, ChangeFlag, Item, ItemSelection, clipToGeometry, drawGeometry, drawItem, drawItemSelected, groupStyleDefaults, isItemUpdated, isPlainObject, registerClasses, transformItem } from "../internal.js";
+import { ChangeFlag, Item, ItemSelection, clipToGeometry, drawGeometry, drawItem, drawItemSelected, groupStyleDefaults, isItemUpdated, isPlainObject, registerClasses, transformItem } from "../internal.js";
 /**
  * A Group is a collection of items. When you transform a Group, its children
  * are treated as a single unit without changing their relative positions.
@@ -40,7 +40,7 @@ export class Group extends Item {
     }
     _changed(flags) {
         super._changed(flags);
-        if (flags & (ChangeFlag.CHILDREN | ChangeFlag.CLIPPING)) {
+        if (flags & ChangeFlag.CHILDREN) {
             // Clear cached clip item whenever hierarchy changes
             this._clipItem = undefined;
         }
@@ -138,7 +138,7 @@ export class Group extends Item {
     }
     set isolated(isolated) {
         this._isolated = !!isolated;
-        this._changed(Change.ATTRIBUTE);
+        this._changed(ChangeFlag.COMPOSITE);
     }
     /**
      * Specifies whether the group is buffered: when a view draws it, it draws
@@ -205,7 +205,7 @@ export class Group extends Item {
         this._buffered = !!buffered;
         // Start without a buffer, and free it when turned off:
         this._buffer = null;
-        this._changed(Change.ATTRIBUTE);
+        this._changed(ChangeFlag.COMPOSITE);
     }
     _remove(options) {
         // Free the buffer of removed groups:
