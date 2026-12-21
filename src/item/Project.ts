@@ -104,6 +104,9 @@ export class Project extends PaperScopeItem {
   _view: View | null
   _selectionItems: Record<string, Item> = {}
   _selectionCount = 0
+  // Set while definitions tell the items that use them of their changes,
+  // which aren't changes of those items, see Definition#_notifyUsers():
+  _isNotifyingUsers = false
   // See Project#hasDrawHandlers():
   _drawCount = 0
   // See drawItem() in draw.ts for an explanation of _updateVersion
@@ -192,7 +195,7 @@ export class Project extends PaperScopeItem {
     if (drawnFlags) {
       this._view?._invalidate(item, drawnFlags)
     }
-    if (item) {
+    if (item && !this._isNotifyingUsers) {
       // Log changes of inserted items, see #trackChanges:
       if (item.isInserted()) {
         this._logChange('item', item, flags)
@@ -249,7 +252,8 @@ export class Project extends PaperScopeItem {
    * listed with the `ChangeFlag.STRUCTURE` flag, and items that moved to
    * another project are left out, as that one lists them. Symbol and pattern
    * definitions whose item, tile, spacing or name changed are listed too,
-   * as `{ definition, flags }`.
+   * as `{ definition, flags }`, but not the items that use them, as their
+   * content stays the same.
    *
    * @return the changes as `{ item, flags }` and `{ definition, flags }`
    *     objects, or `null` if {@link #trackChanges} is off

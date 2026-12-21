@@ -43,7 +43,24 @@ export class Definition extends Base {
   // items that use them:
   // @overridable
   _changed(flags: number) {
-    this.project._logChange('definition', this, flags)
+    const { project } = this
+    if (!project._isNotifyingUsers) {
+      project._logChange('definition', this, flags)
+    }
+  }
+
+  // Tells the items that use the definition of its change, to draw them
+  // again. Their own content stays as it is, so neither they nor the
+  // definitions that hold them log the change, see Project#takeChanges():
+  _notifyUsers(notify: () => void) {
+    const { project } = this
+    const isNotifying = project._isNotifyingUsers
+    project._isNotifyingUsers = true
+    try {
+      notify()
+    } finally {
+      project._isNotifyingUsers = isNotifying
+    }
   }
 
   get name(): string | null {

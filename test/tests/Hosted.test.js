@@ -2268,12 +2268,10 @@ describe('Hosted', () => {
     project.trackChanges = true
     swatch.color = 'blue'
     const changes = project.takeChanges()
-    // And those of the items that refer to it:
-    equals(changes.length, 2)
-    const change = changes.find(change => change.definition)
-    equals(change.definition === swatch, true)
-    equals(!!(change.flags & ChangeFlag.PAINT), true)
-    equals(changes.find(change => change.item)?.item === first, true)
+    // Not those of the items that refer to it, which the host repaints:
+    equals(changes.length, 1)
+    equals(changes[0].definition === swatch, true)
+    equals(!!(changes[0].flags & ChangeFlag.PAINT), true)
     equals(first.fillColor, new Color(0, 0, 1))
     equals(getPixel(first, 5, 5), blue, 'drawn anew')
   })
@@ -2434,18 +2432,13 @@ describe('Hosted', () => {
     )
     symbol.item.fillColor = { pattern: inner }
     const changes = project.takeChanges()
-    const definitions = changes.filter(change => change.definition)
-    equals(definitions.length, 3)
-    equals(definitions[0].definition === inner, true, 'the new one first')
-    equals(definitions[1].definition === pattern, true)
-    equals(!!(definitions[1].flags & ChangeFlag.PAINT), true)
-    equals(definitions[2].definition === symbol, true)
-    equals(!!(definitions[2].flags & ChangeFlag.PAINT), true)
-    // And the items that use them:
-    const items = changes.filter(change => change.item).map(({ item }) => item)
-    equals(items.length, 2)
-    equals(items.includes(first), true, 'the item that uses the pattern')
-    equals(items.includes(star), true, 'the item that places the symbol')
+    // Not those of the items that use them, which the host repaints:
+    equals(changes.length, 3)
+    equals(changes[0].definition === inner, true, 'the new one first')
+    equals(changes[1].definition === pattern, true)
+    equals(!!(changes[1].flags & ChangeFlag.PAINT), true)
+    equals(changes[2].definition === symbol, true)
+    equals(!!(changes[2].flags & ChangeFlag.PAINT), true)
     equals(project.takeChanges().length, 0)
   })
 
