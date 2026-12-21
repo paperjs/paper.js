@@ -28,7 +28,7 @@ const SCENE_BUF_SPECS = [
  * directly into the swapchain texture with no counter readback and no partial
  * frames; scenes exceeding device buffer limits fall back to Canvas 2D.
  */
-export class WebGPURenderer {
+export class WebGpuRenderer {
     #device = null;
     #context = null;
     #onDeviceLost = null;

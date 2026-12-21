@@ -80,8 +80,8 @@ for (const [property, entry] of Object.entries(entries)) {
         type,
         property,
         attribute,
-        toSVG: lookup ?? null,
-        fromSVG: lookup
+        toSvg: lookup ?? null,
+        fromSvg: lookup
             ? Object.fromEntries(
             // Object keys are strings, so turn those of booleans back:
             Object.entries(lookup).map(([name, value]) => [

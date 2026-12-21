@@ -1,7 +1,7 @@
 import { Base, Color } from '../internal.ts';
 import type { ColorLike } from './Color.ts';
 import type { Gradient } from './Gradient.ts';
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts';
 /**
  * What a gradient stop can be passed as, where a function takes one.
  */
@@ -35,7 +35,7 @@ export declare class GradientStop extends Base {
      * @return a copy of the gradient-stop
      */
     clone(): GradientStop;
-    _serialize(options: JSONOptions, dictionary: JSONDictionary): any;
+    _serialize(options: JsonOptions, dictionary: JsonDictionary): any;
     _changed(): void;
     /**
      * The ramp-point of the gradient stop as a value between `0` and `1`, or

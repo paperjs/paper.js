@@ -8,7 +8,7 @@ import type { View } from '../view/View.ts';
  * fails. Item `onDraw` handlers run on the 2D overlay above WebGPU geometry
  * and honour `event.preventDefault()`.
  */
-export declare class WebGPUBackend implements ViewBackend {
+export declare class WebGpuBackend implements ViewBackend {
     #private;
     readonly name = "webgpu";
     readonly element: HTMLCanvasElement;
@@ -24,5 +24,5 @@ export declare class WebGPUBackend implements ViewBackend {
     flush(): Promise<void>;
     remove(): void;
 }
-export declare function createWebGPUBackend(): ViewBackendFactory;
+export declare function createWebGpuBackend(): ViewBackendFactory;
 export declare const webgpuBackendFactory: ViewBackendFactory;

@@ -5,7 +5,7 @@ import type { Item } from '../item/Item.ts';
 import type { GradientLike } from './Gradient.ts';
 import type { GradientStopLike } from './GradientStop.ts';
 import type { StyleKey } from './Style.ts';
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts';
 /**
  * What a color can be passed as, where a function takes one: a color, a CSS
  * string, a gray value, an array of components, or an object describing the
@@ -369,7 +369,7 @@ export declare class Color extends Base {
      * @return the color itself
      */
     set(...values: (ColorLike | ColorComponent | PointLike | undefined)[]): this;
-    _serialize(options: JSONOptions, dictionary: JSONDictionary): any;
+    _serialize(options: JsonOptions, dictionary: JsonDictionary): any;
     _swatchChanged(): void;
     _changed(): void;
     _convert(type: ColorSpace): number[];
@@ -471,6 +471,10 @@ export declare class Color extends Base {
      * @param hex whether to return the color in hexadecimal
      *     representation or as a CSS RGB / RGBA string
      * @return a CSS string representation of the color
+     */
+    toCss(hex?: boolean): string;
+    /**
+     * @deprecated use {@link #toCss()} instead
      */
     toCSS(hex?: boolean): string;
     _getCanvasComponents(matrix: Matrix | null | undefined, strokeMatrix: Matrix | null | undefined): GradientComponents;

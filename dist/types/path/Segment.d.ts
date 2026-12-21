@@ -3,7 +3,7 @@ import type { PointLike, SelectablePoint } from '../basic/Point.ts';
 import type { Matrix } from '../basic/Matrix.ts';
 import type { Curve } from './Curve.ts';
 import type { Path } from './Path.ts';
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts';
 /**
  * The properties that a segment can be created from, as an object.
  */
@@ -82,7 +82,7 @@ export declare class Segment extends Base {
      * });
      */
     constructor(object: SegmentProps | Segment);
-    _serialize(options: JSONOptions, dictionary: JSONDictionary): any;
+    _serialize(options: JsonOptions, dictionary: JsonDictionary): any;
     /**
      * The name of the segment. If the segment has a name, it can be accessed
      * by name through its path's segments list. If several segments share a

@@ -1,6 +1,6 @@
 import { Base, Effect } from '../internal.ts';
 import type { Item } from './Item.ts';
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts';
 export type EffectInstanceProps = {
     type: string;
     parameters?: Record<string, unknown>;
@@ -21,7 +21,7 @@ export declare class EffectInstance extends Base {
     _parameters: Record<string, unknown>;
     constructor(props: EffectInstanceProps);
     _getProps(): EffectInstanceProps;
-    _serialize(options: JSONOptions, dictionary: JSONDictionary): any;
+    _serialize(options: JsonOptions, dictionary: JsonDictionary): any;
     _changed(): void;
     /**
      * The type of the effect that the instance uses, also when it isn't

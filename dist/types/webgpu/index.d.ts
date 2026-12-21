@@ -1,6 +1,6 @@
-import { WebGPUBackend, createWebGPUBackend, webgpuBackendFactory } from './WebGPUBackend.ts';
-import { WebGPURenderer } from './WebGPURenderer.ts';
-export { WebGPUBackend, WebGPURenderer, createWebGPUBackend, webgpuBackendFactory };
+import { WebGpuBackend, createWebGpuBackend, webgpuBackendFactory } from './WebGpuBackend.ts';
+import { WebGpuRenderer } from './WebGpuRenderer.ts';
+export { WebGpuBackend, WebGpuRenderer, createWebGpuBackend, webgpuBackendFactory };
 /**
  * The WebGPU compute rendering backend, for `use(webgpu)` with `paper` or
  * `paper/core`.

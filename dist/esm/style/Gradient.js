@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Base, GradientStop, getUID, isPlainObject, registerClasses, serialize } from "../internal.js";
+import { Base, GradientStop, getUid, isPlainObject, registerClasses, serialize } from "../internal.js";
 /**
  * The Gradient object.
  *
@@ -71,7 +71,7 @@ export class Gradient extends Base {
     constructor(stops, radial) {
         super();
         // Use UID here since Gradients are exported through dictionary.add().
-        this._id = getUID();
+        this._id = getUid();
         const props = isPlainObject(stops) ? stops : { stops, radial };
         this.stops = props.stops ?? ['white', 'black'];
         this.radial = !!props.radial;

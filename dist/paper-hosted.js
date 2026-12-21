@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Mon Dec 21 22:40:21 2026 +0100
+ * Date: Mon Dec 21 23:00:46 2026 +0100
  *
  ***
  *
@@ -872,7 +872,7 @@ var paper = (function() {
 	/**
 	* Registers classes with the library under their keys: Each key becomes the
 	* `className` of its class, which its objects report, queries match and JSON
-	* stores, and which `importJSON()` creates the class from again. Keys survive
+	* stores, and which `importJson()` creates the class from again. Keys survive
 	* minification, while class names don't.
 	*
 	* @param classesByName the classes to register, by name
@@ -966,7 +966,7 @@ var paper = (function() {
 			root: json[1]
 		} : { root: json };
 	}
-	function exportJSON(value, options) {
+	function exportJson(value, options) {
 		const json = serialize(value, options);
 		return options?.asString === false ? json : JSON.stringify(json);
 	}
@@ -4258,8 +4258,23 @@ var paper = (function() {
 	*
 	* @private
 	*/
-	function getUID() {
+	function getUid() {
 		return nextId++;
+	}
+
+//#endregion
+//#region src/util/deprecate.ts
+	const loggedDeprecations = /* @__PURE__ */ new Set();
+	/**
+	* Logs the deprecation warning, once for each message.
+	*
+	* @private
+	*/
+	function deprecate(message) {
+		if (!loggedDeprecations.has(message)) {
+			loggedDeprecations.add(message);
+			console.warn(message);
+		}
 	}
 
 //#endregion
@@ -4750,7 +4765,7 @@ var paper = (function() {
 		const converter = converters[`${type}-${toType}`];
 		return converter ? converter(...components) : converters[`rgb-${toType}`](...converters[`${type}-rgb`](...components));
 	}
-	function parseCSSColor(string) {
+	function parseCssColor(string) {
 		let match = string.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})([\da-f]{2})?$/i) || string.match(/^#([\da-f])([\da-f])([\da-f])([\da-f])?$/i);
 		let type = "rgb";
 		let components;
@@ -4764,20 +4779,20 @@ var paper = (function() {
 		} else if (match = string.toLowerCase().match(/^(rgb|hsl)a?\((.*)\)$/)) {
 			type = match[1];
 			const parts = match[2].trim().split(/[,\s/]+/);
-			const isHSL = type === "hsl";
+			const isHsl = type === "hsl";
 			components = [];
 			for (let i = 0, l = min$28(parts.length, 4); i < l; i++) {
 				const part = parts[i];
 				let value = parseFloat(part);
 				const isPercent = part.endsWith("%");
-				if (isHSL && i === 0) {
+				if (isHsl && i === 0) {
 					const unit = part.match(/([a-z]*)$/)[1];
 					value *= {
 						turn: 360,
 						rad: 180 / PI$10,
 						grad: .9
 					}[unit] || 1;
-				} else if (i < 3) value /= isHSL || isPercent ? 100 : 255;
+				} else if (i < 3) value /= isHsl || isPercent ? 100 : 255;
 				else if (isPercent) value /= 100;
 				components[i] = value;
 			}
@@ -6262,9 +6277,9 @@ var paper = (function() {
 	*
 	* @param data the path data
 	* @param builder receives the commands, a path item or the builder of
-	*     parseSVGPath()
+	*     parseSvgPath()
 	*/
-	function readSVGPath(data, builder) {
+	function readSvgPath(data, builder) {
 		const parts = data.match(/[mlhvcsqtaz][^mlhvcsqtaz]*/gi);
 		let coordinates = [];
 		let relative = false;
@@ -6360,7 +6375,7 @@ var paper = (function() {
 	* @param formatter formats the numbers
 	* @return the path data
 	*/
-	function writeSVGPath(count, closed, getCoordinates, formatter) {
+	function writeSvgPath(count, closed, getCoordinates, formatter) {
 		const coordinates = new Array(6);
 		let previousX;
 		let previousY;
@@ -9991,7 +10006,7 @@ var paper = (function() {
 		if (arg instanceof Color) {
 			type = arg.type;
 			values = arg.components;
-		} else if (typeof arg === "string") [type, values] = parseCSSColor(arg) ?? ["rgb", getNamedColor(arg)];
+		} else if (typeof arg === "string") [type, values] = parseCssColor(arg) ?? ["rgb", getNamedColor(arg)];
 		else if (isPlainObject(arg)) {
 			type = "hue" in arg ? "lightness" in arg ? "hsl" : "hsb" : "gradient" in arg || "stops" in arg || "radial" in arg ? "gradient" : "pattern" in arg ? "pattern" : "gray" in arg ? "gray" : "rgb";
 			values = [...colorTypes[type].map((name) => arg[name]), arg.alpha];
@@ -10357,7 +10372,7 @@ var paper = (function() {
 		*     representation or as a CSS RGB / RGBA string
 		* @return a CSS string representation of the color
 		*/
-		toCSS(hex) {
+		toCss(hex) {
 			const isCached = !hex && this.#type !== "gradient" && this.#type !== "pattern";
 			if (isCached && typeof this._canvasStyle === "string") return this._canvasStyle;
 			const convert = (value) => round$1(clamp(value, 0, 1) * 255);
@@ -10366,6 +10381,13 @@ var paper = (function() {
 			const css = hex ? "#" + ((1 << 24) + (red << 16) + (green << 8) + blue).toString(16).slice(1) : alpha < 1 ? `rgba(${red},${green},${blue},${alpha})` : `rgb(${red},${green},${blue})`;
 			if (isCached) this._canvasStyle = css;
 			return css;
+		}
+		/**
+		* @deprecated use {@link #toCss()} instead
+		*/
+		toCSS(hex) {
+			deprecate("Color#toCSS() is deprecated, use Color#toCss() instead.");
+			return this.toCss(hex);
 		}
 		_getCanvasComponents(matrix, strokeMatrix) {
 			const components = this.#components;
@@ -10383,7 +10405,7 @@ var paper = (function() {
 			}
 			const isCacheable = !(this.#type === "gradient" && (strokeMatrix || this.#components[4] !== 1));
 			if (this._canvasStyle && isCacheable) return this._canvasStyle;
-			if (this.#type !== "gradient") return this._canvasStyle = this.toCSS();
+			if (this.#type !== "gradient") return this._canvasStyle = this.toCss();
 			const components = this._getCanvasComponents(matrix, strokeMatrix);
 			const [gradient, origin, destination] = components;
 			let highlight = components[3];
@@ -10399,7 +10421,7 @@ var paper = (function() {
 				canvasGradient = ctx.createRadialGradient(start.x, start.y, 0, origin.x, origin.y, radius);
 			} else canvasGradient = ctx.createLinearGradient(origin.x, origin.y, destination.x, destination.y);
 			const { stops } = gradient;
-			for (const [i, stop] of stops.entries()) canvasGradient.addColorStop(stop.offset ?? i / (stops.length - 1), stop.color.toCSS());
+			for (const [i, stop] of stops.entries()) canvasGradient.addColorStop(stop.offset ?? i / (stops.length - 1), stop.color.toCss());
 			if (isCacheable) this._canvasStyle = canvasGradient;
 			return canvasGradient;
 		}
@@ -10709,7 +10731,7 @@ var paper = (function() {
 		#owners = /* @__PURE__ */ new Set();
 		constructor(stops, radial) {
 			super();
-			this._id = getUID();
+			this._id = getUid();
 			const props = isPlainObject(stops) ? stops : {
 				stops,
 				radial
@@ -10797,7 +10819,7 @@ var paper = (function() {
 		project;
 		constructor() {
 			super();
-			this._id = getUID();
+			this._id = getUid();
 			this.project = getScope().project;
 		}
 		/**
@@ -12093,7 +12115,7 @@ var paper = (function() {
 			const { project: activeProject, settings } = getScope();
 			const project = hasProps && props.project || activeProject;
 			if (!project) throw new Error("Unable to create an item without a project. Call paper.setup() or create a Project first.");
-			this._id = internal ? null : getUID();
+			this._id = internal ? null : getUid();
 			this._parent = this._index = null;
 			if (point) matrix.translate(point);
 			matrix._owner = this;
@@ -13492,8 +13514,15 @@ var paper = (function() {
 		getItem(options) {
 			return getItems(this, options, this._matrix, 1)[0] ?? null;
 		}
+		exportJson(options) {
+			return exportJson(this, options);
+		}
+		/**
+		* @deprecated use {@link #exportJson()} instead
+		*/
 		exportJSON(options) {
-			return exportJSON(this, options);
+			deprecate("Item#exportJSON() is deprecated, use Item#exportJson() instead.");
+			return this.exportJson(options);
 		}
 		/**
 		* Imports (deserializes) the stored JSON data into this item. If the data
@@ -13508,10 +13537,17 @@ var paper = (function() {
 		* @return the item itself if the data was imported into it, else the
 		*     imported item added as its child, or `null` if it can't have children
 		*/
-		importJSON(json) {
-			return this._importJSON(json);
+		importJson(json) {
+			return this._importJson(json);
 		}
-		_importJSON(json, exclude) {
+		/**
+		* @deprecated use {@link #importJson()} instead
+		*/
+		importJSON(json) {
+			deprecate("Item#importJSON() is deprecated, use Item#importJson() instead.");
+			return this.importJson(json);
+		}
+		_importJson(json, exclude) {
 			const data = typeof json === "string" ? JSON.parse(json) : json;
 			const { root } = splitDictionary(data);
 			const props = root?.[0] === this.className && root[1];
@@ -13528,13 +13564,13 @@ var paper = (function() {
 				this.set(defaults);
 			}
 			const hosting = this._project._hosting;
-			const result = importJSONInto(data, this, hosting && ((key) => hosting.getDefinition(key)), exclude);
+			const result = importJsonInto(data, this, hosting && ((key) => hosting.getDefinition(key)), exclude);
 			return result !== this ? this.addChild(result) : result;
 		}
 		/**
 		* Exports the item with its content and child items as an SVG DOM. With
 		* `options.bounds` or `options.matrix`, the item is wrapped in an `<svg>`
-		* element sized to the bounds, as {@link Project#exportSVG(options)} does.
+		* element sized to the bounds, as {@link Project#exportSvg(options)} does.
 		*
 		* @option [options.bounds] {String|Rectangle} the bounds of the area to
 		*     export, either as a string ({@values 'view', 'content'}), or a
@@ -13576,8 +13612,15 @@ var paper = (function() {
 		*     `options.asString`, or `null` for items that SVG has no element
 		*     for, such as {@link HostItem}
 		*/
+		exportSvg(options) {
+			return getFeature("svg").exportItemSvg(this, options);
+		}
+		/**
+		* @deprecated use {@link #exportSvg()} instead
+		*/
 		exportSVG(options) {
-			return getFeature("svg").exportItemSVG(this, options);
+			deprecate("Item#exportSVG() is deprecated, use Item#exportSvg() instead.");
+			return this.exportSvg(options);
 		}
 		/**
 		* Converts the provided SVG content into Paper.js items and adds them to
@@ -13591,9 +13634,9 @@ var paper = (function() {
 		* The layers in SVG content that Paper.js exported come back as
 		* {@link Layer} items inside the imported group. To make them the layers
 		* of a project again, import the content with
-		* {@link Project#importSVG(svg)}.
+		* {@link Project#importSvg(svg)}.
 		*
-		* To load SVG from a URL or a file, see {@link #loadSVG(source)}.
+		* To load SVG from a URL or a file, see {@link #loadSvg(source)}.
 		*
 		* @option [options.expandShapes=false] {Boolean} whether imported shape
 		*     items should be expanded to path items
@@ -13602,12 +13645,12 @@ var paper = (function() {
 		*     images with CORS
 		* @option [options.fetchImages=true] {Boolean} whether `<image>` elements
 		*     that link to files or URLs are imported, loading their images, and
-		*     whether items stored by `exportSVG()` are restored rather than
+		*     whether items stored by `exportSvg()` are restored rather than
 		*     imported as drawn: Turn it off for untrusted SVG on servers, which
 		*     could otherwise read local files and make requests. Images inlined as
 		*     `data:` URLs are always imported
 		* @option [options.insert=true] {Boolean} whether the imported items should
-		*     be added to the item that `importSVG()` is called on
+		*     be added to the item that `importSvg()` is called on
 		* @option [options.applyMatrix={@link PaperScope#settings}.applyMatrix]
 		*     {Boolean} whether the imported items should have their transformation
 		*     matrices applied to their contents or not
@@ -13625,12 +13668,19 @@ var paper = (function() {
 		* @return the newly created Paper.js item containing the converted
 		*     SVG content
 		*/
+		importSvg(svg, options) {
+			return getFeature("svg").importSvg(svg, options, this);
+		}
+		/**
+		* @deprecated use {@link #importSvg()} instead
+		*/
 		importSVG(svg, options) {
-			return getFeature("svg").importSVG(svg, options, this);
+			deprecate("Item#importSVG() is deprecated, use Item#importSvg() instead.");
+			return this.importSvg(svg, options);
 		}
 		/**
 		* Loads SVG from a URL or a file, and imports it as
-		* {@link #importSVG(svg)} does, with the same options.
+		* {@link #importSvg(svg)} does, with the same options.
 		*
 		* URLs are fetched as they are, so validate URLs that come from untrusted
 		* sources first, especially on servers, where they could reach internal
@@ -13638,11 +13688,11 @@ var paper = (function() {
 		*
 		* @param source the URL of the SVG file to fetch, or a `File` to read,
 		*     e.g. from a file input
-		* @param [options] the import options, see {@link #importSVG(svg)}
+		* @param [options] the import options, see {@link #importSvg(svg)}
 		* @return a promise of the imported item
 		*/
-		async loadSVG(source, options) {
-			return await getFeature("svg").loadSVG(source, options, this);
+		async loadSvg(source, options) {
+			return await getFeature("svg").loadSvg(source, options, this);
 		}
 		/**
 		* {@grouptitle Hierarchy Operations}
@@ -14785,18 +14835,18 @@ var paper = (function() {
 		}
 	};
 	/**
-	* Imports (deserializes) the JSON data of a value that `exportJSON()`,
-	* {@link Item#exportJSON(options)} or {@link Project#exportJSON(options)}
+	* Imports (deserializes) the JSON data of a value that `exportJson()`,
+	* {@link Item#exportJson(options)} or {@link Project#exportJson(options)}
 	* exported. Items are created without being inserted, except for layers,
 	* which go into the active project.
 	*
 	* @param json the JSON data to import
 	* @return the imported value
 	*/
-	function importJSON(json) {
-		return importJSONInto(json);
+	function importJson(json) {
+		return importJsonInto(json);
 	}
-	function importJSONInto(json, target, resolve, exclude) {
+	function importJsonInto(json, target, resolve, exclude) {
 		return deserialize(typeof json === "string" ? JSON.parse(json) : json, (ctor, args, isRoot) => {
 			if (isRoot && target?.constructor === ctor) {
 				const item = target;
@@ -17436,8 +17486,15 @@ var paper = (function() {
 		getItem(options) {
 			return getItems(this, options, null, 1)[0] ?? null;
 		}
+		exportJson(options) {
+			return exportJson(this, options);
+		}
+		/**
+		* @deprecated use {@link #exportJson()} instead
+		*/
 		exportJSON(options) {
-			return exportJSON(this, options);
+			deprecate("Project#exportJSON() is deprecated, use Project#exportJson() instead.");
+			return this.exportJson(options);
 		}
 		/**
 		* Imports (deserializes) the stored JSON data into the project.
@@ -17449,11 +17506,18 @@ var paper = (function() {
 		* @param json the JSON data to import from
 		* @return the imported item
 		*/
-		importJSON(json) {
+		importJson(json) {
 			this.activate();
 			const layer = this._activeLayer;
 			const hosting = this._hosting;
-			return importJSONInto(json, layer?.isEmpty() ? layer : null, hosting && ((key) => hosting.getDefinition(key)));
+			return importJsonInto(json, layer?.isEmpty() ? layer : null, hosting && ((key) => hosting.getDefinition(key)));
+		}
+		/**
+		* @deprecated use {@link #importJson()} instead
+		*/
+		importJSON(json) {
+			deprecate("Project#importJSON() is deprecated, use Project#importJson() instead.");
+			return this.importJson(json);
 		}
 		/**
 		* Exports the project with all its layers and child items as an SVG DOM,
@@ -17501,7 +17565,7 @@ var paper = (function() {
 		* @example
 		* // Export layers as Inkscape layers:
 		* var ns = 'http://www.inkscape.org/namespaces/inkscape';
-		* var svg = project.exportSVG({
+		* var svg = project.exportSvg({
 		*     asString: true,
 		*     processNode: function(arg) {
 		*         var item = arg.item;
@@ -17514,8 +17578,15 @@ var paper = (function() {
 		*     }
 		* });
 		*/
+		exportSvg(options) {
+			return getFeature("svg").exportProjectSvg(this, options);
+		}
+		/**
+		* @deprecated use {@link #exportSvg()} instead
+		*/
 		exportSVG(options) {
-			return getFeature("svg").exportProjectSVG(this, options);
+			deprecate("Project#exportSVG() is deprecated, use Project#exportSvg() instead.");
+			return this.exportSvg(options);
 		}
 		/**
 		* Converts the provided SVG content into Paper.js items and adds them to
@@ -17534,7 +17605,7 @@ var paper = (function() {
 		* them. Layers inside other groups come back as {@link Layer} items inside
 		* the imported group.
 		*
-		* To load SVG from a URL or a file, see {@link #loadSVG(source)}.
+		* To load SVG from a URL or a file, see {@link #loadSvg(source)}.
 		*
 		* @option [options.expandShapes=false] {Boolean} whether imported shape
 		*     items should be expanded to path items
@@ -17543,12 +17614,12 @@ var paper = (function() {
 		*     images with CORS
 		* @option [options.fetchImages=true] {Boolean} whether `<image>` elements
 		*     that link to files or URLs are imported, loading their images, and
-		*     whether items stored by `exportSVG()` are restored rather than
+		*     whether items stored by `exportSvg()` are restored rather than
 		*     imported as drawn: Turn it off for untrusted SVG on servers, which
 		*     could otherwise read local files and make requests. Images inlined as
 		*     `data:` URLs are always imported
 		* @option [options.insert=true] {Boolean} whether the imported items should
-		*     be added to the project that `importSVG()` is called on
+		*     be added to the project that `importSvg()` is called on
 		* @option [options.applyMatrix={@link PaperScope#settings}.applyMatrix]
 		*     {Boolean} whether the imported items should have their transformation
 		*     matrices applied to their contents or not
@@ -17569,28 +17640,35 @@ var paper = (function() {
 		* @example
 		* // Keep the SVG `class` attribute of items in their data, and export it
 		* // again:
-		* var item = project.importSVG(svg, {
+		* var item = project.importSvg(svg, {
 		*     processItem: function(arg) {
 		*         var className = arg.node.getAttribute('class');
 		*         if (className)
 		*             arg.item.data.className = className;
 		*     }
 		* });
-		* var exported = project.exportSVG({
+		* var exported = project.exportSvg({
 		*     processNode: function(arg) {
 		*         var className = arg.item.data.className;
 		*         if (className)
-		*             arg.node.setAttribute('class', className);
+		*             arg.node.attributes['class'] = className;
 		*     }
 		* });
 		*/
-		importSVG(svg, options) {
+		importSvg(svg, options) {
 			this.activate();
-			return getFeature("svg").importSVG(svg, options, this);
+			return getFeature("svg").importSvg(svg, options, this);
+		}
+		/**
+		* @deprecated use {@link #importSvg()} instead
+		*/
+		importSVG(svg, options) {
+			deprecate("Project#importSVG() is deprecated, use Project#importSvg() instead.");
+			return this.importSvg(svg, options);
 		}
 		/**
 		* Loads SVG from a URL or a file, and imports it as
-		* {@link #importSVG(svg)} does, with the same options.
+		* {@link #importSvg(svg)} does, with the same options.
 		*
 		* URLs are fetched as they are, so validate URLs that come from untrusted
 		* sources first, especially on servers, where they could reach internal
@@ -17598,15 +17676,15 @@ var paper = (function() {
 		*
 		* @param source the URL of the SVG file to fetch, or a `File` to read,
 		*     e.g. from a file input
-		* @param [options] the import options, see {@link #importSVG(svg)}
+		* @param [options] the import options, see {@link #importSvg(svg)}
 		* @return a promise of the imported item, or its layers
 		*
 		* @example
-		* var item = await project.loadSVG('drawing.svg');
+		* var item = await project.loadSvg('drawing.svg');
 		*/
-		loadSVG(source, options) {
+		loadSvg(source, options) {
 			this.activate();
-			return getFeature("svg").loadSVG(source, options, this);
+			return getFeature("svg").loadSvg(source, options, this);
 		}
 		_removeOn(type) {
 			const sets = this._removeSets;
@@ -20987,7 +21065,7 @@ var paper = (function() {
 		}
 		set pathData(data) {
 			this.clear();
-			if (data) readSVGPath(data, this);
+			if (data) readSvgPath(data, this);
 		}
 		/**
 		* Returns the geometry of the path item as a region: the plain description
@@ -21534,7 +21612,7 @@ var paper = (function() {
 		return item._getPaths().map((path) => {
 			const { _segments: segments, _closed: closed } = path;
 			const matrix = item._getChildMatrix(path);
-			return writeSVGPath(segments.length, closed, (index, coordinates) => segments[index]._getCoordinates(matrix, coordinates), formatter);
+			return writeSvgPath(segments.length, closed, (index, coordinates) => segments[index]._getCoordinates(matrix, coordinates), formatter);
 		}).join("");
 	}
 	function interpolateParts(from, to, factor, [parts, partsFrom, partsTo], add, remove) {
@@ -28896,8 +28974,8 @@ var paper = (function() {
 			type,
 			property,
 			attribute,
-			toSVG: lookup ?? null,
-			fromSVG: lookup ? Object.fromEntries(Object.entries(lookup).map(([name, value]) => [value, name === "true" ? true : name === "false" ? false : name])) : null,
+			toSvg: lookup ?? null,
+			fromSvg: lookup ? Object.fromEntries(Object.entries(lookup).map(([name, value]) => [value, name === "true" ? true : name === "false" ? false : name])) : null,
 			exportFilter: exportFilter ?? null
 		};
 	}
@@ -29277,7 +29355,7 @@ var paper = (function() {
 				const { alpha } = stopColor;
 				attrs = {
 					"offset": offset ?? i / (stops.length - 1),
-					"stop-color": stopColor.toCSS(true)
+					"stop-color": stopColor.toCss(true)
 				};
 				if (alpha < 1) attrs["stop-opacity"] = alpha;
 				gradientNode.children.push(createNode("stop", attrs, options.formatter));
@@ -29343,7 +29421,7 @@ var paper = (function() {
 			result: "offset"
 		});
 		add("feFlood", {
-			"flood-color": color.toCSS(true),
+			"flood-color": color.toCss(true),
 			"flood-opacity": color.alpha,
 			"result": "color"
 		});
@@ -29485,7 +29563,7 @@ var paper = (function() {
 		if (type === "style") {
 			if (cssBlendModes.has(value)) style.push(`${attribute}: ${value}`);
 			else attrs["data-paper-blend-mode"] = value;
-		} else attrs[attribute] = value == null ? "none" : type === "color" ? value.gradient ? exportGradient(value, options) : value.pattern ? exportPattern(value, options) : value.toCSS(true) : type === "array" ? value.join(",") : type === "lookup" ? entry.toSVG[value] : type === "tracking" ? value && `${value / 1e3}em` : value;
+		} else attrs[attribute] = value == null ? "none" : type === "color" ? value.gradient ? exportGradient(value, options) : value.pattern ? exportPattern(value, options) : value.toCss(true) : type === "array" ? value.join(",") : type === "lookup" ? entry.toSvg[value] : type === "tracking" ? value && `${value / 1e3}em` : value;
 	}
 	function applyStyle(item, node, options) {
 		const attrs = {};
@@ -29541,10 +29619,10 @@ var paper = (function() {
 		}
 		return options.asString ? serializeSvg(svg) : createSvgNodes(svg);
 	}
-	function exportSVG(item, options) {
+	function exportSvg(item, options) {
 		const output = getEffectReplacement(item) ?? (item instanceof Shape && hasAlignedStroke(item) ? item.toPath(false) : null);
 		if (output) {
-			const node = exportSVG(output, options);
+			const node = exportSvg(output, options);
 			if (node) storeItem(item, node, options);
 			return node;
 		}
@@ -29573,7 +29651,7 @@ var paper = (function() {
 	function storeItem(item, node, options) {
 		node.attributes["data-paper-item"] = JSON.stringify({
 			check: getGeometryHash(node),
-			item: item.exportJSON({
+			item: item.exportJson({
 				asString: false,
 				precision: options.precision
 			})
@@ -29630,7 +29708,7 @@ var paper = (function() {
 			...options,
 			formatter: new Formatter(options?.precision),
 			definitions: createDefinitions(options?.idPrefix),
-			exportChild: exportSVG,
+			exportChild: exportSvg,
 			parentStyles: {},
 			elementMatrix: new Matrix()
 		};
@@ -29660,7 +29738,7 @@ var paper = (function() {
 		}
 		return exportDefinitions(node, options);
 	}
-	function exportItemSVG(item, exportOptions) {
+	function exportItemSvg(item, exportOptions) {
 		const options = {
 			...createOptions(exportOptions),
 			root: item
@@ -29668,11 +29746,11 @@ var paper = (function() {
 		const { bounds } = options;
 		if (bounds || options.matrix) return exportRoot([item], item.view, bounds, options);
 		else {
-			const node = exportSVG(item, options);
+			const node = exportSvg(item, options);
 			return node && exportDefinitions(node, options);
 		}
 	}
-	function exportProjectSVG(project, exportOptions) {
+	function exportProjectSvg(project, exportOptions) {
 		const options = createOptions(exportOptions);
 		return exportRoot(project._children, project.view, options.bounds ?? "view", options);
 	}
@@ -30071,12 +30149,12 @@ var paper = (function() {
 	const attributes = {};
 	const inheritedAttributes = /* @__PURE__ */ new Set();
 	for (const entry of Object.values(svgStyles)) {
-		const { attribute, property, type, fromSVG } = entry;
+		const { attribute, property, type, fromSvg } = entry;
 		if (property in Style.prototype) inheritedAttributes.add(attribute);
 		attributes[attribute] = function(item, value, name, node, styles, options) {
 			if (property in item) {
 				const values = item;
-				values[property] = convertValue(value, type, fromSVG, options);
+				values[property] = convertValue(value, type, fromSvg, options);
 				if (type === "color") {
 					const color = values[property];
 					if (color?._scaleToBounds) {
@@ -30218,7 +30296,7 @@ var paper = (function() {
 		const json = node.getAttribute("data-paper-item");
 		if (json) {
 			const { check, item } = JSON.parse(json);
-			if (check === getGeometryHash(node) && !(options.fetchImages === false && hasLinkedRaster(item))) return importWithStyle(new Style(), () => importJSON(item));
+			if (check === getGeometryHash(node) && !(options.fetchImages === false && hasLinkedRaster(item))) return importWithStyle(new Style(), () => importJson(item));
 		}
 		return null;
 	}
@@ -30313,10 +30391,10 @@ var paper = (function() {
 	function isPlainGroup(item) {
 		return item instanceof Group && !(item instanceof Layer);
 	}
-	function importSVG(source, options, owner) {
+	function importSvg(source, options, owner) {
 		if (!source) return null;
 		const node = typeof source !== "string" ? source : /^[\s\S]*</.test(source) ? new (getDocument()).defaultView.DOMParser().parseFromString(source.trim(), "image/svg+xml") : getDocument().getElementById(source);
-		if (!node) throw new Error(`Unable to find the SVG element '${source}', use loadSVG() to load files.`);
+		if (!node) throw new Error(`Unable to find the SVG element '${source}', use loadSvg() to load files.`);
 		if (!node.nodeName) throw new Error(`Unsupported SVG source: '${source}'.`);
 		const root = "documentElement" in node ? node.documentElement : node;
 		const importOptions = {
@@ -30346,11 +30424,11 @@ var paper = (function() {
 		if (item && importOptions.insert !== false) for (const child of layers || [item]) owner._insertItem(void 0, child);
 		return layers || item;
 	}
-	async function loadSVG(source, options, owner) {
+	async function loadSvg(source, options, owner) {
 		const scope = getScope();
 		const svg = typeof source === "string" ? await fetchText(source) : await source.text();
 		scope.activate();
-		return importSVG(svg, options, owner);
+		return importSvg(svg, options, owner);
 	}
 	function importWithStyle(style, importContent) {
 		const { project } = getScope();
@@ -30502,8 +30580,8 @@ var paper = (function() {
 				project._activeLayer = project._children[0] ?? null;
 			});
 		}
-		importJSON(json, target) {
-			return importJSONInto(json, target, (key) => this.getDefinition(key));
+		importJson(json, target) {
+			return importJsonInto(json, target, (key) => this.getDefinition(key));
 		}
 		setChildren(owner, columns) {
 			const { project, itemsByKey } = this;
@@ -30519,7 +30597,7 @@ var paper = (function() {
 				let item = itemsByKey[key];
 				if (!item || item.constructor !== getClass(type)) {
 					item = itemsByKey[key] = Object.create(getShell(type));
-					item._id = getUID();
+					item._id = getUid();
 					item._key = key;
 					item._project = project;
 					item._matrix = new Matrix();
@@ -30581,17 +30659,17 @@ var paper = (function() {
 			setReordered(item);
 		}
 		watchData(item) {
-			if ((item._key != null || !this.hasDocument) && !isLoading && !this.dataItems.has(item)) this.dataItems.set(item, getDataJSON(item));
+			if ((item._key != null || !this.hasDocument) && !isLoading && !this.dataItems.has(item)) this.dataItems.set(item, getDataJson(item));
 		}
 		hasChanges() {
 			const { project } = this;
-			return !!project._changes && [...this.dataItems].some(([item, json]) => item._project === project && getDataJSON(item) !== json);
+			return !!project._changes && [...this.dataItems].some(([item, json]) => item._project === project && getDataJson(item) !== json);
 		}
 		takeChanges(take) {
 			const { project, dataItems } = this;
 			if (project._changes) for (const [item, taken] of dataItems) if (item._project !== project || !this.hasDocument && !item.isInserted()) dataItems.delete(item);
 			else {
-				const json = getDataJSON(item);
+				const json = getDataJson(item);
 				if (json !== taken) {
 					dataItems.set(item, json);
 					project._changed(ChangeFlag.METADATA, item);
@@ -30611,7 +30689,7 @@ var paper = (function() {
 			if (!definition) {
 				whileLoading(this.project, () => {
 					const json = this.host.getDefinition?.(key);
-					const loaded = json && this.importJSON(json);
+					const loaded = json && this.importJson(json);
 					if (!loaded) throw new Error(`Unknown host definition: '${key}'.`);
 					loaded._key = key;
 					definitionsByKey[key] = loaded;
@@ -30656,14 +30734,14 @@ var paper = (function() {
 		reloadDefinition(definition) {
 			const json = this.host.getDefinition?.(definition._key);
 			if (definition instanceof SwatchDefinition) {
-				const loaded = json ? this.importJSON(json) : new SwatchDefinition();
+				const loaded = json ? this.importJson(json) : new SwatchDefinition();
 				if (loaded.gradient) definition.gradient = loaded.gradient.clone();
 				else definition.color = loaded.color;
 				definition.global = loaded.global;
 				definition.spot = loaded.spot;
 				definition._name = loaded._name;
 			} else {
-				const loaded = json ? this.importJSON(json) : new definition.constructor(new Group({ insert: false }));
+				const loaded = json ? this.importJson(json) : new definition.constructor(new Group({ insert: false }));
 				definition._setItem(loaded._item);
 				definition._name = loaded._name;
 				if (definition instanceof PatternDefinition) definition.set(loaded._getOptions());
@@ -30694,13 +30772,13 @@ var paper = (function() {
 				if (item._hasChildren) {
 					const { root } = splitDictionary(data);
 					item._changeSelection(ItemSelection.ITEM, !!root[1].selected);
-					item._importJSON(data, {
+					item._importJson(data, {
 						children: true,
 						selected: true
 					});
-				} else item._importJSON(data);
+				} else item._importJson(data);
 			});
-			if (this.dataItems.has(item)) this.dataItems.set(item, getDataJSON(item));
+			if (this.dataItems.has(item)) this.dataItems.set(item, getDataJson(item));
 		}
 		load(item) {
 			whileLoading(this.project, () => this.loadContent(item));
@@ -30716,7 +30794,7 @@ var paper = (function() {
 			item._initializeContent(project);
 			const linked = item instanceof TextItem && json[1].linked;
 			if (linked) delete json[1].linked;
-			this.importJSON(json, item);
+			this.importJson(json, item);
 			item._shell = false;
 			if (linked) this.loadLinked(item, linked);
 		}
@@ -30740,7 +30818,7 @@ var paper = (function() {
 			const story = items.find((item) => item !== text && !item._shell && item._story)?._story;
 			if (story) text._story = story;
 			else {
-				text.set(this.importJSON(this.host.getStory(text._key)));
+				text.set(this.importJson(this.host.getStory(text._key)));
 				for (const item of items) if (item !== text) this.loadContent(item);
 				text._story._items = items;
 			}
@@ -30827,7 +30905,7 @@ var paper = (function() {
 			if (!this.host.layOut) return null;
 			const story = item._story;
 			const content = story._content;
-			const json = item._key != null && !item._edited ? null : item.exportJSON();
+			const json = item._key != null && !item._edited ? null : item.exportJson();
 			const layout = this.host.layOut(json, item._getStart(), item._key);
 			item._visibleEnd = layout.end;
 			return layout.lines.map((line) => {
@@ -31061,7 +31139,7 @@ var paper = (function() {
 		item._bounds = void 0;
 		item._hostBounds = true;
 	}
-	function getDataJSON(item) {
+	function getDataJson(item) {
 		return JSON.stringify(serialize(item._data ?? {}, null, false));
 	}
 	function setReordered(item) {
@@ -31287,8 +31365,8 @@ var paper = (function() {
 		Tween: () => Tween,
 		View: () => View,
 		effects: () => effects$1,
-		exportJSON: () => exportJSON,
-		importJSON: () => importJSON,
+		exportJson: () => exportJson,
+		importJson: () => importJson,
 		raster: () => raster$1,
 		registerClasses: () => registerClasses$1,
 		tween: () => tween$1,
@@ -31390,10 +31468,10 @@ var paper = (function() {
 	*/
 	const svg = { feature: {
 		name: "svg",
-		exportItemSVG,
-		exportProjectSVG,
-		importSVG,
-		loadSVG
+		exportItemSvg,
+		exportProjectSvg,
+		importSvg,
+		loadSvg
 	} };
 
 //#endregion

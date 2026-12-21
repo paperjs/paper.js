@@ -2,7 +2,7 @@ import { Base, GradientStop } from '../internal.ts';
 import type { GradientStopLike } from './GradientStop.ts';
 import type { Color } from './Color.ts';
 import type { SwatchDefinition } from './SwatchDefinition.ts';
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts';
 /**
  * What a gradient can be passed as, where a function takes one.
  */
@@ -84,7 +84,7 @@ export declare class Gradient extends Base {
      * @param props an object describing the properties to set
      */
     set(props: Exclude<GradientLike, Gradient | GradientStopLike[]>): this;
-    _serialize(options: JSONOptions, dictionary: JSONDictionary): [string];
+    _serialize(options: JsonOptions, dictionary: JsonDictionary): [string];
     _changed(): void;
     _addOwner(owner: Color | SwatchDefinition): void;
     _removeOwner(owner: Color | SwatchDefinition): void;

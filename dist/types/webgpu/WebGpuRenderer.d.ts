@@ -36,7 +36,7 @@ interface CpuSceneData {
  * directly into the swapchain texture with no counter readback and no partial
  * frames; scenes exceeding device buffer limits fall back to Canvas 2D.
  */
-export declare class WebGPURenderer {
+export declare class WebGpuRenderer {
     #private;
     init(canvas: HTMLCanvasElement, width: number, height: number, onDeviceLost?: () => void): Promise<void>;
     get isReady(): boolean;

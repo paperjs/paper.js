@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, CompoundPath, Emitter, Group, HitResult, ItemSelection, Layer, LinkedPoint, LinkedRectangle, Matrix, Path, Point, Rectangle, Size, Style, addNamed, checkName, clearBoundsCache, clone, createTransform, defineEvents, defineStyleAccessors, deserialize, equals, expandItem, exportJSON, findFeature, getCachedBounds, getCombinedBounds, getFeature, getItemBounds, getItems, getScope, getUID, hitTest, hitTestAll, hitTestChildren, hitTestItem, intersectsItem, isPlainObject, isZero, itemStyleDefaults, matchItem, registerClasses, removeNamed, serialize, setMatrix, setStrokeBounds, splice, splitDictionary, transformItem, updateBoundsCache } from "../internal.js";
+import { ChangeFlag, CompoundPath, Emitter, Group, HitResult, ItemSelection, Layer, LinkedPoint, LinkedRectangle, Matrix, Path, Point, Rectangle, Size, Style, addNamed, checkName, clearBoundsCache, clone, createTransform, defineEvents, defineStyleAccessors, deprecate, deserialize, equals, expandItem, exportJson, findFeature, getCachedBounds, getCombinedBounds, getFeature, getItemBounds, getItems, getScope, getUid, hitTest, hitTestAll, hitTestChildren, hitTestItem, intersectsItem, isPlainObject, isZero, itemStyleDefaults, matchItem, registerClasses, removeNamed, serialize, setMatrix, setStrokeBounds, splice, splitDictionary, transformItem, updateBoundsCache } from "../internal.js";
 const { min, max } = Math;
 const previewBoundsOptions = { stroke: true, shadow: true };
 /**
@@ -108,7 +108,7 @@ export class Item extends Emitter {
         }
         // Define this Item's unique id. But allow the creation of internally
         // used paths with no ids.
-        this._id = internal ? null : getUID();
+        this._id = internal ? null : getUid();
         this._parent = this._index = null;
         // Handle matrix before everything else, to avoid issues with
         // #addChild() calling _changed() and accessing _matrix already.
@@ -1845,8 +1845,15 @@ export class Item extends Emitter {
     getItem(options) {
         return getItems(this, options, this._matrix, 1)[0] ?? null;
     }
+    exportJson(options) {
+        return exportJson(this, options);
+    }
+    /**
+     * @deprecated use {@link #exportJson()} instead
+     */
     exportJSON(options) {
-        return exportJSON(this, options);
+        deprecate('Item#exportJSON() is deprecated, use Item#exportJson() instead.');
+        return this.exportJson(options);
     }
     /**
      * Imports (deserializes) the stored JSON data into this item. If the data
@@ -1861,12 +1868,19 @@ export class Item extends Emitter {
      * @return the item itself if the data was imported into it, else the
      *     imported item added as its child, or `null` if it can't have children
      */
+    importJson(json) {
+        return this._importJson(json);
+    }
+    /**
+     * @deprecated use {@link #importJson()} instead
+     */
     importJSON(json) {
-        return this._importJSON(json);
+        deprecate('Item#importJSON() is deprecated, use Item#importJson() instead.');
+        return this.importJson(json);
     }
     // Imports the JSON, leaving the fields in `exclude` as they are, see
     // Project#importContent() of paper/hosted:
-    _importJSON(json, exclude) {
+    _importJson(json, exclude) {
         const data = typeof json === 'string' ? JSON.parse(json) : json;
         const { root } = splitDictionary(data);
         const props = root?.[0] === this.className && root[1];
@@ -1896,13 +1910,13 @@ export class Item extends Emitter {
         // it as a child (this won't be successful on some classes, returning
         // null).
         const hosting = this._project._hosting;
-        const result = importJSONInto(data, this, hosting && (key => hosting.getDefinition(key)), exclude);
+        const result = importJsonInto(data, this, hosting && (key => hosting.getDefinition(key)), exclude);
         return result !== this ? this.addChild(result) : result;
     }
     /**
      * Exports the item with its content and child items as an SVG DOM. With
      * `options.bounds` or `options.matrix`, the item is wrapped in an `<svg>`
-     * element sized to the bounds, as {@link Project#exportSVG(options)} does.
+     * element sized to the bounds, as {@link Project#exportSvg(options)} does.
      *
      * @option [options.bounds] {String|Rectangle} the bounds of the area to
      *     export, either as a string ({@values 'view', 'content'}), or a
@@ -1944,8 +1958,15 @@ export class Item extends Emitter {
      *     `options.asString`, or `null` for items that SVG has no element
      *     for, such as {@link HostItem}
      */
+    exportSvg(options) {
+        return getFeature('svg').exportItemSvg(this, options);
+    }
+    /**
+     * @deprecated use {@link #exportSvg()} instead
+     */
     exportSVG(options) {
-        return getFeature('svg').exportItemSVG(this, options);
+        deprecate('Item#exportSVG() is deprecated, use Item#exportSvg() instead.');
+        return this.exportSvg(options);
     }
     /**
      * Converts the provided SVG content into Paper.js items and adds them to
@@ -1959,9 +1980,9 @@ export class Item extends Emitter {
      * The layers in SVG content that Paper.js exported come back as
      * {@link Layer} items inside the imported group. To make them the layers
      * of a project again, import the content with
-     * {@link Project#importSVG(svg)}.
+     * {@link Project#importSvg(svg)}.
      *
-     * To load SVG from a URL or a file, see {@link #loadSVG(source)}.
+     * To load SVG from a URL or a file, see {@link #loadSvg(source)}.
      *
      * @option [options.expandShapes=false] {Boolean} whether imported shape
      *     items should be expanded to path items
@@ -1970,12 +1991,12 @@ export class Item extends Emitter {
      *     images with CORS
      * @option [options.fetchImages=true] {Boolean} whether `<image>` elements
      *     that link to files or URLs are imported, loading their images, and
-     *     whether items stored by `exportSVG()` are restored rather than
+     *     whether items stored by `exportSvg()` are restored rather than
      *     imported as drawn: Turn it off for untrusted SVG on servers, which
      *     could otherwise read local files and make requests. Images inlined as
      *     `data:` URLs are always imported
      * @option [options.insert=true] {Boolean} whether the imported items should
-     *     be added to the item that `importSVG()` is called on
+     *     be added to the item that `importSvg()` is called on
      * @option [options.applyMatrix={@link PaperScope#settings}.applyMatrix]
      *     {Boolean} whether the imported items should have their transformation
      *     matrices applied to their contents or not
@@ -1993,12 +2014,19 @@ export class Item extends Emitter {
      * @return the newly created Paper.js item containing the converted
      *     SVG content
      */
+    importSvg(svg, options) {
+        return getFeature('svg').importSvg(svg, options, this);
+    }
+    /**
+     * @deprecated use {@link #importSvg()} instead
+     */
     importSVG(svg, options) {
-        return getFeature('svg').importSVG(svg, options, this);
+        deprecate('Item#importSVG() is deprecated, use Item#importSvg() instead.');
+        return this.importSvg(svg, options);
     }
     /**
      * Loads SVG from a URL or a file, and imports it as
-     * {@link #importSVG(svg)} does, with the same options.
+     * {@link #importSvg(svg)} does, with the same options.
      *
      * URLs are fetched as they are, so validate URLs that come from untrusted
      * sources first, especially on servers, where they could reach internal
@@ -2006,11 +2034,11 @@ export class Item extends Emitter {
      *
      * @param source the URL of the SVG file to fetch, or a `File` to read,
      *     e.g. from a file input
-     * @param [options] the import options, see {@link #importSVG(svg)}
+     * @param [options] the import options, see {@link #importSvg(svg)}
      * @return a promise of the imported item
      */
-    async loadSVG(source, options) {
-        return (await getFeature('svg').loadSVG(source, options, this));
+    async loadSvg(source, options) {
+        return (await getFeature('svg').loadSvg(source, options, this));
     }
     /**
      * {@grouptitle Hierarchy Operations}
@@ -3279,21 +3307,21 @@ export class Item extends Emitter {
     }
 }
 /**
- * Imports (deserializes) the JSON data of a value that `exportJSON()`,
- * {@link Item#exportJSON(options)} or {@link Project#exportJSON(options)}
+ * Imports (deserializes) the JSON data of a value that `exportJson()`,
+ * {@link Item#exportJson(options)} or {@link Project#exportJson(options)}
  * exported. Items are created without being inserted, except for layers,
  * which go into the active project.
  *
  * @param json the JSON data to import
  * @return the imported value
  */
-export function importJSON(json) {
-    return importJSONInto(json);
+export function importJson(json) {
+    return importJsonInto(json);
 }
 // Imports JSON data into the target if it is of the class of the data's root,
-// see Item#importJSON() and Project#importJSON(). References of the form
+// see Item#importJson() and Project#importJson(). References of the form
 // `['@key']` go to resolve(key), and the target keeps the fields in `exclude`:
-export function importJSONInto(json, target, resolve, exclude) {
+export function importJsonInto(json, target, resolve, exclude) {
     return deserialize(typeof json === 'string' ? JSON.parse(json) : json, 
     // Provide our own create function to handle target and insertion:
     (ctor, args, isRoot) => {

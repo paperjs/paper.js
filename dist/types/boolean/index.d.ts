@@ -2,7 +2,7 @@ import { createGraph, traceGraph } from './graph.ts';
 import { splitGraph } from './split.ts';
 import { combineBalanced, traceRegions } from './operations.ts';
 import type { PathValues, RegionValues } from '../values/index.ts';
-export { formatSVGPath, parseSVGPath } from '../values/index.ts';
+export { formatSvgPath, parseSvgPath } from '../values/index.ts';
 export type { PathValues, RegionValues } from '../values/index.ts';
 /**
  * Unites the regions.

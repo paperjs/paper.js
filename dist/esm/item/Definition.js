@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Base, ChangeFlag, getScope, getUID } from "../internal.js";
+import { Base, ChangeFlag, getScope, getUid } from "../internal.js";
 // The private base of all definitions, which items and colors share by
 // reference: their name, project and id, the key of the host's definition
 // that they load from, and the changes that they log:
@@ -18,7 +18,7 @@ export class Definition extends Base {
     project;
     constructor() {
         super();
-        this._id = getUID();
+        this._id = getUid();
         this.project = getScope().project;
     }
     /**

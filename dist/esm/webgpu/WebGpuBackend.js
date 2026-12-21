@@ -11,14 +11,14 @@
  */
 import { DrawEvent, drawOverlay, drawSelection, getBackendFactory, getWindow, resolveCanvasElement } from "../internal.js";
 import { SceneSync } from "../gpu/SceneSync.js";
-import { WebGPURenderer } from "./WebGPURenderer.js";
+import { WebGpuRenderer } from "./WebGpuRenderer.js";
 /**
  * Pure-JS + WGSL WebGPU rendering backend for {@link View}. Automatically
  * falls back to the Canvas 2D backend if adapter acquisition or the GPU device
  * fails. Item `onDraw` handlers run on the 2D overlay above WebGPU geometry
  * and honour `event.preventDefault()`.
  */
-export class WebGPUBackend {
+export class WebGpuBackend {
     name = 'webgpu';
     element;
     context = null;
@@ -26,7 +26,7 @@ export class WebGPUBackend {
     #view;
     #sync = new SceneSync();
     #overlay = null;
-    #renderer = new WebGPURenderer();
+    #renderer = new WebGpuRenderer();
     #pixelWidth = 1;
     #pixelHeight = 1;
     #scaleClamp = 1;
@@ -257,7 +257,7 @@ function setsEqual(a, b) {
     }
     return true;
 }
-export function createWebGPUBackend() {
+export function createWebGpuBackend() {
     return {
         name: 'webgpu',
         isSupported() {
@@ -266,8 +266,8 @@ export function createWebGPUBackend() {
                 !!navigator.gpu);
         },
         create(view, target) {
-            return new WebGPUBackend(view, resolveCanvasElement(target));
+            return new WebGpuBackend(view, resolveCanvasElement(target));
         }
     };
 }
-export const webgpuBackendFactory = createWebGPUBackend();
+export const webgpuBackendFactory = createWebGpuBackend();

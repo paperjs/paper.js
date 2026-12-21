@@ -15,9 +15,9 @@ export type PathBuilder = {
  *
  * @param data the path data
  * @param builder receives the commands, a path item or the builder of
- *     parseSVGPath()
+ *     parseSvgPath()
  */
-export declare function readSVGPath(data: string, builder: PathBuilder): void;
+export declare function readSvgPath(data: string, builder: PathBuilder): void;
 /**
  * Returns the SVG path data as plain descriptions of its paths, one for each
  * move command, as the children of a compound path with this data.
@@ -25,7 +25,7 @@ export declare function readSVGPath(data: string, builder: PathBuilder): void;
  * @param data the path data
  * @return the paths, with their segments as [point, handleIn, handleOut]
  */
-export declare function parseSVGPath(data: string): PathValues[];
+export declare function parseSvgPath(data: string): PathValues[];
 /**
  * Returns the plain descriptions of paths as SVG path data.
  *
@@ -33,7 +33,7 @@ export declare function parseSVGPath(data: string): PathValues[];
  * @param precision the amount of fractional digits
  * @return the path data
  */
-export declare function formatSVGPath(paths: PathValues[], precision?: number): string;
+export declare function formatSvgPath(paths: PathValues[], precision?: number): string;
 /**
  * Writes a path as SVG path data, from the absolute coordinates of its
  * segments, which the path items transform first.
@@ -45,4 +45,4 @@ export declare function formatSVGPath(paths: PathValues[], precision?: number): 
  * @param formatter formats the numbers
  * @return the path data
  */
-export declare function writeSVGPath(count: number, closed: boolean, getCoordinates: (index: number, coordinates: number[]) => void, formatter: Formatter): string;
+export declare function writeSvgPath(count: number, closed: boolean, getCoordinates: (index: number, coordinates: number[]) => void, formatter: Formatter): string;

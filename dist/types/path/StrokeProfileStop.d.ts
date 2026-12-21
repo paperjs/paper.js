@@ -1,7 +1,7 @@
 import { Base } from '../internal.ts';
 import type { Path } from './Path.ts';
 import type { StrokeProfile } from './StrokeProfile.ts';
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts';
 /**
  * The properties that a stroke profile stop can be created from.
  */
@@ -48,7 +48,7 @@ export declare class StrokeProfileStop extends Base {
      * @return a copy of the stop, without a path
      */
     clone(): StrokeProfileStop;
-    _serialize(options: JSONOptions, dictionary: JSONDictionary): any;
+    _serialize(options: JsonOptions, dictionary: JsonDictionary): any;
     _attach(path: Path, profile: StrokeProfile): void;
     _detach(): void;
     /**

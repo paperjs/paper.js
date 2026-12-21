@@ -20,6 +20,7 @@ export * from "./util/numerical.js";
 export * as Numerical from "./util/numerical.js";
 export * from "./util/collisions.js";
 export * from "./util/uid.js";
+export * from "./util/deprecate.js";
 export * from "./util/Formatter.js";
 export * from "./env.js";
 export * from "./core/serialization.js";

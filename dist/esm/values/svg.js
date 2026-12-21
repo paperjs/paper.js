@@ -22,9 +22,9 @@ import { getPathSegments } from "./path.js";
  *
  * @param data the path data
  * @param builder receives the commands, a path item or the builder of
- *     parseSVGPath()
+ *     parseSvgPath()
  */
-export function readSVGPath(data, builder) {
+export function readSvgPath(data, builder) {
     // First split the path data into parts of command-coordinates pairs
     // Commands are any of these characters: mzlhvcsqta
     const parts = data.match(/[mlhvcsqtaz][^mlhvcsqtaz]*/gi);
@@ -129,7 +129,7 @@ export function readSVGPath(data, builder) {
  * @param data the path data
  * @return the paths, with their segments as [point, handleIn, handleOut]
  */
-export function parseSVGPath(data) {
+export function parseSvgPath(data) {
     const paths = [];
     // Returns the path that the commands continue, which needs a move command
     // first:
@@ -185,7 +185,7 @@ export function parseSVGPath(data) {
             }
         }
     };
-    readSVGPath(data, builder);
+    readSvgPath(data, builder);
     return paths;
 }
 /**
@@ -195,12 +195,12 @@ export function parseSVGPath(data) {
  * @param precision the amount of fractional digits
  * @return the path data
  */
-export function formatSVGPath(paths, precision) {
+export function formatSvgPath(paths, precision) {
     const formatter = new Formatter(precision);
     return paths
         .map(path => {
         const segments = getPathSegments(path);
-        return writeSVGPath(segments.length, path.closed, (index, coords) => {
+        return writeSvgPath(segments.length, path.closed, (index, coords) => {
             const [[x, y], [inX, inY], [outX, outY]] = segments[index];
             coords[0] = x;
             coords[1] = y;
@@ -223,7 +223,7 @@ export function formatSVGPath(paths, precision) {
  * @param formatter formats the numbers
  * @return the path data
  */
-export function writeSVGPath(count, closed, getCoordinates, formatter) {
+export function writeSvgPath(count, closed, getCoordinates, formatter) {
     const coordinates = new Array(6);
     let previousX;
     let previousY;

@@ -1,4 +1,4 @@
-import { exportItemSVG, exportProjectSVG, importSVG, loadSVG } from '../internal.ts';
+import { exportItemSvg, exportProjectSvg, importSvg, loadSvg } from '../internal.ts';
 /**
  * The import and export of SVG, for `use(svg)` with `paper/core`, see the
  * `use()` function there.
@@ -6,9 +6,9 @@ import { exportItemSVG, exportProjectSVG, importSVG, loadSVG } from '../internal
 export declare const svg: {
     feature: {
         name: "svg";
-        exportItemSVG: typeof exportItemSVG;
-        exportProjectSVG: typeof exportProjectSVG;
-        importSVG: typeof importSVG;
-        loadSVG: typeof loadSVG;
+        exportItemSvg: typeof exportItemSvg;
+        exportProjectSvg: typeof exportProjectSvg;
+        importSvg: typeof importSvg;
+        loadSvg: typeof loadSvg;
     };
 };

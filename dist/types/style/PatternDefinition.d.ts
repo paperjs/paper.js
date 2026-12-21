@@ -4,7 +4,7 @@ import type { SizeLike } from '../basic/Size.ts';
 import type { Item } from '../item/Item.ts';
 import type { Color } from './Color.ts';
 import type { Project } from '../item/Project.ts';
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts';
 /**
  * A pattern definition repeats an item as the tile of pattern colors, which
  * fill and stroke items with it, see {@link Color#pattern}: a {@link Raster}
@@ -71,7 +71,7 @@ export declare class PatternDefinition extends ItemDefinition {
         bottomInFront?: boolean;
         name?: string | null;
     });
-    _serializeDefinition(options: JSONOptions, dictionary: JSONDictionary): [string];
+    _serializeDefinition(options: JsonOptions, dictionary: JsonDictionary): [string];
     _getOptions(): {
         size: Size | null;
         spacing: Size | null;

@@ -3,4 +3,4 @@
  *
  * @private
  */
-export declare function getUID(): number;
+export declare function getUid(): number;

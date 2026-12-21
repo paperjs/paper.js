@@ -3,7 +3,7 @@ import { Point } from './Point.ts';
 import { Rectangle } from './Rectangle.ts';
 import type { PointLike } from './Point.ts';
 import type { MatrixValues } from '../values/matrix.ts';
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts';
 interface MatrixOwner {
     _matrixChanged(): void;
     _bakeMatrix?(): boolean;
@@ -74,7 +74,7 @@ export declare class Matrix extends Base {
      */
     set(a?: Matrix | number[] | number, b?: number, c?: number, d?: number, tx?: number, ty?: number): this;
     _set(a: number, b: number, c: number, d: number, tx: number, ty: number): this;
-    _serialize(options: JSONOptions, dictionary: JSONDictionary): any;
+    _serialize(options: JsonOptions, dictionary: JsonDictionary): any;
     /**
      * @return a copy of this transform
      */

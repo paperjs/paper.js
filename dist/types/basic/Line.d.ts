@@ -1,5 +1,5 @@
 import { Base } from '../core/Base.ts';
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts';
 import { Point } from './Point.ts';
 import type { PointLike } from './Point.ts';
 export type LineOptions = {
@@ -130,7 +130,7 @@ export declare class Line extends Base {
      * @return a string representation of the line
      */
     toString(): string;
-    _serialize(options: JSONOptions, dictionary: JSONDictionary): any;
+    _serialize(options: JsonOptions, dictionary: JsonDictionary): any;
     /** @private */
     static intersect(p1x: number, p1y: number, v1x: number, v1y: number, p2x: number, p2y: number, v2x: number, v2y: number, asVector?: boolean, isInfinite1?: boolean, isInfinite2?: boolean): Point | undefined;
     /** @private */

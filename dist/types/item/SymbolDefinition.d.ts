@@ -2,7 +2,7 @@ import { ItemDefinition, SymbolItem } from '../internal.ts';
 import type { PointLike } from '../basic/Point.ts';
 import type { Item } from './Item.ts';
 import type { Project } from './Project.ts';
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts';
 /**
  * Symbols allow you to place multiple instances of an item in your project.
  * This can save memory, since all instances of a symbol simply refer to the
@@ -61,7 +61,7 @@ export declare class SymbolDefinition extends ItemDefinition {
         name?: string | null;
     });
     _changed(flags: number): void;
-    _serializeDefinition(options: JSONOptions, dictionary: JSONDictionary): [string];
+    _serializeDefinition(options: JsonOptions, dictionary: JsonDictionary): [string];
     /**
      * Places an instance of the symbol in the project.
      *

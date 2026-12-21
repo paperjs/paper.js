@@ -241,7 +241,7 @@ export class Raster extends Item {
         }
     }
     set(props, exclude) {
-        // A size that comes with a source, as from #importJSON(), only holds the
+        // A size that comes with a source, as from #importJson(), only holds the
         // place of the image's size until it has loaded, see #_setImage(), so
         // don't create a canvas for it:
         if (props?.source && props.size) {
@@ -282,7 +282,7 @@ export class Raster extends Item {
             this._loaded = !!(image?.src && image.complete);
             // The width and height of an image give the size it is displayed at,
             // so its natural size comes first. While it is still loading, keep the
-            // current size as a placeholder, such as the one from #importJSON()
+            // current size as a placeholder, such as the one from #importJson()
             // (#1598), until the loaded image sets its own:
             if (!image || this._loaded) {
                 this._size = image

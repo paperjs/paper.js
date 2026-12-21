@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { AreaText, ChangeFlag, CompoundPath, Definition, DrawEvent, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SwatchDefinition, SymbolItem, TextItem, addNamed, clearBoundsCache, emitDrawSelection, getBoundsCacheKey, getClass, getScope, getTextSetting, getUID, importJSONInto, inject, serialize, setMatrix, splitDictionary } from "../internal.js";
+import { AreaText, ChangeFlag, CompoundPath, Definition, DrawEvent, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SwatchDefinition, SymbolItem, TextItem, addNamed, clearBoundsCache, emitDrawSelection, getBoundsCacheKey, getClass, getScope, getTextSetting, getUid, importJsonInto, inject, serialize, setMatrix, splitDictionary } from "../internal.js";
 import { HostItem } from "./HostItem.js";
 // The fields that #loadContent() fills in, by the class that defines them:
 const contentFields = [
@@ -110,8 +110,8 @@ export class DocumentHosting {
     }
     // Imports the host's JSON, resolving its references to the definitions
     // that the host shares between items, see Project#host:
-    importJSON(json, target) {
-        return importJSONInto(json, target, key => this.getDefinition(key));
+    importJson(json, target) {
+        return importJsonInto(json, target, key => this.getDefinition(key));
     }
     // Creates or reuses the items that the host's columns describe, as the
     // children of owner, an item or the project:
@@ -129,7 +129,7 @@ export class DocumentHosting {
             let item = itemsByKey[key];
             if (!item || item.constructor !== getClass(type)) {
                 item = itemsByKey[key] = Object.create(getShell(type));
-                item._id = getUID();
+                item._id = getUid();
                 item._key = key;
                 item._project = project;
                 item._matrix = new Matrix();
@@ -246,7 +246,7 @@ export class DocumentHosting {
         if ((item._key != null || !this.hasDocument) &&
             !isLoading &&
             !this.dataItems.has(item)) {
-            this.dataItems.set(item, getDataJSON(item));
+            this.dataItems.set(item, getDataJson(item));
         }
     }
     // Also checks the data that scripts changed in place, which takeChanges()
@@ -254,7 +254,7 @@ export class DocumentHosting {
     hasChanges() {
         const { project } = this;
         return (!!project._changes &&
-            [...this.dataItems].some(([item, json]) => (item._project === project && getDataJSON(item) !== json)));
+            [...this.dataItems].some(([item, json]) => (item._project === project && getDataJson(item) !== json)));
     }
     // The new definitions that the changed items use come first, nested ones
     // first, so the host can create them before the items that refer to them.
@@ -270,7 +270,7 @@ export class DocumentHosting {
                     dataItems.delete(item);
                 }
                 else {
-                    const json = getDataJSON(item);
+                    const json = getDataJson(item);
                     if (json !== taken) {
                         dataItems.set(item, json);
                         project._changed(ChangeFlag.METADATA, item);
@@ -304,7 +304,7 @@ export class DocumentHosting {
             // gives the definitions that its items refer to:
             whileLoading(this.project, () => {
                 const json = this.host.getDefinition?.(key);
-                const loaded = json && this.importJSON(json);
+                const loaded = json && this.importJson(json);
                 // Hosts give empty definitions for the keys that they have none of,
                 // so nothing is a mistake of the host, e.g. in the form of its keys:
                 if (!loaded) {
@@ -387,7 +387,7 @@ export class DocumentHosting {
         const json = this.host.getDefinition?.(definition._key);
         if (definition instanceof SwatchDefinition) {
             const loaded = json
-                ? this.importJSON(json)
+                ? this.importJson(json)
                 : new SwatchDefinition();
             // Gradients pass their changes on to their swatch, so it takes a copy:
             if (loaded.gradient) {
@@ -402,7 +402,7 @@ export class DocumentHosting {
         }
         else {
             const loaded = json
-                ? this.importJSON(json)
+                ? this.importJson(json)
                 : new definition.constructor(new Group({ insert: false }));
             definition._setItem(loaded._item);
             definition._name = loaded._name;
@@ -441,15 +441,15 @@ export class DocumentHosting {
                 // only take whether they are selected themselves:
                 const { root } = splitDictionary(data);
                 item._changeSelection(ItemSelection.ITEM, !!root[1].selected);
-                item._importJSON(data, { children: true, selected: true });
+                item._importJson(data, { children: true, selected: true });
             }
             else {
-                item._importJSON(data);
+                item._importJson(data);
             }
         });
         // The data is the host's as it is now:
         if (this.dataItems.has(item)) {
-            this.dataItems.set(item, getDataJSON(item));
+            this.dataItems.set(item, getDataJson(item));
         }
     }
     load(item) {
@@ -479,7 +479,7 @@ export class DocumentHosting {
         if (linked) {
             delete json[1].linked;
         }
-        this.importJSON(json, item);
+        this.importJson(json, item);
         item._shell = false;
         if (linked) {
             this.loadLinked(item, linked);
@@ -522,9 +522,9 @@ export class DocumentHosting {
             text._story = story;
         }
         else {
-            // importJSON() parses and deserializes the story's JSON. The hosts of
+            // importJson() parses and deserializes the story's JSON. The hosts of
             // texts give their stories:
-            text.set(this.importJSON(this.host.getStory(text._key)));
+            text.set(this.importJson(this.host.getStory(text._key)));
             for (const item of items) {
                 if (item !== text) {
                     this.loadContent(item);
@@ -661,7 +661,7 @@ export class DocumentHosting {
         const content = story._content;
         // Text the script didn't edit since it loaded is the host's
         // own, which it can lay out without the JSON:
-        const json = item._key != null && !item._edited ? null : item.exportJSON();
+        const json = item._key != null && !item._edited ? null : item.exportJson();
         const layout = this.host.layOut(json, item._getStart(), item._key);
         item._visibleEnd = layout.end;
         return layout.lines.map(line => {
@@ -983,7 +983,7 @@ function setRecord(item, columns, i) {
 }
 // Returns the data as it exports, see Item#_serialize(), where none is the same
 // as an empty object:
-function getDataJSON(item) {
+function getDataJson(item) {
     return JSON.stringify(serialize(item._data ?? {}, null, false));
 }
 // Marks the change of a container whose children changed in order other

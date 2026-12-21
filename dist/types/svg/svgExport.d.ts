@@ -1,7 +1,7 @@
 import { Item, Matrix, Project } from '../internal.ts';
 import type { SvgNode } from './svgElement.ts';
 import type { RectangleLike } from '../basic/Rectangle.ts';
-export type SVGExportOptions = {
+export type SvgExportOptions = {
     bounds?: 'view' | 'content' | RectangleLike;
     matrix?: Matrix;
     asString?: boolean;
@@ -16,5 +16,5 @@ export type SVGExportOptions = {
         node: SvgNode;
     }) => SvgNode | void;
 };
-export declare function exportItemSVG(item: Item, exportOptions?: SVGExportOptions): SVGElement | string | null;
-export declare function exportProjectSVG(project: Project, exportOptions?: SVGExportOptions): SVGElement | string;
+export declare function exportItemSvg(item: Item, exportOptions?: SvgExportOptions): SVGElement | string | null;
+export declare function exportProjectSvg(project: Project, exportOptions?: SvgExportOptions): SVGElement | string;

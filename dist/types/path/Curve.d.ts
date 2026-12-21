@@ -2,7 +2,7 @@ import { Base, CurveLocation, Line, Path, Point, Rectangle, Segment } from '../i
 import type { PointLike, SelectablePoint } from '../basic/Point.ts';
 import type { Matrix } from '../basic/Matrix.ts';
 import type { CurveType, CurveValues } from '../values/curve.ts';
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts';
 /**
  * The Curve object represents the parts of a path that are connected by
  * two following {@link Segment} objects. The curves of a path can be accessed
@@ -53,7 +53,7 @@ export declare class Curve extends Base {
         handle2?: PointLike;
         point2: PointLike;
     } | number[]);
-    _serialize(options: JSONOptions, dictionary: JSONDictionary): any;
+    _serialize(options: JsonOptions, dictionary: JsonDictionary): any;
     _changed(): void;
     /**
      * Returns a copy of the curve.

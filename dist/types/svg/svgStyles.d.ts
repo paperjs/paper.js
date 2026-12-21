@@ -9,8 +9,8 @@ export interface SvgStyle {
     type: SvgStyleType;
     property: string;
     attribute: string;
-    toSVG: Record<string, string> | null;
-    fromSVG: Record<string, string | boolean> | null;
+    toSvg: Record<string, string> | null;
+    fromSvg: Record<string, string | boolean> | null;
     exportFilter: ((item: Item, value: any) => boolean) | null;
 }
 /**

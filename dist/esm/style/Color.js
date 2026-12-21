@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 var _a;
-import { Base, ChangeFlag, EPSILON, Formatter, Gradient, Matrix, PatternDefinition, Point, SwatchDefinition, clamp, colorTypes, convertColor, equals, getContext, inject, isPlainObject, parseCSSColor, registerClasses, serialize } from "../internal.js";
+import { Base, ChangeFlag, EPSILON, Formatter, Gradient, Matrix, PatternDefinition, Point, SwatchDefinition, clamp, colorTypes, convertColor, deprecate, equals, getContext, inject, isPlainObject, parseCssColor, registerClasses, serialize } from "../internal.js";
 const { abs, min, random, round } = Math;
 // How far inside the radius the highlight of a radial gradient is kept:
 const highlightInset = 0.1;
@@ -132,7 +132,7 @@ function parseColor(args) {
     }
     else if (typeof arg === 'string') {
         ;
-        [type, values] = parseCSSColor(arg) ?? ['rgb', getNamedColor(arg)];
+        [type, values] = parseCssColor(arg) ?? ['rgb', getNamedColor(arg)];
     }
     else if (isPlainObject(arg)) {
         // Determine type by presence of object property names
@@ -591,7 +591,7 @@ export class Color extends Base {
      *     representation or as a CSS RGB / RGBA string
      * @return a CSS string representation of the color
      */
-    toCSS(hex) {
+    toCss(hex) {
         const isCached = (!hex &&
             this.#type !== 'gradient' &&
             this.#type !== 'pattern');
@@ -611,6 +611,13 @@ export class Color extends Base {
             this._canvasStyle = css;
         }
         return css;
+    }
+    /**
+     * @deprecated use {@link #toCss()} instead
+     */
+    toCSS(hex) {
+        deprecate('Color#toCSS() is deprecated, use Color#toCss() instead.');
+        return this.toCss(hex);
     }
     // Returns the components of a gradient color in the coordinates it's drawn
     // in, see getCanvasTransform():
@@ -650,7 +657,7 @@ export class Color extends Base {
             return this._canvasStyle;
         }
         if (this.#type !== 'gradient') {
-            return (this._canvasStyle = this.toCSS());
+            return (this._canvasStyle = this.toCss());
         }
         const components = this._getCanvasComponents(matrix, strokeMatrix);
         const [gradient, origin, destination] = components;
@@ -676,7 +683,7 @@ export class Color extends Base {
         const { stops } = gradient;
         for (const [i, stop] of stops.entries()) {
             // Spread stops without an offset evenly:
-            canvasGradient.addColorStop(stop.offset ?? i / (stops.length - 1), stop.color.toCSS());
+            canvasGradient.addColorStop(stop.offset ?? i / (stops.length - 1), stop.color.toCss());
         }
         if (isCacheable) {
             this._canvasStyle = canvasGradient;

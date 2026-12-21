@@ -11,9 +11,9 @@
  */
 // The entry of the pure-JS + WGSL WebGPU compute rendering backend, for
 // `use(webgpu)` with `paper` or `paper/core`.
-import { WebGPUBackend, createWebGPUBackend, webgpuBackendFactory } from "./WebGPUBackend.js";
-import { WebGPURenderer } from "./WebGPURenderer.js";
-export { WebGPUBackend, WebGPURenderer, createWebGPUBackend, webgpuBackendFactory };
+import { WebGpuBackend, createWebGpuBackend, webgpuBackendFactory } from "./WebGpuBackend.js";
+import { WebGpuRenderer } from "./WebGpuRenderer.js";
+export { WebGpuBackend, WebGpuRenderer, createWebGpuBackend, webgpuBackendFactory };
 /**
  * The WebGPU compute rendering backend, for `use(webgpu)` with `paper` or
  * `paper/core`.

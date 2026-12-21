@@ -1,5 +1,5 @@
 import { Item, Layer, Project } from '../internal.ts';
-export type SVGImportOptions = {
+export type SvgImportOptions = {
     expandShapes?: boolean;
     crossOrigin?: string;
     fetchImages?: boolean;
@@ -10,5 +10,5 @@ export type SVGImportOptions = {
         node: Element;
     }) => Item | void;
 };
-export declare function importSVG(source: SVGElement | string, options: SVGImportOptions | undefined, owner: Item | Project): Item | Layer[] | null;
-export declare function loadSVG(source: string | File, options: SVGImportOptions | undefined, owner: Item | Project): Promise<Item | Layer[] | null>;
+export declare function importSvg(source: SVGElement | string, options: SvgImportOptions | undefined, owner: Item | Project): Item | Layer[] | null;
+export declare function loadSvg(source: string | File, options: SvgImportOptions | undefined, owner: Item | Project): Promise<Item | Layer[] | null>;

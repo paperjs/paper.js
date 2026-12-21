@@ -7,7 +7,7 @@ import type { Style, StyleValues, TextStyleProperties } from '../style/Style.ts'
 import type { HitResult, HitTestOptions } from './HitResult.ts';
 import type { DrawParam } from './draw.ts';
 import type { BoundsOptions } from './Item.ts';
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts';
 /**
  * A Group is a collection of items. When you transform a Group, its children
  * are treated as a single unit without changing their relative positions.
@@ -213,7 +213,7 @@ export declare class Group extends Item {
     get buffered(): boolean;
     set buffered(buffered: boolean);
     _remove(options?: Parameters<Item['_remove']>[0]): boolean;
-    _serialize(options: JSONOptions, dictionary: JSONDictionary): any[];
+    _serialize(options: JsonOptions, dictionary: JsonDictionary): any[];
     _getBounds(matrix: Matrix | null, options: BoundsOptions): Rectangle | {
         rect: Rectangle;
         nonscaling: boolean;

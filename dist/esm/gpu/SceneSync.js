@@ -803,7 +803,7 @@ export class SceneSync {
                 this.#hasScaledBitmaps = true;
                 this.#maxScaledBitmapCap = max(this.#maxScaledBitmapCap, 2);
                 const effScale = clamp(renderScale, 1, 2);
-                const colorCss = shadowColor.toCSS();
+                const colorCss = shadowColor.toCss();
                 const cached = !inSymbol ? this.#shadowCache.get(item) : undefined;
                 let bmp = null;
                 let quadBounds = null;

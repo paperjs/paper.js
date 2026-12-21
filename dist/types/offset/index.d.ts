@@ -1,8 +1,8 @@
 /**
  * The offsets and stroke outlines of plain descriptions of paths, without the
  * items of the library, imported as `paper/offset`, with paths and regions
- * as in {@link paper/boolean}, and with its `parseSVGPath()` and
- * `formatSVGPath()` for SVG path data.
+ * as in {@link paper/boolean}, and with its `parseSvgPath()` and
+ * `formatSvgPath()` for SVG path data.
  *
  * @example
  * import { outline } from 'paper/offset'
@@ -16,7 +16,7 @@ import { offsetPath } from './offset.ts';
 import type { OffsetOptions } from './offset.ts';
 import type { OutlineOptions } from './outline.ts';
 import type { ProfileEntry } from '../values/profile.ts';
-export { formatSVGPath, parseSVGPath } from '../values/index.ts';
+export { formatSvgPath, parseSvgPath } from '../values/index.ts';
 export type { PathValues, RegionValues } from '../values/index.ts';
 export { offsetPath };
 export type { OffsetOptions } from './offset.ts';

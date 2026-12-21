@@ -339,7 +339,7 @@ function exportGradient(color, options) {
             const { alpha } = stopColor;
             attrs = {
                 'offset': offset ?? i / (stops.length - 1),
-                'stop-color': stopColor.toCSS(true)
+                'stop-color': stopColor.toCss(true)
             };
             // See setAttributes() for why the opacity is separated from the color:
             if (alpha < 1) {
@@ -440,7 +440,7 @@ function exportShadow(item, options) {
         result: 'offset'
     });
     add('feFlood', {
-        'flood-color': color.toCSS(true),
+        'flood-color': color.toCss(true),
         'flood-opacity': color.alpha,
         'result': 'color'
     });
@@ -636,11 +636,11 @@ function setAttributes(attrs, style, entry, value, direction, options) {
                         : value.pattern
                             ? exportPattern(value, options)
                             : // Hex, without the alpha, which goes into *-opacity:
-                                value.toCSS(true)
+                                value.toCss(true)
                     : type === 'array'
                         ? value.join(',')
                         : type === 'lookup'
-                            ? entry.toSVG[value]
+                            ? entry.toSvg[value]
                             : // Tracking is in thousandths of an em:
                                 type === 'tracking'
                                     ? value && `${value / 1000}em`
@@ -737,7 +737,7 @@ function exportDefinitions(node, options) {
     const { nodes } = options.definitions;
     if (nodes.length) {
         // We can only use svg nodes as definition containers. Wrap the node in
-        // one if it's a single item of another type, from Item#exportSVG():
+        // one if it's a single item of another type, from Item#exportSvg():
         if (svg.tag !== 'svg') {
             svg = createNode('svg', undefined, undefined, [node]);
         }
@@ -745,7 +745,7 @@ function exportDefinitions(node, options) {
     }
     return options.asString ? serializeSvg(svg) : createSvgNodes(svg);
 }
-function exportSVG(item, options) {
+function exportSvg(item, options) {
     // Write the output of the item's effects in its place, expanded, and shapes
     // with aligned strokes as paths, see exportAlignedStroke(), with the item
     // itself stored:
@@ -753,7 +753,7 @@ function exportSVG(item, options) {
         ? item.toPath(false)
         : null));
     if (output) {
-        const node = exportSVG(output, options);
+        const node = exportSvg(output, options);
         if (node) {
             storeItem(item, node, options);
         }
@@ -795,7 +795,7 @@ function exportSVG(item, options) {
 function storeItem(item, node, options) {
     node.attributes['data-paper-item'] = JSON.stringify({
         check: getGeometryHash(node),
-        item: item.exportJSON({ asString: false, precision: options.precision })
+        item: item.exportJson({ asString: false, precision: options.precision })
     });
 }
 function hasAlignedStroke(item) {
@@ -854,7 +854,7 @@ function createOptions(options) {
         ...options,
         formatter: new Formatter(options?.precision),
         definitions: createDefinitions(options?.idPrefix),
-        exportChild: exportSVG,
+        exportChild: exportSvg,
         // Getting the style values of groups walks all their children, so
         // cache the values of parents during each export:
         parentStyles: {},
@@ -898,18 +898,18 @@ function exportRoot(items, view, bounds, options) {
     }
     return exportDefinitions(node, options);
 }
-export function exportItemSVG(item, exportOptions) {
+export function exportItemSvg(item, exportOptions) {
     const options = { ...createOptions(exportOptions), root: item };
     const { bounds } = options;
     if (bounds || options.matrix) {
         return exportRoot([item], item.view, bounds, options);
     }
     else {
-        const node = exportSVG(item, options);
+        const node = exportSvg(item, options);
         return node && exportDefinitions(node, options);
     }
 }
-export function exportProjectSVG(project, exportOptions) {
+export function exportProjectSvg(project, exportOptions) {
     const options = createOptions(exportOptions);
     return exportRoot(project._children, project.view, options.bounds ?? 'view', options);
 }

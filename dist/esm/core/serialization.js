@@ -17,7 +17,7 @@ const classes = Object.create(null);
 /**
  * Registers classes with the library under their keys: Each key becomes the
  * `className` of its class, which its objects report, queries match and JSON
- * stores, and which `importJSON()` creates the class from again. Keys survive
+ * stores, and which `importJson()` creates the class from again. Keys survive
  * minification, while class names don't.
  *
  * @param classesByName the classes to register, by name
@@ -139,7 +139,7 @@ export function deserialize(json, create, resolve) {
             if (ctor) {
                 // Create serialized type and pass collected arguments to
                 // constructor(). If a create method is provided, handle our own
-                // creation. This is used in importJSONInto() to pass on insert =
+                // creation. This is used in importJsonInto() to pass on insert =
                 // false to all items except layers.
                 res = create ? create(ctor, res, json === root) : new ctor(...res);
             }
@@ -168,7 +168,7 @@ export function splitDictionary(json) {
         ? { definitions: json[0][1], root: json[1] }
         : { root: json };
 }
-export function exportJSON(value, options) {
+export function exportJson(value, options) {
     const json = serialize(value, options);
     return options?.asString === false ? json : JSON.stringify(json);
 }

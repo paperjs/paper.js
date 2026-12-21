@@ -1,5 +1,5 @@
 import type { PathValues, SimplifyOptions, SmoothOptions } from '../values/index.ts';
-export { formatSVGPath, parseSVGPath } from '../values/index.ts';
+export { formatSvgPath, parseSvgPath } from '../values/index.ts';
 export type { PathValues, SimplifyOptions, SmoothOptions } from '../values/index.ts';
 /**
  * Returns the path with the handles of its segments set so that its curves

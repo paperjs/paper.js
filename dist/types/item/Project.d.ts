@@ -6,10 +6,10 @@ import type { HostDefinition, Hosting } from './hosting.ts';
 import type { SizeLike } from '../basic/Size.ts';
 import type { PaperScope } from '../scope/PaperScope.ts';
 import type { HitResult, HitTestOptions } from './HitResult.ts';
-import type { SVGExportOptions } from '../svg/svgExport.ts';
-import type { SVGImportOptions } from '../svg/svgImport.ts';
+import type { SvgExportOptions } from '../svg/svgExport.ts';
+import type { SvgImportOptions } from '../svg/svgImport.ts';
 import type { MatchOptions } from './query.ts';
-import type { ExportJSONOptions, JSONDictionary, JSONOptions } from '../core/serialization.ts';
+import type { ExportJsonOptions, JsonDictionary, JsonOptions } from '../core/serialization.ts';
 import type { EventHandler, EventType } from '../core/Emitter.ts';
 type Handler = (this: Project, ...args: any[]) => any;
 type ActivateHandler = (this: Project, previous?: Project | null) => void;
@@ -96,7 +96,7 @@ export declare class Project extends PaperScopeItem {
         activate?: boolean;
         backend?: BackendPreference;
     });
-    _serialize(options: JSONOptions, dictionary: JSONDictionary): any;
+    _serialize(options: JsonOptions, dictionary: JsonDictionary): any;
     /**
      * Called whenever a change occurs in the project.
      *
@@ -589,13 +589,17 @@ export declare class Project extends PaperScopeItem {
      * @param [options] the serialization options
      * @return the exported JSON data
      */
-    exportJSON(options?: ExportJSONOptions & {
+    exportJson(options?: ExportJsonOptions & {
         asString?: true;
     }): string;
-    exportJSON(options: ExportJSONOptions & {
+    exportJson(options: ExportJsonOptions & {
         asString: false;
     }): unknown[];
-    exportJSON(options?: ExportJSONOptions): string | unknown[];
+    exportJson(options?: ExportJsonOptions): string | unknown[];
+    /**
+     * @deprecated use {@link #exportJson()} instead
+     */
+    exportJSON(options?: ExportJsonOptions): string | unknown[];
     /**
      * Imports (deserializes) the stored JSON data into the project.
      * Note that the project is not cleared first. You can call
@@ -605,6 +609,10 @@ export declare class Project extends PaperScopeItem {
      *
      * @param json the JSON data to import from
      * @return the imported item
+     */
+    importJson(json: string | unknown[]): Item | Item[];
+    /**
+     * @deprecated use {@link #importJson()} instead
      */
     importJSON(json: string | unknown[]): Item | Item[];
     /**
@@ -653,7 +661,7 @@ export declare class Project extends PaperScopeItem {
      * @example
      * // Export layers as Inkscape layers:
      * var ns = 'http://www.inkscape.org/namespaces/inkscape';
-     * var svg = project.exportSVG({
+     * var svg = project.exportSvg({
      *     asString: true,
      *     processNode: function(arg) {
      *         var item = arg.item;
@@ -666,7 +674,11 @@ export declare class Project extends PaperScopeItem {
      *     }
      * });
      */
-    exportSVG(options?: SVGExportOptions): SVGElement | string;
+    exportSvg(options?: SvgExportOptions): SVGElement | string;
+    /**
+     * @deprecated use {@link #exportSvg()} instead
+     */
+    exportSVG(options?: SvgExportOptions): SVGElement | string;
     /**
      * Converts the provided SVG content into Paper.js items and adds them to
      * the active layer of this project.
@@ -684,7 +696,7 @@ export declare class Project extends PaperScopeItem {
      * them. Layers inside other groups come back as {@link Layer} items inside
      * the imported group.
      *
-     * To load SVG from a URL or a file, see {@link #loadSVG(source)}.
+     * To load SVG from a URL or a file, see {@link #loadSvg(source)}.
      *
      * @option [options.expandShapes=false] {Boolean} whether imported shape
      *     items should be expanded to path items
@@ -693,12 +705,12 @@ export declare class Project extends PaperScopeItem {
      *     images with CORS
      * @option [options.fetchImages=true] {Boolean} whether `<image>` elements
      *     that link to files or URLs are imported, loading their images, and
-     *     whether items stored by `exportSVG()` are restored rather than
+     *     whether items stored by `exportSvg()` are restored rather than
      *     imported as drawn: Turn it off for untrusted SVG on servers, which
      *     could otherwise read local files and make requests. Images inlined as
      *     `data:` URLs are always imported
      * @option [options.insert=true] {Boolean} whether the imported items should
-     *     be added to the project that `importSVG()` is called on
+     *     be added to the project that `importSvg()` is called on
      * @option [options.applyMatrix={@link PaperScope#settings}.applyMatrix]
      *     {Boolean} whether the imported items should have their transformation
      *     matrices applied to their contents or not
@@ -719,25 +731,29 @@ export declare class Project extends PaperScopeItem {
      * @example
      * // Keep the SVG `class` attribute of items in their data, and export it
      * // again:
-     * var item = project.importSVG(svg, {
+     * var item = project.importSvg(svg, {
      *     processItem: function(arg) {
      *         var className = arg.node.getAttribute('class');
      *         if (className)
      *             arg.item.data.className = className;
      *     }
      * });
-     * var exported = project.exportSVG({
+     * var exported = project.exportSvg({
      *     processNode: function(arg) {
      *         var className = arg.item.data.className;
      *         if (className)
-     *             arg.node.setAttribute('class', className);
+     *             arg.node.attributes['class'] = className;
      *     }
      * });
      */
-    importSVG(svg: SVGElement | string, options?: SVGImportOptions): Item | Layer[] | null;
+    importSvg(svg: SVGElement | string, options?: SvgImportOptions): Item | Layer[] | null;
+    /**
+     * @deprecated use {@link #importSvg()} instead
+     */
+    importSVG(svg: SVGElement | string, options?: SvgImportOptions): Item | Layer[] | null;
     /**
      * Loads SVG from a URL or a file, and imports it as
-     * {@link #importSVG(svg)} does, with the same options.
+     * {@link #importSvg(svg)} does, with the same options.
      *
      * URLs are fetched as they are, so validate URLs that come from untrusted
      * sources first, especially on servers, where they could reach internal
@@ -745,13 +761,13 @@ export declare class Project extends PaperScopeItem {
      *
      * @param source the URL of the SVG file to fetch, or a `File` to read,
      *     e.g. from a file input
-     * @param [options] the import options, see {@link #importSVG(svg)}
+     * @param [options] the import options, see {@link #importSvg(svg)}
      * @return a promise of the imported item, or its layers
      *
      * @example
-     * var item = await project.loadSVG('drawing.svg');
+     * var item = await project.loadSvg('drawing.svg');
      */
-    loadSVG(source: string | File, options?: SVGImportOptions): Promise<Item | Layer[] | null>;
+    loadSvg(source: string | File, options?: SvgImportOptions): Promise<Item | Layer[] | null>;
     _removeOn(type: string): void;
     _hasDrawHandlers(): boolean;
     draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number, view?: View, update?: Pick<DrawParam, 'areas' | 'clip' | 'isMoved' | 'padding'>): void;

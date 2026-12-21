@@ -8,7 +8,7 @@ import type { DrawParam } from '../item/draw.ts';
 import type { HitTestOptions } from '../item/HitResult.ts';
 import type { TextLine } from './layout.ts';
 import type { TextRangeProps } from './TextRange.ts';
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts';
 export type TextOrientation = 'horizontal' | 'vertical';
 /**
  * The TextItem type allows you to create typography. Its functionality is
@@ -28,7 +28,7 @@ export declare class TextItem extends Item {
     }> | null;
     _visibleEnd: number;
     _initializeContent(project: Project): void;
-    _serialize(options: JSONOptions, dictionary: JSONDictionary): any[];
+    _serialize(options: JsonOptions, dictionary: JsonDictionary): any[];
     _equals(item: TextItem): boolean;
     _changed(flags: number): void;
     copyContent(source: this): void;

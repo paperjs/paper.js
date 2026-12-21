@@ -1,13 +1,13 @@
 import { Formatter } from '../util/Formatter.ts';
-export type ExportJSONOptions = {
+export type ExportJsonOptions = {
     asString?: boolean;
     precision?: number;
 };
-export type JSONOptions = ExportJSONOptions & {
+export type JsonOptions = ExportJsonOptions & {
     formatter: Formatter;
     content?: boolean;
 };
-export type JSONDictionary = {
+export type JsonDictionary = {
     definitions: Record<string, unknown[]>;
     references: Record<string, [string]>;
     add(item: {
@@ -18,7 +18,7 @@ export type JSONDictionary = {
 /**
  * Registers classes with the library under their keys: Each key becomes the
  * `className` of its class, which its objects report, queries match and JSON
- * stores, and which `importJSON()` creates the class from again. Keys survive
+ * stores, and which `importJson()` creates the class from again. Keys survive
  * minification, while class names don't.
  *
  * @param classesByName the classes to register, by name
@@ -29,7 +29,7 @@ export declare function getClass(name: string): (new (...args: any[]) => any) | 
  * Serializes the passed object into a format that can be passed to
  * `JSON.stringify()` for JSON serialization.
  */
-export declare function serialize(object: any, options?: Partial<JSONOptions> | null, compact?: boolean, dictionary?: JSONDictionary): any;
+export declare function serialize(object: any, options?: Partial<JsonOptions> | null, compact?: boolean, dictionary?: JsonDictionary): any;
 /**
  * Deserializes from parsed JSON data. A simple convention is followed: Array
  * values with a string at the first position are links to deserializable
@@ -57,7 +57,7 @@ export declare function splitDictionary(json: any): {
  * @param [options] the serialization options
  * @return the exported JSON data
  */
-export declare function exportJSON(value: unknown, options?: ExportJSONOptions & {
+export declare function exportJson(value: unknown, options?: ExportJsonOptions & {
     asString?: true;
 }): string;
-export declare function exportJSON(value: unknown, options?: ExportJSONOptions): unknown;
+export declare function exportJson(value: unknown, options?: ExportJsonOptions): unknown;

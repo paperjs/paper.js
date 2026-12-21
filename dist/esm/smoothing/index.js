@@ -12,7 +12,7 @@
 /**
  * The smoothing and simplifying of plain descriptions of paths, without the
  * items of the library, imported as `paper/smoothing`, with paths as in
- * {@link paper/boolean}, and with its `parseSVGPath()` and `formatSVGPath()`
+ * {@link paper/boolean}, and with its `parseSvgPath()` and `formatSvgPath()`
  * for SVG path data.
  *
  * @example
@@ -23,7 +23,7 @@
  * @module paper/smoothing
  */
 import { fitRange, getPathSegments, smoothSegments } from "../values/index.js";
-export { formatSVGPath, parseSVGPath } from "../values/index.js";
+export { formatSvgPath, parseSvgPath } from "../values/index.js";
 /**
  * Returns the path with the handles of its segments set so that its curves
  * run smoothly through its points, as {@link PathItem#smooth()} does.

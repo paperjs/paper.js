@@ -1,5 +1,5 @@
 import { Item, Matrix, Project, Raster, Rectangle, Style, TextItem } from '../internal.ts';
-import type { ExportJSONOptions } from '../core/serialization.ts';
+import type { ExportJsonOptions } from '../core/serialization.ts';
 import type { TextLine } from '../text/layout.ts';
 import type { BoundsOptions } from '../item/Item.ts';
 import type { HostDefinition, Hosting } from '../item/hosting.ts';
@@ -53,7 +53,7 @@ export declare class DocumentHosting implements Hosting {
     definitionsByKey: Record<string, HostDefinition>;
     dataItems: Map<Item, string>;
     constructor(project: Project, host: Host);
-    importJSON(json: any[] | string, target?: Item): any;
+    importJson(json: any[] | string, target?: Item): any;
     setChildren(owner: Item | Project, columns: HostColumns): void;
     setKey(object: Item | HostDefinition, key: number | string): void;
     leave(item: Item, project: Project): boolean;
@@ -69,7 +69,7 @@ export declare class DocumentHosting implements Hosting {
     getNewDefinitions(): HostDefinition[];
     reloadDefinition(definition: HostDefinition): void;
     getItemByKey(key: number): Item | null;
-    exportContent(item: Item, options?: ExportJSONOptions): any;
+    exportContent(item: Item, options?: ExportJsonOptions): any;
     importContent(item: Item, json: string | any[]): void;
     load(item: Item): void;
     loadContent(item: Item): void;
@@ -143,7 +143,7 @@ declare module '../item/Project.ts' {
          *
          * A host without `getChildren()` has no document of its own: the items
          * of the project are the document, which starts empty and loads through
-         * {@link #importJSON(json)}. Its items have no keys and are never
+         * {@link #importJson(json)}. Its items have no keys and are never
          * shells, so the host needs none of `getBounds()`, `getContent()`,
          * `getImage()`, `getStory()` and `getAncestorKeys()`. It can still share
          * definitions by their keys, and {@link #takeChanges()} lists the
@@ -164,7 +164,7 @@ declare module '../item/Project.ts' {
          *   them when their bounds are needed, and again after the host sent
          *   their record again.
          * - `getContent(key)`, which returns the node's own content in the form
-         *   of {@link Item#importJSON(json)}, without children. Linked text
+         *   of {@link Item#importJson(json)}, without children. Linked text
          *   gives `linked`, the keys of its story's text items in order, and
          *   leaves out its story. Rasters give their `size` without a `source`
          *   and `crossOrigin`, and those whose image is linked to a file give
@@ -184,13 +184,13 @@ declare module '../item/Project.ts' {
          * - `getStory(key)`, for linked text, which returns its story with the
          *   key of any of its text items: `content` or `runs`, `paragraphs`,
          *   and the character and paragraph styles, as
-         *   {@link Item#exportJSON(options)} writes them in the JSON of a
+         *   {@link Item#exportJson(options)} writes them in the JSON of a
          *   text item.
          * - `getAncestorKeys(key)`, which returns the keys from the top level
          *   down to the node's parent.
          * - Optionally `layOut(json, start, key)`, which lays out a text item
          *   from `start` in its story, given as the JSON string that
-         *   {@link Item#exportJSON(options)} writes of it as the script holds
+         *   {@link Item#exportJson(options)} writes of it as the script holds
          *   it, or as `null` where the script didn't change it since it
          *   loaded or the host took its changes with
          *   {@link Project#takeChanges()}, for the host to lay out its own
@@ -213,13 +213,13 @@ declare module '../item/Project.ts' {
          *   of its items refers to as `['@key']`, as in `fillColor: ['pattern',
          *   ['@pattern/Dots'], matrix]` or `definition: ['@symbol/Star']`.
          *   It returns the definition in the form of
-         *   {@link Item#exportJSON(options)}, with its whole item:
+         *   {@link Item#exportJson(options)}, with its whole item:
          *   `['PatternDefinition', item, { size, pitch, shift }]` or
          *   `['SymbolDefinition', item]`, always: for a key that it has no
          *   definition of, an empty one of the type, as
          *   `['SymbolDefinition', ['Group', {}]]`. Each definition loads
          *   once, and the JSON of the items that use it, as
-         *   {@link Item#exportJSON(options)} writes it, refers to it by its
+         *   {@link Item#exportJson(options)} writes it, refers to it by its
          *   key again. Definitions that scripts create have no key, and are
          *   written out whole, until the host sets their `key`, which it can
          *   only set once. {@link Project#takeChanges()} lists those that the
@@ -270,26 +270,26 @@ declare module '../item/Project.ts' {
         getItemByKey(key: number): Item | null;
         /**
          * Exports the item's own content as JSON, as
-         * {@link Item#exportJSON(options)} does, but without the children of
+         * {@link Item#exportJson(options)} does, but without the children of
          * groups and layers, which are items with content of their own. Compound
          * paths keep their paths. The definitions of the host are referred to by
          * their keys, see {@link #host}.
          *
          * @param item the item to export the content of
          * @param [options] the serialization options, see
-         *     {@link Item#exportJSON(options)}
+         *     {@link Item#exportJson(options)}
          * @return the exported JSON data
          */
-        exportContent(item: Item, options?: ExportJSONOptions & {
+        exportContent(item: Item, options?: ExportJsonOptions & {
             asString?: true;
         }): string;
-        exportContent(item: Item, options: ExportJSONOptions & {
+        exportContent(item: Item, options: ExportJsonOptions & {
             asString: false;
         }): unknown[];
         /**
          * Imports content that {@link #exportContent(item, options)} gave into
          * the item, e.g. to undo a change. What the JSON leaves out is reset, as
-         * {@link Item#importJSON(json)} does, but groups and layers keep their
+         * {@link Item#importJson(json)} does, but groups and layers keep their
          * children, with what is selected of them. The import is the host's,
          * not a change of a script, so {@link #takeChanges()} doesn't list it.
          *

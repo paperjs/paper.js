@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 // The functionality needed to convert an SVG DOM to a Paper.js DOM.
-import { Color, Gradient, GradientStop, Group, Item, Layer, Matrix, Path, PathItem, PatternDefinition, Point, PointText, Project, Raster, Rectangle, Shape, Size, Style, SymbolDefinition, SymbolItem, camelize, createSvgElement, fetchText, getDocument, getGeometryHash, getScope, getStyles, getSvgAttribute, getWindow, importJSON, isPlainObject, svgStyles, transformItem } from "../internal.js";
+import { Color, Gradient, GradientStop, Group, Item, Layer, Matrix, Path, PathItem, PatternDefinition, Point, PointText, Project, Raster, Rectangle, Shape, Size, Style, SymbolDefinition, SymbolItem, camelize, createSvgElement, fetchText, getDocument, getGeometryHash, getScope, getStyles, getSvgAttribute, getWindow, importJson, isPlainObject, svgStyles, transformItem } from "../internal.js";
 const { min, max } = Math;
 // The absolute units of CSS in px:
 const units = {
@@ -611,7 +611,7 @@ const attributes = {};
 // <use> elements too, see importers.use:
 const inheritedAttributes = new Set();
 for (const entry of Object.values(svgStyles)) {
-    const { attribute, property, type, fromSVG } = entry;
+    const { attribute, property, type, fromSvg } = entry;
     if (property in Style.prototype) {
         inheritedAttributes.add(attribute);
     }
@@ -619,7 +619,7 @@ for (const entry of Object.values(svgStyles)) {
         if (property in item) {
             // The style properties are set by their names:
             const values = item;
-            values[property] = convertValue(value, type, fromSVG, options);
+            values[property] = convertValue(value, type, fromSvg, options);
             if (type === 'color') {
                 // Do not use result of convertValue() above, since calling
                 // the setter will convert a color and clone it if necessary
@@ -856,7 +856,7 @@ function restoreItem(node, options) {
             !(options.fetchImages === false && hasLinkedRaster(item))) {
             // Restore against clean Paper defaults so enclosing SVG styles (e.g.
             // black default fill on a <defs> wrapper <svg>) don't leak into items:
-            return importWithStyle(new Style(), () => importJSON(item));
+            return importWithStyle(new Style(), () => importJson(item));
         }
     }
     return null;
@@ -999,7 +999,7 @@ function getContent(group) {
 function isPlainGroup(item) {
     return item instanceof Group && !(item instanceof Layer);
 }
-export function importSVG(source, options, owner) {
+export function importSvg(source, options, owner) {
     if (!source) {
         return null;
     }
@@ -1011,7 +1011,7 @@ export function importSVG(source, options, owner) {
             ? new (getDocument().defaultView.DOMParser)().parseFromString(source.trim(), 'image/svg+xml')
             : getDocument().getElementById(source);
     if (!node) {
-        throw new Error(`Unable to find the SVG element '${source}', use loadSVG() to load files.`);
+        throw new Error(`Unable to find the SVG element '${source}', use loadSvg() to load files.`);
     }
     if (!node.nodeName) {
         throw new Error(`Unsupported SVG source: '${source}'.`);
@@ -1058,13 +1058,13 @@ export function importSVG(source, options, owner) {
     }
     return layers || item;
 }
-// NOTE: Documentation is in Project#loadSVG()
-export async function loadSVG(source, options, owner) {
+// NOTE: Documentation is in Project#loadSvg()
+export async function loadSvg(source, options, owner) {
     const scope = getScope();
     const svg = typeof source === 'string' ? await fetchText(source) : await source.text();
     // Import in the scope that started loading:
     scope.activate();
-    return importSVG(svg, options, owner);
+    return importSvg(svg, options, owner);
 }
 // Imports content with `style` as the project's current style, which the
 // items created take as their default, and restores it also on failure:

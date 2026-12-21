@@ -14,7 +14,7 @@ import { outlineStroke } from "./outline.js";
 import { booleanOperators, traceRegions, uniteRegions } from "../boolean/operations.js";
 import { getPathDashes, getPathLength } from "../values/path.js";
 import { getProfileEntries, getProfilePens } from "../values/profile.js";
-export { formatSVGPath, parseSVGPath } from "../values/index.js";
+export { formatSvgPath, parseSvgPath } from "../values/index.js";
 export { offsetPath };
 const { abs } = Math;
 /**

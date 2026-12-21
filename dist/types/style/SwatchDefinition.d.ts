@@ -2,7 +2,7 @@ import { Color, Definition, Gradient } from '../internal.ts';
 import type { ColorLike } from './Color.ts';
 import type { GradientLike } from './Gradient.ts';
 import type { Project } from '../item/Project.ts';
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts';
 /**
  * A swatch definition is a named color or gradient that colors refer to, see
  * {@link Color#swatch}. Changing the swatch's color or gradient changes all
@@ -41,7 +41,7 @@ export declare class SwatchDefinition extends Definition {
         gradient?: GradientLike | null;
         name?: string | null;
     });
-    _serializeDefinition(options: JSONOptions, dictionary: JSONDictionary): [string];
+    _serializeDefinition(options: JsonOptions, dictionary: JsonDictionary): [string];
     _getProps(): Record<string, unknown>;
     _changed(flags?: number): void;
     /**

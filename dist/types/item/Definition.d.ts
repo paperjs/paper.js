@@ -1,6 +1,6 @@
 import { Base } from '../internal.ts';
 import type { Project } from './Project.ts';
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts';
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts';
 export declare class Definition extends Base {
     _name: string | null;
     _key: string | null | undefined;
@@ -17,6 +17,6 @@ export declare class Definition extends Base {
     _notifyUsers(notify: () => void): void;
     get name(): string | null;
     set name(name: string | null);
-    _serialize(options: JSONOptions, dictionary: JSONDictionary): any;
-    _serializeDefinition(options: JSONOptions, dictionary: JSONDictionary): any;
+    _serialize(options: JsonOptions, dictionary: JsonDictionary): any;
+    _serializeDefinition(options: JsonOptions, dictionary: JsonDictionary): any;
 }
