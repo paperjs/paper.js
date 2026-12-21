@@ -25,6 +25,14 @@
       "types": "./dist/types/core.d.ts",
       "default": "./dist/esm/core.js"
     },
+    "./canvas": {
+      "types": "./dist/types/canvas/index.d.ts",
+      "default": "./dist/esm/canvas/index.js"
+    },
+    "./webgpu": {
+      "types": "./dist/types/webgpu/index.d.ts",
+      "default": "./dist/esm/webgpu/index.js"
+    },
     "./paperscript": {
       "types": "./dist/types/paperscript/index.d.ts",
       "default": "./dist/esm/paperscript/index.js"
@@ -99,6 +107,7 @@
     "@napi-rs/canvas": "^1.2.1",
     "@vitest/browser-playwright": "^5.0.5",
     "@vitest/coverage-v8": "^5.0.5",
+    "@webgpu/types": "^0.1.74",
     "eslint": "^10.13.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.7",

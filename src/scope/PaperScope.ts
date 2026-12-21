@@ -21,6 +21,7 @@ import type { TransformOptions } from '../item/Item.ts'
 import type { Tool } from '../tool/Tool.ts'
 import type { View } from '../view/View.ts'
 import type { SizeLike } from '../basic/Size.ts'
+import type { BackendPreference } from '../core/backends.ts'
 import type { BlendMode } from '../canvas/blendModes.ts'
 import packageJson from '../../package.json' with { type: 'json' }
 
@@ -240,12 +241,15 @@ export class PaperScope extends Base {
    * with, or an ID string by which to find the element, or the size of the
    * canvas to be created for usage in a web worker.
    */
-  setup(element: HTMLCanvasElement | string | SizeLike): this {
+  setup(
+    element: HTMLCanvasElement | OffscreenCanvas | string | SizeLike,
+    options?: { backend?: BackendPreference }
+  ): this {
     // Make sure this is the active scope, so the created project and view are
     // automatically associated with it.
     this.activate()
     // Create an empty project for the scope.
-    this.project = new Project(element)
+    this.project = new Project(element, options)
     return this
   }
 

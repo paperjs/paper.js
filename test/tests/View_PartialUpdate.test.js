@@ -615,11 +615,11 @@ describe('View Partial Updates', () => {
   // Updates the view until the next picture is taken, and tells whether one
   // was:
   function takePicture(view) {
-    const kept = view._kept
-    for (let i = 0; i < 10 && view._kept === kept; i++) {
+    const { kept } = view._backend
+    for (let i = 0; i < 10 && view._backend.kept === kept; i++) {
       view.update()
     }
-    return view._kept !== kept
+    return view._backend.kept !== kept
   }
 
   testFastZoom('zooming out with fastZoom', 0.75, (getAlpha, isSame, view) => {
@@ -652,7 +652,7 @@ describe('View Partial Updates', () => {
       // The picture was drawn for a zoom further out than the view's, so it
       // still covers the view, which the overview doesn't tell apart:
       equals(
-        view._kept.matrix.a < view.matrix.a,
+        view._backend.kept.matrix.a < view.matrix.a,
         true,
         'it covers what the zoom uncovered'
       )

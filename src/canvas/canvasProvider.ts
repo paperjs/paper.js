@@ -24,6 +24,25 @@ export const maxKeptArea = 256 * 256
 const maxCanvases = 8
 
 /**
+ * Creates a fresh canvas of the given size without acquiring a rendering
+ * context, or returns null in workers without OffscreenCanvas.
+ *
+ * @private
+ */
+export function createCanvas(width: number, height: number): Canvas | null {
+  const window = getWindow()
+  // Web-workers have no DOM, but may support OffscreenCanvas:
+  if (!window && !globalThis.OffscreenCanvas) return null
+  if (window) {
+    const canvas = getDocument()!.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    return canvas
+  }
+  return new OffscreenCanvas(width, height)
+}
+
+/**
  * Returns a canvas of the given size, reusing one that was released if there
  * is one, or null in workers without OffscreenCanvas.
  *
@@ -36,9 +55,6 @@ export function getCanvas(
   { width, height }: Size,
   options?: Options
 ): Canvas | null {
-  const window = getWindow()
-  // Web-workers have no DOM, but may support OffscreenCanvas:
-  if (!window && !globalThis.OffscreenCanvas) return null
   const { minimum, ...settings } = options ?? {}
   const fits = (canvas: Canvas) =>
     minimum
@@ -54,22 +70,21 @@ export function getCanvas(
     }
   }
   const canvas =
-    index >= 0
-      ? canvases.splice(index, 1)[0]
-      : window
-        ? getDocument()!.createElement('canvas')
-        : new OffscreenCanvas(width, height)
+    index >= 0 ? canvases.splice(index, 1)[0] : createCanvas(width, height)
+  if (!canvas) return null
   // The 2D contexts of canvases and offscreen canvases share what we use:
   const context = (canvas as HTMLCanvasElement).getContext('2d', settings)
   if (!context) {
     throw new Error('Unable to get the 2D context of a canvas.')
   }
-  if (fits(canvas)) {
-    resetContext(context as CanvasRenderingContext2D)
-  } else {
-    // Resizing clears the pixels and resets the context's state.
-    canvas.width = width
-    canvas.height = height
+  if (index >= 0) {
+    if (fits(canvas)) {
+      resetContext(context as CanvasRenderingContext2D)
+    } else {
+      // Resizing clears the pixels and resets the context's state.
+      canvas.width = width
+      canvas.height = height
+    }
   }
   return canvas
 }

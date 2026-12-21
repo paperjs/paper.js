@@ -81,13 +81,13 @@ function measure<T>(
   callback: (ctx: CanvasRenderingContext2D) => T,
   fallback: T
 ): T {
-  const ctx = view._context ?? getContext({ width: 1, height: 1 })
+  const ctx = view.context ?? getContext({ width: 1, height: 1 })
   if (ctx) {
     ctx.save()
     ctx.font = font
     const result = callback(ctx)
     ctx.restore()
-    if (ctx !== view._context) {
+    if (ctx !== view.context) {
       releaseCanvas(ctx)
     }
     return result

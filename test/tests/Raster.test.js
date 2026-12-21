@@ -331,7 +331,7 @@ describe('Raster', () => {
       'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAABlJREFUeNpi+s/AwPCfgYmR4f9/hv8AAQYAHiAFAS8Lwy8AAAAASUVORK5CYII='
     )
     const { view } = raster
-    const context = view._context
+    const { context } = view
     raster.onLoad = () => {
       const originalValue = context.imageSmoothingEnabled
       raster.smoothing = false
