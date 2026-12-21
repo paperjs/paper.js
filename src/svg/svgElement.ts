@@ -178,6 +178,34 @@ export function getSvgAttribute(node: Element, name: string): string | null {
 }
 
 /**
+ * Sets one SVG attribute on the node, in its namespace if it has one.
+ *
+ * @private
+ */
+export function setSvgAttribute(node: Element, name: string, value: string) {
+  const namespace = attributeNamespace[name]
+  if (namespace) {
+    node.setAttributeNS(namespace, name, value)
+  } else {
+    node.setAttribute(name, value)
+  }
+}
+
+/**
+ * Removes one SVG attribute from the node, in its namespace if it has one.
+ *
+ * @private
+ */
+export function removeSvgAttribute(node: Element, name: string) {
+  const namespace = attributeNamespace[name]
+  if (namespace) {
+    node.removeAttributeNS(namespace, name)
+  } else {
+    node.removeAttribute(name)
+  }
+}
+
+/**
  * Sets the attributes on the node, in their namespaces if they have one, with
  * their numbers formatted by the formatter.
  *
@@ -190,15 +218,10 @@ export function setSvgAttributes<T extends Element>(
 ): T {
   for (const name in attributes) {
     let value = attributes[name]
-    const namespace = attributeNamespace[name]
     if (typeof value === 'number' && formatter) {
       value = formatter.number(value)
     }
-    if (namespace) {
-      node.setAttributeNS(namespace, name, value)
-    } else {
-      node.setAttribute(name, value)
-    }
+    setSvgAttribute(node, name, value)
   }
   return node
 }
