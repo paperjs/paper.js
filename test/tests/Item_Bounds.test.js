@@ -175,6 +175,19 @@ describe('Item Bounds', () => {
     )
   })
 
+  test('path.strokeBounds when its stroke color changes', () => {
+    const path = Path.rectangle({
+      point: [0, 0],
+      size: [10, 10],
+      strokeWidth: 10
+    })
+    equals(path.strokeBounds, new Rectangle(0, 0, 10, 10), 'without color')
+    path.strokeColor = 'black'
+    equals(path.strokeBounds, new Rectangle(-5, -5, 20, 20), 'with color')
+    path.strokeColor = null
+    equals(path.strokeBounds, new Rectangle(0, 0, 10, 10), 'removed')
+  })
+
   test('shape.strokeBounds when scaled without strokeScaling', () => {
     const shape = Shape.rectangle({
       point: [5, 5],

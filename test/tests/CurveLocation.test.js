@@ -77,4 +77,14 @@ describe('CurveLocation', () => {
     path.insert(1, [20, 0])
     equals(location.segment === path.segments[1], true)
   })
+
+  test('CurveLocation#time after transforming its path', () => {
+    const path = Path.line([0, 0], [100, 0])
+    const location = path.getLocationAt(50)
+    path.scale(2, [0, 0])
+    // As after editing segments, the location keeps its point:
+    equals(location.point, new Point(50, 0), 'point')
+    equals(location.curve.getPointAtTime(location.time), location.point)
+    equals(location.offset, 50, 'offset')
+  })
 })

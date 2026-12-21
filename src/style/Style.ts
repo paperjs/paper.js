@@ -144,6 +144,8 @@ export const baselinePositions = {
 const autoLineHeight = 1.2
 
 const flags: StyleValues<number> = {
+  // Whether there is a stroke decides the stroke bounds, see hasStroke():
+  strokeColor: Change.STROKE,
   strokeWidth: Change.STROKE,
   strokeCap: Change.STROKE,
   strokeJoin: Change.STROKE,
