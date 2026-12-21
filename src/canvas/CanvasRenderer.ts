@@ -25,7 +25,7 @@ import {
   releaseLargeCanvases,
   resetContext
 } from '../internal.ts'
-import type { ViewBackend, ViewBackendFactory } from '../core/backends.ts'
+import type { ViewRenderer, ViewRendererFactory } from '../core/renderers.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { ViewUpdate } from '../item/draw.ts'
 import type { Item } from '../item/Item.ts'
@@ -54,11 +54,11 @@ const sliceCount = 32
 const maxAhead = 0.125
 
 /**
- * The Canvas 2D rendering backend for {@link View}. Owns the 2D rendering
+ * The Canvas 2D renderer for {@link View}. Owns the 2D rendering
  * context, partial dirty-rect updates, fast-zoom picture caching, and tool
  * overlay canvas.
  */
-export class CanvasBackend implements ViewBackend {
+export class CanvasRenderer implements ViewRenderer {
   readonly name = 'canvas'
   readonly element: HTMLCanvasElement
   readonly context: CanvasRenderingContext2D
@@ -666,13 +666,13 @@ export function resolveCanvasElement(
   return canvas as HTMLCanvasElement
 }
 
-export const canvasBackendFactory: ViewBackendFactory = {
+export const canvasRendererFactory: ViewRendererFactory = {
   name: 'canvas',
   isSupported() {
     return !!getWindow()
   },
   create(view, target) {
-    return new CanvasBackend(view, resolveCanvasElement(target))
+    return new CanvasRenderer(view, resolveCanvasElement(target))
   }
 }
 

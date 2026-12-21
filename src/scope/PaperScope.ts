@@ -21,7 +21,7 @@ import type { TransformOptions } from '../item/Item.ts'
 import type { Tool } from '../tool/Tool.ts'
 import type { View } from '../view/View.ts'
 import type { SizeLike } from '../basic/Size.ts'
-import type { BackendPreference } from '../core/backends.ts'
+import type { RendererPreference } from '../core/renderers.ts'
 import type { BlendMode } from '../canvas/blendModes.ts'
 import packageJson from '../../package.json' with { type: 'json' }
 
@@ -243,7 +243,7 @@ export class PaperScope extends Base {
    */
   setup(
     element: HTMLCanvasElement | OffscreenCanvas | string | SizeLike,
-    options?: { backend?: BackendPreference }
+    options?: { renderer?: RendererPreference }
   ): this {
     // Make sure this is the active scope, so the created project and view are
     // automatically associated with it.

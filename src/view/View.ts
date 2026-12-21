@@ -47,16 +47,16 @@ import {
   removeView,
   requestFrame,
   resetFocus,
-  resolveBackendFactory,
+  resolveRendererFactory,
   setPrefixed,
   updateFocus
 } from '../internal.ts'
 import type { EventHandler, EventHandlers, EventType } from '../core/Emitter.ts'
 import type {
-  BackendPreference,
-  ViewBackend,
-  ViewBackendFactory
-} from '../core/backends.ts'
+  RendererPreference,
+  ViewRenderer,
+  ViewRendererFactory
+} from '../core/renderers.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { RectangleLike } from '../basic/Rectangle.ts'
@@ -135,8 +135,8 @@ export class View extends Emitter {
   _project: Project | null
   // Views in workers have no element:
   _element: HTMLCanvasElement | null
-  // The active rendering backend, or null for headless views:
-  _backend: ViewBackend | null = null
+  // The active renderer, or null for headless views:
+  _renderer: ViewRenderer | null = null
   _pixelRatio: number
   _viewSize: Size
   _matrix: Matrix
@@ -166,13 +166,13 @@ export class View extends Emitter {
   constructor(
     project: Project,
     element: HTMLCanvasElement | OffscreenCanvas | SizeLike | null,
-    factory?: ViewBackendFactory | null
+    factory?: ViewRendererFactory | null
   ) {
     super()
-    // The backend takes the canvas, or creates one of the given size:
-    this._backend = factory?.create(this, element) ?? null
+    // The renderer takes the canvas, or creates one of the given size:
+    this._renderer = factory?.create(this, element) ?? null
     const window = getWindow()
-    const canvas = this._backend?.element
+    const canvas = this._renderer?.element
     let size: Size
     if (window && canvas) {
       const getSizeAttribute = (name: 'width' | 'height') => (
@@ -261,33 +261,33 @@ export class View extends Emitter {
     // Without a display, as on Node.js, views don't update by themselves:
     this._autoUpdate = hasDisplay()
     // The canvas may not be clear yet:
-    this._needsUpdate = !!this._backend
+    this._needsUpdate = !!this._renderer
   }
 
   /**
-   * The 2D rendering context of the view's canvas, or `null` for backends
+   * The 2D rendering context of the view's canvas, or `null` for renderers
    * that don't draw with one, such as WebGPU.
    */
   get context(): CanvasRenderingContext2D | null {
-    return this._backend?.context ?? null
+    return this._renderer?.context ?? null
   }
 
   /**
-   * The name of the view's rendering backend, e.g. `'canvas'` or `'webgpu'`,
+   * The name of the view's renderer, e.g. `'canvas'` or `'webgpu'`,
    * or `null` for views without one, as in workers.
    */
-  get backend(): string | null {
-    return this._backend?.name ?? null
+  get renderer(): string | null {
+    return this._renderer?.name ?? null
   }
 
-  // Replaces the backend on a new canvas in place of the old one, as canvases
+  // Replaces the renderer on a new canvas in place of the old one, as canvases
   // keep their first kind of context, e.g. when WebGPU fails to start:
-  _setBackend(factory: ViewBackendFactory) {
+  _setRenderer(factory: ViewRendererFactory) {
     const element = this._element
     const canvas = element?.cloneNode(false) as HTMLCanvasElement | undefined
-    this._backend?.remove()
+    this._renderer?.remove()
     removeView(this)
-    this._backend = factory.create(this, canvas ?? this._viewSize)
+    this._renderer = factory.create(this, canvas ?? this._viewSize)
     if (element && canvas) {
       element.replaceWith(canvas)
       this._element = canvas
@@ -304,8 +304,8 @@ export class View extends Emitter {
     if (!this._project) {
       return false
     }
-    this._backend?.remove()
-    this._backend = null
+    this._renderer?.remove()
+    this._renderer = null
     removeView(this)
     // Unlink from project
     const project = this._project
@@ -378,13 +378,13 @@ export class View extends Emitter {
 
   set fastZoom(fastZoom: boolean) {
     this._fastZoom = fastZoom
-    this._backend?.onFastZoomChange?.(fastZoom)
+    this._renderer?.onFastZoomChange?.(fastZoom)
   }
 
-  // Tells the backend what to draw again, all of it without an item, and
+  // Tells the renderer what to draw again, all of it without an item, and
   // requests an update:
   _invalidate(item?: Item, flags?: number) {
-    this._backend?.invalidate(item, flags)
+    this._renderer?.invalidate(item, flags)
     this.#requestUpdate()
   }
 
@@ -409,7 +409,7 @@ export class View extends Emitter {
    */
   // @overridable
   update(force?: boolean): boolean {
-    return this._backend?.update(this._project, force) ?? false
+    return this._renderer?.update(this._project, force) ?? false
   }
 
   /**
@@ -531,7 +531,7 @@ export class View extends Emitter {
   }
 
   _changed() {
-    // The backends compare the view's matrix with the one they drew with:
+    // The renderers compare the view's matrix with the one they drew with:
     this.#requestUpdate()
     // Force recalculation of these values next time they are requested.
     this.#bounds = this.#decomposed = undefined
@@ -604,7 +604,7 @@ export class View extends Emitter {
   }
 
   _setElementSize(width: number, height: number) {
-    this._backend?.resize(width, height, this._pixelRatio)
+    this._renderer?.resize(width, height, this._pixelRatio)
     // Set the size of non-resizable canvases through their style, as they
     // would appear too big on HiDPI screens otherwise. Also at a pixel
     // ratio of 1, so they behave the same on every screen (#2088):
@@ -1059,7 +1059,7 @@ export class View extends Emitter {
   static create(
     project: Project,
     element: HTMLCanvasElement | OffscreenCanvas | string | SizeLike | null,
-    options?: { backend?: BackendPreference }
+    options?: { renderer?: RendererPreference }
   ): View {
     const document = getDocument()
     let canvas = element
@@ -1070,18 +1070,21 @@ export class View extends Emitter {
       }
     }
     const window = getWindow()
-    // The backend comes from the options, or from the canvas's attribute:
-    const backend = (
-      options?.backend ?? (
+    // The renderer comes from the options, or from the canvas's attribute:
+    const renderer = (
+      options?.renderer ?? (
         window && canvas instanceof window.HTMLCanvasElement
-          ? getPaperAttribute(canvas, 'backend')
+          ? getPaperAttribute(canvas, 'renderer')
           : null
       )
     )
     // Workers without a window get plain views, unless they ask for more:
-    const factory = window || backend ? resolveBackendFactory(backend) : null
+    const factory = window || renderer ? resolveRendererFactory(renderer) : null
     if (factory?.name === 'canvas') {
-      const ViewClass = View._canvasView ?? findFeature('canvas')!.CanvasView
+      const ViewClass = (
+        View._canvasView ??
+        findFeature('canvasRenderer')!.CanvasView
+      )
       return new ViewClass(project, canvas as HTMLCanvasElement | SizeLike)
     } else {
       return new View(project, canvas as SizeLike | null, factory)

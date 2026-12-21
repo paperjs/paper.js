@@ -14,7 +14,7 @@ import { describe, expect } from 'vitest'
 import paper, { Project, Size, use } from 'paper'
 import { equals, test } from '../helpers.js'
 
-describe('Backends', () => {
+describe('Renderers', () => {
   function createMockFactory(name, log = []) {
     return {
       name,
@@ -50,20 +50,20 @@ describe('Backends', () => {
     }
   }
 
-  test('View uses canvas backend by default', () => {
-    equals(paper.view.backend, 'canvas')
+  test('View uses canvas renderer by default', () => {
+    equals(paper.view.renderer, 'canvas')
     equals(!!paper.view.context, true)
   })
 
-  test('Project and PaperScope accept a custom backend factory', () => {
+  test('Project and PaperScope accept a custom renderer factory', () => {
     const log = []
     const factory = createMockFactory('mock', log)
     const canvas = paper.document.createElement('canvas')
     canvas.width = 200
     canvas.height = 100
-    const project = new Project(canvas, { backend: factory })
+    const project = new Project(canvas, { renderer: factory })
     const { view } = project
-    equals(view.backend, 'mock')
+    equals(view.renderer, 'mock')
     equals(view.context, null)
     equals(view.viewSize, new Size(200, 100))
     view.update()
@@ -78,47 +78,49 @@ describe('Backends', () => {
     )
   })
 
-  test('Fallback lists pick the first supported backend', () => {
+  test('Fallback lists pick the first supported renderer', () => {
     const unsupported = {
       name: 'test-unsupported',
       isSupported: () => false,
       create() {
-        throw new Error('Unsupported backends are never created.')
+        throw new Error('Unsupported renderers are never created.')
       }
     }
     const supported = createMockFactory('test-supported')
     use(
-      { feature: { name: unsupported.name, backend: unsupported } },
-      { feature: { name: supported.name, backend: supported } }
+      { feature: { name: unsupported.name, renderer: unsupported } },
+      { feature: { name: supported.name, renderer: supported } }
     )
     const project1 = new Project(new Size(120, 80), {
-      backend: 'test-unsupported, test-supported, canvas'
+      renderer: 'test-unsupported, test-supported, canvas'
     })
-    equals(project1.view.backend, 'test-supported')
+    equals(project1.view.renderer, 'test-supported')
     project1.remove()
     const project2 = new Project(new Size(120, 80), {
-      backend: [unsupported, supported]
+      renderer: [unsupported, supported]
     })
-    equals(project2.view.backend, 'test-supported')
+    equals(project2.view.renderer, 'test-supported')
     project2.remove()
     expect(
-      () => new Project(new Size(100, 100), { backend: unsupported })
-    ).toThrow(`Unsupported backend: 'test-unsupported'.`)
+      () => new Project(new Size(100, 100), { renderer: unsupported })
+    ).toThrow(`Unsupported renderer: 'test-unsupported'.`)
   })
 
-  test('Backends that are not added through use() throw', () => {
+  test('Renderers that are not added through use() throw', () => {
     expect(
-      () => new Project(new Size(100, 100), { backend: 'webgpu' })
-    ).toThrow(`Unable to use webgpu without use(webgpu) from 'paper/webgpu'.`)
+      () => new Project(new Size(100, 100), { renderer: 'webgpu' })
+    ).toThrow(
+      `Unable to use the webgpu renderer without use() of 'paper/renderers/webgpu'.`
+    )
   })
 
-  test('The backend attribute of the canvas picks the backend', () => {
+  test('The renderer attribute of the canvas picks the renderer', () => {
     const supported = createMockFactory('test-attribute')
-    use({ feature: { name: supported.name, backend: supported } })
+    use({ feature: { name: supported.name, renderer: supported } })
     const canvas = paper.document.createElement('canvas')
-    canvas.setAttribute('data-paper-backend', 'test-attribute')
+    canvas.setAttribute('data-paper-renderer', 'test-attribute')
     const project = new Project(canvas)
-    equals(project.view.backend, 'test-attribute')
+    equals(project.view.renderer, 'test-attribute')
     project.remove()
   })
 })

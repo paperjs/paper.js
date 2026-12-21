@@ -325,7 +325,7 @@ export class PatternDefinition extends ItemDefinition {
   }
 
   // Returns the cached tile canvas for the given device scale (rounded up to
-  // quarter octaves), shared by Canvas 2D and WebGPU backends and cleared
+  // quarter octaves), shared by Canvas 2D and WebGPU renderers and cleared
   // automatically by _changed() whenever the pattern or its item changes:
   _getTileCanvas(scale: number): {
     canvas: HTMLCanvasElement | OffscreenCanvas

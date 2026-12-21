@@ -15,22 +15,22 @@ import type { Item } from '../item/Item.ts'
 import type { Project } from '../item/Project.ts'
 import type { View } from '../view/View.ts'
 
-export type BackendName = 'canvas' | 'webgpu' | 'svg'
+export type RendererName = 'canvas' | 'webgpu' | 'svg'
 
-// A backend by name, or a list of them to fall back through, as a string
+// A renderer by name, or a list of them to fall back through, as a string
 // separated by commas, e.g. `'webgpu, canvas'`, or as an array:
-export type BackendPreference =
-  | BackendName
+export type RendererPreference =
+  | RendererName
   | (string & {})
-  | (BackendName | (string & {}) | ViewBackendFactory)[]
-  | ViewBackendFactory
+  | (RendererName | (string & {}) | ViewRendererFactory)[]
+  | ViewRendererFactory
 
 /**
- * A pluggable rendering backend owned by a {@link View}. Backends handle
+ * A pluggable renderer owned by a {@link View}. Renderers handle
  * drawing, dirty tracking, resizing, and overlay rendering while {@link View}
  * owns layout, transforms, input, and animation.
  */
-export interface ViewBackend {
+export interface ViewRenderer {
   readonly name: string
   readonly element: HTMLCanvasElement | null
   readonly context?: CanvasRenderingContext2D | null
@@ -45,48 +45,48 @@ export interface ViewBackend {
 
 /**
  * A factory added through `use(...)` that creates
- * {@link ViewBackend} instances for a {@link View}.
+ * {@link ViewRenderer} instances for a {@link View}.
  */
-export interface ViewBackendFactory {
+export interface ViewRendererFactory {
   readonly name: string
   isSupported(): boolean
   create(
     view: View,
     target: HTMLCanvasElement | OffscreenCanvas | SizeLike | null
-  ): ViewBackend
+  ): ViewRenderer
 }
 
-const backends = new Map<string, ViewBackendFactory>()
+const renderers = new Map<string, ViewRendererFactory>()
 
-// Registers the backend of a feature, see use():
-export function registerBackend(factory: ViewBackendFactory) {
-  backends.set(factory.name, factory)
+// Registers the renderer of a feature, see use():
+export function registerRenderer(factory: ViewRendererFactory) {
+  renderers.set(factory.name, factory)
 }
 
 /**
- * Returns the registered backend factory for the given name, if any.
+ * Returns the registered renderer factory for the given name, if any.
  *
  * @private
  */
-export function getBackendFactory(
+export function getRendererFactory(
   name: string
-): ViewBackendFactory | undefined {
-  return backends.get(name)
+): ViewRendererFactory | undefined {
+  return renderers.get(name)
 }
 
 /**
- * Resolves a backend preference (name, fallback list, or factory) to the
- * first supported {@link ViewBackendFactory} in it, or without a preference to
- * the canvas backend or else any registered one, and to `null` if there is none
+ * Resolves a renderer preference (name, fallback list, or factory) to the
+ * first supported {@link ViewRendererFactory} in it, or without a preference to
+ * the canvas renderer or else any registered one, and to `null` if there is none
  * (headless `paper/core`).
  *
  * @private
  */
-export function resolveBackendFactory(
-  preference?: BackendPreference | null
-): ViewBackendFactory | null {
+export function resolveRendererFactory(
+  preference?: RendererPreference | null
+): ViewRendererFactory | null {
   const entries = !preference
-    ? ['canvas', ...backends.keys()]
+    ? ['canvas', ...renderers.keys()]
     : Array.isArray(preference)
       ? preference
       : typeof preference === 'string'
@@ -97,7 +97,7 @@ export function resolveBackendFactory(
         : [preference]
   let missing: string | undefined
   for (const entry of entries) {
-    const factory = typeof entry === 'string' ? backends.get(entry) : entry
+    const factory = typeof entry === 'string' ? renderers.get(entry) : entry
     if (factory?.isSupported()) {
       return factory
     }
@@ -107,7 +107,9 @@ export function resolveBackendFactory(
     return null
   } else if (missing) {
     throw new Error(
-      `Unable to use ${missing} without use(${missing}) from 'paper/${
+      `Unable to use the ${
+        missing
+      } renderer without use() of 'paper/renderers/${
         missing
       }'.`
     )
@@ -115,6 +117,6 @@ export function resolveBackendFactory(
     const names = entries.map(entry =>
       typeof entry === 'string' ? entry : entry.name
     )
-    throw new Error(`Unsupported backend: '${names.join(', ')}'.`)
+    throw new Error(`Unsupported renderer: '${names.join(', ')}'.`)
   }
 }

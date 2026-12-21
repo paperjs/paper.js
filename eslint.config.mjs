@@ -169,6 +169,26 @@ export default [
     }
   },
   {
+    // The entries of the renderers import the library from internal.ts, and
+    // the renderers that it leaves out directly:
+    files: ['src/renderers/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex:
+                '^\\.\\./(?!internal\\.ts$|webgpu/|svg/SvgRenderer\\.ts$).*\\.ts$',
+              allowTypeImports: true,
+              message: 'Import the modules of the library from internal.ts.'
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
     ...pluginJs.configs.recommended,
     ignores: ['src/**']
   },

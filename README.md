@@ -83,6 +83,10 @@ The package has these entries:
 - `paper/hosted` – The library for apps that keep a project's items in their
   own documents, and load them on demand.
 - `paper/svg` – SVG import and export, as `svg` for `use(svg)`.
+- `paper/renderers/canvas`, `paper/renderers/webgpu` and
+  `paper/renderers/svg` – The renderers, as `canvasRenderer`,
+  `webGpuRenderer` and `svgRenderer` for `use()`. The `paper` entry has the
+  canvas renderer. Choose one with `new Project(canvas, { renderer: 'svg' })`.
 - `paper/boolean` – Boolean operations on plain path data, without items, and
   of path items as `boolean` for `use(boolean)`.
 - `paper/offset` – Offsetting and outlining of plain path data, without items,
