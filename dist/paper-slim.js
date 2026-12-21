@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Mon Dec 21 20:45:33 2026 +0100
+ * Date: Mon Dec 21 22:40:21 2026 +0100
  */
 var paper = (function() {
 
@@ -13553,11 +13553,12 @@ var paper = (function() {
 		*     style attributes in the SVG output that differ from their parents,
 		*     or to always include them (much faster but leading to redundancies).
 		* @option [options.processNode] {Function} the function to process the
-		*     SVG node made for each exported item, receiving an object with the
-		*     `item` and its `node`: It can change the node, e.g. to add attributes
-		*     that Paper.js doesn't export, or return a node to replace it with. It
-		*     is called before the item's name, style, visibility and data are set
-		*     on the node, which replace attributes of the same names.
+		*     SVG node description `{ tag, attributes, children }` made for each
+		*     exported item, receiving an object with the `item` and its `node`: It
+		*     can change the node, e.g. to add attributes that Paper.js doesn't
+		*     export, or return a node to replace it with. It is called before the
+		*     item's name, style, visibility and data are set on the node, which
+		*     replace attributes of the same names.
 		*
 		* @param [options] the export options
 		* @return the item converted to an SVG node or a `String`, depending on
@@ -17475,28 +17476,29 @@ var paper = (function() {
 		*     style attributes in the SVG output that differ from their parents,
 		*     or to always include them (much faster but leading to redundancies).
 		* @option [options.processNode] {Function} the function to process the
-		*     SVG node made for each exported item, receiving an object with the
-		*     `item` and its `node`: It can change the node, e.g. to add attributes
-		*     that Paper.js doesn't export, or return a node to replace it with. It
-		*     is called before the item's name, style, visibility and data are set
-		*     on the node, which replace attributes of the same names.
+		*     SVG node description `{ tag, attributes, children }` made for each
+		*     exported item, receiving an object with the `item` and its `node`: It
+		*     can change the node, e.g. to add attributes that Paper.js doesn't
+		*     export, or return a node to replace it with. It is called before the
+		*     item's name, style, visibility and data are set on the node, which
+		*     replace attributes of the same names.
 		*
 		* @param [options] the export options
 		* @return the project converted to an SVG node or a `String`, depending
 		*     on `options.asString`
 		*
 		* @example
-		* // Export layers as Inkscape layers. Setting the attributes with their
-		* // namespace has the exported SVG declare it:
+		* // Export layers as Inkscape layers:
 		* var ns = 'http://www.inkscape.org/namespaces/inkscape';
 		* var svg = project.exportSVG({
 		*     asString: true,
 		*     processNode: function(arg) {
 		*         var item = arg.item;
 		*         if (item instanceof Layer) {
-		*             arg.node.setAttributeNS(ns, 'inkscape:groupmode', 'layer');
+		*             arg.node.attributes['xmlns:inkscape'] = ns;
+		*             arg.node.attributes['inkscape:groupmode'] = 'layer';
 		*             if (item.name)
-		*                 arg.node.setAttributeNS(ns, 'inkscape:label', item.name);
+		*                 arg.node.attributes['inkscape:label'] = item.name;
 		*         }
 		*     }
 		* });
@@ -28899,6 +28901,59 @@ var paper = (function() {
 		"xmlns": xmlnsNamespace,
 		"xmlns:xlink": xmlnsNamespace
 	};
+	const entities = {
+		"&": "&amp;",
+		"<": "&lt;",
+		">": "&gt;",
+		"\"": "&quot;"
+	};
+	/**
+	* Serializes an SVG node description to an XML string, with no document.
+	*
+	* @private
+	*/
+	function serializeSvg(node) {
+		const escape = (value, isAttribute) => value.replace(isAttribute ? /[&"<>]/g : /[&<>]/g, (char) => entities[char]);
+		function serialize(current, isRoot, hasXlink) {
+			const { tag, attributes, children } = current;
+			const usesXlink = hasXlink || "xmlns:xlink" in attributes;
+			let result = `<${tag}`;
+			if (isRoot && !("xmlns" in attributes)) result += ` xmlns="${svgNamespace}"`;
+			for (const [name, value] of Object.entries(attributes)) result += ` ${name === "href" && usesXlink ? "xlink:href" : name}="${escape(value, true)}"`;
+			if (children.length) {
+				result += tag === "defs" ? ">\n" : ">";
+				for (const child of children) result += typeof child === "string" ? escape(child, false) : serialize(child, false, usesXlink);
+				result += `</${tag}>`;
+				if (tag === "defs" || tag === "filter") result += "\n";
+			} else result += "/>";
+			return result;
+		}
+		return serialize(node, true, false);
+	}
+	/**
+	* Builds an SVG DOM tree from a node description in the given document.
+	*
+	* @private
+	*/
+	function createSvgNodes(node, document = getDocument()) {
+		function create(current, namespaces) {
+			const element = document.createElementNS(svgNamespace, current.tag);
+			let ownNamespaces = namespaces;
+			for (const [name, value] of Object.entries(current.attributes)) if (name.startsWith("xmlns:")) {
+				if (ownNamespaces === namespaces) ownNamespaces = { ...namespaces };
+				ownNamespaces[name.slice(6)] = value;
+			}
+			for (const [name, value] of Object.entries(current.attributes)) {
+				const colon = name.indexOf(":");
+				const namespace = attributeNamespace[name] ?? (name.startsWith("xmlns:") ? xmlnsNamespace : colon > 0 ? ownNamespaces[name.slice(0, colon)] : void 0);
+				if (namespace) element.setAttributeNS(namespace, name, value);
+				else element.setAttribute(name, value);
+			}
+			for (const child of current.children) element.appendChild(typeof child === "string" ? document.createTextNode(child) : create(child, ownNamespaces));
+			return element;
+		}
+		return create(node, {});
+	}
 	/**
 	* Creates an SVG element with the tag and the attributes, with their numbers
 	* formatted by the formatter.
@@ -28962,10 +29017,19 @@ var paper = (function() {
 	*/
 	function getGeometryHash(node) {
 		let hash = 2166136261;
-		for (const element of [node, ...node.querySelectorAll("*")]) for (const name of geometryAttributes) {
-			const value = element.getAttribute(name);
-			if (value != null) for (const char of `${name}=${value};`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
-		}
+		const hashAttributes = (get) => {
+			for (const name of geometryAttributes) {
+				const value = get(name);
+				if (value != null) for (const char of `${name}=${value};`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+			}
+		};
+		if ("tag" in node) {
+			const visit = (current) => {
+				hashAttributes((name) => current.attributes[name]);
+				for (const child of current.children) if (typeof child !== "string") visit(child);
+			};
+			visit(node);
+		} else for (const element of [node, ...node.querySelectorAll("*")]) hashAttributes((name) => element.getAttribute(name));
 		return (hash >>> 0).toString(16).padStart(8, "0");
 	}
 
@@ -29001,26 +29065,25 @@ var paper = (function() {
 		return attrs;
 	}
 	function exportGroup(item, options) {
-		const attrs = getTransform(item._matrix, options);
-		const node = createSvgElement("g", attrs, options.formatter);
+		const node = createNode("g", getTransform(item._matrix, options), options.formatter);
 		for (const child of item._children) if (child.clipMask) {
 			const clip = exportClip(child, options);
-			setDefinition(child, clip, "clip", options);
-			setSvgAttributes(node, { "clip-path": `url(#${clip.id})` });
+			const id = addDefinition(options.definitions, "clip", child, clip);
+			node.attributes["clip-path"] = `url(#${id})`;
 		} else {
-			const childNode = exportSVG(child, options);
-			if (childNode) node.appendChild(childNode);
+			const childNode = options.exportChild(child, options);
+			if (childNode) node.children.push(childNode);
 		}
 		return node;
 	}
 	function exportClip(item, options) {
-		const clip = createSvgElement("clipPath");
+		const clip = createNode("clipPath");
 		function addItem(item) {
 			if (item instanceof Group) {
 				for (const child of item._children) if (!child._clipMask) addItem(child);
 			} else {
-				const node = exportSVG(item, options);
-				if (node) clip.appendChild(node);
+				const node = options.exportChild(item, options);
+				if (node) clip.children.push(node);
 			}
 		}
 		if (item instanceof Group) item = transformItem(item.clone({ insert: false }), null, {
@@ -29037,22 +29100,22 @@ var paper = (function() {
 		attrs.x -= size.width / 2;
 		attrs.y -= size.height / 2;
 		if (options.reuseImages) {
-			let node = getDefinition$1(href, "image", options);
+			let node = getDefinition$1(options.definitions, "image", href);
 			if (!node) {
-				node = createSvgElement("image", {
+				node = createNode("image", {
 					width: size.width,
 					height: size.height,
 					href
 				}, options.formatter);
-				setDefinition(href, node, "image", options);
+				addDefinition(options.definitions, "image", href, node);
 			}
-			attrs.href = `#${node.id}`;
-			return createSvgElement("use", attrs, options.formatter);
+			attrs.href = `#${node.attributes.id}`;
+			return createNode("use", attrs, options.formatter);
 		} else {
 			attrs.width = size.width;
 			attrs.height = size.height;
 			attrs.href = href;
-			return createSvgElement("image", attrs, options.formatter);
+			return createNode("image", attrs, options.formatter);
 		}
 	}
 	function exportPath(item, options) {
@@ -29086,7 +29149,7 @@ var paper = (function() {
 			attrs.d = getPathData(item, options.precision);
 		}
 		if (segmentsData) attrs["data-paper-segments"] = segmentsData;
-		return createSvgElement(type, attrs, options.formatter);
+		return createNode(type, attrs, options.formatter);
 	}
 	function exportShape(item, options) {
 		const type = item._type;
@@ -29106,7 +29169,7 @@ var paper = (function() {
 			attrs.rx = radius.width;
 			attrs.ry = radius.height;
 		}
-		return createSvgElement(isRectangle ? "rect" : type, attrs, options.formatter);
+		return createNode(isRectangle ? "rect" : type, attrs, options.formatter);
 	}
 	function exportCompoundPath(item, options) {
 		const attrs = getTransform(item._matrix, options);
@@ -29114,7 +29177,7 @@ var paper = (function() {
 		const segmentsData = getSegmentsData(item);
 		if (data) attrs.d = data;
 		if (segmentsData) attrs["data-paper-segments"] = segmentsData;
-		return createSvgElement("path", attrs, options.formatter);
+		return createNode("path", attrs, options.formatter);
 	}
 	function getSegmentsData(item) {
 		const paths = item._getPaths();
@@ -29137,25 +29200,25 @@ var paper = (function() {
 	function exportSymbolItem(item, options) {
 		const attrs = getTransform(item._matrix, options, ["x", "y"]);
 		const definition = item._definition;
-		let node = getDefinition$1(definition, "symbol", options);
+		let node = getDefinition$1(options.definitions, "symbol", definition);
 		const definitionItem = definition._item;
 		const bounds = definitionItem.strokeBounds;
 		if (!node) {
-			node = createSvgElement("symbol", { viewBox: options.formatter.rectangle(bounds) });
-			const content = exportSVG(definitionItem, {
+			node = createNode("symbol", { viewBox: options.formatter.rectangle(bounds) });
+			const content = options.exportChild(definitionItem, {
 				...options,
 				isInSymbol: true
 			});
-			if (content) node.appendChild(content);
-			setDefinition(definition, node, "symbol", options);
+			if (content) node.children.push(content);
+			addDefinition(options.definitions, "symbol", definition, node);
 		}
-		attrs.href = `#${node.id}`;
+		attrs.href = `#${node.attributes.id}`;
 		attrs.x += bounds.x;
 		attrs.y += bounds.y;
 		attrs.width = bounds.width;
 		attrs.height = bounds.height;
 		attrs.overflow = "visible";
-		return createSvgElement("use", attrs, options.formatter);
+		return createNode("use", attrs, options.formatter);
 	}
 	function getElementColor(color, options) {
 		const inverse = options.elementMatrix.inverted();
@@ -29167,7 +29230,7 @@ var paper = (function() {
 	}
 	function exportGradient(color, options) {
 		color = getElementColor(color, options);
-		let gradientNode = getDefinition$1(color, "color", options);
+		let gradientNode = getDefinition$1(options.definitions, "color", color);
 		if (!gradientNode) {
 			const { gradient, origin, destination } = color;
 			const { radial } = gradient;
@@ -29197,7 +29260,7 @@ var paper = (function() {
 				y2: destination.y
 			};
 			attrs.gradientUnits = "userSpaceOnUse";
-			gradientNode = createSvgElement(`${radial ? "radial" : "linear"}Gradient`, attrs, options.formatter);
+			gradientNode = createNode(`${radial ? "radial" : "linear"}Gradient`, attrs, options.formatter);
 			const { stops } = gradient;
 			for (const [i, { color: stopColor, offset }] of stops.entries()) {
 				const { alpha } = stopColor;
@@ -29206,16 +29269,16 @@ var paper = (function() {
 					"stop-color": stopColor.toCSS(true)
 				};
 				if (alpha < 1) attrs["stop-opacity"] = alpha;
-				gradientNode.appendChild(createSvgElement("stop", attrs, options.formatter));
+				gradientNode.children.push(createNode("stop", attrs, options.formatter));
 			}
-			setDefinition(color, gradientNode, "color", options);
+			addDefinition(options.definitions, "color", color, gradientNode);
 		}
-		return `url(#${gradientNode.id})`;
+		return `url(#${gradientNode.attributes.id})`;
 	}
 	function exportPattern(color, options) {
 		const matrix = options.elementMatrix;
 		color = getElementColor(color, options);
-		let patternNode = getDefinition$1(color, "pattern", options);
+		let patternNode = getDefinition$1(options.definitions, "pattern", color);
 		if (!patternNode) {
 			const { pattern } = color;
 			const cell = pattern._getRepeat()?.bounds ?? new Rectangle();
@@ -29229,18 +29292,14 @@ var paper = (function() {
 				patternUnits: "userSpaceOnUse"
 			};
 			if (transform) attrs.patternTransform = transform;
-			patternNode = createSvgElement("pattern", attrs, options.formatter);
-			const content = exportSVG(pattern._item, options);
-			if (content) for (const offset of pattern._getOffsets(cell)) if (offset.isZero()) patternNode.appendChild(content);
-			else {
-				const group = createSvgElement("g", getTransform(new Matrix().translate(offset), options), options.formatter);
-				group.appendChild(content.cloneNode(true));
-				patternNode.appendChild(group);
-			}
-			setDefinition(color, patternNode, "pattern", options);
+			patternNode = createNode("pattern", attrs, options.formatter);
+			const content = options.exportChild(pattern._item, options);
+			if (content) for (const offset of pattern._getOffsets(cell)) if (offset.isZero()) patternNode.children.push(content);
+			else patternNode.children.push(createNode("g", getTransform(new Matrix().translate(offset), options), options.formatter, [content]));
+			addDefinition(options.definitions, "pattern", color, patternNode);
 		}
 		options.elementMatrix = matrix;
-		return `url(#${patternNode.id})`;
+		return `url(#${patternNode.attributes.id})`;
 	}
 	function exportShadow(item, options) {
 		const box = item.internalBounds;
@@ -29251,16 +29310,16 @@ var paper = (function() {
 		const bounds = item.getStrokeBounds(new Matrix());
 		const rect = bounds.unite(new Rectangle(bounds.point.add(offset), bounds.size)).expand(6 * deviation);
 		const region = new Matrix().scale(100 / box.width, 100 / box.height).translate(box.point.negate())._transformBounds(rect);
-		const filter = createSvgElement("filter");
+		const filter = createNode("filter");
 		function add(type, attrs) {
-			filter.appendChild(createSvgElement(type, attrs, options.formatter));
+			filter.children.push(createNode(type, attrs, options.formatter));
 		}
 		for (const key of [
 			"x",
 			"y",
 			"width",
 			"height"
-		]) filter.setAttribute(key, `${options.formatter.number(region[key])}%`);
+		]) filter.attributes[key] = `${options.formatter.number(region[key])}%`;
 		if (deviation > 0) add("feGaussianBlur", {
 			in: "SourceAlpha",
 			stdDeviation: deviation,
@@ -29288,14 +29347,13 @@ var paper = (function() {
 			in2: "shadow",
 			operator: "over"
 		});
-		setDefinition(item, filter, "filter", options);
-		return `url(#${filter.id})`;
+		return `url(#${addDefinition(options.definitions, "filter", item, filter)})`;
 	}
 	function exportText(item, options) {
 		const attrs = getTransform(item._matrix, options, ["x", "y"]);
 		const isPointText = item instanceof PointText;
 		if (isPointText && item.letterRotation) attrs.rotate = item.letterRotation;
-		const node = createSvgElement("text", attrs, options.formatter);
+		const node = createNode("text", attrs, options.formatter);
 		const story = item._story;
 		const lines = item._getLayout();
 		function createSpan(style, attributes, content) {
@@ -29309,9 +29367,7 @@ var paper = (function() {
 				}
 			}
 			if (isPointText && isRun && item.letterRotation === void 0) spanAttrs.rotate = style.letterRotation;
-			const span = createSvgElement("tspan", spanAttrs, options.formatter);
-			if (isRun) span.textContent = content;
-			return span;
+			return createNode("tspan", spanAttrs, options.formatter, content ? [content] : []);
 		}
 		function addRuns(parent, line) {
 			const runs = [];
@@ -29324,8 +29380,11 @@ var paper = (function() {
 				});
 			}
 			const spans = runs.map((run) => createSpan(run.style, null, run.content));
-			if (spans.some((span) => span.attributes.length > 0)) for (const span of spans) parent.appendChild(span);
-			else parent.textContent = runs.map((run) => run.content).join("");
+			if (spans.some((span) => Object.keys(span.attributes).length > 0)) parent.children.push(...spans);
+			else {
+				const content = runs.map((run) => run.content).join("");
+				if (content) parent.children.push(content);
+			}
 		}
 		if (isPointText) for (const line of lines) {
 			const paragraph = story._getParagraph(line.start).style;
@@ -29337,9 +29396,9 @@ var paper = (function() {
 					y: attrs.y + line.y
 				});
 				addRuns(span, line);
-				node.appendChild(span);
+				node.children.push(span);
 			} else {
-				setSvgAttributes(node, { x }, options.formatter);
+				addAttributes(node.attributes, { x }, options.formatter);
 				addRuns(node, line);
 			}
 		}
@@ -29347,7 +29406,7 @@ var paper = (function() {
 			const { justification } = item;
 			const anchor = justification && justification !== "left" && { "text-anchor": "start" };
 			for (const line of lines) {
-				const span = createSvgElement("tspan", {
+				const span = createNode("tspan", {
 					x: attrs.x + line.x,
 					y: attrs.y + line.y,
 					...anchor
@@ -29360,9 +29419,9 @@ var paper = (function() {
 						y: attrs.y + origin.y
 					};
 					if (angle) pieceAttrs.rotate = angle;
-					span.appendChild(createSpan(piece.style, pieceAttrs, piece.content));
+					span.children.push(createSpan(piece.style, pieceAttrs, piece.content));
 				}
-				node.appendChild(span);
+				node.children.push(span);
 			}
 		}
 		return node;
@@ -29441,28 +29500,35 @@ var paper = (function() {
 		if (filter) attrs.filter = filter;
 		if (style.length) attrs.style = style.join(";");
 		if (!item._visible) attrs.visibility = "hidden";
-		return setSvgAttributes(node, attrs, options.formatter);
+		addAttributes(node.attributes, attrs, options.formatter);
+		return node;
 	}
-	function getDefinition$1(key, type, options) {
-		return options.definitions[type]?.get(key);
+	function createDefinitions(prefix = "") {
+		return {
+			prefix,
+			nodes: [],
+			byType: {}
+		};
 	}
-	function setDefinition(key, node, type, options) {
-		const definitions = options.definitions[type] ??= /* @__PURE__ */ new Map();
-		node.id = `${options.idPrefix || ""}${type}-${definitions.size + 1}`;
-		definitions.set(key, node);
-		options.defs.appendChild(node);
+	function getDefinition$1(definitions, type, key) {
+		return definitions.byType[type]?.get(key);
+	}
+	function addDefinition(definitions, type, key, node) {
+		const map = definitions.byType[type] ??= /* @__PURE__ */ new Map();
+		const id = `${definitions.prefix}${type}-${map.size + 1}`;
+		node.attributes.id = id;
+		map.set(key, node);
+		definitions.nodes.push(node);
+		return id;
 	}
 	function exportDefinitions(node, options) {
 		let svg = node;
-		const { defs } = options;
-		if (defs.firstChild) {
-			if (node.nodeName.toLowerCase() !== "svg") {
-				svg = createSvgElement("svg");
-				svg.appendChild(node);
-			}
-			svg.insertBefore(defs, svg.firstChild);
+		const { nodes } = options.definitions;
+		if (nodes.length) {
+			if (svg.tag !== "svg") svg = createNode("svg", void 0, void 0, [node]);
+			svg.children.unshift(createNode("defs", void 0, void 0, nodes));
 		}
-		return options.asString ? new (getDocument()).defaultView.XMLSerializer().serializeToString(svg).replace(/<defs>|<\/filter>|<\/defs>/g, "$&\n") : svg;
+		return options.asString ? serializeSvg(svg) : createSvgNodes(svg);
 	}
 	function exportSVG(item, options) {
 		const output = getEffectReplacement(item) ?? (item instanceof Shape && hasAlignedStroke(item) ? item.toPath(false) : null);
@@ -29481,8 +29547,8 @@ var paper = (function() {
 				node
 			}) || node;
 			const data = JSON.stringify(item._data);
-			if (data && data !== "{}" && data !== "null") node.setAttribute("data-paper-data", data);
-			if (item instanceof Layer) node.setAttribute("data-paper-layer", "");
+			if (data && data !== "{}" && data !== "null") node.attributes["data-paper-data"] = data;
+			if (item instanceof Layer) node.attributes["data-paper-layer"] = "";
 		}
 		if (node) {
 			applyStyle(item, node, options);
@@ -29494,13 +29560,13 @@ var paper = (function() {
 		return node;
 	}
 	function storeItem(item, node, options) {
-		node.setAttribute("data-paper-item", JSON.stringify({
+		node.attributes["data-paper-item"] = JSON.stringify({
 			check: getGeometryHash(node),
 			item: item.exportJSON({
 				asString: false,
 				precision: options.precision
 			})
-		}));
+		});
 	}
 	function hasAlignedStroke(item) {
 		return item.hasStroke() && getStrokeAlignment(item) !== "center";
@@ -29516,41 +29582,44 @@ var paper = (function() {
 				y
 			})}h${formatter.number(width)}v${formatter.number(height)}h${formatter.number(-width)}z${data}`;
 		}
-		const clip = createSvgElement("clipPath");
-		clip.appendChild(createSvgElement("path", {
+		const clip = createNode("clipPath", void 0, void 0, [createNode("path", {
 			"d": data,
 			"clip-rule": isInside ? item.fillRule : "evenodd"
-		}));
-		setDefinition(clip, clip, "clip", options);
+		})]);
+		const id = addDefinition(options.definitions, "clip", clip, clip);
 		const attrs = {
 			"stroke-width": item.strokeWidth * 2,
-			"clip-path": `url(#${clip.id})`
+			"clip-path": `url(#${id})`
 		};
-		if (isInside || !item.hasFill()) return setSvgAttributes(node, attrs, formatter);
-		const group = createSvgElement("g");
-		for (const name of itemAttributes) {
-			const value = node.getAttribute(name);
-			if (value !== null) {
-				group.setAttribute(name, value);
-				node.removeAttribute(name);
-			}
+		if (isInside || !item.hasFill()) {
+			addAttributes(node.attributes, attrs, formatter);
+			return node;
 		}
-		const stroke = node.cloneNode();
-		stroke.removeAttribute("data-paper-segments");
-		node.setAttribute("stroke", "none");
-		setSvgAttributes(stroke, {
+		const group = createNode("g");
+		for (const name of itemAttributes) if (name in node.attributes) {
+			group.attributes[name] = node.attributes[name];
+			delete node.attributes[name];
+		}
+		const stroke = {
+			tag: node.tag,
+			attributes: { ...node.attributes },
+			children: []
+		};
+		delete stroke.attributes["data-paper-segments"];
+		node.attributes.stroke = "none";
+		addAttributes(stroke.attributes, {
 			fill: "none",
 			...attrs
 		}, formatter);
-		group.append(...item.paintOrder === "stroke" ? [stroke, node] : [node, stroke]);
+		group.children.push(...item.paintOrder === "stroke" ? [stroke, node] : [node, stroke]);
 		return group;
 	}
 	function createOptions(options) {
 		return {
 			...options,
 			formatter: new Formatter(options?.precision),
-			defs: createSvgElement("defs"),
-			definitions: {},
+			definitions: createDefinitions(options?.idPrefix),
+			exportChild: exportSVG,
 			parentStyles: {},
 			elementMatrix: new Matrix()
 		};
@@ -29559,21 +29628,24 @@ var paper = (function() {
 		const matrix = options.matrix || bounds === "view" && view._matrix || null;
 		const rect = bounds === "view" ? new Rectangle([0, 0], view.viewSize) : bounds === "content" ? getCombinedBounds(items, (item) => matrix?.appended(item._matrix) ?? null, { stroke: true }).rect : bounds && Rectangle.from(bounds);
 		const attrs = {
-			"version": "1.1",
 			"xmlns": svgNamespace,
-			"xmlns:xlink": xlinkNamespace
+			"xmlns:xlink": xlinkNamespace,
+			"version": "1.1"
 		};
 		if (rect) {
 			attrs.width = rect.width;
 			attrs.height = rect.height;
 			attrs.viewBox = options.formatter.rectangle(rect);
 		}
-		const node = createSvgElement("svg", attrs, options.formatter);
+		const node = createNode("svg", attrs, options.formatter);
 		let parent = node;
-		if (matrix && !matrix.isIdentity()) parent = node.appendChild(createSvgElement("g", getTransform(matrix, options), options.formatter));
+		if (matrix && !matrix.isIdentity()) {
+			parent = createNode("g", getTransform(matrix, options), options.formatter);
+			node.children.push(parent);
+		}
 		for (const item of items) {
-			const child = exportSVG(item, options);
-			if (child) parent.appendChild(child);
+			const child = options.exportChild(item, options);
+			if (child) parent.children.push(child);
 		}
 		return exportDefinitions(node, options);
 	}
@@ -29592,6 +29664,18 @@ var paper = (function() {
 	function exportProjectSVG(project, exportOptions) {
 		const options = createOptions(exportOptions);
 		return exportRoot(project._children, project.view, options.bounds ?? "view", options);
+	}
+	function createNode(tag, attributes, formatter, children = []) {
+		const formatted = {};
+		if (attributes) addAttributes(formatted, attributes, formatter);
+		return {
+			tag,
+			attributes: formatted,
+			children
+		};
+	}
+	function addAttributes(target, attributes, formatter) {
+		for (const [name, value] of Object.entries(attributes)) target[name] = `${typeof value === "number" && formatter ? formatter.number(value) : value}`;
 	}
 
 //#endregion

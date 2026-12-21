@@ -14,6 +14,7 @@ export type { BackendName, BackendPreference, ViewBackend, ViewBackendFactory } 
 export type { ChangeEvent } from './item/Project.ts';
 export type { ItemProps, Props } from './item/props.ts';
 export type { ExportJSONOptions } from './core/serialization.ts';
+export type { SvgNode } from './svg/svgElement.ts';
 export type { SVGExportOptions } from './svg/svgExport.ts';
 export type { SVGImportOptions } from './svg/svgImport.ts';
 export type { TextOrientation } from './text/TextItem.ts';

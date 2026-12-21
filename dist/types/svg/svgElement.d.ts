@@ -2,6 +2,27 @@ import type { Formatter } from '../util/Formatter.ts';
 export declare const svgNamespace = "http://www.w3.org/2000/svg";
 export declare const xlinkNamespace = "http://www.w3.org/1999/xlink";
 /**
+ * Plain description of an SVG element and its children, used by SVG export
+ * before serializing to a string or building DOM nodes.
+ */
+export interface SvgNode {
+    tag: string;
+    attributes: Record<string, string>;
+    children: (SvgNode | string)[];
+}
+/**
+ * Serializes an SVG node description to an XML string, with no document.
+ *
+ * @private
+ */
+export declare function serializeSvg(node: SvgNode): string;
+/**
+ * Builds an SVG DOM tree from a node description in the given document.
+ *
+ * @private
+ */
+export declare function createSvgNodes(node: SvgNode, document?: Document): SVGElement;
+/**
  * Creates an SVG element with the tag and the attributes, with their numbers
  * formatted by the formatter.
  *
@@ -29,4 +50,4 @@ export declare function setSvgAttributes<T extends Element>(node: T, attributes:
  *
  * @private
  */
-export declare function getGeometryHash(node: Element): string;
+export declare function getGeometryHash(node: Element | SvgNode): string;

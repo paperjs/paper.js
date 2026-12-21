@@ -858,28 +858,29 @@ export class Project extends PaperScopeItem {
      *     style attributes in the SVG output that differ from their parents,
      *     or to always include them (much faster but leading to redundancies).
      * @option [options.processNode] {Function} the function to process the
-     *     SVG node made for each exported item, receiving an object with the
-     *     `item` and its `node`: It can change the node, e.g. to add attributes
-     *     that Paper.js doesn't export, or return a node to replace it with. It
-     *     is called before the item's name, style, visibility and data are set
-     *     on the node, which replace attributes of the same names.
+     *     SVG node description `{ tag, attributes, children }` made for each
+     *     exported item, receiving an object with the `item` and its `node`: It
+     *     can change the node, e.g. to add attributes that Paper.js doesn't
+     *     export, or return a node to replace it with. It is called before the
+     *     item's name, style, visibility and data are set on the node, which
+     *     replace attributes of the same names.
      *
      * @param [options] the export options
      * @return the project converted to an SVG node or a `String`, depending
      *     on `options.asString`
      *
      * @example
-     * // Export layers as Inkscape layers. Setting the attributes with their
-     * // namespace has the exported SVG declare it:
+     * // Export layers as Inkscape layers:
      * var ns = 'http://www.inkscape.org/namespaces/inkscape';
      * var svg = project.exportSVG({
      *     asString: true,
      *     processNode: function(arg) {
      *         var item = arg.item;
      *         if (item instanceof Layer) {
-     *             arg.node.setAttributeNS(ns, 'inkscape:groupmode', 'layer');
+     *             arg.node.attributes['xmlns:inkscape'] = ns;
+     *             arg.node.attributes['inkscape:groupmode'] = 'layer';
      *             if (item.name)
-     *                 arg.node.setAttributeNS(ns, 'inkscape:label', item.name);
+     *                 arg.node.attributes['inkscape:label'] = item.name;
      *         }
      *     }
      * });
