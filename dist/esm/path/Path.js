@@ -299,6 +299,7 @@ export class Path extends PathItem {
             this._scaleStroke(matrix);
         }
         this._length = this._area = this._outline = undefined;
+        this._version++; // See CurveLocation
         if (this._curves) {
             for (const curve of this._curves) {
                 curve._changed();

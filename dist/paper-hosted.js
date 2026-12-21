@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Mon Dec 21 02:02:55 2026 +0100
+ * Date: Mon Dec 21 12:38:51 2026 +0100
  *
  ***
  *
@@ -10830,6 +10830,7 @@ var paper = (function() {
 	};
 	const autoLineHeight = 1.2;
 	const flags = {
+		strokeColor: Change.STROKE,
 		strokeWidth: Change.STROKE,
 		strokeCap: Change.STROKE,
 		strokeJoin: Change.STROKE,
@@ -21491,6 +21492,7 @@ var paper = (function() {
 			for (const segment of this._segments) segment._transformCoordinates(matrix, coords);
 			if (options?.strokes) this._scaleStroke(matrix);
 			this._length = this._area = this._outline = void 0;
+			this._version++;
 			if (this._curves) for (const curve of this._curves) curve._changed();
 			return true;
 		}

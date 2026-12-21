@@ -83,6 +83,8 @@ export const baselinePositions = {
 // The automatic line height, of the font size:
 const autoLineHeight = 1.2;
 const flags = {
+    // Whether there is a stroke decides the stroke bounds, see hasStroke():
+    strokeColor: Change.STROKE,
     strokeWidth: Change.STROKE,
     strokeCap: Change.STROKE,
     strokeJoin: Change.STROKE,
