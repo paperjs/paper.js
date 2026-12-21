@@ -143,30 +143,45 @@ describe('SceneSync', () => {
     // No changes -> 'none'
     equals(sync.sync(paper.project).kind, 'none')
 
-    // Real view pan (Change.VIEW) without effects -> 'none'
+    // Real view pan without effects:
+    // no viewMatrix -> 'none', with viewMatrix -> 'view'
+    const dViewInit = sync.sync(paper.project, 1, null, paper.view.matrix)
+    equals(dViewInit.kind, 'view', 'first viewMatrix reports view change')
+    equals(sync.sync(paper.project, 1, null, paper.view.matrix).kind, 'none')
     paper.view.translate([10, -5])
+    equals(sync.sync(paper.project, 1, null, paper.view.matrix).kind, 'view')
     equals(sync.sync(paper.project).kind, 'none')
 
-    // Transform and style changes repack cleanly without re-uploading atlas:
+    // Transform and paint edits emit surgical patches without full repack:
     rect.translate(15, -5)
     const d2 = sync.sync(paper.project)
-    equals(d2.kind, 'full')
-    equals(d2.scene.transforms[2], 15)
-    equals(d2.scene.transforms[6], -5)
-    equals(d2.scene.atlasCanvas, null, 'atlas skipped when only rect moved')
+    equals(d2.kind, 'patch', 'applyMatrix:false translate patches transform')
+    equals(d2.patches.length, 1)
+    equals(d2.patches[0].buf, 'transforms')
+    equals(d2.patches[0].offsetBytes, 0)
+    equals(d2.patches[0].data[2], 15)
+    equals(d2.patches[0].data[6], -5)
 
     rect.fillColor = 'green'
-    equals(sync.sync(paper.project).kind, 'full')
+    const d3 = sync.sync(paper.project)
+    equals(d3.kind, 'patch', 'solid fill change patches paint slot')
+    equals(d3.patches.length, 1)
+    equals(d3.patches[0].buf, 'paints')
+    equals(d3.patches[0].offsetBytes, 0)
 
-    // Style change on clip mask repacks cleanly:
+    // Style change on clip mask falls back to full sync without re-uploading
+    // the unchanged atlas:
     clipped.firstChild.fillColor = 'yellow'
-    equals(sync.sync(paper.project).kind, 'full')
+    const dClip = sync.sync(paper.project)
+    equals(dClip.kind, 'full')
+    equals(dClip.scene.atlasCanvas, null, 'atlas skipped when text unchanged')
 
     // Editing a CompoundPath child repacks updated geometry:
     const beforeMinX = compound.children[0].bounds.left
     compound.children[0].translate([25, 0])
     const d4 = sync.sync(paper.project)
     equals(d4.kind, 'full', 'CompoundPath child edit triggers full sync')
+    equals(d4.scene.atlasCanvas, null, 'atlas skipped on CompoundPath repack')
     equals(compound.children[0].bounds.left, beforeMinX + 25)
     let foundMovedSeg = false
     for (let i = 0; i < d4.scene.segs.length; i += 6) {
@@ -177,6 +192,311 @@ describe('SceneSync', () => {
     equals(foundMovedSeg, true, 'repacked CompoundPath has moved child coords')
 
     equals(!!shape, true)
+  })
+
+  test('SceneSync patches path geometry, nested group transforms, and symbol definition placements', () => {
+    const sync = attachSync()
+    const defaultPath = Path.rectangle({
+      point: [10, 20],
+      size: [40, 30],
+      fillColor: 'navy'
+    })
+    const innerChild = Path.circle({
+      center: [60, 40],
+      radius: 15,
+      fillColor: 'coral'
+    })
+    const innerGroup = new Group({
+      applyMatrix: false,
+      children: [innerChild]
+    })
+    const outerGroup = new Group({
+      applyMatrix: false,
+      children: [
+        Path.rectangle({ point: [100, 10], size: [20, 20], fillColor: 'teal' }),
+        innerGroup
+      ]
+    })
+    const innerSymDef = new SymbolDefinition(
+      Path.circle({ center: [0, 0], radius: 12, fillColor: 'crimson' })
+    )
+    const symA = new SymbolItem({
+      definition: innerSymDef,
+      position: [160, 40]
+    })
+    const symB = new SymbolItem({
+      definition: innerSymDef,
+      position: [210, 40]
+    })
+    const outerSymDef = new SymbolDefinition(
+      new Group([
+        new SymbolItem({ definition: innerSymDef, position: [25, 0] })
+      ])
+    )
+    const outerSym = new SymbolItem({
+      definition: outerSymDef,
+      position: [260, 40]
+    })
+    const unusedDef = new SymbolDefinition(
+      Path.circle({ center: [0, 0], radius: 5, fillColor: 'gray' })
+    )
+    new paper.PointText({
+      point: [10, 120],
+      content: 'StaticText',
+      fillColor: 'black'
+    })
+
+    const d1 = sync.sync(paper.project, 1)
+    equals(d1.kind, 'full')
+    equals(!!d1.scene.atlasCanvas, true)
+
+    // 1. Default Path (applyMatrix: true) translate & vertex edit patch segs:
+    defaultPath.translate([12, -4])
+    const dGeom = sync.sync(paper.project, 1)
+    equals(dGeom.kind, 'patch', 'default Path translate patches segs')
+    equals(dGeom.patches.length, 1)
+    equals(dGeom.patches[0].buf, 'segs')
+    equals(dGeom.patches[0].data[0], defaultPath.segments[0].point.x)
+    equals(dGeom.patches[0].data[1], defaultPath.segments[0].point.y)
+
+    defaultPath.segments[0].point.x += 5
+    const dVert = sync.sync(paper.project, 1)
+    equals(dVert.kind, 'patch', 'same-count segment edit patches segs')
+    equals(dVert.patches[0].buf, 'segs')
+    equals(dVert.patches[0].data[0], defaultPath.segments[0].point.x)
+
+    // 2. Nested Group({ applyMatrix: false }) translate patches child slots:
+    outerGroup.translate([20, -10])
+    const dGrp = sync.sync(paper.project, 1)
+    equals(dGrp.kind, 'patch', 'nested Group translate patches transforms')
+    equals(dGrp.patches.length, 2)
+    equals(dGrp.patches[0].buf, 'transforms')
+    equals(dGrp.patches[0].data[2], 20)
+    equals(dGrp.patches[1].data[6], -10)
+
+    // 3. SymbolDefinition paint edit patches ONLY its 3 placements (incl.
+    // nested symbol), with no full repack:
+    innerSymDef.item.fillColor = 'purple'
+    const dSymPaint = sync.sync(paper.project, 1)
+    equals(
+      dSymPaint.kind,
+      'patch',
+      'SymbolDefinition paint edit patches placements without full repack'
+    )
+    equals(
+      dSymPaint.patches.filter(p => p.buf === 'paints').length,
+      3,
+      'patches symA, symB, and nested outerSym paint slots'
+    )
+
+    // 4. SymbolDefinition geometry edit repacks (SymbolDefinition#_changed
+    // maps all non-PAINT definition changes to GEOMETRY on placements):
+    innerSymDef.item.translate([8, 0])
+    const dSymGeom = sync.sync(paper.project, 1)
+    equals(
+      dSymGeom.kind,
+      'full',
+      'SymbolDefinition geometry edit falls back to full sync'
+    )
+
+    // 5. Unused SymbolDefinition mutation does not trigger any sync:
+    unusedDef.item.fillColor = 'black'
+    equals(sync.sync(paper.project, 1).kind, 'none')
+
+    // 6. Changing segment count or swapping symbol definition repacks:
+    defaultPath.add([50, 50])
+    equals(sync.sync(paper.project, 1).kind, 'full')
+    symA.definition = unusedDef
+    equals(sync.sync(paper.project, 1).kind, 'full')
+    equals(!!(symB && outerSym), true)
+  })
+
+  function applyDeltaAndAssertMatchesFull(baseScene, delta, label) {
+    let actual
+    if (delta.kind === 'full') {
+      actual = {
+        itemCount: delta.scene.itemCount,
+        cubicCount: delta.scene.cubicCount,
+        segs: delta.scene.segs,
+        transforms: delta.scene.transforms,
+        paints: new Uint32Array(delta.scene.paints)
+      }
+    } else if (delta.kind === 'patch') {
+      actual = {
+        itemCount: baseScene.itemCount,
+        cubicCount: baseScene.cubicCount,
+        segs: new Float32Array(baseScene.segs),
+        transforms: new Float32Array(baseScene.transforms),
+        paints: new Uint32Array(baseScene.paints.slice(0))
+      }
+      for (const { buf, offsetBytes, data } of delta.patches) {
+        actual[buf].set(data, offsetBytes / 4)
+      }
+    } else {
+      actual = {
+        itemCount: baseScene.itemCount,
+        cubicCount: baseScene.cubicCount,
+        segs: baseScene.segs,
+        transforms: baseScene.transforms,
+        paints: new Uint32Array(baseScene.paints)
+      }
+    }
+    const fresh = new SceneSync().sync(paper.project, 1).scene
+    const freshPaints = new Uint32Array(fresh.paints)
+    equals(actual.itemCount, fresh.itemCount, `${label}: itemCount`)
+    equals(actual.cubicCount, fresh.cubicCount, `${label}: cubicCount`)
+    equals(Array.from(actual.segs), Array.from(fresh.segs), `${label}: segs`)
+    equals(
+      Array.from(actual.transforms),
+      Array.from(fresh.transforms),
+      `${label}: transforms`
+    )
+    equals(
+      Array.from(actual.paints),
+      Array.from(freshPaints),
+      `${label}: paints`
+    )
+    return actual
+  }
+
+  test('SceneSync repacks children of isolated layers and groups so layer rects update', () => {
+    const sync = attachSync()
+    paper.project.activeLayer.opacity = 0.5
+    const layerChild = Path.rectangle({
+      point: [10, 10],
+      size: [40, 30],
+      fillColor: 'red'
+    })
+    const blendChild = Path.rectangle({
+      point: [10, 80],
+      size: [40, 30],
+      fillColor: 'blue'
+    })
+    new Group({
+      blendMode: 'multiply',
+      children: [blendChild]
+    })
+
+    const d1 = sync.sync(paper.project, 1)
+    equals(d1.kind, 'full')
+
+    layerChild.translate([300, 0])
+    const d2 = sync.sync(paper.project, 1)
+    applyDeltaAndAssertMatchesFull(d1.scene, d2, 'isolated layer child move')
+    equals(d2.kind, 'full', 'child of semi-transparent layer repacks')
+
+    // Also test a non-isolated layer with a blendMode group child:
+    paper.project.activeLayer.opacity = 1
+    const d3 = sync.sync(paper.project, 1)
+    equals(d3.kind, 'full')
+
+    blendChild.translate([300, 0])
+    const d4 = sync.sync(paper.project, 1)
+    applyDeltaAndAssertMatchesFull(d3.scene, d4, 'blend group child move')
+    equals(d4.kind, 'full', 'child of blendMode group repacks')
+  })
+
+  test('SceneSync repacks SymbolItem on definition visibility and composite changes', () => {
+    const sync = attachSync()
+    const visibleChild = Path.rectangle({
+      point: [0, 0],
+      size: [30, 30],
+      fillColor: 'red'
+    })
+    const subChild = Path.circle({
+      center: [40, 15],
+      radius: 12,
+      fillColor: 'green'
+    })
+    const subGroup = new Group([subChild])
+    const def = new SymbolDefinition(new Group([visibleChild, subGroup]))
+    new SymbolItem({ definition: def, position: [100, 100] })
+
+    const d1 = sync.sync(paper.project, 1)
+    equals(d1.kind, 'full')
+
+    // Changing a subgroup's opacity inside a SymbolDefinition maps to GEOMETRY
+    // on the placement and must repack rather than patch:
+    subGroup.opacity = 0.5
+    const d2 = sync.sync(paper.project, 1)
+    const s2 = applyDeltaAndAssertMatchesFull(
+      d1.scene,
+      d2,
+      'symbol subgroup opacity'
+    )
+    equals(d2.kind, 'full', 'symbol subgroup opacity change repacks')
+
+    // Hiding a child inside a SymbolDefinition also maps to GEOMETRY:
+    visibleChild.visible = false
+    const d3 = sync.sync(paper.project, 1)
+    applyDeltaAndAssertMatchesFull(s2, d3, 'symbol child hide')
+    equals(d3.kind, 'full', 'symbol child visibility change repacks')
+  })
+
+  test('SceneSync repacks SymbolItem when an initially unpainted part receives paint', () => {
+    const sync = attachSync()
+    const paintedA = Path.rectangle({
+      point: [0, 0],
+      size: [20, 20],
+      fillColor: 'red'
+    })
+    const unpaintedB = Path.rectangle({
+      point: [30, 0],
+      size: [20, 20]
+    })
+    const def1 = new SymbolDefinition(new Group([paintedA, unpaintedB]))
+    new SymbolItem({ definition: def1, position: [60, 60] })
+
+    const paintedC = Path.rectangle({
+      point: [0, 0],
+      size: [20, 20],
+      fillColor: 'orange'
+    })
+    const unpaintedD = Path.rectangle({
+      point: [30, 0],
+      size: [20, 20]
+    })
+    const def2 = new SymbolDefinition(new Group([paintedC, unpaintedD]))
+    const sym2 = new SymbolItem({ definition: def2, position: [160, 60] })
+
+    const d1 = sync.sync(paper.project, 1)
+    equals(d1.kind, 'full')
+    equals(d1.scene.itemCount, 2, 'only initially painted parts have slots')
+
+    unpaintedB.fillColor = 'blue'
+    const d2 = sync.sync(paper.project, 1)
+    const s2 = applyDeltaAndAssertMatchesFull(
+      d1.scene,
+      d2,
+      'unpainted symbol child paint'
+    )
+    equals(d2.kind, 'full', 'painting skipped symbol child repacks')
+
+    sym2.fillColor = 'green'
+    const d3 = sync.sync(paper.project, 1)
+    applyDeltaAndAssertMatchesFull(s2, d3, 'inherited symbol paint')
+    equals(d3.kind, 'full', 'inherited symbol paint on skipped child repacks')
+  })
+
+  test('SceneSync repacks single-segment Path geometry edits without corrupting neighbors', () => {
+    const sync = attachSync()
+    const single = new Path({
+      segments: [[10, 10]],
+      strokeColor: 'black'
+    })
+    Path.rectangle({
+      point: [100, 100],
+      size: [40, 30],
+      fillColor: 'red'
+    })
+
+    const d1 = sync.sync(paper.project, 1)
+    equals(d1.kind, 'full')
+
+    single.firstSegment.point = [50, 60]
+    const d2 = sync.sync(paper.project, 1)
+    applyDeltaAndAssertMatchesFull(d1.scene, d2, '1-segment Path edit')
+    equals(d2.kind, 'full', '1-segment Path edit repacks instead of patching')
   })
 
   test('SceneSync encodes dashes, stroke alignment, isolated groups, text, and shadows', () => {
@@ -390,7 +710,7 @@ describe('SceneSync', () => {
     equals(d2.kind, 'full')
     equals(d2.scene.itemCount, 2, 'sharp shadow + effect output path only')
 
-    // View zoom (real Change.VIEW) invalidates effect output so viewMatrix
+    // View zoom invalidates effect output so viewMatrix
     // dependent effects (non-scaling stroke profiles) re-evaluate with a === 2:
     const seenMatrices = []
     const viewEffect = new Effect({
@@ -1328,8 +1648,10 @@ describe('SceneSync', () => {
   })
 
   test('SceneSync invalidates clearing blends on pan, zooms text/patterns past 4x without pointless repacks, and caches symbol text', () => {
-    // 1. Clearing blend on top-level item must invalidate on pan (Change.VIEW):
+    // 1. Clearing blend on top-level item must invalidate on pan:
     const sync1 = attachSync()
+    const syncView = () =>
+      sync1.sync(paper.project, 1, null, paper.view._matrix).kind
     Path.rectangle({ point: [0, 0], size: [120, 120], fillColor: 'green' })
     Path.circle({
       center: [60, 60],
@@ -1337,11 +1659,11 @@ describe('SceneSync', () => {
       fillColor: 'black',
       blendMode: 'destination-in'
     })
-    equals(sync1.sync(paper.project, 1).kind, 'full')
-    equals(sync1.sync(paper.project, 1).kind, 'none')
+    equals(syncView(), 'full')
+    equals(syncView(), 'none')
     paper.view.translate([40, 15])
     equals(
-      sync1.sync(paper.project, 1).kind,
+      syncView(),
       'full',
       'panning viewport invalidates viewport-sized clearing blend'
     )
@@ -1737,6 +2059,15 @@ describe('SceneSync', () => {
       log3,
       ['onDraw'],
       'selection-only update skips GPU render when scene and view are unchanged'
+    )
+    // View pan triggers GPU render even though SceneSync delta is 'none':
+    log3.length = 0
+    paper.view.translate([20, 0])
+    backend.update(paper.project, false)
+    equals(
+      log3,
+      ['onDraw', 'submit'],
+      'view pan triggers GPU submit via SceneSync.viewChanged'
     )
     backend.remove()
   })

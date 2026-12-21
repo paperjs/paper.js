@@ -12,7 +12,7 @@
 
 import {
   Base,
-  Change,
+  ChangeFlag,
   penKeys,
   registerClasses,
   serialize
@@ -130,7 +130,7 @@ export class StrokeProfileStop extends Base {
   }
 
   #changed() {
-    this._path?._changed(Change.STROKE)
+    this._path?._changed(ChangeFlag.STROKE)
   }
 
   /**

@@ -247,6 +247,31 @@ describe('Item Drawing', () => {
       path.fillColor = 'blue'
       paper.view.update()
       equals(count, 2, 'drawn into the buffer again')
+      paper.view.update(true)
+      equals(count, 3, 'drawn into the buffer by forced updates')
+      // Also the buffers that forced updates don't draw:
+      paper.project.activeLayer.visible = false
+      paper.view.update(true)
+      paper.project.activeLayer.visible = true
+      paper.view.update()
+      equals(count, 4, 'drawn into the buffer after hidden')
+      paper.view._invalidate()
+      paper.view.update()
+      equals(count, 5, 'drawn into the buffer after redrawing all')
+    })
+
+    test('reversed children and text wraps draw again', () => {
+      const group = new Group([
+        Path.rectangle({ point: [10, 10], size: [20, 20], fillColor: 'red' }),
+        Path.rectangle({ point: [20, 20], size: [20, 20], fillColor: 'blue' })
+      ])
+      const wrap = Path.circle({ center: [80, 80], radius: 10 })
+      paper.view.update()
+      group.reverseChildren()
+      equals(paper.view._needsUpdate, true, 'reverseChildren()')
+      paper.view.update()
+      wrap.textWrap = { offset: 10 }
+      equals(paper.view._needsUpdate, true, 'textWrap')
     })
 
     test(`doesn't draw into hit testing, bounds and SVG export`, () => {

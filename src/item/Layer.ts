@@ -134,6 +134,7 @@ export class Layer extends Group {
       }
     }
     this._textWrapVersion++
+    this._project._view?._invalidate()
   }
 
   static {

@@ -12,7 +12,7 @@
 
 import {
   Base,
-  Change,
+  ChangeFlag,
   EPSILON,
   Formatter,
   Gradient,
@@ -706,6 +706,15 @@ export class Color extends Base {
     return this
   }
 
+  // Releases the gradient or pattern before the components change type, as
+  // they pass on their changes to the colors that use them:
+  #release() {
+    if (this.#type === 'gradient' || this.#type === 'pattern') {
+      const shared = this.#components[0] as Gradient | PatternDefinition
+      shared?._removeOwner(this)
+    }
+  }
+
   // Sets the type, the components that the type's parsers read from the
   // values, and the alpha:
   #apply(
@@ -713,13 +722,9 @@ export class Color extends Base {
     values: any[],
     alpha: number | null
   ) {
-    // Release the old gradient, as the gradient parser only sees the new,
-    // empty components. Parsing also clones the points and the matrix of
-    // other colors:
-    if (this.#type === 'gradient') {
-      const gradient = this.#components[0] as Gradient | undefined
-      gradient?._removeOwner(this)
-    }
+    // The parsers only see the new, empty components. Parsing also clones the
+    // points and the matrix of other colors:
+    this.#release()
     const components: ColorComponent[] = (this.#components = [])
     for (const [i, parser] of componentParsers[type].entries()) {
       const value = parser.call(this, values[i])
@@ -816,13 +821,14 @@ export class Color extends Base {
   // the color. Colors that share its gradient already have it, and its stops:
   _swatchChanged() {
     const swatch = this.#swatch!
+    // Colors that share its gradient hear of its stops from the gradient:
     if (swatch.gradient !== this.#components[0]) {
       this.#apply(...getSwatchColor(swatch, this.#getReferenceValues()))
-    }
-    this._canvasStyle = null
-    // Merged group colors (#key) must not write back onto their children:
-    if (!this.#key) {
-      this.#owner?._changed(Change.STYLE)
+      this._canvasStyle = null
+      // Merged group colors (#key) must not write back onto their children:
+      if (!this.#key) {
+        this.#owner?._changed(ChangeFlag.PAINT)
+      }
     }
   }
 
@@ -833,7 +839,7 @@ export class Color extends Base {
       if (this.#key) {
         owner[this.#key] = this
       } else {
-        owner._changed(Change.STYLE)
+        owner._changed(ChangeFlag.PAINT)
       }
     }
   }
@@ -876,6 +882,9 @@ export class Color extends Base {
 
   set type(type: ColorSpace) {
     this.#unlink()
+    if (type !== this.#type) {
+      this.#release()
+    }
     this.#components = this._convert(type)
     this.#type = type
     this._changed()
@@ -1419,19 +1428,27 @@ export class Color extends Base {
         const isOwnType = (color: Color) => (
           color.#type === type || hasOverlap && /^hs[bl]$/.test(color.#type)
         )
+        // Gradients and patterns are shared, and pass on their changes to the
+        // colors that use them:
+        const parseShared = (
+          from: (value: any) => Gradient | PatternDefinition
+        ) =>
+          function (this: Color, value: unknown) {
+            const current = this.#components[0] as
+              | Gradient
+              | PatternDefinition
+              | undefined
+            const shared = value == null ? null : from(value)
+            if (current !== shared) {
+              current?._removeOwner(this)
+              shared?._addOwner(this)
+            }
+            return shared
+          }
         const parser: (this: Color, value: unknown) => ColorComponent =
           type === 'gradient'
             ? name === 'gradient'
-              ? function (this: Color, value: unknown) {
-                  const current = this.#components[0] as Gradient | undefined
-                  const gradient =
-                    value == null ? null : Gradient.from(value as GradientLike)
-                  if (current !== gradient) {
-                    current?._removeOwner(this)
-                    gradient?._addOwner(this)
-                  }
-                  return gradient
-                }
+              ? parseShared(value => Gradient.from(value as GradientLike))
               : name === 'aspect'
                 ? // The aspect of radial gradients, 1 for circles:
                   (value: unknown) => Number(value ?? 1)
@@ -1442,10 +1459,7 @@ export class Color extends Base {
                       : new Point(value as PointLike)
             : type === 'pattern'
               ? name === 'pattern'
-                ? (value: unknown) =>
-                    value == null
-                      ? null
-                      : PatternDefinition.from(value as PatternDefinition)
+                ? parseShared(value => PatternDefinition.from(value))
                 : // The matrix that places the tiles, a copy:
                   (value: unknown) =>
                     value ? new Matrix(value as Matrix) : new Matrix()
@@ -1469,6 +1483,7 @@ export class Color extends Base {
             }
             // Convert to the requested type before setting the value
             if (!isOwnType(this)) {
+              this.#release()
               this.#components = this._convert(type)
               this.#type = type
             }

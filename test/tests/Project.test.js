@@ -18,6 +18,7 @@ import paper, {
   Path,
   PatternDefinition,
   Project,
+  SwatchDefinition,
   SymbolDefinition,
   Size,
   SymbolItem,
@@ -136,16 +137,14 @@ describe('Project', () => {
     equals(events.length, 1, 'nothing changed since')
   })
 
-  test('trackChanges logs selection changes with SELECTION and ATTRIBUTE', () => {
+  test('trackChanges logs selection changes with SELECTION only', () => {
     const project = new Project()
     const path = Path.rectangle([0, 0], [10, 10])
     project.trackChanges = true
     path.segments[0].selected = true
     const [change] = project.takeChanges()
     equals(change.item === path, true)
-    equals(!!(change.flags & ChangeFlag.SELECTION), true, 'SELECTION')
-    equals(!!(change.flags & ChangeFlag.ATTRIBUTE), true, 'ATTRIBUTE')
-    equals(!!(change.flags & ChangeFlag.GEOMETRY), false, 'GEOMETRY')
+    equals(change.flags, ChangeFlag.SELECTION)
   })
 
   test('Project.onActivate and Project.onDeactivate', () => {
@@ -306,10 +305,10 @@ describe('Project', () => {
       return 0
     }
     equals(changes.length, 4) // Including the layer's children.
-    equals(!!(getFlags(path) & ChangeFlag.STYLE), true)
+    equals(!!(getFlags(path) & ChangeFlag.PAINT), true)
     equals(!!(getFlags(path) & ChangeFlag.GEOMETRY), true)
-    equals(!!(getFlags(removed) & ChangeFlag.INSERTION), true)
-    equals(!!(getFlags(inserted) & ChangeFlag.INSERTION), true)
+    equals(!!(getFlags(removed) & ChangeFlag.STRUCTURE), true)
+    equals(!!(getFlags(inserted) & ChangeFlag.STRUCTURE), true)
     equals(!!(getFlags(project.activeLayer) & ChangeFlag.CHILDREN), true)
     equals(project.takeChanges().length, 0)
     project.trackChanges = false
@@ -342,7 +341,7 @@ describe('Project', () => {
     const changes = project.takeChanges()
     equals(changes.length, 1)
     equals(changes[0].item, layer)
-    equals(!!(changes[0].flags & ChangeFlag.INSERTION), true)
+    equals(!!(changes[0].flags & ChangeFlag.STRUCTURE), true)
   })
 
   test('trackChanges leaves out items that moved to another project', () => {
@@ -372,6 +371,121 @@ describe('Project', () => {
     equals(changes[0].item === result || changes[1].item === result, true)
   })
 
+  test('trackChanges reports exactly what changed', () => {
+    const project = new Project()
+    const path = Path.rectangle([0, 0], [10, 10])
+    const group = new Group({ children: [new Path()], applyMatrix: false })
+    project.trackChanges = true
+    const getFlags = change => {
+      project.takeChanges()
+      change()
+      const changes = project.takeChanges()
+      return changes.length === 1 ? changes[0].flags : changes
+    }
+    const changes = {
+      'fillColor': [() => (path.fillColor = 'red'), ChangeFlag.PAINT],
+      'strokeColor': [
+        () => (path.strokeColor = 'blue'),
+        ChangeFlag.STROKE | ChangeFlag.PAINT
+      ],
+      'strokeWidth': [() => (path.strokeWidth = 2), ChangeFlag.STROKE],
+      'baked rotate()': [() => path.rotate(10), ChangeFlag.GEOMETRY],
+      'kept rotate()': [() => group.rotate(10), ChangeFlag.TRANSFORM],
+      'opacity': [() => (path.opacity = 0.5), ChangeFlag.COMPOSITE],
+      'visible': [() => (path.visible = false), ChangeFlag.COMPOSITE],
+      'name': [() => (path.name = 'box'), ChangeFlag.METADATA],
+      'locked': [() => (path.locked = true), ChangeFlag.METADATA],
+      'selected': [() => (path.selected = true), ChangeFlag.SELECTION]
+    }
+    for (const [name, [change, flags]] of Object.entries(changes)) {
+      equals(getFlags(change), flags, name)
+    }
+    const removed = getFlags(() => path.remove())
+    equals(removed.length, 2, 'removal')
+    equals(
+      removed.find(({ item }) => item === path).flags,
+      ChangeFlag.STRUCTURE
+    )
+    equals(removed.find(({ item }) => item !== path).flags, ChangeFlag.CHILDREN)
+  })
+
+  test('trackChanges logs the items that place a definition', () => {
+    const project = new Project()
+    const symbol = new SymbolDefinition(Path.rectangle([0, 0], [10, 10]))
+    const outer = new SymbolDefinition(new Group([symbol.place([0, 0])]))
+    const placed = symbol.place([20, 20])
+    const nested = outer.place([40, 40])
+    const pattern = new PatternDefinition(Path.rectangle([0, 0], [5, 5]))
+    const filled = Path.rectangle({
+      point: [60, 60],
+      size: [10, 10],
+      fillColor: { pattern }
+    })
+    const swatch = new SwatchDefinition({ color: 'red' })
+    const tinted = Path.rectangle({
+      point: [80, 80],
+      size: [10, 10],
+      fillColor: { swatch, tint: 0.5 }
+    })
+    project.trackChanges = true
+    const getItems = flags =>
+      project
+        .takeChanges()
+        .filter(change => change.item && change.flags === flags)
+        .map(({ item }) => item)
+        .sort((a, b) => a.id - b.id)
+    symbol.item.fillColor = 'red'
+    equals(getItems(ChangeFlag.PAINT), [placed, nested], 'paint')
+    symbol.item.scale(2)
+    equals(getItems(ChangeFlag.GEOMETRY), [placed, nested], 'geometry')
+    symbol.name = 'Box'
+    equals(getItems(ChangeFlag.METADATA), [], 'nothing that draws')
+    pattern.spacing = 10
+    equals(getItems(ChangeFlag.PAINT), [filled], 'pattern')
+    swatch.color = 'blue'
+    equals(getItems(ChangeFlag.PAINT), [tinted], 'swatch')
+    placed.remove()
+    project.takeChanges()
+    symbol.item.fillColor = 'blue'
+    equals(getItems(ChangeFlag.PAINT), [nested], 'removed placements')
+  })
+
+  test('trackChanges logs placements only while they place', () => {
+    const project = new Project()
+    const first = new SymbolDefinition(Path.rectangle([0, 0], [10, 10]))
+    const second = new SymbolDefinition(Path.rectangle([0, 0], [20, 20]))
+    const inner = first.place()
+    const outer = new SymbolDefinition(inner)
+    const placed = outer.place()
+    const nested = new SymbolDefinition(new Group([second.place()]))
+    nested.item = Path.rectangle([0, 0], [5, 5])
+    // Definitions hold symbol items without definitions too:
+    new SymbolDefinition(new Group([new SymbolItem({ insert: false })]))
+    const pattern = new PatternDefinition(Path.rectangle([0, 0], [5, 5]))
+    const filled = Path.rectangle({
+      point: [60, 60],
+      size: [10, 10],
+      fillColor: { pattern }
+    })
+    filled.fillColor.red = 1
+    project.trackChanges = true
+    const getItems = () =>
+      project
+        .takeChanges()
+        .filter(change => change.item)
+        .map(({ item }) => item)
+    inner.definition = second
+    project.takeChanges()
+    first.item.fillColor = 'red'
+    equals(getItems(), [], 'the replaced definition')
+    second.item.fillColor = 'red'
+    equals(getItems(), [placed], 'the new definition')
+    pattern.spacing = 10
+    equals(getItems(), [], 'the converted color')
+    // The placements of replaced items aren't observable otherwise:
+    equals([...second._placements], [inner], 'the replaced item')
+  })
+
   test('trackChanges logs changes of definitions', () => {
     const project = new Project()
     const symbol = new SymbolDefinition(Path.rectangle([0, 0], [10, 10]))
@@ -383,10 +497,10 @@ describe('Project', () => {
     const changes = project.takeChanges()
     equals(changes.length, 2)
     equals(changes[0].definition === symbol, true)
-    equals(!!(changes[0].flags & ChangeFlag.STYLE), true)
+    equals(!!(changes[0].flags & ChangeFlag.PAINT), true)
     equals(changes[1].definition === pattern, true)
-    equals(!!(changes[1].flags & ChangeFlag.STYLE), true)
-    equals(!!(changes[1].flags & ChangeFlag.ATTRIBUTE), true)
+    equals(!!(changes[1].flags & ChangeFlag.PAINT), true)
+    equals(!!(changes[1].flags & ChangeFlag.METADATA), true)
   })
 
   test('project.patternDefinitions', () => {
@@ -487,7 +601,7 @@ describe('Project', () => {
     const changes = project.takeChanges()
     equals(changes.length, 1)
     equals(changes[0].item === layer, true)
-    equals(!!(changes[0].flags & ChangeFlag.INSERTION), true)
+    equals(!!(changes[0].flags & ChangeFlag.STRUCTURE), true)
   })
 
   test('Project#selectedItems lists the items in drawing order', () => {

@@ -357,6 +357,42 @@ describe('Hosted', () => {
     equals(res.host.takeCalls(), [])
   })
 
+  test('Bounds from the host give way to the changes of children', () => {
+    const change = (name, edit) => {
+      // Before and after the host's box was read:
+      for (const isRead of [false, true]) {
+        const res = createHostedProject()
+        const { group } = res.project.layers[0].children
+        const [path, other] = group.children
+        if (isRead) {
+          void group.bounds
+        }
+        edit(path)
+        const bounds =
+          path.visible && path.parent
+            ? path.bounds.unite(other.bounds)
+            : other.bounds
+        equals(group.bounds, bounds, `${name}, read: ${isRead}`)
+      }
+    }
+    change('transform', path => {
+      path.applyMatrix = false
+      path.translate([100, 0])
+    })
+    change('visible', path => {
+      path.visible = false
+    })
+    change('removed', path => path.remove())
+    change('geometry', path => path.translate([100, 0]))
+    // Also in nested groups, whose boxes aren't measured:
+    const res = createHostedProject()
+    const layer = res.project.layers[0]
+    const { group } = layer.children
+    void layer.bounds
+    group.children[0].translate([1000, 0])
+    equals(layer.bounds.right, 1240, 'nested')
+  })
+
   // A host that gives the boxes of its nodes only when asked:
   function createHostedProjectWithoutBoxes() {
     const host = createHost(createDocument()),
@@ -769,7 +805,7 @@ describe('Hosted', () => {
     let changes = project.takeChanges()
     equals(changes.length, 1)
     equals(changes[0].item === circle, true)
-    equals(changes[0].flags, ChangeFlag.ATTRIBUTE)
+    equals(changes[0].flags, ChangeFlag.METADATA)
     equals(project.hasChanges(), false)
     equals(project.takeChanges().length, 0)
     // Also through an object that the script kept, and by replacing it:
@@ -1193,7 +1229,7 @@ describe('Hosted', () => {
     const changes = project.takeChanges()
     equals(changes.length, 1)
     equals(changes[0].item === raster, true)
-    equals((changes[0].flags & ChangeFlag.ATTRIBUTE) !== 0, true)
+    equals((changes[0].flags & ChangeFlag.METADATA) !== 0, true)
     equals(raster.exportJSON({ asString: false })[1].linked, undefined)
   })
 
@@ -1441,8 +1477,7 @@ describe('Hosted', () => {
         this._values.steps = steps
         this._changed(
           ChangeFlag.CONTENT |
-          ChangeFlag.GEOMETRY |
-          ChangeFlag.APPEARANCE
+          ChangeFlag.GEOMETRY
         )
       }
     }
@@ -1610,6 +1645,20 @@ describe('Hosted', () => {
       hit = point.hitTest(center, { fill: true })
     equals(hit && hit.item === point, true, 'hit on its letters')
     equals(point.exportSVG().textContent, 'Hello world', 'exported to SVG')
+  })
+
+  test('Paint keeps hosted text as the host lays it out', () => {
+    const res = createHostedText()
+    const { area } = res.project.layers[0].children
+    area.content
+    getLines(area)
+    area.fillColor = 'blue'
+    res.host.takeCalls()
+    getLines(area)
+    equals(
+      res.host.takeCalls().filter(call => call[0] === 'layOut'),
+      [['layOut', area.key, 'unchanged']]
+    )
   })
 
   test('Hosted text is laid out as the script holds it', () => {
@@ -2219,10 +2268,12 @@ describe('Hosted', () => {
     project.trackChanges = true
     swatch.color = 'blue'
     const changes = project.takeChanges()
-    // Not those of the items that refer to it, which the host repaints:
-    equals(changes.length, 1)
-    equals(changes[0].definition === swatch, true)
-    equals(!!(changes[0].flags & ChangeFlag.STYLE), true)
+    // And those of the items that refer to it:
+    equals(changes.length, 2)
+    const change = changes.find(change => change.definition)
+    equals(change.definition === swatch, true)
+    equals(!!(change.flags & ChangeFlag.PAINT), true)
+    equals(changes.find(change => change.item)?.item === first, true)
     equals(first.fillColor, new Color(0, 0, 1))
     equals(getPixel(first, 5, 5), blue, 'drawn anew')
   })
@@ -2269,7 +2320,7 @@ describe('Hosted', () => {
     })
     const changes = project.takeChanges()
     equals(changes[0].definition === swatch, true, 'the new one first')
-    equals(!!(changes[0].flags & ChangeFlag.INSERTION), true)
+    equals(!!(changes[0].flags & ChangeFlag.STRUCTURE), true)
     equals(
       changes.slice(1).every(change => change.item),
       true
@@ -2333,8 +2384,8 @@ describe('Hosted', () => {
     const changes = project.takeChanges()
     equals(changes[0].definition === inner, true, 'nested ones first')
     equals(changes[1].definition === symbol, true)
-    equals(!!(changes[0].flags & ChangeFlag.INSERTION), true)
-    equals(!!(changes[1].flags & ChangeFlag.INSERTION), true)
+    equals(!!(changes[0].flags & ChangeFlag.STRUCTURE), true)
+    equals(!!(changes[1].flags & ChangeFlag.STRUCTURE), true)
     equals(
       changes.slice(2).every(change => change.item),
       true,
@@ -2383,12 +2434,18 @@ describe('Hosted', () => {
     )
     symbol.item.fillColor = { pattern: inner }
     const changes = project.takeChanges()
-    equals(changes.length, 3)
-    equals(changes[0].definition === inner, true, 'the new one first')
-    equals(changes[1].definition === pattern, true)
-    equals(!!(changes[1].flags & ChangeFlag.STYLE), true)
-    equals(changes[2].definition === symbol, true)
-    equals(!!(changes[2].flags & ChangeFlag.STYLE), true)
+    const definitions = changes.filter(change => change.definition)
+    equals(definitions.length, 3)
+    equals(definitions[0].definition === inner, true, 'the new one first')
+    equals(definitions[1].definition === pattern, true)
+    equals(!!(definitions[1].flags & ChangeFlag.PAINT), true)
+    equals(definitions[2].definition === symbol, true)
+    equals(!!(definitions[2].flags & ChangeFlag.PAINT), true)
+    // And the items that use them:
+    const items = changes.filter(change => change.item).map(({ item }) => item)
+    equals(items.length, 2)
+    equals(items.includes(first), true, 'the item that uses the pattern')
+    equals(items.includes(star), true, 'the item that places the symbol')
     equals(project.takeChanges().length, 0)
   })
 
@@ -2533,7 +2590,7 @@ describe('Hosted', () => {
       changes[1].definition === star.definition,
       true
     )
-    equals(!!(changes[0].flags & ChangeFlag.INSERTION), true)
+    equals(!!(changes[0].flags & ChangeFlag.STRUCTURE), true)
   })
 
   test('Copied definitions use copies of the definitions they use', () => {
@@ -2924,7 +2981,7 @@ describe('Hosted', () => {
       const changes = project.takeChanges()
       equals(changes.length, 1)
       equals(changes[0].item === path, true)
-      equals(changes[0].flags, ChangeFlag.ATTRIBUTE)
+      equals(changes[0].flags, ChangeFlag.METADATA)
       equals(project.takeChanges(), [])
       // The host's own content isn't a change:
       project.importContent(path, '["Path",{"data":{"count":5}}]')
@@ -2939,7 +2996,7 @@ describe('Hosted', () => {
       const group = new Group([symbol.place([10, 10])])
       let changes = project.takeChanges()
       equals(changes[0].definition === symbol, true)
-      equals(changes[0].flags & ChangeFlag.INSERTION, ChangeFlag.INSERTION)
+      equals(changes[0].flags & ChangeFlag.STRUCTURE, ChangeFlag.STRUCTURE)
       // The items that were there before don't list it again:
       layer.name = 'layer'
       group.opacity = 0.5

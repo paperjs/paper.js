@@ -11,7 +11,6 @@
  */
 
 import {
-  Change,
   ChangeFlag,
   EPSILON,
   GEOMETRIC_EPSILON,
@@ -33,6 +32,7 @@ import {
 import type { PointLike } from '../basic/Point.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { Item } from '../item/Item.ts'
+import type { Color } from './Color.ts'
 import type { Project } from '../item/Project.ts'
 import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
 
@@ -91,6 +91,8 @@ export class PatternDefinition extends ItemDefinition {
   #rightInFront = false
   #bottomInFront = false
   #canvases: Record<number, HTMLCanvasElement | OffscreenCanvas> = {}
+  // The colors that use the pattern:
+  #owners = new Set<Color>()
 
   /**
    * Creates a pattern definition.
@@ -166,12 +168,26 @@ export class PatternDefinition extends ItemDefinition {
     }
   }
 
+  // @override
   _changed(flags: number) {
     super._changed(flags)
-    // Draw the tiles again at each resolution that they're needed in:
-    if (flags & ChangeFlag.APPEARANCE) {
+    if (flags & ~ChangeFlag.METADATA) {
+      // Draw the tiles again at each resolution that they're needed in, and
+      // the items whose colors use them:
       this.#canvases = {}
+      for (const color of this.#owners) {
+        color._changed()
+      }
     }
+  }
+
+  // Called by the pattern colors, to pass on _changed() notifications:
+  _addOwner(color: Color) {
+    this.#owners.add(color)
+  }
+
+  _removeOwner(color: Color) {
+    this.#owners.delete(color)
   }
 
   /**
@@ -187,7 +203,7 @@ export class PatternDefinition extends ItemDefinition {
 
   set size(size: SizeLike | null) {
     this.#size = size == null ? null : new Size(size)
-    this._changed(Change.STYLE)
+    this._changed(ChangeFlag.PAINT)
   }
 
   /**
@@ -203,7 +219,7 @@ export class PatternDefinition extends ItemDefinition {
 
   set spacing(spacing: SizeLike | number | null) {
     this.#spacing = spacing == null ? null : new Size(spacing)
-    this._changed(Change.STYLE)
+    this._changed(ChangeFlag.PAINT)
   }
 
   /**
@@ -219,7 +235,7 @@ export class PatternDefinition extends ItemDefinition {
 
   set pitch(pitch: SizeLike | number) {
     this.#pitch = new Size(pitch)
-    this._changed(Change.STYLE)
+    this._changed(ChangeFlag.PAINT)
   }
 
   /**
@@ -244,7 +260,7 @@ export class PatternDefinition extends ItemDefinition {
       )
     }
     this.#shift = point
-    this._changed(Change.STYLE)
+    this._changed(ChangeFlag.PAINT)
   }
 
   /**
@@ -261,7 +277,7 @@ export class PatternDefinition extends ItemDefinition {
 
   set rightInFront(rightInFront: boolean) {
     this.#rightInFront = rightInFront
-    this._changed(Change.STYLE)
+    this._changed(ChangeFlag.PAINT)
   }
 
   /**
@@ -277,7 +293,7 @@ export class PatternDefinition extends ItemDefinition {
 
   set bottomInFront(bottomInFront: boolean) {
     this.#bottomInFront = bottomInFront
-    this._changed(Change.STYLE)
+    this._changed(ChangeFlag.PAINT)
   }
 
   /**

@@ -11,7 +11,6 @@
  */
 
 import {
-  Change,
   ChangeFlag,
   Item,
   ItemSelection,
@@ -157,7 +156,7 @@ export class Group extends Item {
 
   _changed(flags: number) {
     super._changed(flags)
-    if (flags & (ChangeFlag.CHILDREN | ChangeFlag.CLIPPING)) {
+    if (flags & ChangeFlag.CHILDREN) {
       // Clear cached clip item whenever hierarchy changes
       this._clipItem = undefined
     }
@@ -261,7 +260,7 @@ export class Group extends Item {
 
   set isolated(isolated: boolean) {
     this._isolated = !!isolated
-    this._changed(Change.ATTRIBUTE)
+    this._changed(ChangeFlag.COMPOSITE)
   }
 
   /**
@@ -330,7 +329,7 @@ export class Group extends Item {
     this._buffered = !!buffered
     // Start without a buffer, and free it when turned off:
     this._buffer = null
-    this._changed(Change.ATTRIBUTE)
+    this._changed(ChangeFlag.COMPOSITE)
   }
 
   _remove(options?: Parameters<Item['_remove']>[0]): boolean {

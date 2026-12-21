@@ -321,7 +321,10 @@ export class CompoundPath extends PathItem {
 
   _changed(flags: number) {
     super._changed(flags)
-    if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) {
+    if (
+      flags &
+      (ChangeFlag.GEOMETRY | ChangeFlag.STROKE | ChangeFlag.CHILDREN)
+    ) {
       this._strokeOutline = undefined
     }
     // The children have their strokes in the compound path's style, so

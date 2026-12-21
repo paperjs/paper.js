@@ -11,7 +11,7 @@
  */
 
 import {
-  Change,
+  ChangeFlag,
   Effect,
   EffectInstance,
   Group,
@@ -52,7 +52,7 @@ export function insertEffects(
   })
   // Keeps the indices of the effects up to date:
   splice(list, inserted, index, 0)
-  item._changed(Change.ATTRIBUTE)
+  item._changed(ChangeFlag.COMPOSITE)
   return inserted
 }
 
@@ -70,7 +70,7 @@ export function removeEffects(
       instance._item = instance._index = null
     }
     if (removed.length) {
-      item._changed(Change.ATTRIBUTE)
+      item._changed(ChangeFlag.COMPOSITE)
     }
     if (!list.length) {
       item._effects = null

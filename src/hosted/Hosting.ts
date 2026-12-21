@@ -12,7 +12,6 @@
 
 import {
   AreaText,
-  Change,
   ChangeFlag,
   CompoundPath,
   Definition,
@@ -164,8 +163,14 @@ const recordFlags = {
   guide: 128,
   empty: 256
 }
-// The changes that outdate the host's boxes:
-const boundsFlags = ChangeFlag.GEOMETRY | ChangeFlag.STROKE
+// The changes that outdate the host's boxes, with COMPOSITE for visible:
+const boundsFlags = (
+  ChangeFlag.GEOMETRY |
+  ChangeFlag.TRANSFORM |
+  ChangeFlag.STROKE |
+  ChangeFlag.COMPOSITE |
+  ChangeFlag.CHILDREN
+)
 // The copies of definitions that one insertion or copy brings into a
 // project with another host, for the duration of it, see whileEntering():
 let definitionCopies: Record<number, HostDefinition> | null = null
@@ -319,7 +324,7 @@ export class DocumentHosting implements Hosting {
       const items = story._items
       items.splice(items.indexOf(item), 1)
       item._story = story._clone([item])
-      story._changed(Change.CONTENT)
+      story._changed(ChangeFlag.CONTENT | ChangeFlag.GEOMETRY)
     }
     copyDefinitions(project, item)
   }
@@ -333,9 +338,10 @@ export class DocumentHosting implements Hosting {
   }
 
   // Items that the script changes are no longer as the host has them, see
-  // #layOut(), until the host takes the changes:
-  changed(item: Item) {
-    if (!isLoading) {
+  // #layOut(), until the host takes the changes. Their paint and selection
+  // don't change how the host lays them out:
+  changed(item: Item, flags: number) {
+    if (!isLoading && flags & ~(ChangeFlag.PAINT | ChangeFlag.SELECTION)) {
       item._edited = true
     }
   }
@@ -390,7 +396,7 @@ export class DocumentHosting implements Hosting {
           const json = getDataJSON(item)
           if (json !== taken) {
             dataItems.set(item, json)
-            project._changed(ChangeFlag.ATTRIBUTE, item)
+            project._changed(ChangeFlag.METADATA, item)
           }
         }
       }
@@ -406,7 +412,7 @@ export class DocumentHosting implements Hosting {
       ? definitions
           .map((definition): ProjectChange => ({
             definition,
-            flags: Change.INSERTION
+            flags: ChangeFlag.STRUCTURE
           }))
           .concat(
             changes.filter(
@@ -503,7 +509,7 @@ export class DocumentHosting implements Hosting {
     for (const { item, definition, flags } of changes) {
       if (item) {
         if (item.isInserted()) {
-          const isInserted = !!(flags & ChangeFlag.INSERTION)
+          const isInserted = !!(flags & ChangeFlag.STRUCTURE)
           addDefinitions(item, isNewItem(item, isInserted))
         }
       } else if (
@@ -959,7 +965,7 @@ export class DocumentHosting implements Hosting {
     })
     // What the host changed needs drawing again:
     if (this.shouldDrawItems) {
-      project._changed(ChangeFlag.APPEARANCE)
+      project._view?._invalidate()
     }
   }
 }
@@ -1128,8 +1134,11 @@ function getShell(name: string): Item {
       _changed(this: Item, flags: number) {
         if (!isLoading) {
           if (flags & boundsFlags) {
+            // Bounds from the host boxes don't know of the children that
+            // they depend on, see _getCachedBounds():
             for (let item: Item | null = this; item; item = item._parent) {
               item._hostBounds = false
+              item._bounds = item._position = undefined
             }
           }
           proto._changed.call(this, flags)
@@ -1436,7 +1445,7 @@ inject(SwatchDefinition.prototype, {
     if (!global) {
       this._unlink()
     }
-    this._changed(Change.ATTRIBUTE)
+    this._changed(ChangeFlag.METADATA)
   },
 
   get spot(): boolean {
@@ -1445,7 +1454,7 @@ inject(SwatchDefinition.prototype, {
 
   set spot(spot: boolean) {
     this._spot = spot
-    this._changed(Change.ATTRIBUTE)
+    this._changed(ChangeFlag.METADATA)
   },
 
   // @override
@@ -1610,7 +1619,7 @@ declare module '../item/Project.ts' {
      *   written out whole, until the host sets their `key`, which it can
      *   only set once. {@link Project#takeChanges()} lists those that the
      *   changed items use first, nested ones first, as
-     *   `{ definition, flags }` with the `ChangeFlag.INSERTION` flag,
+     *   `{ definition, flags }` with the `ChangeFlag.STRUCTURE` flag,
      *   followed by the changes of the host's definitions. Renaming those
      *   isn't supported.
      * - Optionally `getDefinitionKeys(type)`, which returns the keys of all

@@ -11,7 +11,6 @@
  */
 
 import {
-  Change,
   ChangeFlag,
   Item,
   ItemSelection,
@@ -77,26 +76,6 @@ export type ProjectChange = {
   reordered?: boolean
 }
 
-// Turned off while swatches update referring colors, so items and definitions
-// aren't logged as changed themselves:
-let isLoggingChanges = true
-
-/**
- * Calls the callback without logging item or definition changes in
- * {@link Project#takeChanges()} or marking host items as edited.
- *
- * @private
- */
-export function withoutChangeLogging(callback: () => void) {
-  const prev = isLoggingChanges
-  isLoggingChanges = false
-  try {
-    callback()
-  } finally {
-    isLoggingChanges = prev
-  }
-}
-
 /**
  * A Project object in Paper.js is what usually is referred to as the document:
  * The top level object that holds all the items contained in the scene graph.
@@ -137,9 +116,6 @@ export class Project extends PaperScopeItem {
   // Whether items were drawn through canvases larger than those that are
   // kept, for views to draw in pieces that fit, see CanvasView#update():
   _needsPieces = false
-  // Counts the changes that make all buffers stale, as no item reports them,
-  // see Group#buffered:
-  _bufferVersion = 0
   // What changed since the last change event, see #emitChange():
   _changeEvent: ChangeEvent = { selection: false, content: false }
   // Only declared, as activation handlers may set them during super():
@@ -206,29 +182,22 @@ export class Project extends PaperScopeItem {
   _changed(flags: number, item?: Item) {
     if (flags & ChangeFlag.SELECTION) {
       this._changeEvent.selection = true
-    } else if (!(flags & ChangeFlag.VIEW)) {
+    } else {
       this._changeEvent.content = true
     }
-    if (flags & ChangeFlag.APPEARANCE) {
-      const view = this._view
-      if (view) {
-        // Never draw changes right away. Mark view as "dirty"
-        // and request an update through view.requestUpdate().
-        view._needsUpdate = true
-        // The view's backend decides what it draws again, see
-        // CanvasBackend#invalidate():
-        view._invalidate(item, flags)
-        if (!view._requested && view._autoUpdate) {
-          view.requestUpdate()
-        }
-      }
+    // The view's backend decides what it draws again, see
+    // CanvasBackend#invalidate(). What children add to their parents is
+    // drawn with the children:
+    const drawnFlags = flags & ~(ChangeFlag.METADATA | ChangeFlag.CHILDREN)
+    if (drawnFlags) {
+      this._view?._invalidate(item, drawnFlags)
     }
-    if (item && isLoggingChanges) {
+    if (item) {
       // Log changes of inserted items, see #trackChanges:
       if (item.isInserted()) {
         this._logChange('item', item, flags)
       }
-      this._hosting?.changed(item)
+      this._hosting?.changed(item, flags)
     }
   }
 
@@ -239,7 +208,7 @@ export class Project extends PaperScopeItem {
     object: { _id: number | string | null },
     flags: number
   ) {
-    const changes = isLoggingChanges && this._changes
+    const changes = this._changes
     if (changes) {
       // Set along with the changes, see #trackChanges:
       const changesById = this._changesById!
@@ -277,7 +246,7 @@ export class Project extends PaperScopeItem {
    * Returns the changes logged since tracking was activated or since the
    * last call, and clears the log. Each item is listed once, with the
    * {@link ChangeFlag} values of all its changes combined. Removed items are
-   * listed with the `ChangeFlag.INSERTION` flag, and items that moved to
+   * listed with the `ChangeFlag.STRUCTURE` flag, and items that moved to
    * another project are left out, as that one lists them. Symbol and pattern
    * definitions whose item, tile, spacing or name changed are listed too,
    * as `{ definition, flags }`.
@@ -604,7 +573,7 @@ export class Project extends PaperScopeItem {
       }
       // See Item#_remove() for an explanation of this:
       if (this._changes) {
-        layer._changed(Change.INSERTION)
+        layer._changed(ChangeFlag.STRUCTURE)
       }
       // Keep the active layer active when moving it among the layers, and
       // activate this layer if there was none before:
@@ -1233,7 +1202,10 @@ export class Project extends PaperScopeItem {
     matrix: Matrix,
     pixelRatio: number,
     view?: View,
-    update?: Pick<DrawParam, 'areas' | 'clip' | 'isMoved' | 'padding'>,
+    update?: Pick<
+      DrawParam,
+      'areas' | 'clip' | 'isMoved' | 'padding' | 'bufferVersion'
+    >,
     count?: number
   ): Generator<void> {
     // Hosts that draw the items only need the draw handlers called, see

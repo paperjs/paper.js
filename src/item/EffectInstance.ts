@@ -12,7 +12,7 @@
 
 import {
   Base,
-  Change,
+  ChangeFlag,
   Effect,
   equals,
   registerClasses,
@@ -98,7 +98,7 @@ export class EffectInstance extends Base {
   }
 
   _changed() {
-    this._item?._changed(Change.ATTRIBUTE)
+    this._item?._changed(ChangeFlag.COMPOSITE)
   }
 
   /**

@@ -11,13 +11,12 @@
  */
 
 import {
-  Change,
+  ChangeFlag,
   Color,
   Definition,
   Gradient,
   registerClasses,
-  serialize,
-  withoutChangeLogging
+  serialize
 } from '../internal.ts'
 import type { ColorLike } from './Color.ts'
 import type { GradientLike } from './Gradient.ts'
@@ -97,17 +96,15 @@ export class SwatchDefinition extends Definition {
   }
 
   // Gradients pass on their changes without flags. The colors that refer to
-  // the swatch take its color again, and the project redraws the items that
-  // use them, as for patterns. Suppress change logging so referring items and
-  // definitions clear their caches without logging changes of their own:
+  // the swatch take its color again, and pass it on to their items:
   // @override
-  _changed(flags: number = Change.STYLE) {
-    withoutChangeLogging(() => {
+  _changed(flags: number = ChangeFlag.PAINT) {
+    super._changed(flags)
+    if (flags & ~ChangeFlag.METADATA) {
       for (const color of this.#owners) {
         color._swatchChanged()
       }
-    })
-    super._changed(flags)
+    }
   }
 
   /**
@@ -172,7 +169,7 @@ export class SwatchDefinition extends Definition {
     if (value) {
       this.#setGradient(null)
     }
-    this._changed(Change.STYLE)
+    this._changed(ChangeFlag.PAINT)
   }
 
   /**
@@ -190,7 +187,7 @@ export class SwatchDefinition extends Definition {
       Color._setOwner(this.#color, null)
       this.#color = null
     }
-    this._changed(Change.STYLE)
+    this._changed(ChangeFlag.PAINT)
   }
 
   #setGradient(gradient: Gradient | null) {
