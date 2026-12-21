@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { getDocument } from "../internal.js";
+import { equals, getDocument } from "../internal.js";
 // SVG related namespaces
 export const svgNamespace = 'http://www.w3.org/2000/svg';
 // xmlns attributes need the trailing slash, see #984:
@@ -107,6 +107,48 @@ export function createSvgNodes(node, document = getDocument()) {
         return element;
     }
     return create(node, {});
+}
+/**
+ * Patches an existing SVG DOM element in place from `previous` to `next`, or
+ * replaces it when the tag changes or `replace` is set. Returns the element
+ * now in the DOM.
+ *
+ * @private
+ */
+export function patchSvgNode(element, previous, next, document, { replace = false, patchChildren = true } = {}) {
+    if (replace || previous.tag !== next.tag) {
+        const replacement = createSvgNodes(next, document);
+        element.replaceWith(replacement);
+        return replacement;
+    }
+    for (const name in previous.attributes) {
+        if (!(name in next.attributes)) {
+            removeSvgAttribute(element, name);
+        }
+    }
+    for (const name in next.attributes) {
+        const value = next.attributes[name];
+        if (previous.attributes[name] !== value) {
+            setSvgAttribute(element, name, value);
+        }
+    }
+    if (patchChildren && !equals(previous.children, next.children)) {
+        if (previous.children.length === 1 &&
+            next.children.length === 1 &&
+            typeof previous.children[0] === 'string' &&
+            typeof next.children[0] === 'string') {
+            element.textContent = next.children[0];
+        }
+        else {
+            element.textContent = '';
+            for (const child of next.children) {
+                element.appendChild(typeof child === 'string'
+                    ? document.createTextNode(child)
+                    : createSvgNodes(child, document));
+            }
+        }
+    }
+    return element;
 }
 /**
  * Creates an SVG element with the tag and the attributes, with their numbers

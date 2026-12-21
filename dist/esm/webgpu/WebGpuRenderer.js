@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { DrawEvent, drawOverlay, drawSelection, getRendererFactory, getWindow, resolveCanvasElement } from "../internal.js";
+import { drawSceneOverlay, getRendererFactory, getWindow, resolveCanvasElement } from "../internal.js";
 import { SceneSync } from "../gpu/SceneSync.js";
 import { WebGpuPipeline } from "./WebGpuPipeline.js";
 /**
@@ -176,47 +176,8 @@ export class WebGpuRenderer {
     // Draws what the scene can't hold on the overlay: item draw handlers, the
     // selection, and with hosts that draw their own items, theirs:
     #drawOverlays(project, isViewDrawn) {
-        const view = this.#view;
-        const hosting = project?._hosting;
-        const handlers = this.#sync.drawHandlers;
-        const hasSelection = !!project && project._selectionCount > 0;
-        const prevented = new Set();
-        let draw = null;
-        if (hosting && !hosting.shouldDrawItems) {
-            draw = ctx => hosting.draw(ctx, view._matrix, view._pixelRatio, false);
-        }
-        else if (handlers.length || hasSelection) {
-            draw = ctx => {
-                for (const { item, worldMatrix } of handlers) {
-                    const matrix = view._matrix.appended(worldMatrix);
-                    const event = new DrawEvent({
-                        item,
-                        context: ctx,
-                        matrix,
-                        pixelRatio: view._pixelRatio,
-                        view
-                    });
-                    ctx.save();
-                    matrix.applyToContext(ctx);
-                    item.emit('draw', event);
-                    ctx.restore();
-                    if (event.prevented) {
-                        prevented.add(item);
-                    }
-                }
-                if (hasSelection) {
-                    const { handleSize } = project._scope.settings;
-                    const version = project._updateVersion;
-                    ctx.save();
-                    ctx.lineWidth = 1;
-                    for (const item of Object.values(project._selectionItems)) {
-                        drawSelection(item, ctx, view._matrix, handleSize, version);
-                    }
-                    ctx.restore();
-                }
-            };
-        }
-        this.#overlay = drawOverlay(view, this.element, this.#overlay, isViewDrawn, draw);
+        const { overlay, prevented } = drawSceneOverlay(this.#view, this.element, this.#overlay, project, isViewDrawn, { handlers: this.#sync.drawHandlers });
+        this.#overlay = overlay;
         return prevented;
     }
     /**

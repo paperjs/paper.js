@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { getInsets, getStyles } from "../internal.js";
+import { DrawEvent, Group, Item, Matrix, drawSelection, getInsets, getStyles } from "../internal.js";
 // Places `layer` over `element`, sized to `width` x `height`, right after
 // `anchor` (which defaults to `element`, or the `<svg>` element for the SVG
 // renderer so the 2D overlay sits above it):
@@ -75,4 +75,72 @@ export function drawOverlay(view, element, overlay, isViewDrawn, draw, anchor = 
     }
     view._needsOverlay = false;
     return overlay;
+}
+// Draws what non-2D renderers can't hold on the 2D overlay: item `onDraw`
+// handlers, selection, and hosts that draw their own items. Pass `handlers`
+// when already collected (e.g. from SceneSync), or omit to walk visible items
+// when draw handlers exist. Returns the overlay canvas and prevented items:
+export function drawSceneOverlay(view, element, overlay, project, isViewDrawn, { handlers, anchor = element } = {}) {
+    const hosting = project?._hosting;
+    const hasSelection = !!project && project._selectionCount > 0;
+    const prevented = new Set();
+    let draw = null;
+    if (hosting && !hosting.shouldDrawItems) {
+        draw = context => hosting.draw(context, view._matrix, view._pixelRatio, false);
+    }
+    else {
+        const drawHandlers = (handlers ?? (project && (project._drawCount > 0 || Item._drawCount > 0)
+            ? collectDrawHandlers(project._children)
+            : []));
+        if (drawHandlers.length || hasSelection) {
+            draw = context => {
+                for (const { item, worldMatrix } of drawHandlers) {
+                    const matrix = view._matrix.appended(worldMatrix);
+                    const event = new DrawEvent({
+                        item,
+                        context,
+                        matrix,
+                        pixelRatio: view._pixelRatio,
+                        view
+                    });
+                    context.save();
+                    matrix.applyToContext(context);
+                    item.emit('draw', event);
+                    context.restore();
+                    if (event.prevented) {
+                        prevented.add(item);
+                    }
+                }
+                if (hasSelection) {
+                    const { handleSize } = project._scope.settings;
+                    const version = project._updateVersion;
+                    context.save();
+                    context.lineWidth = 1;
+                    for (const item of Object.values(project._selectionItems)) {
+                        drawSelection(item, context, view._matrix, handleSize, version);
+                    }
+                    context.restore();
+                }
+            };
+        }
+    }
+    return {
+        overlay: drawOverlay(view, element, overlay, isViewDrawn, draw, anchor),
+        prevented
+    };
+}
+function collectDrawHandlers(items, parentMatrix = new Matrix(), result = []) {
+    for (const item of items) {
+        if (!item._visible || item._clipMask) {
+            continue;
+        }
+        const worldMatrix = parentMatrix.appended(item._matrix);
+        if (item.responds('draw')) {
+            result.push({ item, worldMatrix });
+        }
+        if (item instanceof Group) {
+            collectDrawHandlers(item._children, worldMatrix, result);
+        }
+    }
+    return result;
 }

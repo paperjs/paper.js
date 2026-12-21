@@ -23,6 +23,17 @@ export declare function serializeSvg(node: SvgNode): string;
  */
 export declare function createSvgNodes(node: SvgNode, document?: Document): SVGElement;
 /**
+ * Patches an existing SVG DOM element in place from `previous` to `next`, or
+ * replaces it when the tag changes or `replace` is set. Returns the element
+ * now in the DOM.
+ *
+ * @private
+ */
+export declare function patchSvgNode(element: SVGElement, previous: SvgNode, next: SvgNode, document: Document, { replace, patchChildren }?: {
+    replace?: boolean;
+    patchChildren?: boolean;
+}): SVGElement;
+/**
  * Creates an SVG element with the tag and the attributes, with their numbers
  * formatted by the formatter.
  *

@@ -1,5 +1,5 @@
-import { Item } from '../internal.ts';
 import type { ViewRenderer, ViewRendererFactory } from '../core/renderers.ts';
+import type { Item } from '../item/Item.ts';
 import type { Project } from '../item/Project.ts';
 import type { View } from '../view/View.ts';
 /**
