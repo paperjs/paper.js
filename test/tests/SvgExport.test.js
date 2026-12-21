@@ -355,6 +355,13 @@ describe('SvgExport', () => {
     equals(innerNode.getAttribute('fill'), '#ff0000')
     equals(innerNode.childNodes[0].getAttribute('fill'), '#ff0000')
     equals(innerNode.childNodes[0].getAttribute('stroke'), '#0000ff')
+    // Without group styles, only leaf items get style attributes:
+    node = outer.exportSvg({ groupStyles: false })
+    innerNode = node.childNodes[0]
+    equals(node.getAttribute('fill'), null)
+    equals(innerNode.getAttribute('fill'), null)
+    equals(innerNode.childNodes[0].getAttribute('fill'), '#ff0000')
+    equals(innerNode.childNodes[0].getAttribute('stroke'), '#0000ff')
   })
 
   test('Export SVG as valid XML (#1922)', () => {

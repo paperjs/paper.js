@@ -12,52 +12,33 @@
 
 import {
   ChangeFlag,
-  DrawEvent,
   Formatter,
   Group,
-  Item,
   Matrix,
-  Raster,
+  SvgDefinitions,
   createSvgNodes,
-  drawOverlay,
-  drawSelection,
+  drawSceneOverlay,
   exportSvgNode,
   getDocument,
   getEffectReplacement,
   getSvgTransform,
+  patchSvgNode,
   positionOverlay,
-  removeSvgAttribute,
   resolveCanvasElement,
   setSvgAttribute,
   svgNamespace,
   xlinkNamespace
 } from '../internal.ts'
 import type { ViewRenderer, ViewRendererFactory } from '../core/renderers.ts'
+import type { Item } from '../item/Item.ts'
 import type { Project } from '../item/Project.ts'
 import type { View } from '../view/View.ts'
 import type { SvgNode } from './svgElement.ts'
-import type { SvgDefinitions } from './svgExport.ts'
 
 interface ItemEntry {
   element: SVGElement
   node: SvgNode
   isContainer: boolean
-}
-
-interface DefEntry {
-  id: string
-  type: string
-  key: unknown
-  node: SvgNode
-  element: SVGElement
-  users: Set<Item>
-  version: number
-}
-
-interface BlobRecord {
-  url: string
-  version: number
-  dirty: boolean
 }
 
 // Non-CSS blend modes in svgExport write `data-paper-blend-mode`, which SVG
@@ -84,51 +65,32 @@ export class SvgRenderer implements ViewRenderer {
 
   #view: View
   #document: Document
-  #defs: SVGDefsElement
   #root: SVGGElement
   #overlay: HTMLCanvasElement | null = null
   #formatter = new Formatter()
+  #definitions: LiveSvgDefinitions
   #entries = new Map<Item, ItemEntry>()
   #dirty = new Map<Item, number>()
   #dirtyAll = true
   #drawnMatrix: Matrix | null = null
   #preventedItems = new Set<Item>()
-  #blobUrls = new Map<Raster, BlobRecord>()
   #warnedBlendMode = false
-  #removed = false
-
-  // Live <defs> store with monotonic ids and per-item reference counting:
-  #defCounts: Record<string, number> = {}
-  #defsByType: Record<string, Map<unknown, DefEntry>> = {}
-  #itemDefs = new Map<Item, Set<DefEntry>>()
-  #activeDefs: Set<DefEntry> | null = null
-  #staleDefs: Set<DefEntry> | null = null
-  #frameVersion = 0
-  #definitions: SvgDefinitions
 
   constructor(view: View, element: HTMLCanvasElement) {
     this.#view = view
     this.element = element
-    const doc = element.ownerDocument ?? getDocument()!
-    this.#document = doc
+    const document = element.ownerDocument ?? getDocument()!
+    this.#document = document
 
-    const svg = doc.createElementNS(svgNamespace, 'svg') as SVGSVGElement
+    const svg = document.createElementNS(svgNamespace, 'svg') as SVGSVGElement
     setSvgAttribute(svg, 'xmlns', svgNamespace)
     setSvgAttribute(svg, 'xmlns:xlink', xlinkNamespace)
     svg.setAttribute('version', '1.1')
     this.svg = svg
 
-    this.#defs = doc.createElementNS(svgNamespace, 'defs') as SVGDefsElement
-    this.#root = doc.createElementNS(svgNamespace, 'g') as SVGGElement
+    this.#root = document.createElementNS(svgNamespace, 'g') as SVGGElement
     svg.appendChild(this.#root)
-
-    this.#definitions = {
-      prefix: '',
-      nodes: [],
-      byType: {},
-      get: (type, key) => this.#getDefinition(type, key),
-      add: (type, key, node) => this.#addDefinition(type, key, node)
-    }
+    this.#definitions = new LiveSvgDefinitions(svg)
   }
 
   resize(width: number, height: number, pixelRatio: number) {
@@ -141,11 +103,11 @@ export class SvgRenderer implements ViewRenderer {
     if (element.height !== pixelHeight) {
       element.height = pixelHeight
     }
-    const w = `${this.#formatter.number(width)}`
-    const h = `${this.#formatter.number(height)}`
-    svg.setAttribute('width', w)
-    svg.setAttribute('height', h)
-    svg.setAttribute('viewBox', `0,0,${w},${h}`)
+    const formattedWidth = `${this.#formatter.number(width)}`
+    const formattedHeight = `${this.#formatter.number(height)}`
+    svg.setAttribute('width', formattedWidth)
+    svg.setAttribute('height', formattedHeight)
+    svg.setAttribute('viewBox', `0,0,${formattedWidth},${formattedHeight}`)
     positionOverlay(element, svg, width, height)
   }
 
@@ -174,7 +136,7 @@ export class SvgRenderer implements ViewRenderer {
       item._parent && (
         item._clipMask ||
         (flags === undefined || flags & ChangeFlag.COMPOSITE) &&
-        this.#defsByType.clip?.has(item)
+        this.#definitions.entriesByType.clip?.has(item)
       )
     ) {
       this.#markDirty(item._parent, ChangeFlag.COMPOSITE)
@@ -183,16 +145,6 @@ export class SvgRenderer implements ViewRenderer {
     for (let parent = item._parent; parent; parent = parent._parent) {
       if (parent._effects?.length) {
         this.#markDirty(parent, ChangeFlag.GEOMETRY)
-      }
-    }
-    if (
-      item instanceof Raster &&
-      (flags === undefined || flags & ChangeFlag.PIXELS)
-    ) {
-      const record = this.#blobUrls.get(item)
-      if (record) {
-        record.version++
-        record.dirty = true
       }
     }
     this.#markDirty(item, bit)
@@ -231,7 +183,7 @@ export class SvgRenderer implements ViewRenderer {
     if (project) {
       const hosting = project._hosting
       if (!hosting || hosting.shouldDrawItems) {
-        this.#frameVersion++
+        this.#definitions.beginFrame()
         if (force || this.#dirtyAll) {
           this.#syncAll(project, !!force)
         } else if (this.#dirty.size > 0) {
@@ -249,7 +201,6 @@ export class SvgRenderer implements ViewRenderer {
   }
 
   remove() {
-    this.#removed = true
     this.#clearScene()
     this.svg.remove()
     this.#overlay?.remove()
@@ -270,7 +221,6 @@ export class SvgRenderer implements ViewRenderer {
       }
     }
     const syncContainer = (items: Item[], parentElement: Element) => {
-      let expected = parentElement.firstElementChild
       for (const item of items) {
         if (item._clipMask) {
           if (this.#entries.has(item)) {
@@ -284,17 +234,11 @@ export class SvgRenderer implements ViewRenderer {
         } else if (force || dirty.has(item)) {
           this.#updateItem(item, entry, force ? ~0 : dirty.get(item)!)
         }
-        if (entry) {
-          if (entry.element !== expected) {
-            parentElement.insertBefore(entry.element, expected)
-          } else {
-            expected = expected.nextElementSibling
-          }
-          if (entry.isContainer) {
-            syncContainer((item as Group)._children, entry.element)
-          }
+        if (entry?.isContainer) {
+          syncContainer((item as Group)._children, entry.element)
         }
       }
+      this.#syncChildOrder(items, parentElement)
     }
     syncContainer(project._children, this.#root)
     dirty.clear()
@@ -318,15 +262,16 @@ export class SvgRenderer implements ViewRenderer {
         }
         dirty.delete(item)
       } else if (flags & ChangeFlag.STRUCTURE) {
-        const owner = item._parent ?? project
-        parentsToOrder.add(owner)
+        parentsToOrder.add(item._parent ?? project)
       }
     }
 
     // 2. Process remaining dirty items parents-first:
     const items: [Item, number][] =
       dirty.size > 1
-        ? [...dirty.entries()].sort((a, b) => getDepth(a[0]) - getDepth(b[0]))
+        ? [...dirty.entries()].sort(
+            (first, second) => getDepth(first[0]) - getDepth(second[0])
+          )
         : [...dirty.entries()]
     dirty.clear()
 
@@ -438,31 +383,22 @@ export class SvgRenderer implements ViewRenderer {
       return
     }
     const nextIsContainer = isLiveContainer(item)
-    const prevNode = entry.node
-    if (
-      prevNode.tag !== nextNode.tag ||
-      entry.isContainer !== nextIsContainer
-    ) {
-      const nextElement = createSvgNodes(nextNode, this.#document)
-      if (this.#preventedItems.has(item)) {
-        nextElement.style.display = 'none'
+    const nextElement = patchSvgNode(
+      entry.element,
+      entry.node,
+      nextNode,
+      this.#document,
+      {
+        replace: entry.isContainer !== nextIsContainer,
+        patchChildren: !nextIsContainer
       }
-      entry.element.replaceWith(nextElement)
-      entry.element = nextElement
-      entry.node = nextNode
-      entry.isContainer = nextIsContainer
-    } else {
-      patchAttributes(entry.element, prevNode.attributes, nextNode.attributes)
-      if (!nextIsContainer) {
-        patchChildren(
-          entry.element,
-          prevNode.children,
-          nextNode.children,
-          this.#document
-        )
-      }
-      entry.node = nextNode
+    )
+    if (nextElement !== entry.element && this.#preventedItems.has(item)) {
+      nextElement.style.display = 'none'
     }
+    entry.element = nextElement
+    entry.node = nextNode
+    entry.isContainer = nextIsContainer
   }
 
   #unmountItem(item: Item) {
@@ -471,15 +407,8 @@ export class SvgRenderer implements ViewRenderer {
       entry.element.remove()
       this.#entries.delete(item)
     }
-    this.#releaseItemDefs(item)
+    this.#definitions.release(item)
     this.#preventedItems.delete(item)
-    if (item instanceof Raster) {
-      const record = this.#blobUrls.get(item)
-      if (record) {
-        URL.revokeObjectURL(record.url)
-        this.#blobUrls.delete(item)
-      }
-    }
     if (item instanceof Group) {
       for (const child of item._children) {
         this.#unmountItem(child)
@@ -488,64 +417,24 @@ export class SvgRenderer implements ViewRenderer {
   }
 
   #clearScene() {
-    for (const item of [...this.#entries.keys()]) {
-      this.#unmountItem(item)
-    }
+    this.#entries.clear()
     this.#dirty.clear()
     this.#dirtyAll = true
     this.#root.textContent = ''
-    this.#defs.textContent = ''
-    this.#defs.remove()
-    this.#defsByType = {}
-    this.#itemDefs.clear()
-    for (const { url } of this.#blobUrls.values()) {
-      URL.revokeObjectURL(url)
-    }
-    this.#blobUrls.clear()
+    this.#definitions.clear()
     this.#preventedItems.clear()
   }
 
   #exportItem(item: Item, flags: number): SvgNode | null {
-    const prevDefs = this.#itemDefs.get(item)
-    const nextDefs = new Set<DefEntry>()
-    let stale: Set<DefEntry> | null = null
-    if (prevDefs && flags !== ChangeFlag.TRANSFORM) {
-      for (const def of prevDefs) {
-        if (def.version !== this.#frameVersion) {
-          stale ??= new Set()
-          stale.add(def)
-        }
-      }
-    }
-    this.#activeDefs = nextDefs
-    this.#staleDefs = stale
-    let node: SvgNode | null
-    try {
-      node = exportSvgNode(item, {
-        formatter: this.#formatter,
-        definitions: this.#definitions,
-        getRasterHref: raster => this.#getRasterHref(raster)
-      })
-    } finally {
-      this.#activeDefs = null
-      this.#staleDefs = null
-    }
-
-    for (const def of nextDefs) {
-      def.users.add(item)
-    }
-    if (prevDefs) {
-      for (const def of prevDefs) {
-        if (!nextDefs.has(def)) {
-          this.#releaseDefUser(def, item)
-        }
-      }
-    }
-    if (nextDefs.size > 0) {
-      this.#itemDefs.set(item, nextDefs)
-    } else {
-      this.#itemDefs.delete(item)
-    }
+    const node = this.#definitions.track(
+      item,
+      flags !== ChangeFlag.TRANSFORM,
+      () =>
+        exportSvgNode(item, {
+          formatter: this.#formatter,
+          definitions: this.#definitions
+        })
+    )
     if (
       node &&
       !this.#warnedBlendMode &&
@@ -557,221 +446,28 @@ export class SvgRenderer implements ViewRenderer {
     return node
   }
 
-  #getDefinition(type: string, key: unknown): SvgNode | undefined {
-    const entry = this.#defsByType[type]?.get(key)
-    if (!entry) {
-      return undefined
-    }
-    if (this.#staleDefs?.has(entry) && entry.version !== this.#frameVersion) {
-      return undefined
-    }
-    this.#activeDefs?.add(entry)
-    return entry.node
-  }
-
-  #addDefinition(type: string, key: unknown, node: SvgNode): string {
-    const map = (this.#defsByType[type] ??= new Map())
-    const existing = map.get(key)
-    if (existing) {
-      node.attributes.id = existing.id
-      if (existing.node.tag !== node.tag) {
-        const element = createSvgNodes(node, this.#document)
-        existing.element.replaceWith(element)
-        existing.element = element
-      } else {
-        patchAttributes(
-          existing.element,
-          existing.node.attributes,
-          node.attributes
-        )
-        patchChildren(
-          existing.element,
-          existing.node.children,
-          node.children,
-          this.#document
-        )
-      }
-      existing.node = node
-      existing.version = this.#frameVersion
-      this.#staleDefs?.delete(existing)
-      this.#activeDefs?.add(existing)
-      return existing.id
-    }
-    const count = (this.#defCounts[type] ?? 0) + 1
-    this.#defCounts[type] = count
-    const id = `${type}-${count}`
-    node.attributes.id = id
-    const element = createSvgNodes(node, this.#document)
-    if (!this.#defs.parentNode) {
-      this.svg.prepend(this.#defs)
-    }
-    this.#defs.appendChild(element)
-    const entry: DefEntry = {
-      id,
-      type,
-      key,
-      node,
-      element,
-      users: new Set(),
-      version: this.#frameVersion
-    }
-    map.set(key, entry)
-    this.#activeDefs?.add(entry)
-    return id
-  }
-
-  #releaseItemDefs(item: Item) {
-    const defs = this.#itemDefs.get(item)
-    if (defs) {
-      for (const def of defs) {
-        this.#releaseDefUser(def, item)
-      }
-      this.#itemDefs.delete(item)
-    }
-  }
-
-  #releaseDefUser(def: DefEntry, item: Item) {
-    def.users.delete(item)
-    if (def.users.size === 0) {
-      def.element.remove()
-      this.#defsByType[def.type]?.delete(def.key)
-      if (!this.#defs.firstChild) {
-        this.#defs.remove()
-      }
-    }
-  }
-
-  #getRasterHref(raster: Raster): string {
-    const { _image: image, _canvas: canvas } = raster
-    if (!canvas && image?.src) {
-      return image.src
-    }
-    if (
-      canvas &&
-      typeof canvas.toBlob === 'function' &&
-      typeof URL?.createObjectURL === 'function'
-    ) {
-      const record = this.#blobUrls.get(raster)
-      if (record && !record.dirty) {
-        return record.url
-      }
-      const version = (record?.version ?? 0) + 1
-      if (record) {
-        record.version = version
-        record.dirty = false
-      }
-      canvas.toBlob(blob => {
-        if (!blob || this.#removed || !this.#entries.has(raster)) {
-          return
-        }
-        const current = this.#blobUrls.get(raster)
-        if (current && current.version > version) {
-          return
-        }
-        const url = URL.createObjectURL(blob)
-        if (current) {
-          URL.revokeObjectURL(current.url)
-        }
-        this.#blobUrls.set(raster, { url, version, dirty: false })
-        const entry = this.#entries.get(raster)
-        if (entry) {
-          entry.node.attributes.href = url
-          setSvgAttribute(entry.element, 'href', url)
-        }
-      })
-      if (record) {
-        return record.url
-      }
-    }
-    return raster.toDataURL() ?? ''
-  }
-
   // Draws what the SVG DOM doesn't hold on a 2D overlay above <svg>: item
   // onDraw handlers, selection, and hosts that draw their own items:
   #drawOverlays(project: Project | null, isViewDrawn: boolean) {
-    const view = this.#view
-    const hosting = project?._hosting
-    const hasDrawHandlers = (
-      !!project &&
-      (project._drawCount > 0 || Item._drawCount > 0)
-    )
-    const hasSelection = !!project && project._selectionCount > 0
-    const nextPrevented = new Set<Item>()
-    let draw: ((ctx: CanvasRenderingContext2D) => void) | null = null
-
-    if (hosting && !hosting.shouldDrawItems) {
-      draw = ctx => hosting.draw(ctx, view._matrix, view._pixelRatio, false)
-    } else if (hasDrawHandlers || hasSelection) {
-      const handlers: { item: Item; worldMatrix: Matrix }[] = []
-      if (hasDrawHandlers) {
-        const collect = (items: Item[], parentMatrix: Matrix) => {
-          for (const item of items) {
-            if (!item._visible || item._clipMask) {
-              continue
-            }
-            const worldMatrix = parentMatrix.appended(item._matrix)
-            if (item.responds('draw')) {
-              handlers.push({ item, worldMatrix })
-            }
-            if (item instanceof Group) {
-              collect(item._children, worldMatrix)
-            }
-          }
-        }
-        collect(project!._children, new Matrix())
-      }
-      if (handlers.length || hasSelection) {
-        draw = ctx => {
-          for (const { item, worldMatrix } of handlers) {
-            const matrix = view._matrix.appended(worldMatrix)
-            const event = new DrawEvent({
-              item,
-              context: ctx,
-              matrix,
-              pixelRatio: view._pixelRatio,
-              view
-            })
-            ctx.save()
-            matrix.applyToContext(ctx)
-            item.emit('draw', event)
-            ctx.restore()
-            if (event.prevented) {
-              nextPrevented.add(item)
-            }
-          }
-          if (hasSelection) {
-            const { handleSize } = project!._scope.settings
-            const version = project!._updateVersion
-            ctx.save()
-            ctx.lineWidth = 1
-            for (const item of Object.values(project!._selectionItems)) {
-              drawSelection(item, ctx, view._matrix, handleSize, version)
-            }
-            ctx.restore()
-          }
-        }
-      }
-    }
-
-    this.#overlay = drawOverlay(
-      view,
+    const { overlay, prevented } = drawSceneOverlay(
+      this.#view,
       this.element,
       this.#overlay,
+      project,
       isViewDrawn,
-      draw,
-      this.svg
+      { anchor: this.svg }
     )
-
+    this.#overlay = overlay
     // Hide items whose onDraw called event.preventDefault() and restore others:
     for (const item of this.#preventedItems) {
-      if (!nextPrevented.has(item)) {
+      if (!prevented.has(item)) {
         const entry = this.#entries.get(item)
         if (entry) {
           entry.element.style.display = ''
         }
       }
     }
-    for (const item of nextPrevented) {
+    for (const item of prevented) {
       if (!this.#preventedItems.has(item)) {
         const entry = this.#entries.get(item)
         if (entry) {
@@ -779,7 +475,7 @@ export class SvgRenderer implements ViewRenderer {
         }
       }
     }
-    this.#preventedItems = nextPrevented
+    this.#preventedItems = prevented
   }
 }
 
@@ -797,6 +493,162 @@ export function createSvgRenderer(): ViewRendererFactory {
 
 export const svgRendererFactory: ViewRendererFactory = createSvgRenderer()
 
+interface DefinitionEntry {
+  id: string
+  type: string
+  key: unknown
+  node: SvgNode
+  element: SVGElement
+  users: Set<Item>
+  version: number
+}
+
+class LiveSvgDefinitions extends SvgDefinitions {
+  entriesByType: Record<string, Map<unknown, DefinitionEntry>> = {}
+
+  #svg: SVGSVGElement
+  #defs: SVGDefsElement
+  #itemEntries = new Map<Item, Set<DefinitionEntry>>()
+  #active: Set<DefinitionEntry> | null = null
+  #stale: Set<DefinitionEntry> | null = null
+  #version = 0
+
+  constructor(svg: SVGSVGElement) {
+    super()
+    this.#svg = svg
+    this.#defs = svg.ownerDocument.createElementNS(
+      svgNamespace,
+      'defs'
+    ) as SVGDefsElement
+  }
+
+  beginFrame() {
+    this.#version++
+  }
+
+  // @override
+  get(type: string, key: unknown): SvgNode | undefined {
+    const entry = this.entriesByType[type]?.get(key)
+    if (
+      !entry ||
+      (this.#stale?.has(entry) && entry.version !== this.#version)
+    ) {
+      return undefined
+    }
+    this.#active?.add(entry)
+    return entry.node
+  }
+
+  // @override
+  add(type: string, key: unknown, node: SvgNode): string {
+    const map = (this.entriesByType[type] ??= new Map())
+    const existing = map.get(key)
+    if (existing) {
+      node.attributes.id = existing.id
+      existing.element = patchSvgNode(
+        existing.element,
+        existing.node,
+        node,
+        this.#defs.ownerDocument
+      )
+      existing.node = node
+      existing.version = this.#version
+      this.#stale?.delete(existing)
+      this.#active?.add(existing)
+      return existing.id
+    }
+    const used = new Set([...map.values()].map(entry => entry.id))
+    let index = 1
+    while (used.has(`${this.prefix}${type}-${index}`)) {
+      index++
+    }
+    const id = `${this.prefix}${type}-${index}`
+    node.attributes.id = id
+    const element = createSvgNodes(node, this.#defs.ownerDocument)
+    if (!this.#defs.parentNode) {
+      this.#svg.prepend(this.#defs)
+    }
+    this.#defs.appendChild(element)
+    const entry: DefinitionEntry = {
+      id,
+      type,
+      key,
+      node,
+      element,
+      users: new Set(),
+      version: this.#version
+    }
+    map.set(key, entry)
+    this.#active?.add(entry)
+    return id
+  }
+
+  track<T>(item: Item, refresh: boolean, callback: () => T): T {
+    const previous = this.#itemEntries.get(item)
+    const next = new Set<DefinitionEntry>()
+    let stale: Set<DefinitionEntry> | null = null
+    if (previous && refresh) {
+      for (const entry of previous) {
+        if (entry.version !== this.#version) {
+          stale ??= new Set()
+          stale.add(entry)
+        }
+      }
+    }
+    this.#active = next
+    this.#stale = stale
+    try {
+      return callback()
+    } finally {
+      this.#active = null
+      this.#stale = null
+      for (const entry of next) {
+        entry.users.add(item)
+      }
+      if (previous) {
+        for (const entry of previous) {
+          if (!next.has(entry)) {
+            this.#releaseUser(entry, item)
+          }
+        }
+      }
+      if (next.size > 0) {
+        this.#itemEntries.set(item, next)
+      } else {
+        this.#itemEntries.delete(item)
+      }
+    }
+  }
+
+  release(item: Item) {
+    const entries = this.#itemEntries.get(item)
+    if (entries) {
+      for (const entry of entries) {
+        this.#releaseUser(entry, item)
+      }
+      this.#itemEntries.delete(item)
+    }
+  }
+
+  clear() {
+    this.entriesByType = {}
+    this.#itemEntries.clear()
+    this.#defs.textContent = ''
+    this.#defs.remove()
+  }
+
+  #releaseUser(entry: DefinitionEntry, item: Item) {
+    entry.users.delete(item)
+    if (entry.users.size === 0) {
+      entry.element.remove()
+      this.entriesByType[entry.type]?.delete(entry.key)
+      if (!this.#defs.firstChild) {
+        this.#defs.remove()
+      }
+    }
+  }
+}
+
 function isLiveContainer(item: Item): boolean {
   return item instanceof Group && !getEffectReplacement(item)
 }
@@ -807,88 +659,4 @@ function getDepth(item: Item): number {
     depth++
   }
   return depth
-}
-
-function patchAttributes(
-  element: Element,
-  prev: Record<string, string>,
-  next: Record<string, string>
-) {
-  for (const name in prev) {
-    if (!(name in next)) {
-      removeSvgAttribute(element, name)
-    }
-  }
-  for (const name in next) {
-    const value = next[name]
-    if (prev[name] !== value) {
-      setSvgAttribute(element, name, value)
-    }
-  }
-}
-
-function patchChildren(
-  element: Element,
-  prev: (SvgNode | string)[],
-  next: (SvgNode | string)[],
-  document: Document
-) {
-  if (!prev.length && !next.length) {
-    return
-  }
-  if (
-    prev.length === 1 &&
-    next.length === 1 &&
-    typeof prev[0] === 'string' &&
-    typeof next[0] === 'string'
-  ) {
-    if (prev[0] !== next[0]) {
-      element.textContent = next[0]
-    }
-    return
-  }
-  if (svgChildrenEqual(prev, next)) {
-    return
-  }
-  element.textContent = ''
-  for (const child of next) {
-    element.appendChild(
-      typeof child === 'string'
-        ? document.createTextNode(child)
-        : createSvgNodes(child, document)
-    )
-  }
-}
-
-function svgChildrenEqual(
-  a: (SvgNode | string)[],
-  b: (SvgNode | string)[]
-): boolean {
-  if (a.length !== b.length) {
-    return false
-  }
-  for (let i = 0; i < a.length; i++) {
-    const x = a[i]
-    const y = b[i]
-    if (typeof x === 'string' || typeof y === 'string') {
-      if (x !== y) {
-        return false
-      }
-    } else {
-      if (x.tag !== y.tag || !svgChildrenEqual(x.children, y.children)) {
-        return false
-      }
-      const xKeys = Object.keys(x.attributes)
-      const yKeys = Object.keys(y.attributes)
-      if (xKeys.length !== yKeys.length) {
-        return false
-      }
-      for (const key of xKeys) {
-        if (x.attributes[key] !== y.attributes[key]) {
-          return false
-        }
-      }
-    }
-  }
-  return true
 }

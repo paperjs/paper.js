@@ -1036,6 +1036,9 @@ export class Project extends PaperScopeItem {
    * @option [options.reduceAttributes=true] {Boolean} whether to only include
    *     style attributes in the SVG output that differ from their parents,
    *     or to always include them (much faster but leading to redundancies).
+   * @option [options.groupStyles=true] {Boolean} whether to include merged
+   *     child style attributes on group elements; when `false`, styles are
+   *     written on leaf items only (as used by the live SVG renderer).
    * @option [options.processNode] {Function} the function to process the
    *     SVG node description `{ tag, attributes, children }` made for each
    *     exported item, receiving an object with the `item` and its `node`: It

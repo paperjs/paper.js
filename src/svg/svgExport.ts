@@ -66,15 +66,39 @@ export type SvgExportOptions = {
   reuseImages?: boolean
   idPrefix?: string
   reduceAttributes?: boolean
+  groupStyles?: boolean
   processNode?: (arg: { item: Item; node: SvgNode }) => SvgNode | void
 }
 
-export type SvgDefinitions = {
+/**
+ * Store for `<defs>` entries built during SVG export. Overridden by
+ * `LiveSvgDefinitions` in `SvgRenderer` for live `<defs>` DOM management.
+ *
+ * @private
+ */
+export class SvgDefinitions {
   prefix: string
-  nodes: SvgNode[]
-  byType: Record<string, Map<unknown, SvgNode>>
-  get?: (type: string, key: unknown) => SvgNode | undefined
-  add?: (type: string, key: unknown, node: SvgNode) => string
+  nodes: SvgNode[] = []
+  byType: Record<string, Map<unknown, SvgNode>> = {}
+
+  constructor(prefix = '') {
+    this.prefix = prefix
+  }
+
+  // @overridable
+  get(type: string, key: unknown): SvgNode | undefined {
+    return this.byType[type]?.get(key)
+  }
+
+  // @overridable
+  add(type: string, key: unknown, node: SvgNode): string {
+    const map = (this.byType[type] ??= new Map())
+    const id = `${this.prefix}${type}-${map.size + 1}`
+    node.attributes.id = id
+    map.set(key, node)
+    this.nodes.push(node)
+    return id
+  }
 }
 
 // The options of an export with its state, see createOptions():
@@ -82,13 +106,10 @@ type Options = SvgExportOptions & {
   // The item that exportItemSvg() exports, whose styles are written in full:
   root?: Item
   isInSymbol?: boolean
-  // Live renderer options: omit merged child styles on groups (leaves write
-  // their own) and resolve raster hrefs via URLs / blob URLs:
-  skipGroupStyles?: boolean
-  getRasterHref?: (item: Raster) => string
+  // Live renderer item whose children are managed directly in the DOM:
+  shallowItem?: Item
   formatter: Formatter
   definitions: SvgDefinitions
-  exportChild: ((item: Item, options: Options) => SvgNode | null) | null
   parentStyles: Record<number, Record<string, any>>
   elementMatrix: Matrix
 }
@@ -117,32 +138,9 @@ function getTransform(
     attrs[names[0]] = point.x
     attrs[names[1]] = point.y
   }
-  if (!matrix.isIdentity()) {
-    // See if we can decompose the matrix and can formulate it as a
-    // simple translate/scale/rotate command sequence.
-    const decomposed = matrix.decompose()
-    if (decomposed) {
-      const parts: string[] = []
-      const { rotation: angle, scaling: scale, skewing: skew } = decomposed
-      if (translation && !translation.isZero()) {
-        parts.push(`translate(${options.formatter.point(translation)})`)
-      }
-      if (angle) {
-        parts.push(`rotate(${options.formatter.number(angle)})`)
-      }
-      if (!isZero(scale.x - 1) || !isZero(scale.y - 1)) {
-        parts.push(`scale(${options.formatter.point(scale)})`)
-      }
-      if (skew.x) {
-        parts.push(`skewX(${options.formatter.number(skew.x)})`)
-      }
-      if (skew.y) {
-        parts.push(`skewY(${options.formatter.number(skew.y)})`)
-      }
-      attrs.transform = parts.join(' ')
-    } else {
-      attrs.transform = `matrix(${matrix.values.join(',')})`
-    }
+  const transform = getSvgTransform(matrix, options.formatter, translation)
+  if (transform) {
+    attrs.transform = transform
   }
   // The matrix of the element's transform, see exportGradient():
   options.elementMatrix = matrix
@@ -152,15 +150,14 @@ function getTransform(
 function exportGroup(item: Group, options: Options): SvgNode {
   const attrs = getTransform(item._matrix, options)
   const node = createNode('g', attrs, options.formatter)
-  const { exportChild } = options
-  if (exportChild) {
+  if (item !== options.shallowItem) {
     for (const child of item._children) {
       if (child.clipMask) {
         const clip = exportClip(child, options)
-        const id = addDefinition(options.definitions, 'clip', child, clip)
+        const id = options.definitions.add('clip', child, clip)
         node.attributes['clip-path'] = `url(#${id})`
       } else {
-        const childNode = exportChild(child, options)
+        const childNode = exportSvg(child, options)
         if (childNode) {
           node.children.push(childNode)
         }
@@ -172,7 +169,7 @@ function exportGroup(item: Group, options: Options): SvgNode {
     const clipItem = item._getClipItem()
     if (clipItem) {
       const clip = exportClip(clipItem, options)
-      const id = addDefinition(options.definitions, 'clip', clipItem, clip)
+      const id = options.definitions.add('clip', clipItem, clip)
       node.attributes['clip-path'] = `url(#${id})`
     }
   }
@@ -181,16 +178,6 @@ function exportGroup(item: Group, options: Options): SvgNode {
 
 function exportClip(item: Item, options: Options): SvgNode {
   const clip = createNode('clipPath')
-  // Definitions inside <defs> always export their full content recursively:
-  const clipOptions =
-    options.exportChild === exportSvg
-      ? options
-      : {
-          ...options,
-          exportChild: exportSvg,
-          reduceAttributes: true,
-          skipGroupStyles: false
-        }
 
   function addItem(item: Item) {
     if (item instanceof Group) {
@@ -202,7 +189,7 @@ function exportClip(item: Item, options: Options): SvgNode {
         }
       }
     } else {
-      const node = clipOptions.exportChild!(item, clipOptions)
+      const node = exportSvg(item, options)
       if (node) {
         clip.children.push(node)
       }
@@ -225,10 +212,8 @@ function exportRaster(item: Raster, options: Options): SvgNode {
   const attrs = getTransform(item._matrix, options, ['x', 'y'])
   const { size, image } = item
   const href = (
-    options.getRasterHref?.(item) ?? (
-      options.embedImages === false && image && 'src' in image && image.src ||
-      item.toDataURL()
-    )
+    options.embedImages === false && image && 'src' in image && image.src ||
+    item.toDataURL()
   )
   // Take into account that rasters are centered:
   attrs.x -= size.width / 2
@@ -236,7 +221,7 @@ function exportRaster(item: Raster, options: Options): SvgNode {
   if (options.reuseImages) {
     // Export each image only once into the definitions, along with
     // its size, as <use> can't size images:
-    let node = getDefinition(options.definitions, 'image', href)
+    let node = options.definitions.get('image', href)
     if (!node) {
       node = createNode(
         'image',
@@ -247,7 +232,7 @@ function exportRaster(item: Raster, options: Options): SvgNode {
         },
         options.formatter
       )
-      addDefinition(options.definitions, 'image', href, node)
+      options.definitions.add('image', href, node)
     }
     attrs.href = `#${node.attributes.id}`
     return createNode('use', attrs, options.formatter)
@@ -371,7 +356,7 @@ function getSegmentsData(item: Path | CompoundPath): string | null {
 function exportSymbolItem(item: SymbolItem, options: Options): SvgNode {
   const attrs = getTransform(item._matrix, options, ['x', 'y'])
   const definition = item._definition
-  let node = getDefinition(options.definitions, 'symbol', definition)
+  let node = options.definitions.get('symbol', definition)
   const definitionItem = definition._item
   const bounds = definitionItem.strokeBounds
   if (!node) {
@@ -380,16 +365,14 @@ function exportSymbolItem(item: SymbolItem, options: Options): SvgNode {
     })
     // The content leaves the styles that it doesn't set to each <use>
     // element, see SymbolItem:
-    const symbolOptions = {
+    const content = exportSvg(definitionItem, {
       ...options,
-      isInSymbol: true,
-      exportChild: exportSvg
-    }
-    const content = symbolOptions.exportChild(definitionItem, symbolOptions)
+      isInSymbol: true
+    })
     if (content) {
       node.children.push(content)
     }
-    addDefinition(options.definitions, 'symbol', definition, node)
+    options.definitions.add('symbol', definition, node)
   }
   attrs.href = `#${node.attributes.id}`
   attrs.x += bounds.x
@@ -418,7 +401,7 @@ function exportGradient(color: Color, options: Options): string {
   // we need to create a separate gradient object for each gradient,
   // even when they share the same gradient definition.
   // http://www.svgopen.org/2011/papers/20-Separating_gradients_from_geometry/
-  let gradientNode = getDefinition(options.definitions, 'color', color)
+  let gradientNode = options.definitions.get('color', color)
   if (!gradientNode) {
     const { gradient, origin, destination } = color
     const { radial } = gradient
@@ -479,7 +462,7 @@ function exportGradient(color: Color, options: Options): string {
       }
       gradientNode.children.push(createNode('stop', attrs, options.formatter))
     }
-    addDefinition(options.definitions, 'color', color, gradientNode)
+    options.definitions.add('color', color, gradientNode)
   }
   return `url(#${gradientNode.attributes.id})`
 }
@@ -489,7 +472,7 @@ function exportPattern(color: Color, options: Options): string {
   // other color of the element:
   const matrix = options.elementMatrix
   color = getElementColor(color, options)
-  let patternNode = getDefinition(options.definitions, 'pattern', color)
+  let patternNode = options.definitions.get('pattern', color)
   if (!patternNode) {
     const { pattern } = color
     // Patterns without an area to repeat in draw nothing:
@@ -511,11 +494,7 @@ function exportPattern(color: Color, options: Options): string {
     patternNode = createNode('pattern', attrs, options.formatter)
     // SVG clips the content of patterns by their tiles, so write each tile
     // whose item reaches into the cell, in the order of drawing:
-    const patternOptions =
-      options.exportChild === exportSvg
-        ? options
-        : { ...options, exportChild: exportSvg }
-    const content = patternOptions.exportChild!(pattern._item, patternOptions)
+    const content = exportSvg(pattern._item, options)
     if (content) {
       for (const offset of pattern._getOffsets(cell)) {
         if (offset.isZero()) {
@@ -532,7 +511,7 @@ function exportPattern(color: Color, options: Options): string {
         }
       }
     }
-    addDefinition(options.definitions, 'pattern', color, patternNode)
+    options.definitions.add('pattern', color, patternNode)
   }
   options.elementMatrix = matrix
   return `url(#${patternNode.attributes.id})`
@@ -602,7 +581,7 @@ function exportShadow(item: Item, options: Options): string | null {
     in2: 'shadow',
     operator: 'over'
   })
-  const id = addDefinition(options.definitions, 'filter', item, filter)
+  const id = options.definitions.add('filter', item, filter)
   return `url(#${id})`
 }
 
@@ -858,13 +837,18 @@ function applyStyle(item: Item, node: SvgNode, options: Options): SvgNode {
     attrs.id = item._name
   }
 
+  const reduce = (
+    options.reduceAttributes !== false &&
+    options.groupStyles !== false
+  )
+
   for (const entry of Object.values(svgStyles)) {
     // Get a given style only if it differs from the value on the parent
     // (A layer or group which can have style values in SVG).
     const { property } = entry
     if (
       isGroup &&
-      options.skipGroupStyles &&
+      options.groupStyles === false &&
       property in item._style._defaults
     ) {
       continue
@@ -877,11 +861,7 @@ function applyStyle(item: Item, node: SvgNode, options: Options): SvgNode {
       value &&
       (value.gradient || value.pattern)
     )
-    if (
-      parent &&
-      options.reduceAttributes !== false &&
-      !(property in parentStyle)
-    ) {
+    if (parent && reduce && !(property in parentStyle)) {
       parentStyle[property] = parentValues![property]
     }
     // Skip undefined values, as found on groups with mixed children, and in
@@ -905,9 +885,7 @@ function applyStyle(item: Item, node: SvgNode, options: Options): SvgNode {
           ? !isGroup
           : entry.exportFilter
             ? entry.exportFilter(item, value)
-            : options.reduceAttributes === false ||
-              !parent ||
-              !equals(parentStyle[property], value)
+            : !reduce || !parent || !equals(parentStyle[property], value)
       )
     ) {
       setAttributes(attrs, style, entry, value, values.direction, options)
@@ -934,39 +912,6 @@ function applyStyle(item: Item, node: SvgNode, options: Options): SvgNode {
 
   addAttributes(node.attributes, attrs, options.formatter)
   return node
-}
-
-function createDefinitions(prefix = ''): SvgDefinitions {
-  return { prefix, nodes: [], byType: {} }
-}
-
-function getDefinition(
-  definitions: SvgDefinitions,
-  type: string,
-  key: unknown
-): SvgNode | undefined {
-  return definitions.get
-    ? definitions.get(type, key)
-    : definitions.byType[type]?.get(key)
-}
-
-// Adds the node to the definitions, with an id in the range of its type, for
-// the object or the href that it defines:
-function addDefinition(
-  definitions: SvgDefinitions,
-  type: string,
-  key: unknown,
-  node: SvgNode
-): string {
-  if (definitions.add) {
-    return definitions.add(type, key, node)
-  }
-  const map = (definitions.byType[type] ??= new Map())
-  const id = `${definitions.prefix}${type}-${map.size + 1}`
-  node.attributes.id = id
-  map.set(key, node)
-  definitions.nodes.push(node)
-  return id
 }
 
 function exportDefinitions(
@@ -1073,7 +1018,9 @@ function exportAlignedStroke(
       'clip-rule': isInside ? item.fillRule : 'evenodd'
     })
   ])
-  const id = addDefinition(options.definitions, 'clip', clip, clip)
+  // Key by item._style so aligned-stroke clips stay distinct from a group's
+  // clip mask key (which is the clip mask item) and update in place:
+  const id = options.definitions.add('clip', item._style, clip)
   const attrs = {
     'stroke-width': item.strokeWidth * 2,
     'clip-path': `url(#${id})`
@@ -1110,8 +1057,7 @@ function createOptions(options?: SvgExportOptions): Options {
   return {
     ...options,
     formatter: new Formatter(options?.precision),
-    definitions: createDefinitions(options?.idPrefix),
-    exportChild: exportSvg,
+    definitions: new SvgDefinitions(options?.idPrefix),
     // Getting the style values of groups walks all their children, so
     // cache the values of parents during each export:
     parentStyles: {},
@@ -1159,7 +1105,7 @@ function exportRoot(
     node.children.push(parent)
   }
   for (const item of items) {
-    const child = options.exportChild!(item, options)
+    const child = exportSvg(item, options)
     if (child) {
       parent.children.push(child)
     }
@@ -1177,21 +1123,17 @@ export function exportSvgNode(
   item: Item,
   {
     formatter,
-    definitions,
-    getRasterHref
+    definitions
   }: {
     formatter: Formatter
     definitions: SvgDefinitions
-    getRasterHref?: (item: Raster) => string
   }
 ): SvgNode | null {
   return exportSvg(item, {
     formatter,
     definitions,
-    getRasterHref,
-    exportChild: null,
-    reduceAttributes: false,
-    skipGroupStyles: true,
+    groupStyles: false,
+    shallowItem: item,
     parentStyles: {},
     elementMatrix: new Matrix()
   })
@@ -1205,19 +1147,36 @@ export function exportSvgNode(
  */
 export function getSvgTransform(
   matrix: Matrix,
-  formatter: Formatter
+  formatter: Formatter,
+  translation: Point | null = matrix.translation
 ): string | null {
-  if (matrix.isIdentity()) {
-    return null
+  if (!matrix.isIdentity()) {
+    // See if we can decompose the matrix and can formulate it as a
+    // simple translate/scale/rotate command sequence.
+    const decomposed = matrix.decompose()
+    if (decomposed) {
+      const parts: string[] = []
+      const { rotation: angle, scaling: scale, skewing: skew } = decomposed
+      if (translation && !translation.isZero()) {
+        parts.push(`translate(${formatter.point(translation)})`)
+      }
+      if (angle) {
+        parts.push(`rotate(${formatter.number(angle)})`)
+      }
+      if (!isZero(scale.x - 1) || !isZero(scale.y - 1)) {
+        parts.push(`scale(${formatter.point(scale)})`)
+      }
+      if (skew.x) {
+        parts.push(`skewX(${formatter.number(skew.x)})`)
+      }
+      if (skew.y) {
+        parts.push(`skewY(${formatter.number(skew.y)})`)
+      }
+      return parts.join(' ')
+    }
+    return `matrix(${matrix.values.join(',')})`
   }
-  const attrs = getTransform(matrix, {
-    formatter,
-    definitions: createDefinitions(),
-    exportChild: null,
-    parentStyles: {},
-    elementMatrix: matrix
-  })
-  return attrs.transform ?? null
+  return null
 }
 
 export function exportItemSvg(
