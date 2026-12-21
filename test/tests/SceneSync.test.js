@@ -2059,6 +2059,7 @@ describe('SceneSync', () => {
       ['onDraw', 'submit'],
       'overlay onDraw runs synchronously in the same update() as GPU submit'
     )
+    await backend.flush()
     // Selection-only update redraws overlay without re-rendering GPU:
     log3.length = 0
     item.selected = true
@@ -2077,7 +2078,207 @@ describe('SceneSync', () => {
       ['onDraw', 'submit'],
       'view pan triggers GPU submit via SceneSync.viewChanged'
     )
+    await backend.flush()
     backend.remove()
+  })
+
+  test('WebGPUBackend paces in-flight frames and defers rendering until init finishes at the view size', async () => {
+    const origNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+    const origBufUsage = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'GPUBufferUsage'
+    )
+    const origTexUsage = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'GPUTextureUsage'
+    )
+    if (!globalThis.GPUBufferUsage) {
+      globalThis.GPUBufferUsage = {
+        MAP_READ: 0x01,
+        COPY_DST: 0x08,
+        UNIFORM: 0x40,
+        STORAGE: 0x80
+      }
+    }
+    if (!globalThis.GPUTextureUsage) {
+      globalThis.GPUTextureUsage = {
+        COPY_DST: 0x02,
+        TEXTURE_BINDING: 0x04,
+        STORAGE_BINDING: 0x08,
+        RENDER_ATTACHMENT: 0x10
+      }
+    }
+    onTestFinished(() => {
+      if (origNav) {
+        Object.defineProperty(globalThis, 'navigator', origNav)
+      } else {
+        delete globalThis.navigator
+      }
+      if (origBufUsage) {
+        Object.defineProperty(globalThis, 'GPUBufferUsage', origBufUsage)
+      } else {
+        delete globalThis.GPUBufferUsage
+      }
+      if (origTexUsage) {
+        Object.defineProperty(globalThis, 'GPUTextureUsage', origTexUsage)
+      } else {
+        delete globalThis.GPUTextureUsage
+      }
+    })
+
+    let resolveProbe
+    let probeStarted
+    const probeReady = new Promise(resolve => {
+      probeStarted = resolve
+    })
+    const workDoneQueue = []
+    let submits = 0
+    const fineDispatches = []
+    const flushMicrotasks = async () => {
+      for (let i = 0; i < 6; i++) {
+        await Promise.resolve()
+      }
+    }
+
+    const mockDevice = {
+      queue: {
+        writeBuffer() {},
+        submit() {
+          submits++
+        },
+        copyExternalImageToTexture() {},
+        onSubmittedWorkDone() {
+          return new Promise(resolve => {
+            workDoneQueue.push(resolve)
+          })
+        }
+      },
+      lost: new Promise(() => {}),
+      pushErrorScope() {},
+      popErrorScope() {
+        probeStarted()
+        return new Promise(resolve => {
+          resolveProbe = () => resolve(null)
+        })
+      },
+      createBuffer: () => ({ destroy() {} }),
+      createTexture: () => ({ createView: () => ({}), destroy() {} }),
+      createSampler: () => ({}),
+      createShaderModule: () => ({}),
+      createComputePipeline: () => ({ getBindGroupLayout: () => ({}) }),
+      createBindGroup: () => ({}),
+      createCommandEncoder: () => ({
+        beginComputePass: () => ({
+          setPipeline() {},
+          setBindGroup() {},
+          dispatchWorkgroups(x, y) {
+            if (y !== undefined) {
+              fineDispatches.push([x, y])
+            }
+          },
+          end() {}
+        }),
+        beginRenderPass: () => ({ end() {} }),
+        finish: () => ({})
+      }),
+      destroy() {}
+    }
+
+    Object.defineProperty(globalThis, 'navigator', {
+      value: {
+        gpu: {
+          getPreferredCanvasFormat: () => 'bgra8unorm',
+          requestAdapter: async () => ({
+            features: new Set(['bgra8unorm-storage']),
+            limits: {
+              maxStorageBufferBindingSize: 64 * 1024 * 1024,
+              maxBufferSize: 64 * 1024 * 1024,
+              maxTextureDimension2D: 4096
+            },
+            requestDevice: async () => mockDevice
+          })
+        }
+      },
+      configurable: true
+    })
+
+    paper.project.clear()
+    Path.rectangle({
+      point: [10, 10],
+      size: [50, 50],
+      fillColor: 'red'
+    })
+
+    // Start with default 300x150 canvas before view sizing, then resize while
+    // init() awaits popErrorScope():
+    const canvasEl = paper.document.createElement('canvas')
+    canvasEl.width = 300
+    canvasEl.height = 150
+    const origGetContext = canvasEl.getContext.bind(canvasEl)
+    canvasEl.getContext = (id, opts) =>
+      id === 'webgpu'
+        ? {
+            configure() {},
+            getCurrentTexture: () => ({ createView: () => ({}) })
+          }
+        : origGetContext(id, opts)
+
+    const backend = new WebGPUBackend(paper.view, canvasEl)
+    onTestFinished(() => backend.remove())
+
+    // Simulate View sizing the canvas before the swapchain probe resolves:
+    paper.view._viewSize = new paper.Size(800, 600)
+    paper.view._pixelRatio = 1
+    backend.resize(800, 600, 1)
+
+    await probeReady
+    equals(
+      backend.update(paper.project, true),
+      false,
+      'update() while init awaits popErrorScope() does not render'
+    )
+    equals(submits, 0, 'no GPU submit before init finishes')
+
+    // Finish init(): first frame renders at the resized 800x600 tile grid:
+    resolveProbe()
+    await backend.ready
+    equals(submits, 1, 'initial frame submits once after init finishes')
+    equals(
+      fineDispatches.at(-1),
+      [Math.ceil(800 / 16), Math.ceil(600 / 16)],
+      'first render uses the view size rather than the 300x150 default'
+    )
+
+    // Frame pacing: while frame 1 is in flight, further updates do not submit:
+    paper.view.translate([10, 0])
+    equals(
+      backend.update(paper.project, false),
+      false,
+      'second update while frame is in flight defers submission'
+    )
+    paper.view.translate([10, 0])
+    equals(
+      backend.update(paper.project, false),
+      false,
+      'third update while frame is in flight stays coalesced'
+    )
+    equals(submits, 1, 'at most one frame is in flight')
+    equals(paper.view._needsUpdate, true, 'view stays dirty while deferred')
+
+    // Completing frame 1 submits exactly one catch-up frame:
+    workDoneQueue.shift()()
+    await flushMicrotasks()
+    equals(
+      submits,
+      2,
+      'renders once automatically after onSubmittedWorkDone resolves'
+    )
+    equals(paper.view._needsUpdate, false, 'view is clean after catch-up frame')
+
+    // Completing frame 2 with no new changes submits nothing more:
+    workDoneQueue.shift()()
+    await flushMicrotasks()
+    equals(submits, 2, 'no extra submit once idle')
   })
 
   test('SceneSync encodes sub-pixel dot metrics, excludes non-solid draws, and caps crowded tiles without fallback', async () => {
