@@ -13,7 +13,6 @@
 import {
   ChangeFlag,
   Item,
-  ItemSelection,
   Layer,
   Matrix,
   PaperScopeItem,
@@ -470,10 +469,9 @@ export class Project extends PaperScopeItem {
   get selectedItems(): Item[] {
     const items: Item[] = []
     for (const item of Object.values(this._selectionItems)) {
-      const selection = item._selection
-      if (selection & ItemSelection.ITEM && item.isInserted()) {
+      if (item.selected && item.isInserted()) {
         items.push(item)
-      } else if (!selection) {
+      } else if (!item._selection) {
         this._updateSelection(item)
       }
     }
@@ -526,8 +524,9 @@ export class Project extends PaperScopeItem {
    * Deselects all selected items in the project.
    */
   deselectAll() {
+    // Selected descendants are registered on their own, so this reaches them:
     for (const item of Object.values(this._selectionItems)) {
-      item.fullySelected = false
+      item.selected = false
     }
   }
 

@@ -392,9 +392,14 @@ export class Item extends Emitter {
     const serializeFields = (fields: Record<string, any> | null) => {
       for (const key in fields) {
         // Data is read past its accessor, which creates it for scripts to
-        // change, and is not compacted:
+        // change, and is not compacted. The selection is the item's own, as
+        // segments serialize theirs:
         const isData = key === 'data'
-        const value = isData ? (this._data ?? {}) : self[key]
+        const value = isData
+          ? (this._data ?? {})
+          : key === 'selected'
+            ? !!(this._selection & ItemSelection.ITEM)
+            : self[key]
         // Only serialize values that differ from their defaults:
         if (!excluded?.[key] && !equals(value, fields[key])) {
           props[key] = serialize(value, nested, !isData, dictionary)
@@ -761,11 +766,11 @@ export class Item extends Emitter {
   }
 
   /**
-   * Specifies whether the item is selected. For {@link Group} items this is
-   * the group's own selection state, matching {@link Project#selectedItems};
-   * setting it to `false` also deselects all descendants (just as setting
-   * {@link Path#selected} to `false` deselects all segments). Use
-   * {@link #fullySelected} to select or check a group and all its descendants.
+   * Specifies whether the item is selected. Groups, layers and compound paths
+   * are selected by their own state only, and setting it leaves their
+   * descendants as they are. A {@link Path} is also selected while any of its
+   * segments is. Use {@link #fullySelected} to select or check an item and
+   * all its descendants.
    *
    * Paper.js draws the visual outlines of selected items on top of your
    * project. This can be useful for debugging, as it allows you to see the
@@ -787,15 +792,10 @@ export class Item extends Emitter {
    * path.selected = true; // Select the path
    */
   get selected(): boolean {
-    return !!(this._selection & ItemSelection.ITEM)
+    return !!(this._selection & (ItemSelection.ITEM | ItemSelection.SEGMENTS))
   }
 
   set selected(selected: boolean) {
-    if (!selected && this._children) {
-      for (const child of this._children) {
-        child.selected = false
-      }
-    }
     this._changeSelection(ItemSelection.ITEM, selected)
   }
 
@@ -1904,9 +1904,14 @@ export class Item extends Emitter {
     // Where the pivot appears, as the content may be in another coordinate
     // system now:
     this.pivot = source.pivot
-    // Copy over the selection state, use the setter so the item
-    // is also added to Project#_selectionItems if it is selected.
-    this.selection = source._selection
+    // Copy over the selection state, use the setter so the item is also
+    // added to Project#_selectionItems if it is selected. The segments carry
+    // their own, see Path#_updateSelection():
+    const { SEGMENTS } = ItemSelection
+    this.selection = (
+      (source._selection & ~SEGMENTS) |
+      (this._selection & SEGMENTS)
+    )
     // Copy over data, name and effects as well.
     const data = source._data
     const name = source._name

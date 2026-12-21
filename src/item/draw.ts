@@ -1333,7 +1333,7 @@ export function drawSelection(
       : null
   if (mx && emitDrawSelection(item, ctx, mx, size, updateVersion)) {
     const selection = item._selection
-    const itemSelected = selection & ItemSelection.ITEM
+    const itemSelected = item.selected
     const boundsSelected = (
       selection & ItemSelection.BOUNDS ||
       itemSelected && item._selectBounds

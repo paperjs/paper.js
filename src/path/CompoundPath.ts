@@ -13,7 +13,6 @@
 import {
   ChangeFlag,
   Item,
-  ItemSelection,
   Path,
   PathItem,
   Point,
@@ -382,7 +381,7 @@ export class CompoundPath extends PathItem {
       const childMatrix = child._matrix
       // Do not draw this child now if it's separately marked as selected,
       // as it would be drawn twice otherwise.
-      if (!(child._selection & ItemSelection.ITEM)) {
+      if (!child.selected) {
         child._drawSelected(
           ctx,
           childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix)

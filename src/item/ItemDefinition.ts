@@ -76,7 +76,7 @@ export class ItemDefinition extends Definition {
     this._item = item
     // Remove item from the scene graph, as it's embedded in the definition now.
     item.remove()
-    item.selected = false
+    item.fullySelected = false
     item._symbol = this
     for (const placement of getPlacements(item)) {
       placement._definition?._placements.add(placement)

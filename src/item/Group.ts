@@ -13,7 +13,6 @@
 import {
   ChangeFlag,
   Item,
-  ItemSelection,
   clipToGeometry,
   drawGeometry,
   drawItem,
@@ -436,7 +435,7 @@ export class Group extends Item {
       // Do not draw a child that is selected itself (drawn on its own turn)
       // or wasn't drawn in this pass (e.g. hidden or outside the view):
       if (
-        !(child._selection & ItemSelection.ITEM) &&
+        !child.selected &&
         isItemUpdated(child, updateVersion)
       ) {
         const childMatrix = child._matrix
