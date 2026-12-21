@@ -1059,7 +1059,7 @@ export class Color extends Base {
 
   // Returns the components of a gradient color in the coordinates it's drawn
   // in, see getCanvasTransform():
-  #getCanvasComponents(
+  _getCanvasComponents(
     matrix: Matrix | null | undefined,
     strokeMatrix: Matrix | null | undefined
   ): GradientComponents {
@@ -1077,7 +1077,7 @@ export class Color extends Base {
     strokeMatrix: Matrix | null | undefined
   ): Matrix | null {
     return this.#type === 'gradient'
-      ? getEllipseMatrix(this.#getCanvasComponents(matrix, strokeMatrix))
+      ? getEllipseMatrix(this._getCanvasComponents(matrix, strokeMatrix))
       : null
   }
 
@@ -1115,7 +1115,7 @@ export class Color extends Base {
     if (this.#type !== 'gradient') {
       return (this._canvasStyle = this.toCSS())
     }
-    const components = this.#getCanvasComponents(matrix, strokeMatrix)
+    const components = this._getCanvasComponents(matrix, strokeMatrix)
     const [gradient, origin, destination] = components
     let highlight = components[3]
     let canvasGradient: CanvasGradient

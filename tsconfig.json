@@ -4,6 +4,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["@webgpu/types"],
     // Only syntax that Node can strip, so the sources run without a build:
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,

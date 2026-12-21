@@ -11,7 +11,6 @@
  */
 
 import {
-  CanvasView,
   Change,
   Emitter,
   Item,
@@ -30,10 +29,11 @@ import {
   createEvent,
   createTransform,
   defineEvents,
+  findFeature,
   getDocument,
-  getDrawnBounds,
   getEventOffset,
   getInsets,
+  getStyles,
   getOffset,
   getOffsetPoint,
   getPaperAttribute,
@@ -48,12 +48,16 @@ import {
   removeView,
   requestFrame,
   resetFocus,
+  resolveBackendFactory,
   setPrefixed,
-  updateFocus,
-  maxPageSize
+  updateFocus
 } from '../internal.ts'
 import type { EventHandler, EventHandlers, EventType } from '../core/Emitter.ts'
-import type { ViewUpdate } from '../item/draw.ts'
+import type {
+  BackendPreference,
+  ViewBackend,
+  ViewBackendFactory
+} from '../core/backends.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { RectangleLike } from '../basic/Rectangle.ts'
@@ -61,17 +65,9 @@ import type { Project } from '../item/Project.ts'
 import type { KeyModifierName, KeyModifiers } from '../event/Key.ts'
 import type { PointerType } from '../event/PointerEvent.ts'
 import type { Listener } from '../dom/domEvent.ts'
+import type { CanvasView } from './CanvasView.ts'
 
-const { abs, min, max, floor, ceil, sqrt } = Math
-
-// Updates that change more items than this are drawn in full, which is faster
-// than tracking the changes one by one, see View#_invalidate():
-const maxTrackedChanges = 250
-// The part of the area of each layer that the view has to cover for such
-// updates to not skip the items outside of it either, see View#_takeUpdate():
-const minCoveredArea = 0.75
-// The most areas that an update draws apart from each other:
-const maxUpdateAreas = 32
+const { abs, min, max } = Math
 
 // The options of #dispatchMouseEvent() and #dispatchKeyEvent():
 export type DispatchOptions = {
@@ -140,8 +136,8 @@ export class View extends Emitter {
   _project: Project | null
   // Views in workers have no element:
   _element: HTMLCanvasElement | null
-  // The context of the element, which also measures text:
-  _context: CanvasRenderingContext2D | null
+  // The active rendering backend, or null for headless views:
+  _backend: ViewBackend | null = null
   _pixelRatio: number
   _viewSize: Size
   _matrix: Matrix
@@ -151,19 +147,7 @@ export class View extends Emitter {
   _needsOverlay = false
   _requested = false
   _partialUpdate = true
-  // What the next update draws again: everything, or the area that the
-  // changed items covered, in project coordinates, and where these items
-  // are by then, see #_takeUpdate():
-  _updateAll = true
-  _updateAreas: Rectangle[] = []
-  _updateItems = new Set<Item>()
-  // The matrix of the last update that kept the areas of the items, see
-  // Item#_drawnBounds:
-  _drawnMatrix: Matrix | null = null
   _fastZoom = false
-  // The last picture that was drawn in full, while fast zooms show it
-  // scaled, see CanvasView#update():
-  _kept: Picture | null = null
   // Whether the view handles the user's input, see addView():
   _hasInput = false
   // The state of the pointer and the handling of the input, see input.ts:
@@ -180,13 +164,18 @@ export class View extends Emitter {
   #count = 0
   #last = 0
 
-  constructor(project: Project, element: HTMLCanvasElement | SizeLike) {
+  constructor(
+    project: Project,
+    element: HTMLCanvasElement | OffscreenCanvas | SizeLike | null,
+    factory?: ViewBackendFactory | null
+  ) {
     super()
+    // The backend takes the canvas, or creates one of the given size:
+    this._backend = factory?.create(this, element) ?? null
     const window = getWindow()
+    const canvas = this._backend?.element
     let size: Size
-    if (window && element) {
-      const canvas = element as HTMLCanvasElement
-
+    if (window && canvas) {
       const getSizeAttribute = (name: 'width' | 'height') => (
         canvas[name] || parseInt(canvas.getAttribute(name) ?? '', 10)
       )
@@ -248,7 +237,6 @@ export class View extends Emitter {
         getDocument()!.body.appendChild(stats)
       }
       this._element = canvas
-      this._context = canvas.getContext('2d')
       // Hi-DPI Canvas support based on:
       // https://www.html5rocks.com/en/tutorials/canvas/hidpi/
       this._pixelRatio = isOff('hidpi') ? 1 : window.devicePixelRatio || 1
@@ -256,7 +244,6 @@ export class View extends Emitter {
       // For web-workers: Allow calling of `paper.setup(new Size(x, y));`
       size = new Size(element as SizeLike)
       this._element = null
-      this._context = null
       this._pixelRatio = 1
     }
     // Store reference to the currently active global paper scope, and the
@@ -274,6 +261,41 @@ export class View extends Emitter {
     this._matrix._owner = this
     // Without a display, as on Node.js, views don't update by themselves:
     this._autoUpdate = hasDisplay()
+    // The canvas may not be clear yet:
+    this._needsUpdate = !!this._backend
+  }
+
+  /**
+   * The 2D rendering context of the view's canvas, or `null` for backends
+   * that don't draw with one, such as WebGPU.
+   */
+  get context(): CanvasRenderingContext2D | null {
+    return this._backend?.context ?? null
+  }
+
+  /**
+   * The name of the view's rendering backend, e.g. `'canvas'` or `'webgpu'`,
+   * or `null` for views without one, as in workers.
+   */
+  get backend(): string | null {
+    return this._backend?.name ?? null
+  }
+
+  // Replaces the backend on a new canvas in place of the old one, as canvases
+  // keep their first kind of context, e.g. when WebGPU fails to start:
+  _setBackend(factory: ViewBackendFactory) {
+    const element = this._element
+    const canvas = element?.cloneNode(false) as HTMLCanvasElement | undefined
+    this._backend?.remove()
+    removeView(this)
+    this._backend = factory.create(this, canvas ?? this._viewSize)
+    if (element && canvas) {
+      element.replaceWith(canvas)
+      this._element = canvas
+    }
+    addView(this)
+    this._setElementSize(this._viewSize.width, this._viewSize.height)
+    this._changed()
   }
 
   /**
@@ -283,6 +305,8 @@ export class View extends Emitter {
     if (!this._project) {
       return false
     }
+    this._backend?.remove()
+    this._backend = null
     removeView(this)
     // Unlink from project
     const project = this._project
@@ -355,166 +379,12 @@ export class View extends Emitter {
 
   set fastZoom(fastZoom: boolean) {
     this._fastZoom = fastZoom
-    if (!fastZoom && this._kept) {
-      this._needsUpdate = true
-      if (!this._requested && this._autoUpdate) {
-        this.requestUpdate()
-      }
-    }
+    this._backend?.onFastZoomChange?.(fastZoom)
   }
 
-  // Adds the area that a changed item covered when it was drawn last to what
-  // the next update draws again, and the item to those whose new area is
-  // added then:
-  _invalidate(item: Item) {
-    // The items are only kept up to the limit, to tell when it is passed:
-    const items = this._updateItems
-    const isTracked = items.size <= maxTrackedChanges
-    // The picture that fast zooms are drawn from doesn't show the change:
-    if (!isTracked || this._kept) {
-      this._updateAll = true
-    }
-    if (this._updateAll) {
-      item._drawnBounds = null
-      if (isTracked) {
-        items.add(item)
-      }
-    } else {
-      // Clip items and the content of items with effects change all of what
-      // these draw:
-      let owner = (item._clipMask && item._parent) || item
-      for (let parent = owner._parent; parent; parent = parent._parent) {
-        if (parent._effects?.length) {
-          owner = parent
-        }
-      }
-      const bounds = owner._drawnBounds
-      if (bounds) {
-        this._updateAreas.push(bounds)
-      }
-      item._drawnBounds = owner._drawnBounds = null
-      items.add(owner)
-    }
-  }
-
-  // Returns how far the handles and the cross of the position of selected
-  // items reach beyond their bounds, in project coordinates:
-  _getPadding(matrix: Matrix): number {
-    const [a, b, c, d] = matrix._values
-    const { handleSize } = this._project!._scope.settings
-    return (handleSize + 2) / sqrt(abs(a * d - b * c))
-  }
-
-  // Returns what the update that follows needs to draw, for Project#draw(),
-  // and starts collecting the changes anew: the areas in project coordinates
-  // outside of which items are skipped, and for partial updates the clips,
-  // the same in view coordinates, aligned to the pixels of the canvas.
-  _takeUpdate(force?: boolean): ViewUpdate | undefined {
-    const project = this._project!
-    const matrix = this._matrix
-    const [a, b, c, d] = matrix._values
-    let isAll = this._updateAll || force || !this._partialUpdate
-    // Draw handlers may draw anywhere, so their projects are drawn in full
-    // without keeping the areas of their items, as are those that only call
-    // the handlers, see Project#host:
-    const hosting = project._hosting
-    const isPlain = (
-      !!hosting && !hosting.shouldDrawItems ||
-      project._hasDrawHandlers() ||
-      // Finding the new areas of many changed items takes a quarter of the
-      // time of drawing them, so it only pays where the view skips more than
-      // that, going by the areas of the layers when they were last kept:
-      this._updateItems.size > maxTrackedChanges &&
-      project._children.every(layer => {
-        const bounds = layer._drawnBounds
-        const view = this.bounds
-        return bounds
-          ? (view.intersects(bounds) ? view.intersect(bounds).area : 0) >=
-            bounds.area * minCoveredArea
-          : !layer._visible
-      })
-    )
-    let update: ViewUpdate | undefined
-    if (!isPlain) {
-      const padding = this._getPadding(matrix)
-      let clips: Rectangle[] | undefined
-      // Where only the matrix of the view changed, the picture may move
-      // along, which leaves the areas beside it to draw:
-      const drawn = this._drawnMatrix
-      const uncovered =
-        isAll || !drawn
-          ? null
-          : matrix.equals(drawn)
-            ? []
-            : this._movePicture(matrix, drawn)
-      isAll = !uncovered
-      if (uncovered) {
-        const areas = this._updateAreas
-        for (const item of this._updateItems) {
-          if (item._visible && item._project === project && item.isInserted()) {
-            areas.push(
-              getDrawnBounds(
-                item,
-                item._parent?._getGlobalMatrix() ?? new Matrix(),
-                padding
-              )
-            )
-          }
-        }
-        // Take one more pixel on each side, for antialiasing. What changed
-        // outside of the view leaves nothing to draw:
-        const ratio = this._pixelRatio
-        const { width, height } = this._viewSize
-        clips = []
-        for (const area of areas) {
-          const { left, top, right, bottom } = matrix._transformBounds(area)
-          const x1 = max((floor(left * ratio) - 1) / ratio, 0)
-          const y1 = max((floor(top * ratio) - 1) / ratio, 0)
-          const x2 = min((ceil(right * ratio) + 1) / ratio, width)
-          const y2 = min((ceil(bottom * ratio) + 1) / ratio, height)
-          if (x2 > x1 && y2 > y1) {
-            addClip(clips, new Rectangle(x1, y1, x2 - x1, y2 - y1))
-          }
-        }
-        // These overlap at the corners of the picture, and are drawn one
-        // after the other:
-        clips.push(...uncovered)
-        // Parts larger than the canvases that drawing keeps are drawn in
-        // pieces, so that the items that cover them still fit there:
-        clips = clips.flatMap(clip => splitClip(clip, ratio))
-      }
-      // Strokes that don't scale change their areas with the zoom:
-      const values = drawn?._values
-      const inverse = clips && matrix.inverted()!
-      update = {
-        areas: clips
-          ? clips.map(clip => inverse!._transformBounds(clip))
-          : [this.bounds],
-        clips,
-        padding,
-        isMoved: !(
-          values &&
-          a === values[0] &&
-          b === values[1] &&
-          c === values[2] &&
-          d === values[3]
-        )
-      }
-    }
-    this._drawnMatrix = isPlain ? null : matrix.clone()
-    this._updateAll = isPlain
-    this._updateAreas = []
-    this._updateItems.clear()
-    return update
-  }
-
-  // Moves the picture that the view shows from the matrix that it was drawn
-  // with to that of the view now, and returns the areas that it leaves
-  // uncovered, in view coordinates and with a pixel more for antialiasing, or
-  // null if the picture can't be moved.
-  // @overridable
-  _movePicture(matrix: Matrix, drawn: Matrix): Rectangle[] | null {
-    return null
+  // Notifies the active backend that an item or the view changed:
+  _invalidate(item?: Item, flags?: number) {
+    this._backend?.invalidate(item, flags)
   }
 
   /**
@@ -529,8 +399,7 @@ export class View extends Emitter {
    */
   // @overridable
   update(force?: boolean): boolean {
-    // To be overridden in sub-classes.
-    return false
+    return this._backend?.update(this._project, force) ?? false
   }
 
   /**
@@ -712,7 +581,6 @@ export class View extends Emitter {
     if (!delta.isZero()) {
       this._setElementSize(viewSize.width, viewSize.height)
       this._viewSize.set(viewSize)
-      this._updateAll = true
       this._changed()
       // Emit resize event on any size changes.
       this.emit('resize', { size: viewSize, delta })
@@ -724,16 +592,20 @@ export class View extends Emitter {
     }
   }
 
-  // @overridable
   _setElementSize(width: number, height: number) {
+    this._backend?.resize(width, height, this._pixelRatio)
+    // Set the size of non-resizable canvases through their style, as they
+    // would appear too big on HiDPI screens otherwise. Also at a pixel
+    // ratio of 1, so they behave the same on every screen (#2088):
     const element = this._element
-    if (element) {
-      if (element.width !== width) {
-        element.width = width
-      }
-      if (element.height !== height) {
-        element.height = height
-      }
+    if (element && !hasPaperAttribute(element, 'resize')) {
+      const { style } = element
+      const insets =
+        getStyles(element)!.boxSizing === 'border-box'
+          ? getInsets(element).total
+          : new Size()
+      style.width = `${width + insets.width}px`
+      style.height = `${height + insets.height}px`
     }
   }
 
@@ -1175,7 +1047,8 @@ export class View extends Emitter {
 
   static create(
     project: Project,
-    element: HTMLCanvasElement | OffscreenCanvas | string | SizeLike | null
+    element: HTMLCanvasElement | OffscreenCanvas | string | SizeLike | null,
+    options?: { backend?: BackendPreference }
   ): View {
     const document = getDocument()
     let canvas = element
@@ -1185,9 +1058,23 @@ export class View extends Emitter {
         throw new Error(`Unable to find canvas with id '${element}'.`)
       }
     }
-    // Canvas views, or plain views for workers without a window:
-    const ViewClass = getWindow() ? View._canvasView ?? CanvasView : View
-    return new ViewClass(project, canvas as HTMLCanvasElement | SizeLike)
+    const window = getWindow()
+    // The backend comes from the options, or from the canvas's attribute:
+    const backend = (
+      options?.backend ?? (
+        window && canvas instanceof window.HTMLCanvasElement
+          ? getPaperAttribute(canvas, 'backend')
+          : null
+      )
+    )
+    // Workers without a window get plain views, unless they ask for more:
+    const factory = window || backend ? resolveBackendFactory(backend) : null
+    if (factory?.name === 'canvas') {
+      const ViewClass = View._canvasView ?? findFeature('canvas')!.CanvasView
+      return new ViewClass(project, canvas as HTMLCanvasElement | SizeLike)
+    } else {
+      return new View(project, canvas as SizeLike | null, factory)
+    }
   }
 
   /**
@@ -1549,50 +1436,4 @@ export interface View {
    * the specified type}
    */
   responds(type: string): boolean
-}
-
-// Splits a clip into pieces that the canvases which drawing shares can hold,
-// on whole pixels, with the pixels that items take around a clip, see
-// drawItem():
-export function splitClip(clip: Rectangle, pixelRatio: number): Rectangle[] {
-  const { x, y, width, height } = clip
-  const size = floor(maxPageSize - 6 * pixelRatio) / pixelRatio
-  const pieces = []
-  for (let top = 0; top < height; top += size) {
-    for (let left = 0; left < width; left += size) {
-      pieces.push(
-        new Rectangle(
-          x + left, y + top, min(size, width - left), min(size, height - top)
-        )
-      )
-    }
-  }
-  return pieces
-}
-
-// Adds a clip to those of an update, united with the ones that it touches, so
-// that no two overlap, and where there are too many with the one that grows
-// the least by it:
-function addClip(clips: Rectangle[], clip: Rectangle) {
-  for (let i = clips.length - 1; i >= 0; i--) {
-    if (clip.intersects(clips[i])) {
-      clip = clip.unite(clips.splice(i, 1)[0])
-      // The united clip may touch those that the clip didn't:
-      i = clips.length
-    }
-  }
-  if (clips.length < maxUpdateAreas) {
-    clips.push(clip)
-  } else {
-    let nearest = 0
-    let least = Infinity
-    clips.forEach((other, index) => {
-      const growth = clip.unite(other).area - other.area
-      if (growth < least) {
-        least = growth
-        nearest = index
-      }
-    })
-    addClip(clips, clip.unite(clips.splice(nearest, 1)[0]))
-  }
 }

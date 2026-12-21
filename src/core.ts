@@ -51,7 +51,6 @@ export {
   SwatchDefinition,
   Style,
   View,
-  CanvasView,
   Event,
   DrawEvent,
   KeyEvent,
@@ -96,6 +95,12 @@ export type { RasterSmoothing } from './item/Raster.ts'
 export type { ShapeType } from './item/Shape.ts'
 export type { HitTestOptions, HitType } from './item/HitResult.ts'
 export type { FrameEvent } from './view/View.ts'
+export type {
+  BackendName,
+  BackendPreference,
+  ViewBackend,
+  ViewBackendFactory
+} from './core/backends.ts'
 export type { ChangeEvent } from './item/Project.ts'
 export type { ItemProps, Props } from './item/props.ts'
 export type { ExportJSONOptions } from './core/serialization.ts'

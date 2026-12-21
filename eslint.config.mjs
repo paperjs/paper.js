@@ -152,14 +152,14 @@ export default [
   {
     // The optional entries import the library from internal.ts or index.ts,
     // and their own modules directly:
-    files: ['src/{node,hosted,paperscript}/**/*.ts'],
+    files: ['src/{node,hosted,paperscript,gpu,webgpu,webgl}/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
           patterns: [
             {
-              regex: '^\\.\\./(?!(internal|index)\\.ts$).*\\.ts$',
+              regex: '^\\.\\./(?!(internal|index)\\.ts$|gpu/).*\\.ts$',
               allowTypeImports: true,
               message: 'Import the modules of the library from internal.ts.'
             }

@@ -1,0 +1,1743 @@
+/*
+ * Paper.js - The Swiss Army Knife of Vector Graphics Scripting.
+ * http://paperjs.org/
+ *
+ * Copyright (c) 2011 - 2026, Jürg Lehni & Jonathan Puckey
+ * http://juerglehni.com/ & https://puckey.studio/
+ *
+ * Distributed under the MIT license. See LICENSE file for details.
+ *
+ * All rights reserved.
+ */
+
+import { describe, onTestFinished } from 'vitest'
+import paper, {
+  Color,
+  CompoundPath,
+  DrawEvent,
+  Effect,
+  Group,
+  HostItem,
+  Layer,
+  Path,
+  PatternDefinition,
+  Project,
+  Raster,
+  Shape,
+  SymbolDefinition,
+  SymbolItem
+} from 'paper/hosted'
+import { registerClasses } from '../../src/core/serialization.ts'
+import {
+  BLEND_MODE_INDEX,
+  CUBIC_END_CAP,
+  CUBIC_FILL_ONLY,
+  CUBIC_START_CAP,
+  INVALID_U32,
+  PAINT_BLEND_SHIFT,
+  PAINT_FILL_TEX,
+  PAINT_FULL_RECT,
+  PAINT_POP_LAYER,
+  PAINT_PUSH_LAYER,
+  SceneSync,
+  isClearingBlend
+} from '../../src/gpu/SceneSync.ts'
+import { TextureAtlas } from '../../src/gpu/TextureAtlas.ts'
+import {
+  WebGPURenderer,
+  computeSceneBufferBounds
+} from '../../src/webgpu/WebGPURenderer.ts'
+import { SHADER_FLATTEN } from '../../src/webgpu/shaders.ts'
+import { WebGPUBackend } from '../../src/webgpu/WebGPUBackend.ts'
+import { equals, test } from '../helpers.js'
+
+// Wires SceneSync into the active project's real View backend invalidation so
+// tests exercise the exact Change flags Paper.js emits.
+function attachSync(project = paper.project) {
+  const sync = new SceneSync()
+  const backend = project._view?._backend
+  if (backend) {
+    const original = backend.invalidate.bind(backend)
+    backend.invalidate = (item, flags) => {
+      sync.invalidate(item, flags)
+      original(item, flags)
+    }
+    onTestFinished(() => {
+      backend.invalidate = original
+    })
+  }
+  return sync
+}
+
+function sampleTileCenter(scene, texIndex = 0) {
+  const ctx = scene.atlasCanvas.getContext('2d')
+  const off = texIndex * 12
+  const cx = Math.floor(
+    (scene.texInfos[off] + scene.texInfos[off + 2] * 0.5) * scene.atlasWidth
+  )
+  const cy = Math.floor(
+    (scene.texInfos[off + 1] + scene.texInfos[off + 3] * 0.5) *
+    scene.atlasHeight
+  )
+  return ctx.getImageData(cx, cy, 1, 1).data
+}
+
+class HostedContainer extends HostItem {
+  static {
+    registerClasses({ TestSceneSyncHostContainer: this })
+    Object.assign(this.prototype, {
+      _hasChildren: true
+    })
+  }
+}
+
+describe('SceneSync', () => {
+  test('SceneSync packs full scenes, skips unchanged/view-only frames, and updates on edits', () => {
+    const sync = attachSync()
+    const rect = Path.rectangle({
+      point: [10, 20],
+      size: [50, 40],
+      applyMatrix: false,
+      fillColor: 'red',
+      strokeColor: 'black',
+      strokeWidth: 2
+    })
+    const compound = new CompoundPath({
+      children: [
+        Path.circle({ center: [100, 100], radius: 30 }),
+        Path.circle({ center: [100, 100], radius: 12 })
+      ],
+      fillColor: 'blue',
+      fillRule: 'evenodd'
+    })
+    const shape = Shape.circle({
+      center: [180, 60],
+      radius: 20,
+      fillColor: new Color({
+        gradient: {
+          stops: ['yellow', 'green']
+        },
+        origin: [160, 40],
+        destination: [200, 80]
+      })
+    })
+    const clipped = new Group([
+      Path.circle({ center: [50, 150], radius: 25, clipMask: true }),
+      Path.rectangle({ point: [20, 120], size: [60, 60], fillColor: 'purple' })
+    ])
+    new paper.PointText({
+      point: [10, 210],
+      content: 'AtlasKeep',
+      fillColor: 'black'
+    })
+
+    const d1 = sync.sync(paper.project)
+    equals(d1.kind, 'full')
+    // rect + compound + shape + clipMask + clipped rect + text = 6 items
+    equals(d1.scene.itemCount, 6)
+    equals(d1.scene.gradientCount, 1)
+    equals(d1.scene.stopCount, 2)
+    equals(d1.scene.cubicCount > 10, true)
+    equals(!!d1.scene.atlasCanvas, true, 'initial sync builds atlas')
+
+    // No changes -> 'none'
+    equals(sync.sync(paper.project).kind, 'none')
+
+    // Real view pan (Change.VIEW) without effects -> 'none'
+    paper.view.translate([10, -5])
+    equals(sync.sync(paper.project).kind, 'none')
+
+    // Transform and style changes repack cleanly without re-uploading atlas:
+    rect.translate(15, -5)
+    const d2 = sync.sync(paper.project)
+    equals(d2.kind, 'full')
+    equals(d2.scene.transforms[2], 15)
+    equals(d2.scene.transforms[6], -5)
+    equals(d2.scene.atlasCanvas, null, 'atlas skipped when only rect moved')
+
+    rect.fillColor = 'green'
+    equals(sync.sync(paper.project).kind, 'full')
+
+    // Style change on clip mask repacks cleanly:
+    clipped.firstChild.fillColor = 'yellow'
+    equals(sync.sync(paper.project).kind, 'full')
+
+    // Editing a CompoundPath child repacks updated geometry:
+    const beforeMinX = compound.children[0].bounds.left
+    compound.children[0].translate([25, 0])
+    const d4 = sync.sync(paper.project)
+    equals(d4.kind, 'full', 'CompoundPath child edit triggers full sync')
+    equals(compound.children[0].bounds.left, beforeMinX + 25)
+    let foundMovedSeg = false
+    for (let i = 0; i < d4.scene.segs.length; i += 6) {
+      if (Math.abs(d4.scene.segs[i] - (beforeMinX + 25)) < 0.5) {
+        foundMovedSeg = true
+      }
+    }
+    equals(foundMovedSeg, true, 'repacked CompoundPath has moved child coords')
+
+    equals(!!shape, true)
+  })
+
+  test('SceneSync encodes dashes, stroke alignment, isolated groups, text, and shadows', () => {
+    const sync = attachSync()
+    Path.rectangle({
+      point: [10, 10],
+      size: [60, 40],
+      fillColor: 'red',
+      strokeColor: 'black',
+      strokeWidth: 4,
+      dashArray: [8, 6],
+      strokeAlignment: 'inside',
+      shadowColor: 'rgba(0, 0, 0, 0.5)',
+      shadowBlur: 6,
+      shadowOffset: [4, 4]
+    })
+    new Group({
+      opacity: 0.5,
+      children: [
+        Path.circle({ center: [100, 100], radius: 20, fillColor: 'blue' }),
+        Path.circle({ center: [115, 100], radius: 20, fillColor: 'green' })
+      ]
+    })
+    new paper.PointText({
+      point: [20, 160],
+      content: 'Hello',
+      fillColor: 'black'
+    })
+    const delta = sync.sync(paper.project, 1)
+    equals(delta.kind, 'full')
+    equals(
+      delta.scene.itemCount >= 6,
+      true,
+      'includes clip, shadow, layer push/pop, text'
+    )
+    equals(delta.scene.texCount >= 2, true, 'packs shadow + text into atlas')
+    equals(!!delta.scene.atlasCanvas, true, 'atlas canvas generated')
+  })
+
+  test('SceneSync rasterizes sharp fill+stroke shadows as one silhouette', () => {
+    const sync = attachSync()
+    Path.rectangle({
+      point: [10, 10],
+      size: [50, 40],
+      fillColor: 'red',
+      strokeColor: 'black',
+      strokeWidth: 8,
+      shadowColor: 'rgba(0, 0, 0, 0.5)',
+      shadowBlur: 0,
+      shadowOffset: [5, 5]
+    })
+    const delta = sync.sync(paper.project, 1)
+    equals(delta.kind, 'full')
+    // Fill+stroke sharp shadow uses the unified silhouette path (1 atlas quad)
+    // so translucent shadow alpha does not double where fill & stroke overlap:
+    equals(delta.scene.texCount, 1, 'fill+stroke sharp shadow uses silhouette')
+    equals(delta.scene.itemCount, 2, 'shadow quad + main path')
+  })
+
+  test('SceneSync supports all 33 blend modes, clearing Porter-Duff, and zoom resync', () => {
+    const sync = attachSync()
+    equals(BLEND_MODE_INDEX.hue, 17)
+    equals(BLEND_MODE_INDEX.saturation, 18)
+    equals(BLEND_MODE_INDEX.color, 19)
+    equals(BLEND_MODE_INDEX.luminosity, 20)
+    equals(BLEND_MODE_INDEX['destination-in'], 22)
+    equals(BLEND_MODE_INDEX['source-in'], 25)
+    equals(BLEND_MODE_INDEX['source-out'], 26)
+    equals(BLEND_MODE_INDEX.copy, 30)
+    equals(BLEND_MODE_INDEX.xor, 31)
+
+    // Clearing Porter-Duff mode sets PAINT_FULL_RECT on items and group pops:
+    new Group({
+      isolated: true,
+      children: [
+        Path.rectangle({ point: [0, 0], size: [80, 80], fillColor: 'green' }),
+        Path.circle({
+          center: [40, 40],
+          radius: 25,
+          fillColor: 'black',
+          blendMode: 'destination-in'
+        }),
+        Path.circle({
+          center: [30, 30],
+          radius: 15,
+          fillColor: 'red',
+          blendMode: 'source-out'
+        }),
+        new Group({
+          blendMode: 'source-out',
+          children: [
+            Path.rectangle({
+              point: [10, 10],
+              size: [20, 20],
+              fillColor: 'blue'
+            })
+          ]
+        })
+      ]
+    })
+    new paper.PointText({
+      point: [10, 120],
+      content: 'Zoom',
+      fillColor: 'black'
+    })
+    const d1 = sync.sync(paper.project, 1)
+    equals(d1.kind, 'full')
+    const paintU = new Uint32Array(d1.scene.paints)
+    let sawDestInFullRect = false
+    let sawSourceOutItemFullRect = false
+    let sawSourceOutPopFullRect = false
+    let sawClearingPushFullRect = false
+    for (let i = 0; i < d1.scene.itemCount; i++) {
+      const flags = paintU[i * 16 + 11]
+      const blend = (flags >> PAINT_BLEND_SHIFT) & 31
+      const isFull = !!(flags & PAINT_FULL_RECT)
+      const isPop = !!(flags & PAINT_POP_LAYER)
+      const isPush = !!(flags & PAINT_PUSH_LAYER)
+      if (blend === BLEND_MODE_INDEX['destination-in'] && isFull) {
+        sawDestInFullRect = true
+      }
+      if (
+        blend === BLEND_MODE_INDEX['source-out'] &&
+        !isPop &&
+        !isPush &&
+        isFull
+      ) {
+        sawSourceOutItemFullRect = true
+      }
+      if (blend === BLEND_MODE_INDEX['source-out'] && isPop && isFull) {
+        sawSourceOutPopFullRect = true
+      }
+      if (isPush && isFull) {
+        sawClearingPushFullRect = true
+      }
+    }
+    equals(sawDestInFullRect, true, 'destination-in sets PAINT_FULL_RECT')
+    equals(
+      sawSourceOutItemFullRect,
+      true,
+      'source-out item sets PAINT_FULL_RECT'
+    )
+    equals(
+      sawSourceOutPopFullRect,
+      true,
+      'source-out group pop sets PAINT_FULL_RECT'
+    )
+    equals(
+      sawClearingPushFullRect,
+      true,
+      'clearing group push sets PAINT_FULL_RECT'
+    )
+    equals(isClearingBlend(BLEND_MODE_INDEX['source-out']), true)
+    equals(sync.sync(paper.project, 1.1).kind, 'none')
+    equals(sync.sync(paper.project, 2.0).kind, 'full', 'repacks on zoom')
+  })
+
+  test('SceneSync renders effect output with a single shadow and updates on view zoom', () => {
+    const sync = attachSync()
+    const path = Path.rectangle({
+      point: [20, 20],
+      size: [40, 40],
+      fillColor: 'red',
+      shadowColor: 'rgba(0, 0, 0, 0.5)',
+      shadowBlur: 4,
+      shadowOffset: [5, 5]
+    })
+    path.addEffect({
+      type: 'offset',
+      parameters: { distance: 10 }
+    })
+
+    const d1 = sync.sync(paper.project, 1, null, paper.view.matrix)
+    equals(d1.kind, 'full')
+    equals(
+      d1.scene.texCount,
+      1,
+      'emits only one blurred shadow for effect item'
+    )
+    equals(d1.scene.itemCount, 2, 'shadow + effect output path only')
+
+    // Verify effect output geometry expanded by distance=10 ([10..70]):
+    const paintU = new Uint32Array(d1.scene.paints)
+    let pathItemIdx = -1
+    for (let i = 0; i < d1.scene.itemCount; i++) {
+      if (!(paintU[i * 16 + 11] & PAINT_FILL_TEX)) {
+        pathItemIdx = i
+      }
+    }
+    equals(pathItemIdx >= 0, true, 'found effect output vector item')
+    let minX = Infinity
+    let maxX = -Infinity
+    for (let i = 0; i < d1.scene.cubicCount; i++) {
+      const info = d1.scene.cubics[i * 4 + 3]
+      if ((info & 0x0fffffff) === pathItemIdx) {
+        const seg0 = d1.scene.cubics[i * 4]
+        const x = d1.scene.segs[seg0 * 6]
+        if (x < minX) {
+          minX = x
+        }
+        if (x > maxX) {
+          maxX = x
+        }
+      }
+    }
+    equals(minX <= 10.5 && maxX >= 69.5, true, 'packs expanded effect geometry')
+
+    // Real style change to sharp shadow (blur = 0) still emits a single shadow:
+    path.shadowBlur = 0
+    const d2 = sync.sync(paper.project, 1, null, paper.view.matrix)
+    equals(d2.kind, 'full')
+    equals(d2.scene.itemCount, 2, 'sharp shadow + effect output path only')
+
+    // View zoom (real Change.VIEW) invalidates effect output so viewMatrix
+    // dependent effects (non-scaling stroke profiles) re-evaluate with a === 2:
+    const seenMatrices = []
+    const viewEffect = new Effect({
+      type: 'test-view-effect',
+      onApply(event) {
+        seenMatrices.push(event.matrix?.a ?? null)
+      }
+    })
+    onTestFinished(() => viewEffect.remove())
+    const effectPath = new Path({
+      segments: [
+        [0, 0],
+        [200, 0]
+      ],
+      strokeColor: 'black',
+      strokeWidth: 10,
+      strokeScaling: false,
+      strokeProfile: [
+        { offset: 0, width: 0.5, smooth: false },
+        { offset: 200, width: 2, smooth: false }
+      ]
+    })
+    effectPath.addEffect({ type: 'test-view-effect' })
+    sync.sync(paper.project, 1, null, paper.view.matrix)
+    equals(seenMatrices.at(-1), null, 'initial zoom 1 passes null identity')
+    paper.view.zoom = 2
+    const d3 = sync.sync(paper.project, 1, null, paper.view.matrix)
+    equals(d3.kind, 'full', 'VIEW change repacks scene with live effects')
+    equals(seenMatrices.at(-1), 2, 'effect re-ran with zoomed viewMatrix a===2')
+  })
+
+  test('SceneSync invalidates pattern, text, and symbol shadow caches on definition changes', () => {
+    const sync = attachSync()
+    const tile = Path.rectangle({
+      point: [0, 0],
+      size: [10, 10],
+      fillColor: 'blue'
+    })
+    const pattern = new PatternDefinition(tile, { size: [10, 10] })
+    Path.rectangle({
+      point: [0, 0],
+      size: [40, 40],
+      fillColor: { pattern }
+    })
+    // PointText filled with the same pattern (tests #textCache clearing):
+    new paper.PointText({
+      point: [0, 80],
+      content: '███',
+      fontSize: 32,
+      fillColor: { pattern }
+    })
+    // SymbolItem with a blurred shadow (tests #shadowCache clearing):
+    const symShape = Path.rectangle({
+      point: [0, 0],
+      size: [80, 10],
+      fillColor: 'green'
+    })
+    const symbolDef = new SymbolDefinition(symShape)
+    new SymbolItem({
+      definition: symbolDef,
+      position: [120, 120],
+      shadowColor: 'rgba(0, 0, 0, 0.6)',
+      shadowBlur: 4,
+      shadowOffset: [0, 0]
+    })
+
+    const d1 = sync.sync(paper.project, 1)
+    equals(d1.kind, 'full')
+    equals(d1.scene.texCount, 3, 'pattern + text + symbol shadow')
+    const patBefore = sampleTileCenter(d1.scene, 0)
+    equals(patBefore[2] > 200 && patBefore[0] < 50, true, 'pattern starts blue')
+
+    // Count blue vs red pixels in the PointText tile:
+    const sumTileRB = (scene, texIdx) => {
+      const off = texIdx * 12
+      const x = Math.floor(scene.texInfos[off] * scene.atlasWidth)
+      const y = Math.floor(scene.texInfos[off + 1] * scene.atlasHeight)
+      const w = Math.max(
+        1,
+        Math.floor(scene.texInfos[off + 2] * scene.atlasWidth)
+      )
+      const h = Math.max(
+        1,
+        Math.floor(scene.texInfos[off + 3] * scene.atlasHeight)
+      )
+      const { data } = scene.atlasCanvas
+        .getContext('2d')
+        .getImageData(x, y, w, h)
+      let rSum = 0
+      let bSum = 0
+      for (let i = 0; i < data.length; i += 4) {
+        rSum += data[i]
+        bSum += data[i + 2]
+      }
+      return { rSum, bSum }
+    }
+    const textBefore = sumTileRB(d1.scene, 1)
+    equals(textBefore.bSum > textBefore.rSum, true, 'text starts blue')
+
+    const symW1 = d1.scene.texInfos[24 + 2] * d1.scene.atlasWidth
+    const symH1 = d1.scene.texInfos[24 + 3] * d1.scene.atlasHeight
+    equals(symW1 > symH1 * 2, true, 'symbol shadow starts wide')
+
+    // Real definition mutations (Definition._changed -> Project._changed ->
+    // View._invalidate(undefined, flags)) must invalidate pattern, text, and
+    // shadow caches:
+    pattern.item.fillColor = 'red'
+    const d2 = sync.sync(paper.project, 1)
+    equals(d2.kind, 'full')
+    const patAfter = sampleTileCenter(d2.scene, 0)
+    equals(patAfter[0] > 200 && patAfter[2] < 50, true, 'pattern turns red')
+    const textAfter = sumTileRB(d2.scene, 1)
+    equals(textAfter.rSum > textAfter.bSum, true, 'text cache turns red')
+
+    // Rotate the symbol's definition item so the shadow becomes tall:
+    symbolDef.item.rotate(90)
+    const d3 = sync.sync(paper.project, 1)
+    equals(d3.kind, 'full')
+    const symW2 = d3.scene.texInfos[24 + 2] * d3.scene.atlasWidth
+    const symH2 = d3.scene.texInfos[24 + 3] * d3.scene.atlasHeight
+    equals(
+      symH2 > symW2 * 2,
+      true,
+      'symbol definition change clears shadowCache and re-rasterizes'
+    )
+  })
+
+  test('SceneSync re-rasterizes blurred shadow when parent group rotates', () => {
+    const sync = attachSync()
+    const bar = Path.rectangle({
+      point: [60, 95],
+      size: [80, 10],
+      fillColor: 'red',
+      shadowColor: 'rgba(0, 0, 0, 0.6)',
+      shadowBlur: 4,
+      shadowOffset: [0, 0]
+    })
+    const group = new Group({
+      applyMatrix: false,
+      children: [bar]
+    })
+
+    const d1 = sync.sync(paper.project, 1)
+    equals(d1.kind, 'full')
+    equals(d1.scene.texCount, 1)
+    const w1 = d1.scene.texInfos[2] * d1.scene.atlasWidth
+    const h1 = d1.scene.texInfos[3] * d1.scene.atlasHeight
+    equals(w1 > h1 * 2, true, 'unrotated horizontal bar casts wide shadow')
+
+    // Real group rotation:
+    group.rotate(90, [100, 100])
+    const d2 = sync.sync(paper.project, 1)
+    equals(d2.kind, 'full')
+    equals(d2.scene.texCount, 1)
+    const w2 = d2.scene.texInfos[2] * d2.scene.atlasWidth
+    const h2 = d2.scene.texInfos[3] * d2.scene.atlasHeight
+    equals(
+      h2 > w2 * 2,
+      true,
+      'rotated parent group re-rasterizes shadow into tall orientation'
+    )
+  })
+
+  test('SceneSync honours onDraw event.preventDefault() while keeping drawHandlers', () => {
+    const sync = attachSync()
+    const preventedRect = Path.rectangle({
+      point: [10, 10],
+      size: [40, 40],
+      fillColor: 'orange'
+    })
+    const normalRect = Path.rectangle({
+      point: [70, 10],
+      size: [40, 40],
+      fillColor: 'teal'
+    })
+    let preventedCalled = 0
+    let normalCalled = 0
+    preventedRect.onDraw = event => {
+      preventedCalled++
+      event.preventDefault()
+    }
+    normalRect.onDraw = () => {
+      normalCalled++
+    }
+
+    const runHandlers = () => {
+      const prevented = new Set()
+      const ctx = paper.document.createElement('canvas').getContext('2d')
+      for (const { item, worldMatrix } of sync.drawHandlers) {
+        const event = new DrawEvent({
+          item,
+          context: ctx,
+          matrix: worldMatrix,
+          pixelRatio: 1,
+          view: paper.view
+        })
+        item.emit('draw', event)
+        if (event.prevented) {
+          prevented.add(item)
+        }
+      }
+      return prevented
+    }
+
+    // Initial sync collects both drawHandlers:
+    const d1 = sync.sync(paper.project, 1)
+    equals(d1.kind, 'full')
+    equals(sync.drawHandlers.length, 2)
+
+    // Running real onDraw handlers collects preventedRect via preventDefault():
+    const prevented = runHandlers()
+    equals(preventedCalled, 1)
+    equals(normalCalled, 1)
+    equals(prevented.has(preventedRect), true)
+    equals(prevented.has(normalRect), false)
+
+    // Re-syncing with the prevented set omits preventedRect while keeping
+    // normalRect and both drawHandlers:
+    sync.invalidate()
+    const d2 = sync.sync(paper.project, 1, null, null, prevented)
+    equals(d2.kind, 'full')
+    equals(d2.scene.itemCount, 1, 'only non-prevented item is packed')
+    equals(sync.drawHandlers.length, 2, 'both drawHandlers remain recorded')
+  })
+
+  test('TextureAtlas keeps tiles inside maxDim and preserves earlier tiles on repack', () => {
+    const makeSolid = (w, h, color) => {
+      const c = paper.document.createElement('canvas')
+      c.width = w
+      c.height = h
+      const ctx = c.getContext('2d')
+      ctx.fillStyle = color
+      ctx.fillRect(0, 0, w, h)
+      return c
+    }
+    const assertInside = (atlas, region, maxDim, label) => {
+      equals(
+        region.u0 >= 1 &&
+        region.v0 >= 1 &&
+        region.u0 + region.uSpan + 1 <= atlas.width &&
+        region.v0 + region.vSpan + 1 <= atlas.height &&
+        atlas.width <= maxDim &&
+        atlas.height <= maxDim,
+        true,
+        `${label} stays strictly inside [0, ${maxDim}]`
+      )
+    }
+
+    // 1. Small tile followed by an oversized raster (> maxDim):
+    const atlas = new TextureAtlas()
+    atlas.setMaxDimension(512)
+    const [rSmall, rHuge] = atlas.packAll([
+      {
+        source: makeSolid(40, 40, '#00ff00'),
+        srcW: 40,
+        srcH: 40,
+        repeat: false
+      },
+      {
+        source: makeSolid(600, 600, '#0000ff'),
+        srcW: 600,
+        srcH: 600,
+        repeat: false
+      }
+    ])
+    equals(!!rSmall && !!rHuge, true, 'both small and oversized tiles pack')
+    assertInside(atlas, rSmall, 512, 'small tile')
+    assertInside(atlas, rHuge, 512, 'oversized tile')
+    const smallPx = atlas.canvas
+      .getContext('2d')
+      .getImageData(rSmall.u0 + 1, rSmall.v0 + 1, 1, 1).data
+    equals(
+      smallPx[1] > 200 && smallPx[2] < 50,
+      true,
+      'small tile pixel packed intact alongside oversized tile'
+    )
+
+    // 2. Tiles that fit tallest-first pack at full resolution in one pass:
+    const fitAtlas = new TextureAtlas()
+    fitAtlas.setMaxDimension(512)
+    const [rTiny, rTall, rMed1, rMed2] = fitAtlas.packAll([
+      {
+        source: makeSolid(30, 30, '#ff0000'),
+        srcW: 30,
+        srcH: 30,
+        repeat: false
+      },
+      {
+        source: makeSolid(450, 300, '#00ff00'),
+        srcW: 450,
+        srcH: 300,
+        repeat: false
+      },
+      {
+        source: makeSolid(300, 180, '#0000ff'),
+        srcW: 300,
+        srcH: 180,
+        repeat: false
+      },
+      {
+        source: makeSolid(180, 180, '#ffff00'),
+        srcW: 180,
+        srcH: 180,
+        repeat: false
+      }
+    ])
+    for (const [r, name] of [
+      [rTiny, 'tiny'],
+      [rTall, 'tall'],
+      [rMed1, 'med1'],
+      [rMed2, 'med2']
+    ]) {
+      assertInside(fitAtlas, r, 512, name)
+    }
+    equals(
+      rTiny.uSpan === 30 && rTiny.vSpan === 30,
+      true,
+      'earlier tile keeps full resolution when tallest-first fits'
+    )
+    const tinyPx = fitAtlas.canvas
+      .getContext('2d')
+      .getImageData(rTiny.u0 + 5, rTiny.v0 + 5, 1, 1).data
+    equals(
+      tinyPx[0] > 200 && tinyPx[1] < 50,
+      true,
+      'earlier tile color intact after lossless repack'
+    )
+
+    atlas.dispose()
+    fitAtlas.dispose()
+    equals(atlas.canvas, null)
+  })
+
+  test('SceneSync respects hosted projects, failing rasters, and HostItem children', () => {
+    const doc = new Project()
+    const path = Path.rectangle({
+      point: [10, 10],
+      size: [40, 30],
+      fillColor: 'tomato'
+    })
+    const raster = new Raster()
+    const hostContainer = new HostedContainer()
+    hostContainer.addChild(
+      Path.rectangle({
+        point: [100, 100],
+        size: [50, 50],
+        fillColor: 'crimson'
+      })
+    )
+
+    const makeHost = (draw, failImage) => {
+      const calls = []
+      const getColumns = items => {
+        const typeNames = []
+        const columns = {
+          keys: new Float64Array(items.length),
+          types: new Uint8Array(items.length),
+          typeNames,
+          flags: new Uint16Array(items.length),
+          boxes: new Float64Array(items.length * 12),
+          names: {},
+          matrices: {}
+        }
+        items.forEach((item, i) => {
+          const type =
+            item instanceof HostedContainer
+              ? 'TestSceneSyncHostContainer'
+              : item.className
+          let index = typeNames.indexOf(type)
+          if (index === -1) {
+            index = typeNames.push(type) - 1
+          }
+          columns.keys[i] = item.id
+          columns.types[i] = index
+          columns.flags[i] = (item.visible ? 2 : 0) | 8
+        })
+        return columns
+      }
+      return {
+        draw,
+        calls,
+        getChildren(key) {
+          calls.push(['getChildren', key])
+          return getColumns(
+            key == null ? doc.layers : doc.getItem({ id: key }).children
+          )
+        },
+        getContent(key) {
+          calls.push(['getContent', key])
+          const node = doc.getItem({ id: key })
+          const json = node.exportJSON({ asString: false })
+          if (json[0] !== 'CompoundPath') {
+            delete json[1].children
+          }
+          if (node instanceof Raster) {
+            delete json[1].source
+            delete json[1].crossOrigin
+          }
+          return json
+        },
+        getImage(key) {
+          calls.push(['getImage', key])
+          if (failImage) {
+            throw new Error('host image unavailable')
+          }
+          return null
+        }
+      }
+    }
+
+    // 1. Host draws its own items (draw: false): SceneSync returns 'none'
+    // without loading any child shells.
+    const hostOwn = makeHost(false, false)
+    const ownProject = new Project()
+    ownProject.host = hostOwn
+    const ownSync = new SceneSync()
+    hostOwn.calls.length = 0
+    const ownDelta = ownSync.sync(ownProject, 1)
+    equals(ownDelta.kind, 'none', 'shouldDrawItems:false skips GPU sync')
+    equals(hostOwn.calls.length, 0, 'shouldDrawItems:false loads no shells')
+    ownProject.remove()
+
+    // 2. Paper draws hosted items (draw: true): packs hosted Path, skips
+    // failing hosted Raster cleanly, and does NOT pack HostItem children
+    // (even after loading them from the host).
+    const hostDraw = makeHost(true, true)
+    const drawProject = new Project()
+    drawProject.host = hostDraw
+    const hostedPath = drawProject.layers[0].children[0]
+    const hostedContainer = drawProject.layers[0].children[2]
+    equals(hostedContainer instanceof HostItem, true)
+    equals(hostedContainer.children.length, 1, 'host served HostItem child')
+    hostedPath.onDraw = () => {}
+
+    const drawSync = new SceneSync()
+    const drawDelta = drawSync.sync(drawProject, 1)
+    equals(drawDelta.kind, 'full', 'shouldDrawItems:true packs hosted scene')
+    equals(
+      drawDelta.scene.itemCount,
+      1,
+      'only hosted path is packed; failing raster and HostItem child skipped'
+    )
+    equals(
+      drawDelta.scene.texCount,
+      0,
+      'failing hosted raster produces no texture quad'
+    )
+    equals(
+      drawSync.drawHandlers.length,
+      1,
+      'item.onDraw handler captured for overlay'
+    )
+    equals(
+      drawSync.drawHandlers[0].item,
+      hostedPath,
+      'captured draw handler points to hosted path'
+    )
+    equals(
+      hostDraw.calls.some(
+        ([fn, key]) => fn === 'getImage' && key === raster.id
+      ),
+      true,
+      'host getImage was attempted for the hosted raster'
+    )
+    equals(!!path, true)
+    drawProject.remove()
+    doc.remove()
+  })
+
+  test('computeSceneBufferBounds bounds shader counts across overlapping draws, deep zoom, and huge compound path', () => {
+    // Exact JS mirror of SHADER_FLATTEN + ALLOC_TILES + TILE_SEGS + COARSE:
+    const simulateShaderCounts = (scene, viewMatrix, pixelRatio, w, h) => {
+      const tilesX = Math.ceil(w / 16)
+      const tilesY = Math.ceil(h / 16)
+      const a = viewMatrix[0] * pixelRatio
+      const b = viewMatrix[1] * pixelRatio
+      const c = viewMatrix[2] * pixelRatio
+      const d = viewMatrix[3] * pixelRatio
+      const tx = viewMatrix[4] * pixelRatio
+      const ty = viewMatrix[5] * pixelRatio
+      const viewScale = Math.hypot(a, b)
+      const { segs, cubics, transforms, paints, itemCount, cubicCount } = scene
+      const paintF = new Float32Array(paints)
+      const paintU = new Uint32Array(paints)
+      const numDraws = Math.max(itemCount * 2, 1)
+      const minTx = new Int32Array(numDraws).fill(0x7fffffff)
+      const minTy = new Int32Array(numDraws).fill(0x7fffffff)
+      const maxTx = new Int32Array(numDraws).fill(-0x7fffffff)
+      const maxTy = new Int32Array(numDraws).fill(-0x7fffffff)
+
+      const xform = (px, py, to) => {
+        const wx = (
+          transforms[to] * px +
+          transforms[to + 1] * py +
+          transforms[to + 2]
+        )
+        const wy = (
+          transforms[to + 4] * px +
+          transforms[to + 5] * py +
+          transforms[to + 6]
+        )
+        return [a * wx + c * wy + tx, b * wx + d * wy + ty]
+      }
+      const evalCubic = (p0, p1, p2, p3, t) => {
+        const mt = 1 - t
+        const w0 = mt * mt * mt
+        const w1 = 3 * mt * mt * t
+        const w2 = 3 * mt * t * t
+        const w3 = t * t * t
+        return [
+          w0 * p0[0] + w1 * p1[0] + w2 * p2[0] + w3 * p3[0],
+          w0 * p0[1] + w1 * p1[1] + w2 * p2[1] + w3 * p3[1]
+        ]
+      }
+      const evalTan = (p0, p1, p2, p3, t) => {
+        const mt = 1 - t
+        let dx = (
+          3 * mt * mt * (p1[0] - p0[0]) +
+          6 * mt * t * (p2[0] - p1[0]) +
+          3 * t * t * (p3[0] - p2[0])
+        )
+        let dy = (
+          3 * mt * mt * (p1[1] - p0[1]) +
+          6 * mt * t * (p2[1] - p1[1]) +
+          3 * t * t * (p3[1] - p2[1])
+        )
+        let len = Math.hypot(dx, dy)
+        if (len < 1e-6) {
+          dx = p3[0] - p0[0]
+          dy = p3[1] - p0[1]
+          len = Math.hypot(dx, dy)
+        }
+        return len > 1e-6 ? [dx / len, dy / len] : [1, 0]
+      }
+      const updateBbox = (drawId, x0, y0, x1, y1) => {
+        const t0x = Math.floor(x0 / 16)
+        const t0y = Math.floor(y0 / 16)
+        const t1x = Math.floor(x1 / 16)
+        const t1y = Math.floor(y1 / 16)
+        if (t0x < minTx[drawId]) {
+          minTx[drawId] = t0x
+        }
+        if (t0y < minTy[drawId]) {
+          minTy[drawId] = t0y
+        }
+        if (t1x > maxTx[drawId]) {
+          maxTx[drawId] = t1x
+        }
+        if (t1y > maxTy[drawId]) {
+          maxTy[drawId] = t1y
+        }
+      }
+
+      const flatSegs = []
+      for (let i = 0; i < cubicCount; i++) {
+        const seg0 = cubics[i * 4]
+        const seg1 = cubics[i * 4 + 1]
+        const nextSeg = cubics[i * 4 + 2]
+        const info = cubics[i * 4 + 3]
+        const itemIdx = info & 0x0fffffff
+        const to = itemIdx * 8
+        const po = itemIdx * 16
+        const flags = paintU[po + 11]
+        const fillOnly = (info & CUBIC_FILL_ONLY) !== 0
+        const strokeOnly = (info & 0x80000000) !== 0
+        const hasFill = !strokeOnly && (flags & 2) !== 0
+        const strokeW = paintF[po + 8]
+        const hasStroke = !fillOnly && (flags & 4) !== 0 && strokeW > 0
+        const o1 = seg0 * 6
+        const o2 = seg1 * 6
+        const hOutX = segs[o1 + 4]
+        const hOutY = segs[o1 + 5]
+        const hInX = segs[o2 + 2]
+        const hInY = segs[o2 + 3]
+        const isLine = (
+          /\bisLine\b/.test(SHADER_FLATTEN) &&
+          hOutX === 0 &&
+          hOutY === 0 &&
+          hInX === 0 &&
+          hInY === 0
+        )
+        const p0 = xform(segs[o1], segs[o1 + 1], to)
+        const p3 = xform(segs[o2], segs[o2 + 1], to)
+        const p1 = isLine
+          ? p0
+          : xform(segs[o1] + hOutX, segs[o1 + 1] + hOutY, to)
+        const p2 = isLine
+          ? p3
+          : xform(segs[o2] + hInX, segs[o2 + 1] + hInY, to)
+
+        const itemScale = Math.sqrt(
+          Math.max(
+            Math.abs(
+              transforms[to] * transforms[to + 5] -
+              transforms[to + 1] * transforms[to + 4]
+            ),
+            1e-8
+          )
+        )
+        const strokeScale = flags & 8 ? viewScale * itemScale : pixelRatio
+        const halfW = hasStroke ? strokeW * 0.5 * strokeScale : 0
+        const padMax = halfW * Math.max(paintF[po + 9], 2) + 1.5
+        if (
+          Math.max(p0[1], p1[1], p2[1], p3[1]) + padMax < 0 ||
+          Math.min(p0[1], p1[1], p2[1], p3[1]) - padMax > h ||
+          Math.min(p0[0], p1[0], p2[0], p3[0]) - padMax > w
+        ) {
+          continue
+        }
+        const maxErr = isLine
+          ? 0
+          : Math.max(
+              Math.hypot(p0[0] - 2 * p1[0] + p2[0], p0[1] - 2 * p1[1] + p2[1]),
+              Math.hypot(p1[0] - 2 * p2[0] + p3[0], p1[1] - 2 * p2[1] + p3[1])
+            )
+        const n = isLine
+          ? 1
+          : Math.min(
+              512,
+              Math.max(1, Math.ceil(Math.sqrt(0.75 * maxErr / 0.25)))
+            )
+        const strokeFirst = (flags & 16) !== 0
+        const fillDrawId = strokeFirst ? itemIdx * 2 + 1 : itemIdx * 2
+        const strokeDrawId = strokeFirst ? itemIdx * 2 : itemIdx * 2 + 1
+        const capType = (flags >> 5) & 3
+        const joinType = (flags >> 7) & 3
+        let prev = p0
+        const prevT = hasStroke ? evalTan(p0, p1, p2, p3, 0) : [1, 0]
+        let prevN = hasStroke ? [-prevT[1] * halfW, prevT[0] * halfW] : [0, 0]
+        let sMinX = p0[0]
+        let sMinY = p0[1]
+        let sMaxX = p0[0]
+        let sMaxY = p0[1]
+
+        if (hasStroke && (info & CUBIC_START_CAP)) {
+          if (capType === 0) {
+            flatSegs.push([
+              p0[0] + prevN[0],
+              p0[1] + prevN[1],
+              p0[0] - prevN[0],
+              p0[1] - prevN[1],
+              strokeDrawId
+            ])
+          } else {
+            const capSegs = capType === 1 ? 4 : 3
+            for (let k = 0; k < capSegs; k++) {
+              flatSegs.push([p0[0], p0[1], p0[0], p0[1] + 1e-3, strokeDrawId])
+            }
+          }
+        }
+        for (let k = 1; k <= n; k++) {
+          const t = k / n
+          const cur = k === n ? p3 : evalCubic(p0, p1, p2, p3, t)
+          sMinX = Math.min(sMinX, cur[0])
+          sMinY = Math.min(sMinY, cur[1])
+          sMaxX = Math.max(sMaxX, cur[0])
+          sMaxY = Math.max(sMaxY, cur[1])
+          if (hasFill) {
+            flatSegs.push([prev[0], prev[1], cur[0], cur[1], fillDrawId])
+          }
+          if (hasStroke) {
+            const ct = evalTan(p0, p1, p2, p3, k === n ? 1 : t)
+            const curN = [-ct[1] * halfW, ct[0] * halfW]
+            flatSegs.push([
+              prev[0] + prevN[0],
+              prev[1] + prevN[1],
+              cur[0] + curN[0],
+              cur[1] + curN[1],
+              strokeDrawId
+            ])
+            flatSegs.push([
+              cur[0] - curN[0],
+              cur[1] - curN[1],
+              prev[0] - prevN[0],
+              prev[1] - prevN[1],
+              strokeDrawId
+            ])
+            prevN = curN
+          }
+          prev = cur
+        }
+        if (hasStroke && (info & CUBIC_END_CAP)) {
+          if (capType === 0) {
+            const endT = evalTan(p0, p1, p2, p3, 1)
+            const endN = [-endT[1] * halfW, endT[0] * halfW]
+            flatSegs.push([
+              p3[0] - endN[0],
+              p3[1] - endN[1],
+              p3[0] + endN[0],
+              p3[1] + endN[1],
+              strokeDrawId
+            ])
+          } else {
+            const capSegs = capType === 1 ? 4 : 3
+            for (let k = 0; k < capSegs; k++) {
+              flatSegs.push([p3[0], p3[1], p3[0], p3[1] + 1e-3, strokeDrawId])
+            }
+          }
+        }
+        if (hasStroke && nextSeg !== INVALID_U32) {
+          const o3 = nextSeg * 6
+          const np1 = xform(
+            segs[o2] + segs[o2 + 4],
+            segs[o2 + 1] + segs[o2 + 5],
+            to
+          )
+          const np2 = xform(
+            segs[o3] + segs[o3 + 2],
+            segs[o3 + 1] + segs[o3 + 3],
+            to
+          )
+          const np3 = xform(segs[o3], segs[o3 + 1], to)
+          const nextT0 = evalTan(p3, np1, np2, np3, 0)
+          const nextN = [-nextT0[1] * halfW, nextT0[0] * halfW]
+          const endT = evalTan(p0, p1, p2, p3, 1)
+          const endN = [-endT[1] * halfW, endT[0] * halfW]
+          if (Math.hypot(nextN[0] - endN[0], nextN[1] - endN[1]) > 1e-3) {
+            const jSegs = joinType === 1 ? 4 : joinType === 0 ? 3 : 2
+            for (let k = 0; k < jSegs; k++) {
+              flatSegs.push([p3[0], p3[1], p3[0], p3[1] + 1e-3, strokeDrawId])
+            }
+          }
+        }
+        if (hasFill) {
+          updateBbox(fillDrawId, sMinX, sMinY, sMaxX, sMaxY)
+        }
+        if (hasStroke) {
+          updateBbox(
+            strokeDrawId,
+            sMinX - halfW - 0.5,
+            sMinY - halfW - 0.5,
+            sMaxX + halfW + 0.5,
+            sMaxY + halfW + 0.5
+          )
+        }
+      }
+
+      let pathTiles = 0
+      const drawMeta = new Array(numDraws)
+      for (let dId = 0; dId < numDraws; dId++) {
+        const mnX = Math.max(minTx[dId], 0)
+        const mnY = Math.max(minTy[dId], 0)
+        const mxX = Math.min(maxTx[dId], tilesX - 1)
+        const mxY = Math.min(maxTy[dId], tilesY - 1)
+        if (mnX <= mxX && mnY <= mxY) {
+          drawMeta[dId] = { minTx: mnX, minTy: mnY, maxTx: mxX, maxTy: mxY }
+          pathTiles += (mxX - mnX + 1) * (mxY - mnY + 1)
+        }
+      }
+
+      let tiledSegs = 0
+      for (const [x0, y0, x1, y1, drawId] of flatSegs) {
+        const dm = drawMeta[drawId]
+        if (!dm) {
+          continue
+        }
+        if (Math.abs(y0 - y1) < 1e-6) {
+          if (Math.abs(x1 - x0) < 1e-6) {
+            continue
+          }
+          const ty = Math.floor(y0 / 16)
+          if (ty < dm.minTy || ty > dm.maxTy) {
+            continue
+          }
+          const firstTx = Math.max(
+            Math.floor(Math.min(x0, x1) / 16) + 1,
+            dm.minTx
+          )
+          const lastTx = Math.min(Math.floor(Math.max(x0, x1) / 16), dm.maxTx)
+          if (lastTx >= firstTx) {
+            tiledSegs += lastTx - firstTx + 1
+          }
+          continue
+        }
+        const isDown = y0 < y1
+        const s0x = isDown ? x0 : x1
+        const s0y = isDown ? y0 : y1
+        const s1x = isDown ? x1 : x0
+        const s1y = isDown ? y1 : y0
+        const yStart = Math.max(Math.floor(s0y / 16), dm.minTy)
+        const yEnd = Math.min(Math.floor((s1y - 1e-6) / 16), dm.maxTy)
+        if (yStart > yEnd) {
+          continue
+        }
+        const dx = s1x - s0x
+        const invDy = 1 / (s1y - s0y)
+        for (let ty = yStart; ty <= yEnd; ty++) {
+          const rowTop = ty * 16
+          const cy0 = Math.max(s0y, rowTop)
+          const cy1 = Math.min(s1y, rowTop + 16)
+          if (cy1 - cy0 <= 1e-7) {
+            continue
+          }
+          const cx0 = s0x + (cy0 - s0y) * dx * invDy
+          const cx1 = s0x + (cy1 - s0y) * dx * invDy
+          const cStart = Math.max(
+            Math.floor(Math.min(cx0, cx1) / 16),
+            dm.minTx
+          )
+          const cEnd = Math.min(Math.floor(Math.max(cx0, cx1) / 16), dm.maxTx)
+          if (cEnd >= cStart) {
+            tiledSegs += cEnd - cStart + 1
+          }
+        }
+      }
+      return {
+        flatSegs: flatSegs.length,
+        pathTiles,
+        tiledSegs,
+        tileCmds: pathTiles
+      }
+    }
+
+    const verifyScene = (label, viewMatrix) => {
+      const sync = new SceneSync()
+      const delta = sync.sync(paper.project, 1)
+      equals(delta.kind, 'full')
+      const exact = simulateShaderCounts(delta.scene, viewMatrix, 1, 512, 512)
+      const bound = computeSceneBufferBounds(
+        delta.scene,
+        viewMatrix,
+        1,
+        512,
+        512
+      )
+      equals(
+        bound.flatSegs >= exact.flatSegs,
+        true,
+        `${label}: flatSegs >= exact`
+      )
+      equals(
+        bound.pathTiles >= exact.pathTiles,
+        true,
+        `${label}: pathTiles >= exact`
+      )
+      equals(
+        bound.tiledSegs >= exact.tiledSegs,
+        true,
+        `${label}: tiledSegs >= exact`
+      )
+      equals(
+        bound.tileCmds >= exact.tileCmds,
+        true,
+        `${label}: tileCmds >= exact`
+      )
+      equals(
+        bound.flatSegs <= exact.flatSegs * 2 + 16,
+        true,
+        `${label}: flatSegs bound stays tight`
+      )
+    }
+
+    // 1. Many overlapping filled + stroked draws at 1x and 100x deep zoom:
+    for (let i = 0; i < 80; i++) {
+      Path.circle({
+        center: [60 + (i * 37) % 390, 60 + (i * 53) % 390],
+        radius: 18 + (i % 30),
+        fillColor: 'red',
+        strokeColor: 'black',
+        strokeWidth: 3
+      })
+    }
+    verifyScene('overlapping circles @ 1x', [1, 0, 0, 1, 0, 0])
+    verifyScene('overlapping circles @ 100x', [100, 0, 0, 100, -20000, -20000])
+
+    // 2. Huge CompoundPath at 1x and 50x zoom:
+    paper.project.clear()
+    const subpaths = []
+    for (let i = 0; i < 400; i++) {
+      subpaths.push(
+        Path.circle({
+          center: [(i % 20) * 24 + 16, Math.floor(i / 20) * 24 + 16],
+          radius: 9
+        })
+      )
+    }
+    new CompoundPath({
+      children: subpaths,
+      fillColor: 'navy',
+      strokeColor: 'orange',
+      strokeWidth: 1.5
+    })
+    verifyScene('huge CompoundPath @ 1x', [1, 0, 0, 1, 0, 0])
+    verifyScene('huge CompoundPath @ 50x', [50, 0, 0, 50, -10000, -10000])
+
+    // 3. Rectangles, rasters, and isolated layers (zero-handle straight edges):
+    paper.project.clear()
+    const baseLayer = new Layer()
+    for (let i = 0; i < 40; i++) {
+      Path.rectangle({
+        point: [(i % 8) * 60 + 8, Math.floor(i / 8) * 90 + 8],
+        size: [52, 76],
+        fillColor: 'steelblue',
+        strokeColor: 'navy',
+        strokeWidth: 2
+      })
+    }
+    const imgCanvas = paper.document.createElement('canvas')
+    imgCanvas.width = 64
+    imgCanvas.height = 48
+    const imgCtx = imgCanvas.getContext('2d')
+    imgCtx.fillStyle = '#cc3300'
+    imgCtx.fillRect(0, 0, 64, 48)
+    new Raster(imgCanvas, [180, 140])
+    new Layer({
+      opacity: 0.6,
+      children: [
+        Path.rectangle({
+          point: [40, 40],
+          size: [360, 280],
+          fillColor: 'gold'
+        })
+      ]
+    })
+    equals(!!baseLayer, true)
+    verifyScene('rectangles + raster + isolated layer @ 1x', [1, 0, 0, 1, 0, 0])
+    verifyScene(
+      'rectangles + raster + isolated layer @ 20x',
+      [20, 0, 0, 20, -1000, -1000]
+    )
+
+    // 4. Thick 45-degree butt-capped strokes (L1 cap span is 2*sqrt(2)*halfW):
+    paper.project.clear()
+    new Path({
+      segments: [
+        [100, 100],
+        [300, 300]
+      ],
+      strokeColor: 'black',
+      strokeWidth: 80,
+      strokeCap: 'butt'
+    })
+    verifyScene('thick 45deg butt cap @ 1x', [1, 0, 0, 1, 0, 0])
+    verifyScene('thick 45deg butt cap @ 4x', [4, 0, 0, 4, -200, -200])
+  })
+
+  test('SceneSync invalidates clearing blends on pan, zooms text/patterns past 4x without pointless repacks, and caches symbol text', () => {
+    // 1. Clearing blend on top-level item must invalidate on pan (Change.VIEW):
+    const sync1 = attachSync()
+    Path.rectangle({ point: [0, 0], size: [120, 120], fillColor: 'green' })
+    Path.circle({
+      center: [60, 60],
+      radius: 30,
+      fillColor: 'black',
+      blendMode: 'destination-in'
+    })
+    equals(sync1.sync(paper.project, 1).kind, 'full')
+    equals(sync1.sync(paper.project, 1).kind, 'none')
+    paper.view.translate([40, 15])
+    equals(
+      sync1.sync(paper.project, 1).kind,
+      'full',
+      'panning viewport invalidates viewport-sized clearing blend'
+    )
+
+    // 2. Text & pattern zoom crisply past 4x and stop repacking past cap (16x):
+    paper.project.clear()
+    const sync2 = attachSync()
+    const patTile = Path.rectangle({
+      point: [0, 0],
+      size: [10, 10],
+      fillColor: 'blue'
+    })
+    const pattern = new PatternDefinition(patTile, { size: [10, 10] })
+    Path.rectangle({
+      point: [0, 0],
+      size: [40, 40],
+      fillColor: { pattern }
+    })
+    new paper.PointText({
+      point: [10, 80],
+      content: 'Crisp',
+      fontSize: 16,
+      fillColor: 'black'
+    })
+    const z1 = sync2.sync(paper.project, 1)
+    equals(z1.kind, 'full')
+    const patW1 = z1.scene.texInfos[2] * z1.scene.atlasWidth
+    const txtW1 = z1.scene.texInfos[12 + 2] * z1.scene.atlasWidth
+    const z8 = sync2.sync(paper.project, 8)
+    equals(z8.kind, 'full', 'repacks when zooming from 1x to 8x')
+    const patW8 = z8.scene.texInfos[2] * z8.scene.atlasWidth
+    const txtW8 = z8.scene.texInfos[12 + 2] * z8.scene.atlasWidth
+    equals(patW8 > patW1 * 5, true, 'pattern scales past 4x cap')
+    equals(txtW8 > txtW1 * 5, true, 'text scales past 4x cap')
+    equals(sync2.sync(paper.project, 16).kind, 'full', 'repacks up to 16x cap')
+    equals(
+      sync2.sync(paper.project, 32).kind,
+      'none',
+      'no pointless repack when zooming past 16x cap'
+    )
+
+    // 3. Symbol text is cached across full repacks and atlas skips upload when
+    // unchanged:
+    paper.project.clear()
+    const sync3 = attachSync()
+    const symDef = new SymbolDefinition(
+      new paper.PointText({
+        point: [0, 20],
+        content: 'SymText',
+        fontSize: 16,
+        fillColor: 'black'
+      })
+    )
+    const symItem = new SymbolItem({ definition: symDef, position: [60, 60] })
+    const plain = Path.rectangle({
+      point: [10, 10],
+      size: [20, 20],
+      fillColor: 'red'
+    })
+    const s1 = sync3.sync(paper.project, 1)
+    equals(s1.kind, 'full')
+    equals(s1.scene.texCount, 1)
+    equals(!!s1.scene.atlasCanvas, true, 'initial sync produces atlas canvas')
+
+    // Moving a SymbolItem must NOT wipe text caches or rebuild the atlas:
+    symItem.position = [90, 80]
+    const sMove = sync3.sync(paper.project, 1)
+    equals(sMove.kind, 'full')
+    equals(
+      sMove.scene.atlasCanvas,
+      null,
+      'moving SymbolItem preserves cached text bitmaps and skips atlas upload'
+    )
+
+    // Trigger a full repack without changing the symbol text:
+    plain.closed = false
+    const s2 = sync3.sync(paper.project, 1)
+    equals(s2.kind, 'full')
+    equals(s2.scene.texCount, 1)
+    equals(
+      s2.scene.atlasCanvas,
+      null,
+      'cached symbol text keeps atlas unchanged so upload is skipped'
+    )
+
+    // Mutating the symbol definition invalidates the symbol text cache:
+    symDef.item.content = 'Updated'
+    const s3 = sync3.sync(paper.project, 1)
+    equals(s3.kind, 'full')
+    equals(
+      !!s3.scene.atlasCanvas,
+      true,
+      'mutating symbol text invalidates cache and uploads fresh atlas'
+    )
+    // Nested symbol with two inner placements at different scales does not
+    // thrash the text cache across repacks:
+    const outerDef = new SymbolDefinition(
+      new Group([
+        new SymbolItem({ definition: symDef, position: [0, 0] }),
+        new SymbolItem({ definition: symDef, position: [80, 0] }).scale(3)
+      ])
+    )
+    new SymbolItem({ definition: outerDef, position: [120, 120] })
+    const n1 = sync3.sync(paper.project, 1)
+    equals(n1.kind, 'full')
+    equals(!!n1.scene.atlasCanvas, true)
+    plain.closed = true
+    const n2 = sync3.sync(paper.project, 1)
+    equals(n2.kind, 'full')
+    equals(
+      n2.scene.atlasCanvas,
+      null,
+      'nested inner symbol text placements at different scales do not thrash'
+    )
+  })
+
+  test('WebGPURenderer has no readback path, falls back above device limits, and WebGPUBackend draws overlay in same update', async () => {
+    const createMockGPU = (
+      maxBindBytes,
+      log,
+      hasBgraStorage = true,
+      validationError = null
+    ) => {
+      let deviceDestroyed = false
+      let copyExternalImageCalls = 0
+      const buffers = []
+      const configs = []
+      const device = {
+        queue: {
+          writeBuffer() {},
+          submit() {
+            log.push('submit')
+          },
+          copyExternalImageToTexture() {
+            copyExternalImageCalls++
+          },
+          onSubmittedWorkDone: () => Promise.resolve()
+        },
+        lost: new Promise(() => {}),
+        pushErrorScope() {},
+        popErrorScope: async () => validationError,
+        createBuffer(desc) {
+          buffers.push(desc)
+          // Deliberately no mapAsync / getMappedRange / unmap:
+          return { destroy() {} }
+        },
+        createTexture: () => ({ createView: () => ({}), destroy() {} }),
+        createSampler: () => ({}),
+        createShaderModule: () => ({}),
+        createComputePipeline: () => ({ getBindGroupLayout: () => ({}) }),
+        createBindGroup: () => ({}),
+        createCommandEncoder: () => ({
+          // Deliberately no copyBufferToBuffer or render blit pass:
+          beginComputePass: () => ({
+            setPipeline() {},
+            setBindGroup() {},
+            dispatchWorkgroups() {},
+            end() {}
+          }),
+          beginRenderPass: () => ({
+            end() {}
+          }),
+          finish: () => ({})
+        }),
+        destroy() {
+          deviceDestroyed = true
+        }
+      }
+      const gpu = {
+        getPreferredCanvasFormat: () => 'bgra8unorm',
+        requestAdapter: async () => ({
+          features: new Set(hasBgraStorage ? ['bgra8unorm-storage'] : []),
+          limits: {
+            maxStorageBufferBindingSize: maxBindBytes,
+            maxBufferSize: maxBindBytes,
+            maxTextureDimension2D: 4096
+          },
+          requestDevice: async () => device
+        })
+      }
+      const makeCanvas = () => ({
+        width: 256,
+        height: 256,
+        getContext(id) {
+          return id === 'webgpu'
+            ? {
+                configure(cfg) {
+                  configs.push(cfg)
+                },
+                getCurrentTexture: () => ({ createView: () => ({}) })
+              }
+            : null
+        }
+      })
+      return {
+        gpu,
+        buffers,
+        configs,
+        makeCanvas,
+        getCopyExternalImageCalls: () => copyExternalImageCalls,
+        isDestroyed: () => deviceDestroyed
+      }
+    }
+
+    const origNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+    const origBufUsage = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'GPUBufferUsage'
+    )
+    const origTexUsage = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'GPUTextureUsage'
+    )
+    if (!globalThis.GPUBufferUsage) {
+      globalThis.GPUBufferUsage = {
+        MAP_READ: 0x01,
+        COPY_DST: 0x08,
+        UNIFORM: 0x40,
+        STORAGE: 0x80
+      }
+    }
+    if (!globalThis.GPUTextureUsage) {
+      globalThis.GPUTextureUsage = {
+        COPY_DST: 0x02,
+        TEXTURE_BINDING: 0x04,
+        STORAGE_BINDING: 0x08,
+        RENDER_ATTACHMENT: 0x10
+      }
+    }
+    const setMockGPU = gpu => {
+      Object.defineProperty(globalThis, 'navigator', {
+        value: { gpu },
+        configurable: true
+      })
+    }
+    onTestFinished(() => {
+      if (origNav) {
+        Object.defineProperty(globalThis, 'navigator', origNav)
+      } else {
+        delete globalThis.navigator
+      }
+      if (origBufUsage) {
+        Object.defineProperty(globalThis, 'GPUBufferUsage', origBufUsage)
+      } else {
+        delete globalThis.GPUBufferUsage
+      }
+      if (origTexUsage) {
+        Object.defineProperty(globalThis, 'GPUTextureUsage', origTexUsage)
+      } else {
+        delete globalThis.GPUTextureUsage
+      }
+    })
+
+    // 1. Normal limits: submits immediately with zero MAP_READ buffers and
+    // writes directly to swapchain with bgra8unorm-storage:
+    const log1 = []
+    const mock1 = createMockGPU(64 * 1024 * 1024, log1, true)
+    setMockGPU(mock1.gpu)
+    Path.circle({ center: [100, 100], radius: 40, fillColor: 'red' })
+    const sync = new SceneSync()
+    const delta = sync.sync(paper.project, 1)
+    const renderer1 = new WebGPURenderer()
+    let lost1 = 0
+    await renderer1.init(mock1.makeCanvas(), 256, 256, () => {
+      lost1++
+    })
+    equals(
+      mock1.configs[0].format,
+      'bgra8unorm',
+      'uses bgra8unorm when supported'
+    )
+    equals(
+      !!(mock1.configs[0].usage & globalThis.GPUTextureUsage.STORAGE_BINDING),
+      true,
+      'configures swapchain for direct storage writes'
+    )
+    renderer1.uploadScene(delta.scene)
+    const bufCountAfterFirst = mock1.buffers.length
+    const copiesAfterFirst = mock1.getCopyExternalImageCalls()
+    renderer1.uploadScene(delta.scene)
+    equals(
+      mock1.buffers.length,
+      bufCountAfterFirst,
+      'uploadScene reuses scene GPU buffers without recreating them'
+    )
+    renderer1.uploadScene({ ...delta.scene, atlasCanvas: null })
+    equals(
+      mock1.getCopyExternalImageCalls(),
+      copiesAfterFirst,
+      'uploadScene skips atlas GPU upload when atlasCanvas is null'
+    )
+    renderer1.render([1, 0, 0, 1, 0, 0], 1)
+    equals(log1.length, 1, 'presents immediately in one submit')
+    equals(lost1, 0)
+    equals(
+      mock1.buffers.some(b => (b.usage & 0x01) !== 0),
+      false,
+      'no MAP_READ buffer created'
+    )
+    await renderer1.waitIdle()
+    renderer1.destroy()
+
+    // 1b. Without bgra8unorm-storage: falls back to rgba8unorm swapchain:
+    const mockFallbackFmt = createMockGPU(64 * 1024 * 1024, [], false)
+    setMockGPU(mockFallbackFmt.gpu)
+    const rendererFmt = new WebGPURenderer()
+    await rendererFmt.init(mockFallbackFmt.makeCanvas(), 256, 256)
+    equals(
+      mockFallbackFmt.configs[0].format,
+      'rgba8unorm',
+      'configures rgba8unorm when bgra8unorm-storage is unavailable'
+    )
+    rendererFmt.destroy()
+
+    // 1c. Storage swapchain validation error rejects init() and destroys
+    // device:
+    const mockValErr = createMockGPU(64 * 1024 * 1024, [], true, {
+      message: 'STORAGE_BINDING unsupported'
+    })
+    setMockGPU(mockValErr.gpu)
+    const rendererValErr = new WebGPURenderer()
+    let valRejected = false
+    try {
+      await rendererValErr.init(mockValErr.makeCanvas(), 256, 256)
+    } catch {
+      valRejected = true
+    }
+    equals(
+      valRejected,
+      true,
+      'storage swapchain validation error rejects init() for Canvas 2D fallback'
+    )
+    equals(
+      mockValErr.isDestroyed(),
+      true,
+      'destroys device on storage swapchain validation error'
+    )
+
+    // 2. Tiny device limit: falls back before submitting any partial frame:
+    const log2 = []
+    const mock2 = createMockGPU(256, log2)
+    setMockGPU(mock2.gpu)
+    const renderer2 = new WebGPURenderer()
+    let lost2 = 0
+    await renderer2.init(mock2.makeCanvas(), 256, 256, () => {
+      lost2++
+    })
+    renderer2.uploadScene(delta.scene)
+    renderer2.render([1, 0, 0, 1, 0, 0], 1)
+    equals(log2.length, 0, 'no partial frame submitted above device limit')
+    equals(lost2, 1, 'triggers fallback callback above device limit')
+    equals(mock2.isDestroyed(), true, 'destroys device on fallback')
+
+    // 3. WebGPUBackend draws overlay synchronously in same update as submit:
+    const log3 = []
+    const mock3 = createMockGPU(64 * 1024 * 1024, log3)
+    setMockGPU(mock3.gpu)
+    const canvasEl = paper.document.createElement('canvas')
+    canvasEl.width = 256
+    canvasEl.height = 256
+    const origGetContext = canvasEl.getContext.bind(canvasEl)
+    canvasEl.getContext = (id, opts) =>
+      id === 'webgpu'
+        ? {
+            configure() {},
+            getCurrentTexture: () => ({ createView: () => ({}) })
+          }
+        : origGetContext(id, opts)
+    const backend = new WebGPUBackend(paper.view, canvasEl)
+    await backend.ready
+    paper.project.clear()
+    const item = Path.rectangle({
+      point: [10, 10],
+      size: [50, 50],
+      fillColor: 'blue'
+    })
+    item.onDraw = event => {
+      log3.push('onDraw')
+      event.preventDefault()
+    }
+    log3.length = 0
+    backend.update(paper.project, true)
+    equals(
+      log3,
+      ['onDraw', 'submit'],
+      'overlay onDraw runs synchronously in the same update() as GPU submit'
+    )
+    // Selection-only update redraws overlay without re-rendering GPU:
+    log3.length = 0
+    item.selected = true
+    backend.update(paper.project, false)
+    equals(
+      log3,
+      ['onDraw'],
+      'selection-only update skips GPU render when scene and view are unchanged'
+    )
+    backend.remove()
+  })
+})

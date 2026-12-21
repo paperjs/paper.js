@@ -20,6 +20,7 @@ import {
   PaperScopeItem,
   PatternDefinition,
   Point,
+  Size,
   Style,
   SwatchDefinition,
   SymbolDefinition,
@@ -33,7 +34,6 @@ import {
   drawSelection,
   exportJSON,
   findFeature,
-  getCanvas,
   getFeature,
   getItems,
   hitTest,
@@ -45,6 +45,7 @@ import {
   serialize,
   splice
 } from '../internal.ts'
+import type { BackendPreference } from '../core/backends.ts'
 import type { DrawParam } from './draw.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { Color } from '../style/Color.ts'
@@ -180,18 +181,14 @@ export class Project extends PaperScopeItem {
    *     the background without emitting events.
    */
   constructor(
-    element?: HTMLCanvasElement | string | SizeLike | null,
-    options?: { activate?: boolean }
+    element?: HTMLCanvasElement | OffscreenCanvas | string | SizeLike | null,
+    options?: { activate?: boolean; backend?: BackendPreference }
   ) {
     super(options?.activate ?? true)
     this._currentStyle = Style._create(null, null, this)
-    // If no view is provided, we create a 1x1 px canvas view just so we
-    // have something to do size calculations with.
-    // (e.g. PointText#_getBounds)
-    this._view = View.create(
-      this,
-      element ?? getCanvas({ width: 1, height: 1 })
-    )
+    // Without an element, the view's backend creates a surface of 1x1 px,
+    // which text still measures with, see PointText#_getBounds:
+    this._view = View.create(this, element ?? new Size(1, 1), options)
   }
 
   _serialize(options: JSONOptions, dictionary: JSONDictionary) {
@@ -218,14 +215,9 @@ export class Project extends PaperScopeItem {
         // Never draw changes right away. Mark view as "dirty"
         // and request an update through view.requestUpdate().
         view._needsUpdate = true
-        // Changes of items only need their areas drawn again. Those of the
-        // children of an item are told by each child, see Item#_remove().
-        // Changes of the view may move what it shows, see View#_takeUpdate():
-        if (!item) {
-          view._updateAll ||= !(flags & ChangeFlag.VIEW)
-        } else if (!(flags & ChangeFlag.CHILDREN)) {
-          view._invalidate(item)
-        }
+        // The view's backend decides what it draws again, see
+        // CanvasBackend#invalidate():
+        view._invalidate(item, flags)
         if (!view._requested && view._autoUpdate) {
           view.requestUpdate()
         }

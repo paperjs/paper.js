@@ -19,11 +19,12 @@
 import * as core from './core.ts'
 import { PaperScope, getDocument, getWindow, inject } from './internal.ts'
 import { boolean } from './boolean/index.ts'
+import { canvas, CanvasView as CanvasViewClass } from './canvas/index.ts'
 import { offset } from './offset/index.ts'
 import { svg } from './svg/index.ts'
 
 // The full library has all the features that paper/core leaves to use():
-core.use(boolean, offset, svg, core.effects, core.raster, core.tween)
+core.use(canvas, boolean, offset, svg, core.effects, core.raster, core.tween)
 
 // Make the classes, namespaces and functions properties of every scope,
 // enumerable for PaperScope#install() and PaperScript, which enumerate them.
@@ -32,12 +33,14 @@ type Members = Omit<
   typeof core,
   'Base' | 'registerClasses' | 'use' | 'effects' | 'raster' | 'tween'
 > & {
+  CanvasView: typeof CanvasViewClass
   readonly document: Document | null
   readonly window: Window | null
 }
 const { Base, registerClasses, use, effects, raster, tween, ...classes } = core
 const members: Members = {
   ...classes,
+  CanvasView: CanvasViewClass,
   get document() {
     return getDocument()
   },
@@ -98,7 +101,7 @@ declare namespace paper {
   export type SwatchDefinition = core.SwatchDefinition
   export type Style = core.Style
   export type View = core.View
-  export type CanvasView = core.CanvasView
+  export type CanvasView = CanvasViewClass
   export type Event = core.Event
   export type DrawEvent = core.DrawEvent
   export type KeyEvent = core.KeyEvent
@@ -111,4 +114,5 @@ declare namespace paper {
 }
 
 export default paper
+export { CanvasViewClass as CanvasView }
 export * from './core.ts'
