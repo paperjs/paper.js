@@ -11,6 +11,7 @@
  */
 
 import {
+  MAX_WORK_PER_TILE,
   SHADER_ALLOC_TILES,
   SHADER_CLEAR,
   SHADER_COARSE,
@@ -23,13 +24,20 @@ import {
   CUBIC_FILL_ONLY,
   CUBIC_START_CAP,
   CUBIC_STROKE_ONLY,
+  DOT_MAX_AREA,
+  DOT_MAX_PX,
   INVALID_U32,
+  PAINT_AS_DOT,
+  PAINT_BYTES,
   PAINT_HAS_FILL,
   PAINT_HAS_STROKE,
+  PAINT_STRIDE,
   PAINT_STROKE_FIRST,
   PAINT_STROKE_SCALING
 } from '../gpu/SceneSync.ts'
 import type { BufferPatch, PackedScene } from '../gpu/SceneSync.ts'
+
+export { MAX_WORK_PER_TILE }
 
 const { abs, ceil, floor, hypot, max, min, sqrt } = Math
 
@@ -38,6 +46,20 @@ export interface SceneBufferBounds {
   pathTiles: number
   tiledSegs: number
   tileCmds: number
+  dotCount: number
+  maxTileCmds: number
+  maxTileWork: number
+  tileCapped: boolean
+}
+
+export interface DotEvalResult {
+  isDot: boolean
+  cx: number
+  cy: number
+  maxDim: number
+  coverage: number
+  alpha: number
+  rgb: [number, number, number]
 }
 
 interface CpuSceneData {
@@ -59,7 +81,7 @@ const SCENE_BUF_SPECS = [
   ['segs', 24],
   ['cubics', 16],
   ['transforms', 32],
-  ['paints', 64],
+  ['paints', PAINT_BYTES],
   ['gradients', 48],
   ['gradStops', 32],
   ['texInfos', 48]
@@ -117,7 +139,9 @@ export class WebGPURenderer {
   #pathTileBackdropBuf: GPUBuffer | null = null
   #tiledSegsBuf: GPUBuffer | null = null
   #tileCmdHeadBuf: GPUBuffer | null = null
+  #tileCmdCountBuf: GPUBuffer | null = null
   #tileCmdsBuf: GPUBuffer | null = null
+  #warnedTileCap = false
 
   #maxFlatSegs = 0
   #maxPathTiles = 0
@@ -295,7 +319,12 @@ export class WebGPURenderer {
     const device = this.#device
     if (device) {
       this.#tileCmdHeadBuf?.destroy()
+      this.#tileCmdCountBuf?.destroy()
       this.#tileCmdHeadBuf = device.createBuffer({
+        size: this.#numTiles * 4,
+        usage: GPUBufferUsage.STORAGE
+      })
+      this.#tileCmdCountBuf = device.createBuffer({
         size: this.#numTiles * 4,
         usage: GPUBufferUsage.STORAGE
       })
@@ -408,6 +437,14 @@ export class WebGPURenderer {
       this.#width,
       this.#height
     )
+    if (bounds.tileCapped && !this.#warnedTileCap) {
+      this.#warnedTileCap = true
+      console.warn(
+        `Paper.js WebGPU: Tile work budget (${MAX_WORK_PER_TILE} ops/tile) ` +
+        `exceeded (max ${bounds.maxTileWork}/tile); extra work in crowded ` +
+        `tiles is skipped.`
+      )
+    }
     const caps = this.#getBufferCaps()
     if (
       bounds.flatSegs > caps.maxFlat ||
@@ -517,9 +554,11 @@ export class WebGPURenderer {
     cp.setBindGroup(0, this.#bgAllocTiles!)
     dispatch1D(this.#numDraws)
 
-    cp.setPipeline(this.#pTileSegs)
-    cp.setBindGroup(0, this.#bgTileSegs!)
-    dispatch1D(this.#maxFlatSegs)
+    if (bounds.flatSegs > 0) {
+      cp.setPipeline(this.#pTileSegs)
+      cp.setBindGroup(0, this.#bgTileSegs!)
+      dispatch1D(this.#maxFlatSegs)
+    }
 
     cp.setPipeline(this.#pCoarse)
     cp.setBindGroup(0, this.#bgCoarse!)
@@ -578,6 +617,7 @@ export class WebGPURenderer {
       this.#pathTileBackdropBuf,
       this.#tiledSegsBuf,
       this.#tileCmdHeadBuf,
+      this.#tileCmdCountBuf,
       this.#tileCmdsBuf
     ]) {
       buf?.destroy()
@@ -690,14 +730,20 @@ export class WebGPURenderer {
   #rebuildBindGroups() {
     const device = this.#device
     const sb = this.#sceneBufs
-    if (device && this.#drawBboxBuf && this.#tileCmdHeadBuf) {
+    if (
+      device &&
+      this.#drawBboxBuf &&
+      this.#tileCmdHeadBuf &&
+      this.#tileCmdCountBuf
+    ) {
       this.#bgClear = device.createBindGroup({
         layout: this.#pClear.getBindGroupLayout(0),
         entries: [
           { binding: 0, resource: { buffer: this.#uniformBuf! } },
           { binding: 1, resource: { buffer: this.#countersBuf! } },
           { binding: 2, resource: { buffer: this.#drawBboxBuf } },
-          { binding: 3, resource: { buffer: this.#tileCmdHeadBuf } }
+          { binding: 3, resource: { buffer: this.#tileCmdHeadBuf } },
+          { binding: 4, resource: { buffer: this.#tileCmdCountBuf } }
         ]
       })
       this.#bgFlatten = device.createBindGroup({
@@ -721,7 +767,9 @@ export class WebGPURenderer {
           { binding: 2, resource: { buffer: this.#drawBboxBuf } },
           { binding: 3, resource: { buffer: this.#drawMetaBuf! } },
           { binding: 4, resource: { buffer: this.#pathTileHeadBuf! } },
-          { binding: 5, resource: { buffer: this.#pathTileBackdropBuf! } }
+          { binding: 5, resource: { buffer: this.#pathTileBackdropBuf! } },
+          { binding: 6, resource: { buffer: sb.transforms.buf! } },
+          { binding: 7, resource: { buffer: sb.paints.buf! } }
         ]
       })
       this.#bgTileSegs = device.createBindGroup({
@@ -746,7 +794,8 @@ export class WebGPURenderer {
           { binding: 4, resource: { buffer: this.#pathTileBackdropBuf! } },
           { binding: 5, resource: { buffer: this.#tileCmdHeadBuf } },
           { binding: 6, resource: { buffer: this.#tileCmdsBuf! } },
-          { binding: 7, resource: { buffer: sb.paints.buf! } }
+          { binding: 7, resource: { buffer: sb.paints.buf! } },
+          { binding: 8, resource: { buffer: this.#tileCmdCountBuf } }
         ]
       })
       this.#bgFine = device.createBindGroup({
@@ -769,10 +818,123 @@ export class WebGPURenderer {
 }
 
 /**
+ * Evaluates whether a packed item renders as a sub-pixel dot at the given
+ * view transform and pixel ratio, returning its device-space center, coverage,
+ * effective alpha, and weighted RGB color (matching WGSL `evalDot`).
+ */
+export function evaluateDotItem(
+  scene: PackedScene | CpuSceneData,
+  itemIdx: number,
+  viewMatrix: readonly number[],
+  pixelRatio: number
+): DotEvalResult {
+  const { transforms } = scene
+  const paintF =
+    'paintF' in scene ? scene.paintF : new Float32Array(scene.paints)
+  const paintU =
+    'paintU' in scene ? scene.paintU : new Uint32Array(scene.paints)
+  const po = itemIdx * PAINT_STRIDE
+  const flags = paintU[po + 11]
+  if (!(flags & PAINT_AS_DOT)) {
+    return {
+      isDot: false,
+      cx: 0,
+      cy: 0,
+      maxDim: Infinity,
+      coverage: 0,
+      alpha: 0,
+      rgb: [0, 0, 0]
+    }
+  }
+  const va = viewMatrix[0] * pixelRatio
+  const vb = viewMatrix[1] * pixelRatio
+  const vc = viewMatrix[2] * pixelRatio
+  const vd = viewMatrix[3] * pixelRatio
+  const vtx = viewMatrix[4] * pixelRatio
+  const vty = viewMatrix[5] * pixelRatio
+  const viewScale = hypot(va, vb)
+
+  const to = itemIdx * 8
+  const wa = transforms[to]
+  const wc = transforms[to + 1]
+  const wtx = transforms[to + 2]
+  const wb = transforms[to + 4]
+  const wd = transforms[to + 5]
+  const wty = transforms[to + 6]
+
+  const ma = va * wa + vc * wb
+  const mc = va * wc + vc * wd
+  const mtx = va * wtx + vc * wty + vtx
+  const mb = vb * wa + vd * wb
+  const md = vb * wc + vd * wd
+  const mty = vb * wtx + vd * wty + vty
+
+  const lcx = paintF[po + 16]
+  const lcy = paintF[po + 17]
+  const lhx = paintF[po + 18]
+  const lhy = paintF[po + 19]
+  const cx = ma * lcx + mc * lcy + mtx
+  const cy = mb * lcx + md * lcy + mty
+  const devHx = abs(ma) * lhx + abs(mc) * lhy
+  const devHy = abs(mb) * lhx + abs(md) * lhy
+  const detTotal = abs(ma * md - mc * mb)
+  const strokeW = paintF[po + 8]
+  const hasFill = (flags & PAINT_HAS_FILL) !== 0
+  const hasStroke = (flags & PAINT_HAS_STROKE) !== 0 && strokeW > 0
+  const itemScale = sqrt(max(abs(wa * wd - wc * wb), 1e-8))
+  const strokeScale =
+    flags & PAINT_STROKE_SCALING ? viewScale * itemScale : pixelRatio
+  const halfW = hasStroke ? strokeW * 0.5 * strokeScale : 0
+  const maxDim = 2 * (max(devHx, devHy) + halfW)
+  const devFillArea = hasFill ? paintF[po + 14] * detTotal : 0
+  const scale1D = sqrt(detTotal)
+  const devStrokeArea = hasStroke
+    ? paintF[po + 15] * scale1D * strokeW * strokeScale
+    : 0
+  const totalArea = devFillArea + devStrokeArea
+  const isDot = maxDim <= DOT_MAX_PX && totalArea <= DOT_MAX_AREA
+  if (!isDot) {
+    return {
+      isDot: false,
+      cx,
+      cy,
+      maxDim,
+      coverage: 0,
+      alpha: 0,
+      rgb: [0, 0, 0]
+    }
+  }
+  if (totalArea <= 0) {
+    return {
+      isDot: true,
+      cx,
+      cy,
+      maxDim,
+      coverage: 0,
+      alpha: 0,
+      rgb: [0, 0, 0]
+    }
+  }
+  const wStroke = min(max(devStrokeArea / totalArea, 0), 1)
+  const wFill = 1 - wStroke
+  const fa = paintF[po + 3]
+  const sa = paintF[po + 7]
+  const combAlpha = fa * wFill + sa * wStroke
+  const coverage = min(totalArea, 1)
+  const alpha = combAlpha * paintF[po + 10] * coverage
+  const invDen = combAlpha > 1e-6 ? 1 / combAlpha : 0
+  const rgb: [number, number, number] = [
+    (paintF[po] * fa * wFill + paintF[po + 4] * sa * wStroke) * invDen,
+    (paintF[po + 1] * fa * wFill + paintF[po + 5] * sa * wStroke) * invDen,
+    (paintF[po + 2] * fa * wFill + paintF[po + 6] * sa * wStroke) * invDen
+  ]
+  return { isDot: true, cx, cy, maxDim, coverage, alpha, rgb }
+}
+
+/**
  * Computes safe upper bounds on all four GPU working storage buffer counts
- * (`flatSegs`, `pathTiles`, `tiledSegs`, `tileCmds`) from the packed scene and
- * view matrix so working buffers are sized before submission and never
- * overflow.
+ * (`flatSegs`, `pathTiles`, `tiledSegs`, `tileCmds`), sub-pixel dot counts,
+ * and per-tile cap status from the packed scene and view matrix.
  */
 export function computeSceneBufferBounds(
   scene: PackedScene | CpuSceneData,
@@ -788,6 +950,7 @@ export function computeSceneBufferBounds(
     'paintU' in scene ? scene.paintU : new Uint32Array(scene.paints)
   const tilesX = ceil(width / 16)
   const tilesY = ceil(height / 16)
+  const numTiles = tilesX * tilesY
   const a = viewMatrix[0] * pixelRatio
   const b = viewMatrix[1] * pixelRatio
   const c = viewMatrix[2] * pixelRatio
@@ -796,6 +959,66 @@ export function computeSceneBufferBounds(
   const ty = viewMatrix[5] * pixelRatio
   const viewScale = hypot(a, b)
   const numDraws = max(itemCount * 2, 1)
+
+  const tileCounts = new Uint32Array(numTiles)
+  const tileWork = new Uint32Array(numTiles)
+  const drawFlatSegs = new Uint32Array(numDraws)
+  const isDot = new Uint8Array(itemCount)
+  let dotCount = 0
+  // Use a 0.99 safety factor on CPU so f32/f64 rounding near the boundary
+  // never causes CPU bounds to underestimate GPU segment/tile allocations:
+  const cpuDotMax = DOT_MAX_PX * 0.99
+  const cpuAreaMax = DOT_MAX_AREA * 0.99
+  for (let itemIdx = 0; itemIdx < itemCount; itemIdx++) {
+    const po = itemIdx * PAINT_STRIDE
+    const flags = paintU[po + 11]
+    if (!(flags & PAINT_AS_DOT)) {
+      continue
+    }
+    const to = itemIdx * 8
+    const wa = transforms[to]
+    const wc = transforms[to + 1]
+    const wtx = transforms[to + 2]
+    const wb = transforms[to + 4]
+    const wd = transforms[to + 5]
+    const wty = transforms[to + 6]
+    const ma = a * wa + c * wb
+    const mc = a * wc + c * wd
+    const mtx = a * wtx + c * wty + tx
+    const mb = b * wa + d * wb
+    const md = b * wc + d * wd
+    const mty = b * wtx + d * wty + ty
+    const lhx = paintF[po + 18]
+    const lhy = paintF[po + 19]
+    const devHx = abs(ma) * lhx + abs(mc) * lhy
+    const devHy = abs(mb) * lhx + abs(md) * lhy
+    const detTotal = abs(ma * md - mc * mb)
+    const strokeW = paintF[po + 8]
+    const hasFill = (flags & PAINT_HAS_FILL) !== 0
+    const hasStroke = (flags & PAINT_HAS_STROKE) !== 0 && strokeW > 0
+    const itemScale = sqrt(max(abs(wa * wd - wc * wb), 1e-8))
+    const strokeScale =
+      flags & PAINT_STROKE_SCALING ? viewScale * itemScale : pixelRatio
+    const halfW = hasStroke ? strokeW * 0.5 * strokeScale : 0
+    const maxDim = 2 * (max(devHx, devHy) + halfW)
+    const devFillArea = hasFill ? paintF[po + 14] * detTotal : 0
+    const devStrokeArea = hasStroke
+      ? paintF[po + 15] * sqrt(detTotal) * strokeW * strokeScale
+      : 0
+    if (maxDim <= cpuDotMax && devFillArea + devStrokeArea <= cpuAreaMax) {
+      isDot[itemIdx] = 1
+      dotCount++
+      const lcx = paintF[po + 16]
+      const lcy = paintF[po + 17]
+      const px = floor(ma * lcx + mc * lcy + mtx)
+      const py = floor(mb * lcx + md * lcy + mty)
+      if (px >= 0 && py >= 0 && px < width && py < height) {
+        const tile = (py >> 4) * tilesX + (px >> 4)
+        tileCounts[tile]++
+        tileWork[tile]++
+      }
+    }
+  }
 
   const minTx = new Int32Array(numDraws).fill(0x7fffffff)
   const minTy = new Int32Array(numDraws).fill(0x7fffffff)
@@ -812,7 +1035,10 @@ export function computeSceneBufferBounds(
     const nextSeg = cubics[ci + 2]
     const info = cubics[ci + 3]
     const itemIdx = info & 0x0fffffff
-    const po = itemIdx * 16
+    if (isDot[itemIdx]) {
+      continue
+    }
+    const po = itemIdx * PAINT_STRIDE
     const flags = paintU[po + 11]
     const fillOnly = (info & CUBIC_FILL_ONLY) !== 0
     const strokeOnly = (info & CUBIC_STROKE_ONLY) !== 0
@@ -922,10 +1148,9 @@ export function computeSceneBufferBounds(
             : 2
         : 0
 
-    flatSegs += (
-      (hasFill ? n : 0) +
-      (hasStroke ? n * 2 + startCap + endCap + joinSegs : 0)
-    )
+    const cFillFlat = hasFill ? n : 0
+    const cStrokeFlat = hasStroke ? n * 2 + startCap + endCap + joinSegs : 0
+    flatSegs += cFillFlat + cStrokeFlat
 
     const clipX0 = max(floor((cMinX - padMax - 1) / 16), 0)
     const clipY0 = max(floor((cMinY - padMax - 1) / 16), 0)
@@ -934,7 +1159,13 @@ export function computeSceneBufferBounds(
     const clipW = clipX1 >= clipX0 ? clipX1 - clipX0 + 1 : 0
     const clipH = clipY1 >= clipY0 ? clipY1 - clipY0 + 1 : 0
 
+    const fillDrawId = strokeFirst ? itemIdx * 2 + 1 : itemIdx * 2
+    const strokeDrawId = strokeFirst ? itemIdx * 2 : itemIdx * 2 + 1
     if (clipW > 0 && clipH > 0) {
+      drawFlatSegs[fillDrawId] += cFillFlat
+      drawFlatSegs[strokeDrawId] += cStrokeFlat
+      let cFillTiled = 0
+      let cStrokeTiled = 0
       if (isLine) {
         const lineCross = (
           min(floor(abs(p3x - p0x) / 16) + 1, clipW) +
@@ -942,10 +1173,10 @@ export function computeSceneBufferBounds(
           1
         )
         if (hasFill) {
-          tiledSegs += lineCross
+          cFillTiled = lineCross
         }
         if (hasStroke) {
-          tiledSegs += 2 * lineCross
+          cStrokeTiled = 2 * lineCross
         }
       } else {
         const vx = abs(p1x - p0x) + abs(p2x - p1x) + abs(p3x - p2x)
@@ -953,12 +1184,12 @@ export function computeSceneBufferBounds(
         if (hasFill) {
           const cx = min(floor(vx / 16) + 3, 3 * clipW)
           const cy = min(floor(vy / 16) + 3, 3 * clipH)
-          tiledSegs += min(n + cx + cy, n * (clipW + clipH))
+          cFillTiled = min(n + cx + cy, n * (clipW + clipH))
         }
         if (hasStroke) {
           const scx = min(floor((vx + 6 * halfW) / 16) + 7, 7 * clipW)
           const scy = min(floor((vy + 6 * halfW) / 16) + 7, 7 * clipH)
-          tiledSegs += 2 * min(n + scx + scy, n * (clipW + clipH))
+          cStrokeTiled = 2 * min(n + scx + scy, n * (clipW + clipH))
         }
       }
       if (hasStroke && (startCap || endCap || joinSegs)) {
@@ -976,15 +1207,13 @@ export function computeSceneBufferBounds(
         )
         const capPer = min(floor(3 * halfW / 16) + 3, clipW + clipH)
         const joinPer = min(floor(3 * padMax / 16) + 3, clipW + clipH)
-        tiledSegs += (
+        cStrokeTiled += (
           (p0Vis ? startCap * capPer : 0) +
           (p3Vis ? endCap * capPer + joinSegs * joinPer : 0)
         )
       }
+      tiledSegs += cFillTiled + cStrokeTiled
     }
-
-    const fillDrawId = strokeFirst ? itemIdx * 2 + 1 : itemIdx * 2
-    const strokeDrawId = strokeFirst ? itemIdx * 2 : itemIdx * 2 + 1
     if (hasFill) {
       const t0x = floor((cMinX - 1) / 16)
       const t0y = floor((cMinY - 1) / 16)
@@ -1030,10 +1259,45 @@ export function computeSceneBufferBounds(
     const mxX = min(maxTx[drawId], tilesX - 1)
     const mxY = min(maxTy[drawId], tilesY - 1)
     if (mnX <= mxX && mnY <= mxY) {
-      pathTiles += (mxX - mnX + 1) * (mxY - mnY + 1)
+      const area = (mxX - mnX + 1) * (mxY - mnY + 1)
+      const workPerTile = max(1, ceil(drawFlatSegs[drawId] / area))
+      pathTiles += area
+      for (let tyIdx = mnY; tyIdx <= mxY; tyIdx++) {
+        const row = tyIdx * tilesX
+        for (let txIdx = mnX; txIdx <= mxX; txIdx++) {
+          const tile = row + txIdx
+          tileCounts[tile]++
+          tileWork[tile] += workPerTile
+        }
+      }
     }
   }
 
-  // SHADER_COARSE emits at most one TileCmd per allocated path tile:
-  return { flatSegs, pathTiles, tiledSegs, tileCmds: pathTiles }
+  let tileCmds = 0
+  let maxTileCmds = 0
+  let maxTileWork = 0
+  for (let t = 0; t < numTiles; t++) {
+    const cnt = tileCounts[t]
+    const work = tileWork[t]
+    if (cnt > maxTileCmds) {
+      maxTileCmds = cnt
+    }
+    if (work > maxTileWork) {
+      maxTileWork = work
+    }
+    tileCmds += min(cnt, MAX_WORK_PER_TILE)
+  }
+
+  // SHADER_COARSE caps commands per tile at MAX_WORK_PER_TILE (every command
+  // costs >= 1 work unit), and SHADER_FINE stops past MAX_WORK_PER_TILE ops:
+  return {
+    flatSegs,
+    pathTiles,
+    tiledSegs,
+    tileCmds,
+    dotCount,
+    maxTileCmds,
+    maxTileWork,
+    tileCapped: maxTileWork > MAX_WORK_PER_TILE
+  }
 }

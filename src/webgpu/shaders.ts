@@ -13,11 +13,17 @@
 // Pure WGSL 7-stage tiled analytic-AA compute vector rasterizer for Paper.js:
 //   clear -> flatten -> prep_indirect -> alloc_tiles -> tile_segs -> coarse -> fine -> blit
 
+export const MAX_WORK_PER_TILE = 65536
+
 export const WGSL_COMMON = /* wgsl */ `
 const TILE_SIZE: u32 = 16u;
 const TILE_SIZE_F: f32 = 16.0;
 const INVALID: u32 = 0xFFFFFFFFu;
 const PI_F: f32 = 3.14159265359;
+const DOT_MAX_PX: f32 = 2.0;
+const DOT_MAX_AREA: f32 = 1.5;
+const DOT_CMD_FLAG: u32 = 0x80000000u;
+const MAX_WORK_PER_TILE: u32 = ${MAX_WORK_PER_TILE}u;
 
 // Paint flag bits (must match src/gpu/SceneSync.ts)
 const PAINT_EVEN_ODD: u32 = 1u << 0u;
@@ -35,6 +41,7 @@ const PAINT_PUSH_LAYER: u32 = 1u << 20u;
 const PAINT_POP_LAYER: u32 = 1u << 21u;
 const PAINT_IS_STROKE_CLIP: u32 = 1u << 22u;
 const PAINT_FULL_RECT: u32 = 1u << 23u;
+const PAINT_AS_DOT: u32 = 1u << 24u;
 
 // CubicRef meta bits
 const CUBIC_START_CAP: u32 = 1u << 28u;
@@ -81,9 +88,48 @@ struct Paint {
   flags: u32,
   clipItemIdx: u32,
   strokeClipItemIdx: u32,
-  _pad0: u32,
-  _pad1: u32,
+  fillArea: f32,
+  pathLength: f32,
+  localBounds: vec4<f32>, // [cx, cy, hx, hy] in local item coords
 };
+
+struct DotEval {
+  isDot: bool,
+  cx: f32,
+  cy: f32,
+  devFillArea: f32,
+  devStrokeArea: f32,
+};
+
+fn evalDot(tr: Transform, pt: Paint, u: Uniforms) -> DotEval {
+  let ma = u.viewRow0.x * tr.row0.x + u.viewRow0.y * tr.row1.x;
+  let mc = u.viewRow0.x * tr.row0.y + u.viewRow0.y * tr.row1.y;
+  let mtx = u.viewRow0.x * tr.row0.z + u.viewRow0.y * tr.row1.z + u.viewRow0.z;
+  let mb = u.viewRow1.x * tr.row0.x + u.viewRow1.y * tr.row1.x;
+  let md = u.viewRow1.x * tr.row0.y + u.viewRow1.y * tr.row1.y;
+  let mty = u.viewRow1.x * tr.row0.z + u.viewRow1.y * tr.row1.z + u.viewRow1.z;
+  let cx = pt.localBounds.x;
+  let cy = pt.localBounds.y;
+  let hx = pt.localBounds.z;
+  let hy = pt.localBounds.w;
+  let devCx = ma * cx + mc * cy + mtx;
+  let devCy = mb * cx + md * cy + mty;
+  let devHx = abs(ma) * hx + abs(mc) * hy;
+  let devHy = abs(mb) * hx + abs(md) * hy;
+  let detTotal = abs(ma * md - mc * mb);
+  let hasFill = (pt.flags & PAINT_HAS_FILL) != 0u;
+  let hasStroke = (pt.flags & PAINT_HAS_STROKE) != 0u && pt.strokeWidth > 0.0;
+  let itemScale = sqrt(max(abs(tr.row0.x * tr.row1.y - tr.row0.y * tr.row1.x), 1e-8));
+  let strokeScale = select(u.viewRow1.w, u.viewRow0.w * itemScale, (pt.flags & PAINT_STROKE_SCALING) != 0u);
+  let halfW = select(0.0, pt.strokeWidth * 0.5 * strokeScale, hasStroke);
+  let maxDim = 2.0 * (max(devHx, devHy) + halfW);
+  let devFillArea = select(0.0, pt.fillArea * detTotal, hasFill);
+  let scale1D = sqrt(detTotal);
+  let devStrokeArea = select(0.0, pt.pathLength * scale1D * pt.strokeWidth * strokeScale, hasStroke);
+  let totalArea = devFillArea + devStrokeArea;
+  let isDot = maxDim <= DOT_MAX_PX && totalArea <= DOT_MAX_AREA;
+  return DotEval(isDot, devCx, devCy, devFillArea, devStrokeArea);
+}
 
 struct TexInfo {
   uvRect: vec4<f32>,
@@ -157,6 +203,7 @@ export const SHADER_CLEAR = WGSL_COMMON + /* wgsl */ `
 @group(0) @binding(1) var<storage, read_write> counters: Counters;
 @group(0) @binding(2) var<storage, read_write> drawBbox: array<DrawBbox>;
 @group(0) @binding(3) var<storage, read_write> tileCmdHead: array<atomic<u32>>;
+@group(0) @binding(4) var<storage, read_write> tileCmdCount: array<atomic<u32>>;
 
 @compute @workgroup_size(256)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
@@ -175,6 +222,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   }
   if i < u.counts.w {
     atomicStore(&tileCmdHead[i], INVALID);
+    atomicStore(&tileCmdCount[i], 0u);
   }
 }
 `
@@ -241,6 +289,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let itemIdx = cr.info & CUBIC_ITEM_MASK;
   let tr = transforms[itemIdx];
   let pt = paints[itemIdx];
+  if (pt.flags & PAINT_AS_DOT) != 0u && evalDot(tr, pt, u).isDot {
+    return;
+  }
 
   let o1 = cr.seg0 * 6u;
   let o2 = cr.seg1 * 6u;
@@ -535,11 +586,56 @@ export const SHADER_ALLOC_TILES = WGSL_COMMON + /* wgsl */ `
 @group(0) @binding(3) var<storage, read_write> drawMeta: array<DrawMeta>;
 @group(0) @binding(4) var<storage, read_write> pathTileHead: array<atomic<u32>>;
 @group(0) @binding(5) var<storage, read_write> pathTileBackdrop: array<atomic<i32>>;
+@group(0) @binding(6) var<storage, read> transforms: array<Transform>;
+@group(0) @binding(7) var<storage, read> paints: array<Paint>;
 
 @compute @workgroup_size(256)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let drawId = gid.y * 16776960u + gid.x;
   if drawId >= u.counts.z { return; }
+
+  let itemIdx = drawId >> 1u;
+  let pt = paints[itemIdx];
+  if (pt.flags & PAINT_AS_DOT) != 0u {
+    let d = evalDot(transforms[itemIdx], pt, u);
+    if d.isDot {
+      if (drawId & 1u) != 0u {
+        drawMeta[drawId] = DrawMeta(0, 0, 0u, 0u, 0u, 0u, 0u, 0u);
+        return;
+      }
+      if !(d.cx >= 0.0 && d.cy >= 0.0 && d.cx < f32(u.dims.x) && d.cy < f32(u.dims.y)) {
+        drawMeta[drawId] = DrawMeta(0, 0, 0u, 0u, 0u, 0u, 0u, 0u);
+        return;
+      }
+      let px = i32(floor(d.cx));
+      let py = i32(floor(d.cy));
+      let totalArea = d.devFillArea + d.devStrokeArea;
+      if !(totalArea > 0.0) {
+        drawMeta[drawId] = DrawMeta(0, 0, 0u, 0u, 0u, 0u, 0u, 0u);
+        return;
+      }
+      let wStroke = clamp(d.devStrokeArea / totalArea, 0.0, 1.0);
+      let wFill = 1.0 - wStroke;
+      let combAlpha = pt.fill.a * wFill + pt.stroke.a * wStroke;
+      let cov = min(totalArea, 1.0);
+      let dotAlpha = combAlpha * pt.opacity * cov;
+      if dotAlpha <= 1e-6 {
+        drawMeta[drawId] = DrawMeta(0, 0, 0u, 0u, 0u, 0u, 0u, 0u);
+        return;
+      }
+      let tx = i32(u32(px) >> 4u);
+      let ty = i32(u32(py) >> 4u);
+      let lx = u32(px) & 15u;
+      let ly = u32(py) & 15u;
+      let ws16 = u32(round(wStroke * 65535.0));
+      let dotPack = DOT_CMD_FLAG | (ws16 << 8u) | (ly << 4u) | lx;
+      drawMeta[drawId] = DrawMeta(
+        tx, ty, 1u, 1u, INVALID,
+        dotPack, bitcast<u32>(dotAlpha), 0u
+      );
+      return;
+    }
+  }
 
   let rawMinTx = atomicLoad(&drawBbox[drawId].minTx);
   let rawMinTy = atomicLoad(&drawBbox[drawId].minTy);
@@ -731,6 +827,7 @@ export const SHADER_COARSE = WGSL_COMMON + /* wgsl */ `
 @group(0) @binding(5) var<storage, read_write> tileCmdHead: array<atomic<u32>>;
 @group(0) @binding(6) var<storage, read_write> tileCmds: array<TileCmd>;
 @group(0) @binding(7) var<storage, read> paints: array<Paint>;
+@group(0) @binding(8) var<storage, read_write> tileCmdCount: array<atomic<u32>>;
 
 @compute @workgroup_size(256)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
@@ -740,8 +837,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let dm = drawMeta[drawId];
   if dm.w == 0u { return; }
 
-  let fullRect = (paints[drawId >> 1u].flags & PAINT_FULL_RECT) != 0u;
   let tilesX = u.dims.z;
+  if dm.offset == INVALID {
+    let screenTile = u32(dm.minTy) * tilesX + u32(dm.minTx);
+    if atomicAdd(&tileCmdCount[screenTile], 1u) >= MAX_WORK_PER_TILE {
+      return;
+    }
+    let cmdIdx = atomicAdd(&counters.tileCmdCount, 1u);
+    if cmdIdx >= u.limits.w { return; }
+    let prev = atomicExchange(&tileCmdHead[screenTile], cmdIdx);
+    tileCmds[cmdIdx] = TileCmd(drawId, dm._pad0, bitcast<i32>(dm._pad1), prev);
+    return;
+  }
+
+  let fullRect = (paints[drawId >> 1u].flags & PAINT_FULL_RECT) != 0u;
   for (var ry = 0u; ry < dm.h; ry++) {
     var backdrop = 0;
     let screenTy = u32(dm.minTy) + ry;
@@ -750,9 +859,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       backdrop += pathTileBackdrop[slot];
       let head = pathTileHead[slot];
       if fullRect || head != INVALID || backdrop != 0 {
+        let screenTile = screenTy * tilesX + (u32(dm.minTx) + rx);
+        if atomicAdd(&tileCmdCount[screenTile], 1u) >= MAX_WORK_PER_TILE {
+          continue;
+        }
         let cmdIdx = atomicAdd(&counters.tileCmdCount, 1u);
         if cmdIdx >= u.limits.w { return; }
-        let screenTile = screenTy * tilesX + (u32(dm.minTx) + rx);
         let prev = atomicExchange(&tileCmdHead[screenTile], cmdIdx);
         tileCmds[cmdIdx] = TileCmd(drawId, head, backdrop, prev);
       }
@@ -787,6 +899,8 @@ var<workgroup> shTotalCount: u32;
 var<workgroup> shMaxDrawId: u32;
 var<workgroup> shNeedsBackToFront: u32;
 var<workgroup> shNextBound: u32;
+var<workgroup> shTileWork: atomic<u32>;
+var<workgroup> shBudgetHit: u32;
 
 fn sampleTexture(texIdx: u32, screenPos: vec2<f32>) -> vec4<f32> {
   let ti = texInfos[texIdx];
@@ -1055,6 +1169,7 @@ fn main(
   var rangeCursor = select(maxDrawId + 1u, 0u, backToFront);
   let rangeEnd = select(0u, maxDrawId + 1u, backToFront);
   var firstPass = true;
+  var tileWork = 0u;
 
   loop {
     if !firstPass {
@@ -1196,6 +1311,9 @@ fn main(
     }
 
     for (var step = 0u; step < count; step++) {
+      if tileWork >= MAX_WORK_PER_TILE {
+        break;
+      }
       if !backToFront && max(max(rem[0], rem[1]), max(rem[2], rem[3])) < 0.002 {
         break;
       }
@@ -1257,6 +1375,30 @@ fn main(
         continue;
       }
 
+      if (cmd.segHead & DOT_CMD_FLAG) != 0u && cmd.segHead != INVALID {
+        tileWork += 1u;
+        let dotLy = (cmd.segHead >> 4u) & 15u;
+        if py == dotLy {
+          let dotLx = cmd.segHead & 15u;
+          if dotLx >= pxBase && dotLx < pxBase + 4u {
+            let k = dotLx - pxBase;
+            let a = bitcast<f32>(cmd.backdrop);
+            let ws = f32((cmd.segHead >> 8u) & 0xFFFFu) * (1.0 / 65535.0);
+            let wf = 1.0 - ws;
+            let num = pt.fill.rgb * (pt.fill.a * wf) + pt.stroke.rgb * (pt.stroke.a * ws);
+            let den = pt.fill.a * wf + pt.stroke.a * ws;
+            let rgb = select(vec3<f32>(0.0), num / den, den > 1e-6);
+            if backToFront {
+              acc[k] = compositeBlend(blendMode, acc[k], rgb, a);
+            } else {
+              acc[k] = vec4<f32>(acc[k].rgb + rgb * (a * rem[k]), acc[k].a + a * rem[k]);
+              rem[k] *= (1.0 - a);
+            }
+          }
+        }
+        continue;
+      }
+
       let strokeFirst = (pt.flags & PAINT_STROKE_FIRST) != 0u;
       let isStroke = select((cmd.drawId & 1u) != 0u, (cmd.drawId & 1u) == 0u, strokeFirst);
       let isClip = (pt.flags & PAINT_IS_CLIP) != 0u;
@@ -1267,7 +1409,16 @@ fn main(
       area[0] = bf; area[1] = bf; area[2] = bf; area[3] = bf;
 
       var segCur = cmd.segHead;
+      if segCur == INVALID {
+        tileWork += 1u;
+      }
+      var segAborted = false;
       while segCur != INVALID {
+        tileWork += 1u;
+        if tileWork > MAX_WORK_PER_TILE + 4096u {
+          segAborted = true;
+          break;
+        }
         let s = tiledSegs[segCur];
         segCur = s.next;
 
@@ -1306,6 +1457,9 @@ fn main(
           area[2] += yEdge;
           area[3] += yEdge;
         }
+      }
+      if segAborted {
+        break;
       }
 
       var cov4 = vec4<f32>(0.0);
@@ -1397,7 +1551,19 @@ fn main(
       }
     }
     if !chunked { break; }
+    if tid == 0u {
+      atomicStore(&shTileWork, 0u);
+    }
     workgroupBarrier();
+    atomicMax(&shTileWork, tileWork);
+    workgroupBarrier();
+    if tid == 0u {
+      shBudgetHit = select(0u, 1u, atomicLoad(&shTileWork) >= MAX_WORK_PER_TILE);
+    }
+    workgroupBarrier();
+    if workgroupUniformLoad(&shBudgetHit) != 0u {
+      break;
+    }
   }
 
   if gy < u.dims.y {

@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 
-import { describe, onTestFinished } from 'vitest'
+import { describe, onTestFinished, test as vitestTest } from 'vitest'
 import paper, {
   Color,
   CompoundPath,
@@ -25,7 +25,8 @@ import paper, {
   Raster,
   Shape,
   SymbolDefinition,
-  SymbolItem
+  SymbolItem,
+  use
 } from 'paper/hosted'
 import { registerClasses } from '../../src/core/serialization.ts'
 import {
@@ -34,21 +35,26 @@ import {
   CUBIC_FILL_ONLY,
   CUBIC_START_CAP,
   INVALID_U32,
+  PAINT_AS_DOT,
   PAINT_BLEND_SHIFT,
   PAINT_FILL_TEX,
   PAINT_FULL_RECT,
   PAINT_POP_LAYER,
   PAINT_PUSH_LAYER,
+  PAINT_STRIDE,
   SceneSync,
   isClearingBlend
 } from '../../src/gpu/SceneSync.ts'
 import { TextureAtlas } from '../../src/gpu/TextureAtlas.ts'
 import {
+  MAX_WORK_PER_TILE,
   WebGPURenderer,
-  computeSceneBufferBounds
+  computeSceneBufferBounds,
+  evaluateDotItem
 } from '../../src/webgpu/WebGPURenderer.ts'
 import { SHADER_FLATTEN } from '../../src/webgpu/shaders.ts'
 import { WebGPUBackend } from '../../src/webgpu/WebGPUBackend.ts'
+import { webgpu } from '../../src/webgpu/index.ts'
 import { equals, test } from '../helpers.js'
 
 // Wires SceneSync into the active project's real View backend invalidation so
@@ -250,12 +256,14 @@ describe('SceneSync', () => {
     equals(d1.kind, 'full')
     equals(!!d1.scene.atlasCanvas, true)
 
-    // 1. Default Path (applyMatrix: true) translate & vertex edit patch segs:
+    // 1. Default Path (applyMatrix: true) translate & vertex edit patch segs
+    // (plus 24-byte paints dot metrics for dot-eligible solid paths):
     defaultPath.translate([12, -4])
     const dGeom = sync.sync(paper.project, 1)
     equals(dGeom.kind, 'patch', 'default Path translate patches segs')
-    equals(dGeom.patches.length, 1)
+    equals(dGeom.patches.length, 2)
     equals(dGeom.patches[0].buf, 'segs')
+    equals(dGeom.patches[1].buf, 'paints')
     equals(dGeom.patches[0].data[0], defaultPath.segments[0].point.x)
     equals(dGeom.patches[0].data[1], defaultPath.segments[0].point.y)
 
@@ -610,7 +618,7 @@ describe('SceneSync', () => {
     let sawSourceOutPopFullRect = false
     let sawClearingPushFullRect = false
     for (let i = 0; i < d1.scene.itemCount; i++) {
-      const flags = paintU[i * 16 + 11]
+      const flags = paintU[i * PAINT_STRIDE + 11]
       const blend = (flags >> PAINT_BLEND_SHIFT) & 31
       const isFull = !!(flags & PAINT_FULL_RECT)
       const isPop = !!(flags & PAINT_POP_LAYER)
@@ -682,7 +690,7 @@ describe('SceneSync', () => {
     const paintU = new Uint32Array(d1.scene.paints)
     let pathItemIdx = -1
     for (let i = 0; i < d1.scene.itemCount; i++) {
-      if (!(paintU[i * 16 + 11] & PAINT_FILL_TEX)) {
+      if (!(paintU[i * PAINT_STRIDE + 11] & PAINT_FILL_TEX)) {
         pathItemIdx = i
       }
     }
@@ -1272,7 +1280,7 @@ describe('SceneSync', () => {
         const info = cubics[i * 4 + 3]
         const itemIdx = info & 0x0fffffff
         const to = itemIdx * 8
-        const po = itemIdx * 16
+        const po = itemIdx * PAINT_STRIDE
         const flags = paintU[po + 11]
         const fillOnly = (info & CUBIC_FILL_ONLY) !== 0
         const strokeOnly = (info & 0x80000000) !== 0
@@ -2071,4 +2079,574 @@ describe('SceneSync', () => {
     )
     backend.remove()
   })
+
+  test('SceneSync encodes sub-pixel dot metrics, excludes non-solid draws, and caps crowded tiles without fallback', async () => {
+    const sync = attachSync()
+    // 1. Plain solid Path (fill + stroke), Shape, and CompoundPath are
+    // dot-eligible; non-solid / clipped / isolated / shadowed / dashed /
+    // effect / text draws stay on the normal path:
+    const solidRect = Path.rectangle({
+      point: [10, 20],
+      size: [20, 10],
+      fillColor: 'red',
+      strokeColor: 'blue',
+      strokeWidth: 2
+    })
+    const nonScalingStroke = Path.rectangle({
+      point: [50, 20],
+      size: [10, 10],
+      strokeColor: 'black',
+      strokeWidth: 2,
+      strokeScaling: false
+    })
+    const thinNonScaling = Path.rectangle({
+      point: [80, 20],
+      size: [10, 10],
+      strokeColor: 'black',
+      strokeWidth: 0.25,
+      strokeScaling: false
+    })
+    const circleShape = Shape.circle({
+      center: [120, 30],
+      radius: 5,
+      fillColor: 'green',
+      opacity: 0.5
+    })
+    const gradPath = Path.circle({
+      center: [160, 30],
+      radius: 5,
+      fillColor: {
+        gradient: { stops: ['red', 'yellow'] },
+        origin: [155, 25],
+        destination: [165, 35]
+      }
+    })
+    const shadowPath = Path.circle({
+      center: [180, 30],
+      radius: 5,
+      fillColor: 'orange',
+      shadowColor: 'black',
+      shadowBlur: 2,
+      shadowOffset: [1, 1]
+    })
+    const dashedPath = Path.circle({
+      center: [200, 30],
+      radius: 5,
+      strokeColor: 'black',
+      strokeWidth: 1,
+      dashArray: [2, 2]
+    })
+    const blendPath = Path.circle({
+      center: [220, 30],
+      radius: 5,
+      fillColor: 'purple',
+      blendMode: 'multiply'
+    })
+    const isolatedGroup = new Group({
+      opacity: 0.5,
+      children: [
+        Path.circle({ center: [240, 30], radius: 5, fillColor: 'cyan' })
+      ]
+    })
+    const clippedGroup = new Group([
+      Path.circle({ center: [260, 30], radius: 6, clipMask: true }),
+      Path.rectangle({ point: [255, 25], size: [10, 10], fillColor: 'pink' })
+    ])
+    const effectPath = Path.circle({
+      center: [280, 30],
+      radius: 5,
+      fillColor: 'navy'
+    })
+    effectPath.addEffect({ type: 'offset', parameters: { distance: 2 } })
+    const textItem = new paper.PointText({
+      point: [10, 80],
+      content: 'Hi',
+      fillColor: 'black'
+    })
+
+    const d1 = sync.sync(paper.project, 1, null, paper.view.matrix)
+    equals(d1.kind, 'full')
+    const paintU = new Uint32Array(d1.scene.paints)
+    const paintF = new Float32Array(d1.scene.paints)
+
+    // First 4 items are solidRect, nonScalingStroke, thinNonScaling,
+    // circleShape -> all must have PAINT_AS_DOT:
+    for (let i = 0; i < 4; i++) {
+      equals(
+        !!(paintU[i * PAINT_STRIDE + 11] & PAINT_AS_DOT),
+        true,
+        `item ${i} is dot-eligible`
+      )
+    }
+    // Check encoded local fill area, path length, and bounds for solidRect:
+    equals(paintF[14], 200, 'solidRect local fillArea = 20 * 10')
+    equals(paintF[15], 60, 'solidRect local pathLength = 2 * (20 + 10)')
+    equals(paintF[16], 20, 'solidRect local cx')
+    equals(paintF[17], 25, 'solidRect local cy')
+    equals(paintF[18], 10, 'solidRect local hx')
+    equals(paintF[19], 5, 'solidRect local hy')
+
+    // All remaining items (gradient, shadow, dashed, multiply blend, isolated
+    // group, clip + clipped child, effect, text) must NOT have PAINT_AS_DOT:
+    for (let i = 4; i < d1.scene.itemCount; i++) {
+      equals(
+        !!(paintU[i * PAINT_STRIDE + 11] & PAINT_AS_DOT),
+        false,
+        `non-solid/special item ${i} stays on normal path`
+      )
+    }
+
+    // Evaluate dot threshold and coverage at zoom 1 vs zoom 0.02 (dpr 2):
+    const atOne = evaluateDotItem(d1.scene, 0, [1, 0, 0, 1, 0, 0], 1)
+    equals(atOne.isDot, false, '20x10 rect is not a dot at zoom 1')
+
+    // At zoom = 0.02, pixelRatio = 2 -> viewScale = 0.04:
+    // devW = (20 + 2) * 0.04 = 0.88 <= 1.0 -> dot!
+    // fillArea = 200 * 0.0016 = 0.32, strokeArea = 60 * 2 * 0.0016 = 0.192
+    // totalArea = 0.512, wFill = 200/320 = 0.625, wStroke = 120/320 = 0.375
+    const farView = [0.02, 0, 0, 0.02, 40, 40]
+    const dot0 = evaluateDotItem(d1.scene, 0, farView, 2)
+    equals(dot0.isDot, true, 'solidRect becomes a dot at zoom 0.02 dpr 2')
+    equals(Math.abs(dot0.coverage - 0.512) < 1e-4, true, 'dot coverage exact')
+    equals(Math.abs(dot0.alpha - 0.512) < 1e-4, true, 'dot alpha exact')
+    equals(
+      Math.abs(dot0.rgb[0] - 0.625) < 1e-3 &&
+      Math.abs(dot0.rgb[2] - 0.375) < 1e-3,
+      true,
+      'fill/stroke colors weighted by area share'
+    )
+
+    // Non-scaling 2px stroke at dpr 2 has 4px width > 2px -> NOT a dot:
+    const dotNS = evaluateDotItem(d1.scene, 1, farView, 2)
+    equals(
+      dotNS.isDot,
+      false,
+      'non-scaling 2px stroke stays on normal path even at far zoom'
+    )
+    // A 2x2 solid square has area 4 > 1.5 -> stays on normal path despite
+    // maxDim === 2:
+    const atTwoPx = evaluateDotItem(d1.scene, 0, [0.1, 0, 0, 0.1, 0, 0], 1)
+    equals(
+      atTwoPx.isDot,
+      false,
+      'path with device area > 1.5 stays on normal path'
+    )
+    // Non-scaling 0.25px stroke at dpr 1 (0.25px + 10*0.02 = 0.45px <= 2px):
+    // strokeArea = length(40) * scale1D(0.02) * strokeW(0.25) * dpr(1) = 0.2
+    const dotThinNS = evaluateDotItem(d1.scene, 2, farView, 1)
+    equals(dotThinNS.isDot, true, 'thin non-scaling stroke becomes a dot')
+    equals(
+      Math.abs(dotThinNS.coverage - 0.2) < 1e-4,
+      true,
+      'non-scaling stroke dot area scales length by zoom and width by dpr'
+    )
+
+    // Circle shape with opacity 0.5: area = PI*25 * 0.0016 = 0.12566
+    const dotShape = evaluateDotItem(d1.scene, 3, farView, 2)
+    equals(dotShape.isDot, true, 'Shape.circle becomes a dot')
+    equals(
+      Math.abs(dotShape.coverage - Math.PI * 25 * 0.0016) < 1e-4,
+      true,
+      'Shape.circle dot coverage exact'
+    )
+    equals(
+      Math.abs(dotShape.alpha - dotShape.coverage * 0.5) < 1e-4,
+      true,
+      'Shape.circle opacity scales dot alpha'
+    )
+
+    // Patching geometry on solidRect updates its dot localBounds cleanly:
+    solidRect.translate([50, 0])
+    const dPatch = sync.sync(paper.project, 1, null, paper.view.matrix)
+    applyDeltaAndAssertMatchesFull(
+      d1.scene,
+      dPatch,
+      'GEOMETRY patch updates dot metrics in paints'
+    )
+
+    // Zooming 3000 tiny solid paths into one tile stays well under the work
+    // budget (1 op/dot -> 3000 ops << MAX_WORK_PER_TILE) with NO repack:
+    paper.project.clear()
+    for (let i = 0; i < 3000; i++) {
+      Path.circle({
+        center: [20 + (i % 40) * 8, 20 + Math.floor(i / 40) * 8],
+        radius: 4,
+        fillColor: 'red',
+        strokeColor: 'black',
+        strokeWidth: 0.5,
+        applyMatrix: false
+      })
+    }
+    const dotSync = attachSync()
+    const dDots = dotSync.sync(paper.project, 1, null, paper.view.matrix)
+    equals(dDots.kind, 'full')
+    paper.view.zoom = 0.005
+    const dZoom = dotSync.sync(paper.project, 1, null, paper.view.matrix)
+    equals(dZoom.kind, 'view', 'zooming to dot scale needs no scene repack')
+
+    const dotBounds = computeSceneBufferBounds(
+      dDots.scene,
+      [0.005, 0, 0, 0.005, 20, 20],
+      1,
+      256,
+      256
+    )
+    equals(dotBounds.dotCount, 3000, 'all 3000 paths become dots')
+    equals(dotBounds.flatSegs, 0, 'dots skip flattening')
+    equals(dotBounds.pathTiles, 0, 'dots allocate zero path tiles')
+    equals(dotBounds.tiledSegs, 0, 'dots emit zero tiled segments')
+    equals(dotBounds.maxTileWork, 3000, 'each dot costs 1 work unit')
+    equals(dotBounds.tileCapped, false, '3000 dots stay under work budget')
+
+    // Crowding non-dot paths into one tile past MAX_WORK_PER_TILE trips the
+    // work safety cap, warns ONCE, and keeps the device alive:
+    paper.project.clear()
+    const starGrad = {
+      gradient: { stops: ['red', 'blue'] },
+      origin: [0, 0],
+      destination: [10, 10]
+    }
+    for (let i = 0; i < 1400; i++) {
+      Path.star({
+        center: [8, 8],
+        points: 5,
+        radius1: 1,
+        radius2: 2,
+        fillColor: starGrad,
+        strokeColor: 'black',
+        strokeWidth: 0.5,
+        applyMatrix: false
+      })
+    }
+    const crowdSync = attachSync()
+    const dCrowd = crowdSync.sync(paper.project, 1, null, paper.view.matrix)
+    const bounds = computeSceneBufferBounds(
+      dCrowd.scene,
+      [1, 0, 0, 1, 0, 0],
+      1,
+      256,
+      256
+    )
+    equals(bounds.dotCount, 0, 'gradient paths stay on normal path')
+    equals(
+      bounds.maxTileWork > MAX_WORK_PER_TILE,
+      true,
+      'crowded normal paths exceed MAX_WORK_PER_TILE'
+    )
+    equals(bounds.tileCapped, true, 'work cap reports tileCapped')
+
+    // Mock WebGPURenderer warns ONCE when tile cap trips and keeps the device
+    // alive (never destroys or falls back for good):
+    const submits = []
+    let destroyed = false
+    const mockDevice = {
+      queue: {
+        writeBuffer() {},
+        submit() {
+          submits.push('submit')
+        },
+        copyExternalImageToTexture() {},
+        onSubmittedWorkDone: () => Promise.resolve()
+      },
+      lost: new Promise(() => {}),
+      pushErrorScope() {},
+      popErrorScope: async () => null,
+      createBuffer: () => ({ destroy() {} }),
+      createTexture: () => ({ createView: () => ({}), destroy() {} }),
+      createSampler: () => ({}),
+      createShaderModule: () => ({}),
+      createComputePipeline: () => ({ getBindGroupLayout: () => ({}) }),
+      createBindGroup: () => ({}),
+      createCommandEncoder: () => ({
+        beginComputePass: () => ({
+          setPipeline() {},
+          setBindGroup() {},
+          dispatchWorkgroups() {},
+          end() {}
+        }),
+        beginRenderPass: () => ({ end() {} }),
+        finish: () => ({})
+      }),
+      destroy() {
+        destroyed = true
+      }
+    }
+    const origNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+    const origBufUsage = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'GPUBufferUsage'
+    )
+    const origTexUsage = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'GPUTextureUsage'
+    )
+    if (!globalThis.GPUBufferUsage) {
+      globalThis.GPUBufferUsage = {
+        MAP_READ: 0x01,
+        COPY_DST: 0x08,
+        UNIFORM: 0x40,
+        STORAGE: 0x80
+      }
+    }
+    if (!globalThis.GPUTextureUsage) {
+      globalThis.GPUTextureUsage = {
+        COPY_DST: 0x02,
+        TEXTURE_BINDING: 0x04,
+        STORAGE_BINDING: 0x08,
+        RENDER_ATTACHMENT: 0x10
+      }
+    }
+    const origWarn = console.warn
+    const warnings = []
+    console.warn = (...args) => warnings.push(args.join(' '))
+    Object.defineProperty(globalThis, 'navigator', {
+      value: {
+        gpu: {
+          getPreferredCanvasFormat: () => 'bgra8unorm',
+          requestAdapter: async () => ({
+            features: new Set(['bgra8unorm-storage']),
+            limits: {
+              maxStorageBufferBindingSize: 64 * 1024 * 1024,
+              maxBufferSize: 64 * 1024 * 1024,
+              maxTextureDimension2D: 4096
+            },
+            requestDevice: async () => mockDevice
+          })
+        }
+      },
+      configurable: true
+    })
+    onTestFinished(() => {
+      console.warn = origWarn
+      if (origNav) {
+        Object.defineProperty(globalThis, 'navigator', origNav)
+      } else {
+        delete globalThis.navigator
+      }
+      if (origBufUsage) {
+        Object.defineProperty(globalThis, 'GPUBufferUsage', origBufUsage)
+      } else {
+        delete globalThis.GPUBufferUsage
+      }
+      if (origTexUsage) {
+        Object.defineProperty(globalThis, 'GPUTextureUsage', origTexUsage)
+      } else {
+        delete globalThis.GPUTextureUsage
+      }
+    })
+    const renderer = new WebGPURenderer()
+    let lost = 0
+    await renderer.init(
+      {
+        width: 256,
+        height: 256,
+        getContext: id =>
+          id === 'webgpu'
+            ? {
+                configure() {},
+                getCurrentTexture: () => ({ createView: () => ({}) })
+              }
+            : null
+      },
+      256,
+      256,
+      () => {
+        lost++
+      }
+    )
+    renderer.uploadScene(dCrowd.scene)
+    renderer.render([1, 0, 0, 1, 0, 0], 1)
+    renderer.render([1, 0, 0, 1, 0, 0], 1)
+    equals(warnings.length, 1, 'logs per-tile cap warning exactly once')
+    equals(submits.length, 2, 'submits both frames past tile cap')
+    equals(lost, 0, 'does not trigger fallback callback')
+    equals(destroyed, false, 'does not destroy GPU device')
+    equals(renderer.isReady, true, 'renderer remains ready after tile cap')
+    renderer.destroy()
+
+    equals(
+      !!(
+        nonScalingStroke &&
+        thinNonScaling &&
+        circleShape &&
+        gradPath &&
+        shadowPath &&
+        dashedPath &&
+        blendPath &&
+        isolatedGroup &&
+        clippedGroup &&
+        textItem
+      ),
+      true
+    )
+  })
+
+  vitestTest(
+    'WebGPU far-zoom sub-pixel dots match Canvas 2D within tolerance',
+    async ctx => {
+      if (typeof navigator === 'undefined' || !navigator.gpu) {
+        ctx.skip('WebGPU unavailable in this environment')
+        return
+      }
+      const adapter = await navigator.gpu.requestAdapter()
+      if (!adapter) {
+        ctx.skip('No WebGPU adapter available')
+        return
+      }
+      use(webgpu)
+
+      const size = 128
+      const buildScene = project => {
+        project.activate()
+        let seed = 7
+        const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+        for (let i = 0; i < 120; i++) {
+          const cx = 400 + rand() * 3200
+          const cy = 400 + rand() * 3200
+          const r = 6 + rand() * 14
+          const path =
+            i % 2 === 0
+              ? Path.circle({ center: [cx, cy], radius: r })
+              : Path.star({
+                  center: [cx, cy],
+                  points: 5,
+                  radius1: r * 0.5,
+                  radius2: r
+                })
+          path.fillColor = new Color({
+            hue: (i * 29) % 360,
+            saturation: 0.8,
+            brightness: 0.9
+          })
+          path.strokeColor = 'black'
+          path.strokeWidth = 0.5
+          path.applyMatrix = false
+        }
+        project.view.matrix = new paper.Matrix(0.025, 0, 0, 0.025, 16, 16)
+      }
+
+      const canvas2d = document.createElement('canvas')
+      canvas2d.width = size
+      canvas2d.height = size
+      const canvasGpu = document.createElement('canvas')
+      canvasGpu.width = size
+      canvasGpu.height = size
+
+      const proj2d = new Project(canvas2d, { backend: 'canvas' })
+      const projGpu = new Project(canvasGpu, { backend: 'webgpu' })
+      onTestFinished(() => {
+        proj2d.remove()
+        projGpu.remove()
+      })
+
+      await projGpu.view._backend.ready
+      equals(projGpu.view.backend, 'webgpu', 'uses WebGPU backend')
+
+      buildScene(proj2d)
+      buildScene(projGpu)
+      proj2d.view.update(true)
+      projGpu.view.update(true)
+      await projGpu.view._backend.flush()
+      equals(
+        projGpu.view.backend,
+        'webgpu',
+        'stays on WebGPU after far-zoom draw'
+      )
+
+      const w = canvas2d.width
+      const h = canvas2d.height
+      const readCanvas = src => {
+        const tmp = document.createElement('canvas')
+        tmp.width = w
+        tmp.height = h
+        const ctx2d = tmp.getContext('2d')
+        ctx2d.drawImage(src, 0, 0, w, h)
+        return ctx2d.getImageData(0, 0, w, h).data
+      }
+
+      const d2d = readCanvas(canvas2d)
+      const dgpu = readCanvas(canvasGpu)
+
+      // Compare total color/alpha energy and blurred 3x3 neighborhood error
+      // (sub-pixel centers can shift by 0..1 px between analytic AA and dot
+      // snapping, while total energy and local color must agree closely):
+      let sumA2d = 0
+      let sumAGpu = 0
+      let sumR2d = 0
+      let sumRGpu = 0
+      let sumG2d = 0
+      let sumGGpu = 0
+      let sumB2d = 0
+      let sumBGpu = 0
+      for (let i = 0; i < d2d.length; i += 4) {
+        const a1 = d2d[i + 3] / 255
+        const a2 = dgpu[i + 3] / 255
+        sumA2d += a1
+        sumAGpu += a2
+        sumR2d += d2d[i] / 255 * a1
+        sumRGpu += dgpu[i] / 255 * a2
+        sumG2d += d2d[i + 1] / 255 * a1
+        sumGGpu += dgpu[i + 1] / 255 * a2
+        sumB2d += d2d[i + 2] / 255 * a1
+        sumBGpu += dgpu[i + 2] / 255 * a2
+      }
+      equals(sumA2d > 5, true, 'Canvas 2D rendered visible far-zoom scene')
+      equals(sumAGpu > 5, true, 'WebGPU rendered visible far-zoom dots')
+      const relErr = (a, b) => Math.abs(a - b) / Math.max(a, b, 1)
+      equals(
+        relErr(sumA2d, sumAGpu) < 0.2,
+        true,
+        `alpha energy matches within 20% (2D=${sumA2d.toFixed(1)}, GPU=${
+          sumAGpu.toFixed(1)
+        })`
+      )
+      equals(
+        relErr(sumR2d, sumRGpu) < 0.25 &&
+        relErr(sumG2d, sumGGpu) < 0.25 &&
+        relErr(sumB2d, sumBGpu) < 0.25,
+        true,
+        'RGB color energy matches within 25%'
+      )
+
+      // 3x3 box-filtered RMSE across all pixels:
+      const box3 = (data, x, y, c) => {
+        let s = 0
+        let n = 0
+        for (let dy = -1; dy <= 1; dy++) {
+          const yy = y + dy
+          if (yy < 0 || yy >= h) {
+            continue
+          }
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = x + dx
+            if (xx < 0 || xx >= w) {
+              continue
+            }
+            const o = (yy * w + xx) * 4
+            s +=
+              c === 3
+                ? data[o + 3] / 255
+                : data[o + c] / 255 * (data[o + 3] / 255)
+            n++
+          }
+        }
+        return s / n
+      }
+      let sqErr = 0
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          for (let c = 0; c < 4; c++) {
+            const diff = box3(d2d, x, y, c) - box3(dgpu, x, y, c)
+            sqErr += diff * diff
+          }
+        }
+      }
+      const rmse = Math.sqrt(sqErr / (w * h * 4))
+      equals(
+        rmse < 0.04,
+        true,
+        `3x3 filtered RMSE < 0.04 (got ${rmse.toFixed(4)})`
+      )
+    }
+  )
 })
