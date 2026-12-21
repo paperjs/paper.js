@@ -11,7 +11,7 @@
  */
 
 import {
-  Change,
+  ChangeFlag,
   prependMatrix,
   resetMatrix
 } from '../internal.ts'
@@ -29,9 +29,10 @@ export function transformItem<T extends Item>(
 ): T {
   const { _matrix } = item
   const { recursively, setApplyMatrix, isDirect, strokes } = options ?? {}
+  const hasMatrix = !_matrix.isIdentity()
   // Content that was drawn through a matrix so far has to look the same
   // once the matrix is applied to it, so its strokes scale along:
-  const isKept = !isDirect && !_matrix.isIdentity()
+  const isKept = !isDirect && hasMatrix
   const transformMatrix = matrix && !matrix.isIdentity()
   // If no matrix is provided, or the matrix is the identity, we might
   // still have some work to do: setApplyMatrix or recursively.
@@ -42,7 +43,7 @@ export function transformItem<T extends Item>(
       // matrix would be identity.
       (
         transformMatrix ||
-        !_matrix.isIdentity() ||
+        hasMatrix ||
         // Even if it's an identity matrix, we may still need to
         // recursively apply the matrix to children.
         recursively && item._children
@@ -101,8 +102,15 @@ export function transformItem<T extends Item>(
   const bounds = item._bounds
   const boundsCache = item._boundsCache
   const position = item._position
-  if (transformMatrix || applyMatrix) {
-    item._changed(Change.MATRIX)
+  if (applyMatrix) {
+    // Applying the matrix to the content resets it:
+    item._changed(
+      hasMatrix
+        ? ChangeFlag.GEOMETRY | ChangeFlag.TRANSFORM
+        : ChangeFlag.GEOMETRY
+    )
+  } else if (transformMatrix) {
+    item._changed(ChangeFlag.TRANSFORM)
   }
   // Detect matrices that contain only translations, scaling and rotations by
   // multiples of 90°, and transform the cached _bounds and _position without

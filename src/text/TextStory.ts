@@ -12,7 +12,7 @@
 
 import {
   Base,
-  Change,
+  ChangeFlag,
   Style,
   TextRange,
   clamp,
@@ -214,7 +214,7 @@ export class TextStory extends Base {
     )
     paragraphs.splice(first + 1, removed, ...inserted)
     this._content = old.slice(0, from) + text + old.slice(to)
-    this._changed(Change.CONTENT)
+    this._changed(ChangeFlag.CONTENT | ChangeFlag.GEOMETRY)
   }
 
   // Returns the paragraph that `pos` is in: its style, and where it starts and
@@ -339,7 +339,7 @@ export class TextStory extends Base {
       styled.map(({ content, style }) => ({ length: content.length, style })),
       { length: 0, style: Style._create(null, this) }
     )
-    this._changed(Change.CONTENT)
+    this._changed(ChangeFlag.CONTENT | ChangeFlag.GEOMETRY)
   }
 
   // Returns the runs, with the neighbors that share a style joined:

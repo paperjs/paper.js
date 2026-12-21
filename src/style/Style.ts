@@ -12,7 +12,7 @@
 
 import {
   Base,
-  Change,
+  ChangeFlag,
   Color,
   Point,
   cloneValue,
@@ -20,6 +20,7 @@ import {
   getPixelSize,
   getScope,
   inject,
+  isPlainObject,
   registerClasses
 } from '../internal.ts'
 import type { PointLike } from '../basic/Point.ts'
@@ -145,22 +146,22 @@ const autoLineHeight = 1.2
 
 const flags: StyleValues<number> = {
   // Whether there is a stroke decides the stroke bounds, see hasStroke():
-  strokeColor: Change.STROKE,
-  strokeWidth: Change.STROKE,
-  strokeCap: Change.STROKE,
-  strokeJoin: Change.STROKE,
-  strokeAlignment: Change.STROKE,
+  strokeColor: ChangeFlag.STROKE | ChangeFlag.PAINT,
+  strokeWidth: ChangeFlag.STROKE,
+  strokeCap: ChangeFlag.STROKE,
+  strokeJoin: ChangeFlag.STROKE,
+  strokeAlignment: ChangeFlag.STROKE,
   // The dashes of strokes are their geometry too, see PathItem#dash():
-  dashArray: Change.STROKE,
-  dashOffset: Change.STROKE,
-  dashAlignment: Change.STROKE,
+  dashArray: ChangeFlag.STROKE,
+  dashOffset: ChangeFlag.STROKE,
+  dashAlignment: ChangeFlag.STROKE,
   // strokeScaling can change the coordinates of cached path items
-  strokeScaling: Change.STROKE | Change.GEOMETRY,
-  miterLimit: Change.STROKE,
+  strokeScaling: ChangeFlag.STROKE | ChangeFlag.GEOMETRY,
+  miterLimit: ChangeFlag.STROKE,
   // Shadows change the bounds as strokes do, see Item#previewBounds:
-  shadowColor: Change.STROKE,
-  shadowBlur: Change.STROKE,
-  shadowOffset: Change.STROKE
+  shadowColor: ChangeFlag.STROKE | ChangeFlag.PAINT,
+  shadowBlur: ChangeFlag.STROKE,
+  shadowOffset: ChangeFlag.STROKE
 }
 const styleKeys = Object.keys(groupStyleDefaults) as StyleKey[]
 // The keys of the color properties, which _getOwn() converts to colors:
@@ -173,7 +174,7 @@ for (const key of styleKeys) {
     key !== 'underline' &&
     key !== 'strikethrough'
   ) {
-    flags[key] = Change.GEOMETRY
+    flags[key] = ChangeFlag.GEOMETRY
   }
 }
 
@@ -381,6 +382,11 @@ export class Style extends Base {
             Color._setOwner(old, null)
             old._canvasStyle = null
           }
+          // Colors are converted once _get() is called, except those that use
+          // swatches, gradients and patterns, which tell them of changes:
+          if (isSharedColor(value)) {
+            value = new Color(value as ColorLike)
+          }
           if (value instanceof Color) {
             value = Color._setOwner(
               value,
@@ -392,12 +398,10 @@ export class Style extends Base {
             )
           }
         }
-        // NOTE: We do not convert the values to Colors here. This only happens
-        // once _get() is called.
         this._values[key] = value
         // Notify the owner of the style change, with the key's own flags,
         // such as STROKE or GEOMETRY, or else STYLE:
-        owner?._changed(flags[key] || Change.STYLE)
+        owner?._changed(flags[key] || ChangeFlag.PAINT)
       }
     }
   }
@@ -1202,6 +1206,22 @@ export type StyleValues<T = unknown> = Partial<Record<StyleKey, T>>
 // Checks whether a size has a unit, as a string that isn't a number:
 function hasUnit(size: number | string): boolean {
   return isNaN(+size)
+}
+
+// Returns whether the description of a color uses a swatch, gradient or
+// pattern, which keep the colors that use them, see Color#_changed():
+function isSharedColor(value: unknown): boolean {
+  const [first] = Array.isArray(value) ? value : [value]
+  return (
+    first instanceof Base && !(first instanceof Color) ||
+    /^(swatch|gradient|pattern)$/.test(first as string) ||
+    isPlainObject(first) && !!(
+      first.swatch ||
+      first.gradient ||
+      first.pattern ||
+      first.stops
+    )
+  )
 }
 
 // Returns the value that all styles share for key, or undefined if they

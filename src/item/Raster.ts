@@ -11,7 +11,7 @@
  */
 
 import {
-  Change,
+  ChangeFlag,
   Color,
   Event,
   HitResult,
@@ -312,7 +312,7 @@ export class Raster extends Item {
     if (this._link) {
       this._project._hosting?.embed(this)
       this._link = null
-      this._changed(Change.ATTRIBUTE)
+      this._changed(ChangeFlag.METADATA)
     }
   }
 
@@ -441,7 +441,7 @@ export class Raster extends Item {
       }
     }
     this._context = null
-    this._changed(Change.GEOMETRY | Change.PIXELS)
+    this._changed(ChangeFlag.GEOMETRY | ChangeFlag.PIXELS)
   }
 
   /**
@@ -499,7 +499,7 @@ export class Raster extends Item {
     const ctx = this._getContext()
     // The raster stops representing its image:
     this._image = null
-    this._changed(Change.PIXELS)
+    this._changed(ChangeFlag.PIXELS)
     return ctx
   }
 
@@ -606,7 +606,7 @@ export class Raster extends Item {
   set smoothing(smoothing: RasterSmoothing | boolean) {
     this._smoothing =
       typeof smoothing === 'string' ? smoothing : smoothing ? 'low' : 'off'
-    this._changed(Change.ATTRIBUTE)
+    this._changed(ChangeFlag.COMPOSITE)
   }
 
   /**

@@ -11,7 +11,7 @@
  */
 
 import {
-  Change,
+  ChangeFlag,
   Group,
   Item,
   SymbolDefinition,
@@ -118,8 +118,27 @@ export class SymbolItem extends Item {
   }
 
   set definition(definition: SymbolDefinition) {
+    // Placements are inserted or part of a definition, see _installEvents():
+    if (this._parent || this._symbol) {
+      this._definition?._placements.delete(this)
+      definition._placements.add(this)
+    }
     this._definition = definition
-    this._changed(Change.GEOMETRY)
+    this._changed(ChangeFlag.GEOMETRY)
+  }
+
+  // Inserted symbol items place their definition, which tells them of its
+  // changes, see SymbolDefinition#_changed(). The constructor inserts them
+  // before it sets their definition:
+  // @override
+  _installEvents(install: boolean) {
+    super._installEvents(install)
+    const placements = this._definition?._placements
+    if (install) {
+      placements?.add(this)
+    } else {
+      placements?.delete(this)
+    }
   }
 
   isEmpty(): boolean {

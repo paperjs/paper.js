@@ -29,7 +29,7 @@ import {
   PAINT_STROKE_FIRST,
   PAINT_STROKE_SCALING
 } from '../gpu/SceneSync.ts'
-import type { PackedScene } from '../gpu/SceneSync.ts'
+import type { BufferPatch, PackedScene } from '../gpu/SceneSync.ts'
 
 const { abs, ceil, floor, hypot, max, min, sqrt } = Math
 
@@ -355,6 +355,23 @@ export class WebGPURenderer {
 
       if (grewSceneBuf) {
         this.#bindGroupsDirty = true
+      }
+    }
+  }
+
+  patchScene(patches: readonly BufferPatch[]) {
+    const device = this.#device
+    const cpu = this.#cpuScene
+    if (device) {
+      for (const { buf, offsetBytes, data } of patches) {
+        const gpuBuf = this.#sceneBufs[buf].buf
+        if (gpuBuf) {
+          device.queue.writeBuffer(gpuBuf, offsetBytes, data as BufferSource)
+          if (cpu) {
+            const target = buf === 'paints' ? cpu.paintU : cpu[buf]
+            target.set(data, offsetBytes / 4)
+          }
+        }
       }
     }
   }

@@ -177,6 +177,8 @@ export class WebGPUBackend implements ViewBackend {
         }
         if (delta.kind === 'full') {
           this.#renderer.uploadScene(delta.scene)
+        } else if (delta.kind === 'patch') {
+          this.#renderer.patchScene(delta.patches)
         }
         if (delta.kind !== 'none' || this.#needsRender) {
           this.#renderer.render(view._matrix._values, effectiveRatio)

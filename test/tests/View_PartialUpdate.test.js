@@ -498,8 +498,8 @@ describe('View Partial Updates', () => {
     back.fillColor = 'white'
   })
 
-  // What changes without an item changes anywhere:
-  testUpdate('changing a symbol definition', false, ({ box }) => {
+  // A definition's changes draw its placements again, the others stay:
+  testUpdate('changing a symbol definition', true, ({ box }) => {
     const definition = new SymbolDefinition(box.clone())
     definition.place([70, 70])
     definition.place([20, 80])

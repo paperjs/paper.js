@@ -11,6 +11,7 @@
  */
 
 import {
+  ChangeFlag,
   ItemDefinition,
   SymbolItem,
   registerClasses,
@@ -32,6 +33,10 @@ export class SymbolDefinition extends ItemDefinition {
   static {
     registerClasses({ SymbolDefinition: this })
   }
+
+  // The inserted symbol items that place the definition, including those in
+  // the items of other definitions, see SymbolItem#_installEvents():
+  _placements = new Set<SymbolItem>()
 
   /**
    * Creates a Symbol definition.
@@ -85,6 +90,22 @@ export class SymbolDefinition extends ItemDefinition {
       this._setItem(item)
     }
     this.set(props)
+  }
+
+  // @override
+  _changed(flags: number) {
+    super._changed(flags)
+    if (flags & ~ChangeFlag.METADATA) {
+      // To the items that place it, the definition's item is their geometry,
+      // unless only its paint changed:
+      const placedFlags =
+        flags & ~ChangeFlag.PAINT
+          ? ChangeFlag.GEOMETRY
+          : ChangeFlag.PAINT
+      for (const placement of this._placements) {
+        placement._changed(placedFlags)
+      }
+    }
   }
 
   // @override

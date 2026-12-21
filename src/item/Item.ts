@@ -11,7 +11,6 @@
  */
 
 import {
-  Change,
   ChangeFlag,
   CompoundPath,
   Emitter,
@@ -421,29 +420,31 @@ export class Item extends Emitter {
     const symbol = this._symbol
     const cacheParent = this._parent ?? symbol
     const project = this._project
-    if (flags & ChangeFlag.GEOMETRY) {
+    // Children that change what they add to it change the item's geometry:
+    const isGeometry = flags & (ChangeFlag.GEOMETRY | ChangeFlag.CHILDREN)
+    if (isGeometry || flags & ChangeFlag.TRANSFORM) {
       // Clear cached bounds, position and decomposed matrix whenever
       // geometry changes.
       this._bounds = this._position = this._decomposed = undefined
-      if (!(flags & ChangeFlag.MATRIX)) {
-        this._outline = undefined
-      }
     } else if (flags & ChangeFlag.STROKE) {
       // Strokes change the stroke bounds, but not the position:
       this._bounds = undefined
     }
-    if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) {
+    if (isGeometry) {
+      this._outline = undefined
+    }
+    if (isGeometry || flags & (ChangeFlag.TRANSFORM | ChangeFlag.STROKE)) {
       // Dashes aligned to corners are fitted to both, see strokeItem():
       this._alignedDashes = undefined
-    }
-    if (flags & ChangeFlag.MATRIX) {
-      this._globalMatrix = undefined
-    }
-    if (cacheParent && flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) {
       // Clear cached bounds of all items that this item contributes to.
       // We call this on the parent, since the information is cached on
       // the parent, see updateBoundsCache().
-      clearBoundsCache(cacheParent)
+      if (cacheParent) {
+        clearBoundsCache(cacheParent)
+      }
+    }
+    if (flags & ChangeFlag.TRANSFORM) {
+      this._globalMatrix = undefined
     }
     if (flags & ChangeFlag.CHILDREN) {
       // Clear cached bounds of all items that this item contributes to.
@@ -451,11 +452,11 @@ export class Item extends Emitter {
       // child triggers this notification on the parent.
       clearBoundsCache(this)
     }
-    // Changes of appearance make the buffers of the item and the groups
-    // that contain it stale, see Group#buffered, as well as the output of
-    // their effects, see #getEffectOutput(), and change the definition
+    // Changes of what the item draws make the buffers of the item and the
+    // groups that contain it stale, see Group#buffered, as well as the output
+    // of their effects, see #getEffectOutput(), and change the definition
     // that the top-most of them is the item of, notified below for itself:
-    if (flags & ChangeFlag.APPEARANCE) {
+    if (flags & ~ChangeFlag.METADATA) {
       for (let item: Item | null = this; item; item = item._parent) {
         if (item._buffer) {
           item._buffer.matrix = null
@@ -473,11 +474,9 @@ export class Item extends Emitter {
     }
     // A child that its parent doesn't show is part of the parent, as a
     // text's path is: its changes are the parent's.
-    const isOwner = this._getChangeOwner() === this
-    if (project) {
-      project._changed(flags, isOwner ? this : undefined)
-    }
-    if (!isOwner) {
+    if (this._getChangeOwner() === this) {
+      project?._changed(flags, this)
+    } else {
       // Only children have other owners:
       this._parent!._changed(flags)
     }
@@ -610,7 +609,7 @@ export class Item extends Emitter {
       addNamed(owner._children!, owner._namedChildren, name, this)
     }
     this._name = name || null
-    this._changed(ChangeFlag.ATTRIBUTE)
+    this._changed(ChangeFlag.METADATA)
   }
 
   /**
@@ -731,7 +730,7 @@ export class Item extends Emitter {
           }
         : null
       this.layer?._updateTextWrap(this)
-      this._changed(Change.ATTRIBUTE)
+      this._changed(ChangeFlag.METADATA)
     }
   }
 
@@ -751,7 +750,7 @@ export class Item extends Emitter {
       this._project._updateSelection(this)
       // The project draws the selection over the items, so it doesn't
       // change them, nor the buffers they're drawn into:
-      this._project._changed(Change.SELECTION, this._getChangeOwner())
+      this._project._changed(ChangeFlag.SELECTION, this._getChangeOwner())
     }
   }
 
@@ -841,9 +840,8 @@ export class Item extends Emitter {
         this.fillColor = null
         this.strokeColor = null
       }
-      this._changed(Change.ATTRIBUTE)
-      // Tell the parent the clipping mask has changed
-      this._parent?._changed(ChangeFlag.CLIPPING)
+      this._changed(ChangeFlag.COMPOSITE)
+      this._parent?._changed(ChangeFlag.CHILDREN)
     }
   }
 
@@ -1320,7 +1318,7 @@ export class Item extends Emitter {
     if (this._applyMatrix) {
       transformItem(this, null, { recursively: true, isDirect: true })
     } else {
-      this._changed(Change.MATRIX)
+      this._changed(ChangeFlag.TRANSFORM)
     }
   }
 
@@ -2636,11 +2634,11 @@ export class Item extends Emitter {
           item.name = name
         }
         if (notifySelf) {
-          item._changed(Change.INSERTION)
+          item._changed(ChangeFlag.STRUCTURE)
         }
         project._view?._invalidate(item)
       }
-      this._changed(Change.CHILDREN)
+      this._changed(ChangeFlag.CHILDREN)
       return list
     }
     return null
@@ -2793,7 +2791,7 @@ export class Item extends Emitter {
       // is logged. We only need this notification if we're tracking
       // changes.
       if (notifySelf && project._changes) {
-        this._changed(Change.INSERTION)
+        this._changed(ChangeFlag.STRUCTURE)
       }
       project._view?._invalidate(this)
       // Handle index separately from owner: There are situations where
@@ -2810,7 +2808,7 @@ export class Item extends Emitter {
       }
       // Notify owner of changed children (this can be the project too).
       if (notifyParent) {
-        owner._changed(Change.CHILDREN, this)
+        owner._changed(ChangeFlag.CHILDREN, this)
       }
       this._parent = null
       return true
@@ -2882,7 +2880,7 @@ export class Item extends Emitter {
       removed[i]._remove({ notifyParent: false })
     }
     if (removed.length > 0) {
-      this._changed(Change.CHILDREN)
+      this._changed(ChangeFlag.CHILDREN)
     }
     return removed
   }
@@ -2909,8 +2907,9 @@ export class Item extends Emitter {
       // Adjust indices
       for (const [i, child] of children.entries()) {
         child._index = i
+        child._changed(ChangeFlag.STRUCTURE)
       }
-      this._changed(Change.CHILDREN)
+      this._changed(ChangeFlag.CHILDREN)
       this._project._hosting?.reordered(this)
     }
   }
@@ -3612,7 +3611,7 @@ export class Item extends Emitter {
   }
 
   set locked(locked: boolean) {
-    this._setAttribute('_locked', locked, ChangeFlag.ATTRIBUTE)
+    this._setAttribute('_locked', locked, ChangeFlag.METADATA)
   }
 
   /**
@@ -3637,7 +3636,15 @@ export class Item extends Emitter {
   }
 
   set visible(visible: boolean) {
-    this._setAttribute('_visible', visible, Change.ATTRIBUTE | Change.GEOMETRY)
+    if (visible !== this._visible) {
+      this._visible = visible
+      this._changed(ChangeFlag.COMPOSITE)
+      // Hidden items leave the bounds of the items that contain them:
+      const cacheParent = this._parent ?? this._symbol
+      if (cacheParent) {
+        clearBoundsCache(cacheParent)
+      }
+    }
   }
 
   /**
@@ -3685,7 +3692,7 @@ export class Item extends Emitter {
   }
 
   set blendMode(blendMode: BlendMode) {
-    this._setAttribute('_blendMode', blendMode, Change.ATTRIBUTE)
+    this._setAttribute('_blendMode', blendMode, ChangeFlag.COMPOSITE)
   }
 
   /**
@@ -3717,7 +3724,7 @@ export class Item extends Emitter {
   }
 
   set opacity(opacity: number) {
-    this._setAttribute('_opacity', opacity, Change.ATTRIBUTE)
+    this._setAttribute('_opacity', opacity, ChangeFlag.COMPOSITE)
   }
 
   /**
@@ -3733,7 +3740,7 @@ export class Item extends Emitter {
   }
 
   set guide(guide: boolean) {
-    this._setAttribute('_guide', guide, Change.ATTRIBUTE)
+    this._setAttribute('_guide', guide, ChangeFlag.COMPOSITE)
   }
 
   /**
@@ -4042,7 +4049,7 @@ export class Item extends Emitter {
   // Sets the attribute and notifies of the change, if it changes. Not
   // #private, as hosted shells skip the constructor, see Hosting:
   _setAttribute<
-    K extends '_locked' | '_visible' | '_blendMode' | '_opacity' | '_guide'
+    K extends '_locked' | '_blendMode' | '_opacity' | '_guide'
   >(key: K, value: this[K], flags: number) {
     if (value !== this[key]) {
       this[key] = value

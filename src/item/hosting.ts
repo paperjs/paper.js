@@ -37,7 +37,7 @@ export interface Hosting {
   arrive(item: Item, project: Project): void
   // The copy of an item of this project was made in another one:
   copied(copy: Item, project: Project): void
-  changed(item: Item): void
+  changed(item: Item, flags: number): void
   // A script reaches the data of the item, which it may change in place:
   watchData(item: Item): void
   reordered(item: Item): void

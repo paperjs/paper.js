@@ -11,7 +11,7 @@
  */
 
 import {
-  Change,
+  ChangeFlag,
   HitResult,
   Item,
   LinkedSize,
@@ -310,7 +310,7 @@ export class Shape extends Item {
             ? new Size(width / 2, height / 2)
             : Size.coerce(this._radius)
       }
-      this._changed(Change.GEOMETRY)
+      this._changed(ChangeFlag.GEOMETRY)
     }
   }
 
@@ -344,7 +344,7 @@ export class Shape extends Item {
         ;(this._radius as Size)._set(width / 2, height / 2)
       }
       this._size._set(width, height)
-      this._changed(Change.GEOMETRY)
+      this._changed(ChangeFlag.GEOMETRY)
     }
   }
 
@@ -403,7 +403,7 @@ export class Shape extends Item {
         }
       }
     }
-    this._changed(Change.GEOMETRY)
+    this._changed(ChangeFlag.GEOMETRY)
   }
 
   isEmpty(): boolean {

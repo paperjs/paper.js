@@ -11,7 +11,6 @@
  */
 
 import {
-  ChangeFlag,
   Matrix,
   Point,
   Rectangle,
@@ -67,6 +66,7 @@ export class CanvasBackend implements ViewBackend {
   #view: View
   #overlay: HTMLCanvasElement | null = null
   #updateAll = true
+  #bufferVersion = 0
   #updateAreas: Rectangle[] = []
   #updateItems = new Set<Item>()
   #drawnMatrix: Matrix | null = null
@@ -113,10 +113,9 @@ export class CanvasBackend implements ViewBackend {
 
   invalidate(item?: Item, flags?: number) {
     if (!item) {
-      this.#updateAll ||= !(flags && flags & ChangeFlag.VIEW)
-      return
-    }
-    if (flags && flags & ChangeFlag.CHILDREN) {
+      // Changes that no item reports make all buffers stale too:
+      this.#updateAll = true
+      this.#bufferVersion++
       return
     }
     const items = this.#updateItems
@@ -211,14 +210,14 @@ export class CanvasBackend implements ViewBackend {
       )
       return isMoved
     }
-    if (project && force) {
-      project._bufferVersion++
-    }
     if (!clips) {
       ctx.clearRect(0, 0, size.width + 1, size.height + 1)
       this.#releaseKept()
     }
     if (project) {
+      if (force) {
+        this.#bufferVersion++
+      }
       const steps = this.#drawSteps(project, ctx, view._matrix, update)
       while (!steps.next().done) {
         // All in one go.
@@ -464,6 +463,7 @@ export class CanvasBackend implements ViewBackend {
   ): Generator<void> {
     const view = this.#view
     const ratio = view._pixelRatio
+    const bufferVersion = this.#bufferVersion
     let parts = update?.clips
     if (!parts) {
       if (update && project._needsPieces) {
@@ -486,13 +486,26 @@ export class CanvasBackend implements ViewBackend {
           matrix,
           ratio,
           view,
-          { areas: [inverse._transformBounds(clip)], clip, isMoved, padding },
+          {
+            areas: [inverse._transformBounds(clip)],
+            clip,
+            isMoved,
+            padding,
+            bufferVersion
+          },
           count
         )
         ctx.restore()
       }
     } else {
-      yield* project._drawSteps(ctx, matrix, ratio, view, update, count)
+      yield* project._drawSteps(
+        ctx,
+        matrix,
+        ratio,
+        view,
+        { ...update, bufferVersion },
+        count
+      )
     }
   }
 

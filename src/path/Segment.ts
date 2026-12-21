@@ -12,7 +12,7 @@
 
 import {
   Base,
-  Change,
+  ChangeFlag,
   CurveLocation,
   SegmentPoint,
   SegmentSelection,
@@ -230,7 +230,7 @@ export class Segment extends Base {
           curves[index]?._changed()
         }
       }
-      path._changed(Change.SEGMENTS)
+      path._changed(ChangeFlag.GEOMETRY)
     }
   }
 
@@ -405,7 +405,7 @@ export class Segment extends Base {
       // Item#selection:
       const project = path._project
       if (project) {
-        project._changed(Change.SELECTION, path._getChangeOwner())
+        project._changed(ChangeFlag.SELECTION, path._getChangeOwner())
       }
     }
   }

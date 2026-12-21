@@ -11,10 +11,10 @@
  */
 
 import {
-  Change,
   ChangeFlag,
   Definition,
   Item,
+  SymbolItem,
   clearBoundsCache
 } from '../internal.ts'
 
@@ -34,7 +34,10 @@ export class ItemDefinition extends Definition {
   // Called whenever the definition's item changes:
   // @override
   _changed(flags: number) {
-    if (flags & ChangeFlag.GEOMETRY) {
+    if (
+      flags &
+      (ChangeFlag.GEOMETRY | ChangeFlag.TRANSFORM | ChangeFlag.CHILDREN)
+    ) {
       // Clear cached bounds of all items that this definition is linked to.
       clearBoundsCache(this)
     }
@@ -54,15 +57,30 @@ export class ItemDefinition extends Definition {
     if (item._symbol) {
       item = item.clone(false)
     }
+    // The placements in the item draw as part of the definition, see
+    // SymbolItem#_installEvents():
+    const getPlacements = (item: Item) => {
+      const placements = item.getItems({ class: SymbolItem }) as SymbolItem[]
+      if (item instanceof SymbolItem) {
+        placements.push(item)
+      }
+      return placements
+    }
     // Remove previous item's reference to this definition
     if (this._item) {
       this._item._symbol = null
+      for (const placement of getPlacements(this._item)) {
+        placement._definition?._placements.delete(placement)
+      }
     }
     this._item = item
     // Remove item from the scene graph, as it's embedded in the definition now.
     item.remove()
     item.selected = false
     item._symbol = this
-    this._changed(Change.GEOMETRY)
+    for (const placement of getPlacements(item)) {
+      placement._definition?._placements.add(placement)
+    }
+    this._changed(ChangeFlag.GEOMETRY)
   }
 }

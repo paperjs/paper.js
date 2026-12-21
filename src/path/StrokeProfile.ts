@@ -12,7 +12,7 @@
 
 import {
   CURVETIME_EPSILON,
-  Change,
+  ChangeFlag,
   GEOMETRIC_EPSILON,
   StrokeProfileStop,
   clamp,
@@ -130,7 +130,7 @@ export class StrokeProfile {
     if (!stops.length) {
       path._strokeProfile = null
     }
-    path._changed(Change.STROKE)
+    path._changed(ChangeFlag.STROKE)
   }
 
   // Lets go of the stops that aren't among the given ones, which keep their

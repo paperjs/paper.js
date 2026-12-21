@@ -11,7 +11,6 @@
  */
 
 import {
-  Change,
   Emitter,
   Item,
   KeyEvent,
@@ -382,9 +381,20 @@ export class View extends Emitter {
     this._backend?.onFastZoomChange?.(fastZoom)
   }
 
-  // Notifies the active backend that an item or the view changed:
+  // Tells the backend what to draw again, all of it without an item, and
+  // requests an update:
   _invalidate(item?: Item, flags?: number) {
     this._backend?.invalidate(item, flags)
+    this.#requestUpdate()
+  }
+
+  // Never draw changes right away: mark the view as "dirty" and request an
+  // update through #requestUpdate():
+  #requestUpdate() {
+    this._needsUpdate = true
+    if (!this._requested && this._autoUpdate) {
+      this.requestUpdate()
+    }
   }
 
   /**
@@ -521,7 +531,8 @@ export class View extends Emitter {
   }
 
   _changed() {
-    this._project?._changed(Change.VIEW)
+    // The backends compare the view's matrix with the one they drew with:
+    this.#requestUpdate()
     // Force recalculation of these values next time they are requested.
     this.#bounds = this.#decomposed = undefined
   }

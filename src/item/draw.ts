@@ -71,6 +71,9 @@ export type DrawParam = {
   isMoved?: boolean
   // How far the selection reaches beyond the bounds of selected items:
   padding?: number
+  // The version of the view's buffers, which forced updates and changes that
+  // no item reports increase, see CanvasBackend#invalidate():
+  bufferVersion?: number
   // Set while items that need a canvas of their own are drawn into shared
   // ones ahead of the others, see drawIsolatedItems():
   isolation?: Isolation
@@ -305,7 +308,10 @@ function takeArea(shelf: Shelf, { width, height }: Size): Point | null {
 
 // What a view passes on to drawing when it updates, see View#_takeUpdate(),
 // with the parts of the view that it draws again, each on its own:
-export type ViewUpdate = Pick<DrawParam, 'areas' | 'isMoved' | 'padding'> & {
+export type ViewUpdate = Pick<
+  DrawParam,
+  'areas' | 'isMoved' | 'padding'
+> & {
   clips?: Rectangle[]
 }
 
@@ -925,12 +931,11 @@ export function drawItem(
       item._buffered && param.view && !param.clipItem
         ? (item._buffer ??= {})
         : null
-    const version = item._project._bufferVersion
     viewMatrix = getViewMatrix(param)
     isFresh = (
       !!buffer &&
-      viewMatrix.equals(buffer.matrix) &&
-      buffer.version === version
+      buffer.version === param.bufferVersion &&
+      viewMatrix.equals(buffer.matrix)
     )
     // Apply the parent's global matrix to the calculation of correct
     // bounds, with what effects and shadows draw (#1628).
@@ -939,7 +944,7 @@ export function drawItem(
       : getViewBounds(item, viewMatrix, param.viewMatrix, parentMatrix)
     if (buffer) {
       buffer.matrix = viewMatrix
-      buffer.version = version
+      buffer.version = param.bufferVersion
       buffer.bounds = bounds
     }
     // Only cover the part of the bounds that is visible on the canvas

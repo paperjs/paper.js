@@ -13,128 +13,88 @@
 /**
  * The flags that describe what has changed in an item, as reported by
  * {@link Project#takeChanges()}. They are bit flags that can be combined.
+ * All of them but `METADATA` change what the item draws.
  */
 export const ChangeFlag = {
   /**
-   * Anything affecting the appearance of an item, including GEOMETRY,
-   * STROKE, STYLE and ATTRIBUTE (except for the invisible ones: locked, name)
+   * The item's place in the scene graph: inserted, removed or moved
    *
    * @property
    */
-  APPEARANCE: 0x1,
+  STRUCTURE: 0x1,
 
   /**
-   * A change in the item's children
+   * The item's stored {@link Item#matrix}
    *
    * @property
    */
-  CHILDREN: 0x2,
+  TRANSFORM: 0x2,
 
   /**
-   * A change of the item's place in the scene graph (removed, inserted,
-   * moved)
+   * The item's own content: segments, shape, text layout, raster size, or
+   * the definition that a symbol item places
    *
    * @property
    */
-  INSERTION: 0x4,
+  GEOMETRY: 0x4,
 
   /**
-   * Item geometry (path, bounds)
+   * The geometry of the stroke, including whether there is one
    *
    * @property
    */
-  GEOMETRY: 0x8,
+  STROKE: 0x8,
 
   /**
-   * The item's matrix has changed
+   * The fill and stroke colors, gradients and patterns
    *
    * @property
    */
-  MATRIX: 0x10,
+  PAINT: 0x10,
 
   /**
-   * Only segment(s) have changed, and affected curves have already been
-   * notified. This is to implement an optimization in _changed() calls
+   * How the item is composited: opacity, blend mode, visibility, clip mask,
+   * guide, isolation, buffering, effects
    *
    * @property
    */
-  SEGMENTS: 0x20,
+  COMPOSITE: 0x20,
 
   /**
-   * Stroke geometry (excluding color)
+   * What doesn't draw: name, locked, data
    *
    * @property
    */
-  STROKE: 0x40,
-
-  /**
-   * Fill style or stroke color / dash
-   *
-   * @property
-   */
-  STYLE: 0x80,
-
-  /**
-   * Item attributes: visible, blendMode, locked, name, opacity, clipMask ...
-   *
-   * @property
-   */
-  ATTRIBUTE: 0x100,
+  METADATA: 0x40,
 
   /**
    * Text content
    *
    * @property
    */
-  CONTENT: 0x200,
+  CONTENT: 0x80,
 
   /**
    * Raster pixels
    *
    * @property
    */
-  PIXELS: 0x400,
+  PIXELS: 0x100,
 
   /**
-   * Clipping in one of the child items
+   * The selection of the item or of its segments, which draws over the items
    *
    * @property
    */
-  CLIPPING: 0x800,
+  SELECTION: 0x200,
 
   /**
-   * The view has been transformed
+   * The item's children: inserted, removed or reordered. Their own changes
+   * tell what they draw
    *
    * @property
    */
-  VIEW: 0x1000,
-
-  /**
-   * The selection of the item or of its segments has changed. Selection
-   * changes also carry `ATTRIBUTE`.
-   *
-   * @property
-   */
-  SELECTION: 0x2000
-}
-
-// Shortcuts to often used ChangeFlag values including APPEARANCE
-export const Change = {
-  // CHILDREN also changes GEOMETRY, since removing children from groups
-  // changes bounds.
-  CHILDREN: ChangeFlag.CHILDREN | ChangeFlag.GEOMETRY | ChangeFlag.APPEARANCE,
-  // Changing the insertion can change the appearance through parent's matrix.
-  INSERTION: ChangeFlag.INSERTION | ChangeFlag.APPEARANCE,
-  GEOMETRY: ChangeFlag.GEOMETRY | ChangeFlag.APPEARANCE,
-  MATRIX: ChangeFlag.MATRIX | ChangeFlag.GEOMETRY | ChangeFlag.APPEARANCE,
-  SEGMENTS: ChangeFlag.SEGMENTS | ChangeFlag.GEOMETRY | ChangeFlag.APPEARANCE,
-  STROKE: ChangeFlag.STROKE | ChangeFlag.STYLE | ChangeFlag.APPEARANCE,
-  STYLE: ChangeFlag.STYLE | ChangeFlag.APPEARANCE,
-  ATTRIBUTE: ChangeFlag.ATTRIBUTE | ChangeFlag.APPEARANCE,
-  CONTENT: ChangeFlag.CONTENT | ChangeFlag.GEOMETRY | ChangeFlag.APPEARANCE,
-  PIXELS: ChangeFlag.PIXELS | ChangeFlag.APPEARANCE,
-  VIEW: ChangeFlag.VIEW | ChangeFlag.APPEARANCE,
-  SELECTION: ChangeFlag.SELECTION | ChangeFlag.ATTRIBUTE | ChangeFlag.APPEARANCE
+  CHILDREN: 0x400
 }
 
 export const ItemSelection = {
