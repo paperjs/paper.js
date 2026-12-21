@@ -143,22 +143,22 @@
         });
 
         runTest('SVG gears', function() {
-            var group = paper.project.importSVG(document.getElementById('svggears'), svgOptions);
+            var group = paper.project.importSvg(document.getElementById('svggears'), svgOptions);
             return group.children;
         });
 
         runTest('Glyphs imported from SVG', function() {
-            var group = paper.project.importSVG(document.getElementById('glyphsys'), svgOptions);
+            var group = paper.project.importSvg(document.getElementById('glyphsys'), svgOptions);
             return group.children;
         });
 
         runTest('CompoundPaths 1', function() {
-            var group = paper.project.importSVG(document.getElementById('glyphsacirc'), svgOptions);
+            var group = paper.project.importSvg(document.getElementById('glyphsacirc'), svgOptions);
             return group.children;
         });
 
         runTest('CompoundPaths 2 - holes', function() {
-            var group = paper.project.importSVG(document.getElementById('glyphsacirc'), svgOptions);
+            var group = paper.project.importSvg(document.getElementById('glyphsacirc'), svgOptions);
             var pathA = group.children[0];
             var pathB = new CompoundPath();
             group.children[1].clockwise = true;
@@ -168,13 +168,13 @@
         });
 
         runTest('CompoundPaths 3 !', function() {
-            var group = paper.project.importSVG(document.getElementById('svggreenland'), svgOptions);
+            var group = paper.project.importSvg(document.getElementById('svggreenland'), svgOptions);
             group.children[1].scale(0.5, 1).translate([25.5, 0]);
             return group.children;
         });
 
         runTest('CompoundPaths 4 - holes and islands 1', function() {
-            var group = paper.project.importSVG(document.getElementById('glyphsacirc'), svgOptions);
+            var group = paper.project.importSvg(document.getElementById('glyphsacirc'), svgOptions);
             var pathA = group.children[0];
             var pathB = new CompoundPath();
             group.children[1].clockwise = true;
@@ -184,7 +184,7 @@
         });
 
         runTest('CompoundPaths 5 - holes and islands 2', function() {
-            var group = paper.project.importSVG(document.getElementById('glyphsacirc'), svgOptions);
+            var group = paper.project.importSvg(document.getElementById('glyphsacirc'), svgOptions);
             var pathA = group.children[0];
             var pathB = new CompoundPath();
             group.children[1].clockwise = true;
@@ -197,7 +197,7 @@
         });
 
         runTest('CompoundPaths 6 - holes and islands 3', function() {
-            var group = paper.project.importSVG(document.getElementById('glyphsacirc'), svgOptions);
+            var group = paper.project.importSvg(document.getElementById('glyphsacirc'), svgOptions);
             var pathA = group.children[0];
             var pathB = new CompoundPath();
             var npath = Path.circle([110, 110], 100);

@@ -123,7 +123,7 @@ function testTiles(options, getOffset, message) {
     `${message}, expanded`
   )
   // And so does SVG, which repeats what reaches into its tiles:
-  const imported = paper.project.importSVG(path.exportSVG({ asString: true }))
+  const imported = paper.project.importSvg(path.exportSvg({ asString: true }))
   comparePixels(
     imported,
     repeatItem(area(), createBars(), getOffset, options),
@@ -359,7 +359,7 @@ describe('PatternDefinition', () => {
   })
 
   test('SVG import clips the content of patterns by their tiles', () => {
-    const imported = paper.project.importSVG(
+    const imported = paper.project.importSvg(
       '<svg xmlns="http://www.w3.org/2000/svg">' +
       '<pattern id="p" width="10" height="10" patternUnits="userSpaceOnUse">' +
       '<rect width="15" height="5" fill="red" fill-opacity="0.5"/>' +
@@ -391,7 +391,7 @@ describe('PatternDefinition', () => {
       'patternContentUnits="objectBoundingBox">' +
       '<rect width="0.5" height="0.25" fill="red" fill-opacity="0.5"/>'
     ]) {
-      const imported = paper.project.importSVG(
+      const imported = paper.project.importSvg(
         '<svg xmlns="http://www.w3.org/2000/svg">' +
         pattern +
         '</pattern>' +
@@ -552,8 +552,8 @@ describe('PatternDefinition', () => {
         .scale(2)
     ]
     for (const item of items) {
-      const svg = item.exportSVG({ asString: true })
-      const imported = paper.project.importSVG(svg)
+      const svg = item.exportSvg({ asString: true })
+      const imported = paper.project.importSvg(svg)
       equals(imported.fillColor.type, 'pattern', item.className)
       comparePixels(imported, item, item.className)
     }
@@ -578,14 +578,14 @@ describe('PatternDefinition', () => {
       strokeWidth: 10
     }).scale(2)
     const { project } = paper
-    const json = project.exportJSON()
+    const json = project.exportJson()
     equals(
       json.match(/"PatternDefinition"/g).length,
       1,
       'the pattern is shared'
     )
     const copy = new Project()
-    copy.importJSON(json)
+    copy.importJson(json)
     equals(copy, project, null, { dontShareProject: true })
     const [path, shape] = copy.activeLayer.children
     equals(path.fillColor.pattern === shape.strokeColor.pattern, true)

@@ -51,7 +51,7 @@ import {
 import type { PointLike, SelectablePoint } from '../basic/Point.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 import type { CurveType, CurveValues } from '../values/curve.ts'
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
 
 const { abs } = Math
 
@@ -189,7 +189,7 @@ export class Curve extends Base {
     this._segment2 = segment2 ?? new Segment(point2, handle2, null)
   }
 
-  _serialize(options: JSONOptions, dictionary: JSONDictionary) {
+  _serialize(options: JsonOptions, dictionary: JsonDictionary) {
     // If it has no handles, only serialize points, otherwise handles too.
     return serialize(
       this.hasHandles()

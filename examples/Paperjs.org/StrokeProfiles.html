@@ -634,7 +634,7 @@
         });
 
         document.getElementById('export').addEventListener('click', function() {
-            var json = path.exportJSON();
+            var json = path.exportJson();
             this.href = URL.createObjectURL(new Blob([json],
                     { type: 'application/json' }));
         });

@@ -34,7 +34,7 @@ import type { SizeLike } from '../basic/Size.ts'
 import type { Item } from '../item/Item.ts'
 import type { Color } from './Color.ts'
 import type { Project } from '../item/Project.ts'
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
 
 const { abs, ceil, floor, hypot, log2, max, round } = Math
 
@@ -135,7 +135,7 @@ export class PatternDefinition extends ItemDefinition {
   }
 
   // @override
-  _serializeDefinition(options: JSONOptions, dictionary: JSONDictionary) {
+  _serializeDefinition(options: JsonOptions, dictionary: JsonDictionary) {
     return dictionary.add(this, () => {
       const json: unknown[] = [this._item]
       // Leave out the options that are the defaults:

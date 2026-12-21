@@ -29,7 +29,7 @@ import type { PointLike, SelectablePoint } from '../basic/Point.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 import type { Curve } from './Curve.ts'
 import type { Path } from './Path.ts'
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
 
 /**
  * The properties that a segment can be created from, as an object.
@@ -171,7 +171,7 @@ export class Segment extends Base {
     }
   }
 
-  _serialize(options: JSONOptions, dictionary: JSONDictionary) {
+  _serialize(options: JsonOptions, dictionary: JsonDictionary) {
     const point = this._point
     const selection = this._selection
     const name = this._name

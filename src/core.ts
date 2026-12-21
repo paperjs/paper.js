@@ -64,8 +64,8 @@ export {
   Numerical,
   PaperScope,
   registerClasses,
-  exportJSON,
-  importJSON,
+  exportJson,
+  importJson,
   use,
   effects,
   raster,
@@ -103,10 +103,10 @@ export type {
 } from './core/backends.ts'
 export type { ChangeEvent } from './item/Project.ts'
 export type { ItemProps, Props } from './item/props.ts'
-export type { ExportJSONOptions } from './core/serialization.ts'
+export type { ExportJsonOptions } from './core/serialization.ts'
 export type { SvgNode } from './svg/svgElement.ts'
-export type { SVGExportOptions } from './svg/svgExport.ts'
-export type { SVGImportOptions } from './svg/svgImport.ts'
+export type { SvgExportOptions } from './svg/svgExport.ts'
+export type { SvgImportOptions } from './svg/svgImport.ts'
 export type { TextOrientation } from './text/TextItem.ts'
 export type { PathTextAlignment } from './text/PathText.ts'
 export type { VerticalAlign } from './text/AreaText.ts'

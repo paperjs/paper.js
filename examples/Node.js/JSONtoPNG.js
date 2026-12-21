@@ -5,6 +5,6 @@ import paper from 'paper/node'
 
 paper.setup(paper.createCanvas(612, 792))
 const data = await readFile('./in.json', { encoding: 'utf8' })
-paper.project.importJSON(data)
+paper.project.importJson(data)
 await paper.view.exportImage(path.resolve('./out.png'))
 console.log('Saved!')

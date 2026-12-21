@@ -10,9 +10,9 @@
  * All rights reserved.
  */
 
-import { Base, ChangeFlag, getScope, getUID } from '../internal.ts'
+import { Base, ChangeFlag, getScope, getUid } from '../internal.ts'
 import type { Project } from './Project.ts'
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
 
 // The private base of all definitions, which items and colors share by
 // reference: their name, project and id, the key of the host's definition
@@ -26,7 +26,7 @@ export class Definition extends Base {
 
   constructor() {
     super()
-    this._id = getUID()
+    this._id = getUid()
     this.project = getScope().project
   }
 
@@ -76,14 +76,14 @@ export class Definition extends Base {
   }
 
   // Definitions that the host shares export as references to their keys:
-  _serialize(options: JSONOptions, dictionary: JSONDictionary) {
+  _serialize(options: JsonOptions, dictionary: JsonDictionary) {
     return this._key != null
       ? ['@' + this._key]
       : this._serializeDefinition(options, dictionary)
   }
 
   // @overridable
-  _serializeDefinition(options: JSONOptions, dictionary: JSONDictionary): any {
+  _serializeDefinition(options: JsonOptions, dictionary: JsonDictionary): any {
     // To be overridden in subclasses.
   }
 

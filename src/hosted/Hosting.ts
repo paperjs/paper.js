@@ -39,14 +39,14 @@ import {
   getClass,
   getScope,
   getTextSetting,
-  getUID,
-  importJSONInto,
+  getUid,
+  importJsonInto,
   inject,
   serialize,
   setMatrix,
   splitDictionary
 } from '../internal.ts'
-import type { ExportJSONOptions } from '../core/serialization.ts'
+import type { ExportJsonOptions } from '../core/serialization.ts'
 import type { Color } from '../style/Color.ts'
 import type { TextLine } from '../text/layout.ts'
 import type { BoundsOptions } from '../item/Item.ts'
@@ -210,8 +210,8 @@ export class DocumentHosting implements Hosting {
 
   // Imports the host's JSON, resolving its references to the definitions
   // that the host shares between items, see Project#host:
-  importJSON(json: any[] | string, target?: Item) {
-    return importJSONInto(json, target, key => this.getDefinition(key))
+  importJson(json: any[] | string, target?: Item) {
+    return importJsonInto(json, target, key => this.getDefinition(key))
   }
 
   // Creates or reuses the items that the host's columns describe, as the
@@ -230,7 +230,7 @@ export class DocumentHosting implements Hosting {
       let item = itemsByKey[key]
       if (!item || item.constructor !== getClass(type)) {
         item = itemsByKey[key] = Object.create(getShell(type))
-        item._id = getUID()
+        item._id = getUid()
         item._key = key
         item._project = project
         item._matrix = new Matrix()
@@ -360,7 +360,7 @@ export class DocumentHosting implements Hosting {
       !isLoading &&
       !this.dataItems.has(item)
     ) {
-      this.dataItems.set(item, getDataJSON(item))
+      this.dataItems.set(item, getDataJson(item))
     }
   }
 
@@ -372,7 +372,7 @@ export class DocumentHosting implements Hosting {
       !!project._changes &&
       [...this.dataItems].some(
         ([item, json]) => (
-          item._project === project && getDataJSON(item) !== json
+          item._project === project && getDataJson(item) !== json
         )
       )
     )
@@ -393,7 +393,7 @@ export class DocumentHosting implements Hosting {
         ) {
           dataItems.delete(item)
         } else {
-          const json = getDataJSON(item)
+          const json = getDataJson(item)
           if (json !== taken) {
             dataItems.set(item, json)
             project._changed(ChangeFlag.METADATA, item)
@@ -432,7 +432,7 @@ export class DocumentHosting implements Hosting {
       // gives the definitions that its items refer to:
       whileLoading(this.project, () => {
         const json = this.host.getDefinition?.(key)
-        const loaded = json && this.importJSON(json)
+        const loaded = json && this.importJson(json)
         // Hosts give empty definitions for the keys that they have none of,
         // so nothing is a mistake of the host, e.g. in the form of its keys:
         if (!loaded) {
@@ -529,7 +529,7 @@ export class DocumentHosting implements Hosting {
     const json = this.host.getDefinition?.(definition._key!)
     if (definition instanceof SwatchDefinition) {
       const loaded: SwatchDefinition = json
-        ? this.importJSON(json)
+        ? this.importJson(json)
         : new SwatchDefinition()
       // Gradients pass their changes on to their swatch, so it takes a copy:
       if (loaded.gradient) {
@@ -542,7 +542,7 @@ export class DocumentHosting implements Hosting {
       definition._name = loaded._name
     } else {
       const loaded: ItemDefinition = json
-        ? this.importJSON(json)
+        ? this.importJson(json)
         : new (definition.constructor as new (item: Item) => ItemDefinition)(
             new Group({ insert: false })
           )
@@ -571,7 +571,7 @@ export class DocumentHosting implements Hosting {
   }
 
   // Exports the item's own content, see Project#exportContent():
-  exportContent(item: Item, options?: ExportJSONOptions) {
+  exportContent(item: Item, options?: ExportJsonOptions) {
     const json = serialize(item, { ...options, content: true })
     return options?.asString === false ? json : JSON.stringify(json)
   }
@@ -586,14 +586,14 @@ export class DocumentHosting implements Hosting {
         // only take whether they are selected themselves:
         const { root } = splitDictionary(data)
         item._changeSelection(ItemSelection.ITEM, !!root[1].selected)
-        item._importJSON(data, { children: true, selected: true })
+        item._importJson(data, { children: true, selected: true })
       } else {
-        item._importJSON(data)
+        item._importJson(data)
       }
     })
     // The data is the host's as it is now:
     if (this.dataItems.has(item)) {
-      this.dataItems.set(item, getDataJSON(item))
+      this.dataItems.set(item, getDataJson(item))
     }
   }
 
@@ -625,7 +625,7 @@ export class DocumentHosting implements Hosting {
     if (linked) {
       delete json[1].linked
     }
-    this.importJSON(json, item)
+    this.importJson(json, item)
     item._shell = false
     if (linked) {
       this.loadLinked(item, linked)
@@ -675,9 +675,9 @@ export class DocumentHosting implements Hosting {
     if (story) {
       text._story = story
     } else {
-      // importJSON() parses and deserializes the story's JSON. The hosts of
+      // importJson() parses and deserializes the story's JSON. The hosts of
       // texts give their stories:
-      text.set(this.importJSON(this.host.getStory!(text._key!)))
+      text.set(this.importJson(this.host.getStory!(text._key!)))
       for (const item of items) {
         if (item !== text) {
           this.loadContent(item)
@@ -819,7 +819,7 @@ export class DocumentHosting implements Hosting {
     const content = story._content
     // Text the script didn't edit since it loaded is the host's
     // own, which it can lay out without the JSON:
-    const json = item._key != null && !item._edited ? null : item.exportJSON()
+    const json = item._key != null && !item._edited ? null : item.exportJson()
     const layout = this.host.layOut(json, item._getStart(), item._key)
     item._visibleEnd = layout.end
     return layout.lines.map(line => {
@@ -1192,7 +1192,7 @@ function setRecord(item: Item, columns: HostColumns, i: number) {
 
 // Returns the data as it exports, see Item#_serialize(), where none is the same
 // as an empty object:
-function getDataJSON(item: Item): string {
+function getDataJson(item: Item): string {
   return JSON.stringify(serialize(item._data ?? {}, null, false))
 }
 
@@ -1379,7 +1379,7 @@ inject(Project.prototype, {
     return getHosting(this)?.getItemByKey(key) ?? null
   },
 
-  exportContent(this: Project, item: Item, options?: ExportJSONOptions) {
+  exportContent(this: Project, item: Item, options?: ExportJsonOptions) {
     return requireHosting(this, 'export content').exportContent(item, options)
   },
 
@@ -1538,7 +1538,7 @@ declare module '../item/Project.ts' {
      *
      * A host without `getChildren()` has no document of its own: the items
      * of the project are the document, which starts empty and loads through
-     * {@link #importJSON(json)}. Its items have no keys and are never
+     * {@link #importJson(json)}. Its items have no keys and are never
      * shells, so the host needs none of `getBounds()`, `getContent()`,
      * `getImage()`, `getStory()` and `getAncestorKeys()`. It can still share
      * definitions by their keys, and {@link #takeChanges()} lists the
@@ -1559,7 +1559,7 @@ declare module '../item/Project.ts' {
      *   them when their bounds are needed, and again after the host sent
      *   their record again.
      * - `getContent(key)`, which returns the node's own content in the form
-     *   of {@link Item#importJSON(json)}, without children. Linked text
+     *   of {@link Item#importJson(json)}, without children. Linked text
      *   gives `linked`, the keys of its story's text items in order, and
      *   leaves out its story. Rasters give their `size` without a `source`
      *   and `crossOrigin`, and those whose image is linked to a file give
@@ -1579,13 +1579,13 @@ declare module '../item/Project.ts' {
      * - `getStory(key)`, for linked text, which returns its story with the
      *   key of any of its text items: `content` or `runs`, `paragraphs`,
      *   and the character and paragraph styles, as
-     *   {@link Item#exportJSON(options)} writes them in the JSON of a
+     *   {@link Item#exportJson(options)} writes them in the JSON of a
      *   text item.
      * - `getAncestorKeys(key)`, which returns the keys from the top level
      *   down to the node's parent.
      * - Optionally `layOut(json, start, key)`, which lays out a text item
      *   from `start` in its story, given as the JSON string that
-     *   {@link Item#exportJSON(options)} writes of it as the script holds
+     *   {@link Item#exportJson(options)} writes of it as the script holds
      *   it, or as `null` where the script didn't change it since it
      *   loaded or the host took its changes with
      *   {@link Project#takeChanges()}, for the host to lay out its own
@@ -1608,13 +1608,13 @@ declare module '../item/Project.ts' {
      *   of its items refers to as `['@key']`, as in `fillColor: ['pattern',
      *   ['@pattern/Dots'], matrix]` or `definition: ['@symbol/Star']`.
      *   It returns the definition in the form of
-     *   {@link Item#exportJSON(options)}, with its whole item:
+     *   {@link Item#exportJson(options)}, with its whole item:
      *   `['PatternDefinition', item, { size, pitch, shift }]` or
      *   `['SymbolDefinition', item]`, always: for a key that it has no
      *   definition of, an empty one of the type, as
      *   `['SymbolDefinition', ['Group', {}]]`. Each definition loads
      *   once, and the JSON of the items that use it, as
-     *   {@link Item#exportJSON(options)} writes it, refers to it by its
+     *   {@link Item#exportJson(options)} writes it, refers to it by its
      *   key again. Definitions that scripts create have no key, and are
      *   written out whole, until the host sets their `key`, which it can
      *   only set once. {@link Project#takeChanges()} lists those that the
@@ -1667,29 +1667,29 @@ declare module '../item/Project.ts' {
 
     /**
      * Exports the item's own content as JSON, as
-     * {@link Item#exportJSON(options)} does, but without the children of
+     * {@link Item#exportJson(options)} does, but without the children of
      * groups and layers, which are items with content of their own. Compound
      * paths keep their paths. The definitions of the host are referred to by
      * their keys, see {@link #host}.
      *
      * @param item the item to export the content of
      * @param [options] the serialization options, see
-     *     {@link Item#exportJSON(options)}
+     *     {@link Item#exportJson(options)}
      * @return the exported JSON data
      */
     exportContent(
       item: Item,
-      options?: ExportJSONOptions & { asString?: true }
+      options?: ExportJsonOptions & { asString?: true }
     ): string
     exportContent(
       item: Item,
-      options: ExportJSONOptions & { asString: false }
+      options: ExportJsonOptions & { asString: false }
     ): unknown[]
 
     /**
      * Imports content that {@link #exportContent(item, options)} gave into
      * the item, e.g. to undo a change. What the JSON leaves out is reset, as
-     * {@link Item#importJSON(json)} does, but groups and layers keep their
+     * {@link Item#importJson(json)} does, but groups and layers keep their
      * children, with what is selected of them. The import is the host's,
      * not a change of a script, so {@link #takeChanges()} doesn't list it.
      *

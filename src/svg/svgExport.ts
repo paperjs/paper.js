@@ -56,7 +56,7 @@ import type { Direction, Style, StyleKey } from '../style/Style.ts'
 import type { View } from '../view/View.ts'
 import type { DashPattern } from '../values/path.ts'
 
-export type SVGExportOptions = {
+export type SvgExportOptions = {
   bounds?: 'view' | 'content' | RectangleLike
   matrix?: Matrix
   asString?: boolean
@@ -76,8 +76,8 @@ type Definitions = {
 }
 
 // The options of an export with its state, see createOptions():
-type Options = SVGExportOptions & {
-  // The item that exportItemSVG() exports, whose styles are written in full:
+type Options = SvgExportOptions & {
+  // The item that exportItemSvg() exports, whose styles are written in full:
   root?: Item
   isInSymbol?: boolean
   formatter: Formatter
@@ -439,7 +439,7 @@ function exportGradient(color: Color, options: Options): string {
       const { alpha } = stopColor
       attrs = {
         'offset': offset ?? i / (stops.length - 1),
-        'stop-color': stopColor.toCSS(true)
+        'stop-color': stopColor.toCss(true)
       }
       // See setAttributes() for why the opacity is separated from the color:
       if (alpha < 1) {
@@ -551,7 +551,7 @@ function exportShadow(item: Item, options: Options): string | null {
     result: 'offset'
   })
   add('feFlood', {
-    'flood-color': color.toCSS(true),
+    'flood-color': color.toCss(true),
     'flood-opacity': color.alpha,
     'result': 'color'
   })
@@ -785,11 +785,11 @@ function setAttributes(
             : value.pattern
               ? exportPattern(value, options)
               : // Hex, without the alpha, which goes into *-opacity:
-                value.toCSS(true)
+                value.toCss(true)
           : type === 'array'
             ? value.join(',')
             : type === 'lookup'
-              ? entry.toSVG![value]
+              ? entry.toSvg![value]
               : // Tracking is in thousandths of an em:
                 type === 'tracking'
                 ? value && `${value / 1000}em`
@@ -925,7 +925,7 @@ function exportDefinitions(
   const { nodes } = options.definitions
   if (nodes.length) {
     // We can only use svg nodes as definition containers. Wrap the node in
-    // one if it's a single item of another type, from Item#exportSVG():
+    // one if it's a single item of another type, from Item#exportSvg():
     if (svg.tag !== 'svg') {
       svg = createNode('svg', undefined, undefined, [node])
     }
@@ -934,7 +934,7 @@ function exportDefinitions(
   return options.asString ? serializeSvg(svg) : createSvgNodes(svg)
 }
 
-function exportSVG(item: Item, options: Options): SvgNode | null {
+function exportSvg(item: Item, options: Options): SvgNode | null {
   // Write the output of the item's effects in its place, expanded, and shapes
   // with aligned strokes as paths, see exportAlignedStroke(), with the item
   // itself stored:
@@ -946,7 +946,7 @@ function exportSVG(item: Item, options: Options): SvgNode | null {
     )
   )
   if (output) {
-    const node = exportSVG(output, options)
+    const node = exportSvg(output, options)
     if (node) {
       storeItem(item, node, options)
     }
@@ -989,7 +989,7 @@ function exportSVG(item: Item, options: Options): SvgNode | null {
 function storeItem(item: Item, node: SvgNode, options: Options) {
   node.attributes['data-paper-item'] = JSON.stringify({
     check: getGeometryHash(node),
-    item: item.exportJSON({ asString: false, precision: options.precision })
+    item: item.exportJson({ asString: false, precision: options.precision })
   })
 }
 
@@ -1054,12 +1054,12 @@ function exportAlignedStroke(
 
 // Each export keeps its state in its own copy of the options, so that exports
 // can run inside others, e.g. from processNode():
-function createOptions(options?: SVGExportOptions): Options {
+function createOptions(options?: SvgExportOptions): Options {
   return {
     ...options,
     formatter: new Formatter(options?.precision),
     definitions: createDefinitions(options?.idPrefix),
-    exportChild: exportSVG,
+    exportChild: exportSvg,
     // Getting the style values of groups walks all their children, so
     // cache the values of parents during each export:
     parentStyles: {},
@@ -1074,7 +1074,7 @@ function createOptions(options?: SVGExportOptions): Options {
 function exportRoot(
   items: Item[],
   view: View,
-  bounds: SVGExportOptions['bounds'],
+  bounds: SvgExportOptions['bounds'],
   options: Options
 ): SVGElement | string {
   const matrix = options.matrix || bounds === 'view' && view._matrix || null
@@ -1115,23 +1115,23 @@ function exportRoot(
   return exportDefinitions(node, options)
 }
 
-export function exportItemSVG(
+export function exportItemSvg(
   item: Item,
-  exportOptions?: SVGExportOptions
+  exportOptions?: SvgExportOptions
 ): SVGElement | string | null {
   const options = { ...createOptions(exportOptions), root: item }
   const { bounds } = options
   if (bounds || options.matrix) {
     return exportRoot([item], item.view, bounds, options)
   } else {
-    const node = exportSVG(item, options)
+    const node = exportSvg(item, options)
     return node && exportDefinitions(node, options)
   }
 }
 
-export function exportProjectSVG(
+export function exportProjectSvg(
   project: Project,
-  exportOptions?: SVGExportOptions
+  exportOptions?: SvgExportOptions
 ): SVGElement | string {
   const options = createOptions(exportOptions)
   return exportRoot(

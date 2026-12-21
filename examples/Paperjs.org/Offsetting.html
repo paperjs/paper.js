@@ -316,7 +316,7 @@
         bind('selection-color', 'selectionColor');
 
         document.getElementById('export').addEventListener('click', function() {
-            var svg = project.exportSVG({ asString: true });
+            var svg = project.exportSvg({ asString: true });
             this.href = URL.createObjectURL(new Blob([svg],
                     { type: 'image/svg+xml' }));
         });

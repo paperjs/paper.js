@@ -919,8 +919,8 @@ describe('PaperScript', () => {
       'Numerical',
       'PaperScope',
       'PaperScript',
-      'exportJSON',
-      'importJSON'
+      'exportJson',
+      'importJson'
     ]
     equals(countDefined(globals), globals.length)
     // What describes the environment stays on the scope, and the base class

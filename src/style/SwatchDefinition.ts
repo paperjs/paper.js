@@ -21,7 +21,7 @@ import {
 import type { ColorLike } from './Color.ts'
 import type { GradientLike } from './Gradient.ts'
 import type { Project } from '../item/Project.ts'
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
 
 /**
  * A swatch definition is a named color or gradient that colors refer to, see
@@ -76,7 +76,7 @@ export class SwatchDefinition extends Definition {
   }
 
   // @override
-  _serializeDefinition(options: JSONOptions, dictionary: JSONDictionary) {
+  _serializeDefinition(options: JsonOptions, dictionary: JsonDictionary) {
     return dictionary.add(this, () =>
       serialize([this._getProps()], options, true, dictionary)
     )

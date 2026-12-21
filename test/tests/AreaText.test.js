@@ -101,7 +101,7 @@ describe('AreaText', () => {
       const text = createAreaText(new Rectangle(0, 0, 200, 400), content)
       setUp(text)
       text.justification = 'justify'
-      const svg = text.exportSVG({ asString: true })
+      const svg = text.exportSvg({ asString: true })
       const pieces = svg.matchAll(/<tspan x="([\d.]+)" y="12"(?! text-anchor)/g)
       return [...pieces].map(match => +match[1])
     }
@@ -130,7 +130,7 @@ describe('AreaText', () => {
       const text = createAreaText(new Rectangle(0, 0, 150, 400), content)
       text.letterCase = letterCase
       text.justification = 'justify'
-      return text.exportSVG({ asString: true })
+      return text.exportSvg({ asString: true })
     }
     equals(
       createText('straße eins zwei drei vier fünf sechs', 'uppercase'),
@@ -333,7 +333,7 @@ describe('AreaText', () => {
     equals(text.columns, 2, 'columns')
     const lines = lineContents(text).join('|'),
       clone = text.clone(),
-      imported = new AreaText({}).importJSON(text.exportJSON())
+      imported = new AreaText({}).importJson(text.exportJson())
     equals(lineContents(clone).join('|'), lines, 'the clone lays out alike')
     equals(imported.gutter, 4, 'gutter, from JSON')
     equals(lineContents(imported).join('|'), lines, 'and so does JSON')
@@ -594,7 +594,7 @@ describe('AreaText', () => {
     })
     equals(path.clone().textWrap, { offset: 3, invert: true }, 'clone()')
     equals(
-      new Path().importJSON(path.exportJSON()).textWrap,
+      new Path().importJson(path.exportJson()).textWrap,
       { offset: 3, invert: true },
       'JSON'
     )
@@ -761,7 +761,7 @@ describe('AreaText', () => {
       { tolerance: 0.01 }
     )
     equals(
-      hyphenated.exportSVG().textContent,
+      hyphenated.exportSvg().textContent,
       'pneumonoultra',
       'exported SVG omits unsplit soft hyphens'
     )

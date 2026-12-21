@@ -10,14 +10,14 @@
         raster.onLoad = function() {
             raster.position = view.center;
             raster.rotate(45);
-            window.importJSON(project.exportJSON());
+            window.importJson(project.exportJson());
         }
     </script>
     <script type="text/paperscript" canvas="canvas2">
-        window.importJSON = function(json) {
+        window.importJson = function(json) {
             paper.activate();
             console.log(json);
-            project.importJSON(json);
+            project.importJson(json);
         }
     </script>
 </head>

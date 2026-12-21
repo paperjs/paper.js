@@ -16,7 +16,7 @@ raster.onLoad = async function () {
   })
   console.log('Done exporting.')
   /*
-  const svg = paper.project.exportSVG({ asString: true })
+  const svg = paper.project.exportSvg({ asString: true })
   writeFile(path.resolve('./out.svg'), svg).then(() => console.log('Saved!'))
   */
 }

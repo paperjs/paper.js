@@ -29,11 +29,11 @@
 
         var group = new Group(circle, rectangle);
 
-        window._json = project.exportJSON();
+        window._json = project.exportJson();
         console.log(window._json);
     </script>
     <script type="text/paperscript" canvas="canvas2">
-        project.importJSON(window._json);
+        project.importJson(window._json);
     </script>
 </head>
 <body>

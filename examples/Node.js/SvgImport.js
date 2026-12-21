@@ -2,7 +2,7 @@
 import paper from 'paper/node'
 
 paper.setup(new paper.Size(300, 600))
-await paper.project.loadSVG('in.svg')
+await paper.project.loadSvg('in.svg')
 await paper.view.exportFrames({
   amount: 1,
   directory: import.meta.dirname,

@@ -257,7 +257,7 @@ describe('PathText', () => {
   test('JSON keeps the text path and offsets', () => {
     const text = createPathText([0, 0], [200, 0], 'Hello')
     text.startOffset = 20
-    const imported = new PathText({}).importJSON(text.exportJSON())
+    const imported = new PathText({}).importJson(text.exportJson())
     equals(imported.textPath.length, 200, 'the text path')
     equals(imported.startOffset, 20, 'startOffset')
     equals(imported.content, 'Hello')

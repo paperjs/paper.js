@@ -42,7 +42,7 @@ const rect = Path.rectangle({
 
 rect.rotate(45).scale(0.7)
 
-const svg = project.exportSVG({ asString: true })
+const svg = project.exportSvg({ asString: true })
 console.log(svg)
 
 await writeFile(path.resolve('./out.svg'), svg)

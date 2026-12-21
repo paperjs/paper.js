@@ -33,8 +33,8 @@ import paper, {
 import * as CanvasProvider from '../../src/canvas/canvasProvider.ts'
 import { setEnvironment } from '../../src/env.ts'
 import {
-  compareSVG,
-  createSVG,
+  compareSvg,
+  createSvg,
   equals,
   isNodeContext,
   test
@@ -54,10 +54,10 @@ describe('SvgExport', () => {
       }
     })
     shape.scale(0)
-    equals(() => typeof paper.project.exportSVG({ asString: true }), 'string')
+    equals(() => typeof paper.project.exportSvg({ asString: true }), 'string')
   })
 
-  test('exportSVG() inside the processNode() of another export', () => {
+  test('exportSvg() inside the processNode() of another export', () => {
     // An export from processNode() runs inside the other one, which keeps
     // its own state, such as the definitions of its gradients:
     const path = Path.rectangle({
@@ -75,11 +75,11 @@ describe('SvgExport', () => {
       fillColor: 'green',
       insert: false
     })
-    const svg = path.project.exportSVG({
+    const svg = path.project.exportSvg({
       asString: true,
       processNode({ item, node }) {
         if (item === path) {
-          other.exportSVG()
+          other.exportSvg()
         }
         return node
       }
@@ -93,7 +93,7 @@ describe('SvgExport', () => {
     const definition = new SymbolDefinition(path)
     definition.place([10, 10]).fillColor = 'blue'
     definition.place([30, 10]).fillColor = 'green'
-    const svg = paper.project.exportSVG({ asString: true })
+    const svg = paper.project.exportSvg({ asString: true })
     // The content sets no fill, and each <use> its own:
     equals(/<symbol[^]*fill=[^]*<\/symbol>/.test(svg), false, 'symbol')
     equals(svg.match(/<use [^>]*fill="#[0-9a-f]+"/g).length, 2, 'use')
@@ -107,7 +107,7 @@ describe('SvgExport', () => {
       dashAlignment: 'corners'
     })
     equals(
-      line.exportSVG().getAttribute('stroke-dasharray'),
+      line.exportSvg().getAttribute('stroke-dasharray'),
       '5,10,10,10,10,10,10,10,10,10,5,100'
     )
     // Shapes are measured as SVG draws them, from the top left of rectangles:
@@ -119,7 +119,7 @@ describe('SvgExport', () => {
       dashAlignment: 'corners'
     }
     const getDashes = item => {
-      const node = item.exportSVG({ matchShapes: true })
+      const node = item.exportSvg({ matchShapes: true })
       return [
         node.getAttribute('stroke-dasharray'),
         node.getAttribute('stroke-dashoffset')
@@ -136,7 +136,7 @@ describe('SvgExport', () => {
       y2: 45
     }
     const path = Path.line([attrs.x1, attrs.y1], [attrs.x2, attrs.y2])
-    equals(path.exportSVG({ matchShapes: true }), createSVG('line', attrs))
+    equals(path.exportSvg({ matchShapes: true }), createSvg('line', attrs))
   })
 
   test('Export SVG rect', () => {
@@ -147,7 +147,7 @@ describe('SvgExport', () => {
       height: 100
     }
     const path = Path.rectangle(attrs)
-    equals(path.exportSVG({ matchShapes: true }), createSVG('rect', attrs))
+    equals(path.exportSvg({ matchShapes: true }), createSvg('rect', attrs))
   })
 
   test('Export SVG round rect', () => {
@@ -163,7 +163,7 @@ describe('SvgExport', () => {
       new Rectangle(attrs),
       new Size(attrs.rx, attrs.ry)
     )
-    equals(path.exportSVG({ matchShapes: true }), createSVG('rect', attrs))
+    equals(path.exportSvg({ matchShapes: true }), createSvg('rect', attrs))
   })
 
   test('Export SVG ellipse', () => {
@@ -178,8 +178,8 @@ describe('SvgExport', () => {
       radius: new Point(attrs.rx, attrs.ry)
     })
     equals(
-      path.exportSVG({ matchShapes: true }),
-      createSVG('ellipse', attrs)
+      path.exportSvg({ matchShapes: true }),
+      createSvg('ellipse', attrs)
     )
   })
 
@@ -194,8 +194,8 @@ describe('SvgExport', () => {
       radius: attrs.r
     })
     equals(
-      path.exportSVG({ matchShapes: true }),
-      createSVG('circle', attrs)
+      path.exportSvg({ matchShapes: true }),
+      createSvg('circle', attrs)
     )
   })
 
@@ -216,8 +216,8 @@ describe('SvgExport', () => {
     const path = createPolyPath(points)
     path.closePath()
     equals(
-      path.exportSVG({ matchShapes: true }),
-      createSVG('polygon', {
+      path.exportSvg({ matchShapes: true }),
+      createSvg('polygon', {
         points
       })
     )
@@ -227,8 +227,8 @@ describe('SvgExport', () => {
     const points = '5,5 45,45 5,45 45,5'
     const path = createPolyPath(points)
     equals(
-      path.exportSVG({ matchShapes: true }),
-      createSVG('polyline', {
+      path.exportSvg({ matchShapes: true }),
+      createSvg('polyline', {
         points
       })
     )
@@ -236,12 +236,12 @@ describe('SvgExport', () => {
 
   test('Export SVG path defaults to precision 5', () => {
     const path = new Path('M0.123456789,1.9l0.8,1.1')
-    equals(path.exportSVG({}).getAttribute('d'), 'M0.12346,1.9l0.8,1.1')
+    equals(path.exportSvg({}).getAttribute('d'), 'M0.12346,1.9l0.8,1.1')
   })
 
   test('Export SVG path at precision 0', () => {
     const path = new Path('M0.123456789,1.9l0.8,1.1')
-    equals(path.exportSVG({ precision: 0 }).getAttribute('d'), 'M0,2l1,1')
+    equals(path.exportSvg({ precision: 0 }).getAttribute('d'), 'M0,2l1,1')
   })
 
   test('Export SVG viewbox attribute with top left at origin', () => {
@@ -249,42 +249,42 @@ describe('SvgExport', () => {
     const rectangle = new Rectangle(new Point(0, 0), new Size(100))
     equals(
       paper.project
-        .exportSVG({ bounds: rectangle })
+        .exportSvg({ bounds: rectangle })
         .getAttribute('viewBox'),
       '0,0,100,100'
     )
   })
 
-  test('Item#exportSVG() with bounds', () => {
+  test('Item#exportSvg() with bounds', () => {
     const path = Path.rectangle({
       point: [10, 20],
       size: [30, 40],
       strokeColor: 'black',
       strokeWidth: 2
     })
-    let node = path.exportSVG({ bounds: 'content' })
+    let node = path.exportSvg({ bounds: 'content' })
     equals(node.nodeName.toLowerCase(), 'svg')
     equals(node.getAttribute('viewBox'), '9,19,32,42')
     equals(node.getAttribute('width'), '32')
     equals(node.getAttribute('height'), '42')
     equals(node.firstChild.nodeName.toLowerCase(), 'path')
-    node = path.exportSVG({ bounds: new Rectangle(0, 0, 100, 50) })
+    node = path.exportSvg({ bounds: new Rectangle(0, 0, 100, 50) })
     equals(node.getAttribute('viewBox'), '0,0,100,50')
     // Without bounds or matrix, the item is exported on its own:
-    equals(path.exportSVG().nodeName.toLowerCase(), 'path')
+    equals(path.exportSvg().nodeName.toLowerCase(), 'path')
   })
 
-  test('Item#exportSVG() with matrix', () => {
+  test('Item#exportSvg() with matrix', () => {
     const path = Path.rectangle([10, 20], [30, 40])
-    const node = path.exportSVG({ matrix: new Matrix().scale(2, [0, 0]) })
+    const node = path.exportSvg({ matrix: new Matrix().scale(2, [0, 0]) })
     equals(node.nodeName.toLowerCase(), 'svg')
     equals(node.firstChild.getAttribute('transform'), 'scale(2,2)')
     equals(node.firstChild.firstChild.nodeName.toLowerCase(), 'path')
   })
 
-  test('Item#exportSVG() with matrix and bounds set to false', () => {
+  test('Item#exportSvg() with matrix and bounds set to false', () => {
     const path = Path.rectangle([10, 20], [30, 40])
-    const node = path.exportSVG({
+    const node = path.exportSvg({
       bounds: false,
       matrix: new Matrix().scale(2, [0, 0])
     })
@@ -307,7 +307,7 @@ describe('SvgExport', () => {
         strokeColor: 'blue'
       })
     ])
-    let node = group.exportSVG()
+    let node = group.exportSvg()
     const first = node.childNodes[0]
     const second = node.childNodes[1]
     // Mixed styles are left to the children:
@@ -322,7 +322,7 @@ describe('SvgExport', () => {
     equals(second.getAttribute('stroke'), '#0000ff')
     // Styles shared by all children are set on the group:
     group.fillColor = null
-    node = group.exportSVG()
+    node = group.exportSvg()
     equals(node.getAttribute('fill'), 'none')
     equals(node.childNodes[0].getAttribute('fill'), null)
   })
@@ -338,7 +338,7 @@ describe('SvgExport', () => {
       ])
     outer.fillColor = 'red'
     inner.strokeColor = 'blue'
-    let node = outer.exportSVG(),
+    let node = outer.exportSvg(),
       innerNode = node.childNodes[0]
     // Each style is only set on the outermost group that shares it:
     equals(node.getAttribute('fill'), '#ff0000')
@@ -350,7 +350,7 @@ describe('SvgExport', () => {
     equals(node.childNodes[1].getAttribute('fill'), null)
     equals(node.childNodes[1].getAttribute('stroke'), 'none')
     // Without reducing attributes, every item gets them:
-    node = outer.exportSVG({ reduceAttributes: false })
+    node = outer.exportSvg({ reduceAttributes: false })
     innerNode = node.childNodes[0]
     equals(innerNode.getAttribute('fill'), '#ff0000')
     equals(innerNode.childNodes[0].getAttribute('fill'), '#ff0000')
@@ -369,7 +369,7 @@ describe('SvgExport', () => {
         destination: [10, 0]
       }
     })
-    const svg = paper.project.exportSVG({ asString: true })
+    const svg = paper.project.exportSvg({ asString: true })
     // Attribute values are escaped and tag names keep their case:
     equals(
       svg.indexOf('id="a&lt;b&gt;c&amp;d&quot;e"') !== -1,
@@ -379,7 +379,7 @@ describe('SvgExport', () => {
     equals(svg.indexOf('&lt;tag&gt;') !== -1, true, 'escaped data')
     equals(svg.indexOf('<linearGradient') !== -1, true, 'linearGradient')
     // The export can be parsed as XML again:
-    const [layer] = paper.project.importSVG(svg),
+    const [layer] = paper.project.importSvg(svg),
       copy = layer.getItem({ name: path.name })
     equals(() => copy && copy.data.tag, '<tag>')
   })
@@ -393,10 +393,10 @@ describe('SvgExport', () => {
     path.segments[1].data.locked = true
     path.segments[2].data = { weight: 2 }
     equals(
-      path.exportSVG().getAttribute('data-paper-segments'),
+      path.exportSvg().getAttribute('data-paper-segments'),
       '{"1":{"name":"top","data":{"locked":true}},"2":{"data":{"weight":2}}}'
     )
-    const copy = paper.project.importSVG(path.exportSVG({ asString: true }))
+    const copy = paper.project.importSvg(path.exportSvg({ asString: true }))
     equals(copy.segments.length, 3, 'segments')
     equals(copy.segments.top, copy.segments[1], 'found by name')
     equals(copy.segments[1].data, { locked: true }, 'data')
@@ -433,13 +433,13 @@ describe('SvgExport', () => {
       opacity: 0.5
     })
     for (const item of [path, offset, group]) {
-      const node = item.exportSVG()
+      const node = item.exportSvg()
       equals(node.hasAttribute('data-paper-item'), true, 'stored')
       equals(node.getAttribute('opacity'), item.opacity === 1 ? null : '0.5')
       // Other viewers see what the item draws:
       equals(node.getAttribute('d') !== item.pathData, true, 'drawn')
-      const copy = paper.project.importSVG(item.exportSVG({ asString: true }))
-      equals(copy.exportJSON(), item.exportJSON(), item.className)
+      const copy = paper.project.importSvg(item.exportSvg({ asString: true }))
+      equals(copy.exportJson(), item.exportJson(), item.className)
     }
   })
 
@@ -450,9 +450,9 @@ describe('SvgExport', () => {
       fillColor: 'red',
       effects: [{ type: 'offset', parameters: { distance: 5 } }]
     })
-    const node = path.exportSVG()
+    const node = path.exportSvg()
     node.setAttribute('d', 'M0,0h10v10h-10z')
-    const copy = paper.project.importSVG(node)
+    const copy = paper.project.importSvg(node)
     equals(copy.effects.length, 0, 'without effects')
     equals(copy.bounds, new Rectangle(0, 0, 10, 10), 'as drawn')
   })
@@ -464,27 +464,27 @@ describe('SvgExport', () => {
       fillColor: 'red',
       effects: [{ type: 'offset', parameters: { distance: 5 } }]
     })
-    const node = path.exportSVG()
+    const node = path.exportSvg()
     equals(
-      paper.project.importSVG(node, { fetchImages: false }).effects.length,
+      paper.project.importSvg(node, { fetchImages: false }).effects.length,
       1,
       'restored without rasters'
     )
     // Untrusted SVG can store a raster that links to a local file:
     const stored = JSON.parse(node.getAttribute('data-paper-item'))
-    stored.item = new Raster({ source: 'file:///etc/image.png' }).exportJSON({
+    stored.item = new Raster({ source: 'file:///etc/image.png' }).exportJson({
       asString: false
     })
     node.setAttribute('data-paper-item', JSON.stringify(stored))
-    const copy = paper.project.importSVG(node, { fetchImages: false })
+    const copy = paper.project.importSvg(node, { fetchImages: false })
     equals(copy.className, 'Path', 'as drawn')
     // Rasters with their image data need no fetching:
     stored.item = new Raster({
       source: 'data:image/gif;base64,R0lGODlhAQABAAAAACw='
-    }).exportJSON({ asString: false })
+    }).exportJson({ asString: false })
     node.setAttribute('data-paper-item', JSON.stringify(stored))
     equals(
-      paper.project.importSVG(node, { fetchImages: false }).className,
+      paper.project.importSvg(node, { fetchImages: false }).className,
       'Raster',
       'restored with image data'
     )
@@ -494,18 +494,18 @@ describe('SvgExport', () => {
     const path = Path.rectangle([0, 0], [10, 10])
     path.firstSegment.data // Accessing creates empty data.
     equals(
-      path.exportSVG().hasAttribute('data-paper-segments'),
+      path.exportSvg().hasAttribute('data-paper-segments'),
       false,
       'no attribute'
     )
-    equals(path.exportSVG({ matchShapes: true }).nodeName, 'rect', 'shape')
+    equals(path.exportSvg({ matchShapes: true }).nodeName, 'rect', 'shape')
     // Shapes have no segments, so named ones keep it a polygon:
     path.firstSegment.name = 'corner'
-    const node = path.exportSVG({ matchShapes: true })
+    const node = path.exportSvg({ matchShapes: true })
     equals(node.nodeName, 'polygon', 'polygon with named segments')
     equals(node.getAttribute('data-paper-segments'), '{"0":{"name":"corner"}}')
-    const copy = paper.project.importSVG(
-      path.exportSVG({ matchShapes: true, asString: true })
+    const copy = paper.project.importSvg(
+      path.exportSvg({ matchShapes: true, asString: true })
     )
     equals(copy.segments.corner, copy.firstSegment, 'found by name')
   })
@@ -520,15 +520,15 @@ describe('SvgExport', () => {
     compound.children[0].segments[3].name = 'outer'
     compound.children[1].segments[0].name = 'inner'
     compound.children[1].segments[2].data.hole = true
-    const node = compound.exportSVG()
+    const node = compound.exportSvg()
     equals(node.nodeName, 'path', 'one element')
     // Keyed by the index across the segments of all children:
     equals(
       node.getAttribute('data-paper-segments'),
       '{"3":{"name":"outer"},"4":{"name":"inner"},"6":{"data":{"hole":true}}}'
     )
-    const copy = paper.project.importSVG(
-      compound.exportSVG({ asString: true })
+    const copy = paper.project.importSvg(
+      compound.exportSvg({ asString: true })
     )
     const [outer, inner] = copy.children
     equals(outer.segments.outer, outer.segments[3], 'outer')
@@ -547,14 +547,14 @@ describe('SvgExport', () => {
       applyMatrix: false
     })
     item.rotate(90)
-    const svg = item.exportSVG()
+    const svg = item.exportSvg()
     const gradient = svg.querySelector('linearGradient')
     equals(
       ['x1', 'y1', 'x2', 'y2'].map(key => +gradient.getAttribute(key)),
       [50, 100, 150, 100],
       'as the path is in them, before its transform'
     )
-    const color = paper.project.importSVG(svg).fillColor
+    const color = paper.project.importSvg(svg).fillColor
     equals(
       [color.origin, color.destination],
       [item.fillColor.origin, item.fillColor.destination],
@@ -591,7 +591,7 @@ describe('SvgExport', () => {
           fillColor: 'red'
         })
       ]),
-      svg = group.exportSVG(),
+      svg = group.exportSvg(),
       clipPath = svg.getElementsByTagName('clipPath')[0],
       nodes = clipPath.childNodes
     equals(
@@ -649,7 +649,7 @@ describe('SvgExport', () => {
     raster.position = [80, 80]
 
     function getIds(options) {
-      const svg = paper.project.exportSVG(options),
+      const svg = paper.project.exportSvg(options),
         uses = svg.querySelectorAll('use')
       return {
         definitions: Array.from(
@@ -687,7 +687,7 @@ describe('SvgExport', () => {
 
   test('Export SVG multi-line text (#988)', () => {
     function getLines(text) {
-      return Array.from(text.exportSVG().childNodes, node => [
+      return Array.from(text.exportSvg().childNodes, node => [
         node.nodeName.toLowerCase(),
         node.getAttribute('x'),
         node.getAttribute('y'),
@@ -725,7 +725,7 @@ describe('SvgExport', () => {
     const node = new PointText({
       point: [10, 20],
       content: 'One'
-    }).exportSVG()
+    }).exportSvg()
     equals(node.getAttribute('x'), '10')
     equals(node.getAttribute('y'), '20')
     equals(
@@ -741,8 +741,8 @@ describe('SvgExport', () => {
       content: 'One\n\nThree\n',
       fontSize: 10
     })
-    const imported = paper.project.importSVG(
-      text.exportSVG({ asString: true })
+    const imported = paper.project.importSvg(
+      text.exportSvg({ asString: true })
     )
     equals(imported.content, text.content)
     equals(imported.point, text.point)
@@ -755,9 +755,9 @@ describe('SvgExport', () => {
       content: 'One'
     })
     // Tracking is in thousandths of an em:
-    equals(text.exportSVG().getAttribute('letter-spacing'), '0')
+    equals(text.exportSvg().getAttribute('letter-spacing'), '0')
     text.letterTracking = 100
-    equals(text.exportSVG().getAttribute('letter-spacing'), '0.1em')
+    equals(text.exportSvg().getAttribute('letter-spacing'), '0.1em')
   })
 
   test('Export SVG text with fontStyle', () => {
@@ -767,12 +767,12 @@ describe('SvgExport', () => {
       fontWeight: 'bold',
       fontStyle: 'italic'
     })
-    let node = text.exportSVG()
+    let node = text.exportSvg()
     equals(node.getAttribute('font-weight'), 'bold')
     equals(node.getAttribute('font-style'), 'italic')
     text.fontWeight = 'normal'
     text.fontStyle = 'oblique'
-    node = text.exportSVG()
+    node = text.exportSvg()
     equals(node.getAttribute('font-weight'), 'normal')
     equals(node.getAttribute('font-style'), 'oblique')
     text.fontWeight = 600
@@ -782,7 +782,7 @@ describe('SvgExport', () => {
       content: 'Two',
       fontWeight: 'bold'
     })
-    node = paper.project.exportSVG().querySelector('text')
+    node = paper.project.exportSvg().querySelector('text')
     equals(node.getAttribute('font-weight'), '600')
     equals(
       node.getAttribute('font-style'),
@@ -791,7 +791,7 @@ describe('SvgExport', () => {
     )
     const group = new Group([text])
     group.fontStyle = 'italic'
-    node = group.exportSVG()
+    node = group.exportSvg()
     equals(node.getAttribute('font-style'), 'italic', 'group sets italic')
     equals(
       node.firstChild.getAttribute('font-style'),
@@ -803,7 +803,7 @@ describe('SvgExport', () => {
       content: 'One Two'
     })
     mixed.getRange(4, 7).fontStyle = 'italic'
-    node = mixed.exportSVG()
+    node = mixed.exportSvg()
     equals(
       node.childNodes[1].getAttribute('font-style'),
       'italic',
@@ -848,7 +848,7 @@ describe('SvgExport', () => {
         rasters[2].position = [30, 80]
 
         // By default, each raster is exported as an image of its own:
-        let svg = paper.project.exportSVG({ bounds: 'content' })
+        let svg = paper.project.exportSvg({ bounds: 'content' })
         equals(
           svg.querySelectorAll('defs').length,
           0,
@@ -861,7 +861,7 @@ describe('SvgExport', () => {
         )
 
         // The two rasters with the same image share one definition:
-        svg = paper.project.exportSVG({
+        svg = paper.project.exportSvg({
           bounds: 'content',
           reuseImages: true
         })
@@ -882,14 +882,14 @@ describe('SvgExport', () => {
         // to the exported content's top left corner:
         const offset = paper.project.activeLayer.bounds.topLeft
 
-        const string = paper.project.exportSVG({
+        const string = paper.project.exportSvg({
           bounds: 'content',
           reuseImages: true,
           asString: true
         })
 
         const copies = paper.project
-          .importSVG(string, { insert: false })[0]
+          .importSvg(string, { insert: false })[0]
           .getItems({ class: Raster })
 
         let copied = 0
@@ -913,7 +913,7 @@ describe('SvgExport', () => {
               if (isNodeContext) {
                 done()
               } else {
-                compareSVG(
+                compareSvg(
                   done,
                   string,
                   paper.project.activeLayer
@@ -938,7 +938,7 @@ describe('SvgExport', () => {
       paper.project.activeLayer.name = 'Shapes'
       Path.circle({ center: [50, 50], radius: 10, fillColor: 'red' })
       new Layer()
-      const svg = paper.project.exportSVG({
+      const svg = paper.project.exportSvg({
         asString: true,
         processNode({ item, node }) {
           if (item instanceof Layer) {
@@ -995,11 +995,11 @@ describe('SvgExport', () => {
         fillColor: 'yellow'
       })
       rect.rotate(-20)
-      const svg = paper.project.exportSVG({
+      const svg = paper.project.exportSvg({
         bounds: 'content',
         asString: true
       })
-      compareSVG(assert.async(), svg, paper.project.activeLayer)
+      compareSvg(assert.async(), svg, paper.project.activeLayer)
     })
 
     test('Export not invertible item.matrix', assert => {
@@ -1009,14 +1009,14 @@ describe('SvgExport', () => {
         fillColor: 'red',
         matrix: [1, 1, 1, 1, 1, 1]
       })
-      const svg = paper.project.exportSVG({
+      const svg = paper.project.exportSvg({
         bounds: 'content',
         asString: true
       })
-      compareSVG(assert.async(), svg, paper.project.activeLayer)
+      compareSvg(assert.async(), svg, paper.project.activeLayer)
     })
 
-    // Each with one item, as compareSVG() places the export by the bounds
+    // Each with one item, as compareSvg() places the export by the bounds
     // without strokes:
     test('Export gradients of shapes, which keep their matrix (#2410)', assert => {
       const rect = Shape.rectangle({
@@ -1030,11 +1030,11 @@ describe('SvgExport', () => {
       })
       rect.rotate(40)
       rect.scale(1.5)
-      const svg = paper.project.exportSVG({
+      const svg = paper.project.exportSvg({
         bounds: 'content',
         asString: true
       })
-      compareSVG(assert.async(), svg, paper.project.activeLayer)
+      compareSvg(assert.async(), svg, paper.project.activeLayer)
     })
 
     test('Export gradients of paths that keep their matrix (#2410)', assert => {
@@ -1057,11 +1057,11 @@ describe('SvgExport', () => {
       })
       circle.rotate(-60)
       circle.scale(0.8)
-      const svg = paper.project.exportSVG({
+      const svg = paper.project.exportSvg({
         bounds: 'content',
         asString: true
       })
-      compareSVG(assert.async(), svg, paper.project.activeLayer)
+      compareSvg(assert.async(), svg, paper.project.activeLayer)
     })
 
     test('Export gradients', assert => {
@@ -1100,11 +1100,11 @@ describe('SvgExport', () => {
 
       rect.rotate(45).scale(0.7)
 
-      const svg = paper.project.exportSVG({
+      const svg = paper.project.exportSvg({
         bounds: 'content',
         asString: true
       })
-      compareSVG(assert.async(), svg, paper.project.activeLayer, null, {
+      compareSvg(assert.async(), svg, paper.project.activeLayer, null, {
         tolerance: 1e-2
       })
     })
@@ -1124,11 +1124,11 @@ describe('SvgExport', () => {
         ],
         clipped: true
       })
-      const svg = paper.project.exportSVG({
+      const svg = paper.project.exportSvg({
         bounds: 'content',
         asString: true
       })
-      compareSVG(assert.async(), svg, paper.project.activeLayer, null, {
+      compareSvg(assert.async(), svg, paper.project.activeLayer, null, {
         tolerance: 1e-2
       })
     })
@@ -1144,11 +1144,11 @@ describe('SvgExport', () => {
       const symbol = new SymbolDefinition(item)
       symbol.place([50, 50])
 
-      const svg = paper.project.exportSVG({
+      const svg = paper.project.exportSvg({
         bounds: 'content',
         asString: true
       })
-      compareSVG(assert.async(), svg, paper.project.activeLayer)
+      compareSvg(assert.async(), svg, paper.project.activeLayer)
     })
 
     test('Export SVG with a group as clip mask (#1445, #1590)', assert => {
@@ -1168,18 +1168,18 @@ describe('SvgExport', () => {
           fillColor: 'blue'
         })
       ).clipped = true
-      const svg = paper.project.exportSVG({
+      const svg = paper.project.exportSvg({
         bounds: 'content',
         asString: true
       })
-      compareSVG(assert.async(), svg, paper.project.activeLayer, null, {
+      compareSvg(assert.async(), svg, paper.project.activeLayer, null, {
         tolerance: 1e-2
       })
     })
 
     test('Export SVG with a clipped group as clip mask', assert => {
       // SVG with a viewBox imports as a group clipped to the viewBox:
-      const clip = paper.project.importSVG(
+      const clip = paper.project.importSvg(
         '<svg xmlns="http://www.w3.org/2000/svg"' +
         ' width="100" height="100" viewBox="0 0 100 100">' +
         '<circle cx="50" cy="50" r="40"/></svg>'
@@ -1192,11 +1192,11 @@ describe('SvgExport', () => {
           fillColor: 'blue'
         })
       ).clipped = true
-      const svg = paper.project.exportSVG({
+      const svg = paper.project.exportSvg({
         bounds: 'content',
         asString: true
       })
-      compareSVG(assert.async(), svg, paper.project.activeLayer, null, {
+      compareSvg(assert.async(), svg, paper.project.activeLayer, null, {
         tolerance: 1e-2
       })
     })
@@ -1226,11 +1226,11 @@ describe('SvgExport', () => {
         shadowOffset: [0, 12]
       })
       shape.scale(1.5, 1)
-      const svg = paper.project.exportSVG({
+      const svg = paper.project.exportSvg({
         bounds: 'content',
         asString: true
       })
-      compareSVG(assert.async(), svg, paper.project.activeLayer, null, {
+      compareSvg(assert.async(), svg, paper.project.activeLayer, null, {
         tolerance: 1e-2
       })
     })
@@ -1245,11 +1245,11 @@ describe('SvgExport', () => {
         fillColor: 'black'
       })
       text.rotate(30)
-      const svg = paper.project.exportSVG({
+      const svg = paper.project.exportSvg({
         bounds: 'content',
         asString: true
       })
-      compareSVG(assert.async(), svg, paper.project.activeLayer, null, {
+      compareSvg(assert.async(), svg, paper.project.activeLayer, null, {
         tolerance: 1e-2
       })
     })
@@ -1266,7 +1266,7 @@ describe('SvgExport', () => {
       shadowBlur: 6,
       shadowOffset: [8, -4]
     })
-    let node = paper.project.exportSVG()
+    let node = paper.project.exportSvg()
     const filter = node.querySelector('filter')
 
     const primitives = Array.from(filter.childNodes, child => child.nodeName)
@@ -1310,7 +1310,7 @@ describe('SvgExport', () => {
     )
     path.remove()
 
-    let imported = paper.project.importSVG(node)[0].getItem({ class: Path })
+    let imported = paper.project.importSvg(node)[0].getItem({ class: Path })
     equals(imported.shadowColor, new Color(0, 1, 0, 0.6), 'imported color')
     equals(imported.shadowBlur, 6, 'imported blur')
     equals(imported.shadowOffset, new Point(8, -4), 'imported offset')
@@ -1324,7 +1324,7 @@ describe('SvgExport', () => {
       shadowColor: 'black',
       shadowOffset: [5, 5]
     })
-    node = paper.project.exportSVG()
+    node = paper.project.exportSvg()
     equals(node.querySelector('feGaussianBlur'), null, 'no blur')
     equals(
       node.querySelector('feOffset').getAttribute('in'),
@@ -1332,7 +1332,7 @@ describe('SvgExport', () => {
       'offset of the alpha'
     )
     path.remove()
-    imported = paper.project.importSVG(node)[0].getItem({ class: Path })
+    imported = paper.project.importSvg(node)[0].getItem({ class: Path })
     equals(imported.shadowBlur, 0, 'imported without a blur')
     equals(imported.shadowOffset, new Point(5, 5), 'imported offset')
     paper.project.clear()
@@ -1347,7 +1347,7 @@ describe('SvgExport', () => {
       shadowColor: 'black',
       shadowOffset: [0, 5]
     })
-    node = paper.project.exportSVG()
+    node = paper.project.exportSvg()
     equals(
       [
         node.querySelector('filter'),
@@ -1369,7 +1369,7 @@ describe('SvgExport', () => {
     })
     equals(
       /<defs>\n<filter [^]*<\/filter>\n<\/defs>\n/.test(
-        paper.project.exportSVG({ asString: true })
+        paper.project.exportSvg({ asString: true })
       ),
       true,
       'line breaks'
@@ -1383,7 +1383,7 @@ describe('SvgExport', () => {
       shadowColor: 'black',
       shadowOffset: [5, 5]
     })
-    node = paper.project.exportSVG()
+    node = paper.project.exportSvg()
     equals(node.querySelectorAll('filter').length, 1, 'one filter')
     equals(
       node.querySelector('g g').getAttribute('filter'),
@@ -1393,7 +1393,7 @@ describe('SvgExport', () => {
     paper.project.activeLayer.removeChildren()
 
     // Other filters are left alone:
-    imported = paper.project.importSVG(
+    imported = paper.project.importSvg(
       '<svg xmlns="http://www.w3.org/2000/svg">' +
       '<filter id="other"><feGaussianBlur stdDeviation="2"/></filter>' +
       '<rect width="10" height="10" filter="url(#other)"/></svg>'
@@ -1404,7 +1404,7 @@ describe('SvgExport', () => {
 
   test('Import SVG shadows from CSS drop-shadow() (#1003)', () => {
     function importShadow(filter) {
-      const item = paper.project.importSVG(
+      const item = paper.project.importSvg(
         '<svg xmlns="http://www.w3.org/2000/svg">' +
         '<rect width="10" height="10" style="filter: ' +
         filter +
@@ -1448,7 +1448,7 @@ describe('SvgExport', () => {
         opacity: 0.5,
         blendMode: 'multiply'
       }),
-      node = paper.project.exportSVG(),
+      node = paper.project.exportSvg(),
       paths = node.querySelectorAll('path'),
       nodes = [node.querySelector('g g'), paths[0], paths[1]]
     function getStyles(node) {
@@ -1475,9 +1475,9 @@ describe('SvgExport', () => {
         fillColor: 'red',
         blendMode
       })
-      const node = path.exportSVG()
+      const node = path.exportSvg()
       path.remove()
-      const imported = paper.project.importSVG(node)
+      const imported = paper.project.importSvg(node)
       return { node, blendMode: imported.blendMode }
     }
     // CSS blend modes stay in the style, where other viewers render them:
@@ -1513,10 +1513,10 @@ describe('SvgExport', () => {
       strokeColor: 'blue',
       paintOrder: 'stroke'
     })
-    const node = path.exportSVG()
+    const node = path.exportSvg()
     path.remove()
     equals(node.getAttribute('paint-order'), 'stroke', 'exported')
-    equals(paper.project.importSVG(node).paintOrder, 'stroke', 'imported')
+    equals(paper.project.importSvg(node).paintOrder, 'stroke', 'imported')
     // Only the order of the fill and the stroke is imported, without markers:
     ;[
       ['stroke fill markers', 'stroke'],
@@ -1525,8 +1525,8 @@ describe('SvgExport', () => {
       ['markers', 'fill'],
       ['normal', 'fill']
     ].forEach(([value, paintOrder]) => {
-      const imported = paper.project.importSVG(
-        createSVG('rect', { 'width': 10, 'height': 10, 'paint-order': value })
+      const imported = paper.project.importSvg(
+        createSvg('rect', { 'width': 10, 'height': 10, 'paint-order': value })
       )
       equals(imported.paintOrder, paintOrder, value)
     })
@@ -1541,9 +1541,9 @@ describe('SvgExport', () => {
         children: [Path.rectangle([10, 10], [20, 20])]
       })
     )
-    const node = layer.exportSVG()
+    const node = layer.exportSvg()
     layer.remove()
-    const imported = paper.project.importSVG(node)
+    const imported = paper.project.importSvg(node)
     equals(() => imported instanceof Layer, true)
     equals(() => imported.name, 'outer')
     equals(() => imported.parent === null, true)
@@ -1561,9 +1561,9 @@ describe('SvgExport', () => {
     Path.rectangle([10, 10], [20, 20])
     new Layer({ name: 'second' })
     Path.circle([50, 50], 10)
-    const svg = project.exportSVG({ asString: true })
+    const svg = project.exportSvg({ asString: true })
     project.clear()
-    const layers = project.importSVG(svg)
+    const layers = project.importSvg(svg)
     equals(() => layers.every(layer => layer instanceof Layer), true)
     equals(() => layers.map(layer => layer.name), ['first', 'second'])
     equals(() => project.layers.length, 2)
@@ -1577,7 +1577,7 @@ describe('SvgExport', () => {
 
   test('Import SVG of a project with content beside its layers', () => {
     const { project } = paper
-    const layers = project.importSVG(
+    const layers = project.importSvg(
       '<svg xmlns="http://www.w3.org/2000/svg">' +
       '<g data-paper-layer="" id="first"><rect width="10" height="10"/></g>' +
       '<circle cx="50" cy="50" r="10"/>' +
@@ -1595,7 +1595,7 @@ describe('SvgExport', () => {
   })
 
   test('Import SVG of a project with layers and a viewBox', () => {
-    const layers = paper.project.importSVG(
+    const layers = paper.project.importSvg(
       '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" ' +
       'viewBox="50 50 100 100">' +
       '<g data-paper-layer=""><rect x="50" y="50" width="10" height="10"/></g>' +
@@ -1614,11 +1614,11 @@ describe('SvgExport', () => {
     view.zoom = 2
     view.center = [40, 40]
     // The export wraps the layers in a group with the view's transformation:
-    const svg = project.exportSVG({ asString: true })
+    const svg = project.exportSvg({ asString: true })
     const matrix = view.matrix.clone()
     view.zoom = 1
     project.clear()
-    const layers = project.importSVG(svg)
+    const layers = project.importSvg(svg)
     equals(() => layers.every(layer => layer instanceof Layer), true)
     equals(() => layers.map(layer => layer.name), ['first', 'second'])
     equals(() => project.layers.length, 2)
@@ -1632,7 +1632,7 @@ describe('SvgExport', () => {
   test('Import SVG of a project with layers without inserting', () => {
     const { project } = paper
     const count = project.layers.length
-    const layers = project.importSVG(
+    const layers = project.importSvg(
       '<svg xmlns="http://www.w3.org/2000/svg">' +
       '<g data-paper-layer="" id="first"><rect width="10" height="10"/></g>' +
       '</svg>',
@@ -1649,12 +1649,12 @@ describe('SvgExport', () => {
       content: 'One'
     })
     text.justification = 'justify'
-    equals(text.exportSVG().getAttribute('text-anchor'), 'start', 'justify')
+    equals(text.exportSvg().getAttribute('text-anchor'), 'start', 'justify')
     text.justification = 'end'
-    equals(text.exportSVG().getAttribute('text-anchor'), 'end', 'end')
+    equals(text.exportSvg().getAttribute('text-anchor'), 'end', 'end')
     text.justification = 'start'
-    equals(text.exportSVG().getAttribute('text-anchor'), 'start', 'start')
-    const imported = paper.project.importSVG(
+    equals(text.exportSvg().getAttribute('text-anchor'), 'start', 'start')
+    const imported = paper.project.importSvg(
       '<svg xmlns="http://www.w3.org/2000/svg"><text text-anchor="end">' +
       'One</text></svg>'
     )
@@ -1667,12 +1667,12 @@ describe('SvgExport', () => {
       content: 'One',
       indentStart: 20
     })
-    equals(+text.exportSVG().getAttribute('x'), 120, 'indented')
+    equals(+text.exportSvg().getAttribute('x'), 120, 'indented')
     text.indentStart = 0
     text.justification = 'justify'
     text.justificationLast = 'center'
     equals(
-      +text.exportSVG().getAttribute('x'),
+      +text.exportSvg().getAttribute('x'),
       text.bounds.x,
       'centered last line'
     )
@@ -1684,14 +1684,14 @@ describe('SvgExport', () => {
       content: 'One',
       direction: 'rtl'
     })
-    equals(text.exportSVG().getAttribute('text-anchor'), 'end', 'start')
+    equals(text.exportSvg().getAttribute('text-anchor'), 'end', 'start')
     text.justification = 'left'
-    equals(text.exportSVG().getAttribute('text-anchor'), 'start', 'left')
+    equals(text.exportSvg().getAttribute('text-anchor'), 'start', 'left')
     text.content = 'One\nTwo'
     text.justification = 'start'
     text.paragraphs[1].justification = 'end'
     equals(
-      Array.from(text.exportSVG().childNodes, child =>
+      Array.from(text.exportSvg().childNodes, child =>
         child.getAttribute('text-anchor')
       ),
       ['end', 'start'],
@@ -1714,7 +1714,7 @@ describe('SvgExport', () => {
     })
     text.getRange(6, 11).fontSize = 20
     // Runs of mixed styles in their own <tspan>, the shared ones on <text>:
-    let node = text.exportSVG()
+    let node = text.exportSvg()
     equals(node.getAttribute('font-size'), null, 'not on the text')
     equals(
       getSpans(node),
@@ -1723,7 +1723,7 @@ describe('SvgExport', () => {
     )
     text.content = 'One\nTwo'
     text.paragraphs[1].justification = 'right'
-    node = text.exportSVG()
+    node = text.exportSvg()
     equals(
       getSpans(node),
       [['One', null, 'start'], ['Two', null, 'end']],
@@ -1736,7 +1736,7 @@ describe('SvgExport', () => {
     const text = new AreaText(new Rectangle(10, 20, 100, 200))
     text.content = 'Text in an area breaks into lines that fit it.'
     text.justification = 'right'
-    const node = text.exportSVG(),
+    const node = text.exportSvg(),
       { lines } = text
     equals(node.childNodes.length, lines.length, 'a <tspan> per line')
     equals(
@@ -1757,8 +1757,8 @@ describe('SvgExport', () => {
       true,
       'each at its baseline, its pieces where they start'
     )
-    const imported = paper.project.importSVG(
-      text.exportSVG({ asString: true })
+    const imported = paper.project.importSvg(
+      text.exportSvg({ asString: true })
     )
     equals(
       imported.content,
@@ -1770,7 +1770,7 @@ describe('SvgExport', () => {
   test('Export SVG text on a path', () => {
     const text = new PathText(Path.line([0, 0], [0, 200]))
     text.content = 'Down'
-    const node = text.exportSVG(),
+    const node = text.exportSvg(),
       letters = node.firstChild.childNodes
     equals(letters.length, 4, 'a <tspan> per letter')
     equals(letters[0].getAttribute('rotate'), '90', 'turned with the path')
@@ -1786,7 +1786,7 @@ describe('SvgExport', () => {
     equals(
       items.map(item => {
         item.set({ strokeColor: 'black', strokeScaling: false })
-        return item.exportSVG().getAttribute('vector-effect')
+        return item.exportSvg().getAttribute('vector-effect')
       }),
       ['non-scaling-stroke', 'non-scaling-stroke', null]
     )
@@ -1807,7 +1807,7 @@ describe('SvgExport', () => {
     })
     const symbol = new SymbolDefinition(new Group([group, text]))
     symbol.place([50, 50])
-    const svg = paper.project.exportSVG()
+    const svg = paper.project.exportSvg()
     const symGroup = svg.querySelector('symbol g g')
     equals(symGroup.getAttribute('opacity'), '0.5')
     equals(symGroup.getAttribute('style'), 'mix-blend-mode: multiply')
@@ -1826,8 +1826,8 @@ describe('SvgExport', () => {
       strokeWidth: 4,
       strokeAlignment: 'inside'
     })
-    // exportSVG() wraps the node in <svg> with the definitions of the clips:
-    const getNode = () => path.exportSVG().lastChild
+    // exportSvg() wraps the node in <svg> with the definitions of the clips:
+    const getNode = () => path.exportSvg().lastChild
     let node = getNode()
     equals(node.getAttribute('stroke-width'), '8', 'inside: twice as wide')
     equals(node.hasAttribute('clip-path'), true, 'inside: clipped')
@@ -1862,10 +1862,10 @@ describe('SvgExport', () => {
       strokeAlignment: 'inside'
     })
     for (const item of [path, circle]) {
-      const svg = item.exportSVG({ asString: true, matchShapes: true })
+      const svg = item.exportSvg({ asString: true, matchShapes: true })
       // In the <svg> element with the definitions:
-      const copy = paper.project.importSVG(svg).firstChild
-      equals(copy.exportJSON(), item.exportJSON(), item.className)
+      const copy = paper.project.importSvg(svg).firstChild
+      equals(copy.exportJson(), item.exportJson(), item.className)
     }
   })
 
@@ -1891,14 +1891,14 @@ describe('SvgExport', () => {
     symbol.place([60, 20])
     symbol.place([80, 20])
     new PointText({ point: [10, 50], content: 'A < B & "C"\nD > E' })
-    const svg = paper.project.exportSVG({ asString: true })
+    const svg = paper.project.exportSvg({ asString: true })
     equals(svg.includes('</filter>\n'), true, 'line break after filters')
     equals(svg.includes('xlink:href="#symbol-1"'), true, 'xlink references')
     equals(svg.includes('>A &lt; B &amp; "C"<'), true, 'escaped content')
     // Workers have no document:
     setEnvironment(null)
     try {
-      equals(paper.project.exportSVG({ asString: true }), svg)
+      equals(paper.project.exportSvg({ asString: true }), svg)
     } finally {
       setEnvironment(window)
     }
@@ -1912,12 +1912,12 @@ describe('SvgExport', () => {
         return { tag: 'g', attributes: { id: 'wrap' }, children: [node] }
       }
     }
-    const node = circle.exportSVG(options)
+    const node = circle.exportSvg(options)
     equals(node.getAttribute('id'), 'wrap')
     equals(node.firstChild.getAttribute('data-custom'), 'kept')
     equals(
       /^<g [^>]*id="wrap"[^>]*><path [^>]*data-custom="kept"/.test(
-        circle.exportSVG({ ...options, asString: true })
+        circle.exportSvg({ ...options, asString: true })
       ),
       true
     )

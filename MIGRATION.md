@@ -117,6 +117,27 @@ The factories are `Path.line()`, `circle()`, `rectangle()`, `ellipse()`,
 and `ellipse()`. `Path.RoundRectangle` and `Path.Oval` are gone: use
 `Path.rectangle({ rectangle, radius })` and `Path.ellipse()`.
 
+## Names with acronyms
+
+Names that Paper.js defines write acronyms in camel case, as `Json`, `Svg` and
+`Css`. All caps stay for what the browser defines, such as `SVGElement` and
+`toJSON()`.
+
+```js
+// 0.17
+project.exportJSON()
+item.importSVG(svg)
+color.toCSS(true)
+
+// 1.0
+project.exportJson()
+item.importSvg(svg)
+color.toCss(true)
+```
+
+`exportJSON()`, `importJSON()`, `exportSVG()`, `importSVG()` and `toCSS()`
+still work, but log a deprecation warning once.
+
 ## PaperScript
 
 PaperScript is its own entry. `dist/paper-full.js` still includes it.
@@ -283,10 +304,10 @@ let cap: StrokeCap = path.strokeCap
 
 **SVG**
 
-- `importSVG()` no longer loads URLs or files. Use `loadSVG()`, which returns a
-  promise: `importSVG(url, { onLoad })` becomes `await loadSVG(url)`, and
+- `importSvg()` no longer loads URLs or files. Use `loadSvg()`, which returns a
+  promise: `importSvg(url, { onLoad })` becomes `await loadSvg(url)`, and
   errors reject the promise instead of calling `onError`.
-- `Project#importSVG()` of SVG exported by Paper.js restores its layers as the
+- `Project#importSvg()` of SVG exported by Paper.js restores its layers as the
   project's layers, and returns them as an array instead of a group.
 - A `<use>` keeps the styles of the element it uses, and adds its own only where
   that element has none, as browsers do.

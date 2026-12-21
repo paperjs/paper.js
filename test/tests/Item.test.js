@@ -1587,8 +1587,8 @@ describe('Item', () => {
     equals(shape.bounds, new Rectangle(50, 100, 50, 100), 'bounds')
     // Copies and JSON keep it where it is:
     equals(shape.clone().pivot, shape.pivot, 'clone()')
-    const imported = shape.project.importJSON(shape.exportJSON())
-    equals(imported.pivot, shape.pivot, 'importJSON()')
+    const imported = shape.project.importJson(shape.exportJson())
+    equals(imported.pivot, shape.pivot, 'importJson()')
     imported.remove()
   })
 
@@ -2423,5 +2423,33 @@ describe('Item', () => {
     s1.remove()
     equals(typeof layer.children.slice, 'function')
     s2.remove()
+  })
+
+  test('Deprecated JSON, SVG and CSS names warn once', () => {
+    const path = Path.circle({ center: [50, 50], radius: 20, fillColor: 'red' })
+    // The warnings only reach the console:
+    const { warn } = console
+    const warnings = []
+    console.warn = message => {
+      warnings.push(message)
+    }
+    try {
+      equals(path.exportJSON(), path.exportJson())
+      equals(path.exportJSON(), path.exportJson())
+      equals(
+        path.exportSVG({ asString: true }),
+        path.exportSvg({ asString: true })
+      )
+      equals(paper.project.exportJSON(), paper.project.exportJson())
+      equals(path.fillColor.toCSS(true), '#ff0000')
+    } finally {
+      console.warn = warn
+    }
+    equals(warnings, [
+      'Item#exportJSON() is deprecated, use Item#exportJson() instead.',
+      'Item#exportSVG() is deprecated, use Item#exportSvg() instead.',
+      'Project#exportJSON() is deprecated, use Project#exportJson() instead.',
+      'Color#toCSS() is deprecated, use Color#toCss() instead.'
+    ])
   })
 })

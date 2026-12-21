@@ -13,19 +13,19 @@
 import { isPlainObject } from '../util/object.ts'
 import { Formatter } from '../util/Formatter.ts'
 
-export type ExportJSONOptions = { asString?: boolean; precision?: number }
+export type ExportJsonOptions = { asString?: boolean; precision?: number }
 
-// The options of exportJSON(), with the formatter that serialize() adds, and
+// The options of exportJson(), with the formatter that serialize() adds, and
 // whether an item exports its own content only, without the children that
 // are items of their own, see Project#exportContent() of paper/hosted:
-export type JSONOptions = ExportJSONOptions & {
+export type JsonOptions = ExportJsonOptions & {
   formatter: Formatter
   content?: boolean
 }
 
 // Holds the definitions that are shared by reference, e.g. symbols and
 // gradients, by their ids:
-export type JSONDictionary = {
+export type JsonDictionary = {
   definitions: Record<string, unknown[]>
   references: Record<string, [string]>
   add(
@@ -41,7 +41,7 @@ const classes: Record<string, any> = Object.create(null)
 /**
  * Registers classes with the library under their keys: Each key becomes the
  * `className` of its class, which its objects report, queries match and JSON
- * stores, and which `importJSON()` creates the class from again. Keys survive
+ * stores, and which `importJson()` creates the class from again. Keys survive
  * minification, while class names don't.
  *
  * @param classesByName the classes to register, by name
@@ -67,9 +67,9 @@ export function getClass(
  */
 export function serialize(
   object: any,
-  options?: Partial<JSONOptions> | null,
+  options?: Partial<JsonOptions> | null,
   compact?: boolean,
-  dictionary?: JSONDictionary
+  dictionary?: JsonDictionary
 ): any {
   const isRoot = !dictionary
   const formatter = options?.formatter ?? new Formatter(options?.precision)
@@ -178,7 +178,7 @@ export function deserialize(
       if (ctor) {
         // Create serialized type and pass collected arguments to
         // constructor(). If a create method is provided, handle our own
-        // creation. This is used in importJSONInto() to pass on insert =
+        // creation. This is used in importJsonInto() to pass on insert =
         // false to all items except layers.
         res = create ? create(ctor, res, json === root) : new ctor(...res)
       }
@@ -225,15 +225,15 @@ export function splitDictionary(json: any): {
  * @param [options] the serialization options
  * @return the exported JSON data
  */
-export function exportJSON(
+export function exportJson(
   value: unknown,
-  options?: ExportJSONOptions & { asString?: true }
+  options?: ExportJsonOptions & { asString?: true }
 ): string
-export function exportJSON(
+export function exportJson(
   value: unknown,
-  options?: ExportJSONOptions
+  options?: ExportJsonOptions
 ): unknown
-export function exportJSON(value: unknown, options?: ExportJSONOptions) {
+export function exportJson(value: unknown, options?: ExportJsonOptions) {
   const json = serialize(value, options)
   return options?.asString === false ? json : JSON.stringify(json)
 }

@@ -42,7 +42,7 @@ import {
   getStyles,
   getSvgAttribute,
   getWindow,
-  importJSON,
+  importJson,
   isPlainObject,
   svgStyles,
   transformItem
@@ -53,7 +53,7 @@ import type { BlendMode } from '../canvas/blendModes.ts'
 
 const { min, max } = Math
 
-export type SVGImportOptions = {
+export type SvgImportOptions = {
   expandShapes?: boolean
   crossOrigin?: string
   fetchImages?: boolean
@@ -67,8 +67,8 @@ type Target = Item | SymbolDefinition | Color | GradientStop | TextRange
 // Colors that scale to the bounds of their items, see getDefinition():
 type ScaledColor = Color & { _scaleToBounds?: boolean }
 
-// The options of an import, with its state, see importSVG():
-type Options = SVGImportOptions & {
+// The options of an import, with its state, see importSvg():
+type Options = SvgImportOptions & {
   // The element that the import starts from:
   root: Element
   definitions: Record<string, Target>
@@ -883,7 +883,7 @@ const attributes: Record<string, Applier> = {}
 const inheritedAttributes = new Set<string>()
 
 for (const entry of Object.values(svgStyles)) {
-  const { attribute, property, type, fromSVG } = entry
+  const { attribute, property, type, fromSvg } = entry
   if (property in Style.prototype) {
     inheritedAttributes.add(attribute)
   }
@@ -891,7 +891,7 @@ for (const entry of Object.values(svgStyles)) {
     if (property in item) {
       // The style properties are set by their names:
       const values: Record<string, any> = item
-      values[property] = convertValue(value, type, fromSVG, options)
+      values[property] = convertValue(value, type, fromSvg, options)
       if (type === 'color') {
         // Do not use result of convertValue() above, since calling
         // the setter will convert a color and clone it if necessary
@@ -1175,7 +1175,7 @@ function restoreItem(node: Element, options: Options): Item | null {
     ) {
       // Restore against clean Paper defaults so enclosing SVG styles (e.g.
       // black default fill on a <defs> wrapper <svg>) don't leak into items:
-      return importWithStyle(new Style(), () => importJSON(item) as Item)
+      return importWithStyle(new Style(), () => importJson(item) as Item)
     }
   }
   return null
@@ -1333,9 +1333,9 @@ function isPlainGroup(item: Item): item is Group {
   return item instanceof Group && !(item instanceof Layer)
 }
 
-export function importSVG(
+export function importSvg(
   source: SVGElement | string,
-  options: SVGImportOptions | undefined,
+  options: SvgImportOptions | undefined,
   owner: Item | Project
 ): Item | Layer[] | null {
   if (!source) {
@@ -1356,7 +1356,7 @@ export function importSVG(
     throw new Error(
       `Unable to find the SVG element '${
         source
-      }', use loadSVG() to load files.`
+      }', use loadSvg() to load files.`
     )
   }
   if (!node.nodeName) {
@@ -1406,10 +1406,10 @@ export function importSVG(
   return layers || item
 }
 
-// NOTE: Documentation is in Project#loadSVG()
-export async function loadSVG(
+// NOTE: Documentation is in Project#loadSvg()
+export async function loadSvg(
   source: string | File,
-  options: SVGImportOptions | undefined,
+  options: SvgImportOptions | undefined,
   owner: Item | Project
 ): Promise<Item | Layer[] | null> {
   const scope = getScope()
@@ -1417,7 +1417,7 @@ export async function loadSVG(
     typeof source === 'string' ? await fetchText(source) : await source.text()
   // Import in the scope that started loading:
   scope.activate()
-  return importSVG(svg, options, owner)
+  return importSvg(svg, options, owner)
 }
 
 // Imports content with `style` as the project's current style, which the

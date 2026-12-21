@@ -48,12 +48,12 @@ import {
 import { TextureAtlas } from '../../src/gpu/TextureAtlas.ts'
 import {
   MAX_WORK_PER_TILE,
-  WebGPURenderer,
+  WebGpuRenderer,
   computeSceneBufferBounds,
   evaluateDotItem
-} from '../../src/webgpu/WebGPURenderer.ts'
+} from '../../src/webgpu/WebGpuRenderer.ts'
 import { SHADER_FLATTEN } from '../../src/webgpu/shaders.ts'
-import { WebGPUBackend } from '../../src/webgpu/WebGPUBackend.ts'
+import { WebGpuBackend } from '../../src/webgpu/WebGpuBackend.ts'
 import { webgpu } from '../../src/webgpu/index.ts'
 import { equals, test } from '../helpers.js'
 
@@ -1109,7 +1109,7 @@ describe('SceneSync', () => {
         getContent(key) {
           calls.push(['getContent', key])
           const node = doc.getItem({ id: key })
-          const json = node.exportJSON({ asString: false })
+          const json = node.exportJson({ asString: false })
           if (json[0] !== 'CompoundPath') {
             delete json[1].children
           }
@@ -1788,8 +1788,8 @@ describe('SceneSync', () => {
     )
   })
 
-  test('WebGPURenderer has no readback path, falls back above device limits, and WebGPUBackend draws overlay in same update', async () => {
-    const createMockGPU = (
+  test('WebGpuRenderer has no readback path, falls back above device limits, and WebGpuBackend draws overlay in same update', async () => {
+    const createMockGpu = (
       maxBindBytes,
       log,
       hasBgraStorage = true,
@@ -1901,7 +1901,7 @@ describe('SceneSync', () => {
         RENDER_ATTACHMENT: 0x10
       }
     }
-    const setMockGPU = gpu => {
+    const setMockGpu = gpu => {
       Object.defineProperty(globalThis, 'navigator', {
         value: { gpu },
         configurable: true
@@ -1928,12 +1928,12 @@ describe('SceneSync', () => {
     // 1. Normal limits: submits immediately with zero MAP_READ buffers and
     // writes directly to swapchain with bgra8unorm-storage:
     const log1 = []
-    const mock1 = createMockGPU(64 * 1024 * 1024, log1, true)
-    setMockGPU(mock1.gpu)
+    const mock1 = createMockGpu(64 * 1024 * 1024, log1, true)
+    setMockGpu(mock1.gpu)
     Path.circle({ center: [100, 100], radius: 40, fillColor: 'red' })
     const sync = new SceneSync()
     const delta = sync.sync(paper.project, 1)
-    const renderer1 = new WebGPURenderer()
+    const renderer1 = new WebGpuRenderer()
     let lost1 = 0
     await renderer1.init(mock1.makeCanvas(), 256, 256, () => {
       lost1++
@@ -1975,9 +1975,9 @@ describe('SceneSync', () => {
     renderer1.destroy()
 
     // 1b. Without bgra8unorm-storage: falls back to rgba8unorm swapchain:
-    const mockFallbackFmt = createMockGPU(64 * 1024 * 1024, [], false)
-    setMockGPU(mockFallbackFmt.gpu)
-    const rendererFmt = new WebGPURenderer()
+    const mockFallbackFmt = createMockGpu(64 * 1024 * 1024, [], false)
+    setMockGpu(mockFallbackFmt.gpu)
+    const rendererFmt = new WebGpuRenderer()
     await rendererFmt.init(mockFallbackFmt.makeCanvas(), 256, 256)
     equals(
       mockFallbackFmt.configs[0].format,
@@ -1988,11 +1988,11 @@ describe('SceneSync', () => {
 
     // 1c. Storage swapchain validation error rejects init() and destroys
     // device:
-    const mockValErr = createMockGPU(64 * 1024 * 1024, [], true, {
+    const mockValErr = createMockGpu(64 * 1024 * 1024, [], true, {
       message: 'STORAGE_BINDING unsupported'
     })
-    setMockGPU(mockValErr.gpu)
-    const rendererValErr = new WebGPURenderer()
+    setMockGpu(mockValErr.gpu)
+    const rendererValErr = new WebGpuRenderer()
     let valRejected = false
     try {
       await rendererValErr.init(mockValErr.makeCanvas(), 256, 256)
@@ -2012,9 +2012,9 @@ describe('SceneSync', () => {
 
     // 2. Tiny device limit: falls back before submitting any partial frame:
     const log2 = []
-    const mock2 = createMockGPU(256, log2)
-    setMockGPU(mock2.gpu)
-    const renderer2 = new WebGPURenderer()
+    const mock2 = createMockGpu(256, log2)
+    setMockGpu(mock2.gpu)
+    const renderer2 = new WebGpuRenderer()
     let lost2 = 0
     await renderer2.init(mock2.makeCanvas(), 256, 256, () => {
       lost2++
@@ -2025,10 +2025,10 @@ describe('SceneSync', () => {
     equals(lost2, 1, 'triggers fallback callback above device limit')
     equals(mock2.isDestroyed(), true, 'destroys device on fallback')
 
-    // 3. WebGPUBackend draws overlay synchronously in same update as submit:
+    // 3. WebGpuBackend draws overlay synchronously in same update as submit:
     const log3 = []
-    const mock3 = createMockGPU(64 * 1024 * 1024, log3)
-    setMockGPU(mock3.gpu)
+    const mock3 = createMockGpu(64 * 1024 * 1024, log3)
+    setMockGpu(mock3.gpu)
     const canvasEl = paper.document.createElement('canvas')
     canvasEl.width = 256
     canvasEl.height = 256
@@ -2040,7 +2040,7 @@ describe('SceneSync', () => {
             getCurrentTexture: () => ({ createView: () => ({}) })
           }
         : origGetContext(id, opts)
-    const backend = new WebGPUBackend(paper.view, canvasEl)
+    const backend = new WebGpuBackend(paper.view, canvasEl)
     await backend.ready
     paper.project.clear()
     const item = Path.rectangle({
@@ -2082,7 +2082,7 @@ describe('SceneSync', () => {
     backend.remove()
   })
 
-  test('WebGPUBackend paces in-flight frames and defers rendering until init finishes at the view size', async () => {
+  test('WebGpuBackend paces in-flight frames and defers rendering until init finishes at the view size', async () => {
     const origNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
     const origBufUsage = Object.getOwnPropertyDescriptor(
       globalThis,
@@ -2223,7 +2223,7 @@ describe('SceneSync', () => {
           }
         : origGetContext(id, opts)
 
-    const backend = new WebGPUBackend(paper.view, canvasEl)
+    const backend = new WebGpuBackend(paper.view, canvasEl)
     onTestFinished(() => backend.remove())
 
     // Simulate View sizing the canvas before the swapchain probe resolves:
@@ -2536,7 +2536,7 @@ describe('SceneSync', () => {
     )
     equals(bounds.tileCapped, true, 'work cap reports tileCapped')
 
-    // Mock WebGPURenderer warns ONCE when tile cap trips and keeps the device
+    // Mock WebGpuRenderer warns ONCE when tile cap trips and keeps the device
     // alive (never destroys or falls back for good):
     const submits = []
     let destroyed = false
@@ -2635,7 +2635,7 @@ describe('SceneSync', () => {
         delete globalThis.GPUTextureUsage
       }
     })
-    const renderer = new WebGPURenderer()
+    const renderer = new WebGpuRenderer()
     let lost = 0
     await renderer.init(
       {

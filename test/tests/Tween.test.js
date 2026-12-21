@@ -42,7 +42,7 @@ describe('Tween', () => {
     )
     tween.start().update(0.5)
     equals(path.position, new Point(50, 25))
-    equals(() => path.fillColor.toCSS(true), '#808080')
+    equals(() => path.fillColor.toCss(true), '#808080')
   })
 
   test('Tween#update() with relative values', () => {

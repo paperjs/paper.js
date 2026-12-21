@@ -96,7 +96,7 @@ type SceneBufKey = (typeof SCENE_BUF_SPECS)[number][0]
  * directly into the swapchain texture with no counter readback and no partial
  * frames; scenes exceeding device buffer limits fall back to Canvas 2D.
  */
-export class WebGPURenderer {
+export class WebGpuRenderer {
   #device: GPUDevice | null = null
   #context: GPUCanvasContext | null = null
   #onDeviceLost: (() => void) | null = null

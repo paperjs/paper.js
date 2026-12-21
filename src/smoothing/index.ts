@@ -13,7 +13,7 @@
 /**
  * The smoothing and simplifying of plain descriptions of paths, without the
  * items of the library, imported as `paper/smoothing`, with paths as in
- * {@link paper/boolean}, and with its `parseSVGPath()` and `formatSVGPath()`
+ * {@link paper/boolean}, and with its `parseSvgPath()` and `formatSvgPath()`
  * for SVG path data.
  *
  * @example
@@ -34,7 +34,7 @@ import type {
   SmoothOptions
 } from '../values/index.ts'
 
-export { formatSVGPath, parseSVGPath } from '../values/index.ts'
+export { formatSvgPath, parseSvgPath } from '../values/index.ts'
 export type {
   PathValues,
   SimplifyOptions,

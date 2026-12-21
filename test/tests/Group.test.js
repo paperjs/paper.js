@@ -340,7 +340,7 @@ describe('Group', () => {
     // SVG with a viewBox imports as a group clipped to the viewBox:
     comparePixels(
       createClipped(
-        paper.project.importSVG(
+        paper.project.importSvg(
           '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"' +
           ' viewBox="0 0 100 100"><circle cx="50" cy="50" r="20"/></svg>'
         )
@@ -379,16 +379,16 @@ describe('Group', () => {
     const group = new Group({ isolated: true })
     equals(group.isolated, true, 'isolated')
     equals(
-      group.exportJSON(),
+      group.exportJson(),
       '["Group",{"applyMatrix":true,"isolated":true}]',
-      'exportJSON()'
+      'exportJson()'
     )
     // Buffered groups read as isolated, but don't store it, so turning
     // buffered off after a round trip leaves them unisolated:
     const buffered = new Group({ buffered: true })
-    const json = buffered.exportJSON()
+    const json = buffered.exportJson()
     equals(json, '["Group",{"applyMatrix":true,"buffered":true}]', 'buffered')
-    const imported = new Group().importJSON(json)
+    const imported = new Group().importJson(json)
     imported.buffered = false
     equals(imported.isolated, false, 'unisolated after a round trip')
   })
@@ -608,14 +608,14 @@ describe('Group', () => {
       equals(counter.count, 2, 'after a change of a child of the definition')
     })
 
-    test('rasterize() and exportSVG() draw without the buffer', () => {
+    test('rasterize() and exportSvg() draw without the buffer', () => {
       const { below, layer, path } = createScene()
-      const svg = layer.exportSVG({ asString: true })
+      const svg = layer.exportSvg({ asString: true })
       const raster = layer.rasterize({ insert: false })
       layer.buffered = true
       const counter = countDraws(path)
       paper.view.update()
-      equals(layer.exportSVG({ asString: true }), svg, 'exportSVG()')
+      equals(layer.exportSvg({ asString: true }), svg, 'exportSvg()')
       // Compare without comparePixels(), which inserts items into the active
       // layer:
       equalPixels(

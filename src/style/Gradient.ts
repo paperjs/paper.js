@@ -13,7 +13,7 @@
 import {
   Base,
   GradientStop,
-  getUID,
+  getUid,
   isPlainObject,
   registerClasses,
   serialize
@@ -21,7 +21,7 @@ import {
 import type { GradientStopLike } from './GradientStop.ts'
 import type { Color } from './Color.ts'
 import type { SwatchDefinition } from './SwatchDefinition.ts'
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
 
 /**
  * What a gradient can be passed as, where a function takes one.
@@ -112,7 +112,7 @@ export class Gradient extends Base {
   constructor(stops?: any, radial?: boolean | null) {
     super()
     // Use UID here since Gradients are exported through dictionary.add().
-    this._id = getUID()
+    this._id = getUid()
     const props = isPlainObject(stops) ? stops : { stops, radial }
     this.stops = props.stops ?? ['white', 'black']
     this.radial = !!props.radial
@@ -128,7 +128,7 @@ export class Gradient extends Base {
     return this
   }
 
-  _serialize(options: JSONOptions, dictionary: JSONDictionary) {
+  _serialize(options: JsonOptions, dictionary: JsonDictionary) {
     return dictionary.add(this, () =>
       serialize([this.#stops, this.#radial], options, true, dictionary)
     )

@@ -17,8 +17,8 @@
  * handleOut]` with the handles relative to the point. A region is `{ paths,
  * fillRule }`: the paths that are filled as one by the fill rule, `'nonzero'`
  * or `'evenodd'`, with open paths closed by straight lines. The results have
- * their segments as `[point, handleIn, handleOut]`. `parseSVGPath()` reads
- * paths from SVG path data, and `formatSVGPath()` writes them as such.
+ * their segments as `[point, handleIn, handleOut]`. `parseSvgPath()` reads
+ * paths from SVG path data, and `formatSvgPath()` writes them as such.
  *
  * @example
  * import { unite } from 'paper/boolean'
@@ -32,16 +32,16 @@
  * const union = unite([square(0), square(50)])
  *
  * @example
- * import { formatSVGPath, parseSVGPath, subtract } from 'paper/boolean'
+ * import { formatSvgPath, parseSvgPath, subtract } from 'paper/boolean'
  * const getRegion = data => ({
- *   paths: parseSVGPath(data),
+ *   paths: parseSvgPath(data),
  *   fillRule: 'nonzero'
  * })
  * const { paths } = subtract(
  *   getRegion('M0,0h100v100h-100z'),
  *   getRegion('M50,50h100v100h-100z')
  * )
- * const data = formatSVGPath(paths)
+ * const data = formatSvgPath(paths)
  *
  * @example
  * // The functions need no window, so they also run in workers, on the
@@ -77,7 +77,7 @@ import {
 import { containsPoint, getPathCurves } from '../values/index.ts'
 import type { PathValues, RegionValues } from '../values/index.ts'
 
-export { formatSVGPath, parseSVGPath } from '../values/index.ts'
+export { formatSvgPath, parseSvgPath } from '../values/index.ts'
 export type { PathValues, RegionValues } from '../values/index.ts'
 
 /**

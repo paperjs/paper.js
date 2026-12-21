@@ -1126,7 +1126,7 @@ describe('Path', () => {
     path.segments[1].name = 'corner'
     const clone = path.clone()
     equals(() => clone.segments.corner === clone.segments[1], true)
-    const copy = new Path().importJSON(path.exportJSON())
+    const copy = new Path().importJson(path.exportJson())
     equals(() => copy.segments.corner === copy.segments[1], true)
   })
 

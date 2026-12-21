@@ -189,9 +189,9 @@ describe('StrokeProfile', () => {
       path.clone().strokeProfile.map(stop => stop.smooth),
       [true, false]
     )
-    const json = path.exportJSON()
+    const json = path.exportJson()
     equals(json.includes('"smooth":false'), true)
-    const copy = new Project().importJSON(json)
+    const copy = new Project().importJson(json)
     equals(
       copy.strokeProfile.map(stop => stop.smooth),
       [true, false]
@@ -640,14 +640,14 @@ describe('StrokeProfile', () => {
   test('JSON stores the stops with their indices', () => {
     const path = createTaper([[0, 0], [100, 0], [300, 0]])
     path.strokeProfile = [{ offset: 150, width: 2 }]
-    const json = path.exportJSON({ asString: false })
+    const json = path.exportJson({ asString: false })
     equals(json[1].strokeProfile, [{ index: 1.25, width: 2 }])
     path.strokeProfile = [{ offset: 150, aspect: 0.5, angle: 30 }]
-    equals(path.exportJSON({ asString: false })[1].strokeProfile, [
+    equals(path.exportJson({ asString: false })[1].strokeProfile, [
       { index: 1.25, aspect: 0.5, angle: 30 }
     ])
     path.strokeProfile = [{ offset: 150, width: 2 }]
-    const copy = new Project().importJSON(json)
+    const copy = new Project().importJson(json)
     equals(getOffsets(copy), [150])
     equals(copy.strokeProfile[0].width, 2)
     // Offsets take the segments that follow them in the description:

@@ -25,8 +25,8 @@
         });
 
         var data = [
-            circle.exportJSON(),
-            rectangle.exportJSON()
+            circle.exportJson(),
+            rectangle.exportJson()
         ];
         console.log('Sent', data);
         worker.postMessage(data);
@@ -37,7 +37,7 @@
             var data = event.data;
             if (data) {
                 console.log('Received', data);
-                var result = project.activeLayer.importJSON(data);
+                var result = project.activeLayer.importJson(data);
                 result.fillColor = 'yellow';
                 result.fillColor.alpha = 0.5;
                 result.position += [400, 0];

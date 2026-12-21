@@ -206,14 +206,14 @@ describe('TextRange', () => {
     equals(clone.equals(text), true, 'equals()')
     clone.getRange(0, 1).fontSize = 2
     equals(clone.equals(text), false, 'equals() after a change')
-    const imported = new PointText().importJSON(text.exportJSON())
-    equals(imported.content, 'Hello\nworld', 'importJSON()')
-    equals(imported.getRange(6, 11).fontSize, 24, 'importJSON()')
-    equals(imported.getRange(0, 5).fontSize, 12, 'importJSON()')
-    equals(imported.paragraphs[1].justification, 'right', 'importJSON()')
+    const imported = new PointText().importJson(text.exportJson())
+    equals(imported.content, 'Hello\nworld', 'importJson()')
+    equals(imported.getRange(6, 11).fontSize, 24, 'importJson()')
+    equals(imported.getRange(0, 5).fontSize, 12, 'importJson()')
+    equals(imported.paragraphs[1].justification, 'right', 'importJson()')
     const plain = createText('Plain')
     equals(
-      JSON.parse(plain.exportJSON())[1].runs,
+      JSON.parse(plain.exportJson())[1].runs,
       undefined,
       'one style throughout serializes as before'
     )
@@ -234,7 +234,7 @@ describe('TextRange', () => {
     text.getRange(0, 2).fillColor = fill
     text.getRange(2, 4).strokeColor = stroke
     text.getRange(4, 5).fillColor = 'orange'
-    const imported = new PointText().importJSON(text.exportJSON())
+    const imported = new PointText().importJson(text.exportJson())
 
     function equalsGradient(color, expected, message) {
       const { gradient } = color
@@ -271,7 +271,7 @@ describe('TextRange', () => {
     const text = createText('One\nTwo')
     text.getRange(0, 3).fontSize = 10.12345
     text.paragraphs[1].indentStart = 4.56789
-    const json = JSON.parse(text.exportJSON({ precision: 2 }))[1]
+    const json = JSON.parse(text.exportJson({ precision: 2 }))[1]
     equals(json.runs[0].fontSize, 10.12, 'run')
     equals(json.paragraphs[1].indentStart, 4.57, 'paragraph')
   })
@@ -575,7 +575,7 @@ describe('TextRange', () => {
       return json
     })
     equals(
-      JSON.stringify(JSON.parse(text.exportJSON())[1].runs),
+      JSON.stringify(JSON.parse(text.exportJson())[1].runs),
       JSON.stringify(runs),
       'their content and character properties'
     )

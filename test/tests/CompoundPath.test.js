@@ -447,9 +447,9 @@ describe('Compound Path', () => {
 
     equals(unapplied.pathData, applied.pathData, 'pathData')
     equals(
-      unapplied.exportSVG({ asString: true }),
-      applied.exportSVG({ asString: true }),
-      'exportSVG'
+      unapplied.exportSvg({ asString: true }),
+      applied.exportSvg({ asString: true }),
+      'exportSvg'
     )
     equals(unapplied.area, applied.area, 'area', { tolerance: 1e-6 })
     equals(unapplied.length, applied.length, 'length', { tolerance: 1e-6 })

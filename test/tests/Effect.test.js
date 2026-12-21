@@ -412,9 +412,9 @@ describe('Effect', () => {
     equals(path.getEffectOutput(), null, 'not visible')
     instance.visible = true
     equals(path.getEffectOutput().bounds, path.bounds, 'as it is')
-    const json = path.exportJSON()
+    const json = path.exportJson()
     equals(json.includes('"type":"zigzag"'), true)
-    const copy = new Project().importJSON(json)
+    const copy = new Project().importJson(json)
     equals(copy.effects[0].parameters, { size: 3, ridges: 4 })
   })
 
@@ -425,7 +425,7 @@ describe('Effect', () => {
     equals(path.effects[0].type, 'pixelate.mezzotint')
     equals(path.effects[0].visible, true)
     equals(path.clone().effects[0].parameters, parameters, 'clone')
-    const copy = new Project().importJSON(path.exportJSON())
+    const copy = new Project().importJson(path.exportJson())
     equals(copy.effects[0].parameters, parameters, 'JSON')
   })
 
@@ -461,7 +461,7 @@ describe('Effect', () => {
       message = err.constructor.name
     }
     equals(message, 'TypeError', 'new ones only through the setter')
-    equals(path.exportJSON().includes('"ridges":6'), true)
+    equals(path.exportJson().includes('"ridges":6'), true)
   })
 
   test('Clones and JSON keep effects', () => {
@@ -475,12 +475,12 @@ describe('Effect', () => {
     equals(clone.effects[0] !== path.effects[0], true)
     equals(clone.effects[0].item === clone, true)
     equals(clone.effects[0].join, 'round')
-    const json = path.exportJSON()
+    const json = path.exportJson()
     equals(
       json.includes('"effects":[{"type":"offset","parameters":{"distance":4'),
       true
     )
-    const copy = new Project().importJSON(json)
+    const copy = new Project().importJson(json)
     equals(
       copy.effects.map(instance => [instance.type, instance.visible]),
       [
@@ -494,7 +494,7 @@ describe('Effect', () => {
   test('SVG export writes the output of effects', () => {
     const path = createSquare()
     path.addEffect({ type: 'offset', parameters: { distance: 10 } })
-    const svg = path.exportSVG({ asString: true })
+    const svg = path.exportSvg({ asString: true })
     equals(svg.includes('d="M70,10v60h-60v-60z"'), true)
   })
 

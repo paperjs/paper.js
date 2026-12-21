@@ -148,7 +148,7 @@ with the exported `GlobalFonts`, e.g.
 `GlobalFonts.registerFromPath('fonts/Inter.ttf', 'Inter')`. Paper.js needs
 Node.js 22.22 or newer.
 
-Import untrusted SVG with `importSVG(svg, { fetchImages: false })`: the
+Import untrusted SVG with `importSvg(svg, { fetchImages: false })`: the
 `<image>` elements in it could otherwise read local files and make requests
 from the server.
 

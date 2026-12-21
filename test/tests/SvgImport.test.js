@@ -29,8 +29,8 @@ import paper, {
 // The canvas pool is internal, so it's imported from its module:
 import * as CanvasProvider from '../../src/canvas/canvasProvider.ts'
 import {
-  compareSVG,
-  createSVG,
+  compareSvg,
+  createSvg,
   equals,
   isNodeContext,
   test
@@ -41,7 +41,7 @@ const { document, window } = paper
 describe('SvgImport', () => {
   test('<polygon> and <polyline> without points import as empty paths', () => {
     for (const tag of ['polygon', 'polyline']) {
-      const item = paper.project.importSVG(
+      const item = paper.project.importSvg(
         `<svg xmlns="http://www.w3.org/2000/svg"><${tag}/></svg>`
       )
       equals(item.firstChild.segments.length, 0, tag)
@@ -54,7 +54,7 @@ describe('SvgImport', () => {
       '<defs><symbol id="s"><path style="stroke:none;" d="M0 0L10 0L10 10Z"/></symbol></defs>' +
       '<use xlink:href="#s" fill="blue"/><use xlink:href="#s" x="20" fill="green"/><use xlink:href="#s" x="40"/></svg>'
     )
-    const items = paper.project.importSVG(svg).getItems({ class: SymbolItem })
+    const items = paper.project.importSvg(svg).getItems({ class: SymbolItem })
     equals(items.length, 3)
     // One definition, which leaves the fill to each use:
     equals(items[1].definition === items[0].definition, true)
@@ -72,7 +72,7 @@ describe('SvgImport', () => {
 
   test('Import vector-effect as strokeScaling', () => {
     const getStrokeScaling = effect =>
-      paper.project.importSVG(
+      paper.project.importSvg(
         `<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0L10 10" stroke="red" vector-effect="${
           effect
         }"/></svg>`
@@ -88,7 +88,7 @@ describe('SvgImport', () => {
       y1: 5,
       y2: 45
     }
-    const imported = paper.project.importSVG(createSVG('line', attrs))
+    const imported = paper.project.importSvg(createSvg('line', attrs))
     const path = Path.line([attrs.x1, attrs.y1], [attrs.x2, attrs.y2])
     equals(imported, path)
   })
@@ -100,7 +100,7 @@ describe('SvgImport', () => {
       width: 100,
       height: 100
     }
-    const imported = paper.project.importSVG(createSVG('rect', attrs), {
+    const imported = paper.project.importSvg(createSvg('rect', attrs), {
       expandShapes: true
     })
     const path = Path.rectangle(attrs)
@@ -116,7 +116,7 @@ describe('SvgImport', () => {
       width: 100,
       height: 100
     }
-    const imported = paper.project.importSVG(createSVG('rect', attrs), {
+    const imported = paper.project.importSvg(createSvg('rect', attrs), {
       expandShapes: true
     })
     const path = Path.rectangle(
@@ -128,7 +128,7 @@ describe('SvgImport', () => {
 
   test('Import SVG round rect with only rx or ry (#1863)', () => {
     function getRadius(attrs) {
-      const imported = paper.project.importSVG(
+      const imported = paper.project.importSvg(
         '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">' +
         '<rect width="100" height="80" ' +
         attrs +
@@ -149,7 +149,7 @@ describe('SvgImport', () => {
   })
 
   test('Import SVG lengths with absolute units (#1919)', () => {
-    const imported = paper.project.importSVG(
+    const imported = paper.project.importSvg(
         '<svg xmlns="http://www.w3.org/2000/svg" width="2in" height="1in">' +
         '<rect x="1cm" y="10mm" width="10pt" height="3pc"' +
         ' stroke-width="1.5pt" stroke-dasharray="1in 6pt"/>' +
@@ -168,7 +168,7 @@ describe('SvgImport', () => {
   })
 
   test('Import <symbol> with a viewBox clipped once to it', () => {
-    const imported = paper.project.importSVG(
+    const imported = paper.project.importSvg(
         '<svg xmlns="http://www.w3.org/2000/svg">' +
         '<symbol id="s" viewBox="0 0 10 10" width="20" height="20">' +
         '<rect x="5" width="10" height="10"/></symbol>' +
@@ -185,7 +185,7 @@ describe('SvgImport', () => {
   })
 
   test('Import SVG with percentages in nested <svg> elements (#1404)', () => {
-    const imported = paper.project.importSVG(
+    const imported = paper.project.importSvg(
         '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">' +
         '<svg width="50" height="40">' +
         '<rect width="50%" height="50%"/>' +
@@ -205,7 +205,7 @@ describe('SvgImport', () => {
 
   test('Import SVG with inline styles and attributes (#1962)', () => {
     function importRect(attrs) {
-      return paper.project.importSVG(
+      return paper.project.importSvg(
         '<svg xmlns="http://www.w3.org/2000/svg">' +
         '<rect width="10" height="10" ' +
         attrs +
@@ -227,8 +227,8 @@ describe('SvgImport', () => {
   })
 
   test('Import SVG with the default fill (#1229)', () => {
-    function importSVG(content, attrs) {
-      return paper.project.importSVG(
+    function importSvg(content, attrs) {
+      return paper.project.importSvg(
         '<svg xmlns="http://www.w3.org/2000/svg"' +
         (attrs || '') +
         '>' +
@@ -240,12 +240,12 @@ describe('SvgImport', () => {
     function getFill(item) {
       // Browsers produce colors with alpha, so compare the CSS values:
       const color = item.fillColor
-      return color && color.toCSS(true)
+      return color && color.toCss(true)
     }
 
     const path = '<path d="M0,0h10v10z"/>'
 
-    let imported = importSVG(
+    let imported = importSvg(
       path +
       '<g>' +
       path +
@@ -268,7 +268,7 @@ describe('SvgImport', () => {
       'path in <g fill="red">'
     )
     equals(imported.children[0].strokeColor, null, 'stroke')
-    imported = importSVG(path, ' fill="none"')
+    imported = importSvg(path, ' fill="none"')
     equals(getFill(imported.firstChild), null, 'path in <svg fill="none">')
     const node = document.createElementNS(
       'http://www.w3.org/2000/svg',
@@ -276,7 +276,7 @@ describe('SvgImport', () => {
     )
     node.setAttribute('d', 'M0,0h10v10z')
     equals(
-      getFill(paper.project.importSVG(node)),
+      getFill(paper.project.importSvg(node)),
       '#000000',
       'path as root'
     )
@@ -289,7 +289,7 @@ describe('SvgImport', () => {
       rx: 100,
       ry: 50
     }
-    const imported = paper.project.importSVG(createSVG('ellipse', attrs), {
+    const imported = paper.project.importSvg(createSvg('ellipse', attrs), {
       expandShapes: true
     })
     const path = Path.ellipse({
@@ -305,7 +305,7 @@ describe('SvgImport', () => {
       cy: 80,
       r: 50
     }
-    const imported = paper.project.importSVG(createSVG('circle', attrs), {
+    const imported = paper.project.importSvg(createSvg('circle', attrs), {
       expandShapes: true
     })
     const path = Path.circle({
@@ -329,8 +329,8 @@ describe('SvgImport', () => {
 
   test('Import SVG polygon', () => {
     const points = '100,10 40,180 190,60 10,60 160,180'
-    const imported = paper.project.importSVG(
-      createSVG('polygon', {
+    const imported = paper.project.importSvg(
+      createSvg('polygon', {
         points
       })
     )
@@ -341,8 +341,8 @@ describe('SvgImport', () => {
 
   test('Import SVG polyline', () => {
     const points = '5,5 45,45 5,45 45,5'
-    const imported = paper.project.importSVG(
-      createSVG('polyline', {
+    const imported = paper.project.importSvg(
+      createSvg('polyline', {
         points
       })
     )
@@ -355,7 +355,7 @@ describe('SvgImport', () => {
       'M-481.302-497.13l-214.207 28.674c-.106-.531-.106-.956-.212-1.38' +
       'l212.826-37.277a150.441 150.441 0 011.593 9.983'
     )
-    const imported = paper.project.importSVG(createSVG('path', { d: data }))
+    const imported = paper.project.importSvg(createSvg('path', { d: data }))
     // The relative arc ends 1.593, 9.983 from the end of the previous line:
     equals(imported.lastSegment.point, new Point(-481.302, -497.13))
     equals(imported, new Path(data.replace('0 011.593', '0 0 1 1.593')))
@@ -363,7 +363,7 @@ describe('SvgImport', () => {
 
   test('Import SVG multi-line text (#988)', () => {
     function importText(content) {
-      return paper.project.importSVG(
+      return paper.project.importSvg(
         '<svg xmlns="http://www.w3.org/2000/svg">' +
         '<text x="10" y="20">' +
         content +
@@ -395,7 +395,7 @@ describe('SvgImport', () => {
     const svg = content =>
       `<svg xmlns="http://www.w3.org/2000/svg">${content}</svg>`
     expect(() =>
-      paper.project.importSVG(
+      paper.project.importSvg(
         svg('<g fill="red"><rect width="10" height="10"/></g>'),
         {
           processItem() {
@@ -418,7 +418,7 @@ describe('SvgImport', () => {
     let inner = null
     // Percentages refer to the size of the SVG they're in, also after an
     // import that a callback of the first one runs:
-    const outer = paper.project.importSVG(
+    const outer = paper.project.importSvg(
       svg(
         100,
         '<rect id="a" width="10" height="10"/><rect width="50%" height="10"/>'
@@ -426,7 +426,7 @@ describe('SvgImport', () => {
       {
         processItem({ item, node }) {
           if (node.id === 'a') {
-            inner = paper.project.importSVG(
+            inner = paper.project.importSvg(
               svg(20, '<rect width="50%" height="10"/>'),
               { insert: false }
             )
@@ -442,7 +442,7 @@ describe('SvgImport', () => {
   test('Import SVG strokes at the widths that the file draws them', () => {
     function importPath(options) {
       return paper.project
-        .importSVG(
+        .importSvg(
           '<svg xmlns="http://www.w3.org/2000/svg"><g transform="scale(2)">' +
           '<g transform="scale(3)"><path d="M0,0 L10,0" stroke="black" ' +
           'stroke-width="1" stroke-dasharray="2 1" stroke-dashoffset="1"/>' +
@@ -472,17 +472,17 @@ describe('SvgImport', () => {
       content: 'Hello world',
       letterRotation: 30
     })
-    let node = text.exportSVG()
+    let node = text.exportSvg()
     equals(node.getAttribute('rotate'), '30', 'on the text')
-    equals(paper.project.importSVG(node).letterRotation, 30)
+    equals(paper.project.importSvg(node).letterRotation, 30)
     text.getRange(6, 11).letterRotation = -45
-    node = text.exportSVG()
+    node = text.exportSvg()
     equals(node.getAttribute('rotate'), null, 'mixed, so on the runs')
     equals(
       Array.from(node.childNodes, span => span.getAttribute('rotate')),
       ['30', '-45']
     )
-    const imported = paper.project.importSVG(node)
+    const imported = paper.project.importSvg(node)
     equals(imported.content, text.content)
     equals(imported.getRange(0, 6).letterRotation, 30)
     equals(imported.getRange(6, 11).letterRotation, -45)
@@ -490,7 +490,7 @@ describe('SvgImport', () => {
 
   test('Import lists of rotations, for one letter each (#2784)', () => {
     const importText = text =>
-      paper.project.importSVG(
+      paper.project.importSvg(
         `<svg xmlns="http://www.w3.org/2000/svg">${text}</svg>`
       ).firstChild
     const text = importText(
@@ -504,7 +504,7 @@ describe('SvgImport', () => {
     // of the path in their rotation:
     const onPath = new PathText(Path.line([0, 0], [0, 200]))
     onPath.content = 'Down'
-    equals(paper.project.importSVG(onPath.exportSVG()).letterRotation, 0)
+    equals(paper.project.importSvg(onPath.exportSvg()).letterRotation, 0)
   })
 
   test('Export and import SVG text with mixed runs (#2665)', () => {
@@ -521,7 +521,7 @@ describe('SvgImport', () => {
       fillColor: [1, 0, 0, 0.5]
     }
     text.getRange(12, 16).fillColor = 'blue'
-    const imported = paper.project.importSVG(text.exportSVG())
+    const imported = paper.project.importSvg(text.exportSvg())
     equals(imported.content, text.content)
     equals(imported.getRange(0, 6).fontFamily, 'serif')
     equals(imported.getRange(6, 11).fontFamily, 'monospace')
@@ -532,31 +532,31 @@ describe('SvgImport', () => {
   })
 
   test('Import SVG text with styled lines after an empty one', () => {
-    const text = paper.project.importSVG(
+    const text = paper.project.importSvg(
       '<svg xmlns="http://www.w3.org/2000/svg"><text>' +
       '<tspan x="0" y="10"></tspan>' +
       '<tspan x="0" y="20" fill="red">A</tspan></text></svg>'
     ).firstChild
     equals(text.content, '\nA')
-    equals(text.getRange(1, 2).fillColor.toCSS(), 'rgb(255,0,0)')
+    equals(text.getRange(1, 2).fillColor.toCss(), 'rgb(255,0,0)')
   })
 
   test('Import SVG text with nested spans', () => {
-    const text = paper.project.importSVG(
+    const text = paper.project.importSvg(
       '<svg xmlns="http://www.w3.org/2000/svg">' +
       '<text x="10" y="20" fill="black"> A <tspan fill="red">' +
       'B <tspan font-size="22">C</tspan></tspan> D </text></svg>'
     ).firstChild
     equals(text.content, 'A B C D')
-    equals(text.getRange(2, 5).fillColor.toCSS(), 'rgb(255,0,0)')
+    equals(text.getRange(2, 5).fillColor.toCss(), 'rgb(255,0,0)')
     equals(text.getRange(4, 5).fontSize, 22)
     equals(text.getRange(2, 4).fontSize, text.getRange(0, 1).fontSize)
-    equals(text.getRange(6, 7).fillColor.toCSS(), 'rgb(0,0,0)')
+    equals(text.getRange(6, 7).fillColor.toCss(), 'rgb(0,0,0)')
   })
 
   test('Import pretty-printed SVG text', () => {
     // Line breaks, with the white space around them, render as one space:
-    const text = paper.project.importSVG(
+    const text = paper.project.importSvg(
       '<svg xmlns="http://www.w3.org/2000/svg">\n' +
       '  <text x="10" y="20">\n' +
       '    <tspan fill="red">One</tspan>\n' +
@@ -565,22 +565,22 @@ describe('SvgImport', () => {
       '</svg>'
     ).firstChild
     equals(text.content, 'One Two  Three')
-    equals(text.getRange(0, 3).fillColor.toCSS(), 'rgb(255,0,0)')
-    equals(text.getRange(3, 4).fillColor.toCSS(), 'rgb(0,0,0)')
+    equals(text.getRange(0, 3).fillColor.toCss(), 'rgb(255,0,0)')
+    equals(text.getRange(3, 4).fillColor.toCss(), 'rgb(0,0,0)')
   })
 
   test('Import SVG text with spans after other elements', () => {
-    const text = paper.project.importSVG(
+    const text = paper.project.importSvg(
       '<svg xmlns="http://www.w3.org/2000/svg">' +
       '<text>A<a>😀B</a><tspan fill="red">C</tspan></text></svg>'
     ).firstChild
     equals(text.content, 'A😀BC')
-    equals(text.getRange(4, 5).fillColor.toCSS(), 'rgb(255,0,0)')
-    equals(text.getRange(1, 4).fillColor.toCSS(), 'rgb(0,0,0)')
+    equals(text.getRange(4, 5).fillColor.toCss(), 'rgb(255,0,0)')
+    equals(text.getRange(1, 4).fillColor.toCss(), 'rgb(0,0,0)')
   })
 
   test('Import SVG text with a gradient on a span', () => {
-    const text = paper.project.importSVG(
+    const text = paper.project.importSvg(
       '<svg xmlns="http://www.w3.org/2000/svg">' +
       '<defs><linearGradient id="g"><stop offset="0" stop-color="red"/>' +
       '<stop offset="1" stop-color="blue"/></linearGradient></defs>' +
@@ -592,7 +592,7 @@ describe('SvgImport', () => {
 
   test('Import SVG text with letter-spacing', () => {
     function importText(attributes) {
-      return paper.project.importSVG(
+      return paper.project.importSvg(
         '<svg xmlns="http://www.w3.org/2000/svg">' +
         '<text x="10" y="20" ' +
         attributes +
@@ -611,7 +611,7 @@ describe('SvgImport', () => {
 
   test('Import SVG text with font-style', () => {
     function importText(attributes) {
-      return paper.project.importSVG(
+      return paper.project.importSvg(
         '<svg xmlns="http://www.w3.org/2000/svg">' +
         '<text x="10" y="20" ' +
         attributes +
@@ -640,7 +640,7 @@ describe('SvgImport', () => {
       fontWeight: 'bold',
       fontStyle: 'italic'
     })
-    const imported = paper.project.importSVG(text.exportSVG())
+    const imported = paper.project.importSvg(text.exportSvg())
     equals(imported.fontWeight, 'bold')
     equals(imported.fontStyle, 'italic')
   })
@@ -649,7 +649,7 @@ describe('SvgImport', () => {
     const done = assert.async()
     const svg =
       '<?xml version="1.0" encoding="utf-8"?><svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><image style="overflow:visible;enable-background:new    ;" width="300" height="67" id="e0" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=" transform="matrix(0.2149 0 0 0.2149 304.7706 197.8176)"></image></svg>'
-    const imported = paper.project.importSVG(svg)
+    const imported = paper.project.importSvg(svg)
     const raster = imported.children[0]
     raster.on('load', () => {
       // The 1 x 1 pixel image is scaled uniformly to fit its box of
@@ -666,22 +666,22 @@ describe('SvgImport', () => {
   test('Import complex CompoundPath and clone', () => {
     const svg =
       '<svg xmlns="http://www.w3.org/2000/svg"><path fill="red" d="M4,14h20v-2H4V14z M15,26h7v-2h-7V26z M15,22h9v-2h-9V22z M15,18h9v-2h-9V18z M4,26h9V16H4V26z M28,10V6H0v22c0,0,0,4,4,4 h25c0,0,3-0.062,3-4V10H28z M4,30c-2,0-2-2-2-2V8h24v20c0,0.921,0.284,1.558,0.676,2H4z"/></svg>'
-    const item = paper.project.importSVG(svg)
+    const item = paper.project.importSvg(svg)
     equals(item.clone(), item, null, { cloned: true })
   })
 
   test('Import SVG without insertion', () => {
-    const svg = createSVG('path', { d: '' })
-    let imported = paper.project.importSVG(svg, { insert: true })
+    const svg = createSvg('path', { d: '' })
+    let imported = paper.project.importSvg(svg, { insert: true })
     equals(() => imported.parent === paper.project.activeLayer, true)
-    imported = paper.project.importSVG(svg, { insert: false })
+    imported = paper.project.importSvg(svg, { insert: false })
     equals(() => imported.parent === null, true)
   })
 
   test('Import SVG switch', () => {
     const svg =
       '<svg xmlns="http://www.w3.org/2000/svg"><switch><line x1="0" x2="10" y1="0" y2="10" fill="none"></line></switch></svg>'
-    const item = paper.project.importSVG(svg)
+    const item = paper.project.importSvg(svg)
     equals(item.className, 'Group')
     equals(item.children.length, 1)
     equals(item.firstChild.className, 'Group')
@@ -694,21 +694,21 @@ describe('SvgImport', () => {
 
   test('Load SVG from a URL and from a file', async () => {
     const url = 'assets/arcs.svg'
-    const fromURL = await paper.project.loadSVG(url, { insert: false })
+    const fromURL = await paper.project.loadSvg(url, { insert: false })
     const response = await document.defaultView.fetch(url)
     const svg = await response.text()
-    const fromFile = await paper.project.loadSVG(
+    const fromFile = await paper.project.loadSvg(
       new File([svg], 'arcs.svg', { type: 'image/svg+xml' }),
       { insert: false }
     )
-    const imported = paper.project.importSVG(svg, { insert: false })
+    const imported = paper.project.importSvg(svg, { insert: false })
     equals(fromURL.bounds, imported.bounds)
     equals(fromFile.bounds, imported.bounds)
-    await expect(paper.project.loadSVG('missing.svg')).rejects.toThrow(
+    await expect(paper.project.loadSvg('missing.svg')).rejects.toThrow(
       'missing.svg'
     )
     // Strings without markup are the ids of elements, not URLs:
-    expect(() => paper.project.importSVG('drawing.svg')).toThrow('loadSVG()')
+    expect(() => paper.project.importSvg('drawing.svg')).toThrow('loadSvg()')
   })
 
   test('Import SVG Image through <use>', assert => {
@@ -717,7 +717,7 @@ describe('SvgImport', () => {
     const url = canvas.toDataURL()
     const image = '<image xlink:href="' + url + '" width="20" height="10"'
 
-    const uses = paper.project.importSVG(
+    const uses = paper.project.importSvg(
       '<svg xmlns="http://www.w3.org/2000/svg"' +
       ' xmlns:xlink="http://www.w3.org/1999/xlink">' +
       '<defs>' +
@@ -729,7 +729,7 @@ describe('SvgImport', () => {
     )
 
     const // The same images, written out where the <use> elements place them:
-      inline = paper.project.importSVG(
+      inline = paper.project.importSvg(
         '<svg xmlns="http://www.w3.org/2000/svg"' +
         ' xmlns:xlink="http://www.w3.org/1999/xlink">' +
         image +
@@ -771,7 +771,7 @@ describe('SvgImport', () => {
     ctx.fillRect(3, 1, 1, 1)
     const url = canvas.toDataURL()
 
-    const imported = paper.project.importSVG(
+    const imported = paper.project.importSvg(
       '<svg xmlns="http://www.w3.org/2000/svg"' +
       ' xmlns:xlink="http://www.w3.org/1999/xlink">' +
       '<image xlink:href="' +
@@ -830,7 +830,7 @@ describe('SvgImport', () => {
     )
 
     const rasters = paper.project
-      .importSVG(svg, { crossOrigin: 'anonymous' })
+      .importSvg(svg, { crossOrigin: 'anonymous' })
       .getItems({ class: Raster })
 
     let loaded = 0
@@ -862,7 +862,7 @@ describe('SvgImport', () => {
       })
     })
     // By default, no crossOrigin is set:
-    const raster = paper.project.importSVG(svg).getItem({ class: Raster })
+    const raster = paper.project.importSvg(svg).getItem({ class: Raster })
     equals(raster.crossOrigin, '', 'default: raster.crossOrigin')
     equals(raster.image.crossOrigin, null, 'default: image.crossOrigin')
   })
@@ -880,7 +880,7 @@ describe('SvgImport', () => {
       '</svg>'
     )
     const rasters = paper.project
-      .importSVG(svg, { fetchImages: false })
+      .importSvg(svg, { fetchImages: false })
       .getItems({ class: Raster })
     // Only the inlined image is imported:
     equals(rasters.length, 1, 'rasters.length')
@@ -919,7 +919,7 @@ describe('SvgImport', () => {
       })
       .join('')
 
-    const imported = paper.project.importSVG(
+    const imported = paper.project.importSvg(
       '<svg xmlns="http://www.w3.org/2000/svg"' +
       ' xmlns:xlink="http://www.w3.org/1999/xlink">' +
       svg +
@@ -976,7 +976,7 @@ describe('SvgImport', () => {
   test('Import SVG string with leading line-breaks', () => {
     const svg =
       '\n<?xml version="1.0" encoding="utf-8"?>\n<!-- Some Comment  -->\n<svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">\n  <rect fill="red" width="100" height="100"/>\n</svg>\n'
-    const imported = paper.project.importSVG(svg)
+    const imported = paper.project.importSvg(svg)
     equals(() => imported !== null, true)
     equals(imported.children.length, 1)
     equals(
@@ -990,7 +990,7 @@ describe('SvgImport', () => {
 
   test('Import SVG <use> with the styles of its place (#2090)', () => {
     function getStyles(content) {
-      const imported = paper.project.importSVG(
+      const imported = paper.project.importSvg(
         '<svg xmlns="http://www.w3.org/2000/svg"' +
         ' xmlns:xlink="http://www.w3.org/1999/xlink">' +
         content +
@@ -1001,7 +1001,7 @@ describe('SvgImport', () => {
         // Browsers produce colors with alpha, so compare the CSS values:
         const fill = path.fillColor,
           stroke = path.strokeColor
-        return [fill && fill.toCSS(true), stroke && stroke.toCSS(true)]
+        return [fill && fill.toCss(true), stroke && stroke.toCss(true)]
       })
     }
 
@@ -1076,7 +1076,7 @@ describe('SvgImport', () => {
 
   test('Import SVG with references to later definitions (#1146, #1884)', () => {
     function importWith(content) {
-      return paper.project.importSVG(
+      return paper.project.importSvg(
         '<svg xmlns="http://www.w3.org/2000/svg"' +
         ' xmlns:xlink="http://www.w3.org/1999/xlink">' +
         content +
@@ -1086,7 +1086,7 @@ describe('SvgImport', () => {
 
     function getStops(color) {
       return color.gradient.stops.map(stop => [
-        stop.color.toCSS(true),
+        stop.color.toCss(true),
         stop.offset
       ])
     }
@@ -1143,7 +1143,7 @@ describe('SvgImport', () => {
       ),
       rect = '<rect fill="url(#gradient)" width="100" height="100"/>'
     function importWith(href) {
-      return paper.project.importSVG(
+      return paper.project.importSvg(
         '<svg xmlns="http://www.w3.org/2000/svg"' +
         ' xmlns:xlink="http://www.w3.org/1999/xlink"><defs>' +
         gradient.replace('%s', href) +
@@ -1158,7 +1158,7 @@ describe('SvgImport', () => {
   })
 
   test('Import SVG with numeric ids (#1754)', () => {
-    const imported = paper.project.importSVG(
+    const imported = paper.project.importSvg(
       '<svg xmlns="http://www.w3.org/2000/svg"' +
       ' xmlns:xlink="http://www.w3.org/1999/xlink">' +
       '<g id="2"><rect width="10" height="10"/></g>' +
@@ -1193,7 +1193,7 @@ describe('SvgImport', () => {
         '" x="10" y="20"/></svg>'
       )
     function importWith(href) {
-      return paper.project.importSVG(svg.replace(/%href/g, href))
+      return paper.project.importSvg(svg.replace(/%href/g, href))
     }
 
     const plain = importWith('href')
@@ -1229,7 +1229,7 @@ describe('SvgImport', () => {
 
   test('Import SVG <use> of a group with a transform (#978)', () => {
     function importWith(content) {
-      return paper.project.importSVG(
+      return paper.project.importSvg(
         '<svg xmlns="http://www.w3.org/2000/svg"' +
         ' xmlns:xlink="http://www.w3.org/1999/xlink">' +
         '<defs><g id="group"><rect width="20" height="10"/></g>' +
@@ -1273,7 +1273,7 @@ describe('SvgImport', () => {
 
   test('Import SVG masks as clip masks (#1916)', () => {
     function importMasked(mask, reference) {
-      return paper.project.importSVG(
+      return paper.project.importSvg(
         '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200">' +
         '<mask id="mask"' +
         mask +
@@ -1350,7 +1350,7 @@ describe('SvgImport', () => {
 
   test('Import SVG data-* attributes as item.data (#1227)', () => {
     function importData(attributes) {
-      const item = paper.project.importSVG(
+      const item = paper.project.importSvg(
         '<svg xmlns="http://www.w3.org/2000/svg">' +
         '<rect width="10" height="10" ' +
         attributes +
@@ -1380,7 +1380,7 @@ describe('SvgImport', () => {
 
   test('Import SVG segment names and data (#2398)', () => {
     function importPath(segments) {
-      const svg = paper.project.importSVG(
+      const svg = paper.project.importSvg(
         '<svg xmlns="http://www.w3.org/2000/svg">' +
         '<path d="M20,80 L50,20 L80,80" ' +
         `data-paper-segments='${segments}'/></svg>`
@@ -1400,7 +1400,7 @@ describe('SvgImport', () => {
   })
 
   test('Import and export the SVG class attribute through callbacks', () => {
-    const item = paper.project.importSVG(
+    const item = paper.project.importSvg(
       '<svg xmlns="http://www.w3.org/2000/svg">' +
       '<g class="shapes"><rect class="door wide" data-label="Door"' +
       ' width="10" height="10"/>' +
@@ -1422,7 +1422,7 @@ describe('SvgImport', () => {
       'rect with data-* attributes'
     )
     equals(group.lastChild.data.className, undefined, 'rect without class')
-    const node = item.exportSVG({
+    const node = item.exportSvg({
       processNode({ item, node }) {
         const { className } = item.data
         if (className) {
@@ -1442,7 +1442,7 @@ describe('SvgImport', () => {
       count = document.getElementsByTagName('svg').length
     equals(() => {
       try {
-        paper.project.importSVG(svg)
+        paper.project.importSvg(svg)
       } catch {
         return true
       }
@@ -1463,7 +1463,7 @@ describe('SvgImport', () => {
       ' clip-path="url(#clip)">Hi</text>' +
       '</svg>'
     )
-    const imported = paper.project.importSVG(svg)
+    const imported = paper.project.importSvg(svg)
     const rectGroup = imported.children[0]
     const rect = rectGroup.children[1]
     equals(rectGroup.clipped, true)
@@ -1480,7 +1480,7 @@ describe('SvgImport', () => {
       '<g font-style="italic"><text x="10" y="20" font-style="normal">Hi</text></g>' +
       '</svg>'
     )
-    const text = paper.project.importSVG(svg).firstChild.firstChild
+    const text = paper.project.importSvg(svg).firstChild.firstChild
     equals(text.fontStyle, 'normal')
   })
 
@@ -1497,7 +1497,7 @@ describe('SvgImport', () => {
       '<rect width="10" height="10" fill="url(#oneStop)"/>' +
       '</svg>'
     )
-    const imported = paper.project.importSVG(svg)
+    const imported = paper.project.importSvg(svg)
     equals(imported instanceof Group, true)
     equals(imported.children[1].fillColor, new Color(0, 0, 0, 0))
     equals(imported.children[2].fillColor, new Color(1, 0, 0, 0.5))
@@ -1514,8 +1514,8 @@ describe('SvgImport', () => {
       effects: [{ type: 'offset', distance: 5 }],
       insert: false
     })
-    const svg = circle.exportSVG({ asString: true })
-    const imported = paper.project.importSVG(svg, { insert: false })
+    const svg = circle.exportSvg({ asString: true })
+    const imported = paper.project.importSvg(svg, { insert: false })
     equals(imported.firstChild.fillColor, null)
     equals(imported.firstChild.strokeColor, new Color('red'))
   })
@@ -1527,7 +1527,7 @@ describe('SvgImport', () => {
       '<rect width="10" height="10" filter="url()"/>' +
       '</svg>'
     )
-    const imported = paper.project.importSVG(svg)
+    const imported = paper.project.importSvg(svg)
     equals(imported.firstChild.shadowColor, null)
   })
 
@@ -1537,7 +1537,7 @@ describe('SvgImport', () => {
     test('Import SVG with embedded style sheet', () => {
       const svg =
         '<svg xmlns="http://www.w3.org/2000/svg"><style>rect { fill: red; }</style><rect width="100" height="100"/></svg>'
-      const imported = paper.project.importSVG(svg, {
+      const imported = paper.project.importSvg(svg, {
         expandShapes: true
       })
       equals(imported.lastChild.fillColor, new Color('red'))
@@ -1549,11 +1549,11 @@ describe('SvgImport', () => {
       document.head.appendChild(style)
       const svg =
         '<svg xmlns="http://www.w3.org/2000/svg"><rect class="page-styled" width="100" height="100"/></svg>'
-      const imported = paper.project.importSVG(svg, {
+      const imported = paper.project.importSvg(svg, {
         expandShapes: true
       })
       document.head.removeChild(style)
-      equals(() => imported.lastChild.fillColor.toCSS(true), '#000000')
+      equals(() => imported.lastChild.fillColor.toCss(true), '#000000')
     })
 
     test('Import SVG does not execute embedded scripts (#2100)', assert => {
@@ -1563,13 +1563,13 @@ describe('SvgImport', () => {
       window.svgImportExecuted = false
       try {
         // Invalid data-paper-data throws during import:
-        paper.project.importSVG(
+        paper.project.importSvg(
           '<svg xmlns="http://www.w3.org/2000/svg" data-paper-data="invalid JSON">' +
           payload +
           '</svg>'
         )
       } catch {}
-      paper.project.importSVG(
+      paper.project.importSvg(
         '<svg xmlns="http://www.w3.org/2000/svg">' + payload + '</svg>'
       )
       setTimeout(() => {
@@ -1579,14 +1579,14 @@ describe('SvgImport', () => {
     })
   }
 
-  function importSVG(assert, url, message, options) {
+  function importSvg(assert, url, message, options) {
     const done = assert.async()
     // The original data, to rasterize and compare with:
     Promise.all([
       fetch(url).then(response => response.text()),
-      paper.project.loadSVG(url, { applyMatrix: false })
+      paper.project.loadSvg(url, { applyMatrix: false })
     ]).then(([svg, item]) => {
-      compareSVG(
+      compareSvg(
         done,
         item,
         svg,
@@ -1618,7 +1618,7 @@ describe('SvgImport', () => {
       if (options) {
         name += '.svg'
         test('Import ' + name, assert => {
-          importSVG(assert, 'assets/' + name, null, options)
+          importSvg(assert, 'assets/' + name, null, options)
         })
       }
     }
@@ -1656,13 +1656,13 @@ describe('SvgImport', () => {
           '</svg>'
         )
 
-        const imported = paper.project.importSVG(svg)
+        const imported = paper.project.importSvg(svg)
         const rasters = imported.getItems({ class: Raster })
         let loaded = 0
         rasters.forEach(raster => {
           raster.on('load', () => {
             if (++loaded === rasters.length) {
-              compareSVG(done, imported, svg, null, {
+              compareSvg(done, imported, svg, null, {
                 tolerance: 1e-2
               })
             }
@@ -1686,9 +1686,9 @@ describe('SvgImport', () => {
         ' transform="rotate(10 100 100)" style="mask: url(#mask)"/>' +
         '</svg>'
       )
-      compareSVG(
+      compareSvg(
         assert.async(),
-        paper.project.importSVG(svg),
+        paper.project.importSvg(svg),
         svg,
         null,
         { tolerance: 1e-2 }

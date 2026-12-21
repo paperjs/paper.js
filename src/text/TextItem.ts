@@ -44,7 +44,7 @@ import type { HitTestOptions } from '../item/HitResult.ts'
 import type { TextLine } from './layout.ts'
 import type { TextRangeProps } from './TextRange.ts'
 import type { StyledRange } from './TextStory.ts'
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
 
 const { max, PI } = Math
 
@@ -87,7 +87,7 @@ export class TextItem extends Item {
   }
 
   // Styles that differ within the text are kept by run and by paragraph:
-  _serialize(options: JSONOptions, dictionary: JSONDictionary) {
+  _serialize(options: JsonOptions, dictionary: JsonDictionary) {
     const json = super._serialize(options, dictionary)
     const props = json[1]
     const story = this._story

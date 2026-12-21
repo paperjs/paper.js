@@ -34,38 +34,38 @@ describe('Color', () => {
     const path = new Path()
     path.fillColor = 'red'
     equals(path.fillColor, new Color(1, 0, 0))
-    equals(path.fillColor.toCSS(), 'rgb(255,0,0)')
+    equals(path.fillColor.toCss(), 'rgb(255,0,0)')
   })
 
   test('Set color to hex', () => {
     let path = new Path()
     path.fillColor = '#ff0000'
     equals(path.fillColor, new Color(1, 0, 0))
-    equals(path.fillColor.toCSS(), 'rgb(255,0,0)')
+    equals(path.fillColor.toCss(), 'rgb(255,0,0)')
 
     path = new Path()
     path.fillColor = '#f00'
     equals(path.fillColor, new Color(1, 0, 0))
-    equals(path.fillColor.toCSS(), 'rgb(255,0,0)')
+    equals(path.fillColor.toCss(), 'rgb(255,0,0)')
   })
 
   test('Set color to object', () => {
     let path = new Path()
     path.fillColor = { red: 1, green: 0, blue: 1 }
     equals(path.fillColor, new Color(1, 0, 1))
-    equals(path.fillColor.toCSS(), 'rgb(255,0,255)')
+    equals(path.fillColor.toCss(), 'rgb(255,0,255)')
 
     path = new Path()
     path.fillColor = { gray: 0.2 }
     equals(path.fillColor, new Color(0.2))
-    equals(path.fillColor.toCSS(), 'rgb(51,51,51)')
+    equals(path.fillColor.toCss(), 'rgb(51,51,51)')
   })
 
   test('Set color to array', () => {
     const path = new Path()
     path.fillColor = [1, 0, 0]
     equals(path.fillColor, new Color(1, 0, 0))
-    equals(path.fillColor.toCSS(), 'rgb(255,0,0)')
+    equals(path.fillColor.toCss(), 'rgb(255,0,0)')
   })
 
   test('Creating Colors', () => {
@@ -420,7 +420,7 @@ describe('Color', () => {
     equals(new Color(1, 0, 0, 2).alpha, 1)
     equals(new Color({ gray: 0, alpha: -1 }).alpha, 0)
     equals(new Color(1, 0, 0, 0.5).subtract(new Color(0, 0, 0, 1)).alpha, 0)
-    equals(new Color(1, 0, 0, 2).toCSS(), 'rgb(255,0,0)')
+    equals(new Color(1, 0, 0, 2).toCss(), 'rgb(255,0,0)')
   })
 
   test('Color#set() on group.fillColor sets it on the children', () => {
@@ -551,15 +551,15 @@ describe('Color', () => {
     )
     const path = new Path({ fillColor: createColor() })
     equals(
-      path.exportJSON().includes('[10,0]]'),
+      path.exportJson().includes('[10,0]]'),
       true,
       'JSON of circles as before'
     )
     path.fillColor = color
-    const copy = new Path().importJSON(path.exportJSON())
+    const copy = new Path().importJson(path.exportJson())
     equals(copy.fillColor.aspect, 0.5, 'JSON of ellipses')
-    const imported = paper.project.importSVG(
-      path.exportSVG({ asString: true })
+    const imported = paper.project.importSvg(
+      path.exportSvg({ asString: true })
     )
     equals(imported.fillColor.aspect, 0.5, 'SVG, through gradientTransform')
     equals(imported.fillColor.destination, color.destination, 'its axis')
@@ -803,14 +803,14 @@ describe('Color', () => {
     equals(second.fillColor, new Color('yellow'))
   })
 
-  test('Color#toCSS() stays current after hex and color mutations', () => {
+  test('Color#toCss() stays current after hex and color mutations', () => {
     const color = new Color('red')
-    equals(color.toCSS(), 'rgb(255,0,0)')
-    equals(color.toCSS(true), '#ff0000', 'hex after cached CSS')
-    equals(color.toCSS(), 'rgb(255,0,0)', 'CSS preserved after hex')
+    equals(color.toCss(), 'rgb(255,0,0)')
+    equals(color.toCss(true), '#ff0000', 'hex after cached CSS')
+    equals(color.toCss(), 'rgb(255,0,0)', 'CSS preserved after hex')
     color.green = 1
-    equals(color.toCSS(), 'rgb(255,255,0)', 'updated after component change')
+    equals(color.toCss(), 'rgb(255,255,0)', 'updated after component change')
     color.alpha = 0.5
-    equals(color.toCSS(), 'rgba(255,255,0,0.5)', 'updated after alpha change')
+    equals(color.toCss(), 'rgba(255,255,0,0.5)', 'updated after alpha change')
   })
 })

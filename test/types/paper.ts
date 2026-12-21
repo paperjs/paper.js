@@ -180,10 +180,10 @@ PathItem.create({ pathData: 'M0,0h10', fillColour: 'red' })
 // @ts-expect-error: not a property of text
 new PointText({ content: 'Paper', segments: [] })
 // SVG export and import take their documented options:
-const svg = paper.project.exportSVG({ asString: true, bounds: 'content' })
-paper.project.importSVG(svg as string, { expandShapes: true })
+const svg = paper.project.exportSvg({ asString: true, bounds: 'content' })
+paper.project.importSvg(svg as string, { expandShapes: true })
 // @ts-expect-error: not an option
-path.exportSVG({ asStrings: true })
+path.exportSvg({ asStrings: true })
 // @ts-expect-error: not a type of curve
 console.log(path.curves[0].classify().type === 'wave')
 // Colors take objects that describe their components:
@@ -245,16 +245,16 @@ new Point(0, 0).selected = true
 new Rectangle(0, 0, 10, 10).selected = true
 console.log(position)
 
-// exportJSON() returns a string, unless asked for the data:
-const json: string = path.exportJSON()
-const data: unknown[] = path.exportJSON({ asString: false })
-const value: string = paper.exportJSON({ a: 1 })
+// exportJson() returns a string, unless asked for the data:
+const json: string = path.exportJson()
+const data: unknown[] = path.exportJson({ asString: false })
+const value: string = paper.exportJson({ a: 1 })
 // @ts-expect-error: not a string
-const object: string = paper.exportJSON({ a: 1 }, { asString: false })
+const object: string = paper.exportJson({ a: 1 }, { asString: false })
 // Options with any asString still type-check:
 const asString: boolean = Math.random() > 0.5
-const either: string | unknown[] = path.exportJSON({ asString })
-const anything: unknown = paper.exportJSON({ a: 1 }, { asString })
+const either: string | unknown[] = path.exportJson({ asString })
+const anything: unknown = paper.exportJson({ a: 1 }, { asString })
 console.log(json, data, value, object, either, anything)
 
 // Area text takes rectangles as rectangles, arrays or with x, y, width and
