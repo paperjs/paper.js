@@ -37,6 +37,18 @@ export declare function createSvgElement(tag: string, attributes?: Record<string
  */
 export declare function getSvgAttribute(node: Element, name: string): string | null;
 /**
+ * Sets one SVG attribute on the node, in its namespace if it has one.
+ *
+ * @private
+ */
+export declare function setSvgAttribute(node: Element, name: string, value: string): void;
+/**
+ * Removes one SVG attribute from the node, in its namespace if it has one.
+ *
+ * @private
+ */
+export declare function removeSvgAttribute(node: Element, name: string): void;
+/**
  * Sets the attributes on the node, in their namespaces if they have one, with
  * their numbers formatted by the formatter.
  *

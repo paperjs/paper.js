@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Mon Dec 21 23:00:46 2026 +0100
+ * Date: Mon Dec 21 23:24:21 2026 +0100
  */
 var paper = (function() {
 
@@ -9259,31 +9259,34 @@ var paper = (function() {
 
 //#endregion
 //#region src/canvas/overlay.ts
-	function drawOverlay(view, element, overlay, isViewDrawn, draw) {
+	function positionOverlay(element, layer, width, height, anchor = element) {
+		if (element.parentNode && layer.previousElementSibling !== anchor) anchor.after(layer);
+		const { start } = getInsets(element);
+		const { style } = layer;
+		const nextStyle = {
+			position: "absolute",
+			pointerEvents: "none",
+			left: `${element.offsetLeft + start.width}px`,
+			top: `${element.offsetTop + start.height}px`,
+			width: `${width}px`,
+			height: `${height}px`,
+			zIndex: getStyles(element)?.zIndex ?? ""
+		};
+		for (const [key, value] of Object.entries(nextStyle)) if (style[key] !== value) style[key] = value;
+	}
+	function drawOverlay(view, element, overlay, isViewDrawn, draw, anchor = element) {
 		const tool = view._project?._scope.tool;
 		const isToolDrawing = !!tool?.responds("draw");
 		const shouldDraw = isToolDrawing || !!draw;
 		if (shouldDraw && !overlay) {
 			overlay = element.ownerDocument.createElement("canvas");
-			Object.assign(overlay.style, {
-				position: "absolute",
-				pointerEvents: "none"
-			});
 			isViewDrawn = true;
 		}
 		if (overlay && (isViewDrawn || view._needsOverlay)) {
 			if (shouldDraw) {
-				if (overlay.previousElementSibling !== element) element.after(overlay);
-				const { start } = getInsets(element);
 				const { width, height } = view._viewSize;
 				const ratio = view._pixelRatio;
-				Object.assign(overlay.style, {
-					left: `${element.offsetLeft + start.width}px`,
-					top: `${element.offsetTop + start.height}px`,
-					width: `${width}px`,
-					height: `${height}px`,
-					zIndex: getStyles(element).zIndex
-				});
+				positionOverlay(element, overlay, width, height, anchor);
 				const ctx = overlay.getContext("2d");
 				const pixelWidth = width * ratio;
 				const pixelHeight = height * ratio;
@@ -17137,6 +17140,7 @@ var paper = (function() {
 				const name = layer._name;
 				if (name) layer.name = name;
 				if (this._changes) layer._changed(ChangeFlag.STRUCTURE);
+				this._view?._invalidate(layer);
 				if (isActive || !this._activeLayer) this._activeLayer = layer;
 				return layer;
 			} else return null;
@@ -29053,6 +29057,26 @@ var paper = (function() {
 		return value === "null" ? null : value;
 	}
 	/**
+	* Sets one SVG attribute on the node, in its namespace if it has one.
+	*
+	* @private
+	*/
+	function setSvgAttribute(node, name, value) {
+		const namespace = attributeNamespace[name];
+		if (namespace) node.setAttributeNS(namespace, name, value);
+		else node.setAttribute(name, value);
+	}
+	/**
+	* Removes one SVG attribute from the node, in its namespace if it has one.
+	*
+	* @private
+	*/
+	function removeSvgAttribute(node, name) {
+		const namespace = attributeNamespace[name];
+		if (namespace) node.removeAttributeNS(namespace, name);
+		else node.removeAttribute(name);
+	}
+	/**
 	* Sets the attributes on the node, in their namespaces if they have one, with
 	* their numbers formatted by the formatter.
 	*
@@ -29061,10 +29085,8 @@ var paper = (function() {
 	function setSvgAttributes(node, attributes, formatter) {
 		for (const name in attributes) {
 			let value = attributes[name];
-			const namespace = attributeNamespace[name];
 			if (typeof value === "number" && formatter) value = formatter.number(value);
-			if (namespace) node.setAttributeNS(namespace, name, value);
-			else node.setAttribute(name, value);
+			setSvgAttribute(node, name, value);
 		}
 		return node;
 	}
@@ -29144,23 +29166,38 @@ var paper = (function() {
 	}
 	function exportGroup(item, options) {
 		const node = createNode("g", getTransform(item._matrix, options), options.formatter);
-		for (const child of item._children) if (child.clipMask) {
+		const { exportChild } = options;
+		if (exportChild) for (const child of item._children) if (child.clipMask) {
 			const clip = exportClip(child, options);
 			const id = addDefinition(options.definitions, "clip", child, clip);
 			node.attributes["clip-path"] = `url(#${id})`;
 		} else {
-			const childNode = options.exportChild(child, options);
+			const childNode = exportChild(child, options);
 			if (childNode) node.children.push(childNode);
+		}
+		else {
+			const clipItem = item._getClipItem();
+			if (clipItem) {
+				const clip = exportClip(clipItem, options);
+				const id = addDefinition(options.definitions, "clip", clipItem, clip);
+				node.attributes["clip-path"] = `url(#${id})`;
+			}
 		}
 		return node;
 	}
 	function exportClip(item, options) {
 		const clip = createNode("clipPath");
+		const clipOptions = options.exportChild === exportSvg ? options : {
+			...options,
+			exportChild: exportSvg,
+			reduceAttributes: true,
+			skipGroupStyles: false
+		};
 		function addItem(item) {
 			if (item instanceof Group) {
 				for (const child of item._children) if (!child._clipMask) addItem(child);
 			} else {
-				const node = options.exportChild(item, options);
+				const node = clipOptions.exportChild(item, clipOptions);
 				if (node) clip.children.push(node);
 			}
 		}
@@ -29174,7 +29211,7 @@ var paper = (function() {
 	function exportRaster(item, options) {
 		const attrs = getTransform(item._matrix, options, ["x", "y"]);
 		const { size, image } = item;
-		const href = options.embedImages === false && image && "src" in image && image.src || item.toDataURL();
+		const href = options.getRasterHref?.(item) ?? (options.embedImages === false && image && "src" in image && image.src || item.toDataURL());
 		attrs.x -= size.width / 2;
 		attrs.y -= size.height / 2;
 		if (options.reuseImages) {
@@ -29283,10 +29320,12 @@ var paper = (function() {
 		const bounds = definitionItem.strokeBounds;
 		if (!node) {
 			node = createNode("symbol", { viewBox: options.formatter.rectangle(bounds) });
-			const content = options.exportChild(definitionItem, {
+			const symbolOptions = {
 				...options,
-				isInSymbol: true
-			});
+				isInSymbol: true,
+				exportChild: exportSvg
+			};
+			const content = symbolOptions.exportChild(definitionItem, symbolOptions);
 			if (content) node.children.push(content);
 			addDefinition(options.definitions, "symbol", definition, node);
 		}
@@ -29371,7 +29410,11 @@ var paper = (function() {
 			};
 			if (transform) attrs.patternTransform = transform;
 			patternNode = createNode("pattern", attrs, options.formatter);
-			const content = options.exportChild(pattern._item, options);
+			const patternOptions = options.exportChild === exportSvg ? options : {
+				...options,
+				exportChild: exportSvg
+			};
+			const content = patternOptions.exportChild(pattern._item, patternOptions);
 			if (content) for (const offset of pattern._getOffsets(cell)) if (offset.isZero()) patternNode.children.push(content);
 			else patternNode.children.push(createNode("g", getTransform(new Matrix().translate(offset), options), options.formatter, [content]));
 			addDefinition(options.definitions, "pattern", color, patternNode);
@@ -29567,9 +29610,10 @@ var paper = (function() {
 		if (item._name != null) attrs.id = item._name;
 		for (const entry of Object.values(svgStyles)) {
 			const { property } = entry;
+			if (isGroup && options.skipGroupStyles && property in item._style._defaults) continue;
 			const value = dashes?.[property] ?? values[property];
 			const isPaintServer = entry.type === "color" && value && (value.gradient || value.pattern);
-			if (parent && !(property in parentStyle)) parentStyle[property] = parentValues[property];
+			if (parent && options.reduceAttributes !== false && !(property in parentStyle)) parentStyle[property] = parentValues[property];
 			const key = property;
 			const isInheritedStyle = options.isInSymbol && property in item._style._defaults && (isGroup || (item._getStyles(key)?.every((s) => s._values[key] === void 0) ?? item._style._values[key] === void 0));
 			if (value !== void 0 && !isInheritedStyle && (isPaintServer ? !isGroup : entry.exportFilter ? entry.exportFilter(item, value) : options.reduceAttributes === false || !parent || !equals(parentStyle[property], value))) setAttributes(attrs, style, entry, value, values.direction, options);
@@ -29589,9 +29633,10 @@ var paper = (function() {
 		};
 	}
 	function getDefinition$1(definitions, type, key) {
-		return definitions.byType[type]?.get(key);
+		return definitions.get ? definitions.get(type, key) : definitions.byType[type]?.get(key);
 	}
 	function addDefinition(definitions, type, key, node) {
+		if (definitions.add) return definitions.add(type, key, node);
 		const map = definitions.byType[type] ??= /* @__PURE__ */ new Map();
 		const id = `${definitions.prefix}${type}-${map.size + 1}`;
 		node.attributes.id = id;
@@ -29726,6 +29771,40 @@ var paper = (function() {
 			if (child) parent.children.push(child);
 		}
 		return exportDefinitions(node, options);
+	}
+	/**
+	* Exports a single item's SVG description for the live SVG backend, without
+	* recursing into live group children.
+	*
+	* @private
+	*/
+	function exportSvgNode(item, { formatter, definitions, getRasterHref }) {
+		return exportSvg(item, {
+			formatter,
+			definitions,
+			getRasterHref,
+			exportChild: null,
+			reduceAttributes: false,
+			skipGroupStyles: true,
+			parentStyles: {},
+			elementMatrix: new Matrix()
+		});
+	}
+	/**
+	* Returns the formatted SVG `transform` attribute string for a matrix, or
+	* `null` when it is the identity matrix.
+	*
+	* @private
+	*/
+	function getSvgTransform(matrix, formatter) {
+		if (matrix.isIdentity()) return null;
+		return getTransform(matrix, {
+			formatter,
+			definitions: createDefinitions(),
+			exportChild: null,
+			parentStyles: {},
+			elementMatrix: matrix
+		}).transform ?? null;
 	}
 	function exportItemSvg(item, exportOptions) {
 		const options = {
@@ -30431,6 +30510,532 @@ var paper = (function() {
 	}
 
 //#endregion
+//#region src/svg/SvgBackend.ts
+	const blendModeWarning = "Paper.js SVG backend: Blend modes outside CSS mix-blend-mode draw as 'normal'.";
+	/**
+	* Live SVG rendering backend for {@link View}. Keeps one SVG element per item
+	* in a sibling `<svg>` placed over the view's canvas and updates changed items
+	* in place. Selection, item `onDraw` handlers, and the tool's `draw` handler
+	* render on a 2D overlay canvas above the `<svg>`.
+	*
+	* Blend modes outside CSS `mix-blend-mode` draw as `'normal'` with a single
+	* warning. Best suited for scenes up to ~10,000 elements.
+	*/
+	var SvgBackend = class {
+		name = "svg";
+		element;
+		context = null;
+		svg;
+		#view;
+		#document;
+		#defs;
+		#root;
+		#overlay = null;
+		#formatter = new Formatter();
+		#entries = /* @__PURE__ */ new Map();
+		#dirty = /* @__PURE__ */ new Map();
+		#dirtyAll = true;
+		#drawnMatrix = null;
+		#preventedItems = /* @__PURE__ */ new Set();
+		#blobUrls = /* @__PURE__ */ new Map();
+		#warnedBlendMode = false;
+		#removed = false;
+		#defCounts = {};
+		#defsByType = {};
+		#itemDefs = /* @__PURE__ */ new Map();
+		#activeDefs = null;
+		#staleDefs = null;
+		#frameVersion = 0;
+		#definitions;
+		constructor(view, element) {
+			this.#view = view;
+			this.element = element;
+			const doc = element.ownerDocument ?? getDocument();
+			this.#document = doc;
+			const svg = doc.createElementNS(svgNamespace, "svg");
+			setSvgAttribute(svg, "xmlns", svgNamespace);
+			setSvgAttribute(svg, "xmlns:xlink", xlinkNamespace);
+			svg.setAttribute("version", "1.1");
+			this.svg = svg;
+			this.#defs = doc.createElementNS(svgNamespace, "defs");
+			this.#root = doc.createElementNS(svgNamespace, "g");
+			svg.appendChild(this.#root);
+			this.#definitions = {
+				prefix: "",
+				nodes: [],
+				byType: {},
+				get: (type, key) => this.#getDefinition(type, key),
+				add: (type, key, node) => this.#addDefinition(type, key, node)
+			};
+		}
+		resize(width, height, pixelRatio) {
+			const { element, svg } = this;
+			const pixelWidth = Math.max(1, Math.floor(width * pixelRatio));
+			const pixelHeight = Math.max(1, Math.floor(height * pixelRatio));
+			if (element.width !== pixelWidth) element.width = pixelWidth;
+			if (element.height !== pixelHeight) element.height = pixelHeight;
+			const w = `${this.#formatter.number(width)}`;
+			const h = `${this.#formatter.number(height)}`;
+			svg.setAttribute("width", w);
+			svg.setAttribute("height", h);
+			svg.setAttribute("viewBox", `0,0,${w},${h}`);
+			positionOverlay(element, svg, width, height);
+		}
+		invalidate(item, flags) {
+			if (flags === ChangeFlag.SELECTION) return;
+			if (!item) {
+				this.#dirtyAll = true;
+				return;
+			}
+			const bit = flags ?? ChangeFlag.STRUCTURE;
+			if (flags !== void 0 && !(flags & ChangeFlag.STRUCTURE) && !item.isInserted()) return;
+			if (item._parent && (item._clipMask || (flags === void 0 || flags & ChangeFlag.COMPOSITE) && this.#defsByType.clip?.has(item))) this.#markDirty(item._parent, ChangeFlag.COMPOSITE);
+			for (let parent = item._parent; parent; parent = parent._parent) if (parent._effects?.length) this.#markDirty(parent, ChangeFlag.GEOMETRY);
+			if (item instanceof Raster && (flags === void 0 || flags & ChangeFlag.PIXELS)) {
+				const record = this.#blobUrls.get(item);
+				if (record) {
+					record.version++;
+					record.dirty = true;
+				}
+			}
+			this.#markDirty(item, bit);
+		}
+		update(project, force) {
+			const view = this.#view;
+			if (!view._needsUpdate && !force) {
+				this.#drawOverlays(project, false);
+				return false;
+			}
+			if (project && !project._hosting) project.emitChange();
+			view._needsUpdate = false;
+			if (this.element.parentNode && this.svg.previousElementSibling !== this.element) {
+				const { width, height } = view._viewSize;
+				positionOverlay(this.element, this.svg, width, height);
+			}
+			if (!this.#drawnMatrix?.equals(view._matrix)) {
+				this.#drawnMatrix = view._matrix.clone();
+				const transform = getSvgTransform(view._matrix, this.#formatter);
+				if (transform) this.#root.setAttribute("transform", transform);
+				else this.#root.removeAttribute("transform");
+			}
+			if (project) {
+				const hosting = project._hosting;
+				if (!hosting || hosting.shouldDrawItems) {
+					this.#frameVersion++;
+					if (force || this.#dirtyAll) this.#syncAll(project, !!force);
+					else if (this.#dirty.size > 0) this.#syncDirty(project);
+				} else this.#clearScene();
+			} else this.#clearScene();
+			this.#drawOverlays(project, true);
+			return true;
+		}
+		remove() {
+			this.#removed = true;
+			this.#clearScene();
+			this.svg.remove();
+			this.#overlay?.remove();
+			this.#overlay = null;
+		}
+		#markDirty(item, flags) {
+			this.#dirty.set(item, (this.#dirty.get(item) ?? 0) | flags);
+		}
+		#syncAll(project, force) {
+			this.#dirtyAll = false;
+			const dirty = this.#dirty;
+			for (const item of [...this.#entries.keys()]) if (item._project !== project || !item.isInserted() || item._clipMask) this.#unmountItem(item);
+			const syncContainer = (items, parentElement) => {
+				let expected = parentElement.firstElementChild;
+				for (const item of items) {
+					if (item._clipMask) {
+						if (this.#entries.has(item)) this.#unmountItem(item);
+						continue;
+					}
+					let entry = this.#entries.get(item);
+					if (!entry) entry = this.#mountItem(item);
+					else if (force || dirty.has(item)) this.#updateItem(item, entry, force ? -1 : dirty.get(item));
+					if (entry) {
+						if (entry.element !== expected) parentElement.insertBefore(entry.element, expected);
+						else expected = expected.nextElementSibling;
+						if (entry.isContainer) syncContainer(item._children, entry.element);
+					}
+				}
+			};
+			syncContainer(project._children, this.#root);
+			dirty.clear();
+		}
+		#syncDirty(project) {
+			const dirty = this.#dirty;
+			const parentsToOrder = /* @__PURE__ */ new Set();
+			for (const [item, flags] of dirty) if (item._project !== project || !item.isInserted()) {
+				this.#unmountItem(item);
+				dirty.delete(item);
+			} else if (item._clipMask) {
+				if (this.#entries.has(item)) this.#unmountItem(item);
+				if (item._parent) this.#markDirty(item._parent, ChangeFlag.COMPOSITE);
+				dirty.delete(item);
+			} else if (flags & ChangeFlag.STRUCTURE) {
+				const owner = item._parent ?? project;
+				parentsToOrder.add(owner);
+			}
+			const items = dirty.size > 1 ? [...dirty.entries()].sort((a, b) => getDepth(a[0]) - getDepth(b[0])) : [...dirty.entries()];
+			dirty.clear();
+			for (const [item, flags] of items) {
+				if (this.#isInsideEffect(item)) continue;
+				const entry = this.#entries.get(item);
+				if (!entry) {
+					if (this.#mountTree(item)) parentsToOrder.add(item._parent ?? project);
+				} else if (flags !== ChangeFlag.STRUCTURE) {
+					const wasContainer = entry.isContainer;
+					this.#updateItem(item, entry, flags);
+					if (wasContainer && !entry.isContainer) for (const child of item._children) this.#unmountItem(child);
+					else if (!wasContainer && entry.isContainer) {
+						for (const child of item._children) if (!child._clipMask) this.#mountTree(child);
+						parentsToOrder.add(item);
+					}
+				}
+			}
+			for (const owner of parentsToOrder) if (owner === project) this.#syncChildOrder(project._children, this.#root);
+			else {
+				const parentEntry = this.#entries.get(owner);
+				if (parentEntry?.isContainer) this.#syncChildOrder(owner._children, parentEntry.element);
+			}
+		}
+		#syncChildOrder(items, parentElement) {
+			let expected = parentElement.firstElementChild;
+			for (const item of items) {
+				if (item._clipMask) continue;
+				const entry = this.#entries.get(item);
+				if (entry) {
+					if (entry.element !== expected) parentElement.insertBefore(entry.element, expected);
+					else expected = expected.nextElementSibling;
+				}
+			}
+		}
+		#isInsideEffect(item) {
+			for (let parent = item._parent; parent; parent = parent._parent) {
+				const parentEntry = this.#entries.get(parent);
+				if (parentEntry && !parentEntry.isContainer) return true;
+			}
+			return false;
+		}
+		#mountTree(item) {
+			const entry = this.#mountItem(item);
+			if (entry?.isContainer) {
+				for (const child of item._children) if (!child._clipMask) {
+					const childEntry = this.#entries.get(child) ?? this.#mountTree(child);
+					if (childEntry) entry.element.appendChild(childEntry.element);
+				}
+			}
+			return entry;
+		}
+		#mountItem(item) {
+			const node = this.#exportItem(item, -1);
+			if (!node) return;
+			const entry = {
+				element: createSvgNodes(node, this.#document),
+				node,
+				isContainer: isLiveContainer(item)
+			};
+			this.#entries.set(item, entry);
+			return entry;
+		}
+		#updateItem(item, entry, flags) {
+			const nextNode = this.#exportItem(item, flags);
+			if (!nextNode) {
+				this.#unmountItem(item);
+				return;
+			}
+			const nextIsContainer = isLiveContainer(item);
+			const prevNode = entry.node;
+			if (prevNode.tag !== nextNode.tag || entry.isContainer !== nextIsContainer) {
+				const nextElement = createSvgNodes(nextNode, this.#document);
+				if (this.#preventedItems.has(item)) nextElement.style.display = "none";
+				entry.element.replaceWith(nextElement);
+				entry.element = nextElement;
+				entry.node = nextNode;
+				entry.isContainer = nextIsContainer;
+			} else {
+				patchAttributes(entry.element, prevNode.attributes, nextNode.attributes);
+				if (!nextIsContainer) patchChildren(entry.element, prevNode.children, nextNode.children, this.#document);
+				entry.node = nextNode;
+			}
+		}
+		#unmountItem(item) {
+			const entry = this.#entries.get(item);
+			if (entry) {
+				entry.element.remove();
+				this.#entries.delete(item);
+			}
+			this.#releaseItemDefs(item);
+			this.#preventedItems.delete(item);
+			if (item instanceof Raster) {
+				const record = this.#blobUrls.get(item);
+				if (record) {
+					URL.revokeObjectURL(record.url);
+					this.#blobUrls.delete(item);
+				}
+			}
+			if (item instanceof Group) for (const child of item._children) this.#unmountItem(child);
+		}
+		#clearScene() {
+			for (const item of [...this.#entries.keys()]) this.#unmountItem(item);
+			this.#dirty.clear();
+			this.#dirtyAll = true;
+			this.#root.textContent = "";
+			this.#defs.textContent = "";
+			this.#defs.remove();
+			this.#defsByType = {};
+			this.#itemDefs.clear();
+			for (const { url } of this.#blobUrls.values()) URL.revokeObjectURL(url);
+			this.#blobUrls.clear();
+			this.#preventedItems.clear();
+		}
+		#exportItem(item, flags) {
+			const prevDefs = this.#itemDefs.get(item);
+			const nextDefs = /* @__PURE__ */ new Set();
+			let stale = null;
+			if (prevDefs && flags !== ChangeFlag.TRANSFORM) {
+				for (const def of prevDefs) if (def.version !== this.#frameVersion) {
+					stale ??= /* @__PURE__ */ new Set();
+					stale.add(def);
+				}
+			}
+			this.#activeDefs = nextDefs;
+			this.#staleDefs = stale;
+			let node;
+			try {
+				node = exportSvgNode(item, {
+					formatter: this.#formatter,
+					definitions: this.#definitions,
+					getRasterHref: (raster) => this.#getRasterHref(raster)
+				});
+			} finally {
+				this.#activeDefs = null;
+				this.#staleDefs = null;
+			}
+			for (const def of nextDefs) def.users.add(item);
+			if (prevDefs) {
+				for (const def of prevDefs) if (!nextDefs.has(def)) this.#releaseDefUser(def, item);
+			}
+			if (nextDefs.size > 0) this.#itemDefs.set(item, nextDefs);
+			else this.#itemDefs.delete(item);
+			if (node && !this.#warnedBlendMode && "data-paper-blend-mode" in node.attributes) {
+				this.#warnedBlendMode = true;
+				console.warn(blendModeWarning);
+			}
+			return node;
+		}
+		#getDefinition(type, key) {
+			const entry = this.#defsByType[type]?.get(key);
+			if (!entry) return;
+			if (this.#staleDefs?.has(entry) && entry.version !== this.#frameVersion) return;
+			this.#activeDefs?.add(entry);
+			return entry.node;
+		}
+		#addDefinition(type, key, node) {
+			const map = this.#defsByType[type] ??= /* @__PURE__ */ new Map();
+			const existing = map.get(key);
+			if (existing) {
+				node.attributes.id = existing.id;
+				if (existing.node.tag !== node.tag) {
+					const element = createSvgNodes(node, this.#document);
+					existing.element.replaceWith(element);
+					existing.element = element;
+				} else {
+					patchAttributes(existing.element, existing.node.attributes, node.attributes);
+					patchChildren(existing.element, existing.node.children, node.children, this.#document);
+				}
+				existing.node = node;
+				existing.version = this.#frameVersion;
+				this.#staleDefs?.delete(existing);
+				this.#activeDefs?.add(existing);
+				return existing.id;
+			}
+			const count = (this.#defCounts[type] ?? 0) + 1;
+			this.#defCounts[type] = count;
+			const id = `${type}-${count}`;
+			node.attributes.id = id;
+			const element = createSvgNodes(node, this.#document);
+			if (!this.#defs.parentNode) this.svg.prepend(this.#defs);
+			this.#defs.appendChild(element);
+			const entry = {
+				id,
+				type,
+				key,
+				node,
+				element,
+				users: /* @__PURE__ */ new Set(),
+				version: this.#frameVersion
+			};
+			map.set(key, entry);
+			this.#activeDefs?.add(entry);
+			return id;
+		}
+		#releaseItemDefs(item) {
+			const defs = this.#itemDefs.get(item);
+			if (defs) {
+				for (const def of defs) this.#releaseDefUser(def, item);
+				this.#itemDefs.delete(item);
+			}
+		}
+		#releaseDefUser(def, item) {
+			def.users.delete(item);
+			if (def.users.size === 0) {
+				def.element.remove();
+				this.#defsByType[def.type]?.delete(def.key);
+				if (!this.#defs.firstChild) this.#defs.remove();
+			}
+		}
+		#getRasterHref(raster) {
+			const { _image: image, _canvas: canvas } = raster;
+			if (!canvas && image?.src) return image.src;
+			if (canvas && typeof canvas.toBlob === "function" && typeof URL?.createObjectURL === "function") {
+				const record = this.#blobUrls.get(raster);
+				if (record && !record.dirty) return record.url;
+				const version = (record?.version ?? 0) + 1;
+				if (record) {
+					record.version = version;
+					record.dirty = false;
+				}
+				canvas.toBlob((blob) => {
+					if (!blob || this.#removed || !this.#entries.has(raster)) return;
+					const current = this.#blobUrls.get(raster);
+					if (current && current.version > version) return;
+					const url = URL.createObjectURL(blob);
+					if (current) URL.revokeObjectURL(current.url);
+					this.#blobUrls.set(raster, {
+						url,
+						version,
+						dirty: false
+					});
+					const entry = this.#entries.get(raster);
+					if (entry) {
+						entry.node.attributes.href = url;
+						setSvgAttribute(entry.element, "href", url);
+					}
+				});
+				if (record) return record.url;
+			}
+			return raster.toDataURL() ?? "";
+		}
+		#drawOverlays(project, isViewDrawn) {
+			const view = this.#view;
+			const hosting = project?._hosting;
+			const hasDrawHandlers = !!project && (project._drawCount > 0 || Item._drawCount > 0);
+			const hasSelection = !!project && project._selectionCount > 0;
+			const nextPrevented = /* @__PURE__ */ new Set();
+			let draw = null;
+			if (hosting && !hosting.shouldDrawItems) draw = (ctx) => hosting.draw(ctx, view._matrix, view._pixelRatio, false);
+			else if (hasDrawHandlers || hasSelection) {
+				const handlers = [];
+				if (hasDrawHandlers) {
+					const collect = (items, parentMatrix) => {
+						for (const item of items) {
+							if (!item._visible || item._clipMask) continue;
+							const worldMatrix = parentMatrix.appended(item._matrix);
+							if (item.responds("draw")) handlers.push({
+								item,
+								worldMatrix
+							});
+							if (item instanceof Group) collect(item._children, worldMatrix);
+						}
+					};
+					collect(project._children, new Matrix());
+				}
+				if (handlers.length || hasSelection) draw = (ctx) => {
+					for (const { item, worldMatrix } of handlers) {
+						const matrix = view._matrix.appended(worldMatrix);
+						const event = new DrawEvent({
+							item,
+							context: ctx,
+							matrix,
+							pixelRatio: view._pixelRatio,
+							view
+						});
+						ctx.save();
+						matrix.applyToContext(ctx);
+						item.emit("draw", event);
+						ctx.restore();
+						if (event.prevented) nextPrevented.add(item);
+					}
+					if (hasSelection) {
+						const { handleSize } = project._scope.settings;
+						const version = project._updateVersion;
+						ctx.save();
+						ctx.lineWidth = 1;
+						for (const item of Object.values(project._selectionItems)) drawSelection(item, ctx, view._matrix, handleSize, version);
+						ctx.restore();
+					}
+				};
+			}
+			this.#overlay = drawOverlay(view, this.element, this.#overlay, isViewDrawn, draw, this.svg);
+			for (const item of this.#preventedItems) if (!nextPrevented.has(item)) {
+				const entry = this.#entries.get(item);
+				if (entry) entry.element.style.display = "";
+			}
+			for (const item of nextPrevented) if (!this.#preventedItems.has(item)) {
+				const entry = this.#entries.get(item);
+				if (entry) entry.element.style.display = "none";
+			}
+			this.#preventedItems = nextPrevented;
+		}
+	};
+	function createSvgBackend() {
+		return {
+			name: "svg",
+			isSupported() {
+				return !!getDocument();
+			},
+			create(view, target) {
+				return new SvgBackend(view, resolveCanvasElement(target));
+			}
+		};
+	}
+	const svgBackendFactory = createSvgBackend();
+	function isLiveContainer(item) {
+		return item instanceof Group && !getEffectReplacement(item);
+	}
+	function getDepth(item) {
+		let depth = 0;
+		for (let parent = item._parent; parent; parent = parent._parent) depth++;
+		return depth;
+	}
+	function patchAttributes(element, prev, next) {
+		for (const name in prev) if (!(name in next)) removeSvgAttribute(element, name);
+		for (const name in next) {
+			const value = next[name];
+			if (prev[name] !== value) setSvgAttribute(element, name, value);
+		}
+	}
+	function patchChildren(element, prev, next, document) {
+		if (!prev.length && !next.length) return;
+		if (prev.length === 1 && next.length === 1 && typeof prev[0] === "string" && typeof next[0] === "string") {
+			if (prev[0] !== next[0]) element.textContent = next[0];
+			return;
+		}
+		if (svgChildrenEqual(prev, next)) return;
+		element.textContent = "";
+		for (const child of next) element.appendChild(typeof child === "string" ? document.createTextNode(child) : createSvgNodes(child, document));
+	}
+	function svgChildrenEqual(a, b) {
+		if (a.length !== b.length) return false;
+		for (let i = 0; i < a.length; i++) {
+			const x = a[i];
+			const y = b[i];
+			if (typeof x === "string" || typeof y === "string") {
+				if (x !== y) return false;
+			} else {
+				if (x.tag !== y.tag || !svgChildrenEqual(x.children, y.children)) return false;
+				const xKeys = Object.keys(x.attributes);
+				const yKeys = Object.keys(y.attributes);
+				if (xKeys.length !== yKeys.length) return false;
+				for (const key of xKeys) if (x.attributes[key] !== y.attributes[key]) return false;
+			}
+		}
+		return true;
+	}
+
+//#endregion
 //#region src/core.ts
 	var core_exports = /* @__PURE__ */ __exportAll({
 		AreaText: () => AreaText,
@@ -30581,11 +31186,12 @@ var paper = (function() {
 //#endregion
 //#region src/svg/index.ts
 /**
-	* The import and export of SVG, for `use(svg)` with `paper/core`, see the
-	* `use()` function there.
+	* The import, export and live SVG rendering backend, for `use(svg)` with
+	* `paper/core`.
 	*/
 	const svg = { feature: {
 		name: "svg",
+		backend: svgBackendFactory,
 		exportItemSvg,
 		exportProjectSvg,
 		importSvg,

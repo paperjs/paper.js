@@ -132,6 +132,34 @@ export function getSvgAttribute(node, name) {
     return value === 'null' ? null : value;
 }
 /**
+ * Sets one SVG attribute on the node, in its namespace if it has one.
+ *
+ * @private
+ */
+export function setSvgAttribute(node, name, value) {
+    const namespace = attributeNamespace[name];
+    if (namespace) {
+        node.setAttributeNS(namespace, name, value);
+    }
+    else {
+        node.setAttribute(name, value);
+    }
+}
+/**
+ * Removes one SVG attribute from the node, in its namespace if it has one.
+ *
+ * @private
+ */
+export function removeSvgAttribute(node, name) {
+    const namespace = attributeNamespace[name];
+    if (namespace) {
+        node.removeAttributeNS(namespace, name);
+    }
+    else {
+        node.removeAttribute(name);
+    }
+}
+/**
  * Sets the attributes on the node, in their namespaces if they have one, with
  * their numbers formatted by the formatter.
  *
@@ -140,16 +168,10 @@ export function getSvgAttribute(node, name) {
 export function setSvgAttributes(node, attributes, formatter) {
     for (const name in attributes) {
         let value = attributes[name];
-        const namespace = attributeNamespace[name];
         if (typeof value === 'number' && formatter) {
             value = formatter.number(value);
         }
-        if (namespace) {
-            node.setAttributeNS(namespace, name, value);
-        }
-        else {
-            node.setAttribute(name, value);
-        }
+        setSvgAttribute(node, name, value);
     }
     return node;
 }

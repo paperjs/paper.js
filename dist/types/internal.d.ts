@@ -106,3 +106,4 @@ export * from './svg/svgStyles.ts';
 export * from './svg/svgElement.ts';
 export * from './svg/svgExport.ts';
 export * from './svg/svgImport.ts';
+export * from './svg/SvgBackend.ts';

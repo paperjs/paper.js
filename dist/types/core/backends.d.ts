@@ -2,7 +2,7 @@ import type { SizeLike } from '../basic/Size.ts';
 import type { Item } from '../item/Item.ts';
 import type { Project } from '../item/Project.ts';
 import type { View } from '../view/View.ts';
-export type BackendName = 'canvas' | 'webgpu';
+export type BackendName = 'canvas' | 'webgpu' | 'svg';
 export type BackendPreference = BackendName | (string & {}) | (BackendName | (string & {}) | ViewBackendFactory)[] | ViewBackendFactory;
 /**
  * A pluggable rendering backend owned by a {@link View}. Backends handle

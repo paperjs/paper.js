@@ -122,3 +122,4 @@ export * from "./svg/svgStyles.js";
 export * from "./svg/svgElement.js";
 export * from "./svg/svgExport.js";
 export * from "./svg/svgImport.js";
+export * from "./svg/SvgBackend.js";
