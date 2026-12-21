@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Renderers</title>
+    <!--
+        Compares the Canvas 2D, WebGPU and SVG renderers on the same scene.
+        The renderers load as ES modules, which browsers don't load from
+        file://, so serve the repository, e.g. with `npx serve`, and open
+        /examples/Renderers/Renderers.html.
+    -->
+    <style>
+        body {
+            margin: 0;
+            font: 13px system-ui, sans-serif;
+            background: #f4f4f4;
+        }
+        header {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            padding: 8px 12px;
+        }
+        main {
+            display: flex;
+            gap: 8px;
+            padding: 0 8px 8px;
+        }
+        section {
+            flex: 1;
+            min-width: 0;
+            position: relative;
+            background: white;
+        }
+        h2 {
+            margin: 0;
+            padding: 6px 8px;
+            font-size: 13px;
+            border-bottom: 1px solid #ddd;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: calc(100vh - 90px);
+        }
+    </style>
+    <script type="module">
+        import { PaperScope, Path, Color, Point, use } from '../../dist/esm/index.js';
+        import { webGpuRenderer } from '../../dist/esm/renderers/webgpu.js';
+        import { svgRenderer } from '../../dist/esm/renderers/svg.js';
+
+        use(webGpuRenderer, svgRenderer);
+
+        const countSelect = document.getElementById('count');
+        const animateSelect = document.getElementById('animate');
+        const viewsSelect = document.getElementById('views');
+
+        const views = [
+            ['canvas', 'canvas'],
+            ['webgpu', 'webgpu, canvas'],
+            ['svg', 'svg']
+        ].map(([id, renderer]) => {
+            const scope = new PaperScope();
+            scope.setup(document.getElementById(id), { renderer });
+            return { id, scope, frames: 0, time: performance.now() };
+        });
+
+        function createPaths(count) {
+            for (const { scope } of views) {
+                scope.activate();
+                scope.project.clear();
+                const { width, height } = scope.view.size;
+                // Use the same seed in each view, so the scenes match:
+                let seed = 1;
+                const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+                for (let i = 0; i < count; i++) {
+                    const center = new Point(random() * width, random() * height);
+                    const radius = 4 + random() * 16;
+                    const path = random() < 0.5
+                        ? Path.circle({ center, radius })
+                        : Path.star({ center, points: 5, radius1: radius / 2, radius2: radius });
+                    path.fillColor = new Color({ hue: random() * 360, saturation: 0.7, brightness: 0.9 });
+                    path.strokeColor = 'black';
+                    path.strokeWidth = 0.5;
+                    path.applyMatrix = false;
+                }
+            }
+        }
+
+        for (const entry of views) {
+            const { id, scope } = entry;
+            const { view, project } = scope;
+            let dragged = null;
+
+            view.onMouseDown = event => {
+                const hit = project.hitTest(event.point, { fill: true, stroke: true, tolerance: 2 });
+                dragged = !event.modifiers.shift && hit?.item || 'pan';
+            };
+            view.onMouseDrag = event => {
+                if (dragged === 'pan') {
+                    view.center = view.center.subtract(event.delta);
+                } else {
+                    dragged.position = dragged.position.add(event.delta);
+                }
+            };
+            view.onMouseUp = () => {
+                dragged = null;
+            };
+            view.element.addEventListener('wheel', event => {
+                event.preventDefault();
+                const point = view.viewToProject(new Point(event.offsetX, event.offsetY));
+                view.scale(Math.exp(-event.deltaY / 300), point);
+            }, { passive: false });
+
+            view.onFrame = () => {
+                const animate = animateSelect.value;
+                const isAnimated = viewsSelect.value.includes(id);
+                if (isAnimated && animate === 'view') {
+                    // Swing around the scene, panning only as far as the view
+                    // stays inside it:
+                    const time = performance.now() / 1000;
+                    const { width, height } = view.viewSize;
+                    const zoom = 2 + Math.sin(time * 0.9) * 0.8;
+                    view.zoom = zoom;
+                    view.center = new Point(
+                        width / 2 + Math.cos(time * 0.6) * (width - width / zoom) / 2,
+                        height / 2 + Math.sin(time * 0.4) * (height - height / zoom) / 2
+                    );
+                } else if (isAnimated && animate !== 'none') {
+                    const step = Number(animate);
+                    project.activeLayer.children.forEach((item, i) => {
+                        if (i % step === 0) {
+                            item.rotate(2);
+                        }
+                    });
+                }
+                // Show the frame rate twice a second:
+                entry.frames++;
+                const now = performance.now();
+                if (now - entry.time > 500) {
+                    const fps = Math.round(entry.frames * 1000 / (now - entry.time));
+                    entry.frames = 0;
+                    entry.time = now;
+                    document.getElementById(`${id}-title`).textContent =
+                        `view.renderer: ${view.renderer}` + (isAnimated ? ` — ${fps} fps` : '');
+                }
+            };
+        }
+
+        countSelect.onchange = () => createPaths(Number(countSelect.value));
+        createPaths(Number(countSelect.value));
+    </script>
+</head>
+<body>
+    <header>
+        <label>Paths
+            <select id="count">
+                <option>1000</option>
+                <option selected>3000</option>
+                <option>10000</option>
+                <option>30000</option>
+            </select>
+        </label>
+        <label>Animate
+            <select id="animate">
+                <option value="none" selected>nothing</option>
+                <option value="view">pan and zoom</option>
+                <option value="10">every 10th path</option>
+                <option value="1">all paths</option>
+            </select>
+        </label>
+        <label>in
+            <select id="views">
+                <option value="canvas">Canvas 2D</option>
+                <option value="webgpu">WebGPU</option>
+                <option value="svg">SVG</option>
+                <option value="canvas webgpu svg" selected>all</option>
+            </select>
+        </label>
+        <span>Drag items to move them, wheel to zoom, shift-drag to pan.</span>
+    </header>
+    <main>
+        <section><h2 id="canvas-title">Canvas 2D</h2><canvas id="canvas" resize></canvas></section>
+        <section><h2 id="webgpu-title">WebGPU</h2><canvas id="webgpu" resize></canvas></section>
+        <section><h2 id="svg-title">SVG</h2><canvas id="svg" resize></canvas></section>
+    </main>
+</body>
+</html>
