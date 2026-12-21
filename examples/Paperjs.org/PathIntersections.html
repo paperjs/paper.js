@@ -9,7 +9,7 @@
         // Imported SVG Groups have their applyMatrix flag turned off by
         // default. This is required for SVG importing to work correctly. Turn
         // it on now, so we don't have to deal with nested coordinate spaces.
-        var words = project.importSVG(document.getElementById('svg'));
+        var words = project.importSvg(document.getElementById('svg'));
         words.visible = true; // Turn off the effect of display:none;
         words.fillColor = null;
         words.strokeColor = 'black';

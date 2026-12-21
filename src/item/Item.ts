@@ -33,10 +33,11 @@ import {
   createTransform,
   defineEvents,
   defineStyleAccessors,
+  deprecate,
   deserialize,
   equals,
   expandItem,
-  exportJSON,
+  exportJson,
   findFeature,
   getCachedBounds,
   getCombinedBounds,
@@ -44,7 +45,7 @@ import {
   getItemBounds,
   getItems,
   getScope,
-  getUID,
+  getUid,
   hitTest,
   hitTestAll,
   hitTestChildren,
@@ -98,13 +99,13 @@ import type { FrameEvent } from '../view/View.ts'
 import type { ItemProps } from './props.ts'
 import type { AlignedDash } from './draw.ts'
 import type { PathValues } from '../values/path.ts'
-import type { SVGExportOptions } from '../svg/svgExport.ts'
-import type { SVGImportOptions } from '../svg/svgImport.ts'
+import type { SvgExportOptions } from '../svg/svgExport.ts'
+import type { SvgImportOptions } from '../svg/svgImport.ts'
 import type { MatchOptions } from './query.ts'
 import type {
-  ExportJSONOptions,
-  JSONDictionary,
-  JSONOptions
+  ExportJsonOptions,
+  JsonDictionary,
+  JsonOptions
 } from '../core/serialization.ts'
 
 const { min, max } = Math
@@ -322,7 +323,7 @@ export class Item extends Emitter {
     }
     // Define this Item's unique id. But allow the creation of internally
     // used paths with no ids.
-    this._id = internal ? null : getUID()
+    this._id = internal ? null : getUid()
     this._parent = this._index = null
     // Handle matrix before everything else, to avoid issues with
     // #addChild() calling _changed() and accessing _matrix already.
@@ -375,8 +376,8 @@ export class Item extends Emitter {
 
   // Subclasses leave out the fields that `exclude` marks:
   _serialize(
-    options: JSONOptions,
-    dictionary: JSONDictionary,
+    options: JsonOptions,
+    dictionary: JsonDictionary,
     exclude?: Record<string, boolean>
   ): any[] {
     const props: Record<string, any> = {}
@@ -2333,11 +2334,19 @@ export class Item extends Emitter {
    * @param [options] the serialization options
    * @return the exported JSON data
    */
-  exportJSON(options?: ExportJSONOptions & { asString?: true }): string
-  exportJSON(options: ExportJSONOptions & { asString: false }): unknown[]
-  exportJSON(options?: ExportJSONOptions): string | unknown[]
-  exportJSON(options?: ExportJSONOptions) {
-    return exportJSON(this, options)
+  exportJson(options?: ExportJsonOptions & { asString?: true }): string
+  exportJson(options: ExportJsonOptions & { asString: false }): unknown[]
+  exportJson(options?: ExportJsonOptions): string | unknown[]
+  exportJson(options?: ExportJsonOptions) {
+    return exportJson(this, options)
+  }
+
+  /**
+   * @deprecated use {@link #exportJson()} instead
+   */
+  exportJSON(options?: ExportJsonOptions): string | unknown[] {
+    deprecate('Item#exportJSON() is deprecated, use Item#exportJson() instead.')
+    return this.exportJson(options)
   }
 
   /**
@@ -2353,13 +2362,21 @@ export class Item extends Emitter {
    * @return the item itself if the data was imported into it, else the
    *     imported item added as its child, or `null` if it can't have children
    */
+  importJson(json: string | unknown[]): Item | null {
+    return this._importJson(json)
+  }
+
+  /**
+   * @deprecated use {@link #importJson()} instead
+   */
   importJSON(json: string | unknown[]): Item | null {
-    return this._importJSON(json)
+    deprecate('Item#importJSON() is deprecated, use Item#importJson() instead.')
+    return this.importJson(json)
   }
 
   // Imports the JSON, leaving the fields in `exclude` as they are, see
   // Project#importContent() of paper/hosted:
-  _importJSON(
+  _importJson(
     json: string | unknown[],
     exclude?: Record<string, boolean>
   ): Item | null {
@@ -2394,7 +2411,7 @@ export class Item extends Emitter {
     // it as a child (this won't be successful on some classes, returning
     // null).
     const hosting = this._project._hosting
-    const result = importJSONInto(
+    const result = importJsonInto(
       data,
       this,
       hosting && (key => hosting.getDefinition(key)),
@@ -2406,7 +2423,7 @@ export class Item extends Emitter {
   /**
    * Exports the item with its content and child items as an SVG DOM. With
    * `options.bounds` or `options.matrix`, the item is wrapped in an `<svg>`
-   * element sized to the bounds, as {@link Project#exportSVG(options)} does.
+   * element sized to the bounds, as {@link Project#exportSvg(options)} does.
    *
    * @option [options.bounds] {String|Rectangle} the bounds of the area to
    *     export, either as a string ({@values 'view', 'content'}), or a
@@ -2448,8 +2465,16 @@ export class Item extends Emitter {
    *     `options.asString`, or `null` for items that SVG has no element
    *     for, such as {@link HostItem}
    */
-  exportSVG(options?: SVGExportOptions): SVGElement | string | null {
-    return getFeature('svg').exportItemSVG(this, options)
+  exportSvg(options?: SvgExportOptions): SVGElement | string | null {
+    return getFeature('svg').exportItemSvg(this, options)
+  }
+
+  /**
+   * @deprecated use {@link #exportSvg()} instead
+   */
+  exportSVG(options?: SvgExportOptions): SVGElement | string | null {
+    deprecate('Item#exportSVG() is deprecated, use Item#exportSvg() instead.')
+    return this.exportSvg(options)
   }
 
   /**
@@ -2464,9 +2489,9 @@ export class Item extends Emitter {
    * The layers in SVG content that Paper.js exported come back as
    * {@link Layer} items inside the imported group. To make them the layers
    * of a project again, import the content with
-   * {@link Project#importSVG(svg)}.
+   * {@link Project#importSvg(svg)}.
    *
-   * To load SVG from a URL or a file, see {@link #loadSVG(source)}.
+   * To load SVG from a URL or a file, see {@link #loadSvg(source)}.
    *
    * @option [options.expandShapes=false] {Boolean} whether imported shape
    *     items should be expanded to path items
@@ -2475,12 +2500,12 @@ export class Item extends Emitter {
    *     images with CORS
    * @option [options.fetchImages=true] {Boolean} whether `<image>` elements
    *     that link to files or URLs are imported, loading their images, and
-   *     whether items stored by `exportSVG()` are restored rather than
+   *     whether items stored by `exportSvg()` are restored rather than
    *     imported as drawn: Turn it off for untrusted SVG on servers, which
    *     could otherwise read local files and make requests. Images inlined as
    *     `data:` URLs are always imported
    * @option [options.insert=true] {Boolean} whether the imported items should
-   *     be added to the item that `importSVG()` is called on
+   *     be added to the item that `importSvg()` is called on
    * @option [options.applyMatrix={@link PaperScope#settings}.applyMatrix]
    *     {Boolean} whether the imported items should have their transformation
    *     matrices applied to their contents or not
@@ -2498,16 +2523,24 @@ export class Item extends Emitter {
    * @return the newly created Paper.js item containing the converted
    *     SVG content
    */
-  importSVG(
+  importSvg(
     svg: SVGElement | string,
-    options?: SVGImportOptions
+    options?: SvgImportOptions
   ): Item | null {
-    return getFeature('svg').importSVG(svg, options, this) as Item | null
+    return getFeature('svg').importSvg(svg, options, this) as Item | null
+  }
+
+  /**
+   * @deprecated use {@link #importSvg()} instead
+   */
+  importSVG(svg: SVGElement | string, options?: SvgImportOptions): Item | null {
+    deprecate('Item#importSVG() is deprecated, use Item#importSvg() instead.')
+    return this.importSvg(svg, options)
   }
 
   /**
    * Loads SVG from a URL or a file, and imports it as
-   * {@link #importSVG(svg)} does, with the same options.
+   * {@link #importSvg(svg)} does, with the same options.
    *
    * URLs are fetched as they are, so validate URLs that come from untrusted
    * sources first, especially on servers, where they could reach internal
@@ -2515,14 +2548,14 @@ export class Item extends Emitter {
    *
    * @param source the URL of the SVG file to fetch, or a `File` to read,
    *     e.g. from a file input
-   * @param [options] the import options, see {@link #importSVG(svg)}
+   * @param [options] the import options, see {@link #importSvg(svg)}
    * @return a promise of the imported item
    */
-  async loadSVG(
+  async loadSvg(
     source: string | File,
-    options?: SVGImportOptions
+    options?: SvgImportOptions
   ): Promise<Item | null> {
-    return (await getFeature('svg').loadSVG(
+    return (await getFeature('svg').loadSvg(
       source,
       options,
       this
@@ -4783,22 +4816,22 @@ export interface Item extends ItemStyleProperties {
 }
 
 /**
- * Imports (deserializes) the JSON data of a value that `exportJSON()`,
- * {@link Item#exportJSON(options)} or {@link Project#exportJSON(options)}
+ * Imports (deserializes) the JSON data of a value that `exportJson()`,
+ * {@link Item#exportJson(options)} or {@link Project#exportJson(options)}
  * exported. Items are created without being inserted, except for layers,
  * which go into the active project.
  *
  * @param json the JSON data to import
  * @return the imported value
  */
-export function importJSON(json: string | unknown[]): unknown {
-  return importJSONInto(json)
+export function importJson(json: string | unknown[]): unknown {
+  return importJsonInto(json)
 }
 
 // Imports JSON data into the target if it is of the class of the data's root,
-// see Item#importJSON() and Project#importJSON(). References of the form
+// see Item#importJson() and Project#importJson(). References of the form
 // `['@key']` go to resolve(key), and the target keeps the fields in `exclude`:
-export function importJSONInto(
+export function importJsonInto(
   json: string | any[],
   target?: Item | null,
   resolve?: ((key: string) => any) | null,

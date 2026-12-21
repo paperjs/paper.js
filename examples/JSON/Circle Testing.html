@@ -20,11 +20,11 @@
 
         var path = Path.circle(new Point(50, 50), 25);
         path.fillColor = 'red';
-        window._json = project.exportJSON();
+        window._json = project.exportJson();
         console.log(window._json);
     </script>
     <script type="text/paperscript" canvas="canvas2">
-        project.importJSON(window._json);
+        project.importJson(window._json);
     </script>
 </head>
 <body>

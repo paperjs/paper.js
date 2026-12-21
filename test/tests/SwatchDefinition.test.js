@@ -215,7 +215,7 @@ describe('SwatchDefinition', () => {
         destination: [10, 0]
       }
     })
-    const [[, definitions], [, props]] = path.exportJSON({ asString: false })
+    const [[, definitions], [, props]] = path.exportJson({ asString: false })
     const [[fill], [stroke]] = [props.fillColor[1], props.strokeColor[1]]
     equals(props.fillColor, ['swatch', [fill], 0.5])
     equals(props.strokeColor, ['swatch', [stroke], [0, 0], [10, 0]])
@@ -226,7 +226,7 @@ describe('SwatchDefinition', () => {
     const [className, { gradient }] = definitions[stroke]
     equals(className, 'SwatchDefinition')
     equals(definitions[gradient[0]][0], 'Gradient')
-    const copy = new Project().importJSON(path.exportJSON())
+    const copy = new Project().importJson(path.exportJson())
     const { swatch } = copy.fillColor
     equals(swatch instanceof SwatchDefinition, true)
     equals(swatch.name, 'Ink')
@@ -243,6 +243,6 @@ describe('SwatchDefinition', () => {
       size: [10, 10],
       fillColor: { swatch: ink, tint: 0.5 }
     })
-    equals(path.exportSVG().getAttribute('fill'), '#ff8080')
+    equals(path.exportSvg().getAttribute('fill'), '#ff8080')
   })
 })

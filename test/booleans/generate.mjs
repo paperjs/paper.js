@@ -136,8 +136,8 @@ export default function(paper, count, seed) {
         cases.push({
             label: 'Generated: ' + name,
             op: operation,
-            a: items[0].exportJSON({ asString: false, precision: 16 }),
-            b: items[1].exportJSON({ asString: false, precision: 16 })
+            a: items[0].exportJson({ asString: false, precision: 16 }),
+            b: items[1].exportJson({ asString: false, precision: 16 })
         });
     }
     return cases;

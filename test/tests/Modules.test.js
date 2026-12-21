@@ -14,9 +14,9 @@ import { describe, expect } from 'vitest'
 import {
   contains,
   exclude,
-  formatSVGPath,
+  formatSvgPath,
   intersect,
-  parseSVGPath,
+  parseSvgPath,
   split,
   subtract,
   unite
@@ -136,19 +136,19 @@ describe('paper/boolean and paper/offset', () => {
     )
   })
 
-  test('parseSVGPath() and formatSVGPath()', () => {
+  test('parseSvgPath() and formatSvgPath()', () => {
     const getRegion = data => ({
-      paths: parseSVGPath(data),
+      paths: parseSvgPath(data),
       fillRule: 'nonzero'
     })
     const { paths } = subtract(
       getRegion('M0,0h100v100h-100z'),
       getRegion('M50,50h100v100h-100z')
     )
-    equals(formatSVGPath(paths), 'M0,0h100v50h-50v50h-50z')
+    equals(formatSvgPath(paths), 'M0,0h100v50h-50v50h-50z')
     equals(
-      offsetModule.parseSVGPath === parseSVGPath &&
-      offsetModule.formatSVGPath === formatSVGPath,
+      offsetModule.parseSvgPath === parseSvgPath &&
+      offsetModule.formatSvgPath === formatSvgPath,
       true,
       'the same functions in paper/offset'
     )
@@ -235,7 +235,7 @@ describe('paper/boolean and paper/offset', () => {
         const errors = [
           getError(() => a.unite(b)),
           getError(() => a.offset(1)),
-          getError(() => a.exportSVG()),
+          getError(() => a.exportSvg()),
           getError(() => a.addEffect({ type: 'offset' })),
           getError(() => a.tween({ opacity: 0 }, 0)),
           getError(() => a.rasterize())
@@ -245,7 +245,7 @@ describe('paper/boolean and paper/offset', () => {
           ...errors,
           a.unite(b).area,
           a.offset(1).area,
-          /^<path [^>]*d="M0,0h10v10h-10z"/.test(a.exportSVG({ asString: true })),
+          /^<path [^>]*d="M0,0h10v10h-10z"/.test(a.exportSvg({ asString: true })),
           a.addEffect({ type: 'offset' }) === a.effects[0],
           a.tween({ opacity: 0 }, 0).constructor.name
         ]))

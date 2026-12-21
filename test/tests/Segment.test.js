@@ -152,11 +152,11 @@ describe('Segment', () => {
       new Segment([50, 10], [-10, 0], [10, 0]),
       [50, 50]
     )
-    const json = path.exportJSON()
+    const json = path.exportJson()
     path.segments[1].name = 'corner'
     path.segments[2].data.isCorner = true
     path.segments[2].data.point = new Point(5, 5)
-    const copy = new Path().importJSON(path.exportJSON())
+    const copy = new Path().importJson(path.exportJson())
     equals(copy.segments[1].name, 'corner')
     equals(copy.segments[1].handleIn, new Point(-10, 0))
     equals(copy.segments[2].data, { isCorner: true, point: new Point(5, 5) })
@@ -164,7 +164,7 @@ describe('Segment', () => {
     path.segments[1].name = null
     path.segments[2].data = {}
     equals(
-      path.exportJSON(),
+      path.exportJson(),
       json,
       'unnamed segments without data keep their JSON'
     )
@@ -236,7 +236,7 @@ describe('Segment', () => {
   test('Selected segments keep their selection through JSON', () => {
     const path = new Path([[0, 0], [100, 0]])
     path.segments[1].selected = true
-    const copy = new Path().importJSON(path.exportJSON())
+    const copy = new Path().importJson(path.exportJson())
     equals(
       copy.segments.map(segment => segment.selected),
       [false, true]

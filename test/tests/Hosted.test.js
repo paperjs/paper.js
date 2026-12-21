@@ -116,7 +116,7 @@ describe('Hosted', () => {
       getContent(key) {
         host.calls.push(['getContent', key])
         const node = host.getNode(key)
-        let json = node.exportJSON({ asString: false })
+        let json = node.exportJson({ asString: false })
         // Items refer to the definitions that the host shares by key:
         if (json[0][0] === 'dictionary') {
           json = json[1]
@@ -164,7 +164,7 @@ describe('Hosted', () => {
       getStory(key) {
         host.calls.push(['getStory', key])
         const node = host.getNode(key),
-          props = node.exportJSON({ asString: false })[1],
+          props = node.exportJson({ asString: false })[1],
           story = {}
         for (const name in props) {
           if (host.isStoryKey(node, name)) {
@@ -337,7 +337,7 @@ describe('Hosted', () => {
 
   test('A loaded project matches the host document', () => {
     const res = createHostedProject()
-    equals(res.project.exportJSON(), res.host.document.exportJSON())
+    equals(res.project.exportJson(), res.host.document.exportJson())
   })
 
   test('Bounds come from the host without loading', () => {
@@ -814,7 +814,7 @@ describe('Hosted', () => {
     circle.data = { profile: [1] }
     changes = project.takeChanges()
     equals(changes.length, 1)
-    equals(circle.exportJSON({ asString: false })[1].data, { profile: [1] })
+    equals(circle.exportJson({ asString: false })[1].data, { profile: [1] })
   })
 
   test('takeChanges() only checks the data of items that have any', () => {
@@ -835,7 +835,7 @@ describe('Hosted', () => {
     plain.path.key = plain.node.id
     kept.path.key = kept.node.id
     // Exporting them is not reaching their data:
-    plain.path.exportJSON()
+    plain.path.exportJson()
     project.takeChanges()
     const watched = project._hosting.dataItems
     equals(watched.has(kept.path), true, 'the one with data is checked')
@@ -1093,13 +1093,13 @@ describe('Hosted', () => {
     const res = createHostedRaster()
     const { raster } = res
     res.host.takeCalls()
-    const json = raster.exportJSON({ asString: false })
+    const json = raster.exportJson({ asString: false })
     equals(json[1].source, undefined)
     equals(json[1].size, [4, 2])
     equals(res.host.takeCalls(), [['getContent', raster.key]])
     raster.getPixel(0, 0)
     equals(
-      /^data:/.test(raster.exportJSON({ asString: false })[1].source),
+      /^data:/.test(raster.exportJson({ asString: false })[1].source),
       true
     )
   })
@@ -1149,7 +1149,7 @@ describe('Hosted', () => {
     equals(raster.key, null)
     equals(raster.getPixel(0, 0), new Color(1, 0, 0, 1))
     equals(
-      /^data:/.test(raster.exportJSON({ asString: false })[1].source),
+      /^data:/.test(raster.exportJson({ asString: false })[1].source),
       true
     )
   })
@@ -1230,7 +1230,7 @@ describe('Hosted', () => {
     equals(changes.length, 1)
     equals(changes[0].item === raster, true)
     equals((changes[0].flags & ChangeFlag.METADATA) !== 0, true)
-    equals(raster.exportJSON({ asString: false })[1].linked, undefined)
+    equals(raster.exportJson({ asString: false })[1].linked, undefined)
   })
 
   test('invalidate() links and embeds rasters as the host does', () => {
@@ -1265,15 +1265,15 @@ describe('Hosted', () => {
 
   test('Linked rasters export their link, and their pixels once loaded', () => {
     const { raster } = createLinkedRaster()
-    let json = raster.exportJSON({ asString: false })
+    let json = raster.exportJson({ asString: false })
     equals(json[1].linked, 'file:///images/red.png')
     equals(json[1].source, undefined)
     raster.getPixel(0, 0)
-    json = raster.exportJSON({ asString: false })
+    json = raster.exportJson({ asString: false })
     equals(json[1].linked, 'file:///images/red.png')
     equals(/^data:/.test(json[1].source), true)
     // Outside the host, the imported raster embeds by itself:
-    const imported = new Project().importJSON(json)
+    const imported = new Project().importJson(json)
     equals(imported.linked, 'file:///images/red.png')
     equals(
       getError(() => imported.setPixel(0, 0, 'blue')),
@@ -1338,7 +1338,7 @@ describe('Hosted', () => {
       [null, null, null, null, null]
     )
     group.name = 'group'
-    equals(group.exportJSON(), original.exportJSON())
+    equals(group.exportJson(), original.exportJson())
     // The new project logs a new item, the old one no longer holds it:
     const changes = to.project.takeChanges()
     equals(
@@ -1485,7 +1485,7 @@ describe('Hosted', () => {
     const blend = new Blend({ steps: 5, insert: false })
     equals(blend.steps, 5)
     equals(
-      blend.exportJSON(),
+      blend.exportJson(),
       '["TestBlend",{"applyMatrix":false,"steps":5}]'
     )
     blend.addChild(Path.circle({ center: [0, 0], radius: 10 }))
@@ -1500,14 +1500,14 @@ describe('Hosted', () => {
     // they're the only content:
     const item = new HostItem(),
       symbol = new SymbolItem(new SymbolDefinition(new HostItem()))
-    equals(item.exportSVG(), null, 'on its own')
+    equals(item.exportSvg(), null, 'on its own')
     equals(
-      item.exportSVG({ bounds: 'view' }).childNodes.length,
+      item.exportSvg({ bounds: 'view' }).childNodes.length,
       0,
       'with bounds'
     )
     equals(
-      symbol.exportSVG().querySelector('symbol').childNodes.length,
+      symbol.exportSvg().querySelector('symbol').childNodes.length,
       0,
       'in a symbol'
     )
@@ -1559,7 +1559,7 @@ describe('Hosted', () => {
             ? host.getNode(key)
             : new paper[json[0]]({
                 insert: false
-              }).importJSON(json),
+              }).importJson(json),
         lines = text._layOut()
       current.activate()
       return {
@@ -1644,7 +1644,7 @@ describe('Hosted', () => {
       center = point.localToGlobal(point.lines[0].bounds.center),
       hit = point.hitTest(center, { fill: true })
     equals(hit && hit.item === point, true, 'hit on its letters')
-    equals(point.exportSVG().textContent, 'Hello world', 'exported to SVG')
+    equals(point.exportSvg().textContent, 'Hello world', 'exported to SVG')
   })
 
   test('Paint keeps hosted text as the host lays it out', () => {
@@ -1888,8 +1888,8 @@ describe('Hosted', () => {
       )
       items.forEach((item, i) => {
         equals(
-          item.exportJSON(),
-          res.frames[i].exportJSON(),
+          item.exportJson(),
+          res.frames[i].exportJson(),
           index + ': ' + i + ' as the host has it'
         )
         equals(
@@ -2078,11 +2078,11 @@ describe('Hosted', () => {
   test('Shared definitions export as references to their keys', () => {
     const res = createHostedDefinitions(),
       { first, star } = res.project.layers[0].children
-    equals(first.exportJSON({ asString: false })[1].fillColor, [
+    equals(first.exportJson({ asString: false })[1].fillColor, [
       'pattern',
       ['@pattern/Dots']
     ])
-    equals(star.exportJSON({ asString: false }), [
+    equals(star.exportJson({ asString: false }), [
       'SymbolItem',
       {
         applyMatrix: false,
@@ -2093,7 +2093,7 @@ describe('Hosted', () => {
     ])
     // The host stores the symbol item as exported, and gives it back:
     const { definition } = star,
-      json = star.exportJSON()
+      json = star.exportJson()
     res.host.getContent = () => json
     res.host.takeCalls()
     const columns = res.host.getColumns([res.host.getNode(star.key)])
@@ -2108,21 +2108,21 @@ describe('Hosted', () => {
     )
     // Definitions that scripts create are written out whole:
     first.fillColor.pattern = first.fillColor.pattern.clone()
-    equals(first.exportJSON({ asString: false })[0][0], 'dictionary')
+    equals(first.exportJson({ asString: false })[0][0], 'dictionary')
   })
 
-  test('importJSON() imports references as the definitions of the host', () => {
+  test('importJson() imports references as the definitions of the host', () => {
     const res = createHostedDefinitions(),
       { project } = res,
       { first, star } = project.layers[0].children
     const { pattern } = first.fillColor,
       { definition } = star
-    const path = project.importJSON(first.exportJSON())
-    equals(path.fillColor.pattern === pattern, true, 'Project#importJSON()')
-    const symbol = project.layers[0].importJSON(star.exportJSON())
-    equals(symbol.definition === definition, true, 'Item#importJSON()')
+    const path = project.importJson(first.exportJson())
+    equals(path.fillColor.pattern === pattern, true, 'Project#importJson()')
+    const symbol = project.layers[0].importJson(star.exportJson())
+    equals(symbol.definition === definition, true, 'Item#importJson()')
     // Values too, as the current style that hosts give:
-    const style = project.importJSON({
+    const style = project.importJson({
       fillColor: ['pattern', ['@pattern/Dots']]
     })
     project.currentStyle = style
@@ -2170,11 +2170,11 @@ describe('Hosted', () => {
     equals(first.fillColor.pattern.item.isEmpty(), true, 'an empty pattern')
     equals(getPixel(first, 2, 2).alpha, 0, 'drawing nothing')
     equals(star.definition.item.isEmpty(), true, 'an empty symbol')
-    equals(first.exportJSON({ asString: false })[1].fillColor, [
+    equals(first.exportJson({ asString: false })[1].fillColor, [
       'pattern',
       ['@pattern/Dots']
     ])
-    equals(star.exportJSON().includes('["@symbol/Star"]'), true)
+    equals(star.exportJson().includes('["@symbol/Star"]'), true)
   })
 
   test('Definitions that the host gives nothing for throw an error', () => {
@@ -2249,11 +2249,11 @@ describe('Hosted', () => {
       'loaded once'
     )
     equals(res.project.swatchDefinitions, [swatch])
-    equals(first.exportJSON({ asString: false })[1].fillColor, [
+    equals(first.exportJson({ asString: false })[1].fillColor, [
       'swatch',
       ['@swatch/Ink']
     ])
-    equals(tinted.exportJSON({ asString: false })[1].fillColor, [
+    equals(tinted.exportJson({ asString: false })[1].fillColor, [
       'swatch',
       ['@swatch/Ink'],
       0.5
@@ -2328,7 +2328,7 @@ describe('Hosted', () => {
       true
     )
     // New swatches are written out whole, with their flags:
-    const [[, definitions]] = path.exportJSON({ asString: false })
+    const [[, definitions]] = path.exportJson({ asString: false })
     equals(Object.values(definitions), [
       ['SwatchDefinition', { color: [0, 0.50196, 0], name: 'Leaf', spot: true }]
     ])
@@ -2450,9 +2450,9 @@ describe('Hosted', () => {
     )
     const item = symbol.place([0, 0])
     project.layers[0].addChild(item)
-    equals(item.exportJSON({ asString: false })[0][0], 'dictionary')
+    equals(item.exportJson({ asString: false })[0][0], 'dictionary')
     symbol.key = 'symbol/New'
-    equals(item.exportJSON({ asString: false })[1].definition, [
+    equals(item.exportJson({ asString: false })[1].definition, [
       '@symbol/New'
     ])
     // Items that the host gives with its key share it, without loading it:
@@ -2869,7 +2869,7 @@ describe('Hosted', () => {
         changes.some(change => change.item === path),
         true
       )
-      project.importJSON(project.exportJSON())
+      project.importJson(project.exportJson())
       equals(project.layers.length, 2)
       equals(project.layers[1].firstChild.bounds, path.bounds)
     })
@@ -2889,13 +2889,13 @@ describe('Hosted', () => {
       const compound = new CompoundPath({
         children: [Path.circle([0, 0], 10), Path.circle([0, 0], 5)]
       })
-      equals(project.exportContent(compound), compound.exportJSON())
+      equals(project.exportContent(compound), compound.exportJson())
       // The items of definitions keep their children:
       const symbol = new SymbolDefinition(
         new Group([Path.line([0, 0], [10, 10])])
       )
       const placed = symbol.place([10, 10])
-      equals(project.exportContent(placed), placed.exportJSON())
+      equals(project.exportContent(placed), placed.exportJson())
     })
 
     test('importContent() restores an item and keeps its children', () => {
@@ -3001,7 +3001,7 @@ describe('Hosted', () => {
       // Once it has a key, the content refers to it:
       definitions['symbol/1'] = [
         'SymbolDefinition',
-        symbol.item.exportJSON({ asString: false })
+        symbol.item.exportJson({ asString: false })
       ]
       symbol.key = 'symbol/1'
       const placed = group.firstChild

@@ -45,7 +45,7 @@ import {
   offsetPathItem,
   outlinePathItem,
   placeResult,
-  readSVGPath,
+  readSvgPath,
   registerClasses,
   reorientPaths,
   setStrokeProfileRuns,
@@ -53,7 +53,7 @@ import {
   takeStrokeProfile,
   traceBoolean,
   tracePaths,
-  writeSVGPath,
+  writeSvgPath,
   transformItem
 } from '../internal.ts'
 import type { PointLike } from '../basic/Point.ts'
@@ -256,10 +256,10 @@ export abstract class PathItem extends Item {
 
   set pathData(data: string | null) {
     // First clear the previous content, then read the path data into the
-    // drawing commands of the path item, see readSVGPath():
+    // drawing commands of the path item, see readSvgPath():
     this.clear()
     if (data) {
-      readSVGPath(data, this)
+      readSvgPath(data, this)
     }
   }
 
@@ -1748,7 +1748,7 @@ export function getPathData(item: PathItem, precision?: number): string {
     .map(path => {
       const { _segments: segments, _closed: closed } = path
       const matrix = item._getChildMatrix(path)
-      return writeSVGPath(
+      return writeSvgPath(
         segments.length,
         closed,
         (index, coordinates) =>

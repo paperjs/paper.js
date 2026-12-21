@@ -48,7 +48,7 @@ describe('Item subclasses (#1050)', () => {
   test('JSON creates registered subclasses again', () => {
     const badge = createBadge()
     const frame = new Frame([badge])
-    const copy = paper.project.activeLayer.importJSON(frame.exportJSON())
+    const copy = paper.project.activeLayer.importJson(frame.exportJson())
     equals(copy instanceof Frame, true)
     equals(copy.firstChild instanceof Badge, true)
     equals(copy.firstChild.label, 'New')
@@ -63,7 +63,7 @@ describe('Item subclasses (#1050)', () => {
 
   test('SVG exports subclasses as the classes they extend', () => {
     const frame = new Frame([createBadge()])
-    const node = frame.exportSVG()
+    const node = frame.exportSvg()
     equals(node.nodeName, 'g')
     equals(node.firstChild.nodeName, 'path')
     equals(node.firstChild.getAttribute('data-paper-data'), '{"label":"New"}')

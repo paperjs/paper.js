@@ -17,6 +17,6 @@ let nextId = 1
  *
  * @private
  */
-export function getUID(): number {
+export function getUid(): number {
   return nextId++
 }

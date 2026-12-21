@@ -351,7 +351,7 @@ describe('Elliptical gradients', () => {
     createItem(true, 0)
     createItem(false, 110)
     // Below them, the browser's rendering of both, exported to SVG:
-    const svg = paper.project.exportSVG({
+    const svg = paper.project.exportSvg({
       asString: true,
       bounds: new Rectangle(0, 0, 250, 120)
     })
@@ -624,7 +624,7 @@ describe('SVG import', () => {
   async function compare(name, width, height) {
     createScene(width * 2 + 30, height + 20)
     const svg = await (await fetch(`/assets/${name}`)).text()
-    const item = paper.project.importSVG(svg)
+    const item = paper.project.importSvg(svg)
     item.position = [10 + width / 2, 10 + height / 2]
     const raster = await loadRaster(
       'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)))

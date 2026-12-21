@@ -13,16 +13,16 @@
 // The entry of the pure-JS + WGSL WebGPU compute rendering backend, for
 // `use(webgpu)` with `paper` or `paper/core`.
 import {
-  WebGPUBackend,
-  createWebGPUBackend,
+  WebGpuBackend,
+  createWebGpuBackend,
   webgpuBackendFactory
-} from './WebGPUBackend.ts'
-import { WebGPURenderer } from './WebGPURenderer.ts'
+} from './WebGpuBackend.ts'
+import { WebGpuRenderer } from './WebGpuRenderer.ts'
 
 export {
-  WebGPUBackend,
-  WebGPURenderer,
-  createWebGPUBackend,
+  WebGpuBackend,
+  WebGpuRenderer,
+  createWebGpuBackend,
   webgpuBackendFactory
 }
 

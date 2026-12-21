@@ -45,7 +45,7 @@ export function convertColor(
 
 // Parses a color in CSS hex, rgb() or hsl() syntax, with any alpha as its
 // fourth component, or null for other strings such as names:
-export function parseCSSColor(string: string): [ColorSpace, number[]] | null {
+export function parseCssColor(string: string): [ColorSpace, number[]] | null {
   let match = (
     string.match(/^#([\da-f]{2})([\da-f]{2})([\da-f]{2})([\da-f]{2})?$/i) ||
     string.match(/^#([\da-f])([\da-f])([\da-f])([\da-f])?$/i)
@@ -66,14 +66,14 @@ export function parseCSSColor(string: string): [ColorSpace, number[]] | null {
     // RGB / RGBA or HSL / HSLA
     type = match[1] as ColorSpace
     const parts = match[2].trim().split(/[,\s/]+/)
-    const isHSL = type === 'hsl'
+    const isHsl = type === 'hsl'
     components = []
     for (let i = 0, l = min(parts.length, 4); i < l; i++) {
       const part = parts[i]
       // Use `parseFloat()` instead of `+value` to parse '\d+%' to float:
       let value = parseFloat(part)
       const isPercent = part.endsWith('%')
-      if (isHSL && i === 0) {
+      if (isHsl && i === 0) {
         // Handle 'deg', 'turn', 'rad' and 'grad':
         const unit = part.match(/([a-z]*)$/)![1]
         value *= {
@@ -83,7 +83,7 @@ export function parseCSSColor(string: string): [ColorSpace, number[]] | null {
         }[unit] || 1
       } else if (i < 3) {
         // Saturation and lightness, and RGB values to 0..1:
-        value /= isHSL || isPercent ? 100 : 255
+        value /= isHsl || isPercent ? 100 : 255
       } else if (isPercent) {
         value /= 100
       }

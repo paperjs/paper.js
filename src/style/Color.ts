@@ -23,11 +23,12 @@ import {
   clamp,
   colorTypes,
   convertColor,
+  deprecate,
   equals,
   getContext,
   inject,
   isPlainObject,
-  parseCSSColor,
+  parseCssColor,
   registerClasses,
   serialize
 } from '../internal.ts'
@@ -37,7 +38,7 @@ import type { Item } from '../item/Item.ts'
 import type { GradientLike } from './Gradient.ts'
 import type { GradientStopLike } from './GradientStop.ts'
 import type { StyleKey } from './Style.ts'
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
 
 const { abs, min, random, round } = Math
 
@@ -241,7 +242,7 @@ function parseColor(args: unknown[]): [ColorType, unknown[], number | null] {
     type = arg.type
     values = arg.components
   } else if (typeof arg === 'string') {
-    ;[type, values] = parseCSSColor(arg) ?? ['rgb', getNamedColor(arg)]
+    ;[type, values] = parseCssColor(arg) ?? ['rgb', getNamedColor(arg)]
   } else if (isPlainObject(arg)) {
     // Determine type by presence of object property names
     type =
@@ -778,7 +779,7 @@ export class Color extends Base {
     this.#tint = null
   }
 
-  _serialize(options: JSONOptions, dictionary: JSONDictionary) {
+  _serialize(options: JsonOptions, dictionary: JsonDictionary) {
     const { components } = this
     const hasAlpha = this.#alpha != null
     // Leave out the aspect of circles, and with it an unset highlight, and
@@ -1041,7 +1042,7 @@ export class Color extends Base {
    *     representation or as a CSS RGB / RGBA string
    * @return a CSS string representation of the color
    */
-  toCSS(hex?: boolean): string {
+  toCss(hex?: boolean): string {
     const isCached = (
       !hex &&
       this.#type !== 'gradient' &&
@@ -1063,6 +1064,13 @@ export class Color extends Base {
       this._canvasStyle = css
     }
     return css
+  }
+  /**
+   * @deprecated use {@link #toCss()} instead
+   */
+  toCSS(hex?: boolean): string {
+    deprecate('Color#toCSS() is deprecated, use Color#toCss() instead.')
+    return this.toCss(hex)
   }
 
   // Returns the components of a gradient color in the coordinates it's drawn
@@ -1121,7 +1129,7 @@ export class Color extends Base {
       return this._canvasStyle
     }
     if (this.#type !== 'gradient') {
-      return (this._canvasStyle = this.toCSS())
+      return (this._canvasStyle = this.toCss())
     }
     const components = this._getCanvasComponents(matrix, strokeMatrix)
     const [gradient, origin, destination] = components
@@ -1154,7 +1162,7 @@ export class Color extends Base {
       // Spread stops without an offset evenly:
       canvasGradient.addColorStop(
         stop.offset ?? i / (stops.length - 1),
-        stop.color.toCSS()
+        stop.color.toCss()
       )
     }
     if (isCacheable) {

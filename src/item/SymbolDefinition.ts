@@ -20,7 +20,7 @@ import {
 import type { PointLike } from '../basic/Point.ts'
 import type { Item } from './Item.ts'
 import type { Project } from './Project.ts'
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
 
 /**
  * Symbols allow you to place multiple instances of an item in your project.
@@ -111,7 +111,7 @@ export class SymbolDefinition extends ItemDefinition {
   }
 
   // @override
-  _serializeDefinition(options: JSONOptions, dictionary: JSONDictionary) {
+  _serializeDefinition(options: JsonOptions, dictionary: JsonDictionary) {
     return dictionary.add(this, () => {
       const json: any[] = [this.className, this._item]
       if (this._name) {

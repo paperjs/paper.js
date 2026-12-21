@@ -19,7 +19,7 @@ import {
 } from '../internal.ts'
 import type { ColorLike } from './Color.ts'
 import type { Gradient } from './Gradient.ts'
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
 
 /**
  * What a gradient stop can be passed as, where a function takes one.
@@ -83,7 +83,7 @@ export class GradientStop extends Base {
     return new GradientStop(this.#color.clone(), this.#offset)
   }
 
-  _serialize(options: JSONOptions, dictionary: JSONDictionary) {
+  _serialize(options: JsonOptions, dictionary: JsonDictionary) {
     const color = this.#color
     const offset = this.#offset
     return serialize(

@@ -663,7 +663,7 @@ export function compareBoolean(actual, expected, message, options) {
   }
 }
 
-export function createSVG(str, attrs) {
+export function createSvg(str, attrs) {
   // Similar to SvgElement.create():
   const node = document.createElementNS('http://www.w3.org/2000/svg', str)
   for (const key in attrs) {
@@ -674,7 +674,7 @@ export function createSVG(str, attrs) {
   return node
 }
 
-export function compareSVG(done, actual, expected, message, options) {
+export function compareSvg(done, actual, expected, message, options) {
   function getItem(item) {
     return item instanceof Item
       ? item

@@ -280,7 +280,7 @@ describe('Item Drawing', () => {
         size: [20, 20],
         fillColor: 'red'
       })
-      const svg = path.exportSVG({ asString: true })
+      const svg = path.exportSvg({ asString: true })
       path.onDraw = function (event) {
         fillBlue(event.context, 50, 50, 20, 20)
       }
@@ -288,7 +288,7 @@ describe('Item Drawing', () => {
       equals(getViewPixel(60, 60), blue, 'drawn')
       equals(path.hitTest(new Point(60, 60)), null, 'hitTest()')
       equals(path.bounds, new Rectangle(10, 10, 20, 20), 'bounds')
-      equals(path.exportSVG({ asString: true }), svg, 'exportSVG()')
+      equals(path.exportSvg({ asString: true }), svg, 'exportSvg()')
     })
   })
 

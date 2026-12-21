@@ -452,14 +452,14 @@ describe('Raster', () => {
     })
   })
 
-  test('Raster#exportJSON() and #importJSON() keep the size (#1598)', assert => {
+  test('Raster#exportJson() and #importJson() keep the size (#1598)', assert => {
     const done = assert.async()
     const raster = new Raster({ size: [20, 10] })
-    const json = raster.exportJSON()
+    const json = raster.exportJson()
     raster.remove()
     // The size comes before the source, so older versions apply it first:
     equals(/"size":\[20,10\],"source":/.test(json), true, 'exported')
-    const imported = paper.project.activeLayer.importJSON(json)
+    const imported = paper.project.activeLayer.importJson(json)
     equals(imported.size, new Size(20, 10), 'before the image has loaded')
     equals(imported.bounds.width, 20, 'bounds before the image has loaded')
     imported.onLoad = () => {
@@ -472,10 +472,10 @@ describe('Raster', () => {
     }
   })
 
-  test('Raster#importJSON() without a size, as in older saves (#1598)', assert => {
+  test('Raster#importJson() without a size, as in older saves (#1598)', assert => {
     const done = assert.async()
     const { source } = new Raster({ size: [20, 10], insert: false })
-    const imported = paper.project.activeLayer.importJSON(
+    const imported = paper.project.activeLayer.importJson(
       JSON.stringify(['Raster', { source }])
     )
     imported.onLoad = () => {

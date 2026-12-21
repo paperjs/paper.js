@@ -19,7 +19,7 @@ import {
   resolveCanvasElement
 } from '../internal.ts'
 import { SceneSync } from '../gpu/SceneSync.ts'
-import { WebGPURenderer } from './WebGPURenderer.ts'
+import { WebGpuRenderer } from './WebGpuRenderer.ts'
 import type { ViewBackend, ViewBackendFactory } from '../core/backends.ts'
 import type { Item } from '../item/Item.ts'
 import type { Project } from '../item/Project.ts'
@@ -31,7 +31,7 @@ import type { View } from '../view/View.ts'
  * fails. Item `onDraw` handlers run on the 2D overlay above WebGPU geometry
  * and honour `event.preventDefault()`.
  */
-export class WebGPUBackend implements ViewBackend {
+export class WebGpuBackend implements ViewBackend {
   readonly name = 'webgpu'
   readonly element: HTMLCanvasElement
   readonly context = null
@@ -40,7 +40,7 @@ export class WebGPUBackend implements ViewBackend {
   #view: View
   #sync = new SceneSync()
   #overlay: HTMLCanvasElement | null = null
-  #renderer = new WebGPURenderer()
+  #renderer = new WebGpuRenderer()
   #pixelWidth = 1
   #pixelHeight = 1
   #scaleClamp = 1
@@ -303,7 +303,7 @@ function setsEqual(a: Set<Item>, b: Set<Item>): boolean {
   return true
 }
 
-export function createWebGPUBackend(): ViewBackendFactory {
+export function createWebGpuBackend(): ViewBackendFactory {
   return {
     name: 'webgpu',
     isSupported() {
@@ -314,9 +314,9 @@ export function createWebGPUBackend(): ViewBackendFactory {
       )
     },
     create(view, target) {
-      return new WebGPUBackend(view, resolveCanvasElement(target))
+      return new WebGpuBackend(view, resolveCanvasElement(target))
     }
   }
 }
 
-export const webgpuBackendFactory: ViewBackendFactory = createWebGPUBackend()
+export const webgpuBackendFactory: ViewBackendFactory = createWebGpuBackend()

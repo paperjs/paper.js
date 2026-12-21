@@ -36,7 +36,7 @@ import type {
 import type { HitResult, HitTestOptions } from './HitResult.ts'
 import type { DrawParam } from './draw.ts'
 import type { BoundsOptions } from './Item.ts'
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
 
 /**
  * A Group is a collection of items. When you transform a Group, its children
@@ -338,7 +338,7 @@ export class Group extends Item {
     return super._remove(options)
   }
 
-  _serialize(options: JSONOptions, dictionary: JSONDictionary) {
+  _serialize(options: JsonOptions, dictionary: JsonDictionary) {
     // #isolated also reads true for buffered groups, so only store its own:
     return super._serialize(options, dictionary, {
       isolated: !this._isolated

@@ -7,7 +7,7 @@
     <script type="text/javascript" src="../../dist/paper-full.js"></script>
     <script type="text/paperscript" canvas="canvas">
         // Import Inkscape-style SVG, preserving pivots
-        var svg = project.importSVG(document.getElementById('svg'), {
+        var svg = project.importSvg(document.getElementById('svg'), {
             processItem: function(arg) {
                 var node = arg.node, item = arg.item;
                 var prefix = 'inkscape:transform-center-';
@@ -35,7 +35,7 @@
         }
 
         // And export again, preserving Inkscape pivots
-        console.log(rect.exportSVG({
+        console.log(rect.exportSvg({
             processNode: function(arg) {
                 var item = arg.item, node = arg.node;
                 var prefix = 'inkscape:transform-center-';

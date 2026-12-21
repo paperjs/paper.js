@@ -110,7 +110,7 @@ describe('Item#expand()', () => {
     })
     const result = path.expand({ strokes: true })
     equals(
-      result.children.map(child => child.fillColor.toCSS(true)),
+      result.children.map(child => child.fillColor.toCss(true)),
       ['#000000', '#ffff00']
     )
   })

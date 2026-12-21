@@ -41,9 +41,9 @@ export type PathBuilder = {
  *
  * @param data the path data
  * @param builder receives the commands, a path item or the builder of
- *     parseSVGPath()
+ *     parseSvgPath()
  */
-export function readSVGPath(data: string, builder: PathBuilder) {
+export function readSvgPath(data: string, builder: PathBuilder) {
   // First split the path data into parts of command-coordinates pairs
   // Commands are any of these characters: mzlhvcsqta
   const parts = data.match(/[mlhvcsqtaz][^mlhvcsqtaz]*/gi)
@@ -183,7 +183,7 @@ export function readSVGPath(data: string, builder: PathBuilder) {
  * @param data the path data
  * @return the paths, with their segments as [point, handleIn, handleOut]
  */
-export function parseSVGPath(data: string): PathValues[] {
+export function parseSvgPath(data: string): PathValues[] {
   const paths: { segments: SegmentValues[]; closed: boolean }[] = []
 
   // Returns the path that the commands continue, which needs a move command
@@ -261,7 +261,7 @@ export function parseSVGPath(data: string): PathValues[] {
       }
     }
   }
-  readSVGPath(data, builder)
+  readSvgPath(data, builder)
   return paths
 }
 
@@ -272,12 +272,12 @@ export function parseSVGPath(data: string): PathValues[] {
  * @param precision the amount of fractional digits
  * @return the path data
  */
-export function formatSVGPath(paths: PathValues[], precision?: number): string {
+export function formatSvgPath(paths: PathValues[], precision?: number): string {
   const formatter = new Formatter(precision)
   return paths
     .map(path => {
       const segments = getPathSegments(path)
-      return writeSVGPath(
+      return writeSvgPath(
         segments.length,
         path.closed,
         (index, coords) => {
@@ -306,7 +306,7 @@ export function formatSVGPath(paths: PathValues[], precision?: number): string {
  * @param formatter formats the numbers
  * @return the path data
  */
-export function writeSVGPath(
+export function writeSvgPath(
   count: number,
   closed: boolean,
   getCoordinates: (index: number, coordinates: number[]) => void,

@@ -19,7 +19,7 @@ import {
 } from '../internal.ts'
 import type { Path } from './Path.ts'
 import type { StrokeProfile } from './StrokeProfile.ts'
-import type { JSONDictionary, JSONOptions } from '../core/serialization.ts'
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
 
 /**
  * The properties that a stroke profile stop can be created from.
@@ -100,7 +100,7 @@ export class StrokeProfileStop extends Base {
     })
   }
 
-  _serialize(options: JSONOptions, dictionary: JSONDictionary) {
+  _serialize(options: JsonOptions, dictionary: JsonDictionary) {
     const props: StrokeProfileStopProps = this._path
       ? { index: this._index }
       : { offset: this.#offset }

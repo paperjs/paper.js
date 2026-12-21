@@ -13,10 +13,10 @@
 // The entry of SVG import and export, for `use(svg)` with `paper/core`, see
 // the `use()` function there. The `paper` entry has it already.
 import {
-  exportItemSVG,
-  exportProjectSVG,
-  importSVG,
-  loadSVG
+  exportItemSvg,
+  exportProjectSvg,
+  importSvg,
+  loadSvg
 } from '../internal.ts'
 
 /**
@@ -26,9 +26,9 @@ import {
 export const svg = {
   feature: {
     name: 'svg' as const,
-    exportItemSVG,
-    exportProjectSVG,
-    importSVG,
-    loadSVG
+    exportItemSvg,
+    exportProjectSvg,
+    importSvg,
+    loadSvg
   }
 }

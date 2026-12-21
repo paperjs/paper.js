@@ -197,7 +197,7 @@ describe('TextItem', () => {
     equals(text.letterTracking, 0, 'text.letterTracking by default')
     text.letterTracking = 100
     equals(text.letterTracking, 100, 'text.letterTracking')
-    const imported = paper.project.importJSON(text.exportJSON())
+    const imported = paper.project.importJson(text.exportJson())
     equals(imported.letterTracking, 100, 'imported.letterTracking from JSON')
   })
 

@@ -34,8 +34,8 @@ export interface SvgStyle {
   property: string
   attribute: string
   // The SVG values of a 'lookup' type by the Paper.js values, and back:
-  toSVG: Record<string, string> | null
-  fromSVG: Record<string, string | boolean> | null
+  toSvg: Record<string, string> | null
+  fromSvg: Record<string, string | boolean> | null
   // Whether the value is exported, for properties that aren't inherited:
   exportFilter: ((item: Item, value: any) => boolean) | null
 }
@@ -124,8 +124,8 @@ for (const [property, entry] of Object.entries(entries)) {
     type,
     property,
     attribute,
-    toSVG: lookup ?? null,
-    fromSVG: lookup
+    toSvg: lookup ?? null,
+    fromSvg: lookup
       ? Object.fromEntries(
           // Object keys are strings, so turn those of booleans back:
           Object.entries(lookup).map(([name, value]) => [

@@ -70,8 +70,8 @@ function collect(file) {
                     op: operation,
                     options: options
                             ? JSON.parse(JSON.stringify(options)) : undefined,
-                    a: this.exportJSON({ asString: false, precision: 16 }),
-                    b: path.exportJSON({ asString: false, precision: 16 })
+                    a: this.exportJson({ asString: false, precision: 16 }),
+                    b: path.exportJson({ asString: false, precision: 16 })
                 });
             }
             depth++;
@@ -229,8 +229,8 @@ function addNearSamples(a, b, result, op, epsilon, count, near) {
 }
 
 function sweep(entry) {
-    var a = paper.project.importJSON(entry.a),
-        b = paper.project.importJSON(entry.b),
+    var a = paper.project.importJson(entry.a),
+        b = paper.project.importJson(entry.b),
         op = entry.op,
         options = Object.assign({}, entry.options, { insert: false }),
         result = { label: entry.label, op: op };
