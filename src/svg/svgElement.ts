@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 
-import { getDocument } from '../internal.ts'
+import { equals, getDocument } from '../internal.ts'
 import type { Formatter } from '../util/Formatter.ts'
 
 // SVG related namespaces
@@ -142,6 +142,61 @@ export function createSvgNodes(
   }
 
   return create(node, {})
+}
+
+/**
+ * Patches an existing SVG DOM element in place from `previous` to `next`, or
+ * replaces it when the tag changes or `replace` is set. Returns the element
+ * now in the DOM.
+ *
+ * @private
+ */
+export function patchSvgNode(
+  element: SVGElement,
+  previous: SvgNode,
+  next: SvgNode,
+  document: Document,
+  {
+    replace = false,
+    patchChildren = true
+  }: { replace?: boolean; patchChildren?: boolean } = {}
+): SVGElement {
+  if (replace || previous.tag !== next.tag) {
+    const replacement = createSvgNodes(next, document)
+    element.replaceWith(replacement)
+    return replacement
+  }
+  for (const name in previous.attributes) {
+    if (!(name in next.attributes)) {
+      removeSvgAttribute(element, name)
+    }
+  }
+  for (const name in next.attributes) {
+    const value = next.attributes[name]
+    if (previous.attributes[name] !== value) {
+      setSvgAttribute(element, name, value)
+    }
+  }
+  if (patchChildren && !equals(previous.children, next.children)) {
+    if (
+      previous.children.length === 1 &&
+      next.children.length === 1 &&
+      typeof previous.children[0] === 'string' &&
+      typeof next.children[0] === 'string'
+    ) {
+      element.textContent = next.children[0]
+    } else {
+      element.textContent = ''
+      for (const child of next.children) {
+        element.appendChild(
+          typeof child === 'string'
+            ? document.createTextNode(child)
+            : createSvgNodes(child, document)
+        )
+      }
+    }
+  }
+  return element
 }
 
 /**

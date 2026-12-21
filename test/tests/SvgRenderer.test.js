@@ -25,158 +25,46 @@ import paper, {
   use
 } from 'paper'
 import { svgRenderer } from '../../src/renderers/svg.ts'
-import { svgStyles } from '../../src/svg/svgStyles.ts'
 import { equals, isNodeContext, test } from '../helpers.js'
 
 const { document, window } = paper
 
 use(svgRenderer)
 
-// Style attributes that SVG inherits down from <g> to its descendants.
-// exportSvg() factors shared child styles onto <g> while SvgRenderer writes
-// them directly on each leaf item for O(1) edits.
-const inheritedAttrs = new Set(
-  Object.values(svgStyles)
-    .filter(entry => !entry.exportFilter)
-    .flatMap(entry =>
-      entry.type === 'color'
-        ? [entry.attribute, `${entry.attribute}-opacity`]
-        : [entry.attribute]
+// Formats an SVG DOM tree with sorted attributes and sorted <defs> entries
+// (live <defs> keep creation order to avoid DOM churn on reparents), ignoring
+// the overlay positioning `style` on <svg> and unwrapping an empty root <g>:
+function formatSvg(element) {
+  if (element.nodeType === 3) {
+    return element.textContent
+  }
+  const tag = element.tagName.toLowerCase()
+  const attributes = [...element.attributes]
+    .filter(attribute => !(tag === 'svg' && attribute.name === 'style'))
+    .sort((first, second) => first.name.localeCompare(second.name))
+    .map(attribute => ` ${attribute.name}="${attribute.value}"`)
+    .join('')
+  let children = [...element.childNodes]
+  if (tag === 'defs') {
+    children.sort((first, second) =>
+      (first.getAttribute('id') ?? '').localeCompare(
+        second.getAttribute('id') ?? ''
+      )
     )
-)
-
-// Normalizes an SVG element tree so a live SvgRenderer <svg> and a fresh
-// project.exportSvg() can be compared structurally and semantically:
-// - unwraps an identity root <g> wrapper
-// - pushes inherited group styles down onto leaf elements
-// - renumbers generated definition ids (color-N, clip-N, ...) in use order
-function normalizeSvg(svgElement) {
-  const clone = svgElement.cloneNode(true)
-  clone.removeAttribute('style')
-  // Unwrap an identity wrapper <g> (SvgRenderer keeps a permanent root <g>
-  // so zoom/pan only sets one attribute):
-  const children = [...clone.children]
-  const nonDefs = children.filter(el => el.tagName.toLowerCase() !== 'defs')
-  if (
-    nonDefs.length === 1 &&
-    nonDefs[0].tagName.toLowerCase() === 'g' &&
-    nonDefs[0].attributes.length === 0
-  ) {
-    const wrapper = nonDefs[0]
-    while (wrapper.firstChild) {
-      clone.insertBefore(wrapper.firstChild, wrapper)
-    }
-    wrapper.remove()
-  }
-
-  // Push inherited <g> styles down to descendants so reduced and unreduced
-  // trees have identical attributes on every element:
-  const pushStyles = (el, inherited) => {
-    const tag = el.tagName.toLowerCase()
-    if (tag === 'defs') {
-      return
-    }
-    if (tag === 'g') {
-      const next = { ...inherited }
-      for (const attr of [...el.attributes]) {
-        if (inheritedAttrs.has(attr.name)) {
-          next[attr.name] = attr.value
-          el.removeAttribute(attr.name)
-        }
-      }
-      for (const child of el.children) {
-        pushStyles(child, next)
-      }
-    } else {
-      for (const [name, value] of Object.entries(inherited)) {
-        if (!el.hasAttribute(name)) {
-          el.setAttribute(name, value)
-        }
-      }
-      for (const child of el.children) {
-        pushStyles(child, {})
-      }
-    }
-  }
-  for (const child of clone.children) {
-    pushStyles(child, {})
-  }
-
-  // Normalize generated definition ids and references in order of appearance:
-  const idMap = new Map()
-  const counts = {}
-  const defIdRe = /^(clip|color|pattern|filter|symbol|image)-\d+$/
-  const mapId = id => {
-    const match = defIdRe.exec(id)
-    if (!match) {
-      return id
-    }
-    if (!idMap.has(id)) {
-      const type = match[1]
-      counts[type] = (counts[type] ?? 0) + 1
-      idMap.set(id, `${type}-${counts[type]}`)
-    }
-    return idMap.get(id)
-  }
-
-  const rewriteIds = el => {
-    for (const attr of [...el.attributes]) {
-      let val = attr.value
-      if (attr.name === 'id') {
-        val = mapId(val)
-      } else if (val.startsWith('url(#') && val.endsWith(')')) {
-        val = `url(#${mapId(val.slice(5, -1))})`
-      } else if (
-        (attr.name === 'href' || attr.name === 'xlink:href') &&
-        val.startsWith('#')
-      ) {
-        val = `#${mapId(val.slice(1))}`
-      }
-      if (val !== attr.value) {
-        el.setAttribute(attr.name, val)
-      }
-    }
-    for (const child of el.children) {
-      rewriteIds(child)
-    }
-  }
-  // Visit content before <defs> so reference order matches export order:
-  for (const child of clone.children) {
-    if (child.tagName.toLowerCase() !== 'defs') {
-      rewriteIds(child)
-    }
-  }
-  const defs = [...clone.children].find(
-    el => el.tagName.toLowerCase() === 'defs'
-  )
-  if (defs) {
-    rewriteIds(defs)
-    // Sort <defs> children by normalized id so update order doesn't matter:
-    const sorted = [...defs.children].sort((a, b) =>
-      (a.getAttribute('id') ?? '').localeCompare(b.getAttribute('id') ?? '')
+  } else if (tag === 'svg') {
+    const root = children.find(
+      child => child.tagName?.toLowerCase() === 'g' && !child.attributes.length
     )
-    for (const el of sorted) {
-      defs.appendChild(el)
+    if (root) {
+      children = children.flatMap(child =>
+        child === root ? [...root.childNodes] : [child]
+      )
     }
   }
-
-  // Canonicalize element structure with sorted attributes for comparison:
-  const canonicalize = node => {
-    if (node.nodeType === 3) {
-      return node.textContent
-    }
-    const tag = node.tagName.toLowerCase()
-    const attrs = [...node.attributes]
-      .map(a => [a.name === 'xlink:href' ? 'href' : a.name, a.value])
-      .filter(([name]) => name !== 'xmlns' && name !== 'xmlns:xlink')
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([k, v]) => ` ${k}="${v}"`)
-      .join('')
-    const kids = [...node.childNodes].map(canonicalize).join('')
-    return kids ? `<${tag}${attrs}>${kids}</${tag}>` : `<${tag}${attrs}/>`
-  }
-
-  return canonicalize(clone)
+  const content = children.map(formatSvg).join('')
+  return content
+    ? `<${tag}${attributes}>${content}</${tag}>`
+    : `<${tag}${attributes}/>`
 }
 
 function createSvgProject(width = 200, height = 150) {
@@ -219,8 +107,8 @@ describe('SvgRenderer', () => {
     const { canvas, project, view } = createSvgProject(200, 150)
     const assertParity = label => {
       view.update()
-      const live = normalizeSvg(canvas.nextElementSibling)
-      const exported = normalizeSvg(project.exportSvg())
+      const live = formatSvg(canvas.nextElementSibling)
+      const exported = formatSvg(project.exportSvg({ groupStyles: false }))
       equals(live, exported, label)
     }
 
