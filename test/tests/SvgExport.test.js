@@ -29,8 +29,9 @@ import paper, {
   Size,
   SymbolDefinition
 } from 'paper'
-// The canvas pool is internal, so it's imported from its module:
+// The canvas pool and environment are internal, so import them directly:
 import * as CanvasProvider from '../../src/canvas/canvasProvider.ts'
+import { setEnvironment } from '../../src/env.ts'
 import {
   compareSVG,
   createSVG,
@@ -941,9 +942,10 @@ describe('SvgExport', () => {
         asString: true,
         processNode({ item, node }) {
           if (item instanceof Layer) {
-            node.setAttributeNS(ns, 'inkscape:groupmode', 'layer')
+            node.attributes['xmlns:inkscape'] = ns
+            node.attributes['inkscape:groupmode'] = 'layer'
             if (item.name) {
-              node.setAttributeNS(ns, 'inkscape:label', item.name)
+              node.attributes['inkscape:label'] = item.name
             }
           }
         }
@@ -1865,5 +1867,59 @@ describe('SvgExport', () => {
       const copy = paper.project.importSVG(svg).firstChild
       equals(copy.exportJSON(), item.exportJSON(), item.className)
     }
+  })
+
+  test('Export SVG as string with and without a document', () => {
+    Path.rectangle({
+      point: [10, 10],
+      size: [30, 20],
+      fillColor: {
+        gradient: { stops: ['red', 'blue'] },
+        origin: [10, 10],
+        destination: [40, 30]
+      },
+      strokeColor: 'black',
+      strokeWidth: 2,
+      strokeAlignment: 'outside',
+      shadowColor: 'rgba(0, 0, 0, 0.5)',
+      shadowBlur: 4,
+      data: { text: '"<&>"' }
+    })
+    const symbol = new SymbolDefinition(
+      Path.circle({ center: [0, 0], radius: 5, fillColor: 'green' })
+    )
+    symbol.place([60, 20])
+    symbol.place([80, 20])
+    new PointText({ point: [10, 50], content: 'A < B & "C"\nD > E' })
+    const svg = paper.project.exportSVG({ asString: true })
+    equals(svg.includes('</filter>\n'), true, 'line break after filters')
+    equals(svg.includes('xlink:href="#symbol-1"'), true, 'xlink references')
+    equals(svg.includes('>A &lt; B &amp; "C"<'), true, 'escaped content')
+    // Workers have no document:
+    setEnvironment(null)
+    try {
+      equals(paper.project.exportSVG({ asString: true }), svg)
+    } finally {
+      setEnvironment(window)
+    }
+  })
+
+  test('Export SVG with processNode changing and replacing nodes', () => {
+    const circle = Path.circle({ center: [20, 20], radius: 10 })
+    const options = {
+      processNode({ node }) {
+        node.attributes['data-custom'] = 'kept'
+        return { tag: 'g', attributes: { id: 'wrap' }, children: [node] }
+      }
+    }
+    const node = circle.exportSVG(options)
+    equals(node.getAttribute('id'), 'wrap')
+    equals(node.firstChild.getAttribute('data-custom'), 'kept')
+    equals(
+      /^<g [^>]*id="wrap"[^>]*><path [^>]*data-custom="kept"/.test(
+        circle.exportSVG({ ...options, asString: true })
+      ),
+      true
+    )
   })
 })

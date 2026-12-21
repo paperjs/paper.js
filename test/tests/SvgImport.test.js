@@ -1426,7 +1426,7 @@ describe('SvgImport', () => {
       processNode({ item, node }) {
         const { className } = item.data
         if (className) {
-          node.setAttribute('class', className)
+          node.attributes.class = className
         }
       }
     }).firstChild
