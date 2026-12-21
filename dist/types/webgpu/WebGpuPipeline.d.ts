@@ -49,6 +49,11 @@ export declare class WebGpuPipeline {
     destroy(): void;
 }
 /**
+ * Sums up the curves of each packed item in its local coordinates, for
+ * computeSceneBufferBounds() to bound its shader counts under any view.
+ */
+export declare function computeItemStats(scene: PackedScene | CpuSceneData): Float64Array;
+/**
  * Evaluates whether a packed item renders as a sub-pixel dot at the given
  * view transform and pixel ratio, returning its device-space center, coverage,
  * effective alpha, and weighted RGB color (matching WGSL `evalDot`).
@@ -59,4 +64,4 @@ export declare function evaluateDotItem(scene: PackedScene | CpuSceneData, itemI
  * (`flatSegs`, `pathTiles`, `tiledSegs`, `tileCmds`), sub-pixel dot counts,
  * and per-tile cap status from the packed scene and view matrix.
  */
-export declare function computeSceneBufferBounds(scene: PackedScene | CpuSceneData, viewMatrix: readonly number[], pixelRatio: number, width: number, height: number): SceneBufferBounds;
+export declare function computeSceneBufferBounds(scene: PackedScene | CpuSceneData, viewMatrix: readonly number[], pixelRatio: number, width: number, height: number, itemStats?: Float64Array<ArrayBufferLike>): SceneBufferBounds;
