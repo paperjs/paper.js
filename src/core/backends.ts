@@ -15,7 +15,7 @@ import type { Item } from '../item/Item.ts'
 import type { Project } from '../item/Project.ts'
 import type { View } from '../view/View.ts'
 
-export type BackendName = 'canvas' | 'webgpu'
+export type BackendName = 'canvas' | 'webgpu' | 'svg'
 
 // A backend by name, or a list of them to fall back through, as a string
 // separated by commas, e.g. `'webgpu, canvas'`, or as an array:

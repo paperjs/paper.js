@@ -580,6 +580,7 @@ export class Project extends PaperScopeItem {
       if (this._changes) {
         layer._changed(ChangeFlag.STRUCTURE)
       }
+      this._view?._invalidate(layer)
       // Keep the active layer active when moving it among the layers, and
       // activate this layer if there was none before:
       if (isActive || !this._activeLayer) {

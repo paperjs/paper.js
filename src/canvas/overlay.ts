@@ -13,6 +13,40 @@
 import { getInsets, getStyles } from '../internal.ts'
 import type { View } from '../view/View.ts'
 
+// Places `layer` over `element`, sized to `width` x `height`, right after
+// `anchor` (which defaults to `element`, or the `<svg>` element for the SVG
+// backend so the 2D overlay sits above it):
+export function positionOverlay(
+  element: HTMLCanvasElement,
+  layer: HTMLElement | SVGElement,
+  width: number,
+  height: number,
+  anchor: Element = element
+) {
+  if (element.parentNode && layer.previousElementSibling !== anchor) {
+    anchor.after(layer)
+  }
+  const { start } = getInsets(element)
+  const { style } = layer
+  const nextStyle = {
+    position: 'absolute',
+    pointerEvents: 'none',
+    left: `${element.offsetLeft + start.width}px`,
+    top: `${element.offsetTop + start.height}px`,
+    width: `${width}px`,
+    height: `${height}px`,
+    zIndex: getStyles(element)?.zIndex ?? ''
+  }
+  for (const [key, value] of Object.entries(nextStyle) as [
+    keyof typeof nextStyle,
+    string
+  ][]) {
+    if (style[key] !== value) {
+      style[key] = value
+    }
+  }
+}
+
 // Draws the draw handler of the scope's tool on a canvas over the view's
 // element, after what backends that can't draw it themselves pass as `draw`,
 // e.g. the selection. It creates the canvas when there is something to draw
@@ -22,34 +56,21 @@ export function drawOverlay(
   element: HTMLCanvasElement,
   overlay: HTMLCanvasElement | null,
   isViewDrawn: boolean,
-  draw?: ((ctx: CanvasRenderingContext2D) => void) | null
+  draw?: ((ctx: CanvasRenderingContext2D) => void) | null,
+  anchor: Element = element
 ): HTMLCanvasElement | null {
   const tool = view._project?._scope.tool
   const isToolDrawing = !!tool?.responds('draw')
   const shouldDraw = isToolDrawing || !!draw
   if (shouldDraw && !overlay) {
     overlay = element.ownerDocument.createElement('canvas')
-    Object.assign(overlay.style, {
-      position: 'absolute',
-      pointerEvents: 'none'
-    })
     isViewDrawn = true
   }
   if (overlay && (isViewDrawn || view._needsOverlay)) {
     if (shouldDraw) {
-      if (overlay.previousElementSibling !== element) {
-        element.after(overlay)
-      }
-      const { start } = getInsets(element)
       const { width, height } = view._viewSize
       const ratio = view._pixelRatio
-      Object.assign(overlay.style, {
-        left: `${element.offsetLeft + start.width}px`,
-        top: `${element.offsetTop + start.height}px`,
-        width: `${width}px`,
-        height: `${height}px`,
-        zIndex: getStyles(element)!.zIndex
-      })
+      positionOverlay(element, overlay, width, height, anchor)
       const ctx = overlay.getContext('2d')!
       const pixelWidth = width * ratio
       const pixelHeight = height * ratio
