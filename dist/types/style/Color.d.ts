@@ -52,6 +52,13 @@ type ColorProps = {
     alpha?: number;
 };
 type ColorComponent = number | Gradient | Point | PatternDefinition | Matrix | null;
+type GradientComponents = [
+    gradient: Gradient,
+    origin: Point,
+    destination: Point,
+    highlight: Point | null,
+    aspect: number
+];
 interface ColorOwner extends Partial<Record<StyleKey, unknown>> {
     _changed(flags: number): void;
 }
@@ -466,6 +473,7 @@ export declare class Color extends Base {
      * @return a CSS string representation of the color
      */
     toCSS(hex?: boolean): string;
+    _getCanvasComponents(matrix: Matrix | null | undefined, strokeMatrix: Matrix | null | undefined): GradientComponents;
     _getEllipseMatrix(matrix: Matrix | null | undefined, strokeMatrix: Matrix | null | undefined): Matrix | null;
     _toCanvasStyle(ctx: CanvasRenderingContext2D, matrix?: Matrix | null, strokeMatrix?: Matrix | null, ellipse?: Matrix | null): string | CanvasGradient | CanvasPattern;
     /**

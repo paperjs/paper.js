@@ -1,0 +1,67 @@
+import { Matrix, Rectangle } from '../internal.ts';
+import type { Item } from '../item/Item.ts';
+import type { Project } from '../item/Project.ts';
+export declare const INVALID_U32 = 4294967295;
+export declare const PAINT_EVEN_ODD: number;
+export declare const PAINT_HAS_FILL: number;
+export declare const PAINT_HAS_STROKE: number;
+export declare const PAINT_STROKE_SCALING: number;
+export declare const PAINT_STROKE_FIRST: number;
+export declare const PAINT_CAP_SHIFT = 5;
+export declare const PAINT_JOIN_SHIFT = 7;
+export declare const PAINT_FILL_GRAD: number;
+export declare const PAINT_STROKE_GRAD: number;
+export declare const PAINT_BLEND_SHIFT = 11;
+export declare const PAINT_IS_CLIP: number;
+export declare const PAINT_FILL_TEX: number;
+export declare const PAINT_STROKE_TEX: number;
+export declare const PAINT_STROKE_CLIP_INVERT: number;
+export declare const PAINT_PUSH_LAYER: number;
+export declare const PAINT_POP_LAYER: number;
+export declare const PAINT_IS_STROKE_CLIP: number;
+export declare const PAINT_FULL_RECT: number;
+export declare const CUBIC_START_CAP: number;
+export declare const CUBIC_END_CAP: number;
+export declare const CUBIC_FILL_ONLY: number;
+export declare const CUBIC_STROKE_ONLY: number;
+export declare const BLEND_MODE_INDEX: Record<string, number>;
+export declare function isClearingBlend(mode: number): boolean;
+export interface PackedScene {
+    segs: Float32Array;
+    cubics: Uint32Array;
+    transforms: Float32Array;
+    paints: ArrayBuffer;
+    gradients: ArrayBuffer;
+    gradStops: Float32Array;
+    texInfos: Float32Array;
+    atlasCanvas: HTMLCanvasElement | OffscreenCanvas | null;
+    atlasWidth: number;
+    atlasHeight: number;
+    itemCount: number;
+    cubicCount: number;
+    gradientCount: number;
+    stopCount: number;
+    texCount: number;
+}
+export type SceneDelta = {
+    kind: 'none';
+} | {
+    kind: 'full';
+    scene: PackedScene;
+};
+export interface DrawHandlerEntry {
+    item: Item;
+    worldMatrix: Matrix;
+}
+/**
+ * Tracks Paper.js scene graph invalidations and packs the project into flat
+ * GPU-ready typed arrays for WebGPU rendering.
+ */
+export declare class SceneSync {
+    #private;
+    drawHandlers: DrawHandlerEntry[];
+    setMaxTextureDimension(maxTexDim: number): void;
+    invalidate(item?: Item, flags?: number): boolean;
+    reset(): void;
+    sync(project: Project, renderScale?: number, viewportWorld?: Rectangle | null, viewMatrix?: Matrix | null, preventedItems?: Set<Item> | null): SceneDelta;
+}

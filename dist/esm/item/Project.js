@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, ChangeFlag, Item, ItemSelection, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Style, SwatchDefinition, SymbolDefinition, SymbolItem, View, defineEvents, canDrawInSteps, createDrawState, drawIsolatedItems, drawItem, drawSelection, exportJSON, findFeature, getCanvas, getFeature, getItems, hitTest, hitTestAll, hitTestChildren, importJSONInto, registerClasses, releaseShelves, serialize, splice } from "../internal.js";
+import { Change, ChangeFlag, Item, ItemSelection, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Size, Style, SwatchDefinition, SymbolDefinition, SymbolItem, View, defineEvents, canDrawInSteps, createDrawState, drawIsolatedItems, drawItem, drawSelection, exportJSON, findFeature, getFeature, getItems, hitTest, hitTestAll, hitTestChildren, importJSONInto, registerClasses, releaseShelves, serialize, splice } from "../internal.js";
 // Turned off while swatches update referring colors, so items and definitions
 // aren't logged as changed themselves:
 let isLoggingChanges = true;
@@ -92,10 +92,9 @@ export class Project extends PaperScopeItem {
     constructor(element, options) {
         super(options?.activate ?? true);
         this._currentStyle = Style._create(null, null, this);
-        // If no view is provided, we create a 1x1 px canvas view just so we
-        // have something to do size calculations with.
-        // (e.g. PointText#_getBounds)
-        this._view = View.create(this, element ?? getCanvas({ width: 1, height: 1 }));
+        // Without an element, the view's backend creates a surface of 1x1 px,
+        // which text still measures with, see PointText#_getBounds:
+        this._view = View.create(this, element ?? new Size(1, 1), options);
     }
     _serialize(options, dictionary) {
         // Serialize the layers as an array, which deserializes into the active
@@ -121,15 +120,9 @@ export class Project extends PaperScopeItem {
                 // Never draw changes right away. Mark view as "dirty"
                 // and request an update through view.requestUpdate().
                 view._needsUpdate = true;
-                // Changes of items only need their areas drawn again. Those of the
-                // children of an item are told by each child, see Item#_remove().
-                // Changes of the view may move what it shows, see View#_takeUpdate():
-                if (!item) {
-                    view._updateAll ||= !(flags & ChangeFlag.VIEW);
-                }
-                else if (!(flags & ChangeFlag.CHILDREN)) {
-                    view._invalidate(item);
-                }
+                // The view's backend decides what it draws again, see
+                // CanvasBackend#invalidate():
+                view._invalidate(item, flags);
                 if (!view._requested && view._autoUpdate) {
                     view.requestUpdate();
                 }

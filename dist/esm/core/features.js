@@ -9,6 +9,7 @@
  *
  * All rights reserved.
  */
+import { registerBackend } from "./backends.js";
 const features = {};
 // The entry that exports each feature where it isn't named after it, for the
 // error when one is missing, see getFeature():
@@ -21,13 +22,18 @@ const entries = {
 /**
  * Adds the features to the library that `paper/core` leaves out, e.g.
  * `use(boolean)` with `boolean` from `paper/boolean` for the boolean
- * operations of path items. The `paper` entry adds all but `hosted`.
+ * operations of path items, or `use(canvas)` / `use(webgpu)` for rendering
+ * backends. The `paper` entry adds all built-ins except `hosted` and GPU
+ * backends.
  *
  * @param list the features to add
  */
 export function use(...list) {
     for (const { feature } of list) {
-        Object.assign(features, { [feature.name]: feature });
+        features[feature.name] = feature;
+        if ('backend' in feature && feature.backend) {
+            registerBackend(feature.backend);
+        }
     }
 }
 /**

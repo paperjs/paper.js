@@ -149,6 +149,11 @@ export declare class PatternDefinition extends ItemDefinition {
      * @return {@true if they are equal}
      */
     equals(pattern: PatternDefinition): boolean;
+    _getTileCanvas(scale: number): {
+        canvas: HTMLCanvasElement | OffscreenCanvas;
+        bounds: Rectangle;
+        size: Size;
+    } | null;
     _toCanvasStyle(ctx: CanvasRenderingContext2D, matrix: Matrix): CanvasPattern | string;
     _getRepeat(): {
         bounds: Rectangle;

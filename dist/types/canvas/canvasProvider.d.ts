@@ -9,6 +9,13 @@ type Options = CanvasRenderingContext2DSettings & {
 export declare const canvases: Canvas[];
 export declare const maxKeptArea: number;
 /**
+ * Creates a fresh canvas of the given size without acquiring a rendering
+ * context, or returns null in workers without OffscreenCanvas.
+ *
+ * @private
+ */
+export declare function createCanvas(width: number, height: number): Canvas | null;
+/**
  * Returns a canvas of the given size, reusing one that was released if there
  * is one, or null in workers without OffscreenCanvas.
  *

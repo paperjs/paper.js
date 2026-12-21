@@ -236,19 +236,15 @@ export class PatternDefinition extends ItemDefinition {
             this._item.equals(pattern._item) &&
             equals(this._getOptions(), pattern._getOptions())));
     }
-    // Returns a CanvasPattern of the tiles, placed through the matrix from the
-    // pattern's coordinates to those of the context. The tiles are drawn at
-    // the context's resolution, rounded up to quarter octaves, so that items
-    // at nearby scales share them. See Color#_toCanvasStyle():
-    _toCanvasStyle(ctx, matrix) {
-        const transform = ctx.getTransform();
-        const device = new Matrix(transform.a, transform.b, transform.c, transform.d, 0, 0).append(matrix);
-        const scale = max(hypot(device.a, device.b), hypot(device.c, device.d));
-        const level = ceil(log2(scale) * levelsPerOctave - EPSILON);
+    // Returns the cached tile canvas for the given device scale (rounded up to
+    // quarter octaves), shared by Canvas 2D and WebGPU backends and cleared
+    // automatically by _changed() whenever the pattern or its item changes:
+    _getTileCanvas(scale) {
         const repeat = this._getRepeat();
         if (!repeat) {
-            return 'rgba(0,0,0,0)';
+            return null;
         }
+        const level = ceil(log2(max(scale, EPSILON)) * levelsPerOctave - EPSILON);
         const { bounds } = repeat;
         const size = bounds.size
             .multiply(2 ** (level / levelsPerOctave))
@@ -280,6 +276,21 @@ export class PatternDefinition extends ItemDefinition {
                 tileCtx.restore();
             }
         }
+        return { canvas, bounds, size };
+    }
+    // Returns a CanvasPattern of the tiles, placed through the matrix from the
+    // pattern's coordinates to those of the context. The tiles are drawn at
+    // the context's resolution, rounded up to quarter octaves, so that items
+    // at nearby scales share them. See Color#_toCanvasStyle():
+    _toCanvasStyle(ctx, matrix) {
+        const transform = ctx.getTransform();
+        const device = new Matrix(transform.a, transform.b, transform.c, transform.d, 0, 0).append(matrix);
+        const scale = max(hypot(device.a, device.b), hypot(device.c, device.d));
+        const tile = this._getTileCanvas(scale);
+        if (!tile) {
+            return 'rgba(0,0,0,0)';
+        }
+        const { canvas, bounds, size } = tile;
         // The canvas isn't empty, see above:
         const pattern = ctx.createPattern(canvas, 'repeat');
         const placement = matrix.appended(new Matrix().translate(bounds.point).scale(bounds.size.divide(size)));

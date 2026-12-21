@@ -5,7 +5,9 @@
  * @module paper
  */
 import * as core from './core.ts';
+import { CanvasView as CanvasViewClass } from './canvas/index.ts';
 type Members = Omit<typeof core, 'Base' | 'registerClasses' | 'use' | 'effects' | 'raster' | 'tween'> & {
+    CanvasView: typeof CanvasViewClass;
     readonly document: Document | null;
     readonly window: Window | null;
 };
@@ -56,7 +58,7 @@ declare namespace paper {
     type SwatchDefinition = core.SwatchDefinition;
     type Style = core.Style;
     type View = core.View;
-    type CanvasView = core.CanvasView;
+    type CanvasView = CanvasViewClass;
     type Event = core.Event;
     type DrawEvent = core.DrawEvent;
     type KeyEvent = core.KeyEvent;
@@ -68,4 +70,5 @@ declare namespace paper {
     type PaperScope = core.PaperScope;
 }
 export default paper;
+export { CanvasViewClass as CanvasView };
 export * from './core.ts';

@@ -1,4 +1,5 @@
 import { Item, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Style, SwatchDefinition, SymbolDefinition, View } from '../internal.ts';
+import type { BackendPreference } from '../core/backends.ts';
 import type { DrawParam } from './draw.ts';
 import type { PointLike } from '../basic/Point.ts';
 import type { HostDefinition, Hosting } from './hosting.ts';
@@ -98,8 +99,9 @@ export declare class Project extends PaperScopeItem {
      *     so if the scope has no active project, so hosts can open projects in
      *     the background without emitting events.
      */
-    constructor(element?: HTMLCanvasElement | string | SizeLike | null, options?: {
+    constructor(element?: HTMLCanvasElement | OffscreenCanvas | string | SizeLike | null, options?: {
         activate?: boolean;
+        backend?: BackendPreference;
     });
     _serialize(options: JSONOptions, dictionary: JSONDictionary): any;
     /**

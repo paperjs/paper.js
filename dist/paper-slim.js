@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Mon Dec 21 12:38:51 2026 +0100
+ * Date: Mon Dec 21 19:03:01 2026 +0100
  */
 var paper = (function() {
 
@@ -345,7 +345,7 @@ var paper = (function() {
 		.27970539148927664,
 		.1294849661688697
 	];
-	const { abs: abs$32, cbrt, ceil: ceil$10, log2: log2$1, max: max$35, pow, round: round$7, sqrt: sqrt$13 } = Math;
+	const { abs: abs$32, cbrt, ceil: ceil$9, log2: log2$1, max: max$35, pow, round: round$7, sqrt: sqrt$13 } = Math;
 	/**
 	* Returns a number whose value is clamped by the given range.
 	*
@@ -493,7 +493,7 @@ var paper = (function() {
 	*/
 	function findSignChange(f, a, b, fa, fb, tolerance) {
 		const sign = fa < 0 ? 1 : -1;
-		const steps = max$35(ceil$10(log2$1((b - a) / tolerance)) - 1, 0);
+		const steps = max$35(ceil$9(log2$1((b - a) / tolerance)) - 1, 0);
 		let scaled = tolerance * pow(2, steps + 1);
 		const k1 = .2 / (b - a);
 		fa *= sign;
@@ -1005,7 +1005,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/basic/Size.ts
-	const { abs: abs$31, ceil: ceil$9, floor: floor$9, min: min$34, max: max$34, random: random$2, round: round$5 } = Math;
+	const { abs: abs$31, ceil: ceil$8, floor: floor$8, min: min$34, max: max$34, random: random$2, round: round$5 } = Math;
 	/**
 	* The Size object is used to describe the size or dimensions of something,
 	* through its {@link #width} and {@link #height} properties.
@@ -1248,7 +1248,7 @@ var paper = (function() {
 		* console.log(ceilSize); // {width: 11, height: 11}
 		*/
 		ceil() {
-			return new Size(ceil$9(this.width), ceil$9(this.height));
+			return new Size(ceil$8(this.width), ceil$8(this.height));
 		}
 		/**
 		* Returns a new size with the nearest smaller non-fractional values to the
@@ -1262,7 +1262,7 @@ var paper = (function() {
 		* console.log(floorSize); // {width: 10, height: 10}
 		*/
 		floor() {
-			return new Size(floor$9(this.width), floor$9(this.height));
+			return new Size(floor$8(this.width), floor$8(this.height));
 		}
 		/**
 		* Returns a new size with the absolute values of the specified
@@ -2612,7 +2612,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/basic/Point.ts
-	const { abs: abs$29, acos: acos$2, atan2: atan2$5, ceil: ceil$8, cos: cos$8, floor: floor$8, min: min$31, max: max$31, PI: PI$12, random: random$1, round: round$4, sin: sin$7, sqrt: sqrt$11 } = Math;
+	const { abs: abs$29, acos: acos$2, atan2: atan2$5, ceil: ceil$7, cos: cos$8, floor: floor$7, min: min$31, max: max$31, PI: PI$12, random: random$1, round: round$4, sin: sin$7, sqrt: sqrt$11 } = Math;
 	/**
 	* The Point object represents a point in the two dimensional space
 	* of the Paper.js project. It is also used to represent two dimensional
@@ -3175,7 +3175,7 @@ var paper = (function() {
 		* console.log(ceilPoint); // {x: 11, y: 11}
 		*/
 		ceil() {
-			return new Point(ceil$8(this.x), ceil$8(this.y));
+			return new Point(ceil$7(this.x), ceil$7(this.y));
 		}
 		/**
 		* Returns a new point with the nearest smaller non-fractional values to the
@@ -3189,7 +3189,7 @@ var paper = (function() {
 		* console.log(floorPoint); // {x: 10, y: 10}
 		*/
 		floor() {
-			return new Point(floor$8(this.x), floor$8(this.y));
+			return new Point(floor$7(this.x), floor$7(this.y));
 		}
 		/**
 		* Returns a new point with the absolute values of the specified {@link #x}
@@ -4330,6 +4330,36 @@ var paper = (function() {
 	}
 
 //#endregion
+//#region src/core/backends.ts
+	const backends = /* @__PURE__ */ new Map();
+	function registerBackend(factory) {
+		backends.set(factory.name, factory);
+	}
+	/**
+	* Resolves a backend preference (name, fallback list, or factory) to the
+	* first supported {@link ViewBackendFactory} in it, or without a preference to
+	* the canvas backend or else any registered one, and to `null` if there is none
+	* (headless `paper/core`).
+	*
+	* @private
+	*/
+	function resolveBackendFactory(preference) {
+		const entries = !preference ? ["canvas", ...backends.keys()] : Array.isArray(preference) ? preference : typeof preference === "string" ? preference.split(",").map((name) => name.trim()).filter(Boolean) : [preference];
+		let missing;
+		for (const entry of entries) {
+			const factory = typeof entry === "string" ? backends.get(entry) : entry;
+			if (factory?.isSupported()) return factory;
+			missing ??= factory ? void 0 : entry;
+		}
+		if (!preference) return null;
+		else if (missing) throw new Error(`Unable to use ${missing} without use(${missing}) from 'paper/${missing}'.`);
+		else {
+			const names = entries.map((entry) => typeof entry === "string" ? entry : entry.name);
+			throw new Error(`Unsupported backend: '${names.join(", ")}'.`);
+		}
+	}
+
+//#endregion
 //#region src/core/features.ts
 	const features = {};
 	const entries$1 = {
@@ -4341,12 +4371,17 @@ var paper = (function() {
 	/**
 	* Adds the features to the library that `paper/core` leaves out, e.g.
 	* `use(boolean)` with `boolean` from `paper/boolean` for the boolean
-	* operations of path items. The `paper` entry adds all but `hosted`.
+	* operations of path items, or `use(canvas)` / `use(webgpu)` for rendering
+	* backends. The `paper` entry adds all built-ins except `hosted` and GPU
+	* backends.
 	*
 	* @param list the features to add
 	*/
 	function use$1(...list) {
-		for (const { feature } of list) Object.assign(features, { [feature.name]: feature });
+		for (const { feature } of list) {
+			features[feature.name] = feature;
+			if ("backend" in feature && feature.backend) registerBackend(feature.backend);
+		}
 	}
 	/**
 	* Returns the feature, or throws if it wasn't added through use().
@@ -4501,7 +4536,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/values/arcs.ts
-	const { abs: abs$26, ceil: ceil$7, cos: cos$7, min: min$29, PI: PI$11, sin: sin$6, sqrt: sqrt$8 } = Math;
+	const { abs: abs$26, ceil: ceil$6, cos: cos$7, min: min$29, PI: PI$11, sin: sin$6, sqrt: sqrt$8 } = Math;
 	function createArcThrough(from, through, to) {
 		const center = new Line({
 			point: from.add(through).divide(2),
@@ -4664,7 +4699,7 @@ var paper = (function() {
 		}
 	}
 	function getArc(from, to, center, extent, matrix) {
-		const count = ceil$7((abs$26(extent) - ANGULAR_EPSILON) / 90);
+		const count = ceil$6((abs$26(extent) - ANGULAR_EPSILON) / 90);
 		if (count) {
 			const step = extent / count;
 			const half = step * PI$11 / 360;
@@ -4705,7 +4740,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/values/color.ts
-	const { floor: floor$7, min: min$28, max: max$29, PI: PI$10 } = Math;
+	const { floor: floor$6, min: min$28, max: max$29, PI: PI$10 } = Math;
 	const colorTypes = {
 		gray: ["gray"],
 		rgb: [
@@ -4817,7 +4852,7 @@ var paper = (function() {
 		},
 		"hsb-rgb"(h, s, b) {
 			h = modulo(h / 60, 6);
-			const i = floor$7(h);
+			const i = floor$6(h);
 			const f = h - i;
 			const indices = hsbIndices[i];
 			const v = [
@@ -5067,7 +5102,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/values/fit.ts
-	const { abs: abs$25, floor: floor$6, max: max$28, sqrt: sqrt$6 } = Math;
+	const { abs: abs$25, floor: floor$5, max: max$28, sqrt: sqrt$6 } = Math;
 	const add$1 = ([x1, y1], [x2, y2]) => [x1 + x2, y1 + y2];
 	const subtract = ([x1, y1], [x2, y2]) => [x1 - x2, y1 - y2];
 	const multiply$1 = ([x, y], f) => [x * f, y * f];
@@ -5236,7 +5271,7 @@ var paper = (function() {
 		return u;
 	}
 	function findMaxError(points, first, last, curve, u) {
-		let index = floor$6((last - first + 1) / 2);
+		let index = floor$5((last - first + 1) / 2);
 		let maxDistance = 0;
 		for (let i = first + 1; i < last; i++) {
 			const [x, y] = subtract(evaluate(3, curve, u[i - first]), points[i]);
@@ -6047,7 +6082,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/values/profile.ts
-	const { floor: floor$5 } = Math;
+	const { floor: floor$4 } = Math;
 	const penDefaults = {
 		width: 1,
 		aspect: 1,
@@ -6094,7 +6129,7 @@ var paper = (function() {
 		const epsilon = GEOMETRIC_EPSILON;
 		let index = -1;
 		const getStop = (index) => {
-			const turns = floor$5(index / count);
+			const turns = floor$4(index / count);
 			const stop = stops[index - turns * count];
 			return {
 				offset: stop.offset + turns * length,
@@ -7867,7 +7902,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/offset/pen.ts
-	const { abs: abs$21, acos: acos$1, atan, atan2: atan2$1, ceil: ceil$6, cos: cos$3, hypot: hypot$5, min: min$22, PI: PI$7, sin: sin$2 } = Math;
+	const { abs: abs$21, acos: acos$1, atan, atan2: atan2$1, ceil: ceil$5, cos: cos$3, hypot: hypot$5, min: min$22, PI: PI$7, sin: sin$2 } = Math;
 	const full = 2 * PI$7;
 	const rootIterations = 32;
 	function getStripWidth({ from, to }) {
@@ -8058,7 +8093,7 @@ var paper = (function() {
 		for (let i = 1, l = angles.length; i < l; i++) {
 			const phi0 = angles[i - 1];
 			const sweep = angles[i] - phi0;
-			const count = ceil$6(abs$21(sweep) / (PI$7 / 2) - GEOMETRIC_EPSILON);
+			const count = ceil$5(abs$21(sweep) / (PI$7 / 2) - GEOMETRIC_EPSILON);
 			const step = sweep / count;
 			if (abs$21(sweep) > 1e-7) for (let j = 1; j <= count; j++) {
 				const last = segments.at(-1);
@@ -8156,7 +8191,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/offset/profile.ts
-	const { abs: abs$20, acos, atan2, ceil: ceil$5, cos: cos$2, min: min$21, max: max$23, PI: PI$6, sin: sin$1 } = Math;
+	const { abs: abs$20, acos, atan2, ceil: ceil$4, cos: cos$2, min: min$21, max: max$23, PI: PI$6, sin: sin$1 } = Math;
 	const maxStripMove = .35;
 	const minSamples = 16;
 	const maxSampleTurn = PI$6 / 18;
@@ -8264,7 +8299,7 @@ var paper = (function() {
 			const pen2 = this.#getSpanPen(span, this.#getOffset(part, tb));
 			const isStraight = isStraightCurve(v) && isConstant(pen1, pen2);
 			const turn = abs$20(pen2.angle - pen1.angle) + getTurn(v, ta, tb);
-			const count = isStraight ? 1 : max$23(minSamples, ceil$5(turn / maxSampleTurn));
+			const count = isStraight ? 1 : max$23(minSamples, ceil$4(turn / maxSampleTurn));
 			const piece = new Piece(this, part, span, isStraight);
 			const samples = [];
 			for (let i = 0; i < count; i++) samples.push(ta + (tb - ta) * i / count);
@@ -9021,6 +9056,23 @@ var paper = (function() {
 	const maxKeptArea = 65536;
 	const maxCanvases = 8;
 	/**
+	* Creates a fresh canvas of the given size without acquiring a rendering
+	* context, or returns null in workers without OffscreenCanvas.
+	*
+	* @private
+	*/
+	function createCanvas(width, height) {
+		const window = getWindow();
+		if (!window && !globalThis.OffscreenCanvas) return null;
+		if (window) {
+			const canvas = getDocument().createElement("canvas");
+			canvas.width = width;
+			canvas.height = height;
+			return canvas;
+		}
+		return new OffscreenCanvas(width, height);
+	}
+	/**
 	* Returns a canvas of the given size, reusing one that was released if there
 	* is one, or null in workers without OffscreenCanvas.
 	*
@@ -9030,8 +9082,6 @@ var paper = (function() {
 	*     pixels
 	*/
 	function getCanvas({ width, height }, options) {
-		const window = getWindow();
-		if (!window && !globalThis.OffscreenCanvas) return null;
 		const { minimum, ...settings } = options ?? {};
 		const fits = (canvas) => minimum ? canvas.width >= width && canvas.height >= height : canvas.width === width && canvas.height === height;
 		let index = Object.keys(settings).length ? -1 : canvases.length - 1;
@@ -9039,13 +9089,16 @@ var paper = (function() {
 			index = i;
 			break;
 		}
-		const canvas = index >= 0 ? canvases.splice(index, 1)[0] : window ? getDocument().createElement("canvas") : new OffscreenCanvas(width, height);
+		const canvas = index >= 0 ? canvases.splice(index, 1)[0] : createCanvas(width, height);
+		if (!canvas) return null;
 		const context = canvas.getContext("2d", settings);
 		if (!context) throw new Error("Unable to get the 2D context of a canvas.");
-		if (fits(canvas)) resetContext(context);
-		else {
-			canvas.width = width;
-			canvas.height = height;
+		if (index >= 0) {
+			if (fits(canvas)) resetContext(context);
+			else {
+				canvas.width = width;
+				canvas.height = height;
+			}
 		}
 		return canvas;
 	}
@@ -9222,6 +9275,508 @@ var paper = (function() {
 	}
 
 //#endregion
+//#region src/canvas/overlay.ts
+	function drawOverlay(view, element, overlay, isViewDrawn, draw) {
+		const tool = view._project?._scope.tool;
+		const isToolDrawing = !!tool?.responds("draw");
+		const shouldDraw = isToolDrawing || !!draw;
+		if (shouldDraw && !overlay) {
+			overlay = element.ownerDocument.createElement("canvas");
+			Object.assign(overlay.style, {
+				position: "absolute",
+				pointerEvents: "none"
+			});
+			isViewDrawn = true;
+		}
+		if (overlay && (isViewDrawn || view._needsOverlay)) {
+			if (shouldDraw) {
+				if (overlay.previousElementSibling !== element) element.after(overlay);
+				const { start } = getInsets(element);
+				const { width, height } = view._viewSize;
+				const ratio = view._pixelRatio;
+				Object.assign(overlay.style, {
+					left: `${element.offsetLeft + start.width}px`,
+					top: `${element.offsetTop + start.height}px`,
+					width: `${width}px`,
+					height: `${height}px`,
+					zIndex: getStyles(element).zIndex
+				});
+				const ctx = overlay.getContext("2d");
+				const pixelWidth = width * ratio;
+				const pixelHeight = height * ratio;
+				if (overlay.width === pixelWidth && overlay.height === pixelHeight) {
+					ctx.setTransform(1, 0, 0, 1, 0, 0);
+					ctx.clearRect(0, 0, pixelWidth, pixelHeight);
+				} else {
+					overlay.width = pixelWidth;
+					overlay.height = pixelHeight;
+				}
+				ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+				draw?.(ctx);
+				if (isToolDrawing) tool._draw(ctx, ratio, view);
+			} else {
+				overlay.remove();
+				overlay = null;
+			}
+		}
+		view._needsOverlay = false;
+		return overlay;
+	}
+
+//#endregion
+//#region src/canvas/CanvasBackend.ts
+	const { abs: abs$16, ceil: ceil$3, floor: floor$3, max: max$19, min: min$18, round: round$2, sqrt: sqrt$2 } = Math;
+	const maxTrackedChanges = 250;
+	const minCoveredArea = .75;
+	const maxUpdateAreas = 32;
+	const shiftEpsilon = 1e-6;
+	const sliceTime = 5;
+	const sliceCount = 32;
+	const maxAhead = .125;
+	/**
+	* The Canvas 2D rendering backend for {@link View}. Owns the 2D rendering
+	* context, partial dirty-rect updates, fast-zoom picture caching, and tool
+	* overlay canvas.
+	*/
+	var CanvasBackend = class {
+		name = "canvas";
+		element;
+		context;
+		#view;
+		#overlay = null;
+		#updateAll = true;
+		#updateAreas = [];
+		#updateItems = /* @__PURE__ */ new Set();
+		#drawnMatrix = null;
+		#kept = null;
+		#isMoved = false;
+		#next = null;
+		#overview = null;
+		#updates = 8;
+		#shown = null;
+		#spares = [];
+		constructor(view, element) {
+			this.#view = view;
+			this.element = element;
+			const ctx = element.getContext("2d");
+			ctx.save();
+			this.context = ctx;
+		}
+		get kept() {
+			return this.#kept;
+		}
+		resize(width, height, pixelRatio) {
+			const { element } = this;
+			const pixelWidth = width * pixelRatio;
+			const pixelHeight = height * pixelRatio;
+			if (element.width !== pixelWidth) element.width = pixelWidth;
+			if (element.height !== pixelHeight) element.height = pixelHeight;
+			if (pixelRatio !== 1) {
+				const ctx = this.context;
+				ctx.restore();
+				ctx.save();
+				ctx.scale(pixelRatio, pixelRatio);
+			}
+			this.#updateAll = true;
+		}
+		invalidate(item, flags) {
+			if (!item) {
+				this.#updateAll ||= !(flags && flags & ChangeFlag.VIEW);
+				return;
+			}
+			if (flags && flags & ChangeFlag.CHILDREN) return;
+			const items = this.#updateItems;
+			const isTracked = items.size <= maxTrackedChanges;
+			if (!isTracked || this.#kept) this.#updateAll = true;
+			if (this.#updateAll) {
+				item._drawnBounds = null;
+				if (isTracked) items.add(item);
+			} else {
+				let owner = item._clipMask && item._parent || item;
+				for (let parent = owner._parent; parent; parent = parent._parent) if (parent._effects?.length) owner = parent;
+				const bounds = owner._drawnBounds;
+				if (bounds) this.#updateAreas.push(bounds);
+				item._drawnBounds = owner._drawnBounds = null;
+				items.add(owner);
+			}
+		}
+		onFastZoomChange(fastZoom) {
+			const view = this.#view;
+			if (!fastZoom && this.#kept) {
+				view._needsUpdate = true;
+				if (!view._requested && view._autoUpdate) view.requestUpdate();
+			}
+		}
+		update(project, force) {
+			const view = this.#view;
+			if (!view._needsUpdate && !force) {
+				this.#overlay = drawOverlay(this.#view, this.element, this.#overlay, false);
+				return false;
+			}
+			if (project && !project._hosting) project.emitChange();
+			const hasChanges = !!force || this.#updateAll || this.#updateItems.size > 0 || this.#updateAreas.length > 0;
+			if (project && view._fastZoom && view._partialUpdate && !hasChanges && (this.#kept || this.#drawnMatrix)) return this.#updateFast(project);
+			this.#dropNext();
+			if (hasChanges) this.#dropOverview();
+			this.#updateAll ||= !!this.#kept;
+			const ctx = this.context;
+			const size = view._viewSize;
+			const update = project ? this.#takeUpdate(project, force) : void 0;
+			const clips = update?.clips;
+			const isMoved = this.#isMoved;
+			this.#isMoved = false;
+			if (clips?.length === 0) {
+				view._needsUpdate = false;
+				this.#overlay = drawOverlay(this.#view, this.element, this.#overlay, isMoved);
+				return isMoved;
+			}
+			if (project && force) project._bufferVersion++;
+			if (!clips) {
+				ctx.clearRect(0, 0, size.width + 1, size.height + 1);
+				this.#releaseKept();
+			}
+			if (project) {
+				const steps = this.#drawSteps(project, ctx, view._matrix, update);
+				while (!steps.next().done);
+			}
+			if (!clips) releaseLargeCanvases();
+			view._needsUpdate = false;
+			this.#overlay = drawOverlay(this.#view, this.element, this.#overlay, true);
+			return true;
+		}
+		remove() {
+			this.context.restore();
+			this.#dropOverview();
+			this.#releaseKept();
+			this.#spares.splice(0).forEach(releaseCanvas);
+			this.#overlay?.remove();
+			this.#overlay = null;
+		}
+		#getPadding(matrix) {
+			const [a, b, c, d] = matrix._values;
+			const { handleSize } = this.#view._project._scope.settings;
+			return (handleSize + 2) / sqrt$2(abs$16(a * d - b * c));
+		}
+		#takeUpdate(project, force) {
+			const view = this.#view;
+			const matrix = view._matrix;
+			const [a, b, c, d] = matrix._values;
+			let isAll = this.#updateAll || force || !view._partialUpdate;
+			const hosting = project._hosting;
+			const isPlain = !!hosting && !hosting.shouldDrawItems || project._hasDrawHandlers() || this.#updateItems.size > maxTrackedChanges && project._children.every((layer) => {
+				const bounds = layer._drawnBounds;
+				const viewBounds = view.bounds;
+				return bounds ? (viewBounds.intersects(bounds) ? viewBounds.intersect(bounds).area : 0) >= bounds.area * minCoveredArea : !layer._visible;
+			});
+			let update;
+			if (!isPlain) {
+				const padding = this.#getPadding(matrix);
+				let clips;
+				const drawn = this.#drawnMatrix;
+				const uncovered = isAll || !drawn ? null : matrix.equals(drawn) ? [] : this.#movePicture(matrix, drawn);
+				isAll = !uncovered;
+				if (uncovered) {
+					const areas = this.#updateAreas;
+					for (const item of this.#updateItems) if (item._visible && item._project === project && item.isInserted()) areas.push(getDrawnBounds(item, item._parent?._getGlobalMatrix() ?? new Matrix(), padding));
+					const ratio = view._pixelRatio;
+					const { width, height } = view._viewSize;
+					clips = [];
+					for (const area of areas) {
+						const { left, top, right, bottom } = matrix._transformBounds(area);
+						const x1 = max$19((floor$3(left * ratio) - 1) / ratio, 0);
+						const y1 = max$19((floor$3(top * ratio) - 1) / ratio, 0);
+						const x2 = min$18((ceil$3(right * ratio) + 1) / ratio, width);
+						const y2 = min$18((ceil$3(bottom * ratio) + 1) / ratio, height);
+						if (x2 > x1 && y2 > y1) addClip(clips, new Rectangle(x1, y1, x2 - x1, y2 - y1));
+					}
+					clips.push(...uncovered);
+					clips = clips.flatMap((clip) => splitClip(clip, ratio));
+				}
+				const values = drawn?._values;
+				const inverse = clips && matrix.inverted();
+				update = {
+					areas: clips ? clips.map((clip) => inverse._transformBounds(clip)) : [view.bounds],
+					clips,
+					padding,
+					isMoved: !(values && a === values[0] && b === values[1] && c === values[2] && d === values[3])
+				};
+			}
+			this.#drawnMatrix = isPlain ? null : matrix.clone();
+			this.#updateAll = isPlain;
+			this.#updateAreas = [];
+			this.#updateItems.clear();
+			return update;
+		}
+		#updateFast(project) {
+			const view = this.#view;
+			const matrix = view._matrix;
+			let kept = this.#kept ??= this.#copyPicture();
+			const overview = this.#overview ??= this.#startOverview(project);
+			if (!overview?.steps && !this.#next && !matrix.equals(kept.matrix)) this.#next = this.#startPicture(project, this.#getNextMatrix(kept));
+			const drawing = overview?.steps ? overview : this.#next;
+			let isChanged = !this.#shown?.equals(matrix);
+			if (drawing) {
+				const end = performance.now() + sliceTime;
+				let isDone;
+				do
+					isDone = !!drawing.steps.next().done;
+				while (!isDone && performance.now() < end);
+				drawing.updates++;
+				if (isDone) {
+					drawing.steps = null;
+					if (drawing === this.#next) {
+						this.#spares.push(kept.ctx);
+						kept = this.#kept = drawing;
+						this.#updates = drawing.updates;
+						this.#next = null;
+					}
+					isChanged = true;
+				}
+			}
+			if (isChanged) {
+				this.#showPictures(kept, overview);
+				this.#shown = matrix.clone();
+			}
+			const isPending = !!this.#next || !!overview?.steps || !matrix.equals(kept.matrix);
+			view._needsUpdate = isPending;
+			if (isPending && !view._requested && view._autoUpdate) view.requestUpdate();
+			this.#overlay = drawOverlay(this.#view, this.element, this.#overlay, isChanged);
+			return isChanged;
+		}
+		#getNextMatrix(kept) {
+			const matrix = this.#view._matrix;
+			const { a, tx, ty } = matrix.appended(kept.from.inverted());
+			return a < .999999 ? matrix.clone().scale(max$19(a ** (2 * this.#updates / kept.updates), maxAhead), matrix.inverseTransform(new Point(tx / (1 - a), ty / (1 - a)))) : matrix.clone();
+		}
+		#startPicture(project, matrix) {
+			const view = this.#view;
+			const ctx = this.#takeCanvas();
+			ctx.scale(view._pixelRatio, view._pixelRatio);
+			const update = {
+				areas: [matrix.inverted()._transformBounds(new Rectangle(view._viewSize))],
+				isMoved: true,
+				padding: this.#getPadding(matrix)
+			};
+			return {
+				ctx,
+				matrix,
+				from: view._matrix.clone(),
+				updates: 0,
+				steps: this.#drawSteps(project, ctx, matrix, update, sliceCount)
+			};
+		}
+		#showPictures(kept, overview) {
+			const view = this.#view;
+			const ratio = view._pixelRatio;
+			const matrix = view._matrix;
+			const ctx = this.context;
+			const getPlace = (picture) => {
+				const { a, tx, ty } = matrix.appended(picture.matrix.inverted());
+				return {
+					a,
+					x: tx * ratio,
+					y: ty * ratio
+				};
+			};
+			const draw = (picture) => {
+				const { a, x, y } = getPlace(picture);
+				ctx.setTransform(a, 0, 0, a, x, y);
+				ctx.drawImage(picture.ctx.canvas, 0, 0);
+			};
+			ctx.save();
+			ctx.globalCompositeOperation = "copy";
+			const { width, height } = this.element;
+			const { a, x, y } = getPlace(kept);
+			const left = ceil$3(x);
+			const top = ceil$3(y);
+			const right = floor$3(x + a * width);
+			const bottom = floor$3(y + a * height);
+			const isCovered = left <= 0 && top <= 0 && right >= width && bottom >= height;
+			if (overview && !overview.steps && !isCovered) {
+				draw(overview);
+				ctx.setTransform(1, 0, 0, 1, 0, 0);
+				ctx.clearRect(left, top, right - left, bottom - top);
+				ctx.globalCompositeOperation = "source-over";
+			}
+			draw(kept);
+			ctx.restore();
+		}
+		*#drawSteps(project, ctx, matrix, update, count) {
+			const view = this.#view;
+			const ratio = view._pixelRatio;
+			let parts = update?.clips;
+			if (!parts) {
+				if (update && project._needsPieces) parts = splitClip(new Rectangle(view._viewSize), ratio);
+				project._needsPieces = false;
+			}
+			if (parts) {
+				const { isMoved, padding } = update;
+				const inverse = matrix.inverted();
+				for (const clip of parts) {
+					const { x, y, width, height } = clip;
+					ctx.save();
+					ctx.beginPath();
+					ctx.rect(x, y, width, height);
+					ctx.clip();
+					ctx.clearRect(x, y, width, height);
+					yield* project._drawSteps(ctx, matrix, ratio, view, {
+						areas: [inverse._transformBounds(clip)],
+						clip,
+						isMoved,
+						padding
+					}, count);
+					ctx.restore();
+				}
+			} else yield* project._drawSteps(ctx, matrix, ratio, view, update, count);
+		}
+		#startOverview(project) {
+			const view = this.#view;
+			const { width, height } = view._viewSize;
+			const content = this.#getContent(project);
+			if (content) {
+				const scale = min$18(width / content.width, height / content.height, view._matrix.a);
+				const { x, y } = content.center;
+				const matrix = view._matrix.clone().set(scale, 0, 0, scale, width / 2 - scale * x, height / 2 - scale * y);
+				return this.#startPicture(project, matrix);
+			}
+			return null;
+		}
+		#getContent(project) {
+			let content;
+			for (const layer of project._children) {
+				const bounds = layer.getPreviewBounds();
+				if (!bounds.isEmpty()) content = content?.unite(bounds) ?? bounds;
+			}
+			return content;
+		}
+		#copyPicture() {
+			const ctx = this.#takeCanvas();
+			ctx.drawImage(this.element, 0, 0);
+			const matrix = this.#drawnMatrix;
+			return {
+				ctx,
+				matrix,
+				from: matrix,
+				updates: 1,
+				steps: null
+			};
+		}
+		#takeCanvas() {
+			const { width, height } = this.element;
+			const ctx = this.#spares.pop();
+			const canvas = ctx?.canvas;
+			if (canvas?.width === width && canvas.height === height) {
+				resetContext(ctx);
+				return ctx;
+			}
+			releaseCanvas(ctx ?? null);
+			return getContext({
+				width,
+				height
+			});
+		}
+		#dropNext() {
+			this.#dropPicture(this.#next);
+			this.#next = null;
+			if (this.#overview?.steps) this.#dropOverview();
+			this.#shown = null;
+		}
+		#dropOverview() {
+			this.#dropPicture(this.#overview);
+			this.#overview = null;
+		}
+		#dropPicture(picture) {
+			if (picture) {
+				picture.steps?.return(void 0);
+				this.#spares.push(picture.ctx);
+			}
+		}
+		#releaseKept() {
+			this.#dropNext();
+			this.#dropPicture(this.#kept);
+			this.#kept = null;
+			this.#spares.splice(3).forEach(releaseCanvas);
+		}
+		#movePicture(matrix, drawn) {
+			const view = this.#view;
+			const ratio = view._pixelRatio;
+			const { element } = this;
+			const { width, height } = view._viewSize;
+			const { a, b, c, d, tx, ty } = matrix.appended(drawn.inverted());
+			const isWhole = (value) => abs$16(value - round$2(value)) < shiftEpsilon;
+			if (!(b === 0 && c === 0 && abs$16(a - 1) < shiftEpsilon && abs$16(d - 1) < shiftEpsilon && isWhole(tx * ratio) && isWhole(ty * ratio))) return null;
+			const getStart = (value) => value > shiftEpsilon ? ceil$3(value - shiftEpsilon) : 0;
+			const getEnd = (value, size) => value < size - shiftEpsilon ? floor$3(value + shiftEpsilon) : size;
+			const left = getStart(tx * ratio);
+			const top = getStart(ty * ratio);
+			const right = getEnd((tx + width) * ratio, element.width);
+			const bottom = getEnd((ty + height) * ratio, element.height);
+			const content = this.#getContent(view._project);
+			if (content) {
+				const getArea = ({ width, height }) => max$19(width, 0) * max$19(height, 0);
+				const shown = matrix._transformBounds(content).scale(ratio, [0, 0]).intersect(0, 0, element.width, element.height);
+				if (getArea(shown.intersect(left, top, right - left, bottom - top)) < getArea(shown) / 2) return null;
+			}
+			const ctx = this.context;
+			ctx.save();
+			ctx.globalCompositeOperation = "copy";
+			ctx.setTransform(1, 0, 0, 1, round$2(tx * ratio), round$2(ty * ratio));
+			ctx.drawImage(element, 0, 0);
+			ctx.restore();
+			this.#isMoved = true;
+			return [
+				new Rectangle(0, 0, element.width, top),
+				new Rectangle(0, bottom, element.width, element.height - bottom),
+				new Rectangle(0, top, left, bottom - top),
+				new Rectangle(right, top, element.width - right, bottom - top)
+			].filter((strip) => strip.width > 0 && strip.height > 0).map(({ x, y, width, height }) => new Rectangle(x - 1, y - 1, width + 2, height + 2).scale(1 / ratio, [0, 0]));
+		}
+	};
+	function resolveCanvasElement(target) {
+		const window = getWindow();
+		if (window && target instanceof window.HTMLCanvasElement) return target;
+		const size = Size.from(target);
+		const canvas = !size.isZero() ? createCanvas(size.width, size.height) : null;
+		if (!canvas) throw new Error(`Unable to create a CanvasView from '${target}'.`);
+		return canvas;
+	}
+	const canvasBackendFactory = {
+		name: "canvas",
+		isSupported() {
+			return !!getWindow();
+		},
+		create(view, target) {
+			return new CanvasBackend(view, resolveCanvasElement(target));
+		}
+	};
+	function splitClip(clip, pixelRatio) {
+		const { x, y, width, height } = clip;
+		const size = floor$3(maxPageSize - 6 * pixelRatio) / pixelRatio;
+		const pieces = [];
+		for (let top = 0; top < height; top += size) for (let left = 0; left < width; left += size) pieces.push(new Rectangle(x + left, y + top, min$18(size, width - left), min$18(size, height - top)));
+		return pieces;
+	}
+	function addClip(clips, clip) {
+		for (let i = clips.length - 1; i >= 0; i--) if (clip.intersects(clips[i])) {
+			clip = clip.unite(clips.splice(i, 1)[0]);
+			i = clips.length;
+		}
+		if (clips.length < maxUpdateAreas) clips.push(clip);
+		else {
+			let nearest = 0;
+			let least = Infinity;
+			clips.forEach((other, index) => {
+				const growth = clip.unite(other).area - other.area;
+				if (growth < least) {
+					least = growth;
+					nearest = index;
+				}
+			});
+			addClip(clips, clip.unite(clips.splice(nearest, 1)[0]));
+		}
+	}
+
+//#endregion
 //#region src/dom/domElement.ts
 	function getStyles(element) {
 		return element.ownerDocument.defaultView?.getComputedStyle(element);
@@ -9374,7 +9929,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/style/Color.ts
-	const { abs: abs$16, min: min$18, random, round: round$2 } = Math;
+	const { abs: abs$15, min: min$17, random, round: round$1 } = Math;
 	const highlightInset = .1;
 	const componentParsers = {};
 	function getCanvasTransform(matrix, strokeMatrix) {
@@ -9399,15 +9954,15 @@ var paper = (function() {
 				const pLength = p.length;
 				const qLength = q.length;
 				let major = (pLength + qLength) / 2;
-				const minor = abs$16(pLength - qLength) / 2;
+				const minor = abs$15(pLength - qLength) / 2;
 				let axis = u.normalize();
 				aspect = 1;
-				if (min$18(pLength, qLength) > 1e-12 * major) {
+				if (min$17(pLength, qLength) > 1e-12 * major) {
 					axis = new Point({
 						angle: (p.angle + q.angle) / 2,
 						length: 1
 					});
-					if (abs$16(axis.cross(u)) > abs$16(axis.dot(u))) {
+					if (abs$15(axis.cross(u)) > abs$15(axis.dot(u))) {
 						axis = axis.rotate(90);
 						aspect = major / minor;
 						major = minor;
@@ -9816,20 +10371,20 @@ var paper = (function() {
 		toCSS(hex) {
 			const isCached = !hex && this.#type !== "gradient" && this.#type !== "pattern";
 			if (isCached && typeof this._canvasStyle === "string") return this._canvasStyle;
-			const convert = (value) => round$2(clamp(value, 0, 1) * 255);
+			const convert = (value) => round$1(clamp(value, 0, 1) * 255);
 			const [red, green, blue] = this._convert("rgb").map(convert);
 			const { alpha } = this;
 			const css = hex ? "#" + ((1 << 24) + (red << 16) + (green << 8) + blue).toString(16).slice(1) : alpha < 1 ? `rgba(${red},${green},${blue},${alpha})` : `rgb(${red},${green},${blue})`;
 			if (isCached) this._canvasStyle = css;
 			return css;
 		}
-		#getCanvasComponents(matrix, strokeMatrix) {
+		_getCanvasComponents(matrix, strokeMatrix) {
 			const components = this.#components;
 			const transform = getCanvasTransform(matrix, strokeMatrix);
 			return transform ? transformGradient(components, [components[0]], transform) : components;
 		}
 		_getEllipseMatrix(matrix, strokeMatrix) {
-			return this.#type === "gradient" ? getEllipseMatrix(this.#getCanvasComponents(matrix, strokeMatrix)) : null;
+			return this.#type === "gradient" ? getEllipseMatrix(this._getCanvasComponents(matrix, strokeMatrix)) : null;
 		}
 		_toCanvasStyle(ctx, matrix, strokeMatrix, ellipse) {
 			if (this.#type === "pattern") {
@@ -9840,7 +10395,7 @@ var paper = (function() {
 			const isCacheable = !(this.#type === "gradient" && (strokeMatrix || this.#components[4] !== 1));
 			if (this._canvasStyle && isCacheable) return this._canvasStyle;
 			if (this.#type !== "gradient") return this._canvasStyle = this.toCSS();
-			const components = this.#getCanvasComponents(matrix, strokeMatrix);
+			const components = this._getCanvasComponents(matrix, strokeMatrix);
 			const [gradient, origin, destination] = components;
 			let highlight = components[3];
 			let canvasGradient;
@@ -10314,7 +10869,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/style/PatternDefinition.ts
-	const { abs: abs$15, ceil: ceil$4, floor: floor$4, hypot: hypot$4, log2, max: max$19, round: round$1 } = Math;
+	const { abs: abs$14, ceil: ceil$2, floor: floor$2, hypot: hypot$4, log2, max: max$18, round } = Math;
 	const levelsPerOctave = 4;
 	const maxDenominator = 24;
 	/**
@@ -10520,13 +11075,10 @@ var paper = (function() {
 		equals(pattern) {
 			return pattern === this || pattern instanceof PatternDefinition && this._item.equals(pattern._item) && equals(this._getOptions(), pattern._getOptions());
 		}
-		_toCanvasStyle(ctx, matrix) {
-			const transform = ctx.getTransform();
-			const device = new Matrix(transform.a, transform.b, transform.c, transform.d, 0, 0).append(matrix);
-			const scale = max$19(hypot$4(device.a, device.b), hypot$4(device.c, device.d));
-			const level = ceil$4(log2(scale) * levelsPerOctave - EPSILON);
+		_getTileCanvas(scale) {
 			const repeat = this._getRepeat();
-			if (!repeat) return "rgba(0,0,0,0)";
+			if (!repeat) return null;
+			const level = ceil$2(log2(max$18(scale, EPSILON)) * levelsPerOctave - EPSILON);
 			const { bounds } = repeat;
 			const size = bounds.size.multiply(2 ** (level / levelsPerOctave)).ceil();
 			let canvas = this.#canvases[level];
@@ -10547,6 +11099,19 @@ var paper = (function() {
 					tileCtx.restore();
 				}
 			}
+			return {
+				canvas,
+				bounds,
+				size
+			};
+		}
+		_toCanvasStyle(ctx, matrix) {
+			const transform = ctx.getTransform();
+			const device = new Matrix(transform.a, transform.b, transform.c, transform.d, 0, 0).append(matrix);
+			const scale = max$18(hypot$4(device.a, device.b), hypot$4(device.c, device.d));
+			const tile = this._getTileCanvas(scale);
+			if (!tile) return "rgba(0,0,0,0)";
+			const { canvas, bounds, size } = tile;
 			const pattern = ctx.createPattern(canvas, "repeat");
 			const placement = matrix.appended(new Matrix().translate(bounds.point).scale(bounds.size.divide(size)));
 			transform.a = placement.a;
@@ -10577,11 +11142,11 @@ var paper = (function() {
 				const { matrix } = repeat;
 				const area = new Rectangle(rect.topLeft.subtract(bounds.bottomRight).add(GEOMETRIC_EPSILON), rect.bottomRight.subtract(bounds.topLeft).subtract(GEOMETRIC_EPSILON));
 				const range = matrix.inverted()._transformBounds(area);
-				for (let y = floor$4(range.top); y <= ceil$4(range.bottom); y++) for (let x = floor$4(range.left); x <= ceil$4(range.right); x++) {
+				for (let y = floor$2(range.top); y <= ceil$2(range.bottom); y++) for (let x = floor$2(range.left); x <= ceil$2(range.right); x++) {
 					const offset = matrix._transformPoint(new Point(x, y));
 					if (area.contains(offset)) offsets.push(offset);
 				}
-				const getRow = (offset) => floor$4(offset.y / matrix.d + GEOMETRIC_EPSILON);
+				const getRow = (offset) => floor$2(offset.y / matrix.d + GEOMETRIC_EPSILON);
 				const rowOrder = this.#bottomInFront ? 1 : -1;
 				const columnOrder = this.#rightInFront ? 1 : -1;
 				offsets.sort((a, b) => (getRow(a) - getRow(b)) * rowOrder || (a.x - b.x) * columnOrder);
@@ -10611,8 +11176,8 @@ var paper = (function() {
 		let fraction = [0, 1];
 		let closest = Infinity;
 		for (let denominator = 1; denominator <= maxDenominator; denominator++) {
-			const numerator = round$1(value * denominator);
-			const distance = abs$15(value - numerator / denominator);
+			const numerator = round(value * denominator);
+			const distance = abs$14(value - numerator / denominator);
 			if (distance < closest - 1e-12) {
 				fraction = [numerator, denominator];
 				closest = distance;
@@ -11281,9 +11846,9 @@ var paper = (function() {
 		* with, or an ID string by which to find the element, or the size of the
 		* canvas to be created for usage in a web worker.
 		*/
-		setup(element) {
+		setup(element, options) {
 			this.activate();
-			this.project = new Project(element);
+			this.project = new Project(element, options);
 			return this;
 		}
 		/**
@@ -11416,7 +11981,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/item/Item.ts
-	const { min: min$17, max: max$18 } = Math;
+	const { min: min$16, max: max$17 } = Math;
 	const previewBoundsOptions = {
 		stroke: true,
 		shadow: true
@@ -13381,7 +13946,7 @@ var paper = (function() {
 			}
 			const list1 = getList(this);
 			const list2 = getList(item);
-			for (let i = 0, l = min$17(list1.length, list2.length); i < l; i++) if (list1[i] !== list2[i]) return list1[i]._index < list2[i]._index ? 1 : -1;
+			for (let i = 0, l = min$16(list1.length, list2.length); i < l; i++) if (list1[i] !== list2[i]) return list1[i]._index < list2[i]._index ? 1 : -1;
 			return 0;
 		}
 		/**
@@ -13667,7 +14232,7 @@ var paper = (function() {
 			if (fit === "fill") size = new Size(isScaling(hor) ? rect.width : bounds.width, isScaling(ver) ? rect.height : bounds.height);
 			else {
 				const ratios = [hor, ver].filter(isScaling);
-				const scale = ratios.length ? (fit === "cover" ? max$18 : min$17)(...ratios) : 1;
+				const scale = ratios.length ? (fit === "cover" ? max$17 : min$16)(...ratios) : 1;
 				size = bounds.size.multiply(scale);
 			}
 			const fitted = new Rectangle(new Point(), size);
@@ -14524,7 +15089,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/item/Shape.ts
-	const { hypot: hypot$3, min: min$16, max: max$17, PI: PI$4 } = Math;
+	const { hypot: hypot$3, min: min$15, max: max$16, PI: PI$4 } = Math;
 	const cornerSigns = [
 		[1, 1],
 		[-1, 1],
@@ -14750,7 +15315,7 @@ var paper = (function() {
 				const r = this._radius;
 				if (r <= 0) return null;
 				if (!strokeMatrix) {
-					const tolerance = max$17(options.tolerance, 0);
+					const tolerance = max$16(options.tolerance, 0);
 					const alignment = hitStroke ? getStrokeAlignment(this) : "center";
 					const strokeRadius = hitStroke ? style.strokeWidth / (alignment === "center" ? 2 : 1) : hitFill && tolerance > 0 ? 0 : null;
 					const { x, y } = point;
@@ -14819,14 +15384,14 @@ var paper = (function() {
 				const centerX = cornerX - dx * rx;
 				const cornerY = dy * hy;
 				const centerY = cornerY - dy * ry;
-				if (x >= min$16(cornerX, centerX) && x <= max$17(cornerX, centerX) && y >= min$16(cornerY, centerY) && y <= max$17(cornerY, centerY)) return new Point(centerX, centerY);
+				if (x >= min$15(cornerX, centerX) && x <= max$16(cornerX, centerX) && y >= min$15(cornerY, centerY) && y <= max$16(cornerY, centerY)) return new Point(centerX, centerY);
 			}
 		}
 	}
 
 //#endregion
 //#region src/item/Raster.ts
-	const { ceil: ceil$3, floor: floor$3, hypot: hypot$2 } = Math;
+	const { ceil: ceil$1, floor: floor$1, hypot: hypot$2 } = Math;
 	/**
 	* The Raster item represents an image in a Paper.js project.
 	*/
@@ -15402,8 +15967,8 @@ var paper = (function() {
 		const bounds = item.previewBounds;
 		const scale = (resolution || item.view.resolution) / 72;
 		const { left, top, right, bottom } = bounds;
-		const topLeft = new Point(floor$3(left), floor$3(top));
-		const bottomRight = new Point(ceil$3(right), ceil$3(bottom));
+		const topLeft = new Point(floor$1(left), floor$1(top));
+		const bottomRight = new Point(ceil$1(right), ceil$1(bottom));
 		const boundsSize = new Size(bottomRight.subtract(topLeft));
 		const rasterSize = boundsSize.multiply(scale);
 		if (rasterSize.isZero()) raster.size = rasterSize;
@@ -15449,12 +16014,12 @@ var paper = (function() {
 
 //#endregion
 //#region src/item/sampling.ts
-	const { ceil: ceil$2, min: min$15 } = Math;
+	const { ceil, min: min$14 } = Math;
 	let sampleContext = null;
 	function getAverageColor(raster, bounds, path) {
 		const sampleSize = 32;
-		const width = min$15(bounds.width, sampleSize);
-		const height = min$15(bounds.height, sampleSize);
+		const width = min$14(bounds.width, sampleSize);
+		const height = min$14(bounds.height, sampleSize);
 		const ctx = sampleContext ??= getContext(new Size(sampleSize));
 		ctx.clearRect(0, 0, 33, 33);
 		ctx.save();
@@ -15465,7 +16030,7 @@ var paper = (function() {
 		const size = raster._size;
 		if (element) ctx.drawImage(element, -size.width / 2, -size.height / 2);
 		ctx.restore();
-		const pixels = ctx.getImageData(.5, .5, ceil$2(width), ceil$2(height)).data;
+		const pixels = ctx.getImageData(.5, .5, ceil(width), ceil(height)).data;
 		const channels = [
 			0,
 			0,
@@ -16177,10 +16742,7 @@ var paper = (function() {
 		constructor(element, options) {
 			super(options?.activate ?? true);
 			this._currentStyle = Style._create(null, null, this);
-			this._view = View.create(this, element ?? getCanvas({
-				width: 1,
-				height: 1
-			}));
+			this._view = View.create(this, element ?? new Size(1, 1), options);
 		}
 		_serialize(options, dictionary) {
 			return serialize(this._children, options, true, dictionary);
@@ -16198,8 +16760,7 @@ var paper = (function() {
 				const view = this._view;
 				if (view) {
 					view._needsUpdate = true;
-					if (!item) view._updateAll ||= !(flags & ChangeFlag.VIEW);
-					else if (!(flags & ChangeFlag.CHILDREN)) view._invalidate(item);
+					view._invalidate(item, flags);
 					if (!view._requested && view._autoUpdate) view.requestUpdate();
 				}
 			}
@@ -17167,7 +17728,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/item/hitTest.ts
-	const { abs: abs$14, hypot: hypot$1, max: max$16 } = Math;
+	const { abs: abs$13, hypot: hypot$1, max: max$15 } = Math;
 	const hitTestBoundsOptions = {
 		internal: true,
 		stroke: true,
@@ -17214,7 +17775,7 @@ var paper = (function() {
 		}
 		const hasViewMatrix = !!options._viewMatrix;
 		const viewMatrix = parentViewMatrix ? isIdentity ? parentViewMatrix : parentViewMatrix.appended(matrix) : hasViewMatrix ? pointMatrix.prepended(options._viewMatrix) : pointMatrix;
-		const tolerance = max$16(options.tolerance, EPSILON);
+		const tolerance = max$15(options.tolerance, EPSILON);
 		const vv = viewMatrix._values;
 		let ga = vv[0];
 		let gb = vv[1];
@@ -17231,9 +17792,9 @@ var paper = (function() {
 			gc = iv[0] * c + iv[2] * d;
 			gd = iv[1] * c + iv[3] * d;
 		}
-		const det = abs$14(ga * gd - gb * gc);
-		const padX = max$16(det ? tolerance * hypot$1(gd, gc) / det : tolerance, EPSILON);
-		const padY = max$16(det ? tolerance * hypot$1(gb, ga) / det : tolerance, EPSILON);
+		const det = abs$13(ga * gd - gb * gc);
+		const padX = max$15(det ? tolerance * hypot$1(gd, gc) / det : tolerance, EPSILON);
+		const padY = max$15(det ? tolerance * hypot$1(gb, ga) / det : tolerance, EPSILON);
 		options._tolerancePadding = new Size(padX, padY);
 		if ((item._shell || !item._children) && !(options.position && item._pivot)) {
 			const rect = getItemBounds(item, null, hitTestBoundsOptions);
@@ -17296,7 +17857,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/item/draw.ts
-	const { PI: PI$3, abs: abs$13, hypot, max: max$15, min: min$14 } = Math;
+	const { PI: PI$3, abs: abs$12, hypot, max: max$14, min: min$13 } = Math;
 	const zeroPoint = new Point();
 	const pathCoords = [];
 	const positionDeltas = [
@@ -17324,7 +17885,7 @@ var paper = (function() {
 		hasTakenLarge = false;
 	}
 	function getPageSize({ width, height }) {
-		return new Size(min$14(width + 1, maxPageSize), min$14(height + 1, maxPageSize));
+		return new Size(min$13(width + 1, maxPageSize), min$13(height + 1, maxPageSize));
 	}
 	function* drawIsolatedItems(items, ctx, param, shelves = sharedShelves) {
 		const isolation = param.isolation = {
@@ -17382,7 +17943,7 @@ var paper = (function() {
 	function getViewBounds(item, matrix, viewMatrix, parentMatrix) {
 		const outer = viewMatrix?.appended(parentMatrix) ?? parentMatrix;
 		const [a, b, c, d] = outer._values;
-		return b === 0 && c === 0 && abs$13(a) === abs$13(d) ? outer._transformBounds(item.getPreviewBounds()) : item.getPreviewBounds(matrix);
+		return b === 0 && c === 0 && abs$12(a) === abs$12(d) ? outer._transformBounds(item.getPreviewBounds()) : item.getPreviewBounds(matrix);
 	}
 	function takeArea(shelf, { width, height }) {
 		const { pages, size } = shelf;
@@ -17401,7 +17962,7 @@ var paper = (function() {
 		}
 		const origin = new Point(shelf.x, shelf.y);
 		shelf.x += width;
-		shelf.height = max$15(shelf.height, height);
+		shelf.height = max$14(shelf.height, height);
 		return origin;
 	}
 	function getDrawnBounds(item, parentMatrix, padding) {
@@ -17575,7 +18136,7 @@ var paper = (function() {
 		const [a, b, c, d] = viewMatrix._values;
 		const { x, y } = item.shadowOffset;
 		ctx.shadowColor = style.shadowColor._toCanvasStyle(ctx);
-		ctx.shadowBlur = abs$13(style.shadowBlur) * pixelRatio * hypot(a, b);
+		ctx.shadowBlur = abs$12(style.shadowBlur) * pixelRatio * hypot(a, b);
 		ctx.shadowOffsetX = (a * x + c * y) * pixelRatio;
 		ctx.shadowOffsetY = (b * x + d * y) * pixelRatio;
 	}
@@ -17659,7 +18220,7 @@ var paper = (function() {
 				matrix: parentMatrix,
 				strokeMatrix: parentStrokeMatrix
 			});
-			isolation.depth = max$15(outer, depth);
+			isolation.depth = max$14(outer, depth);
 			return;
 		}
 		const isTarget = target?.item === item;
@@ -17692,7 +18253,7 @@ var paper = (function() {
 			const { canvas } = ctx;
 			const { offset } = param;
 			bounds = bounds.intersect(offset?.x ?? 0, offset?.y ?? 0, canvas.width / pixelRatio, canvas.height / pixelRatio);
-			if (max$15(bounds.width, bounds.height) * pixelRatio > 2048) state.needsPieces = true;
+			if (max$14(bounds.width, bounds.height) * pixelRatio > 2048) state.needsPieces = true;
 			if (param.clip && !hasShadow && !buffer) bounds = bounds.intersect(param.clip.expand(4));
 			if (bounds.width <= 0 || bounds.height <= 0) {
 				matrices.pop();
@@ -17924,7 +18485,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/item/bounds.ts
-	const { abs: abs$12, min: min$13, max: max$14 } = Math;
+	const { abs: abs$11, min: min$12, max: max$13 } = Math;
 	function getItemBounds(item, matrix, options) {
 		const hasMatrix = options || matrix instanceof Matrix;
 		const rawOptions = hasMatrix ? options : matrix;
@@ -18021,8 +18582,8 @@ var paper = (function() {
 		const { center } = bounds;
 		const signX = rect.width < 0 ? -1 : 1;
 		const signY = rect.height < 0 ? -1 : 1;
-		const width = abs$12(rect.width);
-		const height = abs$12(rect.height);
+		const width = abs$11(rect.width);
+		const height = abs$11(rect.height);
 		const canScaleX = !!bounds.width;
 		const canScaleY = !!bounds.height;
 		const minScale = EPSILON;
@@ -18044,9 +18605,9 @@ var paper = (function() {
 			const { size } = getStrokeBounds(sx, sy);
 			const fx = canScaleX ? size.width - width : 0;
 			const fy = canScaleY ? size.height - height : 0;
-			if (abs$12(fx) < epsilon && abs$12(fy) < epsilon) break;
-			const hx = max$14(sx, 1) * derivativeStep;
-			const hy = max$14(sy, 1) * derivativeStep;
+			if (abs$11(fx) < epsilon && abs$11(fy) < epsilon) break;
+			const hx = max$13(sx, 1) * derivativeStep;
+			const hy = max$13(sy, 1) * derivativeStep;
 			const sizeX = getStrokeBounds(sx + hx, sy).size;
 			const sizeY = getStrokeBounds(sx, sy + hy).size;
 			const a = canScaleX ? (sizeX.width - size.width) / hx : 1;
@@ -18055,8 +18616,8 @@ var paper = (function() {
 			const d = canScaleY ? (sizeY.height - size.height) / hy : 1;
 			const det = a * d - b * c;
 			if (!det) break;
-			const nx = max$14(sx - (fx * d - fy * b) / det, minScale);
-			const ny = max$14(sy - (fy * a - fx * c) / det, minScale);
+			const nx = max$13(sx - (fx * d - fy * b) / det, minScale);
+			const ny = max$13(sy - (fy * a - fx * c) / det, minScale);
 			if (nx === sx && ny === sy) break;
 			sx = nx;
 			sy = ny;
@@ -18113,10 +18674,10 @@ var paper = (function() {
 		for (const item of items) if (item._visible && !item.isEmpty(true)) {
 			const bounds = item._getCachedBounds(getMatrix(item), options, true);
 			const { rect } = bounds;
-			x1 = min$13(rect.x, x1);
-			y1 = min$13(rect.y, y1);
-			x2 = max$14(rect.x + rect.width, x2);
-			y2 = max$14(rect.y + rect.height, y2);
+			x1 = min$12(rect.x, x1);
+			y1 = min$12(rect.y, y1);
+			x2 = max$13(rect.x + rect.width, x2);
+			y2 = max$13(rect.y + rect.height, y2);
 			if (bounds.nonscaling) nonscaling = true;
 		}
 		return {
@@ -18136,7 +18697,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/item/transform.ts
-	const { abs: abs$11 } = Math;
+	const { abs: abs$10 } = Math;
 	function transformItem(item, matrix, options) {
 		const { _matrix } = item;
 		const { recursively, setApplyMatrix, isDirect, strokes } = options ?? {};
@@ -18166,7 +18727,7 @@ var paper = (function() {
 		const isUpright = values && values[1] === 0 && values[2] === 0;
 		if (values && (isUpright || values[0] === 0 && values[3] === 0)) {
 			const [a, b, c, d, tx, ty] = values;
-			const isScaling = isUpright ? abs$11(a) !== 1 || abs$11(d) !== 1 : abs$11(b) !== 1 || abs$11(c) !== 1;
+			const isScaling = isUpright ? abs$10(a) !== 1 || abs$10(d) !== 1 : abs$10(b) !== 1 || abs$10(c) !== 1;
 			const isTranslation = isUpright && a === 1 && d === 1;
 			for (const key in bounds) {
 				const cache = bounds[key];
@@ -18906,7 +19467,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/path/CurveLocation.ts
-	const { abs: abs$10 } = Math;
+	const { abs: abs$9 } = Math;
 	/**
 	* CurveLocation objects describe a location on {@link Curve} objects, as
 	* defined by the curve-time {@link #time}, a value between `0` (beginning of
@@ -19133,8 +19694,8 @@ var paper = (function() {
 			const p1 = this.curve._path;
 			if (p1 === location.curve._path) {
 				const epsilon = GEOMETRIC_EPSILON;
-				const diff = this.point.isClose(location.point, epsilon) ? abs$10(this.offset - location.offset) : Infinity;
-				return diff < epsilon || !!p1 && abs$10(p1.length - diff) < epsilon;
+				const diff = this.point.isClose(location.point, epsilon) ? abs$9(this.offset - location.offset) : Infinity;
+				return diff < epsilon || !!p1 && abs$9(p1.length - diff) < epsilon;
 			}
 			return false;
 		}
@@ -19438,7 +19999,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/path/Curve.ts
-	const { abs: abs$9 } = Math;
+	const { abs: abs$8 } = Math;
 	/**
 	* The Curve object represents the parts of a path that are connected by
 	* two following {@link Segment} objects. The curves of a path can be accessed
@@ -19914,7 +20475,7 @@ var paper = (function() {
 		* @return {@true if the line is horizontal}
 		*/
 		isHorizontal() {
-			return this.isStraight() && abs$9(getCurveTangent(this.values, .5).y) < 1e-8;
+			return this.isStraight() && abs$8(getCurveTangent(this.values, .5).y) < 1e-8;
 		}
 		/**
 		* Checks if the curve is a straight vertical line.
@@ -19922,7 +20483,7 @@ var paper = (function() {
 		* @return {@true if the line is vertical}
 		*/
 		isVertical() {
-			return this.isStraight() && abs$9(getCurveTangent(this.values, .5).x) < 1e-8;
+			return this.isStraight() && abs$8(getCurveTangent(this.values, .5).x) < 1e-8;
 		}
 		/**
 		* {@grouptitle Positions on Curves}
@@ -20327,7 +20888,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/path/PathItem.ts
-	const { abs: abs$8, max: max$13 } = Math;
+	const { abs: abs$7, max: max$12 } = Math;
 	/**
 	* The PathItem class is the base for any items that describe paths and
 	* offer standardized methods for drawing and path manipulation, such as
@@ -20974,7 +21535,7 @@ var paper = (function() {
 		if (!self) {
 			const bounds1 = path1.getBounds(matrix1);
 			const bounds2 = path2.getBounds(matrix2);
-			const epsilon = getEpsilon(max$13(abs$8(bounds1.left), abs$8(bounds1.right), abs$8(bounds1.top), abs$8(bounds1.bottom), abs$8(bounds2.left), abs$8(bounds2.right), abs$8(bounds2.top), abs$8(bounds2.bottom)));
+			const epsilon = getEpsilon(max$12(abs$7(bounds1.left), abs$7(bounds1.right), abs$7(bounds1.top), abs$7(bounds1.bottom), abs$7(bounds2.left), abs$7(bounds2.right), abs$7(bounds2.top), abs$7(bounds2.bottom)));
 			if (!bounds1.intersects(bounds2, epsilon)) return [];
 		}
 		return getCurvesIntersections(path1.curves, getItemCurveValues(path1, matrix1), self ? null : path2.curves, self ? null : getItemCurveValues(path2, matrix2), include, returnFirst);
@@ -20987,7 +21548,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/path/StrokeProfile.ts
-	const { abs: abs$7, floor: floor$2, min: min$12 } = Math;
+	const { abs: abs$6, floor, min: min$11 } = Math;
 	const tMin = CURVETIME_EPSILON;
 	const tMax = 1 - tMin;
 	/**
@@ -21027,9 +21588,9 @@ var paper = (function() {
 		}
 		getOffsetAt(index) {
 			const { curves } = this.#path;
-			const i = floor$2(index);
+			const i = floor(index);
 			let offset = 0;
-			for (let j = 0, l = min$12(i, curves.length); j < l; j++) offset += curves[j].length;
+			for (let j = 0, l = min$11(i, curves.length); j < l; j++) offset += curves[j].length;
 			return i < curves.length ? offset + (index - i) * curves[i].length : offset;
 		}
 		sort() {
@@ -21082,8 +21643,8 @@ var paper = (function() {
 					let total = 0;
 					for (let j = 0; j < span; j++) {
 						const { length } = curves[(before + j) % curves.length];
-						if (j < floor$2(d)) position += length;
-						else if (j === floor$2(d)) position += (d - j) * length;
+						if (j < floor(d)) position += length;
+						else if (j === floor(d)) position += (d - j) * length;
 						total += length;
 					}
 					stop._index = index + (total ? position / total : d / span);
@@ -21189,7 +21750,7 @@ var paper = (function() {
 			const { part, reversed } = run1;
 			const gap = reversed ? run2.start + run2.length - run1.start : run1.start + run1.length - run2.start;
 			const epsilon = part ? GEOMETRIC_EPSILON * part.length : 0;
-			return !!part && run2.part === part && !run2.reversed === !reversed && (abs$7(gap) < epsilon || part.closed && abs$7(gap - part.length) < epsilon);
+			return !!part && run2.part === part && !run2.reversed === !reversed && (abs$6(gap) < epsilon || part.closed && abs$6(gap - part.length) < epsilon);
 		};
 		const joined = [];
 		for (const run of runs) {
@@ -21250,13 +21811,13 @@ var paper = (function() {
 		let rest = fraction * total;
 		let i = 0;
 		while (i < count - 1 && rest >= lengths[i]) rest -= lengths[i++];
-		const index = start + i + (lengths[i] ? min$12(rest / lengths[i], 1) : 0);
+		const index = start + i + (lengths[i] ? min$11(rest / lengths[i], 1) : 0);
 		return path._closed ? index % curves.length : index;
 	}
 
 //#endregion
 //#region src/path/Path.ts
-	const { min: min$11, max: max$12 } = Math;
+	const { min: min$10, max: max$11 } = Math;
 	/**
 	* The path item represents a path in a Paper.js project. Paths are created
 	* with `new Path()` or {@link PathItem.create(segments)}, and shapes with
@@ -21508,7 +22069,7 @@ var paper = (function() {
 				const total = this._countCurves();
 				const start = index > 0 && index + amount - 1 === total ? index - 1 : index;
 				let insert = start;
-				const end = min$11(start + amount, total);
+				const end = min$10(start + amount, total);
 				if (moved) {
 					curves.splice(start, 0, ...moved);
 					insert += moved.length;
@@ -21662,7 +22223,7 @@ var paper = (function() {
 			if (from > to && this._closed) return this.removeSegments(from).concat(this.removeSegments(0, to));
 			const segments = this._segments;
 			const count = segments.length;
-			to = min$11(to, count);
+			to = min$10(to, count);
 			if (this._strokeProfile && from < to) this._strokeProfile.remove(from, to);
 			let curves = this._curves;
 			const removed = segments.splice(from, to - from);
@@ -22043,7 +22604,7 @@ var paper = (function() {
 					runs.splice(1, 0, {
 						part: null,
 						start: 0,
-						length: max$12(gap, 0)
+						length: max$11(gap, 0)
 					});
 				}
 				setStrokeProfileRuns(this, runs);
@@ -22975,7 +23536,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/path/boolean.ts
-	const { abs: abs$6, min: min$10 } = Math;
+	const { abs: abs$5, min: min$9 } = Math;
 	function getLocalCopy(item) {
 		const copy = item.clone({ insert: false });
 		copy.matrix.reset();
@@ -23112,7 +23673,7 @@ var paper = (function() {
 	function reorientPaths(paths, fillRule, clockwise) {
 		if (paths.length) {
 			const values = paths.map((path) => getPathValues(path, path._matrix._orNullIfIdentity()));
-			const largest = values.map(getPathArea).reduce((largest, area) => abs$6(area) > abs$6(largest) ? area : largest);
+			const largest = values.map(getPathArea).reduce((largest, area) => abs$5(area) > abs$5(largest) ? area : largest);
 			clockwise ??= largest >= 0;
 			const outlines = getFeature("boolean").traceGraph([{
 				fillRule,
@@ -23126,7 +23687,7 @@ var paper = (function() {
 			const results = paths.map(() => []);
 			for (const { segments, sources } of outlines) {
 				const indices = [...new Set(sources.map((source) => source.path))];
-				const index = min$10(...indices);
+				const index = min$9(...indices);
 				let path = paths[index];
 				if (indices.length === 1 && counts[index] === 1) {
 					const { time1, time2 } = sources[0];
@@ -23153,7 +23714,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/path/offset.ts
-	const { abs: abs$5 } = Math;
+	const { abs: abs$4 } = Math;
 	function offsetPathItem(item, distance, options) {
 		const { offset, offsetPath } = getFeature("offset");
 		const path = getAppliedCopy(item);
@@ -23166,7 +23727,7 @@ var paper = (function() {
 			paths: offsetPath(getPathValues(paths[0]), distance, options ?? {}),
 			fillRule: path.fillRule
 		}).reduce();
-		if (stops.length) setOffsetProfiles(result, stops, abs$5(distance));
+		if (stops.length) setOffsetProfiles(result, stops, abs$4(distance));
 		return placeResult(item, result, options);
 	}
 	function outlinePathItem(item, options) {
@@ -23283,7 +23844,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/path/bounds.ts
-	const { SQRT2, min: min$9, max: max$11 } = Math;
+	const { SQRT2, min: min$8, max: max$10 } = Math;
 	let scratchCoords = new Array(6);
 	let scratchPrevCoords = new Array(6);
 	const scratchMin = new Array(2);
@@ -23406,7 +23967,7 @@ var paper = (function() {
 			const strokeRadius = style.strokeWidth / (alignment === "outside" ? 1 : 2);
 			let joinRadius = strokeRadius;
 			if (style.strokeJoin === "miter") joinRadius = strokeRadius * style.miterLimit;
-			if (style.strokeCap === "square") joinRadius = max$11(joinRadius, strokeRadius * SQRT2);
+			if (style.strokeCap === "square") joinRadius = max$10(joinRadius, strokeRadius * SQRT2);
 			strokePadding = Matrix._getCircleExtents(strokeRadius, strokeMatrix);
 			joinPadding = Matrix._getCircleExtents(joinRadius, strokeMatrix);
 		}
@@ -23423,10 +23984,10 @@ var paper = (function() {
 				const paddingY = padding?.[1] ?? 0;
 				const x = coords[j];
 				const y = coords[j + 1];
-				x1 = min$9(x1, x - paddingX);
-				x2 = max$11(x2, x + paddingX);
-				y1 = min$9(y1, y - paddingY);
-				y2 = max$11(y2, y + paddingY);
+				x1 = min$8(x1, x - paddingX);
+				x2 = max$10(x2, x + paddingX);
+				y1 = min$8(y1, y - paddingY);
+				y2 = max$10(y2, y + paddingY);
 			}
 		}
 		return new Rectangle(x1, y1, x2 - x1, y2 - y1);
@@ -23472,7 +24033,7 @@ var paper = (function() {
 			}
 		}
 	}
-	const { max: max$10 } = Math;
+	const { max: max$9 } = Math;
 	/**
 	* Hit-tests the path, see Item#hitTest().
 	*
@@ -23486,7 +24047,7 @@ var paper = (function() {
 		const closed = path._closed;
 		const strokeSpace = strokeMatrix?.inverted();
 		const strokePoint = point.transform(strokeSpace);
-		const tolerancePadding = strokeSpace ? new Size(Matrix._getCircleExtents(max$10(tolerance, EPSILON), path.view._matrix._shiftless())) : options._tolerancePadding;
+		const tolerancePadding = strokeSpace ? new Size(Matrix._getCircleExtents(max$9(tolerance, EPSILON), path.view._matrix._shiftless())) : options._tolerancePadding;
 		let strokePadding = tolerancePadding;
 		let join = "round";
 		let cap = "round";
@@ -23800,7 +24361,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/path/draw.ts
-	const { PI: PI$2, abs: abs$4, max: max$9 } = Math;
+	const { PI: PI$2, abs: abs$3, max: max$8 } = Math;
 	const coords = new Array(6);
 	function drawPathGeometry(path, ctx, matrix) {
 		drawSegments(ctx, path, matrix);
@@ -23811,7 +24372,7 @@ var paper = (function() {
 		const size = segmentSize ?? handleSize;
 		const { width, height, center } = path.internalBounds;
 		const { a, b, c, d } = matrix;
-		const extent = path._segmentSelection || path.isEmpty() ? Infinity : max$9(abs$4(a) * width + abs$4(c) * height, abs$4(b) * width + abs$4(d) * height);
+		const extent = path._segmentSelection || path.isEmpty() ? Infinity : max$8(abs$3(a) * width + abs$3(c) * height, abs$3(b) * width + abs$3(d) * height);
 		const { fillStyle } = ctx;
 		if (extent < size) {
 			const { x, y } = matrix._transformPoint(center);
@@ -23869,7 +24430,7 @@ var paper = (function() {
 				pX = x * a + y * c + tx;
 				pY = x * b + y * d + ty;
 			}
-			if (segmentSize > 0 && !(selection === lastSelection && abs$4(pX - lastX) < half && abs$4(pY - lastY) < half)) {
+			if (segmentSize > 0 && !(selection === lastSelection && abs$3(pX - lastX) < half && abs$3(pY - lastY) < half)) {
 				drawPoint(ctx, pX, pY, segmentSize, fillStyle, !!(selection & SegmentSelection.POINT));
 				lastX = pX;
 				lastY = pY;
@@ -24051,7 +24612,7 @@ var paper = (function() {
 //#endregion
 //#region src/path/crossing.ts
 	const lengthFraction = 1 / 32;
-	const { min: min$8 } = Math;
+	const { min: min$7 } = Math;
 	function isCrossing(location) {
 		const intersection = location._intersection;
 		if (!intersection) return false;
@@ -24089,7 +24650,7 @@ var paper = (function() {
 			addOffsets(c4, false);
 		}
 		const { point } = location;
-		const offset = min$8(...offsets);
+		const offset = min$7(...offsets);
 		const v2 = t1Inside ? getCurveTangent(c2.values, t1) : c2.getPointAt(offset).subtract(point);
 		const v1 = t1Inside ? v2.negate() : c1.getPointAt(-offset).subtract(point);
 		const v4 = t2Inside ? getCurveTangent(c4.values, t2) : c4.getPointAt(offset).subtract(point);
@@ -24105,7 +24666,7 @@ var paper = (function() {
 //#region src/path/PathFlattener.ts
 	const defaultFlatness = .25;
 	const defaultRecursion = 32;
-	const { sqrt: sqrt$2 } = Math;
+	const { sqrt: sqrt$1 } = Math;
 	/**
 	* @private
 	*/
@@ -24158,7 +24719,7 @@ var paper = (function() {
 				} else {
 					const dx = curve[6] - curve[0];
 					const dy = curve[7] - curve[1];
-					const distance = sqrt$2(dx * dx + dy * dy);
+					const distance = sqrt$1(dx * dx + dy * dy);
 					if (distance > 0) {
 						length += distance;
 						parts.push({
@@ -24243,7 +24804,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/text/TextItem.ts
-	const { max: max$8, PI: PI$1 } = Math;
+	const { max: max$7, PI: PI$1 } = Math;
 	const thicknessDivisor = 15;
 	const underlineDivisor = 8;
 	const strikethroughRise = .3;
@@ -24483,7 +25044,7 @@ var paper = (function() {
 		_getStrokeWidth(options) {
 			let width = 0;
 			if (options.stroke) {
-				for (const { pieces } of this._getLayout()) for (const { style } of pieces) if (style.hasStroke()) width = max$8(width, style.strokeWidth);
+				for (const { pieces } of this._getLayout()) for (const { style } of pieces) if (style.hasStroke()) width = max$7(width, style.strokeWidth);
 			}
 			return width;
 		}
@@ -24695,7 +25256,7 @@ var paper = (function() {
 		}, null);
 	}
 	function measure(view, font, callback, fallback) {
-		const ctx = view._context ?? getContext({
+		const ctx = view.context ?? getContext({
 			width: 1,
 			height: 1
 		});
@@ -24704,14 +25265,14 @@ var paper = (function() {
 			ctx.font = font;
 			const result = callback(ctx);
 			ctx.restore();
-			if (ctx !== view._context) releaseCanvas(ctx);
+			if (ctx !== view.context) releaseCanvas(ctx);
 			return result;
 		} else return fallback;
 	}
 
 //#endregion
 //#region src/text/layout.ts
-	const { min: min$7, max: max$7 } = Math;
+	const { min: min$6, max: max$6 } = Math;
 	function measureLine(item, start, end, direction, { byLetter } = {}) {
 		const { view } = item;
 		const story = item._story;
@@ -24754,8 +25315,8 @@ var paper = (function() {
 		let pos = 0;
 		for (const run of runs) {
 			const next = pos + run.length;
-			const from = max$7(pos, start);
-			const to = min$7(next, end);
+			const from = max$6(pos, start);
+			const to = min$6(next, end);
 			if (from < to || start === end && from === to && !lineHeight) {
 				const { style } = run;
 				const piece = getTextSetting(item, style);
@@ -24770,9 +25331,9 @@ var paper = (function() {
 						}
 					}
 				} else add(piece, content.slice(from, to), from, to, 0);
-				lineHeight = max$7(lineHeight, piece.lineHeight);
-				ascent = max$7(ascent, piece.ascent - piece.y);
-				descent = max$7(descent, piece.descent + piece.y);
+				lineHeight = max$6(lineHeight, piece.lineHeight);
+				ascent = max$6(ascent, piece.ascent - piece.y);
+				descent = max$6(descent, piece.descent + piece.y);
 			}
 			pos = next;
 		}
@@ -24895,7 +25456,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/text/areaLayout.ts
-	const { abs: abs$3, min: min$6, max: max$6 } = Math;
+	const { abs: abs$2, min: min$5, max: max$5 } = Math;
 	const balancePrecision = .5;
 	const alignPrecision = .01;
 	function layOutArea(areaText) {
@@ -24926,12 +25487,12 @@ var paper = (function() {
 			const paragraph = story._getParagraph(pos);
 			const { style } = paragraph;
 			const wordEnds = getWordEnds(paragraph);
-			let space = pos === paragraph.start && y !== null ? max$6(state.spaceAfter, style.spaceBefore) : 0;
+			let space = pos === paragraph.start && y !== null ? max$5(state.spaceAfter, style.spaceBefore) : 0;
 			const result = [];
 			let isComplete = false;
 			while (regions[region]) {
 				const bounds = regions[region];
-				const metrics = measureLine(areaText, pos, min$6(pos + 1, paragraph.end), style.direction);
+				const metrics = measureLine(areaText, pos, min$5(pos + 1, paragraph.end), style.direction);
 				if (!metrics.lineHeight || metrics.lineHeight < 0) break;
 				const rowPos = pos;
 				const rowLines = result.length;
@@ -24948,9 +25509,9 @@ var paper = (function() {
 						const line = breakLine(areaText, pos, paragraph, wordEnds, span, getCut?.(result.length) ?? 0, { canForce: span[1] - span[0] >= bounds.width - GEOMETRIC_EPSILON });
 						if (line) {
 							if (line.ascent > metrics.ascent || line.descent > metrics.descent || line.lineHeight > metrics.lineHeight) {
-								metrics.ascent = max$6(metrics.ascent, line.ascent);
-								metrics.descent = max$6(metrics.descent, line.descent);
-								metrics.lineHeight = max$6(metrics.lineHeight, line.lineHeight);
+								metrics.ascent = max$5(metrics.ascent, line.ascent);
+								metrics.descent = max$5(metrics.descent, line.descent);
+								metrics.lineHeight = max$5(metrics.lineHeight, line.lineHeight);
 								hasGrown = true;
 								break;
 							}
@@ -24990,7 +25551,7 @@ var paper = (function() {
 		const keeps = (attempt, count) => attempt.isComplete && attempt.lines.length === count;
 		const balance = (count, from) => {
 			const cutFrom = (cut) => (index) => index >= from ? cut : 0;
-			const widest = regions.reduce((width, bounds) => max$6(width, bounds.width), 0);
+			const widest = regions.reduce((width, bounds) => max$5(width, bounds.width), 0);
 			const [cut] = bisect(0, widest, balancePrecision, (cut) => !keeps(lay(cutFrom(cut)), count));
 			return cut > 0 && lay(cutFrom(cut));
 		};
@@ -25010,7 +25571,7 @@ var paper = (function() {
 				const wrap = result.paragraph.lineWrap;
 				if (result.isComplete && count > 1) {
 					if (wrap === "balance") result = balance(count, 0) || result;
-					else if (wrap === "paragraph" && lines.at(-1).width < lines.at(-2).width / 3) result = balance(count, max$6(0, count - 4)) || result;
+					else if (wrap === "paragraph" && lines.at(-1).width < lines.at(-2).width / 3) result = balance(count, max$5(0, count - 4)) || result;
 				}
 				layout.push(...result.lines);
 				state = result.state;
@@ -25041,7 +25602,7 @@ var paper = (function() {
 					return moved?.line.end === end ? moved.free - (align === "center" ? offset : 0) : null;
 				};
 				const excess = getExcess(align === "center" ? last.free / 2 : last.free);
-				if (excess === null || abs$3(excess) > alignPrecision) offsets[r] = bisect(0, last.free, alignPrecision, (offset) => {
+				if (excess === null || abs$2(excess) > alignPrecision) offsets[r] = bisect(0, last.free, alignPrecision, (offset) => {
 					const excess = getExcess(offset);
 					return excess === null || excess < 0;
 				})[0];
@@ -25057,8 +25618,8 @@ var paper = (function() {
 		if (path) {
 			const bounds = path.bounds.expand(-2 * areaText._inset);
 			const gutter = areaText._gutter;
-			const rows = max$6(1, areaText._rows);
-			const columns = max$6(1, areaText._columns);
+			const rows = max$5(1, areaText._rows);
+			const columns = max$5(1, areaText._columns);
 			const width = (bounds.width - gutter * (columns - 1)) / columns;
 			const height = (bounds.height - gutter * (rows - 1)) / rows;
 			for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) regions.push(new Rectangle(bounds.x + column * (width + gutter), bounds.y + row * (height + gutter), width, height));
@@ -25081,8 +25642,8 @@ var paper = (function() {
 		const bottom = baseline + line.descent;
 		if (rectBounds) {
 			if (top < rectBounds.top - 1e-7 || bottom > rectBounds.bottom + 1e-7) return [];
-			const left = max$6(region.left, rectBounds.left);
-			const right = min$6(region.right, rectBounds.right);
+			const left = max$5(region.left, rectBounds.left);
+			const right = min$5(region.right, rectBounds.right);
 			return right > left ? [[left, right]] : [];
 		}
 		const middle = (top + bottom) / 2;
@@ -25091,7 +25652,7 @@ var paper = (function() {
 			const result = [];
 			for (const stretch of all) {
 				const last = result.at(-1);
-				if (last && stretch[0] <= last[1]) last[1] = max$6(last[1], stretch[1]);
+				if (last && stretch[0] <= last[1]) last[1] = max$5(last[1], stretch[1]);
 				else result.push([...stretch]);
 			}
 			return result;
@@ -25099,8 +25660,8 @@ var paper = (function() {
 		const intersect = (stretches1, stretches2) => {
 			const result = [];
 			for (const [left1, right1] of stretches1) for (const [left2, right2] of stretches2) {
-				const left = max$6(left1, left2);
-				const right = min$6(right1, right2);
+				const left = max$5(left1, left2);
+				const right = min$5(right1, right2);
 				if (right > left) result.push([left, right]);
 			}
 			return result;
@@ -25220,7 +25781,7 @@ var paper = (function() {
 			low = high;
 			high = 2 * high + 1;
 		}
-		high = min$6(high, count);
+		high = min$5(high, count);
 		while (high - low > 1) {
 			const middle = low + high >> 1;
 			if (fits(middle)) low = middle;
@@ -25292,7 +25853,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/text/PointText.ts
-	const { max: max$5 } = Math;
+	const { max: max$4 } = Math;
 	/**
 	* A PointText item represents a piece of typography in your Paper.js project
 	* which starts from a certain point and extends by the amount of characters
@@ -25323,7 +25884,7 @@ var paper = (function() {
 			for (const [i, range] of paragraphs.entries()) {
 				const paragraph = story._getParagraph(range._start).style;
 				const line = measureLine(this, range._start, range._end, paragraph.direction);
-				if (i > 0) y += line.lineHeight + max$5(spaceAfter, paragraph.spaceBefore);
+				if (i > 0) y += line.lineHeight + max$4(spaceAfter, paragraph.spaceBefore);
 				spaceAfter = paragraph.spaceAfter;
 				line.y = y;
 				const room = getIndentRoom(paragraph, 0, 0, { isFirst: true });
@@ -25596,7 +26157,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/text/TextStory.ts
-	const { min: min$5, max: max$4 } = Math;
+	const { min: min$4, max: max$3 } = Math;
 	const lineBreak = /\r\n|\n|\r/;
 	const paragraphKeys = /* @__PURE__ */ new Set([
 		"justification",
@@ -25801,10 +26362,10 @@ var paper = (function() {
 			else if (paragraphKeys.has(key)) {
 				const content = this._content;
 				const first = this.#countBreaks(content.slice(0, start));
-				const last = this.#countBreaks(content.slice(0, max$4(start, end - 1)));
+				const last = this.#countBreaks(content.slice(0, max$3(start, end - 1)));
 				return this._paragraphs.slice(first, last + 1);
 			} else {
-				const from = start < end ? start : max$4(0, start - 1);
+				const from = start < end ? start : max$3(0, start - 1);
 				const to = start < end ? end : from + 1;
 				const styles = [];
 				let pos = 0;
@@ -25898,7 +26459,7 @@ var paper = (function() {
 		}
 		set paragraphs(paragraphs) {
 			const styles = this._paragraphs;
-			for (let i = 0, l = min$5(paragraphs.length, styles.length); i < l; i++) {
+			for (let i = 0, l = min$4(paragraphs.length, styles.length); i < l; i++) {
 				const paragraph = paragraphs[i];
 				const style = styles[i];
 				for (const key of paragraphKeys) {
@@ -25948,7 +26509,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/text/TextRange.ts
-	const { min: min$4, max: max$3 } = Math;
+	const { min: min$3, max: max$2 } = Math;
 	/**
 	* A part of a {@link TextStory}'s content, from its {@link #start} to its
 	* {@link #end}, whose style is that of its letters and paragraphs: read, a
@@ -26088,7 +26649,7 @@ var paper = (function() {
 		#getWithin(ranges) {
 			const start = this._start;
 			const end = this._end;
-			return ranges.filter((range) => range._start < end && range._end > start || range._start === range._end && range._start >= start && range._start <= end).map((range) => new TextRange(this._story, max$3(range._start, start), min$4(range._end, end)));
+			return ranges.filter((range) => range._start < end && range._end > start || range._start === range._end && range._start >= start && range._start <= end).map((range) => new TextRange(this._story, max$2(range._start, start), min$3(range._end, end)));
 		}
 		static {
 			registerClasses$1({ TextRange: this });
@@ -26098,10 +26659,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/view/View.ts
-	const { abs: abs$2, min: min$3, max: max$2, floor: floor$1, ceil: ceil$1, sqrt: sqrt$1 } = Math;
-	const maxTrackedChanges = 250;
-	const minCoveredArea = .75;
-	const maxUpdateAreas = 32;
+	const { abs: abs$1, min: min$2, max: max$1 } = Math;
 	/**
 	* The View object wraps an HTML element and handles drawing and user
 	* interaction through mouse and keyboard for it. It offers means to scroll the
@@ -26127,7 +26685,7 @@ var paper = (function() {
 	var View = class View extends Emitter {
 		_project;
 		_element;
-		_context;
+		_backend = null;
 		_pixelRatio;
 		_viewSize;
 		_matrix;
@@ -26136,12 +26694,7 @@ var paper = (function() {
 		_needsOverlay = false;
 		_requested = false;
 		_partialUpdate = true;
-		_updateAll = true;
-		_updateAreas = [];
-		_updateItems = /* @__PURE__ */ new Set();
-		_drawnMatrix = null;
 		_fastZoom = false;
-		_kept = null;
 		_hasInput = false;
 		_input = new ViewInput(this);
 		#scope;
@@ -26154,12 +26707,13 @@ var paper = (function() {
 		#time = 0;
 		#count = 0;
 		#last = 0;
-		constructor(project, element) {
+		constructor(project, element, factory) {
 			super();
+			this._backend = factory?.create(this, element) ?? null;
 			const window = getWindow();
+			const canvas = this._backend?.element;
 			let size;
-			if (window && element) {
-				const canvas = element;
+			if (window && canvas) {
 				const getSizeAttribute = (name) => canvas[name] || parseInt(canvas.getAttribute(name) ?? "", 10);
 				const getCanvasSize = () => {
 					const size = new Size(canvas.offsetWidth, canvas.offsetHeight);
@@ -26191,12 +26745,10 @@ var paper = (function() {
 					getDocument().body.appendChild(stats);
 				}
 				this._element = canvas;
-				this._context = canvas.getContext("2d");
 				this._pixelRatio = isOff("hidpi") ? 1 : window.devicePixelRatio || 1;
 			} else {
 				size = new Size(element);
 				this._element = null;
-				this._context = null;
 				this._pixelRatio = 1;
 			}
 			this._project = project;
@@ -26207,12 +26759,43 @@ var paper = (function() {
 			this._matrix = new Matrix();
 			this._matrix._owner = this;
 			this._autoUpdate = hasDisplay();
+			this._needsUpdate = !!this._backend;
+		}
+		/**
+		* The 2D rendering context of the view's canvas, or `null` for backends
+		* that don't draw with one, such as WebGPU.
+		*/
+		get context() {
+			return this._backend?.context ?? null;
+		}
+		/**
+		* The name of the view's rendering backend, e.g. `'canvas'` or `'webgpu'`,
+		* or `null` for views without one, as in workers.
+		*/
+		get backend() {
+			return this._backend?.name ?? null;
+		}
+		_setBackend(factory) {
+			const element = this._element;
+			const canvas = element?.cloneNode(false);
+			this._backend?.remove();
+			removeView(this);
+			this._backend = factory.create(this, canvas ?? this._viewSize);
+			if (element && canvas) {
+				element.replaceWith(canvas);
+				this._element = canvas;
+			}
+			addView(this);
+			this._setElementSize(this._viewSize.width, this._viewSize.height);
+			this._changed();
 		}
 		/**
 		* Removes this view from the project and frees the associated element.
 		*/
 		remove() {
 			if (!this._project) return false;
+			this._backend?.remove();
+			this._backend = null;
 			removeView(this);
 			const project = this._project;
 			if (project._view === this) project._view = null;
@@ -26270,84 +26853,10 @@ var paper = (function() {
 		}
 		set fastZoom(fastZoom) {
 			this._fastZoom = fastZoom;
-			if (!fastZoom && this._kept) {
-				this._needsUpdate = true;
-				if (!this._requested && this._autoUpdate) this.requestUpdate();
-			}
+			this._backend?.onFastZoomChange?.(fastZoom);
 		}
-		_invalidate(item) {
-			const items = this._updateItems;
-			const isTracked = items.size <= maxTrackedChanges;
-			if (!isTracked || this._kept) this._updateAll = true;
-			if (this._updateAll) {
-				item._drawnBounds = null;
-				if (isTracked) items.add(item);
-			} else {
-				let owner = item._clipMask && item._parent || item;
-				for (let parent = owner._parent; parent; parent = parent._parent) if (parent._effects?.length) owner = parent;
-				const bounds = owner._drawnBounds;
-				if (bounds) this._updateAreas.push(bounds);
-				item._drawnBounds = owner._drawnBounds = null;
-				items.add(owner);
-			}
-		}
-		_getPadding(matrix) {
-			const [a, b, c, d] = matrix._values;
-			const { handleSize } = this._project._scope.settings;
-			return (handleSize + 2) / sqrt$1(abs$2(a * d - b * c));
-		}
-		_takeUpdate(force) {
-			const project = this._project;
-			const matrix = this._matrix;
-			const [a, b, c, d] = matrix._values;
-			let isAll = this._updateAll || force || !this._partialUpdate;
-			const hosting = project._hosting;
-			const isPlain = !!hosting && !hosting.shouldDrawItems || project._hasDrawHandlers() || this._updateItems.size > maxTrackedChanges && project._children.every((layer) => {
-				const bounds = layer._drawnBounds;
-				const view = this.bounds;
-				return bounds ? (view.intersects(bounds) ? view.intersect(bounds).area : 0) >= bounds.area * minCoveredArea : !layer._visible;
-			});
-			let update;
-			if (!isPlain) {
-				const padding = this._getPadding(matrix);
-				let clips;
-				const drawn = this._drawnMatrix;
-				const uncovered = isAll || !drawn ? null : matrix.equals(drawn) ? [] : this._movePicture(matrix, drawn);
-				isAll = !uncovered;
-				if (uncovered) {
-					const areas = this._updateAreas;
-					for (const item of this._updateItems) if (item._visible && item._project === project && item.isInserted()) areas.push(getDrawnBounds(item, item._parent?._getGlobalMatrix() ?? new Matrix(), padding));
-					const ratio = this._pixelRatio;
-					const { width, height } = this._viewSize;
-					clips = [];
-					for (const area of areas) {
-						const { left, top, right, bottom } = matrix._transformBounds(area);
-						const x1 = max$2((floor$1(left * ratio) - 1) / ratio, 0);
-						const y1 = max$2((floor$1(top * ratio) - 1) / ratio, 0);
-						const x2 = min$3((ceil$1(right * ratio) + 1) / ratio, width);
-						const y2 = min$3((ceil$1(bottom * ratio) + 1) / ratio, height);
-						if (x2 > x1 && y2 > y1) addClip(clips, new Rectangle(x1, y1, x2 - x1, y2 - y1));
-					}
-					clips.push(...uncovered);
-					clips = clips.flatMap((clip) => splitClip(clip, ratio));
-				}
-				const values = drawn?._values;
-				const inverse = clips && matrix.inverted();
-				update = {
-					areas: clips ? clips.map((clip) => inverse._transformBounds(clip)) : [this.bounds],
-					clips,
-					padding,
-					isMoved: !(values && a === values[0] && b === values[1] && c === values[2] && d === values[3])
-				};
-			}
-			this._drawnMatrix = isPlain ? null : matrix.clone();
-			this._updateAll = isPlain;
-			this._updateAreas = [];
-			this._updateItems.clear();
-			return update;
-		}
-		_movePicture(matrix, drawn) {
-			return null;
+		_invalidate(item, flags) {
+			this._backend?.invalidate(item, flags);
 		}
 		/**
 		* Updates the view if there are changes. Note that when using built-in
@@ -26360,7 +26869,7 @@ var paper = (function() {
 		* @return {@true if the view was updated}
 		*/
 		update(force) {
-			return false;
+			return this._backend?.update(this._project, force) ?? false;
 		}
 		/**
 		* Requests an update of the view if there are changes through the browser's
@@ -26487,7 +26996,6 @@ var paper = (function() {
 			if (!delta.isZero()) {
 				this._setElementSize(viewSize.width, viewSize.height);
 				this._viewSize.set(viewSize);
-				this._updateAll = true;
 				this._changed();
 				this.emit("resize", {
 					size: viewSize,
@@ -26497,10 +27005,13 @@ var paper = (function() {
 			}
 		}
 		_setElementSize(width, height) {
+			this._backend?.resize(width, height, this._pixelRatio);
 			const element = this._element;
-			if (element) {
-				if (element.width !== width) element.width = width;
-				if (element.height !== height) element.height = height;
+			if (element && !hasPaperAttribute(element, "resize")) {
+				const { style } = element;
+				const insets = getStyles(element).boxSizing === "border-box" ? getInsets(element).total : new Size();
+				style.width = `${width + insets.width}px`;
+				style.height = `${height + insets.height}px`;
 			}
 		}
 		/**
@@ -26572,14 +27083,14 @@ var paper = (function() {
 		*/
 		get zoom() {
 			const { scaling } = this.#decompose();
-			return (abs$2(scaling.x) + abs$2(scaling.y)) / 2;
+			return (abs$1(scaling.x) + abs$1(scaling.y)) / 2;
 		}
 		set zoom(zoom) {
 			if (zoom > 0 && zoom < Infinity) {
 				const matrix = this._matrix;
 				const [a, b, c, d] = matrix._values;
 				const { center } = this;
-				if (b === 0 && c === 0 && abs$2(a) === abs$2(d)) {
+				if (b === 0 && c === 0 && abs$1(a) === abs$1(d)) {
 					const { x, y } = matrix._transformPoint(center);
 					const sx = a > 0 ? zoom : -zoom;
 					const sy = d > 0 ? zoom : -zoom;
@@ -26690,7 +27201,7 @@ var paper = (function() {
 			const ratios = [size.width / bounds.width * scaleX, size.height / bounds.height * scaleY].filter((ratio) => ratio > 0 && isFinite(ratio));
 			this.center = rect.center;
 			if (ratios.length) {
-				const amount = fit === "cover" ? max$2(...ratios) : min$3(...ratios);
+				const amount = fit === "cover" ? max$1(...ratios) : min$2(...ratios);
 				matrix.prepend(new Matrix().scale(new Point(amount / scaleX, amount / scaleY), size.divide(2)));
 			}
 		}
@@ -26795,14 +27306,18 @@ var paper = (function() {
 			return event.defaultPrevented;
 		}
 		static _canvasView;
-		static create(project, element) {
+		static create(project, element, options) {
 			const document = getDocument();
 			let canvas = element;
 			if (document && typeof element === "string") {
 				canvas = document.getElementById(element);
 				if (!canvas) throw new Error(`Unable to find canvas with id '${element}'.`);
 			}
-			return new (getWindow() ? View._canvasView ?? CanvasView : View)(project, canvas);
+			const window = getWindow();
+			const backend = options?.backend ?? (window && canvas instanceof window.HTMLCanvasElement ? getPaperAttribute(canvas, "backend") : null);
+			const factory = window || backend ? resolveBackendFactory(backend) : null;
+			if (factory?.name === "canvas") return new (View._canvasView ?? (findFeature("canvas")).CanvasView)(project, canvas);
+			else return new View(project, canvas, factory);
 		}
 		/**
 		* Loops through all views and sets the focus on the first
@@ -26839,32 +27354,6 @@ var paper = (function() {
 			});
 		}
 	};
-	function splitClip(clip, pixelRatio) {
-		const { x, y, width, height } = clip;
-		const size = floor$1(maxPageSize - 6 * pixelRatio) / pixelRatio;
-		const pieces = [];
-		for (let top = 0; top < height; top += size) for (let left = 0; left < width; left += size) pieces.push(new Rectangle(x + left, y + top, min$3(size, width - left), min$3(size, height - top)));
-		return pieces;
-	}
-	function addClip(clips, clip) {
-		for (let i = clips.length - 1; i >= 0; i--) if (clip.intersects(clips[i])) {
-			clip = clip.unite(clips.splice(i, 1)[0]);
-			i = clips.length;
-		}
-		if (clips.length < maxUpdateAreas) clips.push(clip);
-		else {
-			let nearest = 0;
-			let least = Infinity;
-			clips.forEach((other, index) => {
-				const growth = clip.unite(other).area - other.area;
-				if (growth < least) {
-					least = growth;
-					nearest = index;
-				}
-			});
-			addClip(clips, clip.unite(clips.splice(nearest, 1)[0]));
-		}
-	}
 
 //#endregion
 //#region src/view/input.ts
@@ -27160,375 +27649,17 @@ var paper = (function() {
 
 //#endregion
 //#region src/view/CanvasView.ts
-	const { abs: abs$1, ceil, floor, max: max$1, min: min$2, round } = Math;
-	const shiftEpsilon = 1e-6;
-	const sliceTime = 5;
-	const sliceCount = 32;
-	const maxAhead = .125;
-	/**
+/**
+	* A {@link View} backed by the Canvas 2D rendering backend.
+	*
 	* @private
 	*/
 	var CanvasView = class extends View {
-		_overlay = null;
 		static {
 			registerClasses$1({ CanvasView: this });
 		}
 		constructor(project, canvas) {
-			let element;
-			if (canvas instanceof getWindow().HTMLCanvasElement) element = canvas;
-			else {
-				const size = Size.from(canvas);
-				if (size.isZero()) throw new Error(`Unable to create a CanvasView from '${canvas}'.`);
-				element = getCanvas(size);
-			}
-			element.getContext("2d").save();
-			super(project, element);
-			this._needsUpdate = true;
-		}
-		remove() {
-			this._context.restore();
-			this.#dropOverview();
-			this.#releaseKept();
-			this.#spares.splice(0).forEach(releaseCanvas);
-			this._overlay?.remove();
-			this._overlay = null;
-			return super.remove();
-		}
-		_setElementSize(width, height) {
-			const pixelRatio = this._pixelRatio;
-			const element = this._element;
-			super._setElementSize(width * pixelRatio, height * pixelRatio);
-			if (!hasPaperAttribute(element, "resize")) {
-				const { style } = element;
-				const insets = getStyles(element).boxSizing === "border-box" ? getInsets(element).total : new Size();
-				style.width = `${width + insets.width}px`;
-				style.height = `${height + insets.height}px`;
-			}
-			if (pixelRatio !== 1) {
-				const ctx = this._context;
-				ctx.restore();
-				ctx.save();
-				ctx.scale(pixelRatio, pixelRatio);
-			}
-		}
-		get context() {
-			return this._context;
-		}
-		/**
-		* Updates the view if there are changes. Note that when using built-in
-		* event handlers for interaction, animation and load events, this method is
-		* invoked for you automatically at the end.
-		*
-		* @param [force=false] whether to redraw the view even if nothing
-		* has changed, e.g. after a web font used by text items has finished
-		* loading, also in buffered groups, see {@link Group#buffered}
-		* @return {@true if the view was updated}
-		*/
-		update(force) {
-			if (!this._needsUpdate && !force) {
-				this.#drawOverlay(false);
-				return false;
-			}
-			const project = this._project;
-			if (project && !project._hosting) project.emitChange();
-			const hasChanges = !!force || this._updateAll || this._updateItems.size > 0 || this._updateAreas.length > 0;
-			if (project && this._fastZoom && this._partialUpdate && !hasChanges && (this._kept || this._drawnMatrix)) return this.#updateFast(project);
-			this.#dropNext();
-			if (hasChanges) this.#dropOverview();
-			this._updateAll ||= !!this._kept;
-			const ctx = this._context;
-			const size = this._viewSize;
-			const update = project ? this._takeUpdate(force) : void 0;
-			const clips = update?.clips;
-			const isMoved = this.#isMoved;
-			this.#isMoved = false;
-			if (clips?.length === 0) {
-				this._needsUpdate = false;
-				this.#drawOverlay(isMoved);
-				return isMoved;
-			}
-			if (project && force) project._bufferVersion++;
-			if (!clips) {
-				ctx.clearRect(0, 0, size.width + 1, size.height + 1);
-				this.#releaseKept();
-			}
-			if (project) {
-				const steps = this.#drawSteps(project, ctx, this._matrix, update);
-				while (!steps.next().done);
-			}
-			if (!clips) releaseLargeCanvases();
-			this._needsUpdate = false;
-			this.#drawOverlay(true);
-			return true;
-		}
-		#isMoved = false;
-		#next = null;
-		#overview = null;
-		#updates = 8;
-		#shown = null;
-		#spares = [];
-		#updateFast(project) {
-			const matrix = this._matrix;
-			let kept = this._kept ??= this.#copyPicture();
-			const overview = this.#overview ??= this.#startOverview(project);
-			if (!overview?.steps && !this.#next && !matrix.equals(kept.matrix)) this.#next = this.#startPicture(project, this.#getNextMatrix(kept));
-			const drawing = overview?.steps ? overview : this.#next;
-			let isChanged = !this.#shown?.equals(matrix);
-			if (drawing) {
-				const end = performance.now() + sliceTime;
-				let isDone;
-				do
-					isDone = !!drawing.steps.next().done;
-				while (!isDone && performance.now() < end);
-				drawing.updates++;
-				if (isDone) {
-					drawing.steps = null;
-					if (drawing === this.#next) {
-						this.#spares.push(kept.ctx);
-						kept = this._kept = drawing;
-						this.#updates = drawing.updates;
-						this.#next = null;
-					}
-					isChanged = true;
-				}
-			}
-			if (isChanged) {
-				this.#showPictures(kept, overview);
-				this.#shown = matrix.clone();
-			}
-			const isPending = !!this.#next || !!overview?.steps || !matrix.equals(kept.matrix);
-			this._needsUpdate = isPending;
-			if (isPending && !this._requested && this._autoUpdate) this.requestUpdate();
-			this.#drawOverlay(isChanged);
-			return isChanged;
-		}
-		#getNextMatrix(kept) {
-			const matrix = this._matrix;
-			const { a, tx, ty } = matrix.appended(kept.from.inverted());
-			return a < .999999 ? matrix.clone().scale(max$1(a ** (2 * this.#updates / kept.updates), maxAhead), matrix.inverseTransform(new Point(tx / (1 - a), ty / (1 - a)))) : matrix.clone();
-		}
-		#startPicture(project, matrix) {
-			const ctx = this.#takeCanvas();
-			ctx.scale(this._pixelRatio, this._pixelRatio);
-			const update = {
-				areas: [matrix.inverted()._transformBounds(new Rectangle(this._viewSize))],
-				isMoved: true,
-				padding: this._getPadding(matrix)
-			};
-			return {
-				ctx,
-				matrix,
-				from: this._matrix.clone(),
-				updates: 0,
-				steps: this.#drawSteps(project, ctx, matrix, update, sliceCount)
-			};
-		}
-		#showPictures(kept, overview) {
-			const ratio = this._pixelRatio;
-			const matrix = this._matrix;
-			const ctx = this._context;
-			const getPlace = (picture) => {
-				const { a, tx, ty } = matrix.appended(picture.matrix.inverted());
-				return {
-					a,
-					x: tx * ratio,
-					y: ty * ratio
-				};
-			};
-			const draw = (picture) => {
-				const { a, x, y } = getPlace(picture);
-				ctx.setTransform(a, 0, 0, a, x, y);
-				ctx.drawImage(picture.ctx.canvas, 0, 0);
-			};
-			ctx.save();
-			ctx.globalCompositeOperation = "copy";
-			const { width, height } = this._element;
-			const { a, x, y } = getPlace(kept);
-			const left = ceil(x);
-			const top = ceil(y);
-			const right = floor(x + a * width);
-			const bottom = floor(y + a * height);
-			const isCovered = left <= 0 && top <= 0 && right >= width && bottom >= height;
-			if (overview && !overview.steps && !isCovered) {
-				draw(overview);
-				ctx.setTransform(1, 0, 0, 1, 0, 0);
-				ctx.clearRect(left, top, right - left, bottom - top);
-				ctx.globalCompositeOperation = "source-over";
-			}
-			draw(kept);
-			ctx.restore();
-		}
-		*#drawSteps(project, ctx, matrix, update, count) {
-			const ratio = this._pixelRatio;
-			let parts = update?.clips;
-			if (!parts) {
-				if (update && project._needsPieces) parts = splitClip(new Rectangle(this._viewSize), ratio);
-				project._needsPieces = false;
-			}
-			if (parts) {
-				const { isMoved, padding } = update;
-				const inverse = matrix.inverted();
-				for (const clip of parts) {
-					const { x, y, width, height } = clip;
-					ctx.save();
-					ctx.beginPath();
-					ctx.rect(x, y, width, height);
-					ctx.clip();
-					ctx.clearRect(x, y, width, height);
-					yield* project._drawSteps(ctx, matrix, ratio, this, {
-						areas: [inverse._transformBounds(clip)],
-						clip,
-						isMoved,
-						padding
-					}, count);
-					ctx.restore();
-				}
-			} else yield* project._drawSteps(ctx, matrix, ratio, this, update, count);
-		}
-		#startOverview(project) {
-			const { width, height } = this._viewSize;
-			const content = this.#getContent(project);
-			if (content) {
-				const scale = min$2(width / content.width, height / content.height, this._matrix.a);
-				const { x, y } = content.center;
-				const matrix = this._matrix.clone().set(scale, 0, 0, scale, width / 2 - scale * x, height / 2 - scale * y);
-				return this.#startPicture(project, matrix);
-			}
-			return null;
-		}
-		#getContent(project) {
-			let content;
-			for (const layer of project._children) {
-				const bounds = layer.getPreviewBounds();
-				if (!bounds.isEmpty()) content = content?.unite(bounds) ?? bounds;
-			}
-			return content;
-		}
-		#copyPicture() {
-			const ctx = this.#takeCanvas();
-			ctx.drawImage(this._element, 0, 0);
-			const matrix = this._drawnMatrix;
-			return {
-				ctx,
-				matrix,
-				from: matrix,
-				updates: 1,
-				steps: null
-			};
-		}
-		#takeCanvas() {
-			const { width, height } = this._element;
-			const ctx = this.#spares.pop();
-			const canvas = ctx?.canvas;
-			if (canvas?.width === width && canvas.height === height) {
-				resetContext(ctx);
-				return ctx;
-			}
-			releaseCanvas(ctx ?? null);
-			return getContext({
-				width,
-				height
-			});
-		}
-		#dropNext() {
-			this.#dropPicture(this.#next);
-			this.#next = null;
-			if (this.#overview?.steps) this.#dropOverview();
-			this.#shown = null;
-		}
-		#dropOverview() {
-			this.#dropPicture(this.#overview);
-			this.#overview = null;
-		}
-		#dropPicture(picture) {
-			if (picture) {
-				picture.steps?.return(void 0);
-				this.#spares.push(picture.ctx);
-			}
-		}
-		#releaseKept() {
-			this.#dropNext();
-			this.#dropPicture(this._kept);
-			this._kept = null;
-			this.#spares.splice(3).forEach(releaseCanvas);
-		}
-		_movePicture(matrix, drawn) {
-			const ratio = this._pixelRatio;
-			const element = this._element;
-			const { width, height } = this._viewSize;
-			const { a, b, c, d, tx, ty } = matrix.appended(drawn.inverted());
-			const isWhole = (value) => abs$1(value - round(value)) < shiftEpsilon;
-			if (!(b === 0 && c === 0 && abs$1(a - 1) < shiftEpsilon && abs$1(d - 1) < shiftEpsilon && isWhole(tx * ratio) && isWhole(ty * ratio))) return null;
-			const getStart = (value) => value > shiftEpsilon ? ceil(value - shiftEpsilon) : 0;
-			const getEnd = (value, size) => value < size - shiftEpsilon ? floor(value + shiftEpsilon) : size;
-			const left = getStart(tx * ratio);
-			const top = getStart(ty * ratio);
-			const right = getEnd((tx + width) * ratio, element.width);
-			const bottom = getEnd((ty + height) * ratio, element.height);
-			const content = this.#getContent(this._project);
-			if (content) {
-				const getArea = ({ width, height }) => max$1(width, 0) * max$1(height, 0);
-				const shown = matrix._transformBounds(content).scale(ratio, [0, 0]).intersect(0, 0, element.width, element.height);
-				if (getArea(shown.intersect(left, top, right - left, bottom - top)) < getArea(shown) / 2) return null;
-			}
-			const ctx = this._context;
-			ctx.save();
-			ctx.globalCompositeOperation = "copy";
-			ctx.setTransform(1, 0, 0, 1, round(tx * ratio), round(ty * ratio));
-			ctx.drawImage(element, 0, 0);
-			ctx.restore();
-			this.#isMoved = true;
-			return [
-				new Rectangle(0, 0, element.width, top),
-				new Rectangle(0, bottom, element.width, element.height - bottom),
-				new Rectangle(0, top, left, bottom - top),
-				new Rectangle(right, top, element.width - right, bottom - top)
-			].filter((strip) => strip.width > 0 && strip.height > 0).map(({ x, y, width, height }) => new Rectangle(x - 1, y - 1, width + 2, height + 2).scale(1 / ratio, [0, 0]));
-		}
-		#drawOverlay(isViewDrawn) {
-			const tool = this._project?._scope.tool;
-			const shouldDraw = !!tool?.responds("draw");
-			let overlay = this._overlay;
-			if (shouldDraw && !overlay) {
-				overlay = this._overlay = this._element.ownerDocument.createElement("canvas");
-				Object.assign(overlay.style, {
-					position: "absolute",
-					pointerEvents: "none"
-				});
-				isViewDrawn = true;
-			}
-			if (overlay && (isViewDrawn || this._needsOverlay)) {
-				if (shouldDraw) {
-					const element = this._element;
-					if (overlay.previousElementSibling !== element) element.after(overlay);
-					const { start } = getInsets(element);
-					const { width, height } = this._viewSize;
-					const ratio = this._pixelRatio;
-					Object.assign(overlay.style, {
-						left: `${element.offsetLeft + start.width}px`,
-						top: `${element.offsetTop + start.height}px`,
-						width: `${width}px`,
-						height: `${height}px`,
-						zIndex: getStyles(element).zIndex
-					});
-					const ctx = overlay.getContext("2d");
-					const pixelWidth = width * ratio;
-					const pixelHeight = height * ratio;
-					if (overlay.width === pixelWidth && overlay.height === pixelHeight) {
-						ctx.setTransform(1, 0, 0, 1, 0, 0);
-						ctx.clearRect(0, 0, pixelWidth, pixelHeight);
-					} else {
-						overlay.width = pixelWidth;
-						overlay.height = pixelHeight;
-					}
-					ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-					tool._draw(ctx, ratio, this);
-				} else {
-					overlay.remove();
-					this._overlay = null;
-				}
-			}
-			this._needsOverlay = false;
+			super(project, canvas, canvasBackendFactory);
 		}
 	};
 
@@ -30124,7 +30255,6 @@ var paper = (function() {
 	var core_exports = /* @__PURE__ */ __exportAll({
 		AreaText: () => AreaText,
 		Base: () => Base$1,
-		CanvasView: () => CanvasView,
 		ChangeFlag: () => ChangeFlag,
 		Color: () => Color,
 		CompoundPath: () => CompoundPath,
@@ -30195,6 +30325,17 @@ var paper = (function() {
 		splitGraph,
 		traceGraph,
 		traceRegions
+	} };
+
+//#endregion
+//#region src/canvas/index.ts
+/**
+	* The Canvas 2D rendering backend, for `use(canvas)` with `paper/core`.
+	*/
+	const canvas = { feature: {
+		name: "canvas",
+		backend: canvasBackendFactory,
+		CanvasView
 	} };
 
 //#endregion
@@ -30279,10 +30420,11 @@ var paper = (function() {
 	*
 	* @module paper
 	*/
-	use$1(boolean, offset, svg, effects$1, raster$1, tween$1);
+	use$1(canvas, boolean, offset, svg, effects$1, raster$1, tween$1);
 	const { Base, registerClasses, use, effects, raster, tween, ...classes } = core_exports;
 	const members = {
 		...classes,
+		CanvasView,
 		get document() {
 			return getDocument();
 		},

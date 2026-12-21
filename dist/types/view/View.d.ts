@@ -1,12 +1,13 @@
-import { CanvasView, Emitter, Item, KeyEvent, Matrix, MouseEvent, PaperScope, Point, Rectangle, Size, ViewInput } from '../internal.ts';
+import { Emitter, Item, KeyEvent, Matrix, MouseEvent, PaperScope, Point, Rectangle, Size, ViewInput } from '../internal.ts';
 import type { EventHandler, EventHandlers, EventType } from '../core/Emitter.ts';
-import type { ViewUpdate } from '../item/draw.ts';
+import type { BackendPreference, ViewBackend, ViewBackendFactory } from '../core/backends.ts';
 import type { PointLike } from '../basic/Point.ts';
 import type { SizeLike } from '../basic/Size.ts';
 import type { RectangleLike } from '../basic/Rectangle.ts';
 import type { Project } from '../item/Project.ts';
 import type { KeyModifierName, KeyModifiers } from '../event/Key.ts';
 import type { PointerType } from '../event/PointerEvent.ts';
+import type { CanvasView } from './CanvasView.ts';
 export type DispatchOptions = {
     modifiers?: Partial<Pick<KeyModifiers, KeyModifierName>>;
     time?: number;
@@ -58,7 +59,7 @@ export declare class View extends Emitter {
     #private;
     _project: Project | null;
     _element: HTMLCanvasElement | null;
-    _context: CanvasRenderingContext2D | null;
+    _backend: ViewBackend | null;
     _pixelRatio: number;
     _viewSize: Size;
     _matrix: Matrix;
@@ -67,15 +68,21 @@ export declare class View extends Emitter {
     _needsOverlay: boolean;
     _requested: boolean;
     _partialUpdate: boolean;
-    _updateAll: boolean;
-    _updateAreas: Rectangle[];
-    _updateItems: Set<Item>;
-    _drawnMatrix: Matrix | null;
     _fastZoom: boolean;
-    _kept: Picture | null;
     _hasInput: boolean;
     _input: ViewInput;
-    constructor(project: Project, element: HTMLCanvasElement | SizeLike);
+    constructor(project: Project, element: HTMLCanvasElement | OffscreenCanvas | SizeLike | null, factory?: ViewBackendFactory | null);
+    /**
+     * The 2D rendering context of the view's canvas, or `null` for backends
+     * that don't draw with one, such as WebGPU.
+     */
+    get context(): CanvasRenderingContext2D | null;
+    /**
+     * The name of the view's rendering backend, e.g. `'canvas'` or `'webgpu'`,
+     * or `null` for views without one, as in workers.
+     */
+    get backend(): string | null;
+    _setBackend(factory: ViewBackendFactory): void;
     /**
      * Removes this view from the project and frees the associated element.
      */
@@ -115,10 +122,7 @@ export declare class View extends Emitter {
      */
     get fastZoom(): boolean;
     set fastZoom(fastZoom: boolean);
-    _invalidate(item: Item): void;
-    _getPadding(matrix: Matrix): number;
-    _takeUpdate(force?: boolean): ViewUpdate | undefined;
-    _movePicture(matrix: Matrix, drawn: Matrix): Rectangle[] | null;
+    _invalidate(item?: Item, flags?: number): void;
     /**
      * Updates the view if there are changes. Note that when using built-in
      * event handlers for interaction, animation and load events, this method is
@@ -439,7 +443,9 @@ export declare class View extends Emitter {
         character?: string;
     }): boolean;
     static _canvasView: typeof CanvasView | undefined;
-    static create(project: Project, element: HTMLCanvasElement | OffscreenCanvas | string | SizeLike | null): View;
+    static create(project: Project, element: HTMLCanvasElement | OffscreenCanvas | string | SizeLike | null, options?: {
+        backend?: BackendPreference;
+    }): View;
     /**
      * Loops through all views and sets the focus on the first
      * active one.
@@ -762,5 +768,4 @@ export interface View {
      */
     responds(type: string): boolean;
 }
-export declare function splitClip(clip: Rectangle, pixelRatio: number): Rectangle[];
 export {};

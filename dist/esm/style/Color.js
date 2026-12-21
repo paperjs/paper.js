@@ -607,7 +607,7 @@ export class Color extends Base {
     }
     // Returns the components of a gradient color in the coordinates it's drawn
     // in, see getCanvasTransform():
-    #getCanvasComponents(matrix, strokeMatrix) {
+    _getCanvasComponents(matrix, strokeMatrix) {
         const components = this.#components;
         const transform = getCanvasTransform(matrix, strokeMatrix);
         return transform
@@ -618,7 +618,7 @@ export class Color extends Base {
     // canvas only draws circles, or null for other colors. See paintItem():
     _getEllipseMatrix(matrix, strokeMatrix) {
         return this.#type === 'gradient'
-            ? getEllipseMatrix(this.#getCanvasComponents(matrix, strokeMatrix))
+            ? getEllipseMatrix(this._getCanvasComponents(matrix, strokeMatrix))
             : null;
     }
     // Pass the matrix of _getEllipseMatrix() as `ellipse` to get an elliptical
@@ -645,7 +645,7 @@ export class Color extends Base {
         if (this.#type !== 'gradient') {
             return (this._canvasStyle = this.toCSS());
         }
-        const components = this.#getCanvasComponents(matrix, strokeMatrix);
+        const components = this._getCanvasComponents(matrix, strokeMatrix);
         const [gradient, origin, destination] = components;
         let highlight = components[3];
         let canvasGradient;

@@ -40,13 +40,13 @@ export function getFontMetrics(view, font) {
 // Measures with the font set on the view's context, or on one borrowed from
 // the canvas provider, and leaves the context as it was:
 function measure(view, font, callback, fallback) {
-    const ctx = view._context ?? getContext({ width: 1, height: 1 });
+    const ctx = view.context ?? getContext({ width: 1, height: 1 });
     if (ctx) {
         ctx.save();
         ctx.font = font;
         const result = callback(ctx);
         ctx.restore();
-        if (ctx !== view._context) {
+        if (ctx !== view.context) {
             releaseCanvas(ctx);
         }
         return result;

@@ -1,0 +1,1205 @@
+/*
+ * Paper.js - The Swiss Army Knife of Vector Graphics Scripting.
+ * http://paperjs.org/
+ *
+ * Copyright (c) 2011 - 2026, Jürg Lehni & Jonathan Puckey
+ * http://juerglehni.com/ & https://puckey.studio/
+ *
+ * Distributed under the MIT license. See LICENSE file for details.
+ *
+ * All rights reserved.
+ */
+import { ChangeFlag, Color, CompoundPath, Group, Matrix, Path, Raster, Rectangle, Shape, SymbolItem, TextItem, clamp, getPathDashes, getPathSegments, getStrokeAlignment, withInheritedStyle } from "../internal.js";
+import { TextureAtlas, rasterizeShadowBitmap, rasterizeTextItem } from "./TextureAtlas.js";
+const { abs, hypot, max, min } = Math;
+export const INVALID_U32 = 0xffffffff;
+// Paint flag bit positions (shared with WGSL shaders):
+export const PAINT_EVEN_ODD = 1 << 0;
+export const PAINT_HAS_FILL = 1 << 1;
+export const PAINT_HAS_STROKE = 1 << 2;
+export const PAINT_STROKE_SCALING = 1 << 3;
+export const PAINT_STROKE_FIRST = 1 << 4;
+export const PAINT_CAP_SHIFT = 5; // 2 bits: 0=butt, 1=round, 2=square
+export const PAINT_JOIN_SHIFT = 7; // 2 bits: 0=miter, 1=round, 2=bevel
+export const PAINT_FILL_GRAD = 1 << 9;
+export const PAINT_STROKE_GRAD = 1 << 10;
+export const PAINT_BLEND_SHIFT = 11; // 5 bits: blend/composite mode (0..31)
+export const PAINT_IS_CLIP = 1 << 16;
+export const PAINT_FILL_TEX = 1 << 17;
+export const PAINT_STROKE_TEX = 1 << 18;
+export const PAINT_STROKE_CLIP_INVERT = 1 << 19;
+export const PAINT_PUSH_LAYER = 1 << 20;
+export const PAINT_POP_LAYER = 1 << 21;
+export const PAINT_IS_STROKE_CLIP = 1 << 22;
+export const PAINT_FULL_RECT = 1 << 23;
+// CubicRef info flag bits (top 4 bits of u32; bottom 28 bits = itemIdx):
+export const CUBIC_START_CAP = 1 << 28;
+export const CUBIC_END_CAP = 1 << 29;
+export const CUBIC_FILL_ONLY = 1 << 30;
+export const CUBIC_STROKE_ONLY = 1 << 31;
+// All 33 Paper.js blend & Porter-Duff composite modes (5-bit index 0..31):
+export const BLEND_MODE_INDEX = {
+    'normal': 0,
+    'source-over': 0,
+    'multiply': 1,
+    'screen': 2,
+    'overlay': 3,
+    'darken': 4,
+    'lighten': 5,
+    'color-dodge': 6,
+    'color-burn': 7,
+    'hard-light': 8,
+    'soft-light': 9,
+    'difference': 10,
+    'exclusion': 11,
+    'subtract': 12,
+    'add': 13,
+    'negation': 14,
+    'average': 15,
+    'pin-light': 16,
+    'hue': 17,
+    'saturation': 18,
+    'color': 19,
+    'luminosity': 20,
+    'destination-out': 21,
+    'destination-in': 22,
+    'destination-over': 23,
+    'destination-atop': 24,
+    'source-in': 25,
+    'source-out': 26,
+    'source-atop': 27,
+    'lighter': 28,
+    'darker': 29,
+    'copy': 30,
+    'xor': 31
+};
+// Porter-Duff modes that clear destination pixels where source coverage is 0:
+export function isClearingBlend(mode) {
+    return (mode === 22 ||
+        mode === 24 ||
+        mode === 25 ||
+        mode === 26 ||
+        mode === 30);
+}
+const CAP_INDEX = {
+    butt: 0,
+    round: 1,
+    square: 2
+};
+const JOIN_INDEX = {
+    miter: 0,
+    round: 1,
+    bevel: 2
+};
+/**
+ * Tracks Paper.js scene graph invalidations and packs the project into flat
+ * GPU-ready typed arrays for WebGPU rendering.
+ */
+export class SceneSync {
+    #dirtyFull = true;
+    #atlas = new TextureAtlas();
+    #atlasDirty = true;
+    #lastAtlasPacks = [];
+    #lastAtlasRegions = [];
+    #textCache = new WeakMap();
+    #shadowCache = new WeakMap();
+    #lastViewScale = 1;
+    #lastBufferVersion = -1;
+    #hasScaledBitmaps = false;
+    #maxScaledBitmapCap = 1;
+    #hasEffects = false;
+    #hasViewportClearing = false;
+    drawHandlers = [];
+    setMaxTextureDimension(maxTexDim) {
+        this.#atlas.setMaxDimension(maxTexDim);
+        this.#atlasDirty = true;
+    }
+    invalidate(item, flags) {
+        if (flags !== undefined &&
+            (flags & ChangeFlag.SELECTION) &&
+            !(flags &
+                ~(ChangeFlag.SELECTION | ChangeFlag.ATTRIBUTE | ChangeFlag.APPEARANCE))) {
+            return false;
+        }
+        if (!item &&
+            flags !== undefined &&
+            (flags & ChangeFlag.VIEW) &&
+            !(flags & ~(ChangeFlag.VIEW | ChangeFlag.APPEARANCE))) {
+            if (this.#hasEffects || this.#hasViewportClearing) {
+                this.#dirtyFull = true;
+            }
+            return true;
+        }
+        this.#dirtyFull = true;
+        if (!item) {
+            return true;
+        }
+        if (flags === undefined || (flags & ChangeFlag.PIXELS)) {
+            this.#atlasDirty = true;
+        }
+        const isPureMatrix = (flags !== undefined &&
+            !!(flags & ChangeFlag.MATRIX) &&
+            !(flags &
+                ~(ChangeFlag.MATRIX | ChangeFlag.GEOMETRY | ChangeFlag.APPEARANCE)));
+        if (flags === undefined || (!(isPureMatrix && !item._applyMatrix) &&
+            (flags & (ChangeFlag.CONTENT |
+                ChangeFlag.STYLE |
+                ChangeFlag.STROKE |
+                ChangeFlag.GEOMETRY |
+                ChangeFlag.SEGMENTS)))) {
+            if (item instanceof SymbolItem) {
+                this.#textCache = new WeakMap();
+            }
+            else {
+                this.#textCache.delete(item);
+            }
+        }
+        if (flags === undefined || !(isPureMatrix && !item._applyMatrix)) {
+            this.#shadowCache.delete(item);
+        }
+        for (let parent = item._parent; parent; parent = parent._parent) {
+            this.#shadowCache.delete(parent);
+        }
+        return true;
+    }
+    reset() {
+        this.#dirtyFull = true;
+        this.#textCache = new WeakMap();
+        this.#shadowCache = new WeakMap();
+        this.#atlasDirty = true;
+        this.#lastAtlasPacks.length = 0;
+        this.#lastAtlasRegions.length = 0;
+        this.drawHandlers.length = 0;
+        this.#lastBufferVersion = -1;
+        this.#hasScaledBitmaps = false;
+        this.#maxScaledBitmapCap = 1;
+        this.#hasEffects = false;
+        this.#hasViewportClearing = false;
+        this.#atlas.dispose();
+    }
+    sync(project, renderScale = 1, viewportWorld, viewMatrix, preventedItems) {
+        // Hosts that draw their own nodes only run hosting.draw() on the overlay
+        // and never ask Paper to pack or render the scene graph:
+        if (project._hosting && !project._hosting.shouldDrawItems) {
+            this.drawHandlers.length = 0;
+            return { kind: 'none' };
+        }
+        // Re-rasterize cached text/pattern/shadow bitmaps when zoom changes enough
+        // within the active scale cap (avoid pointless repacks past the cap):
+        if (!this.#dirtyFull &&
+            this.#hasScaledBitmaps &&
+            !isScaleFresh(min(this.#lastViewScale, this.#maxScaledBitmapCap), min(renderScale, this.#maxScaledBitmapCap))) {
+            this.#dirtyFull = true;
+        }
+        if (!this.#dirtyFull) {
+            return { kind: 'none' };
+        }
+        this.#dirtyFull = false;
+        this.#lastViewScale = renderScale;
+        return {
+            kind: 'full',
+            scene: this.#packFull(project, renderScale, viewportWorld ?? null, viewMatrix ?? null, preventedItems ?? null)
+        };
+    }
+    #packFull(project, renderScale, viewportWorld, viewMatrix, preventedItems) {
+        this.#hasScaledBitmaps = false;
+        this.#maxScaledBitmapCap = 1;
+        this.#hasEffects = false;
+        this.#hasViewportClearing = false;
+        if (this.#lastBufferVersion !== project._bufferVersion) {
+            // Definition#_changed() bumps project._bufferVersion, so clear cached
+            // bitmaps only when a definition actually changed (not on child-owned
+            // item-less invalidations such as an animating PathText path):
+            this.#textCache = new WeakMap();
+            this.#shadowCache = new WeakMap();
+            this.#lastBufferVersion = project._bufferVersion;
+        }
+        this.drawHandlers.length = 0;
+        const updateVersion = ++project._updateVersion;
+        const maxTexDim = this.#atlas.maxDimension;
+        let approxItems = 64;
+        for (const layer of project._children) {
+            approxItems += layer._children.length;
+        }
+        let segBuf = new Float32Array(max(4096, approxItems * 24));
+        let segLen = 0;
+        let cubicBuf = new Uint32Array(max(4096, approxItems * 16));
+        let cubicLen = 0;
+        let trBuf = new Float32Array(max(1024, approxItems * 8));
+        let trLen = 0;
+        let paintCap = max(128, approxItems);
+        let paintBuf = new ArrayBuffer(paintCap * 64);
+        let paintF = new Float32Array(paintBuf);
+        let paintU = new Uint32Array(paintBuf);
+        let itemCount = 0;
+        const ensureSeg = (extra) => {
+            segBuf = growTypedArray(segBuf, segLen, segLen + extra);
+        };
+        const ensureCubic = (extra) => {
+            cubicBuf = growTypedArray(cubicBuf, cubicLen, cubicLen + extra);
+        };
+        const allocSlot = (a, b, c, d, tx, ty) => {
+            const idx = itemCount++;
+            trBuf = growTypedArray(trBuf, trLen, trLen + 8);
+            trBuf[trLen] = a;
+            trBuf[trLen + 1] = c;
+            trBuf[trLen + 2] = tx;
+            trBuf[trLen + 3] = 0;
+            trBuf[trLen + 4] = b;
+            trBuf[trLen + 5] = d;
+            trBuf[trLen + 6] = ty;
+            trBuf[trLen + 7] = 0;
+            trLen += 8;
+            if (itemCount > paintCap) {
+                paintCap *= 2;
+                const nextBuf = new ArrayBuffer(paintCap * 64);
+                new Uint32Array(nextBuf).set(paintU);
+                paintBuf = nextBuf;
+                paintF = new Float32Array(paintBuf);
+                paintU = new Uint32Array(paintBuf);
+            }
+            return idx;
+        };
+        const gradEntries = [];
+        const pendingPacks = [];
+        const texEntries = [];
+        const packedPatterns = new Map();
+        const queueAtlasPack = (source, srcW, srcH, repeat) => {
+            if (!(srcW > 0 && srcH > 0)) {
+                return -1;
+            }
+            const idx = pendingPacks.length;
+            pendingPacks.push({ source, srcW, srcH, repeat });
+            return idx;
+        };
+        const addGradient = (color, parentMatrix) => {
+            if (!color || color.type !== 'gradient') {
+                return -1;
+            }
+            const idx = gradEntries.length;
+            gradEntries.push({ color, parentMatrix });
+            return idx;
+        };
+        const addPatternTexture = (color, parentMatrix, worldMatrix) => {
+            if (!color || color.type !== 'pattern' || !color.pattern) {
+                return -1;
+            }
+            this.#hasScaledBitmaps = true;
+            const { pattern } = color;
+            const itemScale = hypot(worldMatrix._values[0], worldMatrix._values[1]);
+            const repeat = pattern._getRepeat();
+            const maxPatScale = repeat
+                ? max(1, min(16, (maxTexDim - 4) /
+                    max(repeat.bounds.width, repeat.bounds.height, 1)))
+                : 16;
+            this.#maxScaledBitmapCap = max(this.#maxScaledBitmapCap, itemScale > 0 ? maxPatScale / itemScale : maxPatScale);
+            const tile = pattern._getTileCanvas(clamp(renderScale * itemScale, 1, maxPatScale));
+            if (!tile) {
+                return -1;
+            }
+            let packIdx = packedPatterns.get(pattern);
+            if (packIdx === undefined) {
+                packIdx = queueAtlasPack(tile.canvas, tile.size.width, tile.size.height, true);
+                if (packIdx < 0) {
+                    return -1;
+                }
+                packedPatterns.set(pattern, packIdx);
+            }
+            const placement = color.matrix ?? new Matrix();
+            const tileToWorld = parentMatrix
+                .appended(placement)
+                .append(new Matrix()
+                .translate(tile.bounds.point)
+                .scale(tile.bounds.width, tile.bounds.height));
+            const worldToLocal = tileToWorld.inverted();
+            if (!worldToLocal) {
+                return -1;
+            }
+            const idx = texEntries.length;
+            texEntries.push({ packIdx, worldToLocal, repeat: true });
+            return idx;
+        };
+        const pushRectQuad = (rect, itemIdx) => {
+            const segBase = segLen / 6;
+            const { left, top, right, bottom } = rect;
+            ensureSeg(24);
+            segBuf.set([
+                left,
+                top,
+                0,
+                0,
+                0,
+                0,
+                right,
+                top,
+                0,
+                0,
+                0,
+                0,
+                right,
+                bottom,
+                0,
+                0,
+                0,
+                0,
+                left,
+                bottom,
+                0,
+                0,
+                0,
+                0
+            ], segLen);
+            segLen += 24;
+            ensureCubic(16);
+            const meta = (itemIdx | CUBIC_FILL_ONLY) >>> 0;
+            for (let i = 0; i < 4; i++) {
+                cubicBuf[cubicLen] = segBase + i;
+                cubicBuf[cubicLen + 1] = segBase + ((i + 1) % 4);
+                cubicBuf[cubicLen + 2] = INVALID_U32;
+                cubicBuf[cubicLen + 3] = meta;
+                cubicLen += 4;
+            }
+        };
+        // Expands drawBbox to cover an enclosing rect for clearing Porter-Duff
+        // modes without contributing any winding/area:
+        const pushBboxAnchor = (rect, worldMatrix, itemIdx) => {
+            const inv = worldMatrix.inverted();
+            if (inv) {
+                const local = inv._transformBounds(rect);
+                const segBase = segLen / 6;
+                ensureSeg(12);
+                segBuf.set([
+                    local.left,
+                    local.top,
+                    0,
+                    0,
+                    0,
+                    0,
+                    local.right,
+                    local.bottom,
+                    0,
+                    0,
+                    0,
+                    0
+                ], segLen);
+                segLen += 12;
+                ensureCubic(8);
+                const meta = (itemIdx | CUBIC_FILL_ONLY) >>> 0;
+                cubicBuf[cubicLen] = segBase;
+                cubicBuf[cubicLen + 1] = segBase;
+                cubicBuf[cubicLen + 2] = INVALID_U32;
+                cubicBuf[cubicLen + 3] = meta;
+                cubicBuf[cubicLen + 4] = segBase + 1;
+                cubicBuf[cubicLen + 5] = segBase + 1;
+                cubicBuf[cubicLen + 6] = INVALID_U32;
+                cubicBuf[cubicLen + 7] = meta;
+                cubicLen += 8;
+            }
+        };
+        const emitCurveRefs = (segBase, count, closed, itemIdx, hasFill, extraMetaFlags) => {
+            const curveCount = closed ? count : count - 1;
+            const needsClose = (!closed &&
+                hasFill &&
+                !(extraMetaFlags & CUBIC_STROKE_ONLY));
+            ensureCubic((curveCount + (needsClose ? 1 : 0)) * 4);
+            const baseMeta = (itemIdx | extraMetaFlags) >>> 0;
+            if (closed) {
+                for (let i = 0; i < curveCount; i++) {
+                    cubicBuf[cubicLen] = segBase + i;
+                    cubicBuf[cubicLen + 1] = segBase + (i + 1 === count ? 0 : i + 1);
+                    cubicBuf[cubicLen + 2] = segBase + ((i + 2) % count);
+                    cubicBuf[cubicLen + 3] = baseMeta;
+                    cubicLen += 4;
+                }
+            }
+            else {
+                for (let i = 0; i < curveCount; i++) {
+                    let meta = baseMeta;
+                    if (i === 0) {
+                        meta = (meta | CUBIC_START_CAP) >>> 0;
+                    }
+                    if (i === curveCount - 1) {
+                        meta = (meta | CUBIC_END_CAP) >>> 0;
+                    }
+                    cubicBuf[cubicLen] = segBase + i;
+                    cubicBuf[cubicLen + 1] = segBase + i + 1;
+                    cubicBuf[cubicLen + 2] = i + 2 < count ? segBase + i + 2 : INVALID_U32;
+                    cubicBuf[cubicLen + 3] = meta;
+                    cubicLen += 4;
+                }
+            }
+            if (needsClose) {
+                const lastBase = (segBase + count - 1) * 6;
+                const firstBase = segBase * 6;
+                const closeBase = segLen / 6;
+                ensureSeg(12);
+                segBuf.set([
+                    segBuf[lastBase],
+                    segBuf[lastBase + 1],
+                    0,
+                    0,
+                    0,
+                    0,
+                    segBuf[firstBase],
+                    segBuf[firstBase + 1],
+                    0,
+                    0,
+                    0,
+                    0
+                ], segLen);
+                segLen += 12;
+                cubicBuf[cubicLen] = closeBase;
+                cubicBuf[cubicLen + 1] = closeBase + 1;
+                cubicBuf[cubicLen + 2] = INVALID_U32;
+                cubicBuf[cubicLen + 3] = (itemIdx | CUBIC_FILL_ONLY) >>> 0;
+                cubicLen += 4;
+            }
+        };
+        const pushCurveSegments = (count, closed, itemIdx, hasFill, extraMetaFlags, write) => {
+            if (count >= 2) {
+                const segBase = segLen / 6;
+                ensureSeg(count * 6);
+                write(segBuf, segLen);
+                segLen += count * 6;
+                emitCurveRefs(segBase, count, closed, itemIdx, hasFill, extraMetaFlags);
+            }
+        };
+        const pushPathDirect = (path, itemIdx, hasFill) => {
+            const segments = path._segments;
+            pushCurveSegments(segments.length, path._closed, itemIdx, hasFill, 0, (buf, off) => {
+                for (let i = 0; i < segments.length; i++) {
+                    const seg = segments[i];
+                    const o = off + i * 6;
+                    buf[o] = seg._point._x;
+                    buf[o + 1] = seg._point._y;
+                    buf[o + 2] = seg._handleIn._x;
+                    buf[o + 3] = seg._handleIn._y;
+                    buf[o + 4] = seg._handleOut._x;
+                    buf[o + 5] = seg._handleOut._y;
+                }
+            });
+        };
+        const pushSubpath = (pathValues, itemIdx, hasFill, extraMetaFlags) => {
+            const segments = getPathSegments(pathValues);
+            pushCurveSegments(segments.length, pathValues.closed, itemIdx, hasFill, extraMetaFlags, (buf, off) => {
+                for (let i = 0; i < segments.length; i++) {
+                    const [pt, hIn, hOut] = segments[i];
+                    const o = off + i * 6;
+                    buf[o] = pt[0];
+                    buf[o + 1] = pt[1];
+                    buf[o + 2] = hIn[0];
+                    buf[o + 3] = hIn[1];
+                    buf[o + 4] = hOut[0];
+                    buf[o + 5] = hOut[1];
+                }
+            });
+        };
+        const markClearing = (blendIndex, enclosingRect) => {
+            const clearing = isClearingBlend(blendIndex);
+            if (clearing && enclosingRect === viewportWorld) {
+                this.#hasViewportClearing = true;
+            }
+            return clearing;
+        };
+        const pushLayerMarker = (kind, worldRect, opacity, blendIndex, clipSlot, fullRect = false) => {
+            const idx = allocSlot(1, 0, 0, 1, 0, 0);
+            const off = idx * 16;
+            paintF.fill(0, off, off + 9);
+            paintF[off + 9] = 10;
+            paintF[off + 10] = opacity;
+            let flags = PAINT_HAS_FILL | ((blendIndex & 31) << PAINT_BLEND_SHIFT);
+            flags |= kind === 'push' ? PAINT_PUSH_LAYER : PAINT_POP_LAYER;
+            if (fullRect) {
+                flags |= PAINT_FULL_RECT;
+            }
+            paintU[off + 11] = flags >>> 0;
+            paintU[off + 12] = clipSlot >>> 0;
+            paintU[off + 13] = INVALID_U32;
+            paintU[off + 14] = 0;
+            paintU[off + 15] = 0;
+            pushRectQuad(worldRect, idx);
+        };
+        const pushTexturedQuad = (source, srcW, srcH, localRect, worldMatrix, opacity, blendIndex, clipSlot, enclosingRect) => {
+            const packIdx = queueAtlasPack(source, srcW, srcH, false);
+            if (packIdx >= 0) {
+                const localToWorld = worldMatrix.appended(new Matrix()
+                    .translate(localRect.x, localRect.y)
+                    .scale(localRect.width, localRect.height));
+                const worldToLocal = localToWorld.inverted();
+                if (worldToLocal) {
+                    const texIdx = texEntries.length;
+                    texEntries.push({ packIdx, worldToLocal, repeat: false });
+                    const [a, b, c, d, tx, ty] = worldMatrix._values;
+                    const idx = allocSlot(a, b, c, d, tx, ty);
+                    const off = idx * 16;
+                    paintF[off] = texIdx;
+                    paintF[off + 1] = 0;
+                    paintF[off + 2] = 0;
+                    paintF[off + 3] = 1;
+                    paintF.fill(0, off + 4, off + 9);
+                    paintF[off + 9] = 10;
+                    paintF[off + 10] = opacity;
+                    let flags = (PAINT_HAS_FILL |
+                        PAINT_FILL_TEX |
+                        ((blendIndex & 31) << PAINT_BLEND_SHIFT));
+                    const clearing = markClearing(blendIndex, enclosingRect);
+                    if (clearing) {
+                        flags |= PAINT_FULL_RECT;
+                    }
+                    paintU[off + 11] = flags >>> 0;
+                    paintU[off + 12] = clipSlot >>> 0;
+                    paintU[off + 13] = INVALID_U32;
+                    paintU[off + 14] = 0;
+                    paintU[off + 15] = 0;
+                    pushRectQuad(localRect, idx);
+                    if (clearing && enclosingRect) {
+                        pushBboxAnchor(enclosingRect, worldMatrix, idx);
+                    }
+                }
+            }
+        };
+        const emitItemGeometry = (item, itemIdx, hasFill, hasStroke) => {
+            const style = item._style;
+            const dashArray = hasStroke ? style._getOwn('dashArray') : null;
+            const hasDashes = !!(dashArray && dashArray.length > 0);
+            if (!hasDashes && item instanceof Path) {
+                pushPathDirect(item, itemIdx, hasFill);
+                return;
+            }
+            const dashOffset = hasDashes ? style._getOwn('dashOffset') ?? 0 : 0;
+            const dashAlign = hasDashes
+                ? style._getOwn('dashAlignment') ?? 'exact'
+                : 'exact';
+            const emitOne = (pathVal) => {
+                if (hasDashes) {
+                    const dashes = getPathDashes(pathVal, dashArray, dashOffset, dashAlign);
+                    if (dashes) {
+                        if (hasFill) {
+                            pushSubpath(pathVal, itemIdx, true, CUBIC_FILL_ONLY);
+                        }
+                        for (const dash of dashes) {
+                            pushSubpath(dash.path, itemIdx, false, CUBIC_STROKE_ONLY);
+                        }
+                        return;
+                    }
+                }
+                pushSubpath(pathVal, itemIdx, hasFill, 0);
+            };
+            if (item instanceof Path) {
+                const pathVal = item._getPathValues(null)[0];
+                if (pathVal) {
+                    emitOne(pathVal);
+                }
+            }
+            else if (item instanceof CompoundPath) {
+                if (!hasDashes) {
+                    for (const child of item._children) {
+                        if (child instanceof Path && child._matrix.isIdentity()) {
+                            pushPathDirect(child, itemIdx, hasFill);
+                        }
+                        else {
+                            for (const pathVal of child._getPathValues(child._matrix.isIdentity() ? null : child._matrix)) {
+                                pushSubpath(pathVal, itemIdx, hasFill, 0);
+                            }
+                        }
+                    }
+                }
+                else {
+                    for (const pathVal of item._getPathValues(null)) {
+                        emitOne(pathVal);
+                    }
+                }
+            }
+            else if (item instanceof Shape) {
+                for (const pathVal of item._getPathValues(null)) {
+                    emitOne(pathVal);
+                }
+            }
+        };
+        const emitStrokeAlignmentClip = (item, worldMatrix) => {
+            const alignment = getStrokeAlignment(item);
+            if (alignment === 'center') {
+                return { slot: INVALID_U32, invert: false, widthMult: 1 };
+            }
+            const [a, b, c, d, tx, ty] = worldMatrix._values;
+            const slot = allocSlot(a, b, c, d, tx, ty);
+            writeItemPaint(paintF, paintU, slot * 16, item, {
+                opacity: 1,
+                clipSlot: INVALID_U32,
+                isClip: true,
+                isStrokeClip: true
+            });
+            emitItemGeometry(item, slot, true, false);
+            return { slot, invert: alignment === 'outside', widthMult: 2 };
+        };
+        const maybeEmitShadow = (item, worldMatrix, opacity, clipSlot, blendIndex, inSymbol) => {
+            const style = item._style;
+            if (!style.hasShadow()) {
+                return;
+            }
+            const shadowColor = style._getOwn('shadowColor');
+            if (!shadowColor) {
+                return;
+            }
+            const rawOffset = item.shadowOffset;
+            const rawBlur = style._getOwn('shadowBlur') ?? 0;
+            const [ma, mb, mc, md, mtx, mty] = worldMatrix._values;
+            const worldScale = hypot(ma, mb);
+            const offsetX = ma * rawOffset.x + mc * rawOffset.y;
+            const offsetY = mb * rawOffset.x + md * rawOffset.y;
+            const blur = abs(rawBlur) * worldScale;
+            const hasFill = style.hasFill();
+            const hasStroke = style.hasStroke();
+            // Vector fast path for sharp shadows without fill+stroke overlap; items
+            // with both fill and stroke rasterize as one silhouette so translucent
+            // shadow alpha does not double in the overlap region:
+            if (blur <= 0.1 &&
+                !(hasFill && hasStroke) && (item instanceof Path ||
+                item instanceof CompoundPath ||
+                item instanceof Shape)) {
+                if (hasFill || hasStroke) {
+                    const [r, g, b] = shadowColor._convert('rgb');
+                    const shadowWorld = new Matrix()
+                        .translate(offsetX, offsetY)
+                        .append(worldMatrix);
+                    const align = hasStroke
+                        ? emitStrokeAlignmentClip(item, shadowWorld)
+                        : { slot: INVALID_U32, invert: false, widthMult: 1 };
+                    const [a, b2, c, d, tx, ty] = shadowWorld._values;
+                    const idx = allocSlot(a, b2, c, d, tx, ty);
+                    const rgba = [
+                        r,
+                        g,
+                        b,
+                        shadowColor.alpha
+                    ];
+                    writeItemPaint(paintF, paintU, idx * 16, item, {
+                        opacity,
+                        clipSlot,
+                        strokeClipSlot: align.slot,
+                        strokeClipInvert: align.invert,
+                        blendIndex,
+                        strokeWidthMult: align.widthMult,
+                        overrideFillColor: hasFill ? rgba : undefined,
+                        overrideStrokeColor: hasStroke ? rgba : undefined,
+                        overrideHasFill: hasFill,
+                        overrideHasStroke: hasStroke
+                    });
+                    emitItemGeometry(item, idx, hasFill, hasStroke);
+                }
+            }
+            else {
+                this.#hasScaledBitmaps = true;
+                this.#maxScaledBitmapCap = max(this.#maxScaledBitmapCap, 2);
+                const effScale = clamp(renderScale, 1, 2);
+                const colorCss = shadowColor.toCSS();
+                const cached = !inSymbol ? this.#shadowCache.get(item) : undefined;
+                let bmp = null;
+                let quadBounds = null;
+                if (cached &&
+                    isScaleFresh(cached.scale, effScale) &&
+                    cached.a === ma &&
+                    cached.b === mb &&
+                    cached.c === mc &&
+                    cached.d === md &&
+                    cached.offsetX === offsetX &&
+                    cached.offsetY === offsetY &&
+                    cached.blur === blur &&
+                    cached.colorCss === colorCss) {
+                    bmp = cached.bmp;
+                    const dx = mtx - cached.tx;
+                    const dy = mty - cached.ty;
+                    quadBounds =
+                        dx || dy
+                            ? new Rectangle(bmp.bounds.x + dx, bmp.bounds.y + dy, bmp.bounds.width, bmp.bounds.height)
+                            : bmp.bounds;
+                }
+                else {
+                    bmp = rasterizeShadowBitmap(item, worldMatrix, blur, offsetX, offsetY, effScale);
+                    if (bmp) {
+                        quadBounds = bmp.bounds;
+                        if (!inSymbol) {
+                            this.#shadowCache.set(item, {
+                                scale: effScale,
+                                a: ma,
+                                b: mb,
+                                c: mc,
+                                d: md,
+                                tx: mtx,
+                                ty: mty,
+                                offsetX,
+                                offsetY,
+                                blur,
+                                colorCss,
+                                bmp
+                            });
+                        }
+                    }
+                }
+                if (bmp && quadBounds) {
+                    pushTexturedQuad(bmp.canvas, bmp.pixelW, bmp.pixelH, quadBounds, new Matrix(), opacity, blendIndex, clipSlot, null);
+                }
+            }
+        };
+        const pushDrawable = (item, parentMatrix, worldMatrix, opacity, blendIndex, clipSlot, isClip, inSymbol, enclosingRect) => {
+            const style = item._style;
+            const fillColor = style._getOwn('fillColor');
+            const strokeColor = style._getOwn('strokeColor');
+            const hasFill = isClip || style.hasFill();
+            const hasStroke = !isClip && style.hasStroke();
+            if (!hasFill && !hasStroke) {
+                return INVALID_U32;
+            }
+            const effOpacity = isClip ? 1 : opacity;
+            const effBlend = isClip ? 0 : blendIndex;
+            const clearing = !isClip && markClearing(effBlend, enclosingRect);
+            const needsItemIsolation = (!isClip &&
+                !item._canComposite() &&
+                (effOpacity < 1 || effBlend !== 0));
+            if (!isClip) {
+                maybeEmitShadow(item, worldMatrix, effOpacity, clipSlot, effBlend, inSymbol);
+            }
+            const align = hasStroke && !isClip
+                ? emitStrokeAlignmentClip(item, worldMatrix)
+                : { slot: INVALID_U32, invert: false, widthMult: 1 };
+            let isoRect = null;
+            if (needsItemIsolation) {
+                const bounds = item.getBounds({ internal: true, stroke: true });
+                const worldRect = worldMatrix._transformBounds(bounds).expand(16);
+                isoRect =
+                    clearing && enclosingRect ? enclosingRect.unite(worldRect) : worldRect;
+                pushLayerMarker('push', isoRect, 1, 0, INVALID_U32, clearing);
+            }
+            const fillGradIdx = !isClip && hasFill ? addGradient(fillColor, parentMatrix) : -1;
+            const strokeGradIdx = !isClip && hasStroke ? addGradient(strokeColor, parentMatrix) : -1;
+            const fillTexIdx = !isClip && hasFill
+                ? addPatternTexture(fillColor, parentMatrix, worldMatrix)
+                : -1;
+            const strokeTexIdx = !isClip && hasStroke
+                ? addPatternTexture(strokeColor, parentMatrix, worldMatrix)
+                : -1;
+            const [a, b, c, d, tx, ty] = worldMatrix._values;
+            const itemIdx = allocSlot(a, b, c, d, tx, ty);
+            const itemClip = needsItemIsolation ? INVALID_U32 : clipSlot;
+            const itemFullRect = clearing && !needsItemIsolation;
+            writeItemPaint(paintF, paintU, itemIdx * 16, item, {
+                opacity: needsItemIsolation ? 1 : effOpacity,
+                clipSlot: itemClip,
+                strokeClipSlot: align.slot,
+                strokeClipInvert: align.invert,
+                isClip,
+                blendIndex: needsItemIsolation ? 0 : effBlend,
+                fillGradIdx,
+                strokeGradIdx,
+                fillTexIdx,
+                strokeTexIdx,
+                strokeWidthMult: align.widthMult,
+                fullRect: itemFullRect
+            });
+            emitItemGeometry(item, itemIdx, hasFill, hasStroke);
+            if (itemFullRect && enclosingRect) {
+                pushBboxAnchor(enclosingRect, worldMatrix, itemIdx);
+            }
+            if (needsItemIsolation && isoRect) {
+                pushLayerMarker('pop', isoRect, effOpacity, effBlend, clipSlot, clearing);
+            }
+            return itemIdx;
+        };
+        const maybeIsolate = (isolate, boundsItem, worldMatrix, opacity, blendIndex, clipSlot, enclosingRect, body) => {
+            if (isolate) {
+                const clearing = markClearing(blendIndex, enclosingRect);
+                const bounds = boundsItem.getBounds({
+                    internal: true,
+                    stroke: true,
+                    shadow: true
+                });
+                const rawRect = worldMatrix._transformBounds(bounds).expand(16);
+                const worldRect = clearing && enclosingRect ? enclosingRect.unite(rawRect) : rawRect;
+                pushLayerMarker('push', worldRect, 1, 0, INVALID_U32, clearing);
+                body(INVALID_U32, worldRect);
+                pushLayerMarker('pop', worldRect, opacity, blendIndex, clipSlot, clearing);
+            }
+            else {
+                body(clipSlot, enclosingRect);
+            }
+        };
+        const walk = (item, parentMatrix, clipSlot, placementKey, enclosingRect) => {
+            const inSymbol = placementKey.length > 0;
+            const opacity = clamp(item._opacity, 0, 1);
+            if (!item._visible || opacity === 0) {
+                return;
+            }
+            const matrix = item._matrix;
+            const worldMatrix = matrix.isIdentity()
+                ? parentMatrix
+                : parentMatrix.isIdentity()
+                    ? matrix
+                    : parentMatrix.appended(matrix);
+            if (!worldMatrix.isInvertible()) {
+                return;
+            }
+            if (!inSymbol) {
+                item._updateVersion = updateVersion;
+            }
+            if (!item._clipMask && item.responds('draw')) {
+                this.drawHandlers.push({ item, worldMatrix });
+            }
+            if (preventedItems?.has(item)) {
+                return;
+            }
+            const blendIndex = BLEND_MODE_INDEX[item._blendMode] ?? 0;
+            const hasBlendOrAlpha = opacity < 1 || blendIndex !== 0;
+            if (item._hasEffects()) {
+                this.#hasEffects = true;
+                const effectMatrix = viewMatrix
+                    ? viewMatrix.appended(worldMatrix)
+                    : worldMatrix;
+                const output = item._getEffectOutput(effectMatrix);
+                if (output) {
+                    maybeIsolate(hasBlendOrAlpha, output, worldMatrix, opacity, blendIndex, clipSlot, enclosingRect, (nextClip, nextEnclosing) => walk(output, worldMatrix, nextClip, placementKey, nextEnclosing));
+                    return;
+                }
+            }
+            if (item instanceof Group) {
+                const clipItem = item._getClipItem();
+                const needsIso = (item._children.length > 0 &&
+                    (item._isolated || hasBlendOrAlpha));
+                let nextClip = needsIso ? INVALID_U32 : clipSlot;
+                if (clipItem && clipItem._visible) {
+                    const clipWorld = clipItem._matrix.isIdentity()
+                        ? worldMatrix
+                        : worldMatrix.appended(clipItem._matrix);
+                    if (clipItem instanceof Path ||
+                        clipItem instanceof CompoundPath ||
+                        clipItem instanceof Shape) {
+                        nextClip = pushDrawable(clipItem, worldMatrix, clipWorld, 1, 0, nextClip, true, inSymbol, enclosingRect);
+                    }
+                }
+                maybeIsolate(needsIso, item, worldMatrix, opacity, blendIndex, clipSlot, enclosingRect, (_isoClip, nextEnclosing) => {
+                    for (const child of item._children) {
+                        if (child !== clipItem) {
+                            walk(child, worldMatrix, nextClip, placementKey, nextEnclosing);
+                        }
+                    }
+                });
+            }
+            else if (item instanceof SymbolItem) {
+                const defItem = item._definition?._item;
+                if (defItem) {
+                    const nextKey = placementKey
+                        ? `${placementKey}/${item._id}`
+                        : String(item._id);
+                    maybeIsolate(hasBlendOrAlpha, item, worldMatrix, opacity, blendIndex, clipSlot, enclosingRect, (nextClip, nextEnclosing) => withInheritedStyle(item._style, () => walk(defItem, worldMatrix, nextClip, nextKey, nextEnclosing)));
+                }
+            }
+            else if (item instanceof Raster || item instanceof TextItem) {
+                let source = null;
+                let srcW = 0;
+                let srcH = 0;
+                let localRect = null;
+                if (item instanceof Raster) {
+                    const element = getRasterElement(item);
+                    srcW =
+                        element && 'naturalWidth' in element && element.naturalWidth
+                            ? element.naturalWidth
+                            : element?.width ?? 0;
+                    srcH =
+                        element && 'naturalHeight' in element && element.naturalHeight
+                            ? element.naturalHeight
+                            : element?.height ?? 0;
+                    if (element && srcW > 0 && srcH > 0) {
+                        const { width, height } = item._size;
+                        source = element;
+                        localRect = new Rectangle(-width / 2, -height / 2, width, height);
+                    }
+                }
+                else {
+                    this.#hasScaledBitmaps = true;
+                    const bounds = item.getBounds({ internal: true, stroke: true });
+                    if (bounds.width > 0 && bounds.height > 0) {
+                        const rect = bounds.expand(4);
+                        const itemScale = hypot(worldMatrix._values[0], worldMatrix._values[1]);
+                        const maxTextScale = max(1, min(16, (maxTexDim - 4) / max(rect.width, rect.height, 1)));
+                        this.#maxScaledBitmapCap = max(this.#maxScaledBitmapCap, itemScale > 0 ? maxTextScale / itemScale : maxTextScale);
+                        const effScale = clamp(renderScale * itemScale, 1, maxTextScale);
+                        let byPlacement = this.#textCache.get(item);
+                        if (!byPlacement) {
+                            byPlacement = new Map();
+                            this.#textCache.set(item, byPlacement);
+                        }
+                        const cached = byPlacement.get(placementKey);
+                        let bmp = null;
+                        if (cached && isScaleFresh(cached.scale, effScale)) {
+                            bmp = cached.bmp;
+                        }
+                        else {
+                            bmp = rasterizeTextItem(item, rect, effScale);
+                            if (bmp) {
+                                byPlacement.set(placementKey, { scale: effScale, bmp });
+                            }
+                        }
+                        if (bmp) {
+                            source = bmp.canvas;
+                            srcW = bmp.pixelW;
+                            srcH = bmp.pixelH;
+                            localRect = bmp.bounds;
+                        }
+                    }
+                }
+                if (source && localRect) {
+                    maybeEmitShadow(item, worldMatrix, opacity, clipSlot, blendIndex, inSymbol);
+                    pushTexturedQuad(source, srcW, srcH, localRect, worldMatrix, opacity, blendIndex, clipSlot, enclosingRect);
+                }
+            }
+            else if (item instanceof Path ||
+                item instanceof CompoundPath ||
+                item instanceof Shape) {
+                pushDrawable(item, parentMatrix, worldMatrix, opacity, blendIndex, clipSlot, false, inSymbol, enclosingRect);
+            }
+        };
+        const identity = new Matrix();
+        for (const layer of project._children) {
+            walk(layer, identity, INVALID_U32, '', viewportWorld);
+        }
+        const cubicCount = cubicLen / 4;
+        const segs = segBuf.slice(0, segLen);
+        const cubics = cubicBuf.slice(0, cubicLen);
+        const transforms = trBuf.slice(0, trLen);
+        const paints = paintBuf.slice(0, max(itemCount, 1) * 64);
+        const gradientCount = gradEntries.length;
+        const gradients = new ArrayBuffer(max(gradientCount, 1) * 48);
+        const gradF = new Float32Array(gradients);
+        const gradU = new Uint32Array(gradients);
+        const stopArr = [];
+        for (let i = 0; i < gradientCount; i++) {
+            const { color, parentMatrix } = gradEntries[i];
+            const [gradient, o, d, highlight, aspect] = color._getCanvasComponents(null, parentMatrix.isIdentity() ? null : parentMatrix);
+            const h = highlight ?? o;
+            const stopStart = stopArr.length / 8;
+            const { stops } = gradient;
+            for (let s = 0; s < stops.length; s++) {
+                const stop = stops[s];
+                const [r, g, b] = stop.color._convert('rgb');
+                const offset = (stop.offset ??
+                    (stops.length > 1 ? s / (stops.length - 1) : 0));
+                stopArr.push(r, g, b, stop.color.alpha, offset, 0, 0, 0);
+            }
+            const go = i * 12;
+            gradF[go] = o.x;
+            gradF[go + 1] = o.y;
+            gradF[go + 2] = d.x;
+            gradF[go + 3] = d.y;
+            gradF[go + 4] = h.x;
+            gradF[go + 5] = h.y;
+            gradU[go + 6] = stopStart;
+            gradU[go + 7] = stops.length;
+            gradU[go + 8] = gradient.radial ? 1 : 0;
+            gradF[go + 9] = aspect ?? 1;
+        }
+        const gradStops = stopArr.length
+            ? new Float32Array(stopArr)
+            : new Float32Array(8);
+        // Reuse existing atlas contents and skip GPU upload whenever the sequence
+        // of packed sources is identical to the previous frame:
+        let atlasChanged = (this.#atlasDirty ||
+            pendingPacks.length !== this.#lastAtlasPacks.length);
+        if (!atlasChanged) {
+            for (let i = 0; i < pendingPacks.length; i++) {
+                const cur = pendingPacks[i];
+                const prev = this.#lastAtlasPacks[i];
+                if (cur.source !== prev.source ||
+                    cur.srcW !== prev.srcW ||
+                    cur.srcH !== prev.srcH ||
+                    cur.repeat !== prev.repeat) {
+                    atlasChanged = true;
+                    break;
+                }
+            }
+        }
+        if (atlasChanged) {
+            this.#lastAtlasPacks = pendingPacks;
+            this.#lastAtlasRegions = this.#atlas.packAll(pendingPacks);
+            this.#atlasDirty = false;
+        }
+        const texCount = texEntries.length;
+        const texInfos = new Float32Array(max(texCount, 1) * 12);
+        for (let i = 0; i < texCount; i++) {
+            const entry = texEntries[i];
+            const region = this.#lastAtlasRegions[entry.packIdx];
+            if (region) {
+                const [u0, v0, uSpan, vSpan] = this.#atlas.normalizeRegion(region);
+                const [a, b, c, d, tx, ty] = entry.worldToLocal._values;
+                const to = i * 12;
+                texInfos[to] = u0;
+                texInfos[to + 1] = v0;
+                texInfos[to + 2] = uSpan;
+                texInfos[to + 3] = vSpan;
+                texInfos[to + 4] = a;
+                texInfos[to + 5] = c;
+                texInfos[to + 6] = tx;
+                texInfos[to + 7] = entry.repeat ? 1 : 0;
+                texInfos[to + 8] = b;
+                texInfos[to + 9] = d;
+                texInfos[to + 10] = ty;
+                texInfos[to + 11] = 0;
+            }
+        }
+        return {
+            segs,
+            cubics,
+            transforms,
+            paints,
+            gradients,
+            gradStops,
+            texInfos,
+            atlasCanvas: atlasChanged && this.#atlas.dirty ? this.#atlas.canvas : null,
+            atlasWidth: this.#atlas.width,
+            atlasHeight: this.#atlas.height,
+            itemCount,
+            cubicCount,
+            gradientCount,
+            stopCount: stopArr.length / 8,
+            texCount
+        };
+    }
+}
+function isScaleFresh(cachedScale, targetScale) {
+    return cachedScale >= targetScale * 0.74 && cachedScale <= targetScale * 1.35;
+}
+function growTypedArray(buf, len, need) {
+    if (need <= buf.length) {
+        return buf;
+    }
+    let cap = buf.length * 2;
+    while (cap < need) {
+        cap *= 2;
+    }
+    const next = new buf.constructor(cap);
+    next.set(buf.subarray(0, len));
+    return next;
+}
+function getRasterElement(raster) {
+    try {
+        return raster.element;
+    }
+    catch {
+        return null;
+    }
+}
+function writeColorSlot(paintF, off, color, active, texIdx, gradIdx, override) {
+    if (override) {
+        paintF[off] = override[0];
+        paintF[off + 1] = override[1];
+        paintF[off + 2] = override[2];
+        paintF[off + 3] = override[3];
+    }
+    else if (texIdx >= 0 || gradIdx >= 0) {
+        paintF[off] = texIdx >= 0 ? texIdx : gradIdx;
+        paintF[off + 1] = 0;
+        paintF[off + 2] = 0;
+        paintF[off + 3] = color?.alpha ?? 1;
+    }
+    else if (active &&
+        color &&
+        color.alpha > 0 &&
+        color.type !== 'gradient' &&
+        color.type !== 'pattern') {
+        if (color.type === 'rgb') {
+            paintF[off] = color.red;
+            paintF[off + 1] = color.green;
+            paintF[off + 2] = color.blue;
+        }
+        else {
+            const [r, g, b] = color._convert('rgb');
+            paintF[off] = r;
+            paintF[off + 1] = g;
+            paintF[off + 2] = b;
+        }
+        paintF[off + 3] = color.alpha;
+    }
+    else {
+        paintF[off] = 0;
+        paintF[off + 1] = 0;
+        paintF[off + 2] = 0;
+        paintF[off + 3] = 0;
+    }
+}
+function writeItemPaint(paintF, paintU, off, item, opts) {
+    const style = item._style;
+    const isClip = !!opts.isClip;
+    const fillColor = style._getOwn('fillColor');
+    const strokeColor = style._getOwn('strokeColor');
+    const fillGradIdx = opts.fillGradIdx ?? -1;
+    const strokeGradIdx = opts.strokeGradIdx ?? -1;
+    const fillTexIdx = opts.fillTexIdx ?? -1;
+    const strokeTexIdx = opts.strokeTexIdx ?? -1;
+    const hasFill = (opts.overrideHasFill !== false && (isClip ||
+        !!opts.overrideFillColor ||
+        fillTexIdx >= 0 ||
+        fillGradIdx >= 0 ||
+        style.hasFill()));
+    const canStroke = (!isClip &&
+        opts.overrideHasStroke !== false && (!!opts.overrideStrokeColor ||
+        strokeTexIdx >= 0 ||
+        strokeGradIdx >= 0 ||
+        style.hasStroke()));
+    const strokeWidth = canStroke
+        ? (style._getOwn('strokeWidth') ?? 1) * (opts.strokeWidthMult ?? 1)
+        : 0;
+    const hasStroke = strokeWidth > 0;
+    writeColorSlot(paintF, off, fillColor, hasFill, fillTexIdx, fillGradIdx, opts.overrideFillColor);
+    writeColorSlot(paintF, off + 4, strokeColor, hasStroke, strokeTexIdx, strokeGradIdx, opts.overrideStrokeColor);
+    const cap = CAP_INDEX[style._getOwn('strokeCap') ?? 'butt'] ?? 0;
+    const join = JOIN_INDEX[style._getOwn('strokeJoin') ?? 'miter'] ?? 0;
+    let flags = 0;
+    if (style._getOwn('fillRule') === 'evenodd') {
+        flags |= PAINT_EVEN_ODD;
+    }
+    if (hasFill) {
+        flags |= PAINT_HAS_FILL;
+    }
+    if (hasStroke) {
+        flags |= PAINT_HAS_STROKE;
+    }
+    if (style._getOwn('strokeScaling') !== false) {
+        flags |= PAINT_STROKE_SCALING;
+    }
+    if (style._getOwn('paintOrder') === 'stroke') {
+        flags |= PAINT_STROKE_FIRST;
+    }
+    flags |= (cap & 3) << PAINT_CAP_SHIFT;
+    flags |= (join & 3) << PAINT_JOIN_SHIFT;
+    if (fillGradIdx >= 0) {
+        flags |= PAINT_FILL_GRAD;
+    }
+    if (strokeGradIdx >= 0) {
+        flags |= PAINT_STROKE_GRAD;
+    }
+    if (fillTexIdx >= 0) {
+        flags |= PAINT_FILL_TEX;
+    }
+    if (strokeTexIdx >= 0) {
+        flags |= PAINT_STROKE_TEX;
+    }
+    flags |= ((opts.blendIndex ?? 0) & 31) << PAINT_BLEND_SHIFT;
+    if (isClip) {
+        flags |= PAINT_IS_CLIP;
+    }
+    if (opts.isStrokeClip) {
+        flags |= PAINT_IS_STROKE_CLIP;
+    }
+    if (opts.strokeClipInvert) {
+        flags |= PAINT_STROKE_CLIP_INVERT;
+    }
+    if (opts.fullRect) {
+        flags |= PAINT_FULL_RECT;
+    }
+    paintF[off + 8] = strokeWidth;
+    paintF[off + 9] = style._getOwn('miterLimit') ?? 10;
+    paintF[off + 10] = opts.opacity;
+    paintU[off + 11] = flags >>> 0;
+    paintU[off + 12] = opts.clipSlot >>> 0;
+    paintU[off + 13] = (opts.strokeClipSlot ?? INVALID_U32) >>> 0;
+    paintU[off + 14] = 0;
+    paintU[off + 15] = 0;
+}
