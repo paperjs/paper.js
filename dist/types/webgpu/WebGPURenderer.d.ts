@@ -6,6 +6,7 @@ export interface SceneBufferBounds {
     pathTiles: number;
     tiledSegs: number;
     tileCmds: number;
+    tileOffsets: Uint32Array;
     dotCount: number;
     maxTileCmds: number;
     maxTileWork: number;
@@ -43,7 +44,7 @@ export declare class WebGPURenderer {
     resize(width: number, height: number): void;
     uploadScene(scene: PackedScene): void;
     patchScene(patches: readonly BufferPatch[]): void;
-    render(viewMatrix: readonly number[], pixelRatio: number): void;
+    render(viewMatrix: readonly number[], pixelRatio: number): boolean;
     waitIdle(): Promise<void>;
     destroy(): void;
 }

@@ -32,6 +32,8 @@ export class WebGPUBackend {
     #scaleClamp = 1;
     #needsRender = true;
     #preventedItems = new Set();
+    #ready = false;
+    #inFlight = false;
     #removed = false;
     constructor(view, element) {
         this.#view = view;
@@ -64,6 +66,7 @@ export class WebGPUBackend {
                 else {
                     this.#renderer.resize(this.#pixelWidth, this.#pixelHeight);
                 }
+                this.#ready = true;
                 if (this.#view._project) {
                     this.#view._needsUpdate = true;
                     this.update(this.#view._project, true);
@@ -111,12 +114,18 @@ export class WebGPUBackend {
             this.#drawOverlays(project, false);
             return false;
         }
+        if (!this.#ready || !this.#renderer.isReady || this.#inFlight) {
+            // Keep _needsUpdate true so ready.then() or the in-flight frame renders
+            // the latest state once the GPU is ready:
+            view._needsUpdate = true;
+            if (force) {
+                this.#sync.reset();
+                this.#needsRender = true;
+            }
+            return false;
+        }
         if (project && !project._hosting) {
             project.emitChange();
-        }
-        if (!this.#renderer.isReady) {
-            // Keep _needsUpdate true so ready.then() renders the queued frame:
-            return false;
         }
         if (project) {
             const hosting = project._hosting;
@@ -145,8 +154,17 @@ export class WebGPUBackend {
                     this.#renderer.patchScene(delta.patches);
                 }
                 if (delta.kind !== 'none' || this.#needsRender) {
-                    this.#renderer.render(view._matrix._values, effectiveRatio);
                     this.#needsRender = false;
+                    if (this.#renderer.render(view._matrix._values, effectiveRatio)) {
+                        this.#inFlight = true;
+                        const finish = () => {
+                            this.#inFlight = false;
+                            if (!this.#removed && this.#view._needsUpdate) {
+                                this.update(this.#view._project, false);
+                            }
+                        };
+                        this.#renderer.waitIdle().then(finish, finish);
+                    }
                 }
                 return true;
             }
@@ -206,8 +224,11 @@ export class WebGPUBackend {
      */
     async flush() {
         await this.ready;
-        if (!this.#removed && this.#view._needsUpdate) {
-            this.update(this.#view._project, false);
+        while (!this.#removed && (this.#inFlight || this.#view._needsUpdate)) {
+            if (!this.#inFlight) {
+                this.update(this.#view._project, false);
+            }
+            await this.#renderer.waitIdle();
         }
         if (!this.#removed) {
             await this.#renderer.waitIdle();
@@ -215,6 +236,8 @@ export class WebGPUBackend {
     }
     remove() {
         this.#removed = true;
+        this.#ready = false;
+        this.#inFlight = false;
         this.#needsRender = true;
         this.#overlay?.remove();
         this.#overlay = null;

@@ -67,7 +67,7 @@ export class WebGPURenderer {
     #pathTileHeadBuf = null;
     #pathTileBackdropBuf = null;
     #tiledSegsBuf = null;
-    #tileCmdHeadBuf = null;
+    #tileCmdOffsetBuf = null;
     #tileCmdCountBuf = null;
     #tileCmdsBuf = null;
     #warnedTileCap = false;
@@ -147,7 +147,6 @@ export class WebGPURenderer {
         if (!context) {
             throw new Error('Unable to acquire a WebGPU canvas context.');
         }
-        this.#context = context;
         this.#atlasSamp = device.createSampler({
             magFilter: 'linear',
             minFilter: 'linear'
@@ -174,7 +173,6 @@ export class WebGPURenderer {
             size: 16,
             usage: GPUBufferUsage.STORAGE
         });
-        this.resize(width, height);
         // Probe swapchain STORAGE_BINDING + bind group under a validation scope so
         // drivers that reject storage swapchains reject init() and fall back to 2D:
         device.pushErrorScope('validation');
@@ -196,10 +194,13 @@ export class WebGPURenderer {
         }
         if (validationErr) {
             this.#device = null;
-            this.#context = null;
             device.destroy();
             throw new Error(`WebGPU storage swapchain unsupported: ${validationErr.message}`);
         }
+        // Size the tile grid from the canvas's current dimensions and only expose
+        // isReady after the swapchain probe passes:
+        this.resize(canvas.width || width, canvas.height || height);
+        this.#context = context;
     }
     get isReady() {
         return !!this.#device && !!this.#context && !this.#destroyed;
@@ -210,18 +211,24 @@ export class WebGPURenderer {
     resize(width, height) {
         const w = max(1, min(floor(width), this.#maxTexDim));
         const h = max(1, min(floor(height), this.#maxTexDim));
+        const device = this.#device;
+        if (device &&
+            this.#tileCmdOffsetBuf &&
+            w === this.#width &&
+            h === this.#height) {
+            return;
+        }
         this.#width = w;
         this.#height = h;
         this.#tilesX = ceil(w / 16);
         this.#tilesY = ceil(h / 16);
         this.#numTiles = this.#tilesX * this.#tilesY;
-        const device = this.#device;
         if (device) {
-            this.#tileCmdHeadBuf?.destroy();
+            this.#tileCmdOffsetBuf?.destroy();
             this.#tileCmdCountBuf?.destroy();
-            this.#tileCmdHeadBuf = device.createBuffer({
-                size: this.#numTiles * 4,
-                usage: GPUBufferUsage.STORAGE
+            this.#tileCmdOffsetBuf = device.createBuffer({
+                size: (this.#numTiles + 1) * 4,
+                usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
             });
             this.#tileCmdCountBuf = device.createBuffer({
                 size: this.#numTiles * 4,
@@ -296,7 +303,7 @@ export class WebGPURenderer {
         const device = this.#device;
         const context = this.#context;
         if (!device || !context) {
-            return;
+            return false;
         }
         const enc = device.createCommandEncoder();
         if (this.#numCubics === 0 || !this.#cpuScene) {
@@ -312,7 +319,7 @@ export class WebGPURenderer {
             });
             rp.end();
             device.queue.submit([enc.finish()]);
-            return;
+            return true;
         }
         const bounds = computeSceneBufferBounds(this.#cpuScene, viewMatrix, pixelRatio, this.#width, this.#height);
         if (bounds.tileCapped && !this.#warnedTileCap) {
@@ -329,7 +336,7 @@ export class WebGPURenderer {
             // Scene working buffers exceed device limits; fall back to Canvas 2D
             // instead of submitting a partial frame:
             this.#handleFatalError('WebGPU scene working buffers exceed device storage buffer limits.', false);
-            return;
+            return false;
         }
         const grew = this.#ensureWorkingBuffers(bounds.flatSegs, bounds.pathTiles, bounds.tiledSegs, bounds.tileCmds);
         if (grew || this.#bindGroupsDirty || !this.#bgClear) {
@@ -383,6 +390,7 @@ export class WebGPURenderer {
         u[26] = this.#maxTiledSegs;
         u[27] = this.#maxTileCmds;
         device.queue.writeBuffer(this.#uniformBuf, 0, this.#uniformAB);
+        device.queue.writeBuffer(this.#tileCmdOffsetBuf, 0, bounds.tileOffsets);
         const bgOutput = device.createBindGroup({
             layout: this.#pFine.getBindGroupLayout(1),
             entries: [
@@ -404,9 +412,11 @@ export class WebGPURenderer {
         cp.setPipeline(this.#pClear);
         cp.setBindGroup(0, this.#bgClear);
         dispatch1D(max(this.#numDraws, this.#numTiles));
-        cp.setPipeline(this.#pFlatten);
-        cp.setBindGroup(0, this.#bgFlatten);
-        dispatch1D(this.#numCubics);
+        if (bounds.flatSegs > 0) {
+            cp.setPipeline(this.#pFlatten);
+            cp.setBindGroup(0, this.#bgFlatten);
+            dispatch1D(this.#numCubics);
+        }
         cp.setPipeline(this.#pAllocTiles);
         cp.setBindGroup(0, this.#bgAllocTiles);
         dispatch1D(this.#numDraws);
@@ -424,6 +434,7 @@ export class WebGPURenderer {
         cp.dispatchWorkgroups(this.#tilesX, this.#tilesY);
         cp.end();
         device.queue.submit([enc.finish()]);
+        return true;
     }
     #getBufferCaps() {
         return {
@@ -464,7 +475,7 @@ export class WebGPURenderer {
             this.#pathTileHeadBuf,
             this.#pathTileBackdropBuf,
             this.#tiledSegsBuf,
-            this.#tileCmdHeadBuf,
+            this.#tileCmdOffsetBuf,
             this.#tileCmdCountBuf,
             this.#tileCmdsBuf
         ]) {
@@ -566,7 +577,7 @@ export class WebGPURenderer {
         const sb = this.#sceneBufs;
         if (device &&
             this.#drawBboxBuf &&
-            this.#tileCmdHeadBuf &&
+            this.#tileCmdOffsetBuf &&
             this.#tileCmdCountBuf) {
             this.#bgClear = device.createBindGroup({
                 layout: this.#pClear.getBindGroupLayout(0),
@@ -574,8 +585,7 @@ export class WebGPURenderer {
                     { binding: 0, resource: { buffer: this.#uniformBuf } },
                     { binding: 1, resource: { buffer: this.#countersBuf } },
                     { binding: 2, resource: { buffer: this.#drawBboxBuf } },
-                    { binding: 3, resource: { buffer: this.#tileCmdHeadBuf } },
-                    { binding: 4, resource: { buffer: this.#tileCmdCountBuf } }
+                    { binding: 3, resource: { buffer: this.#tileCmdCountBuf } }
                 ]
             });
             this.#bgFlatten = device.createBindGroup({
@@ -620,11 +630,10 @@ export class WebGPURenderer {
                 layout: this.#pCoarse.getBindGroupLayout(0),
                 entries: [
                     { binding: 0, resource: { buffer: this.#uniformBuf } },
-                    { binding: 1, resource: { buffer: this.#countersBuf } },
                     { binding: 2, resource: { buffer: this.#drawMetaBuf } },
                     { binding: 3, resource: { buffer: this.#pathTileHeadBuf } },
                     { binding: 4, resource: { buffer: this.#pathTileBackdropBuf } },
-                    { binding: 5, resource: { buffer: this.#tileCmdHeadBuf } },
+                    { binding: 5, resource: { buffer: this.#tileCmdOffsetBuf } },
                     { binding: 6, resource: { buffer: this.#tileCmdsBuf } },
                     { binding: 7, resource: { buffer: sb.paints.buf } },
                     { binding: 8, resource: { buffer: this.#tileCmdCountBuf } }
@@ -637,12 +646,13 @@ export class WebGPURenderer {
                     { binding: 1, resource: { buffer: sb.paints.buf } },
                     { binding: 2, resource: { buffer: sb.gradients.buf } },
                     { binding: 3, resource: { buffer: sb.gradStops.buf } },
-                    { binding: 4, resource: { buffer: this.#tileCmdHeadBuf } },
-                    { binding: 5, resource: { buffer: this.#tileCmdsBuf } },
-                    { binding: 6, resource: { buffer: this.#tiledSegsBuf } },
-                    { binding: 7, resource: { buffer: sb.texInfos.buf } },
-                    { binding: 8, resource: this.#atlasView },
-                    { binding: 9, resource: this.#atlasSamp }
+                    { binding: 4, resource: { buffer: this.#tileCmdOffsetBuf } },
+                    { binding: 5, resource: { buffer: this.#tileCmdCountBuf } },
+                    { binding: 6, resource: { buffer: this.#tileCmdsBuf } },
+                    { binding: 7, resource: { buffer: this.#tiledSegsBuf } },
+                    { binding: 8, resource: { buffer: sb.texInfos.buf } },
+                    { binding: 9, resource: this.#atlasView },
+                    { binding: 10, resource: this.#atlasSamp }
                 ]
             });
         }
@@ -772,7 +782,6 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
     const numDraws = max(itemCount * 2, 1);
     const tileCounts = new Uint32Array(numTiles);
     const tileWork = new Uint32Array(numTiles);
-    const drawFlatSegs = new Uint32Array(numDraws);
     const isDot = new Uint8Array(itemCount);
     let dotCount = 0;
     // Use a 0.99 safety factor on CPU so f32/f64 rounding near the boundary
@@ -819,236 +828,253 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
             dotCount++;
             const lcx = paintF[po + 16];
             const lcy = paintF[po + 17];
-            const px = floor(ma * lcx + mc * lcy + mtx);
-            const py = floor(mb * lcx + md * lcy + mty);
-            if (px >= 0 && py >= 0 && px < width && py < height) {
-                const tile = (py >> 4) * tilesX + (px >> 4);
-                tileCounts[tile]++;
-                tileWork[tile]++;
+            const cx = ma * lcx + mc * lcy + mtx;
+            const cy = mb * lcx + md * lcy + mty;
+            // Pad dot centers by 0.01 px so f64/f32 rounding on tile boundaries never
+            // leaves a tile's contiguous command slice short on GPU:
+            if (cx + 0.01 >= 0 &&
+                cy + 0.01 >= 0 &&
+                cx - 0.01 < width &&
+                cy - 0.01 < height) {
+                const t0x = max(floor((cx - 0.01) / 16), 0);
+                const t1x = min(floor((cx + 0.01) / 16), tilesX - 1);
+                const t0y = max(floor((cy - 0.01) / 16), 0);
+                const t1y = min(floor((cy + 0.01) / 16), tilesY - 1);
+                for (let tyIdx = t0y; tyIdx <= t1y; tyIdx++) {
+                    const row = tyIdx * tilesX;
+                    for (let txIdx = t0x; txIdx <= t1x; txIdx++) {
+                        const tile = row + txIdx;
+                        tileCounts[tile]++;
+                        tileWork[tile]++;
+                    }
+                }
             }
         }
     }
-    const minTx = new Int32Array(numDraws).fill(0x7fffffff);
-    const minTy = new Int32Array(numDraws).fill(0x7fffffff);
-    const maxTx = new Int32Array(numDraws).fill(-0x7fffffff);
-    const maxTy = new Int32Array(numDraws).fill(-0x7fffffff);
     let flatSegs = 0;
     let tiledSegs = 0;
-    for (let i = 0; i < cubicCount; i++) {
-        const ci = i * 4;
-        const seg0 = cubics[ci];
-        const seg1 = cubics[ci + 1];
-        const nextSeg = cubics[ci + 2];
-        const info = cubics[ci + 3];
-        const itemIdx = info & 0x0fffffff;
-        if (isDot[itemIdx]) {
-            continue;
-        }
-        const po = itemIdx * PAINT_STRIDE;
-        const flags = paintU[po + 11];
-        const fillOnly = (info & CUBIC_FILL_ONLY) !== 0;
-        const strokeOnly = (info & CUBIC_STROKE_ONLY) !== 0;
-        const hasFill = !strokeOnly && (flags & PAINT_HAS_FILL) !== 0;
-        const strokeW = paintF[po + 8];
-        const hasStroke = (!fillOnly &&
-            (flags & PAINT_HAS_STROKE) !== 0 &&
-            strokeW > 0);
-        if (!hasFill && !hasStroke) {
-            continue;
-        }
-        const to = itemIdx * 8;
-        const m0 = transforms[to];
-        const m1 = transforms[to + 1];
-        const m2 = transforms[to + 2];
-        const m4 = transforms[to + 4];
-        const m5 = transforms[to + 5];
-        const m6 = transforms[to + 6];
-        const o1 = seg0 * 6;
-        const o2 = seg1 * 6;
-        const rx0 = segs[o1];
-        const ry0 = segs[o1 + 1];
-        const hOutX = segs[o1 + 4];
-        const hOutY = segs[o1 + 5];
-        const rx3 = segs[o2];
-        const ry3 = segs[o2 + 1];
-        const hInX = segs[o2 + 2];
-        const hInY = segs[o2 + 3];
-        const isLine = hOutX === 0 && hOutY === 0 && hInX === 0 && hInY === 0;
-        const wx0 = m0 * rx0 + m1 * ry0 + m2;
-        const wy0 = m4 * rx0 + m5 * ry0 + m6;
-        const wx3 = m0 * rx3 + m1 * ry3 + m2;
-        const wy3 = m4 * rx3 + m5 * ry3 + m6;
-        const p0x = a * wx0 + c * wy0 + tx;
-        const p0y = b * wx0 + d * wy0 + ty;
-        const p3x = a * wx3 + c * wy3 + tx;
-        const p3y = b * wx3 + d * wy3 + ty;
-        let p1x = p0x;
-        let p1y = p0y;
-        let p2x = p3x;
-        let p2y = p3y;
-        if (!isLine) {
-            const rx1 = rx0 + hOutX;
-            const ry1 = ry0 + hOutY;
-            const rx2 = rx3 + hInX;
-            const ry2 = ry3 + hInY;
-            const wx1 = m0 * rx1 + m1 * ry1 + m2;
-            const wy1 = m4 * rx1 + m5 * ry1 + m6;
-            const wx2 = m0 * rx2 + m1 * ry2 + m2;
-            const wy2 = m4 * rx2 + m5 * ry2 + m6;
-            p1x = a * wx1 + c * wy1 + tx;
-            p1y = b * wx1 + d * wy1 + ty;
-            p2x = a * wx2 + c * wy2 + tx;
-            p2y = b * wx2 + d * wy2 + ty;
-        }
-        const itemScale = sqrt(max(abs(m0 * m5 - m1 * m4), 1e-8));
-        const strokeScale = flags & PAINT_STROKE_SCALING ? viewScale * itemScale : pixelRatio;
-        const halfW = hasStroke ? strokeW * 0.5 * strokeScale : 0;
-        const miterLimit = paintF[po + 9];
-        const padMax = halfW * max(miterLimit, 2) + 1.5;
-        const cMinX = min(p0x, p1x, p2x, p3x);
-        const cMinY = min(p0y, p1y, p2y, p3y);
-        const cMaxX = max(p0x, p1x, p2x, p3x);
-        const cMaxY = max(p0y, p1y, p2y, p3y);
-        // Match SHADER_FLATTEN viewport cull with a 2 px float-rounding margin:
-        if (cMaxY + padMax + 2 < 0 ||
-            cMinY - padMax - 2 > height ||
-            cMinX - padMax - 2 > width) {
-            continue;
-        }
-        let n = 1;
-        if (!isLine) {
-            const e0x = p0x - 2 * p1x + p2x;
-            const e0y = p0y - 2 * p1y + p2y;
-            const e1x = p1x - 2 * p2x + p3x;
-            const e1y = p1y - 2 * p2y + p3y;
-            const maxErr = max(hypot(e0x, e0y), hypot(e1x, e1y));
-            if (maxErr > 0) {
-                n = min(512, max(1, ceil(sqrt(3 * maxErr)) + 1));
-            }
-        }
-        const capType = (flags >> 5) & 3;
-        const joinType = (flags >> 7) & 3;
-        const strokeFirst = (flags & PAINT_STROKE_FIRST) !== 0;
-        const capSegs = capType === 1 ? 4 : capType === 2 ? 3 : 1;
-        const startCap = hasStroke && (info & CUBIC_START_CAP) !== 0 ? capSegs : 0;
-        const endCap = hasStroke && (info & CUBIC_END_CAP) !== 0 ? capSegs : 0;
-        const joinSegs = hasStroke && nextSeg !== INVALID_U32
-            ? joinType === 1
-                ? 4
-                : joinType === 0
-                    ? 3
-                    : 2
-            : 0;
-        const cFillFlat = hasFill ? n : 0;
-        const cStrokeFlat = hasStroke ? n * 2 + startCap + endCap + joinSegs : 0;
-        flatSegs += cFillFlat + cStrokeFlat;
-        const clipX0 = max(floor((cMinX - padMax - 1) / 16), 0);
-        const clipY0 = max(floor((cMinY - padMax - 1) / 16), 0);
-        const clipX1 = min(floor((cMaxX + padMax + 1) / 16), tilesX - 1);
-        const clipY1 = min(floor((cMaxY + padMax + 1) / 16), tilesY - 1);
-        const clipW = clipX1 >= clipX0 ? clipX1 - clipX0 + 1 : 0;
-        const clipH = clipY1 >= clipY0 ? clipY1 - clipY0 + 1 : 0;
-        const fillDrawId = strokeFirst ? itemIdx * 2 + 1 : itemIdx * 2;
-        const strokeDrawId = strokeFirst ? itemIdx * 2 : itemIdx * 2 + 1;
-        if (clipW > 0 && clipH > 0) {
-            drawFlatSegs[fillDrawId] += cFillFlat;
-            drawFlatSegs[strokeDrawId] += cStrokeFlat;
-            let cFillTiled = 0;
-            let cStrokeTiled = 0;
-            if (isLine) {
-                const lineCross = (min(floor(abs(p3x - p0x) / 16) + 1, clipW) +
-                    min(floor(abs(p3y - p0y) / 16) + 1, clipH) +
-                    1);
-                if (hasFill) {
-                    cFillTiled = lineCross;
-                }
-                if (hasStroke) {
-                    cStrokeTiled = 2 * lineCross;
-                }
-            }
-            else {
-                const vx = abs(p1x - p0x) + abs(p2x - p1x) + abs(p3x - p2x);
-                const vy = abs(p1y - p0y) + abs(p2y - p1y) + abs(p3y - p2y);
-                if (hasFill) {
-                    const cx = min(floor(vx / 16) + 3, 3 * clipW);
-                    const cy = min(floor(vy / 16) + 3, 3 * clipH);
-                    cFillTiled = min(n + cx + cy, n * (clipW + clipH));
-                }
-                if (hasStroke) {
-                    const scx = min(floor((vx + 6 * halfW) / 16) + 7, 7 * clipW);
-                    const scy = min(floor((vy + 6 * halfW) / 16) + 7, 7 * clipH);
-                    cStrokeTiled = 2 * min(n + scx + scy, n * (clipW + clipH));
-                }
-            }
-            if (hasStroke && (startCap || endCap || joinSegs)) {
-                const p0Vis = (p0x + padMax + 1 >= 0 &&
-                    p0x - padMax - 1 <= width &&
-                    p0y + padMax + 1 >= 0 &&
-                    p0y - padMax - 1 <= height);
-                const p3Vis = (p3x + padMax + 1 >= 0 &&
-                    p3x - padMax - 1 <= width &&
-                    p3y + padMax + 1 >= 0 &&
-                    p3y - padMax - 1 <= height);
-                const capPer = min(floor(3 * halfW / 16) + 3, clipW + clipH);
-                const joinPer = min(floor(3 * padMax / 16) + 3, clipW + clipH);
-                cStrokeTiled += ((p0Vis ? startCap * capPer : 0) +
-                    (p3Vis ? endCap * capPer + joinSegs * joinPer : 0));
-            }
-            tiledSegs += cFillTiled + cStrokeTiled;
-        }
-        if (hasFill) {
-            const t0x = floor((cMinX - 1) / 16);
-            const t0y = floor((cMinY - 1) / 16);
-            const t1x = floor((cMaxX + 1) / 16);
-            const t1y = floor((cMaxY + 1) / 16);
-            if (t0x < minTx[fillDrawId]) {
-                minTx[fillDrawId] = t0x;
-            }
-            if (t0y < minTy[fillDrawId]) {
-                minTy[fillDrawId] = t0y;
-            }
-            if (t1x > maxTx[fillDrawId]) {
-                maxTx[fillDrawId] = t1x;
-            }
-            if (t1y > maxTy[fillDrawId]) {
-                maxTy[fillDrawId] = t1y;
-            }
-        }
-        if (hasStroke) {
-            const t0x = floor((cMinX - padMax - 1) / 16);
-            const t0y = floor((cMinY - padMax - 1) / 16);
-            const t1x = floor((cMaxX + padMax + 1) / 16);
-            const t1y = floor((cMaxY + padMax + 1) / 16);
-            if (t0x < minTx[strokeDrawId]) {
-                minTx[strokeDrawId] = t0x;
-            }
-            if (t0y < minTy[strokeDrawId]) {
-                minTy[strokeDrawId] = t0y;
-            }
-            if (t1x > maxTx[strokeDrawId]) {
-                maxTx[strokeDrawId] = t1x;
-            }
-            if (t1y > maxTy[strokeDrawId]) {
-                maxTy[strokeDrawId] = t1y;
-            }
-        }
-    }
     let pathTiles = 0;
-    for (let drawId = 0; drawId < numDraws; drawId++) {
-        const mnX = max(minTx[drawId], 0);
-        const mnY = max(minTy[drawId], 0);
-        const mxX = min(maxTx[drawId], tilesX - 1);
-        const mxY = min(maxTy[drawId], tilesY - 1);
-        if (mnX <= mxX && mnY <= mxY) {
-            const area = (mxX - mnX + 1) * (mxY - mnY + 1);
-            const workPerTile = max(1, ceil(drawFlatSegs[drawId] / area));
-            pathTiles += area;
-            for (let tyIdx = mnY; tyIdx <= mxY; tyIdx++) {
-                const row = tyIdx * tilesX;
-                for (let txIdx = mnX; txIdx <= mxX; txIdx++) {
-                    const tile = row + txIdx;
-                    tileCounts[tile]++;
-                    tileWork[tile] += workPerTile;
+    if (dotCount < itemCount) {
+        const drawFlatSegs = new Uint32Array(numDraws);
+        const minTx = new Int32Array(numDraws).fill(0x7fffffff);
+        const minTy = new Int32Array(numDraws).fill(0x7fffffff);
+        const maxTx = new Int32Array(numDraws).fill(-0x7fffffff);
+        const maxTy = new Int32Array(numDraws).fill(-0x7fffffff);
+        for (let i = 0; i < cubicCount; i++) {
+            const ci = i * 4;
+            const seg0 = cubics[ci];
+            const seg1 = cubics[ci + 1];
+            const nextSeg = cubics[ci + 2];
+            const info = cubics[ci + 3];
+            const itemIdx = info & 0x0fffffff;
+            if (isDot[itemIdx]) {
+                continue;
+            }
+            const po = itemIdx * PAINT_STRIDE;
+            const flags = paintU[po + 11];
+            const fillOnly = (info & CUBIC_FILL_ONLY) !== 0;
+            const strokeOnly = (info & CUBIC_STROKE_ONLY) !== 0;
+            const hasFill = !strokeOnly && (flags & PAINT_HAS_FILL) !== 0;
+            const strokeW = paintF[po + 8];
+            const hasStroke = (!fillOnly &&
+                (flags & PAINT_HAS_STROKE) !== 0 &&
+                strokeW > 0);
+            if (!hasFill && !hasStroke) {
+                continue;
+            }
+            const to = itemIdx * 8;
+            const m0 = transforms[to];
+            const m1 = transforms[to + 1];
+            const m2 = transforms[to + 2];
+            const m4 = transforms[to + 4];
+            const m5 = transforms[to + 5];
+            const m6 = transforms[to + 6];
+            const o1 = seg0 * 6;
+            const o2 = seg1 * 6;
+            const rx0 = segs[o1];
+            const ry0 = segs[o1 + 1];
+            const hOutX = segs[o1 + 4];
+            const hOutY = segs[o1 + 5];
+            const rx3 = segs[o2];
+            const ry3 = segs[o2 + 1];
+            const hInX = segs[o2 + 2];
+            const hInY = segs[o2 + 3];
+            const isLine = hOutX === 0 && hOutY === 0 && hInX === 0 && hInY === 0;
+            const wx0 = m0 * rx0 + m1 * ry0 + m2;
+            const wy0 = m4 * rx0 + m5 * ry0 + m6;
+            const wx3 = m0 * rx3 + m1 * ry3 + m2;
+            const wy3 = m4 * rx3 + m5 * ry3 + m6;
+            const p0x = a * wx0 + c * wy0 + tx;
+            const p0y = b * wx0 + d * wy0 + ty;
+            const p3x = a * wx3 + c * wy3 + tx;
+            const p3y = b * wx3 + d * wy3 + ty;
+            let p1x = p0x;
+            let p1y = p0y;
+            let p2x = p3x;
+            let p2y = p3y;
+            if (!isLine) {
+                const rx1 = rx0 + hOutX;
+                const ry1 = ry0 + hOutY;
+                const rx2 = rx3 + hInX;
+                const ry2 = ry3 + hInY;
+                const wx1 = m0 * rx1 + m1 * ry1 + m2;
+                const wy1 = m4 * rx1 + m5 * ry1 + m6;
+                const wx2 = m0 * rx2 + m1 * ry2 + m2;
+                const wy2 = m4 * rx2 + m5 * ry2 + m6;
+                p1x = a * wx1 + c * wy1 + tx;
+                p1y = b * wx1 + d * wy1 + ty;
+                p2x = a * wx2 + c * wy2 + tx;
+                p2y = b * wx2 + d * wy2 + ty;
+            }
+            const itemScale = sqrt(max(abs(m0 * m5 - m1 * m4), 1e-8));
+            const strokeScale = flags & PAINT_STROKE_SCALING ? viewScale * itemScale : pixelRatio;
+            const halfW = hasStroke ? strokeW * 0.5 * strokeScale : 0;
+            const miterLimit = paintF[po + 9];
+            const padMax = halfW * max(miterLimit, 2) + 1.5;
+            const cMinX = min(p0x, p1x, p2x, p3x);
+            const cMinY = min(p0y, p1y, p2y, p3y);
+            const cMaxX = max(p0x, p1x, p2x, p3x);
+            const cMaxY = max(p0y, p1y, p2y, p3y);
+            // Match SHADER_FLATTEN viewport cull with a 2 px float-rounding margin:
+            if (cMaxY + padMax + 2 < 0 ||
+                cMinY - padMax - 2 > height ||
+                cMinX - padMax - 2 > width) {
+                continue;
+            }
+            let n = 1;
+            if (!isLine) {
+                const e0x = p0x - 2 * p1x + p2x;
+                const e0y = p0y - 2 * p1y + p2y;
+                const e1x = p1x - 2 * p2x + p3x;
+                const e1y = p1y - 2 * p2y + p3y;
+                const maxErr = max(hypot(e0x, e0y), hypot(e1x, e1y));
+                if (maxErr > 0) {
+                    n = min(512, max(1, ceil(sqrt(3 * maxErr)) + 1));
+                }
+            }
+            const capType = (flags >> 5) & 3;
+            const joinType = (flags >> 7) & 3;
+            const strokeFirst = (flags & PAINT_STROKE_FIRST) !== 0;
+            const capSegs = capType === 1 ? 4 : capType === 2 ? 3 : 1;
+            const startCap = hasStroke && (info & CUBIC_START_CAP) !== 0 ? capSegs : 0;
+            const endCap = hasStroke && (info & CUBIC_END_CAP) !== 0 ? capSegs : 0;
+            const joinSegs = hasStroke && nextSeg !== INVALID_U32
+                ? joinType === 1
+                    ? 4
+                    : joinType === 0
+                        ? 3
+                        : 2
+                : 0;
+            const cFillFlat = hasFill ? n : 0;
+            const cStrokeFlat = hasStroke ? n * 2 + startCap + endCap + joinSegs : 0;
+            flatSegs += cFillFlat + cStrokeFlat;
+            const clipX0 = max(floor((cMinX - padMax - 1) / 16), 0);
+            const clipY0 = max(floor((cMinY - padMax - 1) / 16), 0);
+            const clipX1 = min(floor((cMaxX + padMax + 1) / 16), tilesX - 1);
+            const clipY1 = min(floor((cMaxY + padMax + 1) / 16), tilesY - 1);
+            const clipW = clipX1 >= clipX0 ? clipX1 - clipX0 + 1 : 0;
+            const clipH = clipY1 >= clipY0 ? clipY1 - clipY0 + 1 : 0;
+            const fillDrawId = strokeFirst ? itemIdx * 2 + 1 : itemIdx * 2;
+            const strokeDrawId = strokeFirst ? itemIdx * 2 : itemIdx * 2 + 1;
+            if (clipW > 0 && clipH > 0) {
+                drawFlatSegs[fillDrawId] += cFillFlat;
+                drawFlatSegs[strokeDrawId] += cStrokeFlat;
+                let cFillTiled = 0;
+                let cStrokeTiled = 0;
+                if (isLine) {
+                    const lineCross = (min(floor(abs(p3x - p0x) / 16) + 1, clipW) +
+                        min(floor(abs(p3y - p0y) / 16) + 1, clipH) +
+                        1);
+                    if (hasFill) {
+                        cFillTiled = lineCross;
+                    }
+                    if (hasStroke) {
+                        cStrokeTiled = 2 * lineCross;
+                    }
+                }
+                else {
+                    const vx = abs(p1x - p0x) + abs(p2x - p1x) + abs(p3x - p2x);
+                    const vy = abs(p1y - p0y) + abs(p2y - p1y) + abs(p3y - p2y);
+                    if (hasFill) {
+                        const cx = min(floor(vx / 16) + 3, 3 * clipW);
+                        const cy = min(floor(vy / 16) + 3, 3 * clipH);
+                        cFillTiled = min(n + cx + cy, n * (clipW + clipH));
+                    }
+                    if (hasStroke) {
+                        const scx = min(floor((vx + 6 * halfW) / 16) + 7, 7 * clipW);
+                        const scy = min(floor((vy + 6 * halfW) / 16) + 7, 7 * clipH);
+                        cStrokeTiled = 2 * min(n + scx + scy, n * (clipW + clipH));
+                    }
+                }
+                if (hasStroke && (startCap || endCap || joinSegs)) {
+                    const p0Vis = (p0x + padMax + 1 >= 0 &&
+                        p0x - padMax - 1 <= width &&
+                        p0y + padMax + 1 >= 0 &&
+                        p0y - padMax - 1 <= height);
+                    const p3Vis = (p3x + padMax + 1 >= 0 &&
+                        p3x - padMax - 1 <= width &&
+                        p3y + padMax + 1 >= 0 &&
+                        p3y - padMax - 1 <= height);
+                    const capPer = min(floor(3 * halfW / 16) + 3, clipW + clipH);
+                    const joinPer = min(floor(3 * padMax / 16) + 3, clipW + clipH);
+                    cStrokeTiled += ((p0Vis ? startCap * capPer : 0) +
+                        (p3Vis ? endCap * capPer + joinSegs * joinPer : 0));
+                }
+                tiledSegs += cFillTiled + cStrokeTiled;
+            }
+            if (hasFill) {
+                const t0x = floor((cMinX - 1) / 16);
+                const t0y = floor((cMinY - 1) / 16);
+                const t1x = floor((cMaxX + 1) / 16);
+                const t1y = floor((cMaxY + 1) / 16);
+                if (t0x < minTx[fillDrawId]) {
+                    minTx[fillDrawId] = t0x;
+                }
+                if (t0y < minTy[fillDrawId]) {
+                    minTy[fillDrawId] = t0y;
+                }
+                if (t1x > maxTx[fillDrawId]) {
+                    maxTx[fillDrawId] = t1x;
+                }
+                if (t1y > maxTy[fillDrawId]) {
+                    maxTy[fillDrawId] = t1y;
+                }
+            }
+            if (hasStroke) {
+                const t0x = floor((cMinX - padMax - 1) / 16);
+                const t0y = floor((cMinY - padMax - 1) / 16);
+                const t1x = floor((cMaxX + padMax + 1) / 16);
+                const t1y = floor((cMaxY + padMax + 1) / 16);
+                if (t0x < minTx[strokeDrawId]) {
+                    minTx[strokeDrawId] = t0x;
+                }
+                if (t0y < minTy[strokeDrawId]) {
+                    minTy[strokeDrawId] = t0y;
+                }
+                if (t1x > maxTx[strokeDrawId]) {
+                    maxTx[strokeDrawId] = t1x;
+                }
+                if (t1y > maxTy[strokeDrawId]) {
+                    maxTy[strokeDrawId] = t1y;
+                }
+            }
+        }
+        for (let drawId = 0; drawId < numDraws; drawId++) {
+            const mnX = max(minTx[drawId], 0);
+            const mnY = max(minTy[drawId], 0);
+            const mxX = min(maxTx[drawId], tilesX - 1);
+            const mxY = min(maxTy[drawId], tilesY - 1);
+            if (mnX <= mxX && mnY <= mxY) {
+                const area = (mxX - mnX + 1) * (mxY - mnY + 1);
+                const workPerTile = max(1, ceil(drawFlatSegs[drawId] / area));
+                pathTiles += area;
+                for (let tyIdx = mnY; tyIdx <= mxY; tyIdx++) {
+                    const row = tyIdx * tilesX;
+                    for (let txIdx = mnX; txIdx <= mxX; txIdx++) {
+                        const tile = row + txIdx;
+                        tileCounts[tile]++;
+                        tileWork[tile] += workPerTile;
+                    }
                 }
             }
         }
@@ -1056,6 +1082,7 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
     let tileCmds = 0;
     let maxTileCmds = 0;
     let maxTileWork = 0;
+    const tileOffsets = new Uint32Array(numTiles + 1);
     for (let t = 0; t < numTiles; t++) {
         const cnt = tileCounts[t];
         const work = tileWork[t];
@@ -1065,15 +1092,18 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
         if (work > maxTileWork) {
             maxTileWork = work;
         }
+        tileOffsets[t] = tileCmds;
         tileCmds += min(cnt, MAX_WORK_PER_TILE);
     }
-    // SHADER_COARSE caps commands per tile at MAX_WORK_PER_TILE (every command
-    // costs >= 1 work unit), and SHADER_FINE stops past MAX_WORK_PER_TILE ops:
+    tileOffsets[numTiles] = tileCmds;
+    // SHADER_COARSE writes each tile into its contiguous [offset, nextOffset)
+    // slice capped at MAX_WORK_PER_TILE, and SHADER_FINE stops past that budget:
     return {
         flatSegs,
         pathTiles,
         tiledSegs,
         tileCmds,
+        tileOffsets,
         dotCount,
         maxTileCmds,
         maxTileWork,

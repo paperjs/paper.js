@@ -198,8 +198,7 @@ export const SHADER_CLEAR = WGSL_COMMON + /* wgsl */ `
 @group(0) @binding(0) var<uniform> u: Uniforms;
 @group(0) @binding(1) var<storage, read_write> counters: Counters;
 @group(0) @binding(2) var<storage, read_write> drawBbox: array<DrawBbox>;
-@group(0) @binding(3) var<storage, read_write> tileCmdHead: array<atomic<u32>>;
-@group(0) @binding(4) var<storage, read_write> tileCmdCount: array<atomic<u32>>;
+@group(0) @binding(3) var<storage, read_write> tileCmdCount: array<atomic<u32>>;
 
 @compute @workgroup_size(256)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
@@ -217,7 +216,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     atomicStore(&drawBbox[i].maxTy, -1000000);
   }
   if i < u.counts.w {
-    atomicStore(&tileCmdHead[i], INVALID);
     atomicStore(&tileCmdCount[i], 0u);
   }
 }
@@ -812,11 +810,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 `;
 export const SHADER_COARSE = WGSL_COMMON + /* wgsl */ `
 @group(0) @binding(0) var<uniform> u: Uniforms;
-@group(0) @binding(1) var<storage, read_write> counters: Counters;
 @group(0) @binding(2) var<storage, read> drawMeta: array<DrawMeta>;
 @group(0) @binding(3) var<storage, read> pathTileHead: array<u32>;
 @group(0) @binding(4) var<storage, read> pathTileBackdrop: array<i32>;
-@group(0) @binding(5) var<storage, read_write> tileCmdHead: array<atomic<u32>>;
+@group(0) @binding(5) var<storage, read> tileCmdOffset: array<u32>;
 @group(0) @binding(6) var<storage, read_write> tileCmds: array<TileCmd>;
 @group(0) @binding(7) var<storage, read> paints: array<Paint>;
 @group(0) @binding(8) var<storage, read_write> tileCmdCount: array<atomic<u32>>;
@@ -832,13 +829,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let tilesX = u.dims.z;
   if dm.offset == INVALID {
     let screenTile = u32(dm.minTy) * tilesX + u32(dm.minTx);
-    if atomicAdd(&tileCmdCount[screenTile], 1u) >= MAX_WORK_PER_TILE {
-      return;
+    let base = tileCmdOffset[screenTile];
+    let cap = tileCmdOffset[screenTile + 1u] - base;
+    let slot = atomicAdd(&tileCmdCount[screenTile], 1u);
+    if slot < cap && base + slot < u.limits.w {
+      tileCmds[base + slot] = TileCmd(drawId, dm._pad0, bitcast<i32>(dm._pad1), 0u);
     }
-    let cmdIdx = atomicAdd(&counters.tileCmdCount, 1u);
-    if cmdIdx >= u.limits.w { return; }
-    let prev = atomicExchange(&tileCmdHead[screenTile], cmdIdx);
-    tileCmds[cmdIdx] = TileCmd(drawId, dm._pad0, bitcast<i32>(dm._pad1), prev);
     return;
   }
 
@@ -847,18 +843,17 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     var backdrop = 0;
     let screenTy = u32(dm.minTy) + ry;
     for (var rx = 0u; rx < dm.w; rx++) {
-      let slot = dm.offset + ry * dm.w + rx;
-      backdrop += pathTileBackdrop[slot];
-      let head = pathTileHead[slot];
+      let slotIdx = dm.offset + ry * dm.w + rx;
+      backdrop += pathTileBackdrop[slotIdx];
+      let head = pathTileHead[slotIdx];
       if fullRect || head != INVALID || backdrop != 0 {
         let screenTile = screenTy * tilesX + (u32(dm.minTx) + rx);
-        if atomicAdd(&tileCmdCount[screenTile], 1u) >= MAX_WORK_PER_TILE {
-          continue;
+        let base = tileCmdOffset[screenTile];
+        let cap = tileCmdOffset[screenTile + 1u] - base;
+        let slot = atomicAdd(&tileCmdCount[screenTile], 1u);
+        if slot < cap && base + slot < u.limits.w {
+          tileCmds[base + slot] = TileCmd(drawId, head, backdrop, 0u);
         }
-        let cmdIdx = atomicAdd(&counters.tileCmdCount, 1u);
-        if cmdIdx >= u.limits.w { return; }
-        let prev = atomicExchange(&tileCmdHead[screenTile], cmdIdx);
-        tileCmds[cmdIdx] = TileCmd(drawId, head, backdrop, prev);
       }
     }
   }
@@ -873,23 +868,31 @@ const MAX_TILE_CMDS: u32 = 1024u;
 @group(0) @binding(1) var<storage, read> paints: array<Paint>;
 @group(0) @binding(2) var<storage, read> gradients: array<Gradient>;
 @group(0) @binding(3) var<storage, read> gradStops: array<GradStop>;
-@group(0) @binding(4) var<storage, read> tileCmdHead: array<u32>;
-@group(0) @binding(5) var<storage, read> tileCmds: array<TileCmd>;
-@group(0) @binding(6) var<storage, read> tiledSegs: array<TiledSeg>;
-@group(0) @binding(7) var<storage, read> texInfos: array<TexInfo>;
-@group(0) @binding(8) var atlasTex: texture_2d<f32>;
-@group(0) @binding(9) var atlasSamp: sampler;
+@group(0) @binding(4) var<storage, read> tileCmdOffset: array<u32>;
+@group(0) @binding(5) var<storage, read> tileCmdCount: array<u32>;
+@group(0) @binding(6) var<storage, read> tileCmds: array<TileCmd>;
+@group(0) @binding(7) var<storage, read> tiledSegs: array<TiledSeg>;
+@group(0) @binding(8) var<storage, read> texInfos: array<TexInfo>;
+@group(0) @binding(9) var atlasTex: texture_2d<f32>;
+@group(0) @binding(10) var atlasSamp: sampler;
 @group(1) @binding(0) var outputTex: texture_storage_2d<${format}, write>;
 
 var<workgroup> shDrawIds: array<u32, MAX_TILE_CMDS>;
 var<workgroup> shCmdIdx: array<u32, MAX_TILE_CMDS>;
-var<workgroup> shHist: array<u32, 64>;
+var<workgroup> shHist: array<atomic<u32>, 64>;
+var<workgroup> shCountAtom: atomic<u32>;
 var<workgroup> shCount: u32;
 var<workgroup> shTotalCount: u32;
+var<workgroup> shMaxDrawIdAtom: atomic<u32>;
 var<workgroup> shMaxDrawId: u32;
+var<workgroup> shNeedsB2FAtom: atomic<u32>;
 var<workgroup> shNeedsBackToFront: u32;
+var<workgroup> shLo: u32;
+var<workgroup> shHi: u32;
+var<workgroup> shDone: u32;
 var<workgroup> shNextBound: u32;
 var<workgroup> shTileWork: atomic<u32>;
+var<workgroup> shTileActive: atomic<u32>;
 var<workgroup> shBudgetHit: u32;
 
 fn sampleTexture(texIdx: u32, screenPos: vec2<f32>) -> vec4<f32> {
@@ -1093,14 +1096,41 @@ fn main(
 ) {
   let tileIdx = wgId.y * u.dims.z + wgId.x;
   let tid = lid.y * 4u + lid.x;
+  let pxBase = lid.x * 4u;
+  let py = lid.y;
+  let gx = wgId.x * TILE_SIZE + pxBase;
+  let gy = wgId.y * TILE_SIZE + py;
 
+  let cmdBase = tileCmdOffset[tileIdx];
+  let cmdCap = tileCmdOffset[tileIdx + 1u] - cmdBase;
   if tid == 0u {
-    var total = 0u;
-    var maxId = 0u;
-    var needsB2F = 0u;
-    var cur = tileCmdHead[tileIdx];
-    while cur != INVALID {
-      let drawId = tileCmds[cur].drawId;
+    shTotalCount = min(tileCmdCount[tileIdx], cmdCap);
+    atomicStore(&shMaxDrawIdAtom, 0u);
+    atomicStore(&shNeedsB2FAtom, 0u);
+  }
+  workgroupBarrier();
+
+  let totalCount = workgroupUniformLoad(&shTotalCount);
+  if totalCount == 0u {
+    if gy < u.dims.y {
+      for (var k = 0u; k < 4u; k++) {
+        if gx + k < u.dims.x {
+          textureStore(outputTex, vec2<u32>(gx + k, gy), vec4<f32>(0.0));
+        }
+      }
+    }
+    return;
+  }
+
+  let chunked = totalCount > MAX_TILE_CMDS;
+  var localMaxId = 0u;
+  var localB2F = 0u;
+  for (var i = tid; i < totalCount; i += 64u) {
+    let cmdIdx = cmdBase + i;
+    let cmd = tileCmds[cmdIdx];
+    let drawId = cmd.drawId;
+    if drawId > localMaxId { localMaxId = drawId; }
+    if (cmd.segHead & DOT_CMD_FLAG) == 0u || cmd.segHead == INVALID {
       let pt0 = paints[drawId >> 1u];
       let flags = pt0.flags;
       let blend = (flags >> 11u) & 31u;
@@ -1108,32 +1138,28 @@ fn main(
          (flags & (PAINT_IS_CLIP | PAINT_PUSH_LAYER | PAINT_POP_LAYER)) != 0u ||
          pt0.clipItemIdx != INVALID ||
          pt0.strokeClipItemIdx != INVALID {
-        needsB2F = 1u;
+        localB2F = 1u;
       }
-      if total < MAX_TILE_CMDS {
-        shDrawIds[total] = drawId;
-        shCmdIdx[total] = cur;
-      }
-      if drawId > maxId { maxId = drawId; }
-      cur = tileCmds[cur].next;
-      total++;
     }
-    shTotalCount = total;
-    shCount = min(total, MAX_TILE_CMDS);
-    shMaxDrawId = maxId;
-    shNeedsBackToFront = needsB2F;
+    if !chunked {
+      shDrawIds[i] = drawId;
+      shCmdIdx[i] = cmdIdx;
+    }
+  }
+  if localMaxId > 0u { atomicMax(&shMaxDrawIdAtom, localMaxId); }
+  if localB2F != 0u { atomicOr(&shNeedsB2FAtom, 1u); }
+  workgroupBarrier();
+
+  if tid == 0u {
+    shMaxDrawId = atomicLoad(&shMaxDrawIdAtom);
+    shNeedsBackToFront = atomicLoad(&shNeedsB2FAtom);
+    shCount = min(totalCount, MAX_TILE_CMDS);
   }
   workgroupBarrier();
 
-  let totalCount = workgroupUniformLoad(&shTotalCount);
   let backToFront = workgroupUniformLoad(&shNeedsBackToFront) != 0u;
   let maxDrawId = workgroupUniformLoad(&shMaxDrawId);
-
-  let pxBase = lid.x * 4u;
-  let py = lid.y;
   let xy = vec2<f32>(f32(pxBase), f32(py));
-  let gx = wgId.x * TILE_SIZE + pxBase;
-  let gy = wgId.y * TILE_SIZE + py;
 
   // Premultiplied RGBA accumulator (transparent canvas background = (0,0,0,0))
   var acc: array<vec4<f32>, 4>;
@@ -1155,7 +1181,6 @@ fn main(
   var strokeClipId = INVALID;
   var strokeClipCov = vec4<f32>(0.0);
 
-  let chunked = totalCount > MAX_TILE_CMDS;
   var rangeCursor = select(maxDrawId + 1u, 0u, backToFront);
   let rangeEnd = select(0u, maxDrawId + 1u, backToFront);
   var firstPass = true;
@@ -1169,95 +1194,104 @@ fn main(
       }
     }
     if chunked {
+      // Parallel 64-way histogram partition across the workgroup selects up to
+      // MAX_TILE_CMDS in painter's order from the tile's contiguous slice:
       if tid == 0u {
-        // 64-way histogram partition selects up to MAX_TILE_CMDS in painter's
-        // order with 64x narrowing per pass instead of halving rescans:
-        var lo = select(0u, rangeCursor, backToFront);
-        var hi = select(rangeCursor, rangeEnd, backToFront);
-        var cnt = 0u;
-        loop {
-          let span = hi - lo;
-          for (var b = 0u; b < 64u; b++) {
-            shHist[b] = 0u;
-          }
-          cnt = 0u;
-          var cur = tileCmdHead[tileIdx];
-          while cur != INVALID {
-            let did = tileCmds[cur].drawId;
-            if did >= lo && did < hi {
-              if cnt < MAX_TILE_CMDS {
-                shDrawIds[cnt] = did;
-                shCmdIdx[cnt] = cur;
-              }
-              cnt++;
-              let bucket = min(63u, u32((f32(did - lo) * 64.0) / max(f32(span), 1.0)));
-              shHist[bucket]++;
+        shLo = select(0u, rangeCursor, backToFront);
+        shHi = select(rangeCursor, rangeEnd, backToFront);
+        shDone = 0u;
+      }
+      workgroupBarrier();
+      loop {
+        let lo = workgroupUniformLoad(&shLo);
+        let hi = workgroupUniformLoad(&shHi);
+        let span = hi - lo;
+        atomicStore(&shHist[tid], 0u);
+        if tid == 0u {
+          atomicStore(&shCountAtom, 0u);
+        }
+        workgroupBarrier();
+
+        let invSpan = 64.0 / max(f32(span), 1.0);
+        for (var i = tid; i < totalCount; i += 64u) {
+          let cmdIdx = cmdBase + i;
+          let did = tileCmds[cmdIdx].drawId;
+          if did >= lo && did < hi {
+            let slot = atomicAdd(&shCountAtom, 1u);
+            if slot < MAX_TILE_CMDS {
+              shDrawIds[slot] = did;
+              shCmdIdx[slot] = cmdIdx;
             }
-            cur = tileCmds[cur].next;
+            let bucket = min(63u, u32(f32(did - lo) * invSpan));
+            atomicAdd(&shHist[bucket], 1u);
           }
+        }
+        workgroupBarrier();
+
+        if tid == 0u {
+          let cnt = atomicLoad(&shCountAtom);
           if cnt <= MAX_TILE_CMDS || span <= 1u {
-            break;
-          }
-          var accCnt = 0u;
-          var chosen = 0u;
-          var singleOver = false;
-          if backToFront {
-            for (var b = 0u; b < 64u; b++) {
-              let c = shHist[b];
-              if accCnt + c > MAX_TILE_CMDS {
-                if accCnt == 0u {
-                  singleOver = true;
-                  chosen = b;
-                }
-                break;
-              }
-              accCnt += c;
-              chosen = b + 1u;
-            }
-            if singleOver {
-              // Only shrink hi in backToFront so float rounding on bucket
-              // edges never skips did = bLo - 1. When all commands land in the
-              // top bucket (63), advance lo safely to the midpoint.
-              if chosen < 63u {
-                hi = max(lo + 1u, min(hi - 1u, bucketStart(lo, span, chosen + 1u)));
-              } else {
-                lo = min(hi - 1u, lo + max(1u, span >> 1u));
-              }
-            } else {
-              hi = max(lo + 1u, min(hi - 1u, bucketStart(lo, span, chosen)));
-            }
+            shCount = min(cnt, MAX_TILE_CMDS);
+            shNextBound = select(lo, hi, backToFront);
+            shDone = 1u;
           } else {
-            var chosenLo = 64u;
-            for (var r = 0u; r < 64u; r++) {
-              let b = 63u - r;
-              let c = shHist[b];
-              if accCnt + c > MAX_TILE_CMDS {
-                if accCnt == 0u {
-                  singleOver = true;
-                  chosenLo = b;
+            var accCnt = 0u;
+            var chosen = 0u;
+            var singleOver = false;
+            if backToFront {
+              for (var b = 0u; b < 64u; b++) {
+                let c = atomicLoad(&shHist[b]);
+                if accCnt + c > MAX_TILE_CMDS {
+                  if accCnt == 0u {
+                    singleOver = true;
+                    chosen = b;
+                  }
+                  break;
                 }
-                break;
+                accCnt += c;
+                chosen = b + 1u;
               }
-              accCnt += c;
-              chosenLo = b;
-            }
-            if singleOver {
-              // Symmetric for front-to-back: only raise lo (commands < lo stay
-              // for the next chunk). If all land in bucket 0, shrink hi to mid.
-              if chosenLo > 0u {
-                lo = min(hi - 1u, max(lo + 1u, bucketStart(lo, span, chosenLo)));
+              if singleOver {
+                if chosen < 63u {
+                  shHi = max(lo + 1u, min(hi - 1u, bucketStart(lo, span, chosen + 1u)));
+                } else {
+                  shLo = min(hi - 1u, lo + max(1u, span >> 1u));
+                }
               } else {
-                hi = max(lo + 1u, lo + ((span + 1u) >> 1u));
+                shHi = max(lo + 1u, min(hi - 1u, bucketStart(lo, span, chosen)));
               }
             } else {
-              lo = min(hi - 1u, max(lo + 1u, bucketStart(lo, span, chosenLo)));
+              var chosenLo = 64u;
+              for (var r = 0u; r < 64u; r++) {
+                let b = 63u - r;
+                let c = atomicLoad(&shHist[b]);
+                if accCnt + c > MAX_TILE_CMDS {
+                  if accCnt == 0u {
+                    singleOver = true;
+                    chosenLo = b;
+                  }
+                  break;
+                }
+                accCnt += c;
+                chosenLo = b;
+              }
+              if singleOver {
+                if chosenLo > 0u {
+                  shLo = min(hi - 1u, max(lo + 1u, bucketStart(lo, span, chosenLo)));
+                } else {
+                  shHi = max(lo + 1u, lo + ((span + 1u) >> 1u));
+                }
+              } else {
+                shLo = min(hi - 1u, max(lo + 1u, bucketStart(lo, span, chosenLo)));
+              }
             }
           }
         }
-        shCount = min(cnt, MAX_TILE_CMDS);
-        shNextBound = select(lo, hi, backToFront);
+        workgroupBarrier();
+        if workgroupUniformLoad(&shDone) != 0u {
+          break;
+        }
       }
-      workgroupBarrier();
       rangeCursor = workgroupUniformLoad(&shNextBound);
     }
     firstPass = false;
@@ -1310,6 +1344,33 @@ fn main(
       let ci = select(count - 1u - step, step, backToFront);
       let cmd = tileCmds[shCmdIdx[ci]];
       let itemIdx = cmd.drawId >> 1u;
+
+      if (cmd.segHead & DOT_CMD_FLAG) != 0u && cmd.segHead != INVALID {
+        tileWork += 1u;
+        let dotLy = (cmd.segHead >> 4u) & 15u;
+        if py == dotLy {
+          let dotLx = cmd.segHead & 15u;
+          if dotLx >= pxBase && dotLx < pxBase + 4u {
+            let k = dotLx - pxBase;
+            let pt = paints[itemIdx];
+            let a = bitcast<f32>(cmd.backdrop);
+            let ws = f32((cmd.segHead >> 8u) & 0xFFFFu) * (1.0 / 65535.0);
+            let wf = 1.0 - ws;
+            let num = pt.fill.rgb * (pt.fill.a * wf) + pt.stroke.rgb * (pt.stroke.a * ws);
+            let den = pt.fill.a * wf + pt.stroke.a * ws;
+            let rgb = select(vec3<f32>(0.0), num / den, den > 1e-6);
+            if backToFront {
+              let blendMode = (pt.flags >> 11u) & 31u;
+              acc[k] = compositeBlend(blendMode, acc[k], rgb, a);
+            } else {
+              acc[k] = vec4<f32>(acc[k].rgb + rgb * (a * rem[k]), acc[k].a + a * rem[k]);
+              rem[k] *= (1.0 - a);
+            }
+          }
+        }
+        continue;
+      }
+
       let pt = paints[itemIdx];
       let blendMode = (pt.flags >> 11u) & 31u;
 
@@ -1359,30 +1420,6 @@ fn main(
               acc[k] = compositeBlend(blendMode, parentAcc[k], vec3<f32>(0.0), 0.0);
             } else {
               acc[k] = parentAcc[k];
-            }
-          }
-        }
-        continue;
-      }
-
-      if (cmd.segHead & DOT_CMD_FLAG) != 0u && cmd.segHead != INVALID {
-        tileWork += 1u;
-        let dotLy = (cmd.segHead >> 4u) & 15u;
-        if py == dotLy {
-          let dotLx = cmd.segHead & 15u;
-          if dotLx >= pxBase && dotLx < pxBase + 4u {
-            let k = dotLx - pxBase;
-            let a = bitcast<f32>(cmd.backdrop);
-            let ws = f32((cmd.segHead >> 8u) & 0xFFFFu) * (1.0 / 65535.0);
-            let wf = 1.0 - ws;
-            let num = pt.fill.rgb * (pt.fill.a * wf) + pt.stroke.rgb * (pt.stroke.a * ws);
-            let den = pt.fill.a * wf + pt.stroke.a * ws;
-            let rgb = select(vec3<f32>(0.0), num / den, den > 1e-6);
-            if backToFront {
-              acc[k] = compositeBlend(blendMode, acc[k], rgb, a);
-            } else {
-              acc[k] = vec4<f32>(acc[k].rgb + rgb * (a * rem[k]), acc[k].a + a * rem[k]);
-              rem[k] *= (1.0 - a);
             }
           }
         }
@@ -1543,12 +1580,18 @@ fn main(
     if !chunked { break; }
     if tid == 0u {
       atomicStore(&shTileWork, 0u);
+      atomicStore(&shTileActive, 0u);
     }
     workgroupBarrier();
     atomicMax(&shTileWork, tileWork);
+    if backToFront || max(max(rem[0], rem[1]), max(rem[2], rem[3])) >= 0.002 {
+      atomicOr(&shTileActive, 1u);
+    }
     workgroupBarrier();
     if tid == 0u {
-      shBudgetHit = select(0u, 1u, atomicLoad(&shTileWork) >= MAX_WORK_PER_TILE);
+      let hitBudget = atomicLoad(&shTileWork) >= MAX_WORK_PER_TILE;
+      let isActive = atomicLoad(&shTileActive) != 0u;
+      shBudgetHit = select(0u, 1u, hitBudget || !isActive);
     }
     workgroupBarrier();
     if workgroupUniformLoad(&shBudgetHit) != 0u {
