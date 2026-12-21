@@ -1,9 +1,24 @@
+import { MAX_WORK_PER_TILE } from './shaders.ts';
 import type { BufferPatch, PackedScene } from '../gpu/SceneSync.ts';
+export { MAX_WORK_PER_TILE };
 export interface SceneBufferBounds {
     flatSegs: number;
     pathTiles: number;
     tiledSegs: number;
     tileCmds: number;
+    dotCount: number;
+    maxTileCmds: number;
+    maxTileWork: number;
+    tileCapped: boolean;
+}
+export interface DotEvalResult {
+    isDot: boolean;
+    cx: number;
+    cy: number;
+    maxDim: number;
+    coverage: number;
+    alpha: number;
+    rgb: [number, number, number];
 }
 interface CpuSceneData {
     segs: Float32Array;
@@ -33,10 +48,14 @@ export declare class WebGPURenderer {
     destroy(): void;
 }
 /**
+ * Evaluates whether a packed item renders as a sub-pixel dot at the given
+ * view transform and pixel ratio, returning its device-space center, coverage,
+ * effective alpha, and weighted RGB color (matching WGSL `evalDot`).
+ */
+export declare function evaluateDotItem(scene: PackedScene | CpuSceneData, itemIdx: number, viewMatrix: readonly number[], pixelRatio: number): DotEvalResult;
+/**
  * Computes safe upper bounds on all four GPU working storage buffer counts
- * (`flatSegs`, `pathTiles`, `tiledSegs`, `tileCmds`) from the packed scene and
- * view matrix so working buffers are sized before submission and never
- * overflow.
+ * (`flatSegs`, `pathTiles`, `tiledSegs`, `tileCmds`), sub-pixel dot counts,
+ * and per-tile cap status from the packed scene and view matrix.
  */
 export declare function computeSceneBufferBounds(scene: PackedScene | CpuSceneData, viewMatrix: readonly number[], pixelRatio: number, width: number, height: number): SceneBufferBounds;
-export {};

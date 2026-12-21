@@ -9,10 +9,14 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Color, CompoundPath, Group, Matrix, Path, Raster, Rectangle, Shape, SymbolItem, TextItem, clamp, getPathDashes, getPathSegments, getStrokeAlignment, withInheritedStyle } from "../internal.js";
+import { ChangeFlag, Color, CompoundPath, Group, Matrix, Path, Raster, Rectangle, Shape, SymbolItem, TextItem, clamp, getCurveLength, getCurveValues, getPathDashes, getPathSegments, getStrokeAlignment, withInheritedStyle } from "../internal.js";
 import { TextureAtlas, rasterizeShadowBitmap, rasterizeTextItem } from "./TextureAtlas.js";
-const { abs, hypot, max, min } = Math;
+const { PI, abs, hypot, max, min, sqrt } = Math;
 export const INVALID_U32 = 0xffffffff;
+export const PAINT_STRIDE = 20;
+export const PAINT_BYTES = PAINT_STRIDE * 4;
+export const DOT_MAX_PX = 2;
+export const DOT_MAX_AREA = 1.5;
 // Paint flag bit positions (shared with WGSL shaders):
 export const PAINT_EVEN_ODD = 1 << 0;
 export const PAINT_HAS_FILL = 1 << 1;
@@ -32,6 +36,7 @@ export const PAINT_PUSH_LAYER = 1 << 20;
 export const PAINT_POP_LAYER = 1 << 21;
 export const PAINT_IS_STROKE_CLIP = 1 << 22;
 export const PAINT_FULL_RECT = 1 << 23;
+export const PAINT_AS_DOT = 1 << 24;
 // CubicRef info flag bits (top 4 bits of u32; bottom 28 bits = itemIdx):
 export const CUBIC_START_CAP = 1 << 28;
 export const CUBIC_END_CAP = 1 << 29;
@@ -260,6 +265,15 @@ export class SceneSync {
                         offsetBytes: entry.segStart * 24,
                         data: segData
                     });
+                    if (entry.paintAsDot) {
+                        const dotBuf = new ArrayBuffer(24);
+                        writeDotMetrics(new Float32Array(dotBuf), 0, target, entry.hasFill, entry.hasStroke);
+                        patches.push({
+                            buf: 'paints',
+                            offsetBytes: entry.slot * PAINT_BYTES + 56,
+                            data: new Uint32Array(dotBuf)
+                        });
+                    }
                 }
                 if (flags & ChangeFlag.PAINT) {
                     const paintData = patchPaintSlot(entry);
@@ -268,7 +282,7 @@ export class SceneSync {
                     }
                     patches.push({
                         buf: 'paints',
-                        offsetBytes: entry.slot * 64,
+                        offsetBytes: entry.slot * PAINT_BYTES,
                         data: paintData
                     });
                 }
@@ -338,7 +352,7 @@ export class SceneSync {
         let trBuf = new Float32Array(max(1024, approxItems * 8));
         let trLen = 0;
         let paintCap = max(128, approxItems);
-        let paintBuf = new ArrayBuffer(paintCap * 64);
+        let paintBuf = new ArrayBuffer(paintCap * PAINT_BYTES);
         let paintF = new Float32Array(paintBuf);
         let paintU = new Uint32Array(paintBuf);
         let itemCount = 0;
@@ -362,7 +376,7 @@ export class SceneSync {
             trLen += 8;
             if (itemCount > paintCap) {
                 paintCap *= 2;
-                const nextBuf = new ArrayBuffer(paintCap * 64);
+                const nextBuf = new ArrayBuffer(paintCap * PAINT_BYTES);
                 new Uint32Array(nextBuf).set(paintU);
                 paintBuf = nextBuf;
                 paintF = new Float32Array(paintBuf);
@@ -602,7 +616,7 @@ export class SceneSync {
         };
         const pushLayerMarker = (kind, worldRect, opacity, blendIndex, clipSlot, fullRect = false) => {
             const idx = allocSlot(1, 0, 0, 1, 0, 0);
-            const off = idx * 16;
+            const off = idx * PAINT_STRIDE;
             paintF.fill(0, off, off + 9);
             paintF[off + 9] = 10;
             paintF[off + 10] = opacity;
@@ -614,8 +628,7 @@ export class SceneSync {
             paintU[off + 11] = flags >>> 0;
             paintU[off + 12] = clipSlot >>> 0;
             paintU[off + 13] = INVALID_U32;
-            paintU[off + 14] = 0;
-            paintU[off + 15] = 0;
+            paintF.fill(0, off + 14, off + PAINT_STRIDE);
             pushRectQuad(worldRect, idx);
         };
         const pushTexturedQuad = (source, srcW, srcH, localRect, worldMatrix, opacity, blendIndex, clipSlot, enclosingRect) => {
@@ -630,7 +643,7 @@ export class SceneSync {
                     texEntries.push({ packIdx, worldToLocal, repeat: false });
                     const [a, b, c, d, tx, ty] = worldMatrix._values;
                     const idx = allocSlot(a, b, c, d, tx, ty);
-                    const off = idx * 16;
+                    const off = idx * PAINT_STRIDE;
                     paintF[off] = texIdx;
                     paintF[off + 1] = 0;
                     paintF[off + 2] = 0;
@@ -648,8 +661,7 @@ export class SceneSync {
                     paintU[off + 11] = flags >>> 0;
                     paintU[off + 12] = clipSlot >>> 0;
                     paintU[off + 13] = INVALID_U32;
-                    paintU[off + 14] = 0;
-                    paintU[off + 15] = 0;
+                    paintF.fill(0, off + 14, off + PAINT_STRIDE);
                     pushRectQuad(localRect, idx);
                     if (clearing && enclosingRect) {
                         pushBboxAnchor(enclosingRect, worldMatrix, idx);
@@ -722,7 +734,7 @@ export class SceneSync {
             }
             const [a, b, c, d, tx, ty] = worldMatrix._values;
             const slot = allocSlot(a, b, c, d, tx, ty);
-            writeItemPaint(paintF, paintU, slot * 16, item, {
+            writeItemPaint(paintF, paintU, slot * PAINT_STRIDE, item, {
                 opacity: 1,
                 clipSlot: INVALID_U32,
                 isClip: true,
@@ -772,7 +784,7 @@ export class SceneSync {
                         b,
                         shadowColor.alpha
                     ];
-                    writeItemPaint(paintF, paintU, idx * 16, item, {
+                    writeItemPaint(paintF, paintU, idx * PAINT_STRIDE, item, {
                         opacity,
                         clipSlot,
                         strokeClipSlot: align.slot,
@@ -884,11 +896,27 @@ export class SceneSync {
             const strokeTexIdx = !isClip && hasStroke
                 ? addPatternTexture(strokeColor, parentMatrix, worldMatrix)
                 : -1;
+            const hasDashes = hasStroke && !!style._getOwn('dashArray')?.length;
+            const paintAsDot = (!isClip &&
+                !inIsolated &&
+                !needsItemIsolation &&
+                !clearing &&
+                effBlend === 0 &&
+                clipSlot === INVALID_U32 &&
+                align.slot === INVALID_U32 &&
+                fillGradIdx < 0 &&
+                strokeGradIdx < 0 &&
+                fillTexIdx < 0 &&
+                strokeTexIdx < 0 &&
+                !hasDashes &&
+                !style.hasShadow() && (item instanceof Path && item._segments.length >= 2 ||
+                item instanceof CompoundPath && item._children.length > 0 ||
+                item instanceof Shape));
             const [a, b, c, d, tx, ty] = worldMatrix._values;
             const itemIdx = allocSlot(a, b, c, d, tx, ty);
             const itemClip = needsItemIsolation ? INVALID_U32 : clipSlot;
             const itemFullRect = clearing && !needsItemIsolation;
-            writeItemPaint(paintF, paintU, itemIdx * 16, item, {
+            writeItemPaint(paintF, paintU, itemIdx * PAINT_STRIDE, item, {
                 opacity: needsItemIsolation ? 1 : effOpacity,
                 clipSlot: itemClip,
                 strokeClipSlot: align.slot,
@@ -900,12 +928,12 @@ export class SceneSync {
                 fillTexIdx,
                 strokeTexIdx,
                 strokeWidthMult: align.widthMult,
-                fullRect: itemFullRect
+                fullRect: itemFullRect,
+                paintAsDot
             });
             const segStart = segLen / 6;
             emitItemGeometry(item, itemIdx, hasFill, hasStroke);
             const isOpenWithFill = item instanceof Path && !item._closed && hasFill;
-            const hasDashes = hasStroke && !!style._getOwn('dashArray')?.length;
             if (inIsolated ||
                 isClip ||
                 needsItemIsolation ||
@@ -933,6 +961,7 @@ export class SceneSync {
                         segStart: hasSegs ? segStart : -1,
                         segCount: hasSegs ? item._segments.length : 0,
                         isClosed: item instanceof Path ? item._closed : true,
+                        paintAsDot,
                         localMatrix: symRootInv ? symRootInv.appended(worldMatrix) : null,
                         styles: symRoot ? symStyles.slice() : null
                     });
@@ -1005,7 +1034,7 @@ export class SceneSync {
                 const output = item._getEffectOutput(effectMatrix);
                 if (output) {
                     this.#itemSlots.set(owner, null);
-                    maybeIsolate(hasBlendOrAlpha, output, worldMatrix, opacity, blendIndex, clipSlot, enclosingRect, (nextClip, nextEnclosing) => walk(output, worldMatrix, nextClip, placementKey, inIsolated || hasBlendOrAlpha, nextEnclosing));
+                    maybeIsolate(hasBlendOrAlpha, output, worldMatrix, opacity, blendIndex, clipSlot, enclosingRect, (nextClip, nextEnclosing) => walk(output, worldMatrix, nextClip, placementKey, true, nextEnclosing));
                     return;
                 }
             }
@@ -1143,7 +1172,7 @@ export class SceneSync {
         const segs = segBuf.slice(0, segLen);
         const cubics = cubicBuf.slice(0, cubicLen);
         const transforms = trBuf.slice(0, trLen);
-        const paints = paintBuf.slice(0, max(itemCount, 1) * 64);
+        const paints = paintBuf.slice(0, max(itemCount, 1) * PAINT_BYTES);
         const gradientCount = gradEntries.length;
         const gradients = new ArrayBuffer(max(gradientCount, 1) * 48);
         const gradF = new Float32Array(gradients);
@@ -1276,12 +1305,16 @@ function patchPaintSlot(entry) {
             style.hasStroke() !== entry.hasStroke) {
             return null;
         }
-        const buf = new ArrayBuffer(64);
+        // Patch only the first 14 words (56 bytes) so dot metrics at 14..19 stay
+        // intact while preserving PAINT_AS_DOT in flags:
+        const buf = new ArrayBuffer(56);
         const paintU = new Uint32Array(buf);
         writeItemPaint(new Float32Array(buf), paintU, 0, target, {
             opacity: clamp(target._opacity, 0, 1),
             clipSlot: entry.clipSlot,
-            blendIndex: BLEND_MODE_INDEX[target._blendMode] ?? 0
+            blendIndex: BLEND_MODE_INDEX[target._blendMode] ?? 0,
+            paintAsDot: entry.paintAsDot,
+            skipDotMetrics: true
         });
         return paintU;
     };
@@ -1418,12 +1451,119 @@ function writeItemPaint(paintF, paintU, off, item, opts) {
     if (opts.fullRect) {
         flags |= PAINT_FULL_RECT;
     }
+    if (opts.paintAsDot) {
+        flags |= PAINT_AS_DOT;
+    }
     paintF[off + 8] = strokeWidth;
     paintF[off + 9] = style._getOwn('miterLimit') ?? 10;
     paintF[off + 10] = opts.opacity;
     paintU[off + 11] = flags >>> 0;
     paintU[off + 12] = opts.clipSlot >>> 0;
     paintU[off + 13] = (opts.strokeClipSlot ?? INVALID_U32) >>> 0;
-    paintU[off + 14] = 0;
-    paintU[off + 15] = 0;
+    if (!opts.skipDotMetrics) {
+        if (opts.paintAsDot) {
+            writeDotMetrics(paintF, off + 14, item, hasFill, hasStroke);
+        }
+        else {
+            paintF.fill(0, off + 14, off + PAINT_STRIDE);
+        }
+    }
+}
+function getFastPathLength(path) {
+    if (path._length != null) {
+        return path._length;
+    }
+    const segments = path._segments;
+    const n = segments.length;
+    if (n < 2) {
+        return 0;
+    }
+    let len = 0;
+    const count = path._closed ? n : n - 1;
+    for (let i = 0; i < count; i++) {
+        len += getCurveLength(getCurveValues(segments[i], segments[(i + 1) % n]));
+    }
+    return len;
+}
+function writeDotMetrics(dest, off, item, hasFill, hasStroke) {
+    let fillArea = 0;
+    let pathLength = 0;
+    let cx = 0;
+    let cy = 0;
+    let hx = 0;
+    let hy = 0;
+    if (item instanceof Shape) {
+        const w = abs(item._size.width);
+        const h = abs(item._size.height);
+        hx = w * 0.5;
+        hy = h * 0.5;
+        if (item._type === 'circle') {
+            const r = hx;
+            if (hasFill) {
+                fillArea = PI * r * r;
+            }
+            if (hasStroke) {
+                pathLength = 2 * PI * r;
+            }
+        }
+        else if (item._type === 'ellipse') {
+            if (hasFill) {
+                fillArea = PI * hx * hy;
+            }
+            if (hasStroke) {
+                const s = 3 * (hx + hy) - sqrt((3 * hx + hy) * (hx + 3 * hy));
+                pathLength = PI * max(s, 0);
+            }
+        }
+        else {
+            const rad = item._radius;
+            const rx = typeof rad === 'number' ? min(rad, hx) : min(rad.width, hx);
+            const ry = typeof rad === 'number' ? min(rad, hy) : min(rad.height, hy);
+            if (hasFill) {
+                fillArea = max(0, w * h - (4 - PI) * rx * ry);
+            }
+            if (hasStroke) {
+                const cornerPerim = rx > 0 || ry > 0
+                    ? PI * max(3 * (rx + ry) - sqrt((3 * rx + ry) * (rx + 3 * ry)), 0)
+                    : 0;
+                pathLength = 2 * (w - 2 * rx + h - 2 * ry) + cornerPerim;
+            }
+        }
+    }
+    else {
+        const bounds = item.getBounds({ internal: true, stroke: false });
+        cx = bounds.x + bounds.width * 0.5;
+        cy = bounds.y + bounds.height * 0.5;
+        hx = bounds.width * 0.5;
+        hy = bounds.height * 0.5;
+        if (item instanceof Path) {
+            if (hasFill) {
+                fillArea = abs(item.area);
+            }
+            if (hasStroke) {
+                pathLength = getFastPathLength(item);
+            }
+        }
+        else if (item instanceof CompoundPath) {
+            if (hasFill) {
+                fillArea = abs(item.area);
+            }
+            if (hasStroke) {
+                if (item._children.every(child => child._matrix.isIdentity())) {
+                    for (const child of item._children) {
+                        pathLength += getFastPathLength(child);
+                    }
+                }
+                else {
+                    pathLength = item.length;
+                }
+            }
+        }
+    }
+    dest[off] = fillArea;
+    dest[off + 1] = pathLength;
+    dest[off + 2] = cx;
+    dest[off + 3] = cy;
+    dest[off + 4] = hx;
+    dest[off + 5] = hy;
 }
