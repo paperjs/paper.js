@@ -51,6 +51,7 @@ export declare class Project extends PaperScopeItem {
     _view: View | null;
     _selectionItems: Record<string, Item>;
     _selectionCount: number;
+    _isNotifyingUsers: boolean;
     _drawCount: number;
     _updateVersion: number;
     _isolations: number;
@@ -122,7 +123,8 @@ export declare class Project extends PaperScopeItem {
      * listed with the `ChangeFlag.STRUCTURE` flag, and items that moved to
      * another project are left out, as that one lists them. Symbol and pattern
      * definitions whose item, tile, spacing or name changed are listed too,
-     * as `{ definition, flags }`.
+     * as `{ definition, flags }`, but not the items that use them, as their
+     * content stays the same.
      *
      * @return the changes as `{ item, flags }` and `{ definition, flags }`
      *     objects, or `null` if {@link #trackChanges} is off

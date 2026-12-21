@@ -40,9 +40,11 @@ export class SymbolDefinition extends ItemDefinition {
             const placedFlags = flags & ~ChangeFlag.PAINT
                 ? ChangeFlag.GEOMETRY
                 : ChangeFlag.PAINT;
-            for (const placement of this._placements) {
-                placement._changed(placedFlags);
-            }
+            this._notifyUsers(() => {
+                for (const placement of this._placements) {
+                    placement._changed(placedFlags);
+                }
+            });
         }
     }
     // @override

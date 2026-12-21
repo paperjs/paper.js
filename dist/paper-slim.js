@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Mon Dec 21 18:27:45 2026 +0100
+ * Date: Mon Dec 21 19:46:05 2026 +0100
  */
 var paper = (function() {
 
@@ -10178,11 +10178,9 @@ var paper = (function() {
 		}
 		_swatchChanged() {
 			const swatch = this.#swatch;
-			if (swatch.gradient !== this.#components[0]) {
-				this.#apply(...getSwatchColor(swatch, this.#getReferenceValues()));
-				this._canvasStyle = null;
-				if (!this.#key) this.#owner?._changed(ChangeFlag.PAINT);
-			}
+			if (swatch.gradient !== this.#components[0]) this.#apply(...getSwatchColor(swatch, this.#getReferenceValues()));
+			this._canvasStyle = null;
+			if (!this.#key) this.#owner?._changed(ChangeFlag.PAINT);
 		}
 		_changed() {
 			this._canvasStyle = null;
@@ -10721,7 +10719,7 @@ var paper = (function() {
 			return dictionary.add(this, () => serialize([this.#stops, this.#radial], options, true, dictionary));
 		}
 		_changed() {
-			for (const owner of this.#owners) owner._changed();
+			for (const owner of this.#owners) if (!("swatch" in owner && owner.swatch?.gradient === this)) owner._changed();
 		}
 		_addOwner(owner) {
 			this.#owners.add(owner);
@@ -10800,7 +10798,18 @@ var paper = (function() {
 			return Object.assign(this, props);
 		}
 		_changed(flags) {
-			this.project._logChange("definition", this, flags);
+			const { project } = this;
+			if (!project._isNotifyingUsers) project._logChange("definition", this, flags);
+		}
+		_notifyUsers(notify) {
+			const { project } = this;
+			const isNotifying = project._isNotifyingUsers;
+			project._isNotifyingUsers = true;
+			try {
+				notify();
+			} finally {
+				project._isNotifyingUsers = isNotifying;
+			}
 		}
 		get name() {
 			return this._name;
@@ -10954,7 +10963,9 @@ var paper = (function() {
 			super._changed(flags);
 			if (flags & ~ChangeFlag.METADATA) {
 				this.#canvases = {};
-				for (const color of this.#owners) color._changed();
+				this._notifyUsers(() => {
+					for (const color of this.#owners) color._changed();
+				});
 			}
 		}
 		_addOwner(color) {
@@ -11236,7 +11247,9 @@ var paper = (function() {
 		}
 		_changed(flags = ChangeFlag.PAINT) {
 			super._changed(flags);
-			if (flags & ~ChangeFlag.METADATA) for (const color of this.#owners) color._swatchChanged();
+			if (flags & ~ChangeFlag.METADATA) this._notifyUsers(() => {
+				for (const color of this.#owners) color._swatchChanged();
+			});
 		}
 		/**
 		* Returns a copy of the swatch, which colors don't refer to.
@@ -16080,7 +16093,9 @@ var paper = (function() {
 			super._changed(flags);
 			if (flags & ~ChangeFlag.METADATA) {
 				const placedFlags = flags & ~ChangeFlag.PAINT ? ChangeFlag.GEOMETRY : ChangeFlag.PAINT;
-				for (const placement of this._placements) placement._changed(placedFlags);
+				this._notifyUsers(() => {
+					for (const placement of this._placements) placement._changed(placedFlags);
+				});
 			}
 		}
 		_serializeDefinition(options, dictionary) {
@@ -16724,6 +16739,7 @@ var paper = (function() {
 		_view;
 		_selectionItems = {};
 		_selectionCount = 0;
+		_isNotifyingUsers = false;
 		_drawCount = 0;
 		_updateVersion = 0;
 		_isolations = 0;
@@ -16768,7 +16784,7 @@ var paper = (function() {
 			else this._changeEvent.content = true;
 			const drawnFlags = flags & ~(ChangeFlag.METADATA | ChangeFlag.CHILDREN);
 			if (drawnFlags) this._view?._invalidate(item, drawnFlags);
-			if (item) {
+			if (item && !this._isNotifyingUsers) {
 				if (item.isInserted()) this._logChange("item", item, flags);
 				this._hosting?.changed(item, flags);
 			}
@@ -16812,7 +16828,8 @@ var paper = (function() {
 		* listed with the `ChangeFlag.STRUCTURE` flag, and items that moved to
 		* another project are left out, as that one lists them. Symbol and pattern
 		* definitions whose item, tile, spacing or name changed are listed too,
-		* as `{ definition, flags }`.
+		* as `{ definition, flags }`, but not the items that use them, as their
+		* content stays the same.
 		*
 		* @return the changes as `{ item, flags }` and `{ definition, flags }`
 		*     objects, or `null` if {@link #trackChanges} is off

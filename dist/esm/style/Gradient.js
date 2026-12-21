@@ -89,9 +89,13 @@ export class Gradient extends Base {
         return dictionary.add(this, () => serialize([this.#stops, this.#radial], options, true, dictionary));
     }
     _changed() {
-        // Notify the gradient colors, so they can notify the items they belong to:
+        // Notify the gradient colors, so they can notify the items they belong to.
+        // Colors that refer to a swatch with the gradient hear of it from the
+        // swatch, see SwatchDefinition#_changed():
         for (const owner of this.#owners) {
-            owner._changed();
+            if (!('swatch' in owner && owner.swatch?.gradient === this)) {
+                owner._changed();
+            }
         }
     }
     // Called by Color#gradient's setter and SwatchDefinition#gradient's, to pass

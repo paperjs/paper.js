@@ -14,6 +14,7 @@ export declare class Definition extends Base {
      */
     set(props?: object): this;
     _changed(flags: number): void;
+    _notifyUsers(notify: () => void): void;
     get name(): string | null;
     set name(name: string | null);
     _serialize(options: JSONOptions, dictionary: JSONDictionary): any;

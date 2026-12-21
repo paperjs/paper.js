@@ -77,9 +77,11 @@ export class SwatchDefinition extends Definition {
     _changed(flags = ChangeFlag.PAINT) {
         super._changed(flags);
         if (flags & ~ChangeFlag.METADATA) {
-            for (const color of this.#owners) {
-                color._swatchChanged();
-            }
+            this._notifyUsers(() => {
+                for (const color of this.#owners) {
+                    color._swatchChanged();
+                }
+            });
         }
     }
     /**
