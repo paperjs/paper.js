@@ -12,14 +12,14 @@
 
 import {
   View,
-  canvasBackendFactory,
+  canvasRendererFactory,
   registerClasses
 } from '../internal.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { Project } from '../item/Project.ts'
 
 /**
- * A {@link View} backed by the Canvas 2D rendering backend.
+ * A {@link View} backed by the Canvas 2D renderer.
  *
  * @private
  */
@@ -44,6 +44,6 @@ export class CanvasView extends View {
    */
   constructor(project: Project, size: SizeLike)
   constructor(project: Project, canvas: HTMLCanvasElement | SizeLike) {
-    super(project, canvas, canvasBackendFactory)
+    super(project, canvas, canvasRendererFactory)
   }
 }

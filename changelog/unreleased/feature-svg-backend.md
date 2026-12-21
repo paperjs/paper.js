@@ -1,8 +1,7 @@
 ### Added
 
-- Add a live SVG rendering backend (`SvgBackend`), registered through `use(svg)`
-  from `paper/svg` and selected with `{ backend: 'svg' }` or `backend="svg"`. It
-  keeps one SVG element per item in a sibling `<svg>` over the canvas, updates
-  changed items in place, manages live `<defs>` entries, and draws selection,
-  `onDraw` handlers, and tool overlays on a 2D overlay canvas above it. Blend
-  modes outside CSS `mix-blend-mode` draw as `'normal'` with one warning.
+- Add a live SVG renderer, `use(svgRenderer)` from `paper/renderers/svg`,
+  selected with `{ renderer: 'svg' }`. It keeps one SVG element per item in an
+  `<svg>` over the canvas and updates the elements of changed items in place,
+  with selections and `onDraw` handlers on an overlay above it. Blend modes
+  outside CSS `mix-blend-mode` draw as `'normal'` with one warning.

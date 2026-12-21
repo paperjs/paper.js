@@ -8,7 +8,7 @@
   changes report `SELECTION` only.
 - Changes of symbol, pattern and swatch definitions redraw only the items
   that use them, instead of the whole view.
-- The WebGPU backend updates its buffers in place for transforms, edited
+- The WebGPU renderer updates its buffers in place for transforms, edited
   segments and solid colors, instead of packing the whole scene again.
 
 ### Fixed

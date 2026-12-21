@@ -21,15 +21,19 @@ import paper, {
   Project,
   Shape,
   SwatchDefinition,
-  SymbolDefinition
+  SymbolDefinition,
+  use
 } from 'paper'
+import { svgRenderer } from '../../src/renderers/svg.ts'
 import { svgStyles } from '../../src/svg/svgStyles.ts'
 import { equals, isNodeContext, test } from '../helpers.js'
 
 const { document, window } = paper
 
+use(svgRenderer)
+
 // Style attributes that SVG inherits down from <g> to its descendants.
-// exportSvg() factors shared child styles onto <g> while SvgBackend writes
+// exportSvg() factors shared child styles onto <g> while SvgRenderer writes
 // them directly on each leaf item for O(1) edits.
 const inheritedAttrs = new Set(
   Object.values(svgStyles)
@@ -41,7 +45,7 @@ const inheritedAttrs = new Set(
     )
 )
 
-// Normalizes an SVG element tree so a live SvgBackend <svg> and a fresh
+// Normalizes an SVG element tree so a live SvgRenderer <svg> and a fresh
 // project.exportSvg() can be compared structurally and semantically:
 // - unwraps an identity root <g> wrapper
 // - pushes inherited group styles down onto leaf elements
@@ -49,7 +53,7 @@ const inheritedAttrs = new Set(
 function normalizeSvg(svgElement) {
   const clone = svgElement.cloneNode(true)
   clone.removeAttribute('style')
-  // Unwrap an identity wrapper <g> (SvgBackend keeps a permanent root <g>
+  // Unwrap an identity wrapper <g> (SvgRenderer keeps a permanent root <g>
   // so zoom/pan only sets one attribute):
   const children = [...clone.children]
   const nonDefs = children.filter(el => el.tagName.toLowerCase() !== 'defs')
@@ -182,7 +186,7 @@ function createSvgProject(width = 200, height = 150) {
   canvas.height = height
   container.appendChild(canvas)
   document.body.appendChild(container)
-  const project = new Project(canvas, { backend: 'svg' })
+  const project = new Project(canvas, { renderer: 'svg' })
   onTestFinished(() => {
     project.remove()
     container.remove()
@@ -190,10 +194,10 @@ function createSvgProject(width = 200, height = 150) {
   return { container, canvas, project, view: project.view }
 }
 
-describe('SvgBackend', () => {
+describe('SvgRenderer', () => {
   test('mounts a sibling <svg> over the canvas and removes it on project.remove()', () => {
     const { container, canvas, project, view } = createSvgProject(240, 120)
-    equals(view.backend, 'svg')
+    equals(view.renderer, 'svg')
     equals(view.context, null)
     equals(view.element, canvas)
     view.update()

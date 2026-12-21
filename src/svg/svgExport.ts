@@ -82,7 +82,7 @@ type Options = SvgExportOptions & {
   // The item that exportItemSvg() exports, whose styles are written in full:
   root?: Item
   isInSymbol?: boolean
-  // Live backend options: omit merged child styles on groups (leaves write
+  // Live renderer options: omit merged child styles on groups (leaves write
   // their own) and resolve raster hrefs via URLs / blob URLs:
   skipGroupStyles?: boolean
   getRasterHref?: (item: Raster) => string
@@ -167,7 +167,7 @@ function exportGroup(item: Group, options: Options): SvgNode {
       }
     }
   } else {
-    // Live backend manages child elements directly; only resolve the group's
+    // Live renderer manages child elements directly; only resolve the group's
     // clip mask in O(1) via Group#_getClipItem():
     const clipItem = item._getClipItem()
     if (clipItem) {
@@ -1168,7 +1168,7 @@ function exportRoot(
 }
 
 /**
- * Exports a single item's SVG description for the live SVG backend, without
+ * Exports a single item's SVG description for the live SVG renderer, without
  * recursing into live group children.
  *
  * @private

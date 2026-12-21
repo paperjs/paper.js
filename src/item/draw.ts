@@ -72,7 +72,7 @@ export type DrawParam = {
   // How far the selection reaches beyond the bounds of selected items:
   padding?: number
   // The version of the view's buffers, which forced updates and changes that
-  // no item reports increase, see CanvasBackend#invalidate():
+  // no item reports increase, see CanvasRenderer#invalidate():
   bufferVersion?: number
   // Set while items that need a canvas of their own are drawn into shared
   // ones ahead of the others, see drawIsolatedItems():

@@ -45,7 +45,7 @@ import {
   serialize,
   splice
 } from '../internal.ts'
-import type { BackendPreference } from '../core/backends.ts'
+import type { RendererPreference } from '../core/renderers.ts'
 import type { DrawParam } from './draw.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { Color } from '../style/Color.ts'
@@ -162,11 +162,11 @@ export class Project extends PaperScopeItem {
    */
   constructor(
     element?: HTMLCanvasElement | OffscreenCanvas | string | SizeLike | null,
-    options?: { activate?: boolean; backend?: BackendPreference }
+    options?: { activate?: boolean; renderer?: RendererPreference }
   ) {
     super(options?.activate ?? true)
     this._currentStyle = Style._create(null, null, this)
-    // Without an element, the view's backend creates a surface of 1x1 px,
+    // Without an element, the view's renderer creates a surface of 1x1 px,
     // which text still measures with, see PointText#_getBounds:
     this._view = View.create(this, element ?? new Size(1, 1), options)
   }
@@ -189,8 +189,8 @@ export class Project extends PaperScopeItem {
     } else {
       this._changeEvent.content = true
     }
-    // The view's backend decides what it draws again, see
-    // CanvasBackend#invalidate(). What children add to their parents is
+    // The view's renderer decides what it draws again, see
+    // CanvasRenderer#invalidate(). What children add to their parents is
     // drawn with the children:
     const drawnFlags = flags & ~(ChangeFlag.METADATA | ChangeFlag.CHILDREN)
     if (drawnFlags) {

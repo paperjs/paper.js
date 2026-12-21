@@ -48,28 +48,28 @@ import {
 import { TextureAtlas } from '../../src/gpu/TextureAtlas.ts'
 import {
   MAX_WORK_PER_TILE,
-  WebGpuRenderer,
+  WebGpuPipeline,
   computeSceneBufferBounds,
   evaluateDotItem
-} from '../../src/webgpu/WebGpuRenderer.ts'
+} from '../../src/webgpu/WebGpuPipeline.ts'
 import { SHADER_FLATTEN } from '../../src/webgpu/shaders.ts'
-import { WebGpuBackend } from '../../src/webgpu/WebGpuBackend.ts'
-import { webgpu } from '../../src/webgpu/index.ts'
+import { WebGpuRenderer } from '../../src/webgpu/WebGpuRenderer.ts'
+import { webGpuRenderer } from '../../src/renderers/webgpu.ts'
 import { equals, test } from '../helpers.js'
 
-// Wires SceneSync into the active project's real View backend invalidation so
+// Wires SceneSync into the active project's real View renderer invalidation so
 // tests exercise the exact Change flags Paper.js emits.
 function attachSync(project = paper.project) {
   const sync = new SceneSync()
-  const backend = project._view?._backend
-  if (backend) {
-    const original = backend.invalidate.bind(backend)
-    backend.invalidate = (item, flags) => {
+  const renderer = project._view?._renderer
+  if (renderer) {
+    const original = renderer.invalidate.bind(renderer)
+    renderer.invalidate = (item, flags) => {
       sync.invalidate(item, flags)
       original(item, flags)
     }
     onTestFinished(() => {
-      backend.invalidate = original
+      renderer.invalidate = original
     })
   }
   return sync
@@ -1788,7 +1788,7 @@ describe('SceneSync', () => {
     )
   })
 
-  test('WebGpuRenderer has no readback path, falls back above device limits, and WebGpuBackend draws overlay in same update', async () => {
+  test('WebGpuPipeline has no readback path, falls back above device limits, and WebGpuRenderer draws overlay in same update', async () => {
     const createMockGpu = (
       maxBindBytes,
       log,
@@ -1933,7 +1933,7 @@ describe('SceneSync', () => {
     Path.circle({ center: [100, 100], radius: 40, fillColor: 'red' })
     const sync = new SceneSync()
     const delta = sync.sync(paper.project, 1)
-    const renderer1 = new WebGpuRenderer()
+    const renderer1 = new WebGpuPipeline()
     let lost1 = 0
     await renderer1.init(mock1.makeCanvas(), 256, 256, () => {
       lost1++
@@ -1977,7 +1977,7 @@ describe('SceneSync', () => {
     // 1b. Without bgra8unorm-storage: falls back to rgba8unorm swapchain:
     const mockFallbackFmt = createMockGpu(64 * 1024 * 1024, [], false)
     setMockGpu(mockFallbackFmt.gpu)
-    const rendererFmt = new WebGpuRenderer()
+    const rendererFmt = new WebGpuPipeline()
     await rendererFmt.init(mockFallbackFmt.makeCanvas(), 256, 256)
     equals(
       mockFallbackFmt.configs[0].format,
@@ -1992,7 +1992,7 @@ describe('SceneSync', () => {
       message: 'STORAGE_BINDING unsupported'
     })
     setMockGpu(mockValErr.gpu)
-    const rendererValErr = new WebGpuRenderer()
+    const rendererValErr = new WebGpuPipeline()
     let valRejected = false
     try {
       await rendererValErr.init(mockValErr.makeCanvas(), 256, 256)
@@ -2014,7 +2014,7 @@ describe('SceneSync', () => {
     const log2 = []
     const mock2 = createMockGpu(256, log2)
     setMockGpu(mock2.gpu)
-    const renderer2 = new WebGpuRenderer()
+    const renderer2 = new WebGpuPipeline()
     let lost2 = 0
     await renderer2.init(mock2.makeCanvas(), 256, 256, () => {
       lost2++
@@ -2025,7 +2025,7 @@ describe('SceneSync', () => {
     equals(lost2, 1, 'triggers fallback callback above device limit')
     equals(mock2.isDestroyed(), true, 'destroys device on fallback')
 
-    // 3. WebGpuBackend draws overlay synchronously in same update as submit:
+    // 3. WebGpuRenderer draws overlay synchronously in same update as submit:
     const log3 = []
     const mock3 = createMockGpu(64 * 1024 * 1024, log3)
     setMockGpu(mock3.gpu)
@@ -2040,8 +2040,8 @@ describe('SceneSync', () => {
             getCurrentTexture: () => ({ createView: () => ({}) })
           }
         : origGetContext(id, opts)
-    const backend = new WebGpuBackend(paper.view, canvasEl)
-    await backend.ready
+    const renderer = new WebGpuRenderer(paper.view, canvasEl)
+    await renderer.ready
     paper.project.clear()
     const item = Path.rectangle({
       point: [10, 10],
@@ -2053,17 +2053,17 @@ describe('SceneSync', () => {
       event.preventDefault()
     }
     log3.length = 0
-    backend.update(paper.project, true)
+    renderer.update(paper.project, true)
     equals(
       log3,
       ['onDraw', 'submit'],
       'overlay onDraw runs synchronously in the same update() as GPU submit'
     )
-    await backend.flush()
+    await renderer.flush()
     // Selection-only update redraws overlay without re-rendering GPU:
     log3.length = 0
     item.selected = true
-    backend.update(paper.project, false)
+    renderer.update(paper.project, false)
     equals(
       log3,
       ['onDraw'],
@@ -2072,17 +2072,17 @@ describe('SceneSync', () => {
     // View pan triggers GPU render even though SceneSync delta is 'none':
     log3.length = 0
     paper.view.translate([20, 0])
-    backend.update(paper.project, false)
+    renderer.update(paper.project, false)
     equals(
       log3,
       ['onDraw', 'submit'],
       'view pan triggers GPU submit via SceneSync.viewChanged'
     )
-    await backend.flush()
-    backend.remove()
+    await renderer.flush()
+    renderer.remove()
   })
 
-  test('WebGpuBackend paces in-flight frames and defers rendering until init finishes at the view size', async () => {
+  test('WebGpuRenderer paces in-flight frames and defers rendering until init finishes at the view size', async () => {
     const origNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
     const origBufUsage = Object.getOwnPropertyDescriptor(
       globalThis,
@@ -2223,17 +2223,17 @@ describe('SceneSync', () => {
           }
         : origGetContext(id, opts)
 
-    const backend = new WebGpuBackend(paper.view, canvasEl)
-    onTestFinished(() => backend.remove())
+    const renderer = new WebGpuRenderer(paper.view, canvasEl)
+    onTestFinished(() => renderer.remove())
 
     // Simulate View sizing the canvas before the swapchain probe resolves:
     paper.view._viewSize = new paper.Size(800, 600)
     paper.view._pixelRatio = 1
-    backend.resize(800, 600, 1)
+    renderer.resize(800, 600, 1)
 
     await probeReady
     equals(
-      backend.update(paper.project, true),
+      renderer.update(paper.project, true),
       false,
       'update() while init awaits popErrorScope() does not render'
     )
@@ -2241,7 +2241,7 @@ describe('SceneSync', () => {
 
     // Finish init(): first frame renders at the resized 800x600 tile grid:
     resolveProbe()
-    await backend.ready
+    await renderer.ready
     equals(submits, 1, 'initial frame submits once after init finishes')
     equals(
       fineDispatches.at(-1),
@@ -2252,13 +2252,13 @@ describe('SceneSync', () => {
     // Frame pacing: while frame 1 is in flight, further updates do not submit:
     paper.view.translate([10, 0])
     equals(
-      backend.update(paper.project, false),
+      renderer.update(paper.project, false),
       false,
       'second update while frame is in flight defers submission'
     )
     paper.view.translate([10, 0])
     equals(
-      backend.update(paper.project, false),
+      renderer.update(paper.project, false),
       false,
       'third update while frame is in flight stays coalesced'
     )
@@ -2536,7 +2536,7 @@ describe('SceneSync', () => {
     )
     equals(bounds.tileCapped, true, 'work cap reports tileCapped')
 
-    // Mock WebGpuRenderer warns ONCE when tile cap trips and keeps the device
+    // Mock WebGpuPipeline warns ONCE when tile cap trips and keeps the device
     // alive (never destroys or falls back for good):
     const submits = []
     let destroyed = false
@@ -2635,7 +2635,7 @@ describe('SceneSync', () => {
         delete globalThis.GPUTextureUsage
       }
     })
-    const renderer = new WebGpuRenderer()
+    const renderer = new WebGpuPipeline()
     let lost = 0
     await renderer.init(
       {
@@ -2694,7 +2694,7 @@ describe('SceneSync', () => {
         ctx.skip('No WebGPU adapter available')
         return
       }
-      use(webgpu)
+      use(webGpuRenderer)
 
       const size = 128
       const buildScene = project => {
@@ -2733,23 +2733,23 @@ describe('SceneSync', () => {
       canvasGpu.width = size
       canvasGpu.height = size
 
-      const proj2d = new Project(canvas2d, { backend: 'canvas' })
-      const projGpu = new Project(canvasGpu, { backend: 'webgpu' })
+      const proj2d = new Project(canvas2d, { renderer: 'canvas' })
+      const projGpu = new Project(canvasGpu, { renderer: 'webgpu' })
       onTestFinished(() => {
         proj2d.remove()
         projGpu.remove()
       })
 
-      await projGpu.view._backend.ready
-      equals(projGpu.view.backend, 'webgpu', 'uses WebGPU backend')
+      await projGpu.view._renderer.ready
+      equals(projGpu.view.renderer, 'webgpu', 'uses WebGPU renderer')
 
       buildScene(proj2d)
       buildScene(projGpu)
       proj2d.view.update(true)
       projGpu.view.update(true)
-      await projGpu.view._backend.flush()
+      await projGpu.view._renderer.flush()
       equals(
-        projGpu.view.backend,
+        projGpu.view.renderer,
         'webgpu',
         'stays on WebGPU after far-zoom draw'
       )

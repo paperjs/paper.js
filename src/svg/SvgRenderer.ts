@@ -32,7 +32,7 @@ import {
   svgNamespace,
   xlinkNamespace
 } from '../internal.ts'
-import type { ViewBackend, ViewBackendFactory } from '../core/backends.ts'
+import type { ViewRenderer, ViewRendererFactory } from '../core/renderers.ts'
 import type { Project } from '../item/Project.ts'
 import type { View } from '../view/View.ts'
 import type { SvgNode } from './svgElement.ts'
@@ -63,12 +63,12 @@ interface BlobRecord {
 // Non-CSS blend modes in svgExport write `data-paper-blend-mode`, which SVG
 // viewers ignore and draw as `normal`.
 const blendModeWarning = (
-  'Paper.js SVG backend: Blend modes outside CSS mix-blend-mode draw as ' +
+  'Paper.js SVG renderer: Blend modes outside CSS mix-blend-mode draw as ' +
   "'normal'."
 )
 
 /**
- * Live SVG rendering backend for {@link View}. Keeps one SVG element per item
+ * Live SVG renderer for {@link View}. Keeps one SVG element per item
  * in a sibling `<svg>` placed over the view's canvas and updates changed items
  * in place. Selection, item `onDraw` handlers, and the tool's `draw` handler
  * render on a 2D overlay canvas above the `<svg>`.
@@ -76,7 +76,7 @@ const blendModeWarning = (
  * Blend modes outside CSS `mix-blend-mode` draw as `'normal'` with a single
  * warning. Best suited for scenes up to ~10,000 elements.
  */
-export class SvgBackend implements ViewBackend {
+export class SvgRenderer implements ViewRenderer {
   readonly name = 'svg'
   readonly element: HTMLCanvasElement
   readonly context = null
@@ -783,19 +783,19 @@ export class SvgBackend implements ViewBackend {
   }
 }
 
-export function createSvgBackend(): ViewBackendFactory {
+export function createSvgRenderer(): ViewRendererFactory {
   return {
     name: 'svg',
     isSupported() {
       return !!getDocument()
     },
     create(view, target) {
-      return new SvgBackend(view, resolveCanvasElement(target))
+      return new SvgRenderer(view, resolveCanvasElement(target))
     }
   }
 }
 
-export const svgBackendFactory: ViewBackendFactory = createSvgBackend()
+export const svgRendererFactory: ViewRendererFactory = createSvgRenderer()
 
 function isLiveContainer(item: Item): boolean {
   return item instanceof Group && !getEffectReplacement(item)

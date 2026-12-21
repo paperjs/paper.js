@@ -25,13 +25,17 @@
       "types": "./dist/types/core.d.ts",
       "default": "./dist/esm/core.js"
     },
-    "./canvas": {
-      "types": "./dist/types/canvas/index.d.ts",
-      "default": "./dist/esm/canvas/index.js"
+    "./renderers/canvas": {
+      "types": "./dist/types/renderers/canvas.d.ts",
+      "default": "./dist/esm/renderers/canvas.js"
     },
-    "./webgpu": {
-      "types": "./dist/types/webgpu/index.d.ts",
-      "default": "./dist/esm/webgpu/index.js"
+    "./renderers/webgpu": {
+      "types": "./dist/types/renderers/webgpu.d.ts",
+      "default": "./dist/esm/renderers/webgpu.js"
+    },
+    "./renderers/svg": {
+      "types": "./dist/types/renderers/svg.d.ts",
+      "default": "./dist/esm/renderers/svg.js"
     },
     "./paperscript": {
       "types": "./dist/types/paperscript/index.d.ts",

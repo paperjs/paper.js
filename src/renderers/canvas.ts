@@ -10,20 +10,24 @@
  * All rights reserved.
  */
 
-// The entry of the Canvas 2D rendering backend, for `use(canvas)` with
+// The entry of the Canvas 2D renderer, for `use(canvasRenderer)` with
 // `paper/core`, see the `use()` function there. The `paper` entry has it
 // already.
-import { CanvasBackend, CanvasView, canvasBackendFactory } from '../internal.ts'
+import {
+  CanvasRenderer,
+  CanvasView,
+  canvasRendererFactory
+} from '../internal.ts'
 
-export { CanvasBackend, CanvasView }
+export { CanvasRenderer, CanvasView }
 
 /**
- * The Canvas 2D rendering backend, for `use(canvas)` with `paper/core`.
+ * The Canvas 2D renderer, for `use(canvasRenderer)` with `paper/core`.
  */
-export const canvas = {
+export const canvasRenderer = {
   feature: {
-    name: 'canvas' as const,
-    backend: canvasBackendFactory,
+    name: 'canvasRenderer' as const,
+    renderer: canvasRendererFactory,
     CanvasView
   }
 }
