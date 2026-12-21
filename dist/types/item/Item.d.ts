@@ -335,9 +335,11 @@ export declare class Item extends Emitter {
     set selection(selection: number);
     _changeSelection(flag: number, selected: boolean): void;
     /**
-     * Specifies whether the item is selected. This will also return `true` for
-     * {@link Group} items if they are partially selected, e.g. groups
-     * containing selected or partially selected paths.
+     * Specifies whether the item is selected. For {@link Group} items this is
+     * the group's own selection state, matching {@link Project#selectedItems};
+     * setting it to `false` also deselects all descendants (just as setting
+     * {@link Path#selected} to `false` deselects all segments). Use
+     * {@link #fullySelected} to select or check a group and all its descendants.
      *
      * Paper.js draws the visual outlines of selected items on top of your
      * project. This can be useful for debugging, as it allows you to see the
@@ -2928,7 +2930,7 @@ export interface Item extends ItemStyleProperties {
     _draw(ctx: CanvasRenderingContext2D, param: DrawParam, strokeMatrix?: Matrix | null): void;
     _drawGeometry?(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null): void;
     _getPathValues?(matrix: Matrix | null): PathValues[];
-    _drawSelected?(ctx: CanvasRenderingContext2D, matrix: Matrix, selectionItems: Record<string, Item>): void;
+    _drawSelected?(ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, updateVersion: number): void;
 }
 /**
  * Imports (deserializes) the JSON data of a value that `exportJSON()`,

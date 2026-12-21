@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Change, ChangeFlag, Item, clipToGeometry, drawGeometry, drawItem, groupStyleDefaults, isPlainObject, registerClasses, transformItem } from "../internal.js";
+import { Change, ChangeFlag, Item, ItemSelection, clipToGeometry, drawGeometry, drawItem, drawItemSelected, groupStyleDefaults, isItemUpdated, isPlainObject, registerClasses, transformItem } from "../internal.js";
 /**
  * A Group is a collection of items. When you transform a Group, its children
  * are treated as a single unit without changing their relative positions.
@@ -207,28 +207,15 @@ export class Group extends Item {
         this._buffer = null;
         this._changed(Change.ATTRIBUTE);
     }
-    // Groups also read as selected through their children, and select them:
-    // @override
-    get selected() {
-        return this._children.some(child => child.selected) || super.selected;
-    }
-    set selected(selected) {
-        for (const child of this._children) {
-            child.selected = selected;
-        }
-        super.selected = selected;
-    }
     _remove(options) {
         // Free the buffer of removed groups:
         this._buffer = null;
         return super._remove(options);
     }
     _serialize(options, dictionary) {
-        // #isolated also reads true for buffered groups, and #selected through
-        // the children, which store their own selection. Only store the group's:
+        // #isolated also reads true for buffered groups, so only store its own:
         return super._serialize(options, dictionary, {
-            isolated: !this._isolated,
-            selected: !super.selected
+            isolated: !this._isolated
         });
     }
     _getBounds(matrix, options) {
@@ -247,11 +234,12 @@ export class Group extends Item {
         // A group is hit wherever one of its children is hit, as in Illustrator.
         // Without filters or the collecting of all hits, the children were
         // already tested without result:
-        if (options.match || options.class || options.all) {
+        if (options.match || options.class || options.selected || options.all) {
             const result = this._hitTestChildren(point, Object.assign(Object.create(options), {
                 all: null,
                 match: null,
-                class: null
+                class: null,
+                selected: false
             }), viewMatrix);
             if (result) {
                 result.item = this;
@@ -285,6 +273,17 @@ export class Group extends Item {
         for (const child of this._children) {
             if (child !== clipItem) {
                 drawGeometry(child, ctx, matrix);
+            }
+        }
+    }
+    _drawSelected(ctx, matrix, size, updateVersion) {
+        for (const child of this._children) {
+            // Do not draw a child that is selected itself (drawn on its own turn)
+            // or wasn't drawn in this pass (e.g. hidden or outside the view):
+            if (!(child._selection & ItemSelection.ITEM) &&
+                isItemUpdated(child, updateVersion)) {
+                const childMatrix = child._matrix;
+                drawItemSelected(child, ctx, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix), size, updateVersion);
             }
         }
     }

@@ -212,8 +212,6 @@ export declare class Group extends Item {
      */
     get buffered(): boolean;
     set buffered(buffered: boolean);
-    get selected(): boolean;
-    set selected(selected: boolean);
     _remove(options?: Parameters<Item['_remove']>[0]): boolean;
     _serialize(options: JSONOptions, dictionary: JSONDictionary): any[];
     _getBounds(matrix: Matrix | null, options: BoundsOptions): Rectangle | {
@@ -224,6 +222,7 @@ export declare class Group extends Item {
     _hitTestSelf(point: Point, options: HitTestOptions, viewMatrix?: Matrix | null): HitResult | null;
     _draw(ctx: CanvasRenderingContext2D, param: DrawParam): void;
     _drawGeometry(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null): void;
+    _drawSelected(ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, updateVersion: number): void;
 }
 export interface Group extends TextStyleProperties {
 }

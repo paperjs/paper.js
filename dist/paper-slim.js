@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sun Dec 20 22:39:24 2026 +0100
+ * Date: Mon Dec 21 02:02:55 2026 +0100
  */
 var paper = (function() {
 
@@ -11762,9 +11762,11 @@ var paper = (function() {
 			this.selection = selected ? selection | flag : selection & ~flag;
 		}
 		/**
-		* Specifies whether the item is selected. This will also return `true` for
-		* {@link Group} items if they are partially selected, e.g. groups
-		* containing selected or partially selected paths.
+		* Specifies whether the item is selected. For {@link Group} items this is
+		* the group's own selection state, matching {@link Project#selectedItems};
+		* setting it to `false` also deselects all descendants (just as setting
+		* {@link Path#selected} to `false` deselects all segments). Use
+		* {@link #fullySelected} to select or check a group and all its descendants.
 		*
 		* Paper.js draws the visual outlines of selected items on top of your
 		* project. This can be useful for debugging, as it allows you to see the
@@ -11789,6 +11791,7 @@ var paper = (function() {
 			return !!(this._selection & ItemSelection.ITEM);
 		}
 		set selected(selected) {
+			if (!selected && this._children) for (const child of this._children) child.selected = false;
 			this._changeSelection(ItemSelection.ITEM, selected);
 		}
 		/**
@@ -14382,22 +14385,12 @@ var paper = (function() {
 			this._buffer = null;
 			this._changed(Change.ATTRIBUTE);
 		}
-		get selected() {
-			return this._children.some((child) => child.selected) || super.selected;
-		}
-		set selected(selected) {
-			for (const child of this._children) child.selected = selected;
-			super.selected = selected;
-		}
 		_remove(options) {
 			this._buffer = null;
 			return super._remove(options);
 		}
 		_serialize(options, dictionary) {
-			return super._serialize(options, dictionary, {
-				isolated: !this._isolated,
-				selected: !super.selected
-			});
+			return super._serialize(options, dictionary, { isolated: !this._isolated });
 		}
 		_getBounds(matrix, options) {
 			const clipItem = this._getClipItem();
@@ -14412,11 +14405,12 @@ var paper = (function() {
 			return !clipItem || clipItem.contains(point) ? super._hitTestChildren(point, options, viewMatrix, clipItem) : null;
 		}
 		_hitTestSelf(point, options, viewMatrix) {
-			if (options.match || options.class || options.all) {
+			if (options.match || options.class || options.selected || options.all) {
 				const result = this._hitTestChildren(point, Object.assign(Object.create(options), {
 					all: null,
 					match: null,
-					class: null
+					class: null,
+					selected: false
 				}), viewMatrix);
 				if (result) result.item = this;
 				return result;
@@ -14440,6 +14434,12 @@ var paper = (function() {
 		_drawGeometry(ctx, matrix) {
 			const clipItem = this._getClipItem();
 			for (const child of this._children) if (child !== clipItem) drawGeometry(child, ctx, matrix);
+		}
+		_drawSelected(ctx, matrix, size, updateVersion) {
+			for (const child of this._children) if (!(child._selection & ItemSelection.ITEM) && isItemUpdated(child, updateVersion)) {
+				const childMatrix = child._matrix;
+				drawItemSelected(child, ctx, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix), size, updateVersion);
+			}
 		}
 		static {
 			registerClasses$1({ Group: this });
@@ -17081,7 +17081,7 @@ var paper = (function() {
 				ctx.lineWidth = 1;
 				const items = this._selectionItems;
 				const size = this._scope.settings.handleSize;
-				for (const key in items) drawSelection(items[key], ctx, matrix, size, items, state.version);
+				for (const key in items) drawSelection(items[key], ctx, matrix, size, state.version);
 				ctx.restore();
 			}
 		}
@@ -17405,9 +17405,9 @@ var paper = (function() {
 	}
 	function getDrawnBounds(item, parentMatrix, padding) {
 		let bounds = item.getPreviewBounds();
-		const isSelected = padding && (item._selection || item._children && item._project._selectionCount > 0);
+		const isSelected = padding && (item._selection || item._project._selectionCount > 0 && (item._children || hasSelectedAncestor(item)));
 		if (isSelected) {
-			bounds = bounds.unite(item.getBounds({ handle: true }));
+			bounds = bounds.unite(item instanceof Group && (item._selection & ItemSelection.ITEM || hasSelectedAncestor(item)) ? getUnclippedHandleBounds(item) : item.getBounds({ handle: true }));
 			if (item._selection & ItemSelection.POSITION) bounds = bounds.include(item.position);
 		}
 		if (!parentMatrix.isIdentity()) bounds = parentMatrix._transformBounds(bounds, bounds);
@@ -17848,7 +17848,7 @@ var paper = (function() {
 		}
 		return false;
 	}
-	function drawSelection(item, ctx, matrix, size, selectionItems, updateVersion) {
+	function drawSelection(item, ctx, matrix, size, updateVersion) {
 		const mx = item._selection && isItemUpdated(item, updateVersion) ? matrix.appended(item._getGlobalMatrix()) : null;
 		if (mx && emitDrawSelection(item, ctx, mx, size, updateVersion)) {
 			const selection = item._selection;
@@ -17857,7 +17857,7 @@ var paper = (function() {
 			const strokeBoundsSelected = selection & ItemSelection.STROKE_BOUNDS;
 			const positionSelected = selection & ItemSelection.POSITION;
 			const half = size / 2;
-			if (itemSelected) item._drawSelected?.(ctx, mx, selectionItems);
+			if (itemSelected) item._drawSelected?.(ctx, mx, size, updateVersion);
 			if (positionSelected) {
 				const { position } = item;
 				const { x, y } = matrix._transformPoint(item._parent?.localToGlobal(position) ?? position);
@@ -17876,6 +17876,34 @@ var paper = (function() {
 				stroke: true
 			}), mx, size);
 		}
+	}
+	function drawItemSelected(item, ctx, matrix, size, updateVersion) {
+		const color = getSelectedColor(item._style);
+		let prevStyle;
+		if (color) {
+			prevStyle = ctx.strokeStyle;
+			ctx.strokeStyle = ctx.fillStyle = color._toCanvasStyle(ctx);
+		}
+		if (item._drawSelected) item._drawSelected(ctx, matrix, size, updateVersion);
+		else if (item._selectBounds && !(item._selection & ItemSelection.BOUNDS)) drawSelectedBounds(ctx, item.internalBounds, matrix, size);
+		if (prevStyle !== void 0) ctx.strokeStyle = ctx.fillStyle = prevStyle;
+	}
+	function hasSelectedAncestor(item) {
+		for (let parent = item._parent; parent; parent = parent._parent) if (parent._selection & ItemSelection.ITEM) return true;
+		return false;
+	}
+	function getUnclippedHandleBounds(item) {
+		if (item instanceof Group) {
+			let bounds = null;
+			const matrix = item._matrix;
+			for (const child of item._children) if (child._visible && !child.isEmpty(true)) {
+				const childBounds = getUnclippedHandleBounds(child);
+				const rect = matrix.isIdentity() ? childBounds : matrix._transformBounds(childBounds);
+				bounds = bounds ? bounds.unite(rect) : rect;
+			}
+			return bounds ?? new Rectangle();
+		}
+		return item.getBounds({ handle: true });
 	}
 	function drawSelectedBounds(ctx, bounds, matrix, size) {
 		const half = size / 2;
@@ -22831,10 +22859,10 @@ var paper = (function() {
 		_drawGeometry(ctx, matrix) {
 			for (const child of this._children) drawGeometry(child, ctx, matrix);
 		}
-		_drawSelected(ctx, matrix, selectionItems) {
+		_drawSelected(ctx, matrix) {
 			for (const child of this._children) {
 				const childMatrix = child._matrix;
-				if (!selectionItems[child.id]) child._drawSelected(ctx, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix));
+				if (!(child._selection & ItemSelection.ITEM)) child._drawSelected(ctx, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix));
 			}
 		}
 		moveTo(point, y) {
