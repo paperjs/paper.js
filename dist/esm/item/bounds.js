@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { CompoundPath, EPSILON, GEOMETRIC_EPSILON, Group, Matrix, PathItem, Point, Rectangle, Shape, isInheritingStyle, transformItem } from "../internal.js";
+import { ChangeFlag, CompoundPath, EPSILON, GEOMETRIC_EPSILON, Group, Matrix, PathItem, Point, Rectangle, Shape, isInheritingStyle, transformItem } from "../internal.js";
 const { abs, min, max } = Math;
 // NOTE: Documentation is in Item#getBounds()
 export function getItemBounds(item, matrix, options) {
@@ -45,10 +45,10 @@ export function getCachedBounds(item, matrix, options, noInternal) {
     // A passed identity matrix still replaces the internal matrix:
     const transform = matrix ? matrix._orNullIfIdentity() : _matrix;
     // Create a key for caching, reflecting all bounds options. Bounds measured
-    // through a symbol item can depend on its style, so they aren't cached,
-    // see Style#_get():
+    // through a symbol item can depend on its stroke and shadow, so they aren't
+    // cached, see isInheritingStyle():
     const cacheKey = (cacheItem &&
-        !isInheritingStyle() &&
+        !isInheritingStyle(ChangeFlag.STROKE) &&
         (transform ? transform.equals(_matrix) : !_matrix) &&
         getBoundsCacheKey(options, internal));
     // Only items whose bounds come from other items need to pass the

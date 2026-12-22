@@ -44,10 +44,10 @@ export type ArcByArguments = [through: PointLike, to: PointLike] | [to: PointLik
  * {@link Path} and {@link CompoundPath}.
  */
 export declare abstract class PathItem extends Item {
-    _strokeOutline: {
+    _strokeOutlines: Map<string, {
         outline: PathItem;
         matrix: Matrix | null;
-    } | undefined;
+    }> | undefined;
     _scaleStroke(matrix: Matrix): void;
     /**
      * Creates a path item from the given SVG path-data, determining if the

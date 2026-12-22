@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Dec 22 13:55:54 2026 +0100
+ * Date: Tue Dec 22 17:20:12 2026 +0100
  */
 var paper = (function() {
 
@@ -3668,6 +3668,7 @@ var paper = (function() {
 		}
 		if (isClose(x0, y0)) return 0;
 		if (isClose(x3, y3)) return 1;
+		if (px < min$30(x0, v[2], v[4], x3) - epsilon || px > max$30(x0, v[2], v[4], x3) + epsilon || py < min$30(y0, v[3], v[5], y3) - epsilon || py > max$30(y0, v[3], v[5], y3) + epsilon) return null;
 		const c = getCoefficients(v);
 		const ax = c[0];
 		const bx = c[1];
@@ -5317,7 +5318,7 @@ var paper = (function() {
 		const [minX2, minY2, maxX2, maxY2] = getCurveControlBounds(v2);
 		const epsilon = getEpsilon(max$27(abs$24(minX1), abs$24(maxX1), abs$24(minY1), abs$24(maxY1), abs$24(minX2), abs$24(maxX2), abs$24(minY2), abs$24(maxY2)));
 		const boundsEpsilon = max$27(epsilon, tolerance || 1e-7);
-		if (maxX1 + boundsEpsilon > minX2 && minX1 - boundsEpsilon < maxX2 && maxY1 + boundsEpsilon > minY2 && minY1 - boundsEpsilon < maxY2) {
+		if (maxX1 + boundsEpsilon > minX2 && minX1 - boundsEpsilon < maxX2 && maxY1 + boundsEpsilon > minY2 && minY1 - boundsEpsilon < maxY2 && !(!!sharesStart !== !!sharesEnd && areNeighborsApart(v1, v2, sharesStart ? 0 : 6, boundsEpsilon))) {
 			const overlaps = getCurveOverlaps(v1, v2, tolerance);
 			if (overlaps) for (const [t1, t2] of overlaps) pair.intersections.push([
 				t1,
@@ -5339,17 +5340,33 @@ var paper = (function() {
 						const isSecond = i >> 1;
 						const t = i & 1;
 						const v = isSecond ? v2 : v1;
-						const x = v[t * 6];
-						const y = v[t * 6 + 1];
-						if (isSecond ? x >= minX1 - endEpsilon && x <= maxX1 + endEpsilon && y >= minY1 - endEpsilon && y <= maxY1 + endEpsilon : x >= minX2 - endEpsilon && x <= maxX2 + endEpsilon && y >= minY2 - endEpsilon && y <= maxY2 + endEpsilon) {
-							const u = getCurveTimeOfCoordinates(isSecond ? v1 : v2, x, y, endEpsilon);
-							if (u !== null) addLocation(pair, t, u, !!isSecond);
-						}
+						const u = getCurveTimeOfCoordinates(isSecond ? v1 : v2, v[t * 6], v[t * 6 + 1], endEpsilon);
+						if (u !== null) addLocation(pair, t, u, !!isSecond);
 					}
 				}
 			}
 		}
 		return pair.intersections;
+	}
+	function areNeighborsApart(v1, v2, index, tolerance) {
+		const x = v1[index];
+		const y = v1[index + 1];
+		const other = 6 - index;
+		const dx1 = v1[other] - x;
+		const dy1 = v1[other + 1] - y;
+		const dx2 = v2[index] - x;
+		const dy2 = v2[index + 1] - y;
+		const length1 = hypot$7(dx1, dy1);
+		const length2 = hypot$7(dx2, dy2);
+		const nx = dx2 / length2 - dx1 / length1;
+		const ny = dy2 / length2 - dy1 / length1;
+		const distance = tolerance * hypot$7(nx, ny);
+		function isBeyond(v, i, side) {
+			const dx = v[i] - x;
+			const dy = v[i + 1] - y;
+			return !dx && !dy || side * (dx * nx + dy * ny) > distance;
+		}
+		return isBeyond(v1, other, -1) && isBeyond(v2, index, 1) && isBeyond(v1, 2, -1) && isBeyond(v1, 4, -1) && isBeyond(v2, 2, 1) && isBeyond(v2, 4, 1);
 	}
 	function getCurveSelfIntersection(v, isClosed) {
 		const pair = {
@@ -6794,8 +6811,10 @@ var paper = (function() {
 		}
 		function cutAtHotPixels(i) {
 			const candidates = getHotPixels(i);
-			if (candidates.length) {
-				const list = sortCuts(cuts[i]);
+			const list = sortCuts(cuts[i]);
+			const from = getVertex(points, list[0].point);
+			const to = getVertex(points, list.at(-1).point);
+			if (list.length > 2 || candidates.some((index) => index !== from && index !== to)) {
 				const pieces = [];
 				for (let j = 1, k = list.length; j < k; j++) addPiece(pieces, i, list[j - 1], list[j]);
 				while (pieces.length) {
@@ -6829,12 +6848,11 @@ var paper = (function() {
 				for (let j = 1; j < list.length; j++) {
 					const cut1 = list[j - 1];
 					const cut2 = list[j];
-					if (getVertex(points, cut1.point) !== getVertex(points, cut2.point)) {
-						const v = getPiece(graph, points, i, cut1, cut2);
-						const dx = v[6] - v[0];
-						const dy = v[7] - v[1];
-						if (dx * dx + dy * dy < (maxPiece * epsilon) ** 2 && getCurveLength(v) < maxPiece * epsilon) pieces.push([cut1.point, cut2.point]);
-					}
+					const vertex1 = graph.vertices[getVertex(points, cut1.point)];
+					const vertex2 = graph.vertices[getVertex(points, cut2.point)];
+					const dx = vertex2.x - vertex1.x;
+					const dy = vertex2.y - vertex1.y;
+					if (vertex1 !== vertex2 && dx * dx + dy * dy < (maxPiece * epsilon) ** 2 && getCurveLength(getPiece(graph, points, i, cut1, cut2)) < maxPiece * epsilon) pieces.push([cut1.point, cut2.point]);
 				}
 			}
 			for (const piece of pieces) {
@@ -7061,7 +7079,7 @@ var paper = (function() {
 	function propagateWindings(graph) {
 		const { vertices, edges, halfEdges, faces } = graph;
 		const components = [];
-		const rays = [];
+		const points = [];
 		const componentBounds = [];
 		for (const face of faces) if (!face.component) {
 			const component = {
@@ -7089,12 +7107,7 @@ var paper = (function() {
 			}
 			const vertex = vertices[halfEdges[component.outside.halfEdges[0]].from];
 			components.push(component);
-			rays.push([
-				vertex.x,
-				vertex.y,
-				Infinity,
-				vertex.y
-			]);
+			points.push(vertex);
 			componentBounds.push(component.bounds);
 		}
 		for (let i = 0; i < edges.length; i++) {
@@ -7103,13 +7116,17 @@ var paper = (function() {
 			component.edges.push(edge);
 			uniteBounds(component.bounds, getCurveControlBounds(edge.values));
 		}
-		const rayCollisions = findBoundsCollisions(rays, componentBounds, 0, "y");
+		const collisions = findBoundsCollisions(points.map(({ x, y }) => [
+			x,
+			y,
+			x,
+			y
+		]), componentBounds);
 		for (let i = 0; i < components.length; i++) {
 			const { outside } = components[i];
-			const point = new Point(rays[i][0], rays[i][1]);
-			const indices = rayCollisions[i];
+			const point = new Point(points[i].x, points[i].y);
 			const windings = [0, 0];
-			for (const index of indices) if (index !== i) for (const edge of components[index].edges) {
+			for (const index of collisions[i]) if (index !== i) for (const edge of components[index].edges) {
 				const winding = getCurveRayWinding(edge.values, point);
 				windings[0] += winding * edge.windings[0];
 				windings[1] += winding * edge.windings[1];
@@ -11556,12 +11573,15 @@ var paper = (function() {
 		dashAlignment: ChangeFlag.STROKE,
 		strokeScaling: ChangeFlag.STROKE | ChangeFlag.GEOMETRY,
 		miterLimit: ChangeFlag.STROKE,
+		fillRule: ChangeFlag.STROKE | ChangeFlag.PAINT,
 		shadowColor: ChangeFlag.STROKE | ChangeFlag.PAINT,
 		shadowBlur: ChangeFlag.STROKE,
 		shadowOffset: ChangeFlag.STROKE
 	};
 	const styleKeys = Object.keys(groupStyleDefaults);
 	const colorKeys = new Set(styleKeys.filter((key) => key.endsWith("Color")));
+	const strokeKeys = styleKeys.filter((key) => /^(stroke|dash|miter|fillRule)/.test(key) && !colorKeys.has(key));
+	const itemStyleKeys = Object.keys(itemStyleDefaults);
 	for (const key of styleKeys) if (!(key in itemStyleDefaults) && key !== "underline" && key !== "strikethrough") flags[key] = ChangeFlag.GEOMETRY;
 	function defineStyleAccessors(ctor) {
 		for (const key of Style.keys) inject(ctor.prototype, {
@@ -11574,6 +11594,8 @@ var paper = (function() {
 		});
 	}
 	const inheritedStyles = [];
+	let inheritedFlags = 0;
+	const maxInherited = 1e3;
 	/**
 	* Calls the callback with the style providing the values that the styles read
 	* meanwhile leave unset, and returns its result.
@@ -11581,21 +11603,59 @@ var paper = (function() {
 	* @private
 	*/
 	function withInheritedStyle(style, callback) {
+		const styleFlags = getSetFlags(style);
+		if (!styleFlags) return callback();
+		const outerFlags = inheritedFlags;
 		inheritedStyles.push(style);
+		inheritedFlags |= styleFlags;
 		try {
 			return callback();
 		} finally {
 			inheritedStyles.pop();
+			inheritedFlags = outerFlags;
 		}
 	}
 	/**
-	* Returns whether styles read now take unset values from a symbol item, see
-	* {@link withInheritedStyle()}.
+	* Returns whether styles read now may take unset values from a symbol item,
+	* see {@link withInheritedStyle()}: any values, or only those whose changes
+	* have one of the flags. What depends on these can't be kept on the items, as
+	* all placements of a symbol share them.
 	*
 	* @private
 	*/
-	function isInheritingStyle() {
-		return inheritedStyles.length > 0;
+	function isInheritingStyle(flags = -1) {
+		return (inheritedFlags & flags) !== 0;
+	}
+	/**
+	* Returns a key for what depends on the style of an item, which tells apart
+	* the values that symbol items provide for the style keys. It is empty if
+	* there are none, and `null` if a gradient or pattern is among them, as these
+	* can change in place.
+	*
+	* @private
+	*/
+	function getInheritedKey(keys) {
+		let inheritedKey = "";
+		if (isInheritingStyle()) for (const key of keys) {
+			const style = getInheritedStyle(key);
+			if (style) {
+				const valueKey = getValueKey(style._get(key));
+				if (valueKey === null) return null;
+				inheritedKey += `${key}:${valueKey};`;
+			}
+		}
+		return inheritedKey;
+	}
+	/**
+	* Adds a result to those that an item keeps by their inherited values, see
+	* {@link getInheritedKey()}, and returns it.
+	*
+	* @private
+	*/
+	function keepInherited(results, key, result) {
+		if (results.size >= maxInherited) results.clear();
+		results.set(key, result);
+		return result;
 	}
 	/**
 	* Style is used for changing the visual styles of items
@@ -11711,7 +11771,7 @@ var paper = (function() {
 					}
 					this._values[key] = value;
 					this._paint = void 0;
-					owner?._changed(flags[key] || ChangeFlag.PAINT);
+					owner?._changed(getChangeFlags(key));
 				}
 			}
 		}
@@ -11728,10 +11788,8 @@ var paper = (function() {
 			let value = this._values[key];
 			if (value === void 0) {
 				if (!(key in defaults)) return void 0;
-				for (let i = inheritedStyles.length - 1; i >= 0; i--) {
-					const style = inheritedStyles[i];
-					if (style._values[key] !== void 0) return style._get(key);
-				}
+				const style = getInheritedStyle(key);
+				if (style) return style._get(key);
 				const def = defaults[key];
 				if (def === null || typeof def !== "object") return def;
 				value = cloneValue(def);
@@ -11844,6 +11902,28 @@ var paper = (function() {
 	function getMergedValue(styles, key) {
 		const value = styles[0]?._get(key);
 		return styles.slice(1).every((style) => equals(style._get(key), value)) ? value : void 0;
+	}
+	function getSetFlags(style) {
+		const values = style._values;
+		let setFlags = 0;
+		for (const key in values) if (values[key] !== void 0) setFlags |= getChangeFlags(key);
+		return setFlags;
+	}
+	function getInheritedStyle(key) {
+		for (let i = inheritedStyles.length - 1; i >= 0; i--) {
+			const style = inheritedStyles[i];
+			if (style._values[key] !== void 0) return style;
+		}
+		return null;
+	}
+	function getValueKey(value) {
+		if (value instanceof Color) {
+			const { type } = value;
+			return type === "gradient" || type === "pattern" ? null : `${type},${value.components}`;
+		} else return value instanceof Point ? `${value.x},${value.y}` : `${value}`;
+	}
+	function getChangeFlags(key) {
+		return flags[key] || ChangeFlag.PAINT;
 	}
 	function resolvePaint(style) {
 		const fill = style._getOwn("fillColor");
@@ -12342,7 +12422,7 @@ var paper = (function() {
 			if (flags & ChangeFlag.CHILDREN) clearBoundsCache(this);
 			if (flags & ~ChangeFlag.METADATA) for (let item = this; item; item = item._parent) {
 				if (item._buffer) item._buffer.matrix = null;
-				item._effectOutput = void 0;
+				item._effectOutputs = void 0;
 				if (item._symbol && item !== this) item._symbol._changed(flags);
 				if (!(item instanceof Layer) && item._textWrap) item.layer?._updateTextWrap();
 			}
@@ -16364,7 +16444,8 @@ var paper = (function() {
 	* A symbol item represents an instance of a symbol which has been placed in a
 	* Paper.js project. All instances share the symbol's definition. Like
 	* `<use>` elements in SVG, styles set on a symbol item reach the items of the
-	* definition where they leave them unset.
+	* definition where they leave them unset. Text styles don't: symbol items have
+	* none.
 	*/
 	var SymbolItem = class extends Item {
 		constructor(definition, point) {
@@ -18346,7 +18427,14 @@ var paper = (function() {
 			}
 		}
 		let dashes = null;
-		if (stroke?.dashArray && stroke.dashAlignment === "corners") dashes = matrix ? getAlignedDashes(item, matrix) : item._alignedDashes ??= getAlignedDashes(item, null);
+		if (stroke?.dashArray && stroke.dashAlignment === "corners") {
+			if (matrix) dashes = getAlignedDashes(item, matrix);
+			else {
+				const key = getInheritedKey(["dashArray"]);
+				const results = item._alignedDashes ??= /* @__PURE__ */ new Map();
+				dashes = results.get(key) ?? keepInherited(results, key, getAlignedDashes(item, null));
+			}
+		}
 		if (dashes) {
 			for (const { path, pattern } of dashes) {
 				ctx.beginPath();
@@ -18503,7 +18591,7 @@ var paper = (function() {
 			({ctx, offset: itemOffset, size: itemSize} = area);
 		} else if (!isDirect) {
 			state.isolations++;
-			buffer = item._buffered && param.view && !param.clipItem ? item._buffer ??= {} : null;
+			buffer = item._buffered && param.view && !param.clipItem && !isInheritingStyle() ? item._buffer ??= {} : null;
 			viewMatrix = getViewMatrix(param);
 			isFresh = !!buffer && buffer.version === param.bufferVersion && viewMatrix.equals(buffer.matrix);
 			let bounds = isFresh ? buffer.bounds : getViewBounds(item, viewMatrix, param.viewMatrix, parentMatrix);
@@ -18765,7 +18853,7 @@ var paper = (function() {
 		const { cacheItem } = options;
 		const _matrix = internal ? null : item._matrix._orNullIfIdentity();
 		const transform = matrix ? matrix._orNullIfIdentity() : _matrix;
-		const cacheKey = cacheItem && !isInheritingStyle() && (transform ? transform.equals(_matrix) : !_matrix) && getBoundsCacheKey(options, internal);
+		const cacheKey = cacheItem && !isInheritingStyle(ChangeFlag.STROKE) && (transform ? transform.equals(_matrix) : !_matrix) && getBoundsCacheKey(options, internal);
 		const isIntermediate = cacheKey && cacheItem !== item && (item._children || item._definition);
 		let bounds = item._bounds;
 		if (cacheItem !== item) updateBoundsCache(item._parent || item._symbol, cacheItem);
@@ -19039,14 +19127,16 @@ var paper = (function() {
 	}
 	function getEffectOutput(item, matrix) {
 		const mx = hasNonScalingProfile(item) ? matrix?._orNullIfIdentity()?._shiftless() ?? null : null;
-		let output = item._effectOutput;
-		if (output === void 0 || item._effectVersion !== Effect._version || (mx ? !mx.equals(item._effectMatrix) : item._effectMatrix != null)) {
-			const art = item._hasEffects() && getEffectArt(item, matrix);
-			output = art ? item._applyEffects(art, mx) ?? art : null;
-			item._effectOutput = output;
-			item._effectMatrix = mx?.clone() ?? null;
-			item._effectVersion = Effect._version;
-		}
+		const key = getInheritedKey(itemStyleKeys);
+		const cached = key !== null ? item._effectOutputs?.get(key) : void 0;
+		if (cached && cached.version === Effect._version && (mx ? mx.equals(cached.matrix) : !cached.matrix)) return cached.output;
+		const art = getEffectArt(item, matrix);
+		const output = art ? item._applyEffects(art, mx) ?? art : null;
+		if (key !== null) keepInherited(item._effectOutputs ??= /* @__PURE__ */ new Map(), key, {
+			output,
+			matrix: mx?.clone() ?? null,
+			version: Effect._version
+		});
 		return output;
 	}
 	function getEffectArt(item, matrix) {
@@ -19059,7 +19149,7 @@ var paper = (function() {
 			for (const [i, child] of (source._children ?? []).entries()) {
 				const copied = copy._children[i];
 				const childMatrix = parentMatrix ? parentMatrix.appended(child._matrix) : hasNonScalingProfile(child) && child.view ? child.viewMatrix : null;
-				let output = getEffectOutput(child, childMatrix);
+				let output = child._getEffectOutput(childMatrix);
 				if (output) {
 					output = output.clone({ insert: false });
 					output.transform(child._matrix);
@@ -19075,7 +19165,7 @@ var paper = (function() {
 		return art;
 	}
 	function getPreviewBounds(item, matrix) {
-		const output = getEffectOutput(item, hasNonScalingProfile(item) && item.view ? item.viewMatrix : null);
+		const output = item._getEffectOutput(hasNonScalingProfile(item) && item.view ? item.viewMatrix : null);
 		const children = item._children;
 		const clipItem = item instanceof Group ? item._getClipItem() : null;
 		if (output || children && containsEffects(clipItem ?? item)) {
@@ -21234,11 +21324,13 @@ var paper = (function() {
 		}
 		_getStrokeOutline(matrix) {
 			const mx = matrix?._orNullIfIdentity()?._shiftless() ?? null;
-			let cached = this._strokeOutline;
-			if (!cached || (mx ? !mx.equals(cached.matrix) : cached.matrix !== null)) this._strokeOutline = cached = {
+			const key = getInheritedKey(strokeKeys);
+			const results = this._strokeOutlines ??= /* @__PURE__ */ new Map();
+			let cached = results.get(key);
+			if (!cached || (mx ? !mx.equals(cached.matrix) : cached.matrix !== null)) cached = keepInherited(results, key, {
 				outline: getStrokeOutline(this, mx),
 				matrix: mx?.clone() ?? null
-			};
+			});
 			return cached.outline;
 		}
 		_hasEffects() {
@@ -22150,13 +22242,13 @@ var paper = (function() {
 			if (parent instanceof CompoundPath && flags & (ChangeFlag.GEOMETRY | ChangeFlag.TRANSFORM | ChangeFlag.STROKE | ChangeFlag.COMPOSITE)) {
 				parent._outline = void 0;
 				parent._alignedDashes = void 0;
-				parent._strokeOutline = void 0;
+				parent._strokeOutlines = void 0;
 			}
 			if (flags & ChangeFlag.GEOMETRY) {
 				this._length = this._area = void 0;
 				this._version++;
 			}
-			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) this._strokeOutline = void 0;
+			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) this._strokeOutlines = void 0;
 		}
 		_getPaths() {
 			return [this];
@@ -23694,8 +23786,8 @@ var paper = (function() {
 		}
 		_changed(flags) {
 			super._changed(flags);
-			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE | ChangeFlag.CHILDREN)) this._strokeOutline = void 0;
-			if (flags & ChangeFlag.STROKE) for (const child of this._children) child._bounds = child._strokeOutline = void 0;
+			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE | ChangeFlag.CHILDREN)) this._strokeOutlines = void 0;
+			if (flags & ChangeFlag.STROKE) for (const child of this._children) child._bounds = child._strokeOutlines = void 0;
 		}
 		_hasStrokeProfile() {
 			return !!this._style._getPaint().stroke && this._children.some((child) => child._strokeProfile);

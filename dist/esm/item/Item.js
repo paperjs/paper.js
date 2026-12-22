@@ -76,6 +76,7 @@ export class Item extends Emitter {
     _position;
     _decomposed;
     _globalMatrix;
+    // By inherited values, see getInheritedKey(), as the output of effects:
     _alignedDashes;
     _parentGlobalMatrix;
     _boundsCache;
@@ -247,7 +248,7 @@ export class Item extends Emitter {
                 if (item._buffer) {
                     item._buffer.matrix = null;
                 }
-                item._effectOutput = undefined;
+                item._effectOutputs = undefined;
                 if (item._symbol && item !== this) {
                     item._symbol._changed(flags);
                 }

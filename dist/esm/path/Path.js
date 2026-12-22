@@ -113,7 +113,7 @@ export class Path extends PathItem {
                 ChangeFlag.COMPOSITE)) {
             parent._outline = undefined;
             parent._alignedDashes = undefined;
-            parent._strokeOutline = undefined;
+            parent._strokeOutlines = undefined;
         }
         if (flags & ChangeFlag.GEOMETRY) {
             // The curves are notified where the segments change:
@@ -121,7 +121,7 @@ export class Path extends PathItem {
             this._version++; // See CurveLocation
         }
         if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE)) {
-            this._strokeOutline = undefined;
+            this._strokeOutlines = undefined;
         }
     }
     // @override

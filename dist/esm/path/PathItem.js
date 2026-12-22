@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { CompoundPath, Curve, CurveLocation, Formatter, GEOMETRIC_EPSILON, Group, Item, Path, Point, closePaths, compareCurves, containsPoint, createPathItem, createResult, expandStroke, findItemBoundsCollisions, findNearestCurve, getAppliedCopy, getCurveValues, getCurvesIntersections, getCurvesValues, getEpsilon, getFeature, getLocalCopy, getOperands, getPathDashes, getPathValues, getRegion, getScope, getStrokeOutline, isPlainObject, offsetPathItem, outlinePathItem, placeResult, readSvgPath, registerClasses, reorientPaths, setStrokeProfileRuns, splitBoolean, takeStrokeProfile, traceBoolean, tracePaths, writeSvgPath, transformItem } from "../internal.js";
+import { CompoundPath, Curve, CurveLocation, Formatter, GEOMETRIC_EPSILON, Group, Item, Path, Point, closePaths, compareCurves, containsPoint, createPathItem, createResult, expandStroke, findItemBoundsCollisions, findNearestCurve, getAppliedCopy, getCurveValues, getCurvesIntersections, getCurvesValues, getEpsilon, getFeature, getInheritedKey, getLocalCopy, getOperands, getPathDashes, getPathValues, getRegion, getScope, getStrokeOutline, isPlainObject, keepInherited, offsetPathItem, outlinePathItem, placeResult, readSvgPath, registerClasses, reorientPaths, setStrokeProfileRuns, splitBoolean, strokeKeys, takeStrokeProfile, traceBoolean, tracePaths, writeSvgPath, transformItem } from "../internal.js";
 const { abs, max } = Math;
 /**
  * The PathItem class is the base for any items that describe paths and
@@ -129,13 +129,15 @@ export class PathItem extends Item {
     // and hit-tested with it:
     _getStrokeOutline(matrix) {
         const mx = matrix?._orNullIfIdentity()?._shiftless() ?? null;
-        let cached = this._strokeOutline;
+        const key = getInheritedKey(strokeKeys);
+        const results = (this._strokeOutlines ??= new Map());
+        let cached = results.get(key);
         if (!cached ||
             (mx ? !mx.equals(cached.matrix) : cached.matrix !== null)) {
-            this._strokeOutline = cached = {
+            cached = keepInherited(results, key, {
                 outline: getStrokeOutline(this, mx),
                 matrix: mx?.clone() ?? null
-            };
+            });
         }
         return cached.outline;
     }

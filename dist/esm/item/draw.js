@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Color, DrawEvent, Group, ItemSelection, Matrix, Point, Rectangle, Size, blend, clamp, getCanvas, getContext, getDashPattern, getPathSegments, getStrokeAlignment, getWindow, isInheritingStyle, nativeBlendModes, releaseCanvas, maxKeptArea, resetContext } from "../internal.js";
+import { Color, DrawEvent, Group, ItemSelection, Matrix, Point, Rectangle, Size, blend, clamp, getCanvas, getContext, getDashPattern, getInheritedKey, getPathSegments, getStrokeAlignment, getWindow, isInheritingStyle, keepInherited, nativeBlendModes, releaseCanvas, maxKeptArea, resetContext } from "../internal.js";
 const { PI, abs, hypot, max, min } = Math;
 const zeroPoint = new Point();
 const pathCoords = [];
@@ -319,8 +319,9 @@ export function drawOutlined(item, ctx, param, strokeMatrix) {
 // are fitted to each path of the item, so each is stroked on its own with its
 // pattern, and the item's geometry is defined again for a fill after it. The
 // item keeps the patterns until it changes, except where the stroke matrix
-// fits them to the view. Aligned strokes are clipped to the inside or the
-// outside of the item's geometry:
+// fits them to the view, one for each dash array of symbol items.
+// Aligned strokes are clipped to the inside or the outside of the item's
+// geometry:
 function strokeItem(item, ctx, strokeMatrix, alignment, isFillAfter, outline) {
     const { fillRule, stroke } = item._style._getPaint();
     const matrix = strokeMatrix ?? null;
@@ -351,9 +352,15 @@ function strokeItem(item, ctx, strokeMatrix, alignment, isFillAfter, outline) {
     }
     let dashes = null;
     if (stroke?.dashArray && stroke.dashAlignment === 'corners') {
-        dashes = matrix
-            ? getAlignedDashes(item, matrix)
-            : (item._alignedDashes ??= getAlignedDashes(item, null));
+        if (matrix) {
+            dashes = getAlignedDashes(item, matrix);
+        }
+        else {
+            const key = getInheritedKey(['dashArray']);
+            const results = (item._alignedDashes ??= new Map());
+            dashes = (results.get(key) ??
+                keepInherited(results, key, getAlignedDashes(item, null)));
+        }
     }
     if (dashes) {
         for (const { path, pattern } of dashes) {
@@ -637,10 +644,10 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
         state.isolations++;
         // Buffered groups drawn by a view keep their temporary canvas, and
         // only draw into it again when it's stale, see Group#buffered.
-        // A clip item isn't part of the group, so its changes wouldn't
-        // make the buffer stale:
+        // A clip item isn't part of the group, nor is a symbol item that provides
+        // its style, so their changes wouldn't make the buffer stale:
         buffer =
-            item._buffered && param.view && !param.clipItem
+            item._buffered && param.view && !param.clipItem && !isInheritingStyle()
                 ? (item._buffer ??= {})
                 : null;
         viewMatrix = getViewMatrix(param);

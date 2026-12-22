@@ -197,13 +197,13 @@ export class CompoundPath extends PathItem {
         super._changed(flags);
         if (flags &
             (ChangeFlag.GEOMETRY | ChangeFlag.STROKE | ChangeFlag.CHILDREN)) {
-            this._strokeOutline = undefined;
+            this._strokeOutlines = undefined;
         }
         // The children have their strokes in the compound path's style, so
         // their bounds and outlines change with it:
         if (flags & ChangeFlag.STROKE) {
             for (const child of this._children) {
-                child._bounds = child._strokeOutline = undefined;
+                child._bounds = child._strokeOutlines = undefined;
             }
         }
     }

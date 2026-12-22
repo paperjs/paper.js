@@ -136,7 +136,7 @@ export declare class Item extends Emitter {
     _position: Point | undefined;
     _decomposed: ReturnType<Matrix['decompose']> | undefined;
     _globalMatrix: Matrix | undefined;
-    _alignedDashes: AlignedDash[] | null | undefined;
+    _alignedDashes: Map<string, AlignedDash[] | null> | undefined;
     _parentGlobalMatrix: Matrix | null | undefined;
     _boundsCache?: Set<Item>;
     _symbol?: ItemDefinition | null;
@@ -160,9 +160,11 @@ export declare class Item extends Emitter {
     _effects: EffectInstance[] | null;
     _drawnBounds: Rectangle | null | undefined;
     _skippedVersion: number | undefined;
-    _effectOutput: Item | null | undefined;
-    _effectMatrix: Matrix | null | undefined;
-    _effectVersion: number;
+    _effectOutputs: Map<string, {
+        output: Item | null;
+        matrix: Matrix | null;
+        version: number;
+    }> | undefined;
     _outline: Path2D | null | undefined;
     constructor(props?: any, point?: PointLike);
     _initializeContent(project: Project): void;

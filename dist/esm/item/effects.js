@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Effect, EffectInstance, Group, Matrix, PathItem, splice } from "../internal.js";
+import { ChangeFlag, Effect, EffectInstance, Group, Matrix, PathItem, getInheritedKey, itemStyleKeys, keepInherited, splice } from "../internal.js";
 /**
  * The live effects of items, for `use(effects)` with `paper/core`, see the
  * `use()` function there.
@@ -60,15 +60,23 @@ export function getEffectOutput(item, matrix) {
     const mx = hasNonScalingProfile(item)
         ? matrix?._orNullIfIdentity()?._shiftless() ?? null
         : null;
-    let output = item._effectOutput;
-    if (output === undefined ||
-        item._effectVersion !== Effect._version ||
-        (mx ? !mx.equals(item._effectMatrix) : item._effectMatrix != null)) {
-        const art = item._hasEffects() && getEffectArt(item, matrix);
-        output = art ? item._applyEffects(art, mx) ?? art : null;
-        item._effectOutput = output;
-        item._effectMatrix = mx?.clone() ?? null;
-        item._effectVersion = Effect._version;
+    // The art takes on the values that symbol items provide, so their output is
+    // kept for each set of them:
+    const key = getInheritedKey(itemStyleKeys);
+    const cached = key !== null ? item._effectOutputs?.get(key) : undefined;
+    if (cached &&
+        cached.version === Effect._version &&
+        (mx ? mx.equals(cached.matrix) : !cached.matrix)) {
+        return cached.output;
+    }
+    const art = getEffectArt(item, matrix);
+    const output = art ? item._applyEffects(art, mx) ?? art : null;
+    if (key !== null) {
+        keepInherited((item._effectOutputs ??= new Map()), key, {
+            output,
+            matrix: mx?.clone() ?? null,
+            version: Effect._version
+        });
     }
     return output;
 }
@@ -90,7 +98,7 @@ export function getEffectArt(item, matrix) {
                 : hasNonScalingProfile(child) && child.view
                     ? child.viewMatrix
                     : null;
-            let output = getEffectOutput(child, childMatrix);
+            let output = child._getEffectOutput(childMatrix);
             if (output) {
                 output = output.clone({ insert: false });
                 output.transform(child._matrix);
@@ -111,7 +119,7 @@ export function getEffectArt(item, matrix) {
 }
 // NOTE: Documentation is in Item#getPreviewBounds()
 export function getPreviewBounds(item, matrix) {
-    const output = getEffectOutput(item, hasNonScalingProfile(item) && item.view ? item.viewMatrix : null);
+    const output = item._getEffectOutput(hasNonScalingProfile(item) && item.view ? item.viewMatrix : null);
     const children = item._children;
     const clipItem = item instanceof Group ? item._getClipItem() : null;
     // Without effects in it, it's the item's own, and a clipped group's is its

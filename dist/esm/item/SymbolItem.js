@@ -14,7 +14,8 @@ import { ChangeFlag, Group, Item, SymbolDefinition, cloneValue, drawGeometry, dr
  * A symbol item represents an instance of a symbol which has been placed in a
  * Paper.js project. All instances share the symbol's definition. Like
  * `<use>` elements in SVG, styles set on a symbol item reach the items of the
- * definition where they leave them unset.
+ * definition where they leave them unset. Text styles don't: symbol items have
+ * none.
  */
 export class SymbolItem extends Item {
     constructor(definition, point) {

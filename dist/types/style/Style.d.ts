@@ -174,6 +174,8 @@ export declare const baselinePositions: {
         position: number;
     };
 };
+export declare const strokeKeys: (keyof ItemStyleProperties | keyof TextStyleProperties)[];
+export declare const itemStyleKeys: StyleKey[];
 interface StyleOwner {
     _project?: Project;
     _changed(flags: number): void;
@@ -194,12 +196,30 @@ export declare function defineStyleAccessors(ctor: {
  */
 export declare function withInheritedStyle<T>(style: Style, callback: () => T): T;
 /**
- * Returns whether styles read now take unset values from a symbol item, see
- * {@link withInheritedStyle()}.
+ * Returns whether styles read now may take unset values from a symbol item,
+ * see {@link withInheritedStyle()}: any values, or only those whose changes
+ * have one of the flags. What depends on these can't be kept on the items, as
+ * all placements of a symbol share them.
  *
  * @private
  */
-export declare function isInheritingStyle(): boolean;
+export declare function isInheritingStyle(flags?: number): boolean;
+/**
+ * Returns a key for what depends on the style of an item, which tells apart
+ * the values that symbol items provide for the style keys. It is empty if
+ * there are none, and `null` if a gradient or pattern is among them, as these
+ * can change in place.
+ *
+ * @private
+ */
+export declare function getInheritedKey(keys: readonly StyleKey[]): string | null;
+/**
+ * Adds a result to those that an item keeps by their inherited values, see
+ * {@link getInheritedKey()}, and returns it.
+ *
+ * @private
+ */
+export declare function keepInherited<T>(results: Map<string, T>, key: string, result: T): T;
 /**
  * Style is used for changing the visual styles of items
  * contained within a Paper.js project and is returned by

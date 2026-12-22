@@ -379,8 +379,12 @@ function mergeVertices(graph, points, collisions) {
     }
     function cutAtHotPixels(i) {
         const candidates = getHotPixels(i);
-        if (candidates.length) {
-            const list = sortCuts(cuts[i]);
+        const list = sortCuts(cuts[i]);
+        // The ends of a curve without other cuts can't cut it:
+        const from = getVertex(points, list[0].point);
+        const to = getVertex(points, list.at(-1).point);
+        if (list.length > 2 ||
+            candidates.some(index => index !== from && index !== to)) {
             const pieces = [];
             for (let j = 1, k = list.length; j < k; j++) {
                 addPiece(pieces, i, list[j - 1], list[j]);
@@ -425,16 +429,17 @@ function mergeVertices(graph, points, collisions) {
             for (let j = 1; j < list.length; j++) {
                 const cut1 = list[j - 1];
                 const cut2 = list[j];
-                if (getVertex(points, cut1.point) !== getVertex(points, cut2.point)) {
-                    // The pieces are at least as long as their ends are
-                    // apart, so we only measure them if close:
-                    const v = getPiece(graph, points, i, cut1, cut2);
-                    const dx = v[6] - v[0];
-                    const dy = v[7] - v[1];
-                    if (dx * dx + dy * dy < (maxPiece * epsilon) ** 2 &&
-                        getCurveLength(v) < maxPiece * epsilon) {
-                        pieces.push([cut1.point, cut2.point]);
-                    }
+                const vertex1 = graph.vertices[getVertex(points, cut1.point)];
+                const vertex2 = graph.vertices[getVertex(points, cut2.point)];
+                // The pieces are at least as long as their ends are apart, so we only
+                // measure them if close:
+                const dx = vertex2.x - vertex1.x;
+                const dy = vertex2.y - vertex1.y;
+                if (vertex1 !== vertex2 &&
+                    dx * dx + dy * dy < (maxPiece * epsilon) ** 2 &&
+                    getCurveLength(getPiece(graph, points, i, cut1, cut2)) <
+                        maxPiece * epsilon) {
+                    pieces.push([cut1.point, cut2.point]);
                 }
             }
         }
@@ -740,7 +745,7 @@ function collectFaces(graph) {
 function propagateWindings(graph) {
     const { vertices, edges, halfEdges, faces } = graph;
     const components = [];
-    const rays = [];
+    const points = [];
     const componentBounds = [];
     for (const face of faces) {
         if (!face.component) {
@@ -766,12 +771,13 @@ function propagateWindings(graph) {
             }
             const vertex = vertices[halfEdges[component.outside.halfEdges[0]].from];
             components.push(component);
-            rays.push([vertex.x, vertex.y, Infinity, vertex.y]);
+            points.push(vertex);
             componentBounds.push(component.bounds);
         }
     }
-    // Collect the edges and bounds of each component, to cast each ray
-    // only against the components whose bounds it reaches:
+    // Collect the edges and bounds of each component, to cast each ray only
+    // against the components whose bounds contain its point, as the windings of
+    // the others add up to 0:
     for (let i = 0; i < edges.length; i++) {
         const edge = edges[i];
         // All faces belong to components now:
@@ -779,13 +785,12 @@ function propagateWindings(graph) {
         component.edges.push(edge);
         uniteBounds(component.bounds, getCurveControlBounds(edge.values));
     }
-    const rayCollisions = findBoundsCollisions(rays, componentBounds, 0, 'y');
+    const collisions = findBoundsCollisions(points.map(({ x, y }) => [x, y, x, y]), componentBounds);
     for (let i = 0; i < components.length; i++) {
         const { outside } = components[i];
-        const point = new Point(rays[i][0], rays[i][1]);
-        const indices = rayCollisions[i];
+        const point = new Point(points[i].x, points[i].y);
         const windings = [0, 0];
-        for (const index of indices) {
+        for (const index of collisions[i]) {
             if (index !== i) {
                 for (const edge of components[index].edges) {
                     // Without a tolerance, there always is a winding:
