@@ -17,8 +17,8 @@ import {
   drawGeometry,
   drawItem,
   drawItemSelected,
+  isItemShown,
   groupStyleDefaults,
-  isItemUpdated,
   isPlainObject,
   registerClasses,
   transformItem
@@ -425,26 +425,17 @@ export class Group extends Item {
     }
   }
 
-  _drawSelected(
-    ctx: CanvasRenderingContext2D,
-    matrix: Matrix,
-    size: number,
-    updateVersion: number
-  ) {
+  _drawSelected(ctx: CanvasRenderingContext2D, matrix: Matrix, size: number) {
     for (const child of this._children) {
       // Do not draw a child that is selected itself (drawn on its own turn)
-      // or wasn't drawn in this pass (e.g. hidden or outside the view):
-      if (
-        !child.selected &&
-        isItemUpdated(child, updateVersion)
-      ) {
+      // or not shown:
+      if (!child.selected && isItemShown(child)) {
         const childMatrix = child._matrix
         drawItemSelected(
           child,
           ctx,
           childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix),
-          size,
-          updateVersion
+          size
         )
       }
     }
