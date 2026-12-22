@@ -42,7 +42,7 @@ import type { OffsetOptions } from './offset.ts'
 export type OutlineOptions = OffsetOptions & {
   width?: number
   cap?: StrokeCap
-  dashArray?: number[]
+  dashArray?: readonly number[]
   dashOffset?: number
   dashAlignment?: DashAlignment
 }

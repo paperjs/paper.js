@@ -230,7 +230,7 @@ export function getTextSetting(item: TextItem, style: Style): TextSetting {
   const size = style._getFontSize()
   const font = style._getCanvasFont(size)
   const position = style.baselinePosition
-  const scale = Point.coerce(style.letterScaling)
+  const scale = Point.coerce(style._getOwn('letterScaling'))
   const typeface = findFeature('fontkit')?.findTypeface(style)
   // Superscripts and subscripts are set smaller, see Style#_getCanvasFont():
   const letterSize = size * baselinePositions[position].size

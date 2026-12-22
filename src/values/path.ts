@@ -39,7 +39,7 @@ export type StrokeAlignment = 'center' | 'inside' | 'outside'
 export type DashAlignment = 'exact' | 'corners'
 
 // A dash pattern as canvas and SVG take it:
-export type DashPattern = { dashArray: number[]; dashOffset: number }
+export type DashPattern = { dashArray: readonly number[]; dashOffset: number }
 
 // A segment as its point with both of its handles, relative to it:
 export type SegmentValues = [
@@ -147,7 +147,7 @@ export type PathDash = { path: PathValues; from: number; to: number }
 // where the path starts:
 export function getDashPattern(
   path: PathValues,
-  dashArray: number[],
+  dashArray: readonly number[],
   dashOffset = 0,
   dashAlignment: DashAlignment = 'exact'
 ): DashPattern {
@@ -249,7 +249,7 @@ function getEndDirection(v: CurveValues, isEnd: boolean): number[] {
 
 // Returns whether the dash array dashes a stroke: the canvas ignores dash
 // arrays without lengths or with negative ones:
-function isDashing(dashArray: number[]): boolean {
+function isDashing(dashArray: readonly number[]): boolean {
   return dashArray.some(dash => dash > 0) && !dashArray.some(dash => dash < 0)
 }
 
@@ -260,7 +260,7 @@ function isDashing(dashArray: number[]): boolean {
 // path, see getDashPattern(). The path is cut in one pass along its curves:
 export function getPathDashes(
   path: PathValues,
-  pattern: number[],
+  pattern: readonly number[],
   offset = 0,
   align: DashAlignment = 'exact'
 ): PathDash[] | null {
