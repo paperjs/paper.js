@@ -37,7 +37,7 @@ import {
   transformSegments
 } from '../internal.ts'
 import type { Project } from '../item/Project.ts'
-import type { BoundsOptions } from '../item/Item.ts'
+import type { BoundsOptions, TransformOptions } from '../item/Item.ts'
 import type { CompoundPath } from '../path/CompoundPath.ts'
 import type { Path } from '../path/Path.ts'
 import type { PathItem } from '../path/PathItem.ts'
@@ -233,6 +233,18 @@ export class TextItem extends Item {
       : paragraphKeys.has(key)
         ? story._paragraphs
         : story._runs.map(run => run.style)
+  }
+
+  // The colors are those of the story's runs. Linked text items share them, so
+  // they follow the first, and move once where all the items do:
+  // @override
+  _transformColors(matrix: Matrix, options?: TransformOptions) {
+    const story = this._story
+    if (story._items[0] === this) {
+      for (const { style } of story._runs) {
+        style._transformColors(matrix, options)
+      }
+    }
   }
 
   /**
@@ -816,9 +828,9 @@ export class TextItem extends Item {
         content: null,
         orientation: 'horizontal'
       },
-      // The paragraphs follow the content, whatever order objects give them
-      // in:
-      _prioritize: ['applyMatrix', 'content', 'runs'],
+      // The paragraphs follow the content, and colors aren't moved to the
+      // point, whatever order objects give them in:
+      _prioritize: ['applyMatrix', 'point', 'content', 'runs'],
       _orientation: 'horizontal',
       // TextItem has no handles, so share the cache of #handleBounds and
       // #bounds:
