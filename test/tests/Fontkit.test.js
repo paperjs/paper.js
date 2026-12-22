@@ -198,7 +198,7 @@ describe('Fontkit', () => {
     )
     text.fillColor = 'red'
     sync.invalidate(text, ChangeFlag.PAINT)
-    equals(sync.sync(paper.project, 1).kind, 'full', 'recolored')
+    equals(sync.sync(paper.project, 1).kind, 'patch', 'recolored')
   })
 
   test('draws dashed text as paths in the WebGPU scene', () => {

@@ -189,15 +189,19 @@ export type SceneDelta =
 interface TrackedSlot {
   slot: number
   target: Item
+  style: Style
   clipSlot: number
   hasFill: boolean
   hasStroke: boolean
-  segStart: number
-  segCount: number
-  isClosed: boolean
-  paintAsDot: boolean
-  // For SymbolItem owners: target matrix relative to owner, and active
-  // inherited SymbolItem styles:
+  fillOnly?: boolean
+  runCount?: number
+  hasUnderline?: boolean
+  hasStrikethrough?: boolean
+  segStart?: number
+  segCount?: number
+  isClosed?: boolean
+  paintAsDot?: boolean
+  // Target matrix relative to the slot owner, and active symbol styles:
   localMatrix: Matrix | null
   styles: readonly Style[] | null
 }
@@ -406,7 +410,7 @@ export class SceneSync {
         if (flags & ChangeFlag.GEOMETRY) {
           const { target } = entry
           if (
-            entry.segStart < 0 ||
+            entry.segStart == null ||
             !(target instanceof Path) ||
             target._segments.length !== entry.segCount ||
             target._closed !== entry.isClosed
@@ -1021,9 +1025,27 @@ export class SceneSync {
     }
 
     const identity = new Matrix()
-    let symRoot: SymbolItem | null = null
-    let symRootInv: Matrix | null = null
+    let slotOwner: Item | null = null
+    let slotOwnerInv: Matrix | null = null
     const symStyles: Style[] = []
+
+    const trackSlot = (
+      owner: Item,
+      worldMatrix: Matrix,
+      entry: Omit<TrackedSlot, 'localMatrix' | 'styles'> | null
+    ) => {
+      if (!entry) {
+        this.#itemSlots.set(owner, null)
+      } else if (this.#itemSlots.get(owner) !== null) {
+        const slots = this.#itemSlots.get(owner) ?? []
+        slots.push({
+          ...entry,
+          localMatrix: slotOwnerInv ? slotOwnerInv.appended(worldMatrix) : null,
+          styles: symStyles.length ? symStyles.slice() : null
+        })
+        this.#itemSlots.set(owner, slots)
+      }
+    }
 
     const emitItemGeometry = (
       item: Item,
@@ -1035,7 +1057,7 @@ export class SceneSync {
       const hasDashes = !!stroke?.dashArray
       // The placements of a symbol share the geometry of its definition, but
       // dashes follow the style that each gives it:
-      if (symRoot && !hasDashes && itemIdx !== CUBIC_ITEM_MASK) {
+      if (symStyles.length && !hasDashes && itemIdx !== CUBIC_ITEM_MASK) {
         pushInstance(item, identity, itemIdx, () =>
           emitItemGeometry(item, CUBIC_ITEM_MASK, true, false)
         )
@@ -1269,7 +1291,7 @@ export class SceneSync {
       inIsolated: boolean,
       enclosingRect: Rectangle | null
     ): number => {
-      const owner = symRoot ?? item
+      const owner = slotOwner ?? item
       // Clips fill their geometry, with no paint of their own:
       const paint = item._style._getPaint()
       const fill = isClip ? null : paint.fill
@@ -1277,8 +1299,8 @@ export class SceneSync {
       const hasFill = isClip || !!fill
       const hasStroke = !!stroke
       if (!hasFill && !hasStroke) {
-        if (symRoot) {
-          this.#itemSlots.set(symRoot, null)
+        if (slotOwner) {
+          this.#itemSlots.set(slotOwner, null)
         }
         return INVALID_U32
       }
@@ -1375,45 +1397,39 @@ export class SceneSync {
       emitItemGeometry(item, itemIdx, hasFill, hasStroke)
 
       const isOpenWithFill = item instanceof Path && !item._closed && hasFill
-      if (
-        inIsolated ||
-        isClip ||
-        needsItemIsolation ||
-        clearing ||
-        isOpenWithFill ||
-        hasDashes ||
-        align.slot !== INVALID_U32 ||
-        !isSimpleSolidPaint(paint)
-      ) {
-        this.#itemSlots.set(owner, null)
-      } else {
-        const existing = this.#itemSlots.get(owner)
-        if (existing !== null) {
-          const slots = existing ?? []
-          if (!existing) {
-            this.#itemSlots.set(owner, slots)
-          }
-          // The segments of symbol definitions are shared by placements:
-          const hasSegs = (
-            !symRoot &&
-            item instanceof Path &&
-            item._segments.length >= 2
-          )
-          slots.push({
-            slot: itemIdx,
-            target: item,
-            clipSlot,
-            hasFill,
-            hasStroke,
-            segStart: hasSegs ? segStart : -1,
-            segCount: hasSegs ? item._segments.length : 0,
-            isClosed: item instanceof Path ? item._closed : true,
-            paintAsDot,
-            localMatrix: symRootInv ? symRootInv.appended(worldMatrix) : null,
-            styles: symRoot ? symStyles.slice() : null
-          })
-        }
-      }
+      // The segments of symbol definitions and text outlines aren't patched:
+      const hasSegs = (
+        !slotOwner &&
+        item instanceof Path &&
+        item._segments.length >= 2
+      )
+      trackSlot(
+        owner,
+        worldMatrix,
+        (
+          inIsolated ||
+          isClip ||
+          needsItemIsolation ||
+          clearing ||
+          isOpenWithFill ||
+          hasDashes ||
+          align.slot !== INVALID_U32 ||
+          !isSimpleSolidPaint(paint)
+        )
+          ? null
+          : {
+              slot: itemIdx,
+              target: item,
+              style: item._style,
+              clipSlot,
+              hasFill,
+              hasStroke,
+              segStart: hasSegs ? segStart : undefined,
+              segCount: hasSegs ? item._segments.length : 0,
+              isClosed: item instanceof Path ? item._closed : true,
+              paintAsDot
+            }
+      )
 
       if (itemFullRect && enclosingRect) {
         pushBboxAnchor(enclosingRect, worldMatrix, itemIdx)
@@ -1438,14 +1454,28 @@ export class SceneSync {
     const pushGlyphs = (
       text: TextItem,
       { style, glyphs, fillOnly }: TextOutline,
+      parentMatrix: Matrix,
       worldMatrix: Matrix,
-      clipSlot: number
-    ): TrackedSlot => {
+      clipSlot: number,
+      inIsolated: boolean
+    ) => {
+      const owner = slotOwner ?? text
+      const paint = style._getPaint()
+      const { fill } = paint
+      const stroke = fillOnly ? null : paint.stroke
       const [a, b, c, d, tx, ty] = worldMatrix._values
       const itemIdx = allocSlot(a, b, c, d, tx, ty)
       writeStylePaint(paintF, paintU, itemIdx * PAINT_STRIDE, style, {
         opacity: 1,
         clipSlot,
+        fillGradIdx: addGradient(fill, parentMatrix),
+        strokeGradIdx: addGradient(stroke?.color, parentMatrix),
+        fillTexIdx: addPatternTexture(fill, parentMatrix, worldMatrix),
+        strokeTexIdx: addPatternTexture(
+          stroke?.color,
+          parentMatrix,
+          worldMatrix
+        ),
         overrideHasStroke: !fillOnly
       })
       for (const { outline, matrix } of glyphs) {
@@ -1455,19 +1485,24 @@ export class SceneSync {
           }
         })
       }
-      return {
-        slot: itemIdx,
-        target: text,
-        clipSlot,
-        hasFill: true,
-        hasStroke: !fillOnly,
-        segStart: -1,
-        segCount: 0,
-        isClosed: true,
-        paintAsDot: false,
-        localMatrix: null,
-        styles: null
-      }
+      trackSlot(
+        owner,
+        worldMatrix,
+        inIsolated || !isSimpleSolidPaint(paint)
+          ? null
+          : {
+              slot: itemIdx,
+              target: text,
+              style,
+              clipSlot,
+              hasFill: !!fill,
+              hasStroke: !!stroke,
+              fillOnly,
+              runCount: text._story._runs.length,
+              hasUnderline: !!style.underline,
+              hasStrikethrough: !!style.strikethrough
+            }
+      )
     }
 
     const maybeIsolate = (
@@ -1514,11 +1549,11 @@ export class SceneSync {
       enclosingRect: Rectangle | null
     ) => {
       const inSymbol = placementKey.length > 0
-      const owner = symRoot ?? item
+      const owner = slotOwner ?? item
       const opacity = clamp(item._opacity, 0, 1)
       if (!item._visible || opacity === 0) {
-        if (symRoot) {
-          this.#itemSlots.set(symRoot, null)
+        if (slotOwner) {
+          this.#itemSlots.set(slotOwner, null)
         }
         return
       }
@@ -1583,8 +1618,8 @@ export class SceneSync {
         const childIso = inIsolated || needsIso
         if (clipItem || childIso) {
           this.#itemSlots.set(item, null)
-          if (symRoot) {
-            this.#itemSlots.set(symRoot, null)
+          if (slotOwner) {
+            this.#itemSlots.set(slotOwner, null)
           }
         }
         let nextClip = needsIso ? INVALID_U32 : clipSlot
@@ -1644,11 +1679,11 @@ export class SceneSync {
           const nextKey = placementKey
             ? `${placementKey}/${item._id}`
             : String(item._id)
-          const prevRoot = symRoot
-          const prevInv = symRootInv
-          if (!symRoot) {
-            symRoot = item
-            symRootInv = worldMatrix.inverted()
+          const prevOwner = slotOwner
+          const prevInv = slotOwnerInv
+          if (!slotOwner) {
+            slotOwner = item
+            slotOwnerInv = worldMatrix.inverted()
           }
           symStyles.push(item._style)
           try {
@@ -1674,25 +1709,19 @@ export class SceneSync {
             )
           } finally {
             symStyles.pop()
-            symRoot = prevRoot
-            symRootInv = prevInv
+            slotOwner = prevOwner
+            slotOwnerInv = prevInv
           }
-        } else if (symRoot) {
-          this.#itemSlots.set(symRoot, null)
+        } else if (slotOwner) {
+          this.#itemSlots.set(slotOwner, null)
         }
       } else if (item instanceof Raster || item instanceof TextItem) {
-        const isPatchable = (
-          !symRoot &&
-          !inIsolated &&
-          !hasBlendOrAlpha &&
-          this.#itemSlots.get(item) !== null
-        )
-        this.#itemSlots.set(owner, null)
         let source: CanvasImageSource | null = null
         let srcW = 0
         let srcH = 0
         let localRect: Rectangle | null = null
         if (item instanceof Raster) {
+          this.#itemSlots.set(owner, null)
           const element = getRasterElement(item)
           srcW =
             element && 'naturalWidth' in element && element.naturalWidth
@@ -1711,8 +1740,16 @@ export class SceneSync {
           // Letters with known outlines draw as paths, sharp at any zoom, and
           // only the others as a bitmap:
           const outlines = item._getOutlines()
+          const isOutlined = item._isOutlined()
+          const childIso = inIsolated || hasBlendOrAlpha
+          if (!isOutlined || childIso) {
+            this.#itemSlots.set(owner, null)
+          }
           if (outlines.length) {
-            const slots: TrackedSlot[] = []
+            const prevOwner = slotOwner
+            if (!slotOwner) {
+              slotOwner = item
+            }
             maybeIsolate(
               hasBlendOrAlpha,
               item,
@@ -1724,10 +1761,18 @@ export class SceneSync {
               (nextClip, nextEnclosing) => {
                 for (const outline of outlines) {
                   if (canPlaceGlyphs(outline)) {
-                    slots.push(
-                      pushGlyphs(item, outline, worldMatrix, nextClip)
+                    pushGlyphs(
+                      item,
+                      outline,
+                      parentMatrix,
+                      worldMatrix,
+                      nextClip,
+                      childIso
                     )
                   } else {
+                    // Outlines drawn as paths copy their style, so repainting
+                    // or changing bars on the text can't patch them in place:
+                    this.#itemSlots.set(owner, null)
                     if (!outline.path) {
                       outline.path = createOutlinePath(outline)
                       // Share the text's matrix, as gradients and patterns
@@ -1739,24 +1784,17 @@ export class SceneSync {
                       parentMatrix,
                       nextClip,
                       placementKey,
-                      inIsolated || hasBlendOrAlpha,
+                      childIso,
                       nextEnclosing
                     )
                   }
                 }
               }
             )
-            // Moving the text then only moves its items:
-            if (
-              isPatchable &&
-              slots.length === outlines.length &&
-              item._isOutlined()
-            ) {
-              this.#itemSlots.set(item, slots)
-            }
+            slotOwner = prevOwner
           }
           const bounds = item.getBounds({ internal: true, stroke: true })
-          if (!item._isOutlined() && bounds.width > 0 && bounds.height > 0) {
+          if (!isOutlined && bounds.width > 0 && bounds.height > 0) {
             this.#hasScaledBitmaps = true
             const rect = bounds.expand(4)
             const itemScale = hypot(
@@ -1987,12 +2025,12 @@ function isSimpleSolidPaint({ fill, stroke, shadow }: Paint): boolean {
   )
 }
 
-// Returns whether the glyphs of the outline can be placed as they are, in plain
-// colors, or need their path for dashes, shadows and what else takes more:
+// Returns whether the glyphs of the outline can be placed as they are, or need
+// their path for dashes, shadows and aligned strokes:
 function canPlaceGlyphs({ style }: TextOutline): boolean {
   const paint = style._getPaint()
   return (
-    isSimpleSolidPaint(paint) &&
+    !paint.shadow &&
     !paint.stroke?.dashArray &&
     style.strokeAlignment === 'center'
   )
@@ -2012,14 +2050,18 @@ function withInheritedStyles<T>(
 
 function patchPaintSlot(entry: TrackedSlot): Uint32Array | null {
   const paint = (): Uint32Array | null => {
-    const { target } = entry
-    const paint = target._style._getPaint()
+    const { target, style } = entry
+    const paint = style._getPaint()
     if (
-      // The runs of text have styles of their own:
-      target instanceof TextItem ||
       !isSimpleSolidPaint(paint) ||
       !!paint.fill !== entry.hasFill ||
-      !!paint.stroke !== entry.hasStroke
+      (!entry.fillOnly && !!paint.stroke) !== entry.hasStroke || (
+        target instanceof TextItem && (
+          target._story._runs.length !== entry.runCount ||
+          !!style.underline !== entry.hasUnderline ||
+          !!style.strikethrough !== entry.hasStrikethrough
+        )
+      )
     ) {
       return null
     }
@@ -2027,11 +2069,12 @@ function patchPaintSlot(entry: TrackedSlot): Uint32Array | null {
     // intact while preserving PAINT_AS_DOT in flags:
     const buf = new ArrayBuffer(56)
     const paintU = new Uint32Array(buf)
-    writeStylePaint(new Float32Array(buf), paintU, 0, target._style, {
+    writeStylePaint(new Float32Array(buf), paintU, 0, style, {
       opacity: clamp(target._opacity, 0, 1),
       clipSlot: entry.clipSlot,
       blendIndex: BLEND_MODE_INDEX[target._blendMode] ?? 0,
-      paintAsDot: entry.paintAsDot
+      paintAsDot: entry.paintAsDot,
+      overrideHasStroke: !entry.fillOnly
     })
     return paintU
   }
