@@ -2892,6 +2892,9 @@ describe('SceneSync', () => {
       const canvas2d = document.createElement('canvas')
       canvas2d.width = size
       canvas2d.height = size
+      // Rasterize in software, as Chrome's accelerated canvas covers sub-pixel
+      // paths too coarsely to compare with:
+      canvas2d.getContext('2d', { willReadFrequently: true })
       const canvasGpu = document.createElement('canvas')
       canvasGpu.width = size
       canvasGpu.height = size
@@ -3013,4 +3016,23 @@ describe('SceneSync', () => {
       )
     }
   )
+
+  vitestTest('WebGPU renders a first item outside the view', async ctx => {
+    const adapter = await globalThis.navigator?.gpu?.requestAdapter()
+    if (!adapter) {
+      ctx.skip('No WebGPU adapter available')
+      return
+    }
+    use(webGpuRenderer)
+
+    const canvas = document.createElement('canvas')
+    const project = new Project(canvas, { renderer: 'webgpu' })
+    onTestFinished(() => project.remove())
+    const { view } = project
+    // Wait for the empty first frame, so that update() renders right away:
+    await view._renderer.flush()
+    Path.circle({ center: [5000, 5000], radius: 50, fillColor: 'red' })
+    equals(view.update(true), true)
+    equals(view.renderer, 'webgpu')
+  })
 })
