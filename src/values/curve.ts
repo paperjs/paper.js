@@ -441,6 +441,15 @@ export function getCurveTimeOfCoordinates(
 
   if (isClose(x0, y0)) return 0
   if (isClose(x3, y3)) return 1
+  // Only points within the bounds of the control points can lie on the curve:
+  if (
+    px < min(x0, v[2], v[4], x3) - epsilon ||
+    px > max(x0, v[2], v[4], x3) + epsilon ||
+    py < min(y0, v[3], v[5], y3) - epsilon ||
+    py > max(y0, v[3], v[5], y3) + epsilon
+  ) {
+    return null
+  }
   // Solve the cubic for both x- and y-coordinates and consider all
   // solutions, testing them with the same epsilon. Calculate the
   // curve points as in evaluate(), but without creating them:
