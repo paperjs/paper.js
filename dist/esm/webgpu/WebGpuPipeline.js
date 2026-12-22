@@ -12,7 +12,7 @@
 import { MAX_WORK_PER_TILE, SHADER_ALLOC_TILES, SHADER_CLEAR, SHADER_COARSE, SHADER_FLATTEN, SHADER_TILE_SEGS, createFineShader } from "./shaders.js";
 import { CUBIC_END_CAP, CUBIC_FILL_ONLY, CUBIC_START_CAP, CUBIC_STROKE_ONLY, DOT_MAX_AREA, DOT_MAX_PX, INVALID_U32, PAINT_AS_DOT, PAINT_BYTES, PAINT_HAS_FILL, PAINT_HAS_STROKE, PAINT_STRIDE, PAINT_STROKE_FIRST, PAINT_STROKE_SCALING } from "../gpu/SceneSync.js";
 export { MAX_WORK_PER_TILE };
-const { abs, ceil, floor, hypot, max, min, sqrt, SQRT2 } = Math;
+const { abs, ceil, floor, hypot, max, min, PI, sqrt, SQRT2 } = Math;
 const SCENE_BUF_SPECS = [
     ['segs', 24],
     ['cubics', 16],
@@ -1025,11 +1025,7 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
             const startCap = hasStroke && (info & CUBIC_START_CAP) !== 0 ? capSegs : 0;
             const endCap = hasStroke && (info & CUBIC_END_CAP) !== 0 ? capSegs : 0;
             const joinSegs = hasStroke && nextSeg !== INVALID_U32
-                ? joinType === 1
-                    ? 4
-                    : joinType === 0
-                        ? 3
-                        : 2
+                ? getJoinSegments(joinType, halfW)
                 : 0;
             const cFillFlat = hasFill ? n : 0;
             const cStrokeFlat = hasStroke ? n * 2 + startCap + endCap + joinSegs : 0;
@@ -1082,9 +1078,9 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
                         p3y + padMax + 1 >= 0 &&
                         p3y - padMax - 1 <= height);
                     const capPer = min(floor(3 * halfW / 16) + 3, clipW + clipH);
-                    const joinPer = min(floor(3 * padMax / 16) + 3, clipW + clipH);
+                    const joinTiles = getJoinTiles(joinType, joinSegs, halfW, padMax, clipW + clipH);
                     cStrokeTiled += ((p0Vis ? startCap * capPer : 0) +
-                        (p3Vis ? endCap * capPer + joinSegs * joinPer : 0));
+                        (p3Vis ? endCap * capPer + joinTiles : 0));
                 }
                 tiledSegs += cFillTiled + cStrokeTiled;
             }
@@ -1176,7 +1172,7 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
             const capType = (flags >> 5) & 3;
             const joinType = (flags >> 7) & 3;
             const capSegs = capType === 1 ? 4 : capType === 2 ? 3 : 1;
-            const joinSegs = joinType === 1 ? 4 : joinType === 0 ? 3 : 2;
+            const joinSegs = getJoinSegments(joinType, halfW);
             const fillFlat = hasFill ? ceil(segments) : 0;
             const strokeFlat = hasStroke
                 ? ceil(2 * segments + caps * capSegs + joins * joinSegs)
@@ -1198,14 +1194,14 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
             }
             if (hasStroke) {
                 const capPer = min(floor(3 * halfW / 16) + 3, clipSum);
-                const joinPer = min(floor(3 * padMax / 16) + 3, clipSum);
+                const joinTiles = getJoinTiles(joinType, joinSegs, halfW, padMax, clipSum);
                 drawFlatSegs[strokeDrawId] += strokeFlat;
                 tiledSegs += ceil(2 * (segments +
                     (polygon + 12 * halfW * curves) / 16 +
                     14 * curves +
                     3 * lines) +
                     caps * capSegs * capPer +
-                    joins * joinSegs * joinPer);
+                    joins * joinTiles);
                 addTiles(strokeDrawId, minX - padMax - 1, minY - padMax - 1, maxX + padMax + 1, maxY + padMax + 1);
             }
         }
@@ -1259,4 +1255,20 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
         maxTileWork,
         tileCapped: maxTileWork > MAX_WORK_PER_TILE
     };
+}
+// Returns the most segments that SHADER_FLATTEN draws a join with. Round ones
+// take the steps of a half circle at most, and one to bridge the inner bend:
+function getJoinSegments(joinType, halfWidth) {
+    return joinType === 1
+        ? ceil(PI * sqrt(halfWidth / 2)) + 2
+        : joinType === 0
+            ? 3
+            : 2;
+}
+// Returns the most tiles that the segments of a join cross. The arc and bridge
+// of round ones measure less than 8 half widths along both axes together:
+function getJoinTiles(joinType, segments, halfWidth, padding, clip) {
+    return joinType === 1
+        ? 3 * segments + ceil(halfWidth / 2)
+        : segments * min(floor(3 * padding / 16) + 3, clip);
 }
