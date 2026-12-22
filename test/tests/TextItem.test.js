@@ -15,6 +15,7 @@ import paper, {
   AreaText,
   Color,
   Group,
+  Matrix,
   Path,
   PathText,
   Point,
@@ -479,5 +480,78 @@ describe('TextItem', () => {
         indentStart: -200
       })
     comparePixels(createText('a b   '), createText('a b'))
+  })
+
+  describe('gradients and patterns', () => {
+    const getColor = () => ({
+      gradient: { stops: ['red', 'blue'] },
+      origin: [10, 20],
+      destination: [110, 20]
+    })
+
+    test('move along with their text, as with paths', () => {
+      const path = Path.rectangle({
+        point: [10, 20],
+        size: [100, 40],
+        fillColor: getColor()
+      })
+      const text = new PointText({
+        point: [10, 50],
+        content: 'Gradient',
+        fillColor: getColor()
+      })
+      for (const item of [path, text]) {
+        item.translate([50, 10])
+        item.rotate(30, [0, 0])
+        item.scale(2, 3, [0, 0])
+      }
+      equals(text.fillColor.origin, path.fillColor.origin, 'origin')
+      equals(
+        text.fillColor.destination,
+        path.fillColor.destination,
+        'destination'
+      )
+      const { origin } = text.fillColor
+      text.transform(new Matrix().translate(5, 5), { gradients: false })
+      equals(text.fillColor.origin, origin, 'without gradients')
+    })
+
+    test('move once in each run', () => {
+      const text = new PointText({ point: [10, 50], content: 'Two runs' })
+      text.fillColor = getColor()
+      text.getRange(0, 3).fontWeight = 'bold'
+      text.translate([50, 0])
+      for (const [start, end] of [[0, 3], [3, 8]]) {
+        equals(
+          text.getRange(start, end).fillColor.origin,
+          new Point(60, 20),
+          `from ${start}`
+        )
+      }
+    })
+
+    test('stay where they are set, before or after the point', () => {
+      const props = { content: 'Gradient', fillColor: getColor() }
+      const before = new PointText({ ...props, point: [10, 50] })
+      const after = new PointText({ point: [10, 50], ...props })
+      equals(before.fillColor.origin, new Point(10, 20), 'before')
+      equals(after.fillColor.origin, new Point(10, 20), 'after')
+    })
+
+    test('move with the first of linked text items', () => {
+      const [first, second] = [0, 60].map(
+        x =>
+          new AreaText({
+            textPath: Path.rectangle({ point: [x, 0], size: [50, 20] }),
+            content: 'Linked'
+          })
+      )
+      first.link(second)
+      first.fillColor = getColor()
+      second.translate([50, 0])
+      equals(first.fillColor.origin, new Point(10, 20), 'second')
+      first.translate([50, 0])
+      equals(first.fillColor.origin, new Point(60, 20), 'first')
+    })
   })
 })

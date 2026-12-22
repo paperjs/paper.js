@@ -3228,6 +3228,12 @@ export class Item extends Emitter {
     )
   }
 
+  // Transforms the gradients and patterns of the item's own colors:
+  // @overridable
+  _transformColors(matrix: Matrix, options?: TransformOptions) {
+    this._style._transformColors(matrix, options)
+  }
+
   _transformContent(
     matrix: Matrix,
     options?: InternalTransformOptions
