@@ -321,12 +321,26 @@ fn flattenCubic(cr: CubicRef, itemIdx: u32, placed: Transform) {
   let strokeFirst = (pt.flags & PAINT_STROKE_FIRST) != 0u;
 
   let padMax = halfW * max(pt.miterLimit, 2.0) + 1.5;
-  let bbMin = min(min(p0, p1), min(p2, p3)) - vec2<f32>(padMax);
-  let bbMax = max(max(p0, p1), max(p2, p3)) + vec2<f32>(padMax);
+  let curveMin = min(min(p0, p1), min(p2, p3));
+  let curveMax = max(max(p0, p1), max(p2, p3));
+  let bbMin = curveMin - vec2<f32>(padMax);
+  let bbMax = curveMax + vec2<f32>(padMax);
 
   let fw = f32(u.dims.x);
   let fh = f32(u.dims.y);
-  if bbMax.y < 0.0 || bbMin.y > fh || bbMin.x > fw {
+  if bbMax.y < 0.0 || bbMin.y > fh {
+    return;
+  }
+
+  let fillDrawId = select(itemIdx * 2u, itemIdx * 2u + 1u, strokeFirst);
+  let strokeDrawId = select(itemIdx * 2u + 1u, itemIdx * 2u, strokeFirst);
+
+  // Fills reach from curves on the left up to those right of the viewport, which
+  // draw nothing themselves:
+  if bbMin.x > fw {
+    if hasFill {
+      updateBbox(fillDrawId, curveMin, curveMax);
+    }
     return;
   }
 
@@ -423,9 +437,6 @@ fn flattenCubic(cr: CubicRef, itemIdx: u32, placed: Transform) {
     }
     return;
   }
-
-  let fillDrawId = select(itemIdx * 2u, itemIdx * 2u + 1u, strokeFirst);
-  let strokeDrawId = select(itemIdx * 2u + 1u, itemIdx * 2u, strokeFirst);
 
   let invN = 1.0 / f32(n);
   var prev = p0;
@@ -727,8 +738,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let segCount = min(atomicLoad(&counters.flatSegCount), u.limits.x);
   if idx >= segCount { return; }
 
-  let seg = flatSegs[idx];
+  var seg = flatSegs[idx];
   if seg.drawId >= u.counts.z { return; }
+  // Only at the top of the viewport are coordinates fine enough to fall within
+  // the tolerances below, where crossings of the edge would be lost:
+  if abs(seg.p0.y) < 1e-6 { seg.p0.y = 0.0; }
+  if abs(seg.p1.y) < 1e-6 { seg.p1.y = 0.0; }
   let dm = drawMeta[seg.drawId];
   if dm.w == 0u { return; }
 
