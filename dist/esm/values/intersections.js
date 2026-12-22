@@ -41,9 +41,7 @@ export function getCurveIntersections(v1, v2, options) {
     if (maxX1 + boundsEpsilon > minX2 &&
         minX1 - boundsEpsilon < maxX2 &&
         maxY1 + boundsEpsilon > minY2 &&
-        minY1 - boundsEpsilon < maxY2 &&
-        !(!!sharesStart !== !!sharesEnd &&
-            areNeighborsApart(v1, v2, sharesStart ? 0 : 6, boundsEpsilon))) {
+        minY1 - boundsEpsilon < maxY2) {
         // Detect and handle overlaps:
         const overlaps = getCurveOverlaps(v1, v2, tolerance);
         if (overlaps) {
@@ -86,45 +84,28 @@ export function getCurveIntersections(v1, v2, options) {
                     const isSecond = i >> 1; // 0, 0, 1, 1
                     const t = i & 1; // 0, 1, 0, 1
                     const v = isSecond ? v2 : v1;
-                    const u = getCurveTimeOfCoordinates(isSecond ? v1 : v2, v[t * 6], v[t * 6 + 1], endEpsilon);
-                    if (u !== null) {
-                        addLocation(pair, t, u, !!isSecond);
+                    const x = v[t * 6];
+                    const y = v[t * 6 + 1];
+                    // Only ends in the other curve's bounds can lie on it:
+                    if (isSecond
+                        ? x >= minX1 - endEpsilon &&
+                            x <= maxX1 + endEpsilon &&
+                            y >= minY1 - endEpsilon &&
+                            y <= maxY1 + endEpsilon
+                        : x >= minX2 - endEpsilon &&
+                            x <= maxX2 + endEpsilon &&
+                            y >= minY2 - endEpsilon &&
+                            y <= maxY2 + endEpsilon) {
+                        const u = getCurveTimeOfCoordinates(isSecond ? v1 : v2, x, y, endEpsilon);
+                        if (u !== null) {
+                            addLocation(pair, t, u, !!isSecond);
+                        }
                     }
                 }
             }
         }
     }
     return pair.intersections;
-}
-// Checks whether neighboring curves only meet in the end that they share, the
-// start or the end of the first one by its index: A line through that end has
-// the other control points of the two curves on opposite sides, further away
-// than the tolerance, or in the end itself:
-function areNeighborsApart(v1, v2, index, tolerance) {
-    const x = v1[index];
-    const y = v1[index + 1];
-    const other = 6 - index;
-    // The line runs across the directions to the other ends of the curves:
-    const dx1 = v1[other] - x;
-    const dy1 = v1[other + 1] - y;
-    const dx2 = v2[index] - x;
-    const dy2 = v2[index + 1] - y;
-    const length1 = hypot(dx1, dy1);
-    const length2 = hypot(dx2, dy2);
-    const nx = dx2 / length2 - dx1 / length1;
-    const ny = dy2 / length2 - dy1 / length1;
-    const distance = tolerance * hypot(nx, ny);
-    function isBeyond(v, i, side) {
-        const dx = v[i] - x;
-        const dy = v[i + 1] - y;
-        return !dx && !dy || side * (dx * nx + dy * ny) > distance;
-    }
-    return (isBeyond(v1, other, -1) &&
-        isBeyond(v2, index, 1) &&
-        isBeyond(v1, 2, -1) &&
-        isBeyond(v1, 4, -1) &&
-        isBeyond(v2, 2, 1) &&
-        isBeyond(v2, 4, 1));
 }
 // Returns the intersection of the curve with itself, if it has a loop. A curve
 // that is closed, as the only one of its path, starts where it ends:
