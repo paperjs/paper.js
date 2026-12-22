@@ -67,6 +67,27 @@ export function cloneValue<T>(value: T): T {
 }
 
 /**
+ * Returns a deeply frozen copy of arrays and plain objects, and other values,
+ * or those that are frozen already, as they are.
+ */
+export function getFrozenCopy<T>(value: T): T
+export function getFrozenCopy(value: any): any {
+  if (Object.isFrozen(value)) {
+    return value
+  } else if (Array.isArray(value)) {
+    return Object.freeze(value.map(entry => getFrozenCopy(entry)))
+  } else if (isPlainObject(value)) {
+    const copy: Record<string, unknown> = {}
+    for (const key in value) {
+      copy[key] = getFrozenCopy(value[key])
+    }
+    return Object.freeze(copy)
+  } else {
+    return value
+  }
+}
+
+/**
  * Creates a shallow copy of an object, array or instance, keeping its class.
  */
 export function clone<T extends object>(obj: T): T {

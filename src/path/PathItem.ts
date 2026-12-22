@@ -75,7 +75,7 @@ import type { ItemProps } from '../item/props.ts'
 const { abs, max } = Math
 
 export type DashOptions = {
-  dashArray?: number[]
+  dashArray?: readonly number[]
   dashOffset?: number
   dashAlignment?: DashAlignment
   insert?: boolean
@@ -1800,7 +1800,7 @@ export function interpolateParts<
 // the parts of the stroke profiles of their paths:
 function getDashes(
   paths: Path[],
-  dashArray: number[],
+  dashArray: readonly number[],
   dashOffset: number,
   dashAlignment: DashAlignment
 ): Path[] {

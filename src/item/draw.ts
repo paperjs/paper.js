@@ -1233,7 +1233,7 @@ export function emitDrawSelection(
     // Allow definition of selected color on a per item and per
     // layer level, with a fallback to #009dec
     const color = (
-      getSelectedColor(item._style) ||
+      getSelectedColor(item.style) ||
       item.layer && getSelectedColor(item.layer._style)
     )
     ctx.strokeStyle = ctx.fillStyle = color
@@ -1313,7 +1313,7 @@ export function drawItemSelected(
   matrix: Matrix,
   size: number
 ) {
-  const color = getSelectedColor(item._style)
+  const color = getSelectedColor(item.style)
   let prevStyle: string | CanvasGradient | CanvasPattern | undefined
   if (color) {
     prevStyle = ctx.strokeStyle
