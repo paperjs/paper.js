@@ -50,7 +50,7 @@ export function transformItem(item, matrix, options) {
         // #applyMatrix, as they are defined in the parent's coordinate
         // system. Only the item's own colors, as the children of groups
         // transform theirs:
-        item._style._transformColors(matrix, options);
+        item._transformColors(matrix, options);
     }
     // Call Item#_transformContent() now, if we need to directly apply the
     // internal _matrix transformations to the item's content.

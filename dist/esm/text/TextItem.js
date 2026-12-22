@@ -140,6 +140,17 @@ export class TextItem extends Item {
                 ? story._paragraphs
                 : story._runs.map(run => run.style);
     }
+    // The colors are those of the story's runs. Linked text items share them, so
+    // they follow the first, and move once where all the items do:
+    // @override
+    _transformColors(matrix, options) {
+        const story = this._story;
+        if (story._items[0] === this) {
+            for (const { style } of story._runs) {
+                style._transformColors(matrix, options);
+            }
+        }
+    }
     /**
      * The direction the text's lines run in: `'horizontal'`, or `'vertical'`
      * from top to bottom, with the lines from right to left. Only a host lays
@@ -653,9 +664,9 @@ export class TextItem extends Item {
                 content: null,
                 orientation: 'horizontal'
             },
-            // The paragraphs follow the content, whatever order objects give them
-            // in:
-            _prioritize: ['applyMatrix', 'content', 'runs'],
+            // The paragraphs follow the content, and colors aren't moved to the
+            // point, whatever order objects give them in:
+            _prioritize: ['applyMatrix', 'point', 'content', 'runs'],
             _orientation: 'horizontal',
             // TextItem has no handles, so share the cache of #handleBounds and
             // #bounds:

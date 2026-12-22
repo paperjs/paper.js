@@ -1,6 +1,6 @@
 import { Group, HitResult, Item, Matrix, Point, Style, TextRange, TextStory } from '../internal.ts';
 import type { Project } from '../item/Project.ts';
-import type { BoundsOptions } from '../item/Item.ts';
+import type { BoundsOptions, TransformOptions } from '../item/Item.ts';
 import type { CompoundPath } from '../path/CompoundPath.ts';
 import type { Path } from '../path/Path.ts';
 import type { PathItem } from '../path/PathItem.ts';
@@ -47,6 +47,7 @@ export declare class TextItem extends Item {
     copyContent(source: this): void;
     _getStyleDefaults(): StyleValues;
     _getStyles(key: StyleKey): Style[] | null;
+    _transformColors(matrix: Matrix, options?: TransformOptions): void;
     /**
      * The direction the text's lines run in: `'horizontal'`, or `'vertical'`
      * from top to bottom, with the lines from right to left. Only a host lays

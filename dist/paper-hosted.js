@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Dec 22 13:37:21 2026 +0100
+ * Date: Tue Dec 22 14:00:47 2026 +0100
  *
  ***
  *
@@ -3679,6 +3679,7 @@ var paper = (function() {
 		}
 		if (isClose(x0, y0)) return 0;
 		if (isClose(x3, y3)) return 1;
+		if (px < min$30(x0, v[2], v[4], x3) - epsilon || px > max$30(x0, v[2], v[4], x3) + epsilon || py < min$30(y0, v[3], v[5], y3) - epsilon || py > max$30(y0, v[3], v[5], y3) + epsilon) return null;
 		const c = getCoefficients(v);
 		const ax = c[0];
 		const bx = c[1];
@@ -5328,7 +5329,7 @@ var paper = (function() {
 		const [minX2, minY2, maxX2, maxY2] = getCurveControlBounds(v2);
 		const epsilon = getEpsilon(max$27(abs$25(minX1), abs$25(maxX1), abs$25(minY1), abs$25(maxY1), abs$25(minX2), abs$25(maxX2), abs$25(minY2), abs$25(maxY2)));
 		const boundsEpsilon = max$27(epsilon, tolerance || 1e-7);
-		if (maxX1 + boundsEpsilon > minX2 && minX1 - boundsEpsilon < maxX2 && maxY1 + boundsEpsilon > minY2 && minY1 - boundsEpsilon < maxY2) {
+		if (maxX1 + boundsEpsilon > minX2 && minX1 - boundsEpsilon < maxX2 && maxY1 + boundsEpsilon > minY2 && minY1 - boundsEpsilon < maxY2 && !(!!sharesStart !== !!sharesEnd && areNeighborsApart(v1, v2, sharesStart ? 0 : 6, boundsEpsilon))) {
 			const overlaps = getCurveOverlaps(v1, v2, tolerance);
 			if (overlaps) for (const [t1, t2] of overlaps) pair.intersections.push([
 				t1,
@@ -5350,17 +5351,33 @@ var paper = (function() {
 						const isSecond = i >> 1;
 						const t = i & 1;
 						const v = isSecond ? v2 : v1;
-						const x = v[t * 6];
-						const y = v[t * 6 + 1];
-						if (isSecond ? x >= minX1 - endEpsilon && x <= maxX1 + endEpsilon && y >= minY1 - endEpsilon && y <= maxY1 + endEpsilon : x >= minX2 - endEpsilon && x <= maxX2 + endEpsilon && y >= minY2 - endEpsilon && y <= maxY2 + endEpsilon) {
-							const u = getCurveTimeOfCoordinates(isSecond ? v1 : v2, x, y, endEpsilon);
-							if (u !== null) addLocation(pair, t, u, !!isSecond);
-						}
+						const u = getCurveTimeOfCoordinates(isSecond ? v1 : v2, v[t * 6], v[t * 6 + 1], endEpsilon);
+						if (u !== null) addLocation(pair, t, u, !!isSecond);
 					}
 				}
 			}
 		}
 		return pair.intersections;
+	}
+	function areNeighborsApart(v1, v2, index, tolerance) {
+		const x = v1[index];
+		const y = v1[index + 1];
+		const other = 6 - index;
+		const dx1 = v1[other] - x;
+		const dy1 = v1[other + 1] - y;
+		const dx2 = v2[index] - x;
+		const dy2 = v2[index + 1] - y;
+		const length1 = hypot$7(dx1, dy1);
+		const length2 = hypot$7(dx2, dy2);
+		const nx = dx2 / length2 - dx1 / length1;
+		const ny = dy2 / length2 - dy1 / length1;
+		const distance = tolerance * hypot$7(nx, ny);
+		function isBeyond(v, i, side) {
+			const dx = v[i] - x;
+			const dy = v[i + 1] - y;
+			return !dx && !dy || side * (dx * nx + dy * ny) > distance;
+		}
+		return isBeyond(v1, other, -1) && isBeyond(v2, index, 1) && isBeyond(v1, 2, -1) && isBeyond(v1, 4, -1) && isBeyond(v2, 2, 1) && isBeyond(v2, 4, 1);
 	}
 	function getCurveSelfIntersection(v, isClosed) {
 		const pair = {
@@ -6805,8 +6822,10 @@ var paper = (function() {
 		}
 		function cutAtHotPixels(i) {
 			const candidates = getHotPixels(i);
-			if (candidates.length) {
-				const list = sortCuts(cuts[i]);
+			const list = sortCuts(cuts[i]);
+			const from = getVertex(points, list[0].point);
+			const to = getVertex(points, list.at(-1).point);
+			if (list.length > 2 || candidates.some((index) => index !== from && index !== to)) {
 				const pieces = [];
 				for (let j = 1, k = list.length; j < k; j++) addPiece(pieces, i, list[j - 1], list[j]);
 				while (pieces.length) {
@@ -6840,12 +6859,11 @@ var paper = (function() {
 				for (let j = 1; j < list.length; j++) {
 					const cut1 = list[j - 1];
 					const cut2 = list[j];
-					if (getVertex(points, cut1.point) !== getVertex(points, cut2.point)) {
-						const v = getPiece(graph, points, i, cut1, cut2);
-						const dx = v[6] - v[0];
-						const dy = v[7] - v[1];
-						if (dx * dx + dy * dy < (maxPiece * epsilon) ** 2 && getCurveLength(v) < maxPiece * epsilon) pieces.push([cut1.point, cut2.point]);
-					}
+					const vertex1 = graph.vertices[getVertex(points, cut1.point)];
+					const vertex2 = graph.vertices[getVertex(points, cut2.point)];
+					const dx = vertex2.x - vertex1.x;
+					const dy = vertex2.y - vertex1.y;
+					if (vertex1 !== vertex2 && dx * dx + dy * dy < (maxPiece * epsilon) ** 2 && getCurveLength(getPiece(graph, points, i, cut1, cut2)) < maxPiece * epsilon) pieces.push([cut1.point, cut2.point]);
 				}
 			}
 			for (const piece of pieces) {
@@ -7072,7 +7090,7 @@ var paper = (function() {
 	function propagateWindings(graph) {
 		const { vertices, edges, halfEdges, faces } = graph;
 		const components = [];
-		const rays = [];
+		const points = [];
 		const componentBounds = [];
 		for (const face of faces) if (!face.component) {
 			const component = {
@@ -7100,12 +7118,7 @@ var paper = (function() {
 			}
 			const vertex = vertices[halfEdges[component.outside.halfEdges[0]].from];
 			components.push(component);
-			rays.push([
-				vertex.x,
-				vertex.y,
-				Infinity,
-				vertex.y
-			]);
+			points.push(vertex);
 			componentBounds.push(component.bounds);
 		}
 		for (let i = 0; i < edges.length; i++) {
@@ -7114,13 +7127,17 @@ var paper = (function() {
 			component.edges.push(edge);
 			uniteBounds(component.bounds, getCurveControlBounds(edge.values));
 		}
-		const rayCollisions = findBoundsCollisions(rays, componentBounds, 0, "y");
+		const collisions = findBoundsCollisions(points.map(({ x, y }) => [
+			x,
+			y,
+			x,
+			y
+		]), componentBounds);
 		for (let i = 0; i < components.length; i++) {
 			const { outside } = components[i];
-			const point = new Point(rays[i][0], rays[i][1]);
-			const indices = rayCollisions[i];
+			const point = new Point(points[i].x, points[i].y);
 			const windings = [0, 0];
-			for (const index of indices) if (index !== i) for (const edge of components[index].edges) {
+			for (const index of collisions[i]) if (index !== i) for (const edge of components[index].edges) {
 				const winding = getCurveRayWinding(edge.values, point);
 				windings[0] += winding * edge.windings[0];
 				windings[1] += winding * edge.windings[1];
@@ -14349,6 +14366,9 @@ var paper = (function() {
 				...options
 			} : transform);
 		}
+		_transformColors(matrix, options) {
+			this._style._transformColors(matrix, options);
+		}
 		_transformContent(matrix, options) {
 			const children = this._children;
 			if (children) {
@@ -18970,7 +18990,7 @@ var paper = (function() {
 		if (transformMatrix) {
 			if (!matrix.isInvertible() && _matrix.isInvertible()) _matrix._backup = _matrix.values;
 			prependMatrix(_matrix._values, matrix._values);
-			item._style._transformColors(matrix, options);
+			item._transformColors(matrix, options);
 		}
 		if (applyMatrix && (applyMatrix = item._transformContent(_matrix, isKept && !strokes ? {
 			...options,
@@ -25184,6 +25204,10 @@ var paper = (function() {
 			const story = this._story;
 			return itemKeys.has(key) ? null : paragraphKeys.has(key) ? story._paragraphs : story._runs.map((run) => run.style);
 		}
+		_transformColors(matrix, options) {
+			const story = this._story;
+			if (story._items[0] === this) for (const { style } of story._runs) style._transformColors(matrix, options);
+		}
 		/**
 		* The direction the text's lines run in: `'horizontal'`, or `'vertical'`
 		* from top to bottom, with the lines from right to left. Only a host lays
@@ -25591,6 +25615,7 @@ var paper = (function() {
 				},
 				_prioritize: [
 					"applyMatrix",
+					"point",
 					"content",
 					"runs"
 				],

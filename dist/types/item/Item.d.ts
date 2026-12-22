@@ -1687,6 +1687,7 @@ export declare class Item extends Emitter {
      * path.transform(new Matrix().scale(2, path.position), { strokes: true });
      */
     transform(matrix: Matrix, options?: TransformOptions): this;
+    _transformColors(matrix: Matrix, options?: TransformOptions): void;
     _transformContent(matrix: Matrix, options?: InternalTransformOptions): boolean;
     /**
      * Converts the specified point from global project coordinate space to the

@@ -2631,6 +2631,11 @@ export class Item extends Emitter {
         const { transform } = this._project._scope.settings;
         return transformItem(this, matrix, options ? { ...transform, ...options } : transform);
     }
+    // Transforms the gradients and patterns of the item's own colors:
+    // @overridable
+    _transformColors(matrix, options) {
+        this._style._transformColors(matrix, options);
+    }
     _transformContent(matrix, options) {
         const children = this._children;
         if (children) {
