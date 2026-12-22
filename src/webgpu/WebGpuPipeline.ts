@@ -1323,11 +1323,18 @@ export function computeSceneBufferBounds(
       const cMaxX = max(p0x, p1x, p2x, p3x)
       const cMaxY = max(p0y, p1y, p2y, p3y)
       // Match SHADER_FLATTEN viewport cull with a 2 px float-rounding margin:
-      if (
-        cMaxY + padMax + 2 < 0 ||
-        cMinY - padMax - 2 > height ||
-        cMinX - padMax - 2 > width
-      ) {
+      if (cMaxY + padMax + 2 < 0 || cMinY - padMax - 2 > height) {
+        return
+      }
+
+      const strokeFirst = (flags & PAINT_STROKE_FIRST) !== 0
+      const fillDrawId = strokeFirst ? itemIdx * 2 + 1 : itemIdx * 2
+      const strokeDrawId = strokeFirst ? itemIdx * 2 : itemIdx * 2 + 1
+      // Fills reach up to the curves right of the viewport:
+      if (cMinX - padMax - 2 > width) {
+        if (hasFill) {
+          addTiles(fillDrawId, cMinX - 1, cMinY - 1, cMaxX + 1, cMaxY + 1)
+        }
         return
       }
 
@@ -1345,7 +1352,6 @@ export function computeSceneBufferBounds(
 
       const capType = (flags >> 5) & 3
       const joinType = (flags >> 7) & 3
-      const strokeFirst = (flags & PAINT_STROKE_FIRST) !== 0
       const capSegs = capType === 1 ? 4 : capType === 2 ? 3 : 1
       const startCap = hasStroke && (info & CUBIC_START_CAP) !== 0 ? capSegs : 0
       const endCap = hasStroke && (info & CUBIC_END_CAP) !== 0 ? capSegs : 0
@@ -1365,8 +1371,6 @@ export function computeSceneBufferBounds(
       const clipW = clipX1 >= clipX0 ? clipX1 - clipX0 + 1 : 0
       const clipH = clipY1 >= clipY0 ? clipY1 - clipY0 + 1 : 0
 
-      const fillDrawId = strokeFirst ? itemIdx * 2 + 1 : itemIdx * 2
-      const strokeDrawId = strokeFirst ? itemIdx * 2 : itemIdx * 2 + 1
       if (clipW > 0 && clipH > 0) {
         drawFlatSegs[fillDrawId] += cFillFlat
         drawFlatSegs[strokeDrawId] += cStrokeFlat
