@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Item, ItemSelection, Path, PathItem, Point, drawGeometry, drawOutlined, getCommandPoints, getPathArea, getPathLength, getPathValues, interpolateParts, isPlainObject, push, registerClasses } from "../internal.js";
+import { ChangeFlag, Item, Path, PathItem, Point, drawGeometry, drawOutlined, getCommandPoints, getPathArea, getPathLength, getPathValues, interpolateParts, isPlainObject, push, registerClasses } from "../internal.js";
 /**
  * A compound path is a complex path that is made up of one or more
  * simple sub-paths. It can have the `nonzero` fill rule, or the `evenodd` rule
@@ -236,7 +236,7 @@ export class CompoundPath extends PathItem {
             const childMatrix = child._matrix;
             // Do not draw this child now if it's separately marked as selected,
             // as it would be drawn twice otherwise.
-            if (!(child._selection & ItemSelection.ITEM)) {
+            if (!child.selected) {
                 child._drawSelected(ctx, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix));
             }
         }

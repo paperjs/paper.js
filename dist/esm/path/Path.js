@@ -613,8 +613,9 @@ export class Path extends PathItem {
         return area;
     }
     /**
-     * Specifies whether the path and all its segments are selected. Cannot be
-     * `true` on an empty path.
+     * Specifies whether all segments of the path are selected. Cannot be `true`
+     * on an empty path. Setting it to `true` selects all segments, to `false`
+     * deselects the path and all segments.
      *
      * @example {@paperscript}
      * // A path is fully selected, if all of its segments are selected:
@@ -647,28 +648,65 @@ export class Path extends PathItem {
      */
     get fullySelected() {
         const { length } = this._segments;
-        return (this.selected &&
-            length > 0 &&
+        return (length > 0 &&
             this._segmentSelection === length * SegmentSelection.ALL);
     }
     set fullySelected(selected) {
-        // No need to call _selectSegments() when selected is false, since
-        // #selected does that for us
         if (selected) {
             this._selectSegments(true);
         }
-        this.selected = selected;
+        else {
+            this.selected = false;
+        }
     }
+    /**
+     * Specifies whether the path is selected, by its own state or while any of
+     * its segments is selected. Setting it to `false` also deselects all
+     * segments.
+     *
+     * Paper.js draws the visual outlines of selected items on top of your
+     * project. This can be useful for debugging, as it allows you to see the
+     * construction of paths, position of path curves, individual segment points
+     * and bounding boxes of symbol and raster items.
+     *
+     * @see Project#selectedItems
+     * @see Segment#selected
+     * @see SelectablePoint#selected
+     *
+     * @example {@paperscript}
+     * // Selecting an item:
+     * var path = Path.circle({
+     *     center: [80, 50],
+     *     radius: 35
+     * });
+     * path.selected = true; // Select the path
+     *
+     * @example {@paperscript}
+     * // A path is selected, if one or more of its segments is selected:
+     * var path = Path.circle({
+     *     center: [80, 50],
+     *     radius: 35
+     * });
+     *
+     * // Select the second segment of the path:
+     * path.segments[1].selected = true;
+     *
+     * // If the path is selected (which it is), set its fill color to red:
+     * if (path.selected) {
+     *     path.fillColor = 'red';
+     * }
+     *
+     */
     // @override
-    get selection() {
-        return super.selection;
+    get selected() {
+        return super.selected;
     }
-    set selection(selection) {
-        // Deselect all segments when path is marked as not selected
-        if (!(selection & ItemSelection.ITEM)) {
+    set selected(selected) {
+        // The path stays selected while any of its segments is:
+        if (!selected) {
             this._selectSegments(false);
         }
-        super.selection = selection;
+        super.selected = selected;
     }
     _selectSegments(selected) {
         const segments = this._segments;
@@ -678,16 +716,12 @@ export class Path extends PathItem {
         for (let i = 0; i < length; i++) {
             segments[i]._selection = selection;
         }
+        this._changeSelection(ItemSelection.SEGMENTS, selected && length > 0);
     }
     _updateSelection(segment, oldSelection, newSelection) {
         segment._selection = newSelection;
-        const selection = (this._segmentSelection += newSelection - oldSelection);
-        // Set this path as selected in case we have selected segments. Do not
-        // unselect if we're down to 0, as the path itself can still remain
-        // selected even when empty.
-        if (selection > 0) {
-            this.selected = true;
-        }
+        this._segmentSelection += newSelection - oldSelection;
+        this._changeSelection(ItemSelection.SEGMENTS, this._segmentSelection > 0);
     }
     /**
      * Divides the path on the curve at the given offset or location into two

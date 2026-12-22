@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Item, ItemSelection, clipToGeometry, drawGeometry, drawItem, drawItemSelected, groupStyleDefaults, isItemUpdated, isPlainObject, registerClasses, transformItem } from "../internal.js";
+import { ChangeFlag, Item, clipToGeometry, drawGeometry, drawItem, drawItemSelected, groupStyleDefaults, isItemUpdated, isPlainObject, registerClasses, transformItem } from "../internal.js";
 /**
  * A Group is a collection of items. When you transform a Group, its children
  * are treated as a single unit without changing their relative positions.
@@ -280,7 +280,7 @@ export class Group extends Item {
         for (const child of this._children) {
             // Do not draw a child that is selected itself (drawn on its own turn)
             // or wasn't drawn in this pass (e.g. hidden or outside the view):
-            if (!(child._selection & ItemSelection.ITEM) &&
+            if (!child.selected &&
                 isItemUpdated(child, updateVersion)) {
                 const childMatrix = child._matrix;
                 drawItemSelected(child, ctx, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix), size, updateVersion);

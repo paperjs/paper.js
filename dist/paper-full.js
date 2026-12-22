@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Dec 22 00:25:24 2026 +0100
+ * Date: Tue Dec 22 00:55:38 2026 +0100
  *
  ***
  *
@@ -119,7 +119,8 @@ var paper = (function() {
 		ITEM: 1,
 		BOUNDS: 2,
 		POSITION: 4,
-		STROKE_BOUNDS: 8
+		STROKE_BOUNDS: 8,
+		SEGMENTS: 16
 	};
 	const SegmentSelection = {
 		POINT: 1,
@@ -10889,7 +10890,7 @@ var paper = (function() {
 			}
 			this._item = item;
 			item.remove();
-			item.selected = false;
+			item.fullySelected = false;
 			item._symbol = this;
 			for (const placement of getPlacements(item)) placement._definition?._placements.add(placement);
 			this._changed(ChangeFlag.GEOMETRY);
@@ -12153,7 +12154,7 @@ var paper = (function() {
 			const serializeFields = (fields) => {
 				for (const key in fields) {
 					const isData = key === "data";
-					const value = isData ? this._data ?? {} : self[key];
+					const value = isData ? this._data ?? {} : key === "selected" ? !!(this._selection & ItemSelection.ITEM) : self[key];
 					if (!excluded?.[key] && !equals(value, fields[key])) props[key] = serialize(value, nested, !isData, dictionary);
 				}
 			};
@@ -12375,11 +12376,11 @@ var paper = (function() {
 			this.selection = selected ? selection | flag : selection & ~flag;
 		}
 		/**
-		* Specifies whether the item is selected. For {@link Group} items this is
-		* the group's own selection state, matching {@link Project#selectedItems};
-		* setting it to `false` also deselects all descendants (just as setting
-		* {@link Path#selected} to `false` deselects all segments). Use
-		* {@link #fullySelected} to select or check a group and all its descendants.
+		* Specifies whether the item is selected. Groups, layers and compound paths
+		* are selected by their own state only, and setting it leaves their
+		* descendants as they are. A {@link Path} is also selected while any of its
+		* segments is. Use {@link #fullySelected} to select or check an item and
+		* all its descendants.
 		*
 		* Paper.js draws the visual outlines of selected items on top of your
 		* project. This can be useful for debugging, as it allows you to see the
@@ -12401,10 +12402,9 @@ var paper = (function() {
 		* path.selected = true; // Select the path
 		*/
 		get selected() {
-			return !!(this._selection & ItemSelection.ITEM);
+			return !!(this._selection & (ItemSelection.ITEM | ItemSelection.SEGMENTS));
 		}
 		set selected(selected) {
-			if (!selected && this._children) for (const child of this._children) child.selected = false;
 			this._changeSelection(ItemSelection.ITEM, selected);
 		}
 		/**
@@ -13201,7 +13201,8 @@ var paper = (function() {
 			if (!excludeMatrix) setMatrix(this._matrix._values, ...source._matrix._values);
 			this.applyMatrix = source._applyMatrix;
 			this.pivot = source.pivot;
-			this.selection = source._selection;
+			const { SEGMENTS } = ItemSelection;
+			this.selection = source._selection & ~SEGMENTS | this._selection & SEGMENTS;
 			const data = source._data;
 			const name = source._name;
 			const effects = source._effects;
@@ -15089,7 +15090,7 @@ var paper = (function() {
 			for (const child of this._children) if (child !== clipItem) drawGeometry(child, ctx, matrix);
 		}
 		_drawSelected(ctx, matrix, size, updateVersion) {
-			for (const child of this._children) if (!(child._selection & ItemSelection.ITEM) && isItemUpdated(child, updateVersion)) {
+			for (const child of this._children) if (!child.selected && isItemUpdated(child, updateVersion)) {
 				const childMatrix = child._matrix;
 				drawItemSelected(child, ctx, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix), size, updateVersion);
 			}
@@ -17074,11 +17075,8 @@ var paper = (function() {
 		*/
 		get selectedItems() {
 			const items = [];
-			for (const item of Object.values(this._selectionItems)) {
-				const selection = item._selection;
-				if (selection & ItemSelection.ITEM && item.isInserted()) items.push(item);
-				else if (!selection) this._updateSelection(item);
-			}
+			for (const item of Object.values(this._selectionItems)) if (item.selected && item.isInserted()) items.push(item);
+			else if (!item._selection) this._updateSelection(item);
 			const entries = items.map((item) => {
 				const indices = [];
 				for (let owner = item; owner; owner = owner._parent) indices.push(owner._index);
@@ -17116,7 +17114,7 @@ var paper = (function() {
 		* Deselects all selected items in the project.
 		*/
 		deselectAll() {
-			for (const item of Object.values(this._selectionItems)) item.fullySelected = false;
+			for (const item of Object.values(this._selectionItems)) item.selected = false;
 		}
 		/**
 		* {@grouptitle Hierarchy Operations}
@@ -18533,7 +18531,7 @@ var paper = (function() {
 		const mx = item._selection && isItemUpdated(item, updateVersion) ? matrix.appended(item._getGlobalMatrix()) : null;
 		if (mx && emitDrawSelection(item, ctx, mx, size, updateVersion)) {
 			const selection = item._selection;
-			const itemSelected = selection & ItemSelection.ITEM;
+			const itemSelected = item.selected;
 			const boundsSelected = selection & ItemSelection.BOUNDS || itemSelected && item._selectBounds;
 			const strokeBoundsSelected = selection & ItemSelection.STROKE_BOUNDS;
 			const positionSelected = selection & ItemSelection.POSITION;
@@ -22408,8 +22406,9 @@ var paper = (function() {
 			return area;
 		}
 		/**
-		* Specifies whether the path and all its segments are selected. Cannot be
-		* `true` on an empty path.
+		* Specifies whether all segments of the path are selected. Cannot be `true`
+		* on an empty path. Setting it to `true` selects all segments, to `false`
+		* deselects the path and all segments.
 		*
 		* @example {@paperscript}
 		* // A path is fully selected, if all of its segments are selected:
@@ -22442,18 +22441,56 @@ var paper = (function() {
 		*/
 		get fullySelected() {
 			const { length } = this._segments;
-			return this.selected && length > 0 && this._segmentSelection === length * SegmentSelection.ALL;
+			return length > 0 && this._segmentSelection === length * SegmentSelection.ALL;
 		}
 		set fullySelected(selected) {
 			if (selected) this._selectSegments(true);
-			this.selected = selected;
+			else this.selected = false;
 		}
-		get selection() {
-			return super.selection;
+		/**
+		* Specifies whether the path is selected, by its own state or while any of
+		* its segments is selected. Setting it to `false` also deselects all
+		* segments.
+		*
+		* Paper.js draws the visual outlines of selected items on top of your
+		* project. This can be useful for debugging, as it allows you to see the
+		* construction of paths, position of path curves, individual segment points
+		* and bounding boxes of symbol and raster items.
+		*
+		* @see Project#selectedItems
+		* @see Segment#selected
+		* @see SelectablePoint#selected
+		*
+		* @example {@paperscript}
+		* // Selecting an item:
+		* var path = Path.circle({
+		*     center: [80, 50],
+		*     radius: 35
+		* });
+		* path.selected = true; // Select the path
+		*
+		* @example {@paperscript}
+		* // A path is selected, if one or more of its segments is selected:
+		* var path = Path.circle({
+		*     center: [80, 50],
+		*     radius: 35
+		* });
+		*
+		* // Select the second segment of the path:
+		* path.segments[1].selected = true;
+		*
+		* // If the path is selected (which it is), set its fill color to red:
+		* if (path.selected) {
+		*     path.fillColor = 'red';
+		* }
+		*
+		*/
+		get selected() {
+			return super.selected;
 		}
-		set selection(selection) {
-			if (!(selection & ItemSelection.ITEM)) this._selectSegments(false);
-			super.selection = selection;
+		set selected(selected) {
+			if (!selected) this._selectSegments(false);
+			super.selected = selected;
 		}
 		_selectSegments(selected) {
 			const segments = this._segments;
@@ -22461,10 +22498,12 @@ var paper = (function() {
 			const selection = selected ? SegmentSelection.ALL : 0;
 			this._segmentSelection = selection * length;
 			for (let i = 0; i < length; i++) segments[i]._selection = selection;
+			this._changeSelection(ItemSelection.SEGMENTS, selected && length > 0);
 		}
 		_updateSelection(segment, oldSelection, newSelection) {
 			segment._selection = newSelection;
-			if ((this._segmentSelection += newSelection - oldSelection) > 0) this.selected = true;
+			this._segmentSelection += newSelection - oldSelection;
+			this._changeSelection(ItemSelection.SEGMENTS, this._segmentSelection > 0);
 		}
 		/**
 		* Divides the path on the curve at the given offset or location into two
@@ -23537,7 +23576,7 @@ var paper = (function() {
 		_drawSelected(ctx, matrix) {
 			for (const child of this._children) {
 				const childMatrix = child._matrix;
-				if (!(child._selection & ItemSelection.ITEM)) child._drawSelected(ctx, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix));
+				if (!child.selected) child._drawSelected(ctx, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix));
 			}
 		}
 		moveTo(point, y) {

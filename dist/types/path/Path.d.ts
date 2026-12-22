@@ -747,8 +747,9 @@ export declare class Path extends PathItem {
      */
     get area(): number;
     /**
-     * Specifies whether the path and all its segments are selected. Cannot be
-     * `true` on an empty path.
+     * Specifies whether all segments of the path are selected. Cannot be `true`
+     * on an empty path. Setting it to `true` selects all segments, to `false`
+     * deselects the path and all segments.
      *
      * @example {@paperscript}
      * // A path is fully selected, if all of its segments are selected:
@@ -781,8 +782,46 @@ export declare class Path extends PathItem {
      */
     get fullySelected(): boolean;
     set fullySelected(selected: boolean);
-    get selection(): number;
-    set selection(selection: number);
+    /**
+     * Specifies whether the path is selected, by its own state or while any of
+     * its segments is selected. Setting it to `false` also deselects all
+     * segments.
+     *
+     * Paper.js draws the visual outlines of selected items on top of your
+     * project. This can be useful for debugging, as it allows you to see the
+     * construction of paths, position of path curves, individual segment points
+     * and bounding boxes of symbol and raster items.
+     *
+     * @see Project#selectedItems
+     * @see Segment#selected
+     * @see SelectablePoint#selected
+     *
+     * @example {@paperscript}
+     * // Selecting an item:
+     * var path = Path.circle({
+     *     center: [80, 50],
+     *     radius: 35
+     * });
+     * path.selected = true; // Select the path
+     *
+     * @example {@paperscript}
+     * // A path is selected, if one or more of its segments is selected:
+     * var path = Path.circle({
+     *     center: [80, 50],
+     *     radius: 35
+     * });
+     *
+     * // Select the second segment of the path:
+     * path.segments[1].selected = true;
+     *
+     * // If the path is selected (which it is), set its fill color to red:
+     * if (path.selected) {
+     *     path.fillColor = 'red';
+     * }
+     *
+     */
+    get selected(): boolean;
+    set selected(selected: boolean);
     _selectSegments(selected: boolean): void;
     _updateSelection(segment: Segment, oldSelection: number, newSelection: number): void;
     /**
@@ -1331,46 +1370,5 @@ export declare class Path extends PathItem {
      *     beyond the path
      */
     getCurvatureAt(offset: number | CurveLocation): number | null;
-}
-export interface Path {
-    /**
-     * Specifies whether a path is selected and will also return `true` if the
-     * path is partially selected, i.e. one or more of its segments is selected.
-     *
-     * Paper.js draws the visual outlines of selected items on top of your
-     * project. This can be useful for debugging, as it allows you to see the
-     * construction of paths, position of path curves, individual segment points
-     * and bounding boxes of symbol and raster items.
-     *
-     * @see Project#selectedItems
-     * @see Segment#selected
-     * @see SelectablePoint#selected
-     *
-     * @example {@paperscript}
-     * // Selecting an item:
-     * var path = Path.circle({
-     *     center: [80, 50],
-     *     radius: 35
-     * });
-     * path.selected = true; // Select the path
-     *
-     * @example {@paperscript}
-     * // A path is selected, if one or more of its segments is selected:
-     * var path = Path.circle({
-     *     center: [80, 50],
-     *     radius: 35
-     * });
-     *
-     * // Select the second segment of the path:
-     * path.segments[1].selected = true;
-     *
-     * // If the path is selected (which it is), set its fill color to red:
-     * if (path.selected) {
-     *     path.fillColor = 'red';
-     * }
-     *
-     */
-    get selected(): boolean;
-    set selected(selected: boolean);
 }
 export declare function getCommandPoints(args: (PointLike | number)[], count: number): Point[];

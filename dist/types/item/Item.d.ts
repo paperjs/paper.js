@@ -335,11 +335,11 @@ export declare class Item extends Emitter {
     set selection(selection: number);
     _changeSelection(flag: number, selected: boolean): void;
     /**
-     * Specifies whether the item is selected. For {@link Group} items this is
-     * the group's own selection state, matching {@link Project#selectedItems};
-     * setting it to `false` also deselects all descendants (just as setting
-     * {@link Path#selected} to `false` deselects all segments). Use
-     * {@link #fullySelected} to select or check a group and all its descendants.
+     * Specifies whether the item is selected. Groups, layers and compound paths
+     * are selected by their own state only, and setting it leaves their
+     * descendants as they are. A {@link Path} is also selected while any of its
+     * segments is. Use {@link #fullySelected} to select or check an item and
+     * all its descendants.
      *
      * Paper.js draws the visual outlines of selected items on top of your
      * project. This can be useful for debugging, as it allows you to see the

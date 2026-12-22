@@ -89,7 +89,10 @@ export const ItemSelection = {
     ITEM: 1,
     BOUNDS: 2,
     POSITION: 4,
-    STROKE_BOUNDS: 8
+    STROKE_BOUNDS: 8,
+    // Set on paths while any of their segments is selected, see
+    // Path#_updateSelection():
+    SEGMENTS: 16
 };
 // Path#_segmentSelection is the addition of all segments' states, and is
 // compared with SegmentSelection.ALL, the combination of all

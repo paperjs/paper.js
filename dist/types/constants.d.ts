@@ -79,6 +79,7 @@ export declare const ItemSelection: {
     BOUNDS: number;
     POSITION: number;
     STROKE_BOUNDS: number;
+    SEGMENTS: number;
 };
 export type Selectable = {
     _selection: number;

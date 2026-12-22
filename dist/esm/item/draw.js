@@ -1028,7 +1028,7 @@ export function drawSelection(item, ctx, matrix, size, updateVersion) {
         : null;
     if (mx && emitDrawSelection(item, ctx, mx, size, updateVersion)) {
         const selection = item._selection;
-        const itemSelected = selection & ItemSelection.ITEM;
+        const itemSelected = item.selected;
         const boundsSelected = (selection & ItemSelection.BOUNDS ||
             itemSelected && item._selectBounds);
         const strokeBoundsSelected = selection & ItemSelection.STROKE_BOUNDS;

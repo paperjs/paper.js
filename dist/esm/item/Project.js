@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Item, ItemSelection, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Size, Style, SwatchDefinition, SymbolDefinition, SymbolItem, View, defineEvents, canDrawInSteps, createDrawState, drawIsolatedItems, drawItem, drawSelection, deprecate, exportJson, findFeature, getFeature, getItems, hitTest, hitTestAll, hitTestChildren, importJsonInto, registerClasses, releaseShelves, serialize, splice } from "../internal.js";
+import { ChangeFlag, Item, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Size, Style, SwatchDefinition, SymbolDefinition, SymbolItem, View, defineEvents, canDrawInSteps, createDrawState, drawIsolatedItems, drawItem, drawSelection, deprecate, exportJson, findFeature, getFeature, getItems, hitTest, hitTestAll, hitTestChildren, importJsonInto, registerClasses, releaseShelves, serialize, splice } from "../internal.js";
 /**
  * A Project object in Paper.js is what usually is referred to as the document:
  * The top level object that holds all the items contained in the scene graph.
@@ -350,11 +350,10 @@ export class Project extends PaperScopeItem {
     get selectedItems() {
         const items = [];
         for (const item of Object.values(this._selectionItems)) {
-            const selection = item._selection;
-            if (selection & ItemSelection.ITEM && item.isInserted()) {
+            if (item.selected && item.isInserted()) {
                 items.push(item);
             }
-            else if (!selection) {
+            else if (!item._selection) {
                 this._updateSelection(item);
             }
         }
@@ -405,8 +404,9 @@ export class Project extends PaperScopeItem {
      * Deselects all selected items in the project.
      */
     deselectAll() {
+        // Selected descendants are registered on their own, so this reaches them:
         for (const item of Object.values(this._selectionItems)) {
-            item.fullySelected = false;
+            item.selected = false;
         }
     }
     /**
