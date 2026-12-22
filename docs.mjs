@@ -32,6 +32,7 @@ const app = await Application.bootstrap({
     'src/boolean/index.ts',
     'src/offset/index.ts',
     'src/smoothing/index.ts',
+    'src/fontkit/index.ts',
     'src/docs/global.ts'
   ].map(file => path.join(root, file)),
   tsconfig: path.join(root, 'tsconfig.json'),

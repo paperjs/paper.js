@@ -48,6 +48,7 @@ import {
   drawPathGeometry,
   drawPathSelection,
   equals,
+  getCubicHandles,
   getCurveArea,
   getCurveTangent,
   getCurveValues,
@@ -2027,16 +2028,7 @@ export class Path extends PathItem {
   quadraticCurveTo(...args: (PointLike | number)[]): this {
     const [control, end] = getCommandPoints(args, 2)
     const current = getCurrentSegment(this)._point
-    // This is exact:
-    // If we have the three quad points: A E D,
-    // and the cubic is A B C D,
-    // B = E + 1/3 (A - E)
-    // C = E + 1/3 (D - E)
-    this.cubicCurveTo(
-      control.add(current.subtract(control).multiply(1 / 3)),
-      control.add(end.subtract(control).multiply(1 / 3)),
-      end
-    )
+    this.cubicCurveTo(...getCubicHandles(current, control, end), end)
     return this
   }
 

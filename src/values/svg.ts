@@ -176,6 +176,9 @@ export function readSvgPath(data: string, builder: PathBuilder) {
   }
 }
 
+// A path that createPathBuilder() adds, with its segments in full:
+export type BuiltPath = { segments: SegmentValues[]; closed: boolean }
+
 /**
  * Returns the SVG path data as plain descriptions of its paths, one for each
  * move command, as the children of a compound path with this data.
@@ -183,9 +186,41 @@ export function readSvgPath(data: string, builder: PathBuilder) {
  * @param data the path data
  * @return the paths, with their segments as [point, handleIn, handleOut]
  */
-export function parseSvgPath(data: string): PathValues[] {
-  const paths: { segments: SegmentValues[]; closed: boolean }[] = []
+export function parseSvgPath(data: string): BuiltPath[] {
+  const paths: BuiltPath[] = []
+  readSvgPath(data, createPathBuilder(paths))
+  return paths
+}
 
+/**
+ * Returns the handles of the cubic curve that is exactly the quadratic curve,
+ * two thirds of the way from its ends to its handle.
+ *
+ * @param from the start of the quadratic curve
+ * @param handle its handle
+ * @param to its end
+ * @return the cubic curve's two handles, in absolute coordinates
+ */
+export function getCubicHandles(
+  from: Point,
+  handle: Point,
+  to: Point
+): [Point, Point] {
+  return [
+    handle.add(from.subtract(handle).multiply(1 / 3)),
+    handle.add(to.subtract(handle).multiply(1 / 3))
+  ]
+}
+
+/**
+ * Returns a builder that adds the paths that its commands draw to the plain
+ * descriptions of paths, one for each move command.
+ *
+ * @param paths receives the paths, with their segments as
+ *     [point, handleIn, handleOut]
+ * @return the builder
+ */
+export function createPathBuilder(paths: BuiltPath[]): PathBuilder {
   // Returns the path that the commands continue, which needs a move command
   // first:
   const getPath = () => {
@@ -220,11 +255,8 @@ export function parseSvgPath(data: string): PathValues[] {
     },
 
     quadraticCurveTo(handle, to) {
-      // This is exact, see Path#quadraticCurveTo():
-      const from = new Point(getCurrent()[0])
       builder.cubicCurveTo(
-        handle.add(from.subtract(handle).multiply(1 / 3)),
-        handle.add(to.subtract(handle).multiply(1 / 3)),
+        ...getCubicHandles(new Point(getCurrent()[0]), handle, to),
         to
       )
     },
@@ -261,8 +293,7 @@ export function parseSvgPath(data: string): PathValues[] {
       }
     }
   }
-  readSvgPath(data, builder)
-  return paths
+  return builder
 }
 
 /**

@@ -60,6 +60,9 @@ export type DrawParam = {
   updateMatrix?: boolean
   clipItem?: Item | null
   dontShadow?: boolean
+  // Whether text leaves out the letters with known outlines, which are drawn
+  // as paths, see TextItem#_getOutlines():
+  skipOutlined?: boolean
   // The areas that a view draws, in project coordinates: items outside of
   // them are skipped. With `clip`, the part of the view that an update
   // draws again, in view coordinates, see CanvasView#update():

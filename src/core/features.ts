@@ -20,9 +20,10 @@ import type { effects } from '../item/effects.ts'
 import type { raster } from '../item/Raster.ts'
 import type { tween } from '../anim/Tween.ts'
 import type { hosted } from '../hosted/Hosting.ts'
+import type { fontkit } from '../fontkit/index.ts'
 
 // The optional features of the library, which use() adds. The `paper` entry
-// adds all but `hosted`, `paper/core` none:
+// adds all but `hosted` and `fontkit`, `paper/core` none:
 type Features = {
   boolean: typeof boolean.feature
   offset: typeof offset.feature
@@ -32,6 +33,7 @@ type Features = {
   tween: typeof tween.feature
   raster: typeof raster.feature
   hosted: typeof hosted.feature
+  fontkit: typeof fontkit.feature
 }
 
 type RendererFeature = {
