@@ -263,7 +263,6 @@ export class Item extends Emitter {
   _alignedDashes: AlignedDash[] | null | undefined
   _parentGlobalMatrix: Matrix | null | undefined
   _boundsCache?: Set<Item>
-  _updateVersion?: number
   _symbol?: ItemDefinition | null
   declare _buffer: {
     matrix?: Matrix | null
@@ -291,6 +290,8 @@ export class Item extends Emitter {
   // The area that the item covered when its project's view drew it last, or
   // null once it changed, see getDrawnBounds():
   declare _drawnBounds: Rectangle | null | undefined
+  // The version of the last draw that skipped the item, see drawItem():
+  declare _skippedVersion: number | undefined
   // undefined until getEffectOutput() makes it:
   declare _effectOutput: Item | null | undefined
   declare _effectMatrix: Matrix | null | undefined
@@ -4818,8 +4819,7 @@ export interface Item extends ItemStyleProperties {
   _drawSelected?(
     ctx: CanvasRenderingContext2D,
     matrix: Matrix,
-    size: number,
-    updateVersion: number
+    size: number
   ): void
 }
 

@@ -484,5 +484,22 @@ describe('SvgRenderer', () => {
       equals(box.height, 60)
       equals(!!rect, true)
     })
+
+    test('draws the selection into the overlay in the browser', () => {
+      const { canvas, view } = createSvgProject(120, 120)
+      Path.rectangle({
+        point: [20, 20],
+        size: [60, 60],
+        fillColor: 'red',
+        selected: true
+      })
+      view.update()
+      const overlay = canvas.nextElementSibling.nextElementSibling
+      const { data } = overlay
+        .getContext('2d')
+        .getImageData(0, 0, overlay.width, overlay.height)
+      const isDrawn = data.some((value, i) => i % 4 === 3 && value > 0)
+      equals(isDrawn, true)
+    })
   }
 })

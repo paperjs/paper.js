@@ -164,11 +164,10 @@ export function drawSceneOverlay(
         }
         if (hasSelection) {
           const { handleSize } = project!._scope.settings
-          const version = project!._updateVersion
           context.save()
           context.lineWidth = 1
           for (const item of Object.values(project!._selectionItems)) {
-            drawSelection(item, context, view._matrix, handleSize, version)
+            drawSelection(item, context, view._matrix, handleSize)
           }
           context.restore()
         }
