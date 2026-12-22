@@ -1402,36 +1402,37 @@ function getChangeFlags(key: StyleKey): number {
 function resolvePaint(style: Style): Paint {
   const fill = style._getOwn('fillColor')
   const strokeColor = style._getOwn('strokeColor')
-  const strokeWidth = style._getOwn('strokeWidth')
+  const strokeWidth =
+    strokeColor && strokeColor.alpha > 0 ? style._getOwn('strokeWidth') : 0
+  let stroke: Paint['stroke'] = null
+  if (strokeColor && strokeWidth > 0) {
+    const dashArray = style._getOwn('dashArray')
+    stroke = {
+      color: strokeColor,
+      width: strokeWidth,
+      join: style._getOwn('strokeJoin'),
+      cap: style._getOwn('strokeCap'),
+      miterLimit: style._getOwn('miterLimit'),
+      dashArray: dashArray?.length ? dashArray : null,
+      dashOffset: style._getOwn('dashOffset'),
+      dashAlignment: style._getOwn('dashAlignment'),
+      scaling: style._getOwn('strokeScaling')
+    }
+  }
   const shadowColor = style._getOwn('shadowColor')
-  const shadowBlur = style._getOwn('shadowBlur')
-  const shadowOffset = style._getOwn('shadowOffset')
-  const dashArray = style._getOwn('dashArray')
+  let shadow: Paint['shadow'] = null
+  if (shadowColor && shadowColor.alpha > 0) {
+    const shadowBlur = style._getOwn('shadowBlur')
+    const shadowOffset = style._getOwn('shadowOffset')
+    if (shadowBlur > 0 || !shadowOffset.isZero()) {
+      shadow = { color: shadowColor, blur: shadowBlur, offset: shadowOffset }
+    }
+  }
   return {
     fill: fill && fill.alpha > 0 ? fill : null,
     fillRule: style._getOwn('fillRule'),
     paintOrder: style._getOwn('paintOrder'),
-    stroke:
-      strokeColor && strokeColor.alpha > 0 && strokeWidth > 0
-        ? {
-            color: strokeColor,
-            width: strokeWidth,
-            join: style._getOwn('strokeJoin'),
-            cap: style._getOwn('strokeCap'),
-            miterLimit: style._getOwn('miterLimit'),
-            dashArray: dashArray?.length ? dashArray : null,
-            dashOffset: style._getOwn('dashOffset'),
-            dashAlignment: style._getOwn('dashAlignment'),
-            scaling: style._getOwn('strokeScaling')
-          }
-        : null,
-    shadow:
-      (
-        shadowColor &&
-        shadowColor.alpha > 0 &&
-        (shadowBlur > 0 || !shadowOffset.isZero())
-      )
-        ? { color: shadowColor, blur: shadowBlur, offset: shadowOffset }
-        : null
+    stroke,
+    shadow
   }
 }

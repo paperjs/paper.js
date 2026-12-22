@@ -813,4 +813,67 @@ describe('Color', () => {
     color.alpha = 0.5
     equals(color.toCss(), 'rgba(255,255,0,0.5)', 'updated after alpha change')
   })
+
+  test('Moving items with gradients shifts points and keeps vector and aspect', () => {
+    const linear = Path.rectangle({
+      point: [10, 20],
+      size: [80, 40],
+      fillColor: {
+        gradient: { stops: ['red', 'blue'] },
+        origin: [10, 20],
+        destination: [90, 60]
+      }
+    })
+    const radial = Path.circle({
+      center: [50, 50],
+      radius: 40,
+      fillColor: {
+        gradient: { stops: ['yellow', 'purple'], radial: true },
+        origin: [50, 50],
+        destination: [90, 50],
+        highlight: [60, 45],
+        aspect: 0.4
+      }
+    })
+    const tallRadial = Path.circle({
+      center: [20, 20],
+      radius: 30,
+      fillColor: {
+        gradient: { stops: ['white', 'black'], radial: true },
+        origin: [20, 20],
+        destination: [50, 20],
+        aspect: 2.5
+      }
+    })
+    const zeroLen = Path.rectangle({
+      point: [0, 0],
+      size: [20, 20],
+      fillColor: {
+        gradient: { stops: ['red', 'blue'] },
+        origin: [5, 10],
+        destination: [5, 10]
+      }
+    })
+
+    const delta = new Point(25, -15)
+    for (const item of [linear, radial, tallRadial, zeroLen]) {
+      item.translate(delta)
+    }
+
+    equals(linear.fillColor.origin, new Point(35, 5), 'linear origin')
+    equals(linear.fillColor.destination, new Point(115, 45), 'linear dest')
+    equals(radial.fillColor.origin, new Point(75, 35), 'radial origin')
+    equals(radial.fillColor.destination, new Point(115, 35), 'radial dest')
+    equals(radial.fillColor.highlight, new Point(85, 30), 'radial highlight')
+    equals(radial.fillColor.aspect, 0.4, 'radial aspect < 1')
+    equals(tallRadial.fillColor.origin, new Point(45, 5), 'tall radial origin')
+    equals(
+      tallRadial.fillColor.destination,
+      new Point(75, 5),
+      'tall radial dest'
+    )
+    equals(tallRadial.fillColor.aspect, 2.5, 'tall radial aspect > 1')
+    equals(zeroLen.fillColor.origin, new Point(30, -5), 'zero-length origin')
+    equals(zeroLen.fillColor.destination, new Point(30, -5), 'zero-length dest')
+  })
 })

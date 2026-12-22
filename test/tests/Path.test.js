@@ -15,6 +15,7 @@ import paper, {
   Color,
   CompoundPath,
   Layer,
+  Matrix,
   Path,
   PathItem,
   Point,
@@ -1543,5 +1544,48 @@ describe('Path', () => {
     path.removeSegments()
     equals(location.split(), null)
     equals(location.divide(), null)
+  })
+
+  test('Translating a path shifts points, keeps handles and selection, and updates curves', () => {
+    const path = Path.circle({
+      center: [30, 40],
+      radius: 20,
+      strokeColor: 'black',
+      strokeWidth: 4,
+      dashArray: [6, 3]
+    })
+    const handlesBefore = path.segments.map(seg => [
+      seg.handleIn.clone(),
+      seg.handleOut.clone()
+    ])
+    const curve = path.curves[0]
+    const curveBoundsBefore = curve.bounds.clone()
+    path.segments[0].selected = true
+    path.segments[1].handleIn.selected = true
+
+    path.translate([15, -10])
+    path.transform(new Matrix().translate(5, 5), { strokes: true })
+
+    equals(path.position, new Point(50, 35), 'path position')
+    path.segments.forEach((seg, i) => {
+      equals(seg.handleIn, handlesBefore[i][0], `handleIn ${i}`)
+      equals(seg.handleOut, handlesBefore[i][1], `handleOut ${i}`)
+    })
+    equals(
+      curve.bounds,
+      new Rectangle(
+        curveBoundsBefore.point.add([20, -5]),
+        curveBoundsBefore.size
+      ),
+      'curve bounds updated'
+    )
+    equals(path.segments[0].selected, true, 'segment selection preserved')
+    equals(
+      path.segments[1].handleIn.selected,
+      true,
+      'handle selection preserved'
+    )
+    equals(path.strokeWidth, 4, 'strokeWidth unchanged')
+    equals(path.dashArray, [6, 3], 'dashArray unchanged')
   })
 })
