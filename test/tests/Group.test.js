@@ -608,6 +608,23 @@ describe('Group', () => {
       equals(counter.count, 2, 'after a change of a child of the definition')
     })
 
+    test('is drawn again in symbols after changes of their style', () => {
+      const group = new Group({
+        children: [Path.circle([0, 0], 10)],
+        buffered: true
+      })
+      const symbol = new SymbolDefinition(group).place([50, 50])
+      for (const color of ['red', 'blue']) {
+        symbol.fillColor = color
+        paper.view.update()
+        const { context, pixelRatio } = paper.view
+        const [red, , blue] = context.getImageData(
+          50 * pixelRatio, 50 * pixelRatio, 1, 1
+        ).data
+        equals([red, blue], color === 'red' ? [255, 0] : [0, 255], color)
+      }
+    })
+
     test('rasterize() and exportSvg() draw without the buffer', () => {
       const { below, layer, path } = createScene()
       const svg = layer.exportSvg({ asString: true })

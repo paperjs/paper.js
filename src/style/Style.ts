@@ -178,6 +178,8 @@ const flags: StyleValues<number> = {
   // strokeScaling can change the coordinates of cached path items
   strokeScaling: ChangeFlag.STROKE | ChangeFlag.GEOMETRY,
   miterLimit: ChangeFlag.STROKE,
+  // Aligned strokes are cut to the area that the fill covers:
+  fillRule: ChangeFlag.STROKE | ChangeFlag.PAINT,
   // Shadows change the bounds as strokes do, see Item#previewBounds:
   shadowColor: ChangeFlag.STROKE | ChangeFlag.PAINT,
   shadowBlur: ChangeFlag.STROKE,
@@ -186,6 +188,12 @@ const flags: StyleValues<number> = {
 const styleKeys = Object.keys(groupStyleDefaults) as StyleKey[]
 // The keys of the color properties, which _getOwn() converts to colors:
 const colorKeys = new Set(styleKeys.filter(key => key.endsWith('Color')))
+// The keys of the properties that shape the outlines of strokes, and of all
+// that symbol items can provide, see getInheritedKey():
+export const strokeKeys = styleKeys.filter(
+  key => /^(stroke|dash|miter|fillRule)/.test(key) && !colorKeys.has(key)
+)
+export const itemStyleKeys = Object.keys(itemStyleDefaults) as StyleKey[]
 
 for (const key of styleKeys) {
   // All text properties but the decorations change the layout:
@@ -228,6 +236,13 @@ export function defineStyleAccessors(ctor: { prototype: { _style: Style } }) {
 // definitions leaves unset, as the <use> elements of SVG do, see SymbolItem:
 const inheritedStyles: Style[] = []
 
+// The change flags of all the values that they set:
+let inheritedFlags = 0
+
+// The most results that an item keeps for different inherited values, as
+// animated styles provide ever new ones:
+const maxInherited = 1000
+
 /**
  * Calls the callback with the style providing the values that the styles read
  * meanwhile leave unset, and returns its result.
@@ -235,22 +250,74 @@ const inheritedStyles: Style[] = []
  * @private
  */
 export function withInheritedStyle<T>(style: Style, callback: () => T): T {
+  const styleFlags = getSetFlags(style)
+  if (!styleFlags) {
+    return callback()
+  }
+  const outerFlags = inheritedFlags
   inheritedStyles.push(style)
+  inheritedFlags |= styleFlags
   try {
     return callback()
   } finally {
     inheritedStyles.pop()
+    inheritedFlags = outerFlags
   }
 }
 
 /**
- * Returns whether styles read now take unset values from a symbol item, see
- * {@link withInheritedStyle()}.
+ * Returns whether styles read now may take unset values from a symbol item,
+ * see {@link withInheritedStyle()}: any values, or only those whose changes
+ * have one of the flags. What depends on these can't be kept on the items, as
+ * all placements of a symbol share them.
  *
  * @private
  */
-export function isInheritingStyle(): boolean {
-  return inheritedStyles.length > 0
+export function isInheritingStyle(flags = ~0): boolean {
+  return (inheritedFlags & flags) !== 0
+}
+
+/**
+ * Returns a key for what depends on the style of an item, which tells apart
+ * the values that symbol items provide for the style keys. It is empty if
+ * there are none, and `null` if a gradient or pattern is among them, as these
+ * can change in place.
+ *
+ * @private
+ */
+export function getInheritedKey(keys: readonly StyleKey[]): string | null {
+  let inheritedKey = ''
+  if (isInheritingStyle()) {
+    for (const key of keys) {
+      const style = getInheritedStyle(key)
+      if (style) {
+        const valueKey = getValueKey(style._get(key))
+        if (valueKey === null) {
+          return null
+        }
+        inheritedKey += `${key}:${valueKey};`
+      }
+    }
+  }
+  return inheritedKey
+}
+
+/**
+ * Adds a result to those that an item keeps by their inherited values, see
+ * {@link getInheritedKey()}, and returns it.
+ *
+ * @private
+ */
+export function keepInherited<T>(
+  results: Map<string, T>,
+  key: string,
+  result: T
+): T {
+  if (results.size >= maxInherited) {
+    results.clear()
+  }
+  results.set(key, result)
+  return result
 }
 
 /**
@@ -424,7 +491,7 @@ export class Style extends Base {
         this._paint = undefined
         // Notify the owner of the style change, with the key's own flags,
         // such as STROKE or GEOMETRY, or else STYLE:
-        owner?._changed(flags[key] || ChangeFlag.PAINT)
+        owner?._changed(getChangeFlags(key))
       }
     }
   }
@@ -456,11 +523,9 @@ export class Style extends Base {
       if (!(key in defaults)) return undefined
       // An unset value comes from the symbol items around the style, if
       // one of them sets it, as their own:
-      for (let i = inheritedStyles.length - 1; i >= 0; i--) {
-        const style = inheritedStyles[i]
-        if (style._values[key] !== undefined) {
-          return style._get(key)
-        }
+      const style = getInheritedStyle(key)
+      if (style) {
+        return style._get(key)
       }
       const def = defaults[key]
       if (def === null || typeof def !== 'object') return def
@@ -1264,6 +1329,44 @@ function getMergedValue(styles: Style[], key: StyleKey): unknown {
   return styles.slice(1).every(style => equals(style._get(key), value))
     ? value
     : undefined
+}
+
+// Returns the change flags of the values that the style sets:
+function getSetFlags(style: Style): number {
+  const values = style._values
+  let setFlags = 0
+  for (const key in values) {
+    if (values[key as StyleKey] !== undefined) {
+      setFlags |= getChangeFlags(key as StyleKey)
+    }
+  }
+  return setFlags
+}
+
+// Returns the style of the innermost symbol item that sets the value:
+function getInheritedStyle(key: StyleKey): Style | null {
+  for (let i = inheritedStyles.length - 1; i >= 0; i--) {
+    const style = inheritedStyles[i]
+    if (style._values[key] !== undefined) {
+      return style
+    }
+  }
+  return null
+}
+
+function getValueKey(value: unknown): string | null {
+  if (value instanceof Color) {
+    const { type } = value
+    return type === 'gradient' || type === 'pattern'
+      ? null
+      : `${type},${value.components}`
+  } else {
+    return value instanceof Point ? `${value.x},${value.y}` : `${value}`
+  }
+}
+
+function getChangeFlags(key: StyleKey): number {
+  return flags[key] || ChangeFlag.PAINT
 }
 
 function resolvePaint(style: Style): Paint {

@@ -109,7 +109,7 @@ describe('Fontkit', () => {
     equals(outlines.index, text.index + 1, 'index')
     const [compound] = outlines.children
     equals(compound instanceof CompoundPath, true, 'compound path')
-    equals(compound.fillColor.toCSS(true), '#ff0000', 'fillColor')
+    equals(compound.fillColor.toCss(true), '#ff0000', 'fillColor')
     // The contours of T, y, p (2), o (2), A (2), v, a (2), t, a (2) and r:
     equals(compound.children.length, 15, 'contours')
     const { bounds } = outlines
@@ -214,7 +214,7 @@ describe('Fontkit', () => {
     const [bar, letters] = text.createOutlines().children
     equals(bar.strokeColor, null, 'underline')
     equals(bar.bounds.height, 40 / 15, 'thickness')
-    equals(letters.strokeColor.toCSS(true), '#ff0000', 'letters')
+    equals(letters.strokeColor.toCss(true), '#ff0000', 'letters')
   })
 
   // The gradient spans the text, in the coordinates of its parent:

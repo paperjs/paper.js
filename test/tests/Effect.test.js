@@ -21,7 +21,8 @@ import paper, {
   Point,
   Project,
   Rectangle,
-  Shape
+  Shape,
+  SymbolDefinition
 } from 'paper'
 import { equals, test } from '../helpers.js'
 
@@ -49,6 +50,67 @@ describe('Effect', () => {
     onTestFinished(() => effect.remove())
     return effect
   }
+
+  test('Effects in symbols keep their output for each inherited style', () => {
+    const colors = []
+    defineEffect({
+      type: 'recolor',
+      onApply({ art }) {
+        colors.push(art.fillColor.toCss(true))
+        art.fillColor = art.fillColor.clone()
+      }
+    })
+    const path = Path.rectangle({ point: [-5, -5], size: [10, 10] })
+    path.effects = [{ type: 'recolor' }]
+    const definition = new SymbolDefinition(path)
+    const place = (x, fillColor) => {
+      const item = definition.place([x, 20])
+      item.fillColor = fillColor
+      item.opacity = 0.5
+      return item
+    }
+    const first = place(20, 'red')
+    place(40, 'red')
+    place(60, 'blue')
+    // Returns the colors of the art that a draw applied the effect to:
+    const draw = () => {
+      colors.length = 0
+      paper.view.update(true)
+      return colors.slice()
+    }
+    equals(draw(), ['#ff0000', '#0000ff'], 'once for each color')
+    equals(draw(), [], 'kept')
+    first.fillColor = 'blue'
+    equals(draw(), [], 'kept for the other placement')
+    first.fillColor.green = 1
+    equals(draw(), ['#00ffff'], 'after changing a color in place')
+    path.scale(2)
+    equals(draw(), ['#00ffff', '#ff0000', '#0000ff'], 'after a change')
+  })
+
+  test('Effects in symbols follow gradients that change in place', () => {
+    defineEffect({
+      type: 'flatten',
+      onApply({ art }) {
+        art.fillColor = art.fillColor.gradient.stops[0].color
+      }
+    })
+    const path = Path.rectangle({ point: [-20, -20], size: [40, 40] })
+    path.effects = [{ type: 'flatten' }]
+    const symbol = new SymbolDefinition(path).place([50, 50])
+    symbol.fillColor = {
+      stops: ['red', 'red'],
+      origin: [-20, 0],
+      destination: [20, 0]
+    }
+    paper.view.update()
+    equals(getViewPixel(50, 50), new Color(1, 0, 0, 1), 'before')
+    for (const stop of symbol.fillColor.gradient.stops) {
+      stop.color = 'blue'
+    }
+    paper.view.update()
+    equals(getViewPixel(50, 50), new Color(0, 0, 1, 1), 'after')
+  })
 
   test('Effects are registered by their types', () => {
     const offset = Effect.get('offset')
