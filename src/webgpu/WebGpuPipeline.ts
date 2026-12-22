@@ -39,7 +39,7 @@ import type { BufferPatch, PackedScene } from '../gpu/SceneSync.ts'
 
 export { MAX_WORK_PER_TILE }
 
-const { abs, ceil, floor, hypot, max, min, sqrt, SQRT2 } = Math
+const { abs, ceil, floor, hypot, max, min, PI, sqrt, SQRT2 } = Math
 
 export interface SceneBufferBounds {
   flatSegs: number
@@ -1261,11 +1261,7 @@ export function computeSceneBufferBounds(
       const endCap = hasStroke && (info & CUBIC_END_CAP) !== 0 ? capSegs : 0
       const joinSegs =
         hasStroke && nextSeg !== INVALID_U32
-          ? joinType === 1
-            ? 4
-            : joinType === 0
-              ? 3
-              : 2
+          ? getJoinSegments(joinType, halfW)
           : 0
 
       const cFillFlat = hasFill ? n : 0
@@ -1326,10 +1322,16 @@ export function computeSceneBufferBounds(
             p3y - padMax - 1 <= height
           )
           const capPer = min(floor(3 * halfW / 16) + 3, clipW + clipH)
-          const joinPer = min(floor(3 * padMax / 16) + 3, clipW + clipH)
+          const joinTiles = getJoinTiles(
+            joinType,
+            joinSegs,
+            halfW,
+            padMax,
+            clipW + clipH
+          )
           cStrokeTiled += (
             (p0Vis ? startCap * capPer : 0) +
-            (p3Vis ? endCap * capPer + joinSegs * joinPer : 0)
+            (p3Vis ? endCap * capPer + joinTiles : 0)
           )
         }
         tiledSegs += cFillTiled + cStrokeTiled
@@ -1441,7 +1443,7 @@ export function computeSceneBufferBounds(
       const capType = (flags >> 5) & 3
       const joinType = (flags >> 7) & 3
       const capSegs = capType === 1 ? 4 : capType === 2 ? 3 : 1
-      const joinSegs = joinType === 1 ? 4 : joinType === 0 ? 3 : 2
+      const joinSegs = getJoinSegments(joinType, halfW)
       const fillFlat = hasFill ? ceil(segments) : 0
       const strokeFlat = hasStroke
         ? ceil(2 * segments + caps * capSegs + joins * joinSegs)
@@ -1466,7 +1468,13 @@ export function computeSceneBufferBounds(
       }
       if (hasStroke) {
         const capPer = min(floor(3 * halfW / 16) + 3, clipSum)
-        const joinPer = min(floor(3 * padMax / 16) + 3, clipSum)
+        const joinTiles = getJoinTiles(
+          joinType,
+          joinSegs,
+          halfW,
+          padMax,
+          clipSum
+        )
         drawFlatSegs[strokeDrawId] += strokeFlat
         tiledSegs += ceil(
           2 * (
@@ -1476,7 +1484,7 @@ export function computeSceneBufferBounds(
             3 * lines
           ) +
           caps * capSegs * capPer +
-          joins * joinSegs * joinPer
+          joins * joinTiles
         )
         addTiles(
           strokeDrawId,
@@ -1540,4 +1548,28 @@ export function computeSceneBufferBounds(
     maxTileWork,
     tileCapped: maxTileWork > MAX_WORK_PER_TILE
   }
+}
+
+// Returns the most segments that SHADER_FLATTEN draws a join with. Round ones
+// take the steps of a half circle at most, and one to bridge the inner bend:
+function getJoinSegments(joinType: number, halfWidth: number): number {
+  return joinType === 1
+    ? ceil(PI * sqrt(halfWidth / 2)) + 2
+    : joinType === 0
+      ? 3
+      : 2
+}
+
+// Returns the most tiles that the segments of a join cross. The arc and bridge
+// of round ones measure less than 8 half widths along both axes together:
+function getJoinTiles(
+  joinType: number,
+  segments: number,
+  halfWidth: number,
+  padding: number,
+  clip: number
+): number {
+  return joinType === 1
+    ? 3 * segments + ceil(halfWidth / 2)
+    : segments * min(floor(3 * padding / 16) + 3, clip)
 }

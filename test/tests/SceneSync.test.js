@@ -1435,8 +1435,12 @@ describe('SceneSync', () => {
           const nextN = [-nextT0[1] * halfW, nextT0[0] * halfW]
           const endT = evalTan(p0, p1, p2, p3, 1)
           const endN = [-endT[1] * halfW, endT[0] * halfW]
-          if (Math.hypot(nextN[0] - endN[0], nextN[1] - endN[1]) > 1e-3) {
-            const jSegs = joinType === 1 ? 4 : joinType === 0 ? 3 : 2
+          if (nextN[0] !== endN[0] || nextN[1] !== endN[1]) {
+            const cos = endT[0] * nextT0[0] + endT[1] * nextT0[1]
+            const angle = Math.acos(Math.max(-1, Math.min(cos, 1)))
+            const steps = Math.ceil(angle * Math.sqrt(halfW / 2))
+            const jSegs =
+              joinType === 1 ? Math.max(steps, 1) + 1 : joinType === 0 ? 3 : 2
             for (let k = 0; k < jSegs; k++) {
               flatSegs.push([p3[0], p3[1], p3[0], p3[1] + 1e-3, strokeDrawId])
             }
@@ -1654,7 +1658,21 @@ describe('SceneSync', () => {
     verifyScene('thick 45deg butt cap @ 1x', [1, 0, 0, 1, 0, 0])
     verifyScene('thick 45deg butt cap @ 4x', [4, 0, 0, 4, -200, -200])
 
-    // 5. Stretched, sheared and rotated items inside the view, bounded per item
+    // 5. Sharp round joins, whose arcs take more steps the wider they are:
+    paper.project.clear()
+    new Path({
+      segments: Array.from({ length: 40 }, (_, i) => [
+        100 + i * 8,
+        i % 2 ? 100 : 400
+      ]),
+      strokeColor: 'black',
+      strokeWidth: 20,
+      strokeJoin: 'round'
+    })
+    verifyScene('sharp round joins @ 1x', [1, 0, 0, 1, 0, 0])
+    verifyScene('sharp round joins @ 20x', [20, 0, 0, 20, -2000, -2000])
+
+    // 6. Stretched, sheared and rotated items inside the view, bounded per item
     // through the largest stretch of their matrices:
     paper.project.clear()
     for (let i = 0; i < 6; i++) {
@@ -2702,6 +2720,129 @@ describe('SceneSync', () => {
       ),
       true
     )
+  })
+
+  vitestTest('WebGPU outlines and round joins match Canvas 2D', async ctx => {
+    const adapter = await globalThis.navigator?.gpu?.requestAdapter()
+    if (!adapter) {
+      ctx.skip('No WebGPU adapter available')
+      return
+    }
+    use(webGpuRenderer)
+
+    const size = 256
+    const createProject = async renderer => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = size
+      const project = new Project(canvas, { renderer })
+      onTestFinished(() => project.remove())
+      await project.view._renderer.ready
+      equals(project.view.renderer, renderer)
+      return project
+    }
+    const projects = [
+      await createProject('canvas'),
+      await createProject('webgpu')
+    ]
+    const render = async (project, paths, scale) => {
+      const { view } = project
+      await view._renderer.flush?.()
+      project.activate()
+      project.clear()
+      for (const props of paths) {
+        new Path(props)
+      }
+      view.matrix = new paper.Matrix(scale, 0, 0, scale, 0, 0)
+      view.update(true)
+      const copy = document.createElement('canvas')
+      copy.width = copy.height = size
+      const context = copy.getContext('2d')
+      context.drawImage(view.element, 0, 0, size, size)
+      return context.getImageData(0, 0, size, size).data
+    }
+    const compare = async (message, paths, scale = 1) => {
+      const [expected, actual] = [
+        await render(projects[0], paths, scale),
+        await render(projects[1], paths, scale)
+      ]
+      let count = 0
+      for (let i = 3; i < expected.length; i += 4) {
+        if (Math.abs(expected[i] - actual[i]) > 100) {
+          count++
+        }
+      }
+      equals(
+        expected.some(value => value > 0),
+        true,
+        `${message} are visible`
+      )
+      // Single antialiased pixels may differ:
+      equals(count < 16, true, `${message} (${count} pixels differ)`)
+    }
+
+    const stroke = { strokeColor: 'black', strokeWidth: 2 }
+    const corners = [
+      [4, 4],
+      [16, 4],
+      [16, 16],
+      [4, 16]
+    ]
+    for (const segments of [corners, corners.toReversed()]) {
+      await compare(
+        'round joins of axis-aligned lines',
+        [{ ...stroke, segments, closed: true, strokeJoin: 'round' }],
+        12
+      )
+    }
+    await compare(
+      'wide round joins of sharp corners',
+      [
+        {
+          ...stroke,
+          segments: [
+            [4, 6],
+            [12, 10],
+            [4, 14]
+          ],
+          strokeWidth: 6,
+          strokeJoin: 'round'
+        }
+      ],
+      12
+    )
+
+    // Tiles measure 16 px, and errors on their edges fill them to the right:
+    for (const strokeJoin of ['miter', 'round', 'bevel']) {
+      await compare(`almost smooth ${strokeJoin} joins on the edge of a tile`, [
+        {
+          ...stroke,
+          segments: [
+            [20, 24],
+            [20, 64],
+            [20.02, 104],
+            [100, 104]
+          ],
+          strokeJoin
+        }
+      ])
+    }
+    let seed = 5
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    const triangles = []
+    for (let x = 16; x < size; x += 16) {
+      for (let y = 0; y < size; y += 16) {
+        triangles.push({
+          segments: [
+            [x - 3 - random() * 8, y + random() * 4],
+            [x, y + 5 + random() * 4],
+            [x - 3 - random() * 8, y + 10 + random() * 4]
+          ],
+          closed: true,
+          fillColor: 'black'
+        })
+      }
+    }
+    await compare('fills with points on the edges of tiles', triangles)
   })
 
   vitestTest(
