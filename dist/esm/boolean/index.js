@@ -168,6 +168,7 @@ export const boolean = {
         createGraph,
         splitGraph,
         traceGraph,
-        traceRegions
+        traceRegions,
+        uniteRegions
     }
 };

@@ -120,4 +120,5 @@ export declare function joinPieces(graph: Graph, pieces: Piece[]): {
         time2: number;
     }[];
 };
+export declare function getOperandsEpsilon(operands: Operand[]): number;
 export {};

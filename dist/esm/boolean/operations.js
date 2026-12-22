@@ -13,7 +13,8 @@
 // which no path items are needed.
 import { Point } from "../basic/Point.js";
 import { Rectangle } from "../basic/Rectangle.js";
-import { traceGraph } from "./graph.js";
+import { findBoundsCollisions } from "../util/collisions.js";
+import { getOperandsEpsilon, traceGraph } from "./graph.js";
 import { getPathArea, getRegionBounds, reduceRegion } from "../values/index.js";
 // The boolean operators decide if an area is part of the result, from
 // whether it is inside each of the two operands:
@@ -23,14 +24,46 @@ export const booleanOperators = {
     subtract: (inside1, inside2) => inside1 && !inside2,
     exclude: (inside1, inside2) => inside1 !== inside2
 };
-// Unites the regions. The first one is united with the union of the others,
-// and resolved on its own if it is the only one. Between the steps, the results
-// are reduced as path items are:
+// Unites the regions, in the groups whose bounds meet, as those of different
+// groups can't change each other. In each group, the first region is united with
+// the union of the others, and resolved on its own if it is the only one.
+// Between the steps, the results are reduced as path items are:
 export function uniteRegions(regions) {
-    const [first, ...others] = regions.map(reduceRegion);
-    return trace(first, others.length
+    const paths = groupRegions(regions.map(reduceRegion)).flatMap(([first, ...others]) => trace(first, others.length
         ? combineBalanced(others, (region1, region2) => trace(region1, region2, booleanOperators.unite), getRegionBounds)
-        : null, booleanOperators.unite);
+        : null, booleanOperators.unite).paths);
+    return { paths, fillRule: regions[0].fillRule };
+}
+// Splits the regions into groups that are connected through bounds that meet,
+// keeping their order:
+function groupRegions(regions) {
+    const bounds = regions.map(region => {
+        const { left, top, right, bottom } = getRegionBounds(region);
+        return [left, top, right, bottom];
+    });
+    // The graphs of the groups look for collisions within twice their epsilon,
+    // which is never larger than that of all regions:
+    const collisions = findBoundsCollisions(bounds, bounds, 2 * getOperandsEpsilon(regions));
+    const groups = [];
+    const isGrouped = [];
+    for (let i = 0; i < regions.length; i++) {
+        if (!isGrouped[i]) {
+            isGrouped[i] = true;
+            // The group grows while we go through it:
+            const group = [i];
+            for (const index of group) {
+                for (const other of collisions[index]) {
+                    if (!isGrouped[other]) {
+                        isGrouped[other] = true;
+                        group.push(other);
+                    }
+                }
+            }
+            group.sort((index1, index2) => index1 - index2);
+            groups.push(group.map(index => regions[index]));
+        }
+    }
+    return groups;
 }
 // Intersects the regions in order, reducing each operand once:
 export function intersectRegions(regions) {

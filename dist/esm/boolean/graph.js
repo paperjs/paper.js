@@ -210,13 +210,16 @@ function readCurves(operands) {
             }
         }
     }
+    return { curves, values, nonZeros, epsilon: getOperandsEpsilon(operands) };
+}
+// Returns the distance under which points of the operands are one vertex. It
+// is relative to the size of the operands, but not below the resolution of
+// their coordinates:
+export function getOperandsEpsilon(operands) {
     const { left, right, top, bottom, topLeft, bottomRight } = getRegionBounds({
         paths: operands.flatMap(({ paths }) => paths)
     });
-    // Points closer than epsilon are one vertex. It is relative to the size
-    // of the operands, but not below the resolution of their coordinates:
-    const epsilon = getEpsilon(max(abs(left), abs(right), abs(top), abs(bottom)), topLeft.getDistance(bottomRight) * GEOMETRIC_EPSILON);
-    return { curves, values, nonZeros, epsilon };
+    return getEpsilon(max(abs(left), abs(right), abs(top), abs(bottom)), topLeft.getDistance(bottomRight) * GEOMETRIC_EPSILON);
 }
 // Cuts the curves at their ends and at all intersections, including
 // those within the same operand and the ends of overlaps:

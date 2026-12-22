@@ -17,7 +17,7 @@
  * @author Jan Boesenberg <jan.boesenberg@gmail.com>
  * @author Jürg Lehni <juerg@scratchdisk.com>
  */
-import { CompoundPath, EPSILON, Item, Path, createPathItem, getFeature, getPathArea, getPathValues, getRegion, getRegionBounds, getScope, getStrokeProfilePart, setStrokeProfileRuns, transformItem } from "../internal.js";
+import { CompoundPath, EPSILON, Item, Path, createPathItem, getFeature, getPathArea, getPathValues, getRegion, getScope, getStrokeProfilePart, setStrokeProfileRuns, transformItem } from "../internal.js";
 const { abs, min } = Math;
 // Returns a copy of the path item in its own coordinates, without its matrix
 // but with those of its children applied, and without curves of zero length,
@@ -162,10 +162,12 @@ export function traceBoolean(path1, path2, operation, options) {
     return createResult(paths, { simplify: true }, path1, path2, options);
 }
 // Combines a list of paths into the one path that path1 is operated on
-// with, see combineBalanced(). To subtract them, we subtract their union.
+// with, see uniteRegions() and combineBalanced(). To subtract them, we subtract
+// their union.
 function combinePaths(paths, operation) {
     const list = [paths ?? []].flat();
-    const { booleanOperators, combineBalanced, traceRegions } = getFeature('boolean');
+    const { booleanOperators, combineBalanced, traceRegions, uniteRegions } = getFeature('boolean');
+    const getOperandRegion = (path) => getRegion(getOperand(path));
     // Besides those, only intersect combines several paths:
     const isUnite = operation === 'unite' || operation === 'subtract';
     const combination = isUnite ? 'unite' : 'intersect';
@@ -176,7 +178,9 @@ function combinePaths(paths, operation) {
                 combineBalanced(list, (path1, path2) => traceBoolean(path1, path2, combination, { insert: false }), isUnite ? (path) => path.bounds : undefined)
             : // Without them, the steps combine regions, and only the result
                 // becomes an item:
-                createPathItem(combineBalanced(list.map(path => getRegion(getOperand(path))), (region1, region2) => traceRegions(region1, region2, booleanOperators[combination]), isUnite ? getRegionBounds : undefined));
+                createPathItem(isUnite
+                    ? uniteRegions(list.map(getOperandRegion))
+                    : combineBalanced(list.map(getOperandRegion), (region1, region2) => traceRegions(region1, region2, booleanOperators.intersect)));
 }
 export function splitBoolean(path1, path2, operation, options) {
     const operand1 = getAppliedCopy(path1, { simplify: true });

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Dec 22 02:06:05 2026 +0100
+ * Date: Tue Dec 22 13:37:21 2026 +0100
  *
  ***
  *
@@ -6691,13 +6691,16 @@ var paper = (function() {
 				}
 			}
 		}
-		const { left, right, top, bottom, topLeft, bottomRight } = getRegionBounds({ paths: operands.flatMap(({ paths }) => paths) });
 		return {
 			curves,
 			values,
 			nonZeros,
-			epsilon: getEpsilon(max$25(abs$24(left), abs$24(right), abs$24(top), abs$24(bottom)), topLeft.getDistance(bottomRight) * GEOMETRIC_EPSILON)
+			epsilon: getOperandsEpsilon(operands)
 		};
+	}
+	function getOperandsEpsilon(operands) {
+		const { left, right, top, bottom, topLeft, bottomRight } = getRegionBounds({ paths: operands.flatMap(({ paths }) => paths) });
+		return getEpsilon(max$25(abs$24(left), abs$24(right), abs$24(top), abs$24(bottom)), topLeft.getDistance(bottomRight) * GEOMETRIC_EPSILON);
 	}
 	function cutCurves(graph, points) {
 		const { curves, values, epsilon } = graph;
@@ -7303,8 +7306,35 @@ var paper = (function() {
 		exclude: (inside1, inside2) => inside1 !== inside2
 	};
 	function uniteRegions(regions) {
-		const [first, ...others] = regions.map(reduceRegion);
-		return trace(first, others.length ? combineBalanced(others, (region1, region2) => trace(region1, region2, booleanOperators.unite), getRegionBounds) : null, booleanOperators.unite);
+		return {
+			paths: groupRegions(regions.map(reduceRegion)).flatMap(([first, ...others]) => trace(first, others.length ? combineBalanced(others, (region1, region2) => trace(region1, region2, booleanOperators.unite), getRegionBounds) : null, booleanOperators.unite).paths),
+			fillRule: regions[0].fillRule
+		};
+	}
+	function groupRegions(regions) {
+		const bounds = regions.map((region) => {
+			const { left, top, right, bottom } = getRegionBounds(region);
+			return [
+				left,
+				top,
+				right,
+				bottom
+			];
+		});
+		const collisions = findBoundsCollisions(bounds, bounds, 2 * getOperandsEpsilon(regions));
+		const groups = [];
+		const isGrouped = [];
+		for (let i = 0; i < regions.length; i++) if (!isGrouped[i]) {
+			isGrouped[i] = true;
+			const group = [i];
+			for (const index of group) for (const other of collisions[index]) if (!isGrouped[other]) {
+				isGrouped[other] = true;
+				group.push(other);
+			}
+			group.sort((index1, index2) => index1 - index2);
+			groups.push(group.map((index) => regions[index]));
+		}
+		return groups;
 	}
 	function combineBalanced(values, combine, getBounds) {
 		function combineEntries(entries) {
@@ -23901,10 +23931,11 @@ var paper = (function() {
 	}
 	function combinePaths(paths, operation) {
 		const list = [paths ?? []].flat();
-		const { booleanOperators, combineBalanced, traceRegions } = getFeature("boolean");
+		const { booleanOperators, combineBalanced, traceRegions, uniteRegions } = getFeature("boolean");
+		const getOperandRegion = (path) => getRegion(getOperand(path));
 		const isUnite = operation === "unite" || operation === "subtract";
 		const combination = isUnite ? "unite" : "intersect";
-		return list.length < 2 ? list[0] ?? null : list.some((item) => item._getPaths().some((path) => path._strokeProfile)) ? combineBalanced(list, (path1, path2) => traceBoolean(path1, path2, combination, { insert: false }), isUnite ? (path) => path.bounds : void 0) : createPathItem(combineBalanced(list.map((path) => getRegion(getOperand(path))), (region1, region2) => traceRegions(region1, region2, booleanOperators[combination]), isUnite ? getRegionBounds : void 0));
+		return list.length < 2 ? list[0] ?? null : list.some((item) => item._getPaths().some((path) => path._strokeProfile)) ? combineBalanced(list, (path1, path2) => traceBoolean(path1, path2, combination, { insert: false }), isUnite ? (path) => path.bounds : void 0) : createPathItem(isUnite ? uniteRegions(list.map(getOperandRegion)) : combineBalanced(list.map(getOperandRegion), (region1, region2) => traceRegions(region1, region2, booleanOperators.intersect)));
 	}
 	function splitBoolean(path1, path2, operation, options) {
 		const operand1 = getAppliedCopy(path1, { simplify: true });
@@ -31691,7 +31722,8 @@ var paper = (function() {
 		createGraph,
 		splitGraph,
 		traceGraph,
-		traceRegions
+		traceRegions,
+		uniteRegions
 	} };
 
 //#endregion
