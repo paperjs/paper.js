@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Base, ChangeFlag, Color, Point, cloneValue, equals, getPixelSize, getScope, inject, isPlainObject, registerClasses } from "../internal.js";
+import { Base, ChangeFlag, Color, LinkedPoint, Point, cloneValue, equals, getFrozenCopy, getPixelSize, getScope, inject, isPlainObject, registerClasses } from "../internal.js";
 // Defaults for items without text-styles (PathItem, Shape, Raster, ...):
 export const itemStyleDefaults = {
     // Paths
@@ -23,7 +23,7 @@ export const itemStyleDefaults = {
     strokeScaling: true,
     miterLimit: 10,
     dashOffset: 0,
-    dashArray: [],
+    dashArray: Object.freeze([]),
     dashAlignment: 'exact',
     paintOrder: 'fill',
     // Shadows
@@ -106,6 +106,8 @@ const flags = {
 const styleKeys = Object.keys(groupStyleDefaults);
 // The keys of the color properties, which _getOwn() converts to colors:
 const colorKeys = new Set(styleKeys.filter(key => key.endsWith('Color')));
+// The keys of the properties that can be points, see _set() and _get():
+const pointKeys = new Set(['shadowOffset', 'letterScaling']);
 // The keys of the properties that shape the outlines of strokes, and of all
 // that symbol items can provide, see getInheritedKey():
 export const strokeKeys = styleKeys.filter(key => /^(stroke|dash|miter|fillRule)/.test(key) && !colorKeys.has(key));
@@ -119,15 +121,17 @@ for (const key of styleKeys) {
     }
 }
 // Injects style getters and setters into the class, which redirect calls
-// to the linked style object.
+// to the linked style object. This is the style that items are drawn in, which
+// for the paths of a compound path is that of the compound path, see
+// Path#style:
 export function defineStyleAccessors(ctor) {
     for (const key of Style.keys) {
         inject(ctor.prototype, {
             get [key]() {
-                return this._style._get(key);
+                return this.style._get(key);
             },
             set [key](value) {
-                this._style._set(key, value);
+                this.style._set(key, value);
             }
         });
     }
@@ -188,7 +192,7 @@ export function getInheritedKey(keys) {
         for (const key of keys) {
             const style = getInheritedStyle(key);
             if (style) {
-                const valueKey = getValueKey(style._get(key));
+                const valueKey = getValueKey(style._getOwn(key));
                 if (valueKey === null) {
                     return null;
                 }
@@ -308,17 +312,16 @@ export class Style extends Base {
         return style ? created.set(style) : created;
     }
     set(style) {
-        // If the passed style object is also a Style, clone its cloneable fields
-        // rather than copying them.
+        // If the passed style object is also a Style, clone its colors rather than
+        // taking them over. Other values are copied where they are set.
         const isStyle = style instanceof Style;
         // Use the other style's _values object for iteration
         const values = isStyle ? style._values : style;
         for (const key in values) {
             if (key in this._defaults) {
                 const value = values[key];
-                this[key] = isStyle
-                    ? cloneValue(value)
-                    : value;
+                this[key] =
+                    isStyle && value instanceof Color ? value.clone() : value;
             }
         }
         return this;
@@ -330,8 +333,15 @@ export class Style extends Base {
     //   _values.
     // - Color values are not stored as converted colors immediately. The raw
     //   value is stored, and conversion only happens in _get().
+    // - Points, lists and objects are stored as copies, so nobody else can change
+    //   them. Points are changed through those that _get() returns, and lists and
+    //   objects are frozen.
     _set(key, value) {
         const owner = this.#owner;
+        const isColor = colorKeys.has(key);
+        if (!isColor) {
+            value = getOwnValue(key, value);
+        }
         // The styles the owner stands for, as a Group its children's:
         const styles = owner?._getStylesToSet?.(key) ?? owner?._getStyles(key);
         if (styles) {
@@ -344,8 +354,8 @@ export class Style extends Base {
         // or not when the value is set.
         if ((key === 'selectedColor' || !styles) && key in this._defaults) {
             const old = this._values[key];
-            if (old !== value) {
-                if (colorKeys.has(key)) {
+            if (isColor ? old !== value : !equals(old, value)) {
+                if (isColor) {
                     // The old value may be a native string or other color description
                     // that wasn't coerced to a color object yet
                     if (old instanceof Color) {
@@ -375,18 +385,15 @@ export class Style extends Base {
     _get(key) {
         const owner = this.#owner;
         const styles = owner?._getStyles(key);
-        if (styles) {
-            const value = getMergedValue(styles, key);
-            // Color._setOwner() may clone the color if it already has a different
-            // owner. Provide the key for the owner to set the color again on the
-            // children:
-            return value && colorKeys.has(key)
+        const value = styles ? getMergedValue(styles, key) : this._getOwn(key);
+        // Color._setOwner() may clone the color if it already has a different
+        // owner. Provide the key for the owner to set the color again on the
+        // children:
+        return value instanceof Point
+            ? new LinkedPoint(value.x, value.y, this, key)
+            : styles && value && colorKeys.has(key)
                 ? Color._setOwner(value, owner, key)
                 : value;
-        }
-        else {
-            return this._getOwn(key);
-        }
     }
     _getOwn(key) {
         const defaults = this._defaults;
@@ -398,25 +405,18 @@ export class Style extends Base {
             // one of them sets it, as their own:
             const style = getInheritedStyle(key);
             if (style) {
-                return style._get(key);
+                return style._getOwn(key);
             }
             const def = defaults[key];
             if (def === null || typeof def !== 'object')
                 return def;
             value = cloneValue(def);
         }
-        else if (value !== null) {
-            const ctor = colorKeys.has(key)
-                ? Color
-                : key === 'shadowOffset'
-                    ? Point
-                    : null;
-            if (!ctor)
-                return value;
-            if (value.constructor !== ctor) {
-                // Convert to a Color / Point, and store the result of the conversion.
-                this._values[key] = value = new ctor(value);
-            }
+        else if (value !== null &&
+            colorKeys.has(key) &&
+            value.constructor !== Color) {
+            // Convert to a color, and store the result of the conversion.
+            this._values[key] = value = new Color(value);
         }
         // Color._setOwner() may clone the color if it already has a different
         // owner:
@@ -576,6 +576,14 @@ function isSharedColor(value) {
             first.gradient ||
             first.pattern ||
             first.stops));
+}
+// Returns the value as a style keeps it, see Style#_set():
+function getOwnValue(key, value) {
+    return (pointKeys.has(key) &&
+        value != null &&
+        !(key === 'letterScaling' && typeof value === 'number'))
+        ? new Point(value)
+        : getFrozenCopy(value);
 }
 // Returns the value that all styles share for key, or undefined if they
 // differ:

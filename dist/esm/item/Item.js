@@ -166,7 +166,7 @@ export class Item extends Emitter {
         const { content } = options;
         const nested = content ? { ...options, content: false } : options;
         const excluded = content && this._hasChildren ? { ...exclude, children: true } : exclude;
-        const serializeFields = (fields) => {
+        const serializeFields = (fields, source = self) => {
             for (const key in fields) {
                 // Data is read past its accessor, which creates it for scripts to
                 // change, and is not compacted. The selection is the item's own, as
@@ -176,7 +176,7 @@ export class Item extends Emitter {
                     ? (this._data ?? {})
                     : key === 'selected'
                         ? !!(this._selection & ItemSelection.ITEM)
-                        : self[key];
+                        : source[key];
                 // Only serialize values that differ from their defaults:
                 if (!excluded?.[key] && !equals(value, fields[key])) {
                     props[key] = serialize(value, nested, !isData, dictionary);
@@ -185,8 +185,9 @@ export class Item extends Emitter {
         };
         // Serialize fields that this Item subclass defines first
         serializeFields(this._serializeFields);
-        // Serialize style fields, but only if they differ from defaults:
-        serializeFields(this._getStyleFields());
+        // Serialize style fields, but only if they differ from defaults. The paths
+        // of compound paths serialize their own, see Path#style:
+        serializeFields(this._getStyleFields(), this._style);
         // There is no compact form for Item serialization, we always keep the
         // class.
         return [this.className, props];
@@ -560,8 +561,9 @@ export class Item extends Emitter {
         if (this._clipMask !== (clipMask = !!clipMask)) {
             this._clipMask = clipMask;
             if (clipMask) {
-                this.fillColor = null;
-                this.strokeColor = null;
+                // Its own style, not that of a compound path, see Path#style:
+                this._style._set('fillColor', null);
+                this._style._set('strokeColor', null);
             }
             this._changed(ChangeFlag.COMPOSITE);
             this._parent?._changed(ChangeFlag.CHILDREN);
@@ -1897,22 +1899,20 @@ export class Item extends Emitter {
             // leaves out to the values of a new item, so it ends up the same
             // as a newly imported one (#1425):
             const item = new this.constructor(Item.NO_INSERT);
-            const fields = {
-                ...this._serializeFields,
-                ...this._getStyleFields()
-            };
             const defaults = {};
             // The fields are compared by their names:
-            const self = this;
-            const other = item;
-            for (const key in fields) {
-                if (!(key in props) &&
-                    !exclude?.[key] &&
-                    !equals(self[key], other[key])) {
-                    defaults[key] = other[key];
+            const addDefaults = (fields, self, other) => {
+                for (const key in fields) {
+                    if (!(key in props) &&
+                        !exclude?.[key] &&
+                        !equals(self[key], other[key])) {
+                        defaults[key] = other[key];
+                    }
                 }
-            }
-            this.set(defaults);
+            };
+            addDefaults(this._serializeFields, this, item);
+            addDefaults(this._getStyleFields(), this._style, item._style);
+            this._setImported(defaults);
         }
         // Try importing into `this`. If another item is returned, try adding
         // it as a child (this won't be successful on some classes, returning
@@ -1920,6 +1920,18 @@ export class Item extends Emitter {
         const hosting = this._project._hosting;
         const result = importJsonInto(data, this, hosting && (key => hosting.getDefinition(key)), exclude);
         return result !== this ? this.addChild(result) : result;
+    }
+    // Sets the fields of imported JSON. The paths of compound paths take the
+    // styles as their own, as they serialize them, see #_serialize():
+    _setImported(props, exclude) {
+        if (this.style !== this._style) {
+            this._style.set(props);
+            exclude = { ...exclude };
+            for (const key of Style.keys) {
+                exclude[key] = true;
+            }
+        }
+        return this.set(props, exclude);
     }
     /**
      * Exports the item with its content and child items as an SVG DOM. With
@@ -3347,7 +3359,7 @@ export function importJsonInto(json, target, resolve, exclude) {
         if (isRoot && target?.constructor === ctor) {
             const item = target;
             target = null;
-            return item.set(args[0], exclude);
+            return item._setImported(args[0], exclude);
         }
         // Insert only layers, created on the fly in the active project into
         // which we're importing:

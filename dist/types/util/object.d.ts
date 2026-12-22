@@ -10,6 +10,11 @@ export declare function equals(obj1: any, obj2: any): any;
  */
 export declare function cloneValue<T>(value: T): T;
 /**
+ * Returns a deeply frozen copy of arrays and plain objects, and other values,
+ * or those that are frozen already, as they are.
+ */
+export declare function getFrozenCopy<T>(value: T): T;
+/**
  * Creates a shallow copy of an object, array or instance, keeping its class.
  */
 export declare function clone<T extends object>(obj: T): T;

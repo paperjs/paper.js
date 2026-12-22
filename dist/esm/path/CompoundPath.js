@@ -19,7 +19,9 @@ import { ChangeFlag, Item, Path, PathItem, Point, drawGeometry, drawOutlined, ge
  * path direction.
  *
  * All the paths in a compound path take on the style of the compound path and
- * can be accessed through its {@link Item#children} list.
+ * can be accessed through its {@link Item#children} list. Styles set on one of
+ * them are set on the compound path. Those that a path had before are its own
+ * again once it is removed.
  */
 export class CompoundPath extends PathItem {
     constructor(...args) {

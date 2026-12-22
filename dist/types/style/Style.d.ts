@@ -26,7 +26,7 @@ export type Paint = {
         join: StrokeJoin;
         cap: StrokeCap;
         miterLimit: number;
-        dashArray: number[] | null;
+        dashArray: readonly number[] | null;
         dashOffset: number;
         dashAlignment: DashAlignment;
         scaling: boolean;
@@ -58,7 +58,7 @@ export declare const itemStyleDefaults: {
     strokeScaling: boolean;
     miterLimit: number;
     dashOffset: number;
-    dashArray: never[];
+    dashArray: readonly never[];
     dashAlignment: string;
     paintOrder: string;
     shadowColor: null;
@@ -105,7 +105,7 @@ export declare const groupStyleDefaults: {
     strokeScaling: boolean;
     miterLimit: number;
     dashOffset: number;
-    dashArray: never[];
+    dashArray: readonly never[];
     dashAlignment: string;
     paintOrder: string;
     shadowColor: null;
@@ -152,7 +152,7 @@ export declare const textStyleDefaults: {
     strokeScaling: boolean;
     miterLimit: number;
     dashOffset: number;
-    dashArray: never[];
+    dashArray: readonly never[];
     dashAlignment: string;
     paintOrder: string;
     shadowColor: null;
@@ -185,7 +185,7 @@ interface StyleOwner {
 }
 export declare function defineStyleAccessors(ctor: {
     prototype: {
-        _style: Style;
+        style: Style;
     };
 }): void;
 /**
@@ -488,6 +488,7 @@ export interface ItemStyleProperties {
     strokeScaling: boolean;
     /**
      * Specifies an array containing the dash and gap lengths of the stroke.
+     * The array is read-only: to change it, set a new one.
      *
      * @example {@paperscript}
      * var path = Path.circle({
@@ -502,7 +503,7 @@ export interface ItemStyleProperties {
      *
      * @default []
      */
-    dashArray: number[];
+    dashArray: readonly number[];
     /**
      * How the dashes sit along the stroke: `'exact'` draws the dash array as
      * it is, from the {@link #dashOffset}. `'corners'` aligns the dashes to
@@ -691,7 +692,7 @@ export interface TextStyleProperties {
      *
      * @default null
      */
-    fontVariations: Record<string, number> | null;
+    fontVariations: Readonly<Record<string, number>> | null;
     /**
      * How far the letters move up from the baseline, in pixels.
      *
@@ -712,7 +713,8 @@ export interface TextStyleProperties {
      *
      * @default 1
      */
-    letterScaling: number | PointLike;
+    get letterScaling(): number | Point;
+    set letterScaling(scaling: number | PointLike);
     /**
      * The rotation of each letter about its origin on the baseline, in degrees.
      *
@@ -747,7 +749,7 @@ export interface TextStyleProperties {
      *
      * @default null
      */
-    fontFeatures: Record<string, boolean | number> | null;
+    fontFeatures: Readonly<Record<string, boolean | number>> | null;
     /**
      * {@grouptitle Paragraph Style}
      *
@@ -773,11 +775,11 @@ export interface TextStyleProperties {
      *
      * @default null
      */
-    justificationRanges: {
-        wordSpacing?: JustificationRange;
-        letterSpacing?: JustificationRange;
-        glyphScaling?: JustificationRange;
-    } | null;
+    justificationRanges: Readonly<{
+        wordSpacing?: Readonly<JustificationRange>;
+        letterSpacing?: Readonly<JustificationRange>;
+        glyphScaling?: Readonly<JustificationRange>;
+    }> | null;
     /**
      * The indent where the paragraph's lines start: left in left-to-right text,
      * right in right-to-left text.
@@ -850,7 +852,7 @@ export interface TextStyleProperties {
      *
      * @default null
      */
-    tabStops: TabStop[] | null;
+    tabStops: readonly Readonly<TabStop>[] | null;
     /**
      * The direction the paragraph's lines run in, which `'start'` and `'end'`
      * follow, and from which side their pieces are placed. Lines that mix

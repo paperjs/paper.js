@@ -948,7 +948,7 @@ export function emitDrawSelection(item, ctx, matrix, size) {
     if (item._selection && isItemShown(item)) {
         // Allow definition of selected color on a per item and per
         // layer level, with a fallback to #009dec
-        const color = (getSelectedColor(item._style) ||
+        const color = (getSelectedColor(item.style) ||
             item.layer && getSelectedColor(item.layer._style));
         ctx.strokeStyle = ctx.fillStyle = color
             ? color._toCanvasStyle(ctx)
@@ -1009,7 +1009,7 @@ export function drawSelection(item, ctx, matrix, size) {
     }
 }
 export function drawItemSelected(item, ctx, matrix, size) {
-    const color = getSelectedColor(item._style);
+    const color = getSelectedColor(item.style);
     let prevStyle;
     if (color) {
         prevStyle = ctx.strokeStyle;

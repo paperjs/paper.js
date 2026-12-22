@@ -4,7 +4,7 @@ export type StrokeCap = 'round' | 'square' | 'butt';
 export type StrokeAlignment = 'center' | 'inside' | 'outside';
 export type DashAlignment = 'exact' | 'corners';
 export type DashPattern = {
-    dashArray: number[];
+    dashArray: readonly number[];
     dashOffset: number;
 };
 export type SegmentValues = [
@@ -28,7 +28,7 @@ export type PathDash = {
     from: number;
     to: number;
 };
-export declare function getDashPattern(path: PathValues, dashArray: number[], dashOffset?: number, dashAlignment?: DashAlignment): DashPattern;
-export declare function getPathDashes(path: PathValues, pattern: number[], offset?: number, align?: DashAlignment): PathDash[] | null;
+export declare function getDashPattern(path: PathValues, dashArray: readonly number[], dashOffset?: number, dashAlignment?: DashAlignment): DashPattern;
+export declare function getPathDashes(path: PathValues, pattern: readonly number[], offset?: number, align?: DashAlignment): PathDash[] | null;
 export declare function getPathArea(path: PathValues): number;
 export declare function reducePath(path: PathValues): PathValues;

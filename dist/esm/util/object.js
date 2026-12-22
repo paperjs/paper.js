@@ -67,6 +67,24 @@ export function equals(obj1, obj2) {
 export function cloneValue(value) {
     return value?.clone?.() ?? value;
 }
+export function getFrozenCopy(value) {
+    if (Object.isFrozen(value)) {
+        return value;
+    }
+    else if (Array.isArray(value)) {
+        return Object.freeze(value.map(entry => getFrozenCopy(entry)));
+    }
+    else if (isPlainObject(value)) {
+        const copy = {};
+        for (const key in value) {
+            copy[key] = getFrozenCopy(value[key]);
+        }
+        return Object.freeze(copy);
+    }
+    else {
+        return value;
+    }
+}
 /**
  * Creates a shallow copy of an object, array or instance, keeping its class.
  */

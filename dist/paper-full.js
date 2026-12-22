@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Dec 22 17:20:12 2026 +0100
+ * Date: Tue Dec 22 18:13:59 2026 +0100
  *
  ***
  *
@@ -163,6 +163,15 @@ var paper = (function() {
 	*/
 	function cloneValue(value) {
 		return value?.clone?.() ?? value;
+	}
+	function getFrozenCopy(value) {
+		if (Object.isFrozen(value)) return value;
+		else if (Array.isArray(value)) return Object.freeze(value.map((entry) => getFrozenCopy(entry)));
+		else if (isPlainObject(value)) {
+			const copy = {};
+			for (const key in value) copy[key] = getFrozenCopy(value[key]);
+			return Object.freeze(copy);
+		} else return value;
 	}
 	/**
 	* Creates a shallow copy of an object, array or instance, keeping its class.
@@ -2546,7 +2555,7 @@ var paper = (function() {
 			rect[key] = value;
 		}
 	}
-	const pointKeys = Object.entries({
+	const pointKeys$1 = Object.entries({
 		point: [0, 0],
 		center: [.5, .5],
 		...corners
@@ -2566,7 +2575,7 @@ var paper = (function() {
 			void 0,
 			obj.bottom
 		];
-		for (const [key, fx, fy] of pointKeys) if (obj[key] !== void 0) {
+		for (const [key, fx, fy] of pointKeys$1) if (obj[key] !== void 0) {
 			const { x, y } = Point.from(obj[key]);
 			xs[fx * 2] ??= x;
 			ys[fy * 2] ??= y;
@@ -11512,7 +11521,7 @@ var paper = (function() {
 		strokeScaling: true,
 		miterLimit: 10,
 		dashOffset: 0,
-		dashArray: [],
+		dashArray: Object.freeze([]),
 		dashAlignment: "exact",
 		paintOrder: "fill",
 		shadowColor: null,
@@ -11588,16 +11597,17 @@ var paper = (function() {
 	};
 	const styleKeys = Object.keys(groupStyleDefaults);
 	const colorKeys = new Set(styleKeys.filter((key) => key.endsWith("Color")));
+	const pointKeys = /* @__PURE__ */ new Set(["shadowOffset", "letterScaling"]);
 	const strokeKeys = styleKeys.filter((key) => /^(stroke|dash|miter|fillRule)/.test(key) && !colorKeys.has(key));
 	const itemStyleKeys = Object.keys(itemStyleDefaults);
 	for (const key of styleKeys) if (!(key in itemStyleDefaults) && key !== "underline" && key !== "strikethrough") flags[key] = ChangeFlag.GEOMETRY;
 	function defineStyleAccessors(ctor) {
 		for (const key of Style.keys) inject(ctor.prototype, {
 			get [key]() {
-				return this._style._get(key);
+				return this.style._get(key);
 			},
 			set [key](value) {
-				this._style._set(key, value);
+				this.style._set(key, value);
 			}
 		});
 	}
@@ -11647,7 +11657,7 @@ var paper = (function() {
 		if (isInheritingStyle()) for (const key of keys) {
 			const style = getInheritedStyle(key);
 			if (style) {
-				const valueKey = getValueKey(style._get(key));
+				const valueKey = getValueKey(style._getOwn(key));
 				if (valueKey === null) return null;
 				inheritedKey += `${key}:${valueKey};`;
 			}
@@ -11758,18 +11768,20 @@ var paper = (function() {
 			const values = isStyle ? style._values : style;
 			for (const key in values) if (key in this._defaults) {
 				const value = values[key];
-				this[key] = isStyle ? cloneValue(value) : value;
+				this[key] = isStyle && value instanceof Color ? value.clone() : value;
 			}
 			return this;
 		}
 		_set(key, value) {
 			const owner = this.#owner;
+			const isColor = colorKeys.has(key);
+			if (!isColor) value = getOwnValue(key, value);
 			const styles = owner?._getStylesToSet?.(key) ?? owner?._getStyles(key);
 			if (styles) for (const style of styles) style._set(key, value);
 			if ((key === "selectedColor" || !styles) && key in this._defaults) {
 				const old = this._values[key];
-				if (old !== value) {
-					if (colorKeys.has(key)) {
+				if (isColor ? old !== value : !equals(old, value)) {
+					if (isColor) {
 						if (old instanceof Color) {
 							Color._setOwner(old, null);
 							old._canvasStyle = null;
@@ -11786,10 +11798,8 @@ var paper = (function() {
 		_get(key) {
 			const owner = this.#owner;
 			const styles = owner?._getStyles(key);
-			if (styles) {
-				const value = getMergedValue(styles, key);
-				return value && colorKeys.has(key) ? Color._setOwner(value, owner, key) : value;
-			} else return this._getOwn(key);
+			const value = styles ? getMergedValue(styles, key) : this._getOwn(key);
+			return value instanceof Point ? new LinkedPoint(value.x, value.y, this, key) : styles && value && colorKeys.has(key) ? Color._setOwner(value, owner, key) : value;
 		}
 		_getOwn(key) {
 			const defaults = this._defaults;
@@ -11797,15 +11807,11 @@ var paper = (function() {
 			if (value === void 0) {
 				if (!(key in defaults)) return void 0;
 				const style = getInheritedStyle(key);
-				if (style) return style._get(key);
+				if (style) return style._getOwn(key);
 				const def = defaults[key];
 				if (def === null || typeof def !== "object") return def;
 				value = cloneValue(def);
-			} else if (value !== null) {
-				const ctor = colorKeys.has(key) ? Color : key === "shadowOffset" ? Point : null;
-				if (!ctor) return value;
-				if (value.constructor !== ctor) this._values[key] = value = new ctor(value);
-			}
+			} else if (value !== null && colorKeys.has(key) && value.constructor !== Color) this._values[key] = value = new Color(value);
 			return value instanceof Color ? Color._setOwner(value, this.#owner) : value;
 		}
 		_getPaint() {
@@ -11906,6 +11912,9 @@ var paper = (function() {
 	function isSharedColor(value) {
 		const [first] = Array.isArray(value) ? value : [value];
 		return first instanceof Base$1 && !(first instanceof Color) || /^(swatch|gradient|pattern)$/.test(first) || isPlainObject(first) && !!(first.swatch || first.gradient || first.pattern || first.stops);
+	}
+	function getOwnValue(key, value) {
+		return pointKeys.has(key) && value != null && !(key === "letterScaling" && typeof value === "number") ? new Point(value) : getFrozenCopy(value);
 	}
 	function getMergedValue(styles, key) {
 		const value = styles[0]?._get(key);
@@ -12396,15 +12405,15 @@ var paper = (function() {
 				...exclude,
 				children: true
 			} : exclude;
-			const serializeFields = (fields) => {
+			const serializeFields = (fields, source = self) => {
 				for (const key in fields) {
 					const isData = key === "data";
-					const value = isData ? this._data ?? {} : key === "selected" ? !!(this._selection & ItemSelection.ITEM) : self[key];
+					const value = isData ? this._data ?? {} : key === "selected" ? !!(this._selection & ItemSelection.ITEM) : source[key];
 					if (!excluded?.[key] && !equals(value, fields[key])) props[key] = serialize(value, nested, !isData, dictionary);
 				}
 			};
 			serializeFields(this._serializeFields);
-			serializeFields(this._getStyleFields());
+			serializeFields(this._getStyleFields(), this._style);
 			return [this.className, props];
 		}
 		/**
@@ -12679,8 +12688,8 @@ var paper = (function() {
 			if (this._clipMask !== (clipMask = !!clipMask)) {
 				this._clipMask = clipMask;
 				if (clipMask) {
-					this.fillColor = null;
-					this.strokeColor = null;
+					this._style._set("fillColor", null);
+					this._style._set("strokeColor", null);
 				}
 				this._changed(ChangeFlag.COMPOSITE);
 				this._parent?._changed(ChangeFlag.CHILDREN);
@@ -13801,19 +13810,25 @@ var paper = (function() {
 			const props = root?.[0] === this.className && root[1];
 			if (isPlainObject(props)) {
 				const item = new this.constructor(Item.NO_INSERT);
-				const fields = {
-					...this._serializeFields,
-					...this._getStyleFields()
-				};
 				const defaults = {};
-				const self = this;
-				const other = item;
-				for (const key in fields) if (!(key in props) && !exclude?.[key] && !equals(self[key], other[key])) defaults[key] = other[key];
-				this.set(defaults);
+				const addDefaults = (fields, self, other) => {
+					for (const key in fields) if (!(key in props) && !exclude?.[key] && !equals(self[key], other[key])) defaults[key] = other[key];
+				};
+				addDefaults(this._serializeFields, this, item);
+				addDefaults(this._getStyleFields(), this._style, item._style);
+				this._setImported(defaults);
 			}
 			const hosting = this._project._hosting;
 			const result = importJsonInto(data, this, hosting && ((key) => hosting.getDefinition(key)), exclude);
 			return result !== this ? this.addChild(result) : result;
+		}
+		_setImported(props, exclude) {
+			if (this.style !== this._style) {
+				this._style.set(props);
+				exclude = { ...exclude };
+				for (const key of Style.keys) exclude[key] = true;
+			}
+			return this.set(props, exclude);
 		}
 		/**
 		* Exports the item with its content and child items as an SVG DOM. With
@@ -15105,7 +15120,7 @@ var paper = (function() {
 			if (isRoot && target?.constructor === ctor) {
 				const item = target;
 				target = null;
-				return item.set(args[0], exclude);
+				return item._setImported(args[0], exclude);
 			}
 			const isLayer = ctor === Layer || ctor.prototype instanceof Layer;
 			if (args.length === 1 && ctor.prototype instanceof Item && !isLayer && isPlainObject(args[0])) args[0].insert = false;
@@ -18740,7 +18755,7 @@ var paper = (function() {
 	}
 	function emitDrawSelection(item, ctx, matrix, size) {
 		if (item._selection && isItemShown(item)) {
-			const color = getSelectedColor(item._style) || item.layer && getSelectedColor(item.layer._style);
+			const color = getSelectedColor(item.style) || item.layer && getSelectedColor(item.layer._style);
 			ctx.strokeStyle = ctx.fillStyle = color ? color._toCanvasStyle(ctx) : "#009dec";
 			const event = item.responds("drawselection") ? new DrawEvent({
 				item,
@@ -18789,7 +18804,7 @@ var paper = (function() {
 		}
 	}
 	function drawItemSelected(item, ctx, matrix, size) {
-		const color = getSelectedColor(item._style);
+		const color = getSelectedColor(item.style);
 		let prevStyle;
 		if (color) {
 			prevStyle = ctx.strokeStyle;
@@ -23653,7 +23668,9 @@ var paper = (function() {
 	* path direction.
 	*
 	* All the paths in a compound path take on the style of the compound path and
-	* can be accessed through its {@link Item#children} list.
+	* can be accessed through its {@link Item#children} list. Styles set on one of
+	* them are set on the compound path. Those that a path had before are its own
+	* again once it is removed.
 	*/
 	var CompoundPath = class CompoundPath extends PathItem {
 		constructor(...args) {
@@ -25850,7 +25867,7 @@ var paper = (function() {
 		const size = style._getFontSize();
 		const font = style._getCanvasFont(size);
 		const position = style.baselinePosition;
-		const scale = Point.coerce(style.letterScaling);
+		const scale = Point.coerce(style._getOwn("letterScaling"));
 		const typeface = findFeature("fontkit")?.findTypeface(style);
 		const letterSize = size * baselinePositions[position].size;
 		const shaping = typeface ? {

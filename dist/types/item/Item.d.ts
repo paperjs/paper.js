@@ -1253,6 +1253,7 @@ export declare class Item extends Emitter {
      */
     importJSON(json: string | unknown[]): Item | null;
     _importJson(json: string | unknown[], exclude?: Record<string, boolean>): Item | null;
+    _setImported(props: Record<string, any>, exclude?: Record<string, boolean>): this;
     /**
      * Exports the item with its content and child items as an SVG DOM. With
      * `options.bounds` or `options.matrix`, the item is wrapped in an `<svg>`

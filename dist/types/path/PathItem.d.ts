@@ -11,7 +11,7 @@ import type { PathOffsetOptions, PathOutlineOptions } from './offset.ts';
 import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts';
 import type { ItemProps } from '../item/props.ts';
 export type DashOptions = {
-    dashArray?: number[];
+    dashArray?: readonly number[];
     dashOffset?: number;
     dashAlignment?: DashAlignment;
     insert?: boolean;
