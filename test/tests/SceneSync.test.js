@@ -1348,9 +1348,23 @@ describe('SceneSync', () => {
         const padMax = halfW * Math.max(paintF[po + 9], 2) + 1.5
         if (
           Math.max(p0[1], p1[1], p2[1], p3[1]) + padMax < 0 ||
-          Math.min(p0[1], p1[1], p2[1], p3[1]) - padMax > h ||
-          Math.min(p0[0], p1[0], p2[0], p3[0]) - padMax > w
+          Math.min(p0[1], p1[1], p2[1], p3[1]) - padMax > h
         ) {
+          continue
+        }
+        const strokeFirst = (flags & 16) !== 0
+        const fillDrawId = strokeFirst ? itemIdx * 2 + 1 : itemIdx * 2
+        const strokeDrawId = strokeFirst ? itemIdx * 2 : itemIdx * 2 + 1
+        if (Math.min(p0[0], p1[0], p2[0], p3[0]) - padMax > w) {
+          if (hasFill) {
+            updateBbox(
+              fillDrawId,
+              Math.min(p0[0], p1[0], p2[0], p3[0]),
+              Math.min(p0[1], p1[1], p2[1], p3[1]),
+              Math.max(p0[0], p1[0], p2[0], p3[0]),
+              Math.max(p0[1], p1[1], p2[1], p3[1])
+            )
+          }
           continue
         }
         const maxErr = isLine
@@ -1365,9 +1379,6 @@ describe('SceneSync', () => {
               512,
               Math.max(1, Math.ceil(Math.sqrt(0.75 * maxErr / 0.25)))
             )
-        const strokeFirst = (flags & 16) !== 0
-        const fillDrawId = strokeFirst ? itemIdx * 2 + 1 : itemIdx * 2
-        const strokeDrawId = strokeFirst ? itemIdx * 2 : itemIdx * 2 + 1
         const capType = (flags >> 5) & 3
         const joinType = (flags >> 7) & 3
         let prev = p0
@@ -1598,6 +1609,7 @@ describe('SceneSync', () => {
         true,
         `${label}: flatSegs bound stays tight`
       )
+      return { exact, bound }
     }
 
     // 1. Many overlapping filled + stroked draws at 1x and 100x deep zoom:
@@ -1739,6 +1751,22 @@ describe('SceneSync', () => {
     }
     verifyScene('symbols @ 1x', [1, 0, 0, 1, 0, 0])
     verifyScene('symbols @ 30x', [30, 0, 0, 30, -6000, -6000])
+
+    // 7. Fills that are larger than the view, with their edges outside of it,
+    // cover all of its 32 x 32 tiles:
+    paper.project.clear()
+    Path.rectangle({ point: [0, 0], size: [200, 100], fillColor: 'red' })
+    for (const [label, tx] of [
+      ['left edge in view', 8],
+      ['all edges out of view', -500]
+    ]) {
+      const { exact, bound } = verifyScene(
+        `larger than the view, ${label}`,
+        [20, 0, 0, 20, tx, -500]
+      )
+      equals(exact.pathTiles, 32 * 32, `${label}: exact tiles`)
+      equals(bound.pathTiles, 32 * 32, `${label}: bound tiles`)
+    }
   })
 
   test('SceneSync packs the curves of a symbol definition once', () => {
