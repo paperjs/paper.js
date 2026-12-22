@@ -353,6 +353,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   var useMiter = false;
   var miterPt = vec2<f32>(0.0);
   var turnCross = 0.0;
+  var turnAngle = 0.0;
 
   if hasStroke && cr.nextSeg != INVALID {
     let o3 = cr.nextSeg * 6u;
@@ -364,7 +365,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     nextN = vec2<f32>(-nextT0.y, nextT0.x) * halfW;
     endT = evalTan(p0, p1, p2, p3, 1.0);
     endN = vec2<f32>(-endT.y, endT.x) * halfW;
-    if length(nextN - endN) > 1e-3 {
+    // Close even the smallest gap, as on the edge of a tile it would change the
+    // winding of all tiles to its right:
+    if any(nextN != endN) {
       turnCross = endT.x * nextT0.y - endT.y * nextT0.x;
       if joinType == 0u {
         // Miter join with miterLimit fallback to bevel
@@ -393,7 +396,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
           joinSegs = 2u;
         }
       } else if joinType == 1u {
-        joinSegs = 4u;
+        // Arc steps that stay within 0.25 px of the circle, and the bridge:
+        turnAngle = acos(clamp(dot(endT, nextT0), -1.0, 1.0));
+        joinSegs = max(u32(ceil(turnAngle * sqrt(halfW * 0.5))), 1u) + 1u;
       } else {
         joinSegs = 2u;
       }
@@ -530,36 +535,26 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         flatSegs[out + 2u] = FlatSeg(miterPt, p3 - prevN, strokeDrawId, 0u);
       }
       out += 3u;
-    } else if joinType == 1u && joinSegs == 4u {
-      // Round join: 3 arc steps on outer bend + 1 straight bridge on inner bend
-      let a0 = atan2(prevN.y, prevN.x);
-      let a1 = atan2(nextN.y, nextN.x);
-      var da = a1 - a0;
-      if da > PI_F { da -= 2.0 * PI_F; }
-      if da < -PI_F { da += 2.0 * PI_F; }
-      if turnCross < 0.0 {
-        var cp = p3 + prevN;
-        for (var k = 1u; k <= 3u; k++) {
-          let ang = a0 + da * (f32(k) / 3.0);
-          let nxt = select(p3 + vec2<f32>(cos(ang), sin(ang)) * halfW, p3 + nextN, k == 3u);
-          flatSegs[out] = FlatSeg(cp, nxt, strokeDrawId, 0u);
-          cp = nxt;
-          out++;
-        }
-        flatSegs[out] = FlatSeg(p3 - nextN, p3 - prevN, strokeDrawId, 0u);
+    } else if joinType == 1u {
+      // Round join: arc on outer bend + 1 straight bridge on inner bend. Turn
+      // from the normal towards the tangent, as atan2() is off by PI on Metal
+      // for the normals of axis-aligned lines, with their negative zeros:
+      let isLeft = turnCross < 0.0;
+      let outerN = select(-prevN, prevN, isLeft);
+      let outerNextN = select(-nextN, nextN, isLeft);
+      let steps = joinSegs - 1u;
+      var cp = p3 + outerN;
+      for (var k = 1u; k <= steps; k++) {
+        let ang = turnAngle * (f32(k) / f32(steps));
+        let nxt = select(p3 + outerN * cos(ang) + prevT * (halfW * sin(ang)), p3 + outerNextN, k == steps);
+        flatSegs[out] = FlatSeg(select(nxt, cp, isLeft), select(cp, nxt, isLeft), strokeDrawId, 0u);
+        cp = nxt;
         out++;
-      } else {
-        flatSegs[out] = FlatSeg(p3 + prevN, p3 + nextN, strokeDrawId, 0u);
-        out++;
-        var cp = p3 - nextN;
-        for (var k = 1u; k <= 3u; k++) {
-          let ang = a1 - da * (f32(k) / 3.0);
-          let nxt = select(p3 - vec2<f32>(cos(ang), sin(ang)) * halfW, p3 - prevN, k == 3u);
-          flatSegs[out] = FlatSeg(cp, nxt, strokeDrawId, 0u);
-          cp = nxt;
-          out++;
-        }
       }
+      let innerA = p3 - outerN;
+      let innerB = p3 - outerNextN;
+      flatSegs[out] = FlatSeg(select(innerA, innerB, isLeft), select(innerB, innerA, isLeft), strokeDrawId, 0u);
+      out++;
     } else {
       flatSegs[out] = FlatSeg(p3 + prevN, p3 + nextN, strokeDrawId, 0u);
       flatSegs[out + 1u] = FlatSeg(p3 - nextN, p3 - prevN, strokeDrawId, 0u);
@@ -751,7 +746,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     if cy1 - cy0 <= 1e-7 { continue; }
 
     let cx0 = s0.x + (cy0 - s0.y) * dx * invDy;
-    let cx1 = s0.x + (cy1 - s0.y) * dx * invDy;
+    // End exactly where the next segment starts, as rounding to the other side
+    // of a tile's edge would lose its crossing or count it twice:
+    let cx1 = select(s0.x + (cy1 - s0.y) * dx * invDy, s1.x, cy1 == s1.y);
 
     let segMinX = min(cx0, cx1);
     let segMaxX = max(cx0, cx1);
@@ -784,9 +781,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       if abs(dRowX) > 1e-7 {
         let tL = (colLeft - cx0) / dRowX;
         let tR = (colRight - cx0) / dRowX;
-        let tEnter = max(0.0, min(tL, tR));
-        let tExit = min(1.0, max(tL, tR));
-        if tExit < tEnter { continue; }
+        // Clamp both, as GPUs may divide equal numbers to slightly more than 1:
+        let tEnter = clamp(min(tL, tR), 0.0, 1.0);
+        let tExit = clamp(max(tL, tR), 0.0, 1.0);
         a = vec2<f32>(cx0 + dRowX * tEnter, cy0 + dRowY * tEnter);
         b = vec2<f32>(cx0 + dRowX * tExit, cy0 + dRowY * tExit);
       }
