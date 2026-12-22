@@ -672,20 +672,16 @@ export class SceneSync {
             }
         };
         const emitItemGeometry = (item, itemIdx, hasFill, hasStroke) => {
-            const style = item._style;
-            const dashArray = hasStroke ? style._getOwn('dashArray') : null;
-            const hasDashes = !!(dashArray && dashArray.length > 0);
+            const stroke = hasStroke ? item._style._getPaint().stroke : null;
+            const hasDashes = !!stroke?.dashArray;
             if (!hasDashes && item instanceof Path) {
                 pushPathDirect(item, itemIdx, hasFill);
                 return;
             }
-            const dashOffset = hasDashes ? style._getOwn('dashOffset') ?? 0 : 0;
-            const dashAlign = hasDashes
-                ? style._getOwn('dashAlignment') ?? 'exact'
-                : 'exact';
             const emitOne = (pathVal) => {
                 if (hasDashes) {
-                    const dashes = getPathDashes(pathVal, dashArray, dashOffset, dashAlign);
+                    const { dashArray, dashOffset, dashAlignment } = stroke;
+                    const dashes = getPathDashes(pathVal, dashArray, dashOffset, dashAlignment);
                     if (dashes) {
                         if (hasFill) {
                             pushSubpath(pathVal, itemIdx, true, CUBIC_FILL_ONLY);
@@ -746,23 +742,18 @@ export class SceneSync {
             return { slot, invert: alignment === 'outside', widthMult: 2 };
         };
         const maybeEmitShadow = (item, worldMatrix, opacity, clipSlot, blendIndex, inSymbol) => {
-            const style = item._style;
-            if (!style.hasShadow()) {
+            const { fill, stroke, shadow } = item._style._getPaint();
+            if (!shadow) {
                 return;
             }
-            const shadowColor = style._getOwn('shadowColor');
-            if (!shadowColor) {
-                return;
-            }
-            const rawOffset = item.shadowOffset;
-            const rawBlur = style._getOwn('shadowBlur') ?? 0;
+            const { color: shadowColor, offset: rawOffset } = shadow;
             const [ma, mb, mc, md, mtx, mty] = worldMatrix._values;
             const worldScale = hypot(ma, mb);
             const offsetX = ma * rawOffset.x + mc * rawOffset.y;
             const offsetY = mb * rawOffset.x + md * rawOffset.y;
-            const blur = abs(rawBlur) * worldScale;
-            const hasFill = style.hasFill();
-            const hasStroke = style.hasStroke();
+            const blur = abs(shadow.blur) * worldScale;
+            const hasFill = !!fill;
+            const hasStroke = !!stroke;
             // Vector fast path for sharp shadows without fill+stroke overlap; items
             // with both fill and stroke rasterize as one silhouette so translucent
             // shadow alpha does not double in the overlap region:
@@ -859,11 +850,12 @@ export class SceneSync {
         const symStyles = [];
         const pushDrawable = (item, parentMatrix, worldMatrix, opacity, blendIndex, clipSlot, isClip, inSymbol, inIsolated, enclosingRect) => {
             const owner = symRoot ?? item;
-            const style = item._style;
-            const fillColor = style._getOwn('fillColor');
-            const strokeColor = style._getOwn('strokeColor');
-            const hasFill = isClip || style.hasFill();
-            const hasStroke = !isClip && style.hasStroke();
+            // Clips fill their geometry, with no paint of their own:
+            const paint = item._style._getPaint();
+            const fill = isClip ? null : paint.fill;
+            const stroke = isClip ? null : paint.stroke;
+            const hasFill = isClip || !!fill;
+            const hasStroke = !!stroke;
             if (!hasFill && !hasStroke) {
                 if (symRoot) {
                     this.#itemSlots.set(symRoot, null);
@@ -890,15 +882,11 @@ export class SceneSync {
                     clearing && enclosingRect ? enclosingRect.unite(worldRect) : worldRect;
                 pushLayerMarker('push', isoRect, 1, 0, INVALID_U32, clearing);
             }
-            const fillGradIdx = !isClip && hasFill ? addGradient(fillColor, parentMatrix) : -1;
-            const strokeGradIdx = !isClip && hasStroke ? addGradient(strokeColor, parentMatrix) : -1;
-            const fillTexIdx = !isClip && hasFill
-                ? addPatternTexture(fillColor, parentMatrix, worldMatrix)
-                : -1;
-            const strokeTexIdx = !isClip && hasStroke
-                ? addPatternTexture(strokeColor, parentMatrix, worldMatrix)
-                : -1;
-            const hasDashes = hasStroke && !!style._getOwn('dashArray')?.length;
+            const fillGradIdx = addGradient(fill, parentMatrix);
+            const strokeGradIdx = addGradient(stroke?.color, parentMatrix);
+            const fillTexIdx = addPatternTexture(fill, parentMatrix, worldMatrix);
+            const strokeTexIdx = addPatternTexture(stroke?.color, parentMatrix, worldMatrix);
+            const hasDashes = !!stroke?.dashArray;
             const paintAsDot = (!isClip &&
                 !inIsolated &&
                 !needsItemIsolation &&
@@ -911,7 +899,7 @@ export class SceneSync {
                 fillTexIdx < 0 &&
                 strokeTexIdx < 0 &&
                 !hasDashes &&
-                !style.hasShadow() && (item instanceof Path && item._segments.length >= 2 ||
+                !paint.shadow && (item instanceof Path && item._segments.length >= 2 ||
                 item instanceof CompoundPath && item._children.length > 0 ||
                 item instanceof Shape));
             const [a, b, c, d, tx, ty] = worldMatrix._values;
@@ -943,7 +931,7 @@ export class SceneSync {
                 isOpenWithFill ||
                 hasDashes ||
                 align.slot !== INVALID_U32 ||
-                !isSimpleSolidPaint(style)) {
+                !isSimpleSolidPaint(paint)) {
                 this.#itemSlots.set(owner, null);
             }
             else {
@@ -1281,14 +1269,12 @@ function writePathSegments(dest, offset, segments) {
         dest[o + 5] = seg._handleOut._y;
     }
 }
-function isSimpleSolidPaint(style) {
-    const fill = style._getOwn('fillColor');
-    const stroke = style._getOwn('strokeColor');
-    return (!style.hasShadow() &&
+function isSimpleSolidPaint({ fill, stroke, shadow }) {
+    return (!shadow &&
         fill?.type !== 'gradient' &&
         fill?.type !== 'pattern' &&
-        stroke?.type !== 'gradient' &&
-        stroke?.type !== 'pattern');
+        stroke?.color.type !== 'gradient' &&
+        stroke?.color.type !== 'pattern');
 }
 function withInheritedStyles(styles, index, fn) {
     return index < styles.length
@@ -1298,10 +1284,10 @@ function withInheritedStyles(styles, index, fn) {
 function patchPaintSlot(entry) {
     const paint = () => {
         const { target } = entry;
-        const style = target._style;
-        if (!isSimpleSolidPaint(style) ||
-            style.hasFill() !== entry.hasFill ||
-            style.hasStroke() !== entry.hasStroke) {
+        const paint = target._style._getPaint();
+        if (!isSimpleSolidPaint(paint) ||
+            !!paint.fill !== entry.hasFill ||
+            !!paint.stroke !== entry.hasStroke) {
             return null;
         }
         // Patch only the first 14 words (56 bytes) so dot metrics at 14..19 stay
@@ -1381,34 +1367,23 @@ function writeColorSlot(paintF, off, color, active, texIdx, gradIdx, override) {
     }
 }
 function writeItemPaint(paintF, paintU, off, item, opts) {
-    const style = item._style;
+    const { fill, fillRule, paintOrder, stroke } = item._style._getPaint();
     const isClip = !!opts.isClip;
-    const fillColor = style._getOwn('fillColor');
-    const strokeColor = style._getOwn('strokeColor');
     const fillGradIdx = opts.fillGradIdx ?? -1;
     const strokeGradIdx = opts.strokeGradIdx ?? -1;
     const fillTexIdx = opts.fillTexIdx ?? -1;
     const strokeTexIdx = opts.strokeTexIdx ?? -1;
-    const hasFill = (opts.overrideHasFill !== false && (isClip ||
-        !!opts.overrideFillColor ||
-        fillTexIdx >= 0 ||
-        fillGradIdx >= 0 ||
-        style.hasFill()));
-    const canStroke = (!isClip &&
-        opts.overrideHasStroke !== false && (!!opts.overrideStrokeColor ||
-        strokeTexIdx >= 0 ||
-        strokeGradIdx >= 0 ||
-        style.hasStroke()));
-    const strokeWidth = canStroke
-        ? (style._getOwn('strokeWidth') ?? 1) * (opts.strokeWidthMult ?? 1)
+    const hasFill = opts.overrideHasFill !== false && (isClip || !!fill);
+    const hasStroke = !isClip && opts.overrideHasStroke !== false && !!stroke;
+    const strokeWidth = hasStroke
+        ? stroke.width * (opts.strokeWidthMult ?? 1)
         : 0;
-    const hasStroke = strokeWidth > 0;
-    writeColorSlot(paintF, off, fillColor, hasFill, fillTexIdx, fillGradIdx, opts.overrideFillColor);
-    writeColorSlot(paintF, off + 4, strokeColor, hasStroke, strokeTexIdx, strokeGradIdx, opts.overrideStrokeColor);
-    const cap = CAP_INDEX[style._getOwn('strokeCap') ?? 'butt'] ?? 0;
-    const join = JOIN_INDEX[style._getOwn('strokeJoin') ?? 'miter'] ?? 0;
+    writeColorSlot(paintF, off, fill, hasFill, fillTexIdx, fillGradIdx, opts.overrideFillColor);
+    writeColorSlot(paintF, off + 4, stroke?.color ?? null, hasStroke, strokeTexIdx, strokeGradIdx, opts.overrideStrokeColor);
+    const cap = stroke ? CAP_INDEX[stroke.cap] ?? 0 : 0;
+    const join = stroke ? JOIN_INDEX[stroke.join] ?? 0 : 0;
     let flags = 0;
-    if (style._getOwn('fillRule') === 'evenodd') {
+    if (fillRule === 'evenodd') {
         flags |= PAINT_EVEN_ODD;
     }
     if (hasFill) {
@@ -1417,10 +1392,10 @@ function writeItemPaint(paintF, paintU, off, item, opts) {
     if (hasStroke) {
         flags |= PAINT_HAS_STROKE;
     }
-    if (style._getOwn('strokeScaling') !== false) {
+    if (stroke?.scaling !== false) {
         flags |= PAINT_STROKE_SCALING;
     }
-    if (style._getOwn('paintOrder') === 'stroke') {
+    if (paintOrder === 'stroke') {
         flags |= PAINT_STROKE_FIRST;
     }
     flags |= (cap & 3) << PAINT_CAP_SHIFT;
@@ -1454,7 +1429,7 @@ function writeItemPaint(paintF, paintU, off, item, opts) {
         flags |= PAINT_AS_DOT;
     }
     paintF[off + 8] = strokeWidth;
-    paintF[off + 9] = style._getOwn('miterLimit') ?? 10;
+    paintF[off + 9] = stroke?.miterLimit ?? 10;
     paintF[off + 10] = opts.opacity;
     paintU[off + 11] = flags >>> 0;
     paintU[off + 12] = opts.clipSlot >>> 0;

@@ -16,6 +16,27 @@ export type Justification = 'left' | 'right' | 'center' | 'start' | 'end' | 'jus
 export type LineWrap = 'normal' | 'balance' | 'paragraph';
 export type Hyphenation = 'none' | 'manual' | 'auto';
 export type Direction = 'ltr' | 'rtl';
+export type Paint = {
+    fill: Color | null;
+    fillRule: FillRule;
+    paintOrder: PaintOrder;
+    stroke: {
+        color: Color;
+        width: number;
+        join: StrokeJoin;
+        cap: StrokeCap;
+        miterLimit: number;
+        dashArray: number[] | null;
+        dashOffset: number;
+        dashAlignment: DashAlignment;
+        scaling: boolean;
+    } | null;
+    shadow: {
+        color: Color;
+        blur: number;
+        offset: Point;
+    } | null;
+};
 export type JustificationRange = {
     min?: number;
     desired?: number;
@@ -246,6 +267,7 @@ export declare class Style extends Base {
     static keys: (keyof ItemStyleProperties | keyof TextStyleProperties)[];
     _values: StyleValues;
     _defaults: StyleValues;
+    _paint: Paint | undefined;
     /**
      * Style objects don't need to be created directly. Just pass an object to
      * {@link Item#style} or {@link Project#currentStyle}, it will be converted
@@ -259,6 +281,7 @@ export declare class Style extends Base {
     _set(key: StyleKey, value: unknown): void;
     _get<K extends StyleKey>(key: K): StyleProperties[K];
     _getOwn<K extends StyleKey>(key: K): StyleProperties[K];
+    _getPaint(): Paint;
     _transformColors(matrix: Matrix, options?: TransformOptions): void;
     equals(style: Style | null | undefined): boolean;
     _dispose(): void;

@@ -272,14 +272,14 @@ export class Shape extends Item {
         // set() may transform the shape before it sets its size:
         const { width, height } = this._size ?? new Size();
         let rect = new Rectangle(-width / 2, -height / 2, width, height);
-        const style = this._style;
+        const { stroke } = this._style._getPaint();
         // Inside strokes stay within the shape, outside strokes reach as far as
         // centred strokes of twice their width:
         const alignment = getStrokeAlignment(this);
         const strokeRadius = (options.stroke &&
-            style.hasStroke() &&
+            stroke &&
             alignment !== 'inside' &&
-            style.strokeWidth / (alignment === 'outside' ? 1 : 2));
+            stroke.width / (alignment === 'outside' ? 1 : 2));
         // If we're getting the strokeBounds, include the stroke width before
         // or after transforming the rect, based on strokeScaling.
         if (matrix) {
@@ -319,9 +319,10 @@ export class Shape extends Item {
         }
     }
     _hitTestSelf(point, options, viewMatrix, strokeMatrix) {
-        const style = this._style;
-        const hitStroke = options.stroke && style.hasStroke();
-        const hitFill = options.fill && !!style.fillColor;
+        const stroke = options.stroke ? this._style._getPaint().stroke : null;
+        const hitStroke = !!stroke;
+        // Transparent fills are hit too, see hitTestPath():
+        const hitFill = options.fill && !!this.fillColor;
         // Analytic fill-only hit avoids allocating a Path:
         if (hitFill && !hitStroke && this._contains(point)) {
             return new HitResult('fill', this);
@@ -336,8 +337,8 @@ export class Shape extends Item {
                 const tolerance = max(options.tolerance, 0);
                 // Aligned strokes as in hitTestPath(), on their side only:
                 const alignment = hitStroke ? getStrokeAlignment(this) : 'center';
-                const strokeRadius = hitStroke
-                    ? style.strokeWidth / (alignment === 'center' ? 2 : 1)
+                const strokeRadius = stroke
+                    ? stroke.width / (alignment === 'center' ? 2 : 1)
                     : hitFill && tolerance > 0
                         ? 0
                         : null;

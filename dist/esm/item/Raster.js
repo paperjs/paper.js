@@ -654,7 +654,7 @@ export class Raster extends Item {
         if (element && element.width > 0 && element.height > 0) {
             // Only draw if image is not empty (#1320).
             // Call setShadow() to make sure shadow is drawn (#1437).
-            if (!param.dontShadow && this._style.hasShadow()) {
+            if (!param.dontShadow && this._style._getPaint().shadow) {
                 setShadow(this, ctx, param);
             }
             // `Raster#smoothing` controls both the `imageSmoothingQuality` and

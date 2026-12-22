@@ -409,7 +409,7 @@ function exportPattern(color, options) {
     options.elementMatrix = matrix;
     return `url(#${patternNode.attributes.id})`;
 }
-function exportShadow(item, options) {
+function exportShadow(item, { color, blur, offset }, options) {
     // Shadows as SVG 1.1 filters, which browsers and editors render, with
     // their region in percent of the element's bounds, as Illustrator drops
     // items with fractions. Items without width or height can't have one,
@@ -418,11 +418,8 @@ function exportShadow(item, options) {
     if (!box.width || !box.height) {
         return null;
     }
-    const { shadowOffset: offset, shadowBlur } = item._style;
-    // Only items with shadows export them, see Style#hasShadow():
-    const color = item._style.shadowColor;
     // Canvas blurs with a standard deviation of half the shadow blur:
-    const deviation = shadowBlur / 2;
+    const deviation = blur / 2;
     // Cover the item and its shadow in its own coordinates, with the
     // blur up to three times its standard deviation:
     const bounds = item.getStrokeBounds(new Matrix());
@@ -721,9 +718,8 @@ function applyStyle(item, node, options) {
         }
     }
     // Groups don't draw shadows, so only export those of the item itself:
-    const filter = (item._style._getOwn('shadowColor') &&
-        item.hasShadow() &&
-        exportShadow(item, options));
+    const { shadow } = item._style._getPaint();
+    const filter = shadow && exportShadow(item, shadow, options);
     if (filter) {
         attrs.filter = filter;
     }
@@ -803,7 +799,8 @@ function storeItem(item, node, options) {
     });
 }
 function hasAlignedStroke(item) {
-    return item.hasStroke() && getStrokeAlignment(item) !== 'center';
+    return (!!item.style._getPaint().stroke &&
+        getStrokeAlignment(item) !== 'center');
 }
 // SVG can't align strokes, so write them as on canvas, see strokeItem(): twice
 // as wide, clipped to the inside of the path, or to the outside of it under
@@ -830,7 +827,7 @@ function exportAlignedStroke(item, node, options) {
         'stroke-width': item.strokeWidth * 2,
         'clip-path': `url(#${id})`
     };
-    if (isInside || !item.hasFill()) {
+    if (isInside || !item.style._getPaint().fill) {
         addAttributes(node.attributes, attrs, formatter);
         return node;
     }

@@ -67,22 +67,20 @@ export function getSegmentBounds(segments, closed, path, matrix, options, stroke
  * @private
  */
 export function getSegmentStrokeBounds(segments, closed, path, matrix, options) {
-    const { style } = path;
+    const { stroke } = path.style._getPaint();
     // Inside strokes stay within the path:
     const alignment = getStrokeAlignment(path);
-    if (!style.hasStroke() || alignment === 'inside') {
+    if (!stroke || alignment === 'inside') {
         return getSegmentBounds(segments, closed, path, matrix, options);
     }
     // Outside strokes reach as far as centred strokes of twice their width:
-    const strokeRadius = style.strokeWidth / (alignment === 'outside' ? 1 : 2);
+    const strokeRadius = stroke.width / (alignment === 'outside' ? 1 : 2);
     const strokeMatrix = getStrokeMatrix(path, matrix, options);
     const strokePadding = Matrix._getCircleExtents(strokeRadius, strokeMatrix);
     // Start with normal path bounds with added stroke padding. Then we
     // only need to look at each segment and handle join / cap / miter.
     let bounds = getSegmentBounds(segments, closed, path, matrix, options, strokePadding);
-    const join = style.strokeJoin;
-    const cap = style.strokeCap;
-    const { miterLimit } = style;
+    const { join, cap, miterLimit } = stroke;
     // Create a rectangle of padding size, used for union with bounds
     // further down
     const joinBounds = new Rectangle(new Size(strokePadding).multiply(2));
@@ -197,20 +195,19 @@ export function getSegmentHandleBounds(segments, closed, path, matrix, options) 
     // If there are no segments, return "empty" rectangle, as getBounds().
     if (!segments.length)
         return new Rectangle();
-    const { style } = path;
+    const { stroke } = path.style._getPaint();
     // As in getSegmentStrokeBounds():
     const alignment = getStrokeAlignment(path);
-    const stroke = options.stroke && style.hasStroke() && alignment !== 'inside';
     let strokePadding;
     let joinPadding;
-    if (stroke) {
+    if (options.stroke && stroke && alignment !== 'inside') {
         const strokeMatrix = getStrokeMatrix(path, matrix, options);
-        const strokeRadius = style.strokeWidth / (alignment === 'outside' ? 1 : 2);
+        const strokeRadius = stroke.width / (alignment === 'outside' ? 1 : 2);
         let joinRadius = strokeRadius;
-        if (style.strokeJoin === 'miter') {
-            joinRadius = strokeRadius * style.miterLimit;
+        if (stroke.join === 'miter') {
+            joinRadius = strokeRadius * stroke.miterLimit;
         }
-        if (style.strokeCap === 'square') {
+        if (stroke.cap === 'square') {
             joinRadius = max(joinRadius, strokeRadius * SQRT2);
         }
         strokePadding = Matrix._getCircleExtents(strokeRadius, strokeMatrix);

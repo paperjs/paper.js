@@ -92,8 +92,14 @@ export class TextStory extends Base {
     _getStyles() {
         return null;
     }
-    // Changes to the story change the text items it flows through:
+    // Changes to the story change the text items it flows through, and colors
+    // that change in place the paint of its runs:
     _changed(flags) {
+        if (flags & ChangeFlag.PAINT) {
+            for (const run of this._runs) {
+                run.style._paint = undefined;
+            }
+        }
         for (const item of this._items) {
             item._changed(flags);
         }

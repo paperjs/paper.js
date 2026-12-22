@@ -84,8 +84,8 @@ export function getCachedBounds(item, matrix, options, noInternal) {
     // The style of a group merges those of its children at a cost, and they
     // have told already:
     if (!(item instanceof Group)) {
-        const { style } = item;
-        nonscaling ||= style.hasStroke() && !style.strokeScaling;
+        const { stroke } = item.style._getPaint();
+        nonscaling ||= !!stroke && !stroke.scaling;
     }
     // If we can cache the result, update the _bounds cache structure before
     // returning. Stroke bounds that don't scale depend on the zoom level of
@@ -310,13 +310,11 @@ export function getCombinedBounds(items, getMatrix, options = {}) {
 // item's coordinates, and blurs up to three standard deviations of half its
 // shadowBlur each, see setShadow() in draw.ts:
 function uniteShadow(item, rect, matrix) {
-    const style = item._style;
-    if (item._castsShadow &&
-        style._getOwn('shadowColor') &&
-        !item.isEmpty()) {
+    const { shadow } = item._style._getPaint();
+    if (item._castsShadow && shadow && !item.isEmpty()) {
         const mx = matrix?._shiftless() ?? new Matrix();
-        const offset = mx.transform(style._getOwn('shadowOffset'));
-        const blur = mx.transform(new Point(style._getOwn('shadowBlur'), 0));
+        const offset = mx.transform(shadow.offset);
+        const blur = mx.transform(new Point(shadow.blur, 0));
         return rect.unite(new Rectangle(rect.point.add(offset), rect.size).expand(blur.length * 3));
     }
     else {
