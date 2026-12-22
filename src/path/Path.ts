@@ -789,9 +789,18 @@ export class Path extends PathItem {
   }
 
   _transformContent(matrix: Matrix, options?: TransformOptions): boolean {
-    const coords = new Array(6)
-    for (const segment of this._segments) {
-      segment._transformCoordinates(matrix, coords)
+    const [a, b, c, d, tx, ty] = matrix._values
+    if (a === 1 && b === 0 && c === 0 && d === 1) {
+      // Handles are relative to their point, so a translation shifts only points:
+      for (const segment of this._segments) {
+        segment._point._x += tx
+        segment._point._y += ty
+      }
+    } else {
+      const coords = new Array(6)
+      for (const segment of this._segments) {
+        segment._transformCoordinates(matrix, coords)
+      }
     }
     if (options?.strokes) {
       this._scaleStroke(matrix)
