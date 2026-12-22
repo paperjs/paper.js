@@ -4,13 +4,10 @@
 
 ### Changed
 
-- Speed up `Color#toCSS()` and the drawing of shadows.
+- Speed up `Color#toCss()` and the drawing of shadows.
 
 ### Fixed
 
-- PaperScript: Leave regular expressions out of the `imports` that
-  `PaperScript.compile()` lists, which made scripts with one fail to run in
-  hosts that load the imports first.
 - Read back `view.zoom` exactly as set on views without rotation, which could
   differ in the last digit, e.g. `1.9999999999999998` for `2`, and the
   `scaling` of matrices without rotation exactly too.
@@ -26,18 +23,15 @@
 - PaperScript: List the static imports of the code in the result of
   `PaperScript.compile()`, as `imports`, with their specifiers and import
   attributes in the order of the source.
-- Add `settings.transform` to the settings of the scope, with the defaults of
-  the `strokes`, `gradients` and `patterns` options of `item.transform()`, for
-  all transformations of items that leave them out, e.g.
-  `paper.settings.transform.patterns = false`.
 
 ### Changed
 
-- Draw the selections of paths faster where many are selected: views leave out
-  those of the items that they don't draw, also in partial updates, points
-  inside the square of the point before them are drawn once, and paths
-  smaller than the square of a point draw one square in their middle instead
-  of their outline and points.
+- Draw the selections of paths faster where many are selected (by about 30% in
+  partial updates, and point squares by about 20%): views leave out those of
+  the items that they don't draw, also in partial updates, points inside the
+  square of the point before them are drawn once, and paths smaller than the
+  square of a point draw one square in their middle instead of their outline
+  and points.
 - `PathFlattener`: Return `null` from the methods that evaluate the path, e.g.
   `getPointAt()`, on paths without curves, instead of throwing.
 - Text: Speed up line wrapping for rectangular `AreaText` frames and long
@@ -45,12 +39,9 @@
   boundaries.
 - Speed up boolean operations and the offsetting and outlining of strokes by
   about 15%, without changes to their results.
-- Speed up the drawing of plain paths, shapes and compound paths by about 30%.
-- Speed up the drawing of shapes, compound paths and isolated items further,
-  and keep the cached outlines of paths with `applyMatrix: false` across
-  transformations.
-- Speed up the drawing of selections: partial updates of views with many
-  selected items by about 30%, and the squares of points by about 20%.
+- Speed up the drawing of plain paths, shapes and compound paths by about 30%
+  and further across transformations, and keep the cached outlines of paths
+  with `applyMatrix: false` across transformations.
 
 ### Fixed
 
@@ -83,8 +74,6 @@
 - Fix `Path#offset()` dropping straight segments in line with the cap of an
   open path.
 - Fix missed cusps in offsets of symmetric curves.
-- Fix an error in `Path#outline()` of paths with stroke profiles that end in
-  very short curves.
 - Fix `Path#smooth({ type: 'geometric' })` producing `NaN` handles where
   segments coincide.
 - Keep the selection of handles and the locations of curves right when
@@ -93,23 +82,14 @@
   the last segment.
 - Close the loop at the start of the path when `Path#join()` prepends a closed
   path instead of closing it at the end.
-- Clear a path's `strokeProfile` when setting `Path#segments` to an empty
-  array.
 - Mark the resulting `Path` as closed when `PathItem#resolveCrossings()`
   resolves an open path to a single closed loop.
-- Fix the opacity and blend mode of items with a stroke profile or effects,
-  which drew fully opaque, and of such items inside groups with effects.
 - Fix fill and stroke sharing one color when the same `Color` is assigned to
   both, so that changing one changed the other.
-- Redraw patterns when a swatch that their item uses changes, and reset
-  gradient placement when switching a solid swatch to a gradient.
-- Fix the gradient placement of colors whose swatch changes from a color to a
-  gradient.
 - Hosted: Keep the parent of items that the host moved to another parent that
   was reloaded first.
 - Hosted: Update the stroke bounds of items that are scaled before their content
   is loaded.
-- Hosted: Load `Group#isolated` and `Group#buffered` from the host.
 - Fix `children.slice` and other array methods being overwritten when one of
   several items named after them is removed.
 - SVG Import: Preserve element styles, opacities and shadows when wrapping an
@@ -121,8 +101,6 @@
   and resolve `<image>` percentage sizes against the root SVG size.
 - SVG Export: Preserve opacity, blend modes and text styles on symbol
   definitions.
-- Compare `orientation`, `textPath`, and layout properties (`AreaText` and
-  `PathText` fields) in `TextItem#equals()`.
 
 ## `1.0.0-rc.3`
 
@@ -132,8 +110,6 @@
   the selection or the content changed, through `event.selection` and
   `event.content`. Views emit it before each update, hosts after each unit of
   work.
-- Add `ChangeFlag.SELECTION` to the flags of selection changes, which still
-  carry `ChangeFlag.ATTRIBUTE` too.
 - Hosted: Let hosts without a renderer of their own leave drawing to the
   project, with `draw: true` on the host of `Project#host`: the project then
   draws the items and the selection in its view, and
@@ -186,16 +162,13 @@
   without reading the styles of all their children, so reading bounds after
   changes is faster, most of all on groups and layers with many items.
 - Draw the items that need a canvas of their own, such as translucent paths
-  with a fill and a stroke or translucent groups, into shared canvases before
-  drawing the project, where a project has many of them. In Chrome, this
-  draws such projects about twice as fast.
-- Keep the dash patterns that `Style#dashAlignment` fits to the paths of an
-  item until it changes, instead of fitting them on each draw.
+  with a fill and a stroke or translucent groups, faster in zoomed views by
+  taking their cached bounds, and into shared canvases before drawing the
+  project where a project has many of them. In Chrome, this draws such
+  projects about twice as fast.
 - Hosted: Views of projects whose host leaves drawing to Paper.js, with
   `draw: true`, only draw the areas again in which scripts changed items, as
   other views do. What the host changes still draws the whole view.
-- Draw items that need a canvas of their own faster in zoomed views, by
-  taking their cached bounds.
 - Activate the tool that `PaperScript.execute()` creates once the code has
   run, so a scope that runs several scripts sends events to the last one.
 - PaperScript and `PaperScope#install()` no longer expose `agent` and
@@ -209,72 +182,15 @@
 
 ### Fixed
 
-- TypeScript: List the properties of rectangles in `RectangleLike`, so that
-  editors suggest the style properties in `Path.rectangle()`,
-  `Path.ellipse()` and the same on `Shape`, and misspelled properties are
-  errors (#2971).
-- TypeScript: Type the `on()` and `off()` of classes, such as
-  `Path.on('draw', handler)`, with the events that their classes handle and
-  the class itself as the result, instead of any string and `Emitter`.
-- TypeScript: Leave the internal `Item.NO_INSERT` and `events` of classes out
-  of the declarations.
 - Fix mixed-case CSS color functions and hue units in `Color`.
 - Draw items without allocating a scope object for each of them on every
   draw, also for those outside of the area that an update redraws. In a
   project of 3,000 items, a scroll update allocated about 1 MB, which made
   garbage collection interrupt scrolling and zooming.
-- JSON: Don't export `selected` for groups that only read as selected
-  through their children, which export their own selection.
-- Hosted: List the new pattern and swatch definitions that the runs of linked
-  text use in `takeChanges()`, as those of other text.
-- Hosted: Only check the `data` of items for changes once a script has
-  reached it. The data of every item that a script created was serialized
-  with each `project.takeChanges()`, megabytes per frame in large documents.
-- JSON: Reset the properties that the JSON leaves out in `item.importJSON()`
+- JSON: Reset the properties that the JSON leaves out in `item.importJson()`
   also when it starts with a dictionary of definitions, e.g. of gradients.
 - Fix translucent items with strokes that don't scale being cut off in zoomed
   views.
-- View: Keep the canvases that large translucent items, items with blend modes
-  and isolated groups draw through from one update to the next, until a view
-  draws all without them, and draw what is larger than these canvases in
-  pieces. Zoomed far into such items, each update allocated a canvas of up to
-  the size of the view for each of them, which made scrolling and zooming
-  stutter in Safari.
-- Fix the Node.js test setup on Windows and in checkout paths with spaces.
-- Fix the type errors for objects passed to the `Path`, `CompoundPath` and
-  `Color` constructors, which named an unrelated overload instead of the unknown
-  property and the type of the object.
-- Fix stroke profiles with a step where rounding puts the end of a curve
-  just short of it, which drew the whole curve with the pen after the step.
-- TypeScript: Accept handlers of any event in `project.on()` and
-  `project.once()` inside of subclasses of `Project` and for custom events,
-  as the other classes with events do.
-- View: Draw large translucent items, items with blend modes and isolated
-  groups through the shared canvases also when there are fewer than 32 of them.
-  Drawn one after the other through the same few canvases, they made scrolling
-  and zooming stutter in Safari when zoomed far in.
-- Count items that are too large for a shared canvas once, not twice, when
-  deciding whether there are enough of them to share canvases.
-- Keep drawing translucent items through shared canvases after partial view
-  updates, which drew few of them, instead of through a canvas each.
-- Draw translucent items through shared canvases of at most 2048 pixels a
-  side, as many as needed: in Chrome, drawing from one of the size of a large
-  view waited for the GPU with each item, and items that didn't fit in were
-  drawn through a canvas each.
-- Keep drawing translucent items through shared canvases when a view scrolls
-  away from them and back, instead of through a canvas each in the first
-  update that shows them again.
-- View: Draw each part of an update on its own, with items that need a canvas
-  taking one of the size of that part, not of the view. Scrolling below
-  translucent items larger than the view was slow, in Safari most of all.
-- Apply blend modes that browsers don't support once where two parts of an
-  update overlap, e.g. at the corner that scrolling in both directions
-  uncovers.
-- Draw the old area of items with strokes that don't scale again when they
-  change after a zoom during which the update skipped them.
-- Count the items that need a canvas for each draw of a project on its own.
-  `Item#rasterize()` added to the project's count, which could switch a
-  project to shared canvases without it having enough such items.
 
 ## `1.0.0-rc.2`
 
@@ -289,7 +205,7 @@
 - Add the `activate` option to the `Project` constructor:
   `new Project(element, { activate: false })` makes a project without
   activating it or emitting events, unless the scope has no active project.
-- Add the `fetchImages` option to `importSVG()`, to import untrusted SVG
+- Add the `fetchImages` option to `importSvg()`, to import untrusted SVG
   without the images it links to, which could read local files and make
   requests on servers.
 - Add `SwatchDefinition`, a named color or gradient that colors refer to
@@ -299,7 +215,7 @@
   projects, swatches load from the host, with `global` and `spot`.
 - Add `Numerical.modulo()`, the remainder of a division that stays positive
   for negative values.
-- Add the functions `exportJSON(value, options)` and `importJSON(json)`,
+- Add the functions `exportJson(value, options)` and `importJson(json)`,
   which replace `Base.exportJSON()` and `Base.importJSON()`, and are also
   available on scopes and in PaperScript.
 
@@ -307,89 +223,47 @@
 
 - Return `null` from `Item#index` and `Project#index` once the item or
   project is removed, instead of `undefined`, as their types say.
-- Type `Raster#image` as `HTMLImageElement | null`: rasters backed by a
-  canvas return `null` there, see `Raster#canvas` and `Raster#element`.
-- Require `point` in `SegmentProps`, as objects without it are read as
-  points.
-- Type `PathItem#reduce()` and `CompoundPath#reduce()` to return a
-  `PathItem`.
-- Return the path itself, resolved, from `PathItem#intersect([])`, as
-  `subtract([])` and `intersect()` from `paper/boolean` do.
 - Ignore transformations of the view by singular matrices, such as
   `view.scale(0)`.
 - Emit a load event on copies of loaded rasters too, as setting
   `Raster#image` does.
-- List all values passed in the error for invalid `Matrix` arguments.
 - Let tweens created through `new Tween()` on items run on the item's
   frames, as the ones of `Item#tween()` do.
-- Narrow the type of the rectangle that `Rectangle#contains()` takes to the
-  forms it reads: rectangles, `{ x, y, width, height }` and arrays.
-- Stop reading the alpha in `new Color('rgb', [red, green, blue], alpha)`, an
-  undocumented internal form.
 - Stop reading objects that aren't plain, such as class instances or
   `Object.create(null)`, by their property names in `new Color()`, as
   `Color.from()` and `Color#equals()` already did.
-- Type `Item#addTo()`, `#copyTo()`, `#sendToBack()` and `#bringToFront()`
-  as returning the item or `null`, and `Item#globalToLocal()` and
-  `#parentToLocal()` as returning `null` for items scaled to nothing, as
-  they do.
 - Make `Item#insertAbove()`, `#insertBelow()`, `#replaceWith()`,
   `#isChild()` and `#isAncestor()` throw on `null` items, which they
   ignored. `#addChildren()` and `#insertChildren()` still leave them out.
-- Type `SymbolDefinition#name` and `PatternDefinition#name` as `null`
-  without one, and their `#project` as read-only.
 - Make `Matrix#apply()` apply the matrix through all children and set
   `Item#applyMatrix` on the items it applies it to, and remove its parameter.
   Before, it only applied the matrices of items that already applied them. To
   apply the matrix to one item alone, set its `Item#applyMatrix`.
 - Return `null` from `Path#firstSegment`, `#lastSegment`, `#firstCurve` and
   `#lastCurve` on empty paths, as on compound paths, and type them so.
-- Type `Path#arcTo()`, `#arcBy()` and those of `CompoundPath` by their
-  documented forms only.
 - Take `flatness`, `maxRecursion`, `ignoreStraight` and `matrix` as options
   in `new PathFlattener(path, options)`.
 - List `normal` in `PaperScope#support.nativeBlendModes`.
 - Return `null` rather than `undefined` from `GradientStop#offset` for stops
   without an offset, where the gradient spreads them evenly.
-- Accept `null` in the type of `Color#alpha`, which removes the alpha, as it
-  already did.
 - Make `Color#toCanvasStyle()`, which was never documented, internal.
 - Call the `processItem()` option of SVG imports only with items, no longer
   with the `SymbolDefinition` of a `<symbol>` element.
-- Declare that `Item#exportSVG()` returns `null` for items that SVG has no
-  element for, such as `HostItem`.
-- Word error messages alike, starting with "Invalid", "Unknown",
-  "Unsupported" or "Unable to".
 - Make `ToolEvent#lastPoint` the current point when the mouse first enters the
   view, so `#delta` is zero there and `#middlePoint` the point, not `null`.
-- Type `Project#host` and `#currentTextStyle` as `null` without one.
 
 ### Removed
 
 - Remove the `type` option of hit-tests, which `{ class: PathItem }` and
   `{ class: Path }` replace.
-- Remove the undocumented `Project#removeOn()`, which only the mouse handling
-  of views used.
 - Remove `Base.exportJSON()` and `Base.importJSON()`, and `#exportJSON()` of
   all other objects than items and projects, such as `Point`, `Color`,
-  `Segment` and `SymbolDefinition`: use `exportJSON(value)`.
-- Remove the hidden `matrix` argument of `Item#intersects()` and the
-  `merge` argument of `CurveLocation.insert()`, which always merges.
+  `Segment` and `SymbolDefinition`: use `exportJson(value)`.
 
 ### Fixed
 
 - Fix `dash()` and `outline()` cutting the dash that runs through the
   start of a closed path in two, where the canvas joins it.
-- Fix holes at bevel and miter joins of stroke profiles whose pen turns
-  faster than it moves, between the strips that it sweeps there (#2609).
-- Fix round joins of stroke profiles whose pen changes at the join, which
-  reached beyond butt and square caps closer than the pen is wide, and slits
-  that round joins left at sharp corners (#2609).
-- Fix round joins of stroke profiles whose pen steps at the join, which were
-  the whole pen after the step, and notches where closed paths with stroke
-  profiles close smoothly after a sliver left out (#2609).
-- Fix notches that `offset()` and `outline()` cut down to the path where
-  the offset of a curve has cusps close together (#2906).
 - Fix moving the active layer with `insertAbove()`, `insertBelow()` or
   `Project#insertLayer()`, which activated a neighbouring layer instead
   (#2916).
@@ -407,11 +281,8 @@
   replaced, when that one loaded last.
 - Fix `Item#previewBounds` of clipped groups, which measured all of their
   content instead of their clip item.
-- Fix `Raster#load()` for images that already failed to load, which never
-  settled instead of rejecting.
 - Fix hits on rasters inside a pixel, which reported the next pixel from its
   middle on, and an offset outside the raster at its right and bottom edges.
-- Fix `smooth()` from `paper/smoothing` throwing on empty closed paths.
 - Fix `PathItem#dash()` and outlined strokes hanging on dash patterns with
   negative lengths, which the canvas ignores.
 - Fix rasters releasing canvases passed to them for reuse when their size or
@@ -421,8 +292,6 @@
   which ignored the item's matrix.
 - Fix `StrokeProfileStop` losing its offset in JSON when it isn't on a path.
 - Fix `PathText` throwing on text paths without length.
-- Fix `Numerical.solveQuartic()` returning 0 instead of -1 when all
-  coefficients are 0.
 - Fix `Path#copyContent()` from a path that is closed differently, which
   left the curves of the path out of sync.
 - Fix `PathItem.create()` with `children`, which created an empty path
@@ -430,29 +299,15 @@
 - Fix `Curve#splitAt()` with an offset, which split the path at that offset
   on the path instead of on the curve. Locations on other curves no longer
   split the path, as with `Curve#divideAt()`.
-- Fix `subtract()`, `intersect()` and `divide()` with `trace: false` and an
-  empty list of paths, which threw an error.
-- Fix `Path.ellipse()` and `Shape.ellipse()` with a number as `radius`.
 - Fix `Path#smooth()` and `#simplify()` with a range that ends at the
   closing curve of a closed path, which left out its end segment.
-- Fix `split()` in `paper/boolean` to return the paths that it doesn't
-  split as copies, with their segments as `[point, handleIn, handleOut]`.
-- Fix `split()` in `paper/boolean` to return the handles that paths leave out
-  as new arrays: changing one in a result changed those of later results.
-- Fix `new Curve(undefined)` to create an empty curve, as the types allow.
 - Fix `Item#expand()` and the `'outline'` effect to keep the paint order of
   paths with `paintOrder: 'stroke'`, with the outline of the stroke below the
   fill.
-- Fix hit-testing paths with stroke profiles that don't scale their stroke,
-  when the view is zoomed.
 - Fix `dash()` returning dashes that start with a curve of zero length,
   where a dash starts at the end of a curve.
-- Fix holes in the outlines of thin strokes with profiles where the pen turns
-  around, from loops that both halves of a fold share.
 - Fix the preview bounds and compositing of clipped groups whose clip mask has
   effects.
-- Fix `Raster#load()` rejecting with the error of an image the raster had
-  replaced, and copies of loading rasters never loading.
 - Fix `TextItem#runs` set to plain objects dropping the text's style for the
   properties they leave out, such as its fill color.
 - Fix `Path#flatten(0)` subdividing to the limit instead of using the default
@@ -471,7 +326,6 @@
 - Fix `PathText#strokeBounds`, which left out the stroke.
 - Fix selecting points of rectangles, e.g. `rectangle.center.selected = true`,
   which threw.
-- Fix `exportJSON(value, options)`, which added a formatter to the options.
 - Fix `Item#name` and `Segment#name` losing the old name when they reject a
   numeric one.
 - Fix `CurveLocation#segment`, which could return a segment from before a
@@ -483,8 +337,6 @@
 - Fix `Curve#isLast()` throwing on curves of a path that was reversed.
 - Fix SVG import keeping the line breaks and indentation between the elements
   of pretty-printed `<text>`, which SVG renders as one space.
-- Fix `PaperScript.execute()` passing compiled code's url to `evaluate`, but
-  not to `importModule`.
 - Fix the `on…` handler properties of items, views and tools after `off()`
   removed their handler, which they still returned.
 - Fix the bitwise compound assignments `|=`, `&=` and `^=` in PaperScript,
@@ -494,36 +346,22 @@
 - Emit the view size and a `Size` delta in the first resize event of
   PaperScript, as `View#viewSize` does, instead of the visible area in
   project coordinates and a `Point`.
-- Report moves dispatched through `View#dispatchMouseEvent()` with button
-  `-1`, as the DOM does.
 - Return `false` from `Matrix#isInvertible()` for matrices with infinite
   scaling or shearing values.
-- Keep named `export default function` and `class` declarations bound in
-  PaperScript.
 - Detect double-clicks by the events' own times, so that the `time` option of
   `View#dispatchMouseEvent()` counts for them.
 - Fix canvas settings such as `willReadFrequently`, which got lost when a
   canvas was reused.
-- Type `exportJSON()` as returning a string, unless called with
-  `{ asString: false }`.
 - Fix `exportFrames()` on Node.js, which didn't activate the view's scope
   before each frame, so `onFrame` handlers drew into the active project
   instead of the view's.
-- Type the `Rectangle` constructor's `to` as a point and its `size` without
-  `{ x, y }`, as it reads them: an array as the second argument is a size.
 - Fix PaperScript passing `paper` and `tool` twice to the code, which
   failed in strict evaluators, and gave the code the scope's active tool
   instead of the one created for it.
-- Fix `exportJSON()` of a `Line`, which exported `{}`.
-- Fix `importJSON()` of arrays whose first element is `null`, which threw.
-- Type the `modifiers` option of `View#dispatchMouseEvent()` and
-  `View#dispatchKeyEvent()` without `command` and `option`, which threw
-  since they are derived from the other modifiers.
-- Fix `ToolEvent#lastPoint` and `#delta` of mouseenter and mouseleave, which
-  came from the event before the previous one.
+- Fix `importJson()` of arrays whose first element is `null`, which threw.
 - Fix setting `View#scaling` to values with a component of 0 or not a finite
   number, which left the view without an inverse matrix, as `View#zoom` does.
-- Fix `importJSON()` of arrays that start with the name of a member of
+- Fix `importJson()` of arrays that start with the name of a member of
   `Object.prototype`, such as `['valueOf']` in `item.data`.
 - Fix unitless strings as `lineHeight`, such as `'1.5'`, which were read as
   pixels instead of factors of the font size, as numbers are.
@@ -533,9 +371,6 @@
   letters without width.
 - Fix superscripts and subscripts with font sizes in units, such as `'24pt'`,
   which were set at full size instead of smaller.
-- Fix `importSVG()` with `fetchImages: false` restoring items that SVG
-  exported by Paper.js stores with rasters that link to files or URLs. These
-  items are imported as drawn instead.
 - Fix `Color#type` to notify the color's owner, so that the colors of group
   children and the drawn color change with it.
 - Fix `TextItem#unlink()` to keep the style of the item's first character,
@@ -557,11 +392,6 @@
 - Fix SVG import of patterns in `objectBoundingBox` units, SVG's default,
   which now scale to the bounds of their item when their content scales with
   the tiles, through a `viewBox` or `patternContentUnits`.
-- Fix the type of the `AreaText` constructor, which accepted rectangles as
-  `{ point, size }` and other objects that it read as properties.
-- Fix `subtract()`, `intersect()` and `exclude()` of `paper/boolean`
-  with empty lists of others, which threw or returned the region unresolved,
-  and make `unite([])` throw an error that says so.
 - Fix the alpha of gradient and pattern colors in JSON and in
   `new Color(type, ...components)`, which dropped it. Their constructors take
   it after their components.
@@ -592,17 +422,9 @@
   `group.fillColor.set()` didn't reach the children or redraw.
 - Fix text with a font size in percent, such as `'50%'`, which canvas
   couldn't read.
-- Type `GradientStop#offset` and `Style#fontVariations` as possibly `null`,
-  as they are when unset.
 - Draw elliptical radial gradients in the right place on items that keep a
   matrix, such as shapes.
-- Type `Color#highlight` as `null` when it isn't set, and
-  `Style#letterScaling` as a number or a point.
-- Leave out items that SVG has no element for, such as `HostItem`, in SVG
-  exports, instead of failing in symbols, patterns and with `bounds`.
 - Import `vector-effect` as a boolean `strokeScaling`, not as a string.
-- Fix the boolean operations of `paper/boolean` with an empty region, which
-  removed small regions far from the origin.
 - Fix CSS colors with the alpha in percent, as in `rgba(255, 0, 0, 50%)`,
   and with the alpha after a slash, as in `rgb(255 0 0 / 0.5)`.
 
@@ -638,8 +460,9 @@
   and `new Shape.Rectangle()`, removed as they weren't classes of their own.
 - Add `Item#expand()`, which turns an item into plain items that draw the same,
   as Illustrator's Expand does (#953).
-- Add the options `strokes`, `gradients` and `patterns` to `Item#transform()`.
-- Add `Item#loadSVG()`, `Project#loadSVG()` and `Raster#load()`, which return
+- Add the options `strokes`, `gradients` and `patterns` to `Item#transform()`,
+  and `settings.transform` for their defaults.
+- Add `Item#loadSvg()`, `Project#loadSvg()` and `Raster#load()`, which return
   promises.
 - Add `new Color(type, ...components)`, e.g. `new Color('hsb', 0, 1, 1)`.
 - Make `Line` public, with `new Line(from, to)` and an `infinite` property
@@ -678,7 +501,7 @@
   entries and script files be imported (#2035).
 - Rename `dist/paper-core.js` to `dist/paper-slim.js`.
 - Generate the type declarations from the sources, with `null` where values can
-  be missing and unions for fixed sets of strings.
+  be missing, unions for fixed sets of strings and narrower types throughout.
 - Make `Item#name`, `Segment#name`, `Item#children` and `Tool#minDistance` and
   its siblings `null` instead of `undefined`.
 - Return the path from its drawing commands, so calls can be chained (#605).
@@ -735,11 +558,6 @@
   from the same properties, so that `new Path({ x, y, strokeColor })` sets its
   segment before its other properties, as `new Path({ segments, strokeColor })`
   does.
-- Type `selected` only on the points and rectangles that items, segments and
-  curves return, which are `SelectablePoint` and `SelectableRectangle`, as
-  other points and rectangles can't be selected.
-- Type the properties of `HitResult` that only some kinds of hits have as
-  optional: `name`, `location`, `segment` and `point`.
 
 ### Removed
 
@@ -753,7 +571,7 @@
   listed in `MIGRATION.md`.
 - Remove `Item.extend()`: use `class extends`.
 - Remove `PaperScope#execute()`: use `PaperScript.execute()`.
-- Remove loading files from `importSVG()`: use `loadSVG()`.
+- Remove loading files from `importSvg()`: use `loadSvg()`.
 - Remove `settings.scaleStrokes`: use `transform(matrix, { strokes: true })`.
 - Remove `paper.DomEvent`, `paper.DomElement`, `paper.Http` and the undocumented
   static methods of `Curve`, listed in `MIGRATION.md`.
@@ -763,9 +581,10 @@
 
 ### Fixed
 
-- Fix slits, spikes, hairlines and other defects in the outlines of strokes and
-  stroke profiles.
-- Fix `offset()` of stroke profiles and of paths with tiny handles or no length.
+- Fix slits, spikes, holes, hairlines and other defects in the outlines of
+  strokes and stroke profiles, also at their joins and folds (#2609).
+- Fix `offset()` of stroke profiles, of paths with tiny handles or no length,
+  and of curves whose offsets have cusps close together (#2906).
 - Fix boolean operations losing areas, and `divide()` of touching paths.
 - Fix `getIntersections()`, `contains()` and hit-tests at cusps and where paths
   turn back.
@@ -778,7 +597,9 @@
 - Fix pivots after `toShape()`, copies and boolean operations.
 - Fix `Matrix#scale()`, `#shear()` and `#invert()` on the matrix of an item.
 - Fix `raster.width = …`, which lost the raster's content.
-- Fix effects applying the opacity and blend mode of their item twice.
+- Fix effects applying the opacity and blend mode of their item twice, and
+  items with effects or stroke profiles drawing fully opaque, including inside
+  groups with effects.
 - Fix `new Path([])`, `Item#addChildren()` of several items, and
   `TextStory#replace()`.
 - Fix selected paths drawn with another scope's settings.
@@ -794,7 +615,7 @@
 - Fix PaperScript reading names in comments and strings as globals.
 - Fix the type declarations for TypeScript projects with strict settings.
 - Resolve references to the host's definitions, such as `['@pattern/Dots']`,
-  in `importJSON()` of hosted projects, where they stayed arrays and failed
+  in `importJson()` of hosted projects, where they stayed arrays and failed
   later, e.g. in a current style with a pattern fill.
 - Name the key in the error when the host of a project has no definition for
   it, instead of failing on `null`.
@@ -1246,7 +1067,9 @@
   `HostItem`, for the host's own kinds of nodes (#2203).
 - Add `Project#trackChanges` and `Project#takeChanges()`, to let hosts that
   keep their own document update only the items that changed, and export
-  `ChangeFlag` (#2202).
+  `ChangeFlag`, with one meaning per flag: `STRUCTURE`, `TRANSFORM`,
+  `GEOMETRY`, `STROKE`, `PAINT`, `COMPOSITE`, `METADATA`, `CONTENT`, `PIXELS`,
+  `SELECTION` and `CHILDREN` (#2202).
 
 ### Changed
 
