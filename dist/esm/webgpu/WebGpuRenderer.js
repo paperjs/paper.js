@@ -12,6 +12,9 @@
 import { drawSceneOverlay, getRendererFactory, getWindow, resolveCanvasElement } from "../internal.js";
 import { SceneSync } from "../gpu/SceneSync.js";
 import { WebGpuPipeline } from "./WebGpuPipeline.js";
+// With only one, each refresh of the display that comes before the GPU is done
+// would be skipped. More would let input queue work faster than it drains:
+const maxFramesInFlight = 2;
 /**
  * Pure-JS + WGSL WebGPU renderer for {@link View}. Automatically
  * falls back to the Canvas 2D renderer if adapter acquisition or the GPU device
@@ -33,7 +36,7 @@ export class WebGpuRenderer {
     #needsRender = true;
     #preventedItems = new Set();
     #ready = false;
-    #inFlight = false;
+    #framesInFlight = 0;
     #removed = false;
     constructor(view, element) {
         this.#view = view;
@@ -114,9 +117,11 @@ export class WebGpuRenderer {
             this.#drawOverlays(project, false);
             return false;
         }
-        if (!this.#ready || !this.#renderer.isReady || this.#inFlight) {
-            // Keep _needsUpdate true so ready.then() or the in-flight frame renders
-            // the latest state once the GPU is ready:
+        if (!this.#ready ||
+            !this.#renderer.isReady ||
+            this.#framesInFlight === maxFramesInFlight) {
+            // Keep _needsUpdate true so ready.then() or the next finished frame
+            // renders the latest state once the GPU is ready:
             view._needsUpdate = true;
             if (force) {
                 this.#sync.reset();
@@ -156,11 +161,14 @@ export class WebGpuRenderer {
                 if (delta.kind !== 'none' || this.#needsRender) {
                     this.#needsRender = false;
                     if (this.#renderer.render(view._matrix._values, effectiveRatio)) {
-                        this.#inFlight = true;
+                        this.#framesInFlight++;
                         const finish = () => {
-                            this.#inFlight = false;
-                            if (!this.#removed && this.#view._needsUpdate) {
-                                this.update(this.#view._project, false);
+                            this.#framesInFlight--;
+                            // Draw what came in the meantime, unless the view does so with the
+                            // next refresh of the display:
+                            const isRequested = view._requested && view._autoUpdate;
+                            if (!this.#removed && view._needsUpdate && !isRequested) {
+                                this.update(view._project, false);
                             }
                         };
                         this.#renderer.waitIdle().then(finish, finish);
@@ -185,8 +193,9 @@ export class WebGpuRenderer {
      */
     async flush() {
         await this.ready;
-        while (!this.#removed && (this.#inFlight || this.#view._needsUpdate)) {
-            if (!this.#inFlight) {
+        while (!this.#removed &&
+            (this.#framesInFlight || this.#view._needsUpdate)) {
+            if (!this.#framesInFlight) {
                 this.update(this.#view._project, false);
             }
             await this.#renderer.waitIdle();
@@ -198,7 +207,6 @@ export class WebGpuRenderer {
     remove() {
         this.#removed = true;
         this.#ready = false;
-        this.#inFlight = false;
         this.#needsRender = true;
         this.#overlay?.remove();
         this.#overlay = null;
