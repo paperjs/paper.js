@@ -209,6 +209,34 @@ describe('Item Cloning', () => {
     cloneAndCompare(group)
   })
 
+  test('Item#clone() without the current style of the project', () => {
+    const createPath = () =>
+      Path.rectangle({ point: [0, 0], size: [10, 10], fillColor: 'blue' })
+    const path = createPath()
+    const group = new Group([createPath()])
+    const compound = new CompoundPath([createPath()])
+    compound.fillColor = 'blue'
+    const item = new SymbolDefinition(createPath()).place([5, 5])
+    const shape = Shape.rectangle({ point: [0, 0], size: [10, 10] })
+    paper.project.currentStyle = {
+      fillColor: 'yellow',
+      strokeColor: 'red',
+      strokeWidth: 5
+    }
+    const getStyle = ({ fillColor, strokeColor, strokeWidth }) => [
+      fillColor?.toCss(true),
+      strokeColor,
+      strokeWidth
+    ]
+    const expected = ['#0000ff', null, 1]
+    equals(getStyle(path.clone()), expected, 'path')
+    equals(getStyle(group.clone().firstChild), expected, 'child of a group')
+    equals(getStyle(compound.clone()), expected, 'compound path')
+    equals(getStyle(item.embed()), expected, 'embedded symbol')
+    equals(getStyle(path.unite(path)), expected, 'boolean result')
+    equals(getStyle(shape.toPath()), [undefined, null, 1], 'path of a shape')
+  })
+
   test('Item#clone() Hierarchy', () => {
     const path1 = Path.circle([150, 150], 60)
     const path2 = Path.circle([150, 150], 60)
