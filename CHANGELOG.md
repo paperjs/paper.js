@@ -1,5 +1,185 @@
 # Change Log
 
+## `1.0.0-rc.6`
+
+### Added
+
+- Add `paper/fontkit`, to shape text with fontkit in the fonts added with
+  `fonts.add()`, for `use(fontkit)`: it lays out the same in every renderer,
+  and the WebGPU renderer draws its letters as paths, sharp at any zoom,
+  instead of as bitmaps. Text in other fonts is set by the browser as before,
+  and so are runs that mix directions, such as Hebrew with numbers.
+- Add `TextItem#createOutlines()`, to turn text in fonts that fontkit shapes
+  into paths, a compound path for each run in its style, with its underline
+  and strikethrough in a path of their own.
+- Add `Style#strokeAlignment`, to draw the strokes of closed paths, compound
+  paths and shapes inside or outside them, as Illustrator and Figma do. Their
+  bounds, hit-tests and outlines follow it, and SVG export writes such strokes
+  clipped to their side of the path (#494).
+- Add a live SVG renderer, `use(svgRenderer)` from `paper/renderers/svg`,
+  selected with `{ renderer: 'svg' }`. It keeps one SVG element per item in an
+  `<svg>` over the canvas and updates the elements of changed items in place,
+  with selections and `onDraw` handlers on an overlay above it. Blend modes
+  outside CSS `mix-blend-mode` draw as `'normal'` with one warning.
+- Add swappable renderers: `paper/renderers/canvas` with the Canvas 2D
+  renderer, and `paper/renderers/webgpu` with a WebGPU renderer. Choose one
+  with `new Project(canvas, { renderer: 'webgpu' })`,
+  `paper.setup(canvas, { renderer })` or the canvas's `renderer` attribute,
+  also as a list to fall back through, e.g. `'webgpu, canvas'`.
+  `View#renderer` names the view's renderer (#2933).
+- Add the `groupStyles` option to `exportSvg()`: with `false`, styles are
+  written on the leaf items only instead of on the groups that share them.
+
+### Changed
+
+- Speed up boolean operations, by about a third in most cases.
+- Moving paths, and items with gradients, is faster.
+- The WebGPU renderer uploads the outline of each letter and the geometry of
+  each symbol definition once, however often they are placed.
+- `paper/core` draws only with renderers added through `use()`, e.g.
+  `use(canvasRenderer)` from `paper/renderers/canvas`, and no longer exports
+  `CanvasView`. The `paper` entry adds the canvas renderer as before.
+- Unite many paths faster when most of them don't touch. Tiny gaps between
+  small paths no longer close because of other paths far away.
+- The WebGPU renderer moves, transforms, and recolors items with gradients or
+  patterns faster, including text in fontkit fonts and items in placed symbols.
+- The WebGPU renderer recolors text in fontkit fonts faster, and needs less
+  memory for such text with gradients or patterns.
+- Import SVG `'font-style'` into `Style#fontStyle`, and export it from there,
+  instead of combining it with `Style#fontWeight`. Set `fontStyle: 'italic'`
+  in place of `fontWeight: 'bold italic'`.
+- Write acronyms in camel case in the names that Paper.js defines:
+  `Item#exportJson()`, `importJson()`, `exportSvg()` and `importSvg()`, the
+  same on `Project`, `Color#toCss()`, `loadSvg()`, `SvgExportOptions`,
+  `SvgImportOptions` and `ExportJsonOptions`.
+- `ChangeFlag` reports exactly what changed, with one meaning per flag:
+  `STRUCTURE`, `TRANSFORM`, `GEOMETRY`, `STROKE`, `PAINT`, `COMPOSITE`,
+  `METADATA`, `CONTENT`, `PIXELS`, `SELECTION` and `CHILDREN`. `APPEARANCE`,
+  `ATTRIBUTE`, `STYLE`, `INSERTION`, `MATRIX`, `SEGMENTS`, `CLIPPING` and
+  `VIEW` are removed, and so is `Change` with its combinations. Selection
+  changes report `SELECTION` only.
+- Changes of symbol, pattern and swatch definitions redraw only the items
+  that use them, instead of the whole view.
+- The WebGPU renderer updates its buffers in place for transforms, edited
+  segments and solid colors, instead of packing the whole scene again.
+- `Group#selected` (and `Layer#selected`) now reads only the group's own
+  selection state and sets only the group itself when `true`, matching
+  `Project#selectedItems` and `CompoundPath#selected`, while drawing its
+  children's selection outlines (#2976). Setting `selected` to `false` on a
+  group or compound path also deselects its descendants, matching
+  `Path#selected = false`. Use `fullySelected` to select or check a group and
+  all its descendants.
+- Select paths by their own state or while any of their segments is selected,
+  so deselecting the last selected segment deselects the path again.
+  `Path#fullySelected` says whether all segments are selected, and setting it
+  selects them without selecting the path itself.
+- Select groups, layers and compound paths by their own state only: setting
+  their `selected` to `false` leaves their descendants selected, which
+  `fullySelected = false` and `Project#deselectAll()` deselect. The paths of
+  compound paths are selected and listed in `Project#selectedItems` on their
+  own.
+- Export only the item's own selection with `exportJson()`, and keep the
+  selection of segments in `clone()` and `bounds.selected`.
+- Keep copies of the points, lists and objects that styles are set to. Lists and
+  objects such as `dashArray` and `tabStops` are read-only: changing them throws
+  an error, instead of having no effect or changing the default of all items.
+- Read and set the styles of the paths in a compound path on the compound path,
+  also through the paths' own properties: `path.fillColor` is now the same as
+  `path.style.fillColor`. This includes `selectedColor`.
+- Pass `processNode` in `exportSvg()` a plain description of each node,
+  `{ tag, attributes, children }`, instead of an `SVGElement`, and let it
+  return one.
+
+### Deprecated
+
+- `exportJSON()`, `importJSON()`, `exportSVG()`, `importSVG()` and `toCSS()`,
+  which log a warning once.
+
+### Fixed
+
+- Hit-test `CompoundPath` children with `applyMatrix: false` and `strokeAlignment`
+  set using the compound path's coordinates.
+- Export SVG `strokeAlignment: 'outside'` items with the stroke element before
+  the fill when `paintOrder` is `'stroke'`.
+- Preserve child matrices and filled paths when applying `outline` effects to
+  groups with non-scaling strokes.
+- Ensure `SymbolDefinition#equals()` returns `false` when compared against
+  non-symbol definitions such as `PatternDefinition`.
+- Return `null` instead of throwing when hit-testing an empty `Path` with
+  `{ ends: true, segments: false }`, or when calling `CurveLocation#split()`
+  after a path's segments are removed.
+- Ignore empty `filter="url()"` references when importing SVG elements.
+- `PathItem#outline()` no longer drops wide sections of holes and
+  counter-clockwise contours as hairlines.
+- Boolean operations no longer drop parts of the result where merged vertices
+  trigger hot-pixel cuts along moved straight edges.
+- Copies of items draw like the original again where the project's
+  `currentStyle` is set: `Item#clone()`, `SymbolItem#embed()`,
+  `Shape#toPath()`, `Path#toShape()`, `Item#copyAttributes()` and the boolean
+  operations no longer take values from it that the original leaves unset.
+- Return `null` from `Path#getLocationAt()` for negative offsets, instead of
+  evaluating backwards from the end of the first curve.
+- Compute the end cap of `Curve#strokeBounds` using the curve itself rather than
+  the next curve of a multi-curve path.
+- Keep a single-point closed `Path` intact in `Path#simplify()` instead of
+  dropping its segment.
+- Update `Item#strokeBounds` when a stroke color is set or removed, so that
+  partial view updates redraw the new stroke.
+- Keep `CurveLocation#time` and `#offset` right after the path is transformed,
+  as after editing its segments.
+- Outline non-scaling stroke profiles (`strokeScaling: false`) in view
+  coordinates instead of item coordinates, so profiles keep their width in the
+  view as plain strokes do, rather than scaling with the view (#2507).
+- Prevent enclosing `<svg>` default fill styles from leaking into
+  `data-paper-item` items restored alongside `<defs>`.
+- `PathText#bounds` no longer throws when a host lays out text with no lines.
+- `SwatchDefinition#name` and `#project` types now match other definitions
+  (`string | null` and `readonly`), and `PaperScript.compile()` always returns
+  `declared` as an array.
+- Transform the gradients and patterns of text along with it, as those of
+  paths. Linked text items share their colors, which follow the first item.
+- Re-measure `AreaText` row ascent, descent, and line height when a row
+  contains taller styled runs after its first character.
+- Strip unsplit soft hyphens (`\u00ad`) when measuring and placing text pieces so
+  they add no width and do not appear in rendered output.
+- Exclude trailing whitespace when justifying `PointText` lines so trailing
+  spaces do not compress word spacing.
+- Leave out the selection of hidden items when drawing selections.
+- Show the overview around the scaled picture of `View#fastZoom` also where
+  panning uncovers the view, not only when zooming out.
+- WebGPU views no longer throw when their first items are all smaller than a
+  pixel or outside the view.
+- WebGPU rendering at far zoom no longer stalls the machine or queues frames
+  faster than the GPU finishes them.
+- WebGPU views no longer flash a partial first frame at the default 300×150
+  canvas size before initialization finishes.
+- WebGPU animations no longer stutter on large canvases, where frames take the
+  GPU about as long as the display shows them, and no longer draw several
+  frames for one refresh of the display.
+- The WebGPU renderer draws fills, images and text again that are larger than
+  the view, e.g. when zooming into them, and no longer loses parts of shapes in
+  a strip along the view's top edge.
+- WebGPU views draw round stroke joins of horizontal and vertical lines without
+  notches, and all round joins smoothly at any zoom.
+- WebGPU views no longer fill tiles next to almost smooth stroke joins.
+- Bounds of hosted groups whose host box was read update with the changes of
+  their children.
+- Changes of swatches, gradients and patterns redraw the items that use them
+  also before their colors are read.
+- Leave shadows that aren't drawn, as transparent ones, out of
+  `Item#previewBounds`.
+- Draw the selection with the SVG renderer, which drew none.
+- Draw again when `shadowOffset` or a `letterScaling` point is changed in place,
+  as in `path.shadowOffset.x = 10`.
+- Don't draw again when a style is set to a list, object or point that equals
+  its current one.
+- Export SVG as a string without a document, e.g. in workers.
+- Draw and hit-test placements of a symbol in the style that each sets, also
+  with dashes aligned to corners, stroke profiles, effects and buffered groups.
+  The first one drawn decided for all of them.
+- Align strokes with a profile to the inside or outside again when the fill rule
+  of their path changes.
+
 ## `1.0.0-rc.5`
 
 ### Changed
