@@ -326,6 +326,16 @@ export class Style extends Base {
         }
         return this;
     }
+    // Takes over the values of the other style and unsets all others, which #set()
+    // would keep:
+    _copy(style) {
+        for (const key of Object.keys(this._values)) {
+            if (style._values[key] === undefined) {
+                this._set(key, undefined);
+            }
+        }
+        this.set(style);
+    }
     // Style values are handled like this:
     // - They are all stored in _values, which starts empty, with a fallback on
     //   _defaults in _get().

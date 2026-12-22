@@ -298,6 +298,7 @@ export declare class Style extends Base {
     constructor(style?: Style | Props<Style> | null);
     static _create(style: Style | null, owner: StyleOwner | null, project?: Project): Style;
     set(style: Style | Props<Style>): this;
+    _copy(style: Style): void;
     _set(key: StyleKey, value: unknown): void;
     _get<K extends StyleKey>(key: K): StyleProperties[K];
     _getOwn<K extends StyleKey>(key: K): StyleProperties[K];

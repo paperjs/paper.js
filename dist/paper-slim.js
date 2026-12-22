@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Dec 22 18:13:59 2026 +0100
+ * Date: Tue Dec 22 20:40:57 2026 +0100
  */
 var paper = (function() {
 
@@ -11764,6 +11764,10 @@ var paper = (function() {
 			}
 			return this;
 		}
+		_copy(style) {
+			for (const key of Object.keys(this._values)) if (style._values[key] === void 0) this._set(key, void 0);
+			this.set(style);
+		}
 		_set(key, value) {
 			const owner = this.#owner;
 			const isColor = colorKeys.has(key);
@@ -13441,7 +13445,7 @@ var paper = (function() {
 		* matrix when copying all attributes
 		*/
 		copyAttributes(source, excludeMatrix) {
-			this.style = source._style;
+			this.style._copy(source._style);
 			const self = this;
 			const other = source;
 			for (const key of this._attributes) if (Object.hasOwn(source, key)) self[key] = other[key];
