@@ -42,7 +42,8 @@ export class Project extends PaperScopeItem {
     _isNotifyingUsers = false;
     // See Project#hasDrawHandlers():
     _drawCount = 0;
-    // See drawItem() in draw.ts for an explanation of _updateVersion
+    // Counts the draws of the project, for their draw states, see
+    // createDrawState():
     _updateVersion = 0;
     // The most items that a draw drew into a canvas, of their own or shared,
     // and whether one of them was larger than the canvases that keep their
@@ -1062,8 +1063,6 @@ export class Project extends PaperScopeItem {
             hosting.draw(ctx, matrix, pixelRatio, !view);
             return;
         }
-        // Each draw has a version of its own. After the draw-loop, items that
-        // are visible will have their _updateVersion set to it.
         const state = createDrawState(++this._updateVersion);
         ctx.save();
         matrix.applyToContext(ctx);
@@ -1122,7 +1121,7 @@ export class Project extends PaperScopeItem {
             const items = this._selectionItems;
             const size = this._scope.settings.handleSize;
             for (const key in items) {
-                drawSelection(items[key], ctx, matrix, size, state.version);
+                drawSelection(items[key], ctx, matrix, size);
             }
             ctx.restore();
         }

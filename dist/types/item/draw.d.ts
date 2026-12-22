@@ -77,8 +77,8 @@ export declare function drawGeometry(item: Item, ctx: CanvasRenderingContext2D |
 export declare function clipToGeometry(item: Item, ctx: CanvasRenderingContext2D): void;
 export declare function drawRectangle(ctx: CanvasRenderingContext2D | Path2D, rect: Rectangle, matrix?: Matrix | null): void;
 export declare function drawItem(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, parentStrokeMatrix?: Matrix | null): void;
-export declare function isItemUpdated(item: Item, updateVersion: number): boolean;
-export declare function emitDrawSelection(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, updateVersion: number): boolean;
-export declare function drawSelection(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, updateVersion: number): void;
-export declare function drawItemSelected(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, updateVersion: number): void;
+export declare function isItemShown(item: Item): boolean;
+export declare function emitDrawSelection(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number): boolean;
+export declare function drawSelection(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number): void;
+export declare function drawItemSelected(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number): void;
 export {};

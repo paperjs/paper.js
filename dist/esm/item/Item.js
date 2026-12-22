@@ -79,7 +79,6 @@ export class Item extends Emitter {
     _alignedDashes;
     _parentGlobalMatrix;
     _boundsCache;
-    _updateVersion;
     _symbol;
     // Where the item was last drawn into a shared canvas, see
     // drawIsolatedItems():

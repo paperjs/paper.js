@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Dec 22 00:55:38 2026 +0100
+ * Date: Tue Dec 22 01:19:02 2026 +0100
  *
  ***
  *
@@ -12104,7 +12104,6 @@ var paper = (function() {
 		_alignedDashes;
 		_parentGlobalMatrix;
 		_boundsCache;
-		_updateVersion;
 		_symbol;
 		_drawnArea;
 		constructor(props, point) {
@@ -15092,10 +15091,10 @@ var paper = (function() {
 			const clipItem = this._getClipItem();
 			for (const child of this._children) if (child !== clipItem) drawGeometry(child, ctx, matrix);
 		}
-		_drawSelected(ctx, matrix, size, updateVersion) {
-			for (const child of this._children) if (!child.selected && isItemUpdated(child, updateVersion)) {
+		_drawSelected(ctx, matrix, size) {
+			for (const child of this._children) if (!child.selected && isItemShown(child)) {
 				const childMatrix = child._matrix;
-				drawItemSelected(child, ctx, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix), size, updateVersion);
+				drawItemSelected(child, ctx, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix), size);
 			}
 		}
 		static {
@@ -17764,7 +17763,7 @@ var paper = (function() {
 				ctx.lineWidth = 1;
 				const items = this._selectionItems;
 				const size = this._scope.settings.handleSize;
-				for (const key in items) drawSelection(items[key], ctx, matrix, size, state.version);
+				for (const key in items) drawSelection(items[key], ctx, matrix, size);
 				ctx.restore();
 			}
 		}
@@ -18290,7 +18289,6 @@ var paper = (function() {
 	}
 	function drawItem(item, ctx, param, parentStrokeMatrix) {
 		const { state } = param;
-		item._updateVersion = state.version;
 		if (!item._visible || item._opacity === 0 || param.isCollecting && item._opacity === 1 && item._blendMode === "normal" && !(item instanceof Group) && !item._style._getOwn("shadowColor")) return;
 		const { matrices } = param;
 		const matrix = item._matrix;
@@ -18301,7 +18299,7 @@ var paper = (function() {
 			const isMoved = param.isMoved || !bounds;
 			if (isMoved || item._children) bounds = item._drawnBounds = getDrawnBounds(item, parentMatrix, param.padding);
 			if (!intersectsAny(bounds, areas)) {
-				item._updateVersion = -state.version;
+				item._skippedVersion = state.version;
 				if (isMoved && item._children) item._drawnBounds = null;
 				return;
 			}
@@ -18495,22 +18493,13 @@ var paper = (function() {
 			param.offset = prevOffset;
 		}
 	}
-	function isItemUpdated(item, updateVersion) {
-		const parent = item._parent;
-		if (parent instanceof CompoundPath) return isItemUpdated(parent, updateVersion);
-		const version = item._updateVersion;
-		let updated = false;
-		if (item._visible) {
-			updated = version === updateVersion;
-			if (!updated && version !== -updateVersion && parent && isItemUpdated(parent, updateVersion)) {
-				item._updateVersion = updateVersion;
-				updated = true;
-			}
-		}
-		return updated;
+	function isItemShown(item) {
+		const version = item._project._updateVersion;
+		for (let owner = item; owner; owner = owner._parent) if (!owner._visible || owner._skippedVersion === version) return false;
+		return item.isInserted();
 	}
-	function emitDrawSelection(item, ctx, matrix, size, updateVersion) {
-		if (item._selection && isItemUpdated(item, updateVersion) && item.isInserted()) {
+	function emitDrawSelection(item, ctx, matrix, size) {
+		if (item._selection && isItemShown(item)) {
 			const color = getSelectedColor(item._style) || item.layer && getSelectedColor(item.layer._style);
 			ctx.strokeStyle = ctx.fillStyle = color ? color._toCanvasStyle(ctx) : "#009dec";
 			const event = item.responds("drawselection") ? new DrawEvent({
@@ -18530,16 +18519,16 @@ var paper = (function() {
 		}
 		return false;
 	}
-	function drawSelection(item, ctx, matrix, size, updateVersion) {
-		const mx = item._selection && isItemUpdated(item, updateVersion) ? matrix.appended(item._getGlobalMatrix()) : null;
-		if (mx && emitDrawSelection(item, ctx, mx, size, updateVersion)) {
+	function drawSelection(item, ctx, matrix, size) {
+		const mx = matrix.appended(item._getGlobalMatrix());
+		if (emitDrawSelection(item, ctx, mx, size)) {
 			const selection = item._selection;
 			const itemSelected = item.selected;
 			const boundsSelected = selection & ItemSelection.BOUNDS || itemSelected && item._selectBounds;
 			const strokeBoundsSelected = selection & ItemSelection.STROKE_BOUNDS;
 			const positionSelected = selection & ItemSelection.POSITION;
 			const half = size / 2;
-			if (itemSelected) item._drawSelected?.(ctx, mx, size, updateVersion);
+			if (itemSelected) item._drawSelected?.(ctx, mx, size);
 			if (positionSelected) {
 				const { position } = item;
 				const { x, y } = matrix._transformPoint(item._parent?.localToGlobal(position) ?? position);
@@ -18559,14 +18548,14 @@ var paper = (function() {
 			}), mx, size);
 		}
 	}
-	function drawItemSelected(item, ctx, matrix, size, updateVersion) {
+	function drawItemSelected(item, ctx, matrix, size) {
 		const color = getSelectedColor(item._style);
 		let prevStyle;
 		if (color) {
 			prevStyle = ctx.strokeStyle;
 			ctx.strokeStyle = ctx.fillStyle = color._toCanvasStyle(ctx);
 		}
-		if (item._drawSelected) item._drawSelected(ctx, matrix, size, updateVersion);
+		if (item._drawSelected) item._drawSelected(ctx, matrix, size);
 		else if (item._selectBounds && !(item._selection & ItemSelection.BOUNDS)) drawSelectedBounds(ctx, item.internalBounds, matrix, size);
 		if (prevStyle !== void 0) ctx.strokeStyle = ctx.fillStyle = prevStyle;
 	}
@@ -31009,12 +30998,10 @@ var paper = (function() {
 		}
 		draw(ctx, matrix, pixelRatio, shouldDrawTool) {
 			const { project } = this;
-			const updateVersion = ++project._updateVersion;
 			const view = project._view;
 			const loadAll = Item._drawCount > 0;
 			const drawItems = (items, parentMatrix) => {
 				for (const item of items) if (item._visible) {
-					item._updateVersion = updateVersion;
 					const globalMatrix = parentMatrix.appended(item._matrix);
 					if (!item._clipMask && item.responds("draw")) {
 						const viewMatrix = matrix.appended(globalMatrix);
@@ -31040,7 +31027,7 @@ var paper = (function() {
 				ctx.lineWidth = 1;
 				for (const item of Object.values(items)) if (item.responds("drawselection")) {
 					const itemMatrix = matrix.appended(item._getGlobalMatrix());
-					emitDrawSelection(item, ctx, itemMatrix, size, updateVersion);
+					emitDrawSelection(item, ctx, itemMatrix, size);
 				}
 				ctx.restore();
 			}

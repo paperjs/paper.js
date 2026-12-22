@@ -339,7 +339,9 @@ export class SceneSync {
         this.#hasEffects = false;
         this.#hasViewportClearing = false;
         this.drawHandlers.length = 0;
-        const updateVersion = ++project._updateVersion;
+        // Each sync draws its textures with a draw state of its own, see
+        // createDrawState():
+        project._updateVersion++;
         const maxTexDim = this.#atlas.maxDimension;
         let approxItems = 64;
         for (const layer of project._children) {
@@ -1012,9 +1014,6 @@ export class SceneSync {
             if (!worldMatrix.isInvertible()) {
                 this.#itemSlots.set(owner, null);
                 return;
-            }
-            if (!inSymbol) {
-                item._updateVersion = updateVersion;
             }
             if (!item._clipMask && item.responds('draw')) {
                 this.#itemSlots.set(owner, null);

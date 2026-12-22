@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Color, CompoundPath, DrawEvent, Group, ItemSelection, Matrix, Point, Rectangle, Size, blend, clamp, getCanvas, getContext, getDashPattern, getPathSegments, getStrokeAlignment, getWindow, isInheritingStyle, nativeBlendModes, releaseCanvas, maxKeptArea, resetContext } from "../internal.js";
+import { Color, DrawEvent, Group, ItemSelection, Matrix, Point, Rectangle, Size, blend, clamp, getCanvas, getContext, getDashPattern, getPathSegments, getStrokeAlignment, getWindow, isInheritingStyle, nativeBlendModes, releaseCanvas, maxKeptArea, resetContext } from "../internal.js";
 const { PI, abs, hypot, max, min } = Math;
 const zeroPoint = new Point();
 const pathCoords = [];
@@ -508,11 +508,7 @@ function isDrawn(item) {
     return item._visible && item._opacity !== 0 && item._matrix.isInvertible();
 }
 export function drawItem(item, ctx, param, parentStrokeMatrix) {
-    // Each draw of a project has a version of its own. Keep the _updateVersion
-    // of drawn items in sync, so we have an easy way to know for which selected
-    // items we need to draw selection info.
     const { state } = param;
-    item._updateVersion = state.version;
     // Bail out if no actual drawing is required, or when collecting the items
     // that need a canvas of their own, for those that plainly don't:
     if (!item._visible ||
@@ -541,8 +537,8 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
         }
         if (!intersectsAny(bounds, areas)) {
             // Leave out the selections of the item and its children too, see
-            // isItemUpdated():
-            item._updateVersion = -state.version;
+            // isItemShown():
+            item._skippedVersion = state.version;
             // Its children don't know yet that they are drawn elsewhere:
             if (isMoved && item._children) {
                 item._drawnBounds = null;
@@ -954,46 +950,25 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
         param.offset = prevOffset;
     }
 }
-// Checks the _updateVersion of the item to see if it got drawn in the draw
-// loop. If the version is out of sync, the item is either not in the scene
-// graph anymore or is invisible:
-export function isItemUpdated(item, updateVersion) {
-    const parent = item._parent;
-    // For compound-paths, use the _updateVersion of the parent, because the
-    // shape gets drawn at once and might get cached.
-    if (parent instanceof CompoundPath) {
-        return isItemUpdated(parent, updateVersion);
-    }
-    // In case a parent is visible but isn't drawn (e.g. opacity == 0), the
-    // _updateVersion of all its children will not be updated, but the
-    // children should still be considered updated, and selections should be
-    // drawn for them. Excluded are only items with _visible == false, and with
-    // them their children.
-    // Items outside of the areas that a view draws carry the negated version,
-    // which also leaves out their children, see drawItem().
-    const version = item._updateVersion;
-    let updated = false;
-    if (item._visible) {
-        updated = version === updateVersion;
-        if (!updated &&
-            version !== -updateVersion &&
-            parent &&
-            isItemUpdated(parent, updateVersion)) {
-            item._updateVersion = updateVersion;
-            updated = true;
+// Selections show for inserted items that are visible with all their
+// ancestors, unless the last draw skipped them outside of the areas that it
+// drew, see drawItem(). Items of symbol definitions are drawn too, but aren't
+// inserted:
+export function isItemShown(item) {
+    const version = item._project._updateVersion;
+    for (let owner = item; owner; owner = owner._parent) {
+        if (!owner._visible || owner._skippedVersion === version) {
+            return false;
         }
     }
-    return updated;
+    return item.isInserted();
 }
 // Sets the context up for the item's selection and emits drawselection, with
 // the matrix from the item's coordinates to the view's, returning whether the
 // default drawing should follow. Hosts that draw the selection themselves only
 // call this, see Project#hasDrawHandlers():
-export function emitDrawSelection(item, ctx, matrix, size, updateVersion) {
-    // Items of symbol definitions are drawn too, but aren't inserted:
-    if (item._selection &&
-        isItemUpdated(item, updateVersion) &&
-        item.isInserted()) {
+export function emitDrawSelection(item, ctx, matrix, size) {
+    if (item._selection && isItemShown(item)) {
         // Allow definition of selected color on a per item and per
         // layer level, with a fallback to #009dec
         const color = (getSelectedColor(item._style) ||
@@ -1021,12 +996,9 @@ export function emitDrawSelection(item, ctx, matrix, size, updateVersion) {
     }
     return false;
 }
-export function drawSelection(item, ctx, matrix, size, updateVersion) {
-    // Only the items that were drawn need their matrix, see emitDrawSelection():
-    const mx = item._selection && isItemUpdated(item, updateVersion)
-        ? matrix.appended(item._getGlobalMatrix())
-        : null;
-    if (mx && emitDrawSelection(item, ctx, mx, size, updateVersion)) {
+export function drawSelection(item, ctx, matrix, size) {
+    const mx = matrix.appended(item._getGlobalMatrix());
+    if (emitDrawSelection(item, ctx, mx, size)) {
         const selection = item._selection;
         const itemSelected = item.selected;
         const boundsSelected = (selection & ItemSelection.BOUNDS ||
@@ -1035,7 +1007,7 @@ export function drawSelection(item, ctx, matrix, size, updateVersion) {
         const positionSelected = selection & ItemSelection.POSITION;
         const half = size / 2;
         if (itemSelected) {
-            item._drawSelected?.(ctx, mx, size, updateVersion);
+            item._drawSelected?.(ctx, mx, size);
         }
         if (positionSelected) {
             // Convert the position from the parent's coordinate system to the
@@ -1059,7 +1031,7 @@ export function drawSelection(item, ctx, matrix, size, updateVersion) {
         }
     }
 }
-export function drawItemSelected(item, ctx, matrix, size, updateVersion) {
+export function drawItemSelected(item, ctx, matrix, size) {
     const color = getSelectedColor(item._style);
     let prevStyle;
     if (color) {
@@ -1067,7 +1039,7 @@ export function drawItemSelected(item, ctx, matrix, size, updateVersion) {
         ctx.strokeStyle = ctx.fillStyle = color._toCanvasStyle(ctx);
     }
     if (item._drawSelected) {
-        item._drawSelected(ctx, matrix, size, updateVersion);
+        item._drawSelected(ctx, matrix, size);
     }
     else if (item._selectBounds &&
         !(item._selection & ItemSelection.BOUNDS)) {

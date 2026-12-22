@@ -686,14 +686,11 @@ export class DocumentHosting {
     // loaded can have any, so we don't load the others:
     draw(ctx, matrix, pixelRatio, shouldDrawTool) {
         const { project } = this;
-        const updateVersion = ++project._updateVersion;
         const view = project._view;
         const loadAll = Item._drawCount > 0;
         const drawItems = (items, parentMatrix) => {
             for (const item of items) {
                 if (item._visible) {
-                    // Mark the item as drawn, for its selection:
-                    item._updateVersion = updateVersion;
                     const globalMatrix = parentMatrix.appended(item._matrix);
                     // Clip items only clip, see drawItem():
                     if (!item._clipMask && item.responds('draw')) {
@@ -726,7 +723,7 @@ export class DocumentHosting {
                 // Others would load their content just to draw nothing:
                 if (item.responds('drawselection')) {
                     const itemMatrix = matrix.appended(item._getGlobalMatrix());
-                    emitDrawSelection(item, ctx, itemMatrix, size, updateVersion);
+                    emitDrawSelection(item, ctx, itemMatrix, size);
                 }
             }
             ctx.restore();

@@ -139,7 +139,6 @@ export declare class Item extends Emitter {
     _alignedDashes: AlignedDash[] | null | undefined;
     _parentGlobalMatrix: Matrix | null | undefined;
     _boundsCache?: Set<Item>;
-    _updateVersion?: number;
     _symbol?: ItemDefinition | null;
     _buffer: {
         matrix?: Matrix | null;
@@ -160,6 +159,7 @@ export declare class Item extends Emitter {
     _definition: SymbolDefinition;
     _effects: EffectInstance[] | null;
     _drawnBounds: Rectangle | null | undefined;
+    _skippedVersion: number | undefined;
     _effectOutput: Item | null | undefined;
     _effectMatrix: Matrix | null | undefined;
     _effectVersion: number;
@@ -2950,7 +2950,7 @@ export interface Item extends ItemStyleProperties {
     _draw(ctx: CanvasRenderingContext2D, param: DrawParam, strokeMatrix?: Matrix | null): void;
     _drawGeometry?(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null): void;
     _getPathValues?(matrix: Matrix | null): PathValues[];
-    _drawSelected?(ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, updateVersion: number): void;
+    _drawSelected?(ctx: CanvasRenderingContext2D, matrix: Matrix, size: number): void;
 }
 /**
  * Imports (deserializes) the JSON data of a value that `exportJson()`,
