@@ -10,8 +10,9 @@
  * All rights reserved.
  */
 
-import { describe, onTestFinished, test as vitestTest } from 'vitest'
+import { beforeAll, describe, onTestFinished, test as vitestTest } from 'vitest'
 import paper, {
+  AreaText,
   Color,
   CompoundPath,
   DrawEvent,
@@ -21,6 +22,7 @@ import paper, {
   Layer,
   Path,
   PatternDefinition,
+  PointText,
   Project,
   Raster,
   Shape,
@@ -28,6 +30,8 @@ import paper, {
   SymbolItem,
   use
 } from 'paper/hosted'
+import { fontkit, fonts } from 'paper/fontkit'
+import { ChangeFlag } from '../../src/constants.ts'
 import { registerClasses } from '../../src/core/serialization.ts'
 import {
   BLEND_MODE_INDEX,
@@ -57,7 +61,41 @@ import {
 import { SHADER_FLATTEN } from '../../src/webgpu/shaders.ts'
 import { WebGpuRenderer } from '../../src/webgpu/WebGpuRenderer.ts'
 import { webGpuRenderer } from '../../src/renderers/webgpu.ts'
-import { equals, test } from '../helpers.js'
+import { equals, isNodeContext, test } from '../helpers.js'
+
+const textFontFamily = 'Inter SceneSync'
+const textFontUrl = `${isNodeContext ? '' : '/'}assets/fonts/Inter-Regular.ttf`
+
+function cloneSceneBuffers(scene) {
+  return {
+    segs: new Float32Array(scene.segs),
+    transforms: new Float32Array(scene.transforms),
+    paints: new Uint32Array(scene.paints.slice(0)),
+    gradients: new Uint32Array(scene.gradients.slice(0)),
+    gradStops: new Float32Array(scene.gradStops),
+    texInfos: new Float32Array(scene.texInfos)
+  }
+}
+
+function applyScenePatches(buffers, patches) {
+  for (const { buf, offsetBytes, data } of patches) {
+    buffers[buf].set(data, offsetBytes / 4)
+  }
+}
+
+function assertBuffersMatchFull(buffers, label) {
+  const fresh = cloneSceneBuffers(new SceneSync().sync(paper.project, 1).scene)
+  for (const key of [
+    'segs',
+    'transforms',
+    'paints',
+    'gradients',
+    'gradStops',
+    'texInfos'
+  ]) {
+    equals(Array.from(buffers[key]), Array.from(fresh[key]), `${label}: ${key}`)
+  }
+}
 
 // Wires SceneSync into the active project's real View renderer invalidation so
 // tests exercise the exact Change flags Paper.js emits.
@@ -3145,5 +3183,289 @@ describe('SceneSync', () => {
     Path.circle({ center: [5000, 5000], radius: 50, fillColor: 'red' })
     equals(view.update(true), true)
     equals(view.renderer, 'webgpu')
+  })
+
+  describe('outlined text updates', () => {
+    beforeAll(async () => {
+      use(fontkit)
+      await fonts.add(textFontFamily, textFontUrl)
+    })
+
+    const createOutlinedText = props =>
+      new PointText({
+        point: [20, 60],
+        fontFamily: textFontFamily,
+        fontSize: 36,
+        ...(
+          props?.runs ? null : { content: 'Typo Avatar', fillColor: 'black' }
+        ),
+        ...props
+      })
+
+    const settleSync = sync => {
+      let delta = sync.sync(paper.project, 1)
+      for (
+        let next = sync.sync(paper.project, 1);
+        next.kind !== 'none';
+        next = sync.sync(paper.project, 1)
+      ) {
+        delta = next
+      }
+      return delta
+    }
+
+    test('patches recolored solid text, multi-run text, and equal neighboring runs', () => {
+      const sync = attachSync()
+      const single = createOutlinedText({
+        underline: true,
+        strokeColor: 'navy'
+      })
+      const multi = createOutlinedText({
+        point: [20, 120],
+        runs: [
+          { content: 'Hello ', fillColor: 'red' },
+          { content: 'World', fillColor: 'blue' }
+        ]
+      })
+      const equalRuns = createOutlinedText({
+        point: [20, 180],
+        runs: [
+          { content: 'Typo ', fillColor: 'black' },
+          { content: 'Avatar', fillColor: 'black' }
+        ]
+      })
+
+      const init = sync.sync(paper.project, 1)
+      equals(init.kind, 'full', 'initial pack')
+      const buffers = cloneSceneBuffers(init.scene)
+
+      single.fillColor = 'crimson'
+      const dSingle = sync.sync(paper.project, 1)
+      equals(dSingle.kind, 'patch', 'recoloring single-run text patches')
+      applyScenePatches(buffers, dSingle.patches)
+      assertBuffersMatchFull(buffers, 'single-run recolor')
+
+      multi.runs[1].fillColor = 'green'
+      const dMulti = sync.sync(paper.project, 1)
+      equals(
+        dMulti.kind,
+        'patch',
+        'recoloring one run of multi-run text patches'
+      )
+      applyScenePatches(buffers, dMulti.patches)
+      assertBuffersMatchFull(buffers, 'multi-run recolor')
+
+      equalRuns.getRange(0, 5).fillColor = 'orange'
+      const dEqual = sync.sync(paper.project, 1)
+      equals(dEqual.kind, 'patch', 'recoloring one of two equal runs patches')
+      applyScenePatches(buffers, dEqual.patches)
+      assertBuffersMatchFull(buffers, 'equal neighboring runs recolor')
+    })
+
+    test('falls back to full pack on split runs, decorations, and toggled fill', () => {
+      const sync = attachSync()
+      const text = createOutlinedText()
+      equals(sync.sync(paper.project, 1).kind, 'full', 'initial')
+
+      // Splitting a single run via getRange().fillColor must repack, both
+      // through project invalidation and via the runCount guard on pure PAINT:
+      text.getRange(0, 4).fillColor = 'red'
+      equals(sync.sync(paper.project, 1).kind, 'full', 'split run repacks')
+      const paintSync = new SceneSync()
+      equals(paintSync.sync(paper.project, 1).kind, 'full', 'paintSync init')
+      text.getRange(0, 2).fillColor = 'blue'
+      paintSync.invalidate(text, ChangeFlag.PAINT)
+      equals(
+        paintSync.sync(paper.project, 1).kind,
+        'full',
+        'runCount guard catches PAINT-only split'
+      )
+
+      // Toggling underline on and off must repack:
+      text.underline = true
+      equals(sync.sync(paper.project, 1).kind, 'full', 'underline on repacks')
+      text.underline = false
+      equals(sync.sync(paper.project, 1).kind, 'full', 'underline off repacks')
+
+      // Toggling strikethrough on and off must repack:
+      text.strikethrough = true
+      equals(
+        sync.sync(paper.project, 1).kind,
+        'full',
+        'strikethrough on repacks'
+      )
+      text.strikethrough = false
+      equals(
+        sync.sync(paper.project, 1).kind,
+        'full',
+        'strikethrough off repacks'
+      )
+
+      // Toggling fill to null and back must repack:
+      text.fillColor = null
+      equals(sync.sync(paper.project, 1).kind, 'full', 'fill to null repacks')
+      text.fillColor = 'teal'
+      equals(sync.sync(paper.project, 1).kind, 'full', 'fill back repacks')
+    })
+
+    test('shares glyph curves for gradient text and matches path gradients', () => {
+      const gradient = {
+        gradient: { stops: ['red', 'blue'] },
+        origin: [20, 40],
+        destination: [180, 40]
+      }
+      const text = createOutlinedText({ content: 'a', fillColor: gradient })
+      const single = new SceneSync().sync(paper.project, 1).scene
+      equals(single.instanceCount > 0, true, 'uses glyph instances')
+      equals(single.texCount, 0, 'no bitmap fallback')
+
+      text.content = 'aaaaa'
+      const repeated = new SceneSync().sync(paper.project, 1).scene
+      equals(repeated.segs.length, single.segs.length, 'shared glyph segments')
+      equals(repeated.cubicCount, single.cubicCount, 'shared glyph cubics')
+      equals(
+        repeated.instanceCount,
+        single.instanceCount * 5,
+        '5x glyph instances'
+      )
+
+      const textGrads = Array.from(new Float32Array(repeated.gradients))
+      const textStops = Array.from(repeated.gradStops)
+      text.remove()
+      Path.rectangle({
+        point: [20, 20],
+        size: [160, 40],
+        fillColor: gradient
+      })
+      const pathScene = new SceneSync().sync(paper.project, 1).scene
+      equals(
+        textGrads,
+        Array.from(new Float32Array(pathScene.gradients)),
+        'gradient matches path'
+      )
+      equals(
+        textStops,
+        Array.from(pathScene.gradStops),
+        'gradient stops match path'
+      )
+    })
+
+    test('patches outlined text inside a placed symbol when moved and recolored', () => {
+      const sync = attachSync()
+      const text = createOutlinedText({
+        point: [0, 0],
+        fillColor: undefined
+      })
+      const def = new SymbolDefinition(text)
+      const placed = def.place([60, 80])
+      placed.fillColor = 'red'
+      const fixed = def.place([220, 80])
+      fixed.fillColor = 'navy'
+
+      const init = sync.sync(paper.project, 1)
+      equals(init.kind, 'full', 'initial')
+      const buffers = cloneSceneBuffers(init.scene)
+
+      placed.translate([25, -10])
+      const dMove = sync.sync(paper.project, 1)
+      equals(dMove.kind, 'patch', 'moving symbol with text patches')
+      applyScenePatches(buffers, dMove.patches)
+      assertBuffersMatchFull(buffers, 'symbol text move')
+
+      placed.fillColor = 'purple'
+      const dColor = sync.sync(paper.project, 1)
+      equals(dColor.kind, 'patch', 'recoloring symbol with text patches')
+      applyScenePatches(buffers, dColor.patches)
+      assertBuffersMatchFull(buffers, 'symbol text recolor')
+    })
+
+    test('repacks path-outlined text, empty AreaText gaining text, and patches underlined stroked text moves', () => {
+      // 1. Aligned-stroke text without stroke uses createOutlinePath() and
+      // must repack on recolor and underline toggle (also inside symbols):
+      const sync1 = attachSync()
+      const aligned = createOutlinedText({
+        strokeAlignment: 'outside',
+        underline: true
+      })
+      const symAligned = new SymbolDefinition(
+        createOutlinedText({
+          point: [0, 0],
+          strokeAlignment: 'outside',
+          fillColor: undefined
+        })
+      ).place([20, 140])
+      symAligned.fillColor = 'green'
+      settleSync(sync1)
+
+      aligned.fillColor = 'red'
+      equals(
+        sync1.sync(paper.project, 1).kind,
+        'full',
+        'path-outlined text recolor repacks'
+      )
+      settleSync(sync1)
+      aligned.underline = false
+      equals(
+        sync1.sync(paper.project, 1).kind,
+        'full',
+        'path-outlined text underline toggle repacks'
+      )
+      settleSync(sync1)
+      symAligned.fillColor = 'blue'
+      equals(
+        sync1.sync(paper.project, 1).kind,
+        'full',
+        'path-outlined symbol text recolor repacks'
+      )
+      aligned.remove()
+      symAligned.remove()
+
+      // 2. Empty AreaText whose text appears after reducing inset must repack:
+      const sync2 = attachSync()
+      const area = new AreaText({
+        textPath: Path.rectangle({ point: [20, 20], size: [120, 60] }),
+        content: 'Hi',
+        fontFamily: textFontFamily,
+        fontSize: 24,
+        fillColor: 'black',
+        inset: 40
+      })
+      equals(area._getOutlines().length, 0, 'initially empty')
+      const emptyInit = settleSync(sync2)
+      equals(emptyInit.scene.itemCount, 0, 'no items packed while empty')
+      area.inset = 0
+      equals(
+        area._getOutlines().length > 0,
+        true,
+        'outlines appear after inset'
+      )
+      const afterInset = sync2.sync(paper.project, 1)
+      equals(afterInset.kind, 'full', 'AreaText inset edit repacks')
+      equals(afterInset.scene.itemCount > 0, true, 'text items now packed')
+      area.remove()
+
+      // 3. Underlined stroked text without fill patches on move, repacks when
+      // a fill is added:
+      const sync3 = attachSync()
+      const stroked = createOutlinedText({
+        fillColor: null,
+        strokeColor: 'red',
+        underline: true
+      })
+      const init = sync3.sync(paper.project, 1)
+      equals(init.kind, 'full', 'initial stroked underlined')
+      const buffers = cloneSceneBuffers(init.scene)
+      stroked.translate([15, 5])
+      const moved = sync3.sync(paper.project, 1)
+      equals(moved.kind, 'patch', 'moving stroked underlined text patches')
+      applyScenePatches(buffers, moved.patches)
+      assertBuffersMatchFull(buffers, 'stroked underlined text move')
+      stroked.fillColor = 'blue'
+      equals(
+        sync3.sync(paper.project, 1).kind,
+        'full',
+        'adding fill to stroked underlined text repacks'
+      )
+    })
   })
 })
