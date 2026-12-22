@@ -193,9 +193,10 @@ describe('Fontkit', () => {
     equals(moved.kind, 'patch', 'moved')
     equals(
       moved.patches.map(({ buf }) => buf),
-      ['transforms', 'transforms'],
+      ['transforms'],
       'patches'
     )
+    equals(moved.patches[0].data.length, 16, 'two merged transforms')
     text.fillColor = 'red'
     sync.invalidate(text, ChangeFlag.PAINT)
     equals(sync.sync(paper.project, 1).kind, 'patch', 'recolored')
