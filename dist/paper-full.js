@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Dec 22 23:30:50 2026 +0100
+ * Date: Tue Dec 22 23:02:42 2026 +0100
  *
  ***
  *
@@ -10094,17 +10094,27 @@ var paper = (function() {
 	}
 	function transformGradient(components, dest, matrix) {
 		const origin = components[1];
+		const destination = components[2];
 		const highlight = components[3];
 		let aspect = components[4];
-		const along = components[2].subtract(origin);
-		const across = along.rotate(90);
+		const [a, b, c, d, tx, ty] = matrix._values;
+		if (a === 1 && b === 0 && c === 0 && d === 1) {
+			dest[1] = (dest[1] ?? new Point())._set(origin.x + tx, origin.y + ty);
+			dest[2] = (dest[2] ?? new Point())._set(destination.x + tx, destination.y + ty);
+			if (highlight) dest[3] = (dest[3] ?? new Point())._set(highlight.x + tx, highlight.y + ty);
+			dest[4] = aspect;
+			return dest;
+		}
+		const along = destination.subtract(origin);
 		const linear = matrix._shiftless();
 		const u = linear._transformPoint(along);
 		const start = matrix._transformPoint(origin);
 		let vector = u;
 		if (!along.isZero()) {
+			const across = new Point(-along.y, along.x);
 			if (components[0].radial) {
-				const v = linear._transformPoint(across.multiply(aspect)).rotate(-90);
+				const w = linear._transformPoint(across.multiply(aspect));
+				const v = new Point(w.y, -w.x);
 				const p = u.add(v);
 				const q = u.subtract(v);
 				const pLength = p.length;
@@ -10119,7 +10129,7 @@ var paper = (function() {
 						length: 1
 					});
 					if (abs$16(axis.cross(u)) > abs$16(axis.dot(u))) {
-						axis = axis.rotate(90);
+						axis = new Point(-axis.y, axis.x);
 						aspect = major / minor;
 						major = minor;
 					} else aspect = minor / major;
@@ -10127,7 +10137,8 @@ var paper = (function() {
 				}
 				vector = axis.multiply(major);
 			} else {
-				const normal = linear._transformPoint(across).rotate(90);
+				const stripe = linear._transformPoint(across);
+				const normal = new Point(-stripe.y, stripe.x);
 				if (!normal.isZero()) vector = normal.multiply(u.dot(normal) / normal.dot(normal));
 			}
 		}
@@ -11949,16 +11960,11 @@ var paper = (function() {
 	function resolvePaint(style) {
 		const fill = style._getOwn("fillColor");
 		const strokeColor = style._getOwn("strokeColor");
-		const strokeWidth = style._getOwn("strokeWidth");
-		const shadowColor = style._getOwn("shadowColor");
-		const shadowBlur = style._getOwn("shadowBlur");
-		const shadowOffset = style._getOwn("shadowOffset");
-		const dashArray = style._getOwn("dashArray");
-		return {
-			fill: fill && fill.alpha > 0 ? fill : null,
-			fillRule: style._getOwn("fillRule"),
-			paintOrder: style._getOwn("paintOrder"),
-			stroke: strokeColor && strokeColor.alpha > 0 && strokeWidth > 0 ? {
+		const strokeWidth = strokeColor && strokeColor.alpha > 0 ? style._getOwn("strokeWidth") : 0;
+		let stroke = null;
+		if (strokeColor && strokeWidth > 0) {
+			const dashArray = style._getOwn("dashArray");
+			stroke = {
 				color: strokeColor,
 				width: strokeWidth,
 				join: style._getOwn("strokeJoin"),
@@ -11968,12 +11974,25 @@ var paper = (function() {
 				dashOffset: style._getOwn("dashOffset"),
 				dashAlignment: style._getOwn("dashAlignment"),
 				scaling: style._getOwn("strokeScaling")
-			} : null,
-			shadow: shadowColor && shadowColor.alpha > 0 && (shadowBlur > 0 || !shadowOffset.isZero()) ? {
+			};
+		}
+		const shadowColor = style._getOwn("shadowColor");
+		let shadow = null;
+		if (shadowColor && shadowColor.alpha > 0) {
+			const shadowBlur = style._getOwn("shadowBlur");
+			const shadowOffset = style._getOwn("shadowOffset");
+			if (shadowBlur > 0 || !shadowOffset.isZero()) shadow = {
 				color: shadowColor,
 				blur: shadowBlur,
 				offset: shadowOffset
-			} : null
+			};
+		}
+		return {
+			fill: fill && fill.alpha > 0 ? fill : null,
+			fillRule: style._getOwn("fillRule"),
+			paintOrder: style._getOwn("paintOrder"),
+			stroke,
+			shadow
 		};
 	}
 
@@ -22405,8 +22424,15 @@ var paper = (function() {
 			return !this._segments.length;
 		}
 		_transformContent(matrix, options) {
-			const coords = new Array(6);
-			for (const segment of this._segments) segment._transformCoordinates(matrix, coords);
+			const [a, b, c, d, tx, ty] = matrix._values;
+			if (a === 1 && b === 0 && c === 0 && d === 1) for (const segment of this._segments) {
+				segment._point._x += tx;
+				segment._point._y += ty;
+			}
+			else {
+				const coords = new Array(6);
+				for (const segment of this._segments) segment._transformCoordinates(matrix, coords);
+			}
 			if (options?.strokes) this._scaleStroke(matrix);
 			if (this._curves) for (const curve of this._curves) curve._changed();
 			return true;

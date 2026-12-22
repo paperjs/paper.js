@@ -30,22 +30,34 @@ function getCanvasTransform(matrix, strokeMatrix) {
 // themselves, exactly for any matrix.
 function transformGradient(components, dest, matrix) {
     const origin = components[1];
+    const destination = components[2];
     const highlight = components[3];
     let aspect = components[4];
-    const along = components[2].subtract(origin);
-    const across = along.rotate(90);
+    const [a, b, c, d, tx, ty] = matrix._values;
+    // A translation shifts the points without changing the vector or aspect:
+    if (a === 1 && b === 0 && c === 0 && d === 1) {
+        dest[1] = (dest[1] ?? new Point())._set(origin.x + tx, origin.y + ty);
+        dest[2] = (dest[2] ?? new Point())._set(destination.x + tx, destination.y + ty);
+        if (highlight) {
+            dest[3] = (dest[3] ?? new Point())._set(highlight.x + tx, highlight.y + ty);
+        }
+        dest[4] = aspect;
+        return dest;
+    }
+    const along = destination.subtract(origin);
     // Vectors map without the translation:
     const linear = matrix._shiftless();
     const u = linear._transformPoint(along);
     const start = matrix._transformPoint(origin);
     let vector = u;
     if (!along.isZero()) {
+        const across = new Point(-along.y, along.x);
         if (components[0].radial) {
             // The ellipse with the radius along the gradient and the aspect across
             // it maps to the ellipse of the vectors u and w. Its radii and axis
             // follow from the parts of [u w] that rotate and that reflect, p and q:
             const w = linear._transformPoint(across.multiply(aspect));
-            const v = w.rotate(-90);
+            const v = new Point(w.y, -w.x);
             const p = u.add(v);
             const q = u.subtract(v);
             const pLength = p.length;
@@ -59,7 +71,7 @@ function transformGradient(components, dest, matrix) {
                 axis = new Point({ angle: (p.angle + q.angle) / 2, length: 1 });
                 // Take the axis closest to the mapped one:
                 if (abs(axis.cross(u)) > abs(axis.dot(u))) {
-                    axis = axis.rotate(90);
+                    axis = new Point(-axis.y, axis.x);
                     aspect = major / minor;
                     major = minor;
                 }
@@ -77,7 +89,7 @@ function transformGradient(components, dest, matrix) {
             // destination is where the line from the origin at right angles to the
             // mapped stripes meets the mapped end stripe.
             const stripe = linear._transformPoint(across);
-            const normal = stripe.rotate(90);
+            const normal = new Point(-stripe.y, stripe.x);
             if (!normal.isZero()) {
                 vector = normal.multiply(u.dot(normal) / normal.dot(normal));
             }
