@@ -2351,20 +2351,27 @@ describe('SceneSync', () => {
       'first render uses the view size rather than the 300x150 default'
     )
 
-    // Frame pacing: while frame 1 is in flight, further updates do not submit:
+    // Keep browsers from requesting refreshes, so that finished frames draw
+    // what came in the meantime:
+    paper.view.autoUpdate = false
+
+    // Frame pacing: a second frame submits while frame 1 is in flight, so slow
+    // frames don't skip refreshes, but further updates wait:
     paper.view.translate([10, 0])
     equals(
       renderer.update(paper.project, false),
-      false,
-      'second update while frame is in flight defers submission'
+      true,
+      'second update submits while one frame is in flight'
     )
-    paper.view.translate([10, 0])
-    equals(
-      renderer.update(paper.project, false),
-      false,
-      'third update while frame is in flight stays coalesced'
-    )
-    equals(submits, 1, 'at most one frame is in flight')
+    for (const name of ['third', 'fourth']) {
+      paper.view.translate([10, 0])
+      equals(
+        renderer.update(paper.project, false),
+        false,
+        `${name} update waits while two frames are in flight`
+      )
+    }
+    equals(submits, 2, 'at most two frames are in flight')
     equals(paper.view._needsUpdate, true, 'view stays dirty while deferred')
 
     // Completing frame 1 submits exactly one catch-up frame:
@@ -2372,15 +2379,29 @@ describe('SceneSync', () => {
     await flushMicrotasks()
     equals(
       submits,
-      2,
+      3,
       'renders once automatically after onSubmittedWorkDone resolves'
     )
     equals(paper.view._needsUpdate, false, 'view is clean after catch-up frame')
 
-    // Completing frame 2 with no new changes submits nothing more:
+    // Completing the others with no new changes submits nothing more:
+    workDoneQueue.shift()()
     workDoneQueue.shift()()
     await flushMicrotasks()
-    equals(submits, 2, 'no extra submit once idle')
+    equals(submits, 3, 'no extra submit once idle')
+
+    // Finished frames leave changes to the next refresh if it is requested:
+    for (let i = 0; i < 3; i++) {
+      paper.view.translate([10, 0])
+      renderer.update(paper.project, false)
+    }
+    equals(submits, 5, 'two more frames are in flight')
+    // Node.js has no display, so simulate the request:
+    Object.assign(paper.view, { _autoUpdate: true, _requested: true })
+    workDoneQueue.shift()()
+    await flushMicrotasks()
+    equals(submits, 5, 'finished frame draws nothing by itself')
+    equals(renderer.update(paper.project, false), true, 'refresh draws')
   })
 
   test('SceneSync encodes sub-pixel dot metrics, excludes non-solid draws, and caps crowded tiles without fallback', async () => {
