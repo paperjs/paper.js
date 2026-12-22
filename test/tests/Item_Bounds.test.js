@@ -12,6 +12,7 @@
 
 import { describe } from 'vitest'
 import paper, {
+  Color,
   CompoundPath,
   Group,
   Item,
@@ -2237,6 +2238,24 @@ describe('Item Bounds', () => {
     // The shadow is cast in the coordinates of the item:
     group.scale(2, [10, 10])
     equals(group.previewBounds, new Rectangle(-2, -2, 64, 64), 'scaled')
+  })
+
+  test('item.previewBounds leave out shadows that are not drawn', () => {
+    const path = Path.rectangle({
+      point: [10, 10],
+      size: [20, 20],
+      fillColor: 'red',
+      shadowColor: new Color(0, 0),
+      shadowOffset: [10, 5],
+      shadowBlur: 4
+    })
+    const rect = new Rectangle(10, 10, 20, 20)
+    equals(path.previewBounds, rect, 'with a transparent shadow color')
+    path.shadowColor = 'black'
+    equals(path.previewBounds, new Rectangle(10, 9, 36, 32), 'with a color')
+    path.shadowBlur = 0
+    path.shadowOffset = [0, 0]
+    equals(path.previewBounds, rect, 'without blur or offset')
   })
 
   test('item.previewBounds after rotating items with shadows', () => {

@@ -123,29 +123,30 @@ export function hitTestPath(
   // When collecting all hits for hitTestAll(), we report every
   // segment and handle in range, not just the first one:
   const hits: HitResult[] | null = options.all ? [] : null
-  const hitStroke = options.stroke && style.hasStroke()
+  const stroke = options.stroke ? style._getPaint().stroke : null
+  const hitStroke = !!stroke
   // Transparent fills are hit too, only no fill isn't, as in SVG
   // (#1157):
   const hitFill = options.fill && !!style.fillColor
   const hitCurves = options.curves
   // Aligned strokes are hit as centred strokes of twice their width, on their
   // side of the path only, see strokeItem():
-  const alignment = hitStroke ? getStrokeAlignment(path) : 'center'
-  const strokeRadius = hitStroke
-    ? style.strokeWidth / (alignment === 'center' ? 2 : 1)
+  const alignment = stroke ? getStrokeAlignment(path) : 'center'
+  const strokeRadius = stroke
+    ? stroke.width / (alignment === 'center' ? 2 : 1)
     : // Set radius to 0 when we're hit-testing fills with
       // tolerance, to handle tolerance through stroke hit-test
       // functionality. Also use 0 when hit-testing curves.
       hitFill && tolerance > 0 || hitCurves
       ? 0
       : null
-  if (strokeRadius) {
-    join = style.strokeJoin
-    cap = style.strokeCap
-    miterLimit = style.miterLimit
+  if (stroke) {
+    join = stroke.join
+    cap = stroke.cap
+    miterLimit = stroke.miterLimit
     // Add the stroke radius to tolerance padding, which is round
     // where the stroke is measured:
-    strokePadding = strokePadding.add(strokeRadius)
+    strokePadding = strokePadding.add(strokeRadius!)
   }
 
   // Checks a point where the stroke is measured, see strokeSpace:
