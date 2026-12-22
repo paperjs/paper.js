@@ -80,6 +80,45 @@ describe('paper/boolean and paper/offset', () => {
     equals(getTotalArea(unite([empty, small])), 1e-4)
   })
 
+  test('unite() with regions that do not all touch', () => {
+    // Each group of regions that touch is united on its own, also through
+    // others and inside of holes, in the order of the first regions:
+    const getRects = region =>
+      region.paths.map(path => getRect({ paths: [path] }))
+    equals(
+      getRects(
+        unite([
+          square(0, 0, 10),
+          square(100, 0, 10),
+          square(16, 0, 10),
+          square(8, 0, 10),
+          square(110, 0, 10)
+        ])
+      ),
+      [[0, 0, 26, 10], [100, 0, 20, 10]]
+    )
+    const frame = subtract(square(0, 0, 100), square(10, 10, 80))
+    const nested = unite([frame, square(200, 0, 10), square(40, 40, 20)])
+    equals(getTotalArea(nested), 3600 + 100 + 400)
+    equals(nested.paths.length, 4)
+    // Regions on their own are resolved by their own fill rules, and the result
+    // fills the same by the one of the first:
+    const twice = {
+      paths: [...square(0, 0, 10).paths, ...square(0, 0, 10).paths],
+      fillRule: 'evenodd'
+    }
+    equals(getRects(unite([square(50, 0, 10), twice])), [[50, 0, 10, 10]])
+    equals(unite([square(50, 0, 10), twice]).fillRule, 'nonzero')
+  })
+
+  test('unite() without an influence of regions far away', () => {
+    // The tolerance follows the size of what touches: The far square is large
+    // enough to close the gap between the small ones if it counted:
+    const small = [square(0, 0, 10), square(10 + 5e-5, 0, 10)]
+    equals(unite(small).paths.length, 2)
+    equals(unite([...small, square(1e4, 1e4, 1e4)]).paths.length, 3)
+  })
+
   test('contains()', () => {
     equals(contains(a, [50, 50]), true)
     equals(contains(a, [150, 50]), false)

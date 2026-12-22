@@ -29,7 +29,6 @@ import {
   getPathArea,
   getPathValues,
   getRegion,
-  getRegionBounds,
   getScope,
   getStrokeProfilePart,
   setStrokeProfileRuns,
@@ -236,14 +235,16 @@ export function traceBoolean(
 }
 
 // Combines a list of paths into the one path that path1 is operated on
-// with, see combineBalanced(). To subtract them, we subtract their union.
+// with, see uniteRegions() and combineBalanced(). To subtract them, we subtract
+// their union.
 function combinePaths(
   paths: PathItem | PathItem[] | null | undefined,
   operation: BooleanOperation
 ): PathItem | null {
   const list = [paths ?? []].flat()
-  const { booleanOperators, combineBalanced, traceRegions } =
+  const { booleanOperators, combineBalanced, traceRegions, uniteRegions } =
     getFeature('boolean')
+  const getOperandRegion = (path: PathItem) => getRegion(getOperand(path))
   // Besides those, only intersect combines several paths:
   const isUnite = operation === 'unite' || operation === 'subtract'
   const combination = isUnite ? 'unite' : 'intersect'
@@ -260,12 +261,13 @@ function combinePaths(
       : // Without them, the steps combine regions, and only the result
         // becomes an item:
         createPathItem(
-          combineBalanced(
-            list.map(path => getRegion(getOperand(path))),
-            (region1: RegionValues, region2: RegionValues) =>
-              traceRegions(region1, region2, booleanOperators[combination]),
-            isUnite ? getRegionBounds : undefined
-          )
+          isUnite
+            ? uniteRegions(list.map(getOperandRegion))
+            : combineBalanced(
+                list.map(getOperandRegion),
+                (region1: RegionValues, region2: RegionValues) =>
+                  traceRegions(region1, region2, booleanOperators.intersect)
+              )
         )
 }
 
