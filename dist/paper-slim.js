@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Dec 22 13:15:30 2026 +0100
+ * Date: Tue Dec 22 02:06:05 2026 +0100
  */
 var paper = (function() {
 
@@ -6356,6 +6356,101 @@ var paper = (function() {
 		}
 	}
 	/**
+	* Returns the SVG path data as plain descriptions of its paths, one for each
+	* move command, as the children of a compound path with this data.
+	*
+	* @param data the path data
+	* @return the paths, with their segments as [point, handleIn, handleOut]
+	*/
+	function parseSvgPath(data) {
+		const paths = [];
+		readSvgPath(data, createPathBuilder(paths));
+		return paths;
+	}
+	/**
+	* Returns the handles of the cubic curve that is exactly the quadratic curve,
+	* two thirds of the way from its ends to its handle.
+	*
+	* @param from the start of the quadratic curve
+	* @param handle its handle
+	* @param to its end
+	* @return the cubic curve's two handles, in absolute coordinates
+	*/
+	function getCubicHandles(from, handle, to) {
+		return [handle.add(from.subtract(handle).multiply(1 / 3)), handle.add(to.subtract(handle).multiply(1 / 3))];
+	}
+	/**
+	* Returns a builder that adds the paths that its commands draw to the plain
+	* descriptions of paths, one for each move command.
+	*
+	* @param paths receives the paths, with their segments as
+	*     [point, handleIn, handleOut]
+	* @return the builder
+	*/
+	function createPathBuilder(paths) {
+		const getPath = () => {
+			const path = paths.at(-1);
+			if (!path) throw new Error("Unable to draw without a moveTo() command first.");
+			return path;
+		};
+		const getCurrent = () => getPath().segments.at(-1);
+		const add = (segments) => {
+			getPath().segments.push(...segments);
+		};
+		const builder = {
+			moveTo({ x, y }) {
+				paths.push({
+					segments: [[
+						[x, y],
+						[0, 0],
+						[0, 0]
+					]],
+					closed: false
+				});
+			},
+			lineTo({ x, y }) {
+				add([[
+					[x, y],
+					[0, 0],
+					[0, 0]
+				]]);
+			},
+			cubicCurveTo(handle1, handle2, to) {
+				const current = getCurrent();
+				const [[x, y]] = current;
+				current[2] = [handle1.x - x, handle1.y - y];
+				add([[
+					[to.x, to.y],
+					[handle2.x - to.x, handle2.y - to.y],
+					[0, 0]
+				]]);
+			},
+			quadraticCurveTo(handle, to) {
+				builder.cubicCurveTo(...getCubicHandles(new Point(getCurrent()[0]), handle, to), to);
+			},
+			arcTo(to, radius, rotation, clockwise, large) {
+				const current = getCurrent();
+				const [first, ...segments] = createEllipticArc(new Point(current[0]), to, radius, rotation, clockwise, large);
+				if (first) {
+					current[2] = first[2];
+					add(segments);
+				}
+			},
+			closePath(tolerance) {
+				const path = getPath();
+				const { segments } = path;
+				const first = segments[0];
+				const last = segments.at(-1);
+				path.closed = true;
+				if (first !== last && new Point(first[0]).isClose(new Point(last[0]), tolerance)) {
+					first[1] = last[1];
+					segments.pop();
+				}
+			}
+		};
+		return builder;
+	}
+	/**
 	* Writes a path as SVG path data, from the absolute coordinates of its
 	* segments, which the path items transform first.
 	*
@@ -9916,9 +10011,12 @@ var paper = (function() {
 	* @private
 	*/
 	async function fetchText(url) {
+		return (await fetchResponse(url)).text();
+	}
+	async function fetchResponse(url) {
 		const response = await (getWindow() || globalThis).fetch(url);
 		if (!response.ok) throw new Error(`Unable to load '${url}' (status ${response.status}).`);
-		return response.text();
+		return response;
 	}
 
 //#endregion
@@ -11969,6 +12067,9 @@ var paper = (function() {
 		*/
 		static get(id) {
 			return PaperScope.#scopes[id] ?? null;
+		}
+		static _getScopes() {
+			return Object.values(PaperScope.#scopes);
 		}
 		static {
 			registerClasses$1({ PaperScope: this });
@@ -22972,7 +23073,7 @@ var paper = (function() {
 		quadraticCurveTo(...args) {
 			const [control, end] = getCommandPoints(args, 2);
 			const current = getCurrentSegment(this)._point;
-			this.cubicCurveTo(control.add(current.subtract(control).multiply(1 / 3)), control.add(end.subtract(control).multiply(1 / 3)), end);
+			this.cubicCurveTo(...getCubicHandles(current, control, end), end);
 			return this;
 		}
 		curveTo(through, to, time = .5) {
@@ -24956,6 +25057,7 @@ var paper = (function() {
 //#endregion
 //#region src/text/TextItem.ts
 	const { max: max$7, PI: PI$1 } = Math;
+	const barOutline = parseSvgPath("M0,0h1v1h-1z");
 	const thicknessDivisor = 15;
 	const underlineDivisor = 8;
 	const strikethroughRise = .3;
@@ -25018,7 +25120,7 @@ var paper = (function() {
 		_changed(flags) {
 			super._changed(flags);
 			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE | ChangeFlag.PAINT)) {
-				this._layout = this._fontMetrics = null;
+				this._layout = this._fontMetrics = this._outlines = null;
 				const next = this.nextTextItem;
 				if (next) next._changed(ChangeFlag.GEOMETRY);
 			}
@@ -25218,6 +25320,85 @@ var paper = (function() {
 				return range;
 			});
 		}
+		/**
+		* Creates the outlines of the text's letters as paths, a compound path for
+		* each run of its lines in the run's style, in a group with the text's
+		* attributes. The letters' outlines are known for text in the fonts that
+		* fontkit shapes, see `paper/fontkit`, so all its runs need to be set in
+		* them, and none can mix directions, such as Hebrew with numbers.
+		*
+		* @param insert specifies whether the group should be inserted into the
+		*     scene graph, above the text item, `settings.insertItems` by default
+		* @return the group of the outlines
+		*/
+		createOutlines(insert) {
+			if (!this._isOutlined()) throw new Error("Unable to create outlines of text that fontkit does not shape, see paper/fontkit.");
+			const group = new Group({ insert: false });
+			group.copyAttributes(this);
+			const paths = this._getOutlines().filter(({ style, fillOnly }) => !fillOnly || style._getPaint().fill).map(createOutlinePath);
+			const inverse = this._matrix.inverted();
+			if (inverse) for (const path of paths) path._style._transformColors(inverse);
+			group.addChildren(paths);
+			if (insert ?? getScope().settings.insertItems) group.insertAbove(this);
+			return group;
+		}
+		_isOutlined() {
+			return this._getLayout().every((line) => line.pieces.every((piece) => piece.shaping));
+		}
+		_getOutlines() {
+			if (!this._outlines) {
+				const story = this._story;
+				const outlines = [];
+				let paragraph = null;
+				for (const line of this._getLayout()) {
+					if (!paragraph || line.start > paragraph.end) paragraph = story._getParagraph(line.start);
+					const { direction } = paragraph.style;
+					for (const piece of line.pieces) {
+						const { shaping, style } = piece;
+						if (!shaping) continue;
+						const { typeface, size, spacing } = shaping;
+						const matrix = new Matrix().translate(piece.x, line.y + piece.y).rotate(piece.rotation);
+						if (style.underline || style.strikethrough) {
+							const bars = [];
+							const addBar = (y) => {
+								bars.push({
+									outline: barOutline,
+									matrix: matrix.clone().translate(piece.dx, y).scale(piece.width, size / thicknessDivisor)
+								});
+							};
+							if (style.underline) addBar(size / underlineDivisor);
+							if (style.strikethrough) addBar(-size * strikethroughRise);
+							outlines.push({
+								style,
+								glyphs: bars,
+								fillOnly: true
+							});
+						}
+						matrix.scale(piece.scale.x, piece.scale.y);
+						const unit = size / typeface.font.unitsPerEm;
+						const { glyphs, positions } = typeface.getRun(piece.content, direction);
+						const letters = [];
+						let x = piece.dx / piece.scale.x;
+						for (let i = 0; i < glyphs.length; i++) {
+							const { xAdvance, xOffset, yOffset } = positions[i];
+							const outline = typeface.getOutline(glyphs[i].id);
+							if (outline.length) letters.push({
+								outline,
+								matrix: matrix.clone().translate(x + xOffset * unit, -yOffset * unit).scale(unit, -unit)
+							});
+							x += xAdvance * unit + spacing;
+						}
+						if (letters.length) outlines.push({
+							style,
+							glyphs: letters,
+							fillOnly: false
+						});
+					}
+				}
+				this._outlines = outlines;
+			}
+			return this._outlines;
+		}
 		_drawGeometry(ctx, matrix) {
 			drawRectangle(ctx, this.internalBounds, matrix);
 		}
@@ -25236,6 +25417,7 @@ var paper = (function() {
 					}
 					for (const piece of line.pieces) {
 						const { style, size } = piece;
+						if (param.skipOutlined && piece.shaping) continue;
 						const { fill, stroke, paintOrder } = style._getPaint();
 						const hasFill = !!fill;
 						const hasStroke = !!stroke;
@@ -25385,6 +25567,18 @@ var paper = (function() {
 			...fields
 		};
 	}
+	function createOutlinePath({ style, glyphs, fillOnly }) {
+		const path = createPathItem({
+			paths: glyphs.flatMap(({ outline, matrix }) => outline.map(({ segments, closed }) => ({
+				segments: transformSegments(segments, matrix),
+				closed
+			}))),
+			fillRule: "nonzero"
+		});
+		path.style = style;
+		if (fillOnly) path.strokeColor = null;
+		return path;
+	}
 
 //#endregion
 //#region src/text/measure.ts
@@ -25442,14 +25636,21 @@ var paper = (function() {
 		let groupWidth = 0;
 		let previous = null;
 		function advance(piece, text) {
-			if (!(previous?.font === piece.font && previous.tracking === piece.tracking && previous.scale.equals(piece.scale) && previous.y === piece.y)) {
+			if (!(previous?.font === piece.font && !previous.shaping === !piece.shaping && previous.tracking === piece.tracking && previous.scale.equals(piece.scale) && previous.y === piece.y)) {
 				group = "";
 				groupWidth = 0;
 			}
 			const before = groupWidth;
 			group += text;
-			groupWidth = getTextWidth(view, piece.font, group, piece.tracking, direction) * piece.scale.x;
+			groupWidth = getWidth(piece, group) * piece.scale.x;
 			return groupWidth - before;
+		}
+		function getWidth({ shaping, font, tracking }, text) {
+			if (shaping) {
+				const { typeface, size, spacing } = shaping;
+				const run = typeface.getRun(text, direction);
+				return run.advanceWidth * size / typeface.font.unitsPerEm + spacing * run.glyphs.length;
+			} else return getTextWidth(view, font, text, tracking, direction);
 		}
 		function add(piece, text, from, to, extra) {
 			const shown = formatPieceText(text, piece.isUppercase);
@@ -25473,6 +25674,8 @@ var paper = (function() {
 			if (from < to || start === end && from === to && !lineHeight) {
 				const { style } = run;
 				const piece = getTextSetting(item, style);
+				const text = content.slice(from, to);
+				if (!piece.shaping?.typeface.canShape(text, direction)) piece.shaping = null;
 				const kerning = style.letterKerning;
 				if (byLetter || kerning != null || piece.rotation) {
 					letters ??= story._getLetters();
@@ -25483,7 +25686,7 @@ var paper = (function() {
 							add(piece, letter.content, letter._start, letter._end, (kerning || 0) / 1e3 * piece.size);
 						}
 					}
-				} else add(piece, content.slice(from, to), from, to, 0);
+				} else add(piece, text, from, to, 0);
 				lineHeight = max$6(lineHeight, piece.lineHeight);
 				ascent = max$6(ascent, piece.ascent - piece.y);
 				descent = max$6(descent, piece.descent + piece.y);
@@ -25509,14 +25712,22 @@ var paper = (function() {
 		const font = style._getCanvasFont(size);
 		const position = style.baselinePosition;
 		const scale = Point.coerce(style.letterScaling);
+		const typeface = findFeature("fontkit")?.findTypeface(style);
+		const letterSize = size * baselinePositions[position].size;
+		const shaping = typeface ? {
+			typeface,
+			size: letterSize,
+			spacing: style.letterTracking / 1e3 * letterSize
+		} : null;
 		const cache = item._fontMetrics ??= {};
-		const metrics = cache[font] ??= getFontMetrics(item.view, font) ?? {
+		const metrics = cache[font] ??= typeface?.getMetrics(letterSize) ?? getFontMetrics(item.view, font) ?? {
 			ascent: fallbackAscent * size,
 			descent: fallbackDescent * size
 		};
 		return {
 			style,
 			font,
+			shaping,
 			tracking: style._getCanvasLetterSpacing(),
 			size,
 			ascent: metrics.ascent * scale.y,

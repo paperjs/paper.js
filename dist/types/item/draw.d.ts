@@ -13,6 +13,7 @@ export type DrawParam = {
     updateMatrix?: boolean;
     clipItem?: Item | null;
     dontShadow?: boolean;
+    skipOutlined?: boolean;
     areas?: Rectangle[];
     clip?: Rectangle;
     isMoved?: boolean;

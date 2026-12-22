@@ -1,9 +1,11 @@
 import { Point, Rectangle } from '../internal.ts';
 import type { TextItem } from './TextItem.ts';
+import type { Typeface } from '../fontkit/index.ts';
 import type { Direction, Justification, Style } from '../style/Style.ts';
 export type TextSetting = {
     style: Style;
     font: string;
+    shaping: TextShaping | null;
     tracking: string;
     size: number;
     ascent: number;
@@ -13,6 +15,11 @@ export type TextSetting = {
     scale: Point;
     rotation: number;
     isUppercase: boolean;
+};
+export type TextShaping = {
+    typeface: Typeface;
+    size: number;
+    spacing: number;
 };
 export type TextPiece = TextSetting & {
     content: string;

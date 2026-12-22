@@ -24,11 +24,13 @@ export interface DotEvalResult {
 interface CpuSceneData {
     segs: Float32Array;
     cubics: Uint32Array;
+    instances: ArrayBuffer;
     transforms: Float32Array;
     paintF: Float32Array;
     paintU: Uint32Array;
     itemCount: number;
     cubicCount: number;
+    instanceCount: number;
 }
 /**
  * Self-contained WebGPU compute pipeline that renders the vector scene. Sizes all working

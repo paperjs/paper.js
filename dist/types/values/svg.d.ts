@@ -1,7 +1,7 @@
 import { Formatter } from '../util/Formatter.ts';
 import { Point } from '../basic/Point.ts';
 import { Size } from '../basic/Size.ts';
-import type { PathValues } from './path.ts';
+import type { PathValues, SegmentValues } from './path.ts';
 export type PathBuilder = {
     moveTo(point: Point): void;
     lineTo(point: Point): void;
@@ -18,6 +18,10 @@ export type PathBuilder = {
  *     parseSvgPath()
  */
 export declare function readSvgPath(data: string, builder: PathBuilder): void;
+export type BuiltPath = {
+    segments: SegmentValues[];
+    closed: boolean;
+};
 /**
  * Returns the SVG path data as plain descriptions of its paths, one for each
  * move command, as the children of a compound path with this data.
@@ -25,7 +29,26 @@ export declare function readSvgPath(data: string, builder: PathBuilder): void;
  * @param data the path data
  * @return the paths, with their segments as [point, handleIn, handleOut]
  */
-export declare function parseSvgPath(data: string): PathValues[];
+export declare function parseSvgPath(data: string): BuiltPath[];
+/**
+ * Returns the handles of the cubic curve that is exactly the quadratic curve,
+ * two thirds of the way from its ends to its handle.
+ *
+ * @param from the start of the quadratic curve
+ * @param handle its handle
+ * @param to its end
+ * @return the cubic curve's two handles, in absolute coordinates
+ */
+export declare function getCubicHandles(from: Point, handle: Point, to: Point): [Point, Point];
+/**
+ * Returns a builder that adds the paths that its commands draw to the plain
+ * descriptions of paths, one for each move command.
+ *
+ * @param paths receives the paths, with their segments as
+ *     [point, handleIn, handleOut]
+ * @return the builder
+ */
+export declare function createPathBuilder(paths: BuiltPath[]): PathBuilder;
 /**
  * Returns the plain descriptions of paths as SVG path data.
  *

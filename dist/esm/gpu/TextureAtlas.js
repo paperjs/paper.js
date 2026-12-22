@@ -171,7 +171,9 @@ function createTempCanvas(w, h) {
 /**
  * Renders a {@link TextItem} onto a tight canvas at `scale` via `item._draw()`
  * with `dontShadow: true` so the GPU shader applies opacity, blend mode, and
- * shadows without mutating any item properties.
+ * shadows without mutating any item properties, and `skipOutlined: true` as
+ * the letters with known outlines are drawn as paths, see
+ * TextItem#_getOutlines().
  */
 export function rasterizeTextItem(item, rect, scale) {
     if (!item._story._content) {
@@ -188,7 +190,8 @@ export function rasterizeTextItem(item, rect, scale) {
         matrices: [mx],
         updateMatrix: false,
         pixelRatio: scale,
-        dontShadow: true
+        dontShadow: true,
+        skipOutlined: true
     });
     ctx.restore();
     return { canvas, bounds: rect, pixelW, pixelH };

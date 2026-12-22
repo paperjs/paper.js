@@ -10,12 +10,13 @@
  * All rights reserved.
  */
 import { MAX_WORK_PER_TILE, SHADER_ALLOC_TILES, SHADER_CLEAR, SHADER_COARSE, SHADER_FLATTEN, SHADER_TILE_SEGS, createFineShader } from "./shaders.js";
-import { CUBIC_END_CAP, CUBIC_FILL_ONLY, CUBIC_START_CAP, CUBIC_STROKE_ONLY, DOT_MAX_AREA, DOT_MAX_PX, INVALID_U32, PAINT_AS_DOT, PAINT_BYTES, PAINT_HAS_FILL, PAINT_HAS_STROKE, PAINT_STRIDE, PAINT_STROKE_FIRST, PAINT_STROKE_SCALING } from "../gpu/SceneSync.js";
+import { CUBIC_END_CAP, CUBIC_FILL_ONLY, CUBIC_ITEM_MASK, CUBIC_START_CAP, CUBIC_STROKE_ONLY, DOT_MAX_AREA, DOT_MAX_PX, INSTANCE_BYTES, INSTANCE_STRIDE, INVALID_U32, PAINT_AS_DOT, PAINT_BYTES, PAINT_HAS_FILL, PAINT_HAS_STROKE, PAINT_STRIDE, PAINT_STROKE_FIRST, PAINT_STROKE_SCALING } from "../gpu/SceneSync.js";
 export { MAX_WORK_PER_TILE };
 const { abs, ceil, floor, hypot, max, min, PI, sqrt, SQRT2 } = Math;
 const SCENE_BUF_SPECS = [
     ['segs', 24],
     ['cubics', 16],
+    ['instances', INSTANCE_BYTES],
     ['transforms', 32],
     ['paints', PAINT_BYTES],
     ['gradients', 48],
@@ -48,6 +49,7 @@ export class WebGpuPipeline {
     #sceneBufs = {
         segs: { buf: null, cap: 0 },
         cubics: { buf: null, cap: 0 },
+        instances: { buf: null, cap: 0 },
         transforms: { buf: null, cap: 0 },
         paints: { buf: null, cap: 0 },
         gradients: { buf: null, cap: 0 },
@@ -58,7 +60,7 @@ export class WebGpuPipeline {
     // The scene's local curve sums, computed again when its curves change:
     #itemStats = null;
     #numCubics = 0;
-    #numItems = 0;
+    #numInstances = 0;
     #numDraws = 0;
     #uniformBuf = null;
     #countersBuf = null;
@@ -242,17 +244,19 @@ export class WebGpuPipeline {
     uploadScene(scene) {
         const device = this.#device;
         if (device) {
-            this.#numItems = scene.itemCount;
             this.#numDraws = max(scene.itemCount * 2, 1);
             this.#numCubics = scene.cubicCount;
+            this.#numInstances = scene.instanceCount;
             this.#cpuScene = {
                 segs: scene.segs,
                 cubics: scene.cubics,
+                instances: scene.instances,
                 transforms: scene.transforms,
                 paintF: new Float32Array(scene.paints),
                 paintU: new Uint32Array(scene.paints),
                 itemCount: scene.itemCount,
-                cubicCount: scene.cubicCount
+                cubicCount: scene.cubicCount,
+                instanceCount: scene.instanceCount
             };
             this.#itemStats = null;
             let grewSceneBuf = false;
@@ -388,7 +392,7 @@ export class WebGpuPipeline {
         u[18] = this.#tilesX;
         u[19] = this.#tilesY;
         u[20] = this.#numCubics;
-        u[21] = this.#numItems;
+        u[21] = this.#numInstances;
         u[22] = this.#numDraws;
         u[23] = this.#numTiles;
         u[24] = this.#maxFlatSegs;
@@ -421,7 +425,7 @@ export class WebGpuPipeline {
         if (bounds.flatSegs > 0) {
             cp.setPipeline(this.#pFlatten);
             cp.setBindGroup(0, this.#bgFlatten);
-            dispatch1D(this.#numCubics);
+            dispatch1D(this.#numCubics + this.#numInstances);
         }
         cp.setPipeline(this.#pAllocTiles);
         cp.setBindGroup(0, this.#bgAllocTiles);
@@ -605,7 +609,8 @@ export class WebGpuPipeline {
                     { binding: 4, resource: { buffer: sb.paints.buf } },
                     { binding: 5, resource: { buffer: this.#countersBuf } },
                     { binding: 6, resource: { buffer: this.#drawBboxBuf } },
-                    { binding: 7, resource: { buffer: this.#flatSegsBuf } }
+                    { binding: 7, resource: { buffer: this.#flatSegsBuf } },
+                    { binding: 8, resource: { buffer: sb.instances.buf } }
                 ]
             });
             this.#bgAllocTiles = device.createBindGroup({
@@ -668,26 +673,30 @@ export class WebGpuPipeline {
 // Per item: local control-point bounds (x0, y0, x1, y1), the sum of the square
 // roots of the curves' flatness errors, the numbers of curves and lines, the
 // length of their control polygons, the numbers of their caps and joins, and
-// the indices of its first and last curve:
-const ITEM_STATS_STRIDE = 12;
+// the indices of its first and last curve and instance:
+const ITEM_STATS_STRIDE = 14;
 /**
  * Sums up the curves of each packed item in its local coordinates, for
  * computeSceneBufferBounds() to bound its shader counts under any view.
  */
 export function computeItemStats(scene) {
-    const { segs, cubics, itemCount, cubicCount } = scene;
-    const stats = new Float64Array(itemCount * ITEM_STATS_STRIDE);
-    for (let i = 0; i < itemCount; i++) {
-        const so = i * ITEM_STATS_STRIDE;
-        stats[so] = stats[so + 1] = stats[so + 10] = Infinity;
-        stats[so + 2] = stats[so + 3] = -Infinity;
-    }
-    for (let i = 0; i < cubicCount; i++) {
+    const { segs, cubics, instances, itemCount } = scene;
+    const { cubicCount, instanceCount } = scene;
+    const createStats = (count) => {
+        const stats = new Float64Array(count * ITEM_STATS_STRIDE);
+        for (let so = 0; so < stats.length; so += ITEM_STATS_STRIDE) {
+            stats[so] = stats[so + 1] = Infinity;
+            stats[so + 2] = stats[so + 3] = -Infinity;
+            stats[so + 10] = stats[so + 12] = Infinity;
+            stats[so + 11] = stats[so + 13] = -1;
+        }
+        return stats;
+    };
+    const addCurve = (stats, so, i) => {
         const ci = i * 4;
         const o1 = cubics[ci] * 6;
         const o2 = cubics[ci + 1] * 6;
         const info = cubics[ci + 3];
-        const so = (info & 0x0fffffff) * ITEM_STATS_STRIDE;
         const x0 = segs[o1];
         const y0 = segs[o1 + 1];
         const x3 = segs[o2];
@@ -713,10 +722,64 @@ export function computeItemStats(scene) {
         stats[so + 8] += ((info & CUBIC_START_CAP ? 1 : 0) +
             (info & CUBIC_END_CAP ? 1 : 0));
         stats[so + 9] += cubics[ci + 2] !== INVALID_U32 ? 1 : 0;
-        stats[so + 10] = min(stats[so + 10], i);
-        stats[so + 11] = i;
+    };
+    const stats = createStats(itemCount);
+    for (let i = 0; i < cubicCount; i++) {
+        const itemIdx = cubics[i * 4 + 3] & CUBIC_ITEM_MASK;
+        if (itemIdx !== CUBIC_ITEM_MASK) {
+            const so = itemIdx * ITEM_STATS_STRIDE;
+            addCurve(stats, so, i);
+            stats[so + 10] = min(stats[so + 10], i);
+            stats[so + 11] = i;
+        }
+    }
+    // Sum up the curves of each shape once, then add them for its instances,
+    // stretched by the matrices that place them:
+    const shapes = new Map();
+    const instF = new Float32Array(instances);
+    const instU = new Uint32Array(instances);
+    for (let i = 0; i < instanceCount; i++) {
+        const io = i * INSTANCE_STRIDE;
+        const start = instU[io + 6];
+        let shape = shapes.get(start);
+        if (!shape) {
+            shape = createStats(1);
+            const end = start + instU[io + 7];
+            for (let j = start; j < end; j++) {
+                addCurve(shape, 0, j);
+            }
+            shapes.set(start, shape);
+        }
+        const [x0, y0, x1, y1] = shape;
+        const a = instF[io];
+        const c = instF[io + 1];
+        const tx = instF[io + 2];
+        const b = instF[io + 3];
+        const d = instF[io + 4];
+        const ty = instF[io + 5];
+        const stretch = getStretch(a, b, c, d);
+        const so = instU[io + 8] * ITEM_STATS_STRIDE;
+        stats[so] = min(stats[so], min(a * x0, a * x1) + min(c * y0, c * y1) + tx);
+        stats[so + 1] = min(stats[so + 1], min(b * x0, b * x1) + min(d * y0, d * y1) + ty);
+        stats[so + 2] = max(stats[so + 2], max(a * x0, a * x1) + max(c * y0, c * y1) + tx);
+        stats[so + 3] = max(stats[so + 3], max(b * x0, b * x1) + max(d * y0, d * y1) + ty);
+        stats[so + 4] += sqrt(stretch) * shape[4];
+        stats[so + 5] += shape[5];
+        stats[so + 6] += shape[6];
+        stats[so + 7] += stretch * shape[7];
+        stats[so + 8] += shape[8];
+        stats[so + 9] += shape[9];
+        stats[so + 12] = min(stats[so + 12], i);
+        stats[so + 13] = i;
     }
     return stats;
+}
+// Returns the most that the matrix stretches a length, its largest singular
+// value, with a margin for f32 rounding on the GPU:
+function getStretch(a, b, c, d) {
+    const sum = a * a + b * b + c * c + d * d;
+    const det = a * d - b * c;
+    return sqrt((sum + sqrt(max(sum * sum - 4 * det * det, 0))) / 2) * 1.001;
 }
 /**
  * Evaluates whether a packed item renders as a sub-pixel dot at the given
@@ -826,7 +889,9 @@ export function evaluateDotItem(scene, itemIdx, viewMatrix, pixelRatio) {
  * and per-tile cap status from the packed scene and view matrix.
  */
 export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, height, itemStats = computeItemStats(scene)) {
-    const { segs, cubics, transforms, itemCount } = scene;
+    const { segs, cubics, instances, transforms, itemCount } = scene;
+    const instF = new Float32Array(instances);
+    const instU = new Uint32Array(instances);
     const paintF = 'paintF' in scene ? scene.paintF : new Float32Array(scene.paints);
     const paintU = 'paintU' in scene ? scene.paintU : new Uint32Array(scene.paints);
     const tilesX = ceil(width / 16);
@@ -927,15 +992,15 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
             maxTx[drawId] = max(maxTx[drawId], floor(x1 / 16));
             maxTy[drawId] = max(maxTy[drawId], floor(y1 / 16));
         };
-        // Counts one curve as the shaders do, for items that cross the edges
-        // where the shaders cull curves:
-        const addCurve = (i) => {
+        // Counts one curve of the item as the shaders do, with its points placed by
+        // the matrix at the offset, for items that cross the edges where the
+        // shaders cull curves:
+        const addCurve = (i, itemIdx, matrices, mo) => {
             const ci = i * 4;
             const seg0 = cubics[ci];
             const seg1 = cubics[ci + 1];
             const nextSeg = cubics[ci + 2];
             const info = cubics[ci + 3];
-            const itemIdx = info & 0x0fffffff;
             const po = itemIdx * PAINT_STRIDE;
             const flags = paintU[po + 11];
             const fillOnly = (info & CUBIC_FILL_ONLY) !== 0;
@@ -948,13 +1013,12 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
             if (!hasFill && !hasStroke) {
                 return;
             }
-            const to = itemIdx * 8;
-            const m0 = transforms[to];
-            const m1 = transforms[to + 1];
-            const m2 = transforms[to + 2];
-            const m4 = transforms[to + 4];
-            const m5 = transforms[to + 5];
-            const m6 = transforms[to + 6];
+            const m0 = matrices[mo];
+            const m1 = matrices[mo + 1];
+            const m2 = matrices[mo + 2];
+            const m4 = matrices[mo + 4];
+            const m5 = matrices[mo + 5];
+            const m6 = matrices[mo + 6];
             const o1 = seg0 * 6;
             const o2 = seg1 * 6;
             const rx0 = segs[o1];
@@ -992,7 +1056,10 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
                 p2x = a * wx2 + c * wy2 + tx;
                 p2y = b * wx2 + d * wy2 + ty;
             }
-            const itemScale = sqrt(max(abs(m0 * m5 - m1 * m4), 1e-8));
+            const to = itemIdx * 8;
+            const det = (transforms[to] * transforms[to + 5] -
+                transforms[to + 1] * transforms[to + 4]);
+            const itemScale = sqrt(max(abs(det), 1e-8));
             const strokeScale = flags & PAINT_STROKE_SCALING ? viewScale * itemScale : pixelRatio;
             const halfW = hasStroke ? strokeW * 0.5 * strokeScale : 0;
             const miterLimit = paintF[po + 9];
@@ -1148,19 +1215,40 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
                 maxY + padMax + 2 > height ||
                 maxX + padMax + 2 > width) {
                 for (let i = itemStats[so + 10]; i <= itemStats[so + 11]; i++) {
-                    if ((cubics[i * 4 + 3] & 0x0fffffff) === itemIdx) {
-                        addCurve(i);
+                    if ((cubics[i * 4 + 3] & CUBIC_ITEM_MASK) === itemIdx) {
+                        addCurve(i, itemIdx, transforms, to);
+                    }
+                }
+                for (let i = itemStats[so + 12]; i <= itemStats[so + 13]; i++) {
+                    const io = i * INSTANCE_STRIDE;
+                    if (instU[io + 8] === itemIdx) {
+                        const ia = instF[io];
+                        const ic = instF[io + 1];
+                        const itx = instF[io + 2];
+                        const ib = instF[io + 3];
+                        const id = instF[io + 4];
+                        const ity = instF[io + 5];
+                        const placed = [
+                            wa * ia + wc * ib,
+                            wa * ic + wc * id,
+                            wa * itx + wc * ity + wtx,
+                            0,
+                            wb * ia + wd * ib,
+                            wb * ic + wd * id,
+                            wb * itx + wd * ity + wty
+                        ];
+                        const start = instU[io + 6];
+                        const end = start + instU[io + 7];
+                        for (let j = start; j < end; j++) {
+                            addCurve(j, itemIdx, placed, 0);
+                        }
                     }
                 }
                 continue;
             }
-            // The largest singular value of the device matrix bounds how much it
-            // stretches the curves' flatness errors and control polygons, with a
-            // margin for f32 rounding on the GPU:
-            const sumSq = ma * ma + mb * mb + mc * mc + md * md;
-            const det = ma * md - mb * mc;
-            const stretch = (sqrt((sumSq + sqrt(max(sumSq * sumSq - 4 * det * det, 0))) / 2) *
-                1.001);
+            // Bound how much the device matrix stretches the curves' flatness errors
+            // and control polygons:
+            const stretch = getStretch(ma, mb, mc, md);
             // Each curve flattens into ceil(sqrt(3 * err)) + 1 <= sqrt(3 * err) + 2
             // segments, each line into one:
             const segments = (sqrt(3 * stretch) * itemStats[so + 4] +

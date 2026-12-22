@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Point, Rectangle, baselinePositions, getFontMetrics, getTextWidth } from "../internal.js";
+import { Point, Rectangle, baselinePositions, findFeature, getFontMetrics, getTextWidth } from "../internal.js";
 const { min, max } = Math;
 // Lays the story out from `start` to `end` along a straight baseline from
 // x = 0: the pieces of its runs, each with its style, place and extent,
@@ -36,6 +36,7 @@ export function measureLine(item, start, end, direction, { byLetter } = {}) {
     // Returns the advance of `text` after the group measured so far:
     function advance(piece, text) {
         if (!(previous?.font === piece.font &&
+            !previous.shaping === !piece.shaping &&
             previous.tracking === piece.tracking &&
             previous.scale.equals(piece.scale) &&
             previous.y === piece.y)) {
@@ -44,9 +45,21 @@ export function measureLine(item, start, end, direction, { byLetter } = {}) {
         }
         const before = groupWidth;
         group += text;
-        groupWidth = (getTextWidth(view, piece.font, group, piece.tracking, direction) *
-            piece.scale.x);
+        groupWidth = getWidth(piece, group) * piece.scale.x;
         return groupWidth - before;
+    }
+    // Returns the width of `text`, as fontkit shapes it where it can, else as
+    // the browser does:
+    function getWidth({ shaping, font, tracking }, text) {
+        if (shaping) {
+            const { typeface, size, spacing } = shaping;
+            const run = typeface.getRun(text, direction);
+            return (run.advanceWidth * size / typeface.font.unitsPerEm +
+                spacing * run.glyphs.length);
+        }
+        else {
+            return getTextWidth(view, font, text, tracking, direction);
+        }
     }
     // Adds the piece of `text`, from `from` to `to` in the story, with
     // `extra` space after it:
@@ -73,6 +86,10 @@ export function measureLine(item, start, end, direction, { byLetter } = {}) {
         if (from < to || start === end && from === to && !lineHeight) {
             const { style } = run;
             const piece = getTextSetting(item, style);
+            const text = content.slice(from, to);
+            if (!piece.shaping?.typeface.canShape(text, direction)) {
+                piece.shaping = null;
+            }
             const kerning = style.letterKerning;
             if (byLetter || kerning != null || piece.rotation) {
                 // Walk the letters once, through all the runs:
@@ -89,7 +106,7 @@ export function measureLine(item, start, end, direction, { byLetter } = {}) {
                 }
             }
             else {
-                add(piece, content.slice(from, to), from, to, 0);
+                add(piece, text, from, to, 0);
             }
             lineHeight = max(lineHeight, piece.lineHeight);
             ascent = max(ascent, piece.ascent - piece.y);
@@ -120,16 +137,29 @@ export function getTextSetting(item, style) {
     const font = style._getCanvasFont(size);
     const position = style.baselinePosition;
     const scale = Point.coerce(style.letterScaling);
+    const typeface = findFeature('fontkit')?.findTypeface(style);
+    // Superscripts and subscripts are set smaller, see Style#_getCanvasFont():
+    const letterSize = size * baselinePositions[position].size;
+    const shaping = typeface
+        ? {
+            typeface,
+            size: letterSize,
+            spacing: style.letterTracking / 1000 * letterSize
+        }
+        : null;
     // The font's metrics, kept until the text changes, as its layout, or
     // guessed from its size without them:
     const cache = (item._fontMetrics ??= {});
-    const metrics = (cache[font] ??= getFontMetrics(item.view, font) ?? {
-        ascent: fallbackAscent * size,
-        descent: fallbackDescent * size
-    });
+    const metrics = (cache[font] ??= (typeface?.getMetrics(letterSize) ??
+        getFontMetrics(item.view, font) ??
+        {
+            ascent: fallbackAscent * size,
+            descent: fallbackDescent * size
+        }));
     return {
         style,
         font,
+        shaping,
         tracking: style._getCanvasLetterSpacing(),
         size,
         ascent: metrics.ascent * scale.y,

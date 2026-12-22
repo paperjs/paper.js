@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Color, CompoundPath, Group, Matrix, Path, Raster, Rectangle, Shape, SymbolItem, TextItem, clamp, getCurveLength, getCurveValues, getPathDashes, getPathSegments, getStrokeAlignment, withInheritedStyle } from "../internal.js";
+import { ChangeFlag, Color, CompoundPath, Group, Matrix, Path, Raster, Rectangle, Shape, SymbolItem, TextItem, clamp, createOutlinePath, getCurveLength, getCurveValues, getPathDashes, getPathSegments, getStrokeAlignment, withInheritedStyle } from "../internal.js";
 import { TextureAtlas, rasterizeShadowBitmap, rasterizeTextItem } from "./TextureAtlas.js";
 const { PI, abs, hypot, max, min, sqrt } = Math;
 export const INVALID_U32 = 0xffffffff;
@@ -42,6 +42,15 @@ export const CUBIC_START_CAP = 1 << 28;
 export const CUBIC_END_CAP = 1 << 29;
 export const CUBIC_FILL_ONLY = 1 << 30;
 export const CUBIC_STROKE_ONLY = 1 << 31;
+export const CUBIC_ITEM_MASK = 0x0fffffff;
+// Shapes that are drawn at several places, such as the letters of text, pack
+// their curves once, with CUBIC_ITEM_MASK in place of an item, and an instance
+// for each place: the matrix that places the shape in its item (a, c, tx, b, d,
+// ty), then the first of its curves, their number and the item, as u32. Shapes
+// of many curves take several, to share the work among the shader's threads:
+export const INSTANCE_STRIDE = 9;
+export const INSTANCE_BYTES = INSTANCE_STRIDE * 4;
+const maxInstanceCurves = 32;
 // All 33 Paper.js blend & Porter-Duff composite modes (5-bit index 0..31):
 export const BLEND_MODE_INDEX = {
     'normal': 0,
@@ -351,6 +360,9 @@ export class SceneSync {
         let segLen = 0;
         let cubicBuf = new Uint32Array(max(4096, approxItems * 16));
         let cubicLen = 0;
+        let instF = new Float32Array(1024);
+        let instU = new Uint32Array(instF.buffer);
+        let instLen = 0;
         let trBuf = new Float32Array(max(1024, approxItems * 8));
         let trLen = 0;
         let paintCap = max(128, approxItems);
@@ -609,6 +621,36 @@ export class SceneSync {
                 }
             });
         };
+        // Places the shape of the key in the item, with its curves packed by the
+        // function when it is first placed:
+        const shapes = new Map();
+        const pushInstance = (key, matrix, itemIdx, pack) => {
+            let shape = shapes.get(key);
+            if (!shape) {
+                const start = cubicLen / 4;
+                pack();
+                shape = { start, end: cubicLen / 4 };
+                shapes.set(key, shape);
+            }
+            const [a, b, c, d, tx, ty] = matrix._values;
+            for (let i = shape.start; i < shape.end; i += maxInstanceCurves) {
+                const grown = growTypedArray(instF, instLen, instLen + INSTANCE_STRIDE);
+                if (grown !== instF) {
+                    instF = grown;
+                    instU = new Uint32Array(instF.buffer);
+                }
+                instF[instLen] = a;
+                instF[instLen + 1] = c;
+                instF[instLen + 2] = tx;
+                instF[instLen + 3] = b;
+                instF[instLen + 4] = d;
+                instF[instLen + 5] = ty;
+                instU[instLen + 6] = i;
+                instU[instLen + 7] = min(shape.end - i, maxInstanceCurves);
+                instU[instLen + 8] = itemIdx;
+                instLen += INSTANCE_STRIDE;
+            }
+        };
         const markClearing = (blendIndex, enclosingRect) => {
             const clearing = isClearingBlend(blendIndex);
             if (clearing && enclosingRect === viewportWorld) {
@@ -671,9 +713,19 @@ export class SceneSync {
                 }
             }
         };
+        const identity = new Matrix();
+        let symRoot = null;
+        let symRootInv = null;
+        const symStyles = [];
         const emitItemGeometry = (item, itemIdx, hasFill, hasStroke) => {
             const stroke = hasStroke ? item._style._getPaint().stroke : null;
             const hasDashes = !!stroke?.dashArray;
+            // The placements of a symbol share the geometry of its definition, but
+            // dashes follow the style that each gives it:
+            if (symRoot && !hasDashes && itemIdx !== CUBIC_ITEM_MASK) {
+                pushInstance(item, identity, itemIdx, () => emitItemGeometry(item, CUBIC_ITEM_MASK, true, false));
+                return;
+            }
             if (!hasDashes && item instanceof Path) {
                 pushPathDirect(item, itemIdx, hasFill);
                 return;
@@ -732,7 +784,7 @@ export class SceneSync {
             }
             const [a, b, c, d, tx, ty] = worldMatrix._values;
             const slot = allocSlot(a, b, c, d, tx, ty);
-            writeItemPaint(paintF, paintU, slot * PAINT_STRIDE, item, {
+            writeStylePaint(paintF, paintU, slot * PAINT_STRIDE, item._style, {
                 opacity: 1,
                 clipSlot: INVALID_U32,
                 isClip: true,
@@ -777,7 +829,7 @@ export class SceneSync {
                         b,
                         shadowColor.alpha
                     ];
-                    writeItemPaint(paintF, paintU, idx * PAINT_STRIDE, item, {
+                    writeStylePaint(paintF, paintU, idx * PAINT_STRIDE, item._style, {
                         opacity,
                         clipSlot,
                         strokeClipSlot: align.slot,
@@ -845,9 +897,6 @@ export class SceneSync {
                 }
             }
         };
-        let symRoot = null;
-        let symRootInv = null;
-        const symStyles = [];
         const pushDrawable = (item, parentMatrix, worldMatrix, opacity, blendIndex, clipSlot, isClip, inSymbol, inIsolated, enclosingRect) => {
             const owner = symRoot ?? item;
             // Clips fill their geometry, with no paint of their own:
@@ -906,7 +955,7 @@ export class SceneSync {
             const itemIdx = allocSlot(a, b, c, d, tx, ty);
             const itemClip = needsItemIsolation ? INVALID_U32 : clipSlot;
             const itemFullRect = clearing && !needsItemIsolation;
-            writeItemPaint(paintF, paintU, itemIdx * PAINT_STRIDE, item, {
+            writeStylePaint(paintF, paintU, itemIdx * PAINT_STRIDE, item._style, {
                 opacity: needsItemIsolation ? 1 : effOpacity,
                 clipSlot: itemClip,
                 strokeClipSlot: align.slot,
@@ -921,6 +970,10 @@ export class SceneSync {
                 fullRect: itemFullRect,
                 paintAsDot
             });
+            if (paintAsDot) {
+                const off = itemIdx * PAINT_STRIDE + 14;
+                writeDotMetrics(paintF, off, item, hasFill, hasStroke);
+            }
             const segStart = segLen / 6;
             emitItemGeometry(item, itemIdx, hasFill, hasStroke);
             const isOpenWithFill = item instanceof Path && !item._closed && hasFill;
@@ -941,7 +994,10 @@ export class SceneSync {
                     if (!existing) {
                         this.#itemSlots.set(owner, slots);
                     }
-                    const hasSegs = item instanceof Path && item._segments.length >= 2;
+                    // The segments of symbol definitions are shared by placements:
+                    const hasSegs = (!symRoot &&
+                        item instanceof Path &&
+                        item._segments.length >= 2);
                     slots.push({
                         slot: itemIdx,
                         target: item,
@@ -964,6 +1020,37 @@ export class SceneSync {
                 pushLayerMarker('pop', isoRect, effOpacity, effBlend, clipSlot, clearing);
             }
             return itemIdx;
+        };
+        // Draws the letters of the outline as one item, so that they don't blend
+        // with each other where they overlap:
+        const pushGlyphs = (text, { style, glyphs, fillOnly }, worldMatrix, clipSlot) => {
+            const [a, b, c, d, tx, ty] = worldMatrix._values;
+            const itemIdx = allocSlot(a, b, c, d, tx, ty);
+            writeStylePaint(paintF, paintU, itemIdx * PAINT_STRIDE, style, {
+                opacity: 1,
+                clipSlot,
+                overrideHasStroke: !fillOnly
+            });
+            for (const { outline, matrix } of glyphs) {
+                pushInstance(outline, matrix, itemIdx, () => {
+                    for (const path of outline) {
+                        pushSubpath(path, CUBIC_ITEM_MASK, true, 0);
+                    }
+                });
+            }
+            return {
+                slot: itemIdx,
+                target: text,
+                clipSlot,
+                hasFill: true,
+                hasStroke: !fillOnly,
+                segStart: -1,
+                segCount: 0,
+                isClosed: true,
+                paintAsDot: false,
+                localMatrix: null,
+                styles: null
+            };
         };
         const maybeIsolate = (isolate, boundsItem, worldMatrix, opacity, blendIndex, clipSlot, enclosingRect, body) => {
             if (isolate) {
@@ -1086,6 +1173,10 @@ export class SceneSync {
                 }
             }
             else if (item instanceof Raster || item instanceof TextItem) {
+                const isPatchable = (!symRoot &&
+                    !inIsolated &&
+                    !hasBlendOrAlpha &&
+                    this.#itemSlots.get(item) !== null);
                 this.#itemSlots.set(owner, null);
                 let source = null;
                 let srcW = 0;
@@ -1108,9 +1199,37 @@ export class SceneSync {
                     }
                 }
                 else {
-                    this.#hasScaledBitmaps = true;
+                    // Letters with known outlines draw as paths, sharp at any zoom, and
+                    // only the others as a bitmap:
+                    const outlines = item._getOutlines();
+                    if (outlines.length) {
+                        const slots = [];
+                        maybeIsolate(hasBlendOrAlpha, item, worldMatrix, opacity, blendIndex, clipSlot, enclosingRect, (nextClip, nextEnclosing) => {
+                            for (const outline of outlines) {
+                                if (canPlaceGlyphs(outline)) {
+                                    slots.push(pushGlyphs(item, outline, worldMatrix, nextClip));
+                                }
+                                else {
+                                    if (!outline.path) {
+                                        outline.path = createOutlinePath(outline);
+                                        // Share the text's matrix, as gradients and patterns
+                                        // are placed in the coordinates of its parent:
+                                        outline.path._matrix = item._matrix;
+                                    }
+                                    walk(outline.path, parentMatrix, nextClip, placementKey, inIsolated || hasBlendOrAlpha, nextEnclosing);
+                                }
+                            }
+                        });
+                        // Moving the text then only moves its items:
+                        if (isPatchable &&
+                            slots.length === outlines.length &&
+                            item._isOutlined()) {
+                            this.#itemSlots.set(item, slots);
+                        }
+                    }
                     const bounds = item.getBounds({ internal: true, stroke: true });
-                    if (bounds.width > 0 && bounds.height > 0) {
+                    if (!item._isOutlined() && bounds.width > 0 && bounds.height > 0) {
+                        this.#hasScaledBitmaps = true;
                         const rect = bounds.expand(4);
                         const itemScale = hypot(worldMatrix._values[0], worldMatrix._values[1]);
                         const maxTextScale = max(1, min(16, (maxTexDim - 4) / max(rect.width, rect.height, 1)));
@@ -1151,13 +1270,13 @@ export class SceneSync {
                 pushDrawable(item, parentMatrix, worldMatrix, opacity, blendIndex, clipSlot, false, inSymbol, inIsolated, enclosingRect);
             }
         };
-        const identity = new Matrix();
         for (const layer of project._children) {
             walk(layer, identity, INVALID_U32, '', false, viewportWorld);
         }
         const cubicCount = cubicLen / 4;
         const segs = segBuf.slice(0, segLen);
         const cubics = cubicBuf.slice(0, cubicLen);
+        const instances = instF.buffer.slice(0, instLen * 4);
         const transforms = trBuf.slice(0, trLen);
         const paints = paintBuf.slice(0, max(itemCount, 1) * PAINT_BYTES);
         const gradientCount = gradEntries.length;
@@ -1241,6 +1360,7 @@ export class SceneSync {
         return {
             segs,
             cubics,
+            instances,
             transforms,
             paints,
             gradients,
@@ -1251,6 +1371,7 @@ export class SceneSync {
             atlasHeight: this.#atlas.height,
             itemCount,
             cubicCount,
+            instanceCount: instLen / INSTANCE_STRIDE,
             gradientCount,
             stopCount: stopArr.length / 8,
             texCount
@@ -1276,6 +1397,14 @@ function isSimpleSolidPaint({ fill, stroke, shadow }) {
         stroke?.color.type !== 'gradient' &&
         stroke?.color.type !== 'pattern');
 }
+// Returns whether the glyphs of the outline can be placed as they are, in plain
+// colors, or need their path for dashes, shadows and what else takes more:
+function canPlaceGlyphs({ style }) {
+    const paint = style._getPaint();
+    return (isSimpleSolidPaint(paint) &&
+        !paint.stroke?.dashArray &&
+        style.strokeAlignment === 'center');
+}
 function withInheritedStyles(styles, index, fn) {
     return index < styles.length
         ? withInheritedStyle(styles[index], () => withInheritedStyles(styles, index + 1, fn))
@@ -1285,7 +1414,10 @@ function patchPaintSlot(entry) {
     const paint = () => {
         const { target } = entry;
         const paint = target._style._getPaint();
-        if (!isSimpleSolidPaint(paint) ||
+        if (
+        // The runs of text have styles of their own:
+        target instanceof TextItem ||
+            !isSimpleSolidPaint(paint) ||
             !!paint.fill !== entry.hasFill ||
             !!paint.stroke !== entry.hasStroke) {
             return null;
@@ -1294,12 +1426,11 @@ function patchPaintSlot(entry) {
         // intact while preserving PAINT_AS_DOT in flags:
         const buf = new ArrayBuffer(56);
         const paintU = new Uint32Array(buf);
-        writeItemPaint(new Float32Array(buf), paintU, 0, target, {
+        writeStylePaint(new Float32Array(buf), paintU, 0, target._style, {
             opacity: clamp(target._opacity, 0, 1),
             clipSlot: entry.clipSlot,
             blendIndex: BLEND_MODE_INDEX[target._blendMode] ?? 0,
-            paintAsDot: entry.paintAsDot,
-            skipDotMetrics: true
+            paintAsDot: entry.paintAsDot
         });
         return paintU;
     };
@@ -1366,8 +1497,8 @@ function writeColorSlot(paintF, off, color, active, texIdx, gradIdx, override) {
         paintF[off + 3] = 0;
     }
 }
-function writeItemPaint(paintF, paintU, off, item, opts) {
-    const { fill, fillRule, paintOrder, stroke } = item._style._getPaint();
+function writeStylePaint(paintF, paintU, off, style, opts) {
+    const { fill, fillRule, paintOrder, stroke } = style._getPaint();
     const isClip = !!opts.isClip;
     const fillGradIdx = opts.fillGradIdx ?? -1;
     const strokeGradIdx = opts.strokeGradIdx ?? -1;
@@ -1434,14 +1565,8 @@ function writeItemPaint(paintF, paintU, off, item, opts) {
     paintU[off + 11] = flags >>> 0;
     paintU[off + 12] = opts.clipSlot >>> 0;
     paintU[off + 13] = (opts.strokeClipSlot ?? INVALID_U32) >>> 0;
-    if (!opts.skipDotMetrics) {
-        if (opts.paintAsDot) {
-            writeDotMetrics(paintF, off + 14, item, hasFill, hasStroke);
-        }
-        else {
-            paintF.fill(0, off + 14, off + PAINT_STRIDE);
-        }
-    }
+    // The metrics of dots, see writeDotMetrics():
+    paintF.fill(0, off + 14, off + PAINT_STRIDE);
 }
 function getFastPathLength(path) {
     if (path._length != null) {

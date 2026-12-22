@@ -1,14 +1,26 @@
-import { HitResult, Item, Point, Style, TextRange, TextStory } from '../internal.ts';
-import type { Matrix } from '../basic/Matrix.ts';
+import { Group, HitResult, Item, Matrix, Point, Style, TextRange, TextStory } from '../internal.ts';
 import type { Project } from '../item/Project.ts';
 import type { BoundsOptions } from '../item/Item.ts';
+import type { CompoundPath } from '../path/CompoundPath.ts';
+import type { Path } from '../path/Path.ts';
 import type { PathItem } from '../path/PathItem.ts';
 import type { StyleKey, StyleValues, TextStyleProperties } from '../style/Style.ts';
 import type { DrawParam } from '../item/draw.ts';
 import type { HitTestOptions } from '../item/HitResult.ts';
 import type { TextLine } from './layout.ts';
 import type { TextRangeProps } from './TextRange.ts';
+import type { BuiltPath } from '../values/svg.ts';
 import type { JsonDictionary, JsonOptions } from '../core/serialization.ts';
+type PlacedOutline = {
+    outline: BuiltPath[];
+    matrix: Matrix;
+};
+export type TextOutline = {
+    style: Style;
+    glyphs: PlacedOutline[];
+    fillOnly: boolean;
+    path?: Path | CompoundPath;
+};
 export type TextOrientation = 'horizontal' | 'vertical';
 /**
  * The TextItem type allows you to create typography. Its functionality is
@@ -27,6 +39,7 @@ export declare class TextItem extends Item {
         descent: number;
     }> | null;
     _visibleEnd: number;
+    _outlines: TextOutline[] | null;
     _initializeContent(project: Project): void;
     _serialize(options: JsonOptions, dictionary: JsonDictionary): any[];
     _equals(item: TextItem): boolean;
@@ -112,6 +125,20 @@ export declare class TextItem extends Item {
      * follows its path: these describe it laid out straight.
      */
     get lines(): TextRange[];
+    /**
+     * Creates the outlines of the text's letters as paths, a compound path for
+     * each run of its lines in the run's style, in a group with the text's
+     * attributes. The letters' outlines are known for text in the fonts that
+     * fontkit shapes, see `paper/fontkit`, so all its runs need to be set in
+     * them, and none can mix directions, such as Hebrew with numbers.
+     *
+     * @param insert specifies whether the group should be inserted into the
+     *     scene graph, above the text item, `settings.insertItems` by default
+     * @return the group of the outlines
+     */
+    createOutlines(insert?: boolean): Group;
+    _isOutlined(): boolean;
+    _getOutlines(): TextOutline[];
     _drawGeometry(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null): void;
     _draw(ctx: CanvasRenderingContext2D, param: DrawParam): void;
     _hitTestSelf(point: Point, options: HitTestOptions): HitResult | null;
@@ -169,3 +196,5 @@ export interface TextItem extends TextStyleProperties {
 export declare function defineLayoutFields(ctor: {
     prototype: TextItem;
 }, fields: Record<string, unknown>): void;
+export declare function createOutlinePath({ style, glyphs, fillOnly }: TextOutline): Path | CompoundPath;
+export {};

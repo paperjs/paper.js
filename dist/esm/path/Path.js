@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { CURVETIME_EPSILON, ChangeFlag, CompoundPath, Curve, CurveLocation, GEOMETRIC_EPSILON, HitResult, Item, ItemSelection, Matrix, PathFlattener, PathItem, Point, Rectangle, Segment, SegmentSelection, Shape, Size, StrokeProfile, StrokeProfileStop, compareCurves, createArcAround, createArcPath, createArcThrough, createArcTowards, createCirclePath, createEllipsePath, createEllipticArc, createLinePath, createRectanglePath, createRegularPolygonPath, createShape, createStarPath, drawOutlined, drawPathGeometry, drawPathSelection, equals, getCurveArea, getCurveTangent, getCurveValues, getSegmentBounds, getSegmentHandleBounds, getSegmentStrokeBounds, getStrokeMatrix, getStrokeProfileAt, hitTestPath, interpolateParts, interpolateStrokeProfiles, isPlainObject, push, registerClasses, removeNamed, setStrokeProfileRuns, simplifyPath, smoothPath, takeStrokeProfile } from "../internal.js";
+import { CURVETIME_EPSILON, ChangeFlag, CompoundPath, Curve, CurveLocation, GEOMETRIC_EPSILON, HitResult, Item, ItemSelection, Matrix, PathFlattener, PathItem, Point, Rectangle, Segment, SegmentSelection, Shape, Size, StrokeProfile, StrokeProfileStop, compareCurves, createArcAround, createArcPath, createArcThrough, createArcTowards, createCirclePath, createEllipsePath, createEllipticArc, createLinePath, createRectanglePath, createRegularPolygonPath, createShape, createStarPath, drawOutlined, drawPathGeometry, drawPathSelection, equals, getCubicHandles, getCurveArea, getCurveTangent, getCurveValues, getSegmentBounds, getSegmentHandleBounds, getSegmentStrokeBounds, getStrokeMatrix, getStrokeProfileAt, hitTestPath, interpolateParts, interpolateStrokeProfiles, isPlainObject, push, registerClasses, removeNamed, setStrokeProfileRuns, simplifyPath, smoothPath, takeStrokeProfile } from "../internal.js";
 const { min, max } = Math;
 /**
  * The path item represents a path in a Paper.js project. Paths are created
@@ -1285,12 +1285,7 @@ export class Path extends PathItem {
     quadraticCurveTo(...args) {
         const [control, end] = getCommandPoints(args, 2);
         const current = getCurrentSegment(this)._point;
-        // This is exact:
-        // If we have the three quad points: A E D,
-        // and the cubic is A B C D,
-        // B = E + 1/3 (A - E)
-        // C = E + 1/3 (D - E)
-        this.cubicCurveTo(control.add(current.subtract(control).multiply(1 / 3)), control.add(end.subtract(control).multiply(1 / 3)), end);
+        this.cubicCurveTo(...getCubicHandles(current, control, end), end);
         return this;
     }
     curveTo(through, to, time = 0.5) {

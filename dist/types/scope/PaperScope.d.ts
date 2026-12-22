@@ -190,6 +190,7 @@ export declare class PaperScope extends Base {
      * @return the scope, or `null` if there is none with the id
      */
     static get(id: number): PaperScope | null;
+    static _getScopes(): PaperScope[];
 }
 /**
  * Returns the platform and browser that Paper.js runs in, see

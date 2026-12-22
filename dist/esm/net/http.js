@@ -16,10 +16,21 @@ import { getWindow } from "../internal.js";
  * @private
  */
 export async function fetchText(url) {
+    return (await fetchResponse(url)).text();
+}
+/**
+ * Returns a promise of the bytes at the URL.
+ *
+ * @private
+ */
+export async function fetchBytes(url) {
+    return new Uint8Array(await (await fetchResponse(url)).arrayBuffer());
+}
+async function fetchResponse(url) {
     // On Node.js, fetch() comes with the DOM's window, which loads files:
     const response = await (getWindow() || globalThis).fetch(url);
     if (!response.ok) {
         throw new Error(`Unable to load '${url}' (status ${response.status}).`);
     }
-    return response.text();
+    return response;
 }

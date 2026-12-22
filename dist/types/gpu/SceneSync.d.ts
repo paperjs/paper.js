@@ -29,11 +29,15 @@ export declare const CUBIC_START_CAP: number;
 export declare const CUBIC_END_CAP: number;
 export declare const CUBIC_FILL_ONLY: number;
 export declare const CUBIC_STROKE_ONLY: number;
+export declare const CUBIC_ITEM_MASK = 268435455;
+export declare const INSTANCE_STRIDE = 9;
+export declare const INSTANCE_BYTES: number;
 export declare const BLEND_MODE_INDEX: Record<string, number>;
 export declare function isClearingBlend(mode: number): boolean;
 export interface PackedScene {
     segs: Float32Array;
     cubics: Uint32Array;
+    instances: ArrayBuffer;
     transforms: Float32Array;
     paints: ArrayBuffer;
     gradients: ArrayBuffer;
@@ -44,6 +48,7 @@ export interface PackedScene {
     atlasHeight: number;
     itemCount: number;
     cubicCount: number;
+    instanceCount: number;
     gradientCount: number;
     stopCount: number;
     texCount: number;
