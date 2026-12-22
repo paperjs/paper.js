@@ -1894,8 +1894,9 @@ export class Item extends Emitter {
    * matrix when copying all attributes
    */
   copyAttributes(source: Item, excludeMatrix?: boolean) {
-    // Copy over style
-    this.style = source._style
+    // Copy over style, without what this item took from the project's current
+    // style when it was created. Don't access _style directly, see #style:
+    this.style._copy(source._style)
     // Only copy over these fields if they are actually defined in 'source',
     // meaning the default value has been overwritten (default is on
     // prototype).
