@@ -34,6 +34,7 @@ import {
   getCurvesValues,
   getEpsilon,
   getFeature,
+  getInheritedKey,
   getLocalCopy,
   getOperands,
   getPathDashes,
@@ -42,6 +43,7 @@ import {
   getScope,
   getStrokeOutline,
   isPlainObject,
+  keepInherited,
   offsetPathItem,
   outlinePathItem,
   placeResult,
@@ -50,6 +52,7 @@ import {
   reorientPaths,
   setStrokeProfileRuns,
   splitBoolean,
+  strokeKeys,
   takeStrokeProfile,
   traceBoolean,
   tracePaths,
@@ -114,8 +117,9 @@ export type ArcByArguments =
  * {@link Path} and {@link CompoundPath}.
  */
 export abstract class PathItem extends Item {
-  declare _strokeOutline:
-    | { outline: PathItem; matrix: Matrix | null }
+  // By inherited values, see getInheritedKey():
+  declare _strokeOutlines:
+    | Map<string, { outline: PathItem; matrix: Matrix | null }>
     | undefined
 
   // Scales the stroke and its dashes with the matrix that is applied to the
@@ -297,15 +301,17 @@ export abstract class PathItem extends Item {
   // and hit-tested with it:
   _getStrokeOutline(matrix?: Matrix | null): PathItem {
     const mx = matrix?._orNullIfIdentity()?._shiftless() ?? null
-    let cached = this._strokeOutline
+    const key = getInheritedKey(strokeKeys)!
+    const results = (this._strokeOutlines ??= new Map())
+    let cached = results.get(key)
     if (
       !cached ||
       (mx ? !mx.equals(cached.matrix) : cached.matrix !== null)
     ) {
-      this._strokeOutline = cached = {
+      cached = keepInherited(results, key, {
         outline: getStrokeOutline(this, mx),
         matrix: mx?.clone() ?? null
-      }
+      })
     }
     return cached.outline
   }

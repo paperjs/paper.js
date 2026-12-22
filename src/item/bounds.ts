@@ -11,6 +11,7 @@
  */
 
 import {
+  ChangeFlag,
   CompoundPath,
   EPSILON,
   GEOMETRIC_EPSILON,
@@ -85,11 +86,11 @@ export function getCachedBounds(
   // A passed identity matrix still replaces the internal matrix:
   const transform = matrix ? matrix._orNullIfIdentity() : _matrix
   // Create a key for caching, reflecting all bounds options. Bounds measured
-  // through a symbol item can depend on its style, so they aren't cached,
-  // see Style#_get():
+  // through a symbol item can depend on its stroke and shadow, so they aren't
+  // cached, see isInheritingStyle():
   const cacheKey = (
     cacheItem &&
-    !isInheritingStyle() &&
+    !isInheritingStyle(ChangeFlag.STROKE) &&
     (transform ? transform.equals(_matrix) : !_matrix) &&
     getBoundsCacheKey(options, internal)
   )

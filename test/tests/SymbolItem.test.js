@@ -23,7 +23,7 @@ import paper, {
   SymbolItem,
   Color
 } from 'paper'
-import { equals, test } from '../helpers.js'
+import { comparePixels, equals, test } from '../helpers.js'
 
 describe('Symbol & Placed Symbol', () => {
   test('SymbolItem#bounds', () => {
@@ -412,6 +412,140 @@ describe('Symbol & Placed Symbol', () => {
     const embedded = red.embed()
     equals(embedded.fillColor, new Color(1, 0, 0), 'embedded.fillColor')
     equals(embedded.strokeWidth, 4, 'embedded.strokeWidth')
+  })
+
+  // Checks that symbol items of the item, each with one of the styles, draw as
+  // their embedded copies, whichever is drawn first:
+  const checkPlacements = (createItem, styles) => {
+    for (const order of [[0, 1], [1, 0]]) {
+      const definition = new SymbolDefinition(createItem())
+      const items = styles.map(style => {
+        const item = definition.place([50, 50])
+        item.set(style)
+        return item
+      })
+      const drawn = []
+      for (const i of [...order, ...order]) {
+        drawn[i] = items[i].rasterize({ resolution: 72, insert: false })
+      }
+      for (const [i, item] of items.entries()) {
+        comparePixels(
+          drawn[i],
+          item.embed().rasterize({ resolution: 72, insert: false }),
+          `placement ${i}, drawn in the order ${order}`
+        )
+      }
+    }
+  }
+
+  test('SymbolItem draws dashes aligned to corners in its style', () => {
+    checkPlacements(
+      () =>
+        Path.rectangle({
+          point: [0, 0],
+          size: [80, 40],
+          strokeColor: 'black',
+          strokeWidth: 4,
+          dashAlignment: 'corners'
+        }),
+      [{ dashArray: [4, 4] }, { dashArray: [20, 5] }]
+    )
+  })
+
+  const createProfiled = props =>
+    new Path({
+      segments: [[0, 0], [80, 0]],
+      strokeColor: 'black',
+      strokeProfile: [
+        { offset: 0, width: 0.5 },
+        { offset: 80, width: 2 }
+      ],
+      ...props
+    })
+
+  test('SymbolItem draws stroke profiles in its style', () => {
+    checkPlacements(
+      () => createProfiled(),
+      [{ strokeWidth: 4 }, { strokeWidth: 16 }]
+    )
+    checkPlacements(
+      () => createProfiled({ strokeColor: undefined, strokeWidth: 8 }),
+      [{ strokeColor: 'red' }, { strokeColor: 'blue' }]
+    )
+  })
+
+  // A pentagram, of which the fill rule decides whether its center is filled:
+  const createPentagram = props =>
+    createProfiled({
+      segments: [[0, -40], [24, 32], [-38, -12], [38, -12], [-24, 32]],
+      closed: true,
+      strokeWidth: 6,
+      strokeAlignment: 'inside',
+      ...props
+    })
+
+  test('SymbolItem aligns stroke profiles by its fill rule', () => {
+    checkPlacements(
+      () => createPentagram(),
+      [{ fillRule: 'nonzero' }, { fillRule: 'evenodd' }]
+    )
+  })
+
+  test('Changes of the fill rule align stroke profiles again', () => {
+    const path = createPentagram({ fillRule: 'nonzero' })
+    const rasterize = item => item.rasterize({ resolution: 72, insert: false })
+    rasterize(path)
+    path.fillRule = 'evenodd'
+    comparePixels(
+      rasterize(path),
+      rasterize(createPentagram({ fillRule: 'evenodd' }))
+    )
+  })
+
+  test('SymbolItem draws nested symbols with stroke profiles in its style', () => {
+    const inner = new SymbolDefinition(createProfiled())
+    const outer = new SymbolDefinition(new Group(inner.place()))
+    const isHit = (strokeWidth, y) => {
+      const item = outer.place([50, 50])
+      item.strokeWidth = strokeWidth
+      const hit = item.hitTest(item.position.add(20, y), {
+        stroke: true,
+        tolerance: 0
+      })
+      item.remove()
+      return !!hit
+    }
+    equals([isHit(4, 15), isHit(40, 15), isHit(4, 15)], [false, true, false])
+    // Changes of the content clear what is kept for all placements:
+    inner.item.strokeProfile = null
+    equals(isHit(40, 19), true)
+  })
+
+  test('SymbolItem hits stroke profiles in its style', () => {
+    const definition = new SymbolDefinition(createProfiled())
+    const thin = definition.place([50, 50])
+    thin.strokeWidth = 4
+    const thick = definition.place([50, 150])
+    thick.strokeWidth = 40
+    const isHit = (item, y) =>
+      !!item.hitTest(item.position.add(20, y), { stroke: true, tolerance: 0 })
+    equals([isHit(thin, 15), isHit(thick, 15)], [false, true])
+    equals([isHit(thin, 15), isHit(thick, 15)], [false, true])
+  })
+
+  test('SymbolItem#strokeBounds with a stroke color of its own', () => {
+    // Placed at the origin, where the path could keep its bounds for all:
+    const definition = new SymbolDefinition(
+      Path.rectangle({ point: [-10, -10], size: [20, 20], strokeWidth: 10 })
+    )
+    const plain = definition.place([0, 0])
+    const filled = definition.place([0, 0])
+    filled.fillColor = 'red'
+    const stroked = definition.place([0, 0])
+    stroked.strokeColor = 'blue'
+    equals(plain.strokeBounds, new Rectangle(-10, -10, 20, 20), 'plain')
+    equals(filled.strokeBounds, new Rectangle(-10, -10, 20, 20), 'filled')
+    equals(stroked.strokeBounds, new Rectangle(-15, -15, 30, 30), 'stroked')
   })
 
   test('SymbolItem#embed()', () => {

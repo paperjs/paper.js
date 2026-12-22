@@ -260,7 +260,8 @@ export class Item extends Emitter {
   _position: Point | undefined
   _decomposed: ReturnType<Matrix['decompose']> | undefined
   _globalMatrix: Matrix | undefined
-  _alignedDashes: AlignedDash[] | null | undefined
+  // By inherited values, see getInheritedKey(), as the output of effects:
+  _alignedDashes: Map<string, AlignedDash[] | null> | undefined
   _parentGlobalMatrix: Matrix | null | undefined
   _boundsCache?: Set<Item>
   _symbol?: ItemDefinition | null
@@ -292,10 +293,13 @@ export class Item extends Emitter {
   declare _drawnBounds: Rectangle | null | undefined
   // The version of the last draw that skipped the item, see drawItem():
   declare _skippedVersion: number | undefined
-  // undefined until getEffectOutput() makes it:
-  declare _effectOutput: Item | null | undefined
-  declare _effectMatrix: Matrix | null | undefined
-  declare _effectVersion: number
+  // undefined until getEffectOutput() makes them:
+  declare _effectOutputs:
+    | Map<
+        string,
+        { output: Item | null; matrix: Matrix | null; version: number }
+      >
+    | undefined
   declare _outline: Path2D | null | undefined
 
   // The subclasses read the arguments of their constructors as props, and
@@ -473,7 +477,7 @@ export class Item extends Emitter {
         if (item._buffer) {
           item._buffer.matrix = null
         }
-        item._effectOutput = undefined
+        item._effectOutputs = undefined
         if (item._symbol && item !== this) {
           item._symbol._changed(flags)
         }
