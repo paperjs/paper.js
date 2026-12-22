@@ -619,7 +619,7 @@ export class Path extends PathItem {
 
   // @override
   _hasStrokeProfile(): boolean {
-    return !!this._strokeProfile && this.hasStroke()
+    return !!this._strokeProfile && !!this.style._getPaint().stroke
   }
 
   // @override

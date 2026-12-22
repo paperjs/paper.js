@@ -33,7 +33,7 @@ import {
   maxKeptArea,
   resetContext
 } from '../internal.ts'
-import type { Style } from '../style/Style.ts'
+import type { Paint, Style } from '../style/Style.ts'
 import type {
   DashPattern,
   PathValues,
@@ -251,7 +251,7 @@ export function canDrawInSteps(item: Item): boolean {
     !item._buffered &&
     !item.responds('draw') &&
     !item.getEffectOutput() &&
-    !item._style._getOwn('shadowColor')
+    !item._style._getPaint().shadow
   )
 }
 
@@ -369,57 +369,37 @@ export function setStyles(
   strokeMatrix?: Matrix | null,
   style: Style = item._style
 ) {
-  // We can access internal properties since we're only using this on
-  // items without children, where styles would be merged. Text passes
-  // the style of each of its runs.
   const matrix = item._matrix
-  const fillColor = style._getOwn('fillColor')
-  const strokeColor = style._getOwn('strokeColor')
-  if (fillColor && fillColor.alpha > 0) {
-    ctx.fillStyle = fillColor._toCanvasStyle(ctx, matrix, strokeMatrix)
+  const { fill, stroke } = style._getPaint()
+  if (fill) {
+    ctx.fillStyle = fill._toCanvasStyle(ctx, matrix, strokeMatrix)
   }
-  if (strokeColor && strokeColor.alpha > 0) {
-    const strokeWidth = style._getOwn('strokeWidth')
-    if (strokeWidth > 0) {
-      setStrokeStyle(ctx, style, matrix, strokeColor, strokeWidth, strokeMatrix)
-    }
+  if (stroke) {
+    setStrokeStyle(ctx, stroke, stroke.width, matrix, strokeMatrix)
   }
   // The shadow is the item's, also for text, which passes the styles of
   // its runs. Items whose shadow is cast when compositing them don't
   // draw it, see drawItem():
-  if (!param.dontShadow && item._style.hasShadow()) {
+  if (!param.dontShadow && item._style._getPaint().shadow) {
     setShadow(item, ctx, param)
   }
 }
 
 function setStrokeStyle(
   ctx: CanvasRenderingContext2D,
-  style: Style,
+  stroke: NonNullable<Paint['stroke']>,
+  width: number,
   matrix: Matrix,
-  strokeColor: Color,
-  strokeWidth: number,
   strokeMatrix?: Matrix | null
 ) {
-  ctx.strokeStyle = strokeColor._toCanvasStyle(ctx, matrix, strokeMatrix)
-  ctx.lineWidth = strokeWidth
-  const strokeJoin = style._getOwn('strokeJoin')
-  const strokeCap = style._getOwn('strokeCap')
-  const miterLimit = style._getOwn('miterLimit')
-  if (strokeJoin) {
-    ctx.lineJoin = strokeJoin
-  }
-  if (strokeCap) {
-    ctx.lineCap = strokeCap
-  }
-  if (miterLimit) {
-    ctx.miterLimit = miterLimit
-  }
-  if (style._values.dashArray !== undefined || isInheritingStyle()) {
-    const { dashArray } = style
-    if (dashArray?.length) {
-      ctx.setLineDash(dashArray)
-      ctx.lineDashOffset = style.dashOffset
-    }
+  ctx.strokeStyle = stroke.color._toCanvasStyle(ctx, matrix, strokeMatrix)
+  ctx.lineWidth = width
+  ctx.lineJoin = stroke.join
+  ctx.lineCap = stroke.cap
+  ctx.miterLimit = stroke.miterLimit
+  if (stroke.dashArray) {
+    ctx.setLineDash(stroke.dashArray)
+    ctx.lineDashOffset = stroke.dashOffset
   }
 }
 
@@ -431,14 +411,9 @@ export function drawOutlined(
   param: DrawParam,
   strokeMatrix?: Matrix | null
 ) {
-  const style = item._style
-  const fillColor = style._getOwn('fillColor')
-  const strokeColor = style._getOwn('strokeColor')
-  const hasFill = !!fillColor && fillColor.alpha > 0
-  const strokeWidth =
-    strokeColor && strokeColor.alpha > 0 ? style._getOwn('strokeWidth') : 0
-  const hasStroke = strokeWidth > 0
-  if (hasFill || hasStroke) {
+  const paint = item._style._getPaint()
+  const { fill, stroke } = paint
+  if (fill || stroke) {
     // Hosts and workers without a window provide Path2D globally. Not where
     // drawn through the stroke matrix, which changes with the view:
     const Path2D = !strokeMatrix && (getWindow()?.Path2D ?? globalThis.Path2D)
@@ -459,21 +434,20 @@ export function drawOutlined(
       item._drawGeometry!(ctx, strokeMatrix ?? null)
     }
     const matrix = item._matrix
-    const isStrokeFirst = hasStroke && style._getOwn('paintOrder') === 'stroke'
-    const alignment = hasStroke ? getStrokeAlignment(item) : 'center'
-    const hasShadow = !param.dontShadow && style.hasShadow()
-    if (hasFill) {
-      ctx.fillStyle = fillColor._toCanvasStyle(ctx, matrix, strokeMatrix)
+    const isStrokeFirst = !!stroke && paint.paintOrder === 'stroke'
+    const alignment = stroke ? getStrokeAlignment(item) : 'center'
+    const hasShadow = !param.dontShadow && !!paint.shadow
+    if (fill) {
+      ctx.fillStyle = fill._toCanvasStyle(ctx, matrix, strokeMatrix)
     }
-    if (hasStroke) {
+    if (stroke) {
       setStrokeStyle(
         ctx,
-        style,
-        matrix,
-        strokeColor!,
+        stroke,
         // Aligned strokes are centred strokes of twice the width, clipped to
         // one side of the path, see strokeItem():
-        alignment === 'center' ? strokeWidth : strokeWidth * 2,
+        alignment === 'center' ? stroke.width : stroke.width * 2,
+        matrix,
         strokeMatrix
       )
     }
@@ -489,17 +463,17 @@ export function drawOutlined(
         ctx,
         strokeMatrix,
         alignment,
-        hasFill && !outlineArg,
+        !!fill && !outlineArg,
         outlineArg
       )
       if (hasShadow) {
         ctx.shadowColor = 'rgba(0,0,0,0)'
       }
     }
-    if (hasFill) {
+    if (fill) {
       // Elliptical radial gradients are drawn as circles, through
       // the matrix that stretches them, see Color#_toCanvasStyle():
-      const ellipse = fillColor._getEllipseMatrix(matrix, strokeMatrix)
+      const ellipse = fill._getEllipseMatrix(matrix, strokeMatrix)
       if (ellipse) {
         // An outline would be filled through the matrix too, so define the
         // geometry on the context before it's applied:
@@ -509,11 +483,9 @@ export function drawOutlined(
         }
         ctx.save()
         ellipse.applyToContext(ctx)
-        ctx.fillStyle = fillColor._toCanvasStyle(
-          ctx, matrix, strokeMatrix, ellipse
-        )
+        ctx.fillStyle = fill._toCanvasStyle(ctx, matrix, strokeMatrix, ellipse)
       }
-      const fillRule = style._getOwn('fillRule')
+      const { fillRule } = paint
       if (outlineArg && !ellipse) {
         ctx.fill(outlineArg, fillRule)
       } else {
@@ -526,7 +498,7 @@ export function drawOutlined(
         ctx.shadowColor = 'rgba(0,0,0,0)'
       }
     }
-    if (hasStroke && !isStrokeFirst) {
+    if (stroke && !isStrokeFirst) {
       strokeItem(item, ctx, strokeMatrix, alignment, false, outlineArg)
     }
   }
@@ -549,13 +521,12 @@ function strokeItem(
   isFillAfter: boolean,
   outline?: Path2D
 ) {
-  const style = item._style
+  const { fillRule, stroke } = item._style._getPaint()
   const matrix = strokeMatrix ?? null
   const isAligned = alignment !== 'center'
   if (isAligned) {
     ctx.save()
     if (alignment === 'inside') {
-      const fillRule = style._getOwn('fillRule')
       if (outline) {
         ctx.clip(outline, fillRule)
       } else {
@@ -576,11 +547,7 @@ function strokeItem(
     }
   }
   let dashes: AlignedDash[] | null = null
-  if (
-    (style._values.dashArray !== undefined || isInheritingStyle()) &&
-    style._getOwn('dashAlignment') === 'corners' &&
-    style._getOwn('dashArray').length
-  ) {
+  if (stroke?.dashArray && stroke.dashAlignment === 'corners') {
     dashes = matrix
       ? getAlignedDashes(item, matrix)
       : (item._alignedDashes ??= getAlignedDashes(item, null))
@@ -677,13 +644,13 @@ export function setShadow(
   // completely. As almost no browser supports ctx.currentTransform,
   // we need to calculate our own here, and then use it to transform
   // the shadow-blur and offset accordingly.
-  const style = item._style
+  // Only items with shadows draw them, see Style#_getPaint():
+  const { color, blur, offset } = item._style._getPaint().shadow!
   const pixelRatio = param.pixelRatio || 1
   const [a, b, c, d] = viewMatrix._values
-  const { x, y } = item.shadowOffset
-  // Only items with shadows draw them, see hasShadow():
-  ctx.shadowColor = style.shadowColor!._toCanvasStyle(ctx) as string
-  ctx.shadowBlur = abs(style.shadowBlur) * pixelRatio * hypot(a, b)
+  const { x, y } = offset
+  ctx.shadowColor = color._toCanvasStyle(ctx) as string
+  ctx.shadowBlur = abs(blur) * pixelRatio * hypot(a, b)
   ctx.shadowOffsetX = (a * x + c * y) * pixelRatio
   ctx.shadowOffsetY = (b * x + d * y) * pixelRatio
 }
@@ -758,7 +725,7 @@ export function drawItem(
     item._opacity === 1 &&
     item._blendMode === 'normal' &&
     !(item instanceof Group) &&
-    !item._style._getOwn('shadowColor')
+    !item._style._getPaint().shadow
   ) {
     return
   }
@@ -823,27 +790,25 @@ export function drawItem(
   const opacity = clamp(item._opacity, 0, 1)
   const isNormalBlend = blendMode === 'normal'
   const isNativeBlend = !isNormalBlend && nativeBlendModes[blendMode]
-  const style = item._style
+  const paint = item._style._getPaint()
   // Canvas fills and strokes separately, so items with both can only
   // cast the shadow of one. Draw them on a temporary canvas, and cast
   // the shadow when compositing it, which native blending can. Groups
   // don't draw the shadows of their children, so read the item's own
-  // (#892):
+  // (#892). The fill and stroke of text are those of its runs:
   const hasShadow = (
     (isNormalBlend || isNativeBlend) &&
-    (style._values.shadowColor != null || isInheritingStyle()) &&
-    !!style._getOwn('shadowColor') &&
-    style.hasShadow() &&
-    style.hasFill() &&
-    style.hasStroke()
+    !!paint.shadow &&
+    item.hasFill() &&
+    item.hasStroke()
   )
   // Get the transformation matrix for non-scaling strokes, set on the item
   // itself:
   const needsStrokeMatrix = (
     !parentStrokeMatrix &&
     item._canScaleStroke &&
-    (style._values.strokeScaling !== undefined || isInheritingStyle()) &&
-    !style._getOwn('strokeScaling')
+    !!paint.stroke &&
+    !paint.stroke.scaling
   )
   const hasEffects = item._hasEffects()
   let viewMatrix =
@@ -1105,14 +1070,8 @@ export function drawItem(
     !hasDraw &&
     !output &&
     item._getPathValues &&
-    !(
-      (style._values.shadowColor != null || isInheritingStyle()) &&
-      style.hasShadow()
-    ) &&
-    !(
-      (style._values.dashArray !== undefined || isInheritingStyle()) &&
-      style._getOwn('dashArray')?.length
-    )
+    !paint.shadow &&
+    !paint.stroke?.dashArray
   )
   if (savesContext) {
     ctx.save()

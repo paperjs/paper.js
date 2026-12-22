@@ -112,6 +112,21 @@ describe('HitResult', () => {
     })
   })
 
+  test('hitting strokes after their color changed in place', () => {
+    const path = Path.line({
+      from: [0, 50],
+      to: [100, 50],
+      strokeColor: 'black',
+      strokeWidth: 10
+    })
+    const point = [50, 53]
+    testHitResult(path.hitTest(point), { type: 'stroke', item: path })
+    path.strokeColor.alpha = 0
+    testHitResult(path.hitTest(point), null, 'transparent')
+    path.strokeColor.alpha = 1
+    testHitResult(path.hitTest(point), { type: 'stroke', item: path }, 'again')
+  })
+
   test('the item on top should be returned', () => {
     const path = Path.circle([50, 50], 50)
     path.fillColor = 'red'

@@ -54,6 +54,26 @@ export type LineWrap = 'normal' | 'balance' | 'paragraph'
 export type Hyphenation = 'none' | 'manual' | 'auto'
 export type Direction = 'ltr' | 'rtl'
 
+// What a style paints, see Style#_getPaint(). Fills, strokes and shadows that
+// aren't visible are null:
+export type Paint = {
+  fill: Color | null
+  fillRule: FillRule
+  paintOrder: PaintOrder
+  stroke: {
+    color: Color
+    width: number
+    join: StrokeJoin
+    cap: StrokeCap
+    miterLimit: number
+    dashArray: number[] | null
+    dashOffset: number
+    dashAlignment: DashAlignment
+    scaling: boolean
+  } | null
+  shadow: { color: Color; blur: number; offset: Point } | null
+}
+
 // How far justification may change a spacing or scaling, in percent:
 export type JustificationRange = {
   min?: number
@@ -301,6 +321,8 @@ export class Style extends Base {
   // We keep values in a separate object that we can iterate over.
   _values: StyleValues = {}
   _defaults: StyleValues = groupStyleDefaults
+  // The paint that the style resolves to, see #_getPaint():
+  _paint: Paint | undefined
   #owner: StyleOwner | null = null
   #project: Project
 
@@ -399,6 +421,7 @@ export class Style extends Base {
           }
         }
         this._values[key] = value
+        this._paint = undefined
         // Notify the owner of the style change, with the key's own flags,
         // such as STROKE or GEOMETRY, or else STYLE:
         owner?._changed(flags[key] || ChangeFlag.PAINT)
@@ -457,6 +480,16 @@ export class Style extends Base {
     // Color._setOwner() may clone the color if it already has a different
     // owner:
     return value instanceof Color ? Color._setOwner(value, this.#owner) : value
+  }
+
+  // Returns what the style paints, resolved from its own values once until
+  // they change, or their colors, see Item#_changed(). Symbol items lend their
+  // values while their content is drawn, so the paint resolved with them
+  // isn't kept:
+  _getPaint(): Paint {
+    return isInheritingStyle()
+      ? resolvePaint(this)
+      : (this._paint ??= resolvePaint(this))
   }
 
   // Transforms the gradients and patterns among the style's own fill and
@@ -1231,4 +1264,41 @@ function getMergedValue(styles: Style[], key: StyleKey): unknown {
   return styles.slice(1).every(style => equals(style._get(key), value))
     ? value
     : undefined
+}
+
+function resolvePaint(style: Style): Paint {
+  const fill = style._getOwn('fillColor')
+  const strokeColor = style._getOwn('strokeColor')
+  const strokeWidth = style._getOwn('strokeWidth')
+  const shadowColor = style._getOwn('shadowColor')
+  const shadowBlur = style._getOwn('shadowBlur')
+  const shadowOffset = style._getOwn('shadowOffset')
+  const dashArray = style._getOwn('dashArray')
+  return {
+    fill: fill && fill.alpha > 0 ? fill : null,
+    fillRule: style._getOwn('fillRule'),
+    paintOrder: style._getOwn('paintOrder'),
+    stroke:
+      strokeColor && strokeColor.alpha > 0 && strokeWidth > 0
+        ? {
+            color: strokeColor,
+            width: strokeWidth,
+            join: style._getOwn('strokeJoin'),
+            cap: style._getOwn('strokeCap'),
+            miterLimit: style._getOwn('miterLimit'),
+            dashArray: dashArray?.length ? dashArray : null,
+            dashOffset: style._getOwn('dashOffset'),
+            dashAlignment: style._getOwn('dashAlignment'),
+            scaling: style._getOwn('strokeScaling')
+          }
+        : null,
+    shadow:
+      (
+        shadowColor &&
+        shadowColor.alpha > 0 &&
+        (shadowBlur > 0 || !shadowOffset.isZero())
+      )
+        ? { color: shadowColor, blur: shadowBlur, offset: shadowOffset }
+        : null
+  }
 }

@@ -440,6 +440,11 @@ export class Item extends Emitter {
     if (isGeometry) {
       this._outline = undefined
     }
+    // Colors that change in place change the paint of the style, which is
+    // still being set up while it reports its first values:
+    if (flags & ChangeFlag.PAINT && this._style) {
+      this._style._paint = undefined
+    }
     if (isGeometry || flags & (ChangeFlag.TRANSFORM | ChangeFlag.STROKE)) {
       // Dashes aligned to corners are fitted to both, see strokeItem():
       this._alignedDashes = undefined

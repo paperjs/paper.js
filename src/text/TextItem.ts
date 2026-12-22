@@ -429,8 +429,9 @@ export class TextItem extends Item {
     if (options.stroke) {
       for (const { pieces } of this._getLayout()) {
         for (const { style } of pieces) {
-          if (style.hasStroke()) {
-            width = max(width, style.strokeWidth)
+          const { stroke } = style._getPaint()
+          if (stroke) {
+            width = max(width, stroke.width)
           }
         }
       }
@@ -493,9 +494,10 @@ export class TextItem extends Item {
         }
         for (const piece of line.pieces) {
           const { style, size } = piece
-          const hasFill = style.hasFill()
-          const hasStroke = style.hasStroke()
-          const isStrokeFirst = hasStroke && style.paintOrder === 'stroke'
+          const { fill, stroke, paintOrder } = style._getPaint()
+          const hasFill = !!fill
+          const hasStroke = !!stroke
+          const isStrokeFirst = hasStroke && paintOrder === 'stroke'
           let x = piece.dx
           ctx.save()
           setStyles(this, ctx, param, null, style)
