@@ -108,6 +108,9 @@ const JOIN_INDEX = {
 const PATCHABLE_FLAGS = (ChangeFlag.TRANSFORM |
     ChangeFlag.GEOMETRY |
     ChangeFlag.PAINT);
+// Repack when more than a fifth of a large scene's slots update gradients or
+// patterns separately, where per-item writeBuffer() calls outweigh packing:
+const MAX_RESOURCE_PATCH_RATIO = 0.2;
 /**
  * Tracks Paper.js scene graph invalidations and packs the project into flat
  * GPU-ready typed arrays, emitting surgical buffer patches when only
@@ -116,12 +119,14 @@ const PATCHABLE_FLAGS = (ChangeFlag.TRANSFORM |
 export class SceneSync {
     #dirtyFull = true;
     #dirtyItems = new Map();
-    // Maps each scene-graph item to its patchable slots, or null if unpatchable:
+    // Maps each scene-graph item to its patchable slot(s), or null if unpatchable:
     #itemSlots = new Map();
+    #slotCount = 0;
+    #dirtyResourceSlots = 0;
     #atlas = new TextureAtlas();
     #atlasDirty = true;
     #lastAtlasPacks = [];
-    #lastAtlasRegions = [];
+    #lastAtlasUvs = [];
     #textCache = new WeakMap();
     #shadowCache = new WeakMap();
     #lastViewScale = 1;
@@ -157,7 +162,7 @@ export class SceneSync {
             if (item instanceof SymbolItem) {
                 this.#textCache = new WeakMap();
             }
-            else {
+            else if (item instanceof TextItem) {
                 this.#textCache.delete(item);
             }
         }
@@ -167,6 +172,9 @@ export class SceneSync {
         for (let parent = item._parent; parent; parent = parent._parent) {
             this.#shadowCache.delete(parent);
         }
+        if (this.#dirtyFull) {
+            return true;
+        }
         // Detached items (e.g. inside a SymbolDefinition or PatternDefinition)
         // notify their inserted placements directly; ignore them unless removed:
         if (flags !== undefined &&
@@ -174,11 +182,24 @@ export class SceneSync {
             !item.isInserted()) {
             return false;
         }
-        if (!this.#dirtyFull &&
-            flags !== undefined &&
+        const raw = this.#itemSlots.get(item);
+        if (flags !== undefined &&
             !(flags & ~PATCHABLE_FLAGS) &&
-            this.#itemSlots.get(item) !== null) {
-            this.#dirtyItems.set(item, (this.#dirtyItems.get(item) ?? 0) | flags);
+            raw !== null) {
+            const prev = this.#dirtyItems.get(item);
+            if (prev === undefined && raw) {
+                this.#dirtyResourceSlots += Array.isArray(raw)
+                    ? raw.filter(slot => slot.fillRef || slot.strokeRef).length
+                    : raw.fillRef || raw.strokeRef
+                        ? 1
+                        : 0;
+                if (this.#dirtyResourceSlots >
+                    max(64, this.#slotCount * MAX_RESOURCE_PATCH_RATIO)) {
+                    this.#dirtyFull = true;
+                    return true;
+                }
+            }
+            this.#dirtyItems.set(item, (prev ?? 0) | flags);
         }
         else {
             this.#dirtyFull = true;
@@ -188,12 +209,14 @@ export class SceneSync {
     reset() {
         this.#dirtyFull = true;
         this.#dirtyItems.clear();
+        this.#dirtyResourceSlots = 0;
         this.#itemSlots.clear();
+        this.#slotCount = 0;
         this.#textCache = new WeakMap();
         this.#shadowCache = new WeakMap();
         this.#atlasDirty = true;
         this.#lastAtlasPacks.length = 0;
-        this.#lastAtlasRegions.length = 0;
+        this.#lastAtlasUvs.length = 0;
         this.drawHandlers.length = 0;
         this.#hasScaledBitmaps = false;
         this.#maxScaledBitmapCap = 1;
@@ -220,7 +243,7 @@ export class SceneSync {
         }
         return true;
     }
-    #tryPatch() {
+    #tryPatch(renderScale) {
         const targets = new Map();
         for (const [item, flags] of this.#dirtyItems) {
             if (item instanceof Group) {
@@ -233,26 +256,31 @@ export class SceneSync {
                 targets.set(item, (targets.get(item) ?? 0) | flags);
             }
         }
+        const identity = new Matrix();
         const patches = [];
         for (const [item, flags] of targets) {
-            const slots = this.#itemSlots.get(item);
+            const raw = this.#itemSlots.get(item);
             // SymbolDefinition#_changed maps all non-PAINT changes (visibility,
             // opacity, blend, clipMask, effects, strokes) to GEOMETRY on placements,
             // so SymbolItem GEOMETRY always repacks:
-            if (!slots ||
+            if (!raw ||
                 (item instanceof SymbolItem && (flags & ChangeFlag.GEOMETRY))) {
                 return null;
             }
-            for (const entry of slots) {
-                if (flags & ChangeFlag.TRANSFORM) {
-                    const global = item._getGlobalMatrix();
-                    const mx = entry.localMatrix
-                        ? global.appended(entry.localMatrix)
-                        : global;
-                    if (!mx.isInvertible()) {
+            const hasTransform = !!(flags & ChangeFlag.TRANSFORM);
+            const hasPaint = !!(flags & ChangeFlag.PAINT);
+            const global = hasTransform || hasPaint ? item._getGlobalMatrix() : null;
+            const count = Array.isArray(raw) ? raw.length : 1;
+            for (let i = 0; i < count; i++) {
+                const entry = Array.isArray(raw) ? raw[i] : raw;
+                const worldMatrix = global && entry.localMatrix
+                    ? global.appended(entry.localMatrix)
+                    : global;
+                if (hasTransform) {
+                    if (!worldMatrix || !worldMatrix.isInvertible()) {
                         return null;
                     }
-                    const [a, b, c, d, tx, ty] = mx._values;
+                    const [a, b, c, d, tx, ty] = worldMatrix._values;
                     patches.push({
                         buf: 'transforms',
                         offsetBytes: entry.slot * 32,
@@ -261,7 +289,7 @@ export class SceneSync {
                 }
                 if (flags & ChangeFlag.GEOMETRY) {
                     const { target } = entry;
-                    if (entry.segStart < 0 ||
+                    if (entry.segStart == null ||
                         !(target instanceof Path) ||
                         target._segments.length !== entry.segCount ||
                         target._closed !== entry.isClosed) {
@@ -284,20 +312,17 @@ export class SceneSync {
                         });
                     }
                 }
-                if (flags & ChangeFlag.PAINT) {
-                    const paintData = patchPaintSlot(entry);
-                    if (!paintData) {
+                if (hasPaint || hasTransform && (entry.fillRef || entry.strokeRef)) {
+                    const parentMatrix = entry.localParentMatrix
+                        ? global.appended(entry.localParentMatrix)
+                        : item._parent?._getGlobalMatrix() ?? identity;
+                    if (!patchSlotPaint(entry, parentMatrix, worldMatrix, renderScale, hasPaint, this.#lastAtlasUvs, patches)) {
                         return null;
                     }
-                    patches.push({
-                        buf: 'paints',
-                        offsetBytes: entry.slot * PAINT_BYTES,
-                        data: paintData
-                    });
                 }
             }
         }
-        return patches;
+        return mergePatches(patches);
     }
     sync(project, renderScale = 1, viewportWorld, viewMatrix, preventedItems) {
         // Hosts that draw their own nodes only run hosting.draw() on the overlay
@@ -327,8 +352,9 @@ export class SceneSync {
             if (!this.#dirtyItems.size) {
                 return viewMoved ? { kind: 'view' } : { kind: 'none' };
             }
-            const patches = this.#tryPatch();
+            const patches = this.#tryPatch(renderScale);
             this.#dirtyItems.clear();
+            this.#dirtyResourceSlots = 0;
             if (patches) {
                 return { kind: 'patch', patches };
             }
@@ -342,6 +368,8 @@ export class SceneSync {
         };
     }
     #packFull(project, renderScale, viewportWorld, viewMatrix, preventedItems) {
+        const hadDirtyResources = this.#dirtyResourceSlots > 0;
+        this.#dirtyResourceSlots = 0;
         this.#itemSlots.clear();
         this.#hasScaledBitmaps = false;
         this.#maxScaledBitmapCap = 1;
@@ -352,10 +380,11 @@ export class SceneSync {
         // createDrawState():
         project._updateVersion++;
         const maxTexDim = this.#atlas.maxDimension;
-        let approxItems = 64;
+        let approxItems = 0;
         for (const layer of project._children) {
             approxItems += layer._children.length;
         }
+        approxItems = max(64, approxItems, this.#slotCount);
         let segBuf = new Float32Array(max(4096, approxItems * 24));
         let segLen = 0;
         let cubicBuf = new Uint32Array(max(4096, approxItems * 16));
@@ -398,7 +427,12 @@ export class SceneSync {
             }
             return idx;
         };
-        const gradEntries = [];
+        const gradCap = hadDirtyResources ? max(16, approxItems) : 16;
+        let gradF = new Float32Array(gradCap * 12);
+        let gradU = new Uint32Array(gradF.buffer);
+        let gradLen = 0;
+        let gradStopBuf = new Float32Array(gradCap * 24);
+        let gradStopLen = 0;
         const pendingPacks = [];
         const texEntries = [];
         const packedPatterns = new Map();
@@ -410,52 +444,65 @@ export class SceneSync {
             pendingPacks.push({ source, srcW, srcH, repeat });
             return idx;
         };
-        const addGradient = (color, parentMatrix) => {
-            if (!color || color.type !== 'gradient') {
-                return -1;
-            }
-            const idx = gradEntries.length;
-            gradEntries.push({ color, parentMatrix });
-            return idx;
-        };
-        const addPatternTexture = (color, parentMatrix, worldMatrix) => {
-            if (!color || color.type !== 'pattern' || !color.pattern) {
-                return -1;
-            }
-            this.#hasScaledBitmaps = true;
-            const { pattern } = color;
-            const itemScale = hypot(worldMatrix._values[0], worldMatrix._values[1]);
-            const repeat = pattern._getRepeat();
-            const maxPatScale = repeat
-                ? max(1, min(16, (maxTexDim - 4) /
-                    max(repeat.bounds.width, repeat.bounds.height, 1)))
-                : 16;
-            this.#maxScaledBitmapCap = max(this.#maxScaledBitmapCap, itemScale > 0 ? maxPatScale / itemScale : maxPatScale);
-            const tile = pattern._getTileCanvas(clamp(renderScale * itemScale, 1, maxPatScale));
-            if (!tile) {
-                return -1;
-            }
-            let packIdx = packedPatterns.get(pattern);
-            if (packIdx === undefined) {
-                packIdx = queueAtlasPack(tile.canvas, tile.size.width, tile.size.height, true);
-                if (packIdx < 0) {
-                    return -1;
+        const addPaintRef = (color, parentMatrix, worldMatrix) => {
+            if (color?.type === 'gradient' && color.gradient) {
+                const idx = gradLen / 12;
+                const grown = growTypedArray(gradF, gradLen, gradLen + 12);
+                if (grown !== gradF) {
+                    gradF = grown;
+                    gradU = new Uint32Array(gradF.buffer);
                 }
-                packedPatterns.set(pattern, packIdx);
+                const stopStart = gradStopLen / 8;
+                const stopCount = color.gradient.stops.length;
+                const stopWords = stopCount * 8;
+                gradStopBuf = growTypedArray(gradStopBuf, gradStopLen, gradStopLen + stopWords);
+                writeGradient(gradF, gradU, gradLen, color, parentMatrix, stopStart);
+                writeGradientStops(gradStopBuf, gradStopLen, color);
+                gradLen += 12;
+                gradStopLen += stopWords;
+                return { kind: 'gradient', idx, stopStart, stopCount };
             }
-            const placement = color.matrix ?? new Matrix();
-            const tileToWorld = parentMatrix
-                .appended(placement)
-                .append(new Matrix()
-                .translate(tile.bounds.point)
-                .scale(tile.bounds.width, tile.bounds.height));
-            const worldToLocal = tileToWorld.inverted();
-            if (!worldToLocal) {
-                return -1;
+            if (color?.type === 'pattern' && color.pattern) {
+                this.#hasScaledBitmaps = true;
+                const { pattern } = color;
+                const itemScale = hypot(worldMatrix._values[0], worldMatrix._values[1]);
+                const repeat = pattern._getRepeat();
+                const maxScale = repeat
+                    ? max(1, min(16, (maxTexDim - 4) /
+                        max(repeat.bounds.width, repeat.bounds.height, 1)))
+                    : 16;
+                this.#maxScaledBitmapCap = max(this.#maxScaledBitmapCap, itemScale > 0 ? maxScale / itemScale : maxScale);
+                const scale = clamp(renderScale * itemScale, 1, maxScale);
+                const tile = pattern._getTileCanvas(scale);
+                if (!tile) {
+                    return undefined;
+                }
+                let packIdx = packedPatterns.get(pattern);
+                if (packIdx === undefined) {
+                    packIdx = queueAtlasPack(tile.canvas, tile.size.width, tile.size.height, true);
+                    if (packIdx < 0) {
+                        return undefined;
+                    }
+                    packedPatterns.set(pattern, packIdx);
+                }
+                const worldToLocal = getPatternWorldToLocal(color, parentMatrix, tile.bounds);
+                if (!worldToLocal) {
+                    return undefined;
+                }
+                const idx = texEntries.length;
+                texEntries.push({ packIdx, worldToLocal, repeat: true });
+                return {
+                    kind: 'pattern',
+                    idx,
+                    packIdx,
+                    pattern,
+                    canvas: tile.canvas,
+                    bounds: tile.bounds,
+                    scale,
+                    maxScale
+                };
             }
-            const idx = texEntries.length;
-            texEntries.push({ packIdx, worldToLocal, repeat: true });
-            return idx;
+            return undefined;
         };
         const pushRectQuad = (rect, itemIdx) => {
             const segBase = segLen / 6;
@@ -714,15 +761,41 @@ export class SceneSync {
             }
         };
         const identity = new Matrix();
-        let symRoot = null;
-        let symRootInv = null;
+        let slotOwner = null;
+        let slotOwnerInv = null;
         const symStyles = [];
+        const trackSlot = (owner, parentMatrix, worldMatrix, entry) => {
+            if (!entry) {
+                this.#itemSlots.set(owner, null);
+            }
+            else if (!slotOwner) {
+                this.#itemSlots.set(owner, entry);
+            }
+            else {
+                const existing = this.#itemSlots.get(owner);
+                if (existing !== null) {
+                    if (slotOwnerInv) {
+                        entry.localMatrix = slotOwnerInv.appended(worldMatrix);
+                        entry.localParentMatrix = slotOwnerInv.appended(parentMatrix);
+                    }
+                    if (symStyles.length) {
+                        entry.styles = symStyles.slice();
+                    }
+                    if (Array.isArray(existing)) {
+                        existing.push(entry);
+                    }
+                    else {
+                        this.#itemSlots.set(owner, existing ? [existing, entry] : entry);
+                    }
+                }
+            }
+        };
         const emitItemGeometry = (item, itemIdx, hasFill, hasStroke) => {
             const stroke = hasStroke ? item._style._getPaint().stroke : null;
             const hasDashes = !!stroke?.dashArray;
             // The placements of a symbol share the geometry of its definition, but
             // dashes follow the style that each gives it:
-            if (symRoot && !hasDashes && itemIdx !== CUBIC_ITEM_MASK) {
+            if (symStyles.length && !hasDashes && itemIdx !== CUBIC_ITEM_MASK) {
                 pushInstance(item, identity, itemIdx, () => emitItemGeometry(item, CUBIC_ITEM_MASK, true, false));
                 return;
             }
@@ -898,7 +971,7 @@ export class SceneSync {
             }
         };
         const pushDrawable = (item, parentMatrix, worldMatrix, opacity, blendIndex, clipSlot, isClip, inSymbol, inIsolated, enclosingRect) => {
-            const owner = symRoot ?? item;
+            const owner = slotOwner ?? item;
             // Clips fill their geometry, with no paint of their own:
             const paint = item._style._getPaint();
             const fill = isClip ? null : paint.fill;
@@ -906,8 +979,8 @@ export class SceneSync {
             const hasFill = isClip || !!fill;
             const hasStroke = !!stroke;
             if (!hasFill && !hasStroke) {
-                if (symRoot) {
-                    this.#itemSlots.set(symRoot, null);
+                if (slotOwner) {
+                    this.#itemSlots.set(slotOwner, null);
                 }
                 return INVALID_U32;
             }
@@ -931,10 +1004,8 @@ export class SceneSync {
                     clearing && enclosingRect ? enclosingRect.unite(worldRect) : worldRect;
                 pushLayerMarker('push', isoRect, 1, 0, INVALID_U32, clearing);
             }
-            const fillGradIdx = addGradient(fill, parentMatrix);
-            const strokeGradIdx = addGradient(stroke?.color, parentMatrix);
-            const fillTexIdx = addPatternTexture(fill, parentMatrix, worldMatrix);
-            const strokeTexIdx = addPatternTexture(stroke?.color, parentMatrix, worldMatrix);
+            const fillRef = addPaintRef(fill, parentMatrix, worldMatrix);
+            const strokeRef = addPaintRef(stroke?.color, parentMatrix, worldMatrix);
             const hasDashes = !!stroke?.dashArray;
             const paintAsDot = (!isClip &&
                 !inIsolated &&
@@ -943,10 +1014,8 @@ export class SceneSync {
                 effBlend === 0 &&
                 clipSlot === INVALID_U32 &&
                 align.slot === INVALID_U32 &&
-                fillGradIdx < 0 &&
-                strokeGradIdx < 0 &&
-                fillTexIdx < 0 &&
-                strokeTexIdx < 0 &&
+                !fillRef &&
+                !strokeRef &&
                 !hasDashes &&
                 !paint.shadow && (item instanceof Path && item._segments.length >= 2 ||
                 item instanceof CompoundPath && item._children.length > 0 ||
@@ -962,10 +1031,8 @@ export class SceneSync {
                 strokeClipInvert: align.invert,
                 isClip,
                 blendIndex: needsItemIsolation ? 0 : effBlend,
-                fillGradIdx,
-                strokeGradIdx,
-                fillTexIdx,
-                strokeTexIdx,
+                fillRef,
+                strokeRef,
                 strokeWidthMult: align.widthMult,
                 fullRect: itemFullRect,
                 paintAsDot
@@ -977,42 +1044,36 @@ export class SceneSync {
             const segStart = segLen / 6;
             emitItemGeometry(item, itemIdx, hasFill, hasStroke);
             const isOpenWithFill = item instanceof Path && !item._closed && hasFill;
-            if (inIsolated ||
+            // The segments of symbol definitions and text outlines aren't patched:
+            const hasSegs = (!slotOwner &&
+                item instanceof Path &&
+                item._segments.length >= 2);
+            trackSlot(owner, parentMatrix, worldMatrix, (inIsolated ||
                 isClip ||
                 needsItemIsolation ||
                 clearing ||
                 isOpenWithFill ||
                 hasDashes ||
                 align.slot !== INVALID_U32 ||
-                !isSimpleSolidPaint(paint)) {
-                this.#itemSlots.set(owner, null);
-            }
-            else {
-                const existing = this.#itemSlots.get(owner);
-                if (existing !== null) {
-                    const slots = existing ?? [];
-                    if (!existing) {
-                        this.#itemSlots.set(owner, slots);
-                    }
-                    // The segments of symbol definitions are shared by placements:
-                    const hasSegs = (!symRoot &&
-                        item instanceof Path &&
-                        item._segments.length >= 2);
-                    slots.push({
-                        slot: itemIdx,
-                        target: item,
-                        clipSlot,
-                        hasFill,
-                        hasStroke,
-                        segStart: hasSegs ? segStart : -1,
-                        segCount: hasSegs ? item._segments.length : 0,
-                        isClosed: item instanceof Path ? item._closed : true,
-                        paintAsDot,
-                        localMatrix: symRootInv ? symRootInv.appended(worldMatrix) : null,
-                        styles: symRoot ? symStyles.slice() : null
-                    });
-                }
-            }
+                !!paint.shadow ||
+                item.responds('draw') ||
+                !matchesColorRef(fill, fillRef) ||
+                !matchesColorRef(stroke?.color, strokeRef))
+                ? null
+                : {
+                    slot: itemIdx,
+                    target: item,
+                    style: item._style,
+                    clipSlot,
+                    hasFill,
+                    hasStroke,
+                    fillRef,
+                    strokeRef,
+                    segStart: hasSegs ? segStart : undefined,
+                    segCount: hasSegs ? item._segments.length : 0,
+                    isClosed: item instanceof Path ? item._closed : true,
+                    paintAsDot
+                });
             if (itemFullRect && enclosingRect) {
                 pushBboxAnchor(enclosingRect, worldMatrix, itemIdx);
             }
@@ -1023,12 +1084,20 @@ export class SceneSync {
         };
         // Draws the letters of the outline as one item, so that they don't blend
         // with each other where they overlap:
-        const pushGlyphs = (text, { style, glyphs, fillOnly }, worldMatrix, clipSlot) => {
+        const pushGlyphs = (text, { style, glyphs, fillOnly }, parentMatrix, worldMatrix, clipSlot, inIsolated) => {
+            const owner = slotOwner ?? text;
+            const paint = style._getPaint();
+            const { fill } = paint;
+            const stroke = fillOnly ? null : paint.stroke;
+            const fillRef = addPaintRef(fill, parentMatrix, worldMatrix);
+            const strokeRef = addPaintRef(stroke?.color, parentMatrix, worldMatrix);
             const [a, b, c, d, tx, ty] = worldMatrix._values;
             const itemIdx = allocSlot(a, b, c, d, tx, ty);
             writeStylePaint(paintF, paintU, itemIdx * PAINT_STRIDE, style, {
                 opacity: 1,
                 clipSlot,
+                fillRef,
+                strokeRef,
                 overrideHasStroke: !fillOnly
             });
             for (const { outline, matrix } of glyphs) {
@@ -1038,19 +1107,25 @@ export class SceneSync {
                     }
                 });
             }
-            return {
-                slot: itemIdx,
-                target: text,
-                clipSlot,
-                hasFill: true,
-                hasStroke: !fillOnly,
-                segStart: -1,
-                segCount: 0,
-                isClosed: true,
-                paintAsDot: false,
-                localMatrix: null,
-                styles: null
-            };
+            trackSlot(owner, parentMatrix, worldMatrix, (inIsolated ||
+                !!paint.shadow ||
+                !matchesColorRef(fill, fillRef) ||
+                !matchesColorRef(stroke?.color, strokeRef))
+                ? null
+                : {
+                    slot: itemIdx,
+                    target: text,
+                    style,
+                    clipSlot,
+                    hasFill: !!fill,
+                    hasStroke: !!stroke,
+                    fillRef,
+                    strokeRef,
+                    fillOnly,
+                    runCount: text._story._runs.length,
+                    hasUnderline: !!style.underline,
+                    hasStrikethrough: !!style.strikethrough
+                });
         };
         const maybeIsolate = (isolate, boundsItem, worldMatrix, opacity, blendIndex, clipSlot, enclosingRect, body) => {
             if (isolate) {
@@ -1072,11 +1147,11 @@ export class SceneSync {
         };
         const walk = (item, parentMatrix, clipSlot, placementKey, inIsolated, enclosingRect) => {
             const inSymbol = placementKey.length > 0;
-            const owner = symRoot ?? item;
+            const owner = slotOwner ?? item;
             const opacity = clamp(item._opacity, 0, 1);
             if (!item._visible || opacity === 0) {
-                if (symRoot) {
-                    this.#itemSlots.set(symRoot, null);
+                if (slotOwner) {
+                    this.#itemSlots.set(slotOwner, null);
                 }
                 return;
             }
@@ -1119,8 +1194,8 @@ export class SceneSync {
                 const childIso = inIsolated || needsIso;
                 if (clipItem || childIso) {
                     this.#itemSlots.set(item, null);
-                    if (symRoot) {
-                        this.#itemSlots.set(symRoot, null);
+                    if (slotOwner) {
+                        this.#itemSlots.set(slotOwner, null);
                     }
                 }
                 let nextClip = needsIso ? INVALID_U32 : clipSlot;
@@ -1146,17 +1221,17 @@ export class SceneSync {
                 const defItem = item._definition?._item;
                 if (defItem) {
                     const childIso = inIsolated || hasBlendOrAlpha;
-                    if (childIso) {
+                    if (childIso || !isSimpleSolidPaint(item._style._getPaint())) {
                         this.#itemSlots.set(owner, null);
                     }
                     const nextKey = placementKey
                         ? `${placementKey}/${item._id}`
                         : String(item._id);
-                    const prevRoot = symRoot;
-                    const prevInv = symRootInv;
-                    if (!symRoot) {
-                        symRoot = item;
-                        symRootInv = worldMatrix.inverted();
+                    const prevOwner = slotOwner;
+                    const prevInv = slotOwnerInv;
+                    if (!slotOwner) {
+                        slotOwner = item;
+                        slotOwnerInv = worldMatrix.inverted();
                     }
                     symStyles.push(item._style);
                     try {
@@ -1164,25 +1239,21 @@ export class SceneSync {
                     }
                     finally {
                         symStyles.pop();
-                        symRoot = prevRoot;
-                        symRootInv = prevInv;
+                        slotOwner = prevOwner;
+                        slotOwnerInv = prevInv;
                     }
                 }
-                else if (symRoot) {
-                    this.#itemSlots.set(symRoot, null);
+                else if (slotOwner) {
+                    this.#itemSlots.set(slotOwner, null);
                 }
             }
             else if (item instanceof Raster || item instanceof TextItem) {
-                const isPatchable = (!symRoot &&
-                    !inIsolated &&
-                    !hasBlendOrAlpha &&
-                    this.#itemSlots.get(item) !== null);
-                this.#itemSlots.set(owner, null);
                 let source = null;
                 let srcW = 0;
                 let srcH = 0;
                 let localRect = null;
                 if (item instanceof Raster) {
+                    this.#itemSlots.set(owner, null);
                     const element = getRasterElement(item);
                     srcW =
                         element && 'naturalWidth' in element && element.naturalWidth
@@ -1202,33 +1273,39 @@ export class SceneSync {
                     // Letters with known outlines draw as paths, sharp at any zoom, and
                     // only the others as a bitmap:
                     const outlines = item._getOutlines();
+                    const isOutlined = item._isOutlined();
+                    const childIso = inIsolated || hasBlendOrAlpha;
+                    if (!isOutlined || childIso) {
+                        this.#itemSlots.set(owner, null);
+                    }
                     if (outlines.length) {
-                        const slots = [];
+                        const prevOwner = slotOwner;
+                        if (!slotOwner) {
+                            slotOwner = item;
+                        }
                         maybeIsolate(hasBlendOrAlpha, item, worldMatrix, opacity, blendIndex, clipSlot, enclosingRect, (nextClip, nextEnclosing) => {
                             for (const outline of outlines) {
                                 if (canPlaceGlyphs(outline)) {
-                                    slots.push(pushGlyphs(item, outline, worldMatrix, nextClip));
+                                    pushGlyphs(item, outline, parentMatrix, worldMatrix, nextClip, childIso);
                                 }
                                 else {
+                                    // Outlines drawn as paths copy their style, so repainting
+                                    // or changing bars on the text can't patch them in place:
+                                    this.#itemSlots.set(owner, null);
                                     if (!outline.path) {
                                         outline.path = createOutlinePath(outline);
                                         // Share the text's matrix, as gradients and patterns
                                         // are placed in the coordinates of its parent:
                                         outline.path._matrix = item._matrix;
                                     }
-                                    walk(outline.path, parentMatrix, nextClip, placementKey, inIsolated || hasBlendOrAlpha, nextEnclosing);
+                                    walk(outline.path, parentMatrix, nextClip, placementKey, childIso, nextEnclosing);
                                 }
                             }
                         });
-                        // Moving the text then only moves its items:
-                        if (isPatchable &&
-                            slots.length === outlines.length &&
-                            item._isOutlined()) {
-                            this.#itemSlots.set(item, slots);
-                        }
+                        slotOwner = prevOwner;
                     }
                     const bounds = item.getBounds({ internal: true, stroke: true });
-                    if (!item._isOutlined() && bounds.width > 0 && bounds.height > 0) {
+                    if (!isOutlined && bounds.width > 0 && bounds.height > 0) {
                         this.#hasScaledBitmaps = true;
                         const rect = bounds.expand(4);
                         const itemScale = hypot(worldMatrix._values[0], worldMatrix._values[1]);
@@ -1273,45 +1350,16 @@ export class SceneSync {
         for (const layer of project._children) {
             walk(layer, identity, INVALID_U32, '', false, viewportWorld);
         }
+        this.#slotCount = itemCount;
         const cubicCount = cubicLen / 4;
         const segs = segBuf.slice(0, segLen);
         const cubics = cubicBuf.slice(0, cubicLen);
         const instances = instF.buffer.slice(0, instLen * 4);
         const transforms = trBuf.slice(0, trLen);
         const paints = paintBuf.slice(0, max(itemCount, 1) * PAINT_BYTES);
-        const gradientCount = gradEntries.length;
-        const gradients = new ArrayBuffer(max(gradientCount, 1) * 48);
-        const gradF = new Float32Array(gradients);
-        const gradU = new Uint32Array(gradients);
-        const stopArr = [];
-        for (let i = 0; i < gradientCount; i++) {
-            const { color, parentMatrix } = gradEntries[i];
-            const [gradient, o, d, highlight, aspect] = color._getCanvasComponents(null, parentMatrix.isIdentity() ? null : parentMatrix);
-            const h = highlight ?? o;
-            const stopStart = stopArr.length / 8;
-            const { stops } = gradient;
-            for (let s = 0; s < stops.length; s++) {
-                const stop = stops[s];
-                const [r, g, b] = stop.color._convert('rgb');
-                const offset = (stop.offset ??
-                    (stops.length > 1 ? s / (stops.length - 1) : 0));
-                stopArr.push(r, g, b, stop.color.alpha, offset, 0, 0, 0);
-            }
-            const go = i * 12;
-            gradF[go] = o.x;
-            gradF[go + 1] = o.y;
-            gradF[go + 2] = d.x;
-            gradF[go + 3] = d.y;
-            gradF[go + 4] = h.x;
-            gradF[go + 5] = h.y;
-            gradU[go + 6] = stopStart;
-            gradU[go + 7] = stops.length;
-            gradU[go + 8] = gradient.radial ? 1 : 0;
-            gradF[go + 9] = aspect ?? 1;
-        }
-        const gradStops = stopArr.length
-            ? new Float32Array(stopArr)
-            : new Float32Array(8);
+        const gradientCount = gradLen / 12;
+        const gradients = gradF.buffer.slice(0, max(gradientCount, 1) * 48);
+        const gradStops = gradStopBuf.slice(0, max(gradStopLen, 8));
         // Reuse existing atlas contents and skip GPU upload whenever the sequence
         // of packed sources is identical to the previous frame:
         let atlasChanged = (this.#atlasDirty ||
@@ -1331,30 +1379,18 @@ export class SceneSync {
         }
         if (atlasChanged) {
             this.#lastAtlasPacks = pendingPacks;
-            this.#lastAtlasRegions = this.#atlas.packAll(pendingPacks);
+            this.#lastAtlasUvs = this.#atlas
+                .packAll(pendingPacks)
+                .map(region => (region ? this.#atlas.normalizeRegion(region) : null));
             this.#atlasDirty = false;
         }
         const texCount = texEntries.length;
         const texInfos = new Float32Array(max(texCount, 1) * 12);
         for (let i = 0; i < texCount; i++) {
             const entry = texEntries[i];
-            const region = this.#lastAtlasRegions[entry.packIdx];
-            if (region) {
-                const [u0, v0, uSpan, vSpan] = this.#atlas.normalizeRegion(region);
-                const [a, b, c, d, tx, ty] = entry.worldToLocal._values;
-                const to = i * 12;
-                texInfos[to] = u0;
-                texInfos[to + 1] = v0;
-                texInfos[to + 2] = uSpan;
-                texInfos[to + 3] = vSpan;
-                texInfos[to + 4] = a;
-                texInfos[to + 5] = c;
-                texInfos[to + 6] = tx;
-                texInfos[to + 7] = entry.repeat ? 1 : 0;
-                texInfos[to + 8] = b;
-                texInfos[to + 9] = d;
-                texInfos[to + 10] = ty;
-                texInfos[to + 11] = 0;
+            const uv = this.#lastAtlasUvs[entry.packIdx];
+            if (uv) {
+                writeTexInfo(texInfos, i * 12, uv, entry.worldToLocal, entry.repeat);
             }
         }
         return {
@@ -1373,7 +1409,7 @@ export class SceneSync {
             cubicCount,
             instanceCount: instLen / INSTANCE_STRIDE,
             gradientCount,
-            stopCount: stopArr.length / 8,
+            stopCount: gradStopLen / 8,
             texCount
         };
     }
@@ -1397,11 +1433,11 @@ function isSimpleSolidPaint({ fill, stroke, shadow }) {
         stroke?.color.type !== 'gradient' &&
         stroke?.color.type !== 'pattern');
 }
-// Returns whether the glyphs of the outline can be placed as they are, in plain
-// colors, or need their path for dashes, shadows and what else takes more:
+// Returns whether the glyphs of the outline can be placed as they are, or need
+// their path for dashes, shadows and aligned strokes:
 function canPlaceGlyphs({ style }) {
     const paint = style._getPaint();
-    return (isSimpleSolidPaint(paint) &&
+    return (!paint.shadow &&
         !paint.stroke?.dashArray &&
         style.strokeAlignment === 'center');
 }
@@ -1410,31 +1446,174 @@ function withInheritedStyles(styles, index, fn) {
         ? withInheritedStyle(styles[index], () => withInheritedStyles(styles, index + 1, fn))
         : fn();
 }
-function patchPaintSlot(entry) {
-    const paint = () => {
-        const { target } = entry;
-        const paint = target._style._getPaint();
-        if (
-        // The runs of text have styles of their own:
-        target instanceof TextItem ||
-            !isSimpleSolidPaint(paint) ||
-            !!paint.fill !== entry.hasFill ||
-            !!paint.stroke !== entry.hasStroke) {
-            return null;
+function writeGradient(gradF, gradU, off, color, parentMatrix, stopStart) {
+    const [gradient, o, d, highlight, aspect] = color._getCanvasComponents(null, parentMatrix.isIdentity() ? null : parentMatrix);
+    const h = highlight ?? o;
+    gradF[off] = o.x;
+    gradF[off + 1] = o.y;
+    gradF[off + 2] = d.x;
+    gradF[off + 3] = d.y;
+    gradF[off + 4] = h.x;
+    gradF[off + 5] = h.y;
+    gradU[off + 6] = stopStart;
+    gradU[off + 7] = gradient.stops.length;
+    gradU[off + 8] = gradient.radial ? 1 : 0;
+    gradF[off + 9] = aspect ?? 1;
+}
+function writeGradientStops(dest, off, color) {
+    const { stops } = color.gradient;
+    for (let s = 0; s < stops.length; s++) {
+        const stop = stops[s];
+        const stopColor = stop.color;
+        const o = off + s * 8;
+        if (stopColor.type === 'rgb') {
+            dest[o] = stopColor.red;
+            dest[o + 1] = stopColor.green;
+            dest[o + 2] = stopColor.blue;
         }
-        // Patch only the first 14 words (56 bytes) so dot metrics at 14..19 stay
-        // intact while preserving PAINT_AS_DOT in flags:
-        const buf = new ArrayBuffer(56);
-        const paintU = new Uint32Array(buf);
-        writeStylePaint(new Float32Array(buf), paintU, 0, target._style, {
-            opacity: clamp(target._opacity, 0, 1),
-            clipSlot: entry.clipSlot,
-            blendIndex: BLEND_MODE_INDEX[target._blendMode] ?? 0,
-            paintAsDot: entry.paintAsDot
-        });
-        return paintU;
+        else {
+            const [r, g, b] = stopColor._convert('rgb');
+            dest[o] = r;
+            dest[o + 1] = g;
+            dest[o + 2] = b;
+        }
+        dest[o + 3] = stopColor.alpha;
+        dest[o + 4] = stop.offset ?? (stops.length > 1 ? s / (stops.length - 1) : 0);
+    }
+}
+function getPatternWorldToLocal(color, parentMatrix, bounds) {
+    return parentMatrix
+        .appended(color.matrix ?? new Matrix())
+        .append(new Matrix()
+        .translate(bounds.point)
+        .scale(bounds.width, bounds.height))
+        .inverted();
+}
+function writeTexInfo(dest, off, uv, worldToLocal, repeat) {
+    const [a, b, c, d, tx, ty] = worldToLocal._values;
+    dest[off] = uv[0];
+    dest[off + 1] = uv[1];
+    dest[off + 2] = uv[2];
+    dest[off + 3] = uv[3];
+    dest[off + 4] = a;
+    dest[off + 5] = c;
+    dest[off + 6] = tx;
+    dest[off + 7] = repeat ? 1 : 0;
+    dest[off + 8] = b;
+    dest[off + 9] = d;
+    dest[off + 10] = ty;
+    dest[off + 11] = 0;
+}
+function mergePatches(patches) {
+    const runs = [];
+    const last = new Map();
+    for (const patch of patches) {
+        const list = last.get(patch.buf);
+        const prev = list?.at(-1);
+        if (prev && prev.offsetBytes + prev.data.byteLength === patch.offsetBytes) {
+            list.push(patch);
+        }
+        else {
+            const next = [patch];
+            runs.push(next);
+            last.set(patch.buf, next);
+        }
+    }
+    return runs.map(list => {
+        const first = list[0];
+        if (list.length === 1) {
+            return first;
+        }
+        const words = list.reduce((sum, patch) => sum + patch.data.length, 0);
+        const data = first.data instanceof Uint32Array
+            ? new Uint32Array(words)
+            : new Float32Array(words);
+        let off = 0;
+        for (const patch of list) {
+            data.set(patch.data, off);
+            off += patch.data.length;
+        }
+        return { buf: first.buf, offsetBytes: first.offsetBytes, data };
+    });
+}
+function matchesColorRef(color, ref) {
+    return !ref
+        ? color?.type !== 'gradient' && color?.type !== 'pattern'
+        : ref.kind === 'gradient'
+            ? color?.type === 'gradient' &&
+                color.gradient?.stops.length === ref.stopCount
+            : color?.type === 'pattern' && color.pattern === ref.pattern;
+}
+function patchSlotPaint(entry, parentMatrix, worldMatrix, renderScale, hasPaint, atlasUvs, patches) {
+    const push = (buf, offsetBytes, data) => patches.push({ buf, offsetBytes, data });
+    const apply = () => {
+        const { target, style } = entry;
+        const paint = style._getPaint();
+        const strokeColor = entry.fillOnly ? null : paint.stroke?.color;
+        if (hasPaint) {
+            if (paint.shadow ||
+                !!paint.fill !== entry.hasFill ||
+                !!strokeColor !== entry.hasStroke ||
+                !matchesColorRef(paint.fill, entry.fillRef) ||
+                !matchesColorRef(strokeColor, entry.strokeRef) || (target instanceof TextItem && (target._story._runs.length !== entry.runCount ||
+                !!style.underline !== entry.hasUnderline ||
+                !!style.strikethrough !== entry.hasStrikethrough))) {
+                return false;
+            }
+            // Patch only the first 14 words (56 bytes) so dot metrics at 14..19 stay
+            // intact while preserving PAINT_AS_DOT in flags:
+            const buf = new ArrayBuffer(56);
+            const paintU = new Uint32Array(buf);
+            writeStylePaint(new Float32Array(buf), paintU, 0, style, {
+                opacity: clamp(target._opacity, 0, 1),
+                clipSlot: entry.clipSlot,
+                blendIndex: BLEND_MODE_INDEX[target._blendMode] ?? 0,
+                fillRef: entry.fillRef,
+                strokeRef: entry.strokeRef,
+                paintAsDot: entry.paintAsDot,
+                overrideHasStroke: !entry.fillOnly
+            });
+            push('paints', entry.slot * PAINT_BYTES, paintU);
+        }
+        for (const [ref, color] of [
+            [entry.fillRef, paint.fill],
+            [entry.strokeRef, strokeColor]
+        ]) {
+            if (ref) {
+                if (ref.kind === 'gradient') {
+                    const buf = new ArrayBuffer(48);
+                    const gradF = new Float32Array(buf);
+                    const gradU = new Uint32Array(buf);
+                    writeGradient(gradF, gradU, 0, color, parentMatrix, ref.stopStart);
+                    push('gradients', ref.idx * 48, gradU);
+                    if (hasPaint && ref.stopCount > 0) {
+                        const stops = new Float32Array(ref.stopCount * 8);
+                        writeGradientStops(stops, 0, color);
+                        push('gradStops', ref.stopStart * 32, stops);
+                    }
+                }
+                else {
+                    const [a, b] = worldMatrix._values;
+                    const nextScale = clamp(renderScale * hypot(a, b), 1, ref.maxScale);
+                    const uv = atlasUvs[ref.packIdx];
+                    const worldToLocal = uv
+                        ? getPatternWorldToLocal(color, parentMatrix, ref.bounds)
+                        : null;
+                    if (!uv ||
+                        !worldToLocal ||
+                        !isScaleFresh(ref.scale, nextScale) ||
+                        ref.pattern._getTileCanvas(ref.scale)?.canvas !== ref.canvas) {
+                        return false;
+                    }
+                    const data = new Float32Array(12);
+                    writeTexInfo(data, 0, uv, worldToLocal, true);
+                    push('texInfos', ref.idx * 48, data);
+                }
+            }
+        }
+        return true;
     };
-    return entry.styles ? withInheritedStyles(entry.styles, 0, paint) : paint();
+    return entry.styles ? withInheritedStyles(entry.styles, 0, apply) : apply();
 }
 function isScaleFresh(cachedScale, targetScale) {
     return cachedScale >= targetScale * 0.74 && cachedScale <= targetScale * 1.35;
@@ -1499,11 +1678,12 @@ function writeColorSlot(paintF, off, color, active, texIdx, gradIdx, override) {
 }
 function writeStylePaint(paintF, paintU, off, style, opts) {
     const { fill, fillRule, paintOrder, stroke } = style._getPaint();
+    const { fillRef, strokeRef } = opts;
     const isClip = !!opts.isClip;
-    const fillGradIdx = opts.fillGradIdx ?? -1;
-    const strokeGradIdx = opts.strokeGradIdx ?? -1;
-    const fillTexIdx = opts.fillTexIdx ?? -1;
-    const strokeTexIdx = opts.strokeTexIdx ?? -1;
+    const fillGradIdx = fillRef?.kind === 'gradient' ? fillRef.idx : -1;
+    const strokeGradIdx = strokeRef?.kind === 'gradient' ? strokeRef.idx : -1;
+    const fillTexIdx = fillRef?.kind === 'pattern' ? fillRef.idx : -1;
+    const strokeTexIdx = strokeRef?.kind === 'pattern' ? strokeRef.idx : -1;
     const hasFill = opts.overrideHasFill !== false && (isClip || !!fill);
     const hasStroke = !isClip && opts.overrideHasStroke !== false && !!stroke;
     const strokeWidth = hasStroke

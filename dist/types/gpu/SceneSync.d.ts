@@ -54,7 +54,7 @@ export interface PackedScene {
     texCount: number;
 }
 export interface BufferPatch {
-    buf: 'segs' | 'transforms' | 'paints';
+    buf: 'segs' | 'transforms' | 'paints' | 'gradients' | 'gradStops' | 'texInfos';
     offsetBytes: number;
     data: Float32Array | Uint32Array;
 }

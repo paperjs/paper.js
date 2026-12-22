@@ -298,7 +298,8 @@ export class WebGpuPipeline {
                 const gpuBuf = this.#sceneBufs[buf].buf;
                 if (gpuBuf) {
                     device.queue.writeBuffer(gpuBuf, offsetBytes, data);
-                    if (cpu) {
+                    if (cpu &&
+                        (buf === 'segs' || buf === 'transforms' || buf === 'paints')) {
                         const target = buf === 'paints' ? cpu.paintU : cpu[buf];
                         target.set(data, offsetBytes / 4);
                         if (buf === 'segs') {
