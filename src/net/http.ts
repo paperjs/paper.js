@@ -18,10 +18,25 @@ import { getWindow } from '../internal.ts'
  * @private
  */
 export async function fetchText(url: string): Promise<string> {
+  return (await fetchResponse(url)).text()
+}
+
+/**
+ * Returns a promise of the bytes at the URL.
+ *
+ * @private
+ */
+export async function fetchBytes(
+  url: string
+): Promise<Uint8Array<ArrayBuffer>> {
+  return new Uint8Array(await (await fetchResponse(url)).arrayBuffer())
+}
+
+async function fetchResponse(url: string): Promise<Response> {
   // On Node.js, fetch() comes with the DOM's window, which loads files:
   const response = await (getWindow() || globalThis).fetch(url)
   if (!response.ok) {
     throw new Error(`Unable to load '${url}' (status ${response.status}).`)
   }
-  return response.text()
+  return response
 }

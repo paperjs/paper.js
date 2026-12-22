@@ -65,6 +65,10 @@
       "types": "./dist/types/smoothing/index.d.ts",
       "default": "./dist/esm/smoothing/index.js"
     },
+    "./fontkit": {
+      "types": "./dist/types/fontkit/index.d.ts",
+      "default": "./dist/esm/fontkit/index.js"
+    },
     "./dist/paper-*.js": "./dist/paper-*.js",
     "./package.json": "./package.json"
   },
@@ -115,6 +119,7 @@
     "eslint": "^10.13.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.7",
+    "fontkit": "^3.1.1",
     "globals": "^17.13.0",
     "happy-dom": "^21.0.4",
     "husky": "^9.1.7",
@@ -153,10 +158,14 @@
   },
   "peerDependencies": {
     "@napi-rs/canvas": "^1.2.1",
+    "fontkit": "^3.1.1",
     "happy-dom": "^21.0.4"
   },
   "peerDependenciesMeta": {
     "@napi-rs/canvas": {
+      "optional": true
+    },
+    "fontkit": {
       "optional": true
     },
     "happy-dom": {

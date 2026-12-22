@@ -14,10 +14,12 @@ import {
   Point,
   Rectangle,
   baselinePositions,
+  findFeature,
   getFontMetrics,
   getTextWidth
 } from '../internal.ts'
 import type { TextItem } from './TextItem.ts'
+import type { Typeface } from '../fontkit/index.ts'
 import type { Direction, Justification, Style } from '../style/Style.ts'
 import type { TextRange } from './TextRange.ts'
 
@@ -27,6 +29,7 @@ const { min, max } = Math
 export type TextSetting = {
   style: Style
   font: string
+  shaping: TextShaping | null
   tracking: string
   size: number
   ascent: number
@@ -36,6 +39,14 @@ export type TextSetting = {
   scale: Point
   rotation: number
   isUppercase: boolean
+}
+
+// The typeface that fontkit shapes the letters with, see paper/fontkit, the
+// size of the letters, and the space after each:
+export type TextShaping = {
+  typeface: Typeface
+  size: number
+  spacing: number
 }
 
 // A setting placed on a line: its content, where it is in the story, and its
@@ -98,6 +109,7 @@ export function measureLine(
     if (
       !(
         previous?.font === piece.font &&
+        !previous.shaping === !piece.shaping &&
         previous.tracking === piece.tracking &&
         previous.scale.equals(piece.scale) &&
         previous.y === piece.y
@@ -108,11 +120,23 @@ export function measureLine(
     }
     const before = groupWidth
     group += text
-    groupWidth = (
-      getTextWidth(view, piece.font, group, piece.tracking, direction) *
-      piece.scale.x
-    )
+    groupWidth = getWidth(piece, group) * piece.scale.x
     return groupWidth - before
+  }
+
+  // Returns the width of `text`, as fontkit shapes it where it can, else as
+  // the browser does:
+  function getWidth({ shaping, font, tracking }: TextSetting, text: string) {
+    if (shaping) {
+      const { typeface, size, spacing } = shaping
+      const run = typeface.getRun(text, direction)
+      return (
+        run.advanceWidth * size / typeface.font.unitsPerEm +
+        spacing * run.glyphs.length
+      )
+    } else {
+      return getTextWidth(view, font, text, tracking, direction)
+    }
   }
 
   // Adds the piece of `text`, from `from` to `to` in the story, with
@@ -149,6 +173,10 @@ export function measureLine(
     if (from < to || start === end && from === to && !lineHeight) {
       const { style } = run
       const piece = getTextSetting(item, style)
+      const text = content.slice(from, to)
+      if (!piece.shaping?.typeface.canShape(text, direction)) {
+        piece.shaping = null
+      }
       const kerning = style.letterKerning
       if (byLetter || kerning != null || piece.rotation) {
         // Walk the letters once, through all the runs:
@@ -170,7 +198,7 @@ export function measureLine(
           }
         }
       } else {
-        add(piece, content.slice(from, to), from, to, 0)
+        add(piece, text, from, to, 0)
       }
       lineHeight = max(lineHeight, piece.lineHeight)
       ascent = max(ascent, piece.ascent - piece.y)
@@ -203,16 +231,31 @@ export function getTextSetting(item: TextItem, style: Style): TextSetting {
   const font = style._getCanvasFont(size)
   const position = style.baselinePosition
   const scale = Point.coerce(style.letterScaling)
+  const typeface = findFeature('fontkit')?.findTypeface(style)
+  // Superscripts and subscripts are set smaller, see Style#_getCanvasFont():
+  const letterSize = size * baselinePositions[position].size
+  const shaping = typeface
+    ? {
+        typeface,
+        size: letterSize,
+        spacing: style.letterTracking / 1000 * letterSize
+      }
+    : null
   // The font's metrics, kept until the text changes, as its layout, or
   // guessed from its size without them:
   const cache = (item._fontMetrics ??= {})
-  const metrics = (cache[font] ??= getFontMetrics(item.view, font) ?? {
-    ascent: fallbackAscent * size,
-    descent: fallbackDescent * size
-  })
+  const metrics = (cache[font] ??= (
+    typeface?.getMetrics(letterSize) ??
+    getFontMetrics(item.view, font) ??
+    {
+      ascent: fallbackAscent * size,
+      descent: fallbackDescent * size
+    }
+  ))
   return {
     style,
     font,
+    shaping,
     tracking: style._getCanvasLetterSpacing(),
     size,
     ascent: metrics.ascent * scale.y,

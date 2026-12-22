@@ -56,7 +56,7 @@ struct Uniforms {
   invViewRow0: vec4<f32>, // [ia, ic, itx, 0]
   invViewRow1: vec4<f32>, // [ib, id, ity, 0]
   dims: vec4<u32>,        // [width, height, tilesX, tilesY]
-  counts: vec4<u32>,      // [numCubics, numItems, numDraws, numTiles]
+  counts: vec4<u32>,      // [numCubics, numInstances, numDraws, numTiles]
   limits: vec4<u32>,      // [maxFlatSegs, maxPathTiles, maxTiledSegs, maxTileCmds]
 };
 
@@ -72,6 +72,19 @@ struct CubicRef {
   seg1: u32,
   nextSeg: u32,
   info: u32,
+};
+
+// A shape's curves, placed in an item, see INSTANCE_STRIDE in SceneSync.ts:
+struct Instance {
+  a: f32,
+  c: f32,
+  tx: f32,
+  b: f32,
+  d: f32,
+  ty: f32,
+  cubicStart: u32,
+  cubicCount: u32,
+  itemIdx: u32,
 };
 
 struct Transform {
@@ -234,6 +247,7 @@ export const SHADER_FLATTEN = WGSL_COMMON + /* wgsl */ `
 @group(0) @binding(5) var<storage, read_write> counters: Counters;
 @group(0) @binding(6) var<storage, read_write> drawBbox: array<DrawBbox>;
 @group(0) @binding(7) var<storage, read_write> flatSegs: array<FlatSeg>;
+@group(0) @binding(8) var<storage, read> instances: array<Instance>;
 
 fn xform(p: vec2<f32>, t: Transform) -> vec2<f32> {
   let w = vec2<f32>(
@@ -278,13 +292,9 @@ fn updateBbox(drawId: u32, pmin: vec2<f32>, pmax: vec2<f32>) {
   atomicMax(&drawBbox[drawId].maxTy, maxTy);
 }
 
-@compute @workgroup_size(256)
-fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
-  let idx = gid.y * 16776960u + gid.x;
-  if idx >= u.counts.x { return; }
-
-  let cr = cubics[idx];
-  let itemIdx = cr.info & CUBIC_ITEM_MASK;
+// Flattens the item's curve, with its points placed by the matrix, which is the
+// item's own except for the curves of instances. The strokes follow the item's:
+fn flattenCubic(cr: CubicRef, itemIdx: u32, placed: Transform) {
   let tr = transforms[itemIdx];
   let pt = paints[itemIdx];
   if (pt.flags & PAINT_AS_DOT) != 0u && evalDot(tr, pt, u).isDot {
@@ -301,10 +311,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let fillOnly = (cr.info & CUBIC_FILL_ONLY) != 0u;
   let strokeOnly = (cr.info & CUBIC_STROKE_ONLY) != 0u;
 
-  let p0 = xform(rawP0, tr);
-  let p3 = xform(rawP3, tr);
-  let p1 = select(xform(rawP0 + hOut, tr), p0, isLine);
-  let p2 = select(xform(rawP3 + hIn, tr), p3, isLine);
+  let p0 = xform(rawP0, placed);
+  let p3 = xform(rawP3, placed);
+  let p1 = select(xform(rawP0 + hOut, placed), p0, isLine);
+  let p2 = select(xform(rawP3 + hIn, placed), p3, isLine);
 
   let hasFill = !strokeOnly && (pt.flags & PAINT_HAS_FILL) != 0u;
   let hasStroke = !fillOnly && (pt.flags & PAINT_HAS_STROKE) != 0u && pt.strokeWidth > 0.0;
@@ -358,9 +368,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   if hasStroke && cr.nextSeg != INVALID {
     let o3 = cr.nextSeg * 6u;
     let rawNP3 = vec2<f32>(segs[o3], segs[o3 + 1u]);
-    let np1 = xform(rawP3 + vec2<f32>(segs[o2 + 4u], segs[o2 + 5u]), tr);
-    let np2 = xform(rawNP3 + vec2<f32>(segs[o3 + 2u], segs[o3 + 3u]), tr);
-    let np3 = xform(rawNP3, tr);
+    let np1 = xform(rawP3 + vec2<f32>(segs[o2 + 4u], segs[o2 + 5u]), placed);
+    let np2 = xform(rawNP3 + vec2<f32>(segs[o3 + 2u], segs[o3 + 3u]), placed);
+    let np3 = xform(rawNP3, placed);
     nextT0 = evalTan(p3, np1, np2, np3, 0.0);
     nextN = vec2<f32>(-nextT0.y, nextT0.x) * halfW;
     endT = evalTan(p0, p1, p2, p3, 1.0);
@@ -568,6 +578,40 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   if hasStroke {
     let pad = vec2<f32>(halfW + 0.5);
     updateBbox(strokeDrawId, min(segMin - pad, strokeMin - vec2<f32>(0.5)), max(segMax + pad, strokeMax + vec2<f32>(0.5)));
+  }
+}
+
+// The threads take the curves first, then the instances:
+@compute @workgroup_size(256)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let idx = gid.y * 16776960u + gid.x;
+  if idx < u.counts.x {
+    let cr = cubics[idx];
+    let itemIdx = cr.info & CUBIC_ITEM_MASK;
+    // Only instances draw the curves of shapes:
+    if itemIdx != CUBIC_ITEM_MASK {
+      flattenCubic(cr, itemIdx, transforms[itemIdx]);
+    }
+  } else if idx - u.counts.x < u.counts.y {
+    let it = instances[idx - u.counts.x];
+    let tr = transforms[it.itemIdx];
+    let placed = Transform(
+      vec4<f32>(
+        tr.row0.x * it.a + tr.row0.y * it.b,
+        tr.row0.x * it.c + tr.row0.y * it.d,
+        tr.row0.x * it.tx + tr.row0.y * it.ty + tr.row0.z,
+        0.0
+      ),
+      vec4<f32>(
+        tr.row1.x * it.a + tr.row1.y * it.b,
+        tr.row1.x * it.c + tr.row1.y * it.d,
+        tr.row1.x * it.tx + tr.row1.y * it.ty + tr.row1.z,
+        0.0
+      )
+    );
+    for (var i = 0u; i < it.cubicCount; i++) {
+      flattenCubic(cubics[it.cubicStart + i], it.itemIdx, placed);
+    }
   }
 }
 `

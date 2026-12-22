@@ -304,6 +304,12 @@ export class PaperScope extends Base {
     return PaperScope.#scopes[id] ?? null
   }
 
+  // Returns all scopes, for what changes across them, see fonts.add() in
+  // paper/fontkit:
+  static _getScopes(): PaperScope[] {
+    return Object.values(PaperScope.#scopes)
+  }
+
   static {
     registerClasses({ PaperScope: this })
     // Enumerate the accessors that scripts use as globals, since #install()

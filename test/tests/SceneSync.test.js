@@ -33,7 +33,9 @@ import {
   BLEND_MODE_INDEX,
   CUBIC_END_CAP,
   CUBIC_FILL_ONLY,
+  CUBIC_ITEM_MASK,
   CUBIC_START_CAP,
+  INSTANCE_STRIDE,
   INVALID_U32,
   PAINT_AS_DOT,
   PAINT_BLEND_SHIFT,
@@ -1209,17 +1211,41 @@ describe('SceneSync', () => {
       const maxTx = new Int32Array(numDraws).fill(-0x7fffffff)
       const maxTy = new Int32Array(numDraws).fill(-0x7fffffff)
 
-      const xform = (px, py, to) => {
-        const wx = (
-          transforms[to] * px +
-          transforms[to + 1] * py +
-          transforms[to + 2]
-        )
-        const wy = (
-          transforms[to + 4] * px +
-          transforms[to + 5] * py +
-          transforms[to + 6]
-        )
+      // The curves of the items, then those of the instances, each with its
+      // item and the matrix that places it:
+      const curves = []
+      for (let i = 0; i < cubicCount; i++) {
+        const itemIdx = cubics[i * 4 + 3] & CUBIC_ITEM_MASK
+        if (itemIdx !== CUBIC_ITEM_MASK) {
+          const to = itemIdx * 8
+          curves.push([i, itemIdx, transforms.subarray(to, to + 8)])
+        }
+      }
+      const instF = new Float32Array(scene.instances)
+      const instU = new Uint32Array(scene.instances)
+      for (let i = 0; i < scene.instanceCount; i++) {
+        const io = i * INSTANCE_STRIDE
+        const [ia, ic, itx, ib, id, ity] = instF.subarray(io, io + 6)
+        const [start, count, itemIdx] = instU.subarray(io + 6, io + 9)
+        const t = transforms.subarray(itemIdx * 8, itemIdx * 8 + 8)
+        const matrix = [
+          t[0] * ia + t[1] * ib,
+          t[0] * ic + t[1] * id,
+          t[0] * itx + t[1] * ity + t[2],
+          0,
+          t[4] * ia + t[5] * ib,
+          t[4] * ic + t[5] * id,
+          t[4] * itx + t[5] * ity + t[6],
+          0
+        ]
+        for (let j = 0; j < count; j++) {
+          curves.push([start + j, itemIdx, matrix])
+        }
+      }
+
+      const xform = (px, py, m) => {
+        const wx = m[0] * px + m[1] * py + m[2]
+        const wy = m[4] * px + m[5] * py + m[6]
         return [a * wx + c * wy + tx, b * wx + d * wy + ty]
       }
       const evalCubic = (p0, p1, p2, p3, t) => {
@@ -1273,12 +1299,11 @@ describe('SceneSync', () => {
       }
 
       const flatSegs = []
-      for (let i = 0; i < cubicCount; i++) {
+      for (const [i, itemIdx, matrix] of curves) {
         const seg0 = cubics[i * 4]
         const seg1 = cubics[i * 4 + 1]
         const nextSeg = cubics[i * 4 + 2]
         const info = cubics[i * 4 + 3]
-        const itemIdx = info & 0x0fffffff
         const to = itemIdx * 8
         const po = itemIdx * PAINT_STRIDE
         const flags = paintU[po + 11]
@@ -1300,14 +1325,14 @@ describe('SceneSync', () => {
           hInX === 0 &&
           hInY === 0
         )
-        const p0 = xform(segs[o1], segs[o1 + 1], to)
-        const p3 = xform(segs[o2], segs[o2 + 1], to)
+        const p0 = xform(segs[o1], segs[o1 + 1], matrix)
+        const p3 = xform(segs[o2], segs[o2 + 1], matrix)
         const p1 = isLine
           ? p0
-          : xform(segs[o1] + hOutX, segs[o1 + 1] + hOutY, to)
+          : xform(segs[o1] + hOutX, segs[o1 + 1] + hOutY, matrix)
         const p2 = isLine
           ? p3
-          : xform(segs[o2] + hInX, segs[o2 + 1] + hInY, to)
+          : xform(segs[o2] + hInX, segs[o2 + 1] + hInY, matrix)
 
         const itemScale = Math.sqrt(
           Math.max(
@@ -1423,14 +1448,14 @@ describe('SceneSync', () => {
           const np1 = xform(
             segs[o2] + segs[o2 + 4],
             segs[o2 + 1] + segs[o2 + 5],
-            to
+            matrix
           )
           const np2 = xform(
             segs[o3] + segs[o3 + 2],
             segs[o3 + 1] + segs[o3 + 3],
-            to
+            matrix
           )
-          const np3 = xform(segs[o3], segs[o3 + 1], to)
+          const np3 = xform(segs[o3], segs[o3 + 1], matrix)
           const nextT0 = evalTan(p3, np1, np2, np3, 0)
           const nextN = [-nextT0[1] * halfW, nextT0[0] * halfW]
           const endT = evalTan(p0, p1, p2, p3, 1)
@@ -1693,6 +1718,43 @@ describe('SceneSync', () => {
       'stretched items rotated @ 0.6x',
       [0.4, 0.45, -0.45, 0.4, 250, 0]
     )
+
+    // 6. Placed symbols, which share the curves of their definition:
+    paper.project.clear()
+    const definition = new SymbolDefinition(
+      Path.star({
+        center: [0, 0],
+        points: 40,
+        radius1: 20,
+        radius2: 10,
+        fillColor: 'red',
+        strokeColor: 'black',
+        strokeWidth: 2
+      })
+    )
+    for (let i = 0; i < 20; i++) {
+      const symbol = definition.place([60 + (i * 97) % 400, 40 + i * 22])
+      symbol.scale(1 + i * 0.2, 1)
+      symbol.rotate(i * 20)
+    }
+    verifyScene('symbols @ 1x', [1, 0, 0, 1, 0, 0])
+    verifyScene('symbols @ 30x', [30, 0, 0, 30, -6000, -6000])
+  })
+
+  test('SceneSync packs the curves of a symbol definition once', () => {
+    const definition = new SymbolDefinition(
+      Path.circle({ center: [0, 0], radius: 10, fillColor: 'red' })
+    )
+    const getScene = () => new SceneSync().sync(paper.project, 1).scene
+    definition.place([20, 20])
+    const single = getScene()
+    definition.place([60, 20])
+    definition.place([100, 20])
+    const repeated = getScene()
+    equals(repeated.itemCount, 3, 'items')
+    equals(repeated.instanceCount, 3, 'instances')
+    equals(repeated.cubicCount, single.cubicCount, 'curves')
+    equals(repeated.segs.length, single.segs.length, 'segments')
   })
 
   test('SceneSync invalidates clearing blends on pan, zooms text/patterns past 4x without pointless repacks, and caches symbol text', () => {

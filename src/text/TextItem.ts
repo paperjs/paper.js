@@ -12,27 +12,34 @@
 
 import {
   ChangeFlag,
+  Group,
   HitResult,
   Item,
   Line,
+  Matrix,
   Point,
   Style,
   TextRange,
   TextStory,
+  createPathItem,
   drawRectangle,
   equals,
+  getScope,
   getTextBox,
   getViewMatrix,
   itemKeys,
   paragraphKeys,
+  parseSvgPath,
   registerClasses,
   serialize,
   setStyles,
-  textStyleDefaults
+  textStyleDefaults,
+  transformSegments
 } from '../internal.ts'
-import type { Matrix } from '../basic/Matrix.ts'
 import type { Project } from '../item/Project.ts'
 import type { BoundsOptions } from '../item/Item.ts'
+import type { CompoundPath } from '../path/CompoundPath.ts'
+import type { Path } from '../path/Path.ts'
 import type { PathItem } from '../path/PathItem.ts'
 import type {
   StyleKey,
@@ -44,9 +51,26 @@ import type { HitTestOptions } from '../item/HitResult.ts'
 import type { TextLine } from './layout.ts'
 import type { TextRangeProps } from './TextRange.ts'
 import type { StyledRange } from './TextStory.ts'
+import type { BuiltPath } from '../values/svg.ts'
 import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
 
 const { max, PI } = Math
+
+// An outline at one of its places in a text:
+type PlacedOutline = { outline: BuiltPath[]; matrix: Matrix }
+
+// The outlines of a run's letters, or of its underline and strikethrough,
+// which have only a fill:
+export type TextOutline = {
+  style: Style
+  glyphs: PlacedOutline[]
+  fillOnly: boolean
+  // Their path, for renderers that need it, see createOutlinePath():
+  path?: Path | CompoundPath
+}
+
+// The outline of underlines and strikethroughs, scaled to their size:
+const barOutline = parseSvgPath('M0,0h1v1h-1z')
 
 // The thickness of underlines and strikethroughs and the underline's distance
 // below the baseline, as divisors of the font size, and the rise of the
@@ -78,6 +102,8 @@ export class TextItem extends Item {
     { ascent: number; descent: number }
   > | null
   declare _visibleEnd: number
+  // The outlines of the letters, see _getOutlines():
+  declare _outlines: TextOutline[] | null
 
   _initializeContent(project: Project) {
     // The text's own style stands for its runs' and paragraphs' styles,
@@ -172,7 +198,7 @@ export class TextItem extends Item {
     // The layout follows the content and the styles of the runs, and where
     // the text starts in its story, which the item before it decides:
     if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.STROKE | ChangeFlag.PAINT)) {
-      this._layout = this._fontMetrics = null
+      this._layout = this._fontMetrics = this._outlines = null
       const next = this.nextTextItem
       if (next) {
         next._changed(ChangeFlag.GEOMETRY)
@@ -462,6 +488,128 @@ export class TextItem extends Item {
     })
   }
 
+  /**
+   * Creates the outlines of the text's letters as paths, a compound path for
+   * each run of its lines in the run's style, in a group with the text's
+   * attributes. The letters' outlines are known for text in the fonts that
+   * fontkit shapes, see `paper/fontkit`, so all its runs need to be set in
+   * them, and none can mix directions, such as Hebrew with numbers.
+   *
+   * @param insert specifies whether the group should be inserted into the
+   *     scene graph, above the text item, `settings.insertItems` by default
+   * @return the group of the outlines
+   */
+  createOutlines(insert?: boolean): Group {
+    if (!this._isOutlined()) {
+      throw new Error(
+        'Unable to create outlines of text that fontkit does not shape, see paper/fontkit.'
+      )
+    }
+    const group = new Group({ insert: false })
+    group.copyAttributes(this)
+    // The runs keep their own styles, which the group's would replace:
+    const paths = this._getOutlines()
+      .filter(({ style, fillOnly }) => !fillOnly || style._getPaint().fill)
+      .map(createOutlinePath)
+    // Gradients and patterns are placed in the coordinates of the parent, of
+    // the text so far, and of the group with its matrix from here on:
+    const inverse = this._matrix.inverted()
+    if (inverse) {
+      for (const path of paths) {
+        path._style._transformColors(inverse)
+      }
+    }
+    group.addChildren(paths)
+    if (insert ?? getScope().settings.insertItems) {
+      group.insertAbove(this)
+    }
+    return group
+  }
+
+  // Returns whether fontkit shapes all the letters of the text's layout, so
+  // that their outlines are known, see TextSetting#shaping:
+  _isOutlined(): boolean {
+    return this._getLayout().every(line =>
+      line.pieces.every(piece => piece.shaping)
+    )
+  }
+
+  // Returns the outlines of the runs that fontkit shapes in the text's layout,
+  // kept until the text changes. They are placed as #_draw() places the
+  // letters, with the outline of a glyph shared by all its places:
+  _getOutlines(): TextOutline[] {
+    if (!this._outlines) {
+      const story = this._story
+      const outlines: TextOutline[] = []
+      let paragraph: StyledRange | null = null
+      for (const line of this._getLayout()) {
+        if (!paragraph || line.start > paragraph.end) {
+          paragraph = story._getParagraph(line.start)
+        }
+        const { direction } = paragraph.style
+        for (const piece of line.pieces) {
+          const { shaping, style } = piece
+          if (!shaping) {
+            continue
+          }
+          const { typeface, size, spacing } = shaping
+          const matrix = new Matrix()
+            .translate(piece.x, line.y + piece.y)
+            .rotate(piece.rotation)
+          // Underlines and strikethroughs, below the letters, see #_draw(),
+          // also without a fill, as symbols may provide one:
+          if (style.underline || style.strikethrough) {
+            const bars: PlacedOutline[] = []
+            const addBar = (y: number) => {
+              bars.push({
+                outline: barOutline,
+                matrix: matrix
+                  .clone()
+                  .translate(piece.dx, y)
+                  .scale(piece.width, size / thicknessDivisor)
+              })
+            }
+            if (style.underline) {
+              addBar(size / underlineDivisor)
+            }
+            if (style.strikethrough) {
+              addBar(-size * strikethroughRise)
+            }
+            outlines.push({ style, glyphs: bars, fillOnly: true })
+          }
+          matrix.scale(piece.scale.x, piece.scale.y)
+          // The glyphs' outlines are in units of their em, upside up:
+          const unit = size / typeface.font.unitsPerEm
+          const { glyphs, positions } = typeface.getRun(
+            piece.content,
+            direction
+          )
+          const letters: PlacedOutline[] = []
+          let x = piece.dx / piece.scale.x
+          for (let i = 0; i < glyphs.length; i++) {
+            const { xAdvance, xOffset, yOffset } = positions[i]
+            const outline = typeface.getOutline(glyphs[i].id)
+            if (outline.length) {
+              letters.push({
+                outline,
+                matrix: matrix
+                  .clone()
+                  .translate(x + xOffset * unit, -yOffset * unit)
+                  .scale(unit, -unit)
+              })
+            }
+            x += xAdvance * unit + spacing
+          }
+          if (letters.length) {
+            outlines.push({ style, glyphs: letters, fillOnly: false })
+          }
+        }
+      }
+      this._outlines = outlines
+    }
+    return this._outlines
+  }
+
   // The glyph outlines aren't known, so clip with the bounds (#1845):
   _drawGeometry(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null) {
     drawRectangle(ctx, this.internalBounds, matrix)
@@ -494,6 +642,9 @@ export class TextItem extends Item {
         }
         for (const piece of line.pieces) {
           const { style, size } = piece
+          if (param.skipOutlined && piece.shaping) {
+            continue
+          }
           const { fill, stroke, paintOrder } = style._getPaint()
           const hasFill = !!fill
           const hasStroke = !!stroke
@@ -696,4 +847,26 @@ export function defineLayoutFields(
     textPath: null,
     ...fields
   }
+}
+
+// Creates the path of a text's outline, with its letters in one compound path:
+export function createOutlinePath({
+  style,
+  glyphs,
+  fillOnly
+}: TextOutline): Path | CompoundPath {
+  const path = createPathItem({
+    paths: glyphs.flatMap(({ outline, matrix }) =>
+      outline.map(({ segments, closed }) => ({
+        segments: transformSegments(segments, matrix),
+        closed
+      }))
+    ),
+    fillRule: 'nonzero'
+  })
+  path.style = style
+  if (fillOnly) {
+    path.strokeColor = null
+  }
+  return path
 }
