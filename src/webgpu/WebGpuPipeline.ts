@@ -709,7 +709,7 @@ export class WebGpuPipeline {
       })
       grew = true
     }
-    if (minFlat > this.#maxFlatSegs) {
+    if (!this.#flatSegsBuf || minFlat > this.#maxFlatSegs) {
       this.#maxFlatSegs = grow(minFlat, caps.maxFlat)
       this.#flatSegsBuf?.destroy()
       this.#flatSegsBuf = device.createBuffer({
@@ -718,7 +718,7 @@ export class WebGpuPipeline {
       })
       grew = true
     }
-    if (minPathTiles > this.#maxPathTiles) {
+    if (!this.#pathTileHeadBuf || minPathTiles > this.#maxPathTiles) {
       this.#maxPathTiles = grow(minPathTiles, caps.maxPathTiles)
       this.#pathTileHeadBuf?.destroy()
       this.#pathTileBackdropBuf?.destroy()
@@ -732,7 +732,7 @@ export class WebGpuPipeline {
       })
       grew = true
     }
-    if (minTiled > this.#maxTiledSegs) {
+    if (!this.#tiledSegsBuf || minTiled > this.#maxTiledSegs) {
       this.#maxTiledSegs = grow(minTiled, caps.maxTiled)
       this.#tiledSegsBuf?.destroy()
       this.#tiledSegsBuf = device.createBuffer({
@@ -741,7 +741,7 @@ export class WebGpuPipeline {
       })
       grew = true
     }
-    if (minCmds > this.#maxTileCmds) {
+    if (!this.#tileCmdsBuf || minCmds > this.#maxTileCmds) {
       this.#maxTileCmds = grow(minCmds, caps.maxCmds)
       this.#tileCmdsBuf?.destroy()
       this.#tileCmdsBuf = device.createBuffer({
