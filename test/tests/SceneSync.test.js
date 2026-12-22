@@ -17,9 +17,11 @@ import paper, {
   CompoundPath,
   DrawEvent,
   Effect,
+  Gradient,
   Group,
   HostItem,
   Layer,
+  Matrix,
   Path,
   PatternDefinition,
   PointText,
@@ -317,10 +319,11 @@ describe('SceneSync', () => {
     outerGroup.translate([20, -10])
     const dGrp = sync.sync(paper.project, 1)
     equals(dGrp.kind, 'patch', 'nested Group translate patches transforms')
-    equals(dGrp.patches.length, 2)
+    equals(dGrp.patches.length, 1)
     equals(dGrp.patches[0].buf, 'transforms')
+    equals(dGrp.patches[0].data.length, 16)
     equals(dGrp.patches[0].data[2], 20)
-    equals(dGrp.patches[1].data[6], -10)
+    equals(dGrp.patches[0].data[14], -10)
 
     // 3. SymbolDefinition paint edit patches ONLY its 3 placements (incl.
     // nested symbol), with no full repack:
@@ -2131,6 +2134,11 @@ describe('SceneSync', () => {
       copiesAfterFirst,
       'uploadScene skips atlas GPU upload when atlasCanvas is null'
     )
+    renderer1.patchScene([
+      { buf: 'gradients', offsetBytes: 0, data: new Uint32Array(12) },
+      { buf: 'gradStops', offsetBytes: 0, data: new Float32Array(8) },
+      { buf: 'texInfos', offsetBytes: 16, data: new Float32Array(8) }
+    ])
     renderer1.render([1, 0, 0, 1, 0, 0], 1)
     equals(log1.length, 1, 'presents immediately in one submit')
     equals(lost1, 0)
@@ -3465,6 +3473,533 @@ describe('SceneSync', () => {
         sync3.sync(paper.project, 1).kind,
         'full',
         'adding fill to stroked underlined text repacks'
+      )
+    })
+  })
+
+  describe('gradient and pattern updates', () => {
+    beforeAll(async () => {
+      use(fontkit)
+      await fonts.add(textFontFamily, textFontUrl)
+    })
+
+    const settleSync = sync => {
+      let delta = sync.sync(paper.project, 1)
+      for (
+        let next = sync.sync(paper.project, 1);
+        next.kind !== 'none';
+        next = sync.sync(paper.project, 1)
+      ) {
+        delta = next
+      }
+      return delta
+    }
+
+    const createPattern = (fillColor = 'crimson') =>
+      new PatternDefinition(
+        Path.rectangle({
+          point: [0, 0],
+          size: [12, 12],
+          fillColor,
+          insert: false
+        })
+      )
+
+    const createLinear = (x = 0, y = 0) => ({
+      gradient: { stops: ['red', 'blue'] },
+      origin: [x, y],
+      destination: [x + 80, y + 40]
+    })
+
+    const createRadial = (x = 40, y = 40) => ({
+      gradient: { stops: ['yellow', 'purple'], radial: true },
+      origin: [x, y],
+      destination: [x + 40, y],
+      highlight: [x + 10, y - 5]
+    })
+
+    const createGradText = props =>
+      new PointText({
+        point: [20, 60],
+        content: 'Typo',
+        fontFamily: textFontFamily,
+        fontSize: 32,
+        ...props
+      })
+
+    const expectPatchMatches = (sync, buffers, label) => {
+      const delta = sync.sync(paper.project, 1)
+      equals(delta.kind, 'patch', `${label}: patches`)
+      applyScenePatches(buffers, delta.patches)
+      assertBuffersMatchFull(buffers, label)
+      return delta
+    }
+
+    test('patches move, rotate, scale, and recolor for paths, compound paths, shapes, and text with gradients and patterns on fills and strokes', () => {
+      const sync = attachSync()
+      const patFill = createPattern('teal')
+      const patStroke = createPattern('orange')
+
+      const linearPath = Path.rectangle({
+        point: [10, 10],
+        size: [60, 40],
+        applyMatrix: false,
+        fillColor: createLinear(10, 10),
+        strokeColor: createRadial(40, 30),
+        strokeWidth: 4
+      })
+      const appliedPath = Path.rectangle({
+        point: [90, 10],
+        size: [60, 40],
+        fillColor: createLinear(90, 10),
+        strokeColor: patStroke,
+        strokeWidth: 3
+      })
+      const radialCompound = new CompoundPath({
+        children: [
+          Path.circle({ center: [40, 100], radius: 30 }),
+          Path.circle({ center: [40, 100], radius: 12 })
+        ],
+        applyMatrix: false,
+        fillColor: createRadial(40, 100),
+        strokeColor: createLinear(10, 80),
+        strokeWidth: 3
+      })
+      const patShape = Shape.rectangle({
+        point: [100, 80],
+        size: [60, 40],
+        fillColor: patFill,
+        strokeColor: createLinear(100, 80),
+        strokeWidth: 4
+      })
+      const gradText = createGradText({
+        point: [20, 180],
+        fillColor: createLinear(20, 150),
+        strokeColor: patStroke,
+        strokeWidth: 2
+      })
+      const textStrokeGrad = new Gradient(['yellow', 'purple'], true)
+      const patText = createGradText({
+        point: [160, 180],
+        fillColor: patFill,
+        strokeColor: {
+          gradient: textStrokeGrad,
+          origin: [180, 165],
+          destination: [220, 165],
+          highlight: [190, 160]
+        },
+        strokeWidth: 2
+      })
+
+      const init = settleSync(sync)
+      const buffers = cloneSceneBuffers(init.scene)
+
+      for (const [name, item, factor] of [
+        ['linearPath', linearPath, 1.25],
+        ['appliedPath', appliedPath, 0.9],
+        ['radialCompound', radialCompound, 1.25],
+        ['patShape', patShape, 0.9],
+        ['gradText', gradText, 0.9],
+        ['patText', patText, 0.9]
+      ]) {
+        item.translate([12, -6])
+        expectPatchMatches(sync, buffers, `${name} move`)
+        item.rotate(15)
+        expectPatchMatches(sync, buffers, `${name} rotate`)
+        item.scale(factor)
+        expectPatchMatches(sync, buffers, `${name} scale`)
+      }
+
+      // Recolor fills and strokes in place (origin, destination, highlight,
+      // stops, pattern matrix, alpha):
+      linearPath.fillColor.origin = linearPath.fillColor.origin.add([15, 5])
+      expectPatchMatches(sync, buffers, 'linear fill origin')
+      linearPath.fillColor.destination = linearPath.fillColor.destination.add([
+        0, 20
+      ])
+      expectPatchMatches(sync, buffers, 'linear fill destination')
+      linearPath.fillColor.gradient.stops[0].color = 'lime'
+      expectPatchMatches(sync, buffers, 'linear fill stop color')
+      linearPath.fillColor.gradient.stops[1].offset = 0.75
+      expectPatchMatches(sync, buffers, 'linear fill stop offset')
+      linearPath.strokeColor.highlight = linearPath.strokeColor.highlight.add([
+        5, 5
+      ])
+      expectPatchMatches(sync, buffers, 'radial stroke highlight')
+      radialCompound.fillColor.gradient.stops[1].color = 'cyan'
+      expectPatchMatches(sync, buffers, 'compound radial stop color')
+      patShape.fillColor.matrix = new Matrix().translate(4, 3).rotate(20)
+      expectPatchMatches(sync, buffers, 'shape pattern matrix')
+      patShape.fillColor.alpha = 0.5
+      expectPatchMatches(sync, buffers, 'shape pattern alpha')
+      gradText.fillColor.gradient.stops[0].color = 'magenta'
+      expectPatchMatches(sync, buffers, 'text gradient stop color')
+      patText.fillColor.matrix = new Matrix().translate(6, 2)
+      expectPatchMatches(sync, buffers, 'text pattern matrix')
+      textStrokeGrad.stops[0].color = 'gold'
+      expectPatchMatches(sync, buffers, 'text radial stroke stop color')
+    })
+
+    test('patches gradients and patterns inside placed symbols and moved groups, and keeps gradients fixed with gradients: false', () => {
+      const sync = attachSync()
+      const pat = createPattern('navy')
+      const symGroup = new Group({
+        insert: false,
+        children: [
+          Path.rectangle({
+            point: [0, 0],
+            size: [50, 30],
+            fillColor: createLinear(0, 0),
+            insert: false
+          }),
+          Shape.circle({
+            center: [25, 55],
+            radius: 16,
+            fillColor: pat,
+            insert: false
+          }),
+          createGradText({
+            point: [0, 95],
+            fillColor: createRadial(20, 85),
+            insert: false
+          })
+        ]
+      })
+      const def = new SymbolDefinition(symGroup)
+      const symA = def.place([60, 60])
+      def.place([200, 60])
+
+      const movingGroup = new Group({
+        applyMatrix: false,
+        children: [
+          Path.rectangle({
+            point: [20, 160],
+            size: [60, 30],
+            fillColor: createLinear(20, 160)
+          }),
+          Path.rectangle({
+            point: [100, 160],
+            size: [60, 30],
+            applyMatrix: false,
+            fillColor: pat
+          }),
+          createGradText({
+            point: [180, 185],
+            fillColor: createLinear(180, 160)
+          })
+        ]
+      })
+      const fixedPath = Path.rectangle({
+        point: [20, 220],
+        size: [60, 30],
+        applyMatrix: false,
+        fillColor: createLinear(20, 220)
+      })
+      const fixedText = createGradText({
+        point: [120, 245],
+        fillColor: createLinear(120, 220)
+      })
+
+      const init = settleSync(sync)
+      const buffers = cloneSceneBuffers(init.scene)
+
+      // Move, rotate, and scale only symA; symB must stay untouched:
+      symA.translate([20, 15])
+      expectPatchMatches(sync, buffers, 'symbol move')
+      symA.rotate(25)
+      expectPatchMatches(sync, buffers, 'symbol rotate')
+      symA.scale(0.9)
+      expectPatchMatches(sync, buffers, 'symbol scale')
+
+      // Editing the definition's gradient updates both placements in place:
+      def.item.children[0].fillColor.gradient.stops[0].color = 'lime'
+      expectPatchMatches(sync, buffers, 'symbol definition gradient edit')
+
+      // Moving/rotating a Group({ applyMatrix: false }) patches its children:
+      movingGroup.translate([30, -10])
+      expectPatchMatches(sync, buffers, 'group translate')
+      movingGroup.rotate(10)
+      expectPatchMatches(sync, buffers, 'group rotate')
+
+      // transform(..., { gradients: false }) moves geometry while keeping
+      // the gradient fixed in place:
+      const beforePathGrads = Array.from(buffers.gradients)
+      fixedPath.transform(new Matrix().translate(25, 10), { gradients: false })
+      expectPatchMatches(sync, buffers, 'path gradients: false')
+      equals(
+        Array.from(buffers.gradients),
+        beforePathGrads,
+        'path gradient buffer unchanged'
+      )
+
+      fixedText.transform(new Matrix().translate(25, 10), { gradients: false })
+      expectPatchMatches(sync, buffers, 'text gradients: false')
+      equals(
+        Array.from(buffers.gradients),
+        beforePathGrads,
+        'text gradient buffer unchanged'
+      )
+    })
+
+    test('patches shared gradients on both items and repacks on every guard violation', () => {
+      const sync = attachSync()
+      const sharedGrad = new Gradient(['red', 'blue'])
+      const sharedPat = createPattern('crimson')
+      const otherPat = createPattern('green')
+
+      const p1 = Path.rectangle({
+        point: [10, 10],
+        size: [50, 40],
+        applyMatrix: false,
+        fillColor: {
+          gradient: sharedGrad,
+          origin: [10, 10],
+          destination: [60, 50]
+        }
+      })
+      Path.rectangle({
+        point: [80, 10],
+        size: [50, 40],
+        applyMatrix: false,
+        fillColor: {
+          gradient: sharedGrad,
+          origin: [80, 10],
+          destination: [130, 50]
+        }
+      })
+      const pat1 = Path.rectangle({
+        point: [10, 70],
+        size: [50, 40],
+        applyMatrix: false,
+        fillColor: sharedPat
+      })
+      const pat2 = Path.rectangle({
+        point: [80, 70],
+        size: [50, 40],
+        applyMatrix: false,
+        fillColor: sharedPat
+      })
+      const solid = Path.rectangle({
+        point: [150, 10],
+        size: [40, 40],
+        applyMatrix: false,
+        fillColor: 'black'
+      })
+      const symDef = new SymbolDefinition(
+        Path.rectangle({
+          point: [0, 0],
+          size: [30, 30],
+          insert: false
+        })
+      )
+      const gradSym = symDef.place([220, 30])
+      gradSym.fillColor = createLinear(0, 0)
+      const patSym = symDef.place([220, 90])
+      patSym.fillColor = sharedPat
+
+      const init = settleSync(sync)
+      const buffers = cloneSceneBuffers(init.scene)
+
+      // Mutating a shared Gradient patches both items:
+      sharedGrad.stops[0].color = 'lime'
+      const dShared = expectPatchMatches(sync, buffers, 'shared gradient stop')
+      equals(
+        dShared.patches
+          .filter(p => p.buf === 'gradStops')
+          .reduce((sum, p) => sum + p.data.length, 0),
+        32,
+        'patches gradStops for both items'
+      )
+
+      // 1. Changing number of stops repacks:
+      sharedGrad.stops = ['red', 'blue', 'yellow']
+      equals(
+        sync.sync(paper.project, 1).kind,
+        'full',
+        'added gradient stop repacks'
+      )
+      settleSync(sync)
+
+      // 2. Switching solid <-> gradient <-> pattern repacks:
+      solid.fillColor = createLinear(150, 10)
+      equals(
+        sync.sync(paper.project, 1).kind,
+        'full',
+        'solid to gradient repacks'
+      )
+      settleSync(sync)
+      solid.fillColor = sharedPat
+      equals(
+        sync.sync(paper.project, 1).kind,
+        'full',
+        'gradient to pattern repacks'
+      )
+      settleSync(sync)
+      solid.fillColor = 'black'
+      equals(
+        sync.sync(paper.project, 1).kind,
+        'full',
+        'pattern to solid repacks'
+      )
+      settleSync(sync)
+      p1.fillColor = 'navy'
+      equals(
+        sync.sync(paper.project, 1).kind,
+        'full',
+        'gradient to solid repacks'
+      )
+      settleSync(sync)
+
+      // 3. Scaling a pattern item past isScaleFresh repacks:
+      pat1.scale(3)
+      equals(
+        sync.sync(paper.project, 1).kind,
+        'full',
+        'pattern scaled past freshness repacks'
+      )
+      settleSync(sync)
+
+      // 4. Mutating a shared PatternDefinition repacks:
+      sharedPat.spacing = 8
+      equals(
+        sync.sync(paper.project, 1).kind,
+        'full',
+        'mutated PatternDefinition repacks'
+      )
+      settleSync(sync)
+
+      // 5. Swapping to another PatternDefinition repacks:
+      pat2.fillColor = otherPat
+      equals(
+        sync.sync(paper.project, 1).kind,
+        'full',
+        'swapped PatternDefinition repacks'
+      )
+      settleSync(sync)
+
+      // 6. Gradient or pattern set directly on a placed SymbolItem repacks:
+      gradSym.translate([10, 0])
+      equals(
+        sync.sync(paper.project, 1).kind,
+        'full',
+        'moving symbol with own gradient repacks'
+      )
+      settleSync(sync)
+      patSym.translate([10, 0])
+      equals(
+        sync.sync(paper.project, 1).kind,
+        'full',
+        'moving symbol with own pattern repacks'
+      )
+    })
+
+    test('patches moving a later linked text item and a group of linked text with gradients', () => {
+      const sync = attachSync()
+      const makeArea = x =>
+        new AreaText({
+          textPath: Path.rectangle({ point: [x, 20], size: [60, 40] }),
+          content: 'Hello World',
+          fontFamily: textFontFamily,
+          fontSize: 20,
+          fillColor: createLinear(x, 20)
+        })
+      const first = makeArea(20)
+      const second = makeArea(100)
+      first.link(second)
+      const group = new Group({ applyMatrix: false, children: [first, second] })
+
+      const init = settleSync(sync)
+      const buffers = cloneSceneBuffers(init.scene)
+
+      second.translate([15, 5])
+      expectPatchMatches(sync, buffers, 'linked second text move')
+
+      group.translate([10, 10])
+      expectPatchMatches(sync, buffers, 'linked text group move')
+    })
+
+    test('merges neighboring patches for moved groups and repacks when many gradient items change separately', () => {
+      const sync = attachSync()
+      const pat = createPattern('teal')
+      const solidGroup = new Group({ applyMatrix: false })
+      const gradGroup = new Group({ applyMatrix: false })
+      const patGroup = new Group({ applyMatrix: false })
+      const gradItems = []
+      for (let i = 0; i < 20; i++) {
+        solidGroup.addChild(
+          Path.rectangle({
+            point: [i * 12, 0],
+            size: [10, 10],
+            applyMatrix: false,
+            fillColor: 'navy'
+          })
+        )
+        patGroup.addChild(
+          Path.rectangle({
+            point: [i * 12, 40],
+            size: [10, 10],
+            applyMatrix: false,
+            fillColor: pat
+          })
+        )
+      }
+      for (let i = 0; i < 400; i++) {
+        const p = Path.rectangle({
+          point: [(i % 20) * 12, 80 + Math.floor(i / 20) * 12],
+          size: [10, 10],
+          applyMatrix: false,
+          fillColor: createLinear((i % 20) * 12, 80)
+        })
+        gradGroup.addChild(p)
+        gradItems.push(p)
+      }
+
+      const init = settleSync(sync)
+      const buffers = cloneSceneBuffers(init.scene)
+
+      // Moved solid group merges 20 transforms into 1 patch:
+      solidGroup.translate([6, 4])
+      const dSolid = expectPatchMatches(sync, buffers, 'merged solid group')
+      equals(dSolid.patches.length, 1, 'solid group emits 1 merged patch')
+
+      // Moved pattern group merges 20 transforms + 20 texInfos into 2 patches:
+      patGroup.translate([6, 4])
+      const dPat = expectPatchMatches(sync, buffers, 'merged pattern group')
+      equals(dPat.patches.length, 2, 'pattern group emits 2 merged patches')
+
+      // Moved gradient group of 400 items still patches and merges into 2:
+      gradGroup.translate([6, 4])
+      const dGradGrp = expectPatchMatches(
+        sync,
+        buffers,
+        'merged gradient group'
+      )
+      equals(
+        dGradGrp.patches.length,
+        2,
+        'gradient group emits 2 merged patches'
+      )
+
+      // Non-contiguous subset of gradient items patches with separate runs:
+      for (const idx of [0, 1, 2, 10, 11, 12]) {
+        gradItems[idx].translate([3, 1])
+      }
+      const dFew = expectPatchMatches(sync, buffers, 'few gradient items')
+      equals(
+        dFew.patches.filter(p => p.buf === 'transforms').length,
+        2,
+        'two contiguous runs of transforms'
+      )
+
+      // Many separately moved gradient items (> 1/5 of slots) fall back to
+      // a full pack:
+      for (let i = 0; i < 100; i++) {
+        gradItems[i].translate([1, 0])
+      }
+      equals(
+        sync.sync(paper.project, 1).kind,
+        'full',
+        'many separately changed gradient items repack'
       )
     })
   })
