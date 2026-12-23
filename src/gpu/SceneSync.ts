@@ -38,6 +38,7 @@ import {
 } from '../internal.ts'
 import {
   TextureAtlas,
+  hasSingleColor,
   rasterizeShadowBitmap,
   rasterizeTextItem
 } from './TextureAtlas.ts'
@@ -84,6 +85,8 @@ export const PAINT_FULL_RECT = 1 << 23
 export const PAINT_AS_DOT = 1 << 24
 export const PAINT_DASHED = 1 << 25
 export const PAINT_DASH_CORNERS = 1 << 26
+// Fills with the alpha of the texture, in the color in place of the stroke's:
+export const PAINT_FILL_TINT = 1 << 27
 
 // CubicRef info flag bits (top 4 bits of u32; bottom 28 bits = itemIdx):
 export const CUBIC_START_CAP = 1 << 28
@@ -245,21 +248,33 @@ interface PendingTexEntry {
 interface CachedBitmap {
   scale: number
   bmp: RasterizedBitmap
+  // The paint of text in one color, which can be drawn in others:
+  paint: TextPaint | null
+  isTintable?: boolean
+}
+
+interface TextPaint {
+  color: Color
+  style: string
 }
 
 interface CachedShadow {
   scale: number
-  a: number
-  b: number
-  c: number
-  d: number
-  tx: number
-  ty: number
-  offsetX: number
-  offsetY: number
-  blur: number
-  colorCss: string
+  matrix: Matrix
+  shape: ShadowShape
   bmp: RasterizedBitmap
+}
+
+// What the shadow of an item looks like, apart from its color. The geometry is
+// relative to its origin, so that moved paths compare as equal:
+interface ShadowShape {
+  style: string
+  geometry: number[]
+  originX: number
+  originY: number
+  // Whether this describes the shadow in full, so that it needs no
+  // invalidation:
+  isComplete: boolean
 }
 
 // Strokes are only patched if they are dashed, for animated dashes:
@@ -331,14 +346,21 @@ export class SceneSync {
       if (item instanceof SymbolItem) {
         this.#textCache = new WeakMap()
       } else if (item instanceof TextItem) {
-        this.#textCache.delete(item)
+        // Text in one color can be drawn in others:
+        const cached = this.#textCache.get(item)
+        if (
+          flags !== ChangeFlag.PAINT ||
+          cached && ![...cached.values()].every(({ paint }) => paint)
+        ) {
+          this.#textCache.delete(item)
+        }
       }
     }
-    if (!isMoved) {
-      this.#shadowCache.delete(item)
-    }
-    for (let parent = item._parent; parent; parent = parent._parent) {
-      this.#shadowCache.delete(parent)
+    let owner: Item | null = isMoved ? item._parent : item
+    for (; owner; owner = owner._parent) {
+      if (!this.#shadowCache.get(owner)?.shape.isComplete) {
+        this.#shadowCache.delete(owner)
+      }
     }
     if (this.#dirtyFull) {
       return true
@@ -1085,7 +1107,8 @@ export class SceneSync {
       opacity: number,
       blendIndex: number,
       clipSlot: number,
-      enclosingRect: Rectangle | null
+      enclosingRect: Rectangle | null,
+      tint: Color | null = null
     ) => {
       const packIdx = queueAtlasPack(source, srcW, srcH, false)
       if (packIdx >= 0) {
@@ -1104,7 +1127,7 @@ export class SceneSync {
           paintF[off] = texIdx
           paintF[off + 1] = 0
           paintF[off + 2] = 0
-          paintF[off + 3] = 1
+          paintF[off + 3] = tint?.alpha ?? 1
           paintF.fill(0, off + 4, off + 9)
           paintF[off + 9] = 10
           paintF[off + 10] = opacity
@@ -1113,6 +1136,10 @@ export class SceneSync {
             PAINT_FILL_TEX |
             ((blendIndex & 31) << PAINT_BLEND_SHIFT)
           )
+          if (tint) {
+            paintF.set(tint._convert('rgb'), off + 4)
+            flags |= PAINT_FILL_TINT
+          }
           const clearing = markClearing(blendIndex, enclosingRect)
           if (clearing) {
             flags |= PAINT_FULL_RECT
@@ -1257,7 +1284,7 @@ export class SceneSync {
         return
       }
       const { color: shadowColor, offset: rawOffset } = shadow
-      const [ma, mb, mc, md, mtx, mty] = worldMatrix._values
+      const [ma, mb, mc, md] = worldMatrix._values
       const worldScale = hypot(ma, mb)
       const offsetX = ma * rawOffset.x + mc * rawOffset.y
       const offsetY = mb * rawOffset.x + md * rawOffset.y
@@ -1310,36 +1337,13 @@ export class SceneSync {
         this.#hasScaledBitmaps = true
         this.#maxScaledBitmapCap = max(this.#maxScaledBitmapCap, 2)
         const effScale = clamp(renderScale, 1, 2)
-        const colorCss = shadowColor.toCss()
-        const cached = !inSymbol ? this.#shadowCache.get(item) : undefined
-        let bmp: RasterizedBitmap | null = null
-        let quadBounds: Rectangle | null = null
-        if (
-          cached &&
-          isScaleFresh(cached.scale, effScale) &&
-          cached.a === ma &&
-          cached.b === mb &&
-          cached.c === mc &&
-          cached.d === md &&
-          cached.offsetX === offsetX &&
-          cached.offsetY === offsetY &&
-          cached.blur === blur &&
-          cached.colorCss === colorCss
-        ) {
-          bmp = cached.bmp
-          const dx = mtx - cached.tx
-          const dy = mty - cached.ty
-          quadBounds =
-            dx || dy
-              ? new Rectangle(
-                  bmp.bounds.x + dx,
-                  bmp.bounds.y + dy,
-                  bmp.bounds.width,
-                  bmp.bounds.height
-                )
-              : bmp.bounds
-        } else {
-          bmp = rasterizeShadowBitmap(
+        const shape = getShadowShape(item, worldScale)
+        let cached = inSymbol ? undefined : this.#shadowCache.get(item)
+        let placement = cached
+          ? getShadowPlacement(cached, shape, worldMatrix, effScale)
+          : null
+        if (!placement) {
+          const bmp = rasterizeShadowBitmap(
             item,
             worldMatrix,
             blur,
@@ -1347,37 +1351,27 @@ export class SceneSync {
             offsetY,
             effScale
           )
-          if (bmp) {
-            quadBounds = bmp.bounds
-            if (!inSymbol) {
-              this.#shadowCache.set(item, {
-                scale: effScale,
-                a: ma,
-                b: mb,
-                c: mc,
-                d: md,
-                tx: mtx,
-                ty: mty,
-                offsetX,
-                offsetY,
-                blur,
-                colorCss,
-                bmp
-              })
-            }
+          cached = bmp
+            ? { scale: effScale, matrix: worldMatrix.clone(), shape, bmp }
+            : undefined
+          placement = new Matrix()
+          if (cached && !inSymbol) {
+            this.#shadowCache.set(item, cached)
           }
         }
-        if (bmp && quadBounds) {
+        if (cached) {
+          const { bmp } = cached
           pushTexturedQuad(
             bmp.canvas,
             bmp.pixelW,
             bmp.pixelH,
-            quadBounds,
-            new Matrix(),
+            bmp.bounds,
+            placement,
             opacity,
             blendIndex,
             clipSlot,
-            null
+            null,
+            shadowColor
           )
         }
       }
@@ -1835,6 +1829,7 @@ export class SceneSync {
         let srcW = 0
         let srcH = 0
         let localRect: Rectangle | null = null
+        let tint: Color | null = null
         if (item instanceof Raster) {
           this.#itemSlots.set(owner, null)
           const element = getRasterElement(item)
@@ -1931,13 +1926,23 @@ export class SceneSync {
               this.#textCache.set(item, byPlacement)
             }
             const cached = byPlacement.get(placementKey)
+            const paint = getTextPaint(item)
             let bmp: RasterizedBitmap | null = null
-            if (cached && isScaleFresh(cached.scale, effScale)) {
+            if (
+              cached &&
+              isScaleFresh(cached.scale, effScale) &&
+              canDrawText(cached, paint)
+            ) {
               bmp = cached.bmp
+              if (cached.paint && !paint!.color.equals(cached.paint.color)) {
+                // The alpha is part of the bitmap:
+                tint = paint!.color.clone()
+                tint.alpha = 1
+              }
             } else {
               bmp = rasterizeTextItem(item, rect, effScale)
               if (bmp) {
-                byPlacement.set(placementKey, { scale: effScale, bmp })
+                byPlacement.set(placementKey, { scale: effScale, bmp, paint })
               }
             }
             if (bmp) {
@@ -1966,7 +1971,8 @@ export class SceneSync {
             opacity,
             blendIndex,
             clipSlot,
-            enclosingRect
+            enclosingRect,
+            tint
           )
         }
       } else if (
@@ -2395,6 +2401,122 @@ function patchSlotPaint(
     return true
   }
   return entry.styles ? withInheritedStyles(entry.styles, 0, apply) : apply()
+}
+
+function getShadowShape(item: Item, worldScale: number): ShadowShape {
+  const { fill, fillRule, paintOrder, stroke, shadow } = item._style._getPaint()
+  const geometry: number[] = []
+  let originX = 0
+  let originY = 0
+  const isPath = (
+    item instanceof Path ||
+    item instanceof CompoundPath ||
+    item instanceof Shape
+  )
+  if (isPath) {
+    for (const path of item._getPathValues(null)) {
+      const segments = getPathSegments(path)
+      if (!geometry.length && segments.length) {
+        ;[originX, originY] = segments[0][0]
+      }
+      geometry.push(segments.length, path.closed ? 1 : 0)
+      for (const [[x, y], handleIn, handleOut] of segments) {
+        geometry.push(x - originX, y - originY, ...handleIn, ...handleOut)
+      }
+    }
+  }
+  const isComplete = (
+    isPath &&
+    fill?._isSolid() !== false &&
+    stroke?.color._isSolid() !== false
+  )
+  return {
+    style: JSON.stringify([
+      isComplete,
+      shadow!.blur,
+      shadow!.offset.x,
+      shadow!.offset.y,
+      fill?.alpha,
+      fillRule,
+      paintOrder,
+      getStrokeAlignment(item),
+      stroke && {
+        ...stroke,
+        color: stroke.color.alpha,
+        scaling: stroke.scaling || worldScale
+      }
+    ]),
+    geometry,
+    originX,
+    originY,
+    isComplete
+  }
+}
+
+// Returns the matrix that places the shadow where its item is now, or null if
+// it needs to be drawn again. Blurs look the same when they are rotated:
+function getShadowPlacement(
+  { scale, matrix, shape }: CachedShadow,
+  { style, geometry, originX, originY }: ShadowShape,
+  worldMatrix: Matrix,
+  targetScale: number
+): Matrix | null {
+  if (
+    style === shape.style &&
+    geometry.length === shape.geometry.length &&
+    geometry.every(
+      (value, i) => abs(value - shape.geometry[i]) <= GEOMETRIC_EPSILON
+    )
+  ) {
+    const placement = worldMatrix
+      .clone()
+      .translate(originX - shape.originX, originY - shape.originY)
+      .append(matrix.inverted()!)
+    const [a, b] = placement._values
+    if (
+      isEvenlyScaled(placement) &&
+      isScaleFresh(scale, targetScale * hypot(a, b))
+    ) {
+      return placement
+    }
+  }
+  return null
+}
+
+// Returns the paint of text that is filled in a single color, or null:
+function getTextPaint(item: TextItem): TextPaint | null {
+  const styles = item
+    ._getLayout()
+    .flatMap(({ pieces }) => pieces.map(({ style }) => style))
+  const color = styles[0]?._getPaint().fill
+  return (
+    color?._isSolid() &&
+    styles.every(style => {
+      const { fill, stroke } = style._getPaint()
+      return !stroke && color.equals(fill)
+    })
+  )
+    ? {
+        color: color.clone(),
+        style: JSON.stringify([
+          color.alpha,
+          styles.map(style => [style.underline, style.strikethrough])
+        ])
+      }
+    : null
+}
+
+// Returns whether the bitmap can draw text with the given paint. Letters can
+// have colors of their own, such as emoji, which is only looked up once the
+// color changes, as reading pixels is slow:
+function canDrawText(cached: CachedBitmap, paint: TextPaint | null): boolean {
+  return (
+    !cached.paint ||
+    !!paint && paint.style === cached.paint.style && (
+      paint.color.equals(cached.paint.color) ||
+      (cached.isTintable ??= hasSingleColor(cached.bmp, cached.paint.color))
+    )
+  )
 }
 
 function isScaleFresh(cachedScale: number, targetScale: number): boolean {
