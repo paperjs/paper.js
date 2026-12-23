@@ -45,6 +45,7 @@ export declare class TextItem extends Item {
     _serialize(options: JsonOptions, dictionary: JsonDictionary): any[];
     _equals(item: TextItem): boolean;
     _changed(flags: number): void;
+    _getCurrentStyle(project: Project): Style | null;
     copyContent(source: this): void;
     _getStyleDefaults(): StyleValues;
     _getStyles(key: StyleKey): Style[] | null;

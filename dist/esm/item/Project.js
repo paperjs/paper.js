@@ -790,8 +790,7 @@ export class Project extends PaperScopeItem {
         // Provide the activeLayer as a possible target for layers, but only if
         // it's empty.
         const layer = this._activeLayer;
-        const hosting = this._hosting;
-        const result = importJsonInto(json, layer?.isEmpty() ? layer : null, hosting && (key => hosting.getDefinition(key)));
+        const result = importJsonInto(json, layer?.isEmpty() ? layer : null);
         return insertLayers(result, this);
     }
     /**

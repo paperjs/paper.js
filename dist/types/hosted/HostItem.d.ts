@@ -22,5 +22,6 @@ export declare class HostItem extends Item {
     _initializeContent(project: Project): void;
     _getBounds(matrix: Matrix | null, options: BoundsOptions): Rectangle;
     _hitTestSelf(point: Point, options: HitTestOptions): HitResult | null;
+    isEmpty(recursively?: boolean): boolean;
     _draw(): void;
 }

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 23 12:48:31 2026 +0100
+ * Date: Wed Dec 23 15:06:31 2026 +0100
  *
  ***
  *
@@ -4371,8 +4371,7 @@ var paper = (function() {
 		canvasRenderer: "renderers/canvas",
 		effects: "core",
 		tween: "core",
-		raster: "core",
-		hosted: "hosted"
+		raster: "core"
 	};
 	/**
 	* Adds the features to the library that `paper/core` leaves out, e.g.
@@ -12423,8 +12422,7 @@ var paper = (function() {
 			this._style = Style._create(this._getCurrentStyle(project), this, project);
 		}
 		_getCurrentStyle(project) {
-			const hosted = findFeature("hosted");
-			return hosted ? hosted.getCurrentStyle(this, project) : project._currentStyle;
+			return project._currentStyle;
 		}
 		_serialize(options, dictionary, exclude) {
 			const props = {};
@@ -13847,8 +13845,7 @@ var paper = (function() {
 				addDefaults(this._getStyleFields(), this._style, item._style);
 				this._setImported(defaults);
 			}
-			const hosting = this._project._hosting;
-			const result = importJsonInto(data, this, hosting && ((key) => hosting.getDefinition(key)), exclude);
+			const result = importJsonInto(data, this, exclude);
 			return result === this ? result : this.addChildren([result].flat())?.[0] ?? null;
 		}
 		_setImported(props, exclude) {
@@ -15117,7 +15114,8 @@ var paper = (function() {
 		}
 		return value;
 	}
-	function importJsonInto(json, target, resolve, exclude) {
+	function importJsonInto(json, target, exclude) {
+		const hosting = (target?._project ?? getScope().project)?._hosting;
 		return importWithStyle(new Style(), () => deserialize(typeof json === "string" ? JSON.parse(json) : json, (ctor, args, isRoot) => {
 			if (isRoot && target?.constructor === ctor) {
 				const item = target;
@@ -15126,17 +15124,20 @@ var paper = (function() {
 			}
 			if (args.length === 1 && ctor.prototype instanceof Item && isPlainObject(args[0])) args[0].insert = false;
 			return new ctor(...args);
-		}, resolve));
+		}, hosting && ((key) => hosting.getDefinition(key))));
 	}
 	function importWithStyle(style, importContent) {
 		const { project } = getScope();
 		if (!project) return importContent();
 		const currentStyle = project._currentStyle;
+		const currentTextStyle = project._currentTextStyle;
 		project._currentStyle = style;
+		project._currentTextStyle = null;
 		try {
 			return importContent();
 		} finally {
 			project._currentStyle = currentStyle;
+			project._currentTextStyle = currentTextStyle;
 		}
 	}
 	function countDrawHandlers(item, sign) {
@@ -17873,8 +17874,7 @@ var paper = (function() {
 		importJson(json) {
 			this.activate();
 			const layer = this._activeLayer;
-			const hosting = this._hosting;
-			const result = importJsonInto(json, layer?.isEmpty() ? layer : null, hosting && ((key) => hosting.getDefinition(key)));
+			const result = importJsonInto(json, layer?.isEmpty() ? layer : null);
 			return insertLayers(result, this);
 		}
 		/**
@@ -25457,6 +25457,9 @@ var paper = (function() {
 				if (next) next._changed(ChangeFlag.GEOMETRY);
 			}
 		}
+		_getCurrentStyle(project) {
+			return project._currentTextStyle ?? super._getCurrentStyle(project);
+		}
 		copyContent(source) {
 			super.copyContent(source);
 			this._story = source._story._clone([this]);
@@ -31101,6 +31104,9 @@ var paper = (function() {
 			});
 			return options.fill && bounds._containsPoint(point) ? new HitResult("fill", this) : null;
 		}
+		isEmpty(recursively) {
+			return this._hasChildren ? super.isEmpty(recursively) : this._empty !== false;
+		}
 		_draw() {}
 		static {
 			registerClasses$1({ HostItem: this });
@@ -31169,6 +31175,14 @@ var paper = (function() {
 		"_canvas",
 		"_context"
 	];
+	const cacheFields = [
+		"_length",
+		"_area",
+		"_outline",
+		"_outlines",
+		"_strokeOutlines",
+		"_alignedDashes"
+	];
 	const boxSize = 12;
 	const shellPrototypes = {};
 	const recordFlags = {
@@ -31203,9 +31217,6 @@ var paper = (function() {
 				this.setChildren(project, host.getChildren(null));
 				project._activeLayer = project._children[0] ?? null;
 			});
-		}
-		importJson(json, target) {
-			return importJsonInto(json, target, (key) => this.getDefinition(key));
 		}
 		setChildren(owner, columns) {
 			const { project, itemsByKey } = this;
@@ -31274,10 +31285,13 @@ var paper = (function() {
 			copyDefinitions(project, item);
 		}
 		copied(copy, project) {
-			if (project && isFromOtherHost(copy, this.project, project)) copyDefinitions(project, copy);
+			if (isFromOtherHost(copy, this.project, project)) copyDefinitions(project, copy);
 		}
 		changed(item, flags) {
-			if (!isLoading && flags & ~(ChangeFlag.PAINT | ChangeFlag.SELECTION)) item._edited = true;
+			if (!isLoading) {
+				if (flags & ~(ChangeFlag.PAINT | ChangeFlag.SELECTION)) item._edited = true;
+				if (flags & boundsFlags && !item._contentFields) clearHostBounds(item);
+			}
 		}
 		reordered(item) {
 			setReordered(item);
@@ -31287,7 +31301,7 @@ var paper = (function() {
 		}
 		hasChanges() {
 			const { project } = this;
-			return !!project._changes && [...this.dataItems].some(([item, json]) => item._project === project && getDataJson(item) !== json);
+			return !!project._changes && [...this.dataItems].some(([item, json]) => item._project === project && item.isInserted() && getDataJson(item) !== json);
 		}
 		takeChanges(take) {
 			const { project, dataItems } = this;
@@ -31313,7 +31327,7 @@ var paper = (function() {
 			if (!definition) {
 				whileLoading(this.project, () => {
 					const json = this.host.getDefinition?.(key);
-					const loaded = json && this.importJson(json);
+					const loaded = json && importJsonInto(json);
 					if (!loaded) throw new Error(`Unknown host definition: '${key}'.`);
 					loaded._key = key;
 					definitionsByKey[key] = loaded;
@@ -31358,14 +31372,14 @@ var paper = (function() {
 		reloadDefinition(definition) {
 			const json = this.host.getDefinition?.(definition._key);
 			if (definition instanceof SwatchDefinition) {
-				const loaded = json ? this.importJson(json) : new SwatchDefinition();
+				const loaded = json ? importJsonInto(json) : new SwatchDefinition();
 				if (loaded.gradient) definition.gradient = loaded.gradient.clone();
 				else definition.color = loaded.color;
 				definition.global = loaded.global;
 				definition.spot = loaded.spot;
 				definition._name = loaded._name;
 			} else {
-				const loaded = json ? this.importJson(json) : new definition.constructor(new Group({ insert: false }));
+				const loaded = json ? importJsonInto(json) : new definition.constructor(new Group({ insert: false }));
 				definition._setItem(loaded._item);
 				definition._name = loaded._name;
 				if (definition instanceof PatternDefinition) definition.set(loaded._getOptions());
@@ -31401,6 +31415,8 @@ var paper = (function() {
 						selected: true
 					});
 				} else item._importJson(data);
+				clearHostBounds(item);
+				item.constructor.prototype._changed.call(item, boundsFlags | ChangeFlag.PAINT);
 			});
 			if (this.dataItems.has(item)) this.dataItems.set(item, getDataJson(item));
 		}
@@ -31422,7 +31438,7 @@ var paper = (function() {
 				item._applyMatrix = item._canApplyMatrix && json[1].applyMatrix;
 				delete json[1].applyMatrix;
 			}
-			this.importJson(json, item);
+			importJsonInto(json, item);
 			item._shell = false;
 			if (linked) this.loadLinked(item, linked);
 		}
@@ -31446,7 +31462,7 @@ var paper = (function() {
 			const story = items.find((item) => item !== text && !item._shell && item._story)?._story;
 			if (story) text._story = story;
 			else {
-				text.set(this.importJson(this.host.getStory(text._key)));
+				text.set(importJsonInto(this.host.getStory(text._key)));
 				for (const item of items) if (item !== text) this.loadContent(item);
 				text._story._items = items;
 			}
@@ -31455,6 +31471,7 @@ var paper = (function() {
 			const path = item instanceof TextItem && !item._shell && item.textPath;
 			item._edited = false;
 			this.dataItems.delete(item);
+			for (const name of cacheFields) item[name] = void 0;
 			if (!item._contentFields) this.loadContent(item);
 			else if (!item._shell) {
 				for (const name of item._contentFields) delete item[name];
@@ -31592,6 +31609,8 @@ var paper = (function() {
 							clearBoundsCache(item);
 							setRecord(item, columns, i);
 							item._globalMatrix = item._position = void 0;
+							item._decomposed = void 0;
+							clearParentCaches(item);
 							project._updateSelection(item);
 						}
 					}
@@ -31622,7 +31641,7 @@ var paper = (function() {
 		isLoading = true;
 		getScope().project = project;
 		try {
-			callback();
+			importWithStyle(new Style(), callback);
 		} finally {
 			project._changes = changes;
 			isLoading = loading;
@@ -31699,10 +31718,7 @@ var paper = (function() {
 				},
 				_changed(flags) {
 					if (!isLoading) {
-						if (flags & boundsFlags) for (let item = this; item; item = item._parent) {
-							item._hostBounds = false;
-							item._bounds = item._position = void 0;
-						}
+						if (flags & boundsFlags) clearHostBounds(this);
 						proto._changed.call(this, flags);
 					}
 				},
@@ -31741,6 +31757,19 @@ var paper = (function() {
 		item._boxIndex = i * boxSize;
 		item._bounds = void 0;
 		item._hostBounds = true;
+	}
+	function clearHostBounds(item) {
+		for (let parent = item; parent; parent = parent._parent) {
+			parent._hostBounds = false;
+			parent._bounds = parent._position = void 0;
+		}
+	}
+	function clearParentCaches(item) {
+		for (let parent = item; parent; parent = parent._parent) {
+			parent._effectOutputs = void 0;
+			if (parent._buffer) parent._buffer.matrix = null;
+			if (parent instanceof Group) parent._clipItem = void 0;
+		}
 	}
 	function getDataJson(item) {
 		return JSON.stringify(serialize(item._data ?? {}, null, false));
@@ -31822,10 +31851,7 @@ var paper = (function() {
 			reordered.forEach(setReordered);
 			return result;
 		},
-		whileEntering,
-		getCurrentStyle(item, project) {
-			return isLoading ? null : item instanceof TextItem && project._currentTextStyle || project._currentStyle;
-		}
+		whileEntering
 	} };
 	inject(Project.prototype, {
 		_currentTextStyle: null,

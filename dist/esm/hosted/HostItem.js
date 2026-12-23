@@ -43,6 +43,14 @@ export class HostItem extends Item {
             ? new HitResult('fill', this)
             : null;
     }
+    // For nodes without children the host says so, and items without a host
+    // are empty:
+    // @override
+    isEmpty(recursively) {
+        return this._hasChildren
+            ? super.isEmpty(recursively)
+            : this._empty !== false;
+    }
     _draw() {
         // The host draws its own nodes.
     }

@@ -147,11 +147,7 @@ export class Item extends Emitter {
     // Returns the style a new item takes: the project's current style, see
     // Project#currentStyle.
     _getCurrentStyle(project) {
-        // A host gives the style of the content that it loads, see paper/hosted:
-        const hosted = findFeature('hosted');
-        return hosted
-            ? hosted.getCurrentStyle(this, project)
-            : project._currentStyle;
+        return project._currentStyle;
     }
     // Subclasses leave out the fields that `exclude` marks:
     _serialize(options, dictionary, exclude) {
@@ -1909,8 +1905,7 @@ export class Item extends Emitter {
         // Try importing into `this`. If another item is returned, try adding
         // it as a child (this won't be successful on some classes, returning
         // null).
-        const hosting = this._project._hosting;
-        const result = importJsonInto(data, this, hosting && (key => hosting.getDefinition(key)), exclude);
+        const result = importJsonInto(data, this, exclude);
         return result === this
             ? result
             : this.addChildren([result].flat())?.[0] ?? null;
@@ -3275,9 +3270,11 @@ export function insertLayers(value, project) {
     return value;
 }
 // Imports JSON data into the target if it is of the class of the data's root,
-// see Item#importJson() and Project#importJson(). References of the form
-// `['@key']` go to resolve(key), and the target keeps the fields in `exclude`:
-export function importJsonInto(json, target, resolve, exclude) {
+// see Item#importJson() and Project#importJson(). The host of the target's
+// project, or else of the active one, resolves references of the form
+// `['@key']`, and the target keeps the fields in `exclude`:
+export function importJsonInto(json, target, exclude) {
+    const hosting = (target?._project ?? getScope().project)?._hosting;
     // Styles leave out what is at its default, so the items start from clean
     // styles, not from the current style, which is for new items:
     return importWithStyle(new Style(), () => deserialize(typeof json === 'string' ? JSON.parse(json) : json, 
@@ -3297,10 +3294,11 @@ export function importJsonInto(json, target, resolve, exclude) {
             args[0].insert = false;
         }
         return new ctor(...args);
-    }, resolve));
+    }, hosting && (key => hosting.getDefinition(key))));
 }
 // Imports content with `style` as the project's current style, which the
-// items created take as their default, and restores it also on failure:
+// items created take as their default, also text in place of the host's
+// Project#currentTextStyle, and restores both also on failure:
 export function importWithStyle(style, importContent) {
     const { project } = getScope();
     if (!project) {
@@ -3308,12 +3306,15 @@ export function importWithStyle(style, importContent) {
         return importContent();
     }
     const currentStyle = project._currentStyle;
+    const currentTextStyle = project._currentTextStyle;
     project._currentStyle = style;
+    project._currentTextStyle = null;
     try {
         return importContent();
     }
     finally {
         project._currentStyle = currentStyle;
+        project._currentTextStyle = currentTextStyle;
     }
 }
 // Counts the classes with draw handlers, and the items with them that are

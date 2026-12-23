@@ -53,7 +53,6 @@ export declare class DocumentHosting implements Hosting {
     definitionsByKey: Record<string, HostDefinition>;
     dataItems: Map<Item, string>;
     constructor(project: Project, host: Host);
-    importJson(json: any[] | string, target?: Item): any;
     setChildren(owner: Item | Project, columns: HostColumns): void;
     setKey(object: Item | HostDefinition, key: number | string): void;
     leave(item: Item, project: Project): boolean;
@@ -96,7 +95,6 @@ export declare const hosted: {
         name: "hosted";
         insert<T>(owner: Item | Project, items: (Item | null)[], insert: () => T): T;
         whileEntering: typeof whileEntering;
-        getCurrentStyle(item: Item, project: Project): Style | null;
     };
 };
 declare module '../item/Item.ts' {

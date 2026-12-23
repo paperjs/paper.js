@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 23 12:48:31 2026 +0100
+ * Date: Wed Dec 23 15:06:31 2026 +0100
  *
  ***
  *
@@ -4368,8 +4368,7 @@ var paper = (function() {
 		canvasRenderer: "renderers/canvas",
 		effects: "core",
 		tween: "core",
-		raster: "core",
-		hosted: "hosted"
+		raster: "core"
 	};
 	/**
 	* Adds the features to the library that `paper/core` leaves out, e.g.
@@ -12420,8 +12419,7 @@ var paper = (function() {
 			this._style = Style._create(this._getCurrentStyle(project), this, project);
 		}
 		_getCurrentStyle(project) {
-			const hosted = findFeature("hosted");
-			return hosted ? hosted.getCurrentStyle(this, project) : project._currentStyle;
+			return project._currentStyle;
 		}
 		_serialize(options, dictionary, exclude) {
 			const props = {};
@@ -13844,8 +13842,7 @@ var paper = (function() {
 				addDefaults(this._getStyleFields(), this._style, item._style);
 				this._setImported(defaults);
 			}
-			const hosting = this._project._hosting;
-			const result = importJsonInto(data, this, hosting && ((key) => hosting.getDefinition(key)), exclude);
+			const result = importJsonInto(data, this, exclude);
 			return result === this ? result : this.addChildren([result].flat())?.[0] ?? null;
 		}
 		_setImported(props, exclude) {
@@ -15114,7 +15111,8 @@ var paper = (function() {
 		}
 		return value;
 	}
-	function importJsonInto(json, target, resolve, exclude) {
+	function importJsonInto(json, target, exclude) {
+		const hosting = (target?._project ?? getScope().project)?._hosting;
 		return importWithStyle(new Style(), () => deserialize(typeof json === "string" ? JSON.parse(json) : json, (ctor, args, isRoot) => {
 			if (isRoot && target?.constructor === ctor) {
 				const item = target;
@@ -15123,17 +15121,20 @@ var paper = (function() {
 			}
 			if (args.length === 1 && ctor.prototype instanceof Item && isPlainObject(args[0])) args[0].insert = false;
 			return new ctor(...args);
-		}, resolve));
+		}, hosting && ((key) => hosting.getDefinition(key))));
 	}
 	function importWithStyle(style, importContent) {
 		const { project } = getScope();
 		if (!project) return importContent();
 		const currentStyle = project._currentStyle;
+		const currentTextStyle = project._currentTextStyle;
 		project._currentStyle = style;
+		project._currentTextStyle = null;
 		try {
 			return importContent();
 		} finally {
 			project._currentStyle = currentStyle;
+			project._currentTextStyle = currentTextStyle;
 		}
 	}
 	function countDrawHandlers(item, sign) {
@@ -17870,8 +17871,7 @@ var paper = (function() {
 		importJson(json) {
 			this.activate();
 			const layer = this._activeLayer;
-			const hosting = this._hosting;
-			const result = importJsonInto(json, layer?.isEmpty() ? layer : null, hosting && ((key) => hosting.getDefinition(key)));
+			const result = importJsonInto(json, layer?.isEmpty() ? layer : null);
 			return insertLayers(result, this);
 		}
 		/**
@@ -25412,6 +25412,9 @@ var paper = (function() {
 				const next = this.nextTextItem;
 				if (next) next._changed(ChangeFlag.GEOMETRY);
 			}
+		}
+		_getCurrentStyle(project) {
+			return project._currentTextStyle ?? super._getCurrentStyle(project);
 		}
 		copyContent(source) {
 			super.copyContent(source);

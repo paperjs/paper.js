@@ -2984,7 +2984,7 @@ export interface Item extends ItemStyleProperties {
  */
 export declare function importJson(json: string | unknown[]): unknown;
 export declare function insertLayers<T>(value: T, project: Project): T;
-export declare function importJsonInto(json: string | any[], target?: Item | null, resolve?: ((key: string) => any) | null, exclude?: Record<string, boolean>): any;
+export declare function importJsonInto(json: string | any[], target?: Item | null, exclude?: Record<string, boolean>): any;
 export declare function importWithStyle<T>(style: Style, importContent: () => T): T;
 export declare function countDrawHandlers(item: Item, sign: number): void;
 export {};

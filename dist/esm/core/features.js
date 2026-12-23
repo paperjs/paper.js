@@ -17,8 +17,7 @@ const entries = {
     canvasRenderer: 'renderers/canvas',
     effects: 'core',
     tween: 'core',
-    raster: 'core',
-    hosted: 'hosted'
+    raster: 'core'
 };
 /**
  * Adds the features to the library that `paper/core` leaves out, e.g.

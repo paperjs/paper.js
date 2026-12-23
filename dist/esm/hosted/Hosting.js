@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { AreaText, ChangeFlag, CompoundPath, Definition, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SwatchDefinition, SymbolItem, TextItem, addNamed, callDrawHandlers, clearBoundsCache, emitDrawSelection, getBoundsCacheKey, getClass, getScope, getTextSetting, getUid, importJsonInto, inject, isItemShown, serialize, setMatrix, splitDictionary } from "../internal.js";
+import { AreaText, ChangeFlag, CompoundPath, Definition, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SwatchDefinition, SymbolItem, TextItem, addNamed, callDrawHandlers, clearBoundsCache, emitDrawSelection, getBoundsCacheKey, getClass, getScope, getTextSetting, getUid, importJsonInto, importWithStyle, inject, isItemShown, serialize, setMatrix, splitDictionary } from "../internal.js";
 import { HostItem } from "./HostItem.js";
 // The fields that #loadContent() fills in, by the class that defines them:
 const contentFields = [
@@ -52,6 +52,11 @@ const childrenFields = ['_children', '_namedChildren'];
 // The fields that #loadPixels() fills in on rasters from the host's image,
 // after their content:
 const pixelFields = ['_image', '_canvas', '_context'];
+// What items keep that is computed from their content:
+const cacheFields = [
+    '_length', '_area', '_outline', '_outlines', '_strokeOutlines',
+    '_alignedDashes'
+];
 // The host boxes per item: bounds, strokeBounds and handleBounds.
 const boxSize = 12;
 const shellPrototypes = {};
@@ -107,11 +112,6 @@ export class DocumentHosting {
                 project._activeLayer = project._children[0] ?? null;
             });
         }
-    }
-    // Imports the host's JSON, resolving its references to the definitions
-    // that the host shares between items, see Project#host:
-    importJson(json, target) {
-        return importJsonInto(json, target, key => this.getDefinition(key));
     }
     // Creates or reuses the items that the host's columns describe, as the
     // children of owner, an item or the project:
@@ -223,7 +223,7 @@ export class DocumentHosting {
     // Copies made in a project with another host use copies of the
     // definitions there too, as items that move do:
     copied(copy, project) {
-        if (project && isFromOtherHost(copy, this.project, project)) {
+        if (isFromOtherHost(copy, this.project, project)) {
             copyDefinitions(project, copy);
         }
     }
@@ -231,8 +231,14 @@ export class DocumentHosting {
     // #layOut(), until the host takes the changes. Their paint and selection
     // don't change how the host lays them out:
     changed(item, flags) {
-        if (!isLoading && flags & ~(ChangeFlag.PAINT | ChangeFlag.SELECTION)) {
-            item._edited = true;
+        if (!isLoading) {
+            if (flags & ~(ChangeFlag.PAINT | ChangeFlag.SELECTION)) {
+                item._edited = true;
+            }
+            // Items that a script created and keyed have no shell to do this:
+            if (flags & boundsFlags && !item._contentFields) {
+                clearHostBounds(item);
+            }
         }
     }
     reordered(item) {
@@ -250,11 +256,13 @@ export class DocumentHosting {
         }
     }
     // Also checks the data that scripts changed in place, which takeChanges()
-    // logs:
+    // logs for inserted items:
     hasChanges() {
         const { project } = this;
         return (!!project._changes &&
-            [...this.dataItems].some(([item, json]) => (item._project === project && getDataJson(item) !== json)));
+            [...this.dataItems].some(([item, json]) => (item._project === project &&
+                item.isInserted() &&
+                getDataJson(item) !== json)));
     }
     // The new definitions that the changed items use come first, nested ones
     // first, so the host can create them before the items that refer to them.
@@ -304,7 +312,7 @@ export class DocumentHosting {
             // gives the definitions that its items refer to:
             whileLoading(this.project, () => {
                 const json = this.host.getDefinition?.(key);
-                const loaded = json && this.importJson(json);
+                const loaded = json && importJsonInto(json);
                 // Hosts give empty definitions for the keys that they have none of,
                 // so nothing is a mistake of the host, e.g. in the form of its keys:
                 if (!loaded) {
@@ -387,7 +395,7 @@ export class DocumentHosting {
         const json = this.host.getDefinition?.(definition._key);
         if (definition instanceof SwatchDefinition) {
             const loaded = json
-                ? this.importJson(json)
+                ? importJsonInto(json)
                 : new SwatchDefinition();
             // Gradients pass their changes on to their swatch, so it takes a copy:
             if (loaded.gradient) {
@@ -402,7 +410,7 @@ export class DocumentHosting {
         }
         else {
             const loaded = json
-                ? this.importJson(json)
+                ? importJsonInto(json)
                 : new definition.constructor(new Group({ insert: false }));
             definition._setItem(loaded._item);
             definition._name = loaded._name;
@@ -446,6 +454,10 @@ export class DocumentHosting {
             else {
                 item._importJson(data);
             }
+            // Shells ignore changes while loading, so clear what depends on the old
+            // content through their class:
+            clearHostBounds(item);
+            item.constructor.prototype._changed.call(item, boundsFlags | ChangeFlag.PAINT);
         });
         // The data is the host's as it is now:
         if (this.dataItems.has(item)) {
@@ -487,7 +499,7 @@ export class DocumentHosting {
             item._applyMatrix = item._canApplyMatrix && json[1].applyMatrix;
             delete json[1].applyMatrix;
         }
-        this.importJson(json, item);
+        importJsonInto(json, item);
         item._shell = false;
         if (linked) {
             this.loadLinked(item, linked);
@@ -530,9 +542,9 @@ export class DocumentHosting {
             text._story = story;
         }
         else {
-            // importJson() parses and deserializes the story's JSON. The hosts of
+            // importJsonInto() parses and deserializes the story's JSON. The hosts of
             // texts give their stories:
-            text.set(this.importJson(this.host.getStory(text._key)));
+            text.set(importJsonInto(this.host.getStory(text._key)));
             for (const item of items) {
                 if (item !== text) {
                     this.loadContent(item);
@@ -552,6 +564,10 @@ export class DocumentHosting {
         const path = item instanceof TextItem && !item._shell && item.textPath;
         item._edited = false;
         this.dataItems.delete(item);
+        for (const name of cacheFields) {
+            ;
+            item[name] = undefined;
+        }
         if (!item._contentFields) {
             this.loadContent(item);
         }
@@ -750,6 +766,8 @@ export class DocumentHosting {
                         clearBoundsCache(item);
                         setRecord(item, columns, i);
                         item._globalMatrix = item._position = undefined;
+                        item._decomposed = undefined;
+                        clearParentCaches(item);
                         project._updateSelection(item);
                     }
                 }
@@ -799,7 +817,8 @@ function whileLoading(project, callback) {
     isLoading = true;
     getScope().project = project;
     try {
-        callback();
+        // Content that loads from a host has the style that the host gives it:
+        importWithStyle(new Style(), callback);
     }
     finally {
         project._changes = changes;
@@ -909,12 +928,7 @@ function getShell(name) {
             _changed(flags) {
                 if (!isLoading) {
                     if (flags & boundsFlags) {
-                        // Bounds from the host boxes don't know of the children that
-                        // they depend on, see _getCachedBounds():
-                        for (let item = this; item; item = item._parent) {
-                            item._hostBounds = false;
-                            item._bounds = item._position = undefined;
-                        }
+                        clearHostBounds(this);
                     }
                     proto._changed.call(this, flags);
                 }
@@ -957,6 +971,27 @@ function setRecord(item, columns, i) {
     item._boxIndex = i * boxSize;
     item._bounds = undefined;
     item._hostBounds = true;
+}
+// Clears the bounds that come from the host's boxes, which don't know of the
+// children that they depend on, see _getCachedBounds() in getShell():
+function clearHostBounds(item) {
+    for (let parent = item; parent; parent = parent._parent) {
+        parent._hostBounds = false;
+        parent._bounds = parent._position = undefined;
+    }
+}
+// Clears what the item and its parents keep of what they draw, as
+// Item#_changed() does:
+function clearParentCaches(item) {
+    for (let parent = item; parent; parent = parent._parent) {
+        parent._effectOutputs = undefined;
+        if (parent._buffer) {
+            parent._buffer.matrix = null;
+        }
+        if (parent instanceof Group) {
+            parent._clipItem = undefined;
+        }
+    }
 }
 // Returns the data as it exports, see Item#_serialize(), where none is the same
 // as an empty object:
@@ -1088,17 +1123,7 @@ export const hosted = {
             reordered.forEach(setReordered);
             return result;
         },
-        whileEntering,
-        // Content that loads from a host has the style that the host gives it,
-        // not the current style, which is for new items. New text takes the
-        // current text style, when the host set one, see
-        // Project#currentTextStyle:
-        getCurrentStyle(item, project) {
-            return isLoading
-                ? null
-                : item instanceof TextItem && project._currentTextStyle ||
-                    project._currentStyle;
-        }
+        whileEntering
     }
 };
 // The hosting API of projects, items and definitions:

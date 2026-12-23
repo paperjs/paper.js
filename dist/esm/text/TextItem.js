@@ -114,6 +114,12 @@ export class TextItem extends Item {
             }
         }
     }
+    // Hosts can set a style of its own for new text, see
+    // Project#currentTextStyle:
+    // @override
+    _getCurrentStyle(project) {
+        return project._currentTextStyle ?? super._getCurrentStyle(project);
+    }
     // A copy shows a copy of the story, on its own:
     copyContent(source) {
         super.copyContent(source);
