@@ -3651,29 +3651,37 @@ describe('SceneSync', () => {
       }
     })
 
-    test('patches moved freeform gradients and packs changed ones anew', () => {
+    test('patches freeform gradients, which need no image', () => {
       const sync = attachSync()
       const path = Path.rectangle({
         point: [10, 10],
         size: [60, 40],
         fillColor: {
           points: [
-            { point: [20, 20], color: 'red' },
+            { point: [20, 20], color: 'red', spread: 0.2 },
             { point: [60, 40], color: 'blue' }
           ],
           alpha: 0.5
         }
       })
       const { scene } = settleSync(sync)
-      equals(scene.texCount ?? scene.texInfos.length / 12, 1, 'one image')
-      // The image includes the alpha:
-      equals(new Float32Array(scene.paints.slice(0))[3], 1, 'alpha')
+      equals(scene.texCount ?? scene.texInfos.length / 12, 0, 'no image')
       const buffers = cloneSceneBuffers(scene)
       path.translate(20, 5)
       expectPatchMatches(sync, buffers, 'move')
+      path.rotate(30)
+      expectPatchMatches(sync, buffers, 'rotate')
       path.fillColor.points[0].color.green = 1
-      equals(sync.sync(paper.project, 1).kind, 'full', 'recolor')
-      equals(sync.sync(paper.project, 4).kind === 'full', false, 'zoom')
+      expectPatchMatches(sync, buffers, 'recolor')
+      path.fillColor = {
+        points: [
+          { point: [30, 20], color: 'lime' },
+          { point: [50, 40], color: 'blue', spread: 0.1 }
+        ]
+      }
+      expectPatchMatches(sync, buffers, 'new gradient')
+      path.fillColor.lines = [[0, 1]]
+      equals(sync.sync(paper.project, 1).kind, 'full', 'more to mix')
     })
 
     test('patches move, rotate, scale, and recolor for paths, compound paths, shapes, and text with gradients and patterns on fills and strokes', () => {

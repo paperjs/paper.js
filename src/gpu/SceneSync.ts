@@ -15,7 +15,6 @@ import {
   GEOMETRIC_EPSILON,
   Color,
   CompoundPath,
-  FreeformImage,
   Group,
   Matrix,
   Path,
@@ -67,6 +66,10 @@ export const PAINT_STROKE_SCALING = 1 << 3
 export const PAINT_STROKE_FIRST = 1 << 4
 export const PAINT_CAP_SHIFT = 5 // 2 bits: 0=butt, 1=round, 2=square
 export const PAINT_JOIN_SHIFT = 7 // 2 bits: 0=miter, 1=round, 2=bevel
+// The kinds of gradients in the shaders:
+const GRADIENT_LINEAR = 0
+const GRADIENT_RADIAL = 1
+const GRADIENT_FREEFORM = 2
 export const PAINT_FILL_GRAD = 1 << 9
 export const PAINT_STROKE_GRAD = 1 << 10
 export const PAINT_BLEND_SHIFT = 11 // 5 bits: blend/composite mode (0..31)
@@ -700,8 +703,8 @@ export class SceneSync {
       parentMatrix: Matrix,
       worldMatrix: Matrix
     ): TrackedColor | undefined => {
-      color = color?._toPaint(item)
-      if (color?.type === 'gradient' && color.gradient) {
+      const sources = getSources(item, color)
+      if (sources || color?.type === 'gradient' && color.gradient) {
         const idx = gradLen / 12
         const grown = growTypedArray(gradF, gradLen, gradLen + 12)
         if (grown !== gradF) {
@@ -709,7 +712,9 @@ export class SceneSync {
           gradU = new Uint32Array(gradF.buffer)
         }
         const stopStart = gradStopLen / 8
-        const stopCount = color.gradient.stops.length
+        const stopCount = sources
+          ? sources.length / 8
+          : color!.gradient!.stops.length
         const stopWords = stopCount * 8
         gradStopBuf = growTypedArray(
           gradStopBuf,
@@ -717,32 +722,29 @@ export class SceneSync {
           gradStopLen + stopWords
         )
         writeGradient(
-          gradF, gradU, gradLen, color, parentMatrix, stopStart
+          gradF, gradU, gradLen, item, color!, parentMatrix, stopStart,
+          stopCount
         )
-        writeGradientStops(gradStopBuf, gradStopLen, color)
+        writeGradientStops(gradStopBuf, gradStopLen, color!, sources)
         gradLen += 12
         gradStopLen += stopWords
         return { kind: 'gradient', idx, stopStart, stopCount }
       }
       if (color?.type === 'pattern' && color.pattern) {
         const { pattern } = color
-        // The images of freeform gradients are the same at every scale:
-        const isScaled = !(pattern instanceof FreeformImage)
-        this.#hasScaledBitmaps ||= isScaled
+        this.#hasScaledBitmaps = true
         const itemScale = hypot(worldMatrix._values[0], worldMatrix._values[1])
-        const repeat = isScaled ? pattern._getRepeat() : null
-        const maxScale = !isScaled
-          ? 1
-          : repeat
-            ? max(
-                1,
-                min(
-                  16,
-                  (maxTexDim - 4) /
-                  max(repeat.bounds.width, repeat.bounds.height, 1)
-                )
+        const repeat = pattern._getRepeat()
+        const maxScale = repeat
+          ? max(
+              1,
+              min(
+                16,
+                (maxTexDim - 4) /
+                max(repeat.bounds.width, repeat.bounds.height, 1)
               )
-            : 16
+            )
+          : 16
         this.#maxScaledBitmapCap = max(
           this.#maxScaledBitmapCap,
           itemScale > 0 ? maxScale / itemScale : maxScale
@@ -1518,8 +1520,8 @@ export class SceneSync {
           isOpenWithFill ||
           align.slot !== INVALID_U32 ||
           !!paint.shadow ||
-          !matchesColorRef(item, fill, fillRef) ||
-          !matchesColorRef(item, stroke?.color, strokeRef)
+          !matchesColorRef(fill, fillRef) ||
+          !matchesColorRef(stroke?.color, strokeRef)
         )
           ? null
           : {
@@ -1601,8 +1603,8 @@ export class SceneSync {
         (
           inIsolated ||
           !!paint.shadow ||
-          !matchesColorRef(text, fill, fillRef) ||
-          !matchesColorRef(text, stroke?.color, strokeRef)
+          !matchesColorRef(fill, fillRef) ||
+          !matchesColorRef(stroke?.color, strokeRef)
         )
           ? null
           : {
@@ -2116,46 +2118,74 @@ function writeGradient(
   gradF: Float32Array,
   gradU: Uint32Array,
   off: number,
+  item: Item,
   color: Color,
   parentMatrix: Matrix,
-  stopStart: number
+  stopStart: number,
+  stopCount: number
 ) {
-  const [gradient, o, d, highlight, aspect] = color._getCanvasComponents(
-    null,
-    parentMatrix.isIdentity() ? null : parentMatrix
-  )
-  const h = highlight ?? o
-  gradF[off] = o.x
-  gradF[off + 1] = o.y
-  gradF[off + 2] = d.x
-  gradF[off + 3] = d.y
-  gradF[off + 4] = h.x
-  gradF[off + 5] = h.y
   gradU[off + 6] = stopStart
-  gradU[off + 7] = gradient.stops.length
-  gradU[off + 8] = gradient.radial ? 1 : 0
-  gradF[off + 9] = aspect ?? 1
+  gradU[off + 7] = stopCount
+  if (color.type === 'freeform') {
+    // The matrix from the project to the item's parent, where the points are:
+    const inverse = parentMatrix.inverted()
+    gradF.set(inverse?._values ?? [0, 0, 0, 0, 0, 0], off)
+    gradU[off + 8] = GRADIENT_FREEFORM
+  } else {
+    const [gradient, o, d, highlight, aspect] = color
+      ._toPaint(item)
+      ._getCanvasComponents(
+        null,
+        parentMatrix.isIdentity() ? null : parentMatrix
+      )
+    const h = highlight ?? o
+    gradF.set([o.x, o.y, d.x, d.y, h.x, h.y], off)
+    gradU[off + 8] = gradient.radial ? GRADIENT_RADIAL : GRADIENT_LINEAR
+    gradF[off + 9] = aspect ?? 1
+  }
 }
 
-function writeGradientStops(dest: Float32Array, off: number, color: Color) {
-  const { stops } = color.gradient!
-  for (let s = 0; s < stops.length; s++) {
-    const stop = stops[s]
-    const stopColor = stop.color
-    const o = off + s * 8
-    if (stopColor.type === 'rgb') {
-      dest[o] = stopColor.red
-      dest[o + 1] = stopColor.green
-      dest[o + 2] = stopColor.blue
-    } else {
-      const [r, g, b] = stopColor._convert('rgb')
-      dest[o] = r
-      dest[o + 1] = g
-      dest[o + 2] = b
+// Writes the stops of a gradient, or the sources of a freeform one:
+function writeGradientStops(
+  dest: Float32Array,
+  off: number,
+  color: Color,
+  sources: number[] | null
+) {
+  if (sources) {
+    dest.set(sources, off)
+  } else {
+    const { stops } = color.gradient!
+    for (let s = 0; s < stops.length; s++) {
+      const stop = stops[s]
+      const stopColor = stop.color
+      const o = off + s * 8
+      if (stopColor.type === 'rgb') {
+        dest[o] = stopColor.red
+        dest[o + 1] = stopColor.green
+        dest[o + 2] = stopColor.blue
+      } else {
+        const [r, g, b] = stopColor._convert('rgb')
+        dest[o] = r
+        dest[o + 1] = g
+        dest[o + 2] = b
+      }
+      dest[o + 3] = stopColor.alpha
+      dest[o + 4] = (
+        stop.offset ??
+        (stops.length > 1 ? s / (stops.length - 1) : 0)
+      )
     }
-    dest[o + 3] = stopColor.alpha
-    dest[o + 4] = stop.offset ?? (stops.length > 1 ? s / (stops.length - 1) : 0)
   }
+}
+
+// Returns the numbers that freeform gradients are mixed from in the shader,
+// which take the place of stops, and `null` for other colors:
+function getSources(
+  item: Item,
+  color: Color | null | undefined
+): number[] | null {
+  return color?.type === 'freeform' ? color._getFreeformSources(item) : null
 }
 
 function getPatternWorldToLocal(
@@ -2229,16 +2259,14 @@ function mergePatches(patches: BufferPatch[]): BufferPatch[] {
 }
 
 function matchesColorRef(
-  item: Item,
   color: Color | null | undefined,
   ref?: TrackedColor
 ): boolean {
-  color = color?._toPaint(item)
   return !ref
     ? color?._isSolid() !== false
     : ref.kind === 'gradient'
-      ? color?.type === 'gradient' &&
-        color.gradient?.stops.length === ref.stopCount
+      ? color?.type === 'freeform' ||
+        color?.gradient?.stops.length === ref.stopCount
       : color?.type === 'pattern' && color.pattern === ref.pattern
 }
 
@@ -2267,8 +2295,8 @@ function patchSlotPaint(
         paint.shadow ||
         !!paint.fill !== entry.hasFill ||
         !!strokeColor !== entry.hasStroke ||
-        !matchesColorRef(target, paint.fill, entry.fillRef) ||
-        !matchesColorRef(target, strokeColor, entry.strokeRef) ||
+        !matchesColorRef(paint.fill, entry.fillRef) ||
+        !matchesColorRef(strokeColor, entry.strokeRef) ||
         hasStrokeDashes(paint.stroke) !== !!dashes ||
         dashes && getStrokeAlignment(target) !== 'center' || (
           target instanceof TextItem && (
@@ -2318,7 +2346,6 @@ function patchSlotPaint(
       [entry.strokeRef, strokeColor]
     ] as const) {
       if (ref) {
-        const paintColor = color!._toPaint(target)
         if (ref.kind === 'gradient') {
           const buf = new ArrayBuffer(48)
           const gradF = new Float32Array(buf)
@@ -2327,14 +2354,21 @@ function patchSlotPaint(
             gradF,
             gradU,
             0,
-            paintColor,
+            target,
+            color!,
             parentMatrix,
-            ref.stopStart
+            ref.stopStart,
+            ref.stopCount
           )
           push('gradients', ref.idx * 48, gradU)
-          if (hasPaint && ref.stopCount > 0) {
+          // The points of freeform gradients move along with their item:
+          const sources = getSources(target, color)
+          if (hasPaint || sources) {
+            if (sources && sources.length !== ref.stopCount * 8) {
+              return false
+            }
             const stops = new Float32Array(ref.stopCount * 8)
-            writeGradientStops(stops, 0, paintColor)
+            writeGradientStops(stops, 0, color!, sources)
             push('gradStops', ref.stopStart * 32, stops)
           }
         } else {
@@ -2342,7 +2376,7 @@ function patchSlotPaint(
           const nextScale = clamp(renderScale * hypot(a, b), 1, ref.maxScale)
           const uv = atlasUvs[ref.packIdx]
           const worldToLocal = uv
-            ? getPatternWorldToLocal(paintColor, parentMatrix, ref.bounds)
+            ? getPatternWorldToLocal(color!, parentMatrix, ref.bounds)
             : null
           if (
             !uv ||
@@ -2431,8 +2465,7 @@ function writeColorSlot(
     paintF[off] = texIdx >= 0 ? texIdx : gradIdx
     paintF[off + 1] = 0
     paintF[off + 2] = 0
-    // The images of freeform gradients include the alpha:
-    paintF[off + 3] = color?.type === 'freeform' ? 1 : color?.alpha ?? 1
+    paintF[off + 3] = color?.alpha ?? 1
   } else if (
     active &&
     color &&
