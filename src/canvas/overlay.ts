@@ -11,9 +11,8 @@
  */
 
 import {
-  CanvasSelectionTarget,
   callDrawHandlers,
-  drawSelection,
+  drawSelections,
   getInsets,
   getStyles
 } from '../internal.ts'
@@ -134,18 +133,7 @@ export function drawSceneOverlay(
       draw = ctx => {
         prevented = callDrawHandlers(project, ctx, matrix, pixelRatio, view)
         if (hasSelection) {
-          const target = new CanvasSelectionTarget(
-            ctx,
-            project._scope.settings.handleSize,
-            pixelRatio,
-            view._viewSize
-          )
-          ctx.save()
-          ctx.lineWidth = 1
-          for (const item of Object.values(project._selectionItems)) {
-            drawSelection(item, target, matrix)
-          }
-          ctx.restore()
+          drawSelections(project, ctx, matrix, pixelRatio, view._viewSize)
         }
       }
     }

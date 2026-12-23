@@ -29,8 +29,7 @@ import {
   createDrawState,
   drawIsolatedItems,
   drawItem,
-  CanvasSelectionTarget,
-  drawSelection,
+  drawSelections,
   deprecate,
   exportJson,
   getFeature,
@@ -1254,16 +1253,7 @@ export class Project extends PaperScopeItem {
 
     // Draw the selection of the selected items in the project:
     if (this._selectionCount > 0) {
-      ctx.save()
-      ctx.lineWidth = 1
-      const items = this._selectionItems
-      const target = new CanvasSelectionTarget(
-        ctx, this._scope.settings.handleSize, pixelRatio
-      )
-      for (const key in items) {
-        drawSelection(items[key], target, matrix)
-      }
-      ctx.restore()
+      drawSelections(this, ctx, matrix, pixelRatio, view?._viewSize)
     }
   }
 

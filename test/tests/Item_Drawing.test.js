@@ -367,30 +367,91 @@ describe('Item Drawing', () => {
   })
 
   describe('Selections', () => {
-    test('draw points in the same place once', () => {
+    test('draw all points, also of paths smaller than their squares', () => {
       const create = (x, size) =>
         Path.rectangle({ point: [x, 10], size: [size, size], selected: true })
       create(10, 6)
       create(30, 2)
-      create(50, 2).firstSegment.selected = true
       new Path({ segments: [[10, 40], [11, 40], [30, 40]], selected: true })
       new Path({ selected: true })
       paper.view.update(true)
       const selection = new Color(0, 157 / 255, 236 / 255, 1)
       // The squares of the points reach 2px beyond the corners of the paths:
       equals(getViewPixel(8.5, 8.5), selection, 'each point of a small path')
-      // Paths smaller than the square of a point draw one in their middle:
-      equals(getViewPixel(29.5, 9.5), selection, 'one point for a tiny path')
-      equals(getViewPixel(28.5, 8.5), empty, 'but not one for each')
-      equals(getViewPixel(48.5, 8.5), selection, 'each point of an edited path')
-      // The second point lies inside the square of the first:
-      equals(
-        getViewPixel(8.5, 38.5),
-        selection,
-        'the first of two close points'
-      )
-      equals(getViewPixel(12.5, 38.5), empty, 'but not the second')
+      equals(getViewPixel(28.5, 8.5), selection, 'each point of a tiny path')
+      equals(getViewPixel(33.5, 13.5), selection, 'also at its other end')
+      equals(getViewPixel(12.5, 38.5), selection, 'the second of close points')
       equals(getViewPixel(0.5, 0.5), empty, 'nothing for an empty path')
+    })
+
+    describe('with many points', () => {
+      // Enough paths in the same place to look for covered squares:
+      const addMany = options => {
+        for (let i = 0; i < 300; i++) {
+          Path.rectangle({
+            point: [20, 20],
+            size: [2, 2],
+            selected: true,
+            ...options
+          })
+        }
+      }
+
+      const countSquares = () => {
+        const ctx = paper.view.element.getContext('2d')
+        const { fillRect } = ctx
+        let count = 0
+        ctx.fillRect = function (...args) {
+          count++
+          return fillRect.apply(this, args)
+        }
+        paper.view.update(true)
+        delete ctx.fillRect
+        // Each is one of the color and a white one:
+        return count / 2
+      }
+
+      const getPixels = () => {
+        paper.view.update(true)
+        const { element } = paper.view
+        const { width, height } = element
+        return [
+          ...element.getContext('2d').getImageData(0, 0, width, height).data
+        ]
+      }
+
+      test('leave out the squares that others cover', () => {
+        addMany()
+        const before = getPixels()
+        equals(countSquares() < 10, true, 'number of squares')
+        // Without most of the paths, all squares are drawn:
+        paper.project.activeLayer.removeChildren(0, 299)
+        equals(countSquares(), 4)
+        equals(getPixels(), before, 'the same picture')
+      })
+
+      test('keep the squares under translucent ones', () => {
+        addMany({ selectedColor: new Color(1, 0, 0, 0.5) })
+        equals(countSquares(), 1200)
+      })
+
+      test('keep what draw handlers draw between them', () => {
+        addMany()
+        const path = Path.rectangle({
+          point: [20, 20],
+          size: [2, 2],
+          selected: true
+        })
+        path.onDrawSelection = ({ context }) => {
+          fillBlue(context, 0, 0, 100, 100)
+          return false
+        }
+        paper.view.update(true)
+        equals(getViewPixel(21, 21), blue, 'over the paths before it')
+        Path.rectangle({ point: [60, 60], size: [2, 2], selected: true })
+        paper.view.update(true)
+        equals(getViewPixel(58.5, 58.5), new Color(0, 157 / 255, 236 / 255, 1))
+      })
     })
 
     test('are left out with the items outside of the drawn areas', () => {

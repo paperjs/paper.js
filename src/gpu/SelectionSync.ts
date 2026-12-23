@@ -27,12 +27,10 @@ import type { Path } from '../path/Path.ts'
 
 const { ceil, clz32, hypot, max, min, round, sqrt } = Math
 
-// Each curve holds its four points, the two edges of its path's bounds, its
-// color and its size class:
-export const CURVE_STRIDE = 14
-// Each marker holds its position, the center of its path's bounds and their two
-// edges, its color and its shape:
-export const MARKER_STRIDE = 10
+// Each curve holds its four points, its color and its size class:
+export const CURVE_STRIDE = 10
+// Each marker holds its position, its color and its shape:
+export const MARKER_STRIDE = 4
 // As many as getSizeClass() returns, rounded up to vectors of four:
 export const SIZE_CLASS_COUNT = 36
 export const MarkerShape = {
@@ -40,16 +38,11 @@ export const MarkerShape = {
   SELECTED_POINT: 1,
   CORNER: 2,
   HANDLE: 3,
-  POSITION: 4,
-  // Added for the first point of a path, which stands for all of it when the
-  // path is smaller than the point:
-  FIRST: 8
+  POSITION: 4
 }
 
 const MAX_PIECES = 1024
 const defaultColor = new Color(defaultSelectedColor)
-// The edges for what shows at any size:
-const endlessEdges = [1e30, 0, 0, 1e30]
 
 /**
  * A selection in the coordinates of its project. The curves are sorted by their
@@ -163,16 +156,7 @@ class PackedSelectionTarget implements SelectionTarget {
   addPath(path: Path, matrix: Matrix, color: Color | null) {
     const { _segments: segments, _closed: closed } = path
     const { length } = segments
-    const { x, y, width, height } = path.internalBounds
-    const [a, b, c, d] = matrix._values
     const hasSelectedSegments = path._segmentSelection > 0
-    // Paths with selected segments are being edited, and show all their parts:
-    const edges = hasSelectedSegments
-      ? endlessEdges
-      : [a * width, b * width, c * height, d * height]
-    const center = matrix._transformCoordinates(
-      [x + width / 2, y + height / 2], [], 1
-    )
     const coords = new Array<number>(6)
     let startX = 0
     let startY = 0
@@ -184,7 +168,7 @@ class PackedSelectionTarget implements SelectionTarget {
       segment._getCoordinates(matrix, coords)
       const [pX, pY, inX, inY] = coords
       if (i) {
-        this.#addCurve(startX, startY, outX, outY, inX, inY, pX, pY, edges)
+        this.#addCurve(startX, startY, outX, outY, inX, inY, pX, pY)
       }
       startX = pX
       startY = pY
@@ -204,9 +188,7 @@ class PackedSelectionTarget implements SelectionTarget {
           selection & SegmentSelection.POINT
             ? MarkerShape.SELECTED_POINT
             : MarkerShape.POINT
-        this.#addMarker(
-          pX, pY, i ? shape : shape | MarkerShape.FIRST, edges, center
-        )
+        this.#addMarker(pX, pY, shape)
       }
     }
   }
@@ -238,7 +220,7 @@ class PackedSelectionTarget implements SelectionTarget {
       starts[i] = starts[i - 1] + classCounts[i - 1]
     }
     for (let i = 0; i < length; i += CURVE_STRIDE) {
-      const index = starts[uints[i + 13]]++
+      const index = starts[uints[i + 9]]++
       sorted.set(uints.subarray(i, i + CURVE_STRIDE), index * CURVE_STRIDE)
     }
     const markers = this.#markers.floats.subarray(0, this.#markers.length)
@@ -253,7 +235,7 @@ class PackedSelectionTarget implements SelectionTarget {
   }
 
   #addLine(x1: number, y1: number, x2: number, y2: number) {
-    this.#addCurve(x1, y1, x1, y1, x2, y2, x2, y2, endlessEdges)
+    this.#addCurve(x1, y1, x1, y1, x2, y2, x2, y2)
   }
 
   #addCurve(
@@ -264,8 +246,7 @@ class PackedSelectionTarget implements SelectionTarget {
     x3: number,
     y3: number,
     x4: number,
-    y4: number,
-    edges: number[]
+    y4: number
   ) {
     const curves = this.#curves
     const i = curves.grow()
@@ -278,8 +259,7 @@ class PackedSelectionTarget implements SelectionTarget {
     floats[i + 5] = y3
     floats[i + 6] = x4
     floats[i + 7] = y4
-    floats.set(edges, i + 8)
-    uints[i + 12] = this.#packedColor
+    uints[i + 8] = this.#packedColor
     const isLine = x1 === x2 && y1 === y2 && x3 === x4 && y3 === y4
     const sizeClass = isLine
       ? 0
@@ -289,27 +269,18 @@ class PackedSelectionTarget implements SelectionTarget {
             hypot(x2 - 2 * x3 + x4, y2 - 2 * y3 + y4)
           )
         )
-    uints[i + 13] = sizeClass
+    uints[i + 9] = sizeClass
     this.#classCounts[sizeClass]++
   }
 
-  #addMarker(
-    x: number,
-    y: number,
-    shape: number,
-    edges = endlessEdges,
-    center = [x, y]
-  ) {
+  #addMarker(x: number, y: number, shape: number) {
     const markers = this.#markers
     const i = markers.grow()
     const { floats, uints } = markers
     floats[i] = x
     floats[i + 1] = y
-    floats[i + 2] = center[0]
-    floats[i + 3] = center[1]
-    floats.set(edges, i + 4)
-    uints[i + 8] = this.#packedColor
-    uints[i + 9] = shape
+    uints[i + 2] = this.#packedColor
+    uints[i + 3] = shape
   }
 
   // Packs the color with premultiplied alpha, once for all parts that share it:

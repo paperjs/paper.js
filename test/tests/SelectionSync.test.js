@@ -69,8 +69,8 @@ function getCurves({ selection }) {
     const start = i * CURVE_STRIDE
     return {
       points: [...curves.subarray(start, start + 8)],
-      color: uints[start + 12],
-      sizeClass: uints[start + 13]
+      color: uints[start + 8],
+      sizeClass: uints[start + 9]
     }
   })
 }
@@ -84,14 +84,13 @@ function getMarkers({ selection }) {
     const start = i * MARKER_STRIDE
     return {
       position: [...markers.subarray(start, start + 2)],
-      center: [...markers.subarray(start + 2, start + 4)],
-      color: uints[start + 8],
-      shape: uints[start + 9]
+      color: uints[start + 2],
+      shape: uints[start + 3]
     }
   })
 }
 
-const { POINT, SELECTED_POINT, CORNER, HANDLE, POSITION, FIRST } = MarkerShape
+const { POINT, SELECTED_POINT, CORNER, HANDLE, POSITION } = MarkerShape
 
 describe('SelectionSync', () => {
   test('packs the curves and points of selected paths', () => {
@@ -121,17 +120,16 @@ describe('SelectionSync', () => {
     equals(
       markers.map(({ shape }) => shape),
       [
-        POINT | FIRST,
         POINT,
         POINT,
         POINT,
-        POINT | FIRST,
+        POINT,
+        POINT,
         POINT
       ]
     )
     const { x, y } = circle.firstSegment.point
     equals(markers[0].position, [x, y])
-    equals(markers[0].center, [50, 50])
   })
 
   test('packs handles, bounds and positions', () => {
@@ -143,7 +141,7 @@ describe('SelectionSync', () => {
     equals(
       getMarkers(sync).map(({ shape }) => shape),
       [
-        POINT | FIRST,
+        POINT,
         HANDLE,
         POINT,
         SELECTED_POINT,
