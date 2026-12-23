@@ -35,6 +35,7 @@ import paper, {
   SymbolItem,
   TextItem,
   Tool,
+  importJson,
   registerClasses
 } from 'paper/hosted'
 import { itemKeys } from '../../src/text/TextStory.ts'
@@ -994,6 +995,76 @@ describe('Hosted', () => {
     equals(layer.bounds, document.layers[0].bounds)
   })
 
+  // Tells the project that the host changed the given nodes:
+  function invalidateNodes(project, host, nodes, flags = 0) {
+    const columns = host.getColumns(nodes)
+    columns.flags = columns.flags.map(value => value | flags)
+    project.invalidate(columns)
+  }
+
+  test('invalidate() clears what was computed from the old content', () => {
+    const { project, host } = createHostedProject()
+    host.document.layers[0].children.group.applyMatrix = false
+    const { circle, group } = project.layers[0].children
+    const [rectangle] = group.children
+    const circleNode = host.getNode(circle.key)
+    const groupNode = host.getNode(group.key)
+    // Read the values, so the items keep them:
+    circle.length
+    circle.area
+    equals(group.rotation, 0)
+    equals(group.clipped, false)
+    circleNode.scale(2)
+    invalidateNodes(project, host, [circleNode], 16)
+    equals(circle.length, circleNode.length)
+    equals(circle.area, circleNode.area)
+    groupNode.rotate(90)
+    groupNode.firstChild.clipMask = true
+    invalidateNodes(project, host, [groupNode, groupNode.firstChild])
+    equals(group.rotation, 90)
+    equals(rectangle.clipMask, true)
+    equals(group.clipped, true)
+  })
+
+  test('Groups follow the items that a script added and the host keyed', () => {
+    const { project, host } = createHostedProject()
+    const { group } = project.layers[0].children
+    const path = Path.rectangle({ point: [0, 0], size: [10, 10] })
+    group.addChild(path)
+    const node = host.getNode(group.key)
+    path.key = node.addChild(path.clone({ insert: false })).id
+    invalidateNodes(project, host, [node])
+    equals(group.bounds.left, 0)
+    path.translate(-500, 0)
+    equals(group.bounds.left, -500)
+  })
+
+  test('hasChanges() leaves out the data of removed items', () => {
+    const { project } = createHostedProject()
+    project.trackChanges = true
+    const { circle } = project.layers[0].children
+    const { data } = circle
+    circle.remove()
+    project.takeChanges()
+    data.count = 1
+    equals(project.hasChanges(), false)
+    equals(project.takeChanges(), [])
+  })
+
+  test('importContent() clears what was computed from the old content', () => {
+    const { project } = createHostedProject()
+    const { circle } = project.layers[0].children
+    const json = project.exportContent(circle)
+    const { bounds, length } = circle
+    circle.scale(2)
+    equals(circle.bounds.width, bounds.width * 2)
+    circle.length
+    project.importContent(circle, json)
+    equals(circle.bounds, bounds)
+    equals(circle.length, length)
+    equals(project.layers[0].bounds.left, bounds.left)
+  })
+
   test('invalidate() reloads the layers, keeping their items', () => {
     const res = createHostedProject()
     const { project } = res
@@ -1556,6 +1627,33 @@ describe('Hosted', () => {
     equals(blend.bounds, new Rectangle())
   })
 
+  test('Loaded host items are only empty if the host says so', () => {
+    class Leaf extends HostItem {}
+    registerClasses({ TestLeaf: Leaf })
+    const host = createHost(createDocument())
+    const { circle } = host.document.layers[0].children
+    const { getColumns, getContent } = host
+    host.getColumns = items => {
+      const columns = getColumns(items)
+      const index = items.indexOf(circle)
+      if (index !== -1) {
+        columns.types[index] = columns.typeNames.push('TestLeaf') - 1
+      }
+      return columns
+    }
+    host.getContent = key =>
+      key === circle.id ? ['TestLeaf', {}] : getContent(key)
+    const project = new Project()
+    project.host = host
+    const leaf = project.layers[0].children.circle
+    equals(leaf.isEmpty(), false)
+    // Reading the opacity loads the content:
+    equals(leaf.opacity, 1)
+    equals(leaf.isEmpty(), false)
+    equals(project.hitTest([50, 50], { fill: true }).item === leaf, true)
+    equals(new HostItem().isEmpty(), true, 'without a host')
+  })
+
   test('HostItem exports to SVG as nothing', () => {
     // SVG has no element for host items, so they're left out, also where
     // they're the only content:
@@ -1829,6 +1927,19 @@ describe('Hosted', () => {
     equals(path.fillColor, new Color('white'))
   })
 
+  test('Imported text leaves out the current text style', () => {
+    const { project } = createHostedText()
+    project.currentTextStyle = { fontSize: 77 }
+    const text = project.importJson('["PointText",{"content":"Hello"}]')
+    equals(text.fontSize, 12, 'JSON has the default for what it leaves out')
+    const group = project.importSvg(
+      '<svg xmlns="http://www.w3.org/2000/svg">' +
+      '<g font-size="20"><text>Hello</text></g></svg>'
+    )
+    equals(group.getItem({ class: PointText }).fontSize, 20, 'as SVG inherits')
+    equals(new PointText().fontSize, 77, 'new text still takes it')
+  })
+
   test(`Hosted text draws its host's layout`, () => {
     const res = createHostedText(),
       { point } = res.project.layers[0].children,
@@ -2099,6 +2210,13 @@ describe('Hosted', () => {
 
   const red = new Color(1, 0, 0, 1),
     blue = new Color(0, 0, 1, 1)
+
+  test('importJson() resolves the definitions of the host', () => {
+    const { project } = createHostedDefinitions()
+    const { star } = project.layers[0].children
+    const copy = importJson(star.exportJson())
+    equals(copy.definition === star.definition, true)
+  })
 
   test('Items share the pattern definitions of the host', () => {
     const res = createHostedDefinitions(),

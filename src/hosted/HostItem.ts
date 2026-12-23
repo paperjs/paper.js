@@ -57,6 +57,15 @@ export class HostItem extends Item {
       : null
   }
 
+  // For nodes without children the host says so, and items without a host
+  // are empty:
+  // @override
+  isEmpty(recursively?: boolean): boolean {
+    return this._hasChildren
+      ? super.isEmpty(recursively)
+      : this._empty !== false
+  }
+
   _draw() {
     // The host draws its own nodes.
   }

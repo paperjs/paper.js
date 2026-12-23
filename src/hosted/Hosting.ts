@@ -41,6 +41,7 @@ import {
   getTextSetting,
   getUid,
   importJsonInto,
+  importWithStyle,
   inject,
   isItemShown,
   serialize,
@@ -148,6 +149,11 @@ const childrenFields = ['_children', '_namedChildren']
 // The fields that #loadPixels() fills in on rasters from the host's image,
 // after their content:
 const pixelFields = ['_image', '_canvas', '_context']
+// What items keep that is computed from their content:
+const cacheFields = [
+  '_length', '_area', '_outline', '_outlines', '_strokeOutlines',
+  '_alignedDashes'
+]
 // The host boxes per item: bounds, strokeBounds and handleBounds.
 const boxSize = 12
 const shellPrototypes: Record<string, Item> = {}
@@ -207,12 +213,6 @@ export class DocumentHosting implements Hosting {
         project._activeLayer = project._children[0] ?? null
       })
     }
-  }
-
-  // Imports the host's JSON, resolving its references to the definitions
-  // that the host shares between items, see Project#host:
-  importJson(json: any[] | string, target?: Item) {
-    return importJsonInto(json, target, key => this.getDefinition(key))
   }
 
   // Creates or reuses the items that the host's columns describe, as the
@@ -333,7 +333,7 @@ export class DocumentHosting implements Hosting {
   // Copies made in a project with another host use copies of the
   // definitions there too, as items that move do:
   copied(copy: Item, project: Project) {
-    if (project && isFromOtherHost(copy, this.project, project)) {
+    if (isFromOtherHost(copy, this.project, project)) {
       copyDefinitions(project, copy)
     }
   }
@@ -342,8 +342,14 @@ export class DocumentHosting implements Hosting {
   // #layOut(), until the host takes the changes. Their paint and selection
   // don't change how the host lays them out:
   changed(item: Item, flags: number) {
-    if (!isLoading && flags & ~(ChangeFlag.PAINT | ChangeFlag.SELECTION)) {
-      item._edited = true
+    if (!isLoading) {
+      if (flags & ~(ChangeFlag.PAINT | ChangeFlag.SELECTION)) {
+        item._edited = true
+      }
+      // Items that a script created and keyed have no shell to do this:
+      if (flags & boundsFlags && !item._contentFields) {
+        clearHostBounds(item)
+      }
     }
   }
 
@@ -366,14 +372,16 @@ export class DocumentHosting implements Hosting {
   }
 
   // Also checks the data that scripts changed in place, which takeChanges()
-  // logs:
+  // logs for inserted items:
   hasChanges(): boolean {
     const { project } = this
     return (
       !!project._changes &&
       [...this.dataItems].some(
         ([item, json]) => (
-          item._project === project && getDataJson(item) !== json
+          item._project === project &&
+          item.isInserted() &&
+          getDataJson(item) !== json
         )
       )
     )
@@ -433,7 +441,7 @@ export class DocumentHosting implements Hosting {
       // gives the definitions that its items refer to:
       whileLoading(this.project, () => {
         const json = this.host.getDefinition?.(key)
-        const loaded = json && this.importJson(json)
+        const loaded = json && importJsonInto(json)
         // Hosts give empty definitions for the keys that they have none of,
         // so nothing is a mistake of the host, e.g. in the form of its keys:
         if (!loaded) {
@@ -530,7 +538,7 @@ export class DocumentHosting implements Hosting {
     const json = this.host.getDefinition?.(definition._key!)
     if (definition instanceof SwatchDefinition) {
       const loaded: SwatchDefinition = json
-        ? this.importJson(json)
+        ? importJsonInto(json)
         : new SwatchDefinition()
       // Gradients pass their changes on to their swatch, so it takes a copy:
       if (loaded.gradient) {
@@ -543,7 +551,7 @@ export class DocumentHosting implements Hosting {
       definition._name = loaded._name
     } else {
       const loaded: ItemDefinition = json
-        ? this.importJson(json)
+        ? importJsonInto(json)
         : new (definition.constructor as new (item: Item) => ItemDefinition)(
             new Group({ insert: false })
           )
@@ -591,6 +599,13 @@ export class DocumentHosting implements Hosting {
       } else {
         item._importJson(data)
       }
+      // Shells ignore changes while loading, so clear what depends on the old
+      // content through their class:
+      clearHostBounds(item)
+      item.constructor.prototype._changed.call(
+        item,
+        boundsFlags | ChangeFlag.PAINT
+      )
     })
     // The data is the host's as it is now:
     if (this.dataItems.has(item)) {
@@ -636,7 +651,7 @@ export class DocumentHosting implements Hosting {
       item._applyMatrix = item._canApplyMatrix && json[1].applyMatrix
       delete json[1].applyMatrix
     }
-    this.importJson(json, item)
+    importJsonInto(json, item)
     item._shell = false
     if (linked) {
       this.loadLinked(item, linked)
@@ -686,9 +701,9 @@ export class DocumentHosting implements Hosting {
     if (story) {
       text._story = story
     } else {
-      // importJson() parses and deserializes the story's JSON. The hosts of
+      // importJsonInto() parses and deserializes the story's JSON. The hosts of
       // texts give their stories:
-      text.set(this.importJson(this.host.getStory!(text._key!)))
+      text.set(importJsonInto(this.host.getStory!(text._key!)))
       for (const item of items) {
         if (item !== text) {
           this.loadContent(item)
@@ -709,6 +724,9 @@ export class DocumentHosting implements Hosting {
     const path = item instanceof TextItem && !item._shell && item.textPath
     item._edited = false
     this.dataItems.delete(item)
+    for (const name of cacheFields) {
+      ;(item as Record<string, any>)[name] = undefined
+    }
     if (!item._contentFields) {
       this.loadContent(item)
     } else if (!item._shell) {
@@ -923,6 +941,8 @@ export class DocumentHosting implements Hosting {
             clearBoundsCache(item)
             setRecord(item, columns, i)
             item._globalMatrix = item._position = undefined
+            item._decomposed = undefined
+            clearParentCaches(item)
             project._updateSelection(item)
           }
         }
@@ -980,7 +1000,8 @@ function whileLoading(project: Project, callback: () => void) {
   isLoading = true
   getScope().project = project
   try {
-    callback()
+    // Content that loads from a host has the style that the host gives it:
+    importWithStyle(new Style(), callback)
   } finally {
     project._changes = changes
     isLoading = loading
@@ -1107,12 +1128,7 @@ function getShell(name: string): Item {
       _changed(this: Item, flags: number) {
         if (!isLoading) {
           if (flags & boundsFlags) {
-            // Bounds from the host boxes don't know of the children that
-            // they depend on, see _getCachedBounds():
-            for (let item: Item | null = this; item; item = item._parent) {
-              item._hostBounds = false
-              item._bounds = item._position = undefined
-            }
+            clearHostBounds(this)
           }
           proto._changed.call(this, flags)
         }
@@ -1161,6 +1177,29 @@ function setRecord(item: Item, columns: HostColumns, i: number) {
   item._boxIndex = i * boxSize
   item._bounds = undefined
   item._hostBounds = true
+}
+
+// Clears the bounds that come from the host's boxes, which don't know of the
+// children that they depend on, see _getCachedBounds() in getShell():
+function clearHostBounds(item: Item) {
+  for (let parent: Item | null = item; parent; parent = parent._parent) {
+    parent._hostBounds = false
+    parent._bounds = parent._position = undefined
+  }
+}
+
+// Clears what the item and its parents keep of what they draw, as
+// Item#_changed() does:
+function clearParentCaches(item: Item) {
+  for (let parent: Item | null = item; parent; parent = parent._parent) {
+    parent._effectOutputs = undefined
+    if (parent._buffer) {
+      parent._buffer.matrix = null
+    }
+    if (parent instanceof Group) {
+      parent._clipItem = undefined
+    }
+  }
 }
 
 // Returns the data as it exports, see Item#_serialize(), where none is the same
@@ -1309,18 +1348,7 @@ export const hosted = {
       return result
     },
 
-    whileEntering,
-
-    // Content that loads from a host has the style that the host gives it,
-    // not the current style, which is for new items. New text takes the
-    // current text style, when the host set one, see
-    // Project#currentTextStyle:
-    getCurrentStyle(item: Item, project: Project): Style | null {
-      return isLoading
-        ? null
-        : item instanceof TextItem && project._currentTextStyle ||
-          project._currentStyle
-    }
+    whileEntering
   }
 }
 
