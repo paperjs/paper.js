@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 import { Base, Project, getCanvas, nativeBlendModes, registerClasses } from "../internal.js";
-const packageJson = { version: '1.0.0-rc.7' };
+const packageJson = { version: '1.0.0-rc.8' };
 /**
  * The currently active scope, which PaperScope#activate() sets.
  */
