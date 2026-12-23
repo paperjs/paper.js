@@ -587,6 +587,40 @@ describe('SceneSync', () => {
     equals(!!delta.scene.atlasCanvas, true, 'atlas canvas generated')
   })
 
+  test('SceneSync cuts dashes that do not scale at their size in the view', () => {
+    const sync = attachSync()
+    const { project } = paper
+    // 160 long in the project, with 10 dashes per 80 pixels:
+    const line = Path.line({
+      from: [0, 0],
+      to: [80, 0],
+      strokeColor: 'black',
+      dashArray: [4, 4],
+      strokeScaling: false
+    })
+    line.applyMatrix = false
+    line.scale(2, [0, 0])
+    const update = (zoom, x = 0) =>
+      sync.sync(project, 1, null, new Matrix().translate(x, 0).scale(zoom))
+    const getDashes = ({ scene: { segs, cubics, cubicCount } }) =>
+      Array.from({ length: cubicCount }, (_, i) => [
+        segs[cubics[i * 4] * 6],
+        segs[cubics[i * 4 + 1] * 6]
+      ])
+    let dashes = getDashes(update(1))
+    equals(dashes.length, 20)
+    equals(dashes[1], [4, 6], 'in the coordinates of the item')
+    equals(update(1, 50).kind, 'view', 'moving the view cuts none again')
+    dashes = getDashes(update(4, 50))
+    equals(dashes.length, 80, 'zoomed in')
+    equals(dashes[1], [1, 1.5])
+    equals(getDashes(update(0.5)).length, 10, 'zoomed out')
+
+    line.strokeScaling = true
+    equals(getDashes(update(1)).length, 10)
+    equals(update(4).kind, 'view', 'dashes that scale stay as they are')
+  })
+
   test('SceneSync rasterizes sharp fill+stroke shadows as one silhouette', () => {
     const sync = attachSync()
     Path.rectangle({
