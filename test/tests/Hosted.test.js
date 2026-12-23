@@ -35,6 +35,7 @@ import paper, {
   SymbolItem,
   TextItem,
   Tool,
+  exportJson,
   importJson,
   registerClasses
 } from 'paper/hosted'
@@ -2354,6 +2355,14 @@ describe('Hosted', () => {
       ['@pattern/Dots']
     ])
     equals(star.exportJson().includes('["@symbol/Star"]'), true)
+  })
+
+  test('Lists like references stay data if the host has no definitions', () => {
+    const { host, project } = createHostedDefinitions()
+    const data = { tags: ['@home'] }
+    delete host.getDefinition
+    project.activate()
+    equals(importJson(exportJson(data)), data)
   })
 
   test('Definitions that the host gives nothing for throw an error', () => {

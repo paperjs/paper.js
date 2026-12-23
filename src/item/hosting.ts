@@ -49,6 +49,8 @@ export interface Hosting {
   getDefinitions<T extends HostDefinition>(
     ctor: new (...args: any[]) => T
   ): T[]
+  // Whether the host has definitions. Without them, `['@key']` in JSON is data:
+  hasDefinitions: boolean
   // Returns the definition that JSON refers to as `['@key']`:
   getDefinition(key: string): HostDefinition
   draw(
