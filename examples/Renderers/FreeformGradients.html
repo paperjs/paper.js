@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Freeform Gradients</title>
+    <!--
+        Animates freeform gradients in the Canvas 2D, WebGPU or SVG renderer.
+        The renderers load as ES modules, which browsers don't load from
+        file://, so serve the repository, e.g. with `npx serve`, and open
+        /examples/Renderers/FreeformGradients.html.
+    -->
+    <style>
+        body {
+            margin: 0;
+            font: 13px system-ui, sans-serif;
+        }
+        header {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            height: 40px;
+            padding: 0 12px;
+            background: #f4f4f4;
+            white-space: nowrap;
+        }
+        label {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+        output {
+            margin-left: auto;
+            font-variant-numeric: tabular-nums;
+        }
+        main {
+            display: grid;
+            grid-auto-columns: 1fr;
+            grid-auto-flow: column;
+            height: calc(100vh - 40px);
+        }
+        section {
+            position: relative;
+            min-width: 0;
+        }
+        h2 {
+            position: absolute;
+            left: 12px;
+            margin: 10px 0;
+            font-size: 13px;
+        }
+        canvas {
+            display: block;
+        }
+    </style>
+    <script type="module">
+        import { Layer, Path, PointText, Project, Tool, use } from '../../dist/esm/index.js';
+        import { webGpuRenderer } from '../../dist/esm/renderers/webgpu.js';
+        import { svgRenderer } from '../../dist/esm/renderers/svg.js';
+
+        use(webGpuRenderer, svgRenderer);
+
+        const main = document.querySelector('main');
+        const rendererSelect = document.getElementById('renderer');
+        const colorInput = document.getElementById('color');
+        const spreadInput = document.getElementById('spread');
+        const lineInput = document.getElementById('line');
+        const animateInput = document.getElementById('animate');
+        const rateOutput = document.getElementById('rate');
+
+        // The points of the gradients, placed relative to the bounds of the
+        // items that they color:
+        const points = [
+            { x: 0.2, y: 0.2, color: '#ff3b30', spread: 0 },
+            { x: 0.78, y: 0.16, color: '#ffcc00', spread: 0.2 },
+            { x: 0.85, y: 0.75, color: '#34c7f0', spread: 0 },
+            { x: 0.25, y: 0.82, color: '#5e2bff', spread: 0.1 },
+            { x: 0.52, y: 0.5, color: '#ff7ad9', spread: 0 }
+        ];
+        let selected = points[1];
+        let dragged = null;
+        let time = 0;
+        let scenes = [];
+
+        const clamp = value => Math.max(0, Math.min(value, 1));
+
+        // Let the points circle around their places, except for the dragged one:
+        function getPosition(point, bounds) {
+            const phase = points.indexOf(point) * 2;
+            const amount = point === dragged ? 0 : 0.12;
+            return [
+                bounds.x + bounds.width * clamp(point.x + amount * Math.sin(time * 0.9 + phase)),
+                bounds.y + bounds.height * clamp(point.y + amount * Math.cos(time * 0.7 + phase))
+            ];
+        }
+
+        function createGradient(bounds) {
+            return {
+                points: points.map(point => ({
+                    point: getPosition(point, bounds),
+                    color: point.color,
+                    spread: point.spread
+                })),
+                // Connect the first, last and third point with a line of color:
+                lines: lineInput.checked ? [[0, 4, 2]] : []
+            };
+        }
+
+        function createScene([renderer, title]) {
+            const section = document.createElement('section');
+            const heading = document.createElement('h2');
+            const canvas = document.createElement('canvas');
+            heading.textContent = title;
+            section.append(heading, canvas);
+            main.append(section);
+            const width = canvas.width = Math.floor(main.clientWidth / main.dataset.count);
+            const height = canvas.height = main.clientHeight;
+
+            const project = new Project(canvas, { renderer });
+            const size = Math.min(width * 0.86, height * 0.5);
+            const square = Path.rectangle({
+                point: [(width - size) / 2, height * 0.06],
+                size: [size, size],
+                radius: size * 0.12
+            });
+            const text = new PointText({
+                content: 'Freeform',
+                fontFamily: 'Helvetica Neue, Arial',
+                fontWeight: 'bold',
+                fontSize: size * 0.22
+            });
+            text.bounds.center = [width / 2, height * 0.64];
+            const radius = Math.min(width * 0.3, height * 0.12);
+            const star = Path.star({
+                center: [width / 2, height * 0.85],
+                points: 7,
+                radius1: radius,
+                radius2: radius * 0.55,
+                strokeWidth: radius * 0.28,
+                strokeJoin: 'round'
+            });
+            // Show the points of the square's gradient on a layer above:
+            new Layer();
+            const handles = points.map(() => Path.circle({ center: [0, 0], radius: 9, strokeWidth: 3 }));
+
+            const tool = new Tool();
+            tool.onMouseDown = event => {
+                const index = handles.findIndex(handle => handle.position.isClose(event.point, 14));
+                if (index >= 0) {
+                    dragged = points[index];
+                    select(dragged);
+                }
+            };
+            tool.onMouseDrag = ({ point }) => {
+                if (dragged) {
+                    const { bounds } = square;
+                    dragged.x = clamp((point.x - bounds.x) / bounds.width);
+                    dragged.y = clamp((point.y - bounds.y) / bounds.height);
+                }
+            };
+            tool.onMouseUp = () => {
+                dragged = null;
+            };
+
+            const draw = delta => {
+                star.rotate(delta * 20);
+                square.fillColor = createGradient(square.bounds);
+                text.fillColor = createGradient(text.bounds);
+                star.strokeColor = createGradient(star.bounds);
+                handles.forEach((handle, i) => {
+                    handle.position = getPosition(points[i], square.bounds);
+                    handle.fillColor = points[i].color;
+                    handle.strokeColor = points[i] === selected ? 'black' : 'white';
+                });
+            };
+            const remove = () => {
+                tool.remove();
+                project.remove();
+                section.remove();
+            };
+            return { draw, remove };
+        }
+
+        function createScenes() {
+            for (const scene of scenes) {
+                scene.remove();
+            }
+            const shown = [
+                ['canvas', 'Canvas 2D'],
+                ['webgpu', 'WebGPU'],
+                ['svg', 'SVG']
+            ].filter(([renderer]) => rendererSelect.value.includes(renderer));
+            main.dataset.count = shown.length;
+            scenes = shown.map(createScene);
+        }
+
+        function select(point) {
+            selected = point;
+            colorInput.value = point.color;
+            spreadInput.value = point.spread;
+        }
+
+        colorInput.oninput = () => {
+            selected.color = colorInput.value;
+        };
+        spreadInput.oninput = () => {
+            selected.spread = Number(spreadInput.value);
+        };
+        rendererSelect.onchange = createScenes;
+        window.onresize = createScenes;
+
+        // Draw all scenes in the same frame, so they show the same moment. In
+        // large windows, SVG then takes so much of the graphics card's time
+        // that WebGPU skips frames, which it doesn't when it is shown alone:
+        let last = performance.now();
+        let frames = 0;
+        let start = last;
+        let slowest = 0;
+        requestAnimationFrame(function draw(now) {
+            const elapsed = now - last;
+            const delta = animateInput.checked ? Math.min(elapsed / 1000, 0.1) : 0;
+            last = now;
+            time += delta;
+            for (const scene of scenes) {
+                scene.draw(delta);
+            }
+            // Show the frame rate and the longest wait for a frame each second:
+            frames++;
+            slowest = Math.max(slowest, elapsed);
+            if (now - start >= 1000) {
+                const rate = Math.round(frames * 1000 / (now - start));
+                rateOutput.value = `${rate} fps, slowest frame ${Math.round(slowest)} ms`;
+                frames = slowest = 0;
+                start = now;
+            }
+            requestAnimationFrame(draw);
+        });
+
+        select(selected);
+        createScenes();
+    </script>
+</head>
+<body>
+    <header>
+        <label>Renderer
+            <select id="renderer">
+                <option value="canvas">Canvas 2D</option>
+                <option value="webgpu" selected>WebGPU</option>
+                <option value="svg">SVG</option>
+                <option value="canvas webgpu svg">all</option>
+            </select>
+        </label>
+        <label>Color <input id="color" type="color"></label>
+        <label>Spread <input id="spread" type="range" min="0" max="1" step="0.01"></label>
+        <label><input id="line" type="checkbox"> Line of color</label>
+        <label><input id="animate" type="checkbox" checked> Animate</label>
+        <span>Drag the points to move them.</span>
+        <output id="rate"></output>
+    </header>
+    <main></main>
+</body>
+</html>
