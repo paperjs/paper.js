@@ -22,8 +22,8 @@ import {
   Style,
   SwatchDefinition,
   SymbolDefinition,
-  SymbolItem,
   View,
+  addDefinitions,
   defineEvents,
   canDrawInSteps,
   createDrawState,
@@ -49,7 +49,6 @@ import {
 import type { RendererPreference } from '../core/renderers.ts'
 import type { DrawParam } from './draw.ts'
 import type { PointLike } from '../basic/Point.ts'
-import type { Color } from '../style/Color.ts'
 import type { HostDefinition, Hosting } from './hosting.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { PaperScope } from '../scope/PaperScope.ts'
@@ -400,66 +399,45 @@ export class Project extends PaperScopeItem {
   }
 
   /**
-   * The symbol definitions shared by all symbol items contained in the
-   * project.
+   * The symbol definitions that the items in the project use, also inside of
+   * other symbols and of patterns. Definitions come after those that they use.
    */
   get symbolDefinitions(): SymbolDefinition[] {
-    // A host lists its own definitions, followed by the new ones:
-    if (this._hosting) {
-      return this._hosting.getDefinitions(SymbolDefinition)
-    }
-    const definitions = new Set<SymbolDefinition>()
-    this.getItems({
-      class: SymbolItem,
-      match(item: Item) {
-        // The class only matches symbol items:
-        definitions.add((item as SymbolItem)._definition)
-        return false // No need to collect them.
-      }
-    })
-    return [...definitions]
+    return this.#getDefinitions(SymbolDefinition)
   }
 
   /**
-   * The pattern definitions that the fill and stroke colors of the items in
-   * the project use.
+   * The pattern definitions that the fill and stroke colors of the items in the
+   * project use, also those of ranges of text, and inside of symbols and other
+   * patterns. Definitions come after those that they use.
    */
   get patternDefinitions(): PatternDefinition[] {
-    return this._hosting
-      ? this._hosting.getDefinitions(PatternDefinition)
-      : this.#getColorDefinitions(color =>
-          color.type === 'pattern' ? color.pattern : null
-        )
+    return this.#getDefinitions(PatternDefinition)
   }
 
   /**
-   * The swatch definitions that the fill and stroke colors of the items in
-   * the project refer to.
+   * The swatch definitions that the fill and stroke colors of the items in the
+   * project refer to, also those of ranges of text and in gradients, and inside
+   * of symbols and patterns.
    */
   get swatchDefinitions(): SwatchDefinition[] {
-    return this._hosting
-      ? this._hosting.getDefinitions(SwatchDefinition)
-      : this.#getColorDefinitions(color => color.swatch)
+    return this.#getDefinitions(SwatchDefinition)
   }
 
-  // Returns the definitions that the fill and stroke colors of the items use,
-  // as the function returns them:
-  #getColorDefinitions<T>(getDefinition: (color: Color) => T | null): T[] {
-    const definitions = new Set<T>()
-    this.getItems({
-      match(item: Item) {
-        const style = item._style
-        for (const key of ['fillColor', 'strokeColor'] as const) {
-          const color = style._getOwn(key)
-          const definition = color && getDefinition(color)
-          if (definition) {
-            definitions.add(definition)
-          }
-        }
-        return false // No need to collect them.
+  #getDefinitions<T extends HostDefinition>(
+    ctor: new (...args: any[]) => T
+  ): T[] {
+    let definitions = this._hosting?.getDefinitions(ctor.prototype.className)
+    if (!definitions) {
+      const used = new Set<HostDefinition>()
+      for (const layer of this._children) {
+        addDefinitions(used, layer)
       }
-    })
-    return [...definitions]
+      definitions = [...used]
+    }
+    return definitions.filter(
+      (definition): definition is T => definition instanceof ctor
+    )
   }
 
   /**

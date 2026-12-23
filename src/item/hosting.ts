@@ -46,9 +46,9 @@ export interface Hosting {
   embed(raster: Raster): void
   hasChanges(): boolean
   takeChanges(take: () => ProjectChange[] | null): ProjectChange[] | null
-  getDefinitions<T extends HostDefinition>(
-    ctor: new (...args: any[]) => T
-  ): T[]
+  // Returns the host's definitions of the type and the new ones of all types, or
+  // null if the host doesn't list its own:
+  getDefinitions(type: string): HostDefinition[] | null
   // Whether the host has definitions. Without them, `['@key']` in JSON is data:
   hasDefinitions: boolean
   // Returns the definition that JSON refers to as `['@key']`:

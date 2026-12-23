@@ -2538,6 +2538,18 @@ describe('Hosted', () => {
     equals(swatch.key, 'swatch/Ink', 'the old project keeps its own')
   })
 
+  test('Points of freeform gradients use copies of swatches there too', () => {
+    const from = createHostedSwatches(),
+      to = createHostedProject(),
+      { first, tinted } = from.project.layers[0].children,
+      { swatch } = first.fillColor
+    first.fillColor = { points: [{ point: [0, 0], color: { swatch } }] }
+    to.project.layers[0].addChildren([first, tinted])
+    const copy = first.fillColor.points[0].color.swatch
+    equals(copy !== swatch && copy.key === null, true, 'a copy')
+    equals(tinted.fillColor.swatch === copy, true, 'one copy for both')
+  })
+
   test('Symbol items without a definition move to another host', () => {
     const from = createHostedProject()
     const to = createHostedProject()
@@ -2581,6 +2593,36 @@ describe('Hosted', () => {
       changes.some(change => change.item === group),
       true
     )
+  })
+
+  test('takeChanges() lists new swatches of freeform and other gradients', () => {
+    const { project } = createHostedDefinitions()
+    project.trackChanges = true
+    const [point, stop] = ['red', 'blue'].map(
+      color => new SwatchDefinition({ color })
+    )
+    Path.circle({
+      radius: 5,
+      fillColor: { points: [{ point: [0, 0], color: { swatch: point } }] },
+      strokeColor: { gradient: [{ swatch: stop }, 'white'] },
+      parent: project.layers[0]
+    })
+    const [first, second] = project.takeChanges()
+    equals(first.definition === point, true)
+    equals(second.definition === stop, true)
+  })
+
+  test('Projects of hosts that list no definitions list those in use', () => {
+    const project = new Project()
+    project.host = { draw: true }
+    project.trackChanges = true
+    const inner = new SymbolDefinition(Path.circle({ radius: 5 }))
+    const outer = new SymbolDefinition(new Group([new SymbolItem(inner)]))
+    project.activeLayer.addChild(new SymbolItem(outer))
+    const getIds = () => project.symbolDefinitions.map(({ id }) => id)
+    equals(getIds(), [inner.id, outer.id])
+    project.takeChanges()
+    equals(getIds(), [inner.id, outer.id], 'also once the changes are taken')
   })
 
   test('takeChanges() lists the new definitions that linked text uses', () => {
