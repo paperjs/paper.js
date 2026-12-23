@@ -66,6 +66,7 @@ import {
   serialize,
   setMatrix,
   setStrokeBounds,
+  shouldInsert,
   splice,
   splitDictionary,
   transformItem,
@@ -844,7 +845,7 @@ export class Item extends Emitter {
 
   /**
    * Specifies whether the item clips the other children of its group, see
-   * {@link Group#clipped}.
+   * {@link Group#clipped}. While it does, its own fill and stroke aren't drawn.
    *
    * @default false
    */
@@ -856,11 +857,6 @@ export class Item extends Emitter {
     // On-the-fly conversion to boolean:
     if (this._clipMask !== (clipMask = !!clipMask)) {
       this._clipMask = clipMask
-      if (clipMask) {
-        // Its own style, not that of a compound path, see Path#style:
-        this._style._set('fillColor', null)
-        this._style._set('strokeColor', null)
-      }
       this._changed(ChangeFlag.COMPOSITE)
       this._parent?._changed(ChangeFlag.CHILDREN)
     }
@@ -1183,9 +1179,10 @@ export class Item extends Emitter {
   /**
    * The current rotation angle of the item, as described by its
    * {@link #matrix}.
-   * Please note that this only returns meaningful values for items with
-   * {@link #applyMatrix} set to `false`, meaning they do not directly bake
-   * transformations into their content.
+   * Please note that this only describes items with {@link #applyMatrix} set
+   * to `false`. Items that apply their transformations to their content don't
+   * remember them: the value is always `0` there, and setting it rotates the
+   * item by the angle each time.
    */
   get rotation(): number {
     const decomposed = this._decompose()
@@ -1209,9 +1206,10 @@ export class Item extends Emitter {
   /**
    * The current scale factor of the item, as described by its
    * {@link #matrix}.
-   * Please note that this only returns meaningful values for items with
-   * {@link #applyMatrix} set to `false`, meaning they do not directly bake
-   * transformations into their content.
+   * Please note that this only describes items with {@link #applyMatrix} set
+   * to `false`. Items that apply their transformations to their content don't
+   * remember them: the value is always `1` in both directions there, and
+   * setting it scales the item by the factor each time.
    */
   get scaling(): Point {
     const decomposed = this._decompose()
@@ -1319,7 +1317,10 @@ export class Item extends Emitter {
    * on to the segments in {@link Path} items, the children of {@link Group}
    * items, etc.).
    *
-   * @default true
+   * Paths, compound paths, groups and layers can do both, and take on the value
+   * of {@link PaperScope#settings}.applyMatrix when they are created. All other
+   * items, such as shapes, rasters, symbol items and text, always store their
+   * transformations: the value is `false` there, and setting it does nothing.
    */
   get applyMatrix(): boolean {
     return this._applyMatrix
@@ -1831,10 +1832,8 @@ export class Item extends Emitter {
   _clone(options?: { insert?: boolean; deep?: boolean } | boolean): this {
     const copy = new (this.constructor as any)(Item.NO_INSERT)
     const children = this._children
-    // `insert` follows settings.insertItems and `deep` is true by
-    // default. Also support a boolean parameter for insert:
-    const { insert = getScope().settings.insertItems, deep = true } =
-      typeof options === 'boolean' ? { insert: options } : options ?? {}
+    // The children are cloned too by default:
+    const isDeep = typeof options !== 'object' || options?.deep !== false
     // On items with children, for performance reasons due to the way that
     // styles are currently "flattened" into existing children, we need to
     // clone attributes first, then content.
@@ -1845,13 +1844,13 @@ export class Item extends Emitter {
     }
     // Only copy content if we don't have children or if we're asked to create
     // a deep clone, which is the default.
-    if (!children || deep) {
+    if (!children || isDeep) {
       copy.copyContent(this)
     }
     if (!children) {
       copy.copyAttributes(this)
     }
-    if (insert) {
+    if (shouldInsert(options)) {
       copy.insertAbove(this)
     }
     // Make sure we're not overriding the original name in the same parent
@@ -4075,9 +4074,8 @@ export class Item extends Emitter {
     Object.assign(this.prototype, {
       _name: null,
       _effects: null,
-      // All items apply their matrix by default.
-      // Exceptions are Raster, SymbolItem, TextItem and Shape.
-      _applyMatrix: true,
+      // Whether the item can apply its matrix to its content. Exceptions are
+      // Raster, SymbolItem, TextItem, Shape and HostItem.
       _canApplyMatrix: true,
       _canScaleStroke: false,
       // Whether the item casts its own shadow, see uniteShadow():

@@ -29,9 +29,9 @@ import {
   getPathArea,
   getPathValues,
   getRegion,
-  getScope,
   getStrokeProfilePart,
   setStrokeProfileRuns,
+  shouldInsert,
   transformItem
 } from '../internal.ts'
 import type { Operator } from '../boolean/graph.ts'
@@ -177,8 +177,7 @@ export function placeResult<T extends Item>(
   options?: { insert?: boolean } | null,
   others: PathItem[] = []
 ): T {
-  const { insert = getScope().settings.insertItems } = options ?? {}
-  if (insert) {
+  if (shouldInsert(options)) {
     let above = item
     for (const other of others) {
       // Siblings have indices:

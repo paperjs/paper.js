@@ -54,6 +54,13 @@ type Like<T> = T extends Point
 export type Props<T> = { [K in WritableKeys<T>]?: Like<T[K]> }
 
 /**
+ * Where the methods that create an item from another one put it: above the
+ * other item, or not in the scene graph. A boolean stands for `insert`, which
+ * is `settings.insertItems` by default.
+ */
+export type InsertOptions = { insert?: boolean } | boolean
+
+/**
  * The properties that an item can be created with, see
  * {@link Item#set(props)}, and where it goes: `insert: false` keeps it out
  * of the scene graph, `parent` and `project` insert it there.

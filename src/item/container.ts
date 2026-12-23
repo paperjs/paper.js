@@ -16,8 +16,10 @@ import {
   Layer,
   Project,
   findFeature,
+  getScope,
   splice
 } from '../internal.ts'
+import type { InsertOptions } from './props.ts'
 
 /**
  * Inserts the items that the owner takes as its children. Those that it
@@ -60,6 +62,16 @@ export function insertItem<T extends Item>(
       ? owner.activeLayer
       : owner
   return container && insertItems(container, index, [item])?.[0] || null
+}
+
+/**
+ * Tells whether an item that is created from another one is inserted.
+ *
+ * @private
+ */
+export function shouldInsert(options?: InsertOptions | null): boolean {
+  const insert = typeof options === 'boolean' ? options : options?.insert
+  return insert ?? getScope().settings.insertItems
 }
 
 /**

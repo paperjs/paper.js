@@ -68,7 +68,7 @@ import {
   smoothPath,
   takeStrokeProfile
 } from '../internal.ts'
-import type { ItemProps } from '../item/props.ts'
+import type { InsertOptions, ItemProps } from '../item/props.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type {
   ArcByArguments,
@@ -1837,29 +1837,33 @@ export class Path extends PathItem {
    * Attempts to create a new shape item with same geometry as this path item,
    * and inherits all settings from it, similar to {@link Item#clone()}.
    *
-   * @param [insert=true] specifies whether the new shape should be
-   * inserted into the scene graph. When set to `true`, it is inserted above
-   * the path item
+   * @option [options.insert=settings.insertItems] {Boolean} specifies
+   *     whether the new shape should be inserted into the scene graph. When set
+   *     to `true`, it is inserted above the path item
+   *
+   * @param [options] the options, or a boolean for `options.insert`
    * @return the newly created shape item with the same geometry as
    * this path item if it can be matched, `null` otherwise
-   * @see Shape#toPath(insert)
+   * @see Shape#toPath(options)
    */
-  toShape(insert?: boolean): Shape | null {
-    return createShape(this, insert)
+  toShape(options?: InsertOptions): Shape | null {
+    return createShape(this, options)
   }
 
   /**
-   * Creates a copy of the path, the way {@link Shape#toPath(insert)} converts
+   * Creates a copy of the path, the way {@link Shape#toPath(options)} converts
    * a shape, so that both can be converted to paths alike.
    *
-   * @param [insert=true] specifies whether the new path should be inserted
-   *     into the scene graph. When set to `true`, it is inserted above the
-   *     path item
+   * @option [options.insert=settings.insertItems] {Boolean} specifies
+   *     whether the new path should be inserted into the scene graph. When set
+   *     to `true`, it is inserted above the path item
+   *
+   * @param [options] the options, or a boolean for `options.insert`
    * @return the copy of the path
-   * @see Shape#toPath(insert)
+   * @see Shape#toPath(options)
    */
-  toPath(insert?: boolean): Path {
-    return this.clone(insert)
+  toPath(options?: InsertOptions): Path {
+    return this.clone(options)
   }
 
   // NOTE: Documentation is in PathItem#compare()

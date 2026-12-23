@@ -64,7 +64,6 @@ export class HostItem extends Item {
   static {
     registerClasses({ HostItem: this })
     Object.assign(this.prototype, {
-      _applyMatrix: false,
       _canApplyMatrix: false
     })
   }

@@ -308,6 +308,29 @@ describe('Group', () => {
     equals(() => path.applyMatrix, true)
   })
 
+  test('Clip masks keep their fill and stroke', () => {
+    const createMask = style =>
+      Path.circle({ center: [25, 25], radius: 20, ...style })
+    const createClipped = mask =>
+      new Group({
+        children: [
+          mask,
+          Path.rectangle({ point: [0, 0], size: [50, 50], fillColor: 'red' })
+        ],
+        clipped: true
+      })
+    const style = { fillColor: 'blue', strokeColor: 'green', strokeWidth: 10 }
+    const mask = createMask(style)
+    const group = createClipped(mask)
+    comparePixels(group, createClipped(createMask()), 'clipped group')
+    equals(group.strokeBounds, mask.bounds)
+    equals(group.hitTest([7, 25])?.item, group.lastChild)
+    equals(group.hitTest([2, 25]), null)
+    group.clipped = false
+    equals(mask.fillColor, new Color('blue'))
+    equals(mask.strokeColor, new Color('green'))
+  })
+
   test('Clipping with a group that is clipped itself (#1618)', () => {
     function createClipped(clipItem) {
       clipItem.clipMask = true

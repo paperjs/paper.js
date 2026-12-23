@@ -30,11 +30,11 @@ import {
   getCanvas,
   getContext,
   getDocument,
-  getScope,
   isPlainObject,
   registerClasses,
   releaseCanvas,
-  setShadow
+  setShadow,
+  shouldInsert
 } from '../internal.ts'
 import type { Handler } from './Item.ts'
 import type { ItemProps } from './props.ts'
@@ -903,7 +903,6 @@ export class Raster extends Item {
   static {
     registerClasses({ Raster: this })
     Object.assign(this.prototype, {
-      _applyMatrix: false,
       _canApplyMatrix: false,
       // Raster doesn't make the distinction between the different bounds,
       // so use the same name for all of them
@@ -929,7 +928,7 @@ export function rasterizeItem(
   item: Item,
   options: { resolution?: number; raster?: Raster; insert?: boolean } = {}
 ): Raster {
-  const { resolution, insert = getScope().settings.insertItems } = options
+  const { resolution } = options
   const raster = options.raster ?? new Raster(Item.NO_INSERT)
   // What the item draws, with its effects:
   const bounds = item.previewBounds
@@ -971,7 +970,7 @@ export function rasterizeItem(
       // Take resolution into account and scale back to original size.
       .scale(1 / scale)
   )
-  if (insert) {
+  if (shouldInsert(options)) {
     raster.insertAbove(item)
   }
   return raster
