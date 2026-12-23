@@ -299,6 +299,7 @@ let cap: StrokeCap = path.strokeCap
   same. SVG import does this too: scaled strokes keep their width from the file.
 - `Item#replaceWith()` returns a boolean instead of the item, and
   `Matrix#isInvertible()` a boolean instead of the determinant.
+- The active layer stays active when it moves into another layer.
 - A style set on a `SymbolItem` fills in what its definition's content leaves
   unset, as SVG's `<use>` does. It had no effect before.
 

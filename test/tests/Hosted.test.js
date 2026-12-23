@@ -1029,6 +1029,22 @@ describe('Hosted', () => {
     equals(project.layers.length, 2)
   })
 
+  test('invalidate() keeps a nested active layer active', () => {
+    const document = createDocument()
+    new Layer({ name: 'nested', parent: document.layers[1] })
+    const project = new Project()
+    project.host = createHost(document)
+    const { nested } = project.layers[1].children
+    nested.activate()
+    project.invalidate({ keys: null, layers: true })
+    equals(project.activeLayer === nested, true)
+    // The first layer becomes active when the one around it is gone:
+    document.layers[1].remove()
+    project.invalidate({ keys: null, layers: true })
+    equals(nested.isInserted(), false)
+    equals(project.activeLayer === project.layers[0], true)
+  })
+
   test('invalidate() keeps the remaining children inserted', () => {
     const res = createHostedProject()
     const { project } = res

@@ -78,9 +78,9 @@ describe('Layer', () => {
     equals(() => project.activeLayer === thirdLayer, true, 'insertAbove()')
     project.insertLayer(0, thirdLayer)
     equals(() => project.activeLayer === thirdLayer, true, 'insertLayer()')
-    // Moved into another layer, it isn't one of the project's layers:
+    // Also inside another layer:
     thirdLayer.insertAbove(new Path({ parent: secondLayer }))
-    equals(() => project.activeLayer === firstLayer, true, 'nested')
+    equals(() => project.activeLayer === thirdLayer, true, 'nested')
   })
 
   test('#addChild() / #insertBelow() with nesting', () => {
