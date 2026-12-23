@@ -3651,6 +3651,31 @@ describe('SceneSync', () => {
       }
     })
 
+    test('patches moved freeform gradients and packs changed ones anew', () => {
+      const sync = attachSync()
+      const path = Path.rectangle({
+        point: [10, 10],
+        size: [60, 40],
+        fillColor: {
+          points: [
+            { point: [20, 20], color: 'red' },
+            { point: [60, 40], color: 'blue' }
+          ],
+          alpha: 0.5
+        }
+      })
+      const { scene } = settleSync(sync)
+      equals(scene.texCount ?? scene.texInfos.length / 12, 1, 'one image')
+      // The image includes the alpha:
+      equals(new Float32Array(scene.paints.slice(0))[3], 1, 'alpha')
+      const buffers = cloneSceneBuffers(scene)
+      path.translate(20, 5)
+      expectPatchMatches(sync, buffers, 'move')
+      path.fillColor.points[0].color.green = 1
+      equals(sync.sync(paper.project, 1).kind, 'full', 'recolor')
+      equals(sync.sync(paper.project, 4).kind === 'full', false, 'zoom')
+    })
+
     test('patches move, rotate, scale, and recolor for paths, compound paths, shapes, and text with gradients and patterns on fills and strokes', () => {
       const sync = attachSync()
       const patFill = createPattern('teal')
