@@ -43,6 +43,7 @@ import {
   getSvgAttribute,
   getWindow,
   importJson,
+  importWithStyle,
   isPlainObject,
   svgStyles,
   transformItem
@@ -1173,9 +1174,7 @@ function restoreItem(node: Element, options: Options): Item | null {
       check === getGeometryHash(node) &&
       !(options.fetchImages === false && hasLinkedRaster(item))
     ) {
-      // Restore against clean Paper defaults so enclosing SVG styles (e.g.
-      // black default fill on a <defs> wrapper <svg>) don't leak into items:
-      return importWithStyle(new Style(), () => importJson(item) as Item)
+      return importJson(item) as Item
     }
   }
   return null
@@ -1418,17 +1417,4 @@ export async function loadSvg(
   // Import in the scope that started loading:
   scope.activate()
   return importSvg(svg, options, owner)
-}
-
-// Imports content with `style` as the project's current style, which the
-// items created take as their default, and restores it also on failure:
-function importWithStyle<T>(style: Style, importContent: () => T): T {
-  const { project } = getScope()
-  const currentStyle = project._currentStyle
-  project._currentStyle = style
-  try {
-    return importContent()
-  } finally {
-    project._currentStyle = currentStyle
-  }
 }
