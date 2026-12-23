@@ -11,6 +11,7 @@
  */
 import { drawSceneOverlay, getRendererFactory, getWindow, resolveCanvasElement } from "../internal.js";
 import { SceneSync } from "../gpu/SceneSync.js";
+import { SelectionSync } from "../gpu/SelectionSync.js";
 import { WebGpuPipeline } from "./WebGpuPipeline.js";
 // With only one, each refresh of the display that comes before the GPU is done
 // would be skipped. More would let input queue work faster than it drains:
@@ -28,6 +29,7 @@ export class WebGpuRenderer {
     ready;
     #view;
     #sync = new SceneSync();
+    #selectionSync = new SelectionSync();
     #overlay = null;
     #renderer = new WebGpuPipeline();
     #pixelWidth = 1;
@@ -107,6 +109,7 @@ export class WebGpuRenderer {
         this.#needsRender = true;
     }
     invalidate(item, flags) {
+        this.#selectionSync.invalidate(item, flags);
         if (this.#sync.invalidate(item, flags)) {
             this.#needsRender = true;
         }
@@ -142,6 +145,12 @@ export class WebGpuRenderer {
                 const scale = Math.max(1, Math.hypot(view._matrix._values[0], view._matrix._values[1]) *
                     effectiveRatio);
                 let delta = this.#sync.sync(project, scale, view.bounds, view._matrix, this.#preventedItems);
+                // Draw handlers draw on the overlay, which would cover the selection:
+                const selectionSync = this.#selectionSync;
+                if (selectionSync.sync(project, this.#sync.drawHandlers.length > 0)) {
+                    this.#renderer.uploadSelection(selectionSync.selection);
+                    this.#needsRender = true;
+                }
                 view._needsUpdate = false;
                 // Draw the overlay synchronously in this update before upload so any
                 // item calling event.preventDefault() is omitted on this frame while
@@ -182,9 +191,13 @@ export class WebGpuRenderer {
         return true;
     }
     // Draws what the scene can't hold on the overlay: item draw handlers, the
-    // selection, and with hosts that draw their own items, theirs:
+    // selection if it can't be packed, and with hosts that draw their own items,
+    // theirs:
     #drawOverlays(project, isViewDrawn) {
-        const { overlay, prevented } = drawSceneOverlay(this.#view, this.element, this.#overlay, project, isViewDrawn, { handlers: this.#sync.drawHandlers });
+        const { overlay, prevented } = drawSceneOverlay(this.#view, this.element, this.#overlay, project, isViewDrawn, {
+            handlers: this.#sync.drawHandlers,
+            isSelectionDrawn: !!this.#selectionSync.selection
+        });
         this.#overlay = overlay;
         return prevented;
     }

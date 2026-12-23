@@ -11,6 +11,7 @@
  */
 import { MAX_WORK_PER_TILE, SHADER_ALLOC_TILES, SHADER_CLEAR, SHADER_COARSE, SHADER_FLATTEN, SHADER_TILE_SEGS, createFineShader } from "./shaders.js";
 import { CUBIC_END_CAP, CUBIC_FILL_ONLY, CUBIC_ITEM_MASK, CUBIC_START_CAP, DOT_MAX_AREA, DOT_MAX_PX, INSTANCE_BYTES, INSTANCE_STRIDE, INVALID_U32, PAINT_AS_DOT, PAINT_BYTES, PAINT_DASHED, PAINT_DASH_CORNERS, PAINT_HAS_FILL, PAINT_HAS_STROKE, PAINT_STRIDE, PAINT_STROKE_FIRST, PAINT_STROKE_SCALING } from "../gpu/SceneSync.js";
+import { SelectionPipeline } from "./SelectionPipeline.js";
 export { MAX_WORK_PER_TILE };
 const { abs, ceil, floor, hypot, max, min, PI, sqrt, SQRT2 } = Math;
 // The segments that close the outlines of a curve and of its join:
@@ -82,6 +83,7 @@ export class WebGpuPipeline {
     #maxTiledSegs = 0;
     #maxTileCmds = 0;
     #allocatedDraws = 0;
+    #selection = null;
     #pClear;
     #pFlatten;
     #pAllocTiles;
@@ -165,6 +167,7 @@ export class WebGpuPipeline {
                 entryPoint: 'main'
             }
         });
+        this.#selection = new SelectionPipeline(device, this.#format);
         this.#pClear = mkCompute(SHADER_CLEAR);
         this.#pFlatten = mkCompute(SHADER_FLATTEN);
         this.#pAllocTiles = mkCompute(SHADER_ALLOC_TILES);
@@ -312,6 +315,10 @@ export class WebGpuPipeline {
             }
         }
     }
+    // Pass null when the selection is drawn elsewhere:
+    uploadSelection(selection) {
+        this.#selection?.upload(selection);
+    }
     render(viewMatrix, pixelRatio) {
         const device = this.#device;
         const context = this.#context;
@@ -319,6 +326,7 @@ export class WebGpuPipeline {
             return false;
         }
         const enc = device.createCommandEncoder();
+        const drawSelection = () => this.#selection?.draw(enc, context.getCurrentTexture().createView(), viewMatrix, pixelRatio, this.#width, this.#height);
         if (this.#numCubics === 0 || !this.#cpuScene) {
             const rp = enc.beginRenderPass({
                 colorAttachments: [
@@ -331,6 +339,7 @@ export class WebGpuPipeline {
                 ]
             });
             rp.end();
+            drawSelection();
             device.queue.submit([enc.finish()]);
             return true;
         }
@@ -446,6 +455,7 @@ export class WebGpuPipeline {
         cp.setBindGroup(1, bgOutput);
         cp.dispatchWorkgroups(this.#tilesX, this.#tilesY);
         cp.end();
+        drawSelection();
         device.queue.submit([enc.finish()]);
         return true;
     }
@@ -495,6 +505,7 @@ export class WebGpuPipeline {
             buf?.destroy();
         }
         this.#atlasTex?.destroy();
+        this.#selection?.destroy();
         this.#device?.destroy();
         this.#device = null;
         this.#context = null;

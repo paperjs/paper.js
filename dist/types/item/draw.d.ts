@@ -1,8 +1,10 @@
-import { Matrix, Point, Rectangle, Size } from '../internal.ts';
+import { Color, Matrix, Point, Rectangle, Size } from '../internal.ts';
 import type { Style } from '../style/Style.ts';
 import type { DashPattern, PathValues } from '../values/path.ts';
+import type { Path } from '../path/Path.ts';
 import type { Item } from './Item.ts';
 import type { View } from '../view/View.ts';
+export declare const defaultSelectedColor = "#009dec";
 export type DrawParam = {
     matrices: Matrix[];
     state: DrawState;
@@ -79,7 +81,21 @@ export declare function clipToGeometry(item: Item, ctx: CanvasRenderingContext2D
 export declare function drawRectangle(ctx: CanvasRenderingContext2D | Path2D, rect: Rectangle, matrix?: Matrix | null): void;
 export declare function drawItem(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, parentStrokeMatrix?: Matrix | null): void;
 export declare function isItemShown(item: Item): boolean;
-export declare function emitDrawSelection(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number): boolean;
-export declare function drawSelection(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, viewSize?: Size): void;
-export declare function drawItemSelected(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, viewSize?: Size): void;
+export interface SelectionTarget {
+    startItem(item: Item, matrix: Matrix, color: Color | null): boolean;
+    addPath(path: Path, matrix: Matrix, color: Color | null): void;
+    addBounds(bounds: Rectangle, matrix: Matrix, color: Color | null): void;
+    addPosition(point: Point, color: Color | null): void;
+}
+export declare class CanvasSelectionTarget implements SelectionTarget {
+    #private;
+    constructor(ctx: CanvasRenderingContext2D, size: number, viewSize?: Size);
+    startItem(item: Item, matrix: Matrix, color: Color | null): boolean;
+    addPath(path: Path, matrix: Matrix, color: Color | null): void;
+    addBounds(bounds: Rectangle, matrix: Matrix, color: Color | null): void;
+    addPosition({ x, y }: Point, color: Color | null): void;
+}
+export declare function emitDrawSelection(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, color?: Color | null): boolean;
+export declare function drawSelection(item: Item, target: SelectionTarget, matrix: Matrix): void;
+export declare function drawItemSelected(item: Item, target: SelectionTarget, matrix: Matrix, groupColor: Color | null): void;
 export {};

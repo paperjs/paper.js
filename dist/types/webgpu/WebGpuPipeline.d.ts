@@ -1,5 +1,6 @@
 import { MAX_WORK_PER_TILE } from './shaders.ts';
 import type { BufferPatch, PackedScene } from '../gpu/SceneSync.ts';
+import type { PackedSelection } from '../gpu/SelectionSync.ts';
 export { MAX_WORK_PER_TILE };
 export interface SceneBufferBounds {
     flatSegs: number;
@@ -46,6 +47,7 @@ export declare class WebGpuPipeline {
     resize(width: number, height: number): void;
     uploadScene(scene: PackedScene): void;
     patchScene(patches: readonly BufferPatch[]): void;
+    uploadSelection(selection: PackedSelection | null): void;
     render(viewMatrix: readonly number[], pixelRatio: number): boolean;
     waitIdle(): Promise<void>;
     destroy(): void;

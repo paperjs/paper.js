@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { AreaText, ChangeFlag, CompoundPath, Definition, DrawEvent, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SwatchDefinition, SymbolItem, TextItem, addNamed, clearBoundsCache, emitDrawSelection, getBoundsCacheKey, getClass, getScope, getTextSetting, getUid, importJsonInto, inject, serialize, setMatrix, splitDictionary } from "../internal.js";
+import { AreaText, ChangeFlag, CompoundPath, Definition, DrawEvent, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SwatchDefinition, SymbolItem, TextItem, addNamed, clearBoundsCache, emitDrawSelection, getBoundsCacheKey, getClass, getScope, getTextSetting, getUid, importJsonInto, inject, isItemShown, serialize, setMatrix, splitDictionary } from "../internal.js";
 import { HostItem } from "./HostItem.js";
 // The fields that #loadContent() fills in, by the class that defines them:
 const contentFields = [
@@ -721,7 +721,7 @@ export class DocumentHosting {
             ctx.lineWidth = 1;
             for (const item of Object.values(items)) {
                 // Others would load their content just to draw nothing:
-                if (item.responds('drawselection')) {
+                if (item.responds('drawselection') && isItemShown(item)) {
                     const itemMatrix = matrix.appended(item._getGlobalMatrix());
                     emitDrawSelection(item, ctx, itemMatrix, size);
                 }

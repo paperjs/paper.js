@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 23 02:19:33 2026 +0100
+ * Date: Wed Dec 23 03:13:37 2026 +0100
  *
  ***
  *
@@ -15395,10 +15395,10 @@ var paper = (function() {
 			const clipItem = this._getClipItem();
 			for (const child of this._children) if (child !== clipItem) drawGeometry(child, ctx, matrix);
 		}
-		_drawSelected(ctx, matrix, size, viewSize) {
+		_drawSelected(target, matrix, color) {
 			for (const child of this._children) if (!child.selected && isItemShown(child)) {
 				const childMatrix = child._matrix;
-				drawItemSelected(child, ctx, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix), size, viewSize);
+				drawItemSelected(child, target, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix), color);
 			}
 		}
 		static {
@@ -18067,8 +18067,8 @@ var paper = (function() {
 				ctx.save();
 				ctx.lineWidth = 1;
 				const items = this._selectionItems;
-				const size = this._scope.settings.handleSize;
-				for (const key in items) drawSelection(items[key], ctx, matrix, size);
+				const target = new CanvasSelectionTarget(ctx, this._scope.settings.handleSize);
+				for (const key in items) drawSelection(items[key], target, matrix);
 				ctx.restore();
 			}
 		}
@@ -18291,6 +18291,7 @@ var paper = (function() {
 		[0, 1],
 		[-1, 0]
 	];
+	const defaultSelectedColor = "#009dec";
 	function createDrawState(version) {
 		return {
 			version,
@@ -18795,66 +18796,98 @@ var paper = (function() {
 		for (let owner = item; owner; owner = owner._parent) if (!owner._visible || owner._skippedVersion === version) return false;
 		return item.isInserted();
 	}
-	function emitDrawSelection(item, ctx, matrix, size) {
-		if (item._selection && isItemShown(item)) {
-			const color = getSelectedColor(item.style) || item.layer && getSelectedColor(item.layer._style);
-			ctx.strokeStyle = ctx.fillStyle = color ? color._toCanvasStyle(ctx) : "#009dec";
-			const event = item.responds("drawselection") ? new DrawEvent({
-				item,
-				context: ctx,
-				matrix,
-				size,
-				color: color ?? new Color(ctx.strokeStyle),
-				view: item.view
-			}) : null;
-			if (event) {
-				ctx.save();
-				item.emit("drawselection", event);
-				ctx.restore();
-			}
-			return !event?.prevented;
+	var CanvasSelectionTarget = class {
+		#ctx;
+		#size;
+		#viewSize;
+		#color;
+		constructor(ctx, size, viewSize) {
+			this.#ctx = ctx;
+			this.#size = size;
+			this.#viewSize = viewSize;
 		}
-		return false;
-	}
-	function drawSelection(item, ctx, matrix, size, viewSize) {
-		const mx = matrix.appended(item._getGlobalMatrix());
-		if (emitDrawSelection(item, ctx, mx, size)) {
-			const selection = item._selection;
-			const itemSelected = item.selected;
-			const boundsSelected = selection & ItemSelection.BOUNDS || itemSelected && item._selectBounds;
-			const strokeBoundsSelected = selection & ItemSelection.STROKE_BOUNDS;
-			const positionSelected = selection & ItemSelection.POSITION;
+		startItem(item, matrix, color) {
+			this.#setColor(color);
+			return emitDrawSelection(item, this.#ctx, matrix, this.#size, color);
+		}
+		addPath(path, matrix, color) {
+			this.#setColor(color);
+			drawPathSelection(path, this.#ctx, matrix, this.#viewSize);
+		}
+		addBounds(bounds, matrix, color) {
+			const ctx = this.#ctx;
+			const size = this.#size;
 			const half = size / 2;
-			if (itemSelected) item._drawSelected?.(ctx, mx, size, viewSize);
-			if (positionSelected) {
-				const { position } = item;
-				const { x, y } = matrix._transformPoint(item._parent?.localToGlobal(position) ?? position);
-				const end = size + 1;
-				ctx.beginPath();
-				ctx.arc(x, y, half, 0, PI$3 * 2, true);
-				for (const [dx, dy] of positionDeltas) {
-					ctx.moveTo(x + dx * half, y + dy * half);
-					ctx.lineTo(x + dx * end, y + dy * end);
-				}
-				ctx.stroke();
+			this.#setColor(color);
+			ctx.beginPath();
+			drawRectangle(ctx, bounds, matrix);
+			ctx.stroke();
+			const coords = matrix._transformCorners(bounds);
+			for (let i = 0; i < 8; i += 2) ctx.fillRect(coords[i] - half, coords[i + 1] - half, size, size);
+		}
+		addPosition({ x, y }, color) {
+			const ctx = this.#ctx;
+			const half = this.#size / 2;
+			const end = this.#size + 1;
+			this.#setColor(color);
+			ctx.beginPath();
+			ctx.arc(x, y, half, 0, PI$3 * 2, true);
+			for (const [dx, dy] of positionDeltas) {
+				ctx.moveTo(x + dx * half, y + dy * half);
+				ctx.lineTo(x + dx * end, y + dy * end);
 			}
-			if (boundsSelected) drawSelectedBounds(ctx, item.internalBounds, mx, size);
-			if (strokeBoundsSelected) drawSelectedBounds(ctx, item.getBounds({
+			ctx.stroke();
+		}
+		#setColor(color) {
+			if (color !== this.#color) {
+				this.#color = color;
+				setSelectionColor(this.#ctx, color);
+			}
+		}
+	};
+	function setSelectionColor(ctx, color) {
+		ctx.strokeStyle = ctx.fillStyle = color?._toCanvasStyle(ctx) ?? "#009dec";
+	}
+	function emitDrawSelection(item, ctx, matrix, size, color = getSelectionColor(item)) {
+		if (!item.responds("drawselection")) return true;
+		const event = new DrawEvent({
+			item,
+			context: ctx,
+			matrix,
+			size,
+			color: color ?? new Color("#009dec"),
+			view: item.view
+		});
+		ctx.save();
+		setSelectionColor(ctx, color);
+		item.emit("drawselection", event);
+		ctx.restore();
+		return !event.prevented;
+	}
+	function drawSelection(item, target, matrix) {
+		if (!isItemShown(item)) return;
+		const mx = matrix.appended(item._getGlobalMatrix());
+		const color = getSelectionColor(item);
+		if (target.startItem(item, mx, color)) {
+			const selection = item._selection;
+			const { selected } = item;
+			if (selected) item._drawSelected?.(target, mx, color);
+			if (selection & ItemSelection.POSITION) {
+				const { position } = item;
+				const point = item._parent?.localToGlobal(position) ?? position;
+				target.addPosition(matrix._transformPoint(point), color);
+			}
+			if (selection & ItemSelection.BOUNDS || selected && item._selectBounds) target.addBounds(item.internalBounds, mx, color);
+			if (selection & ItemSelection.STROKE_BOUNDS) target.addBounds(item.getBounds({
 				internal: true,
 				stroke: true
-			}), mx, size);
+			}), mx, color);
 		}
 	}
-	function drawItemSelected(item, ctx, matrix, size, viewSize) {
-		const color = getSelectedColor(item.style);
-		let prevStyle;
-		if (color) {
-			prevStyle = ctx.strokeStyle;
-			ctx.strokeStyle = ctx.fillStyle = color._toCanvasStyle(ctx);
-		}
-		if (item._drawSelected) item._drawSelected(ctx, matrix, size, viewSize);
-		else if (item._selectBounds && !(item._selection & ItemSelection.BOUNDS)) drawSelectedBounds(ctx, item.internalBounds, matrix, size);
-		if (prevStyle !== void 0) ctx.strokeStyle = ctx.fillStyle = prevStyle;
+	function drawItemSelected(item, target, matrix, groupColor) {
+		const color = getSelectedColor(item.style) ?? groupColor;
+		if (item._drawSelected) item._drawSelected(target, matrix, color);
+		else if (item._selectBounds && !(item._selection & ItemSelection.BOUNDS)) target.addBounds(item.internalBounds, matrix, color);
 	}
 	function hasSelectedAncestor(item) {
 		for (let parent = item._parent; parent; parent = parent._parent) if (parent._selection & ItemSelection.ITEM) return true;
@@ -18873,13 +18906,9 @@ var paper = (function() {
 		}
 		return item.getBounds({ handle: true });
 	}
-	function drawSelectedBounds(ctx, bounds, matrix, size) {
-		const half = size / 2;
-		ctx.beginPath();
-		drawRectangle(ctx, bounds, matrix);
-		ctx.stroke();
-		const coords = matrix._transformCorners(bounds);
-		for (let i = 0; i < 8; i += 2) ctx.fillRect(coords[i] - half, coords[i + 1] - half, size, size);
+	function getSelectionColor(item) {
+		const { layer } = item;
+		return getSelectedColor(item.style) ?? (layer ? getSelectedColor(layer._style) : null);
 	}
 	function getSelectedColor(style) {
 		return style._values.selectedColor !== void 0 || isInheritingStyle() ? style._getOwn("selectedColor") : null;
@@ -23244,8 +23273,8 @@ var paper = (function() {
 		_drawGeometry(ctx, matrix) {
 			drawPathGeometry(this, ctx, matrix);
 		}
-		_drawSelected(ctx, matrix, size, viewSize) {
-			drawPathSelection(this, ctx, matrix, viewSize);
+		_drawSelected(target, matrix, color) {
+			target.addPath(this, matrix, color);
 		}
 		moveTo(point, y) {
 			const segments = this._segments;
@@ -23875,10 +23904,10 @@ var paper = (function() {
 		_drawGeometry(ctx, matrix) {
 			for (const child of this._children) drawGeometry(child, ctx, matrix);
 		}
-		_drawSelected(ctx, matrix, size, viewSize) {
+		_drawSelected(target, matrix, color) {
 			for (const child of this._children) {
 				const childMatrix = child._matrix;
-				if (!child.selected) child._drawSelected(ctx, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix), size, viewSize);
+				if (!child.selected) child._drawSelected(target, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix), color);
 			}
 		}
 		moveTo(point, y) {

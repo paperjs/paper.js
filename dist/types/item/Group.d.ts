@@ -2,11 +2,11 @@ import { Item } from '../internal.ts';
 import type { ItemProps } from './props.ts';
 import type { Point } from '../basic/Point.ts';
 import type { Matrix } from '../basic/Matrix.ts';
-import type { Size } from '../basic/Size.ts';
 import type { Rectangle } from '../basic/Rectangle.ts';
 import type { Style, StyleValues, TextStyleProperties } from '../style/Style.ts';
 import type { HitResult, HitTestOptions } from './HitResult.ts';
-import type { DrawParam } from './draw.ts';
+import type { DrawParam, SelectionTarget } from './draw.ts';
+import type { Color } from '../style/Color.ts';
 import type { BoundsOptions } from './Item.ts';
 import type { JsonDictionary, JsonOptions } from '../core/serialization.ts';
 /**
@@ -223,7 +223,7 @@ export declare class Group extends Item {
     _hitTestSelf(point: Point, options: HitTestOptions, viewMatrix?: Matrix | null): HitResult | null;
     _draw(ctx: CanvasRenderingContext2D, param: DrawParam): void;
     _drawGeometry(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null): void;
-    _drawSelected(ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, viewSize?: Size): void;
+    _drawSelected(target: SelectionTarget, matrix: Matrix, color: Color | null): void;
 }
 export interface Group extends TextStyleProperties {
 }

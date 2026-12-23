@@ -145,7 +145,7 @@ export class SceneSync {
         this.#atlasDirty = true;
     }
     invalidate(item, flags) {
-        // The overlay draws the selection:
+        // The selection is drawn over the scene, see SelectionSync:
         if (flags === ChangeFlag.SELECTION) {
             return false;
         }

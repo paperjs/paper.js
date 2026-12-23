@@ -276,13 +276,13 @@ export class Group extends Item {
             }
         }
     }
-    _drawSelected(ctx, matrix, size, viewSize) {
+    _drawSelected(target, matrix, color) {
         for (const child of this._children) {
             // Do not draw a child that is selected itself (drawn on its own turn)
             // or not shown:
             if (!child.selected && isItemShown(child)) {
                 const childMatrix = child._matrix;
-                drawItemSelected(child, ctx, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix), size, viewSize);
+                drawItemSelected(child, target, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix), color);
             }
         }
     }

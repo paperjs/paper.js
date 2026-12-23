@@ -233,13 +233,13 @@ export class CompoundPath extends PathItem {
             drawGeometry(child, ctx, matrix);
         }
     }
-    _drawSelected(ctx, matrix, size, viewSize) {
+    _drawSelected(target, matrix, color) {
         for (const child of this._children) {
             const childMatrix = child._matrix;
             // Do not draw this child now if it's separately marked as selected,
             // as it would be drawn twice otherwise.
             if (!child.selected) {
-                child._drawSelected(ctx, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix), size, viewSize);
+                child._drawSelected(target, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix), color);
             }
         }
     }
