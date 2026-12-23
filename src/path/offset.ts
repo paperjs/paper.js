@@ -107,7 +107,8 @@ export function outlinePathItem(
     transformItem(result, item._matrix)
   }
   result = placeResult(item, result, { insert })
-  result.fillColor = item.strokeColor
+  // Gradients that fit the stroke stay where they are:
+  result.fillColor = item.strokeColor?._fitTo() ?? null
   result.strokeColor = null
   return result
 }
@@ -124,7 +125,7 @@ export function expandStroke(
     let outline: PathItem
     if (source !== path || matrix && !path.strokeScaling) {
       outline = source._getStrokeOutline(matrix).clone({ insert: false })
-      outline.set({ fillColor: path.strokeColor, strokeColor: null })
+      outline.set({ fillColor: path.strokeColor!._fitTo(), strokeColor: null })
       if (source === path) {
         transformItem(outline, path._matrix)
       }

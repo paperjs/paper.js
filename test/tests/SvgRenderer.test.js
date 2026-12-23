@@ -104,6 +104,31 @@ describe('SvgRenderer', () => {
     equals(container.querySelector('svg'), null, '<svg> removed with project')
   })
 
+  test('Gradients that fit their item follow it', () => {
+    const { canvas, project, view } = createSvgProject()
+    const path = Path.rectangle({
+      point: [10, 10],
+      size: [40, 30],
+      fillColor: { gradient: ['red', 'blue'] }
+    })
+    const check = label => {
+      view.update()
+      equals(
+        formatSvg(canvas.nextElementSibling),
+        formatSvg(project.exportSvg({ groupStyles: false })),
+        label
+      )
+      const gradient = canvas.nextElementSibling.querySelector('linearGradient')
+      equals(+gradient.getAttribute('x2'), path.bounds.right, label)
+    }
+    check('at first')
+    path.segments[2].point.x += 50
+    path.segments[3].point.x += 20
+    check('a segment')
+    path.translate(10, 0)
+    check('moved')
+  })
+
   test('live <svg> matches project.exportSvg() across edits', () => {
     const { canvas, project, view } = createSvgProject(200, 150)
     const assertParity = label => {

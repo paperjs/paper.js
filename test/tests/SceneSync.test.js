@@ -3620,6 +3620,37 @@ describe('SceneSync', () => {
       return delta
     }
 
+    test('patches gradients that fit their item as it changes', () => {
+      const sync = attachSync()
+      const gradient = { stops: ['red', 'blue'] }
+      const [applied, path] = [true, false].map(applyMatrix =>
+        Path.rectangle({
+          point: [10, 10],
+          size: [60, 40],
+          applyMatrix,
+          fillColor: { gradient, angle: 30 },
+          strokeColor: { gradient },
+          strokeWidth: 4
+        })
+      )
+      const buffers = cloneSceneBuffers(settleSync(sync).scene)
+      for (const [label, change] of Object.entries({
+        segment: item => {
+          item.segments[2].point = item.segments[2].point.add([40, 30])
+        },
+        move: item => item.translate(20, 5),
+        scale: item => item.scale(2, 1),
+        angle: item => {
+          item.fillColor.angle = 90
+        },
+        rotate: item => item.rotate(30)
+      })) {
+        change(applied)
+        change(path)
+        expectPatchMatches(sync, buffers, label)
+      }
+    })
+
     test('patches move, rotate, scale, and recolor for paths, compound paths, shapes, and text with gradients and patterns on fills and strokes', () => {
       const sync = attachSync()
       const patFill = createPattern('teal')

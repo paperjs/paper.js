@@ -62,14 +62,15 @@ export function transformItem<T extends Item>(
     if (!matrix.isInvertible() && _matrix.isInvertible()) {
       _matrix._backup = _matrix.values
     }
-    // Change the values without notifying, as we're handling this after:
-    prependMatrix(_matrix._values, matrix._values)
     // When a new matrix was applied, we also need to transform gradient
     // color points. These always need transforming, regardless of
     // #applyMatrix, as they are defined in the parent's coordinate
     // system. Only the item's own colors, as the children of groups
-    // transform theirs:
+    // transform theirs. Do this first, as gradients that fit the item take
+    // their place from its bounds before the change:
     item._transformColors(matrix, options)
+    // Change the values without notifying, as we're handling this after:
+    prependMatrix(_matrix._values, matrix._values)
   }
   // Call Item#_transformContent() now, if we need to directly apply the
   // internal _matrix transformations to the item's content.

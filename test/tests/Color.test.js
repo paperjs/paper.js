@@ -13,6 +13,7 @@
 import { describe, expect } from 'vitest'
 import paper, {
   Color,
+  CompoundPath,
   Gradient,
   GradientStop,
   Group,
@@ -20,6 +21,7 @@ import paper, {
   Path,
   PatternDefinition,
   Point,
+  PointText,
   Shape,
   SwatchDefinition
 } from 'paper'
@@ -726,8 +728,8 @@ describe('Color', () => {
     equals(path.fillColor, new Color(0.2, 0.4, 0.6))
     swatch.gradient = { stops: ['red', 'blue'] }
     equals(path.fillColor.type, 'gradient')
-    equals(path.fillColor.origin, new Point(0, 0), 'without a placement')
-    equals(path.fillColor.destination, new Point(0, 0))
+    equals(path.fillColor.origin, new Point(0, 25), 'fits the item')
+    equals(path.fillColor.destination, new Point(50, 25))
     swatch.color = 'red'
     equals(path.fillColor, new Color('red'), 'a color again')
   })
@@ -763,8 +765,8 @@ describe('Color', () => {
     equals(path.fillColor, new Color(0.2, 0.4, 0.6))
     swatch.gradient = { stops: ['red', 'blue'] }
     equals(path.fillColor.type, 'gradient')
-    equals(path.fillColor.origin, new Point(0, 0))
-    equals(path.fillColor.destination, new Point(0, 0))
+    equals(path.fillColor.origin, new Point(0, 25))
+    equals(path.fillColor.destination, new Point(50, 25))
   })
 
   test('A color set as fill and stroke of one item', () => {
@@ -875,5 +877,191 @@ describe('Color', () => {
     equals(tallRadial.fillColor.aspect, 2.5, 'tall radial aspect > 1')
     equals(zeroLen.fillColor.origin, new Point(30, -5), 'zero-length origin')
     equals(zeroLen.fillColor.destination, new Point(30, -5), 'zero-length dest')
+  })
+
+  describe('Gradients that fit their item', () => {
+    const gradient = { stops: ['red', 'blue'] }
+    const radial = { stops: ['red', 'blue'], radial: true }
+
+    function testPlace(color, origin, destination, message) {
+      equals(color.origin, new Point(origin), `${message}: origin`)
+      equals(color.destination, new Point(destination), `${message}: end`)
+    }
+
+    function createPath(props) {
+      return Path.rectangle({
+        point: [10, 20],
+        size: [100, 40],
+        fillColor: { gradient },
+        ...props
+      })
+    }
+
+    test('take their place from the bounds', () => {
+      const path = createPath()
+      testPlace(path.fillColor, [10, 40], [110, 40], 'linear')
+      path.fillColor.angle = 90
+      testPlace(path.fillColor, [60, 20], [60, 60], 'top to bottom')
+      path.fillColor.angle = 45
+      testPlace(path.fillColor, [25, 5], [95, 75], 'through the corners')
+      path.fillColor = { gradient: radial, angle: 90 }
+      testPlace(path.fillColor, [60, 40], [60, 90], 'radial')
+      equals(path.fillColor.angle, 90)
+      path.fillColor = new Color(new Gradient(['red', 'blue']))
+      testPlace(path.fillColor, [10, 40], [110, 40], 'from a gradient')
+      testPlace(new Color(path.fillColor), [0, 0], [0, 0], 'without an item')
+    })
+
+    test('strokes include their width', () => {
+      const path = createPath({ strokeColor: { gradient }, strokeWidth: 10 })
+      testPlace(path.strokeColor, [5, 40], [115, 40], 'stroke')
+      testPlace(path.fillColor, [10, 40], [110, 40], 'fill')
+      path.applyMatrix = false
+      path.scale(2, 1, [10, 20])
+      testPlace(path.strokeColor, [0, 40], [220, 40], 'scaled with the item')
+    })
+
+    test('draw as if placed there', () => {
+      const place = { origin: [10, 40], destination: [110, 40] }
+      const path = createPath({ insert: false })
+      const placed = createPath({
+        insert: false,
+        fillColor: { gradient, ...place }
+      })
+      const options = { tolerance: 0, resolution: 72 }
+      comparePixels(path, placed, 'fill', options)
+      const change = path => {
+        path.lastSegment.point = path.lastSegment.point.add([100, 0])
+      }
+      change(path)
+      change(placed)
+      placed.fillColor.destination = [110, 40]
+      comparePixels(path, placed, 'within the same bounds', options)
+      path.bounds.width = 200
+      placed.bounds.width = 200
+      placed.fillColor.origin = [10, 40]
+      placed.fillColor.destination = [210, 40]
+      comparePixels(path, placed, 'after a change of the bounds', options)
+    })
+
+    test('keep fitting items that move and scale, and turn with others', () => {
+      for (const applyMatrix of [true, false]) {
+        const message = `applyMatrix = ${applyMatrix}`
+        const path = createPath({ applyMatrix })
+        path.translate(10, 0)
+        path.scale(2, 1, [20, 20])
+        testPlace(path.fillColor, [20, 40], [220, 40], `${message}, scaled`)
+        path.bounds.height = 80
+        testPlace(path.fillColor, [20, 60], [220, 60], `${message}, resized`)
+        path.rotate(90)
+        testPlace(path.fillColor, [120, -40], [120, 160], `${message}, turned`)
+        path.translate(10, 0)
+        path.scale(1, 2, [0, 0])
+        testPlace(path.fillColor, [130, -80], [130, 320], `${message}, placed`)
+        path.fillColor.origin = null
+        equals(path.fillColor.angle, 90, `${message}: keeps its direction`)
+        const { topCenter, bottomCenter } = path.bounds
+        testPlace(path.fillColor, topCenter, bottomCenter, `${message}, again`)
+        path.scale(1, -1)
+        testPlace(
+          path.fillColor,
+          bottomCenter,
+          topCenter,
+          `${message}, flipped`
+        )
+      }
+    })
+
+    test('stop fitting when their points are set', () => {
+      const path = createPath()
+      path.fillColor.origin = [30, 40]
+      testPlace(path.fillColor, [30, 40], [110, 40], 'origin')
+      path.bounds.width = 200
+      path.fillColor.angle = 90
+      equals(path.fillColor.origin, new Point(50, 40), 'turns around it')
+      equals(path.fillColor.angle, 90)
+      const round = createPath({ fillColor: { gradient: radial } })
+      round.fillColor.highlight = [70, 40]
+      testPlace(round.fillColor, [60, 40], [110, 40], 'highlight')
+      equals(round.fillColor.highlight, new Point(70, 40))
+      round.fillColor.destination = null
+      equals(round.fillColor.highlight, null)
+      round.bounds.width = 200
+      testPlace(round.fillColor, [110, 40], [210, 40], 'destination = null')
+    })
+
+    test('fit each item of a group, compound paths as a whole', () => {
+      const first = createPath()
+      const second = createPath({ point: [200, 20], size: [20, 40] })
+      const group = new Group([first, second])
+      group.fillColor = { gradient, angle: 0 }
+      testPlace(first.fillColor, [10, 40], [110, 40], 'first')
+      testPlace(second.fillColor, [200, 40], [220, 40], 'second')
+      group.fillColor.angle = 90
+      testPlace(second.fillColor, [210, 20], [210, 60], 'through the group')
+      const compound = new CompoundPath({
+        children: [first, second],
+        fillColor: { gradient }
+      })
+      testPlace(compound.fillColor, [10, 40], [220, 40], 'compound path')
+    })
+
+    test('fit their text as a whole, also in ranges', () => {
+      const text = new PointText({
+        point: [10, 50],
+        content: 'Hello',
+        fillColor: { gradient }
+      })
+      const { leftCenter, rightCenter } = text.bounds
+      testPlace(text.fillColor, leftCenter, rightCenter, 'text')
+      const range = text.getRange(0, 2)
+      range.fillColor = { gradient: { stops: ['green', 'red'] } }
+      testPlace(range.fillColor, leftCenter, rightCenter, 'range')
+    })
+
+    test('keep fitting in clones, JSON and as swatches', () => {
+      const path = createPath({ fillColor: { gradient, angle: 45 } })
+      path.strokeColor = { gradient }
+      path.strokeColor.alpha = 0.5
+      const copies = {
+        clone: path.clone(),
+        json: paper.project.importJson(path.exportJson())
+      }
+      for (const [message, copy] of Object.entries(copies)) {
+        equals(copy.fillColor, path.fillColor, message)
+        equals(copy.fillColor.angle, 45)
+        equals(copy.strokeColor.alpha, 0.5)
+        copy.bounds = [0, 0, 20, 20]
+        testPlace(copy.fillColor, [0, 0], [20, 20], message)
+        testPlace(copy.strokeColor, [-0.5, 10], [20.5, 10], message)
+      }
+      const swatch = new SwatchDefinition({ gradient })
+      path.fillColor = { swatch, angle: 90 }
+      equals(path.fillColor.swatch === swatch, true)
+      testPlace(path.fillColor, [60, 20], [60, 60], 'swatch')
+    })
+
+    test('stay where they are in the outline of a stroke', () => {
+      const path = Path.line({
+        from: [0, 0],
+        to: [100, 0],
+        strokeColor: { gradient },
+        strokeWidth: 10,
+        strokeCap: 'square'
+      })
+      const outline = path.outline()
+      equals(outline.bounds.width, 110)
+      path.strokeWidth = 20
+      testPlace(outline.fillColor, [-5, 0], [105, 0], 'outline')
+    })
+
+    test('export to SVG in their place', () => {
+      const path = createPath({ applyMatrix: false })
+      path.scale(2, 1, [10, 20])
+      const svg = path.exportSvg({ asString: true })
+      const imported = paper.project.importSvg(svg)
+      const item = imported.getItem?.({ class: Path }) ?? imported
+      testPlace(item.fillColor, [10, 40], [210, 40], 'imported')
+    })
   })
 })

@@ -380,13 +380,14 @@ export function setStyles(
   strokeMatrix?: Matrix | null,
   style: Style = item._style
 ) {
-  const matrix = item._matrix
   const { fill, stroke } = style._getPaint()
   if (fill) {
-    ctx.fillStyle = fill._toCanvasStyle(ctx, matrix, strokeMatrix)
+    ctx.fillStyle = fill
+      ._fitTo(item)
+      ._toCanvasStyle(ctx, item._matrix, strokeMatrix)
   }
   if (stroke) {
-    setStrokeStyle(ctx, stroke, stroke.width, matrix, strokeMatrix)
+    setStrokeStyle(item, ctx, stroke, stroke.width, strokeMatrix)
   }
   // The shadow is the item's, also for text, which passes the styles of
   // its runs. Items whose shadow is cast when compositing them don't
@@ -397,13 +398,15 @@ export function setStyles(
 }
 
 function setStrokeStyle(
+  item: Item,
   ctx: CanvasRenderingContext2D,
   stroke: NonNullable<Paint['stroke']>,
   width: number,
-  matrix: Matrix,
   strokeMatrix?: Matrix | null
 ) {
-  ctx.strokeStyle = stroke.color._toCanvasStyle(ctx, matrix, strokeMatrix)
+  ctx.strokeStyle = stroke.color
+    ._fitTo(item)
+    ._toCanvasStyle(ctx, item._matrix, strokeMatrix)
   ctx.lineWidth = width
   ctx.lineJoin = stroke.join
   ctx.lineCap = stroke.cap
@@ -423,7 +426,8 @@ export function drawOutlined(
   strokeMatrix?: Matrix | null
 ) {
   const paint = item._style._getPaint()
-  const { fill, stroke } = paint
+  const { stroke } = paint
+  const fill = paint.fill?._fitTo(item)
   if (fill || stroke) {
     // Hosts and workers without a window provide Path2D globally. Not where
     // drawn through the stroke matrix, which changes with the view:
@@ -453,12 +457,12 @@ export function drawOutlined(
     }
     if (stroke) {
       setStrokeStyle(
+        item,
         ctx,
         stroke,
         // Aligned strokes are centred strokes of twice the width, clipped to
         // one side of the path, see strokeItem():
         alignment === 'center' ? stroke.width : stroke.width * 2,
-        matrix,
         strokeMatrix
       )
     }
