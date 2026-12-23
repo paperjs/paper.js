@@ -27,6 +27,7 @@ export declare const PAINT_FULL_RECT: number;
 export declare const PAINT_AS_DOT: number;
 export declare const PAINT_DASHED: number;
 export declare const PAINT_DASH_CORNERS: number;
+export declare const PAINT_FILL_TINT: number;
 export declare const CUBIC_START_CAP: number;
 export declare const CUBIC_END_CAP: number;
 export declare const CUBIC_FILL_ONLY: number;

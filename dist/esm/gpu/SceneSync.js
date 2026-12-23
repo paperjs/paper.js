@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 import { ChangeFlag, GEOMETRIC_EPSILON, Color, CompoundPath, Group, Matrix, Path, Raster, Rectangle, Shape, SymbolItem, TextItem, clamp, createOutlinePath, getCurveLength, getCurveValues, getDashRuns, getPathSegments, getStrokeAlignment, getStrokeCurves, hasHandles, isDashing, transformSegments, withInheritedStyle } from "../internal.js";
-import { TextureAtlas, rasterizeShadowBitmap, rasterizeTextItem } from "./TextureAtlas.js";
+import { TextureAtlas, hasSingleColor, rasterizeShadowBitmap, rasterizeTextItem } from "./TextureAtlas.js";
 const { PI, abs, ceil, floor, hypot, max, min, sqrt } = Math;
 export const INVALID_U32 = 0xffffffff;
 export const PAINT_STRIDE = 20;
@@ -43,6 +43,8 @@ export const PAINT_FULL_RECT = 1 << 23;
 export const PAINT_AS_DOT = 1 << 24;
 export const PAINT_DASHED = 1 << 25;
 export const PAINT_DASH_CORNERS = 1 << 26;
+// Fills with the alpha of the texture, in the color in place of the stroke's:
+export const PAINT_FILL_TINT = 1 << 27;
 // CubicRef info flag bits (top 4 bits of u32; bottom 28 bits = itemIdx):
 export const CUBIC_START_CAP = 1 << 28;
 export const CUBIC_END_CAP = 1 << 29;
@@ -170,14 +172,19 @@ export class SceneSync {
                 this.#textCache = new WeakMap();
             }
             else if (item instanceof TextItem) {
-                this.#textCache.delete(item);
+                // Text in one color can be drawn in others:
+                const cached = this.#textCache.get(item);
+                if (flags !== ChangeFlag.PAINT ||
+                    cached && ![...cached.values()].every(({ paint }) => paint)) {
+                    this.#textCache.delete(item);
+                }
             }
         }
-        if (!isMoved) {
-            this.#shadowCache.delete(item);
-        }
-        for (let parent = item._parent; parent; parent = parent._parent) {
-            this.#shadowCache.delete(parent);
+        let owner = isMoved ? item._parent : item;
+        for (; owner; owner = owner._parent) {
+            if (!this.#shadowCache.get(owner)?.shape.isComplete) {
+                this.#shadowCache.delete(owner);
+            }
         }
         if (this.#dirtyFull) {
             return true;
@@ -740,7 +747,7 @@ export class SceneSync {
             paintF.fill(0, off + 14, off + PAINT_STRIDE);
             pushRectQuad(worldRect, idx);
         };
-        const pushTexturedQuad = (source, srcW, srcH, localRect, worldMatrix, opacity, blendIndex, clipSlot, enclosingRect) => {
+        const pushTexturedQuad = (source, srcW, srcH, localRect, worldMatrix, opacity, blendIndex, clipSlot, enclosingRect, tint = null) => {
             const packIdx = queueAtlasPack(source, srcW, srcH, false);
             if (packIdx >= 0) {
                 const localToWorld = worldMatrix.appended(new Matrix()
@@ -756,13 +763,17 @@ export class SceneSync {
                     paintF[off] = texIdx;
                     paintF[off + 1] = 0;
                     paintF[off + 2] = 0;
-                    paintF[off + 3] = 1;
+                    paintF[off + 3] = tint?.alpha ?? 1;
                     paintF.fill(0, off + 4, off + 9);
                     paintF[off + 9] = 10;
                     paintF[off + 10] = opacity;
                     let flags = (PAINT_HAS_FILL |
                         PAINT_FILL_TEX |
                         ((blendIndex & 31) << PAINT_BLEND_SHIFT));
+                    if (tint) {
+                        paintF.set(tint._convert('rgb'), off + 4);
+                        flags |= PAINT_FILL_TINT;
+                    }
                     const clearing = markClearing(blendIndex, enclosingRect);
                     if (clearing) {
                         flags |= PAINT_FULL_RECT;
@@ -879,7 +890,7 @@ export class SceneSync {
                 return;
             }
             const { color: shadowColor, offset: rawOffset } = shadow;
-            const [ma, mb, mc, md, mtx, mty] = worldMatrix._values;
+            const [ma, mb, mc, md] = worldMatrix._values;
             const worldScale = hypot(ma, mb);
             const offsetX = ma * rawOffset.x + mc * rawOffset.y;
             const offsetY = mb * rawOffset.x + md * rawOffset.y;
@@ -928,52 +939,24 @@ export class SceneSync {
                 this.#hasScaledBitmaps = true;
                 this.#maxScaledBitmapCap = max(this.#maxScaledBitmapCap, 2);
                 const effScale = clamp(renderScale, 1, 2);
-                const colorCss = shadowColor.toCss();
-                const cached = !inSymbol ? this.#shadowCache.get(item) : undefined;
-                let bmp = null;
-                let quadBounds = null;
-                if (cached &&
-                    isScaleFresh(cached.scale, effScale) &&
-                    cached.a === ma &&
-                    cached.b === mb &&
-                    cached.c === mc &&
-                    cached.d === md &&
-                    cached.offsetX === offsetX &&
-                    cached.offsetY === offsetY &&
-                    cached.blur === blur &&
-                    cached.colorCss === colorCss) {
-                    bmp = cached.bmp;
-                    const dx = mtx - cached.tx;
-                    const dy = mty - cached.ty;
-                    quadBounds =
-                        dx || dy
-                            ? new Rectangle(bmp.bounds.x + dx, bmp.bounds.y + dy, bmp.bounds.width, bmp.bounds.height)
-                            : bmp.bounds;
-                }
-                else {
-                    bmp = rasterizeShadowBitmap(item, worldMatrix, blur, offsetX, offsetY, effScale);
-                    if (bmp) {
-                        quadBounds = bmp.bounds;
-                        if (!inSymbol) {
-                            this.#shadowCache.set(item, {
-                                scale: effScale,
-                                a: ma,
-                                b: mb,
-                                c: mc,
-                                d: md,
-                                tx: mtx,
-                                ty: mty,
-                                offsetX,
-                                offsetY,
-                                blur,
-                                colorCss,
-                                bmp
-                            });
-                        }
+                const shape = getShadowShape(item, worldScale);
+                let cached = inSymbol ? undefined : this.#shadowCache.get(item);
+                let placement = cached
+                    ? getShadowPlacement(cached, shape, worldMatrix, effScale)
+                    : null;
+                if (!placement) {
+                    const bmp = rasterizeShadowBitmap(item, worldMatrix, blur, offsetX, offsetY, effScale);
+                    cached = bmp
+                        ? { scale: effScale, matrix: worldMatrix.clone(), shape, bmp }
+                        : undefined;
+                    placement = new Matrix();
+                    if (cached && !inSymbol) {
+                        this.#shadowCache.set(item, cached);
                     }
                 }
-                if (bmp && quadBounds) {
-                    pushTexturedQuad(bmp.canvas, bmp.pixelW, bmp.pixelH, quadBounds, new Matrix(), opacity, blendIndex, clipSlot, null);
+                if (cached) {
+                    const { bmp } = cached;
+                    pushTexturedQuad(bmp.canvas, bmp.pixelW, bmp.pixelH, bmp.bounds, placement, opacity, blendIndex, clipSlot, null, shadowColor);
                 }
             }
         };
@@ -1254,6 +1237,7 @@ export class SceneSync {
                 let srcW = 0;
                 let srcH = 0;
                 let localRect = null;
+                let tint = null;
                 if (item instanceof Raster) {
                     this.#itemSlots.set(owner, null);
                     const element = getRasterElement(item);
@@ -1320,14 +1304,22 @@ export class SceneSync {
                             this.#textCache.set(item, byPlacement);
                         }
                         const cached = byPlacement.get(placementKey);
+                        const paint = getTextPaint(item);
                         let bmp = null;
-                        if (cached && isScaleFresh(cached.scale, effScale)) {
+                        if (cached &&
+                            isScaleFresh(cached.scale, effScale) &&
+                            canDrawText(cached, paint)) {
                             bmp = cached.bmp;
+                            if (cached.paint && !paint.color.equals(cached.paint.color)) {
+                                // The alpha is part of the bitmap:
+                                tint = paint.color.clone();
+                                tint.alpha = 1;
+                            }
                         }
                         else {
                             bmp = rasterizeTextItem(item, rect, effScale);
                             if (bmp) {
-                                byPlacement.set(placementKey, { scale: effScale, bmp });
+                                byPlacement.set(placementKey, { scale: effScale, bmp, paint });
                             }
                         }
                         if (bmp) {
@@ -1340,7 +1332,7 @@ export class SceneSync {
                 }
                 if (source && localRect) {
                     maybeEmitShadow(item, worldMatrix, opacity, clipSlot, blendIndex, inSymbol);
-                    pushTexturedQuad(source, srcW, srcH, localRect, worldMatrix, opacity, blendIndex, clipSlot, enclosingRect);
+                    pushTexturedQuad(source, srcW, srcH, localRect, worldMatrix, opacity, blendIndex, clipSlot, enclosingRect, tint);
                 }
             }
             else if (item instanceof Path ||
@@ -1651,6 +1643,98 @@ function patchSlotPaint(entry, parentMatrix, worldMatrix, renderScale, viewMatri
         return true;
     };
     return entry.styles ? withInheritedStyles(entry.styles, 0, apply) : apply();
+}
+function getShadowShape(item, worldScale) {
+    const { fill, fillRule, paintOrder, stroke, shadow } = item._style._getPaint();
+    const geometry = [];
+    let originX = 0;
+    let originY = 0;
+    const isPath = (item instanceof Path ||
+        item instanceof CompoundPath ||
+        item instanceof Shape);
+    if (isPath) {
+        for (const path of item._getPathValues(null)) {
+            const segments = getPathSegments(path);
+            if (!geometry.length && segments.length) {
+                ;
+                [originX, originY] = segments[0][0];
+            }
+            geometry.push(segments.length, path.closed ? 1 : 0);
+            for (const [[x, y], handleIn, handleOut] of segments) {
+                geometry.push(x - originX, y - originY, ...handleIn, ...handleOut);
+            }
+        }
+    }
+    const isComplete = (isPath &&
+        fill?._isSolid() !== false &&
+        stroke?.color._isSolid() !== false);
+    return {
+        style: JSON.stringify([
+            isComplete,
+            shadow.blur,
+            shadow.offset.x,
+            shadow.offset.y,
+            fill?.alpha,
+            fillRule,
+            paintOrder,
+            getStrokeAlignment(item),
+            stroke && {
+                ...stroke,
+                color: stroke.color.alpha,
+                scaling: stroke.scaling || worldScale
+            }
+        ]),
+        geometry,
+        originX,
+        originY,
+        isComplete
+    };
+}
+// Returns the matrix that places the shadow where its item is now, or null if
+// it needs to be drawn again. Blurs look the same when they are rotated:
+function getShadowPlacement({ scale, matrix, shape }, { style, geometry, originX, originY }, worldMatrix, targetScale) {
+    if (style === shape.style &&
+        geometry.length === shape.geometry.length &&
+        geometry.every((value, i) => abs(value - shape.geometry[i]) <= GEOMETRIC_EPSILON)) {
+        const placement = worldMatrix
+            .clone()
+            .translate(originX - shape.originX, originY - shape.originY)
+            .append(matrix.inverted());
+        const [a, b] = placement._values;
+        if (isEvenlyScaled(placement) &&
+            isScaleFresh(scale, targetScale * hypot(a, b))) {
+            return placement;
+        }
+    }
+    return null;
+}
+// Returns the paint of text that is filled in a single color, or null:
+function getTextPaint(item) {
+    const styles = item
+        ._getLayout()
+        .flatMap(({ pieces }) => pieces.map(({ style }) => style));
+    const color = styles[0]?._getPaint().fill;
+    return (color?._isSolid() &&
+        styles.every(style => {
+            const { fill, stroke } = style._getPaint();
+            return !stroke && color.equals(fill);
+        }))
+        ? {
+            color: color.clone(),
+            style: JSON.stringify([
+                color.alpha,
+                styles.map(style => [style.underline, style.strikethrough])
+            ])
+        }
+        : null;
+}
+// Returns whether the bitmap can draw text with the given paint. Letters can
+// have colors of their own, such as emoji, which is only looked up once the
+// color changes, as reading pixels is slow:
+function canDrawText(cached, paint) {
+    return (!cached.paint ||
+        !!paint && paint.style === cached.paint.style && (paint.color.equals(cached.paint.color) ||
+            (cached.isTintable ??= hasSingleColor(cached.bmp, cached.paint.color))));
 }
 function isScaleFresh(cachedScale, targetScale) {
     return cachedScale >= targetScale * 0.74 && cachedScale <= targetScale * 1.35;

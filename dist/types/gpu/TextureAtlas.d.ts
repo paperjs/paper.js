@@ -1,5 +1,6 @@
 import { Matrix, Rectangle } from '../internal.ts';
 import type { Item } from '../item/Item.ts';
+import type { Color } from '../style/Color.ts';
 import type { TextItem } from '../text/TextItem.ts';
 export interface AtlasRegion {
     u0: number;
@@ -57,6 +58,12 @@ export declare function rasterizeTextItem(item: TextItem, rect: Rectangle, scale
 /**
  * Renders an item's blurred drop shadow onto a tight canvas via `item._draw()`
  * with `dontShadow: true` and core's `setShadow()`, returning the shadow bitmap
- * and its world-space rectangle without mutating the item.
+ * and its world-space rectangle without mutating the item. The shadow is drawn
+ * in black, as the shader gives it its color.
  */
 export declare function rasterizeShadowBitmap(item: Item, worldMatrix: Matrix, blur: number, offsetX: number, offsetY: number, scale: number): RasterizedBitmap | null;
+/**
+ * Returns whether all that is drawn in the bitmap has the given color, leaving
+ * out faint pixels, whose colors aren't exact.
+ */
+export declare function hasSingleColor({ canvas, pixelW, pixelH }: RasterizedBitmap, color: Color): boolean;

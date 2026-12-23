@@ -199,7 +199,8 @@ export function rasterizeTextItem(item, rect, scale) {
 /**
  * Renders an item's blurred drop shadow onto a tight canvas via `item._draw()`
  * with `dontShadow: true` and core's `setShadow()`, returning the shadow bitmap
- * and its world-space rectangle without mutating the item.
+ * and its world-space rectangle without mutating the item. The shadow is drawn
+ * in black, as the shader gives it its color.
  */
 export function rasterizeShadowBitmap(item, worldMatrix, blur, offsetX, offsetY, scale) {
     const localBounds = item.getBounds({ internal: true, stroke: true });
@@ -240,8 +241,26 @@ export function rasterizeShadowBitmap(item, worldMatrix, blur, offsetX, offsetY,
         100);
     ctx.save();
     setShadow(item, ctx, drawParam, worldMatrix);
+    ctx.shadowColor = 'black';
     ctx.shadowOffsetX += farShift * s;
     ctx.drawImage(shapeCanvas, (worldBounds.x - worldRect.x - farShift) * s - 1, (worldBounds.y - worldRect.y) * s - 1);
     ctx.restore();
     return { canvas, bounds: worldRect, pixelW, pixelH };
+}
+/**
+ * Returns whether all that is drawn in the bitmap has the given color, leaving
+ * out faint pixels, whose colors aren't exact.
+ */
+export function hasSingleColor({ canvas, pixelW, pixelH }, color) {
+    const ctx = canvas.getContext('2d');
+    const { data } = ctx.getImageData(0, 0, pixelW, pixelH);
+    const rgb = color._convert('rgb').map(value => value * 255);
+    const minAlpha = color.alpha * 128;
+    for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] > minAlpha &&
+            rgb.some((value, j) => abs(data[i + j] - value) > 4)) {
+            return false;
+        }
+    }
+    return true;
 }
