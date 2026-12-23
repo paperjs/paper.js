@@ -13,6 +13,7 @@
 // The functionality needed to convert a Paper.js DOM to an SVG DOM.
 
 import {
+  Color,
   Formatter,
   Group,
   Item,
@@ -51,7 +52,6 @@ import type { Path } from '../path/Path.ts'
 import type { CompoundPath } from '../path/CompoundPath.ts'
 import type { TextItem } from '../text/TextItem.ts'
 import type { TextLine } from '../text/layout.ts'
-import type { Color } from '../style/Color.ts'
 import type { Direction, Paint, Style, StyleKey } from '../style/Style.ts'
 import type { View } from '../view/View.ts'
 import type { DashPattern } from '../values/path.ts'
@@ -622,7 +622,7 @@ function exportText(item: TextItem, options: Options): SvgNode {
             spanAttrs,
             [],
             entry,
-            value,
+            value instanceof Color ? value._fitTo(item) : value,
             style._get('direction'),
             options
           )
@@ -889,7 +889,14 @@ function applyStyle(item: Item, node: SvgNode, options: Options): SvgNode {
             : !reduce || !parent || !equals(parentStyle[property], value)
       )
     ) {
-      setAttributes(attrs, style, entry, value, values.direction, options)
+      setAttributes(
+        attrs,
+        style,
+        entry,
+        isPaintServer ? value._fitTo(item) : value,
+        values.direction,
+        options
+      )
     }
   }
 

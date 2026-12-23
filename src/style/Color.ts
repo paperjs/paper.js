@@ -16,9 +16,11 @@ import {
   EPSILON,
   Formatter,
   Gradient,
+  Item,
   Matrix,
   PatternDefinition,
   Point,
+  Rectangle,
   SwatchDefinition,
   clamp,
   colorTypes,
@@ -28,19 +30,19 @@ import {
   getContext,
   inject,
   isPlainObject,
+  isZero,
   parseCssColor,
   registerClasses,
   serialize
 } from '../internal.ts'
 import type { ColorSpace, ColorType } from '../values/color.ts'
 import type { PointLike } from '../basic/Point.ts'
-import type { Item } from '../item/Item.ts'
 import type { GradientLike } from './Gradient.ts'
 import type { GradientStopLike } from './GradientStop.ts'
 import type { StyleKey } from './Style.ts'
 import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
 
-const { abs, min, random, round } = Math
+const { abs, max, min, random, round } = Math
 
 // How far inside the radius the highlight of a radial gradient is kept:
 const highlightInset = 0.1
@@ -74,6 +76,7 @@ type ColorProps =
       destination?: PointLike
       highlight?: PointLike | null
       aspect?: number
+      angle?: number
     }
   | {
       gradient?: GradientLike
@@ -83,11 +86,13 @@ type ColorProps =
       destination?: PointLike
       highlight?: PointLike | null
       aspect?: number
+      angle?: number
       alpha?: number
     }
 
 // What the components of a color hold: numbers, or a gradient with its points
-// and aspect, or a pattern with its matrix:
+// and aspect, or a pattern with its matrix. Gradients that fit their item have
+// no points, but the angle in place of the origin, see Color#_fitTo():
 type ColorComponent =
   | number
   | Gradient
@@ -109,6 +114,9 @@ type GradientComponents = [
 // is set on it again by its style key, or it is told of the change:
 interface ColorOwner extends Partial<Record<StyleKey, unknown>> {
   _changed(flags: number): void
+  // The items of a text's story, and the story of a range of it:
+  _items?: Item[]
+  _story?: ColorOwner
 }
 
 // Parsers of values for setters, by type and property
@@ -220,6 +228,30 @@ function transformGradient(
   return dest as GradientComponents
 }
 
+// Returns the components that place the gradient in the box: linear ones run
+// through its center at the angle, between the lines at right angles to it that
+// touch the corners. Radial ones are circles around the center that reach the
+// sides farthest from it:
+function fitGradient(
+  gradient: Gradient,
+  angle: number,
+  box: Rectangle
+): GradientComponents {
+  const { center, width, height } = box
+  const direction = new Point({ angle, length: 1 })
+  const radius = gradient.radial
+    ? max(width, height) / 2
+    : (width * abs(direction.x) + height * abs(direction.y)) / 2
+  const vector = direction.multiply(radius)
+  return [
+    gradient,
+    gradient.radial ? center : center.subtract(vector),
+    center.add(vector),
+    null,
+    1
+  ]
+}
+
 // Returns the matrix that stretches the circle of an elliptical radial gradient
 // into its ellipse, around its origin and along its axis:
 function getEllipseMatrix(components: GradientComponents): Matrix | null {
@@ -279,6 +311,9 @@ function parseColor(args: unknown[]): [ColorType, unknown[], number | null] {
     // Allow implicit definition of gradients through stops / radial properties:
     if (type === 'gradient' && values[0] == null && 'stops' in arg) {
       values[0] = { stops: arg.stops, radial: arg.radial }
+    }
+    if (type === 'gradient') {
+      values[1] ??= arg.angle
     }
   } else if (arg instanceof Gradient) {
     type = 'gradient'
@@ -394,12 +429,17 @@ export class Color extends Base {
   #components!: ColorComponent[]
   #alpha!: number | null
   #owner: ColorOwner | null = null
+  // The style property that holds the color, and whether it stands for those of
+  // the owner's children, on which it is then set again when it changes:
   #key: StyleKey | null = null
+  #isMerged = false
   // The swatch that the color refers to, and its tint, see #swatch:
   #swatch: SwatchDefinition | null = null
   #tint: number | null = null
   // The cached style for drawing, which Style clears when disposing:
   _canvasStyle: string | CanvasGradient | CanvasPattern | null = null
+  // The color as it was last placed in an item that it fits, see #_fitTo():
+  #placed: Color | null = null
 
   /**
    * Creates a RGB Color object.
@@ -618,9 +658,12 @@ export class Color extends Base {
    *
    * @option gradient.gradient {Gradient} the gradient object that
    *     describes the color stops and type of gradient to be used
-   * @option gradient.origin {Point} the origin point of the gradient
+   * @option gradient.origin {Point} the origin point of the gradient.
+   *     Without an origin and a destination, the gradient fits the item
    * @option gradient.destination {Point} the destination point of the
    *     gradient
+   * @option gradient.angle {Number} the angle at which the gradient fits the
+   *     item, see {@link #angle}
    * @option gradient.stops {GradientStop[]} the gradient stops describing
    *     the gradient, as an alternative to providing a gradient object
    * @option gradient.radial {Boolean} controls whether the gradient is
@@ -744,14 +787,27 @@ export class Color extends Base {
     // The parsers only see the new, empty components. Parsing also clones the
     // points and the matrix of other colors:
     this.#release()
-    const components: ColorComponent[] = (this.#components = [])
-    for (const [i, parser] of componentParsers[type].entries()) {
-      const value = parser.call(this, values[i])
-      if (value != null) {
-        components[i] = value
+    let components: ColorComponent[] = (this.#components = [])
+    const [, origin, destination, highlight] = values
+    if (
+      type === 'gradient' &&
+      typeof (origin ?? 0) === 'number' &&
+      destination == null &&
+      highlight == null
+    ) {
+      // Without points, the gradient fits its item, see #_fitTo():
+      const gradient = componentParsers.gradient[0].call(this, values[0])
+      components = [gradient, origin ?? 0, null, null, 1]
+    } else {
+      for (const [i, parser] of componentParsers[type].entries()) {
+        const value = parser.call(this, values[i])
+        if (value != null) {
+          components[i] = value
+        }
       }
     }
     this.#type = type
+    this.#components = components
     this.#alpha = alpha
   }
 
@@ -773,7 +829,12 @@ export class Color extends Base {
             ? [
                 arg.swatch,
                 arg.swatch.gradient
-                  ? [arg.origin, arg.destination, arg.highlight, arg.aspect]
+                  ? [
+                      arg.origin ?? arg.angle,
+                      arg.destination,
+                      arg.highlight,
+                      arg.aspect
+                    ]
                   : [arg.tint]
               ]
             : null
@@ -800,10 +861,16 @@ export class Color extends Base {
   _serialize(options: JsonOptions, dictionary: JsonDictionary) {
     const { components } = this
     const hasAlpha = this.#alpha != null
-    // Leave out the aspect of circles, and with it an unset highlight, and
-    // the identity matrix of patterns, unless the alpha follows:
+    // Leave out the aspect of circles, and with it what isn't set before it,
+    // and the identity matrix of patterns, unless the alpha follows:
     if (this.#type === 'gradient' && components[4] === 1 && !hasAlpha) {
-      components.length = components[3] ? 4 : 3
+      components.length = this.#isFitted()
+        ? components[1]
+          ? 2
+          : 1
+        : components[3]
+          ? 4
+          : 3
     }
     if (
       this.#type === 'pattern' &&
@@ -843,19 +910,28 @@ export class Color extends Base {
     if (swatch.gradient !== this.#components[0]) {
       this.#apply(...getSwatchColor(swatch, this.#getReferenceValues()))
     }
-    this._canvasStyle = null
-    // Merged group colors (#key) must not write back onto their children:
-    if (!this.#key) {
+    this._clearCache()
+    // Merged group colors must not write back onto their children:
+    if (!this.#isMerged) {
       this.#owner?._changed(ChangeFlag.PAINT)
     }
   }
 
-  _changed() {
+  // Clears what is kept for drawing the color:
+  _clearCache() {
     this._canvasStyle = null
+    if (this.#placed) {
+      this.#placed._canvasStyle = null
+      this.#placed.#alpha = this.#alpha
+    }
+  }
+
+  _changed() {
+    this._clearCache()
     const owner = this.#owner
     if (owner) {
-      if (this.#key) {
-        owner[this.#key] = this
+      if (this.#isMerged) {
+        owner[this.#key!] = this
       } else {
         owner._changed(ChangeFlag.PAINT)
       }
@@ -993,6 +1069,50 @@ export class Color extends Base {
   }
 
   /**
+   * The angle of the gradient's direction in degrees: of the line from its
+   * {@link #origin} to its {@link #destination}. Setting it turns the gradient
+   * around its origin.
+   *
+   * Gradients without an origin and a destination fit their item: linear ones
+   * run across its bounds at this angle, and radial ones reach from its center
+   * to its longer side. They keep fitting it when it changes, until one of
+   * their points is set, or the item is rotated, sheared or flipped. Setting
+   * the origin to `null` makes them fit it again.
+   *
+   * @default 0
+   *
+   * @example {@paperscript height=200}
+   * // A gradient that fits its path, from the top to the bottom:
+   * var path = Path.ellipse({
+   *  center: view.center,
+   *  radius: [80, 40],
+   *  fillColor: {
+   *      gradient: ['yellow', 'red', 'blue'],
+   *      angle: 90
+   *  }
+   * });
+   *
+   * function onMouseMove(event) {
+   *  // The gradient fits the path in each of its sizes:
+   *  path.bounds.size = (event.point - path.bounds.topLeft).abs() + 10;
+   * }
+   */
+  get angle(): number {
+    return this.#isFitted()
+      ? (this.#components[1] as number) ?? 0
+      : this.destination?.subtract(this.origin).angle ?? 0
+  }
+
+  set angle(angle: number) {
+    if (this.#isFitted()) {
+      this.#components[1] = angle
+      this._changed()
+    } else if (this.#type === 'gradient') {
+      this.transform(new Matrix().rotate(angle - this.angle, this.origin))
+    }
+  }
+
+  /**
    * Checks if the color has an alpha value.
    *
    * @return {@true if the color has an alpha value}
@@ -1043,7 +1163,9 @@ export class Color extends Base {
       const value = this.#components[i]
       if (value != null) {
         parts.push(
-          `${name}: ${isObject ? value : instance.number(value as number)}`
+          i === 1 && this.#isFitted()
+            ? `angle: ${instance.number(value as number)}`
+            : `${name}: ${isObject ? value : instance.number(value as number)}`
         )
       }
     }
@@ -1089,6 +1211,54 @@ export class Color extends Base {
   toCSS(hex?: boolean): string {
     deprecate('Color#toCSS() is deprecated, use Color#toCss() instead.')
     return this.toCss(hex)
+  }
+
+  // Whether the color is a gradient without points, which fits its item:
+  #isFitted(): boolean {
+    return (
+      this.#type === 'gradient' &&
+      !(this.#components[1] instanceof Point)
+    )
+  }
+
+  // Returns the color itself, or for a gradient that fits the item, the color
+  // with the gradient placed in the item's bounds, in the coordinates of its
+  // parent as all gradients. Strokes fit the bounds with half their width
+  // around them. Without an item, both points are at 0, 0:
+  _fitTo(item: Item | null = this.#getItem()): Color {
+    if (!this.#isFitted()) {
+      return this
+    }
+    let box = item?.getBounds() ?? new Rectangle()
+    if (item && this.#key === 'strokeColor') {
+      const [x, y] = Matrix._getCircleExtents(
+        item.strokeWidth ?? 0,
+        item.strokeScaling === false ? null : item._matrix
+      )
+      box = box.expand(x, y)
+    }
+    const [gradient, angle] = this.#components as [Gradient, number]
+    const components = fitGradient(gradient, angle ?? 0, box)
+    // Keep the same color for the item, by which SVG knows its definition, and
+    // its canvas style while the place stays the same:
+    let placed = this.#placed
+    if (!placed || placed.#owner !== item) {
+      placed = this.#placed = Color.#create('gradient', components, this.#alpha)
+      placed.#owner = item
+    } else if (!equals(placed.#components, components)) {
+      placed.#components = components
+      placed._canvasStyle = null
+    }
+    return placed
+  }
+
+  // Returns the item that the color belongs to. Linked text items share their
+  // colors, so they fit the first:
+  #getItem(): Item | null {
+    const owner = this.#owner
+    return owner instanceof Item
+      ? owner
+      : (owner?._story ?? owner)?._items?.[0] ?? null
   }
 
   // Returns the components of a gradient color in the coordinates it's drawn
@@ -1194,13 +1364,20 @@ export class Color extends Base {
    * Radial gradients become ellipses, see {@link #aspect}, and the
    * stripes of linear gradients keep running across them, also when the
    * matrix scales unevenly or shears. Pattern colors transform their
-   * {@link #matrix}.
+   * {@link #matrix}. Gradients that fit their item keep fitting it when
+   * they move or scale along the axes, and stay where they are otherwise, to
+   * be transformed from there.
    *
    * @param matrix the matrix to transform the color by
    */
   transform(matrix: Matrix) {
-    if (this.#type === 'gradient') {
-      const components = this.#components as GradientComponents
+    const [a, b, c, d] = matrix._values
+    if (this.#isFitted() && a > 0 && d > 0 && isZero(b) && isZero(c)) {
+      // The item moves on to its new bounds, where the gradient fits it:
+      this._changed()
+    } else if (this.#type === 'gradient') {
+      const components = this._fitTo().#components as GradientComponents
+      this.#components = components
       transformGradient(components, components, matrix)
       this._changed()
     } else if (this.#type === 'pattern') {
@@ -1237,8 +1414,9 @@ export class Color extends Base {
   static _setOwner(
     color: Color,
     owner: ColorOwner | null | undefined,
-    key?: StyleKey | null,
-    isNew?: boolean
+    key?: StyleKey,
+    isMerged = false,
+    isNew = false
   ): Color {
     // Clone the color if its owner changes, or if the same owner sets it
     // anew, as another of its colors:
@@ -1248,6 +1426,7 @@ export class Color extends Base {
     if (!color.#owner !== !owner) {
       color.#owner = owner ?? null
       color.#key = key ?? null
+      color.#isMerged = isMerged
     }
     return color
   }
@@ -1493,9 +1672,11 @@ export class Color extends Base {
         componentParsers[type][index] = parser
         inject(this.prototype, {
           get [name]() {
-            return isOwnType(this)
-              ? this.#components[index]
-              : this._convert(type)[index]
+            return !isOwnType(this)
+              ? this._convert(type)[index]
+              : index && type === 'gradient'
+                ? this._fitTo().#components[index]
+                : this.#components[index]
           },
           set [name](value: unknown) {
             // Only the placement of a swatch's gradient is the color's own:
@@ -1512,7 +1693,17 @@ export class Color extends Base {
               this.#components = this._convert(type)
               this.#type = type
             }
-            this.#components[index] = parser.call(this, value)
+            if (/^(origin|destination)$/.test(name) && value == null) {
+              // Without its points, a gradient fits its item, see #_fitTo():
+              const [gradient] = this.#components
+              this.#components = [gradient, this.angle, null, null, 1]
+            } else {
+              // Keep the place that a gradient has once it is changed:
+              if (type === 'gradient' && index && value != null) {
+                this.#components = this._fitTo().#components
+              }
+              this.#components[index] = parser.call(this, value)
+            }
             this._changed()
           }
         })

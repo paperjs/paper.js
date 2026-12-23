@@ -237,6 +237,18 @@ describe('Fontkit', () => {
     equals(matrix.transform(destination), expected.destination, 'destination')
   })
 
+  test('keeps gradients that fit the text in place in its outlines', () => {
+    const text = createText({
+      point: [100, 100],
+      fillColor: { gradient: ['red', 'blue'] }
+    })
+    const { leftCenter, rightCenter } = text.bounds
+    const [path] = text.createOutlines().children
+    const { matrix } = text
+    equals(matrix.transform(path.fillColor.origin), leftCenter)
+    equals(matrix.transform(path.fillColor.destination), rightCenter)
+  })
+
   test('draws gradients of text as of paths in the WebGPU scene', () => {
     const getGradients = () => {
       const { gradients } = new SceneSync().sync(paper.project, 1).scene

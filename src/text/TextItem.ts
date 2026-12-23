@@ -12,6 +12,7 @@
 
 import {
   ChangeFlag,
+  Color,
   Group,
   HitResult,
   Item,
@@ -528,7 +529,7 @@ export class TextItem extends Item {
     // The runs keep their own styles, which the group's would replace:
     const paths = this._getOutlines()
       .filter(({ style, fillOnly }) => !fillOnly || style._getPaint().fill)
-      .map(createOutlinePath)
+      .map(outline => createOutlinePath(outline, this))
     // Gradients and patterns are placed in the coordinates of the parent, of
     // the text so far, and of the group with its matrix from here on:
     const inverse = this._matrix.inverted()
@@ -866,12 +867,12 @@ export function defineLayoutFields(
   }
 }
 
-// Creates the path of a text's outline, with its letters in one compound path:
-export function createOutlinePath({
-  style,
-  glyphs,
-  fillOnly
-}: TextOutline): Path | CompoundPath {
+// Creates the path of an outline of the text, with its letters in one compound
+// path. Gradients that fit the text stay where they are in it:
+export function createOutlinePath(
+  { style, glyphs, fillOnly }: TextOutline,
+  text: TextItem
+): Path | CompoundPath {
   const path = createPathItem({
     paths: glyphs.flatMap(({ outline, matrix }) =>
       outline.map(({ segments, closed }) => ({
@@ -882,6 +883,12 @@ export function createOutlinePath({
     fillRule: 'nonzero'
   })
   path.style = style
+  for (const key of ['fillColor', 'strokeColor'] as const) {
+    const color = style._values[key]
+    if (color instanceof Color) {
+      path[key] = color._fitTo(text)
+    }
+  }
   if (fillOnly) {
     path.strokeColor = null
   }

@@ -492,7 +492,7 @@ export class Style extends Base {
           // that wasn't coerced to a color object yet
           if (old instanceof Color) {
             Color._setOwner(old, null)
-            old._canvasStyle = null
+            old._clearCache()
           }
           // Colors are converted once _get() is called, except those that use
           // swatches, gradients and patterns, which tell them of changes:
@@ -503,9 +503,10 @@ export class Style extends Base {
             value = Color._setOwner(
               value,
               owner,
-              // Only provide a key for the owner to set the color again if the
-              // style is to be applied to the children:
-              styles && key,
+              key,
+              // The owner sets the color again if the style is to be applied
+              // to the children:
+              !!styles,
               true
             )
           }
@@ -525,12 +526,11 @@ export class Style extends Base {
     const styles = owner?._getStyles(key)
     const value = styles ? getMergedValue(styles, key) : this._getOwn(key)
     // Color._setOwner() may clone the color if it already has a different
-    // owner. Provide the key for the owner to set the color again on the
-    // children:
+    // owner. The owner sets the merged color again on the children:
     return value instanceof Point
       ? new LinkedPoint(value.x, value.y, this as any, key)
       : styles && value && colorKeys.has(key)
-        ? Color._setOwner(value as Color, owner, key)
+        ? Color._setOwner(value as Color, owner, key, true)
         : value
   }
 
@@ -561,7 +561,9 @@ export class Style extends Base {
     }
     // Color._setOwner() may clone the color if it already has a different
     // owner:
-    return value instanceof Color ? Color._setOwner(value, this.#owner) : value
+    return value instanceof Color
+      ? Color._setOwner(value, this.#owner, key)
+      : value
   }
 
   // Returns what the style paints, resolved from its own values once until
@@ -622,7 +624,7 @@ export class Style extends Base {
     for (const key of colorKeys) {
       const value = this._values[key]
       if (value instanceof Color) {
-        value._canvasStyle = null
+        value._clearCache()
       }
     }
   }
