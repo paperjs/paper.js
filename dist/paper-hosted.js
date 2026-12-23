@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 23 16:11:01 2026 +0100
+ * Date: Wed Dec 23 16:35:41 2026 +0100
  *
  ***
  *
@@ -32162,16 +32162,23 @@ var paper = (function() {
 				if (copy instanceof ItemDefinition) {
 					copyItem(copy._item);
 					copy._item.getItems({}).forEach(copyItem);
-				}
+				} else (copy instanceof Gradient ? copy : copy.gradient)?.stops.forEach((stop) => copyColor(stop.color));
 			}
 			return copy;
 		}
 		function copyItem(item) {
 			if (item instanceof SymbolItem && item._definition?._key != null) item.definition = getCopy(item._definition);
-			for (const color of getColors(item)) {
-				const { swatch } = color;
-				if (color.type === "pattern" && color.pattern._key != null) color.pattern = getCopy(color.pattern);
-				if (swatch?._key != null) color.swatch = getCopy(swatch);
+			getColors(item).forEach(copyColor);
+		}
+		function copyColor(color) {
+			const { swatch } = color;
+			if (swatch) {
+				if (swatch._key != null) color.swatch = getCopy(swatch);
+			} else if (color.type === "pattern") {
+				if (color.pattern._key != null) color.pattern = getCopy(color.pattern);
+			} else if (color.type === "gradient") {
+				const { gradient } = color;
+				if (gradient.stops.some((stop) => stop.color.swatch?._key != null)) color.gradient = getCopy(gradient);
 			}
 		}
 		copyItem(item);

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { AreaText, ChangeFlag, CompoundPath, Definition, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SwatchDefinition, SymbolItem, TextItem, addDefinitions, addNamed, callDrawHandlers, clearBoundsCache, emitDrawSelection, getBoundsCacheKey, getClass, getColors, getScope, getTextSetting, getUid, importJsonInto, importWithStyle, inject, isItemShown, serialize, setMatrix, splitDictionary } from "../internal.js";
+import { AreaText, ChangeFlag, CompoundPath, Definition, Gradient, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SwatchDefinition, SymbolItem, TextItem, addDefinitions, addNamed, callDrawHandlers, clearBoundsCache, emitDrawSelection, getBoundsCacheKey, getClass, getColors, getScope, getTextSetting, getUid, importJsonInto, importWithStyle, inject, isItemShown, serialize, setMatrix, splitDictionary } from "../internal.js";
 import { HostItem } from "./HostItem.js";
 // The fields that #loadContent() fills in, by the class that defines them:
 const contentFields = [
@@ -1008,7 +1008,8 @@ function whileEntering(callback) {
 }
 // Items that enter a project with another host bring copies of the
 // definitions of their host along, which the new host takes as new ones.
-// The items of one insertion or copy share them, see whileEntering():
+// The items of one insertion or copy share them, see whileEntering(). So do
+// gradients whose stops refer to swatches, as items that stay can share them:
 function copyDefinitions(project, item) {
     const copies = definitionCopies ?? {};
     function getCopy(definition) {
@@ -1026,6 +1027,10 @@ function copyDefinitions(project, item) {
                 copyItem(copy._item);
                 copy._item.getItems({}).forEach(copyItem);
             }
+            else {
+                const gradient = copy instanceof Gradient ? copy : copy.gradient;
+                gradient?.stops.forEach(stop => copyColor(stop.color));
+            }
         }
         return copy;
     }
@@ -1033,13 +1038,24 @@ function copyDefinitions(project, item) {
         if (item instanceof SymbolItem && item._definition?._key != null) {
             item.definition = getCopy(item._definition);
         }
-        for (const color of getColors(item)) {
-            const { swatch } = color;
-            if (color.type === 'pattern' && color.pattern._key != null) {
+        getColors(item).forEach(copyColor);
+    }
+    function copyColor(color) {
+        const { swatch } = color;
+        if (swatch) {
+            if (swatch._key != null) {
+                color.swatch = getCopy(swatch);
+            }
+        }
+        else if (color.type === 'pattern') {
+            if (color.pattern._key != null) {
                 color.pattern = getCopy(color.pattern);
             }
-            if (swatch?._key != null) {
-                color.swatch = getCopy(swatch);
+        }
+        else if (color.type === 'gradient') {
+            const { gradient } = color;
+            if (gradient.stops.some(stop => stop.color.swatch?._key != null)) {
+                color.gradient = getCopy(gradient);
             }
         }
     }
