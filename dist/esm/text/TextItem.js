@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Group, HitResult, Item, Line, Matrix, Point, Style, TextRange, TextStory, createPathItem, drawRectangle, equals, getScope, getTextBox, getViewMatrix, itemKeys, moveItems, paragraphKeys, parseSvgPath, registerClasses, removeItems, serialize, setStyles, textStyleDefaults, transformSegments } from "../internal.js";
+import { ChangeFlag, Group, HitResult, Item, Line, Matrix, Point, Style, TextRange, TextStory, createPathItem, drawRectangle, equals, getTextBox, getViewMatrix, itemKeys, moveItems, paragraphKeys, parseSvgPath, registerClasses, removeItems, serialize, setStyles, shouldInsert, textStyleDefaults, transformSegments } from "../internal.js";
 const { max, PI } = Math;
 // The outline of underlines and strikethroughs, scaled to their size:
 const barOutline = parseSvgPath('M0,0h1v1h-1z');
@@ -375,11 +375,14 @@ export class TextItem extends Item {
      * fontkit shapes, see `paper/fontkit`, so all its runs need to be set in
      * them, and none can mix directions, such as Hebrew with numbers.
      *
-     * @param insert specifies whether the group should be inserted into the
-     *     scene graph, above the text item, `settings.insertItems` by default
+     * @option [options.insert=settings.insertItems] {Boolean} specifies
+     *     whether the group should be inserted into the scene graph. When set
+     *     to `true`, it is inserted above the text item
+     *
+     * @param [options] the options, or a boolean for `options.insert`
      * @return the group of the outlines
      */
-    createOutlines(insert) {
+    createOutlines(options) {
         if (!this._isOutlined()) {
             throw new Error('Unable to create outlines of text that fontkit does not shape, see paper/fontkit.');
         }
@@ -398,7 +401,7 @@ export class TextItem extends Item {
             }
         }
         group.addChildren(paths);
-        if (insert ?? getScope().settings.insertItems) {
+        if (shouldInsert(options)) {
             group.insertAbove(this);
         }
         return group;
@@ -657,7 +660,6 @@ export class TextItem extends Item {
     static {
         registerClasses({ TextItem: this });
         Object.assign(this.prototype, {
-            _applyMatrix: false,
             _canApplyMatrix: false,
             _serializeFields: {
                 ...Item.prototype._serializeFields,

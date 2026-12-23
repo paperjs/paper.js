@@ -71,15 +71,16 @@ export function getEffectReplacement(item) {
 function expandFill(path) {
     // Only called for pattern fills:
     const { pattern, matrix } = path.fillColor;
-    const mask = path.clone({ insert: false });
     const tiles = pattern._getTiles(path.internalBounds, matrix);
     tiles.transform(path._matrix);
+    path.fillColor = null;
+    const mask = path.clone({ insert: false });
+    mask.strokeColor = null;
     const fill = new Group({
         children: [mask, tiles],
         clipped: true,
         insert: false
     });
-    path.fillColor = null;
     return path.hasStroke()
         ? new Group({ children: [fill, path], insert: false })
         : fill;

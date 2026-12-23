@@ -1,5 +1,5 @@
 import { Path, Point, Rectangle, Shape, Size } from '../internal.ts';
-import type { ItemProps, Props } from '../item/props.ts';
+import type { InsertOptions, ItemProps, Props } from '../item/props.ts';
 import type { PointLike } from '../basic/Point.ts';
 import type { RectangleLike } from '../basic/Rectangle.ts';
 import type { SizeLike } from '../basic/Size.ts';
@@ -17,7 +17,7 @@ export declare function createEllipsePath(rectangle: any): Path;
 export declare function createArcPath(...args: any[]): Path;
 export declare function createRegularPolygonPath(...args: any[]): Path;
 export declare function createStarPath(...args: any[]): Path;
-export declare function createShape(path: Path, insert?: boolean): Shape | null;
+export declare function createShape(path: Path, options?: InsertOptions): Shape | null;
 export declare function isRectangle(value: any): boolean;
 export declare function readRectangle(object: Record<string, any>): {
     rectangle: Rectangle;

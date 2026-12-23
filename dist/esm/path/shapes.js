@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Item, KAPPA, Line, Path, Point, Rectangle, Segment, Shape, Size, createEllipse, createRectangle, getScope, isPlainObject, isZero } from "../internal.js";
+import { Item, KAPPA, Line, Path, Point, Rectangle, Segment, Shape, Size, createEllipse, createRectangle, isPlainObject, isZero, shouldInsert } from "../internal.js";
 export function createLinePath(...args) {
     const { from, to, ...props } = getNamedArguments(args, ['from', 'to']);
     return createPath([new Segment(from), new Segment(to)], false, props);
@@ -102,7 +102,7 @@ function createPath(segments, closed, { insert, project, parent, ...props }) {
 }
 // Creates the shape item that has the path's geometry, or null, see
 // Path#toShape():
-export function createShape(path, insert) {
+export function createShape(path, options) {
     if (!path._closed)
         return null;
     const segments = path._segments;
@@ -217,7 +217,7 @@ export function createShape(path, insert) {
         // Pass `true` to exclude the matrix, which the shape has already. Its
         // pivot then lands where the path's is:
         shape.copyAttributes(path, true);
-        if (insert ?? getScope().settings.insertItems) {
+        if (shouldInsert(options)) {
             shape.insertAbove(path);
         }
         return shape;

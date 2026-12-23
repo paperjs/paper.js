@@ -1,4 +1,5 @@
 import { Item, Project } from '../internal.ts';
+import type { InsertOptions } from './props.ts';
 /**
  * Inserts the items that the owner takes as its children. Those that it
  * doesn't take stay where they are, as does what would contain itself.
@@ -13,6 +14,12 @@ export declare function insertItems<T extends Item>(owner: Item | Project, index
  * @private
  */
 export declare function insertItem<T extends Item>(owner: Item | Project | null, index: number | undefined, item: T): T | null;
+/**
+ * Tells whether an item that is created from another one is inserted.
+ *
+ * @private
+ */
+export declare function shouldInsert(options?: InsertOptions | null): boolean;
 /**
  * Moves the items into the owner, without asking whether it takes them.
  *

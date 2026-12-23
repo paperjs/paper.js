@@ -9,14 +9,14 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, HitResult, Item, LinkedSize, Matrix, Path, Point, Rectangle, Size, createEllipse, createRectangle, drawOutlined, drawPathValues, equals, getScope, getStrokeAlignment, getStrokeMatrix, isPlainObject, isRectangle, readEllipse, readRectangle, registerClasses, transformSegments } from "../internal.js";
+import { ChangeFlag, HitResult, Item, LinkedSize, Matrix, Path, Point, Rectangle, Size, createEllipse, createRectangle, drawOutlined, drawPathValues, equals, getScope, getStrokeAlignment, getStrokeMatrix, isPlainObject, isRectangle, readEllipse, readRectangle, registerClasses, shouldInsert, transformSegments } from "../internal.js";
 const { hypot, min, max, PI } = Math;
 const cornerSigns = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
 /**
  * The Shape item represents a rectangle, with optionally rounded corners, a
  * circle or an ellipse, described by its {@link #type}, {@link #size} and
  * {@link #radius} instead of by segments as a {@link Path} is. Use
- * {@link #toPath(insert)} to convert it to a path.
+ * {@link #toPath(options)} to convert it to a path.
  */
 export class Shape extends Item {
     static circle(center, radius) {
@@ -190,27 +190,28 @@ export class Shape extends Item {
      * Creates a new path item with same geometry as this shape item, and
      * inherits all settings from it, similar to {@link Item#clone()}.
      *
-     * @param [insert=true] specifies whether the new path should be inserted
-     *     into the scene graph. When set to `true`, it is inserted above the
-     *     shape item
+     * @option [options.insert=settings.insertItems] {Boolean} specifies
+     *     whether the new path should be inserted into the scene graph. When set
+     *     to `true`, it is inserted above the shape item
+     *
+     * @param [options] the options, or a boolean for `options.insert`
      * @return the newly created path item with the same geometry as this shape
      *     item
-     * @see Path#toShape(insert)
+     * @see Path#toShape(options)
      */
-    toPath(insert) {
+    toPath(options) {
         const path = this._asPathItem();
-        const { settings } = getScope();
         // Respect the setting of paper.settings.applyMatrix for new paths:
-        if (settings.applyMatrix) {
+        if (getScope().settings.applyMatrix) {
             path.applyMatrix = true;
         }
-        if (insert ?? settings.insertItems) {
+        if (shouldInsert(options)) {
             path.insertAbove(this);
         }
         return path;
     }
-    toShape(insert) {
-        return this.clone(insert);
+    toShape(options) {
+        return this.clone(options);
     }
     _asPathItem() {
         // The factories of Path take the same properties as the shape:
@@ -384,7 +385,6 @@ export class Shape extends Item {
     static {
         registerClasses({ Shape: this });
         Object.assign(this.prototype, {
-            _applyMatrix: false,
             _canApplyMatrix: false,
             _canScaleStroke: true,
             _serializeFields: {

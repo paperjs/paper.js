@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Color, Event, HitResult, Item, LinkedSize, Matrix, PathItem, Point, Rectangle, Size, addEvents, createDrawState, drawItem, drawRectangle, getAverageColor, getCanvas, getContext, getDocument, getScope, isPlainObject, registerClasses, releaseCanvas, setShadow } from "../internal.js";
+import { ChangeFlag, Color, Event, HitResult, Item, LinkedSize, Matrix, PathItem, Point, Rectangle, Size, addEvents, createDrawState, drawItem, drawRectangle, getAverageColor, getCanvas, getContext, getDocument, isPlainObject, registerClasses, releaseCanvas, setShadow, shouldInsert } from "../internal.js";
 const { ceil, floor, hypot } = Math;
 /**
  * The Raster item represents an image in a Paper.js project.
@@ -675,7 +675,6 @@ export class Raster extends Item {
     static {
         registerClasses({ Raster: this });
         Object.assign(this.prototype, {
-            _applyMatrix: false,
             _canApplyMatrix: false,
             // Raster doesn't make the distinction between the different bounds,
             // so use the same name for all of them
@@ -697,7 +696,7 @@ export class Raster extends Item {
 }
 // NOTE: Documentation is in Item#rasterize()
 export function rasterizeItem(item, options = {}) {
-    const { resolution, insert = getScope().settings.insertItems } = options;
+    const { resolution } = options;
     const raster = options.raster ?? new Raster(Item.NO_INSERT);
     // What the item draws, with its effects:
     const bounds = item.previewBounds;
@@ -739,7 +738,7 @@ export function rasterizeItem(item, options = {}) {
         .translate(topLeft.add(boundsSize.divide(2)))
         // Take resolution into account and scale back to original size.
         .scale(1 / scale));
-    if (insert) {
+    if (shouldInsert(options)) {
         raster.insertAbove(item);
     }
     return raster;

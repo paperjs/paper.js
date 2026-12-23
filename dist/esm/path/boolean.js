@@ -17,7 +17,7 @@
  * @author Jan Boesenberg <jan.boesenberg@gmail.com>
  * @author Jürg Lehni <juerg@scratchdisk.com>
  */
-import { CompoundPath, EPSILON, Item, Path, createPathItem, getFeature, getPathArea, getPathValues, getRegion, getScope, getStrokeProfilePart, setStrokeProfileRuns, transformItem } from "../internal.js";
+import { CompoundPath, EPSILON, Item, Path, createPathItem, getFeature, getPathArea, getPathValues, getRegion, getStrokeProfilePart, setStrokeProfileRuns, shouldInsert, transformItem } from "../internal.js";
 const { abs, min } = Math;
 // Returns a copy of the path item in its own coordinates, without its matrix
 // but with those of its children applied, and without curves of zero length,
@@ -117,8 +117,7 @@ export function createResult(paths, reduceOptions, path1, path2, options) {
 // whichever of the others that are its siblings appears furthest up in the
 // stack, with the item's attributes:
 export function placeResult(item, result, options, others = []) {
-    const { insert = getScope().settings.insertItems } = options ?? {};
-    if (insert) {
+    if (shouldInsert(options)) {
         let above = item;
         for (const other of others) {
             // Siblings have indices:

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Item, Layer, Project, findFeature, splice } from "../internal.js";
+import { ChangeFlag, Item, Layer, Project, findFeature, getScope, splice } from "../internal.js";
 /**
  * Inserts the items that the owner takes as its children. Those that it
  * doesn't take stay where they are, as does what would contain itself.
@@ -37,6 +37,15 @@ export function insertItem(owner, index, item) {
         ? owner.activeLayer
         : owner;
     return container && insertItems(container, index, [item])?.[0] || null;
+}
+/**
+ * Tells whether an item that is created from another one is inserted.
+ *
+ * @private
+ */
+export function shouldInsert(options) {
+    const insert = typeof options === 'boolean' ? options : options?.insert;
+    return insert ?? getScope().settings.insertItems;
 }
 /**
  * Moves the items into the owner, without asking whether it takes them.

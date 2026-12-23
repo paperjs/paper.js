@@ -300,6 +300,9 @@ let cap: StrokeCap = path.strokeCap
 - `Item#replaceWith()` returns a boolean instead of the item, and
   `Matrix#isInvertible()` a boolean instead of the determinant.
 - The active layer stays active when it moves into another layer.
+- Items keep their fill and stroke while they are clip masks, and show them
+  again when `clipMask` or `clipped` is turned off, or the group is ungrouped.
+  Set `fillColor = null` and `strokeColor = null` to remove them.
 - A style set on a `SymbolItem` fills in what its definition's content leaves
   unset, as SVG's `<use>` does. It had no effect before.
 

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 23 11:59:04 2026 +0100
+ * Date: Wed Dec 23 12:48:31 2026 +0100
  */
 var paper = (function() {
 
@@ -12699,7 +12699,7 @@ var paper = (function() {
 		}
 		/**
 		* Specifies whether the item clips the other children of its group, see
-		* {@link Group#clipped}.
+		* {@link Group#clipped}. While it does, its own fill and stroke aren't drawn.
 		*
 		* @default false
 		*/
@@ -12709,10 +12709,6 @@ var paper = (function() {
 		set clipMask(clipMask) {
 			if (this._clipMask !== (clipMask = !!clipMask)) {
 				this._clipMask = clipMask;
-				if (clipMask) {
-					this._style._set("fillColor", null);
-					this._style._set("strokeColor", null);
-				}
 				this._changed(ChangeFlag.COMPOSITE);
 				this._parent?._changed(ChangeFlag.CHILDREN);
 			}
@@ -12925,9 +12921,10 @@ var paper = (function() {
 		/**
 		* The current rotation angle of the item, as described by its
 		* {@link #matrix}.
-		* Please note that this only returns meaningful values for items with
-		* {@link #applyMatrix} set to `false`, meaning they do not directly bake
-		* transformations into their content.
+		* Please note that this only describes items with {@link #applyMatrix} set
+		* to `false`. Items that apply their transformations to their content don't
+		* remember them: the value is always `0` there, and setting it rotates the
+		* item by the angle each time.
 		*/
 		get rotation() {
 			return this._decompose()?.rotation ?? 0;
@@ -12944,9 +12941,10 @@ var paper = (function() {
 		/**
 		* The current scale factor of the item, as described by its
 		* {@link #matrix}.
-		* Please note that this only returns meaningful values for items with
-		* {@link #applyMatrix} set to `false`, meaning they do not directly bake
-		* transformations into their content.
+		* Please note that this only describes items with {@link #applyMatrix} set
+		* to `false`. Items that apply their transformations to their content don't
+		* remember them: the value is always `1` in both directions there, and
+		* setting it scales the item by the factor each time.
 		*/
 		get scaling() {
 			const s = this._decompose()?.scaling;
@@ -13023,7 +13021,10 @@ var paper = (function() {
 		* on to the segments in {@link Path} items, the children of {@link Group}
 		* items, etc.).
 		*
-		* @default true
+		* Paths, compound paths, groups and layers can do both, and take on the value
+		* of {@link PaperScope#settings}.applyMatrix when they are created. All other
+		* items, such as shapes, rasters, symbol items and text, always store their
+		* transformations: the value is `false` there, and setting it does nothing.
 		*/
 		get applyMatrix() {
 			return this._applyMatrix;
@@ -13431,11 +13432,11 @@ var paper = (function() {
 		_clone(options) {
 			const copy = new this.constructor(Item.NO_INSERT);
 			const children = this._children;
-			const { insert = getScope().settings.insertItems, deep = true } = typeof options === "boolean" ? { insert: options } : options ?? {};
+			const isDeep = typeof options !== "object" || options?.deep !== false;
 			if (children) copy.copyAttributes(this);
-			if (!children || deep) copy.copyContent(this);
+			if (!children || isDeep) copy.copyContent(this);
 			if (!children) copy.copyAttributes(this);
-			if (insert) copy.insertAbove(this);
+			if (shouldInsert(options)) copy.insertAbove(this);
 			let name = this._name;
 			const parent = this._parent;
 			if (name && parent) {
@@ -15011,7 +15012,6 @@ var paper = (function() {
 			Object.assign(this.prototype, {
 				_name: null,
 				_effects: null,
-				_applyMatrix: true,
 				_canApplyMatrix: true,
 				_canScaleStroke: false,
 				_castsShadow: true,
@@ -15158,6 +15158,14 @@ var paper = (function() {
 	function insertItem(owner, index, item) {
 		const container = owner instanceof Project && !(item instanceof Layer) ? owner.activeLayer : owner;
 		return container && insertItems(container, index, [item])?.[0] || null;
+	}
+	/**
+	* Tells whether an item that is created from another one is inserted.
+	*
+	* @private
+	*/
+	function shouldInsert(options) {
+		return (typeof options === "boolean" ? options : options?.insert) ?? getScope().settings.insertItems;
 	}
 	/**
 	* Moves the items into the owner, without asking whether it takes them.
@@ -15538,7 +15546,7 @@ var paper = (function() {
 	* The Shape item represents a rectangle, with optionally rounded corners, a
 	* circle or an ellipse, described by its {@link #type}, {@link #size} and
 	* {@link #radius} instead of by segments as a {@link Path} is. Use
-	* {@link #toPath(insert)} to convert it to a path.
+	* {@link #toPath(options)} to convert it to a path.
 	*/
 	var Shape = class extends Item {
 		static circle(center, radius) {
@@ -15657,22 +15665,23 @@ var paper = (function() {
 		* Creates a new path item with same geometry as this shape item, and
 		* inherits all settings from it, similar to {@link Item#clone()}.
 		*
-		* @param [insert=true] specifies whether the new path should be inserted
-		*     into the scene graph. When set to `true`, it is inserted above the
-		*     shape item
+		* @option [options.insert=settings.insertItems] {Boolean} specifies
+		*     whether the new path should be inserted into the scene graph. When set
+		*     to `true`, it is inserted above the shape item
+		*
+		* @param [options] the options, or a boolean for `options.insert`
 		* @return the newly created path item with the same geometry as this shape
 		*     item
-		* @see Path#toShape(insert)
+		* @see Path#toShape(options)
 		*/
-		toPath(insert) {
+		toPath(options) {
 			const path = this._asPathItem();
-			const { settings } = getScope();
-			if (settings.applyMatrix) path.applyMatrix = true;
-			if (insert ?? settings.insertItems) path.insertAbove(this);
+			if (getScope().settings.applyMatrix) path.applyMatrix = true;
+			if (shouldInsert(options)) path.insertAbove(this);
 			return path;
 		}
-		toShape(insert) {
-			return this.clone(insert);
+		toShape(options) {
+			return this.clone(options);
 		}
 		_asPathItem() {
 			const create = Path[this._type];
@@ -15784,7 +15793,6 @@ var paper = (function() {
 		static {
 			registerClasses$1({ Shape: this });
 			Object.assign(this.prototype, {
-				_applyMatrix: false,
 				_canApplyMatrix: false,
 				_canScaleStroke: true,
 				_serializeFields: {
@@ -16381,7 +16389,6 @@ var paper = (function() {
 		static {
 			registerClasses$1({ Raster: this });
 			Object.assign(this.prototype, {
-				_applyMatrix: false,
 				_canApplyMatrix: false,
 				_boundsOptions: {
 					stroke: false,
@@ -16400,7 +16407,7 @@ var paper = (function() {
 		}
 	};
 	function rasterizeItem(item, options = {}) {
-		const { resolution, insert = getScope().settings.insertItems } = options;
+		const { resolution } = options;
 		const raster = options.raster ?? new Raster(Item.NO_INSERT);
 		const bounds = item.previewBounds;
 		const scale = (resolution || item.view.resolution) / 72;
@@ -16429,7 +16436,7 @@ var paper = (function() {
 			ctx.restore();
 		}
 		raster._matrix.set(new Matrix().translate(topLeft.add(boundsSize.divide(2))).scale(1 / scale));
-		if (insert) raster.insertAbove(item);
+		if (shouldInsert(options)) raster.insertAbove(item);
 		return raster;
 	}
 	/**
@@ -16647,7 +16654,6 @@ var paper = (function() {
 		static {
 			registerClasses$1({ SymbolItem: this });
 			Object.assign(this.prototype, {
-				_applyMatrix: false,
 				_canApplyMatrix: false,
 				_boundsOptions: { stroke: true },
 				_castsShadow: false,
@@ -19365,15 +19371,16 @@ var paper = (function() {
 	}
 	function expandFill(path) {
 		const { pattern, matrix } = path.fillColor;
-		const mask = path.clone({ insert: false });
 		const tiles = pattern._getTiles(path.internalBounds, matrix);
 		tiles.transform(path._matrix);
+		path.fillColor = null;
+		const mask = path.clone({ insert: false });
+		mask.strokeColor = null;
 		const fill = new Group({
 			children: [mask, tiles],
 			clipped: true,
 			insert: false
 		});
-		path.fillColor = null;
 		return path.hasStroke() ? new Group({
 			children: [fill, path],
 			insert: false
@@ -23205,28 +23212,32 @@ var paper = (function() {
 		* Attempts to create a new shape item with same geometry as this path item,
 		* and inherits all settings from it, similar to {@link Item#clone()}.
 		*
-		* @param [insert=true] specifies whether the new shape should be
-		* inserted into the scene graph. When set to `true`, it is inserted above
-		* the path item
+		* @option [options.insert=settings.insertItems] {Boolean} specifies
+		*     whether the new shape should be inserted into the scene graph. When set
+		*     to `true`, it is inserted above the path item
+		*
+		* @param [options] the options, or a boolean for `options.insert`
 		* @return the newly created shape item with the same geometry as
 		* this path item if it can be matched, `null` otherwise
-		* @see Shape#toPath(insert)
+		* @see Shape#toPath(options)
 		*/
-		toShape(insert) {
-			return createShape(this, insert);
+		toShape(options) {
+			return createShape(this, options);
 		}
 		/**
-		* Creates a copy of the path, the way {@link Shape#toPath(insert)} converts
+		* Creates a copy of the path, the way {@link Shape#toPath(options)} converts
 		* a shape, so that both can be converted to paths alike.
 		*
-		* @param [insert=true] specifies whether the new path should be inserted
-		*     into the scene graph. When set to `true`, it is inserted above the
-		*     path item
+		* @option [options.insert=settings.insertItems] {Boolean} specifies
+		*     whether the new path should be inserted into the scene graph. When set
+		*     to `true`, it is inserted above the path item
+		*
+		* @param [options] the options, or a boolean for `options.insert`
 		* @return the copy of the path
-		* @see Shape#toPath(insert)
+		* @see Shape#toPath(options)
 		*/
-		toPath(insert) {
-			return this.clone(insert);
+		toPath(options) {
+			return this.clone(options);
 		}
 		compare(path) {
 			return path instanceof Path ? compareCurves(this.curves.map((curve) => curve.values), path.curves.map((curve) => curve.values)) : super.compare(path);
@@ -24128,8 +24139,7 @@ var paper = (function() {
 		return placeResult(path1, compoundPath.reduce(reduceOptions), options, [path2 ?? []].flat());
 	}
 	function placeResult(item, result, options, others = []) {
-		const { insert = getScope().settings.insertItems } = options ?? {};
-		if (insert) {
+		if (shouldInsert(options)) {
 			let above = item;
 			for (const other of others) if (item.isSibling(other) && other.index > above.index) above = other;
 			result.insertAbove(above);
@@ -24766,7 +24776,7 @@ var paper = (function() {
 		path._closed = closed;
 		return path.set(props);
 	}
-	function createShape(path, insert) {
+	function createShape(path, options) {
 		if (!path._closed) return null;
 		const segments = path._segments;
 		let create;
@@ -24832,7 +24842,7 @@ var paper = (function() {
 			shape.rotate(topCenter.subtract(center).angle + 90, center);
 			shape._matrix.prepend(path._matrix);
 			shape.copyAttributes(path, true);
-			if (insert ?? getScope().settings.insertItems) shape.insertAbove(path);
+			if (shouldInsert(options)) shape.insertAbove(path);
 			return shape;
 		}
 		return null;
@@ -25603,11 +25613,14 @@ var paper = (function() {
 		* fontkit shapes, see `paper/fontkit`, so all its runs need to be set in
 		* them, and none can mix directions, such as Hebrew with numbers.
 		*
-		* @param insert specifies whether the group should be inserted into the
-		*     scene graph, above the text item, `settings.insertItems` by default
+		* @option [options.insert=settings.insertItems] {Boolean} specifies
+		*     whether the group should be inserted into the scene graph. When set
+		*     to `true`, it is inserted above the text item
+		*
+		* @param [options] the options, or a boolean for `options.insert`
 		* @return the group of the outlines
 		*/
-		createOutlines(insert) {
+		createOutlines(options) {
 			if (!this._isOutlined()) throw new Error("Unable to create outlines of text that fontkit does not shape, see paper/fontkit.");
 			const group = new Group({ insert: false });
 			group.copyAttributes(this);
@@ -25615,7 +25628,7 @@ var paper = (function() {
 			const inverse = this._matrix.inverted();
 			if (inverse) for (const path of paths) path._style._transformColors(inverse);
 			group.addChildren(paths);
-			if (insert ?? getScope().settings.insertItems) group.insertAbove(this);
+			if (shouldInsert(options)) group.insertAbove(this);
 			return group;
 		}
 		_isOutlined() {
@@ -25816,7 +25829,6 @@ var paper = (function() {
 		static {
 			registerClasses$1({ TextItem: this });
 			Object.assign(this.prototype, {
-				_applyMatrix: false,
 				_canApplyMatrix: false,
 				_serializeFields: {
 					...Item.prototype._serializeFields,
