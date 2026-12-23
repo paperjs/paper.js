@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Item, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Size, Style, SwatchDefinition, SymbolDefinition, SymbolItem, View, defineEvents, canDrawInSteps, createDrawState, drawIsolatedItems, drawItem, CanvasSelectionTarget, drawSelection, deprecate, exportJson, findFeature, getFeature, getItems, hitTest, hitTestAll, hitTestChildren, importJsonInto, registerClasses, releaseShelves, serialize, splice } from "../internal.js";
+import { ChangeFlag, Item, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Size, Style, SwatchDefinition, SymbolDefinition, SymbolItem, View, defineEvents, canDrawInSteps, createDrawState, drawIsolatedItems, drawItem, CanvasSelectionTarget, drawSelection, deprecate, exportJson, getFeature, getItems, hitTest, hitTestAll, hitTestChildren, importJsonInto, insertItems, insertLayers, registerClasses, releaseShelves, removeItems, serialize } from "../internal.js";
 /**
  * A Project object in Paper.js is what usually is referred to as the document:
  * The top level object that holds all the items contained in the scene graph.
@@ -205,10 +205,7 @@ export class Project extends PaperScopeItem {
      * Clears the project by removing all {@link Project#layers}.
      */
     clear() {
-        const children = this._children;
-        for (let i = children.length - 1; i >= 0; i--) {
-            children[i].remove();
-        }
+        removeItems(this);
     }
     /**
      * Checks whether the project has any content or not.
@@ -431,50 +428,11 @@ export class Project extends PaperScopeItem {
      * @return the inserted layer, or `null` if inserting was not possible
      */
     insertLayer(index, layer) {
-        // Layers from a project with another host bring copies of its
-        // definitions along, see paper/hosted:
-        const hosted = layer instanceof Layer && findFeature('hosted');
-        return hosted
-            ? hosted.insert(this, [layer], () => this.#insertLayer(index, layer))
-            : this.#insertLayer(index, layer);
+        return insertItems(this, index, [layer])?.[0] ?? null;
     }
-    #insertLayer(index, layer) {
-        if (layer instanceof Layer) {
-            const isActive = this._activeLayer === layer;
-            // Notify parent of change. Don't notify item itself yet, as we're doing
-            // so when adding it to the new owner below.
-            layer._remove({ notifySelf: false });
-            splice(this._children, [layer], index, 0);
-            layer._setProject(this);
-            layer._installEvents(true);
-            // Set the name again to make sure all name lookup structures are kept
-            // in sync.
-            const name = layer._name;
-            if (name) {
-                layer.name = name;
-            }
-            // See Item#_remove() for an explanation of this:
-            if (this._changes) {
-                layer._changed(ChangeFlag.STRUCTURE);
-            }
-            this._view?._invalidate(layer);
-            // Keep the active layer active when moving it among the layers, and
-            // activate this layer if there was none before:
-            if (isActive || !this._activeLayer) {
-                this._activeLayer = layer;
-            }
-            return layer;
-        }
-        else {
-            return null;
-        }
-    }
-    // Does the same as Item#_insertItem(), so either can own items in #copyTo()
-    // and through _getOwner() in the Item#insert*() methods. Items other than
-    // layers go into the active layer, or a new one:
-    _insertItem(index, item) {
-        return (this.insertLayer(index, item) ||
-            this.activeLayer.insertChild(index, item));
+    // Projects only hold layers, see insertItems():
+    _acceptItems(items) {
+        return items.filter(item => item instanceof Layer);
     }
     /**
      * {@grouptitle Hit-testing, Fetching and Matching Items}
@@ -833,7 +791,8 @@ export class Project extends PaperScopeItem {
         // it's empty.
         const layer = this._activeLayer;
         const hosting = this._hosting;
-        return importJsonInto(json, layer?.isEmpty() ? layer : null, hosting && (key => hosting.getDefinition(key)));
+        const result = importJsonInto(json, layer?.isEmpty() ? layer : null, hosting && (key => hosting.getDefinition(key)));
+        return insertLayers(result, this);
     }
     /**
      * @deprecated use {@link #importJson()} instead

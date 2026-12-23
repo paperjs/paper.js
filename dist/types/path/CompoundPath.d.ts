@@ -95,7 +95,7 @@ export declare class CompoundPath extends PathItem {
     _initializeContent(project: Project): void;
     _transformContent(matrix: Matrix, options?: InternalTransformOptions): boolean;
     _getPaths(): Path[];
-    insertChildren(index: number | undefined, items: (Item | SegmentLike[] | null)[] | SegmentLike[]): Item[] | null;
+    _acceptItems(items: any[]): Path[];
     /**
      * Reduces the compound path: reduces its paths, see
      * {@link Path#reduce(options)}, and removes the empty ones. A compound path
@@ -186,4 +186,7 @@ export declare class CompoundPath extends PathItem {
     flatten(flatness?: number): this;
     smooth(options?: PathSmoothOptions): this;
     simplify(options?: PathSimplifyOptions | number): boolean;
+}
+export interface CompoundPath {
+    insertChildren(index: number | undefined, items: (Item | SegmentLike[] | null)[] | SegmentLike[]): Item[] | null;
 }

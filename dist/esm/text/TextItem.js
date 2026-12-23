@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Group, HitResult, Item, Line, Matrix, Point, Style, TextRange, TextStory, createPathItem, drawRectangle, equals, getScope, getTextBox, getViewMatrix, itemKeys, paragraphKeys, parseSvgPath, registerClasses, serialize, setStyles, textStyleDefaults, transformSegments } from "../internal.js";
+import { ChangeFlag, Group, HitResult, Item, Line, Matrix, Point, Style, TextRange, TextStory, createPathItem, drawRectangle, equals, getScope, getTextBox, getViewMatrix, itemKeys, moveItems, paragraphKeys, parseSvgPath, registerClasses, removeItems, serialize, setStyles, textStyleDefaults, transformSegments } from "../internal.js";
 const { max, PI } = Math;
 // The outline of underlines and strikethroughs, scaled to their size:
 const barOutline = parseSvgPath('M0,0h1v1h-1z');
@@ -176,9 +176,9 @@ export class TextItem extends Item {
         return this._children && this._children[0] || null;
     }
     set textPath(path) {
-        this.removeChildren();
-        if (path) {
-            this.addChild(path);
+        if (this._children) {
+            removeItems(this);
+            moveItems(this, undefined, path ? [path] : []);
         }
         this._changed(ChangeFlag.GEOMETRY);
     }

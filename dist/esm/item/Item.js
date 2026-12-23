@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, CompoundPath, Emitter, Group, HitResult, ItemSelection, Layer, LinkedPoint, LinkedRectangle, Matrix, Path, Point, Rectangle, Size, Style, SymbolDefinition, addNamed, checkName, clearBoundsCache, clone, createTransform, defineEvents, defineStyleAccessors, deprecate, deserialize, equals, expandItem, exportJson, findFeature, getCachedBounds, getCombinedBounds, getFeature, getItemBounds, getItems, getScope, getUid, hitTest, hitTestAll, hitTestChildren, hitTestItem, intersectsItem, isPlainObject, isZero, itemStyleDefaults, matchItem, registerClasses, removeNamed, serialize, setMatrix, setStrokeBounds, splice, splitDictionary, transformItem, updateBoundsCache } from "../internal.js";
+import { ChangeFlag, CompoundPath, Emitter, Group, HitResult, ItemSelection, Layer, LinkedPoint, LinkedRectangle, Matrix, Path, Point, Project, Rectangle, Size, Style, SymbolDefinition, addNamed, checkName, clearBoundsCache, clone, createTransform, defineEvents, defineStyleAccessors, deprecate, deserialize, equals, expandItem, exportJson, findFeature, getCachedBounds, getCombinedBounds, getFeature, getItemBounds, getItems, getScope, getUid, hitTest, hitTestAll, hitTestChildren, hitTestItem, insertItem, insertItems, intersectsItem, isPlainObject, isZero, itemStyleDefaults, matchItem, moveItems, registerClasses, removeItems, removeNamed, serialize, setMatrix, setStrokeBounds, splice, splitDictionary, transformItem, updateActiveLayer, updateBoundsCache } from "../internal.js";
 const { min, max } = Math;
 const previewBoundsOptions = { stroke: true, shadow: true };
 /**
@@ -121,12 +121,9 @@ export class Item extends Emitter {
         // props.insert or settings.insertItems is false.
         if (internal ||
             insert === false ||
-            !settings.insertItems && insert !== true) {
+            !settings.insertItems && insert !== true ||
+            !this.addTo(parent || project)) {
             this._setProject(project);
-        }
-        else {
-            ;
-            (parent || project)._insertItem(undefined, this);
         }
         // Filter out Item.NO_INSERT before set(), for performance reasons.
         if (hasProps && props !== Item.NO_INSERT) {
@@ -1238,14 +1235,12 @@ export class Item extends Emitter {
         return this._parent;
     }
     set parent(item) {
-        item.addChild(this);
+        this.addTo(item);
     }
-    /**
-     * Returns the owner, either the parent, or the project for top-level
-     * layers. See Layer#_getOwner()
-     */
+    // Returns the owner, either the parent, or the project for top-level layers,
+    // the only items with an index but no parent:
     _getOwner() {
-        return this._parent;
+        return this._parent ?? (this._index != null ? this._project : null);
     }
     /**
      * The children items contained within this item. Items that define a
@@ -1347,10 +1342,9 @@ export class Item extends Emitter {
         return this._index;
     }
     set index(index) {
-        const parent = this._parent;
-        const children = parent?._children;
-        if (children) {
-            parent.insertChildren(index in children ? index : undefined, [this]);
+        const owner = this._getOwner();
+        if (owner) {
+            insertItem(owner, index in owner._children ? index : undefined, this);
         }
     }
     equals(item) {
@@ -1464,9 +1458,7 @@ export class Item extends Emitter {
         const children = source._children;
         if (children) {
             // Clone all children and add them to the copy.
-            for (const child of children) {
-                this.addChild(child.clone(false));
-            }
+            moveItems(this, undefined, children.map(child => child.clone(false)));
         }
     }
     /**
@@ -1920,7 +1912,9 @@ export class Item extends Emitter {
         // null).
         const hosting = this._project._hosting;
         const result = importJsonInto(data, this, hosting && (key => hosting.getDefinition(key)), exclude);
-        return result !== this ? this.addChild(result) : result;
+        return result === this
+            ? result
+            : this.addChildren([result].flat())?.[0] ?? null;
     }
     // Sets the fields of imported JSON. The paths of compound paths take the
     // styles as their own, as they serialize them, see #_serialize():
@@ -2111,69 +2105,12 @@ export class Item extends Emitter {
      *     possible
      */
     insertChildren(index, items) {
-        // Items of a host reorder the children they leave and join, and items
-        // from another host bring copies of its definitions, see paper/hosted:
-        const hosted = findFeature('hosted');
-        return hosted
-            ? hosted.insert(this, items, () => this._insertChildren(index, items))
-            : this._insertChildren(index, items);
+        return insertItems(this, index, items);
     }
-    _insertChildren(index, items) {
-        const children = this._children;
-        if (children && items.length) {
-            // Copy the items, as they may be an Item#children array, and leave
-            // out the missing ones:
-            const list = items.filter(item => item != null);
-            // Remove the items from their parents first, since they might be
-            // inserted into their own parents, affecting indices.
-            // Use the loop also to filter invalid items.
-            const inserted = new Set();
-            for (let i = list.length - 1; i >= 0; i--) {
-                const item = list[i];
-                // If an item was inserted already, it must be included multiple
-                // times in the items array. Only insert once. Also leave out
-                // this item and its ancestors, which would create a cycle:
-                if (inserted.has(item) || item === this || this.isDescendant(item)) {
-                    list.splice(i, 1);
-                }
-                else {
-                    // Notify parent of change. Don't notify item itself yet,
-                    // as we're doing so when adding it to the new owner below.
-                    item._remove({ notifySelf: false });
-                    inserted.add(item);
-                }
-            }
-            if (!list.length) {
-                return null;
-            }
-            splice(children, list, index, 0);
-            const project = this._project;
-            // See #_remove() for an explanation of this:
-            const notifySelf = project._changes;
-            for (const item of list) {
-                const name = item._name;
-                item._parent = this;
-                item._setProject(project);
-                item._installEvents(true);
-                // Set the name again to make sure all name lookup structures
-                // are kept in sync.
-                if (name) {
-                    item.name = name;
-                }
-                if (notifySelf) {
-                    item._changed(ChangeFlag.STRUCTURE);
-                }
-                project._view?._invalidate(item);
-            }
-            this._changed(ChangeFlag.CHILDREN);
-            return list;
-        }
-        return null;
-    }
-    // Internal alias, so both Project and Item can be used in #copyTo(), and
-    // through _getOwner() in the various Item#insert*() methods.
-    _insertItem(index, item) {
-        return this.insertChild(index, item);
+    // Returns the items that this one takes as its children, see insertItems():
+    // @overridable
+    _acceptItems(items) {
+        return this._hasChildren ? items : [];
     }
     /**
      * Inserts this item in relation to a specified other item, for
@@ -2185,14 +2122,11 @@ export class Item extends Emitter {
      */
     _insertAt(item, offset) {
         const owner = item._getOwner();
-        // Only insert if the item is neither `this` nor inside it, and if it
-        // actually has an owner into which we can insert.
-        if (item !== this && owner && !this.isAncestor(item)) {
-            // Notify parent of change. Don't notify item itself yet,
-            // as we're doing so when adding it to the new owner below.
-            this._remove({ notifySelf: false });
-            owner._insertItem(item._index + offset, this);
-            return this;
+        if (item !== this && owner) {
+            // Items above this one move down when it is removed first:
+            const isAbove = this._getOwner() === owner && this._index < item._index;
+            const index = item._index + offset - (isAbove ? 1 : 0);
+            return insertItem(owner, index, this);
         }
         return null;
     }
@@ -2220,7 +2154,7 @@ export class Item extends Emitter {
      * @return the item itself, or `null` if it has no parent
      */
     sendToBack() {
-        return this._getOwner()?._insertItem(0, this) ?? null;
+        return insertItem(this._getOwner(), 0, this);
     }
     /**
      * Brings this item to the front of all other items within the same parent.
@@ -2228,17 +2162,19 @@ export class Item extends Emitter {
      * @return the item itself, or `null` if it has no parent
      */
     bringToFront() {
-        return this._getOwner()?._insertItem(undefined, this) ?? null;
+        return insertItem(this._getOwner(), undefined, this);
     }
     /**
      * Adds it to the specified owner, which can be either an {@link Item} or a
-     * {@link Project}.
+     * {@link Project}. In a project, layers go to the end of its
+     * {@link Project#layers}, and other items into its
+     * {@link Project#activeLayer}.
      *
      * @param owner the item or project to add the item to
      * @return the item itself, or `null` if the owner can't contain items
      */
     addTo(owner) {
-        return owner._insertItem(undefined, this);
+        return insertItem(owner, undefined, this);
     }
     /**
      * Clones the item and adds it to the specified owner, which can be either
@@ -2254,7 +2190,8 @@ export class Item extends Emitter {
     /**
      * If this is a group, layer or compound-path with only one child-item,
      * the child-item is moved outside and the parent is erased. Otherwise, the
-     * item itself is returned unmodified.
+     * item itself is returned unmodified, as is a top-level layer whose child
+     * isn't a layer.
      *
      * @param [options] the options passed on to {@link
      *     Path#reduce(options)}
@@ -2262,18 +2199,22 @@ export class Item extends Emitter {
      */
     reduce(options) {
         const children = this._children;
-        if (children?.length === 1) {
+        const owner = this._getOwner();
+        if (children?.length === 1 &&
+            (!owner || owner._acceptItems(children).length)) {
             // Apply the matrix to the content first, so that the child keeps its
             // place, and the width of its strokes:
             transformItem(this, null, { setApplyMatrix: true });
             const child = children[0].reduce(options);
             // Make sure the reduced item has the same parent as the original.
-            if (this._parent) {
-                child.insertAbove(this);
-                this.remove();
+            if (!owner) {
+                child.remove();
+            }
+            else if (!child.insertAbove(this)) {
+                return this;
             }
             else {
-                child.remove();
+                this.remove();
             }
             return child;
         }
@@ -2289,20 +2230,18 @@ export class Item extends Emitter {
         }
     }
     /**
-     * Removes the item from its parent's children list.
+     * Removes the item from its owner's children list, or leaves it there with
+     * its index, for removeItems() to remove it along with others.
      */
-    _remove({ notifySelf = true, notifyParent = true } = {}) {
+    _remove({ notifySelf = true, notifyOwner = true, splice: isSpliced = true } = {}) {
         const owner = this._getOwner();
         const project = this._project;
-        const index = this._index;
         this._style._dispose();
         if (owner) {
-            // Handle named children separately from index:
             if (this._name) {
                 this._removeNamed();
             }
-            // Uninstall events while still inserted, as layers aren't anymore
-            // after splice() below.
+            // Uninstall events while still inserted:
             this._installEvents(false);
             // Notify self of the insertion change while still inserted, so it
             // is logged. We only need this notification if we're tracking
@@ -2311,23 +2250,16 @@ export class Item extends Emitter {
                 this._changed(ChangeFlag.STRUCTURE);
             }
             project._view?._invalidate(this);
-            // Handle index separately from owner: There are situations where
-            // the item is already removed from its list through splice()
-            // and index set to null, but the owner is still set,
-            // e.g. in #removeChildren():
-            if (index != null) {
-                // Only required for layers but not enough to merit an override.
-                if (project._activeLayer === this) {
-                    const sibling = this.nextSibling ?? this.previousSibling;
-                    project._activeLayer = sibling;
-                }
+            this._parent = null;
+            if (isSpliced) {
+                const index = this._index;
                 splice(owner._children, null, index, 1);
+                updateActiveLayer(owner, index);
             }
             // Notify owner of changed children (this can be the project too).
-            if (notifyParent) {
+            if (notifyOwner) {
                 owner._changed(ChangeFlag.CHILDREN, this);
             }
-            this._parent = null;
             return true;
         }
         return false;
@@ -2352,29 +2284,16 @@ export class Item extends Emitter {
      */
     replaceWith(...items) {
         const isReplaced = (items.length > 0 &&
-            items.every(item => item.insertBelow(this)));
+            // Items beside top-level layers go into the active one, see insertItem(),
+            // which may be this one:
+            items.every(item => item.insertBelow(this) && !this.isAncestor(item)));
         if (isReplaced) {
             this.remove();
         }
         return isReplaced;
     }
     removeChildren(start = 0, end) {
-        const children = this._children;
-        if (!children) {
-            return null;
-        }
-        // Use splice(), which adjusts #_index for the items above, and
-        // deletes it for the removed items. Calling #_remove() afterwards is
-        // fine, since it only calls splice() if #_index is set.
-        const removed = splice(children, null, start, (end ?? children.length) - start);
-        for (let i = removed.length - 1; i >= 0; i--) {
-            // Don't notify parent each time, notify it separately after.
-            removed[i]._remove({ notifyParent: false });
-        }
-        if (removed.length > 0) {
-            this._changed(ChangeFlag.CHILDREN);
-        }
-        return removed;
+        return this._children ? removeItems(this, start, end) : null;
     }
     /**
      * Removes all of the item's {@link #children} (if any), as
@@ -2505,7 +2424,7 @@ export class Item extends Emitter {
      * @return {@true if the item is inserted into the scene graph}
      */
     isInserted() {
-        return !!this._parent?.isInserted();
+        return this._parent ? this._parent.isInserted() : this._index != null;
     }
     /**
      * Checks if this item is above the specified item in the stacking order
@@ -3339,13 +3258,23 @@ export class Item extends Emitter {
  * Imports (deserializes) the JSON data of a value that `exportJson()`,
  * {@link Item#exportJson(options)} or {@link Project#exportJson(options)}
  * exported. Items are created without being inserted, except for layers,
- * which go into the active project.
+ * which go into the active project, unless they are inside other items.
  *
  * @param json the JSON data to import
  * @return the imported value
  */
 export function importJson(json) {
-    return importJsonInto(json);
+    return insertLayers(importJsonInto(json), getScope().project);
+}
+// Adds the layers of the imported value to the project, and activates them:
+export function insertLayers(value, project) {
+    for (const layer of [value].flat()) {
+        if (layer instanceof Layer && !layer.isInserted()) {
+            project.addLayer(layer);
+            layer.activate();
+        }
+    }
+    return value;
 }
 // Imports JSON data into the target if it is of the class of the data's root,
 // see Item#importJson() and Project#importJson(). References of the form
@@ -3364,12 +3293,8 @@ export function importJsonInto(json, target, resolve, exclude) {
             target = null;
             return item._setImported(args[0], exclude);
         }
-        // Insert only layers, created on the fly in the active project into
-        // which we're importing:
-        const isLayer = ctor === Layer || ctor.prototype instanceof Layer;
         if (args.length === 1 &&
             ctor.prototype instanceof Item &&
-            !isLayer &&
             isPlainObject(args[0])) {
             args[0].insert = false;
         }

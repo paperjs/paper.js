@@ -50,35 +50,27 @@ export class CompoundPath extends PathItem {
     _getPaths() {
         return this._children;
     }
-    insertChildren(index, items) {
-        // If we're passed a segment array describing a simple path instead of a
-        // compound-path, wrap it in another array to turn it into the array
-        // notation for compound-paths.
-        let list = items;
-        const [first] = list;
-        if (first && typeof first[0] === 'number') {
-            list = [list];
-        }
-        // Perform some conversions depending on the type of item passed:
-        // Convert array-notation to paths, and expand compound-paths in the
-        // items list by adding their children to the list, replacing their parent.
-        for (let i = list.length - 1; i >= 0; i--) {
-            const item = list[i];
-            // Clone the list array before modifying it, as it may be a passed
-            // children array from another item.
-            if (list === items && !(item instanceof Path)) {
-                list = list.slice();
-            }
+    // Compound paths take paths, also as segment arrays, and the paths of other
+    // compound paths, which these replace:
+    // @override
+    _acceptItems(items) {
+        // Wrap a segment array describing a simple path in another array, to turn
+        // it into the array notation for compound paths:
+        const list = typeof items[0]?.[0] === 'number' ? [items] : items;
+        return list.flatMap(item => {
             if (Array.isArray(item)) {
-                list[i] = new Path({ segments: item, insert: false });
+                return new Path({ segments: item, insert: false });
             }
-            else if (item instanceof CompoundPath) {
+            else if (item instanceof CompoundPath && item !== this) {
                 // Compound paths always have children:
-                list.splice(i, 1, ...item.removeChildren());
+                const paths = item.removeChildren();
                 item.remove();
+                return paths;
             }
-        }
-        return super.insertChildren(index, list);
+            else {
+                return item instanceof Path ? item : [];
+            }
+        });
     }
     /**
      * Reduces the compound path: reduces its paths, see

@@ -25,13 +25,6 @@ export class Layer extends Group {
             this.activate();
         }
     }
-    // The owner of top-level layers is the project, if they are inserted in it:
-    _getOwner() {
-        return this._parent || (this._index != null ? this._project : null);
-    }
-    isInserted() {
-        return this._parent ? super.isInserted() : this._index != null;
-    }
     /**
      * Activates the layer.
      *
@@ -44,18 +37,6 @@ export class Layer extends Group {
      */
     activate() {
         this._project._activeLayer = this;
-    }
-    // Removing the active layer hands the active state on, see Item#_remove(),
-    // but moving it among the layers of its project keeps it active:
-    // @override
-    _insertAt(item, offset) {
-        const project = this._project;
-        const isActive = project._activeLayer === this;
-        const inserted = super._insertAt(item, offset);
-        if (isActive && item._getOwner() === project) {
-            this.activate();
-        }
-        return inserted;
     }
     _hitTestSelf() {
         return null;

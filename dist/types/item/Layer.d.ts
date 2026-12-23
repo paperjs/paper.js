@@ -1,7 +1,6 @@
 import { Group } from '../internal.ts';
 import type { Item } from './Item.ts';
 import type { ItemProps } from './props.ts';
-import type { Project } from './Project.ts';
 /**
  * The Layer item represents a layer in a Paper.js project.
  *
@@ -58,8 +57,6 @@ export declare class Layer extends Group {
      * @param children the items that will be added to the newly created layer
      */
     constructor(...children: Item[]);
-    _getOwner(): Item | Project | null;
-    isInserted(): boolean;
     /**
      * Activates the layer.
      *
@@ -71,7 +68,6 @@ export declare class Layer extends Group {
      * console.log(project.activeLayer == firstLayer); // true
      */
     activate(): void;
-    _insertAt(item: Item, offset: number): this | null;
     _hitTestSelf(): null;
     _updateTextWrap(item?: Item, remove?: boolean): void;
 }

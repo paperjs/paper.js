@@ -604,11 +604,6 @@ export class DocumentHosting {
             }
             else {
                 this.setChildren(project, this.host.getChildren(null));
-                // The first layer becomes active when the active one is gone:
-                const active = project._activeLayer;
-                if (!active || !project._children.includes(active)) {
-                    project._activeLayer = project._children[0] ?? null;
-                }
             }
         }
     }
@@ -762,6 +757,10 @@ export class DocumentHosting {
             // What loads again right away, see #unload():
             for (const reload of reloads) {
                 reload();
+            }
+            // The first layer becomes active when the active one is gone:
+            if (!project._activeLayer?.isInserted()) {
+                project._activeLayer = project._children[0] ?? null;
             }
         });
         // What the host changed needs drawing again:

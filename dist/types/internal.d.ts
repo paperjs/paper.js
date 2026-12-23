@@ -43,6 +43,7 @@ export * from './style/Style.ts';
 export * from './scope/PaperScope.ts';
 export * from './scope/PaperScopeItem.ts';
 export * from './item/Item.ts';
+export * from './item/container.ts';
 export * from './item/Group.ts';
 export * from './item/Layer.ts';
 export * from './item/Shape.ts';

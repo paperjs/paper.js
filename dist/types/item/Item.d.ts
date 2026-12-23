@@ -1,4 +1,4 @@
-import { Emitter, HitResult, Layer, Matrix, Point, Rectangle, Size, Style, SymbolDefinition } from '../internal.ts';
+import { Emitter, HitResult, Layer, Matrix, Point, Project, Rectangle, Size, Style, SymbolDefinition } from '../internal.ts';
 import type { PaperScope } from '../scope/PaperScope.ts';
 import type { ExpandOptions } from './expand.ts';
 import type { EffectInstance, EffectInstanceProps } from './EffectInstance.ts';
@@ -7,7 +7,6 @@ import type { Tween } from '../anim/Tween.ts';
 import type { PointLike, SelectablePoint } from '../basic/Point.ts';
 import type { RectangleLike, SelectableRectangle } from '../basic/Rectangle.ts';
 import type { ItemStyleProperties, StyleKey, StyleValues } from '../style/Style.ts';
-import type { Project } from './Project.ts';
 import type { View } from '../view/View.ts';
 import type { PathItem } from '../path/PathItem.ts';
 import type { ItemDefinition } from './ItemDefinition.ts';
@@ -773,10 +772,6 @@ export declare class Item extends Emitter {
      */
     get parent(): Item | null;
     set parent(item: Item);
-    /**
-     * Returns the owner, either the parent, or the project for top-level
-     * layers. See Layer#_getOwner()
-     */
     _getOwner(): Item | Project | null;
     /**
      * The children items contained within this item. Items that define a
@@ -1413,8 +1408,7 @@ export declare class Item extends Emitter {
      *     possible
      */
     insertChildren(index: number | undefined, items: (Item | null)[]): Item[] | null;
-    _insertChildren(index: number | undefined, items: (Item | null)[]): Item[] | null;
-    _insertItem<T extends Item>(index: number | undefined, item: T): T | null;
+    _acceptItems(items: any[]): any[];
     /**
      * Inserts this item in relation to a specified other item, for
      * {@link #insertAbove(item)} and {@link #insertBelow(item)}.
@@ -1452,7 +1446,9 @@ export declare class Item extends Emitter {
     bringToFront(): this | null;
     /**
      * Adds it to the specified owner, which can be either an {@link Item} or a
-     * {@link Project}.
+     * {@link Project}. In a project, layers go to the end of its
+     * {@link Project#layers}, and other items into its
+     * {@link Project#activeLayer}.
      *
      * @param owner the item or project to add the item to
      * @return the item itself, or `null` if the owner can't contain items
@@ -1470,7 +1466,8 @@ export declare class Item extends Emitter {
     /**
      * If this is a group, layer or compound-path with only one child-item,
      * the child-item is moved outside and the parent is erased. Otherwise, the
-     * item itself is returned unmodified.
+     * item itself is returned unmodified, as is a top-level layer whose child
+     * isn't a layer.
      *
      * @param [options] the options passed on to {@link
      *     Path#reduce(options)}
@@ -1484,11 +1481,13 @@ export declare class Item extends Emitter {
      */
     _removeNamed(): void;
     /**
-     * Removes the item from its parent's children list.
+     * Removes the item from its owner's children list, or leaves it there with
+     * its index, for removeItems() to remove it along with others.
      */
-    _remove({ notifySelf, notifyParent }?: {
+    _remove({ notifySelf, notifyOwner, splice: isSpliced }?: {
         notifySelf?: boolean | undefined;
-        notifyParent?: boolean | undefined;
+        notifyOwner?: boolean | undefined;
+        splice?: boolean | undefined;
     }): boolean;
     /**
      * Removes the item and all its children from the project. The item is not
@@ -2973,12 +2972,13 @@ export interface Item extends ItemStyleProperties {
  * Imports (deserializes) the JSON data of a value that `exportJson()`,
  * {@link Item#exportJson(options)} or {@link Project#exportJson(options)}
  * exported. Items are created without being inserted, except for layers,
- * which go into the active project.
+ * which go into the active project, unless they are inside other items.
  *
  * @param json the JSON data to import
  * @return the imported value
  */
 export declare function importJson(json: string | unknown[]): unknown;
+export declare function insertLayers<T>(value: T, project: Project): T;
 export declare function importJsonInto(json: string | any[], target?: Item | null, resolve?: ((key: string) => any) | null, exclude?: Record<string, boolean>): any;
 export declare function importWithStyle<T>(style: Style, importContent: () => T): T;
 export declare function countDrawHandlers(item: Item, sign: number): void;

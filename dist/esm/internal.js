@@ -59,6 +59,7 @@ export * from "./style/Style.js";
 export * from "./scope/PaperScope.js";
 export * from "./scope/PaperScopeItem.js";
 export * from "./item/Item.js";
+export * from "./item/container.js";
 export * from "./item/Group.js";
 export * from "./item/Layer.js";
 export * from "./item/Shape.js";

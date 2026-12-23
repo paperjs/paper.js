@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 23 05:04:06 2026 +0100
+ * Date: Wed Dec 23 11:59:04 2026 +0100
  *
  ***
  *
@@ -12407,8 +12407,7 @@ var paper = (function() {
 			if (point) matrix.translate(point);
 			matrix._owner = this;
 			this._initializeContent(project);
-			if (internal || insert === false || !settings.insertItems && insert !== true) this._setProject(project);
-			else (parent || project)._insertItem(void 0, this);
+			if (internal || insert === false || !settings.insertItems && insert !== true || !this.addTo(parent || project)) this._setProject(project);
 			if (hasProps && props !== Item.NO_INSERT) this.set(props, {
 				internal: true,
 				insert: true,
@@ -13287,14 +13286,10 @@ var paper = (function() {
 			return this._parent;
 		}
 		set parent(item) {
-			item.addChild(this);
+			this.addTo(item);
 		}
-		/**
-		* Returns the owner, either the parent, or the project for top-level
-		* layers. See Layer#_getOwner()
-		*/
 		_getOwner() {
-			return this._parent;
+			return this._parent ?? (this._index != null ? this._project : null);
 		}
 		/**
 		* The children items contained within this item. Items that define a
@@ -13394,9 +13389,8 @@ var paper = (function() {
 			return this._index;
 		}
 		set index(index) {
-			const parent = this._parent;
-			const children = parent?._children;
-			if (children) parent.insertChildren(index in children ? index : void 0, [this]);
+			const owner = this._getOwner();
+			if (owner) insertItem(owner, index in owner._children ? index : void 0, this);
 		}
 		equals(item) {
 			return item === this || item && this.className === item.className && this._style.equals(item._style) && this._matrix.equals(item._matrix) && this._locked === item._locked && this._visible === item._visible && this._blendMode === item._blendMode && this._opacity === item._opacity && this._clipMask === item._clipMask && this._guide === item._guide && equals(this._textWrap, item._textWrap) && equals(this.effects, item.effects) && this._equals(item) || false;
@@ -13468,7 +13462,7 @@ var paper = (function() {
 		*/
 		copyContent(source) {
 			const children = source._children;
-			if (children) for (const child of children) this.addChild(child.clone(false));
+			if (children) moveItems(this, void 0, children.map((child) => child.clone(false)));
 		}
 		/**
 		* Copies all attributes of the specified item over to this item. This
@@ -13851,7 +13845,7 @@ var paper = (function() {
 			}
 			const hosting = this._project._hosting;
 			const result = importJsonInto(data, this, hosting && ((key) => hosting.getDefinition(key)), exclude);
-			return result !== this ? this.addChild(result) : result;
+			return result === this ? result : this.addChildren([result].flat())?.[0] ?? null;
 		}
 		_setImported(props, exclude) {
 			if (this.style !== this._style) {
@@ -14038,42 +14032,10 @@ var paper = (function() {
 		*     possible
 		*/
 		insertChildren(index, items) {
-			const hosted = findFeature("hosted");
-			return hosted ? hosted.insert(this, items, () => this._insertChildren(index, items)) : this._insertChildren(index, items);
+			return insertItems(this, index, items);
 		}
-		_insertChildren(index, items) {
-			const children = this._children;
-			if (children && items.length) {
-				const list = items.filter((item) => item != null);
-				const inserted = /* @__PURE__ */ new Set();
-				for (let i = list.length - 1; i >= 0; i--) {
-					const item = list[i];
-					if (inserted.has(item) || item === this || this.isDescendant(item)) list.splice(i, 1);
-					else {
-						item._remove({ notifySelf: false });
-						inserted.add(item);
-					}
-				}
-				if (!list.length) return null;
-				splice(children, list, index, 0);
-				const project = this._project;
-				const notifySelf = project._changes;
-				for (const item of list) {
-					const name = item._name;
-					item._parent = this;
-					item._setProject(project);
-					item._installEvents(true);
-					if (name) item.name = name;
-					if (notifySelf) item._changed(ChangeFlag.STRUCTURE);
-					project._view?._invalidate(item);
-				}
-				this._changed(ChangeFlag.CHILDREN);
-				return list;
-			}
-			return null;
-		}
-		_insertItem(index, item) {
-			return this.insertChild(index, item);
+		_acceptItems(items) {
+			return this._hasChildren ? items : [];
 		}
 		/**
 		* Inserts this item in relation to a specified other item, for
@@ -14085,10 +14047,10 @@ var paper = (function() {
 		*/
 		_insertAt(item, offset) {
 			const owner = item._getOwner();
-			if (item !== this && owner && !this.isAncestor(item)) {
-				this._remove({ notifySelf: false });
-				owner._insertItem(item._index + offset, this);
-				return this;
+			if (item !== this && owner) {
+				const isAbove = this._getOwner() === owner && this._index < item._index;
+				const index = item._index + offset - (isAbove ? 1 : 0);
+				return insertItem(owner, index, this);
 			}
 			return null;
 		}
@@ -14116,7 +14078,7 @@ var paper = (function() {
 		* @return the item itself, or `null` if it has no parent
 		*/
 		sendToBack() {
-			return this._getOwner()?._insertItem(0, this) ?? null;
+			return insertItem(this._getOwner(), 0, this);
 		}
 		/**
 		* Brings this item to the front of all other items within the same parent.
@@ -14124,17 +14086,19 @@ var paper = (function() {
 		* @return the item itself, or `null` if it has no parent
 		*/
 		bringToFront() {
-			return this._getOwner()?._insertItem(void 0, this) ?? null;
+			return insertItem(this._getOwner(), void 0, this);
 		}
 		/**
 		* Adds it to the specified owner, which can be either an {@link Item} or a
-		* {@link Project}.
+		* {@link Project}. In a project, layers go to the end of its
+		* {@link Project#layers}, and other items into its
+		* {@link Project#activeLayer}.
 		*
 		* @param owner the item or project to add the item to
 		* @return the item itself, or `null` if the owner can't contain items
 		*/
 		addTo(owner) {
-			return owner._insertItem(void 0, this);
+			return insertItem(owner, void 0, this);
 		}
 		/**
 		* Clones the item and adds it to the specified owner, which can be either
@@ -14150,7 +14114,8 @@ var paper = (function() {
 		/**
 		* If this is a group, layer or compound-path with only one child-item,
 		* the child-item is moved outside and the parent is erased. Otherwise, the
-		* item itself is returned unmodified.
+		* item itself is returned unmodified, as is a top-level layer whose child
+		* isn't a layer.
 		*
 		* @param [options] the options passed on to {@link
 		*     Path#reduce(options)}
@@ -14158,13 +14123,13 @@ var paper = (function() {
 		*/
 		reduce(options) {
 			const children = this._children;
-			if (children?.length === 1) {
+			const owner = this._getOwner();
+			if (children?.length === 1 && (!owner || owner._acceptItems(children).length)) {
 				transformItem(this, null, { setApplyMatrix: true });
 				const child = children[0].reduce(options);
-				if (this._parent) {
-					child.insertAbove(this);
-					this.remove();
-				} else child.remove();
+				if (!owner) child.remove();
+				else if (!child.insertAbove(this)) return this;
+				else this.remove();
 				return child;
 			}
 			return this;
@@ -14177,24 +14142,25 @@ var paper = (function() {
 			if (owner) removeNamed(owner._children, owner._namedChildren, this._name, this);
 		}
 		/**
-		* Removes the item from its parent's children list.
+		* Removes the item from its owner's children list, or leaves it there with
+		* its index, for removeItems() to remove it along with others.
 		*/
-		_remove({ notifySelf = true, notifyParent = true } = {}) {
+		_remove({ notifySelf = true, notifyOwner = true, splice: isSpliced = true } = {}) {
 			const owner = this._getOwner();
 			const project = this._project;
-			const index = this._index;
 			this._style._dispose();
 			if (owner) {
 				if (this._name) this._removeNamed();
 				this._installEvents(false);
 				if (notifySelf && project._changes) this._changed(ChangeFlag.STRUCTURE);
 				project._view?._invalidate(this);
-				if (index != null) {
-					if (project._activeLayer === this) project._activeLayer = this.nextSibling ?? this.previousSibling;
-					splice(owner._children, null, index, 1);
-				}
-				if (notifyParent) owner._changed(ChangeFlag.CHILDREN, this);
 				this._parent = null;
+				if (isSpliced) {
+					const index = this._index;
+					splice(owner._children, null, index, 1);
+					updateActiveLayer(owner, index);
+				}
+				if (notifyOwner) owner._changed(ChangeFlag.CHILDREN, this);
 				return true;
 			}
 			return false;
@@ -14218,17 +14184,12 @@ var paper = (function() {
 		* @return {@true if the item was replaced}
 		*/
 		replaceWith(...items) {
-			const isReplaced = items.length > 0 && items.every((item) => item.insertBelow(this));
+			const isReplaced = items.length > 0 && items.every((item) => item.insertBelow(this) && !this.isAncestor(item));
 			if (isReplaced) this.remove();
 			return isReplaced;
 		}
 		removeChildren(start = 0, end) {
-			const children = this._children;
-			if (!children) return null;
-			const removed = splice(children, null, start, (end ?? children.length) - start);
-			for (let i = removed.length - 1; i >= 0; i--) removed[i]._remove({ notifyParent: false });
-			if (removed.length > 0) this._changed(ChangeFlag.CHILDREN);
-			return removed;
+			return this._children ? removeItems(this, start, end) : null;
 		}
 		/**
 		* Removes all of the item's {@link #children} (if any), as
@@ -14341,7 +14302,7 @@ var paper = (function() {
 		* @return {@true if the item is inserted into the scene graph}
 		*/
 		isInserted() {
-			return !!this._parent?.isInserted();
+			return this._parent ? this._parent.isInserted() : this._index != null;
 		}
 		/**
 		* Checks if this item is above the specified item in the stacking order
@@ -15138,13 +15099,20 @@ var paper = (function() {
 	* Imports (deserializes) the JSON data of a value that `exportJson()`,
 	* {@link Item#exportJson(options)} or {@link Project#exportJson(options)}
 	* exported. Items are created without being inserted, except for layers,
-	* which go into the active project.
+	* which go into the active project, unless they are inside other items.
 	*
 	* @param json the JSON data to import
 	* @return the imported value
 	*/
 	function importJson(json) {
-		return importJsonInto(json);
+		return insertLayers(importJsonInto(json), getScope().project);
+	}
+	function insertLayers(value, project) {
+		for (const layer of [value].flat()) if (layer instanceof Layer && !layer.isInserted()) {
+			project.addLayer(layer);
+			layer.activate();
+		}
+		return value;
 	}
 	function importJsonInto(json, target, resolve, exclude) {
 		return importWithStyle(new Style(), () => deserialize(typeof json === "string" ? JSON.parse(json) : json, (ctor, args, isRoot) => {
@@ -15153,8 +15121,7 @@ var paper = (function() {
 				target = null;
 				return item._setImported(args[0], exclude);
 			}
-			const isLayer = ctor === Layer || ctor.prototype instanceof Layer;
-			if (args.length === 1 && ctor.prototype instanceof Item && !isLayer && isPlainObject(args[0])) args[0].insert = false;
+			if (args.length === 1 && ctor.prototype instanceof Item && isPlainObject(args[0])) args[0].insert = false;
 			return new ctor(...args);
 		}, resolve));
 	}
@@ -15175,6 +15142,99 @@ var paper = (function() {
 			let root = item;
 			while (root._parent) root = root._parent;
 			if (item.isInserted() || root._symbol instanceof SymbolDefinition) item._project._drawCount += sign;
+		}
+	}
+
+//#endregion
+//#region src/item/container.ts
+/**
+	* Inserts the items that the owner takes as its children. Those that it
+	* doesn't take stay where they are, as does what would contain itself.
+	*
+	* @private
+	*/
+	function insertItems(owner, index, items) {
+		const accepted = owner._acceptItems(items);
+		return moveItems(owner, index, (accepted.length > 1 ? [...new Set(accepted)] : accepted).filter((item) => item != null && item !== owner && !(owner instanceof Item && owner.isDescendant(item))));
+	}
+	/**
+	* Inserts one item as insertItems() does, where there is an owner. Projects
+	* only hold layers, so other items go into their active one.
+	*
+	* @private
+	*/
+	function insertItem(owner, index, item) {
+		const container = owner instanceof Project && !(item instanceof Layer) ? owner.activeLayer : owner;
+		return container && insertItems(container, index, [item])?.[0] || null;
+	}
+	/**
+	* Moves the items into the owner, without asking whether it takes them.
+	*
+	* @private
+	*/
+	function moveItems(owner, index, items) {
+		if (!items.length) return null;
+		const parent = owner instanceof Item ? owner : null;
+		const project = parent ? parent._project : owner;
+		const move = () => {
+			const active = project._activeLayer;
+			for (let i = items.length - 1; i >= 0; i--) items[i]._remove({ notifySelf: false });
+			splice(owner._children, items, index, 0);
+			for (const item of items) {
+				item._parent = parent;
+				item._setProject(project);
+				item._installEvents(true);
+				if (item._name) item.name = item._name;
+				if (project._changes) item._changed(ChangeFlag.STRUCTURE);
+				project._view?._invalidate(item);
+			}
+			if (active?.isInserted()) project._activeLayer = active;
+			else if (!parent) project._activeLayer ??= items[0];
+			owner._changed(ChangeFlag.CHILDREN);
+			return items;
+		};
+		const hosted = findFeature("hosted");
+		return hosted ? hosted.insert(owner, items, move) : move();
+	}
+	/**
+	* Removes the children from `start` up to and excluding `end`.
+	*
+	* @private
+	*/
+	function removeItems(owner, start = 0, end) {
+		const children = owner._children ?? [];
+		const items = children.slice(start, end ?? void 0);
+		for (let i = items.length - 1; i >= 0; i--) items[i]._remove({
+			notifyOwner: false,
+			splice: false
+		});
+		if (items.length) {
+			const index = items[0]._index;
+			splice(children, null, index, items.length);
+			updateActiveLayer(owner, index);
+			owner._changed(ChangeFlag.CHILDREN);
+		}
+		return items;
+	}
+	/**
+	* Hands the active state on after the children at the index were removed, if
+	* the active layer was among them or inside them: to the next layer beside
+	* them, the previous one, or the one around them.
+	*
+	* @private
+	*/
+	function updateActiveLayer(owner, index) {
+		const project = owner instanceof Item ? owner._project : owner;
+		const active = project._activeLayer;
+		if (active && !active.isInserted()) {
+			const children = owner._children;
+			const parent = owner instanceof Item ? owner : null;
+			project._activeLayer = [
+				...children.slice(index),
+				...children.slice(0, index).reverse(),
+				parent,
+				parent?.layer
+			].find((item) => item instanceof Layer) ?? null;
 		}
 	}
 
@@ -15442,12 +15502,6 @@ var paper = (function() {
 			super(...args);
 			if (!this._parent && this.isInserted()) this.activate();
 		}
-		_getOwner() {
-			return this._parent || (this._index != null ? this._project : null);
-		}
-		isInserted() {
-			return this._parent ? super.isInserted() : this._index != null;
-		}
 		/**
 		* Activates the layer.
 		*
@@ -15460,13 +15514,6 @@ var paper = (function() {
 		*/
 		activate() {
 			this._project._activeLayer = this;
-		}
-		_insertAt(item, offset) {
-			const project = this._project;
-			const isActive = project._activeLayer === this;
-			const inserted = super._insertAt(item, offset);
-			if (isActive && item._getOwner() === project) this.activate();
-			return inserted;
 		}
 		_hitTestSelf() {
 			return null;
@@ -17268,8 +17315,7 @@ var paper = (function() {
 		* Clears the project by removing all {@link Project#layers}.
 		*/
 		clear() {
-			const children = this._children;
-			for (let i = children.length - 1; i >= 0; i--) children[i].remove();
+			removeItems(this);
 		}
 		/**
 		* Checks whether the project has any content or not.
@@ -17459,26 +17505,10 @@ var paper = (function() {
 		* @return the inserted layer, or `null` if inserting was not possible
 		*/
 		insertLayer(index, layer) {
-			const hosted = layer instanceof Layer && findFeature("hosted");
-			return hosted ? hosted.insert(this, [layer], () => this.#insertLayer(index, layer)) : this.#insertLayer(index, layer);
+			return insertItems(this, index, [layer])?.[0] ?? null;
 		}
-		#insertLayer(index, layer) {
-			if (layer instanceof Layer) {
-				const isActive = this._activeLayer === layer;
-				layer._remove({ notifySelf: false });
-				splice(this._children, [layer], index, 0);
-				layer._setProject(this);
-				layer._installEvents(true);
-				const name = layer._name;
-				if (name) layer.name = name;
-				if (this._changes) layer._changed(ChangeFlag.STRUCTURE);
-				this._view?._invalidate(layer);
-				if (isActive || !this._activeLayer) this._activeLayer = layer;
-				return layer;
-			} else return null;
-		}
-		_insertItem(index, item) {
-			return this.insertLayer(index, item) || this.activeLayer.insertChild(index, item);
+		_acceptItems(items) {
+			return items.filter((item) => item instanceof Layer);
 		}
 		/**
 		* {@grouptitle Hit-testing, Fetching and Matching Items}
@@ -17835,7 +17865,8 @@ var paper = (function() {
 			this.activate();
 			const layer = this._activeLayer;
 			const hosting = this._hosting;
-			return importJsonInto(json, layer?.isEmpty() ? layer : null, hosting && ((key) => hosting.getDefinition(key)));
+			const result = importJsonInto(json, layer?.isEmpty() ? layer : null, hosting && ((key) => hosting.getDefinition(key)));
+			return insertLayers(result, this);
 		}
 		/**
 		* @deprecated use {@link #importJson()} instead
@@ -23785,23 +23816,18 @@ var paper = (function() {
 		_getPaths() {
 			return this._children;
 		}
-		insertChildren(index, items) {
-			let list = items;
-			const [first] = list;
-			if (first && typeof first[0] === "number") list = [list];
-			for (let i = list.length - 1; i >= 0; i--) {
-				const item = list[i];
-				if (list === items && !(item instanceof Path)) list = list.slice();
-				if (Array.isArray(item)) list[i] = new Path({
+		_acceptItems(items) {
+			return (typeof items[0]?.[0] === "number" ? [items] : items).flatMap((item) => {
+				if (Array.isArray(item)) return new Path({
 					segments: item,
 					insert: false
 				});
-				else if (item instanceof CompoundPath) {
-					list.splice(i, 1, ...item.removeChildren());
+				else if (item instanceof CompoundPath && item !== this) {
+					const paths = item.removeChildren();
 					item.remove();
-				}
-			}
-			return super.insertChildren(index, list);
+					return paths;
+				} else return item instanceof Path ? item : [];
+			});
 		}
 		/**
 		* Reduces the compound path: reduces its paths, see
@@ -25423,8 +25449,10 @@ var paper = (function() {
 			return this._children && this._children[0] || null;
 		}
 		set textPath(path) {
-			this.removeChildren();
-			if (path) this.addChild(path);
+			if (this._children) {
+				removeItems(this);
+				moveItems(this, void 0, path ? [path] : []);
+			}
 			this._changed(ChangeFlag.GEOMETRY);
 		}
 		get children() {
@@ -30974,7 +31002,7 @@ var paper = (function() {
 			setApplyMatrix: true
 		});
 		const layers = item && owner instanceof Project ? takeLayers(item) : null;
-		if (item && importOptions.insert !== false) for (const child of layers || [item]) owner._insertItem(void 0, child);
+		if (item && importOptions.insert !== false) for (const child of layers || [item]) child.addTo(owner);
 		return layers || item;
 	}
 	async function loadSvg(source, options, owner) {

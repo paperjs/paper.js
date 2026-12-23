@@ -253,7 +253,7 @@ export declare class Project extends PaperScopeItem {
      * @return the inserted layer, or `null` if inserting was not possible
      */
     insertLayer(index: number | undefined, layer: Layer): Layer | null;
-    _insertItem<T extends Item>(index: number | undefined, item: T): T | null;
+    _acceptItems(items: any[]): Layer[];
     /**
      * {@grouptitle Hit-testing, Fetching and Matching Items}
      *
