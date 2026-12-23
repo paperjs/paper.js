@@ -316,7 +316,7 @@ class PackedSelectionTarget implements SelectionTarget {
   #setColor(color: Color | null) {
     if (color !== this.#color) {
       this.#color = color
-      if (color?.type === 'gradient' || color?.type === 'pattern') {
+      if (color && !color._isSolid()) {
         this.isSolid = false
       } else {
         const { red, green, blue, alpha } = color ?? defaultColor

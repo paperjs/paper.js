@@ -16,7 +16,7 @@ import { modulo } from '../util/numerical.ts'
 
 // The types of colors, of which the first four are color spaces:
 export type ColorSpace = 'rgb' | 'gray' | 'hsb' | 'hsl'
-export type ColorType = ColorSpace | 'gradient' | 'pattern'
+export type ColorType = ColorSpace | 'gradient' | 'freeform' | 'pattern'
 
 const { floor, min, max, PI } = Math
 
@@ -27,6 +27,7 @@ export const colorTypes: Record<ColorType, string[]> = {
   hsb: ['hue', 'saturation', 'brightness'],
   hsl: ['hue', 'saturation', 'lightness'],
   gradient: ['gradient', 'origin', 'destination', 'highlight', 'aspect'],
+  freeform: ['points', 'lines'],
   pattern: ['pattern', 'matrix']
 }
 
@@ -226,6 +227,14 @@ const converters: Record<string, (...components: number[]) => number[]> = {
   },
 
   'rgb-gradient'(/* r, g, b */) {
+    return []
+  },
+
+  'freeform-rgb'(/* points */) {
+    return []
+  },
+
+  'rgb-freeform'(/* r, g, b */) {
     return []
   },
 

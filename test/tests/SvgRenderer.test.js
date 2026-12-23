@@ -129,6 +129,36 @@ describe('SvgRenderer', () => {
     check('moved')
   })
 
+  test('Freeform gradients follow their item and points', () => {
+    const { canvas, project, view } = createSvgProject()
+    const path = Path.rectangle({
+      point: [10, 10],
+      size: [40, 30],
+      fillColor: {
+        points: [
+          { point: [15, 15], color: 'red' },
+          { point: [45, 35], color: 'blue' }
+        ]
+      }
+    })
+    const check = label => {
+      view.update()
+      const svg = canvas.nextElementSibling
+      equals(
+        formatSvg(svg),
+        formatSvg(project.exportSvg({ groupStyles: false })),
+        label
+      )
+      equals(svg.querySelectorAll('pattern').length, 1, label)
+      return svg.querySelector('pattern image').getAttribute('href')
+    }
+    const href = check('at first')
+    path.translate(10, 0)
+    equals(check('moved') === href, true, 'moving keeps the image')
+    path.fillColor.points[0].color.green = 1
+    equals(check('recolored') === href, false, 'new image')
+  })
+
   test('live <svg> matches project.exportSvg() across edits', () => {
     const { canvas, project, view } = createSvgProject(200, 150)
     const assertParity = label => {

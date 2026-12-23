@@ -14,6 +14,7 @@
 
 import {
   Color,
+  FreeformImage,
   Formatter,
   Group,
   Item,
@@ -494,7 +495,18 @@ function exportPattern(color: Color, options: Options): string {
     patternNode = createNode('pattern', attrs, options.formatter)
     // SVG clips the content of patterns by their tiles, so write each tile
     // whose item reaches into the cell, in the order of drawing:
-    const content = exportSvg(pattern._item, options)
+    const content =
+      pattern instanceof FreeformImage
+        ? createNode(
+            'image',
+            {
+              width: cell.width,
+              height: cell.height,
+              href: pattern._getTileCanvas()?.canvas.toDataURL()
+            },
+            options.formatter
+          )
+        : exportSvg(pattern._item, options)
     if (content) {
       for (const offset of pattern._getOffsets(cell)) {
         if (offset.isZero()) {
@@ -622,7 +634,7 @@ function exportText(item: TextItem, options: Options): SvgNode {
             spanAttrs,
             [],
             entry,
-            value instanceof Color ? value._fitTo(item) : value,
+            value instanceof Color ? value._toPaint(item) : value,
             style._get('direction'),
             options
           )
@@ -860,7 +872,7 @@ function applyStyle(item: Item, node: SvgNode, options: Options): SvgNode {
     const isPaintServer = (
       entry.type === 'color' &&
       value &&
-      (value.gradient || value.pattern)
+      !value._isSolid()
     )
     if (parent && reduce && !(property in parentStyle)) {
       parentStyle[property] = parentValues![property]
@@ -893,7 +905,7 @@ function applyStyle(item: Item, node: SvgNode, options: Options): SvgNode {
         attrs,
         style,
         entry,
-        isPaintServer ? value._fitTo(item) : value,
+        isPaintServer ? value._toPaint(item) : value,
         values.direction,
         options
       )

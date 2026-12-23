@@ -1064,4 +1064,219 @@ describe('Color', () => {
       testPlace(item.fillColor, [10, 40], [210, 40], 'imported')
     })
   })
+
+  describe('Freeform gradients', () => {
+    const points = [
+      { point: [20, 30], color: 'red' },
+      { point: [80, 30], color: 'blue', spread: 0.4 }
+    ]
+
+    function createPath(props) {
+      return Path.rectangle({
+        point: [0, 0],
+        size: [100, 60],
+        fillColor: { points },
+        ...props
+      })
+    }
+
+    // Tests the colors at points of what the item draws, as [r, g, b, a]:
+    function testPixels(item, expected, tolerance = 3) {
+      const raster = item.rasterize({ resolution: 72, insert: false })
+      const { topLeft } = item.strokeBounds.floor?.() ?? item.strokeBounds
+      for (const [x, y, ...color] of expected) {
+        const pixel = raster.getPixel(
+          Math.floor(x - topLeft.x),
+          Math.floor(y - topLeft.y)
+        )
+        const { red, green, blue, alpha } = pixel
+        const actual = [red, green, blue, alpha].map(v => Math.round(v * 255))
+        equals(
+          actual.every((v, i) => Math.abs(v - (color[i] ?? 255)) <= tolerance),
+          true,
+          `${x}, ${y}: ${actual} instead of ${color}`
+        )
+      }
+    }
+
+    test('are read from objects and kept in copies and JSON', () => {
+      const color = new Color({ points, lines: [[0, 1]], alpha: 0.5 })
+      equals(color.type, 'freeform')
+      equals(color.alpha, 0.5)
+      equals(color.points[0].point, new Point(20, 30))
+      equals(color.points[0].color, new Color('red'))
+      equals(
+        color.points.map(({ spread }) => spread),
+        [0, 0.4]
+      )
+      equals(color.lines, [[0, 1]])
+      equals(new Color({ points }).lines, [])
+      const path = createPath({ fillColor: color })
+      const imported = paper.project.importJson(path.exportJson())
+      equals(path.fillColor, color, 'on an item')
+      equals(imported.fillColor, color, 'imported')
+      equals(path.clone().fillColor, color, 'cloned')
+      equals(color.equals(new Color({ points })), false)
+      equals(
+        JSON.parse(createPath().exportJson())[1].fillColor,
+        [
+          'freeform',
+          [
+            { point: [20, 30], color: [1, 0, 0], spread: 0 },
+            { point: [80, 30], color: [0, 0, 1], spread: 0.4 }
+          ]
+        ],
+        'JSON'
+      )
+    })
+
+    test('mix the colors by the distance from their points', () => {
+      // Half way between points, both count the same. Within a disc, only its
+      // color counts, here with a radius of 0.4 * 50:
+      const path = createPath({
+        fillColor: {
+          points: points.map(({ point, color }) => ({
+            point,
+            color
+          }))
+        }
+      })
+      testPixels(
+        path,
+        [
+          [20, 30, 255, 0, 0],
+          [80, 30, 0, 0, 255],
+          [50, 30, 127, 0, 127],
+          // The squared distances of 900 and 4500:
+          [20, 0.5, 213, 0, 42]
+        ],
+        6
+      )
+      testPixels(
+        createPath(),
+        [
+          [65, 30, 0, 0, 255],
+          [95, 30, 0, 0, 255],
+          [40, 30, 127, 0, 127]
+        ],
+        8
+      )
+    })
+
+    test('spread colors along their lines', () => {
+      const path = createPath({
+        fillColor: {
+          points: [
+            { point: [10, 10], color: 'red' },
+            { point: [90, 10], color: 'blue' },
+            { point: [50, 55], color: 'white' }
+          ],
+          // The second one names a missing point, so it draws nothing:
+          lines: [[0, 1], [2, 7]]
+        }
+      })
+      testPixels(
+        path,
+        [
+          [50, 10, 127, 0, 127],
+          [30, 10, 180, 0, 75]
+        ],
+        8
+      )
+    })
+
+    test('draw their alpha and that of their points', () => {
+      const [first] = points
+      const path = createPath({
+        fillColor: {
+          points: [{ ...first, color: 'rgba(255, 0, 0, 0.5)' }],
+          alpha: 0.5
+        }
+      })
+      testPixels(path, [[50, 30, 255, 0, 0, 64]])
+    })
+
+    test('move with their item', () => {
+      for (const applyMatrix of [true, false]) {
+        const path = createPath({ applyMatrix })
+        path.translate(10, 5)
+        equals(path.fillColor.points[1].point, new Point(90, 35))
+        path.rotate(90, [0, 0])
+        equals(path.fillColor.points[1].point, new Point(-35, 90))
+        path.scale(2, 1, [0, 0])
+        equals(path.fillColor.points[1].point, new Point(-70, 90))
+        testPixels(path, [[-70, 90, 0, 0, 255], [-70, 30, 255, 0, 0]], 6)
+      }
+    })
+
+    test('redraw when their points, colors or lines change', () => {
+      const path = createPath()
+      testPixels(path, [[20, 30, 255, 0, 0]])
+      path.fillColor.points[0].color.green = 1
+      testPixels(path, [[20, 30, 255, 255, 0]])
+      path.fillColor.points = points.toReversed().map(({ color }, i) => ({
+        point: points[i].point,
+        color
+      }))
+      testPixels(path, [[20, 30, 0, 0, 255], [80, 30, 255, 0, 0]])
+      expect(() => {
+        path.fillColor.points[0].spread = 1
+      }).toThrow(TypeError)
+    })
+
+    test('keep the colors in the same place in strokes and their outlines', () => {
+      const path = Path.line({
+        from: [0, 30],
+        to: [100, 30],
+        strokeWidth: 20,
+        strokeColor: {
+          points: points.map(({ point, color }) => ({
+            point,
+            color
+          }))
+        }
+      })
+      const expected = [[20, 30, 255, 0, 0], [50, 30, 127, 0, 127]]
+      testPixels(path, expected, 6)
+      testPixels(path.outline(), expected, 6)
+    })
+
+    test('only take solid colors for their points', () => {
+      const [first] = points
+      expect(
+        () => new Color({ points: [{ ...first, color: { points } }] })
+      ).toThrow(`Invalid color of a freeform gradient point: 'freeform'.`)
+      const path = createPath({ fillColor: { points: [first] } })
+      path.fillColor.points[0].color.gradient = ['red', 'blue']
+      testPixels(path, [[50, 30, 0, 0, 0]])
+    })
+
+    test('draw nothing without points', () => {
+      const path = createPath({ fillColor: { points: [] } })
+      testPixels(path, [[50, 30, 0, 0, 0, 0]])
+      path.fillColor = 'red'
+      path.fillColor.lines = [[0, 1]]
+      equals(path.fillColor.type, 'freeform')
+      path.translate(10, 0)
+      testPixels(path, [[50, 30, 0, 0, 0, 0]])
+    })
+
+    test('export to SVG as a pattern of their image', () => {
+      const path = createPath()
+      const svg = path.exportSvg()
+      equals(svg.querySelectorAll('pattern image').length, 1)
+      equals(svg.querySelector('path, rect').getAttribute('fill-opacity'), null)
+    })
+  })
+
+  test('Gradients of the current style fit each new item', () => {
+    const { currentStyle } = paper.project
+    currentStyle.fillColor = { gradient: ['red', 'blue'], angle: 90 }
+    equals(currentStyle.fillColor.origin, new Point(0, 0))
+    const path = Path.rectangle([10, 20], [100, 40])
+    equals(path.fillColor.destination, new Point(60, 60))
+    path.fillColor.angle = 0
+    equals(path.fillColor.destination, new Point(110, 40))
+    equals(currentStyle.fillColor.angle, 90)
+  })
 })

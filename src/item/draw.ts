@@ -383,7 +383,7 @@ export function setStyles(
   const { fill, stroke } = style._getPaint()
   if (fill) {
     ctx.fillStyle = fill
-      ._fitTo(item)
+      ._toPaint(item)
       ._toCanvasStyle(ctx, item._matrix, strokeMatrix)
   }
   if (stroke) {
@@ -405,7 +405,7 @@ function setStrokeStyle(
   strokeMatrix?: Matrix | null
 ) {
   ctx.strokeStyle = stroke.color
-    ._fitTo(item)
+    ._toPaint(item)
     ._toCanvasStyle(ctx, item._matrix, strokeMatrix)
   ctx.lineWidth = width
   ctx.lineJoin = stroke.join
@@ -427,7 +427,7 @@ export function drawOutlined(
 ) {
   const paint = item._style._getPaint()
   const { stroke } = paint
-  const fill = paint.fill?._fitTo(item)
+  const fill = paint.fill?._toPaint(item)
   if (fill || stroke) {
     // Hosts and workers without a window provide Path2D globally. Not where
     // drawn through the stroke matrix, which changes with the view:
