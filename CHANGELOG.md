@@ -1,5 +1,111 @@
 # Change Log
 
+## `1.0.0-rc.7`
+
+### Added
+
+- Add gradients that fit their item: Without `Color#origin` and
+  `Color#destination`, linear gradients run across the bounds of the item, and
+  radial ones reach from its center to its longer side. Strokes include their
+  width. The gradients keep fitting the item when it changes, until one of their
+  points is set, or the item is rotated, sheared or flipped. Such gradients had
+  both points at `0, 0` before.
+- Add `Color#angle`, the direction of a gradient in degrees, also as an option,
+  e.g. `fillColor = { gradient: ['red', 'blue'], angle: 90 }`.
+- Add freeform gradients, whose colors spread from points placed anywhere in the
+  item: `fillColor = { points: [{ point, color, spread }] }`, with an optional
+  `spread` for a disc of pure color. `lines` lists points whose colors run along
+  the smooth curve through them, e.g. `lines: [[0, 1, 2]]`. Such colors have the
+  type `'freeform'`. SVG export writes them as images.
+- Hosted: Hosts receive freeform gradients as `['freeform', points, lines]` in
+  JSON, and gradients that fit their item without points, with the angle in
+  place of the origin if it isn't `0`: `['gradient', gradient, angle]`.
+- Add `event.pixelRatio` to the events of `Item#onDrawSelection`.
+
+### Changed
+
+- List all definitions that a project uses in `Project#symbolDefinitions`,
+  `Project#patternDefinitions` and `Project#swatchDefinitions`: also those inside
+  of symbols and patterns, on ranges of text, and in gradients. Definitions come
+  after those that they use.
+- Hosted: These list what the items use if the host doesn't implement
+  `getDefinitionKeys()`, not only what changed since the last `takeChanges()`.
+- Setting `Color#origin` or `Color#destination` to `null` makes the gradient fit
+  its item again, instead of moving the point to `0, 0`.
+- WebGPU: Cut dashes on the graphics card, so that dashed paths are as fast to
+  draw as others while zooming, moving and animating `dashOffset`.
+- WebGPU: Draw selections on the graphics card, so that zooming and panning with
+  many selected items is as fast as without a selection. Selections with an
+  `onDrawSelection` handler or a gradient as `selectedColor`, and those in
+  projects with `onDraw` handlers, are still drawn on a canvas over the view.
+- Skip the selection outlines of paths outside of the view with the WebGPU and
+  SVG renderers, which speeds up zoomed-in views with many selected items.
+- The active layer stays active when it moves into another layer or group. When
+  it is removed, or an item around it is, the next layer beside it becomes
+  active, else the previous one, else the layer around it.
+- Compound paths only take paths, compound paths and segment arrays as children.
+- `event.matrix` of `Tool#onDraw` now goes from the coordinates of the project,
+  which those of mouse events are in, to the pixels of the view. It was an
+  identity matrix. The context still draws in the pixels of the view.
+- SVG and WebGPU: Call the `onDraw` handlers of the same items as Canvas does:
+  not in groups that are transparent, have effects or are replaced by their own
+  handlers, but also in the content of symbols with SVG. They now draw at the
+  opacity of their items.
+- Hosted: Call the `onDraw` handlers in the content of symbols too, and leave
+  out those that Canvas doesn't call. `Project#hasDrawHandlers()` includes them.
+- Items keep their fill and stroke while they are clip masks. They still aren't
+  drawn, but show again once the item isn't a mask anymore. Setting
+  `Item#clipMask` or `Group#clipped` to `true` removed them for good before.
+
+### Fixed
+
+- Hosted: `Project#takeChanges()` lists new swatches that are only used by the
+  stops of gradients or the points of freeform ones.
+- Hosted: Items that move to the project of another host bring copies of the
+  swatches of their freeform gradients along.
+- WebGPU: Draw dashes without length as dots for round and square stroke caps,
+  e.g. `dashArray = [0, 10]`, as on Canvas.
+- Hosted: Items that move to the project of another host bring copies of the
+  swatches on the stops of their gradients along, instead of taking the swatches
+  of the same name there.
+- Hosted: Update `length`, `area`, `bounds`, `rotation` and `clipped` after the
+  host changes an item, or `Project#importContent()` restores one.
+- Hosted: Update the bounds of groups when items move that a script added to
+  them.
+- Hosted: Host items without children are no longer empty once they are loaded.
+- Hosted: Imported JSON and SVG text no longer takes
+  `Project#currentTextStyle`.
+- Hosted: `importJson()` finds the symbols, patterns and swatches of the host,
+  as `Project#importJson()` does. If the host has any, a list with only one
+  string that starts with `@` is a reference to them, not data.
+- Hosted: `Project#hasChanges()` no longer reports changed data of removed items.
+- Fix items without a fill or stroke taking those of `Project#currentStyle` in
+  `importJson()`. Imported items now always have the style that they were
+  exported with.
+- Fix an error when rasterizing translucent items with a fill and a stroke, or
+  items with blend modes, at a size of less than a pixel.
+- WebGPU: Keep the dashes of strokes with `strokeScaling = false` at the same
+  size in the view at all zoom levels.
+- Fix `Item#replaceWith()` losing the items that replace the active layer.
+- Fix new items not being inserted after removing or moving an active layer that
+  is inside another layer.
+- Fix `Project#onChange` not reporting added layers.
+- Fix `Item#index` and `Item#reduce()` on top-level layers.
+- Fix `Item#importJson()` failing with the JSON of a project.
+- Fix items created with a `parent` that can't have children having no project.
+- Fix `Item#addChild()` on text items, which hid the added item inside the text.
+- Fix what `onDraw` handlers in the content of symbols draw staying behind when
+  a placement moves.
+- SVG: Fix items that their `onDraw` handlers replace showing up again on the
+  next update without changes.
+- Hosted: Don't load all items of a layer when its content is read, e.g. its
+  opacity.
+- Support `{ insert: false }` in `Shape#toPath()`, `Path#toShape()` and
+  `TextItem#createOutlines()`, as in `Item#clone()`. They only took a boolean,
+  and inserted the new item when options were passed.
+- Fix the documentation of `Item#applyMatrix`: shapes, rasters, symbol items
+  and text always keep their matrix.
+
 ## `1.0.0-rc.6`
 
 ### Added
