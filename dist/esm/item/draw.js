@@ -698,7 +698,7 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
             .ceil()
             .add(1)
             .multiply(pixelRatio)
-            .floor();
+            .ceil();
         // Set ctx to the context of the temporary canvas, so we draw onto
         // it, instead of the mainCtx. It may be larger than itemSize,
         // since only that part of it is composited:
