@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 23 00:44:49 2026 +0100
+ * Date: Wed Dec 23 01:18:11 2026 +0100
  *
  ***
  *
@@ -13835,7 +13835,7 @@ var paper = (function() {
 			const { root } = splitDictionary(data);
 			const props = root?.[0] === this.className && root[1];
 			if (isPlainObject(props)) {
-				const item = new this.constructor(Item.NO_INSERT);
+				const item = importWithStyle(new Style(), () => new this.constructor(Item.NO_INSERT));
 				const defaults = {};
 				const addDefaults = (fields, self, other) => {
 					for (const key in fields) if (!(key in props) && !exclude?.[key] && !equals(self[key], other[key])) defaults[key] = other[key];
@@ -15142,7 +15142,7 @@ var paper = (function() {
 		return importJsonInto(json);
 	}
 	function importJsonInto(json, target, resolve, exclude) {
-		return deserialize(typeof json === "string" ? JSON.parse(json) : json, (ctor, args, isRoot) => {
+		return importWithStyle(new Style(), () => deserialize(typeof json === "string" ? JSON.parse(json) : json, (ctor, args, isRoot) => {
 			if (isRoot && target?.constructor === ctor) {
 				const item = target;
 				target = null;
@@ -15151,7 +15151,18 @@ var paper = (function() {
 			const isLayer = ctor === Layer || ctor.prototype instanceof Layer;
 			if (args.length === 1 && ctor.prototype instanceof Item && !isLayer && isPlainObject(args[0])) args[0].insert = false;
 			return new ctor(...args);
-		}, resolve);
+		}, resolve));
+	}
+	function importWithStyle(style, importContent) {
+		const { project } = getScope();
+		if (!project) return importContent();
+		const currentStyle = project._currentStyle;
+		project._currentStyle = style;
+		try {
+			return importContent();
+		} finally {
+			project._currentStyle = currentStyle;
+		}
 	}
 	function countDrawHandlers(item, sign) {
 		if (item === item.constructor.prototype) Item._drawCount += sign;
@@ -15379,10 +15390,10 @@ var paper = (function() {
 			const clipItem = this._getClipItem();
 			for (const child of this._children) if (child !== clipItem) drawGeometry(child, ctx, matrix);
 		}
-		_drawSelected(ctx, matrix, size) {
+		_drawSelected(ctx, matrix, size, viewSize) {
 			for (const child of this._children) if (!child.selected && isItemShown(child)) {
 				const childMatrix = child._matrix;
-				drawItemSelected(child, ctx, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix), size);
+				drawItemSelected(child, ctx, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix), size, viewSize);
 			}
 		}
 		static {
@@ -18661,7 +18672,7 @@ var paper = (function() {
 			prevOffset = param.offset;
 			const { left, top, width, height } = bounds;
 			itemOffset = param.offset = new Point(left, top).floor();
-			itemSize = new Size(width, height).ceil().add(1).multiply(pixelRatio).floor();
+			itemSize = new Size(width, height).ceil().add(1).multiply(pixelRatio).ceil();
 			mainCtx = ctx;
 			if (buffer) {
 				let bufferCanvas = buffer.canvas;
@@ -18800,7 +18811,7 @@ var paper = (function() {
 		}
 		return false;
 	}
-	function drawSelection(item, ctx, matrix, size) {
+	function drawSelection(item, ctx, matrix, size, viewSize) {
 		const mx = matrix.appended(item._getGlobalMatrix());
 		if (emitDrawSelection(item, ctx, mx, size)) {
 			const selection = item._selection;
@@ -18809,7 +18820,7 @@ var paper = (function() {
 			const strokeBoundsSelected = selection & ItemSelection.STROKE_BOUNDS;
 			const positionSelected = selection & ItemSelection.POSITION;
 			const half = size / 2;
-			if (itemSelected) item._drawSelected?.(ctx, mx, size);
+			if (itemSelected) item._drawSelected?.(ctx, mx, size, viewSize);
 			if (positionSelected) {
 				const { position } = item;
 				const { x, y } = matrix._transformPoint(item._parent?.localToGlobal(position) ?? position);
@@ -18829,14 +18840,14 @@ var paper = (function() {
 			}), mx, size);
 		}
 	}
-	function drawItemSelected(item, ctx, matrix, size) {
+	function drawItemSelected(item, ctx, matrix, size, viewSize) {
 		const color = getSelectedColor(item.style);
 		let prevStyle;
 		if (color) {
 			prevStyle = ctx.strokeStyle;
 			ctx.strokeStyle = ctx.fillStyle = color._toCanvasStyle(ctx);
 		}
-		if (item._drawSelected) item._drawSelected(ctx, matrix, size);
+		if (item._drawSelected) item._drawSelected(ctx, matrix, size, viewSize);
 		else if (item._selectBounds && !(item._selection & ItemSelection.BOUNDS)) drawSelectedBounds(ctx, item.internalBounds, matrix, size);
 		if (prevStyle !== void 0) ctx.strokeStyle = ctx.fillStyle = prevStyle;
 	}
@@ -23228,8 +23239,8 @@ var paper = (function() {
 		_drawGeometry(ctx, matrix) {
 			drawPathGeometry(this, ctx, matrix);
 		}
-		_drawSelected(ctx, matrix) {
-			drawPathSelection(this, ctx, matrix);
+		_drawSelected(ctx, matrix, size, viewSize) {
+			drawPathSelection(this, ctx, matrix, viewSize);
 		}
 		moveTo(point, y) {
 			const segments = this._segments;
@@ -23859,10 +23870,10 @@ var paper = (function() {
 		_drawGeometry(ctx, matrix) {
 			for (const child of this._children) drawGeometry(child, ctx, matrix);
 		}
-		_drawSelected(ctx, matrix) {
+		_drawSelected(ctx, matrix, size, viewSize) {
 			for (const child of this._children) {
 				const childMatrix = child._matrix;
-				if (!child.selected) child._drawSelected(ctx, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix));
+				if (!child.selected) child._drawSelected(ctx, childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix), size, viewSize);
 			}
 		}
 		moveTo(point, y) {
@@ -24803,17 +24814,22 @@ var paper = (function() {
 		drawSegments(ctx, path, matrix);
 		if (path._closed) ctx.closePath();
 	}
-	function drawPathSelection(path, ctx, matrix) {
+	function drawPathSelection(path, ctx, matrix, viewSize) {
 		const { handleSize, segmentSize } = path._project._scope.settings;
 		const size = segmentSize ?? handleSize;
-		const { width, height, center } = path.internalBounds;
-		const { a, b, c, d } = matrix;
-		const extent = path._segmentSelection || path.isEmpty() ? Infinity : max$8(abs$4(a) * width + abs$4(c) * height, abs$4(b) * width + abs$4(d) * height);
+		const { x: left, y: top, width, height } = path.internalBounds;
+		const [a, b, c, d, tx, ty] = matrix._values;
+		const centerX = left + width / 2;
+		const centerY = top + height / 2;
+		const x = centerX * a + centerY * c + tx;
+		const y = centerX * b + centerY * d + ty;
+		const extentX = abs$4(a) * width + abs$4(c) * height;
+		const extentY = abs$4(b) * width + abs$4(d) * height;
+		if (viewSize && !path._segmentSelection && (abs$4(x - viewSize.width / 2) > (viewSize.width + extentX) / 2 + size || abs$4(y - viewSize.height / 2) > (viewSize.height + extentY) / 2 + size)) return;
+		const extent = path._segmentSelection || path.isEmpty() ? Infinity : max$8(extentX, extentY);
 		const { fillStyle } = ctx;
-		if (extent < size) {
-			const { x, y } = matrix._transformPoint(center);
-			drawPoint(ctx, x, y, size, fillStyle, false);
-		} else {
+		if (extent < size) drawPoint(ctx, x, y, size, fillStyle, false);
+		else {
 			ctx.beginPath();
 			drawSegments(ctx, path, matrix);
 			ctx.stroke();
@@ -30781,7 +30797,7 @@ var paper = (function() {
 		const json = node.getAttribute("data-paper-item");
 		if (json) {
 			const { check, item } = JSON.parse(json);
-			if (check === getGeometryHash(node) && !(options.fetchImages === false && hasLinkedRaster(item))) return importWithStyle(new Style(), () => importJson(item));
+			if (check === getGeometryHash(node) && !(options.fetchImages === false && hasLinkedRaster(item))) return importJson(item);
 		}
 		return null;
 	}
@@ -30914,16 +30930,6 @@ var paper = (function() {
 		const svg = typeof source === "string" ? await fetchText(source) : await source.text();
 		scope.activate();
 		return importSvg(svg, options, owner);
-	}
-	function importWithStyle(style, importContent) {
-		const { project } = getScope();
-		const currentStyle = project._currentStyle;
-		project._currentStyle = style;
-		try {
-			return importContent();
-		} finally {
-			project._currentStyle = currentStyle;
-		}
 	}
 
 //#endregion

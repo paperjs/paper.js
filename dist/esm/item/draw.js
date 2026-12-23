@@ -698,7 +698,7 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
             .ceil()
             .add(1)
             .multiply(pixelRatio)
-            .floor();
+            .ceil();
         // Set ctx to the context of the temporary canvas, so we draw onto
         // it, instead of the mainCtx. It may be larger than itemSize,
         // since only that part of it is composited:
@@ -973,7 +973,9 @@ export function emitDrawSelection(item, ctx, matrix, size) {
     }
     return false;
 }
-export function drawSelection(item, ctx, matrix, size) {
+// Leaves out the outlines of paths outside of the view when its size is passed.
+// Project#draw() doesn't need to, as it skips such items, see isItemShown():
+export function drawSelection(item, ctx, matrix, size, viewSize) {
     const mx = matrix.appended(item._getGlobalMatrix());
     if (emitDrawSelection(item, ctx, mx, size)) {
         const selection = item._selection;
@@ -984,7 +986,7 @@ export function drawSelection(item, ctx, matrix, size) {
         const positionSelected = selection & ItemSelection.POSITION;
         const half = size / 2;
         if (itemSelected) {
-            item._drawSelected?.(ctx, mx, size);
+            item._drawSelected?.(ctx, mx, size, viewSize);
         }
         if (positionSelected) {
             // Convert the position from the parent's coordinate system to the
@@ -1008,7 +1010,7 @@ export function drawSelection(item, ctx, matrix, size) {
         }
     }
 }
-export function drawItemSelected(item, ctx, matrix, size) {
+export function drawItemSelected(item, ctx, matrix, size, viewSize) {
     const color = getSelectedColor(item.style);
     let prevStyle;
     if (color) {
@@ -1016,7 +1018,7 @@ export function drawItemSelected(item, ctx, matrix, size) {
         ctx.strokeStyle = ctx.fillStyle = color._toCanvasStyle(ctx);
     }
     if (item._drawSelected) {
-        item._drawSelected(ctx, matrix, size);
+        item._drawSelected(ctx, matrix, size, viewSize);
     }
     else if (item._selectBounds &&
         !(item._selection & ItemSelection.BOUNDS)) {

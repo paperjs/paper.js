@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 // The functionality needed to convert an SVG DOM to a Paper.js DOM.
-import { Color, Gradient, GradientStop, Group, Item, Layer, Matrix, Path, PathItem, PatternDefinition, Point, PointText, Project, Raster, Rectangle, Shape, Size, Style, SymbolDefinition, SymbolItem, camelize, createSvgElement, fetchText, getDocument, getGeometryHash, getScope, getStyles, getSvgAttribute, getWindow, importJson, isPlainObject, svgStyles, transformItem } from "../internal.js";
+import { Color, Gradient, GradientStop, Group, Item, Layer, Matrix, Path, PathItem, PatternDefinition, Point, PointText, Project, Raster, Rectangle, Shape, Size, Style, SymbolDefinition, SymbolItem, camelize, createSvgElement, fetchText, getDocument, getGeometryHash, getScope, getStyles, getSvgAttribute, getWindow, importJson, importWithStyle, isPlainObject, svgStyles, transformItem } from "../internal.js";
 const { min, max } = Math;
 // The absolute units of CSS in px:
 const units = {
@@ -854,9 +854,7 @@ function restoreItem(node, options) {
         // Stored items can hold rasters that link to files or URLs too:
         if (check === getGeometryHash(node) &&
             !(options.fetchImages === false && hasLinkedRaster(item))) {
-            // Restore against clean Paper defaults so enclosing SVG styles (e.g.
-            // black default fill on a <defs> wrapper <svg>) don't leak into items:
-            return importWithStyle(new Style(), () => importJson(item));
+            return importJson(item);
         }
     }
     return null;
@@ -1065,17 +1063,4 @@ export async function loadSvg(source, options, owner) {
     // Import in the scope that started loading:
     scope.activate();
     return importSvg(svg, options, owner);
-}
-// Imports content with `style` as the project's current style, which the
-// items created take as their default, and restores it also on failure:
-function importWithStyle(style, importContent) {
-    const { project } = getScope();
-    const currentStyle = project._currentStyle;
-    project._currentStyle = style;
-    try {
-        return importContent();
-    }
-    finally {
-        project._currentStyle = currentStyle;
-    }
 }

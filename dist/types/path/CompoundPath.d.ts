@@ -4,7 +4,7 @@ import type { HitResult } from '../item/HitResult.ts';
 import type { Project } from '../item/Project.ts';
 import type { PointLike } from '../basic/Point.ts';
 import type { CubicCoordinates, QuadraticCoordinates } from './PathItem.ts';
-import type { SizeLike } from '../basic/Size.ts';
+import type { Size, SizeLike } from '../basic/Size.ts';
 import type { Matrix } from '../basic/Matrix.ts';
 import type { Segment, SegmentLike } from './Segment.ts';
 import type { Curve } from './Curve.ts';
@@ -157,7 +157,7 @@ export declare class CompoundPath extends PathItem {
     _hitTestChildren(point: Point, options: HitTestOptions, viewMatrix?: Matrix | null): HitResult | null;
     _draw(ctx: CanvasRenderingContext2D, param: DrawParam, strokeMatrix?: Matrix | null): void;
     _drawGeometry(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null): void;
-    _drawSelected(ctx: CanvasRenderingContext2D, matrix: Matrix): void;
+    _drawSelected(ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, viewSize?: Size): void;
     moveTo(point: PointLike | number, y?: number): this;
     moveBy(point: PointLike | number, y?: number): this;
     closePath(tolerance?: number): this;

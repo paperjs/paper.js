@@ -2954,7 +2954,7 @@ export interface Item extends ItemStyleProperties {
     _draw(ctx: CanvasRenderingContext2D, param: DrawParam, strokeMatrix?: Matrix | null): void;
     _drawGeometry?(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null): void;
     _getPathValues?(matrix: Matrix | null): PathValues[];
-    _drawSelected?(ctx: CanvasRenderingContext2D, matrix: Matrix, size: number): void;
+    _drawSelected?(ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, viewSize?: Size): void;
 }
 /**
  * Imports (deserializes) the JSON data of a value that `exportJson()`,
@@ -2967,4 +2967,5 @@ export interface Item extends ItemStyleProperties {
  */
 export declare function importJson(json: string | unknown[]): unknown;
 export declare function importJsonInto(json: string | any[], target?: Item | null, resolve?: ((key: string) => any) | null, exclude?: Record<string, boolean>): any;
+export declare function importWithStyle<T>(style: Style, importContent: () => T): T;
 export {};

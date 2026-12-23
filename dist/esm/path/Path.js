@@ -1256,8 +1256,8 @@ export class Path extends PathItem {
     _drawGeometry(ctx, matrix) {
         drawPathGeometry(this, ctx, matrix);
     }
-    _drawSelected(ctx, matrix) {
-        drawPathSelection(this, ctx, matrix);
+    _drawSelected(ctx, matrix, size, viewSize) {
+        drawPathSelection(this, ctx, matrix, viewSize);
     }
     // PostScript-style drawing commands
     // NOTE: Documentation for these methods is found in PathItem, as they

@@ -1,4 +1,4 @@
-import { Curve, CurveLocation, HitResult, Matrix, PathItem, Point, Rectangle, Segment, Shape, StrokeProfile, StrokeProfileStop } from '../internal.ts';
+import { Curve, CurveLocation, HitResult, Matrix, PathItem, Point, Rectangle, Segment, Shape, Size, StrokeProfile, StrokeProfileStop } from '../internal.ts';
 import type { ItemProps } from '../item/props.ts';
 import type { PointLike } from '../basic/Point.ts';
 import type { CubicCoordinates, QuadraticCoordinates } from './PathItem.ts';
@@ -1053,7 +1053,7 @@ export declare class Path extends PathItem {
     getOffsetsWithTangent(tangent: PointLike | number, y?: number): number[];
     _draw(ctx: CanvasRenderingContext2D, param: DrawParam, strokeMatrix?: Matrix | null): void;
     _drawGeometry(ctx: CanvasRenderingContext2D | Path2D, matrix: Matrix | null): void;
-    _drawSelected(ctx: CanvasRenderingContext2D, matrix: Matrix): void;
+    _drawSelected(ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, viewSize?: Size): void;
     moveTo(point: PointLike | number, y?: number): this;
     moveBy(): never;
     lineTo(point: PointLike | number, y?: number): this;

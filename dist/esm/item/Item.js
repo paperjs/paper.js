@@ -1899,7 +1899,7 @@ export class Item extends Emitter {
             // Importing into this item: first reset the fields that the JSON
             // leaves out to the values of a new item, so it ends up the same
             // as a newly imported one (#1425):
-            const item = new this.constructor(Item.NO_INSERT);
+            const item = importWithStyle(new Style(), () => new this.constructor(Item.NO_INSERT));
             const defaults = {};
             // The fields are compared by their names:
             const addDefaults = (fields, self, other) => {
@@ -3351,7 +3351,9 @@ export function importJson(json) {
 // see Item#importJson() and Project#importJson(). References of the form
 // `['@key']` go to resolve(key), and the target keeps the fields in `exclude`:
 export function importJsonInto(json, target, resolve, exclude) {
-    return deserialize(typeof json === 'string' ? JSON.parse(json) : json, 
+    // Styles leave out what is at its default, so the items start from clean
+    // styles, not from the current style, which is for new items:
+    return importWithStyle(new Style(), () => deserialize(typeof json === 'string' ? JSON.parse(json) : json, 
     // Provide our own create function to handle target and insertion:
     (ctor, args, isRoot) => {
         // If a target is provided and it's of the right type for the root
@@ -3372,7 +3374,24 @@ export function importJsonInto(json, target, resolve, exclude) {
             args[0].insert = false;
         }
         return new ctor(...args);
-    }, resolve);
+    }, resolve));
+}
+// Imports content with `style` as the project's current style, which the
+// items created take as their default, and restores it also on failure:
+export function importWithStyle(style, importContent) {
+    const { project } = getScope();
+    if (!project) {
+        // Values such as colors import without a project too:
+        return importContent();
+    }
+    const currentStyle = project._currentStyle;
+    project._currentStyle = style;
+    try {
+        return importContent();
+    }
+    finally {
+        project._currentStyle = currentStyle;
+    }
 }
 // Counts the classes and the inserted items with draw handlers, for hosts
 // that draw the items themselves, see Project#hasDrawHandlers():

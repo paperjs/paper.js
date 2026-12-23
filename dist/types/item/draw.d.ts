@@ -80,6 +80,6 @@ export declare function drawRectangle(ctx: CanvasRenderingContext2D | Path2D, re
 export declare function drawItem(item: Item, ctx: CanvasRenderingContext2D, param: DrawParam, parentStrokeMatrix?: Matrix | null): void;
 export declare function isItemShown(item: Item): boolean;
 export declare function emitDrawSelection(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number): boolean;
-export declare function drawSelection(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number): void;
-export declare function drawItemSelected(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number): void;
+export declare function drawSelection(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, viewSize?: Size): void;
+export declare function drawItemSelected(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, viewSize?: Size): void;
 export {};
