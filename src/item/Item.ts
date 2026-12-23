@@ -26,6 +26,7 @@ import {
   Rectangle,
   Size,
   Style,
+  SymbolDefinition,
   addNamed,
   checkName,
   clearBoundsCache,
@@ -84,7 +85,6 @@ import type {
   StyleValues
 } from '../style/Style.ts'
 import type { Project } from './Project.ts'
-import type { SymbolDefinition } from './SymbolDefinition.ts'
 import type { View } from '../view/View.ts'
 import type { PathItem } from '../path/PathItem.ts'
 import type { ItemDefinition } from './ItemDefinition.ts'
@@ -4608,9 +4608,20 @@ export interface Item extends ItemStyleProperties {
    * drawing, and draws with the canvas API beneath it, or replaces it by
    * returning `false` or calling `event.preventDefault()`.
    *
-   * What the handler draws isn't part of the item's hit testing, its bounds
-   * or its SVG export. In buffered groups, it is only called when the group
-   * draws its buffer again, see {@link Group#buffered}.
+   * What the handler draws is part of the artwork: the opacity of the item and
+   * the groups that contain it applies to it, and it isn't called if one of
+   * them is 0. For handles, guides and other user interface, which should
+   * always show at full strength, use {@link #onDrawSelection} or
+   * {@link Tool#onDraw}.
+   *
+   * It isn't part of the item's hit testing, its bounds or its SVG export. In
+   * buffered groups, the handler is only called when the group draws its
+   * buffer again, see {@link Group#buffered}.
+   *
+   * Views with the SVG or WebGPU renderer can't draw it in its place: it
+   * shows above all items, without the clip masks and blend modes that apply
+   * to the item. In the content of a symbol, replacing the default drawing
+   * then works for all placements with WebGPU, and for none with SVG.
    *
    * The function receives a {@link DrawEvent} object with these fields:
    *
@@ -4656,8 +4667,9 @@ export interface Item extends ItemStyleProperties {
    * default selection drawing, and draws with the canvas API beneath it, or
    * replaces it by returning `false` or calling `event.preventDefault()`.
    *
-   * What the handler draws isn't part of the item's hit testing, its bounds
-   * or its SVG export.
+   * Use it for the handles and other user interface of the selected item: the
+   * opacity of the item and its groups doesn't apply to it. What the handler
+   * draws isn't part of the item's hit testing, its bounds or its SVG export.
    *
    * The function receives a {@link DrawEvent} object with these fields:
    *
@@ -4667,11 +4679,12 @@ export interface Item extends ItemStyleProperties {
    *     and `fillStyle`, and a `lineWidth` of 1
    * @option event.matrix {Matrix} the matrix from the item's coordinates to
    *     the pixels of the view
+   * @option event.pixelRatio {Number} the device pixels per pixel
+   * @option event.view {View} the view drawn into
    * @option event.size {Number} the size of the handles, see
    *     {@link PaperScope#settings}
    * @option event.color {Color} the selection color, see
    *     {@link #selectedColor}
-   * @option event.view {View} the view drawn into
    *
    * @example {@paperscript}
    * // Draw the selection of a path as a dot at each segment:
@@ -4938,12 +4951,18 @@ export function importWithStyle<T>(style: Style, importContent: () => T): T {
   }
 }
 
-// Counts the classes and the inserted items with draw handlers, for hosts
-// that draw the items themselves, see Project#hasDrawHandlers():
-function countDrawHandlers(item: Item, sign: number) {
+// Counts the classes with draw handlers, and the items with them that are
+// inserted or in the content of a symbol, see Project#_hasDrawHandlers():
+export function countDrawHandlers(item: Item, sign: number) {
   if (item === item.constructor.prototype) {
     Item._drawCount += sign
-  } else if (item.isInserted()) {
-    item._project._drawCount += sign
+  } else {
+    let root = item
+    while (root._parent) {
+      root = root._parent
+    }
+    if (item.isInserted() || root._symbol instanceof SymbolDefinition) {
+      item._project._drawCount += sign
+    }
   }
 }

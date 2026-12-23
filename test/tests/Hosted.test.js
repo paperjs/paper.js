@@ -293,6 +293,17 @@ describe('Hosted', () => {
     return { project, host }
   }
 
+  test('Loading the content of a layer loads none of its children', () => {
+    const res = createHostedProject()
+    const layer = res.project.layers[0]
+    const { circle } = layer.children
+    res.host.takeCalls()
+    equals(layer.applyMatrix, res.host.document.layers[0].applyMatrix)
+    equals(res.host.takeCalls(), [['getContent', layer.key]])
+    layer.translate(10, 0)
+    equals(circle.position, new Point(60, 50), 'moved along')
+  })
+
   test('Setting the host loads only the layers', () => {
     const res = createHostedProject()
     equals(res.project.layers.length, 2)
@@ -528,25 +539,33 @@ describe('Hosted', () => {
       }
       equals(res.project.hasDrawHandlers(), true, 'of the active tool')
       const ctx = createContext()
-      res.project.draw(ctx, new Matrix().translate(50, 50).scale(4), 1)
+      const matrix = new Matrix().translate(50, 50).scale(4)
+      res.project.draw(ctx, matrix, 1)
       equals(events.length, 1, 'calls')
       equals(events[0].item, null, 'event.item')
-      equals(events[0].matrix, new Matrix(), 'event.matrix')
+      equals(events[0].matrix, matrix, 'event.matrix')
       equals(getPixel(ctx, 5, 5), blue, 'drawn by the handler, unscaled')
       equals(getPixel(ctx, 55, 55), empty, 'not in project coordinates')
       tool.remove()
       equals(res.project.hasDrawHandlers(), false, 'of a removed tool')
     })
 
-    test(`draw() loads nothing for the handlers of items`, () => {
+    test('draw() only loads the items with handlers and their parents', () => {
       const res = createHostedProject()
       const layer = res.project.layers[0]
       const events = []
-      layer.children.circle.onDraw = event => events.push(event)
+      const { circle } = layer.children
+      circle.onDraw = event => events.push(event)
       res.host.takeCalls()
       res.project.draw(createContext(), new Matrix(), 1)
       equals(events.length, 1)
-      equals(res.host.takeCalls(), [])
+      // For their opacity and effects:
+      equals(res.host.takeCalls(), [
+        ['getContent', layer.key],
+        ['getContent', circle.key]
+      ])
+      res.project.draw(createContext(), new Matrix(), 1)
+      equals(res.host.takeCalls(), [], 'once')
       equals(layer.children.group.hasOwnProperty('_children'), false)
     })
 
@@ -562,11 +581,15 @@ describe('Hosted', () => {
         // The children of compound paths only add to their parent's path:
         equals(items.length, 2, 'the paths')
         const layer = res.project.layers[0]
-        equals(res.host.takeCalls(), [
-          ['getChildren', layer.key],
-          ['getChildren', layer.children.group.key],
-          ['getChildren', res.project.layers[1].key]
-        ])
+        const calls = res.host.takeCalls()
+        equals(
+          calls.filter(([name]) => name === 'getChildren'),
+          [
+            ['getChildren', layer.key],
+            ['getChildren', layer.children.group.key],
+            ['getChildren', res.project.layers[1].key]
+          ]
+        )
         res.project.draw(createContext(), new Matrix(), 1)
         equals(res.host.takeCalls(), [], 'once')
       } finally {
@@ -589,6 +612,28 @@ describe('Hosted', () => {
       equals(events[0].matrix, matrix, 'event.matrix')
       // The bounds' corner, where the default selection draws a handle:
       equals(getPixel(ctx, 305, 300), empty, 'no default selection')
+    })
+
+    test('draw() calls the handlers in the content of symbols', () => {
+      const res = createHostedProject()
+      const { project } = res
+      const layer = project.layers[0]
+      const { circle } = layer.children
+      const path = Path.rectangle({ point: [0, 0], size: [10, 10] })
+      const definition = new SymbolDefinition(path)
+      layer.addChild(definition.place([20, 0]))
+      layer.addChild(definition.place([40, 0]))
+      equals(project.hasDrawHandlers(), false, 'none')
+      const events = []
+      path.onDraw = event => events.push(event)
+      equals(project.hasDrawHandlers(), true, 'of the content')
+      project.draw(createContext(), new Matrix(), 1)
+      equals(
+        events.map(({ matrix }) => matrix.tx),
+        [20, 40],
+        'placements'
+      )
+      equals(Object.hasOwn(circle, '_opacity'), false, 'others not loaded')
     })
 
     test('draw() skips invisible items', () => {

@@ -31,7 +31,7 @@ export class DrawEvent {
   declare context: CanvasRenderingContext2D
   declare matrix: Matrix
   declare view: View | null
-  declare pixelRatio: number // Only for onDraw.
+  declare pixelRatio: number
   declare size: number // Only for onDrawSelection.
   declare color: Color // Only for onDrawSelection.
   prevented = false

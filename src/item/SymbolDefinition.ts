@@ -14,6 +14,7 @@ import {
   ChangeFlag,
   ItemDefinition,
   SymbolItem,
+  countDrawHandlers,
   registerClasses,
   serialize
 } from '../internal.ts'
@@ -90,6 +91,24 @@ export class SymbolDefinition extends ItemDefinition {
       this._setItem(item)
     }
     this.set(props)
+  }
+
+  // @override
+  _setItem(item: Item) {
+    this.#countDrawHandlers(-1)
+    super._setItem(item)
+    this.#countDrawHandlers(1)
+  }
+
+  #countDrawHandlers(sign: number) {
+    if (this._item) {
+      const items = this._item.getItems({ match: () => true })
+      for (const item of [this._item, ...items]) {
+        if (Object.hasOwn(item, '_callbacks') && item._callbacks.draw) {
+          countDrawHandlers(item, sign)
+        }
+      }
+    }
   }
 
   // @override

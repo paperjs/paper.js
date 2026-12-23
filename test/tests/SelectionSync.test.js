@@ -58,7 +58,7 @@ function createSelection() {
   return {
     project,
     sync,
-    update: (hasDrawHandlers = false) => sync.sync(project, hasDrawHandlers)
+    update: () => sync.sync(project)
   }
 }
 
@@ -255,8 +255,10 @@ describe('SelectionSync', () => {
     const path = Path.circle({ center: [50, 50], radius: 20, selected: true })
     update()
     const { selection } = sync
-    equals(update(true), true, 'with draw handlers')
+    path.onDraw = () => {}
+    equals(update(), true, 'with draw handlers')
     equals(sync.selection, null)
+    path.onDraw = null
     equals(update(), true, 'without draw handlers')
     equals(sync.selection === selection, true)
     path.onDrawSelection = () => {}
@@ -326,7 +328,7 @@ describe('SelectionSync', () => {
       }
       update()
       const fresh = new SelectionSync()
-      fresh.sync(project, false)
+      fresh.sync(project)
       equals(
         [getCurves(sync), getMarkers(sync)],
         [getCurves(fresh), getMarkers(fresh)],

@@ -1092,8 +1092,10 @@ describe.skipIf(isNodeContext)('Interactions', () => {
       const tool = new Tool()
       tool.activate()
       let calls = 0
+      const matrices = []
       tool.onDraw = event => {
         calls++
+        matrices.push(event.matrix)
         event.context.fillStyle = 'blue'
         event.context.fillRect(0, 0, 10, 10)
       }
@@ -1102,6 +1104,11 @@ describe.skipIf(isNodeContext)('Interactions', () => {
       const overlay = element.nextElementSibling
       equals(overlay?.tagName, 'CANVAS', 'the overlay')
       equals(calls, 1, 'drawn when asked')
+      equals(
+        matrices[0].transform([10, 20]),
+        view.projectToView([10, 20]),
+        'event.matrix'
+      )
       const { pixelRatio } = view
       const getPixel = (canvas, x, y) => [
         ...canvas
