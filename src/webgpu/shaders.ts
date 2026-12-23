@@ -44,6 +44,7 @@ const PAINT_FULL_RECT: u32 = 1u << 23u;
 const PAINT_AS_DOT: u32 = 1u << 24u;
 const PAINT_DASHED: u32 = 1u << 25u;
 const PAINT_DASH_CORNERS: u32 = 1u << 26u;
+const PAINT_FILL_TINT: u32 = 1u << 27u;
 
 // CubicRef meta bits
 const CUBIC_START_CAP: u32 = 1u << 28u;
@@ -2019,7 +2020,8 @@ fn main(
         if cov > 0.0 {
           if isTex {
             let sampled = sampleTexture(u32(rawColor.x), vec2<f32>(f32(gx + k) + 0.5, f32(gy) + 0.5));
-            let rgb = select(vec3<f32>(0.0), sampled.rgb / sampled.a, sampled.a > 1e-5);
+            var rgb = select(vec3<f32>(0.0), sampled.rgb / sampled.a, sampled.a > 1e-5);
+            if (pt.flags & PAINT_FILL_TINT) != 0u { rgb = pt.stroke.rgb; }
             src = vec4<f32>(rgb, sampled.a * rawColor.a);
           } else if isGrad {
             src = sampleGradient(u32(rawColor.x), vec2<f32>(f32(gx + k) + 0.5, f32(gy) + 0.5));

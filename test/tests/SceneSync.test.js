@@ -23,9 +23,11 @@ import paper, {
   Matrix,
   Path,
   PatternDefinition,
+  Point,
   PointText,
   Project,
   Raster,
+  Rectangle,
   Shape,
   SymbolDefinition,
   SymbolItem,
@@ -735,6 +737,101 @@ describe('SceneSync', () => {
     check('no dashArray', 'full')
   })
 
+  test('SceneSync reuses the bitmaps of shadows that move or change color', () => {
+    const sync = attachSync()
+    const items = [
+      Path.star({ center: [60, 60], points: 5, radius1: 20, radius2: 10 }),
+      new CompoundPath({
+        children: [
+          Path.circle({ center: [160, 60], radius: 20 }),
+          Path.circle({ center: [160, 60], radius: 8 })
+        ]
+      }),
+      Shape.rectangle({ point: [240, 40], size: [40, 30] })
+    ]
+    for (const item of items) {
+      item.set({
+        fillColor: 'red',
+        shadowColor: new Color(0, 0, 1, 0.5),
+        shadowBlur: 6,
+        shadowOffset: [4, 4]
+      })
+    }
+    const getAtlas = () => {
+      const delta = sync.sync(paper.project, 1)
+      return delta.kind === 'full' && delta.scene.atlasCanvas
+    }
+    equals(!!getAtlas(), true, 'draws the shadows')
+    for (const item of items) {
+      const reuse = (name, change) => {
+        change()
+        const { scene } = sync.sync(paper.project, 1)
+        equals(scene.atlasCanvas, null, `${item.className}: ${name}`)
+        return scene
+      }
+      const redraw = (name, change) => {
+        change()
+        equals(!!getAtlas(), true, `${item.className}: ${name}`)
+      }
+      reuse('moved', () => item.translate(10, 5))
+      reuse('fill color', () => (item.fillColor = 'green'))
+      const scene = reuse('shadow color', () => {
+        item.shadowColor = new Color(1, 0, 0, 0.25)
+      })
+      const paints = new Float32Array(scene.paints)
+      const off = items.indexOf(item) * 2 * PAINT_STRIDE
+      equals(paints[off + 3], 0.25, 'the alpha of the shadow')
+      equals(Array.from(paints.slice(off + 4, off + 7)), [1, 0, 0], 'its color')
+      redraw('fill alpha', () => (item.fillColor.alpha = 0.5))
+      redraw('blur', () => (item.shadowBlur = 8))
+      redraw('stretched', () => item.scale(1.2, 1))
+    }
+    const [path, compound, shape] = items
+    path.segments[0].point.x += 5
+    equals(!!getAtlas(), true, 'moved segment')
+    compound.children[1].translate(3, 0)
+    equals(!!getAtlas(), true, 'moved child')
+    shape.rotate(30)
+    equals(getAtlas(), null, 'rotated shape')
+    path.fillColor = 'red'
+    equals(!!getAtlas(), true, 'opaque color')
+    path.fillColor = new Color({
+      gradient: { stops: ['red', 'rgba(255, 0, 0, 0)'] },
+      origin: [40, 60],
+      destination: [80, 60]
+    })
+    equals(!!getAtlas(), true, 'gradient in place of a color')
+    shape.set({ strokeColor: 'black', strokeWidth: 4, strokeScaling: false })
+    equals(!!getAtlas(), true, 'added stroke')
+    shape.scale(1.2)
+    equals(!!getAtlas(), true, 'scaled with a stroke that does not scale')
+  })
+
+  test('SceneSync reuses the bitmaps of text that changes color', () => {
+    const sync = attachSync()
+    const text = new PointText({
+      point: [20, 60],
+      content: 'Text',
+      fontSize: 40,
+      fillColor: 'red'
+    })
+    sync.sync(paper.project, 1)
+    text.fillColor = 'blue'
+    const { scene } = sync.sync(paper.project, 1)
+    equals(scene.atlasCanvas, null, 'color')
+    const paints = new Float32Array(scene.paints)
+    equals(Array.from(paints.slice(3, 7)), [1, 0, 0, 1], 'draws in blue')
+    const redraw = (name, change) => {
+      change()
+      equals(!!sync.sync(paper.project, 1).scene.atlasCanvas, true, name)
+    }
+    redraw('alpha', () => (text.fillColor.alpha = 0.5))
+    redraw('underline', () => (text.underline = true))
+    redraw('stroke', () => (text.strokeColor = 'black'))
+    redraw('color with a stroke', () => (text.fillColor = 'green'))
+    redraw('content', () => (text.content = 'Other'))
+  })
+
   test('SceneSync rasterizes sharp fill+stroke shadows as one silhouette', () => {
     const sync = attachSync()
     Path.rectangle({
@@ -1037,7 +1134,7 @@ describe('SceneSync', () => {
     )
   })
 
-  test('SceneSync re-rasterizes blurred shadow when parent group rotates', () => {
+  test('SceneSync rotates blurred shadows along with their parent group', () => {
     const sync = attachSync()
     const bar = Path.rectangle({
       point: [60, 95],
@@ -1055,22 +1152,22 @@ describe('SceneSync', () => {
     const d1 = sync.sync(paper.project, 1)
     equals(d1.kind, 'full')
     equals(d1.scene.texCount, 1)
-    const w1 = d1.scene.texInfos[2] * d1.scene.atlasWidth
-    const h1 = d1.scene.texInfos[3] * d1.scene.atlasHeight
-    equals(w1 > h1 * 2, true, 'unrotated horizontal bar casts wide shadow')
+    // The bounds that the shadow covers in the project:
+    const getBounds = ({ texInfos: [, , , , a, c, tx, , b, d, ty] }) =>
+      new Matrix(a, b, c, d, tx, ty)
+        .invert()
+        ._transformBounds(new Rectangle(0, 0, 1, 1))
+    const wide = getBounds(d1.scene)
+    equals(wide.width > wide.height * 2, true, 'wide shadow of the bar')
 
     // Real group rotation:
     group.rotate(90, [100, 100])
     const d2 = sync.sync(paper.project, 1)
     equals(d2.kind, 'full')
     equals(d2.scene.texCount, 1)
-    const w2 = d2.scene.texInfos[2] * d2.scene.atlasWidth
-    const h2 = d2.scene.texInfos[3] * d2.scene.atlasHeight
-    equals(
-      h2 > w2 * 2,
-      true,
-      'rotated parent group re-rasterizes shadow into tall orientation'
-    )
+    const tall = getBounds(d2.scene)
+    equals(tall.height > tall.width * 2, true, 'tall shadow after rotating')
+    equals(tall.center, new Point(100, 100), 'in its place')
   })
 
   test('SceneSync leaves out prevented items and patches those with handlers', () => {
