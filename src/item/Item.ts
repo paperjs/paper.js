@@ -89,7 +89,8 @@ import type { View } from '../view/View.ts'
 import type { PathItem } from '../path/PathItem.ts'
 import type { ItemDefinition } from './ItemDefinition.ts'
 import type { BlendMode } from '../canvas/blendModes.ts'
-import type { DrawParam } from './draw.ts'
+import type { DrawParam, SelectionTarget } from './draw.ts'
+import type { Color } from '../style/Color.ts'
 import type { CachedBounds } from './bounds.ts'
 import type { HitTestOptions } from './HitResult.ts'
 import type { EventHandler, EventHandlers, EventType } from '../core/Emitter.ts'
@@ -4859,10 +4860,9 @@ export interface Item extends ItemStyleProperties {
   ): void
   _getPathValues?(matrix: Matrix | null): PathValues[]
   _drawSelected?(
-    ctx: CanvasRenderingContext2D,
+    target: SelectionTarget,
     matrix: Matrix,
-    size: number,
-    viewSize?: Size
+    color: Color | null
   ): void
 }
 

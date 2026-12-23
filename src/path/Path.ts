@@ -46,7 +46,6 @@ import {
   createStarPath,
   drawOutlined,
   drawPathGeometry,
-  drawPathSelection,
   equals,
   getCubicHandles,
   getCurveArea,
@@ -81,13 +80,14 @@ import type { Project } from '../item/Project.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { RectangleLike } from '../basic/Rectangle.ts'
 import type { Style } from '../style/Style.ts'
+import type { Color } from '../style/Color.ts'
 import type { SegmentLike } from './Segment.ts'
 import type { SegmentValues } from '../values/path.ts'
 import type { ProfilePart, ProfileRun } from '../values/profile.ts'
 import type { PathProps, RectangleProps } from './shapes.ts'
 import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts'
 import type { StrokeProfileStopProps } from './StrokeProfileStop.ts'
-import type { DrawParam } from '../item/draw.ts'
+import type { DrawParam, SelectionTarget } from '../item/draw.ts'
 import type { HitTestOptions } from '../item/HitResult.ts'
 import type { InternalBoundsOptions, TransformOptions } from '../item/Item.ts'
 
@@ -1988,13 +1988,8 @@ export class Path extends PathItem {
     drawPathGeometry(this, ctx, matrix)
   }
 
-  _drawSelected(
-    ctx: CanvasRenderingContext2D,
-    matrix: Matrix,
-    size: number,
-    viewSize?: Size
-  ) {
-    drawPathSelection(this, ctx, matrix, viewSize)
+  _drawSelected(target: SelectionTarget, matrix: Matrix, color: Color | null) {
+    target.addPath(this, matrix, color)
   }
 
   // PostScript-style drawing commands

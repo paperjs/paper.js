@@ -26,7 +26,6 @@ import {
 import type { ItemProps } from './props.ts'
 import type { Point } from '../basic/Point.ts'
 import type { Matrix } from '../basic/Matrix.ts'
-import type { Size } from '../basic/Size.ts'
 import type { Rectangle } from '../basic/Rectangle.ts'
 import type {
   Style,
@@ -34,7 +33,8 @@ import type {
   TextStyleProperties
 } from '../style/Style.ts'
 import type { HitResult, HitTestOptions } from './HitResult.ts'
-import type { DrawParam } from './draw.ts'
+import type { DrawParam, SelectionTarget } from './draw.ts'
+import type { Color } from '../style/Color.ts'
 import type { BoundsOptions } from './Item.ts'
 import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
 
@@ -426,12 +426,7 @@ export class Group extends Item {
     }
   }
 
-  _drawSelected(
-    ctx: CanvasRenderingContext2D,
-    matrix: Matrix,
-    size: number,
-    viewSize?: Size
-  ) {
+  _drawSelected(target: SelectionTarget, matrix: Matrix, color: Color | null) {
     for (const child of this._children) {
       // Do not draw a child that is selected itself (drawn on its own turn)
       // or not shown:
@@ -439,10 +434,9 @@ export class Group extends Item {
         const childMatrix = child._matrix
         drawItemSelected(
           child,
-          ctx,
+          target,
           childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix),
-          size,
-          viewSize
+          color
         )
       }
     }

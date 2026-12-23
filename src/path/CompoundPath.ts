@@ -37,11 +37,12 @@ import type {
   CubicCoordinates,
   QuadraticCoordinates
 } from './PathItem.ts'
-import type { Size, SizeLike } from '../basic/Size.ts'
+import type { SizeLike } from '../basic/Size.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 import type { Segment, SegmentLike } from './Segment.ts'
 import type { Curve } from './Curve.ts'
-import type { DrawParam } from '../item/draw.ts'
+import type { DrawParam, SelectionTarget } from '../item/draw.ts'
+import type { Color } from '../style/Color.ts'
 import type { HitTestOptions } from '../item/HitResult.ts'
 import type { InternalTransformOptions } from '../item/Item.ts'
 import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts'
@@ -378,22 +379,16 @@ export class CompoundPath extends PathItem {
     }
   }
 
-  _drawSelected(
-    ctx: CanvasRenderingContext2D,
-    matrix: Matrix,
-    size: number,
-    viewSize?: Size
-  ) {
+  _drawSelected(target: SelectionTarget, matrix: Matrix, color: Color | null) {
     for (const child of this._children) {
       const childMatrix = child._matrix
       // Do not draw this child now if it's separately marked as selected,
       // as it would be drawn twice otherwise.
       if (!child.selected) {
         child._drawSelected(
-          ctx,
+          target,
           childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix),
-          size,
-          viewSize
+          color
         )
       }
     }

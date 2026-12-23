@@ -42,6 +42,7 @@ import {
   getUid,
   importJsonInto,
   inject,
+  isItemShown,
   serialize,
   setMatrix,
   splitDictionary
@@ -896,7 +897,7 @@ export class DocumentHosting implements Hosting {
       ctx.lineWidth = 1
       for (const item of Object.values(items)) {
         // Others would load their content just to draw nothing:
-        if (item.responds('drawselection')) {
+        if (item.responds('drawselection') && isItemShown(item)) {
           const itemMatrix = matrix.appended(item._getGlobalMatrix())
           emitDrawSelection(item, ctx, itemMatrix, size)
         }
