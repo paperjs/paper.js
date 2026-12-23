@@ -15,7 +15,6 @@ import paper, {
   AreaText,
   Color,
   CompoundPath,
-  DrawEvent,
   Effect,
   Gradient,
   Group,
@@ -1047,66 +1046,19 @@ describe('SceneSync', () => {
     )
   })
 
-  test('SceneSync honours onDraw event.preventDefault() while keeping drawHandlers', () => {
+  test('SceneSync leaves out prevented items and patches those with handlers', () => {
     const sync = attachSync()
-    const preventedRect = Path.rectangle({
-      point: [10, 10],
-      size: [40, 40],
-      fillColor: 'orange'
-    })
-    const normalRect = Path.rectangle({
-      point: [70, 10],
-      size: [40, 40],
-      fillColor: 'teal'
-    })
-    let preventedCalled = 0
-    let normalCalled = 0
-    preventedRect.onDraw = event => {
-      preventedCalled++
-      event.preventDefault()
-    }
-    normalRect.onDraw = () => {
-      normalCalled++
-    }
-
-    const runHandlers = () => {
-      const prevented = new Set()
-      const ctx = paper.document.createElement('canvas').getContext('2d')
-      for (const { item, worldMatrix } of sync.drawHandlers) {
-        const event = new DrawEvent({
-          item,
-          context: ctx,
-          matrix: worldMatrix,
-          pixelRatio: 1,
-          view: paper.view
-        })
-        item.emit('draw', event)
-        if (event.prevented) {
-          prevented.add(item)
-        }
-      }
-      return prevented
-    }
-
-    // Initial sync collects both drawHandlers:
-    const d1 = sync.sync(paper.project, 1)
-    equals(d1.kind, 'full')
-    equals(sync.drawHandlers.length, 2)
-
-    // Running real onDraw handlers collects preventedRect via preventDefault():
-    const prevented = runHandlers()
-    equals(preventedCalled, 1)
-    equals(normalCalled, 1)
-    equals(prevented.has(preventedRect), true)
-    equals(prevented.has(normalRect), false)
-
-    // Re-syncing with the prevented set omits preventedRect while keeping
-    // normalRect and both drawHandlers:
-    sync.invalidate()
-    const d2 = sync.sync(paper.project, 1, null, null, prevented)
-    equals(d2.kind, 'full')
-    equals(d2.scene.itemCount, 1, 'only non-prevented item is packed')
-    equals(sync.drawHandlers.length, 2, 'both drawHandlers remain recorded')
+    const [preventedRect, normalRect] = [10, 70].map(x =>
+      Path.rectangle({ point: [x, 10], size: [40, 40], fillColor: 'orange' })
+    )
+    normalRect.onDraw = () => {}
+    const prevented = new Set([preventedRect])
+    const update = () => sync.sync(paper.project, 1, null, null, prevented)
+    const delta = update()
+    equals(delta.kind, 'full')
+    equals(delta.scene.itemCount, 1, 'only the other item is packed')
+    normalRect.translate(10, 0)
+    equals(update().kind, 'patch', 'moving an item with a handler')
   })
 
   test('TextureAtlas keeps tiles inside maxDim and preserves earlier tiles on repack', () => {
@@ -1312,11 +1264,9 @@ describe('SceneSync', () => {
     const hostDraw = makeHost(true, true)
     const drawProject = new Project()
     drawProject.host = hostDraw
-    const hostedPath = drawProject.layers[0].children[0]
     const hostedContainer = drawProject.layers[0].children[2]
     equals(hostedContainer instanceof HostItem, true)
     equals(hostedContainer.children.length, 1, 'host served HostItem child')
-    hostedPath.onDraw = () => {}
 
     const drawSync = new SceneSync()
     const drawDelta = drawSync.sync(drawProject, 1)
@@ -1330,16 +1280,6 @@ describe('SceneSync', () => {
       drawDelta.scene.texCount,
       0,
       'failing hosted raster produces no texture quad'
-    )
-    equals(
-      drawSync.drawHandlers.length,
-      1,
-      'item.onDraw handler captured for overlay'
-    )
-    equals(
-      drawSync.drawHandlers[0].item,
-      hostedPath,
-      'captured draw handler points to hosted path'
     )
     equals(
       hostDraw.calls.some(
@@ -2345,10 +2285,32 @@ describe('SceneSync', () => {
       size: [50, 50],
       fillColor: 'blue'
     })
+    const other = Path.circle({ center: [90, 90], radius: 9, fillColor: 'red' })
     item.onDraw = event => {
       log3.push('onDraw')
+      // What handlers change shows in the same frame:
+      other.fillColor = 'green'
       event.preventDefault()
     }
+    // The only way to tell how often the scene is packed:
+    const packed = []
+    const upload = WebGpuPipeline.prototype.uploadScene
+    WebGpuPipeline.prototype.uploadScene = function (scene) {
+      packed.push(scene.itemCount)
+      return upload.call(this, scene)
+    }
+    onTestFinished(() => {
+      WebGpuPipeline.prototype.uploadScene = upload
+    })
+    const syncScene = SceneSync.prototype.sync
+    let syncs = 0
+    SceneSync.prototype.sync = function (...args) {
+      syncs++
+      return syncScene.apply(this, args)
+    }
+    onTestFinished(() => {
+      SceneSync.prototype.sync = syncScene
+    })
     log3.length = 0
     renderer.update(paper.project, true)
     equals(
@@ -2356,6 +2318,8 @@ describe('SceneSync', () => {
       ['onDraw', 'submit'],
       'overlay onDraw runs synchronously in the same update() as GPU submit'
     )
+    equals(packed, [1], 'packed once, without the replaced item')
+    equals(syncs, 1, 'synced once')
     await renderer.flush()
     // Selection-only update redraws overlay without re-rendering GPU:
     log3.length = 0

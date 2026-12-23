@@ -13,6 +13,7 @@
 import { describe, onTestFinished, vi } from 'vitest'
 import paper, {
   Color,
+  Effect,
   Group,
   Layer,
   Path,
@@ -451,6 +452,11 @@ describe('SvgRenderer', () => {
       'overlay sits above <svg>'
     )
 
+    // Updates without changes don't call the handlers, and keep it hidden:
+    view.update()
+    equals(drawCalls, 1, 'not called without changes')
+    equals(rectEl.style.display, 'none', 'still hidden')
+
     // Next frame without preventDefault restores visibility:
     shouldPrevent = false
     rect.fillColor = 'orange'
@@ -461,6 +467,118 @@ describe('SvgRenderer', () => {
       '',
       'SVG element shown again when not prevented'
     )
+  })
+
+  test('calls onDraw handlers as the canvas renderer does', () => {
+    const createPath = (calls, props) => {
+      const path = Path.rectangle({
+        point: [0, 0],
+        size: [20, 20],
+        fillColor: 'red',
+        ...props
+      })
+      path.onDraw = function ({ context, matrix }) {
+        calls.push([matrix.tx, this.fillColor?.toCss()])
+        context.fillStyle = 'blue'
+        context.fillRect(0, 0, 20, 20)
+      }
+      return path
+    }
+    const effect = new Effect({ type: 'test-draw-handlers', onApply() {} })
+    onTestFinished(() => effect.remove())
+    // The scenes, with their calls and the opacity they draw at:
+    const scenes = {
+      'an item': [createPath, 1, 1],
+      'an item with opacity 0': [
+        calls => createPath(calls, { opacity: 0 }),
+        0,
+        0
+      ],
+      'an item with opacity 0.5': [
+        calls => createPath(calls, { opacity: 0.5 }),
+        1,
+        0.5
+      ],
+      'a group with opacity 0': [
+        calls => new Group({ children: [createPath(calls)], opacity: 0 }),
+        0,
+        0
+      ],
+      'groups with opacity 0.5': [
+        calls => {
+          const group = new Group({ children: [createPath(calls)] })
+          group.opacity = 0.5
+          group.firstChild.opacity = 0.5
+        },
+        1,
+        0.25
+      ],
+      'a group whose handler replaces it': [
+        calls => {
+          const group = new Group({ children: [createPath(calls)] })
+          group.onDraw = () => false
+        },
+        0,
+        0
+      ],
+      'a group with effects': [
+        calls => {
+          const group = new Group({ children: [createPath(calls)] })
+          group.effects = [{ type: 'test-draw-handlers' }]
+        },
+        0,
+        0
+      ],
+      'an item that cannot be inverted': [
+        calls => {
+          const group = new Group({ applyMatrix: false })
+          group.addChild(createPath(calls))
+          group.matrix = [0, 0, 0, 1, 0, 0]
+        },
+        0,
+        0
+      ],
+      'a clip item': [
+        calls =>
+          new Group({
+            children: [createPath(calls, { clipMask: true }), new Path()]
+          }),
+        0,
+        0
+      ],
+      'the content of a symbol, placed twice': [
+        calls => {
+          const path = createPath(calls)
+          path.fillColor = undefined
+          const definition = new SymbolDefinition(path)
+          definition.place([0, 0]).fillColor = 'green'
+          definition.place([50, 0]).fillColor = 'yellow'
+        },
+        2,
+        1
+      ]
+    }
+    for (const [name, [create, count, opacity]] of Object.entries(scenes)) {
+      const { canvas, view } = createSvgProject()
+      const calls = []
+      create(calls)
+      view.update()
+      equals(calls.length, count, `calls for ${name}`)
+      const overlay = canvas.nextElementSibling.nextElementSibling
+      const { data } = overlay
+        .getContext('2d')
+        .getImageData(5 * view.pixelRatio, 5 * view.pixelRatio, 1, 1)
+      equals(
+        Math.abs(data[3] / 255 - opacity) < 0.01, true, `opacity for ${name}`
+      )
+      // The canvas renderer calls them in the same way:
+      const project = new Project(document.createElement('canvas'))
+      const expected = []
+      create(expected)
+      project.view.update()
+      equals(calls, expected, `calls as on canvas for ${name}`)
+      project.remove()
+    }
   })
 
   if (!isNodeContext) {

@@ -1327,7 +1327,7 @@ export class Project extends PaperScopeItem {
       ctx.lineWidth = 1
       const items = this._selectionItems
       const target = new CanvasSelectionTarget(
-        ctx, this._scope.settings.handleSize
+        ctx, this._scope.settings.handleSize, pixelRatio
       )
       for (const key in items) {
         drawSelection(items[key], target, matrix)

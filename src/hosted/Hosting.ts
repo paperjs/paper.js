@@ -15,7 +15,6 @@ import {
   ChangeFlag,
   CompoundPath,
   Definition,
-  DrawEvent,
   Group,
   Item,
   ItemDefinition,
@@ -33,6 +32,7 @@ import {
   SymbolItem,
   TextItem,
   addNamed,
+  callDrawHandlers,
   clearBoundsCache,
   emitDrawSelection,
   getBoundsCacheKey,
@@ -626,6 +626,16 @@ export class DocumentHosting implements Hosting {
     if (linked) {
       delete json[1].linked
     }
+    // Setting applyMatrix would load all children to apply the matrix to them,
+    // without need if it changes nothing:
+    if (
+      item._hasChildren &&
+      json[1].applyMatrix != null &&
+      item._matrix.isIdentity()
+    ) {
+      item._applyMatrix = item._canApplyMatrix && json[1].applyMatrix
+      delete json[1].applyMatrix
+    }
     this.importJson(json, item)
     item._shell = false
     if (linked) {
@@ -846,8 +856,7 @@ export class DocumentHosting implements Hosting {
   }
 
   // The host draws the items, so drawing only calls the draw handlers, see
-  // Project#host. Without handlers of classes, only the items that are
-  // loaded can have any, so we don't load the others:
+  // Project#host:
   draw(
     ctx: CanvasRenderingContext2D,
     matrix: Matrix,
@@ -856,40 +865,7 @@ export class DocumentHosting implements Hosting {
   ) {
     const { project } = this
     const view = project._view
-    const loadAll = Item._drawCount > 0
-
-    const drawItems = (items: Item[], parentMatrix: Matrix) => {
-      for (const item of items) {
-        if (item._visible) {
-          const globalMatrix = parentMatrix.appended(item._matrix)
-          // Clip items only clip, see drawItem():
-          if (!item._clipMask && item.responds('draw')) {
-            const viewMatrix = matrix.appended(globalMatrix)
-            ctx.save()
-            viewMatrix.applyToContext(ctx)
-            item.emit(
-              'draw',
-              new DrawEvent({
-                item,
-                context: ctx,
-                matrix: viewMatrix,
-                pixelRatio,
-                view
-              })
-            )
-            ctx.restore()
-          }
-          if (
-            item._hasChildren &&
-            (loadAll || Object.hasOwn(item, '_children'))
-          ) {
-            drawItems(item._children!, globalMatrix)
-          }
-        }
-      }
-    }
-
-    drawItems(project._children, new Matrix())
+    callDrawHandlers(project, ctx, matrix, pixelRatio, view)
     if (project._selectionCount > 0) {
       const items = project._selectionItems
       const size = project._scope.settings.handleSize
@@ -899,7 +875,7 @@ export class DocumentHosting implements Hosting {
         // Others would load their content just to draw nothing:
         if (item.responds('drawselection') && isItemShown(item)) {
           const itemMatrix = matrix.appended(item._getGlobalMatrix())
-          emitDrawSelection(item, ctx, itemMatrix, size)
+          emitDrawSelection(item, ctx, itemMatrix, size, pixelRatio)
         }
       }
       ctx.restore()
@@ -909,7 +885,7 @@ export class DocumentHosting implements Hosting {
     const { tool } = project._scope
     if (shouldDrawTool && tool?.responds('draw')) {
       ctx.save()
-      tool._draw(ctx, pixelRatio, view)
+      tool._draw(ctx, matrix, pixelRatio, view)
       ctx.restore()
     }
   }
@@ -1639,11 +1615,11 @@ declare module '../item/Project.ts' {
      * {@link Item#onDrawSelection}, it calls
      * `project.draw(ctx, matrix, pixelRatio)`, which then only calls these
      * handlers, with the context, the view's matrix and pixel ratio that
-     * the host gives, for the visible items that have them, and for the
-     * selected ones, and then {@link Tool#onDraw} of the active tool, in the
-     * coordinates of the view. Handlers of classes, such as `Path.onDraw`,
-     * load all items once. The host asks {@link #hasDrawHandlers()} whether
-     * it needs to call it.
+     * the host gives, for the visible items that have them, also in symbols,
+     * and for the selected ones, and then {@link Tool#onDraw} of the active
+     * tool, in the coordinates of the view. Handlers of classes, such as
+     * `Path.onDraw`, load all items once. The host asks
+     * {@link #hasDrawHandlers()} whether it needs to call it.
      *
      * {@link Project#takeChanges()} marks the changes of the items whose
      * children changed in order other than by new items inserted and
@@ -1697,8 +1673,8 @@ declare module '../item/Project.ts' {
     importContent(item: Item, json: string | unknown[]): void
 
     /**
-     * Checks whether any item of the project or class has draw handlers,
-     * {@link Item#onDraw} or, for the selected items,
+     * Checks whether any item of the project, also in its symbols, or any
+     * class has draw handlers, {@link Item#onDraw} or, for the selected items,
      * {@link Item#onDrawSelection}, or the active tool has
      * {@link Tool#onDraw}, for hosts that draw the items themselves, see
      * {@link #host}.

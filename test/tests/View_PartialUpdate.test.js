@@ -795,6 +795,33 @@ describe('View Partial Updates', () => {
     box.translate(20, 10)
   })
 
+  test('Moving a symbol whose content has an onDraw handler', () => {
+    const path = Path.rectangle({ point: [0, 0], size: [10, 10] })
+    path.onDraw = ({ context }) => context.fillRect(20, 20, 10, 10)
+    const definition = new SymbolDefinition(path)
+    const placement = definition.place([20, 20])
+    settle()
+    placement.translate(30, 0)
+    paper.view.update()
+    const updated = getPixels()
+    paper.view.update(true)
+    equals(updated.join() === getPixels().join(), true, 'nothing left behind')
+    const { project } = paper
+    equals(project._hasDrawHandlers(), true, 'of the content')
+    path.onDraw = null
+    equals(project._hasDrawHandlers(), false, 'removed')
+    const group = new Group({ insert: false })
+    definition.item = group
+    path.onDraw = () => {}
+    equals(project._hasDrawHandlers(), false, 'of the previous content')
+    group.addChild(path)
+    equals(project._hasDrawHandlers(), true, 'of an item added to the content')
+    definition.item = new Group({ insert: false })
+    equals(project._hasDrawHandlers(), false, 'of replaced content')
+    project.activeLayer.addChild(group)
+    equals(project._hasDrawHandlers(), true, 'of the inserted group')
+  })
+
   test('Updates skip the items outside of the changed area', () => {
     const { back, box, front } = createScene()
     const far = Path.rectangle({

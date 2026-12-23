@@ -14,11 +14,13 @@ import {
   Color,
   DrawEvent,
   Group,
+  Item,
   ItemSelection,
   Matrix,
   Point,
   Rectangle,
   Size,
+  SymbolItem,
   blend,
   clamp,
   drawPathSelection,
@@ -34,7 +36,8 @@ import {
   nativeBlendModes,
   releaseCanvas,
   maxKeptArea,
-  resetContext
+  resetContext,
+  withInheritedStyle
 } from '../internal.ts'
 import type { Paint, Style } from '../style/Style.ts'
 import type {
@@ -43,7 +46,7 @@ import type {
   StrokeAlignment
 } from '../values/path.ts'
 import type { Path } from '../path/Path.ts'
-import type { Item } from './Item.ts'
+import type { Project } from './Project.ts'
 import type { View } from '../view/View.ts'
 
 const { PI, abs, hypot, max, min } = Math
@@ -1222,6 +1225,88 @@ export function isItemShown(item: Item): boolean {
   return item.isInserted()
 }
 
+// Calls the draw handlers of the project's items for renderers and hosts that
+// draw the items themselves, where drawItem() would, and returns the items
+// that the handlers replaced:
+export function callDrawHandlers(
+  project: Project,
+  ctx: CanvasRenderingContext2D,
+  matrix: Matrix,
+  pixelRatio: number,
+  view: View | null
+): Set<Item> {
+  const prevented = new Set<Item>()
+  const hasClassHandlers = Item._drawCount > 0
+  // Without handlers of classes, only the items that hosts loaded already can
+  // have any, so don't load the others:
+  const isLoaded = (item: Item, field: string) => (
+    hasClassHandlers || Object.hasOwn(item, field)
+  )
+
+  const callHandlers = (
+    item: Item,
+    parentMatrix: Matrix,
+    parentOpacity: number
+  ) => {
+    const hasHandler = item.responds('draw')
+    const children =
+      item._hasChildren && isLoaded(item, '_children') ? item._children : null
+    const definition =
+      item instanceof SymbolItem && isLoaded(item, '_definition')
+        ? item._definition
+        : null
+    if (
+      item._visible &&
+      // Clip items only clip:
+      !item._clipMask &&
+      (hasHandler || children || definition)
+    ) {
+      const globalMatrix = parentMatrix.appended(item._matrix)
+      const opacity = parentOpacity * clamp(item._opacity, 0, 1)
+      if (opacity > 0 && globalMatrix.isInvertible()) {
+        const viewMatrix = matrix.appended(globalMatrix)
+        if (hasHandler) {
+          const event = new DrawEvent({
+            item,
+            context: ctx,
+            matrix: viewMatrix.clone(),
+            pixelRatio,
+            view
+          })
+          ctx.save()
+          viewMatrix.applyToContext(ctx)
+          ctx.globalAlpha = opacity
+          item.emit('draw', event)
+          ctx.restore()
+          if (event.prevented) {
+            prevented.add(item)
+            return
+          }
+        }
+        const output = item._getEffectOutput(viewMatrix)
+        if (output) {
+          callHandlers(output, globalMatrix, opacity)
+        } else if (definition) {
+          withInheritedStyle(item._style, () =>
+            callHandlers(definition._item, globalMatrix, opacity)
+          )
+        } else {
+          for (const child of children ?? []) {
+            callHandlers(child, globalMatrix, opacity)
+          }
+        }
+      }
+    }
+  }
+
+  if (hasClassHandlers || project._drawCount > 0) {
+    for (const layer of project._children) {
+      callHandlers(layer, new Matrix(), 1)
+    }
+  }
+  return prevented
+}
+
 // What draws the parts of selections, see drawSelection(): a canvas or the
 // buffers of the WebGPU renderer. The matrices are from the coordinates of the
 // items to those of the target:
@@ -1240,18 +1325,27 @@ export interface SelectionTarget {
 export class CanvasSelectionTarget implements SelectionTarget {
   #ctx: CanvasRenderingContext2D
   #size: number
+  #pixelRatio: number
   #viewSize?: Size
   #color: Color | null | undefined
 
-  constructor(ctx: CanvasRenderingContext2D, size: number, viewSize?: Size) {
+  constructor(
+    ctx: CanvasRenderingContext2D,
+    size: number,
+    pixelRatio: number,
+    viewSize?: Size
+  ) {
     this.#ctx = ctx
     this.#size = size
+    this.#pixelRatio = pixelRatio
     this.#viewSize = viewSize
   }
 
   startItem(item: Item, matrix: Matrix, color: Color | null): boolean {
     this.#setColor(color)
-    return emitDrawSelection(item, this.#ctx, matrix, this.#size, color)
+    return emitDrawSelection(
+      item, this.#ctx, matrix, this.#size, this.#pixelRatio, color
+    )
   }
 
   addPath(path: Path, matrix: Matrix, color: Color | null) {
@@ -1310,6 +1404,7 @@ export function emitDrawSelection(
   ctx: CanvasRenderingContext2D,
   matrix: Matrix,
   size: number,
+  pixelRatio: number,
   color = getSelectionColor(item)
 ): boolean {
   if (!item.responds('drawselection')) {
@@ -1319,9 +1414,10 @@ export function emitDrawSelection(
     item,
     context: ctx,
     matrix,
+    pixelRatio,
+    view: item.view,
     size,
-    color: color ?? new Color(defaultSelectedColor),
-    view: item.view
+    color: color ?? new Color(defaultSelectedColor)
   })
   // Don't let the handler's state leak into the default drawing:
   ctx.save()

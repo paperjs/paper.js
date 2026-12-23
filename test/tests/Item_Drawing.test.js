@@ -323,6 +323,7 @@ describe('Item Drawing', () => {
         new Matrix().translate(10, 5),
         'event.matrix'
       )
+      equals(event.pixelRatio, paper.view.pixelRatio, 'event.pixelRatio')
       equals(event.size, paper.settings.handleSize, 'event.size')
       equals(event.color, new Color('#009dec'), 'event.color')
       equals(event.view === paper.view, true, 'event.view')
