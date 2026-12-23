@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 23 01:18:11 2026 +0100
+ * Date: Wed Dec 23 01:25:48 2026 +0100
  */
 var paper = (function() {
 
@@ -13824,7 +13824,7 @@ var paper = (function() {
 			const { root } = splitDictionary(data);
 			const props = root?.[0] === this.className && root[1];
 			if (isPlainObject(props)) {
-				const item = importWithStyle(new Style(), () => new this.constructor(Item.NO_INSERT));
+				const item = new this.constructor(Item.NO_INSERT);
 				const defaults = {};
 				const addDefaults = (fields, self, other) => {
 					for (const key in fields) if (!(key in props) && !exclude?.[key] && !equals(self[key], other[key])) defaults[key] = other[key];
@@ -15131,7 +15131,7 @@ var paper = (function() {
 		return importJsonInto(json);
 	}
 	function importJsonInto(json, target, resolve, exclude) {
-		return importWithStyle(new Style(), () => deserialize(typeof json === "string" ? JSON.parse(json) : json, (ctor, args, isRoot) => {
+		return deserialize(typeof json === "string" ? JSON.parse(json) : json, (ctor, args, isRoot) => {
 			if (isRoot && target?.constructor === ctor) {
 				const item = target;
 				target = null;
@@ -15140,18 +15140,7 @@ var paper = (function() {
 			const isLayer = ctor === Layer || ctor.prototype instanceof Layer;
 			if (args.length === 1 && ctor.prototype instanceof Item && !isLayer && isPlainObject(args[0])) args[0].insert = false;
 			return new ctor(...args);
-		}, resolve));
-	}
-	function importWithStyle(style, importContent) {
-		const { project } = getScope();
-		if (!project) return importContent();
-		const currentStyle = project._currentStyle;
-		project._currentStyle = style;
-		try {
-			return importContent();
-		} finally {
-			project._currentStyle = currentStyle;
-		}
+		}, resolve);
 	}
 	function countDrawHandlers(item, sign) {
 		if (item === item.constructor.prototype) Item._drawCount += sign;
@@ -18661,7 +18650,7 @@ var paper = (function() {
 			prevOffset = param.offset;
 			const { left, top, width, height } = bounds;
 			itemOffset = param.offset = new Point(left, top).floor();
-			itemSize = new Size(width, height).ceil().add(1).multiply(pixelRatio).ceil();
+			itemSize = new Size(width, height).ceil().add(1).multiply(pixelRatio).floor();
 			mainCtx = ctx;
 			if (buffer) {
 				let bufferCanvas = buffer.canvas;
@@ -30786,7 +30775,7 @@ var paper = (function() {
 		const json = node.getAttribute("data-paper-item");
 		if (json) {
 			const { check, item } = JSON.parse(json);
-			if (check === getGeometryHash(node) && !(options.fetchImages === false && hasLinkedRaster(item))) return importJson(item);
+			if (check === getGeometryHash(node) && !(options.fetchImages === false && hasLinkedRaster(item))) return importWithStyle(new Style(), () => importJson(item));
 		}
 		return null;
 	}
@@ -30919,6 +30908,16 @@ var paper = (function() {
 		const svg = typeof source === "string" ? await fetchText(source) : await source.text();
 		scope.activate();
 		return importSvg(svg, options, owner);
+	}
+	function importWithStyle(style, importContent) {
+		const { project } = getScope();
+		const currentStyle = project._currentStyle;
+		project._currentStyle = style;
+		try {
+			return importContent();
+		} finally {
+			project._currentStyle = currentStyle;
+		}
 	}
 
 //#endregion
