@@ -308,7 +308,7 @@ export class SceneSync {
   }
 
   invalidate(item?: Item, flags?: number): boolean {
-    // The overlay draws the selection:
+    // The selection is drawn over the scene, see SelectionSync:
     if (flags === ChangeFlag.SELECTION) {
       return false
     }

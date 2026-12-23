@@ -29,6 +29,7 @@ import {
   createDrawState,
   drawIsolatedItems,
   drawItem,
+  CanvasSelectionTarget,
   drawSelection,
   deprecate,
   exportJson,
@@ -1325,9 +1326,11 @@ export class Project extends PaperScopeItem {
       ctx.save()
       ctx.lineWidth = 1
       const items = this._selectionItems
-      const size = this._scope.settings.handleSize
+      const target = new CanvasSelectionTarget(
+        ctx, this._scope.settings.handleSize
+      )
       for (const key in items) {
-        drawSelection(items[key], ctx, matrix, size)
+        drawSelection(items[key], target, matrix)
       }
       ctx.restore()
     }

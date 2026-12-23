@@ -39,7 +39,9 @@ import {
   PAINT_STROKE_FIRST,
   PAINT_STROKE_SCALING
 } from '../gpu/SceneSync.ts'
+import { SelectionPipeline } from './SelectionPipeline.ts'
 import type { BufferPatch, PackedScene } from '../gpu/SceneSync.ts'
+import type { PackedSelection } from '../gpu/SelectionSync.ts'
 
 export { MAX_WORK_PER_TILE }
 
@@ -163,6 +165,8 @@ export class WebGpuPipeline {
   #maxTileCmds = 0
   #allocatedDraws = 0
 
+  #selection: SelectionPipeline | null = null
+
   #pClear!: GPUComputePipeline
   #pFlatten!: GPUComputePipeline
   #pAllocTiles!: GPUComputePipeline
@@ -264,6 +268,7 @@ export class WebGpuPipeline {
         }
       })
 
+    this.#selection = new SelectionPipeline(device, this.#format)
     this.#pClear = mkCompute(SHADER_CLEAR)
     this.#pFlatten = mkCompute(SHADER_FLATTEN)
     this.#pAllocTiles = mkCompute(SHADER_ALLOC_TILES)
@@ -437,6 +442,11 @@ export class WebGpuPipeline {
     }
   }
 
+  // Pass null when the selection is drawn elsewhere:
+  uploadSelection(selection: PackedSelection | null) {
+    this.#selection?.upload(selection)
+  }
+
   render(viewMatrix: readonly number[], pixelRatio: number): boolean {
     const device = this.#device
     const context = this.#context
@@ -445,6 +455,15 @@ export class WebGpuPipeline {
     }
 
     const enc = device.createCommandEncoder()
+    const drawSelection = () =>
+      this.#selection?.draw(
+        enc,
+        context.getCurrentTexture().createView(),
+        viewMatrix,
+        pixelRatio,
+        this.#width,
+        this.#height
+      )
 
     if (this.#numCubics === 0 || !this.#cpuScene) {
       const rp = enc.beginRenderPass({
@@ -458,6 +477,7 @@ export class WebGpuPipeline {
         ]
       })
       rp.end()
+      drawSelection()
       device.queue.submit([enc.finish()])
       return true
     }
@@ -610,6 +630,7 @@ export class WebGpuPipeline {
     cp.dispatchWorkgroups(this.#tilesX, this.#tilesY)
 
     cp.end()
+    drawSelection()
 
     device.queue.submit([enc.finish()])
     return true
@@ -664,6 +685,7 @@ export class WebGpuPipeline {
       buf?.destroy()
     }
     this.#atlasTex?.destroy()
+    this.#selection?.destroy()
     this.#device?.destroy()
     this.#device = null
     this.#context = null

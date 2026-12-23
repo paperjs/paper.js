@@ -17,6 +17,7 @@ import {
   resolveCanvasElement
 } from '../internal.ts'
 import { SceneSync } from '../gpu/SceneSync.ts'
+import { SelectionSync } from '../gpu/SelectionSync.ts'
 import { WebGpuPipeline } from './WebGpuPipeline.ts'
 import type { ViewRenderer, ViewRendererFactory } from '../core/renderers.ts'
 import type { Item } from '../item/Item.ts'
@@ -41,6 +42,7 @@ export class WebGpuRenderer implements ViewRenderer {
 
   #view: View
   #sync = new SceneSync()
+  #selectionSync = new SelectionSync()
   #overlay: HTMLCanvasElement | null = null
   #renderer = new WebGpuPipeline()
   #pixelWidth = 1
@@ -127,6 +129,7 @@ export class WebGpuRenderer implements ViewRenderer {
   }
 
   invalidate(item?: Item, flags?: number) {
+    this.#selectionSync.invalidate(item, flags)
     if (this.#sync.invalidate(item, flags)) {
       this.#needsRender = true
     }
@@ -174,6 +177,12 @@ export class WebGpuRenderer implements ViewRenderer {
           view._matrix,
           this.#preventedItems
         )
+        // Draw handlers draw on the overlay, which would cover the selection:
+        const selectionSync = this.#selectionSync
+        if (selectionSync.sync(project, this.#sync.drawHandlers.length > 0)) {
+          this.#renderer.uploadSelection(selectionSync.selection)
+          this.#needsRender = true
+        }
         view._needsUpdate = false
         // Draw the overlay synchronously in this update before upload so any
         // item calling event.preventDefault() is omitted on this frame while
@@ -220,7 +229,8 @@ export class WebGpuRenderer implements ViewRenderer {
   }
 
   // Draws what the scene can't hold on the overlay: item draw handlers, the
-  // selection, and with hosts that draw their own items, theirs:
+  // selection if it can't be packed, and with hosts that draw their own items,
+  // theirs:
   #drawOverlays(project: Project | null, isViewDrawn: boolean): Set<Item> {
     const { overlay, prevented } = drawSceneOverlay(
       this.#view,
@@ -228,7 +238,10 @@ export class WebGpuRenderer implements ViewRenderer {
       this.#overlay,
       project,
       isViewDrawn,
-      { handlers: this.#sync.drawHandlers }
+      {
+        handlers: this.#sync.drawHandlers,
+        isSelectionDrawn: !!this.#selectionSync.selection
+      }
     )
     this.#overlay = overlay
     return prevented

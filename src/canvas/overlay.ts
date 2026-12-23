@@ -11,6 +11,7 @@
  */
 
 import {
+  CanvasSelectionTarget,
   DrawEvent,
   Group,
   Item,
@@ -112,7 +113,8 @@ export function drawOverlay(
 // Draws what non-2D renderers can't hold on the 2D overlay: item `onDraw`
 // handlers, selection, and hosts that draw their own items. Pass `handlers`
 // when already collected (e.g. from SceneSync), or omit to walk visible items
-// when draw handlers exist. Returns the overlay canvas and prevented items:
+// when draw handlers exist, and `isSelectionDrawn` for renderers that draw the
+// selection themselves. Returns the overlay canvas and prevented items:
 export function drawSceneOverlay(
   view: View,
   element: HTMLCanvasElement,
@@ -121,14 +123,20 @@ export function drawSceneOverlay(
   isViewDrawn: boolean,
   {
     handlers,
+    isSelectionDrawn = false,
     anchor = element
   }: {
     handlers?: DrawHandlerEntry[]
+    isSelectionDrawn?: boolean
     anchor?: Element
   } = {}
 ): { overlay: HTMLCanvasElement | null; prevented: Set<Item> } {
   const hosting = project?._hosting
-  const hasSelection = !!project && project._selectionCount > 0
+  const hasSelection = (
+    !!project &&
+    !isSelectionDrawn &&
+    project._selectionCount > 0
+  )
   const prevented = new Set<Item>()
   let draw: ((context: CanvasRenderingContext2D) => void) | null = null
 
@@ -163,13 +171,13 @@ export function drawSceneOverlay(
           }
         }
         if (hasSelection) {
-          const { handleSize } = project!._scope.settings
+          const target = new CanvasSelectionTarget(
+            context, project!._scope.settings.handleSize, view._viewSize
+          )
           context.save()
           context.lineWidth = 1
           for (const item of Object.values(project!._selectionItems)) {
-            drawSelection(
-              item, context, view._matrix, handleSize, view._viewSize
-            )
+            drawSelection(item, target, view._matrix)
           }
           context.restore()
         }
