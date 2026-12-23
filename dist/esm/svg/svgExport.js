@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 // The functionality needed to convert a Paper.js DOM to an SVG DOM.
-import { Formatter, Group, Item, Layer, Matrix, PathItem, Point, PointText, Project, Rectangle, Shape, createSvgNodes, equals, getCombinedBounds, getDashPattern, getEffectReplacement, getGeometryHash, getJustificationSide, getJustifiedOffset, getPathData, getStrokeAlignment, isZero, paragraphKeys, serializeSvg, svgNamespace, svgStyles, transformItem, xlinkNamespace } from "../internal.js";
+import { Color, Formatter, Group, Item, Layer, Matrix, PathItem, Point, PointText, Project, Rectangle, Shape, createSvgNodes, equals, getCombinedBounds, getDashPattern, getEffectReplacement, getGeometryHash, getJustificationSide, getJustifiedOffset, getPathData, getStrokeAlignment, isZero, paragraphKeys, serializeSvg, svgNamespace, svgStyles, transformItem, xlinkNamespace } from "../internal.js";
 /**
  * Store for `<defs>` entries built during SVG export. Overridden by
  * `LiveSvgDefinitions` in `SvgRenderer` for live `<defs>` DOM management.
@@ -495,7 +495,7 @@ function exportText(item, options) {
                 item._style._get(property) === undefined) {
                 const value = style._get(property);
                 if (value !== undefined) {
-                    setAttributes(spanAttrs, [], entry, value, style._get('direction'), options);
+                    setAttributes(spanAttrs, [], entry, value instanceof Color ? value._fitTo(item) : value, style._get('direction'), options);
                 }
             }
         }
@@ -714,7 +714,7 @@ function applyStyle(item, node, options) {
             : entry.exportFilter
                 ? entry.exportFilter(item, value)
                 : !reduce || !parent || !equals(parentStyle[property], value))) {
-            setAttributes(attrs, style, entry, value, values.direction, options);
+            setAttributes(attrs, style, entry, isPaintServer ? value._fitTo(item) : value, values.direction, options);
         }
     }
     // Groups don't draw shadows, so only export those of the item itself:

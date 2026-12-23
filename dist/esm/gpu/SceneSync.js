@@ -273,18 +273,18 @@ export class SceneSync {
             const hasTransform = !!(flags & ChangeFlag.TRANSFORM);
             const hasStroke = !!(flags & ChangeFlag.STROKE);
             const hasPaint = hasStroke || !!(flags & ChangeFlag.PAINT);
-            const global = hasTransform || hasPaint ? item._getGlobalMatrix() : null;
+            const global = item._getGlobalMatrix();
             const count = Array.isArray(raw) ? raw.length : 1;
             for (let i = 0; i < count; i++) {
                 const entry = Array.isArray(raw) ? raw[i] : raw;
                 if (hasStroke && !entry.dashes) {
                     return null;
                 }
-                const worldMatrix = global && entry.localMatrix
+                const worldMatrix = entry.localMatrix
                     ? global.appended(entry.localMatrix)
                     : global;
                 if (hasTransform) {
-                    if (!worldMatrix || !worldMatrix.isInvertible()) {
+                    if (!worldMatrix.isInvertible()) {
                         return null;
                     }
                     const [a, b, c, d, tx, ty] = worldMatrix._values;
@@ -320,7 +320,10 @@ export class SceneSync {
                     }
                 }
                 if (hasPaint ||
-                    hasTransform && (entry.fillRef || entry.strokeRef || entry.dashes)) {
+                    hasTransform && entry.dashes ||
+                    // Also when only the geometry changes, as gradients can fit it:
+                    entry.fillRef ||
+                    entry.strokeRef) {
                     const parentMatrix = entry.localParentMatrix
                         ? global.appended(entry.localParentMatrix)
                         : item._parent?._getGlobalMatrix() ?? identity;
@@ -454,7 +457,7 @@ export class SceneSync {
             pendingPacks.push({ source, srcW, srcH, repeat });
             return idx;
         };
-        const addPaintRef = (color, parentMatrix, worldMatrix) => {
+        const addPaintRef = (item, color, parentMatrix, worldMatrix) => {
             if (color?.type === 'gradient' && color.gradient) {
                 const idx = gradLen / 12;
                 const grown = growTypedArray(gradF, gradLen, gradLen + 12);
@@ -466,7 +469,7 @@ export class SceneSync {
                 const stopCount = color.gradient.stops.length;
                 const stopWords = stopCount * 8;
                 gradStopBuf = growTypedArray(gradStopBuf, gradStopLen, gradStopLen + stopWords);
-                writeGradient(gradF, gradU, gradLen, color, parentMatrix, stopStart);
+                writeGradient(gradF, gradU, gradLen, color._fitTo(item), parentMatrix, stopStart);
                 writeGradientStops(gradStopBuf, gradStopLen, color);
                 gradLen += 12;
                 gradStopLen += stopWords;
@@ -1001,8 +1004,8 @@ export class SceneSync {
                     clearing && enclosingRect ? enclosingRect.unite(worldRect) : worldRect;
                 pushLayerMarker('push', isoRect, 1, 0, INVALID_U32, clearing);
             }
-            const fillRef = addPaintRef(fill, parentMatrix, worldMatrix);
-            const strokeRef = addPaintRef(stroke?.color, parentMatrix, worldMatrix);
+            const fillRef = addPaintRef(item, fill, parentMatrix, worldMatrix);
+            const strokeRef = addPaintRef(item, stroke?.color, parentMatrix, worldMatrix);
             const paintAsDot = (!isClip &&
                 !inIsolated &&
                 !needsItemIsolation &&
@@ -1085,8 +1088,8 @@ export class SceneSync {
             const paint = style._getPaint();
             const { fill } = paint;
             const stroke = fillOnly ? null : paint.stroke;
-            const fillRef = addPaintRef(fill, parentMatrix, worldMatrix);
-            const strokeRef = addPaintRef(stroke?.color, parentMatrix, worldMatrix);
+            const fillRef = addPaintRef(text, fill, parentMatrix, worldMatrix);
+            const strokeRef = addPaintRef(text, stroke?.color, parentMatrix, worldMatrix);
             const [a, b, c, d, tx, ty] = worldMatrix._values;
             const itemIdx = allocSlot(a, b, c, d, tx, ty);
             writeStylePaint(paintF, paintU, itemIdx * PAINT_STRIDE, style, {
@@ -1285,7 +1288,7 @@ export class SceneSync {
                                     // or changing bars on the text can't patch them in place:
                                     this.#itemSlots.set(owner, null);
                                     if (!outline.path) {
-                                        outline.path = createOutlinePath(outline);
+                                        outline.path = createOutlinePath(outline, item);
                                         // Share the text's matrix, as gradients and patterns
                                         // are placed in the coordinates of its parent:
                                         outline.path._matrix = item._matrix;
@@ -1591,7 +1594,7 @@ function patchSlotPaint(entry, parentMatrix, worldMatrix, renderScale, viewMatri
                     const buf = new ArrayBuffer(48);
                     const gradF = new Float32Array(buf);
                     const gradU = new Uint32Array(buf);
-                    writeGradient(gradF, gradU, 0, color, parentMatrix, ref.stopStart);
+                    writeGradient(gradF, gradU, 0, color._fitTo(target), parentMatrix, ref.stopStart);
                     push('gradients', ref.idx * 48, gradU);
                     if (hasPaint && ref.stopCount > 0) {
                         const stops = new Float32Array(ref.stopCount * 8);

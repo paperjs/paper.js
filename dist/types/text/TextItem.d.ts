@@ -202,5 +202,5 @@ export interface TextItem extends TextStyleProperties {
 export declare function defineLayoutFields(ctor: {
     prototype: TextItem;
 }, fields: Record<string, unknown>): void;
-export declare function createOutlinePath({ style, glyphs, fillOnly }: TextOutline): Path | CompoundPath;
+export declare function createOutlinePath({ style, glyphs, fillOnly }: TextOutline, text: TextItem): Path | CompoundPath;
 export {};

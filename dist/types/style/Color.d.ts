@@ -1,7 +1,6 @@
-import { Base, Gradient, Matrix, PatternDefinition, Point, SwatchDefinition } from '../internal.ts';
+import { Base, Gradient, Item, Matrix, PatternDefinition, Point, SwatchDefinition } from '../internal.ts';
 import type { ColorSpace, ColorType } from '../values/color.ts';
 import type { PointLike } from '../basic/Point.ts';
-import type { Item } from '../item/Item.ts';
 import type { GradientLike } from './Gradient.ts';
 import type { GradientStopLike } from './GradientStop.ts';
 import type { StyleKey } from './Style.ts';
@@ -41,6 +40,7 @@ type ColorProps = {
     destination?: PointLike;
     highlight?: PointLike | null;
     aspect?: number;
+    angle?: number;
 } | {
     gradient?: GradientLike;
     stops?: GradientStopLike[];
@@ -49,6 +49,7 @@ type ColorProps = {
     destination?: PointLike;
     highlight?: PointLike | null;
     aspect?: number;
+    angle?: number;
     alpha?: number;
 };
 type ColorComponent = number | Gradient | Point | PatternDefinition | Matrix | null;
@@ -61,6 +62,8 @@ type GradientComponents = [
 ];
 interface ColorOwner extends Partial<Record<StyleKey, unknown>> {
     _changed(flags: number): void;
+    _items?: Item[];
+    _story?: ColorOwner;
 }
 /**
  * All properties and functions that expect color values in the form
@@ -292,9 +295,12 @@ export declare class Color extends Base {
      *
      * @option gradient.gradient {Gradient} the gradient object that
      *     describes the color stops and type of gradient to be used
-     * @option gradient.origin {Point} the origin point of the gradient
+     * @option gradient.origin {Point} the origin point of the gradient.
+     *     Without an origin and a destination, the gradient fits the item
      * @option gradient.destination {Point} the destination point of the
      *     gradient
+     * @option gradient.angle {Number} the angle at which the gradient fits the
+     *     item, see {@link #angle}
      * @option gradient.stops {GradientStop[]} the gradient stops describing
      *     the gradient, as an alternative to providing a gradient object
      * @option gradient.radial {Boolean} controls whether the gradient is
@@ -371,6 +377,7 @@ export declare class Color extends Base {
     set(...values: (ColorLike | ColorComponent | PointLike | undefined)[]): this;
     _serialize(options: JsonOptions, dictionary: JsonDictionary): any;
     _swatchChanged(): void;
+    _clearCache(): void;
     _changed(): void;
     _convert(type: ColorSpace): number[];
     _convert(type: ColorType): ColorComponent[];
@@ -441,6 +448,37 @@ export declare class Color extends Base {
     get tint(): number;
     set tint(tint: number | null);
     /**
+     * The angle of the gradient's direction in degrees: of the line from its
+     * {@link #origin} to its {@link #destination}. Setting it turns the gradient
+     * around its origin.
+     *
+     * Gradients without an origin and a destination fit their item: linear ones
+     * run across its bounds at this angle, and radial ones reach from its center
+     * to its longer side. They keep fitting it when it changes, until one of
+     * their points is set, or the item is rotated, sheared or flipped. Setting
+     * the origin to `null` makes them fit it again.
+     *
+     * @default 0
+     *
+     * @example {@paperscript height=200}
+     * // A gradient that fits its path, from the top to the bottom:
+     * var path = Path.ellipse({
+     *  center: view.center,
+     *  radius: [80, 40],
+     *  fillColor: {
+     *      gradient: ['yellow', 'red', 'blue'],
+     *      angle: 90
+     *  }
+     * });
+     *
+     * function onMouseMove(event) {
+     *  // The gradient fits the path in each of its sizes:
+     *  path.bounds.size = (event.point - path.bounds.topLeft).abs() + 10;
+     * }
+     */
+    get angle(): number;
+    set angle(angle: number);
+    /**
      * Checks if the color has an alpha value.
      *
      * @return {@true if the color has an alpha value}
@@ -477,6 +515,7 @@ export declare class Color extends Base {
      * @deprecated use {@link #toCss()} instead
      */
     toCSS(hex?: boolean): string;
+    _fitTo(item?: Item | null): Color;
     _getCanvasComponents(matrix: Matrix | null | undefined, strokeMatrix: Matrix | null | undefined): GradientComponents;
     _getEllipseMatrix(matrix: Matrix | null | undefined, strokeMatrix: Matrix | null | undefined): Matrix | null;
     _toCanvasStyle(ctx: CanvasRenderingContext2D, matrix?: Matrix | null, strokeMatrix?: Matrix | null, ellipse?: Matrix | null): string | CanvasGradient | CanvasPattern;
@@ -485,7 +524,9 @@ export declare class Color extends Base {
      * Radial gradients become ellipses, see {@link #aspect}, and the
      * stripes of linear gradients keep running across them, also when the
      * matrix scales unevenly or shears. Pattern colors transform their
-     * {@link #matrix}.
+     * {@link #matrix}. Gradients that fit their item keep fitting it when
+     * they move or scale along the axes, and stay where they are otherwise, to
+     * be transformed from there.
      *
      * @param matrix the matrix to transform the color by
      */
@@ -509,7 +550,7 @@ export declare class Color extends Base {
      * circle.fillColor = Color.random();
      */
     static random(): Color;
-    static _setOwner(color: Color, owner: ColorOwner | null | undefined, key?: StyleKey | null, isNew?: boolean): Color;
+    static _setOwner(color: Color, owner: ColorOwner | null | undefined, key?: StyleKey, isMerged?: boolean, isNew?: boolean): Color;
     /**
      * Returns the addition of the supplied value to all components of
      * the color as a new color.

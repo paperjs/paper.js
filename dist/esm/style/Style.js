@@ -370,7 +370,7 @@ export class Style extends Base {
                     // that wasn't coerced to a color object yet
                     if (old instanceof Color) {
                         Color._setOwner(old, null);
-                        old._canvasStyle = null;
+                        old._clearCache();
                     }
                     // Colors are converted once _get() is called, except those that use
                     // swatches, gradients and patterns, which tell them of changes:
@@ -378,10 +378,10 @@ export class Style extends Base {
                         value = new Color(value);
                     }
                     if (value instanceof Color) {
-                        value = Color._setOwner(value, owner, 
-                        // Only provide a key for the owner to set the color again if the
-                        // style is to be applied to the children:
-                        styles && key, true);
+                        value = Color._setOwner(value, owner, key, 
+                        // The owner sets the color again if the style is to be applied
+                        // to the children:
+                        !!styles, true);
                     }
                 }
                 this._values[key] = value;
@@ -397,12 +397,11 @@ export class Style extends Base {
         const styles = owner?._getStyles(key);
         const value = styles ? getMergedValue(styles, key) : this._getOwn(key);
         // Color._setOwner() may clone the color if it already has a different
-        // owner. Provide the key for the owner to set the color again on the
-        // children:
+        // owner. The owner sets the merged color again on the children:
         return value instanceof Point
             ? new LinkedPoint(value.x, value.y, this, key)
             : styles && value && colorKeys.has(key)
-                ? Color._setOwner(value, owner, key)
+                ? Color._setOwner(value, owner, key, true)
                 : value;
     }
     _getOwn(key) {
@@ -430,7 +429,9 @@ export class Style extends Base {
         }
         // Color._setOwner() may clone the color if it already has a different
         // owner:
-        return value instanceof Color ? Color._setOwner(value, this.#owner) : value;
+        return value instanceof Color
+            ? Color._setOwner(value, this.#owner, key)
+            : value;
     }
     // Returns what the style paints, resolved from its own values once until
     // they change, or their colors, see Item#_changed(). Symbol items lend their
@@ -473,7 +474,7 @@ export class Style extends Base {
         for (const key of colorKeys) {
             const value = this._values[key];
             if (value instanceof Color) {
-                value._canvasStyle = null;
+                value._clearCache();
             }
         }
     }

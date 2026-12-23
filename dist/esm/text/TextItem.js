@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Group, HitResult, Item, Line, Matrix, Point, Style, TextRange, TextStory, createPathItem, drawRectangle, equals, getTextBox, getViewMatrix, itemKeys, moveItems, paragraphKeys, parseSvgPath, registerClasses, removeItems, serialize, setStyles, shouldInsert, textStyleDefaults, transformSegments } from "../internal.js";
+import { ChangeFlag, Color, Group, HitResult, Item, Line, Matrix, Point, Style, TextRange, TextStory, createPathItem, drawRectangle, equals, getTextBox, getViewMatrix, itemKeys, moveItems, paragraphKeys, parseSvgPath, registerClasses, removeItems, serialize, setStyles, shouldInsert, textStyleDefaults, transformSegments } from "../internal.js";
 const { max, PI } = Math;
 // The outline of underlines and strikethroughs, scaled to their size:
 const barOutline = parseSvgPath('M0,0h1v1h-1z');
@@ -397,7 +397,7 @@ export class TextItem extends Item {
         // The runs keep their own styles, which the group's would replace:
         const paths = this._getOutlines()
             .filter(({ style, fillOnly }) => !fillOnly || style._getPaint().fill)
-            .map(createOutlinePath);
+            .map(outline => createOutlinePath(outline, this));
         // Gradients and patterns are placed in the coordinates of the parent, of
         // the text so far, and of the group with its matrix from here on:
         const inverse = this._matrix.inverted();
@@ -696,8 +696,9 @@ export function defineLayoutFields(ctor, fields) {
         ...fields
     };
 }
-// Creates the path of a text's outline, with its letters in one compound path:
-export function createOutlinePath({ style, glyphs, fillOnly }) {
+// Creates the path of an outline of the text, with its letters in one compound
+// path. Gradients that fit the text stay where they are in it:
+export function createOutlinePath({ style, glyphs, fillOnly }, text) {
     const path = createPathItem({
         paths: glyphs.flatMap(({ outline, matrix }) => outline.map(({ segments, closed }) => ({
             segments: transformSegments(segments, matrix),
@@ -706,6 +707,12 @@ export function createOutlinePath({ style, glyphs, fillOnly }) {
         fillRule: 'nonzero'
     });
     path.style = style;
+    for (const key of ['fillColor', 'strokeColor']) {
+        const color = style._values[key];
+        if (color instanceof Color) {
+            path[key] = color._fitTo(text);
+        }
+    }
     if (fillOnly) {
         path.strokeColor = null;
     }
