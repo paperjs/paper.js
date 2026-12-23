@@ -4858,7 +4858,8 @@ export interface Item extends ItemStyleProperties {
   _drawSelected?(
     ctx: CanvasRenderingContext2D,
     matrix: Matrix,
-    size: number
+    size: number,
+    viewSize?: Size
   ): void
 }
 

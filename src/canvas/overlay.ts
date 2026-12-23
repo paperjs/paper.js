@@ -167,7 +167,9 @@ export function drawSceneOverlay(
           context.save()
           context.lineWidth = 1
           for (const item of Object.values(project!._selectionItems)) {
-            drawSelection(item, context, view._matrix, handleSize)
+            drawSelection(
+              item, context, view._matrix, handleSize, view._viewSize
+            )
           }
           context.restore()
         }

@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 
-import { describe, onTestFinished } from 'vitest'
+import { describe, onTestFinished, vi } from 'vitest'
 import paper, {
   Color,
   Group,
@@ -500,6 +500,47 @@ describe('SvgRenderer', () => {
         .getImageData(0, 0, overlay.width, overlay.height)
       const isDrawn = data.some((value, i) => i % 4 === 3 && value > 0)
       equals(isDrawn, true)
+    })
+
+    test('leaves out the selection of paths outside of the view', () => {
+      const { canvas, view } = createSvgProject(120, 120)
+      const path = Path.rectangle({
+        point: [200, 20],
+        size: [60, 60],
+        selected: true
+      })
+      new Group([
+        Path.rectangle({ point: [200, 90], size: [10, 10] })
+      ]).selected = true
+      const strokes = vi.spyOn(CanvasRenderingContext2D.prototype, 'stroke')
+      onTestFinished(() => strokes.mockRestore())
+      const update = () => {
+        strokes.mockClear()
+        view.update()
+        return strokes.mock.calls.length
+      }
+      equals(update(), 0, 'both outside')
+
+      // The handle of the first point reaches into the view, and draws its
+      // line after the outline:
+      const { firstSegment } = path
+      firstSegment.handleOut = [-150, 0]
+      firstSegment.handleOut.selected = true
+      equals(update(), 2, 'with a handle in the view')
+      const { x, y } = firstSegment.point.add(firstSegment.handleOut)
+      const { data } = canvas.nextElementSibling.nextElementSibling
+        .getContext('2d')
+        .getImageData(x * view.pixelRatio, y * view.pixelRatio, 1, 1)
+      equals(data[3], 255, 'the handle')
+
+      firstSegment.handleOut.selected = false
+      firstSegment.handleOut = [0, 0]
+      equals(update(), 0, 'without the handle')
+      view.center = [200, 60]
+      equals(update(), 2, 'both in the view')
+      view.center = [60, 60]
+      view.rotate(180, [130, 60])
+      equals(update(), 2, 'both in the rotated view')
     })
   }
 })

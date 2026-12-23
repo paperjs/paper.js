@@ -1260,11 +1260,14 @@ export function emitDrawSelection(
   return false
 }
 
+// Leaves out the outlines of paths outside of the view when its size is passed.
+// Project#draw() doesn't need to, as it skips such items, see isItemShown():
 export function drawSelection(
   item: Item,
   ctx: CanvasRenderingContext2D,
   matrix: Matrix,
-  size: number
+  size: number,
+  viewSize?: Size
 ) {
   const mx = matrix.appended(item._getGlobalMatrix())
   if (emitDrawSelection(item, ctx, mx, size)) {
@@ -1278,7 +1281,7 @@ export function drawSelection(
     const positionSelected = selection & ItemSelection.POSITION
     const half = size / 2
     if (itemSelected) {
-      item._drawSelected?.(ctx, mx, size)
+      item._drawSelected?.(ctx, mx, size, viewSize)
     }
     if (positionSelected) {
       // Convert the position from the parent's coordinate system to the
@@ -1311,7 +1314,8 @@ export function drawItemSelected(
   item: Item,
   ctx: CanvasRenderingContext2D,
   matrix: Matrix,
-  size: number
+  size: number,
+  viewSize?: Size
 ) {
   const color = getSelectedColor(item.style)
   let prevStyle: string | CanvasGradient | CanvasPattern | undefined
@@ -1320,7 +1324,7 @@ export function drawItemSelected(
     ctx.strokeStyle = ctx.fillStyle = color._toCanvasStyle(ctx)
   }
   if (item._drawSelected) {
-    item._drawSelected(ctx, matrix, size)
+    item._drawSelected(ctx, matrix, size, viewSize)
   } else if (
     item._selectBounds &&
     !(item._selection & ItemSelection.BOUNDS)

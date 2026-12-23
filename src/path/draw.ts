@@ -12,6 +12,7 @@
 
 import { SegmentSelection } from '../internal.ts'
 import type { Matrix } from '../basic/Matrix.ts'
+import type { Size } from '../basic/Size.ts'
 import type { Path } from './Path.ts'
 
 const { PI, abs, max } = Math
@@ -29,10 +30,12 @@ export function drawPathGeometry(
   }
 }
 
+// Leaves out paths outside of the view when its size is passed:
 export function drawPathSelection(
   path: Path,
   ctx: CanvasRenderingContext2D,
-  matrix: Matrix
+  matrix: Matrix,
+  viewSize?: Size
 ) {
   const { handleSize, segmentSize } = path._project!._scope.settings
   // segmentSize is null by default, which falls back on handleSize:
@@ -41,17 +44,30 @@ export function drawPathSelection(
   // square in their middle stands for the outline and all points, which keeps
   // large selections of small paths fast. Those with selected segments are
   // being edited and keep it all, and empty paths draw nothing:
-  const { width, height, center } = path.internalBounds
-  const { a, b, c, d } = matrix
+  const { x: left, y: top, width, height } = path.internalBounds
+  const [a, b, c, d, tx, ty] = matrix._values
+  const centerX = left + width / 2
+  const centerY = top + height / 2
+  const x = centerX * a + centerY * c + tx
+  const y = centerX * b + centerY * d + ty
+  const extentX = abs(a) * width + abs(c) * height
+  const extentY = abs(b) * width + abs(d) * height
+  // The handles of selected segments can reach into the view from outside:
+  if (
+    viewSize &&
+    !path._segmentSelection && (
+      abs(x - viewSize.width / 2) > (viewSize.width + extentX) / 2 + size ||
+      abs(y - viewSize.height / 2) > (viewSize.height + extentY) / 2 + size
+    )
+  ) {
+    return
+  }
   const extent =
-    path._segmentSelection || path.isEmpty()
-      ? Infinity
-      : max(abs(a) * width + abs(c) * height, abs(b) * width + abs(d) * height)
+    path._segmentSelection || path.isEmpty() ? Infinity : max(extentX, extentY)
   // Reading the fill style back from the context is slow, so the points get it
   // once per path, to set it again after their white squares:
   const { fillStyle } = ctx
   if (extent < size) {
-    const { x, y } = matrix._transformPoint(center)
     drawPoint(ctx, x, y, size, fillStyle, false)
   } else {
     ctx.beginPath()
