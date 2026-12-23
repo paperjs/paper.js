@@ -168,12 +168,6 @@ export function getDashPattern(
   const lengths: number[] = []
   let start = 0
   let length = 0
-  let run = 0
-
-  const isCornerAfter = (i: number) => (
-    (closed || i < count - 1) &&
-    isCorner(curves[i].v, curves[(i + 1) % count].v)
-  )
 
   // Adds a dash or a gap, to the last one if it is of the same kind, as the
   // dashes lie at the even indices:
@@ -185,31 +179,31 @@ export function getDashPattern(
     }
   }
 
-  // A closed path starts its first run after its first corner, if it has
-  // one, and the pattern after the length of the curves before it:
-  const first = closed
-    ? (curves.findIndex((_, i) => isCornerAfter(i)) + 1) % count
-    : 0
-  for (let step = 0; step < count; step++) {
-    const i = (first + step) % count
-    const curve = curves[i]
-    if (i < first) {
-      start += curve.length
-    }
-    length += curve.length
-    run += curve.length
-    if (step === count - 1 || isCornerAfter(i)) {
-      // Each period runs from the middle of its first dash to the middle of
-      // the next one, so that the run starts and ends in a dash:
-      const periods = max(1, round(run / period))
-      const scale = run / (periods * period)
-      for (let j = 0; j < periods; j++) {
-        pattern.forEach((dash, k) =>
-          add(k ? dash * scale : dash * scale / 2, !(k % 2))
-        )
-        add(pattern[0] * scale / 2, true)
+  // The pattern starts after the length of the curves before the first run:
+  const runs = getDashRuns(
+    curves.map(({ v }) => v),
+    closed,
+    dashAlignment
+  )
+  const [first] = runs[0]
+  for (const indices of runs) {
+    let run = 0
+    for (const i of indices) {
+      run += curves[i].length
+      if (i < first) {
+        start += curves[i].length
       }
-      run = 0
+    }
+    length += run
+    // Each period runs from the middle of its first dash to the middle of the
+    // next one, so that the run starts and ends in a dash:
+    const periods = max(1, round(run / period))
+    const scale = run / (periods * period)
+    for (let j = 0; j < periods; j++) {
+      pattern.forEach((dash, k) =>
+        add(k ? dash * scale : dash * scale / 2, !(k % 2))
+      )
+      add(pattern[0] * scale / 2, true)
     }
   }
   if (closed) {
@@ -222,6 +216,34 @@ export function getDashPattern(
   // the path, so that the pattern doesn't start over on it:
   lengths.push(length)
   return { dashArray: lengths, dashOffset: 0 }
+}
+
+// Returns the indices of the curves in each run that the dashes are aligned to:
+// the stretches between corners, or the whole path. A closed path starts its
+// first run after its first corner, if it has one:
+export function getDashRuns(
+  curves: CurveValues[],
+  closed: boolean,
+  dashAlignment: DashAlignment
+): number[][] {
+  const count = curves.length
+  const isCornerAfter = (i: number) => (
+    dashAlignment === 'corners' &&
+    (closed || i < count - 1) &&
+    isCorner(curves[i], curves[(i + 1) % count])
+  )
+  const first = closed
+    ? (curves.findIndex((_, i) => isCornerAfter(i)) + 1) % count
+    : 0
+  const runs: number[][] = [[]]
+  for (let step = 0; step < count; step++) {
+    const i = (first + step) % count
+    runs.at(-1)!.push(i)
+    if (step < count - 1 && isCornerAfter(i)) {
+      runs.push([])
+    }
+  }
+  return runs
 }
 
 // Returns whether the path turns where the first curve ends and the second
@@ -249,7 +271,7 @@ function getEndDirection(v: CurveValues, isEnd: boolean): number[] {
 
 // Returns whether the dash array dashes a stroke: the canvas ignores dash
 // arrays without lengths or with negative ones:
-function isDashing(dashArray: readonly number[]): boolean {
+export function isDashing(dashArray: readonly number[]): boolean {
   return dashArray.some(dash => dash > 0) && !dashArray.some(dash => dash < 0)
 }
 

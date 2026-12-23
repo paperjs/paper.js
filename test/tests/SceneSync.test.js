@@ -587,38 +587,126 @@ describe('SceneSync', () => {
     equals(!!delta.scene.atlasCanvas, true, 'atlas canvas generated')
   })
 
-  test('SceneSync cuts dashes that do not scale at their size in the view', () => {
+  // Returns the pattern, the segments with their start, end, run and joins,
+  // and the offset that the scene holds for the dashes of its first item:
+  const getDashes = ({ segs, paints }) => {
+    const words = new Uint32Array(paints)
+    const floats = new Float32Array(paints)
+    const [start, count] = words.subarray(14, 16)
+    const { project } = paper
+    const records = start + count
+    return {
+      pattern: Array.from(segs.subarray(start, records)),
+      segments: project.activeLayer.firstChild.segments.map((_, i) =>
+        Array.from(segs.subarray(records + i * 4, records + i * 4 + 4))
+      ),
+      offset: floats[17],
+      period: floats[18]
+    }
+  }
+
+  test('SceneSync leaves cutting dashes to the shaders', () => {
     const sync = attachSync()
     const { project } = paper
-    // 160 long in the project, with 10 dashes per 80 pixels:
+    // 160 long in the project:
     const line = Path.line({
       from: [0, 0],
       to: [80, 0],
       strokeColor: 'black',
-      dashArray: [4, 4],
+      dashArray: [4, 6],
+      dashOffset: -1,
       strokeScaling: false
     })
     line.applyMatrix = false
     line.scale(2, [0, 0])
-    const update = (zoom, x = 0) =>
-      sync.sync(project, 1, null, new Matrix().translate(x, 0).scale(zoom))
-    const getDashes = ({ scene: { segs, cubics, cubicCount } }) =>
-      Array.from({ length: cubicCount }, (_, i) => [
-        segs[cubics[i * 4] * 6],
-        segs[cubics[i * 4 + 1] * 6]
-      ])
-    let dashes = getDashes(update(1))
-    equals(dashes.length, 20)
-    equals(dashes[1], [4, 6], 'in the coordinates of the item')
-    equals(update(1, 50).kind, 'view', 'moving the view cuts none again')
-    dashes = getDashes(update(4, 50))
-    equals(dashes.length, 80, 'zoomed in')
-    equals(dashes[1], [1, 1.5])
-    equals(getDashes(update(0.5)).length, 10, 'zoomed out')
+    const update = matrix => sync.sync(project, 1, null, matrix)
+    const { scene } = update(new Matrix())
+    equals(scene.cubicCount, 1, 'the line stays one curve')
+    const dashes = getDashes(scene)
+    equals(dashes.pattern, [0, 4])
+    equals(dashes.segments[0], [0, 160, 160, 0], 'as long as in the project')
+    equals([dashes.offset, dashes.period], [9, 10])
+    equals(update(new Matrix().scale(4)).kind, 'view', 'zooming the view')
+    equals(update(new Matrix().rotate(30)).kind, 'view', 'rotating the view')
 
     line.strokeScaling = true
-    equals(getDashes(update(1)).length, 10)
-    equals(update(4).kind, 'view', 'dashes that scale stay as they are')
+    const scaling = getDashes(update(new Matrix()).scene)
+    equals(scaling.segments[0], [0, 80, 80, 0], 'as long as in the item')
+  })
+
+  test('SceneSync measures dashes from corner to corner', () => {
+    const sync = attachSync()
+    new Path({
+      segments: [[0, 0], [30, 0], [30, 40]],
+      closed: true,
+      strokeColor: 'black',
+      dashArray: [4],
+      dashAlignment: 'corners'
+    })
+    const { segments, pattern } = getDashes(sync.sync(paper.project, 1).scene)
+    equals(pattern, [0, 4])
+    equals(segments, [[0, 30, 30, 3], [0, 40, 40, 3], [0, 50, 50, 3]])
+  })
+
+  test('computeSceneBufferBounds makes room for the dashes in view', () => {
+    const sync = attachSync()
+    Path.line({
+      from: [0, 100],
+      to: [1000, 100],
+      strokeColor: 'black',
+      dashArray: [5, 5]
+    })
+    const { scene } = sync.sync(paper.project, 1)
+    const getFlatSegs = zoom =>
+      computeSceneBufferBounds(
+        scene,
+        new Matrix().scale(zoom)._values,
+        1,
+        1000,
+        200
+      ).flatSegs
+    // Two sides and two caps for each of the 100 dashes:
+    equals(getFlatSegs(1) >= 400, true, 'all dashes')
+    equals(getFlatSegs(1) < 1000, true, 'not much more')
+    equals(getFlatSegs(10) < 200, true, 'only the 10 dashes in view')
+    equals(getFlatSegs(0.001) < 100, true, 'no finer than half a pixel')
+  })
+
+  test('SceneSync patches dashes', () => {
+    const sync = attachSync()
+    const { project } = paper
+    const path = new Path({
+      segments: [[0, 0], [30, 0], [30, 40]],
+      strokeColor: 'black',
+      dashArray: [4, 2]
+    })
+    path.applyMatrix = false
+    let { scene } = sync.sync(project, 1)
+    const check = (label, kind = 'patch') => {
+      const delta = sync.sync(project, 1)
+      equals(delta.kind, kind, label)
+      scene = {
+        ...scene,
+        ...applyDeltaAndAssertMatchesFull(scene, delta, label)
+      }
+    }
+    path.dashOffset = 3
+    check('dashOffset')
+    path.strokeColor = 'red'
+    check('strokeColor')
+    path.dashArray = [5, 1]
+    check('dashArray')
+    path.translate([10, 5])
+    check('translate')
+    path.strokeScaling = false
+    sync.sync(project, 1)
+    scene = new SceneSync().sync(project, 1).scene
+    path.scale(2)
+    check('scale without strokeScaling')
+    path.dashArray = [5, 1, 2, 1]
+    check('longer dashArray', 'full')
+    path.dashArray = []
+    check('no dashArray', 'full')
   })
 
   test('SceneSync rasterizes sharp fill+stroke shadows as one silhouette', () => {
@@ -1383,8 +1471,7 @@ describe('SceneSync', () => {
         const po = itemIdx * PAINT_STRIDE
         const flags = paintU[po + 11]
         const fillOnly = (info & CUBIC_FILL_ONLY) !== 0
-        const strokeOnly = (info & 0x80000000) !== 0
-        const hasFill = !strokeOnly && (flags & 2) !== 0
+        const hasFill = (flags & 2) !== 0
         const strokeW = paintF[po + 8]
         const hasStroke = !fillOnly && (flags & 4) !== 0 && strokeW > 0
         const o1 = seg0 * 6
