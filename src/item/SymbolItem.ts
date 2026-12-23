@@ -245,7 +245,6 @@ export class SymbolItem extends Item {
   static {
     registerClasses({ SymbolItem: this })
     Object.assign(this.prototype, {
-      _applyMatrix: false,
       _canApplyMatrix: false,
       // SymbolItem uses strokeBounds for bounds
       _boundsOptions: { stroke: true },

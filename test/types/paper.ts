@@ -143,6 +143,7 @@ path.simplify({ tolerance: 1, from: path.segments[1] })
 path.smooth({ type: 'bezier' })
 // @ts-expect-error: not an item or the segments of a path
 new CompoundPath([path.clone()]).insertChildren(0, ['M0,0'])
+path.toPath({ insert: false }).toShape(false)
 // @ts-expect-error: not a boolean
 path.toPath('insert')
 // equals() takes the forms of the constructors too:

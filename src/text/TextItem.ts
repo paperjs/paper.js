@@ -24,7 +24,6 @@ import {
   createPathItem,
   drawRectangle,
   equals,
-  getScope,
   getTextBox,
   getViewMatrix,
   itemKeys,
@@ -35,11 +34,13 @@ import {
   removeItems,
   serialize,
   setStyles,
+  shouldInsert,
   textStyleDefaults,
   transformSegments
 } from '../internal.ts'
 import type { Project } from '../item/Project.ts'
 import type { BoundsOptions, TransformOptions } from '../item/Item.ts'
+import type { InsertOptions } from '../item/props.ts'
 import type { CompoundPath } from '../path/CompoundPath.ts'
 import type { Path } from '../path/Path.ts'
 import type { PathItem } from '../path/PathItem.ts'
@@ -509,11 +510,14 @@ export class TextItem extends Item {
    * fontkit shapes, see `paper/fontkit`, so all its runs need to be set in
    * them, and none can mix directions, such as Hebrew with numbers.
    *
-   * @param insert specifies whether the group should be inserted into the
-   *     scene graph, above the text item, `settings.insertItems` by default
+   * @option [options.insert=settings.insertItems] {Boolean} specifies
+   *     whether the group should be inserted into the scene graph. When set
+   *     to `true`, it is inserted above the text item
+   *
+   * @param [options] the options, or a boolean for `options.insert`
    * @return the group of the outlines
    */
-  createOutlines(insert?: boolean): Group {
+  createOutlines(options?: InsertOptions): Group {
     if (!this._isOutlined()) {
       throw new Error(
         'Unable to create outlines of text that fontkit does not shape, see paper/fontkit.'
@@ -534,7 +538,7 @@ export class TextItem extends Item {
       }
     }
     group.addChildren(paths)
-    if (insert ?? getScope().settings.insertItems) {
+    if (shouldInsert(options)) {
       group.insertAbove(this)
     }
     return group
@@ -823,7 +827,6 @@ export class TextItem extends Item {
   static {
     registerClasses({ TextItem: this })
     Object.assign(this.prototype, {
-      _applyMatrix: false,
       _canApplyMatrix: false,
       _serializeFields: {
         ...Item.prototype._serializeFields,

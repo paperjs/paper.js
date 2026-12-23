@@ -15,6 +15,21 @@ import { Path, Rectangle, Shape, Size } from 'paper'
 import { comparePixels, equals, test } from '../helpers.js'
 
 describe('Shape', () => {
+  test('#toPath() and #toShape() with the insert option', () => {
+    const shape = Shape.circle([50, 50], 20)
+    const path = Path.circle([50, 50], 20)
+    for (const options of [false, { insert: false }]) {
+      equals(shape.toPath(options).parent, null)
+      equals(shape.toShape(options).parent, null)
+      equals(path.toPath(options).parent, null)
+      equals(path.toShape(options).parent, null)
+    }
+    for (const options of [undefined, true, {}, { insert: true }]) {
+      equals(shape.toPath(options).nextSibling, path)
+      equals(path.toShape(options).previousSibling, path)
+    }
+  })
+
   test('shape.toPath().toShape()', () => {
     const shapes = {
       circle: Shape.circle({

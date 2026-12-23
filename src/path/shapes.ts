@@ -22,11 +22,11 @@ import {
   Size,
   createEllipse,
   createRectangle,
-  getScope,
   isPlainObject,
-  isZero
+  isZero,
+  shouldInsert
 } from '../internal.ts'
-import type { ItemProps, Props } from '../item/props.ts'
+import type { InsertOptions, ItemProps, Props } from '../item/props.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { RectangleLike } from '../basic/Rectangle.ts'
 import type { SizeLike } from '../basic/Size.ts'
@@ -163,7 +163,10 @@ function createPath(
 
 // Creates the shape item that has the path's geometry, or null, see
 // Path#toShape():
-export function createShape(path: Path, insert?: boolean): Shape | null {
+export function createShape(
+  path: Path,
+  options?: InsertOptions
+): Shape | null {
   if (!path._closed) return null
 
   const segments = path._segments
@@ -301,7 +304,7 @@ export function createShape(path: Path, insert?: boolean): Shape | null {
     // Pass `true` to exclude the matrix, which the shape has already. Its
     // pivot then lands where the path's is:
     shape.copyAttributes(path, true)
-    if (insert ?? getScope().settings.insertItems) {
+    if (shouldInsert(options)) {
       shape.insertAbove(path)
     }
     return shape

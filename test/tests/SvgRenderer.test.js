@@ -167,7 +167,12 @@ describe('SvgRenderer', () => {
       strokeWidth: 4,
       strokeAlignment: 'outside'
     })
-    const clipMask = Path.circle({ center: [100, 100], radius: 20 })
+    const clipMask = Path.circle({
+      center: [100, 100],
+      radius: 20,
+      fillColor: 'orange',
+      strokeColor: 'black'
+    })
     const clippedPath = Path.rectangle({
       point: [80, 80],
       size: [40, 40],

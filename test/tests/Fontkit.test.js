@@ -103,6 +103,7 @@ describe('Fontkit', () => {
 
   test('creates outlines of the letters', () => {
     const text = createText({ fillColor: 'red' })
+    equals(text.createOutlines({ insert: false }).parent, null)
     const outlines = text.createOutlines()
     equals(outlines instanceof Group, true, 'group')
     equals(outlines.parent, text.parent, 'parent')
