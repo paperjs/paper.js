@@ -306,6 +306,23 @@ describe('Raster', () => {
     })
   })
 
+  test('Item#rasterize() of translucent items at tiny resolutions', () => {
+    const group = new Group([
+      Path.rectangle({ size: [800, 600], fillColor: 'white' }),
+      Path.circle({
+        center: [400, 300],
+        radius: 4,
+        fillColor: 'green',
+        strokeColor: 'red',
+        opacity: 0.8
+      })
+    ])
+    // The circle covers less than a pixel here, which it still tints:
+    const raster = group.rasterize({ resolution: 3, insert: false })
+    equals(() => raster.getPixel(16, 12).blue < 1, true)
+    equals(() => raster.getPixel(5, 5).blue, 1)
+  })
+
   test(`Raster#smoothing defaults to 'low'`, () => {
     const raster = new Raster()
     equals(raster.smoothing, 'low')
