@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 23 16:59:47 2026 +0100
+ * Date: Wed Dec 23 16:54:01 2026 +0100
  */
 var paper = (function() {
 
@@ -10669,6 +10669,11 @@ var paper = (function() {
 			placed.#components[1] = image._draw(points, lines, this.alpha, box, area);
 			return placed;
 		}
+		_getFreeformSources(item) {
+			const { width, height } = this.#getBox(item);
+			const [points = [], lines = []] = this.#components;
+			return getFreeformSources(points, lines, this.alpha, max$20(width, height) / 2);
+		}
 		#getPlaced(type, item) {
 			let placed = this.#placed;
 			if (!placed || placed.#type !== type || placed.#owner !== item) {
@@ -11585,7 +11590,7 @@ var paper = (function() {
 			const scale = length / (length > largeArea && !lines.length ? largePixels : pixels) || 1;
 			const size = new Size(ceil$2(area.width / scale - tolerance) + 2, ceil$2(area.height / scale - tolerance) + 2);
 			const matrix = new Matrix().translate(area.point.subtract(scale)).scale(scale);
-			const sources = getSources(points, lines, alpha, max$18(box.width, box.height) / 2 / scale, matrix.inverted());
+			const sources = getFreeformSources(points, lines, alpha, max$18(box.width, box.height) / 2 / scale, matrix.inverted());
 			if (!this.#canvas || !this.#size.equals(size) || !isSame(this.#sources, sources)) {
 				this.#size = size;
 				this.#sources = sources;
@@ -11622,7 +11627,7 @@ var paper = (function() {
 	function isSame(values1, values2) {
 		return values1.length === values2.length && values1.every((value, i) => abs$14(value - values2[i]) < 1e-6);
 	}
-	function getSources(points, lines, alpha, maxRadius, matrix) {
+	function getFreeformSources(points, lines, alpha, maxRadius, matrix = new Matrix()) {
 		const sources = [];
 		const nodes = points.map(({ point, color, spread }) => {
 			const { x, y } = matrix._transformPoint(point);
@@ -11675,7 +11680,7 @@ var paper = (function() {
 		const [x, y, red, green, blue, alpha, radius] = start;
 		const [dx, dy, dRed, dGreen, dBlue, dAlpha, dRadius] = end.map((value, i) => value - start[i]);
 		const length = dx * dx + dy * dy;
-		sources.push(x, y, dx, dy, length && 1 / length, share, red, green, blue, alpha, dRed, dGreen, dBlue, dAlpha, radius, dRadius);
+		sources.push(x, y, dx, dy, length && 1 / length, share, radius, dRadius, red, green, blue, alpha, dRed, dGreen, dBlue, dAlpha);
 	}
 	function mixSources(sources, image) {
 		const { width, height, data } = image;
@@ -11696,7 +11701,7 @@ var paper = (function() {
 				const ey = py - t * dy;
 				const squared = ex * ex + ey * ey;
 				const share = sources[i + 5];
-				const radius = sources[i + 14] + t * sources[i + 15];
+				const radius = sources[i + 6] + t * sources[i + 7];
 				let weight;
 				let isDisc = false;
 				if (radius > 0 || squared <= tolerance * tolerance) {
@@ -11710,10 +11715,10 @@ var paper = (function() {
 				}
 				if (isDisc === isInside) {
 					sum += weight;
-					red += weight * (sources[i + 6] + t * sources[i + 10]);
-					green += weight * (sources[i + 7] + t * sources[i + 11]);
-					blue += weight * (sources[i + 8] + t * sources[i + 12]);
-					alpha += weight * (sources[i + 9] + t * sources[i + 13]);
+					red += weight * (sources[i + 8] + t * sources[i + 12]);
+					green += weight * (sources[i + 9] + t * sources[i + 13]);
+					blue += weight * (sources[i + 10] + t * sources[i + 14]);
+					alpha += weight * (sources[i + 11] + t * sources[i + 15]);
 				}
 			}
 			const factor = 255 / sum;

@@ -32,3 +32,4 @@ export declare class FreeformImage extends PatternDefinition {
     } | null;
     _addOwner(): void;
 }
+export declare function getFreeformSources(points: readonly FreeformPoint[], lines: readonly (readonly number[])[], alpha: number, maxRadius: number, matrix?: Matrix): number[];

@@ -535,6 +535,7 @@ export declare class Color extends Base {
     _isSolid(): boolean;
     _fitTo(item?: Item | null): Color;
     _toPaint(item: Item): Color;
+    _getFreeformSources(item: Item): number[];
     _getCanvasComponents(matrix: Matrix | null | undefined, strokeMatrix: Matrix | null | undefined): GradientComponents;
     _getEllipseMatrix(matrix: Matrix | null | undefined, strokeMatrix: Matrix | null | undefined): Matrix | null;
     _toCanvasStyle(ctx: CanvasRenderingContext2D, matrix?: Matrix | null, strokeMatrix?: Matrix | null, ellipse?: Matrix | null): string | CanvasGradient | CanvasPattern;

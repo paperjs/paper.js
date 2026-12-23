@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 var _a;
-import { Base, ChangeFlag, EPSILON, Formatter, FreeformImage, Gradient, Item, Matrix, PatternDefinition, Point, Rectangle, SwatchDefinition, TextItem, clamp, colorTypes, convertColor, deprecate, equals, getContext, getFrozenCopy, inject, isPlainObject, isZero, parseCssColor, registerClasses, serialize } from "../internal.js";
+import { Base, ChangeFlag, EPSILON, Formatter, FreeformImage, Gradient, Item, Matrix, PatternDefinition, Point, Rectangle, SwatchDefinition, TextItem, clamp, colorTypes, convertColor, deprecate, equals, getContext, getFreeformSources, getFrozenCopy, inject, isPlainObject, isZero, parseCssColor, registerClasses, serialize } from "../internal.js";
 const { abs, max, min, random, round } = Math;
 // How far inside the radius the highlight of a radial gradient is kept:
 const highlightInset = 0.1;
@@ -805,6 +805,13 @@ export class Color extends Base {
         const [points = [], lines = []] = this.#components;
         placed.#components[1] = image._draw(points, lines, this.alpha, box, area);
         return placed;
+    }
+    // Returns the numbers that a freeform gradient is computed from, for renderers
+    // that mix its colors themselves, see getFreeformSources():
+    _getFreeformSources(item) {
+        const { width, height } = this.#getBox(item);
+        const [points = [], lines = []] = this.#components;
+        return getFreeformSources(points, lines, this.alpha, max(width, height) / 2);
     }
     // Returns the color that the item is drawn with in place of this one. It
     // stays the same for the item, by which SVG knows its definition:

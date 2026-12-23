@@ -46,7 +46,7 @@ export class FreeformImage extends PatternDefinition {
         const matrix = new Matrix()
             .translate(area.point.subtract(scale))
             .scale(scale);
-        const sources = getSources(points, lines, alpha, max(box.width, box.height) / 2 / scale, matrix.inverted());
+        const sources = getFreeformSources(points, lines, alpha, max(box.width, box.height) / 2 / scale, matrix.inverted());
         if (!this.#canvas ||
             !this.#size.equals(size) ||
             !isSame(this.#sources, sources)) {
@@ -94,9 +94,9 @@ function isSame(values1, values2) {
     return (values1.length === values2.length &&
         values1.every((value, i) => abs(value - values2[i]) < 1e-6));
 }
-// Returns the points and the pieces of the lines as a flat list of numbers, in
-// the pixels of the image, see addSource():
-function getSources(points, lines, alpha, maxRadius, matrix) {
+// Returns the points and the pieces of the lines as a flat list of numbers, see
+// addSource(), in the coordinates that the matrix leads to:
+export function getFreeformSources(points, lines, alpha, maxRadius, matrix = new Matrix()) {
     const sources = [];
     const nodes = points.map(({ point, color, spread }) => {
         const { x, y } = matrix._transformPoint(point);
@@ -154,13 +154,14 @@ function getVertices(nodes) {
     return vertices;
 }
 // Adds a straight piece between two nodes, or a point if they are the same: its
-// start, vector and inverse squared length, its share, the color at its start
-// with the change to its end, and the same for the radius of its disc:
+// start, vector and inverse squared length, its share, the radius of the disc
+// at its start with the change to its end, and the same for the color. WebGPU
+// reads them in this order, see mixFreeform() in its shaders:
 function addSource(sources, start, end, share) {
     const [x, y, red, green, blue, alpha, radius] = start;
     const [dx, dy, dRed, dGreen, dBlue, dAlpha, dRadius] = end.map((value, i) => value - start[i]);
     const length = dx * dx + dy * dy;
-    sources.push(x, y, dx, dy, length && 1 / length, share, red, green, blue, alpha, dRed, dGreen, dBlue, dAlpha, radius, dRadius);
+    sources.push(x, y, dx, dy, length && 1 / length, share, radius, dRadius, red, green, blue, alpha, dRed, dGreen, dBlue, dAlpha);
 }
 // Mixes the colors of the sources for each pixel, by the inverse square of the
 // distance from their discs. Inside of discs, only these count. This creates no
@@ -186,7 +187,7 @@ function mixSources(sources, image) {
                 const ey = py - t * dy;
                 const squared = ex * ex + ey * ey;
                 const share = sources[i + 5];
-                const radius = sources[i + 14] + t * sources[i + 15];
+                const radius = sources[i + 6] + t * sources[i + 7];
                 let weight;
                 let isDisc = false;
                 if (radius > 0 || squared <= tolerance * tolerance) {
@@ -205,10 +206,10 @@ function mixSources(sources, image) {
                 }
                 if (isDisc === isInside) {
                     sum += weight;
-                    red += weight * (sources[i + 6] + t * sources[i + 10]);
-                    green += weight * (sources[i + 7] + t * sources[i + 11]);
-                    blue += weight * (sources[i + 8] + t * sources[i + 12]);
-                    alpha += weight * (sources[i + 9] + t * sources[i + 13]);
+                    red += weight * (sources[i + 8] + t * sources[i + 12]);
+                    green += weight * (sources[i + 9] + t * sources[i + 13]);
+                    blue += weight * (sources[i + 10] + t * sources[i + 14]);
+                    alpha += weight * (sources[i + 11] + t * sources[i + 15]);
                 }
             }
             // The data is clamped and rounded as it is set:
