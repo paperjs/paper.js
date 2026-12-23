@@ -206,18 +206,20 @@ export declare class Project extends PaperScopeItem {
      */
     get activeLayer(): Layer;
     /**
-     * The symbol definitions shared by all symbol items contained in the
-     * project.
+     * The symbol definitions that the items in the project use, also inside of
+     * other symbols and of patterns. Definitions come after those that they use.
      */
     get symbolDefinitions(): SymbolDefinition[];
     /**
-     * The pattern definitions that the fill and stroke colors of the items in
-     * the project use.
+     * The pattern definitions that the fill and stroke colors of the items in the
+     * project use, also those of ranges of text, and inside of symbols and other
+     * patterns. Definitions come after those that they use.
      */
     get patternDefinitions(): PatternDefinition[];
     /**
-     * The swatch definitions that the fill and stroke colors of the items in
-     * the project refer to.
+     * The swatch definitions that the fill and stroke colors of the items in the
+     * project refer to, also those of ranges of text and in gradients, and inside
+     * of symbols and patterns.
      */
     get swatchDefinitions(): SwatchDefinition[];
     /**

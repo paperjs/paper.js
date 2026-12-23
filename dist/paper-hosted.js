@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 23 15:46:40 2026 +0100
+ * Date: Wed Dec 23 16:11:01 2026 +0100
  *
  ***
  *
@@ -15431,6 +15431,10 @@ var paper = (function() {
 	* exported. Items are created without being inserted, except for layers,
 	* which go into the active project, unless they are inside other items.
 	*
+	* In projects whose host has definitions, see `paper/hosted`, a list that holds
+	* only one string starting with `@` refers to the definition of that key, so
+	* data such as `['@home']` can't be imported there.
+	*
 	* @param json the JSON data to import
 	* @return the imported value
 	*/
@@ -15454,7 +15458,7 @@ var paper = (function() {
 			}
 			if (args.length === 1 && ctor.prototype instanceof Item && isPlainObject(args[0])) args[0].insert = false;
 			return new ctor(...args);
-		}, hosting && ((key) => hosting.getDefinition(key))));
+		}, hosting?.hasDefinitions ? (key) => hosting.getDefinition(key) : null));
 	}
 	function importWithStyle(style, importContent) {
 		const { project } = getScope();
@@ -17735,47 +17739,36 @@ var paper = (function() {
 			});
 		}
 		/**
-		* The symbol definitions shared by all symbol items contained in the
-		* project.
+		* The symbol definitions that the items in the project use, also inside of
+		* other symbols and of patterns. Definitions come after those that they use.
 		*/
 		get symbolDefinitions() {
-			if (this._hosting) return this._hosting.getDefinitions(SymbolDefinition);
-			const definitions = /* @__PURE__ */ new Set();
-			this.getItems({
-				class: SymbolItem,
-				match(item) {
-					definitions.add(item._definition);
-					return false;
-				}
-			});
-			return [...definitions];
+			return this.#getDefinitions(SymbolDefinition);
 		}
 		/**
-		* The pattern definitions that the fill and stroke colors of the items in
-		* the project use.
+		* The pattern definitions that the fill and stroke colors of the items in the
+		* project use, also those of ranges of text, and inside of symbols and other
+		* patterns. Definitions come after those that they use.
 		*/
 		get patternDefinitions() {
-			return this._hosting ? this._hosting.getDefinitions(PatternDefinition) : this.#getColorDefinitions((color) => color.type === "pattern" ? color.pattern : null);
+			return this.#getDefinitions(PatternDefinition);
 		}
 		/**
-		* The swatch definitions that the fill and stroke colors of the items in
-		* the project refer to.
+		* The swatch definitions that the fill and stroke colors of the items in the
+		* project refer to, also those of ranges of text and in gradients, and inside
+		* of symbols and patterns.
 		*/
 		get swatchDefinitions() {
-			return this._hosting ? this._hosting.getDefinitions(SwatchDefinition) : this.#getColorDefinitions((color) => color.swatch);
+			return this.#getDefinitions(SwatchDefinition);
 		}
-		#getColorDefinitions(getDefinition) {
-			const definitions = /* @__PURE__ */ new Set();
-			this.getItems({ match(item) {
-				const style = item._style;
-				for (const key of ["fillColor", "strokeColor"]) {
-					const color = style._getOwn(key);
-					const definition = color && getDefinition(color);
-					if (definition) definitions.add(definition);
-				}
-				return false;
-			} });
-			return [...definitions];
+		#getDefinitions(ctor) {
+			let definitions = this._hosting?.getDefinitions(ctor.prototype.className);
+			if (!definitions) {
+				const used = /* @__PURE__ */ new Set();
+				for (const layer of this._children) addDefinitions(used, layer);
+				definitions = [...used];
+			}
+			return definitions.filter((definition) => definition instanceof ctor);
 		}
 		/**
 		* The selected items contained within the project, in the order they are
@@ -18471,6 +18464,47 @@ var paper = (function() {
 			});
 		}
 	};
+
+//#endregion
+//#region src/item/definitions.ts
+	function addDefinitions(definitions, item, shouldAddChildren = () => true) {
+		function addDefinition(definition) {
+			if (definition && !definitions.has(definition)) {
+				definitions.add(definition);
+				if (definition instanceof ItemDefinition && definition._key == null) {
+					addItem(definition._item);
+					definitions.delete(definition);
+					definitions.add(definition);
+				}
+			}
+		}
+		function addColor(color) {
+			if (color.type === "gradient") for (const stop of color.gradient.stops) addColor(stop.color);
+			addDefinition(color.type === "pattern" ? color.pattern : null);
+			addDefinition(color.swatch);
+		}
+		function addItem(item) {
+			if (!item._shell) {
+				addDefinition(item._definition);
+				getColors(item, true).forEach(addColor);
+				if (item._children && shouldAddChildren(item)) item._children.forEach(addItem);
+			}
+		}
+		addItem(item);
+	}
+	function getColors(item, includeLinked = false) {
+		const styles = [item._style];
+		const colors = [];
+		if (item instanceof TextItem && (includeLinked || !item.isLinked())) for (const run of item._story._runs) styles.push(run.style);
+		for (const style of styles) for (const key of ["fillColor", "strokeColor"]) {
+			const color = style._getOwn(key);
+			if (color) {
+				colors.push(color);
+				if (color.type === "freeform") colors.push(...color.points.map((point) => point.color));
+			}
+		}
+		return colors;
+	}
 
 //#endregion
 //#region src/item/query.ts
@@ -31659,6 +31693,9 @@ var paper = (function() {
 				flags: ChangeFlag.STRUCTURE
 			})).concat(changes.filter((change) => change.item || change.definition._key != null)) : changes;
 		}
+		get hasDefinitions() {
+			return !!this.host.getDefinition;
+		}
 		getDefinition(key) {
 			const { definitionsByKey } = this;
 			let definition = definitionsByKey[key];
@@ -31674,38 +31711,20 @@ var paper = (function() {
 			}
 			return definition;
 		}
-		getDefinitions(ctor) {
-			return (this.host.getDefinitionKeys?.(ctor.prototype.className) ?? []).map((key) => this.getDefinition(key)).concat(this.getNewDefinitions().filter((definition) => definition instanceof ctor));
+		getDefinitions(type) {
+			const keys = this.host.getDefinitionKeys?.(type);
+			return keys ? keys.map((key) => this.getDefinition(key)).concat(this.getNewDefinitions()) : null;
 		}
 		getNewDefinitions() {
-			const changes = this.project._changes ?? [];
 			const { hasDocument } = this;
-			const definitions = [];
-			const ids = /* @__PURE__ */ new Set();
-			function addDefinition(definition) {
-				if (definition && definition._key == null && !ids.has(definition._id)) {
-					ids.add(definition._id);
-					if (definition instanceof ItemDefinition) addDefinitions(definition._item, true);
-					definitions.push(definition);
+			const definitions = /* @__PURE__ */ new Set();
+			for (const { item, definition, flags } of this.project._changes ?? []) if (item) {
+				if (item.isInserted()) {
+					const isInserted = !!(flags & ChangeFlag.STRUCTURE);
+					addDefinitions(definitions, item, (parent) => hasDocument ? parent._key == null : parent !== item || isInserted);
 				}
-			}
-			function isNewItem(item, isInserted) {
-				return hasDocument ? item._key == null : isInserted;
-			}
-			function addDefinitions(item, isNew) {
-				if (!item._shell) {
-					addDefinition(item._definition);
-					for (const color of getColors(item, true)) {
-						addDefinition(color.type === "pattern" ? color.pattern : null);
-						addDefinition(color.swatch);
-					}
-					if (isNew && item._children) for (const child of item._children) addDefinitions(child, isNewItem(child, true));
-				}
-			}
-			for (const { item, definition, flags } of changes) if (item) {
-				if (item.isInserted()) addDefinitions(item, isNewItem(item, !!(flags & ChangeFlag.STRUCTURE)));
-			} else if (definition instanceof ItemDefinition && definition._key != null) addDefinitions(definition._item, true);
-			return definitions;
+			} else if (definition instanceof ItemDefinition && definition._key != null) addDefinitions(definitions, definition._item);
+			return [...definitions].filter((definition) => definition._key == null);
 		}
 		reloadDefinition(definition) {
 			const json = this.host.getDefinition?.(definition._key);
@@ -32130,16 +32149,6 @@ var paper = (function() {
 		} finally {
 			definitionCopies = copies;
 		}
-	}
-	function getColors(item, includeLinked = false) {
-		const styles = [item._style];
-		const colors = [];
-		if (item instanceof TextItem && (includeLinked || !item.isLinked())) for (const run of item._story._runs) styles.push(run.style);
-		for (const style of styles) for (const key of ["fillColor", "strokeColor"]) {
-			const color = style._getOwn(key);
-			if (color) colors.push(color);
-		}
-		return colors;
 	}
 	function copyDefinitions(project, item) {
 		const copies = definitionCopies ?? {};

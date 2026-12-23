@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { AreaText, ChangeFlag, CompoundPath, Definition, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SwatchDefinition, SymbolItem, TextItem, addNamed, callDrawHandlers, clearBoundsCache, emitDrawSelection, getBoundsCacheKey, getClass, getScope, getTextSetting, getUid, importJsonInto, importWithStyle, inject, isItemShown, serialize, setMatrix, splitDictionary } from "../internal.js";
+import { AreaText, ChangeFlag, CompoundPath, Definition, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SwatchDefinition, SymbolItem, TextItem, addDefinitions, addNamed, callDrawHandlers, clearBoundsCache, emitDrawSelection, getBoundsCacheKey, getClass, getColors, getScope, getTextSetting, getUid, importJsonInto, importWithStyle, inject, isItemShown, serialize, setMatrix, splitDictionary } from "../internal.js";
 import { HostItem } from "./HostItem.js";
 // The fields that #loadContent() fills in, by the class that defines them:
 const contentFields = [
@@ -302,6 +302,9 @@ export class DocumentHosting {
                 .concat(changes.filter(change => change.item || change.definition._key != null))
             : changes;
     }
+    get hasDefinitions() {
+        return !!this.host.getDefinition;
+    }
     // Each definition loads once, and keeps its key, which it exports as its
     // reference:
     getDefinition(key) {
@@ -325,68 +328,39 @@ export class DocumentHosting {
         }
         return definition;
     }
-    // Returns the host's definitions of the given class, followed by the new
-    // ones:
-    getDefinitions(ctor) {
-        const keys = this.host.getDefinitionKeys?.(ctor.prototype.className) ?? [];
+    // Returns the host's definitions of the given type, followed by the new ones
+    // of all types, or null if the host doesn't list its own:
+    getDefinitions(type) {
+        const keys = this.host.getDefinitionKeys?.(type);
         return keys
-            .map(key => this.getDefinition(key))
-            .concat(this.getNewDefinitions().filter((definition) => definition instanceof ctor));
+            ? keys
+                .map(key => this.getDefinition(key))
+                .concat(this.getNewDefinitions())
+            : null;
     }
     // Returns the new definitions that the changed items use, which the host
-    // doesn't have yet: those without a key, nested ones first. Items that are
-    // still shells use only the host's:
+    // doesn't have yet: those without a key, inner ones first:
     getNewDefinitions() {
-        const changes = this.project._changes ?? [];
         const { hasDocument } = this;
-        const definitions = [];
-        // Marked before their items are visited, but listed after them:
-        const ids = new Set();
-        function addDefinition(definition) {
-            if (definition && definition._key == null && !ids.has(definition._id)) {
-                ids.add(definition._id);
-                if (definition instanceof ItemDefinition) {
-                    addDefinitions(definition._item, true);
-                }
-                definitions.push(definition);
-            }
-        }
-        // The items that the host doesn't have yet: those without a key, or
-        // without a document, those that were inserted since it took the
-        // changes, with their children:
-        function isNewItem(item, isInserted) {
-            return hasDocument ? item._key == null : isInserted;
-        }
-        function addDefinitions(item, isNew) {
-            if (!item._shell) {
-                addDefinition(item._definition);
-                for (const color of getColors(item, true)) {
-                    addDefinition(color.type === 'pattern' ? color.pattern : null);
-                    addDefinition(color.swatch);
-                }
-                // The children of the host's items are logged themselves:
-                if (isNew && item._children) {
-                    for (const child of item._children) {
-                        addDefinitions(child, isNewItem(child, true));
-                    }
-                }
-            }
-        }
+        const definitions = new Set();
         // The changes are of items or of definitions, of which swatches hold
         // no items that could use new definitions:
-        for (const { item, definition, flags } of changes) {
+        for (const { item, definition, flags } of this.project._changes ?? []) {
             if (item) {
                 if (item.isInserted()) {
+                    // The children of the host's items are logged themselves. Without a
+                    // document, those of items that were inserted since the host took
+                    // the changes are new:
                     const isInserted = !!(flags & ChangeFlag.STRUCTURE);
-                    addDefinitions(item, isNewItem(item, isInserted));
+                    addDefinitions(definitions, item, parent => hasDocument ? parent._key == null : parent !== item || isInserted);
                 }
             }
             else if (definition instanceof ItemDefinition &&
                 definition._key != null) {
-                addDefinitions(definition._item, true);
+                addDefinitions(definitions, definition._item);
             }
         }
-        return definitions;
+        return [...definitions].filter(definition => definition._key == null);
     }
     // Reloads a definition into the same object, so the colors and symbol
     // items that use it change along with it. One that the host no longer
@@ -1031,27 +1005,6 @@ function whileEntering(callback) {
     finally {
         definitionCopies = copies;
     }
-}
-// Returns the fill and stroke colors of an item, with those of the runs of its
-// text. Linked text shares its runs with the other items of its story, so
-// only those who read the colors include them:
-function getColors(item, includeLinked = false) {
-    const styles = [item._style];
-    const colors = [];
-    if (item instanceof TextItem && (includeLinked || !item.isLinked())) {
-        for (const run of item._story._runs) {
-            styles.push(run.style);
-        }
-    }
-    for (const style of styles) {
-        for (const key of ['fillColor', 'strokeColor']) {
-            const color = style._getOwn(key);
-            if (color) {
-                colors.push(color);
-            }
-        }
-    }
-    return colors;
 }
 // Items that enter a project with another host bring copies of the
 // definitions of their host along, which the new host takes as new ones.

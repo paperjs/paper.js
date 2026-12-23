@@ -56,6 +56,7 @@ export * from './item/HitResult.ts';
 export * from './item/EffectInstance.ts';
 export * from './item/Effect.ts';
 export * from './item/Project.ts';
+export * from './item/definitions.ts';
 export * from './item/query.ts';
 export * from './item/hitTest.ts';
 export * from './item/draw.ts';

@@ -20,7 +20,8 @@ export interface Hosting {
     embed(raster: Raster): void;
     hasChanges(): boolean;
     takeChanges(take: () => ProjectChange[] | null): ProjectChange[] | null;
-    getDefinitions<T extends HostDefinition>(ctor: new (...args: any[]) => T): T[];
+    getDefinitions(type: string): HostDefinition[] | null;
+    hasDefinitions: boolean;
     getDefinition(key: string): HostDefinition;
     draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number, shouldDrawTool: boolean): void;
 }

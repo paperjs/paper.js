@@ -63,8 +63,9 @@ export declare class DocumentHosting implements Hosting {
     watchData(item: Item): void;
     hasChanges(): boolean;
     takeChanges(take: () => ProjectChange[] | null): ProjectChange[] | null;
+    get hasDefinitions(): boolean;
     getDefinition(key: string): HostDefinition;
-    getDefinitions<T extends HostDefinition>(ctor: new (...args: any[]) => T): T[];
+    getDefinitions(type: string): HostDefinition[] | null;
     getNewDefinitions(): HostDefinition[];
     reloadDefinition(definition: HostDefinition): void;
     getItemByKey(key: number): Item | null;
@@ -228,7 +229,8 @@ declare module '../item/Project.ts' {
          * - Optionally `getDefinitionKeys(type)`, which returns the keys of all
          *   the host's definitions of the type, `'SymbolDefinition'` or
          *   `'PatternDefinition'`, for {@link #symbolDefinitions} and
-         *   {@link #patternDefinitions}.
+         *   {@link #patternDefinitions}. Without it, these list what the loaded
+         *   items use.
          *
          * Items that move into a project with another host load in full from
          * their own host first, and drop their keys, so they are new items

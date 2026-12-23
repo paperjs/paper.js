@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Item, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Size, Style, SwatchDefinition, SymbolDefinition, SymbolItem, View, defineEvents, canDrawInSteps, createDrawState, drawIsolatedItems, drawItem, CanvasSelectionTarget, drawSelection, deprecate, exportJson, getFeature, getItems, hitTest, hitTestAll, hitTestChildren, importJsonInto, insertItems, insertLayers, registerClasses, releaseShelves, removeItems, serialize } from "../internal.js";
+import { ChangeFlag, Item, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Size, Style, SwatchDefinition, SymbolDefinition, View, addDefinitions, defineEvents, canDrawInSteps, createDrawState, drawIsolatedItems, drawItem, CanvasSelectionTarget, drawSelection, deprecate, exportJson, getFeature, getItems, hitTest, hitTestAll, hitTestChildren, importJsonInto, insertItems, insertLayers, registerClasses, releaseShelves, removeItems, serialize } from "../internal.js";
 /**
  * A Project object in Paper.js is what usually is referred to as the document:
  * The top level object that holds all the items contained in the scene graph.
@@ -285,61 +285,38 @@ export class Project extends PaperScopeItem {
         return this._activeLayer ?? new Layer({ project: this, insert: true });
     }
     /**
-     * The symbol definitions shared by all symbol items contained in the
-     * project.
+     * The symbol definitions that the items in the project use, also inside of
+     * other symbols and of patterns. Definitions come after those that they use.
      */
     get symbolDefinitions() {
-        // A host lists its own definitions, followed by the new ones:
-        if (this._hosting) {
-            return this._hosting.getDefinitions(SymbolDefinition);
-        }
-        const definitions = new Set();
-        this.getItems({
-            class: SymbolItem,
-            match(item) {
-                // The class only matches symbol items:
-                definitions.add(item._definition);
-                return false; // No need to collect them.
-            }
-        });
-        return [...definitions];
+        return this.#getDefinitions(SymbolDefinition);
     }
     /**
-     * The pattern definitions that the fill and stroke colors of the items in
-     * the project use.
+     * The pattern definitions that the fill and stroke colors of the items in the
+     * project use, also those of ranges of text, and inside of symbols and other
+     * patterns. Definitions come after those that they use.
      */
     get patternDefinitions() {
-        return this._hosting
-            ? this._hosting.getDefinitions(PatternDefinition)
-            : this.#getColorDefinitions(color => color.type === 'pattern' ? color.pattern : null);
+        return this.#getDefinitions(PatternDefinition);
     }
     /**
-     * The swatch definitions that the fill and stroke colors of the items in
-     * the project refer to.
+     * The swatch definitions that the fill and stroke colors of the items in the
+     * project refer to, also those of ranges of text and in gradients, and inside
+     * of symbols and patterns.
      */
     get swatchDefinitions() {
-        return this._hosting
-            ? this._hosting.getDefinitions(SwatchDefinition)
-            : this.#getColorDefinitions(color => color.swatch);
+        return this.#getDefinitions(SwatchDefinition);
     }
-    // Returns the definitions that the fill and stroke colors of the items use,
-    // as the function returns them:
-    #getColorDefinitions(getDefinition) {
-        const definitions = new Set();
-        this.getItems({
-            match(item) {
-                const style = item._style;
-                for (const key of ['fillColor', 'strokeColor']) {
-                    const color = style._getOwn(key);
-                    const definition = color && getDefinition(color);
-                    if (definition) {
-                        definitions.add(definition);
-                    }
-                }
-                return false; // No need to collect them.
+    #getDefinitions(ctor) {
+        let definitions = this._hosting?.getDefinitions(ctor.prototype.className);
+        if (!definitions) {
+            const used = new Set();
+            for (const layer of this._children) {
+                addDefinitions(used, layer);
             }
-        });
-        return [...definitions];
+            definitions = [...used];
+        }
+        return definitions.filter((definition) => definition instanceof ctor);
     }
     /**
      * The selected items contained within the project, in the order they are
