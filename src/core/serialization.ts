@@ -179,7 +179,7 @@ export function deserialize(
         // Create serialized type and pass collected arguments to
         // constructor(). If a create method is provided, handle our own
         // creation. This is used in importJsonInto() to pass on insert =
-        // false to all items except layers.
+        // false to all items.
         res = create ? create(ctor, res, json === root) : new ctor(...res)
       }
     } else if (isPlainObject(json)) {

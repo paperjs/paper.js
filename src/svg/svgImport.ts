@@ -1399,7 +1399,7 @@ export function importSvg(
   const layers = item && owner instanceof Project ? takeLayers(item) : null
   if (item && importOptions.insert !== false) {
     for (const child of layers || [item]) {
-      owner._insertItem(undefined, child)
+      child.addTo(owner)
     }
   }
   return layers || item

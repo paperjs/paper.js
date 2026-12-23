@@ -28,9 +28,11 @@ import {
   getTextBox,
   getViewMatrix,
   itemKeys,
+  moveItems,
   paragraphKeys,
   parseSvgPath,
   registerClasses,
+  removeItems,
   serialize,
   setStyles,
   textStyleDefaults,
@@ -275,9 +277,9 @@ export class TextItem extends Item {
   }
 
   set textPath(path: PathItem | null) {
-    this.removeChildren()
-    if (path) {
-      this.addChild(path)
+    if (this._children) {
+      removeItems(this)
+      moveItems(this, undefined, path ? [path] : [])
     }
     this._changed(ChangeFlag.GEOMETRY)
   }
