@@ -63,7 +63,6 @@ export declare class DocumentHosting implements Hosting {
     watchData(item: Item): void;
     hasChanges(): boolean;
     takeChanges(take: () => ProjectChange[] | null): ProjectChange[] | null;
-    get hasDefinitions(): boolean;
     getDefinition(key: string): HostDefinition;
     getDefinitions<T extends HostDefinition>(ctor: new (...args: any[]) => T): T[];
     getNewDefinitions(): HostDefinition[];

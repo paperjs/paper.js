@@ -3253,10 +3253,6 @@ export class Item extends Emitter {
  * exported. Items are created without being inserted, except for layers,
  * which go into the active project, unless they are inside other items.
  *
- * In projects whose host has definitions, see `paper/hosted`, a list that holds
- * only one string starting with `@` refers to the definition of that key, so
- * data such as `['@home']` can't be imported there.
- *
  * @param json the JSON data to import
  * @return the imported value
  */
@@ -3276,8 +3272,7 @@ export function insertLayers(value, project) {
 // Imports JSON data into the target if it is of the class of the data's root,
 // see Item#importJson() and Project#importJson(). The host of the target's
 // project, or else of the active one, resolves references of the form
-// `['@key']` if it has definitions, and the target keeps the fields in
-// `exclude`:
+// `['@key']`, and the target keeps the fields in `exclude`:
 export function importJsonInto(json, target, exclude) {
     const hosting = (target?._project ?? getScope().project)?._hosting;
     // Styles leave out what is at its default, so the items start from clean
@@ -3299,7 +3294,7 @@ export function importJsonInto(json, target, exclude) {
             args[0].insert = false;
         }
         return new ctor(...args);
-    }, hosting?.hasDefinitions ? key => hosting.getDefinition(key) : null));
+    }, hosting && (key => hosting.getDefinition(key))));
 }
 // Imports content with `style` as the project's current style, which the
 // items created take as their default, also text in place of the host's

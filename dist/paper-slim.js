@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 23 15:50:54 2026 +0100
+ * Date: Wed Dec 23 15:46:40 2026 +0100
  */
 var paper = (function() {
 
@@ -15420,10 +15420,6 @@ var paper = (function() {
 	* exported. Items are created without being inserted, except for layers,
 	* which go into the active project, unless they are inside other items.
 	*
-	* In projects whose host has definitions, see `paper/hosted`, a list that holds
-	* only one string starting with `@` refers to the definition of that key, so
-	* data such as `['@home']` can't be imported there.
-	*
 	* @param json the JSON data to import
 	* @return the imported value
 	*/
@@ -15447,7 +15443,7 @@ var paper = (function() {
 			}
 			if (args.length === 1 && ctor.prototype instanceof Item && isPlainObject(args[0])) args[0].insert = false;
 			return new ctor(...args);
-		}, hosting?.hasDefinitions ? (key) => hosting.getDefinition(key) : null));
+		}, hosting && ((key) => hosting.getDefinition(key))));
 	}
 	function importWithStyle(style, importContent) {
 		const { project } = getScope();

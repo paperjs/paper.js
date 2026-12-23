@@ -302,9 +302,6 @@ export class DocumentHosting {
                 .concat(changes.filter(change => change.item || change.definition._key != null))
             : changes;
     }
-    get hasDefinitions() {
-        return !!this.host.getDefinition;
-    }
     // Each definition loads once, and keeps its key, which it exports as its
     // reference:
     getDefinition(key) {

@@ -2979,10 +2979,6 @@ export interface Item extends ItemStyleProperties {
  * exported. Items are created without being inserted, except for layers,
  * which go into the active project, unless they are inside other items.
  *
- * In projects whose host has definitions, see `paper/hosted`, a list that holds
- * only one string starting with `@` refers to the definition of that key, so
- * data such as `['@home']` can't be imported there.
- *
  * @param json the JSON data to import
  * @return the imported value
  */
