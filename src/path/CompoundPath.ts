@@ -37,7 +37,7 @@ import type {
   CubicCoordinates,
   QuadraticCoordinates
 } from './PathItem.ts'
-import type { SizeLike } from '../basic/Size.ts'
+import type { Size, SizeLike } from '../basic/Size.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 import type { Segment, SegmentLike } from './Segment.ts'
 import type { Curve } from './Curve.ts'
@@ -378,7 +378,12 @@ export class CompoundPath extends PathItem {
     }
   }
 
-  _drawSelected(ctx: CanvasRenderingContext2D, matrix: Matrix) {
+  _drawSelected(
+    ctx: CanvasRenderingContext2D,
+    matrix: Matrix,
+    size: number,
+    viewSize?: Size
+  ) {
     for (const child of this._children) {
       const childMatrix = child._matrix
       // Do not draw this child now if it's separately marked as selected,
@@ -386,7 +391,9 @@ export class CompoundPath extends PathItem {
       if (!child.selected) {
         child._drawSelected(
           ctx,
-          childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix)
+          childMatrix.isIdentity() ? matrix : matrix.appended(childMatrix),
+          size,
+          viewSize
         )
       }
     }

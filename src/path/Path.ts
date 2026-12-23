@@ -1988,8 +1988,13 @@ export class Path extends PathItem {
     drawPathGeometry(this, ctx, matrix)
   }
 
-  _drawSelected(ctx: CanvasRenderingContext2D, matrix: Matrix) {
-    drawPathSelection(this, ctx, matrix)
+  _drawSelected(
+    ctx: CanvasRenderingContext2D,
+    matrix: Matrix,
+    size: number,
+    viewSize?: Size
+  ) {
+    drawPathSelection(this, ctx, matrix, viewSize)
   }
 
   // PostScript-style drawing commands
