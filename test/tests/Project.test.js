@@ -17,6 +17,7 @@ import paper, {
   Layer,
   Path,
   PatternDefinition,
+  PointText,
   Project,
   SwatchDefinition,
   SymbolDefinition,
@@ -521,6 +522,43 @@ describe('Project', () => {
     equals(definitions.length, 2)
     equals(definitions[0] === pattern, true)
     equals(definitions[1] === other, true)
+  })
+
+  test('Definitions list those that are used indirectly, inner ones first', () => {
+    const project = new Project()
+    const createItem = fillColor =>
+      Path.rectangle({ size: [5, 5], fillColor, insert: false })
+    const createSwatch = name => new SwatchDefinition({ name, color: 'red' })
+    const inSymbol = createSwatch('symbol')
+    const inPattern = createSwatch('pattern')
+    const inText = createSwatch('text')
+    const onPoint = createSwatch('point')
+    const onStop = createSwatch('stop')
+    const pattern = new PatternDefinition(createItem({ swatch: inPattern }))
+    const inner = new SymbolDefinition(
+      new Group([createItem({ pattern }), createItem({ swatch: inSymbol })])
+    )
+    const outer = new SymbolDefinition(new Group([new SymbolItem(inner)]))
+    // Not used by the project's items:
+    new SymbolDefinition(createItem({ swatch: createSwatch('unused') }))
+    project.activeLayer.addChild(new SymbolItem(outer))
+    const text = new PointText({ point: [0, 0], content: 'Some text' })
+    text.getRange(0, 4).fillColor = { swatch: inText }
+    Path.circle({
+      radius: 5,
+      fillColor: { points: [{ point: [0, 0], color: { swatch: onPoint } }] },
+      strokeColor: { gradient: [{ swatch: onStop }, 'blue'] }
+    })
+    equals(
+      project.symbolDefinitions.map(({ id }) => id),
+      [inner.id, outer.id]
+    )
+    equals(project.patternDefinitions.length, 1)
+    equals(project.patternDefinitions[0] === pattern, true)
+    equals(
+      project.swatchDefinitions.map(({ name }) => name),
+      ['pattern', 'symbol', 'text', 'point', 'stop']
+    )
   })
 
   test('project.scope, view.scope, item.scope and tool.scope (#1634)', () => {
