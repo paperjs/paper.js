@@ -2550,6 +2550,63 @@ describe('Hosted', () => {
     equals(tinted.fillColor.swatch === copy, true, 'one copy for both')
   })
 
+  test('Gradients on another host use copies of the swatches', () => {
+    const from = createHostedSwatches(),
+      to = createHostedProject(),
+      { first, second, tinted } = from.project.layers[0].children,
+      { swatch } = first.fillColor,
+      layer = to.project.layers[0]
+    const gradient = new Gradient([{ swatch }, 'white'])
+    const plain = new Gradient(['red', 'white'])
+    const place = { origin: [0, 0], destination: [40, 0] }
+    first.fillColor = { gradient, ...place }
+    first.strokeColor = { gradient: plain }
+    second.fillColor = { gradient }
+    const copied = first.copyTo(layer).fillColor.gradient
+    const [copy] = copied.stops
+    equals(copied !== gradient, true, 'a gradient of its own')
+    equals(copy.color.swatch !== swatch, true, 'with a copy of the swatch')
+    equals(copy.color.swatch.key, null)
+    equals(copy.color, new Color(1, 0, 0))
+    equals(gradient.stops[0].color.swatch === swatch, true, 'which stays')
+    equals(first.fillColor.gradient === gradient, true)
+    // The items of one insertion share the copies, and keep the rest:
+    layer.addChildren([first, second, tinted])
+    const moved = first.fillColor
+    equals(moved.gradient !== gradient, true)
+    equals(second.fillColor.gradient === moved.gradient, true, 'shared')
+    equals(
+      tinted.fillColor.swatch === moved.gradient.stops[0].color.swatch,
+      true,
+      'also the swatch'
+    )
+    equals(moved.origin, new Point(0, 0))
+    equals(moved.destination, new Point(40, 0))
+    equals(first.strokeColor.gradient === plain, true, 'without swatches')
+  })
+
+  test('Gradient swatches on another host use copies of others', () => {
+    const from = createHostedSwatches(),
+      to = createHostedProject(),
+      { first, second } = from.project.layers[0].children,
+      { swatch } = first.fillColor
+    const ramp = new SwatchDefinition({
+      gradient: [{ swatch }, 'white'],
+      name: 'Ramp'
+    })
+    ramp.key = 'swatch/Ramp'
+    first.fillColor = { swatch: ramp }
+    to.project.layers[0].addChildren([first, second])
+    const { swatch: copy, gradient } = first.fillColor
+    equals(copy !== ramp && copy.gradient === gradient, true, 'a copy')
+    equals(
+      gradient.stops[0].color.swatch === second.fillColor.swatch,
+      true,
+      'with the copy that the other item uses'
+    )
+    equals(ramp.gradient.stops[0].color.swatch === swatch, true)
+  })
+
   test('Symbol items without a definition move to another host', () => {
     const from = createHostedProject()
     const to = createHostedProject()

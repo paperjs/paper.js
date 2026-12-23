@@ -15,6 +15,7 @@ import {
   ChangeFlag,
   CompoundPath,
   Definition,
+  Gradient,
   Group,
   Item,
   ItemDefinition,
@@ -51,6 +52,7 @@ import {
   splitDictionary
 } from '../internal.ts'
 import type { ExportJsonOptions } from '../core/serialization.ts'
+import type { Color } from '../style/Color.ts'
 import type { TextLine } from '../text/layout.ts'
 import type { BoundsOptions } from '../item/Item.ts'
 import type { HostDefinition, Hosting } from '../item/hosting.ts'
@@ -181,7 +183,7 @@ const boundsFlags = (
 )
 // The copies of definitions that one insertion or copy brings into a
 // project with another host, for the duration of it, see whileEntering():
-let definitionCopies: Record<number, HostDefinition> | null = null
+let definitionCopies: Record<number, HostDefinition | Gradient> | null = null
 
 // The hosting of a project by its host document, see Project#host:
 export class DocumentHosting implements Hosting {
@@ -1216,11 +1218,12 @@ function whileEntering<T>(callback: () => T): T {
 
 // Items that enter a project with another host bring copies of the
 // definitions of their host along, which the new host takes as new ones.
-// The items of one insertion or copy share them, see whileEntering():
+// The items of one insertion or copy share them, see whileEntering(). So do
+// gradients whose stops refer to swatches, as items that stay can share them:
 function copyDefinitions(project: Project, item: Item) {
   const copies = definitionCopies ?? {}
 
-  function getCopy<T extends HostDefinition>(definition: T): T {
+  function getCopy<T extends HostDefinition | Gradient>(definition: T): T {
     let copy = copies[definition._id] as T | undefined
     if (!copy) {
       // Cloning creates the copy in the project, without logging
@@ -1234,6 +1237,9 @@ function copyDefinitions(project: Project, item: Item) {
       if (copy instanceof ItemDefinition) {
         copyItem(copy._item)
         copy._item.getItems({}).forEach(copyItem)
+      } else {
+        const gradient = copy instanceof Gradient ? copy : copy.gradient
+        gradient?.stops.forEach(stop => copyColor(stop.color))
       }
     }
     return copy
@@ -1243,13 +1249,23 @@ function copyDefinitions(project: Project, item: Item) {
     if (item instanceof SymbolItem && item._definition?._key != null) {
       item.definition = getCopy(item._definition)
     }
-    for (const color of getColors(item)) {
-      const { swatch } = color
-      if (color.type === 'pattern' && color.pattern._key != null) {
+    getColors(item).forEach(copyColor)
+  }
+
+  function copyColor(color: Color) {
+    const { swatch } = color
+    if (swatch) {
+      if (swatch._key != null) {
+        color.swatch = getCopy(swatch)
+      }
+    } else if (color.type === 'pattern') {
+      if (color.pattern._key != null) {
         color.pattern = getCopy(color.pattern)
       }
-      if (swatch?._key != null) {
-        color.swatch = getCopy(swatch)
+    } else if (color.type === 'gradient') {
+      const { gradient } = color
+      if (gradient!.stops.some(stop => stop.color.swatch?._key != null)) {
+        color.gradient = getCopy(gradient!)
       }
     }
   }
