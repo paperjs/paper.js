@@ -30,6 +30,7 @@ import {
   deprecate,
   equals,
   getContext,
+  getFreeformSources,
   getFrozenCopy,
   inject,
   isPlainObject,
@@ -1328,6 +1329,17 @@ export class Color extends Base {
       area
     )
     return placed
+  }
+
+  // Returns the numbers that a freeform gradient is computed from, for renderers
+  // that mix its colors themselves, see getFreeformSources():
+  _getFreeformSources(item: Item): number[] {
+    const { width, height } = this.#getBox(item)
+    const [points = [], lines = []] = this.#components as [
+      (readonly FreeformPoint[])?,
+      (readonly (readonly number[])[])?
+    ]
+    return getFreeformSources(points, lines, this.alpha, max(width, height) / 2)
   }
 
   // Returns the color that the item is drawn with in place of this one. It

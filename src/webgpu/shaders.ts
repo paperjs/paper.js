@@ -151,13 +151,16 @@ struct TexInfo {
   matRow1: vec4<f32>,
 };
 
+const GRADIENT_RADIAL: u32 = 1u;
+const GRADIENT_FREEFORM: u32 = 2u;
+
 struct Gradient {
   origin: vec2<f32>,
   dest: vec2<f32>,
   highlight: vec2<f32>,
   stopStart: u32,
   stopCount: u32,
-  isRadial: u32,
+  kind: u32,
   aspect: f32,
   _pad0: u32,
   _pad1: u32,
@@ -166,9 +169,9 @@ struct Gradient {
 struct GradStop {
   color: vec4<f32>,
   offset: f32,
-  _pad0: f32,
-  _pad1: f32,
-  _pad2: f32,
+  extra0: f32,
+  extra1: f32,
+  extra2: f32,
 };
 
 struct DrawBbox {
@@ -1262,6 +1265,38 @@ fn sampleTexture(texIdx: u32, screenPos: vec2<f32>) -> vec4<f32> {
   return textureSampleLevel(atlasTex, atlasSamp, atlasUv, 0.0);
 }
 
+// Mixes the colors of the points and lines by the inverse square of the distance
+// from their discs, inside of which only these count, as mixSources() does for
+// the other renderers. Each takes two of the stops, see addSource():
+fn mixFreeform(g: Gradient, wp: vec2<f32>) -> vec4<f32> {
+  // The matrix from the project to where distances are measured:
+  let p = g.origin * wp.x + g.dest * wp.y + g.highlight;
+  var isInside = false;
+  var sum = 0.0;
+  var color = vec4<f32>(0.0);
+  let end = g.stopStart + g.stopCount;
+  for (var i = g.stopStart; i < end; i += 2u) {
+    let shape = gradStops[i];
+    let tint = gradStops[i + 1u];
+    let v = shape.color.zw;
+    let d = p - shape.color.xy;
+    let t = clamp(dot(d, v) * shape.offset, 0.0, 1.0);
+    let dist = length(d - t * v) - (shape.extra1 + t * shape.extra2);
+    let isDisc = dist <= 1e-6;
+    if isDisc && !isInside {
+      isInside = true;
+      sum = 0.0;
+      color = vec4<f32>(0.0);
+    }
+    if isDisc == isInside {
+      let weight = shape.extra0 * select(1.0 / (dist * dist), 1e-6 - dist, isDisc);
+      sum += weight;
+      color += weight * (tint.color + t * vec4<f32>(tint.offset, tint.extra0, tint.extra1, tint.extra2));
+    }
+  }
+  return color / max(sum, 1e-30);
+}
+
 fn sampleGradient(gradIdx: u32, screenPos: vec2<f32>) -> vec4<f32> {
   let g = gradients[gradIdx];
   if g.stopCount == 0u { return vec4<f32>(0.0); }
@@ -1269,8 +1304,11 @@ fn sampleGradient(gradIdx: u32, screenPos: vec2<f32>) -> vec4<f32> {
     u.invViewRow0.x * screenPos.x + u.invViewRow0.y * screenPos.y + u.invViewRow0.z,
     u.invViewRow1.x * screenPos.x + u.invViewRow1.y * screenPos.y + u.invViewRow1.z
   );
+  if g.kind == GRADIENT_FREEFORM {
+    return mixFreeform(g, wp);
+  }
   var t = 0.0;
-  if g.isRadial != 0u {
+  if g.kind == GRADIENT_RADIAL {
     let dir = g.dest - g.origin;
     let r = max(length(dir), 1e-6);
     var p = wp - g.origin;

@@ -79,7 +79,7 @@ export class FreeformImage extends PatternDefinition {
     const matrix = new Matrix()
       .translate(area.point.subtract(scale))
       .scale(scale)
-    const sources = getSources(
+    const sources = getFreeformSources(
       points,
       lines,
       alpha,
@@ -145,14 +145,14 @@ function isSame(values1: number[], values2: number[]): boolean {
   )
 }
 
-// Returns the points and the pieces of the lines as a flat list of numbers, in
-// the pixels of the image, see addSource():
-function getSources(
+// Returns the points and the pieces of the lines as a flat list of numbers, see
+// addSource(), in the coordinates that the matrix leads to:
+export function getFreeformSources(
   points: readonly FreeformPoint[],
   lines: readonly (readonly number[])[],
   alpha: number,
   maxRadius: number,
-  matrix: Matrix
+  matrix = new Matrix()
 ): number[] {
   const sources: number[] = []
   const nodes = points.map(({ point, color, spread }) => {
@@ -219,8 +219,9 @@ function getVertices(nodes: number[][]): number[][] {
 }
 
 // Adds a straight piece between two nodes, or a point if they are the same: its
-// start, vector and inverse squared length, its share, the color at its start
-// with the change to its end, and the same for the radius of its disc:
+// start, vector and inverse squared length, its share, the radius of the disc
+// at its start with the change to its end, and the same for the color. WebGPU
+// reads them in this order, see mixFreeform() in its shaders:
 function addSource(
   sources: number[],
   start: number[],
@@ -233,9 +234,8 @@ function addSource(
   )
   const length = dx * dx + dy * dy
   sources.push(
-    x, y, dx, dy, length && 1 / length, share,
-    red, green, blue, alpha, dRed, dGreen, dBlue, dAlpha,
-    radius, dRadius
+    x, y, dx, dy, length && 1 / length, share, radius, dRadius,
+    red, green, blue, alpha, dRed, dGreen, dBlue, dAlpha
   )
 }
 
@@ -263,7 +263,7 @@ function mixSources(sources: Float64Array, image: ImageData) {
         const ey = py - t * dy
         const squared = ex * ex + ey * ey
         const share = sources[i + 5]
-        const radius = sources[i + 14] + t * sources[i + 15]
+        const radius = sources[i + 6] + t * sources[i + 7]
         let weight: number
         let isDisc = false
         if (radius > 0 || squared <= tolerance * tolerance) {
@@ -281,10 +281,10 @@ function mixSources(sources: Float64Array, image: ImageData) {
         }
         if (isDisc === isInside) {
           sum += weight
-          red += weight * (sources[i + 6] + t * sources[i + 10])
-          green += weight * (sources[i + 7] + t * sources[i + 11])
-          blue += weight * (sources[i + 8] + t * sources[i + 12])
-          alpha += weight * (sources[i + 9] + t * sources[i + 13])
+          red += weight * (sources[i + 8] + t * sources[i + 12])
+          green += weight * (sources[i + 9] + t * sources[i + 13])
+          blue += weight * (sources[i + 10] + t * sources[i + 14])
+          alpha += weight * (sources[i + 11] + t * sources[i + 15])
         }
       }
       // The data is clamped and rounded as it is set:
