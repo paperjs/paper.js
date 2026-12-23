@@ -671,6 +671,33 @@ describe('SceneSync', () => {
     equals(getFlatSegs(0.001) < 100, true, 'no finer than half a pixel')
   })
 
+  test('computeSceneBufferBounds counts the shapes in each tile', () => {
+    const sync = attachSync()
+    // Shapes that cover the whole view, only its last tile, and one within:
+    for (const rectangle of [
+      [-100, -100, 300, 300],
+      [70, 40, 100, 100],
+      [18, 18, 28, 12]
+    ]) {
+      Path.rectangle({ rectangle, fillColor: 'black' })
+    }
+    const { scene } = sync.sync(paper.project, 1)
+    const { tileOffsets, tileCmds, maxTileCmds } = computeSceneBufferBounds(
+      scene,
+      new Matrix()._values,
+      1,
+      80,
+      48
+    )
+    const counts = Array.from(
+      tileOffsets.subarray(1),
+      (offset, i) => offset - tileOffsets[i]
+    )
+    equals(counts, [1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 2])
+    equals(tileCmds, 18)
+    equals(maxTileCmds, 2)
+  })
+
   test('SceneSync patches dashes', () => {
     const sync = attachSync()
     const { project } = paper
@@ -2057,6 +2084,7 @@ describe('SceneSync', () => {
         createBindGroup: () => ({}),
         createCommandEncoder: () => ({
           // Deliberately no copyBufferToBuffer or render blit pass:
+          clearBuffer() {},
           beginComputePass: () => ({
             setPipeline() {},
             setBindGroup() {},
@@ -2429,6 +2457,7 @@ describe('SceneSync', () => {
       createComputePipeline: () => ({ getBindGroupLayout: () => ({}) }),
       createBindGroup: () => ({}),
       createCommandEncoder: () => ({
+        clearBuffer() {},
         beginComputePass: () => ({
           setPipeline() {},
           setBindGroup() {},
@@ -2841,6 +2870,7 @@ describe('SceneSync', () => {
       createComputePipeline: () => ({ getBindGroupLayout: () => ({}) }),
       createBindGroup: () => ({}),
       createCommandEncoder: () => ({
+        clearBuffer() {},
         beginComputePass: () => ({
           setPipeline() {},
           setBindGroup() {},
