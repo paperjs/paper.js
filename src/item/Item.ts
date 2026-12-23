@@ -2408,7 +2408,10 @@ export class Item extends Emitter {
       // Importing into this item: first reset the fields that the JSON
       // leaves out to the values of a new item, so it ends up the same
       // as a newly imported one (#1425):
-      const item = new (this.constructor as any)(Item.NO_INSERT)
+      const item = importWithStyle(
+        new Style(),
+        () => new (this.constructor as any)(Item.NO_INSERT)
+      )
       const defaults: Record<string, any> = {}
       // The fields are compared by their names:
       const addDefaults = (
@@ -4885,33 +4888,54 @@ export function importJsonInto(
   resolve?: ((key: string) => any) | null,
   exclude?: Record<string, boolean>
 ): any {
-  return deserialize(
-    typeof json === 'string' ? JSON.parse(json) : json,
-    // Provide our own create function to handle target and insertion:
-    (ctor, args, isRoot) => {
-      // If a target is provided and it's of the right type for the root
-      // item, import right into it, through #set() instead of the
-      // constructor. Clear target to only use it once:
-      if (isRoot && target?.constructor === ctor) {
-        const item = target!
-        target = null
-        return item._setImported(args[0], exclude)
-      }
-      // Insert only layers, created on the fly in the active project into
-      // which we're importing:
-      const isLayer = ctor === Layer || ctor.prototype instanceof Layer
-      if (
-        args.length === 1 &&
-        ctor.prototype instanceof Item &&
-        !isLayer &&
-        isPlainObject(args[0])
-      ) {
-        args[0].insert = false
-      }
-      return new ctor(...args)
-    },
-    resolve
+  // Styles leave out what is at its default, so the items start from clean
+  // styles, not from the current style, which is for new items:
+  return importWithStyle(new Style(), () =>
+    deserialize(
+      typeof json === 'string' ? JSON.parse(json) : json,
+      // Provide our own create function to handle target and insertion:
+      (ctor, args, isRoot) => {
+        // If a target is provided and it's of the right type for the root
+        // item, import right into it, through #set() instead of the
+        // constructor. Clear target to only use it once:
+        if (isRoot && target?.constructor === ctor) {
+          const item = target!
+          target = null
+          return item._setImported(args[0], exclude)
+        }
+        // Insert only layers, created on the fly in the active project into
+        // which we're importing:
+        const isLayer = ctor === Layer || ctor.prototype instanceof Layer
+        if (
+          args.length === 1 &&
+          ctor.prototype instanceof Item &&
+          !isLayer &&
+          isPlainObject(args[0])
+        ) {
+          args[0].insert = false
+        }
+        return new ctor(...args)
+      },
+      resolve
+    )
   )
+}
+
+// Imports content with `style` as the project's current style, which the
+// items created take as their default, and restores it also on failure:
+export function importWithStyle<T>(style: Style, importContent: () => T): T {
+  const { project } = getScope()
+  if (!project) {
+    // Values such as colors import without a project too:
+    return importContent()
+  }
+  const currentStyle = project._currentStyle
+  project._currentStyle = style
+  try {
+    return importContent()
+  } finally {
+    project._currentStyle = currentStyle
+  }
 }
 
 // Counts the classes and the inserted items with draw handlers, for hosts

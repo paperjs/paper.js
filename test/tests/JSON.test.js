@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 
-import { describe } from 'vitest'
+import { describe, expect } from 'vitest'
 import paper, {
   Color,
   CompoundPath,
@@ -173,6 +173,38 @@ describe('JSON', () => {
     new CompoundPath(path1, path2, path3)
 
     testExportImportJson(paper.project)
+  })
+
+  test('importJson() ignores Project#currentStyle', () => {
+    const { project } = paper
+    const create = () => {
+      const path = Path.rectangle([0, 0], [10, 10])
+      path.style = { fillColor: null, strokeColor: null, strokeWidth: 1 }
+      return path
+    }
+    const currentStyle = {
+      fillColor: 'white',
+      strokeColor: 'black',
+      strokeWidth: 5
+    }
+    const checkStyle = item => {
+      equals(item.fillColor, null)
+      equals(item.strokeColor, null)
+      equals(item.strokeWidth, 1)
+    }
+    create()
+    const json = project.exportJson()
+    const pathJson = project.activeLayer.firstChild.exportJson()
+    project.clear()
+    project.currentStyle = currentStyle
+    project.importJson(json)
+    checkStyle(project.activeLayer.firstChild)
+    checkStyle(importJson(pathJson))
+    // Importing into an item resets what the JSON leaves out:
+    checkStyle(new Path().importJson(pathJson))
+    // The current style stays, also after an error:
+    expect(() => project.importJson('[["Path",')).toThrow()
+    equals(new Path().strokeWidth, 5)
   })
 
   test('Empty Path', () => {
