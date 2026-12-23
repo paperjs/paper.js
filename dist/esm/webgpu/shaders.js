@@ -911,10 +911,8 @@ export const SHADER_ALLOC_TILES = WGSL_COMMON + /* wgsl */ `
 @group(0) @binding(1) var<storage, read_write> counters: Counters;
 @group(0) @binding(2) var<storage, read_write> drawBbox: array<DrawBbox>;
 @group(0) @binding(3) var<storage, read_write> drawMeta: array<DrawMeta>;
-@group(0) @binding(4) var<storage, read_write> pathTileHead: array<atomic<u32>>;
-@group(0) @binding(5) var<storage, read_write> pathTileBackdrop: array<atomic<i32>>;
-@group(0) @binding(6) var<storage, read> transforms: array<Transform>;
-@group(0) @binding(7) var<storage, read> paints: array<Paint>;
+@group(0) @binding(4) var<storage, read> transforms: array<Transform>;
+@group(0) @binding(5) var<storage, read> paints: array<Paint>;
 
 @compute @workgroup_size(256)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
@@ -990,10 +988,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     return;
   }
 
-  for (var k = 0u; k < total; k++) {
-    atomicStore(&pathTileHead[offset + k], INVALID);
-    atomicStore(&pathTileBackdrop[offset + k], 0);
-  }
   drawMeta[drawId] = DrawMeta(minTx, minTy, w, h, offset, 0u, 0u, 0u);
 }
 `;
@@ -1010,7 +1004,8 @@ fn emitTiledSeg(dm: DrawMeta, tx: i32, ty: i32, out0: vec2<f32>, out1: vec2<f32>
   let nodeIdx = atomicAdd(&counters.tiledSegCount, 1u);
   if nodeIdx >= u.limits.z { return false; }
   let slot = dm.offset + u32(ty - dm.minTy) * dm.w + u32(tx - dm.minTx);
-  let prevHead = atomicExchange(&pathTileHead[slot], nodeIdx);
+  // Heads are stored one higher, so that they are cleared to 0 for INVALID:
+  let prevHead = atomicExchange(&pathTileHead[slot], nodeIdx + 1u) - 1u;
   let p0Pack = pack2x16unorm(clamp(out0 / TILE_SIZE_F, vec2<f32>(0.0), vec2<f32>(1.0)));
   let p1Pack = pack2x16unorm(clamp(out1 / TILE_SIZE_F, vec2<f32>(0.0), vec2<f32>(1.0)));
   tiledSegs[nodeIdx] = TiledSeg(p0Pack, p1Pack, yEdgeSigned, prevHead);
@@ -1159,41 +1154,69 @@ export const SHADER_COARSE = WGSL_COMMON + /* wgsl */ `
 @group(0) @binding(7) var<storage, read> paints: array<Paint>;
 @group(0) @binding(8) var<storage, read_write> tileCmdCount: array<atomic<u32>>;
 
+var<workgroup> rowEnds: array<u32, 256>;
+var<workgroup> rowCount: u32;
+
 @compute @workgroup_size(256)
-fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
+fn main(
+  @builtin(global_invocation_id) gid: vec3<u32>,
+  @builtin(local_invocation_index) lid: u32,
+) {
   let drawId = gid.y * 16776960u + gid.x;
-  if drawId >= u.counts.z { return; }
-
-  let dm = drawMeta[drawId];
-  if dm.w == 0u { return; }
-
   let tilesX = u.dims.z;
-  if dm.offset == INVALID {
-    let screenTile = u32(dm.minTy) * tilesX + u32(dm.minTx);
-    let base = tileCmdOffset[screenTile];
-    let cap = tileCmdOffset[screenTile + 1u] - base;
-    let slot = atomicAdd(&tileCmdCount[screenTile], 1u);
-    if slot < cap && base + slot < u.limits.w {
-      tileCmds[base + slot] = TileCmd(drawId, dm._pad0, bitcast<i32>(dm._pad1), 0u);
+  var height = 0u;
+  if drawId < u.counts.z {
+    let dm = drawMeta[drawId];
+    if dm.w > 0u && dm.offset == INVALID {
+      let screenTile = u32(dm.minTy) * tilesX + u32(dm.minTx);
+      let base = tileCmdOffset[screenTile];
+      let cap = tileCmdOffset[screenTile + 1u] - base;
+      let slot = atomicAdd(&tileCmdCount[screenTile], 1u);
+      if slot < cap && base + slot < u.limits.w {
+        tileCmds[base + slot] = TileCmd(drawId, dm._pad0, bitcast<i32>(dm._pad1), 0u);
+      }
+    } else if dm.w > 0u {
+      height = dm.h;
     }
-    return;
   }
 
-  let fullRect = (paints[drawId >> 1u].flags & PAINT_FULL_RECT) != 0u;
-  for (var ry = 0u; ry < dm.h; ry++) {
-    var backdrop = 0;
+  // Share the rows of all draws among the threads, as single draws can cover
+  // the whole view:
+  rowEnds[lid] = height;
+  workgroupBarrier();
+  if lid == 0u {
+    for (var i = 1u; i < 256u; i++) {
+      rowEnds[i] += rowEnds[i - 1u];
+    }
+    rowCount = rowEnds[255];
+  }
+  let count = workgroupUniformLoad(&rowCount);
+
+  for (var row = lid; row < count; row += 256u) {
+    // Find the draw of the row, the first that ends after it:
+    var index = 0u;
+    for (var step = 128u; step > 0u; step >>= 1u) {
+      if rowEnds[index + step - 1u] <= row {
+        index += step;
+      }
+    }
+    let rowDrawId = drawId - lid + index;
+    let dm = drawMeta[rowDrawId];
+    let ry = row + dm.h - rowEnds[index];
     let screenTy = u32(dm.minTy) + ry;
+    let fullRect = (paints[rowDrawId >> 1u].flags & PAINT_FULL_RECT) != 0u;
+    var backdrop = 0;
     for (var rx = 0u; rx < dm.w; rx++) {
       let slotIdx = dm.offset + ry * dm.w + rx;
       backdrop += pathTileBackdrop[slotIdx];
-      let head = pathTileHead[slotIdx];
+      let head = pathTileHead[slotIdx] - 1u;
       if fullRect || head != INVALID || backdrop != 0 {
         let screenTile = screenTy * tilesX + (u32(dm.minTx) + rx);
         let base = tileCmdOffset[screenTile];
         let cap = tileCmdOffset[screenTile + 1u] - base;
         let slot = atomicAdd(&tileCmdCount[screenTile], 1u);
         if slot < cap && base + slot < u.limits.w {
-          tileCmds[base + slot] = TileCmd(drawId, head, backdrop, 0u);
+          tileCmds[base + slot] = TileCmd(rowDrawId, head, backdrop, 0u);
         }
       }
     }
@@ -1465,6 +1488,26 @@ fn bucketStart(lo: u32, span: u32, b: u32) -> u32 {
   return lo + u32(ceil((f32(b) * f32(span)) / 64.0));
 }
 
+// Whether what lies behind can add at most half a step of 8-bit color:
+fn isOpaque(rem: array<f32, 4>) -> bool {
+  return max(max(rem[0], rem[1]), max(rem[2], rem[3])) < 0.002;
+}
+
+// Places a layer that was drawn from front to back behind what is in front:
+fn closeLayer(
+  acc: ptr<function, array<vec4<f32>, 4>>,
+  rem: ptr<function, array<f32, 4>>,
+  frontAcc: array<vec4<f32>, 4>,
+  frontRem: array<f32, 4>,
+  opacity: f32
+) {
+  for (var k = 0u; k < 4u; k++) {
+    let layer = (*acc)[k] * opacity;
+    (*acc)[k] = frontAcc[k] + layer * frontRem[k];
+    (*rem)[k] = frontRem[k] * (1.0 - layer.a);
+  }
+}
+
 @compute @workgroup_size(4, 16)
 fn main(
   @builtin(workgroup_id) wgId: vec3<u32>,
@@ -1511,7 +1554,7 @@ fn main(
       let flags = pt0.flags;
       let blend = (flags >> 11u) & 31u;
       if blend != 0u ||
-         (flags & (PAINT_IS_CLIP | PAINT_PUSH_LAYER | PAINT_POP_LAYER)) != 0u ||
+         (flags & PAINT_IS_CLIP) != 0u ||
          pt0.clipItemIdx != INVALID ||
          pt0.strokeClipItemIdx != INVALID {
         localB2F = 1u;
@@ -1548,6 +1591,8 @@ fn main(
   // Up to 4 nested isolated layers, 8 active group clip masks, and 1 ephemeral
   // stroke-alignment clip register per tile
   var layerStack: array<array<vec4<f32>, 4>, 4>;
+  var layerRem: array<array<f32, 4>, 4>;
+  var layerOpacity: array<f32, 4>;
   var layerDepth = 0u;
   var layerOverflow = 0u;
   var clipIds: array<u32, 8>;
@@ -1714,7 +1759,8 @@ fn main(
       if tileWork >= MAX_WORK_PER_TILE {
         break;
       }
-      if !backToFront && max(max(rem[0], rem[1]), max(rem[2], rem[3])) < 0.002 {
+      let isCovered = !backToFront && isOpaque(rem);
+      if isCovered && layerDepth == 0u {
         break;
       }
       let ci = select(count - 1u - step, step, backToFront);
@@ -1723,6 +1769,7 @@ fn main(
 
       if (cmd.segHead & DOT_CMD_FLAG) != 0u && cmd.segHead != INVALID {
         tileWork += 1u;
+        if isCovered { continue; }
         let dotLy = (cmd.segHead >> 4u) & 15u;
         if py == dotLy {
           let dotLx = cmd.segHead & 15u;
@@ -1749,6 +1796,33 @@ fn main(
 
       let pt = paints[itemIdx];
       let blendMode = (pt.flags >> 11u) & 31u;
+
+      // From front to back, layers open at their end and close at their start:
+      if !backToFront && (pt.flags & PAINT_POP_LAYER) != 0u {
+        if layerDepth < 4u && !isCovered {
+          layerStack[layerDepth] = acc;
+          layerRem[layerDepth] = rem;
+          layerOpacity[layerDepth] = pt.opacity;
+          layerDepth++;
+          for (var k = 0u; k < 4u; k++) {
+            acc[k] = vec4<f32>(0.0);
+            rem[k] = 1.0;
+          }
+        } else {
+          layerOverflow++;
+        }
+        continue;
+      }
+      if !backToFront && (pt.flags & PAINT_PUSH_LAYER) != 0u {
+        if layerOverflow > 0u {
+          layerOverflow--;
+        } else if layerDepth > 0u {
+          layerDepth--;
+          closeLayer(&acc, &rem, layerStack[layerDepth], layerRem[layerDepth], layerOpacity[layerDepth]);
+        }
+        continue;
+      }
+      if isCovered { continue; }
 
       if (pt.flags & PAINT_PUSH_LAYER) != 0u {
         if layerDepth < 4u {
@@ -1960,7 +2034,7 @@ fn main(
     }
     workgroupBarrier();
     atomicMax(&shTileWork, tileWork);
-    if backToFront || max(max(rem[0], rem[1]), max(rem[2], rem[3])) >= 0.002 {
+    if backToFront || layerDepth > 0u || !isOpaque(rem) {
       atomicOr(&shTileActive, 1u);
     }
     workgroupBarrier();
@@ -1973,6 +2047,12 @@ fn main(
     if workgroupUniformLoad(&shBudgetHit) != 0u {
       break;
     }
+  }
+
+  // Close the layers that are still open where the tile's budget ran out:
+  while !backToFront && layerDepth > 0u {
+    layerDepth--;
+    closeLayer(&acc, &rem, layerStack[layerDepth], layerRem[layerDepth], layerOpacity[layerDepth]);
   }
 
   if gy < u.dims.y {

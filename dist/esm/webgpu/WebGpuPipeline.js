@@ -430,6 +430,9 @@ export class WebGpuPipeline {
                 }
             }
         };
+        for (const buffer of [this.#pathTileHeadBuf, this.#pathTileBackdropBuf]) {
+            enc.clearBuffer(buffer, 0, bounds.pathTiles * 4);
+        }
         const cp = enc.beginComputePass();
         cp.setPipeline(this.#pClear);
         cp.setBindGroup(0, this.#bgClear);
@@ -569,11 +572,11 @@ export class WebGpuPipeline {
             this.#pathTileBackdropBuf?.destroy();
             this.#pathTileHeadBuf = device.createBuffer({
                 size: this.#maxPathTiles * 4,
-                usage: GPUBufferUsage.STORAGE
+                usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
             });
             this.#pathTileBackdropBuf = device.createBuffer({
                 size: this.#maxPathTiles * 4,
-                usage: GPUBufferUsage.STORAGE
+                usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
             });
             grew = true;
         }
@@ -634,10 +637,8 @@ export class WebGpuPipeline {
                     { binding: 1, resource: { buffer: this.#countersBuf } },
                     { binding: 2, resource: { buffer: this.#drawBboxBuf } },
                     { binding: 3, resource: { buffer: this.#drawMetaBuf } },
-                    { binding: 4, resource: { buffer: this.#pathTileHeadBuf } },
-                    { binding: 5, resource: { buffer: this.#pathTileBackdropBuf } },
-                    { binding: 6, resource: { buffer: sb.transforms.buf } },
-                    { binding: 7, resource: { buffer: sb.paints.buf } }
+                    { binding: 4, resource: { buffer: sb.transforms.buf } },
+                    { binding: 5, resource: { buffer: sb.paints.buf } }
                 ]
             });
             this.#bgTileSegs = device.createBindGroup({
@@ -919,8 +920,23 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
     const ty = viewMatrix[5] * pixelRatio;
     const viewScale = hypot(a, b);
     const numDraws = max(itemCount * 2, 1);
-    const tileCounts = new Uint32Array(numTiles);
-    const tileWork = new Uint32Array(numTiles);
+    // Ranges of tiles only mark their corners, as they can cover the whole view.
+    // The marks are summed up at the end, below a first row that remains empty:
+    const stride = tilesX + 1;
+    const tileCounts = new Int32Array(stride * (tilesY + 2));
+    const tileWork = new Int32Array(stride * (tilesY + 2));
+    const markTiles = (x0, y0, x1, y1, work) => {
+        const top = (y0 + 1) * stride;
+        const bottom = (y1 + 2) * stride;
+        tileCounts[top + x0]++;
+        tileCounts[top + x1 + 1]--;
+        tileCounts[bottom + x0]--;
+        tileCounts[bottom + x1 + 1]++;
+        tileWork[top + x0] += work;
+        tileWork[top + x1 + 1] -= work;
+        tileWork[bottom + x0] -= work;
+        tileWork[bottom + x1 + 1] += work;
+    };
     const isDot = new Uint8Array(itemCount);
     let dotCount = 0;
     // Use a 0.99 safety factor on CPU so f32/f64 rounding near the boundary
@@ -979,13 +995,8 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
                 const t1x = min(floor((cx + 0.01) / 16), tilesX - 1);
                 const t0y = max(floor((cy - 0.01) / 16), 0);
                 const t1y = min(floor((cy + 0.01) / 16), tilesY - 1);
-                for (let tyIdx = t0y; tyIdx <= t1y; tyIdx++) {
-                    const row = tyIdx * tilesX;
-                    for (let txIdx = t0x; txIdx <= t1x; txIdx++) {
-                        const tile = row + txIdx;
-                        tileCounts[tile]++;
-                        tileWork[tile]++;
-                    }
+                if (t0x <= t1x && t0y <= t1y) {
+                    markTiles(t0x, t0y, t1x, t1y, 1);
                 }
             }
         }
@@ -1377,14 +1388,7 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
                 const area = (mxX - mnX + 1) * (mxY - mnY + 1);
                 const workPerTile = max(1, ceil(drawFlatSegs[drawId] / area));
                 pathTiles += area;
-                for (let tyIdx = mnY; tyIdx <= mxY; tyIdx++) {
-                    const row = tyIdx * tilesX;
-                    for (let txIdx = mnX; txIdx <= mxX; txIdx++) {
-                        const tile = row + txIdx;
-                        tileCounts[tile]++;
-                        tileWork[tile] += workPerTile;
-                    }
-                }
+                markTiles(mnX, mnY, mxX, mxY, workPerTile);
             }
         }
     }
@@ -1392,17 +1396,20 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
     let maxTileCmds = 0;
     let maxTileWork = 0;
     const tileOffsets = new Uint32Array(numTiles + 1);
-    for (let t = 0; t < numTiles; t++) {
-        const cnt = tileCounts[t];
-        const work = tileWork[t];
-        if (cnt > maxTileCmds) {
-            maxTileCmds = cnt;
+    for (let y = 0, tile = 0; y < tilesY; y++) {
+        let rowCount = 0;
+        let rowWork = 0;
+        for (let x = 0; x < tilesX; x++) {
+            const i = (y + 1) * stride + x;
+            rowCount += tileCounts[i];
+            rowWork += tileWork[i];
+            const count = (tileCounts[i] = rowCount + tileCounts[i - stride]);
+            const work = (tileWork[i] = rowWork + tileWork[i - stride]);
+            maxTileCmds = max(maxTileCmds, count);
+            maxTileWork = max(maxTileWork, work);
+            tileOffsets[tile++] = tileCmds;
+            tileCmds += min(count, MAX_WORK_PER_TILE);
         }
-        if (work > maxTileWork) {
-            maxTileWork = work;
-        }
-        tileOffsets[t] = tileCmds;
-        tileCmds += min(cnt, MAX_WORK_PER_TILE);
     }
     tileOffsets[numTiles] = tileCmds;
     // SHADER_COARSE writes each tile into its contiguous [offset, nextOffset)
