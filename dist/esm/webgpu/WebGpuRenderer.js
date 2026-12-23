@@ -144,23 +144,20 @@ export class WebGpuRenderer {
                 const effectiveRatio = view._pixelRatio * this.#scaleClamp;
                 const scale = Math.max(1, Math.hypot(view._matrix._values[0], view._matrix._values[1]) *
                     effectiveRatio);
-                let delta = this.#sync.sync(project, scale, view.bounds, view._matrix, this.#preventedItems);
-                // Draw handlers draw on the overlay, which would cover the selection:
                 const selectionSync = this.#selectionSync;
-                if (selectionSync.sync(project, this.#sync.drawHandlers.length > 0)) {
+                if (selectionSync.sync(project)) {
                     this.#renderer.uploadSelection(selectionSync.selection);
                     this.#needsRender = true;
                 }
+                // Call the draw handlers before packing the scene, so that it leaves
+                // out the items that they replace and has what else they change:
+                const prevented = this.#drawOverlays(project, true);
                 view._needsUpdate = false;
-                // Draw the overlay synchronously in this update before upload so any
-                // item calling event.preventDefault() is omitted on this frame while
-                // keeping overlay and GPU presentation aligned in the same frame:
-                const nextPrevented = this.#drawOverlays(project, true);
-                if (!setsEqual(nextPrevented, this.#preventedItems)) {
-                    this.#preventedItems = nextPrevented;
+                if (!setsEqual(prevented, this.#preventedItems)) {
+                    this.#preventedItems = prevented;
                     this.#sync.invalidate();
-                    delta = this.#sync.sync(project, scale, view.bounds, view._matrix, this.#preventedItems);
                 }
+                const delta = this.#sync.sync(project, scale, view.bounds, view._matrix, prevented);
                 if (delta.kind === 'full') {
                     this.#renderer.uploadScene(delta.scene);
                 }
@@ -194,10 +191,7 @@ export class WebGpuRenderer {
     // selection if it can't be packed, and with hosts that draw their own items,
     // theirs:
     #drawOverlays(project, isViewDrawn) {
-        const { overlay, prevented } = drawSceneOverlay(this.#view, this.element, this.#overlay, project, isViewDrawn, {
-            handlers: this.#sync.drawHandlers,
-            isSelectionDrawn: !!this.#selectionSync.selection
-        });
+        const { overlay, prevented } = drawSceneOverlay(this.#view, this.element, this.#overlay, project, isViewDrawn, { isSelectionDrawn: !!this.#selectionSync.selection });
         this.#overlay = overlay;
         return prevented;
     }

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Color, DrawEvent, Group, ItemSelection, Matrix, Point, Rectangle, Size, blend, clamp, drawPathSelection, getCanvas, getContext, getDashPattern, getInheritedKey, getPathSegments, getStrokeAlignment, getWindow, isInheritingStyle, keepInherited, nativeBlendModes, releaseCanvas, maxKeptArea, resetContext } from "../internal.js";
+import { Color, DrawEvent, Group, Item, ItemSelection, Matrix, Point, Rectangle, Size, SymbolItem, blend, clamp, drawPathSelection, getCanvas, getContext, getDashPattern, getInheritedKey, getPathSegments, getStrokeAlignment, getWindow, isInheritingStyle, keepInherited, nativeBlendModes, releaseCanvas, maxKeptArea, resetContext, withInheritedStyle } from "../internal.js";
 const { PI, abs, hypot, max, min } = Math;
 const zeroPoint = new Point();
 const pathCoords = [];
@@ -941,22 +941,87 @@ export function isItemShown(item) {
     }
     return item.isInserted();
 }
+// Calls the draw handlers of the project's items for renderers and hosts that
+// draw the items themselves, where drawItem() would, and returns the items
+// that the handlers replaced:
+export function callDrawHandlers(project, ctx, matrix, pixelRatio, view) {
+    const prevented = new Set();
+    const hasClassHandlers = Item._drawCount > 0;
+    // Without handlers of classes, only the items that hosts loaded already can
+    // have any, so don't load the others:
+    const isLoaded = (item, field) => (hasClassHandlers || Object.hasOwn(item, field));
+    const callHandlers = (item, parentMatrix, parentOpacity) => {
+        const hasHandler = item.responds('draw');
+        const children = item._hasChildren && isLoaded(item, '_children') ? item._children : null;
+        const definition = item instanceof SymbolItem && isLoaded(item, '_definition')
+            ? item._definition
+            : null;
+        if (item._visible &&
+            // Clip items only clip:
+            !item._clipMask &&
+            (hasHandler || children || definition)) {
+            const globalMatrix = parentMatrix.appended(item._matrix);
+            const opacity = parentOpacity * clamp(item._opacity, 0, 1);
+            if (opacity > 0 && globalMatrix.isInvertible()) {
+                const viewMatrix = matrix.appended(globalMatrix);
+                if (hasHandler) {
+                    const event = new DrawEvent({
+                        item,
+                        context: ctx,
+                        matrix: viewMatrix.clone(),
+                        pixelRatio,
+                        view
+                    });
+                    ctx.save();
+                    viewMatrix.applyToContext(ctx);
+                    ctx.globalAlpha = opacity;
+                    item.emit('draw', event);
+                    ctx.restore();
+                    if (event.prevented) {
+                        prevented.add(item);
+                        return;
+                    }
+                }
+                const output = item._getEffectOutput(viewMatrix);
+                if (output) {
+                    callHandlers(output, globalMatrix, opacity);
+                }
+                else if (definition) {
+                    withInheritedStyle(item._style, () => callHandlers(definition._item, globalMatrix, opacity));
+                }
+                else {
+                    for (const child of children ?? []) {
+                        callHandlers(child, globalMatrix, opacity);
+                    }
+                }
+            }
+        }
+    };
+    if (hasClassHandlers || project._drawCount > 0) {
+        for (const layer of project._children) {
+            callHandlers(layer, new Matrix(), 1);
+        }
+    }
+    return prevented;
+}
 // Draws selections on a canvas, leaving out the outlines of paths outside of
 // the view when its size is passed. Project#draw() doesn't need to, as it skips
 // such items, see isItemShown():
 export class CanvasSelectionTarget {
     #ctx;
     #size;
+    #pixelRatio;
     #viewSize;
     #color;
-    constructor(ctx, size, viewSize) {
+    constructor(ctx, size, pixelRatio, viewSize) {
         this.#ctx = ctx;
         this.#size = size;
+        this.#pixelRatio = pixelRatio;
         this.#viewSize = viewSize;
     }
     startItem(item, matrix, color) {
         this.#setColor(color);
-        return emitDrawSelection(item, this.#ctx, matrix, this.#size, color);
+        return emitDrawSelection(item, this.#ctx, matrix, this.#size, this.#pixelRatio, color);
     }
     addPath(path, matrix, color) {
         this.#setColor(color);
@@ -1002,7 +1067,7 @@ function setSelectionColor(ctx, color) {
 // Emits drawselection on the item, with the matrix from its coordinates to the
 // view's, returning whether the default drawing should follow. Hosts that draw
 // the selection themselves only call this, see Project#hasDrawHandlers():
-export function emitDrawSelection(item, ctx, matrix, size, color = getSelectionColor(item)) {
+export function emitDrawSelection(item, ctx, matrix, size, pixelRatio, color = getSelectionColor(item)) {
     if (!item.responds('drawselection')) {
         return true;
     }
@@ -1010,9 +1075,10 @@ export function emitDrawSelection(item, ctx, matrix, size, color = getSelectionC
         item,
         context: ctx,
         matrix,
+        pixelRatio,
+        view: item.view,
         size,
-        color: color ?? new Color(defaultSelectedColor),
-        view: item.view
+        color: color ?? new Color(defaultSelectedColor)
     });
     // Don't let the handler's state leak into the default drawing:
     ctx.save();

@@ -139,7 +139,6 @@ export class SceneSync {
     #hasEffects = false;
     #hasViewportClearing = false;
     #hasUnscaledDashes = false;
-    drawHandlers = [];
     setMaxTextureDimension(maxTexDim) {
         this.#atlas.setMaxDimension(maxTexDim);
         this.#atlasDirty = true;
@@ -221,7 +220,6 @@ export class SceneSync {
         this.#atlasDirty = true;
         this.#lastAtlasPacks.length = 0;
         this.#lastAtlasUvs.length = 0;
-        this.drawHandlers.length = 0;
         this.#hasScaledBitmaps = false;
         this.#maxScaledBitmapCap = 1;
         this.#hasEffects = false;
@@ -338,7 +336,6 @@ export class SceneSync {
         // Hosts that draw their own nodes only run hosting.draw() on the overlay
         // and never ask Paper to pack or render the scene graph:
         if (project._hosting && !project._hosting.shouldDrawItems) {
-            this.drawHandlers.length = 0;
             return { kind: 'none' };
         }
         // Re-rasterize cached text/pattern/shadow bitmaps when zoom changes enough
@@ -389,7 +386,6 @@ export class SceneSync {
         this.#hasEffects = false;
         this.#hasViewportClearing = false;
         this.#hasUnscaledDashes = false;
-        this.drawHandlers.length = 0;
         // Each sync draws its textures with a draw state of its own, see
         // createDrawState():
         project._updateVersion++;
@@ -1056,7 +1052,6 @@ export class SceneSync {
                 isOpenWithFill ||
                 align.slot !== INVALID_U32 ||
                 !!paint.shadow ||
-                item.responds('draw') ||
                 !matchesColorRef(fill, fillRef) ||
                 !matchesColorRef(stroke?.color, strokeRef))
                 ? null
@@ -1165,10 +1160,6 @@ export class SceneSync {
             if (!worldMatrix.isInvertible()) {
                 this.#itemSlots.set(owner, null);
                 return;
-            }
-            if (!item._clipMask && item.responds('draw')) {
-                this.#itemSlots.set(owner, null);
-                this.drawHandlers.push({ item, worldMatrix });
             }
             if (preventedItems?.has(item)) {
                 this.#itemSlots.set(owner, null);

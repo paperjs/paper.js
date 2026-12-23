@@ -187,12 +187,13 @@ export class Tool extends PaperScopeItem {
         }
         return isRemoved;
     }
-    // Lets the handlers draw over the project, in the coordinates of the view:
-    _draw(ctx, pixelRatio, view) {
+    // Lets the handlers draw over the project, in the coordinates of the view,
+    // with the matrix from the project's coordinates to these:
+    _draw(ctx, matrix, pixelRatio, view) {
         this.emit('draw', new DrawEvent({
             item: null,
             context: ctx,
-            matrix: new Matrix(),
+            matrix: matrix.clone(),
             pixelRatio,
             view
         }));

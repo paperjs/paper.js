@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { AreaText, ChangeFlag, CompoundPath, Definition, DrawEvent, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SwatchDefinition, SymbolItem, TextItem, addNamed, clearBoundsCache, emitDrawSelection, getBoundsCacheKey, getClass, getScope, getTextSetting, getUid, importJsonInto, inject, isItemShown, serialize, setMatrix, splitDictionary } from "../internal.js";
+import { AreaText, ChangeFlag, CompoundPath, Definition, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SwatchDefinition, SymbolItem, TextItem, addNamed, callDrawHandlers, clearBoundsCache, emitDrawSelection, getBoundsCacheKey, getClass, getScope, getTextSetting, getUid, importJsonInto, inject, isItemShown, serialize, setMatrix, splitDictionary } from "../internal.js";
 import { HostItem } from "./HostItem.js";
 // The fields that #loadContent() fills in, by the class that defines them:
 const contentFields = [
@@ -479,6 +479,14 @@ export class DocumentHosting {
         if (linked) {
             delete json[1].linked;
         }
+        // Setting applyMatrix would load all children to apply the matrix to them,
+        // without need if it changes nothing:
+        if (item._hasChildren &&
+            json[1].applyMatrix != null &&
+            item._matrix.isIdentity()) {
+            item._applyMatrix = item._canApplyMatrix && json[1].applyMatrix;
+            delete json[1].applyMatrix;
+        }
         this.importJson(json, item);
         item._shell = false;
         if (linked) {
@@ -682,38 +690,11 @@ export class DocumentHosting {
         });
     }
     // The host draws the items, so drawing only calls the draw handlers, see
-    // Project#host. Without handlers of classes, only the items that are
-    // loaded can have any, so we don't load the others:
+    // Project#host:
     draw(ctx, matrix, pixelRatio, shouldDrawTool) {
         const { project } = this;
         const view = project._view;
-        const loadAll = Item._drawCount > 0;
-        const drawItems = (items, parentMatrix) => {
-            for (const item of items) {
-                if (item._visible) {
-                    const globalMatrix = parentMatrix.appended(item._matrix);
-                    // Clip items only clip, see drawItem():
-                    if (!item._clipMask && item.responds('draw')) {
-                        const viewMatrix = matrix.appended(globalMatrix);
-                        ctx.save();
-                        viewMatrix.applyToContext(ctx);
-                        item.emit('draw', new DrawEvent({
-                            item,
-                            context: ctx,
-                            matrix: viewMatrix,
-                            pixelRatio,
-                            view
-                        }));
-                        ctx.restore();
-                    }
-                    if (item._hasChildren &&
-                        (loadAll || Object.hasOwn(item, '_children'))) {
-                        drawItems(item._children, globalMatrix);
-                    }
-                }
-            }
-        };
-        drawItems(project._children, new Matrix());
+        callDrawHandlers(project, ctx, matrix, pixelRatio, view);
         if (project._selectionCount > 0) {
             const items = project._selectionItems;
             const size = project._scope.settings.handleSize;
@@ -723,7 +704,7 @@ export class DocumentHosting {
                 // Others would load their content just to draw nothing:
                 if (item.responds('drawselection') && isItemShown(item)) {
                     const itemMatrix = matrix.appended(item._getGlobalMatrix());
-                    emitDrawSelection(item, ctx, itemMatrix, size);
+                    emitDrawSelection(item, ctx, itemMatrix, size, pixelRatio);
                 }
             }
             ctx.restore();
@@ -733,7 +714,7 @@ export class DocumentHosting {
         const { tool } = project._scope;
         if (shouldDrawTool && tool?.responds('draw')) {
             ctx.save();
-            tool._draw(ctx, pixelRatio, view);
+            tool._draw(ctx, matrix, pixelRatio, view);
             ctx.restore();
         }
     }

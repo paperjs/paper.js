@@ -141,9 +141,9 @@ export declare class Group extends Item {
      */
     ungroup(): Item[] | null;
     /**
-     * Specifies whether the group is isolated, drawn through a temporary
-     * canvas, so that the blend modes of its children only apply within it,
-     * like CSS's `isolation: isolate`. Without it, a compositing mode such as
+     * Specifies whether the group is isolated: the blend modes of its children
+     * only apply within it, as with CSS's `isolation: isolate`, and the result
+     * is drawn as one. Without it, a compositing mode such as
      * `'destination-out'` affects everything drawn below the group, also in
      * other layers. Groups with an {@link Item#opacity} below 1 or a
      * {@link Item#blendMode} are isolated anyway, and buffered groups always,

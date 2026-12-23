@@ -33,7 +33,7 @@ export declare class SelectionSync {
     /**
      * Updates the selection, and returns whether there is something new to draw.
      */
-    sync(project: Project, hasDrawHandlers: boolean): boolean;
+    sync(project: Project): boolean;
 }
 /**
  * Returns in how many pieces to draw the curves of a size class at this scale,

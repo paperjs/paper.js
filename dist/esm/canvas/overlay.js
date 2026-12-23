@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { CanvasSelectionTarget, DrawEvent, Group, Item, Matrix, drawSelection, getInsets, getStyles } from "../internal.js";
+import { CanvasSelectionTarget, callDrawHandlers, drawSelection, getInsets, getStyles } from "../internal.js";
 // Places `layer` over `element`, sized to `width` x `height`, right after
 // `anchor` (which defaults to `element`, or the `<svg>` element for the SVG
 // renderer so the 2D overlay sits above it):
@@ -65,7 +65,7 @@ export function drawOverlay(view, element, overlay, isViewDrawn, draw, anchor = 
             ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
             draw?.(ctx);
             if (isToolDrawing) {
-                tool._draw(ctx, ratio, view);
+                tool._draw(ctx, view._matrix, ratio, view);
             }
         }
         else {
@@ -77,72 +77,35 @@ export function drawOverlay(view, element, overlay, isViewDrawn, draw, anchor = 
     return overlay;
 }
 // Draws what non-2D renderers can't hold on the 2D overlay: item `onDraw`
-// handlers, selection, and hosts that draw their own items. Pass `handlers`
-// when already collected (e.g. from SceneSync), or omit to walk visible items
-// when draw handlers exist, and `isSelectionDrawn` for renderers that draw the
-// selection themselves. Returns the overlay canvas and prevented items:
-export function drawSceneOverlay(view, element, overlay, project, isViewDrawn, { handlers, isSelectionDrawn = false, anchor = element } = {}) {
+// handlers, selection, and hosts that draw their own items. Pass
+// `isSelectionDrawn` for renderers that draw the selection themselves. Returns
+// the overlay canvas, and the items that their handlers replaced, or `null` if
+// there was no need to draw:
+export function drawSceneOverlay(view, element, overlay, project, isViewDrawn, { isSelectionDrawn = false, anchor = element } = {}) {
+    const { _matrix: matrix, _pixelRatio: pixelRatio } = view;
     const hosting = project?._hosting;
-    const hasSelection = (!!project &&
-        !isSelectionDrawn &&
-        project._selectionCount > 0);
-    const prevented = new Set();
+    let prevented = isViewDrawn ? new Set() : null;
     let draw = null;
     if (hosting && !hosting.shouldDrawItems) {
-        draw = context => hosting.draw(context, view._matrix, view._pixelRatio, false);
+        draw = ctx => hosting.draw(ctx, matrix, pixelRatio, false);
     }
-    else {
-        const drawHandlers = (handlers ?? (project && (project._drawCount > 0 || Item._drawCount > 0)
-            ? collectDrawHandlers(project._children)
-            : []));
-        if (drawHandlers.length || hasSelection) {
-            draw = context => {
-                for (const { item, worldMatrix } of drawHandlers) {
-                    const matrix = view._matrix.appended(worldMatrix);
-                    const event = new DrawEvent({
-                        item,
-                        context,
-                        matrix,
-                        pixelRatio: view._pixelRatio,
-                        view
-                    });
-                    context.save();
-                    matrix.applyToContext(context);
-                    item.emit('draw', event);
-                    context.restore();
-                    if (event.prevented) {
-                        prevented.add(item);
-                    }
-                }
+    else if (project) {
+        const hasSelection = !isSelectionDrawn && project._selectionCount > 0;
+        if (hasSelection || project._hasDrawHandlers()) {
+            draw = ctx => {
+                prevented = callDrawHandlers(project, ctx, matrix, pixelRatio, view);
                 if (hasSelection) {
-                    const target = new CanvasSelectionTarget(context, project._scope.settings.handleSize, view._viewSize);
-                    context.save();
-                    context.lineWidth = 1;
+                    const target = new CanvasSelectionTarget(ctx, project._scope.settings.handleSize, pixelRatio, view._viewSize);
+                    ctx.save();
+                    ctx.lineWidth = 1;
                     for (const item of Object.values(project._selectionItems)) {
-                        drawSelection(item, target, view._matrix);
+                        drawSelection(item, target, matrix);
                     }
-                    context.restore();
+                    ctx.restore();
                 }
             };
         }
     }
-    return {
-        overlay: drawOverlay(view, element, overlay, isViewDrawn, draw, anchor),
-        prevented
-    };
-}
-function collectDrawHandlers(items, parentMatrix = new Matrix(), result = []) {
-    for (const item of items) {
-        if (!item._visible || item._clipMask) {
-            continue;
-        }
-        const worldMatrix = parentMatrix.appended(item._matrix);
-        if (item.responds('draw')) {
-            result.push({ item, worldMatrix });
-        }
-        if (item instanceof Group) {
-            collectDrawHandlers(item._children, worldMatrix, result);
-        }
-    }
-    return result;
+    overlay = drawOverlay(view, element, overlay, isViewDrawn, draw, anchor);
+    return { overlay, prevented };
 }

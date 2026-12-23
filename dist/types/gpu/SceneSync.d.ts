@@ -70,10 +70,6 @@ export type SceneDelta = {
     kind: 'patch';
     patches: BufferPatch[];
 };
-export interface DrawHandlerEntry {
-    item: Item;
-    worldMatrix: Matrix;
-}
 /**
  * Tracks Paper.js scene graph invalidations and packs the project into flat
  * GPU-ready typed arrays, emitting surgical buffer patches when only
@@ -81,7 +77,6 @@ export interface DrawHandlerEntry {
  */
 export declare class SceneSync {
     #private;
-    drawHandlers: DrawHandlerEntry[];
     setMaxTextureDimension(maxTexDim: number): void;
     invalidate(item?: Item, flags?: number): boolean;
     reset(): void;

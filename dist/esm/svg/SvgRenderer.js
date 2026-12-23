@@ -376,24 +376,16 @@ export class SvgRenderer {
     #drawOverlays(project, isViewDrawn) {
         const { overlay, prevented } = drawSceneOverlay(this.#view, this.element, this.#overlay, project, isViewDrawn, { anchor: this.svg });
         this.#overlay = overlay;
-        // Hide items whose onDraw called event.preventDefault() and restore others:
-        for (const item of this.#preventedItems) {
-            if (!prevented.has(item)) {
+        // Hide the items that their onDraw handlers replaced, and show others again:
+        if (prevented) {
+            for (const item of [...this.#preventedItems, ...prevented]) {
                 const entry = this.#entries.get(item);
                 if (entry) {
-                    entry.element.style.display = '';
+                    entry.element.style.display = prevented.has(item) ? 'none' : '';
                 }
             }
+            this.#preventedItems = prevented;
         }
-        for (const item of prevented) {
-            if (!this.#preventedItems.has(item)) {
-                const entry = this.#entries.get(item);
-                if (entry) {
-                    entry.element.style.display = 'none';
-                }
-            }
-        }
-        this.#preventedItems = prevented;
     }
 }
 export function createSvgRenderer() {

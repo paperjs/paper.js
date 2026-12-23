@@ -1,4 +1,4 @@
-import { Emitter, HitResult, Layer, Matrix, Point, Rectangle, Size, Style } from '../internal.ts';
+import { Emitter, HitResult, Layer, Matrix, Point, Rectangle, Size, Style, SymbolDefinition } from '../internal.ts';
 import type { PaperScope } from '../scope/PaperScope.ts';
 import type { ExpandOptions } from './expand.ts';
 import type { EffectInstance, EffectInstanceProps } from './EffectInstance.ts';
@@ -8,7 +8,6 @@ import type { PointLike, SelectablePoint } from '../basic/Point.ts';
 import type { RectangleLike, SelectableRectangle } from '../basic/Rectangle.ts';
 import type { ItemStyleProperties, StyleKey, StyleValues } from '../style/Style.ts';
 import type { Project } from './Project.ts';
-import type { SymbolDefinition } from './SymbolDefinition.ts';
 import type { View } from '../view/View.ts';
 import type { PathItem } from '../path/PathItem.ts';
 import type { ItemDefinition } from './ItemDefinition.ts';
@@ -2722,9 +2721,20 @@ export interface Item extends ItemStyleProperties {
      * drawing, and draws with the canvas API beneath it, or replaces it by
      * returning `false` or calling `event.preventDefault()`.
      *
-     * What the handler draws isn't part of the item's hit testing, its bounds
-     * or its SVG export. In buffered groups, it is only called when the group
-     * draws its buffer again, see {@link Group#buffered}.
+     * What the handler draws is part of the artwork: the opacity of the item and
+     * the groups that contain it applies to it, and it isn't called if one of
+     * them is 0. For handles, guides and other user interface, which should
+     * always show at full strength, use {@link #onDrawSelection} or
+     * {@link Tool#onDraw}.
+     *
+     * It isn't part of the item's hit testing, its bounds or its SVG export. In
+     * buffered groups, the handler is only called when the group draws its
+     * buffer again, see {@link Group#buffered}.
+     *
+     * Views with the SVG or WebGPU renderer can't draw it in its place: it
+     * shows above all items, without the clip masks and blend modes that apply
+     * to the item. In the content of a symbol, replacing the default drawing
+     * then works for all placements with WebGPU, and for none with SVG.
      *
      * The function receives a {@link DrawEvent} object with these fields:
      *
@@ -2769,8 +2779,9 @@ export interface Item extends ItemStyleProperties {
      * default selection drawing, and draws with the canvas API beneath it, or
      * replaces it by returning `false` or calling `event.preventDefault()`.
      *
-     * What the handler draws isn't part of the item's hit testing, its bounds
-     * or its SVG export.
+     * Use it for the handles and other user interface of the selected item: the
+     * opacity of the item and its groups doesn't apply to it. What the handler
+     * draws isn't part of the item's hit testing, its bounds or its SVG export.
      *
      * The function receives a {@link DrawEvent} object with these fields:
      *
@@ -2780,11 +2791,12 @@ export interface Item extends ItemStyleProperties {
      *     and `fillStyle`, and a `lineWidth` of 1
      * @option event.matrix {Matrix} the matrix from the item's coordinates to
      *     the pixels of the view
+     * @option event.pixelRatio {Number} the device pixels per pixel
+     * @option event.view {View} the view drawn into
      * @option event.size {Number} the size of the handles, see
      *     {@link PaperScope#settings}
      * @option event.color {Color} the selection color, see
      *     {@link #selectedColor}
-     * @option event.view {View} the view drawn into
      *
      * @example {@paperscript}
      * // Draw the selection of a path as a dot at each segment:
@@ -2969,4 +2981,5 @@ export interface Item extends ItemStyleProperties {
 export declare function importJson(json: string | unknown[]): unknown;
 export declare function importJsonInto(json: string | any[], target?: Item | null, resolve?: ((key: string) => any) | null, exclude?: Record<string, boolean>): any;
 export declare function importWithStyle<T>(style: Style, importContent: () => T): T;
+export declare function countDrawHandlers(item: Item, sign: number): void;
 export {};

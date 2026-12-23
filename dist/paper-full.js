@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 23 03:13:37 2026 +0100
+ * Date: Wed Dec 23 05:04:06 2026 +0100
  *
  ***
  *
@@ -9468,7 +9468,7 @@ var paper = (function() {
 				}
 				ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 				draw?.(ctx);
-				if (isToolDrawing) tool._draw(ctx, ratio, view);
+				if (isToolDrawing) tool._draw(ctx, view._matrix, ratio, view);
 			} else {
 				overlay.remove();
 				overlay = null;
@@ -15171,7 +15171,11 @@ var paper = (function() {
 	}
 	function countDrawHandlers(item, sign) {
 		if (item === item.constructor.prototype) Item._drawCount += sign;
-		else if (item.isInserted()) item._project._drawCount += sign;
+		else {
+			let root = item;
+			while (root._parent) root = root._parent;
+			if (item.isInserted() || root._symbol instanceof SymbolDefinition) item._project._drawCount += sign;
+		}
 	}
 
 //#endregion
@@ -15262,9 +15266,9 @@ var paper = (function() {
 			return this.replaceWith(...children) ? children : null;
 		}
 		/**
-		* Specifies whether the group is isolated, drawn through a temporary
-		* canvas, so that the blend modes of its children only apply within it,
-		* like CSS's `isolation: isolate`. Without it, a compositing mode such as
+		* Specifies whether the group is isolated: the blend modes of its children
+		* only apply within it, as with CSS's `isolation: isolate`, and the result
+		* is drawn as one. Without it, a compositing mode such as
 		* `'destination-out'` affects everything drawn below the group, also in
 		* other layers. Groups with an {@link Item#opacity} below 1 or a
 		* {@link Item#blendMode} are isolated anyway, and buffered groups always,
@@ -16461,6 +16465,17 @@ var paper = (function() {
 			super();
 			if (item) this._setItem(item);
 			this.set(props);
+		}
+		_setItem(item) {
+			this.#countDrawHandlers(-1);
+			super._setItem(item);
+			this.#countDrawHandlers(1);
+		}
+		#countDrawHandlers(sign) {
+			if (this._item) {
+				const items = this._item.getItems({ match: () => true });
+				for (const item of [this._item, ...items]) if (Object.hasOwn(item, "_callbacks") && item._callbacks.draw) countDrawHandlers(item, sign);
+			}
 		}
 		_changed(flags) {
 			super._changed(flags);
@@ -18067,7 +18082,7 @@ var paper = (function() {
 				ctx.save();
 				ctx.lineWidth = 1;
 				const items = this._selectionItems;
-				const target = new CanvasSelectionTarget(ctx, this._scope.settings.handleSize);
+				const target = new CanvasSelectionTarget(ctx, this._scope.settings.handleSize, pixelRatio);
 				for (const key in items) drawSelection(items[key], target, matrix);
 				ctx.restore();
 			}
@@ -18799,16 +18814,18 @@ var paper = (function() {
 	var CanvasSelectionTarget = class {
 		#ctx;
 		#size;
+		#pixelRatio;
 		#viewSize;
 		#color;
-		constructor(ctx, size, viewSize) {
+		constructor(ctx, size, pixelRatio, viewSize) {
 			this.#ctx = ctx;
 			this.#size = size;
+			this.#pixelRatio = pixelRatio;
 			this.#viewSize = viewSize;
 		}
 		startItem(item, matrix, color) {
 			this.#setColor(color);
-			return emitDrawSelection(item, this.#ctx, matrix, this.#size, color);
+			return emitDrawSelection(item, this.#ctx, matrix, this.#size, this.#pixelRatio, color);
 		}
 		addPath(path, matrix, color) {
 			this.#setColor(color);
@@ -18848,15 +18865,16 @@ var paper = (function() {
 	function setSelectionColor(ctx, color) {
 		ctx.strokeStyle = ctx.fillStyle = color?._toCanvasStyle(ctx) ?? "#009dec";
 	}
-	function emitDrawSelection(item, ctx, matrix, size, color = getSelectionColor(item)) {
+	function emitDrawSelection(item, ctx, matrix, size, pixelRatio, color = getSelectionColor(item)) {
 		if (!item.responds("drawselection")) return true;
 		const event = new DrawEvent({
 			item,
 			context: ctx,
 			matrix,
+			pixelRatio,
+			view: item.view,
 			size,
-			color: color ?? new Color("#009dec"),
-			view: item.view
+			color: color ?? new Color("#009dec")
 		});
 		ctx.save();
 		setSelectionColor(ctx, color);
@@ -28959,11 +28977,11 @@ var paper = (function() {
 			}
 			return isRemoved;
 		}
-		_draw(ctx, pixelRatio, view) {
+		_draw(ctx, matrix, pixelRatio, view) {
 			this.emit("draw", new DrawEvent({
 				item: null,
 				context: ctx,
-				matrix: new Matrix(),
+				matrix: matrix.clone(),
 				pixelRatio,
 				view
 			}));

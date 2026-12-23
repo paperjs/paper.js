@@ -246,11 +246,11 @@ declare module '../item/Project.ts' {
          * {@link Item#onDrawSelection}, it calls
          * `project.draw(ctx, matrix, pixelRatio)`, which then only calls these
          * handlers, with the context, the view's matrix and pixel ratio that
-         * the host gives, for the visible items that have them, and for the
-         * selected ones, and then {@link Tool#onDraw} of the active tool, in the
-         * coordinates of the view. Handlers of classes, such as `Path.onDraw`,
-         * load all items once. The host asks {@link #hasDrawHandlers()} whether
-         * it needs to call it.
+         * the host gives, for the visible items that have them, also in symbols,
+         * and for the selected ones, and then {@link Tool#onDraw} of the active
+         * tool, in the coordinates of the view. Handlers of classes, such as
+         * `Path.onDraw`, load all items once. The host asks
+         * {@link #hasDrawHandlers()} whether it needs to call it.
          *
          * {@link Project#takeChanges()} marks the changes of the items whose
          * children changed in order other than by new items inserted and
@@ -298,8 +298,8 @@ declare module '../item/Project.ts' {
          */
         importContent(item: Item, json: string | unknown[]): void;
         /**
-         * Checks whether any item of the project or class has draw handlers,
-         * {@link Item#onDraw} or, for the selected items,
+         * Checks whether any item of the project, also in its symbols, or any
+         * class has draw handlers, {@link Item#onDraw} or, for the selected items,
          * {@link Item#onDrawSelection}, or the active tool has
          * {@link Tool#onDraw}, for hosts that draw the items themselves, see
          * {@link #host}.

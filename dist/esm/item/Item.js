@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, CompoundPath, Emitter, Group, HitResult, ItemSelection, Layer, LinkedPoint, LinkedRectangle, Matrix, Path, Point, Rectangle, Size, Style, addNamed, checkName, clearBoundsCache, clone, createTransform, defineEvents, defineStyleAccessors, deprecate, deserialize, equals, expandItem, exportJson, findFeature, getCachedBounds, getCombinedBounds, getFeature, getItemBounds, getItems, getScope, getUid, hitTest, hitTestAll, hitTestChildren, hitTestItem, intersectsItem, isPlainObject, isZero, itemStyleDefaults, matchItem, registerClasses, removeNamed, serialize, setMatrix, setStrokeBounds, splice, splitDictionary, transformItem, updateBoundsCache } from "../internal.js";
+import { ChangeFlag, CompoundPath, Emitter, Group, HitResult, ItemSelection, Layer, LinkedPoint, LinkedRectangle, Matrix, Path, Point, Rectangle, Size, Style, SymbolDefinition, addNamed, checkName, clearBoundsCache, clone, createTransform, defineEvents, defineStyleAccessors, deprecate, deserialize, equals, expandItem, exportJson, findFeature, getCachedBounds, getCombinedBounds, getFeature, getItemBounds, getItems, getScope, getUid, hitTest, hitTestAll, hitTestChildren, hitTestItem, intersectsItem, isPlainObject, isZero, itemStyleDefaults, matchItem, registerClasses, removeNamed, serialize, setMatrix, setStrokeBounds, splice, splitDictionary, transformItem, updateBoundsCache } from "../internal.js";
 const { min, max } = Math;
 const previewBoundsOptions = { stroke: true, shadow: true };
 /**
@@ -3393,13 +3393,19 @@ export function importWithStyle(style, importContent) {
         project._currentStyle = currentStyle;
     }
 }
-// Counts the classes and the inserted items with draw handlers, for hosts
-// that draw the items themselves, see Project#hasDrawHandlers():
-function countDrawHandlers(item, sign) {
+// Counts the classes with draw handlers, and the items with them that are
+// inserted or in the content of a symbol, see Project#_hasDrawHandlers():
+export function countDrawHandlers(item, sign) {
     if (item === item.constructor.prototype) {
         Item._drawCount += sign;
     }
-    else if (item.isInserted()) {
-        item._project._drawCount += sign;
+    else {
+        let root = item;
+        while (root._parent) {
+            root = root._parent;
+        }
+        if (item.isInserted() || root._symbol instanceof SymbolDefinition) {
+            item._project._drawCount += sign;
+        }
     }
 }

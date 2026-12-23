@@ -1,4 +1,4 @@
-import { DrawEvent, PaperScopeItem, Point, ToolEvent } from '../internal.ts';
+import { DrawEvent, Matrix, PaperScopeItem, Point, ToolEvent } from '../internal.ts';
 import type { EventHandler, EventHandlers, EventType } from '../core/Emitter.ts';
 import type { PaperScope } from '../scope/PaperScope.ts';
 import type { KeyEvent } from '../event/KeyEvent.ts';
@@ -121,7 +121,7 @@ export declare class Tool extends PaperScopeItem {
      * project, e.g. after the tool moved what it draws.
      */
     draw(): void;
-    _draw(ctx: CanvasRenderingContext2D, pixelRatio: number, view: View | null): void;
+    _draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number, view: View | null): void;
     _handleMouseEvent(type: ToolEventType, event: PointerEvent, point: Point): boolean;
 }
 export interface Tool {
@@ -286,33 +286,39 @@ export interface Tool {
     /**
      * The function to be called while the tool is active, to draw over the
      * project what belongs to the tool, such as a marquee or the handles of
-     * a gesture, after each update of the view and after {@link #draw()}. It
-     * receives a {@link DrawEvent} in the coordinates of the view, so sizes
-     * are in pixels, whatever the zoom. In a browser it draws into a canvas
-     * of its own over the view's, so it doesn't change what the view draws.
-     * That canvas is placed after the view's, at its offset, and doesn't
-     * follow CSS transforms of the view's canvas.
+     * a gesture, after each update of the view and after {@link #draw()}. In a
+     * browser it draws into a canvas of its own over the view's, so it doesn't
+     * change what the view draws. That canvas is placed after the view's, at
+     * its offset, and doesn't follow CSS transforms of the view's canvas.
+     *
+     * The function receives a {@link DrawEvent} object with these fields:
+     *
+     * @option event.context {CanvasRenderingContext2D} the canvas context, in
+     *     the pixels of the view, so sizes are the same whatever the zoom
+     * @option event.matrix {Matrix} the matrix from the project's coordinates,
+     *     which those of mouse events are in, to the pixels of the view
+     * @option event.pixelRatio {Number} the device pixels per pixel
+     * @option event.view {View} the view drawn over
      *
      * @example
-     * var rectangle = null;
+     * var points = null;
      * tool.onMouseDrag = function(event) {
-     *     rectangle = new Rectangle(
-     *         view.projectToView(event.downPoint),
-     *         view.projectToView(event.point)
-     *     );
+     *     points = [event.downPoint, event.point];
      *     tool.draw();
      * }
      * tool.onMouseUp = function() {
-     *     rectangle = null;
+     *     points = null;
      *     tool.draw();
      * }
      * tool.onDraw = function(event) {
-     *     if (rectangle) {
-     *         var ctx = event.context;
+     *     if (points) {
+     *         var ctx = event.context,
+     *             rect = new Rectangle(
+     *                 event.matrix.transform(points[0]),
+     *                 event.matrix.transform(points[1])
+     *             );
      *         ctx.setLineDash([4, 4]);
-     *         ctx.strokeRect(
-     *             rectangle.x, rectangle.y, rectangle.width, rectangle.height
-     *         );
+     *         ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
      *     }
      * }
      */

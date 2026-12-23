@@ -57,11 +57,10 @@ export class SelectionSync {
     /**
      * Updates the selection, and returns whether there is something new to draw.
      */
-    sync(project, hasDrawHandlers) {
+    sync(project) {
         const previous = this.selection;
-        const items = Object.values(project._selectionItems);
-        if (hasDrawHandlers ||
-            items.some(item => item.responds('drawselection'))) {
+        // Draw handlers draw on the overlay, which would cover the selection:
+        if (project._hasDrawHandlers()) {
             this.selection = null;
         }
         else {
@@ -73,7 +72,7 @@ export class SelectionSync {
                 packed && (packed.handleSize !== handleSize ||
                     packed.segmentSize !== segmentSize)) {
                 this.#isDirty = false;
-                this.#packed = this.#pack(items, handleSize, segmentSize);
+                this.#packed = this.#pack(Object.values(project._selectionItems), handleSize, segmentSize);
             }
             this.selection = this.#packed;
         }

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, ItemDefinition, SymbolItem, registerClasses, serialize } from "../internal.js";
+import { ChangeFlag, ItemDefinition, SymbolItem, countDrawHandlers, registerClasses, serialize } from "../internal.js";
 /**
  * Symbols allow you to place multiple instances of an item in your project.
  * This can save memory, since all instances of a symbol simply refer to the
@@ -30,6 +30,22 @@ export class SymbolDefinition extends ItemDefinition {
             this._setItem(item);
         }
         this.set(props);
+    }
+    // @override
+    _setItem(item) {
+        this.#countDrawHandlers(-1);
+        super._setItem(item);
+        this.#countDrawHandlers(1);
+    }
+    #countDrawHandlers(sign) {
+        if (this._item) {
+            const items = this._item.getItems({ match: () => true });
+            for (const item of [this._item, ...items]) {
+                if (Object.hasOwn(item, '_callbacks') && item._callbacks.draw) {
+                    countDrawHandlers(item, sign);
+                }
+            }
+        }
     }
     // @override
     _changed(flags) {

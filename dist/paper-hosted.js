@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 23 03:13:37 2026 +0100
+ * Date: Wed Dec 23 05:04:06 2026 +0100
  *
  ***
  *
@@ -9471,7 +9471,7 @@ var paper = (function() {
 				}
 				ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 				draw?.(ctx);
-				if (isToolDrawing) tool._draw(ctx, ratio, view);
+				if (isToolDrawing) tool._draw(ctx, view._matrix, ratio, view);
 			} else {
 				overlay.remove();
 				overlay = null;
@@ -15174,7 +15174,11 @@ var paper = (function() {
 	}
 	function countDrawHandlers(item, sign) {
 		if (item === item.constructor.prototype) Item._drawCount += sign;
-		else if (item.isInserted()) item._project._drawCount += sign;
+		else {
+			let root = item;
+			while (root._parent) root = root._parent;
+			if (item.isInserted() || root._symbol instanceof SymbolDefinition) item._project._drawCount += sign;
+		}
 	}
 
 //#endregion
@@ -15265,9 +15269,9 @@ var paper = (function() {
 			return this.replaceWith(...children) ? children : null;
 		}
 		/**
-		* Specifies whether the group is isolated, drawn through a temporary
-		* canvas, so that the blend modes of its children only apply within it,
-		* like CSS's `isolation: isolate`. Without it, a compositing mode such as
+		* Specifies whether the group is isolated: the blend modes of its children
+		* only apply within it, as with CSS's `isolation: isolate`, and the result
+		* is drawn as one. Without it, a compositing mode such as
 		* `'destination-out'` affects everything drawn below the group, also in
 		* other layers. Groups with an {@link Item#opacity} below 1 or a
 		* {@link Item#blendMode} are isolated anyway, and buffered groups always,
@@ -16464,6 +16468,17 @@ var paper = (function() {
 			super();
 			if (item) this._setItem(item);
 			this.set(props);
+		}
+		_setItem(item) {
+			this.#countDrawHandlers(-1);
+			super._setItem(item);
+			this.#countDrawHandlers(1);
+		}
+		#countDrawHandlers(sign) {
+			if (this._item) {
+				const items = this._item.getItems({ match: () => true });
+				for (const item of [this._item, ...items]) if (Object.hasOwn(item, "_callbacks") && item._callbacks.draw) countDrawHandlers(item, sign);
+			}
 		}
 		_changed(flags) {
 			super._changed(flags);
@@ -18070,7 +18085,7 @@ var paper = (function() {
 				ctx.save();
 				ctx.lineWidth = 1;
 				const items = this._selectionItems;
-				const target = new CanvasSelectionTarget(ctx, this._scope.settings.handleSize);
+				const target = new CanvasSelectionTarget(ctx, this._scope.settings.handleSize, pixelRatio);
 				for (const key in items) drawSelection(items[key], target, matrix);
 				ctx.restore();
 			}
@@ -18799,19 +18814,62 @@ var paper = (function() {
 		for (let owner = item; owner; owner = owner._parent) if (!owner._visible || owner._skippedVersion === version) return false;
 		return item.isInserted();
 	}
+	function callDrawHandlers(project, ctx, matrix, pixelRatio, view) {
+		const prevented = /* @__PURE__ */ new Set();
+		const hasClassHandlers = Item._drawCount > 0;
+		const isLoaded = (item, field) => hasClassHandlers || Object.hasOwn(item, field);
+		const callHandlers = (item, parentMatrix, parentOpacity) => {
+			const hasHandler = item.responds("draw");
+			const children = item._hasChildren && isLoaded(item, "_children") ? item._children : null;
+			const definition = item instanceof SymbolItem && isLoaded(item, "_definition") ? item._definition : null;
+			if (item._visible && !item._clipMask && (hasHandler || children || definition)) {
+				const globalMatrix = parentMatrix.appended(item._matrix);
+				const opacity = parentOpacity * clamp(item._opacity, 0, 1);
+				if (opacity > 0 && globalMatrix.isInvertible()) {
+					const viewMatrix = matrix.appended(globalMatrix);
+					if (hasHandler) {
+						const event = new DrawEvent({
+							item,
+							context: ctx,
+							matrix: viewMatrix.clone(),
+							pixelRatio,
+							view
+						});
+						ctx.save();
+						viewMatrix.applyToContext(ctx);
+						ctx.globalAlpha = opacity;
+						item.emit("draw", event);
+						ctx.restore();
+						if (event.prevented) {
+							prevented.add(item);
+							return;
+						}
+					}
+					const output = item._getEffectOutput(viewMatrix);
+					if (output) callHandlers(output, globalMatrix, opacity);
+					else if (definition) withInheritedStyle(item._style, () => callHandlers(definition._item, globalMatrix, opacity));
+					else for (const child of children ?? []) callHandlers(child, globalMatrix, opacity);
+				}
+			}
+		};
+		if (hasClassHandlers || project._drawCount > 0) for (const layer of project._children) callHandlers(layer, new Matrix(), 1);
+		return prevented;
+	}
 	var CanvasSelectionTarget = class {
 		#ctx;
 		#size;
+		#pixelRatio;
 		#viewSize;
 		#color;
-		constructor(ctx, size, viewSize) {
+		constructor(ctx, size, pixelRatio, viewSize) {
 			this.#ctx = ctx;
 			this.#size = size;
+			this.#pixelRatio = pixelRatio;
 			this.#viewSize = viewSize;
 		}
 		startItem(item, matrix, color) {
 			this.#setColor(color);
-			return emitDrawSelection(item, this.#ctx, matrix, this.#size, color);
+			return emitDrawSelection(item, this.#ctx, matrix, this.#size, this.#pixelRatio, color);
 		}
 		addPath(path, matrix, color) {
 			this.#setColor(color);
@@ -18851,15 +18909,16 @@ var paper = (function() {
 	function setSelectionColor(ctx, color) {
 		ctx.strokeStyle = ctx.fillStyle = color?._toCanvasStyle(ctx) ?? "#009dec";
 	}
-	function emitDrawSelection(item, ctx, matrix, size, color = getSelectionColor(item)) {
+	function emitDrawSelection(item, ctx, matrix, size, pixelRatio, color = getSelectionColor(item)) {
 		if (!item.responds("drawselection")) return true;
 		const event = new DrawEvent({
 			item,
 			context: ctx,
 			matrix,
+			pixelRatio,
+			view: item.view,
 			size,
-			color: color ?? new Color("#009dec"),
-			view: item.view
+			color: color ?? new Color("#009dec")
 		});
 		ctx.save();
 		setSelectionColor(ctx, color);
@@ -28962,11 +29021,11 @@ var paper = (function() {
 			}
 			return isRemoved;
 		}
-		_draw(ctx, pixelRatio, view) {
+		_draw(ctx, matrix, pixelRatio, view) {
 			this.emit("draw", new DrawEvent({
 				item: null,
 				context: ctx,
-				matrix: new Matrix(),
+				matrix: matrix.clone(),
 				pixelRatio,
 				view
 			}));
@@ -31322,6 +31381,10 @@ var paper = (function() {
 			item._initializeContent(project);
 			const linked = item instanceof TextItem && json[1].linked;
 			if (linked) delete json[1].linked;
+			if (item._hasChildren && json[1].applyMatrix != null && item._matrix.isIdentity()) {
+				item._applyMatrix = item._canApplyMatrix && json[1].applyMatrix;
+				delete json[1].applyMatrix;
+			}
 			this.importJson(json, item);
 			item._shell = false;
 			if (linked) this.loadLinked(item, linked);
@@ -31452,27 +31515,7 @@ var paper = (function() {
 		draw(ctx, matrix, pixelRatio, shouldDrawTool) {
 			const { project } = this;
 			const view = project._view;
-			const loadAll = Item._drawCount > 0;
-			const drawItems = (items, parentMatrix) => {
-				for (const item of items) if (item._visible) {
-					const globalMatrix = parentMatrix.appended(item._matrix);
-					if (!item._clipMask && item.responds("draw")) {
-						const viewMatrix = matrix.appended(globalMatrix);
-						ctx.save();
-						viewMatrix.applyToContext(ctx);
-						item.emit("draw", new DrawEvent({
-							item,
-							context: ctx,
-							matrix: viewMatrix,
-							pixelRatio,
-							view
-						}));
-						ctx.restore();
-					}
-					if (item._hasChildren && (loadAll || Object.hasOwn(item, "_children"))) drawItems(item._children, globalMatrix);
-				}
-			};
-			drawItems(project._children, new Matrix());
+			callDrawHandlers(project, ctx, matrix, pixelRatio, view);
 			if (project._selectionCount > 0) {
 				const items = project._selectionItems;
 				const size = project._scope.settings.handleSize;
@@ -31480,14 +31523,14 @@ var paper = (function() {
 				ctx.lineWidth = 1;
 				for (const item of Object.values(items)) if (item.responds("drawselection") && isItemShown(item)) {
 					const itemMatrix = matrix.appended(item._getGlobalMatrix());
-					emitDrawSelection(item, ctx, itemMatrix, size);
+					emitDrawSelection(item, ctx, itemMatrix, size, pixelRatio);
 				}
 				ctx.restore();
 			}
 			const { tool } = project._scope;
 			if (shouldDrawTool && tool?.responds("draw")) {
 				ctx.save();
-				tool._draw(ctx, pixelRatio, view);
+				tool._draw(ctx, matrix, pixelRatio, view);
 				ctx.restore();
 			}
 		}
