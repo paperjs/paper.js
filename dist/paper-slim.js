@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 23 01:44:22 2026 +0100
+ * Date: Wed Dec 23 02:19:33 2026 +0100
  */
 var paper = (function() {
 
@@ -5912,8 +5912,7 @@ var paper = (function() {
 			v,
 			length: getCurveLength(v)
 		})).filter(({ length }) => length > GEOMETRIC_EPSILON) : [];
-		const count = curves.length;
-		if (!count) return {
+		if (!curves.length) return {
 			dashArray,
 			dashOffset
 		};
@@ -5923,27 +5922,24 @@ var paper = (function() {
 		const lengths = [];
 		let start = 0;
 		let length = 0;
-		let run = 0;
-		const isCornerAfter = (i) => (closed || i < count - 1) && isCorner(curves[i].v, curves[(i + 1) % count].v);
 		const add = (length, isDash) => {
 			if (isDash === !(lengths.length % 2)) lengths.push(length);
 			else lengths[lengths.length - 1] += length;
 		};
-		const first = closed ? (curves.findIndex((_, i) => isCornerAfter(i)) + 1) % count : 0;
-		for (let step = 0; step < count; step++) {
-			const i = (first + step) % count;
-			const curve = curves[i];
-			if (i < first) start += curve.length;
-			length += curve.length;
-			run += curve.length;
-			if (step === count - 1 || isCornerAfter(i)) {
-				const periods = max$26(1, round$3(run / period));
-				const scale = run / (periods * period);
-				for (let j = 0; j < periods; j++) {
-					pattern.forEach((dash, k) => add(k ? dash * scale : dash * scale / 2, !(k % 2)));
-					add(pattern[0] * scale / 2, true);
-				}
-				run = 0;
+		const runs = getDashRuns(curves.map(({ v }) => v), closed, dashAlignment);
+		const [first] = runs[0];
+		for (const indices of runs) {
+			let run = 0;
+			for (const i of indices) {
+				run += curves[i].length;
+				if (i < first) start += curves[i].length;
+			}
+			length += run;
+			const periods = max$26(1, round$3(run / period));
+			const scale = run / (periods * period);
+			for (let j = 0; j < periods; j++) {
+				pattern.forEach((dash, k) => add(k ? dash * scale : dash * scale / 2, !(k % 2)));
+				add(pattern[0] * scale / 2, true);
 			}
 		}
 		if (closed) {
@@ -5959,6 +5955,18 @@ var paper = (function() {
 			dashArray: lengths,
 			dashOffset: 0
 		};
+	}
+	function getDashRuns(curves, closed, dashAlignment) {
+		const count = curves.length;
+		const isCornerAfter = (i) => dashAlignment === "corners" && (closed || i < count - 1) && isCorner(curves[i], curves[(i + 1) % count]);
+		const first = closed ? (curves.findIndex((_, i) => isCornerAfter(i)) + 1) % count : 0;
+		const runs = [[]];
+		for (let step = 0; step < count; step++) {
+			const i = (first + step) % count;
+			runs.at(-1).push(i);
+			if (step < count - 1 && isCornerAfter(i)) runs.push([]);
+		}
+		return runs;
 	}
 	function isCorner(v1, v2) {
 		const [x1, y1] = getEndDirection(v1, true);

@@ -29,6 +29,8 @@ export type PathDash = {
     to: number;
 };
 export declare function getDashPattern(path: PathValues, dashArray: readonly number[], dashOffset?: number, dashAlignment?: DashAlignment): DashPattern;
+export declare function getDashRuns(curves: CurveValues[], closed: boolean, dashAlignment: DashAlignment): number[][];
+export declare function isDashing(dashArray: readonly number[]): boolean;
 export declare function getPathDashes(path: PathValues, pattern: readonly number[], offset?: number, align?: DashAlignment): PathDash[] | null;
 export declare function getPathArea(path: PathValues): number;
 export declare function reducePath(path: PathValues): PathValues;

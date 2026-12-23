@@ -10,9 +10,11 @@
  * All rights reserved.
  */
 import { MAX_WORK_PER_TILE, SHADER_ALLOC_TILES, SHADER_CLEAR, SHADER_COARSE, SHADER_FLATTEN, SHADER_TILE_SEGS, createFineShader } from "./shaders.js";
-import { CUBIC_END_CAP, CUBIC_FILL_ONLY, CUBIC_ITEM_MASK, CUBIC_START_CAP, CUBIC_STROKE_ONLY, DOT_MAX_AREA, DOT_MAX_PX, INSTANCE_BYTES, INSTANCE_STRIDE, INVALID_U32, PAINT_AS_DOT, PAINT_BYTES, PAINT_HAS_FILL, PAINT_HAS_STROKE, PAINT_STRIDE, PAINT_STROKE_FIRST, PAINT_STROKE_SCALING } from "../gpu/SceneSync.js";
+import { CUBIC_END_CAP, CUBIC_FILL_ONLY, CUBIC_ITEM_MASK, CUBIC_START_CAP, DOT_MAX_AREA, DOT_MAX_PX, INSTANCE_BYTES, INSTANCE_STRIDE, INVALID_U32, PAINT_AS_DOT, PAINT_BYTES, PAINT_DASHED, PAINT_DASH_CORNERS, PAINT_HAS_FILL, PAINT_HAS_STROKE, PAINT_STRIDE, PAINT_STROKE_FIRST, PAINT_STROKE_SCALING } from "../gpu/SceneSync.js";
 export { MAX_WORK_PER_TILE };
 const { abs, ceil, floor, hypot, max, min, PI, sqrt, SQRT2 } = Math;
+// The segments that close the outlines of a curve and of its join:
+const EDGE_SEGS = 4;
 const SCENE_BUF_SPECS = [
     ['segs', 24],
     ['cubics', 16],
@@ -993,6 +995,49 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
             maxTx[drawId] = max(maxTx[drawId], floor(x1 / 16));
             maxTy[drawId] = max(maxTy[drawId], floor(y1 / 16));
         };
+        // Returns the most dashes that start on the curve and are drawn: those in
+        // view, and one that runs on from each of its pieces, see addDashes() in
+        // SHADER_FLATTEN:
+        const getDashCount = (seg, itemIdx, itemScale, isLine, pieces, padding) => {
+            const po = itemIdx * PAINT_STRIDE;
+            const to = itemIdx * 8;
+            const flags = paintU[po + 11];
+            const count = paintU[po + 15];
+            const o = paintU[po + 14] + count + (seg - paintU[po + 16]) * 4;
+            const isScaling = flags & PAINT_STROKE_SCALING;
+            const lengthScale = isScaling ? viewScale * itemScale : viewScale;
+            const patternScale = isScaling ? lengthScale : pixelRatio;
+            // Items that are scaled unevenly fit more of their length in the view:
+            let squeeze = 1;
+            if (isScaling) {
+                const wa = transforms[to];
+                const wc = transforms[to + 1];
+                const wb = transforms[to + 4];
+                const wd = transforms[to + 5];
+                const ma = a * wa + c * wb;
+                const mc = a * wc + c * wd;
+                const mb = b * wa + d * wb;
+                const md = b * wc + d * wd;
+                const det = max(abs(ma * md - mc * mb), 1e-8);
+                squeeze = max(lengthScale * getStretch(ma, mb, mc, md) / det, 1);
+            }
+            // Fitting the pattern to a run shrinks it to two thirds at most, unless
+            // the run is shorter than one period:
+            const isAligned = flags & PAINT_DASH_CORNERS;
+            const period = max(paintF[po + 18] * patternScale, 0.5) * 0.99;
+            const getCount = (length, visits) => {
+                const periods = isAligned ? 1.5 * length / period + 1 : length / period;
+                return (periods + 2 * visits) * count / 2;
+            };
+            // Curves turn at most twice along each axis, so that they cross the view
+            // three times, and enter it at most seven times:
+            const length = (segs[o + 1] - segs[o]) * lengthScale;
+            const viewLength = (width + height + 4 * padding + 8) * squeeze;
+            const visible = isLine
+                ? getCount(viewLength, 1)
+                : getCount(3 * viewLength, 7);
+            return ceil(min(getCount(length, 1), visible + pieces));
+        };
         // Counts one curve of the item as the shaders do, with its points placed by
         // the matrix at the offset, for items that cross the edges where the
         // shaders cull curves:
@@ -1005,8 +1050,7 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
             const po = itemIdx * PAINT_STRIDE;
             const flags = paintU[po + 11];
             const fillOnly = (info & CUBIC_FILL_ONLY) !== 0;
-            const strokeOnly = (info & CUBIC_STROKE_ONLY) !== 0;
-            const hasFill = !strokeOnly && (flags & PAINT_HAS_FILL) !== 0;
+            const hasFill = (flags & PAINT_HAS_FILL) !== 0;
             const strokeW = paintF[po + 8];
             const hasStroke = (!fillOnly &&
                 (flags & PAINT_HAS_STROKE) !== 0 &&
@@ -1097,13 +1141,21 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
             const capType = (flags >> 5) & 3;
             const joinType = (flags >> 7) & 3;
             const capSegs = capType === 1 ? 4 : capType === 2 ? 3 : 1;
-            const startCap = hasStroke && (info & CUBIC_START_CAP) !== 0 ? capSegs : 0;
-            const endCap = hasStroke && (info & CUBIC_END_CAP) !== 0 ? capSegs : 0;
+            const isDashed = hasStroke && (flags & PAINT_DASHED) !== 0;
+            const hasCaps = hasStroke && !isDashed;
+            const startCap = hasCaps && (info & CUBIC_START_CAP) !== 0 ? capSegs : 0;
+            const endCap = hasCaps && (info & CUBIC_END_CAP) !== 0 ? capSegs : 0;
             const joinSegs = hasStroke && nextSeg !== INVALID_U32
                 ? getJoinSegments(joinType, halfW)
                 : 0;
             const cFillFlat = hasFill ? n : 0;
-            const cStrokeFlat = hasStroke ? n * 2 + startCap + endCap + joinSegs : 0;
+            const dashes = isDashed
+                ? getDashCount(seg0, itemIdx, itemScale, isLine, n, padMax)
+                : 0;
+            const dashCaps = isDashed ? 2 * (dashes + 1) * capSegs + 2 : 0;
+            const cStrokeFlat = hasStroke
+                ? 2 * (n + dashes) + dashCaps + startCap + endCap + joinSegs + EDGE_SEGS
+                : 0;
             flatSegs += cFillFlat + cStrokeFlat;
             const clipX0 = max(floor((cMinX - padMax - 1) / 16), 0);
             const clipY0 = max(floor((cMinY - padMax - 1) / 16), 0);
@@ -1140,6 +1192,11 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
                         const scy = min(floor((vy + 6 * halfW) / 16) + 7, 7 * clipH);
                         cStrokeTiled = 2 * min(n + scx + scy, n * (clipW + clipH));
                     }
+                }
+                if (hasStroke) {
+                    // Splitting a side at dashes crosses at most 3 more tiles each time:
+                    const edgePer = min(floor(3 * halfW / 16) + 3, clipW + clipH);
+                    cStrokeTiled += 6 * dashes + (dashCaps + EDGE_SEGS) * edgePer;
                 }
                 if (hasStroke && (startCap || endCap || joinSegs)) {
                     const p0Vis = (p0x + padMax + 1 >= 0 &&
@@ -1211,13 +1268,14 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
             const padMax = halfW * max(miterLimit, 2) + 1.5;
             // Match SHADER_FLATTEN viewport cull with a 2 px float-rounding margin,
             // skipping items that it culls whole and counting the curves of items
-            // that it culls in part:
+            // that it culls in part, and of dashed ones:
             if (maxY + padMax + 2 < 0 ||
                 minY - padMax - 2 > height ||
                 minX - padMax - 2 > width) {
                 continue;
             }
-            if (minY - padMax - 2 < 0 ||
+            if (flags & PAINT_DASHED ||
+                minY - padMax - 2 < 0 ||
                 maxY + padMax + 2 > height ||
                 maxX + padMax + 2 > width) {
                 for (let i = itemStats[so + 10]; i <= itemStats[so + 11]; i++) {
@@ -1269,7 +1327,7 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
             const joinSegs = getJoinSegments(joinType, halfW);
             const fillFlat = hasFill ? ceil(segments) : 0;
             const strokeFlat = hasStroke
-                ? ceil(2 * segments + caps * capSegs + joins * joinSegs)
+                ? ceil(2 * segments + caps * capSegs + joins * joinSegs + EDGE_SEGS * count)
                 : 0;
             flatSegs += fillFlat + strokeFlat;
             const clipSum = ((min(maxX + padMax + 1, width) - max(minX - padMax - 1, 0)) / 16 +
@@ -1294,7 +1352,7 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
                     (polygon + 12 * halfW * curves) / 16 +
                     14 * curves +
                     3 * lines) +
-                    caps * capSegs * capPer +
+                    (caps * capSegs + EDGE_SEGS * count) * capPer +
                     joins * joinTiles);
                 addTiles(strokeDrawId, minX - padMax - 1, minY - padMax - 1, maxX + padMax + 1, maxY + padMax + 1);
             }

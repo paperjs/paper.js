@@ -9,9 +9,9 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Color, CompoundPath, Group, Matrix, Path, Raster, Rectangle, Shape, SymbolItem, TextItem, clamp, createOutlinePath, getCurveLength, getCurveValues, getPathDashes, getPathSegments, getStrokeAlignment, transformSegments, withInheritedStyle } from "../internal.js";
+import { ChangeFlag, GEOMETRIC_EPSILON, Color, CompoundPath, Group, Matrix, Path, Raster, Rectangle, Shape, SymbolItem, TextItem, clamp, createOutlinePath, getCurveLength, getCurveValues, getDashRuns, getPathSegments, getStrokeAlignment, getStrokeCurves, hasHandles, isDashing, transformSegments, withInheritedStyle } from "../internal.js";
 import { TextureAtlas, rasterizeShadowBitmap, rasterizeTextItem } from "./TextureAtlas.js";
-const { PI, abs, hypot, max, min, sqrt } = Math;
+const { PI, abs, ceil, floor, hypot, max, min, sqrt } = Math;
 export const INVALID_U32 = 0xffffffff;
 export const PAINT_STRIDE = 20;
 export const PAINT_BYTES = PAINT_STRIDE * 4;
@@ -37,11 +37,12 @@ export const PAINT_POP_LAYER = 1 << 21;
 export const PAINT_IS_STROKE_CLIP = 1 << 22;
 export const PAINT_FULL_RECT = 1 << 23;
 export const PAINT_AS_DOT = 1 << 24;
+export const PAINT_DASHED = 1 << 25;
+export const PAINT_DASH_CORNERS = 1 << 26;
 // CubicRef info flag bits (top 4 bits of u32; bottom 28 bits = itemIdx):
 export const CUBIC_START_CAP = 1 << 28;
 export const CUBIC_END_CAP = 1 << 29;
 export const CUBIC_FILL_ONLY = 1 << 30;
-export const CUBIC_STROKE_ONLY = 1 << 31;
 export const CUBIC_ITEM_MASK = 0x0fffffff;
 // Shapes that are drawn at several places, such as the letters of text, pack
 // their curves once, with CUBIC_ITEM_MASK in place of an item, and an instance
@@ -105,7 +106,9 @@ const JOIN_INDEX = {
     round: 1,
     bevel: 2
 };
+// Strokes are only patched if they are dashed, for animated dashes:
 const PATCHABLE_FLAGS = (ChangeFlag.TRANSFORM |
+    ChangeFlag.STROKE |
     ChangeFlag.GEOMETRY |
     ChangeFlag.PAINT);
 // Repack when more than a fifth of a large scene's slots update gradients or
@@ -270,11 +273,15 @@ export class SceneSync {
                 return null;
             }
             const hasTransform = !!(flags & ChangeFlag.TRANSFORM);
-            const hasPaint = !!(flags & ChangeFlag.PAINT);
+            const hasStroke = !!(flags & ChangeFlag.STROKE);
+            const hasPaint = hasStroke || !!(flags & ChangeFlag.PAINT);
             const global = hasTransform || hasPaint ? item._getGlobalMatrix() : null;
             const count = Array.isArray(raw) ? raw.length : 1;
             for (let i = 0; i < count; i++) {
                 const entry = Array.isArray(raw) ? raw[i] : raw;
+                if (hasStroke && !entry.dashes) {
+                    return null;
+                }
                 const worldMatrix = global && entry.localMatrix
                     ? global.appended(entry.localMatrix)
                     : global;
@@ -314,11 +321,12 @@ export class SceneSync {
                         });
                     }
                 }
-                if (hasPaint || hasTransform && (entry.fillRef || entry.strokeRef)) {
+                if (hasPaint ||
+                    hasTransform && (entry.fillRef || entry.strokeRef || entry.dashes)) {
                     const parentMatrix = entry.localParentMatrix
                         ? global.appended(entry.localParentMatrix)
                         : item._parent?._getGlobalMatrix() ?? identity;
-                    if (!patchSlotPaint(entry, parentMatrix, worldMatrix, renderScale, hasPaint, this.#lastAtlasUvs, patches)) {
+                    if (!patchSlotPaint(entry, parentMatrix, worldMatrix, renderScale, this.#viewMatrix, hasPaint, this.#lastAtlasUvs, patches)) {
                         return null;
                     }
                 }
@@ -341,15 +349,15 @@ export class SceneSync {
             this.#dirtyFull = true;
         }
         // Effects and what clears the viewport draw differently when the view
-        // moves, and dashes that don't scale when it zooms:
+        // moves, and so do dashes that don't scale if it isn't scaled evenly:
         let viewMoved = false;
         if (viewMatrix && !viewMatrix.equals(this.#viewMatrix)) {
-            const isZoomed = !hasSameScaling(viewMatrix, this.#viewMatrix);
+            const isEven = [viewMatrix, this.#viewMatrix].every(isEvenlyScaled);
             this.#viewMatrix = viewMatrix.clone();
             viewMoved = true;
             if (this.#hasEffects ||
                 this.#hasViewportClearing ||
-                this.#hasUnscaledDashes && isZoomed) {
+                this.#hasUnscaledDashes && !isEven) {
                 this.#dirtyFull = true;
             }
         }
@@ -589,9 +597,7 @@ export class SceneSync {
         };
         const emitCurveRefs = (segBase, count, closed, itemIdx, hasFill, extraMetaFlags) => {
             const curveCount = closed ? count : count - 1;
-            const needsClose = (!closed &&
-                hasFill &&
-                !(extraMetaFlags & CUBIC_STROKE_ONLY));
+            const needsClose = !closed && hasFill;
             ensureCubic((curveCount + (needsClose ? 1 : 0)) * 4);
             const baseMeta = (itemIdx | extraMetaFlags) >>> 0;
             if (closed) {
@@ -798,70 +804,50 @@ export class SceneSync {
         };
         const emitItemGeometry = (item, itemIdx, worldMatrix, hasFill, hasStroke) => {
             const stroke = hasStroke ? item._style._getPaint().stroke : null;
-            const hasDashes = !!stroke?.dashArray;
+            const hasDashes = hasStrokeDashes(stroke);
             // The placements of a symbol share the geometry of its definition, but
             // dashes follow the style that each gives it:
             if (symStyles.length && !hasDashes && itemIdx !== CUBIC_ITEM_MASK) {
                 pushInstance(item, identity, itemIdx, () => emitItemGeometry(item, CUBIC_ITEM_MASK, worldMatrix, true, false));
-                return;
             }
-            if (!hasDashes && item instanceof Path) {
+            else if (hasDashes) {
+                const segStart = segLen / 6;
+                const paths = getDashedPaths(item);
+                for (const path of paths) {
+                    pushSubpath(path, itemIdx, hasFill, 0);
+                }
+                if (!stroke.scaling) {
+                    this.#hasUnscaledDashes = true;
+                }
+                const data = getDashData(paths, stroke, worldMatrix, viewMatrix, hasFill);
+                // Segments start at multiples of their size:
+                const size = ceil(data.length / 6) * 6;
+                ensureSeg(size);
+                segBuf.fill(0, segLen, segLen + size);
+                segBuf.set(data, segLen);
+                const dashes = { start: segLen, length: data.length, segStart };
+                segLen += size;
+                writeDashes(paintF, paintU, itemIdx * PAINT_STRIDE, stroke, dashes);
+                return dashes;
+            }
+            else if (item instanceof Path) {
                 pushPathDirect(item, itemIdx, hasFill);
-                return;
-            }
-            // Dashes that don't scale are cut from the path as it is in the view, and
-            // then brought back to the item's coordinates:
-            let dashMatrix = null;
-            let inverse = null;
-            if (hasDashes && !stroke.scaling) {
-                this.#hasUnscaledDashes = true;
-                dashMatrix = viewMatrix?.appended(worldMatrix) ?? worldMatrix;
-                inverse = dashMatrix.inverted();
-            }
-            const emitOne = (pathVal) => {
-                if (hasDashes) {
-                    const { dashArray, dashOffset, dashAlignment } = stroke;
-                    const dashes = getPathDashes(inverse ? transformPathValues(pathVal, dashMatrix) : pathVal, dashArray, dashOffset, dashAlignment);
-                    if (dashes) {
-                        if (hasFill) {
-                            pushSubpath(pathVal, itemIdx, true, CUBIC_FILL_ONLY);
-                        }
-                        for (const dash of dashes) {
-                            pushSubpath(inverse ? transformPathValues(dash.path, inverse) : dash.path, itemIdx, false, CUBIC_STROKE_ONLY);
-                        }
-                        return;
-                    }
-                }
-                pushSubpath(pathVal, itemIdx, hasFill, 0);
-            };
-            if (item instanceof Path) {
-                const pathVal = item._getPathValues(null)[0];
-                if (pathVal) {
-                    emitOne(pathVal);
-                }
             }
             else if (item instanceof CompoundPath) {
-                if (!hasDashes) {
-                    for (const child of item._children) {
-                        if (child instanceof Path && child._matrix.isIdentity()) {
-                            pushPathDirect(child, itemIdx, hasFill);
-                        }
-                        else {
-                            for (const pathVal of child._getPathValues(child._matrix.isIdentity() ? null : child._matrix)) {
-                                pushSubpath(pathVal, itemIdx, hasFill, 0);
-                            }
-                        }
+                for (const child of item._children) {
+                    if (child instanceof Path && child._matrix.isIdentity()) {
+                        pushPathDirect(child, itemIdx, hasFill);
                     }
-                }
-                else {
-                    for (const pathVal of item._getPathValues(null)) {
-                        emitOne(pathVal);
+                    else {
+                        for (const path of child._getPathValues(child._matrix.isIdentity() ? null : child._matrix)) {
+                            pushSubpath(path, itemIdx, hasFill, 0);
+                        }
                     }
                 }
             }
             else if (item instanceof Shape) {
-                for (const pathVal of item._getPathValues(null)) {
-                    emitOne(pathVal);
+                for (const path of item._getPathValues(null)) {
+                    pushSubpath(path, itemIdx, hasFill, 0);
                 }
             }
         };
@@ -1021,7 +1007,6 @@ export class SceneSync {
             }
             const fillRef = addPaintRef(fill, parentMatrix, worldMatrix);
             const strokeRef = addPaintRef(stroke?.color, parentMatrix, worldMatrix);
-            const hasDashes = !!stroke?.dashArray;
             const paintAsDot = (!isClip &&
                 !inIsolated &&
                 !needsItemIsolation &&
@@ -1031,7 +1016,7 @@ export class SceneSync {
                 align.slot === INVALID_U32 &&
                 !fillRef &&
                 !strokeRef &&
-                !hasDashes &&
+                !hasStrokeDashes(stroke) &&
                 !paint.shadow && (item instanceof Path && item._segments.length >= 2 ||
                 item instanceof CompoundPath && item._children.length > 0 ||
                 item instanceof Shape));
@@ -1057,10 +1042,11 @@ export class SceneSync {
                 writeDotMetrics(paintF, off, item, hasFill, hasStroke);
             }
             const segStart = segLen / 6;
-            emitItemGeometry(item, itemIdx, worldMatrix, hasFill, hasStroke);
+            const dashes = emitItemGeometry(item, itemIdx, worldMatrix, hasFill, hasStroke);
             const isOpenWithFill = item instanceof Path && !item._closed && hasFill;
             // The segments of symbol definitions and text outlines aren't patched:
             const hasSegs = (!slotOwner &&
+                !dashes &&
                 item instanceof Path &&
                 item._segments.length >= 2);
             trackSlot(owner, parentMatrix, worldMatrix, (inIsolated ||
@@ -1068,7 +1054,6 @@ export class SceneSync {
                 needsItemIsolation ||
                 clearing ||
                 isOpenWithFill ||
-                hasDashes ||
                 align.slot !== INVALID_U32 ||
                 !!paint.shadow ||
                 item.responds('draw') ||
@@ -1087,7 +1072,8 @@ export class SceneSync {
                     segStart: hasSegs ? segStart : undefined,
                     segCount: hasSegs ? item._segments.length : 0,
                     isClosed: item instanceof Path ? item._closed : true,
-                    paintAsDot
+                    paintAsDot,
+                    dashes
                 });
             if (itemFullRect && enclosingRect) {
                 pushBboxAnchor(enclosingRect, worldMatrix, itemIdx);
@@ -1559,27 +1545,31 @@ function matchesColorRef(color, ref) {
                 color.gradient?.stops.length === ref.stopCount
             : color?.type === 'pattern' && color.pattern === ref.pattern;
 }
-function patchSlotPaint(entry, parentMatrix, worldMatrix, renderScale, hasPaint, atlasUvs, patches) {
+function patchSlotPaint(entry, parentMatrix, worldMatrix, renderScale, viewMatrix, hasPaint, atlasUvs, patches) {
     const push = (buf, offsetBytes, data) => patches.push({ buf, offsetBytes, data });
     const apply = () => {
         const { target, style } = entry;
         const paint = style._getPaint();
         const strokeColor = entry.fillOnly ? null : paint.stroke?.color;
+        const { dashes } = entry;
         if (hasPaint) {
             if (paint.shadow ||
                 !!paint.fill !== entry.hasFill ||
                 !!strokeColor !== entry.hasStroke ||
                 !matchesColorRef(paint.fill, entry.fillRef) ||
-                !matchesColorRef(strokeColor, entry.strokeRef) || (target instanceof TextItem && (target._story._runs.length !== entry.runCount ||
+                !matchesColorRef(strokeColor, entry.strokeRef) ||
+                hasStrokeDashes(paint.stroke) !== !!dashes ||
+                dashes && getStrokeAlignment(target) !== 'center' || (target instanceof TextItem && (target._story._runs.length !== entry.runCount ||
                 !!style.underline !== entry.hasUnderline ||
                 !!style.strikethrough !== entry.hasStrikethrough))) {
                 return false;
             }
             // Patch only the first 14 words (56 bytes) so dot metrics at 14..19 stay
-            // intact while preserving PAINT_AS_DOT in flags:
-            const buf = new ArrayBuffer(56);
+            // intact while preserving PAINT_AS_DOT in flags. Dashes are written anew:
+            const buf = new ArrayBuffer(dashes ? PAINT_BYTES : 56);
+            const paintF = new Float32Array(buf);
             const paintU = new Uint32Array(buf);
-            writeStylePaint(new Float32Array(buf), paintU, 0, style, {
+            writeStylePaint(paintF, paintU, 0, style, {
                 opacity: clamp(target._opacity, 0, 1),
                 clipSlot: entry.clipSlot,
                 blendIndex: BLEND_MODE_INDEX[target._blendMode] ?? 0,
@@ -1588,7 +1578,18 @@ function patchSlotPaint(entry, parentMatrix, worldMatrix, renderScale, hasPaint,
                 paintAsDot: entry.paintAsDot,
                 overrideHasStroke: !entry.fillOnly
             });
+            if (dashes) {
+                writeDashes(paintF, paintU, 0, paint.stroke, dashes);
+            }
             push('paints', entry.slot * PAINT_BYTES, paintU);
+        }
+        // Moving an item leaves dashes that scale with it as they are:
+        if (dashes && (hasPaint || !paint.stroke.scaling)) {
+            const data = getDashData(getDashedPaths(target), paint.stroke, worldMatrix, viewMatrix, entry.hasFill);
+            if (data.length !== dashes.length) {
+                return false;
+            }
+            push('segs', dashes.start * 4, new Float32Array(data));
         }
         for (const [ref, color] of [
             [entry.fillRef, paint.fill],
@@ -1861,14 +1862,121 @@ function writeDotMetrics(dest, off, item, hasFill, hasStroke) {
     dest[off + 4] = hx;
     dest[off + 5] = hy;
 }
-// Checks whether both matrices scale, rotate and skew the same, so that they
-// only differ in where they move to:
-function hasSameScaling(matrix, other) {
-    if (!other)
-        return false;
+// Checks whether the view only moves, rotates and evenly scales:
+function isEvenlyScaled(matrix) {
+    if (!matrix)
+        return true;
     const [a, b, c, d] = matrix._values;
-    const [a2, b2, c2, d2] = other._values;
-    return a === a2 && b === b2 && c === c2 && d === d2;
+    const size = a * a + b * b;
+    const tolerance = size * 1e-9;
+    return (abs(a * c + b * d) <= tolerance &&
+        abs(c * c + d * d - size) <= tolerance);
+}
+function hasStrokeDashes(stroke) {
+    return !!stroke?.dashArray && isDashing(stroke.dashArray);
+}
+// Returns the paths of the item without curves that have no length, as those
+// have no direction for the dashes that end on them:
+function getDashedPaths(item) {
+    const paths = [];
+    for (const { closed, segments } of item._getPathValues(null)) {
+        const list = [];
+        for (const segment of getPathSegments({ closed, segments })) {
+            const previous = list.at(-1);
+            if (previous && isEmptyCurve(previous, segment)) {
+                list[list.length - 1] = [previous[0], previous[1], segment[2]];
+            }
+            else {
+                list.push(segment);
+            }
+        }
+        if (closed && list.length > 1 && isEmptyCurve(list.at(-1), list[0])) {
+            const [, handleIn] = list.pop();
+            list[0] = [list[0][0], handleIn, list[0][2]];
+        }
+        if (list.length > 1) {
+            paths.push({ closed, segments: list });
+        }
+    }
+    return paths;
+}
+function isEmptyCurve(segment1, segment2) {
+    const [[x1, y1]] = segment1;
+    const [[x2, y2]] = segment2;
+    return (hypot(x2 - x1, y2 - y1) <= GEOMETRIC_EPSILON &&
+        !hasHandles(segment1, segment2));
+}
+// Returns what the shaders need to dash the paths, as they are packed: where
+// each length of the pattern starts, and then for each segment, where the curve
+// after it starts and ends in its run (see getDashRuns()), how long the run is,
+// and whether it may join the ones before (1) and after it (2). Lengths are in
+// the item's coordinates, or in the project's for dashes that don't scale:
+function getDashData(paths, stroke, worldMatrix, viewMatrix, hasFill) {
+    const data = [];
+    let start = 0;
+    for (const length of getDashLengths(stroke)) {
+        data.push(start);
+        start += length;
+    }
+    let matrix = null;
+    if (!stroke.scaling) {
+        matrix = worldMatrix;
+        if (!isEvenlyScaled(viewMatrix)) {
+            // Measure in the view, as the shaders only scale by its first axis:
+            const [a, b] = viewMatrix._values;
+            matrix = new Matrix()
+                .scale(1 / hypot(a, b))
+                .append(viewMatrix)
+                .append(worldMatrix);
+        }
+    }
+    for (const path of paths) {
+        const curves = getStrokeCurves(matrix ? transformPathValues(path, matrix) : path);
+        const { closed, segments } = path;
+        const records = segments.map(() => [0, 0, 0, 0]);
+        for (const run of getDashRuns(curves, closed, stroke.dashAlignment)) {
+            let length = 0;
+            for (const i of run) {
+                const start = length;
+                length += getCurveLength(curves[i]);
+                records[i] = [start, length, 0, 0];
+            }
+            const first = run[0];
+            const last = run.at(-1);
+            for (const i of run) {
+                records[i][2] = length;
+            }
+            records[first][3] += closed || first > 0 ? 1 : 0;
+            records[last][3] += closed || last < curves.length - 1 ? 2 : 0;
+        }
+        if (hasFill && !closed) {
+            // The two segments that close the fill, see emitCurveRefs():
+            records.push([0, 0, 0, 0], [0, 0, 0, 0]);
+        }
+        data.push(...records.flat());
+    }
+    return data;
+}
+// Returns the lengths of the dashes and gaps, of which an odd number repeats to
+// alternate them:
+function getDashLengths({ dashArray }) {
+    return dashArray.length % 2 ? [...dashArray, ...dashArray] : dashArray;
+}
+// Writes the dashes to where dots have their metrics, as dashed items are never
+// drawn as dots:
+function writeDashes(paintF, paintU, off, stroke, { start, segStart }) {
+    const lengths = getDashLengths(stroke);
+    const period = lengths.reduce((sum, length) => sum + length, 0);
+    const isAligned = stroke.dashAlignment === 'corners';
+    // Runs between corners start in the middle of a dash:
+    const offset = isAligned ? lengths[0] / 2 : stroke.dashOffset;
+    paintU[off + 11] |= PAINT_DASHED | (isAligned ? PAINT_DASH_CORNERS : 0);
+    paintU[off + 14] = start;
+    paintU[off + 15] = lengths.length;
+    paintU[off + 16] = segStart;
+    paintF[off + 17] = offset - floor(offset / period) * period;
+    paintF[off + 18] = period;
+    paintF[off + 19] = 0;
 }
 function transformPathValues(path, matrix) {
     return {
