@@ -29,6 +29,7 @@ import {
   getPathDashes,
   getPathSegments,
   getStrokeAlignment,
+  transformSegments,
   withInheritedStyle
 } from '../internal.ts'
 import {
@@ -283,6 +284,7 @@ export class SceneSync {
   #maxScaledBitmapCap = 1
   #hasEffects = false
   #hasViewportClearing = false
+  #hasUnscaledDashes = false
   drawHandlers: DrawHandlerEntry[] = []
 
   setMaxTextureDimension(maxTexDim: number) {
@@ -381,6 +383,7 @@ export class SceneSync {
     this.#maxScaledBitmapCap = 1
     this.#hasEffects = false
     this.#hasViewportClearing = false
+    this.#hasUnscaledDashes = false
     this.#atlas.dispose()
   }
 
@@ -533,12 +536,17 @@ export class SceneSync {
       this.#dirtyFull = true
     }
     // Effects and what clears the viewport draw differently when the view
-    // moves:
+    // moves, and dashes that don't scale when it zooms:
     let viewMoved = false
     if (viewMatrix && !viewMatrix.equals(this.#viewMatrix)) {
+      const isZoomed = !hasSameScaling(viewMatrix, this.#viewMatrix)
       this.#viewMatrix = viewMatrix.clone()
       viewMoved = true
-      if (this.#hasEffects || this.#hasViewportClearing) {
+      if (
+        this.#hasEffects ||
+        this.#hasViewportClearing ||
+        this.#hasUnscaledDashes && isZoomed
+      ) {
         this.#dirtyFull = true
       }
     }
@@ -582,6 +590,7 @@ export class SceneSync {
     this.#maxScaledBitmapCap = 1
     this.#hasEffects = false
     this.#hasViewportClearing = false
+    this.#hasUnscaledDashes = false
     this.drawHandlers.length = 0
     // Each sync draws its textures with a draw state of its own, see
     // createDrawState():
@@ -1134,6 +1143,7 @@ export class SceneSync {
     const emitItemGeometry = (
       item: Item,
       itemIdx: number,
+      worldMatrix: Matrix,
       hasFill: boolean,
       hasStroke: boolean
     ) => {
@@ -1143,7 +1153,7 @@ export class SceneSync {
       // dashes follow the style that each gives it:
       if (symStyles.length && !hasDashes && itemIdx !== CUBIC_ITEM_MASK) {
         pushInstance(item, identity, itemIdx, () =>
-          emitItemGeometry(item, CUBIC_ITEM_MASK, true, false)
+          emitItemGeometry(item, CUBIC_ITEM_MASK, worldMatrix, true, false)
         )
         return
       }
@@ -1152,11 +1162,21 @@ export class SceneSync {
         return
       }
 
+      // Dashes that don't scale are cut from the path as it is in the view, and
+      // then brought back to the item's coordinates:
+      let dashMatrix: Matrix | null = null
+      let inverse: Matrix | null = null
+      if (hasDashes && !stroke!.scaling) {
+        this.#hasUnscaledDashes = true
+        dashMatrix = viewMatrix?.appended(worldMatrix) ?? worldMatrix
+        inverse = dashMatrix.inverted()
+      }
+
       const emitOne = (pathVal: PathValues) => {
         if (hasDashes) {
           const { dashArray, dashOffset, dashAlignment } = stroke!
           const dashes = getPathDashes(
-            pathVal,
+            inverse ? transformPathValues(pathVal, dashMatrix!) : pathVal,
             dashArray!,
             dashOffset,
             dashAlignment
@@ -1166,7 +1186,12 @@ export class SceneSync {
               pushSubpath(pathVal, itemIdx, true, CUBIC_FILL_ONLY)
             }
             for (const dash of dashes) {
-              pushSubpath(dash.path, itemIdx, false, CUBIC_STROKE_ONLY)
+              pushSubpath(
+                inverse ? transformPathValues(dash.path, inverse) : dash.path,
+                itemIdx,
+                false,
+                CUBIC_STROKE_ONLY
+              )
             }
             return
           }
@@ -1220,7 +1245,7 @@ export class SceneSync {
         isClip: true,
         isStrokeClip: true
       })
-      emitItemGeometry(item, slot, true, false)
+      emitItemGeometry(item, slot, worldMatrix, true, false)
       return { slot, invert: alignment === 'outside', widthMult: 2 }
     }
 
@@ -1284,7 +1309,7 @@ export class SceneSync {
             overrideHasFill: hasFill,
             overrideHasStroke: hasStroke
           })
-          emitItemGeometry(item, idx, hasFill, hasStroke)
+          emitItemGeometry(item, idx, shadowWorld, hasFill, hasStroke)
         }
       } else {
         this.#hasScaledBitmaps = true
@@ -1468,7 +1493,7 @@ export class SceneSync {
       }
 
       const segStart = segLen / 6
-      emitItemGeometry(item, itemIdx, hasFill, hasStroke)
+      emitItemGeometry(item, itemIdx, worldMatrix, hasFill, hasStroke)
 
       const isOpenWithFill = item instanceof Path && !item._closed && hasFill
       // The segments of symbol definitions and text outlines aren't patched:
@@ -2597,4 +2622,20 @@ function writeDotMetrics(
   dest[off + 3] = cy
   dest[off + 4] = hx
   dest[off + 5] = hy
+}
+
+// Checks whether both matrices scale, rotate and skew the same, so that they
+// only differ in where they move to:
+function hasSameScaling(matrix: Matrix, other: Matrix | null): boolean {
+  if (!other) return false
+  const [a, b, c, d] = matrix._values
+  const [a2, b2, c2, d2] = other._values
+  return a === a2 && b === b2 && c === c2 && d === d2
+}
+
+function transformPathValues(path: PathValues, matrix: Matrix): PathValues {
+  return {
+    ...path,
+    segments: transformSegments(getPathSegments(path), matrix)
+  }
 }
