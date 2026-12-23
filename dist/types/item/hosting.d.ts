@@ -21,6 +21,7 @@ export interface Hosting {
     hasChanges(): boolean;
     takeChanges(take: () => ProjectChange[] | null): ProjectChange[] | null;
     getDefinitions<T extends HostDefinition>(ctor: new (...args: any[]) => T): T[];
+    hasDefinitions: boolean;
     getDefinition(key: string): HostDefinition;
     draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number, shouldDrawTool: boolean): void;
 }

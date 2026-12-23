@@ -20,6 +20,7 @@ export const colorTypes = {
     hsb: ['hue', 'saturation', 'brightness'],
     hsl: ['hue', 'saturation', 'lightness'],
     gradient: ['gradient', 'origin', 'destination', 'highlight', 'aspect'],
+    freeform: ['points', 'lines'],
     pattern: ['pattern', 'matrix']
 };
 // Converts the components of a color of one type to another:
@@ -192,6 +193,12 @@ const converters = {
         return [];
     },
     'rgb-gradient'( /* r, g, b */) {
+        return [];
+    },
+    'freeform-rgb'( /* points */) {
+        return [];
+    },
+    'rgb-freeform'( /* r, g, b */) {
         return [];
     },
     'pattern-rgb'( /* pattern */) {

@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 // The functionality needed to convert a Paper.js DOM to an SVG DOM.
-import { Color, Formatter, Group, Item, Layer, Matrix, PathItem, Point, PointText, Project, Rectangle, Shape, createSvgNodes, equals, getCombinedBounds, getDashPattern, getEffectReplacement, getGeometryHash, getJustificationSide, getJustifiedOffset, getPathData, getStrokeAlignment, isZero, paragraphKeys, serializeSvg, svgNamespace, svgStyles, transformItem, xlinkNamespace } from "../internal.js";
+import { Color, FreeformImage, Formatter, Group, Item, Layer, Matrix, PathItem, Point, PointText, Project, Rectangle, Shape, createSvgNodes, equals, getCombinedBounds, getDashPattern, getEffectReplacement, getGeometryHash, getJustificationSide, getJustifiedOffset, getPathData, getStrokeAlignment, isZero, paragraphKeys, serializeSvg, svgNamespace, svgStyles, transformItem, xlinkNamespace } from "../internal.js";
 /**
  * Store for `<defs>` entries built during SVG export. Overridden by
  * `LiveSvgDefinitions` in `SvgRenderer` for live `<defs>` DOM management.
@@ -393,7 +393,13 @@ function exportPattern(color, options) {
         patternNode = createNode('pattern', attrs, options.formatter);
         // SVG clips the content of patterns by their tiles, so write each tile
         // whose item reaches into the cell, in the order of drawing:
-        const content = exportSvg(pattern._item, options);
+        const content = pattern instanceof FreeformImage
+            ? createNode('image', {
+                width: cell.width,
+                height: cell.height,
+                href: pattern._getTileCanvas()?.canvas.toDataURL()
+            }, options.formatter)
+            : exportSvg(pattern._item, options);
         if (content) {
             for (const offset of pattern._getOffsets(cell)) {
                 if (offset.isZero()) {
@@ -495,7 +501,7 @@ function exportText(item, options) {
                 item._style._get(property) === undefined) {
                 const value = style._get(property);
                 if (value !== undefined) {
-                    setAttributes(spanAttrs, [], entry, value instanceof Color ? value._fitTo(item) : value, style._get('direction'), options);
+                    setAttributes(spanAttrs, [], entry, value instanceof Color ? value._toPaint(item) : value, style._get('direction'), options);
                 }
             }
         }
@@ -696,7 +702,7 @@ function applyStyle(item, node, options) {
         // elements that draw them, so they don't go on groups (#2410):
         const isPaintServer = (entry.type === 'color' &&
             value &&
-            (value.gradient || value.pattern));
+            !value._isSolid());
         if (parent && reduce && !(property in parentStyle)) {
             parentStyle[property] = parentValues[property];
         }
@@ -714,7 +720,7 @@ function applyStyle(item, node, options) {
             : entry.exportFilter
                 ? entry.exportFilter(item, value)
                 : !reduce || !parent || !equals(parentStyle[property], value))) {
-            setAttributes(attrs, style, entry, isPaintServer ? value._fitTo(item) : value, values.direction, options);
+            setAttributes(attrs, style, entry, isPaintServer ? value._toPaint(item) : value, values.direction, options);
         }
     }
     // Groups don't draw shadows, so only export those of the item itself:

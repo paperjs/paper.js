@@ -232,7 +232,7 @@ class PackedSelectionTarget {
     #setColor(color) {
         if (color !== this.#color) {
             this.#color = color;
-            if (color?.type === 'gradient' || color?.type === 'pattern') {
+            if (color && !color._isSolid()) {
                 this.isSolid = false;
             }
             else {

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, GEOMETRIC_EPSILON, Color, CompoundPath, Group, Matrix, Path, Raster, Rectangle, Shape, SymbolItem, TextItem, clamp, createOutlinePath, getCurveLength, getCurveValues, getDashRuns, getPathSegments, getStrokeAlignment, getStrokeCurves, hasHandles, isDashing, transformSegments, withInheritedStyle } from "../internal.js";
+import { ChangeFlag, GEOMETRIC_EPSILON, Color, CompoundPath, FreeformImage, Group, Matrix, Path, Raster, Rectangle, Shape, SymbolItem, TextItem, clamp, createOutlinePath, getCurveLength, getCurveValues, getDashRuns, getPathSegments, getStrokeAlignment, getStrokeCurves, hasHandles, isDashing, transformSegments, withInheritedStyle } from "../internal.js";
 import { TextureAtlas, rasterizeShadowBitmap, rasterizeTextItem } from "./TextureAtlas.js";
 const { PI, abs, ceil, floor, hypot, max, min, sqrt } = Math;
 export const INVALID_U32 = 0xffffffff;
@@ -458,6 +458,7 @@ export class SceneSync {
             return idx;
         };
         const addPaintRef = (item, color, parentMatrix, worldMatrix) => {
+            color = color?._toPaint(item);
             if (color?.type === 'gradient' && color.gradient) {
                 const idx = gradLen / 12;
                 const grown = growTypedArray(gradF, gradLen, gradLen + 12);
@@ -469,21 +470,25 @@ export class SceneSync {
                 const stopCount = color.gradient.stops.length;
                 const stopWords = stopCount * 8;
                 gradStopBuf = growTypedArray(gradStopBuf, gradStopLen, gradStopLen + stopWords);
-                writeGradient(gradF, gradU, gradLen, color._fitTo(item), parentMatrix, stopStart);
+                writeGradient(gradF, gradU, gradLen, color, parentMatrix, stopStart);
                 writeGradientStops(gradStopBuf, gradStopLen, color);
                 gradLen += 12;
                 gradStopLen += stopWords;
                 return { kind: 'gradient', idx, stopStart, stopCount };
             }
             if (color?.type === 'pattern' && color.pattern) {
-                this.#hasScaledBitmaps = true;
                 const { pattern } = color;
+                // The images of freeform gradients are the same at every scale:
+                const isScaled = !(pattern instanceof FreeformImage);
+                this.#hasScaledBitmaps ||= isScaled;
                 const itemScale = hypot(worldMatrix._values[0], worldMatrix._values[1]);
-                const repeat = pattern._getRepeat();
-                const maxScale = repeat
-                    ? max(1, min(16, (maxTexDim - 4) /
-                        max(repeat.bounds.width, repeat.bounds.height, 1)))
-                    : 16;
+                const repeat = isScaled ? pattern._getRepeat() : null;
+                const maxScale = !isScaled
+                    ? 1
+                    : repeat
+                        ? max(1, min(16, (maxTexDim - 4) /
+                            max(repeat.bounds.width, repeat.bounds.height, 1)))
+                        : 16;
                 this.#maxScaledBitmapCap = max(this.#maxScaledBitmapCap, itemScale > 0 ? maxScale / itemScale : maxScale);
                 const scale = clamp(renderScale * itemScale, 1, maxScale);
                 const tile = pattern._getTileCanvas(scale);
@@ -1055,8 +1060,8 @@ export class SceneSync {
                 isOpenWithFill ||
                 align.slot !== INVALID_U32 ||
                 !!paint.shadow ||
-                !matchesColorRef(fill, fillRef) ||
-                !matchesColorRef(stroke?.color, strokeRef))
+                !matchesColorRef(item, fill, fillRef) ||
+                !matchesColorRef(item, stroke?.color, strokeRef))
                 ? null
                 : {
                     slot: itemIdx,
@@ -1108,8 +1113,8 @@ export class SceneSync {
             }
             trackSlot(owner, parentMatrix, worldMatrix, (inIsolated ||
                 !!paint.shadow ||
-                !matchesColorRef(fill, fillRef) ||
-                !matchesColorRef(stroke?.color, strokeRef))
+                !matchesColorRef(text, fill, fillRef) ||
+                !matchesColorRef(text, stroke?.color, strokeRef))
                 ? null
                 : {
                     slot: itemIdx,
@@ -1423,10 +1428,8 @@ function writePathSegments(dest, offset, segments) {
 }
 function isSimpleSolidPaint({ fill, stroke, shadow }) {
     return (!shadow &&
-        fill?.type !== 'gradient' &&
-        fill?.type !== 'pattern' &&
-        stroke?.color.type !== 'gradient' &&
-        stroke?.color.type !== 'pattern');
+        fill?._isSolid() !== false &&
+        stroke?.color._isSolid() !== false);
 }
 // Returns whether the glyphs of the outline can be placed as they are, or need
 // their path for dashes, shadows and aligned strokes:
@@ -1531,9 +1534,10 @@ function mergePatches(patches) {
         return { buf: first.buf, offsetBytes: first.offsetBytes, data };
     });
 }
-function matchesColorRef(color, ref) {
+function matchesColorRef(item, color, ref) {
+    color = color?._toPaint(item);
     return !ref
-        ? color?.type !== 'gradient' && color?.type !== 'pattern'
+        ? color?._isSolid() !== false
         : ref.kind === 'gradient'
             ? color?.type === 'gradient' &&
                 color.gradient?.stops.length === ref.stopCount
@@ -1550,8 +1554,8 @@ function patchSlotPaint(entry, parentMatrix, worldMatrix, renderScale, viewMatri
             if (paint.shadow ||
                 !!paint.fill !== entry.hasFill ||
                 !!strokeColor !== entry.hasStroke ||
-                !matchesColorRef(paint.fill, entry.fillRef) ||
-                !matchesColorRef(strokeColor, entry.strokeRef) ||
+                !matchesColorRef(target, paint.fill, entry.fillRef) ||
+                !matchesColorRef(target, strokeColor, entry.strokeRef) ||
                 hasStrokeDashes(paint.stroke) !== !!dashes ||
                 dashes && getStrokeAlignment(target) !== 'center' || (target instanceof TextItem && (target._story._runs.length !== entry.runCount ||
                 !!style.underline !== entry.hasUnderline ||
@@ -1590,15 +1594,16 @@ function patchSlotPaint(entry, parentMatrix, worldMatrix, renderScale, viewMatri
             [entry.strokeRef, strokeColor]
         ]) {
             if (ref) {
+                const paintColor = color._toPaint(target);
                 if (ref.kind === 'gradient') {
                     const buf = new ArrayBuffer(48);
                     const gradF = new Float32Array(buf);
                     const gradU = new Uint32Array(buf);
-                    writeGradient(gradF, gradU, 0, color._fitTo(target), parentMatrix, ref.stopStart);
+                    writeGradient(gradF, gradU, 0, paintColor, parentMatrix, ref.stopStart);
                     push('gradients', ref.idx * 48, gradU);
                     if (hasPaint && ref.stopCount > 0) {
                         const stops = new Float32Array(ref.stopCount * 8);
-                        writeGradientStops(stops, 0, color);
+                        writeGradientStops(stops, 0, paintColor);
                         push('gradStops', ref.stopStart * 32, stops);
                     }
                 }
@@ -1607,7 +1612,7 @@ function patchSlotPaint(entry, parentMatrix, worldMatrix, renderScale, viewMatri
                     const nextScale = clamp(renderScale * hypot(a, b), 1, ref.maxScale);
                     const uv = atlasUvs[ref.packIdx];
                     const worldToLocal = uv
-                        ? getPatternWorldToLocal(color, parentMatrix, ref.bounds)
+                        ? getPatternWorldToLocal(paintColor, parentMatrix, ref.bounds)
                         : null;
                     if (!uv ||
                         !worldToLocal ||
@@ -1659,13 +1664,13 @@ function writeColorSlot(paintF, off, color, active, texIdx, gradIdx, override) {
         paintF[off] = texIdx >= 0 ? texIdx : gradIdx;
         paintF[off + 1] = 0;
         paintF[off + 2] = 0;
-        paintF[off + 3] = color?.alpha ?? 1;
+        // The images of freeform gradients include the alpha:
+        paintF[off + 3] = color?.type === 'freeform' ? 1 : color?.alpha ?? 1;
     }
     else if (active &&
         color &&
         color.alpha > 0 &&
-        color.type !== 'gradient' &&
-        color.type !== 'pattern') {
+        color._isSolid()) {
         if (color.type === 'rgb') {
             paintF[off] = color.red;
             paintF[off + 1] = color.green;

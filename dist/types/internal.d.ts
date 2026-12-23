@@ -38,6 +38,7 @@ export * from './style/Gradient.ts';
 export * from './item/Definition.ts';
 export * from './item/ItemDefinition.ts';
 export * from './style/PatternDefinition.ts';
+export * from './style/FreeformImage.ts';
 export * from './style/SwatchDefinition.ts';
 export * from './style/Style.ts';
 export * from './scope/PaperScope.ts';

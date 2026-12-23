@@ -1,6 +1,7 @@
 import { Base, Gradient, Item, Matrix, PatternDefinition, Point, SwatchDefinition } from '../internal.ts';
 import type { ColorSpace, ColorType } from '../values/color.ts';
 import type { PointLike } from '../basic/Point.ts';
+import type { FreeformPoint } from './FreeformImage.ts';
 import type { GradientLike } from './Gradient.ts';
 import type { GradientStopLike } from './GradientStop.ts';
 import type { StyleKey } from './Style.ts';
@@ -34,6 +35,10 @@ type ColorProps = {
     matrix?: Matrix;
     alpha?: number;
 } | {
+    points: FreeformPointLike[];
+    lines?: number[][];
+    alpha?: number;
+} | {
     swatch: SwatchDefinition;
     tint?: number | null;
     origin?: PointLike;
@@ -52,7 +57,12 @@ type ColorProps = {
     angle?: number;
     alpha?: number;
 };
-type ColorComponent = number | Gradient | Point | PatternDefinition | Matrix | null;
+interface FreeformPointLike {
+    readonly point: PointLike;
+    readonly color: ColorLike;
+    readonly spread?: number;
+}
+type ColorComponent = number | Gradient | Point | PatternDefinition | Matrix | readonly FreeformPoint[] | readonly (readonly number[])[] | null;
 type GradientComponents = [
     gradient: Gradient,
     origin: Point,
@@ -306,6 +316,13 @@ export declare class Color extends Base {
      * @option gradient.radial {Boolean} controls whether the gradient is
      *     radial, as an alternative to providing a gradient object
      *
+     * @option freeform.points {Object[]} the points of a freeform gradient, see
+     *     {@link #points}
+     * @option freeform.lines {Number[][]} the lines through the points, see
+     *     {@link #lines}
+     * @option freeform.alpha {Number} the alpha of the color as a value between
+     *     `0` and `1`
+     *
      * @option pattern.pattern {PatternDefinition} the pattern whose tiles
      *     the color repeats
      * @option pattern.matrix {Matrix} the matrix that places the tiles in
@@ -394,7 +411,7 @@ export declare class Color extends Base {
      * one of the color spaces `'rgb'`, `'gray'`, `'hsb'` and `'hsl'`, as
      * {@link #convert(type)} does.
      *
-     * @values 'rgb', 'gray', 'hsb', 'hsl', 'gradient', 'pattern'
+     * @values 'rgb', 'gray', 'hsb', 'hsl', 'gradient', 'freeform', 'pattern'
      *
      * @example
      * var color = new Color(1, 0, 0);
@@ -515,7 +532,9 @@ export declare class Color extends Base {
      * @deprecated use {@link #toCss()} instead
      */
     toCSS(hex?: boolean): string;
+    _isSolid(): boolean;
     _fitTo(item?: Item | null): Color;
+    _toPaint(item: Item): Color;
     _getCanvasComponents(matrix: Matrix | null | undefined, strokeMatrix: Matrix | null | undefined): GradientComponents;
     _getEllipseMatrix(matrix: Matrix | null | undefined, strokeMatrix: Matrix | null | undefined): Matrix | null;
     _toCanvasStyle(ctx: CanvasRenderingContext2D, matrix?: Matrix | null, strokeMatrix?: Matrix | null, ellipse?: Matrix | null): string | CanvasGradient | CanvasPattern;
@@ -524,9 +543,10 @@ export declare class Color extends Base {
      * Radial gradients become ellipses, see {@link #aspect}, and the
      * stripes of linear gradients keep running across them, also when the
      * matrix scales unevenly or shears. Pattern colors transform their
-     * {@link #matrix}. Gradients that fit their item keep fitting it when
-     * they move or scale along the axes, and stay where they are otherwise, to
-     * be transformed from there.
+     * {@link #matrix}, and freeform gradients the place of their
+     * {@link #points}, whose spread stays round. Gradients that fit their item
+     * keep fitting it when they move or scale along the axes, and stay where they
+     * are otherwise, to be transformed from there.
      *
      * @param matrix the matrix to transform the color by
      */
@@ -900,6 +920,72 @@ export interface Color {
      * });
      */
     aspect: number;
+    /**
+     * {@grouptitle Freeform Gradient Components}
+     *
+     * The points of a freeform gradient, whose colors spread from them and mix in
+     * between:
+     *
+     * - `point`: {@link Point} — the place of the color, in the coordinates of
+     *   the item's parent. It moves along with the item.
+     * - `color`: {@link Color} — the color, with its alpha. It can't be a
+     *   gradient or pattern.
+     * - `spread`: {@link Number} — the radius of the disc around the point that
+     *   only has its color, between `0` and `1`, as a part of half the longer
+     *   side of the item's bounds. The default is `0`.
+     *
+     * The list can't be changed in place, only set as a whole. The colors in it
+     * can be changed.
+     *
+     * @example {@paperscript height=200}
+     * var path = Path.circle({
+     *  center: view.center,
+     *  radius: 80,
+     *  fillColor: {
+     *      points: [
+     *          { point: view.center - [50, 40], color: 'red' },
+     *          { point: view.center + [40, -30], color: 'yellow', spread: 0.2 },
+     *          { point: view.center + [0, 60], color: 'blue' }
+     *      ]
+     *  }
+     * });
+     *
+     * function onMouseMove(event) {
+     *  // Move the yellow point with the mouse:
+     *  var color = path.fillColor;
+     *  color.points = color.points.map(function(entry, i) {
+     *      return i === 1 ? Object.assign({}, entry, {
+     *          point: event.point
+     *      }) : entry;
+     *  });
+     * }
+     */
+    get points(): readonly FreeformPoint[];
+    set points(points: readonly FreeformPointLike[]);
+    /**
+     * The lines of a freeform gradient, each as a list of the indices of its
+     * {@link #points}. The colors also spread from the smooth curve through
+     * them, along which they change from one to the next. The list can't be
+     * changed in place, only set as a whole.
+     *
+     * @default []
+     *
+     * @example {@paperscript height=200}
+     * var path = Path.rectangle({
+     *  point: [20, 20],
+     *  size: [160, 160],
+     *  fillColor: {
+     *      points: [
+     *          { point: [40, 160], color: 'red' },
+     *          { point: [80, 60], color: 'yellow' },
+     *          { point: [160, 40], color: 'blue' }
+     *      ],
+     *      lines: [[0, 1, 2]]
+     *  }
+     * });
+     */
+    get lines(): readonly (readonly number[])[];
+    set lines(lines: readonly (readonly number[])[]);
     /**
      * {@grouptitle Pattern Components}
      *

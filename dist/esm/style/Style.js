@@ -451,7 +451,7 @@ export class Style extends Base {
             // descriptions of them become colors in _get():
             const color = value ? this._getOwn(key) : null;
             const type = color?.type;
-            if (type === 'gradient' && options?.gradients !== false ||
+            if (/^(gradient|freeform)$/.test(type) && options?.gradients !== false ||
                 type === 'pattern' && options?.patterns !== false) {
                 color.transform(matrix);
             }
@@ -578,14 +578,16 @@ function hasUnit(size) {
     return isNaN(+size);
 }
 // Returns whether the description of a color uses a swatch, gradient or
-// pattern, which keep the colors that use them, see Color#_changed():
+// pattern, which keep the colors that use them, see Color#_changed(), or the
+// colors of a freeform gradient, which can refer to swatches:
 function isSharedColor(value) {
     const [first] = Array.isArray(value) ? value : [value];
     return (first instanceof Base && !(first instanceof Color) ||
-        /^(swatch|gradient|pattern)$/.test(first) ||
+        /^(swatch|gradient|freeform|pattern)$/.test(first) ||
         isPlainObject(first) && !!(first.swatch ||
             first.gradient ||
             first.pattern ||
+            first.points ||
             first.stops));
 }
 // Returns the value as a style keeps it, see Style#_set():
@@ -627,10 +629,7 @@ function getInheritedStyle(key) {
 }
 function getValueKey(value) {
     if (value instanceof Color) {
-        const { type } = value;
-        return type === 'gradient' || type === 'pattern'
-            ? null
-            : `${type},${value.components}`;
+        return value._isSolid() ? `${value.type},${value.components}` : null;
     }
     else {
         return value instanceof Point ? `${value.x},${value.y}` : `${value}`;

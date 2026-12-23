@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 var _a;
-import { Base, ChangeFlag, EPSILON, Formatter, Gradient, Item, Matrix, PatternDefinition, Point, Rectangle, SwatchDefinition, clamp, colorTypes, convertColor, deprecate, equals, getContext, inject, isPlainObject, isZero, parseCssColor, registerClasses, serialize } from "../internal.js";
+import { Base, ChangeFlag, EPSILON, Formatter, FreeformImage, Gradient, Item, Matrix, PatternDefinition, Point, Rectangle, SwatchDefinition, TextItem, clamp, colorTypes, convertColor, deprecate, equals, getContext, getFrozenCopy, inject, isPlainObject, isZero, parseCssColor, registerClasses, serialize } from "../internal.js";
 const { abs, max, min, random, round } = Math;
 // How far inside the radius the highlight of a radial gradient is kept:
 const highlightInset = 0.1;
@@ -174,11 +174,13 @@ function parseColor(args) {
                     : 'hsb'
                 : 'gradient' in arg || 'stops' in arg || 'radial' in arg
                     ? 'gradient'
-                    : 'pattern' in arg
-                        ? 'pattern'
-                        : 'gray' in arg
-                            ? 'gray'
-                            : 'rgb';
+                    : 'points' in arg
+                        ? 'freeform'
+                        : 'pattern' in arg
+                            ? 'pattern'
+                            : 'gray' in arg
+                                ? 'gray'
+                                : 'rgb';
         values = [...colorTypes[type].map(name => arg[name]), arg.alpha];
         // Allow implicit definition of gradients through stops / radial properties:
         if (type === 'gradient' && values[0] == null && 'stops' in arg) {
@@ -194,7 +196,7 @@ function parseColor(args) {
     else if (arg instanceof PatternDefinition) {
         type = 'pattern';
     }
-    else {
+    else if (type !== 'freeform') {
         // Read numbers and array-likes, and the defaults for anything else:
         values = typeof arg === 'number' ? values : arg?.length != null ? arg : [];
         type ??= values.length && values.length < 3 ? 'gray' : 'rgb';
@@ -263,6 +265,17 @@ function getNamedColor(name) {
         }
     }
     return color;
+}
+// Returns the list of points of a freeform gradient, or its lines, as a string:
+function formatList(list) {
+    const entries = list.map(entry => Array.isArray(entry)
+        ? formatList(entry)
+        : isPlainObject(entry)
+            ? `{ ${Object.entries(entry)
+                .map(([key, value]) => `${key}: ${value}`)
+                .join(', ')} }`
+            : entry);
+    return `[${entries.join(', ')}]`;
 }
 /**
  * All properties and functions that expect color values in the form
@@ -420,7 +433,8 @@ export class Color extends Base {
         const { components } = this;
         const hasAlpha = this.#alpha != null;
         // Leave out the aspect of circles, and with it what isn't set before it,
-        // and the identity matrix of patterns, unless the alpha follows:
+        // the identity matrix of patterns and empty lines, unless the alpha
+        // follows:
         if (this.#type === 'gradient' && components[4] === 1 && !hasAlpha) {
             components.length = this.#isFitted()
                 ? components[1]
@@ -432,6 +446,11 @@ export class Color extends Base {
         }
         if (this.#type === 'pattern' &&
             components[1].isIdentity() &&
+            !hasAlpha) {
+            components.length = 1;
+        }
+        if (this.#type === 'freeform' &&
+            !components[1]?.length &&
             !hasAlpha) {
             components.length = 1;
         }
@@ -472,7 +491,6 @@ export class Color extends Base {
         this._canvasStyle = null;
         if (this.#placed) {
             this.#placed._canvasStyle = null;
-            this.#placed.#alpha = this.#alpha;
         }
     }
     _changed() {
@@ -507,7 +525,7 @@ export class Color extends Base {
      * one of the color spaces `'rgb'`, `'gray'`, `'hsb'` and `'hsl'`, as
      * {@link #convert(type)} does.
      *
-     * @values 'rgb', 'gray', 'hsb', 'hsl', 'gradient', 'pattern'
+     * @values 'rgb', 'gray', 'hsb', 'hsl', 'gradient', 'freeform', 'pattern'
      *
      * @example
      * var color = new Color(1, 0, 0);
@@ -684,14 +702,18 @@ export class Color extends Base {
         const properties = colorTypes[this.#type];
         const parts = [];
         // Gradients and patterns have objects among their components:
-        const isObject = /^(gradient|pattern)$/.test(this.#type);
+        const isObject = !this._isSolid();
         const { instance } = Formatter;
         for (const [i, name] of properties.entries()) {
             const value = this.#components[i];
             if (value != null) {
                 parts.push(i === 1 && this.#isFitted()
                     ? `angle: ${instance.number(value)}`
-                    : `${name}: ${isObject ? value : instance.number(value)}`);
+                    : `${name}: ${Array.isArray(value)
+                        ? formatList(value)
+                        : isObject
+                            ? value
+                            : instance.number(value)}`);
             }
         }
         if (this.#alpha != null) {
@@ -707,9 +729,7 @@ export class Color extends Base {
      * @return a CSS string representation of the color
      */
     toCss(hex) {
-        const isCached = (!hex &&
-            this.#type !== 'gradient' &&
-            this.#type !== 'pattern');
+        const isCached = !hex && this._isSolid();
         if (isCached && typeof this._canvasStyle === 'string') {
             return this._canvasStyle;
         }
@@ -734,6 +754,10 @@ export class Color extends Base {
         deprecate('Color#toCSS() is deprecated, use Color#toCss() instead.');
         return this.toCss(hex);
     }
+    // Whether the color is in a color space, not a gradient or pattern:
+    _isSolid() {
+        return !/^(gradient|freeform|pattern)$/.test(this.#type);
+    }
     // Whether the color is a gradient without points, which fits its item:
     #isFitted() {
         return (this.#type === 'gradient' &&
@@ -747,25 +771,60 @@ export class Color extends Base {
         if (!this.#isFitted()) {
             return this;
         }
-        let box = item?.getBounds() ?? new Rectangle();
-        if (item && this.#key === 'strokeColor') {
-            const [x, y] = Matrix._getCircleExtents(item.strokeWidth ?? 0, item.strokeScaling === false ? null : item._matrix);
-            box = box.expand(x, y);
-        }
         const [gradient, angle] = this.#components;
-        const components = fitGradient(gradient, angle ?? 0, box);
-        // Keep the same color for the item, by which SVG knows its definition, and
-        // its canvas style while the place stays the same:
-        let placed = this.#placed;
-        if (!placed || placed.#owner !== item) {
-            placed = this.#placed = _a.#create('gradient', components, this.#alpha);
-            placed.#owner = item;
-        }
-        else if (!equals(placed.#components, components)) {
+        const placed = this.#getPlaced('gradient', item);
+        const components = fitGradient(gradient, angle ?? 0, this.#getBox(item));
+        // Keep the canvas style while the place stays the same:
+        if (!equals(placed.#components, components)) {
             placed.#components = components;
             placed._canvasStyle = null;
         }
+        placed.#alpha = this.#alpha;
         return placed;
+    }
+    // Returns the color as renderers draw it in the item: gradients that fit the
+    // item in their place, and freeform ones as a pattern of their image, which
+    // includes the alpha:
+    _toPaint(item) {
+        if (this.#type !== 'freeform') {
+            return this._fitTo(item);
+        }
+        const box = this.#getBox(item);
+        // Cover all that is drawn: miters and caps reach out of the box of strokes,
+        // and letters out of that of text.
+        let area = box;
+        if (this.#key === 'strokeColor') {
+            area = area.unite(item.getStrokeBounds());
+        }
+        if (item instanceof TextItem) {
+            const [x, y] = Matrix._getCircleExtents(+item.fontSize || 0, item._matrix);
+            area = area.expand(x, y);
+        }
+        const placed = this.#getPlaced('pattern', item);
+        const image = (placed.#components[0] ??= new FreeformImage());
+        const [points = [], lines = []] = this.#components;
+        placed.#components[1] = image._draw(points, lines, this.alpha, box, area);
+        return placed;
+    }
+    // Returns the color that the item is drawn with in place of this one. It
+    // stays the same for the item, by which SVG knows its definition:
+    #getPlaced(type, item) {
+        let placed = this.#placed;
+        if (!placed || placed.#type !== type || placed.#owner !== item) {
+            placed = this.#placed = _a.#create(type, [], null);
+            placed.#owner = item;
+        }
+        return placed;
+    }
+    // Returns the box in the coordinates of the item's parent that gradients fit,
+    // see #_fitTo():
+    #getBox(item) {
+        const box = item?.getBounds() ?? new Rectangle();
+        if (item && this.#key === 'strokeColor') {
+            const [x, y] = Matrix._getCircleExtents(item.strokeWidth ?? 0, item.strokeScaling === false ? null : item._matrix);
+            return box.expand(x, y);
+        }
+        return box;
     }
     // Returns the item that the color belongs to. Linked text items share their
     // colors, so they fit the first:
@@ -851,9 +910,10 @@ export class Color extends Base {
      * Radial gradients become ellipses, see {@link #aspect}, and the
      * stripes of linear gradients keep running across them, also when the
      * matrix scales unevenly or shears. Pattern colors transform their
-     * {@link #matrix}. Gradients that fit their item keep fitting it when
-     * they move or scale along the axes, and stay where they are otherwise, to
-     * be transformed from there.
+     * {@link #matrix}, and freeform gradients the place of their
+     * {@link #points}, whose spread stays round. Gradients that fit their item
+     * keep fitting it when they move or scale along the axes, and stay where they
+     * are otherwise, to be transformed from there.
      *
      * @param matrix the matrix to transform the color by
      */
@@ -868,6 +928,12 @@ export class Color extends Base {
             this.#components = components;
             transformGradient(components, components, matrix);
             this._changed();
+        }
+        else if (this.#type === 'freeform') {
+            this.points = (this.points ?? []).map(entry => ({
+                ...entry,
+                point: matrix._transformPoint(entry.point)
+            }));
         }
         else if (this.#type === 'pattern') {
             ;
@@ -945,6 +1011,21 @@ export class Color extends Base {
     }
     static {
         registerClasses({ Color: this });
+        // Copies the points of a freeform gradient, whose colors tell it of their
+        // changes:
+        const parsePoints = function (value) {
+            return Object.freeze((value ?? []).map(entry => {
+                const color = new _a(entry.color);
+                if (!color._isSolid()) {
+                    throw new Error(`Invalid color of a freeform gradient point: '${color.type}'.`);
+                }
+                return Object.freeze({
+                    point: Object.freeze(new Point(entry.point)),
+                    color: _a._setOwner(color, this),
+                    spread: clamp(entry.spread ?? 0, 0, 1)
+                });
+            }));
+        };
         // Produce getters and setters for the various color components known by
         // the different color types. Requesting any of these components on any
         // color internally converts the color to the required type and then
@@ -983,8 +1064,12 @@ export class Color extends Base {
                             ? parseShared(value => PatternDefinition.from(value))
                             : // The matrix that places the tiles, a copy:
                                 (value) => value ? new Matrix(value) : new Matrix()
-                        : // Numbers aren't clamped here, only when producing CSS:
-                            (value) => Number(value) || 0;
+                        : name === 'points'
+                            ? parsePoints
+                            : name === 'lines'
+                                ? (value) => getFrozenCopy((value ?? []))
+                                : // Numbers aren't clamped here, only when producing CSS:
+                                    (value) => Number(value) || 0;
                 componentParsers[type][index] = parser;
                 inject(this.prototype, {
                     get [name]() {
