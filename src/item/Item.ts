@@ -4800,6 +4800,10 @@ export interface Item extends ItemStyleProperties {
  * exported. Items are created without being inserted, except for layers,
  * which go into the active project, unless they are inside other items.
  *
+ * In projects whose host has definitions, see `paper/hosted`, a list that holds
+ * only one string starting with `@` refers to the definition of that key, so
+ * data such as `['@home']` can't be imported there.
+ *
  * @param json the JSON data to import
  * @return the imported value
  */
@@ -4821,7 +4825,8 @@ export function insertLayers<T>(value: T, project: Project): T {
 // Imports JSON data into the target if it is of the class of the data's root,
 // see Item#importJson() and Project#importJson(). The host of the target's
 // project, or else of the active one, resolves references of the form
-// `['@key']`, and the target keeps the fields in `exclude`:
+// `['@key']` if it has definitions, and the target keeps the fields in
+// `exclude`:
 export function importJsonInto(
   json: string | any[],
   target?: Item | null,
@@ -4852,7 +4857,7 @@ export function importJsonInto(
         }
         return new ctor(...args)
       },
-      hosting && (key => hosting.getDefinition(key))
+      hosting?.hasDefinitions ? key => hosting.getDefinition(key) : null
     )
   )
 }

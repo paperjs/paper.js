@@ -431,6 +431,10 @@ export class DocumentHosting implements Hosting {
       : changes
   }
 
+  get hasDefinitions(): boolean {
+    return !!this.host.getDefinition
+  }
+
   // Each definition loads once, and keeps its key, which it exports as its
   // reference:
   getDefinition(key: string): HostDefinition {

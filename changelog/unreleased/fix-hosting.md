@@ -8,5 +8,6 @@
 - Hosted: Imported JSON and SVG text no longer takes
   `Project#currentTextStyle`.
 - Hosted: `importJson()` finds the symbols, patterns and swatches of the host,
-  as `Project#importJson()` does.
+  as `Project#importJson()` does. If the host has any, a list with only one
+  string that starts with `@` is a reference to them, not data.
 - Hosted: `Project#hasChanges()` no longer reports changed data of removed items.
