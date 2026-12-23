@@ -51,8 +51,7 @@ const entries: Partial<Record<keyof Features, string>> = {
   canvasRenderer: 'renderers/canvas',
   effects: 'core',
   tween: 'core',
-  raster: 'core',
-  hosted: 'hosted'
+  raster: 'core'
 }
 
 /**
