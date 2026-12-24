@@ -26,6 +26,7 @@ export * from './boolean/operations.ts';
 export * from './offset/outline.ts';
 export * from './offset/offset.ts';
 export * from './canvas/canvasProvider.ts';
+export * from './canvas/PixelCover.ts';
 export * from './canvas/blendModes.ts';
 export * from './canvas/overlay.ts';
 export * from './canvas/CanvasRenderer.ts';

@@ -29,13 +29,6 @@ fn toClip(p: vec2<f32>) -> vec4<f32> {
   return vec4<f32>(p.x / u.size.x * 2.0 - 1.0, 1.0 - p.y / u.size.y * 2.0, 0.0, 1.0);
 }
 
-// Paths smaller than a point only show one, see drawPathSelection():
-fn isSmall(edges: vec4<f32>) -> bool {
-  let x = abs(dot(u.row0.xy, edges.xy)) + abs(dot(u.row0.xy, edges.zw));
-  let y = abs(dot(u.row1.xy, edges.xy)) + abs(dot(u.row1.xy, edges.zw));
-  return max(x, y) < u.row1.w;
-}
-
 const HIDDEN = vec4<f32>(2.0, 2.0, 2.0, 1.0);
 
 struct CurveOut {
@@ -49,14 +42,11 @@ fn curveVertex(
   @builtin(vertex_index) index: u32,
   @location(0) p01: vec4<f32>,
   @location(1) p23: vec4<f32>,
-  @location(2) edges: vec4<f32>,
-  @location(3) color: vec4<f32>,
-  @location(4) sizeClass: u32
+  @location(2) color: vec4<f32>,
+  @location(3) sizeClass: u32
 ) -> CurveOut {
   var out: CurveOut;
   out.color = color;
-  out.position = HIDDEN;
-  if isSmall(edges) { return out; }
   let p0 = toPixels(p01.xy);
   let p1 = toPixels(p01.zw);
   let p2 = toPixels(p23.xy);
@@ -95,22 +85,20 @@ struct MarkerOut {
 @vertex
 fn markerVertex(
   @builtin(vertex_index) index: u32,
-  @location(0) positions: vec4<f32>,
-  @location(1) edges: vec4<f32>,
-  @location(2) color: vec4<f32>,
-  @location(3) shape: u32
+  @location(0) position: vec2<f32>,
+  @location(1) color: vec4<f32>,
+  @location(2) shape: u32
 ) -> MarkerOut {
   var out: MarkerOut;
   out.color = color;
-  out.shape = shape % ${MarkerShape.FIRST}u;
+  out.shape = shape;
   out.position = HIDDEN;
-  let small = isSmall(edges);
   let size = select(u.size.z, u.row1.w, out.shape <= ${MarkerShape.SELECTED_POINT}u);
   let isPosition = out.shape == ${MarkerShape.POSITION}u;
-  if (size <= 0.0 && !isPosition) || (small && shape < ${MarkerShape.FIRST}u) { return out; }
+  if size <= 0.0 && !isPosition { return out; }
   let reach = select(size * 0.5, size + u.row0.w, isPosition) + 0.5;
   out.offset = (vec2<f32>(f32(index & 1u), f32(index >> 1u)) * 2.0 - 1.0) * reach;
-  out.position = toClip(toPixels(select(positions.xy, positions.zw, small)) + out.offset);
+  out.position = toClip(toPixels(position) + out.offset);
   return out;
 }
 
@@ -278,15 +266,13 @@ export class SelectionPipeline {
         this.#curves = createPart('curve', CURVE_STRIDE, [
             [0, 'float32x4'],
             [4, 'float32x4'],
-            [8, 'float32x4'],
-            [12, 'unorm8x4'],
-            [13, 'uint32']
-        ]);
-        this.#markers = createPart('marker', MARKER_STRIDE, [
-            [0, 'float32x4'],
-            [4, 'float32x4'],
             [8, 'unorm8x4'],
             [9, 'uint32']
+        ]);
+        this.#markers = createPart('marker', MARKER_STRIDE, [
+            [0, 'float32x2'],
+            [2, 'unorm8x4'],
+            [3, 'uint32']
         ]);
     }
     #write(buffer, data) {

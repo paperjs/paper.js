@@ -88,14 +88,7 @@ export interface SelectionTarget {
     addBounds(bounds: Rectangle, matrix: Matrix, color: Color | null): void;
     addPosition(point: Point, color: Color | null): void;
 }
-export declare class CanvasSelectionTarget implements SelectionTarget {
-    #private;
-    constructor(ctx: CanvasRenderingContext2D, size: number, pixelRatio: number, viewSize?: Size);
-    startItem(item: Item, matrix: Matrix, color: Color | null): boolean;
-    addPath(path: Path, matrix: Matrix, color: Color | null): void;
-    addBounds(bounds: Rectangle, matrix: Matrix, color: Color | null): void;
-    addPosition({ x, y }: Point, color: Color | null): void;
-}
+export declare function drawSelections(project: Project, ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number, viewSize?: Size): void;
 export declare function emitDrawSelection(item: Item, ctx: CanvasRenderingContext2D, matrix: Matrix, size: number, pixelRatio: number, color?: Color | null): boolean;
 export declare function drawSelection(item: Item, target: SelectionTarget, matrix: Matrix): void;
 export declare function drawItemSelected(item: Item, target: SelectionTarget, matrix: Matrix, groupColor: Color | null): void;

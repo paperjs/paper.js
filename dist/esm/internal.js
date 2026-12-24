@@ -40,6 +40,7 @@ export * from "./boolean/operations.js";
 export * from "./offset/outline.js";
 export * from "./offset/offset.js";
 export * from "./canvas/canvasProvider.js";
+export * from "./canvas/PixelCover.js";
 export * from "./canvas/blendModes.js";
 export * from "./canvas/overlay.js";
 export * from "./canvas/CanvasRenderer.js";

@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 import { SegmentSelection } from "../internal.js";
-const { PI, abs, max } = Math;
+const { PI } = Math;
 const coords = new Array(6);
 // NOTE: See Item#_drawGeometry()
 export function drawPathGeometry(path, ctx, matrix) {
@@ -19,42 +19,16 @@ export function drawPathGeometry(path, ctx, matrix) {
         ctx.closePath();
     }
 }
-// Leaves out paths outside of the view when its size is passed:
-export function drawPathSelection(path, ctx, matrix, viewSize) {
-    const { handleSize, segmentSize } = path._project._scope.settings;
-    // segmentSize is null by default, which falls back on handleSize:
-    const size = segmentSize ?? handleSize;
-    // Paths smaller than the square of a point disappear under it, so one
-    // square in their middle stands for the outline and all points, which keeps
-    // large selections of small paths fast. Those with selected segments are
-    // being edited and keep it all, and empty paths draw nothing:
-    const { x: left, y: top, width, height } = path.internalBounds;
-    const [a, b, c, d, tx, ty] = matrix._values;
-    const centerX = left + width / 2;
-    const centerY = top + height / 2;
-    const x = centerX * a + centerY * c + tx;
-    const y = centerX * b + centerY * d + ty;
-    const extentX = abs(a) * width + abs(c) * height;
-    const extentY = abs(b) * width + abs(d) * height;
-    // The handles of selected segments can reach into the view from outside:
-    if (viewSize &&
-        !path._segmentSelection && (abs(x - viewSize.width / 2) > (viewSize.width + extentX) / 2 + size ||
-        abs(y - viewSize.height / 2) > (viewSize.height + extentY) / 2 + size)) {
-        return;
-    }
-    const extent = path._segmentSelection || path.isEmpty() ? Infinity : max(extentX, extentY);
-    // Reading the fill style back from the context is slow, so the points get it
-    // once per path, to set it again after their white squares:
-    const { fillStyle } = ctx;
-    if (extent < size) {
-        drawPoint(ctx, x, y, size, fillStyle, false);
-    }
-    else {
+// Draws the selection of a path without the squares of its points that are
+// marked as hidden, where the path's own points start at the given index, and
+// without its outline if that is hidden too:
+export function drawPathSelection(path, ctx, matrix, handleSize, segmentSize, hidden, start, isOutlineHidden) {
+    if (!isOutlineHidden) {
         ctx.beginPath();
         drawSegments(ctx, path, matrix);
         ctx.stroke();
-        drawHandles(ctx, path, matrix, handleSize, size, fillStyle);
     }
+    drawHandles(ctx, path, matrix, handleSize, segmentSize, hidden, start);
 }
 // Draws the square of a point, with a white square inside that is 1px smaller
 // on all sides if the point isn't selected and the size is big enough:
@@ -78,15 +52,13 @@ function drawHandle(ctx, pX, pY, hX, hY, half) {
         ctx.fill();
     }
 }
-function drawHandles(ctx, path, matrix, handleSize, segmentSize, fillStyle) {
+function drawHandles(ctx, path, matrix, handleSize, segmentSize, hidden, index) {
+    // Reading the fill style back from the context is slow, so the points get it
+    // once per path, to set it again after their white squares:
+    const { fillStyle } = ctx;
     const handleHalf = handleSize / 2;
-    const half = segmentSize / 2;
     const hasSelection = path._segmentSelection > 0;
     const [a, b, c, d, tx, ty] = matrix._values;
-    // The last point that was drawn:
-    let lastX = NaN;
-    let lastY = NaN;
-    let lastSelection = 0;
     for (const segment of path._segments) {
         let selection = 0;
         let pX;
@@ -110,17 +82,8 @@ function drawHandles(ctx, path, matrix, handleSize, segmentSize, fillStyle) {
             pX = x * a + y * c + tx;
             pY = x * b + y * d + ty;
         }
-        // Points of the same kind inside the square of the one before them
-        // would only cover it, so paths with many points close to each other
-        // draw few of them:
-        if (segmentSize > 0 &&
-            !(selection === lastSelection &&
-                abs(pX - lastX) < half &&
-                abs(pY - lastY) < half)) {
+        if (segmentSize > 0 && !hidden[index++]) {
             drawPoint(ctx, pX, pY, segmentSize, fillStyle, !!(selection & SegmentSelection.POINT));
-            lastX = pX;
-            lastY = pY;
-            lastSelection = selection;
         }
     }
 }

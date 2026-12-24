@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Color, DrawEvent, Group, Item, ItemSelection, Matrix, Point, Rectangle, Size, SymbolItem, blend, clamp, drawPathSelection, getCanvas, getContext, getDashPattern, getInheritedKey, getPathSegments, getStrokeAlignment, getWindow, isInheritingStyle, keepInherited, nativeBlendModes, releaseCanvas, maxKeptArea, resetContext, withInheritedStyle } from "../internal.js";
+import { Color, DrawEvent, Group, Item, ItemSelection, Matrix, PixelCover, Point, Rectangle, Size, SymbolItem, blend, clamp, drawPathSelection, getCanvas, getContext, getDashPattern, getInheritedKey, getPathSegments, getStrokeAlignment, getWindow, isInheritingStyle, keepInherited, nativeBlendModes, releaseCanvas, maxKeptArea, resetContext, withInheritedStyle } from "../internal.js";
 const { PI, abs, hypot, max, min } = Math;
 const zeroPoint = new Point();
 const pathCoords = [];
@@ -1008,33 +1008,72 @@ export function callDrawHandlers(project, ctx, matrix, pixelRatio, view) {
     }
     return prevented;
 }
-// Draws selections on a canvas, leaving out the outlines of paths outside of
-// the view when its size is passed. Project#draw() doesn't need to, as it skips
-// such items, see isItemShown():
-export class CanvasSelectionTarget {
+// Fewer points than this are fast to draw without finding the covered ones:
+const minCoveredPoints = 1000;
+// Draws selections on a canvas. When the size of the view is passed, it leaves
+// out paths outside of it, and with many points also the squares and outlines
+// that the squares after them cover, for which it collects the paths first:
+class CanvasSelectionTarget {
     #ctx;
-    #size;
+    #handleSize;
+    #segmentSize;
     #pixelRatio;
     #viewSize;
     #color;
-    constructor(ctx, size, pixelRatio, viewSize) {
+    #parts = [];
+    // The number of points of all these paths:
+    #count = 0;
+    // Half the widths and heights of their outlines added up:
+    #extent = 0;
+    constructor(ctx, { handleSize, segmentSize }, pixelRatio, viewSize) {
         this.#ctx = ctx;
-        this.#size = size;
+        this.#handleSize = handleSize;
+        // The segment size is null by default, which falls back on handleSize:
+        this.#segmentSize = segmentSize ?? handleSize;
         this.#pixelRatio = pixelRatio;
         this.#viewSize = viewSize;
     }
     startItem(item, matrix, color) {
-        this.#setColor(color);
-        return emitDrawSelection(item, this.#ctx, matrix, this.#size, this.#pixelRatio, color);
+        if (item.responds('drawselection')) {
+            // The handler draws over the items before it:
+            this.finish();
+        }
+        return emitDrawSelection(item, this.#ctx, matrix, this.#handleSize, this.#pixelRatio, color);
     }
     addPath(path, matrix, color) {
-        this.#setColor(color);
-        drawPathSelection(path, this.#ctx, matrix, this.#viewSize);
+        const { x: left, y: top, width, height } = path.internalBounds;
+        const [a, b, c, d, tx, ty] = matrix._values;
+        const centerX = left + width / 2;
+        const centerY = top + height / 2;
+        const x = centerX * a + centerY * c + tx;
+        const y = centerX * b + centerY * d + ty;
+        // Half the size of the outline, with its line:
+        const extentX = (abs(a) * width + abs(c) * height) / 2 + 0.5;
+        const extentY = (abs(b) * width + abs(d) * height) / 2 + 0.5;
+        const size = this.#segmentSize;
+        const viewSize = this.#viewSize;
+        if (!viewSize ||
+            // The handles of selected segments can reach into the view from outside:
+            path._segmentSelection ||
+            abs(x - viewSize.width / 2) <= viewSize.width / 2 + extentX + size &&
+                abs(y - viewSize.height / 2) <= viewSize.height / 2 + extentY + size) {
+            this.#parts.push({
+                path,
+                matrix,
+                color,
+                start: this.#count,
+                edges: [x - extentX, y - extentY, x + extentX, y + extentY],
+                isHidden: false
+            });
+            this.#count += path._segments.length;
+            this.#extent += extentX + extentY;
+        }
     }
     addBounds(bounds, matrix, color) {
         const ctx = this.#ctx;
-        const size = this.#size;
+        const size = this.#handleSize;
         const half = size / 2;
+        this.finish();
         this.#setColor(color);
         ctx.beginPath();
         drawRectangle(ctx, bounds, matrix);
@@ -1046,8 +1085,9 @@ export class CanvasSelectionTarget {
     }
     addPosition({ x, y }, color) {
         const ctx = this.#ctx;
-        const half = this.#size / 2;
-        const end = this.#size + 1;
+        const half = this.#handleSize / 2;
+        const end = this.#handleSize + 1;
+        this.finish();
         this.#setColor(color);
         ctx.beginPath();
         ctx.arc(x, y, half, 0, PI * 2, true);
@@ -1057,12 +1097,73 @@ export class CanvasSelectionTarget {
         }
         ctx.stroke();
     }
+    // Draws the paths that were added since the last time:
+    finish() {
+        const parts = this.#parts;
+        if (parts.length) {
+            const hidden = this.#findHidden();
+            for (const { path, matrix, color, start, isHidden } of parts) {
+                this.#setColor(color);
+                drawPathSelection(path, this.#ctx, matrix, this.#handleSize, this.#segmentSize, hidden, start, isHidden);
+            }
+            this.#parts = [];
+            this.#count = 0;
+            this.#extent = 0;
+        }
+    }
+    // Goes from the last point to the first to mark those that later ones cover,
+    // and the outlines:
+    #findHidden() {
+        const parts = this.#parts;
+        const size = this.#segmentSize;
+        const half = size / 2;
+        const hidden = new Uint8Array(this.#count);
+        if (this.#viewSize &&
+            size > 0 &&
+            this.#count >= minCoveredPoints &&
+            // Zoomed in, when points are more than two squares apart on average,
+            // hardly any are covered:
+            this.#extent <= this.#count * size) {
+            const cover = new PixelCover(this.#viewSize);
+            for (let i = parts.length - 1; i >= 0; i--) {
+                const part = parts[i];
+                const { path, matrix, color, start, edges } = part;
+                const [a, b, c, d, tx, ty] = matrix._values;
+                const isOpaque = !color || color._isSolid() && color.alpha === 1;
+                for (let j = path._segments.length - 1; j >= 0; j--) {
+                    const { _x: x, _y: y } = path._segments[j]._point;
+                    const left = x * a + y * c + tx - half;
+                    const top = x * b + y * d + ty - half;
+                    if (cover.includes(left, top, left + size, top + size)) {
+                        hidden[start + j] = 1;
+                    }
+                    else if (isOpaque) {
+                        cover.add(left, top, left + size, top + size);
+                    }
+                }
+                part.isHidden = cover.includes(...edges);
+            }
+        }
+        return hidden;
+    }
     #setColor(color) {
         if (color !== this.#color) {
             this.#color = color;
             setSelectionColor(this.#ctx, color);
         }
     }
+}
+// Draws the selection of all selected items in the project, see
+// CanvasSelectionTarget for the size of the view:
+export function drawSelections(project, ctx, matrix, pixelRatio, viewSize) {
+    const target = new CanvasSelectionTarget(ctx, project._scope.settings, pixelRatio, viewSize);
+    ctx.save();
+    ctx.lineWidth = 1;
+    for (const item of Object.values(project._selectionItems)) {
+        drawSelection(item, target, matrix);
+    }
+    target.finish();
+    ctx.restore();
 }
 function setSelectionColor(ctx, color) {
     ctx.strokeStyle = ctx.fillStyle = (color?._toCanvasStyle(ctx) ??

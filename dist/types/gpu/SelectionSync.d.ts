@@ -1,7 +1,7 @@
 import type { Item } from '../item/Item.ts';
 import type { Project } from '../item/Project.ts';
-export declare const CURVE_STRIDE = 14;
-export declare const MARKER_STRIDE = 10;
+export declare const CURVE_STRIDE = 10;
+export declare const MARKER_STRIDE = 4;
 export declare const SIZE_CLASS_COUNT = 36;
 export declare const MarkerShape: {
     POINT: number;
@@ -9,7 +9,6 @@ export declare const MarkerShape: {
     CORNER: number;
     HANDLE: number;
     POSITION: number;
-    FIRST: number;
 };
 /**
  * A selection in the coordinates of its project. The curves are sorted by their

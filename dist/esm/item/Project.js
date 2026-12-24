@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Item, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Size, Style, SwatchDefinition, SymbolDefinition, View, addDefinitions, defineEvents, canDrawInSteps, createDrawState, drawIsolatedItems, drawItem, CanvasSelectionTarget, drawSelection, deprecate, exportJson, getFeature, getItems, hitTest, hitTestAll, hitTestChildren, importJsonInto, insertItems, insertLayers, registerClasses, releaseShelves, removeItems, serialize } from "../internal.js";
+import { ChangeFlag, Item, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Size, Style, SwatchDefinition, SymbolDefinition, View, addDefinitions, defineEvents, canDrawInSteps, createDrawState, drawIsolatedItems, drawItem, drawSelections, deprecate, exportJson, getFeature, getItems, hitTest, hitTestAll, hitTestChildren, importJsonInto, insertItems, insertLayers, registerClasses, releaseShelves, removeItems, serialize } from "../internal.js";
 /**
  * A Project object in Paper.js is what usually is referred to as the document:
  * The top level object that holds all the items contained in the scene graph.
@@ -1051,14 +1051,7 @@ export class Project extends PaperScopeItem {
         this._needsPieces ||= state.needsPieces;
         // Draw the selection of the selected items in the project:
         if (this._selectionCount > 0) {
-            ctx.save();
-            ctx.lineWidth = 1;
-            const items = this._selectionItems;
-            const target = new CanvasSelectionTarget(ctx, this._scope.settings.handleSize, pixelRatio);
-            for (const key in items) {
-                drawSelection(items[key], target, matrix);
-            }
-            ctx.restore();
+            drawSelections(this, ctx, matrix, pixelRatio, view?._viewSize);
         }
     }
     static {

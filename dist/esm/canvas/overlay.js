@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { CanvasSelectionTarget, callDrawHandlers, drawSelection, getInsets, getStyles } from "../internal.js";
+import { callDrawHandlers, drawSelections, getInsets, getStyles } from "../internal.js";
 // Places `layer` over `element`, sized to `width` x `height`, right after
 // `anchor` (which defaults to `element`, or the `<svg>` element for the SVG
 // renderer so the 2D overlay sits above it):
@@ -95,13 +95,7 @@ export function drawSceneOverlay(view, element, overlay, project, isViewDrawn, {
             draw = ctx => {
                 prevented = callDrawHandlers(project, ctx, matrix, pixelRatio, view);
                 if (hasSelection) {
-                    const target = new CanvasSelectionTarget(ctx, project._scope.settings.handleSize, pixelRatio, view._viewSize);
-                    ctx.save();
-                    ctx.lineWidth = 1;
-                    for (const item of Object.values(project._selectionItems)) {
-                        drawSelection(item, target, matrix);
-                    }
-                    ctx.restore();
+                    drawSelections(project, ctx, matrix, pixelRatio, view._viewSize);
                 }
             };
         }
