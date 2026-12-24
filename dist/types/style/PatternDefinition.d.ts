@@ -81,8 +81,8 @@ export declare class PatternDefinition extends ItemDefinition {
         bottomInFront: boolean;
     };
     _changed(flags: number): void;
-    _addOwner(color: Color): void;
-    _removeOwner(color: Color): void;
+    _addUser(color: Color): void;
+    _removeUser(color: Color): void;
     /**
      * The size of the tiles, without their {@link #spacing}. The item isn't
      * clipped by its tile: parts that reach beyond it lie over the tiles around

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Base, GradientStop, getUid, isPlainObject, registerClasses, serialize } from "../internal.js";
+import { Base, ColorUsers, GradientStop, SwatchDefinition, getUid, isPlainObject, registerClasses, serialize } from "../internal.js";
 /**
  * The Gradient object.
  *
@@ -67,7 +67,7 @@ export class Gradient extends Base {
     #stops;
     #radial;
     // The gradient colors and swatches that use this gradient:
-    #owners = new Set();
+    #users = new ColorUsers();
     constructor(stops, radial) {
         super();
         // Use UID here since Gradients are exported through dictionary.add().
@@ -92,19 +92,22 @@ export class Gradient extends Base {
         // Notify the gradient colors, so they can notify the items they belong to.
         // Colors that refer to a swatch with the gradient hear of it from the
         // swatch, see SwatchDefinition#_changed():
-        for (const owner of this.#owners) {
-            if (!('swatch' in owner && owner.swatch?.gradient === this)) {
-                owner._changed();
+        for (const user of this.#users) {
+            if (user instanceof SwatchDefinition) {
+                user._changed();
+            }
+            else if (user.swatch?.gradient !== this) {
+                user._sourceChanged();
             }
         }
     }
     // Called by Color#gradient's setter and SwatchDefinition#gradient's, to pass
     // on _changed() notifications:
-    _addOwner(owner) {
-        this.#owners.add(owner);
+    _addUser(user) {
+        this.#users.add(user);
     }
-    _removeOwner(owner) {
-        this.#owners.delete(owner);
+    _removeUser(user) {
+        this.#users.delete(user);
     }
     /**
      * @return a copy of the gradient

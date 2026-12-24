@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Thu Dec 24 00:13:21 2026 +0100
+ * Date: Thu Dec 24 01:22:54 2026 +0100
  *
  ***
  *
@@ -10137,6 +10137,41 @@ var paper = (function() {
 	}
 
 //#endregion
+//#region src/style/ColorUsers.ts
+/**
+	* The colors and swatches that use a gradient, swatch or pattern, to tell them
+	* of its changes. It doesn't keep them, so those that nothing else refers to
+	* can be freed, and with them the items that they belong to.
+	*/
+	var ColorUsers = class {
+		#refs = /* @__PURE__ */ new Set();
+		#refsByUser = /* @__PURE__ */ new WeakMap();
+		#limit = 1e3;
+		add(user) {
+			if (!this.#refsByUser.has(user)) {
+				if (this.#refs.size >= this.#limit) this.#limit = Math.max(1e3, 2 * [...this].length);
+				const ref = new WeakRef(user);
+				this.#refsByUser.set(user, ref);
+				this.#refs.add(ref);
+			}
+		}
+		delete(user) {
+			const ref = this.#refsByUser.get(user);
+			if (ref) {
+				this.#refsByUser.delete(user);
+				this.#refs.delete(ref);
+			}
+		}
+		*[Symbol.iterator]() {
+			for (const ref of this.#refs) {
+				const user = ref.deref();
+				if (user) yield user;
+				else this.#refs.delete(ref);
+			}
+		}
+	};
+
+//#endregion
 //#region src/style/Color.ts
 	const { abs: abs$16, max: max$19, min: min$18, random, round: round$1 } = Math;
 	const highlightInset = .1;
@@ -10281,7 +10316,7 @@ var paper = (function() {
 			const alpha = color.hasAlpha() ? color.alpha : null;
 			if (tint == null || tint === 1) return [
 				color.type,
-				color.components,
+				color._convert(color.type),
 				alpha
 			];
 			else {
@@ -10367,6 +10402,7 @@ var paper = (function() {
 		#owner = null;
 		#key = null;
 		#isMerged = false;
+		#isVisible = true;
 		#swatch = null;
 		#tint = null;
 		_canvasStyle = null;
@@ -10376,7 +10412,7 @@ var paper = (function() {
 			this.set(...args);
 		}
 		set(...args) {
-			this.#unlink();
+			this._unlink();
 			const reference = this.#getReference(args);
 			if (reference) {
 				const [swatch, values] = reference;
@@ -10384,18 +10420,18 @@ var paper = (function() {
 					const [tint] = values;
 					values[0] = tint == null ? null : clamp(tint, 0, 1);
 				}
-				this.#apply(...getSwatchColor(swatch, values));
+				this.#applySwatch(swatch, values);
 				if (swatch._isReferable()) {
 					this.#swatch = swatch;
 					this.#tint = swatch.gradient ? null : values[0];
-					swatch._addOwner(this);
+					swatch._addUser(this);
 				}
 			} else this.#apply(...parseColor(args));
 			this._changed();
 			return this;
 		}
 		#release() {
-			if (this.#type === "gradient" || this.#type === "pattern") this.#components[0]?._removeOwner(this);
+			if (this.#type === "gradient" || this.#type === "pattern") this.#components[0]?._removeUser(this);
 		}
 		#apply(type, values, alpha) {
 			this.#release();
@@ -10416,6 +10452,16 @@ var paper = (function() {
 			this.#components = components;
 			this.#alpha = alpha;
 		}
+		#applySwatch(swatch, values) {
+			const [type, components, alpha] = getSwatchColor(swatch, values);
+			if (type === "gradient") this.#apply(type, components, alpha);
+			else {
+				this.#release();
+				this.#type = type;
+				this.#components = components;
+				this.#alpha = alpha;
+			}
+		}
 		#getReference(args) {
 			let [arg] = args;
 			if (Array.isArray(arg)) {
@@ -10432,8 +10478,8 @@ var paper = (function() {
 		#getReferenceValues() {
 			return !this.#swatch.gradient ? [this.#tint] : this.#type === "gradient" ? this.#components.slice(1) : [];
 		}
-		#unlink() {
-			this.#swatch?._removeOwner(this);
+		_unlink() {
+			this.#swatch?._removeUser(this);
 			this.#swatch = null;
 			this.#tint = null;
 		}
@@ -10454,11 +10500,15 @@ var paper = (function() {
 			}
 			return serialize(/^(gray|rgb)$/.test(this.#type) ? components : [this.#type, ...components], options, true, dictionary);
 		}
-		_swatchChanged() {
+		_sourceChanged() {
 			const swatch = this.#swatch;
-			if (swatch.gradient !== this.#components[0]) this.#apply(...getSwatchColor(swatch, this.#getReferenceValues()));
+			if (swatch && swatch.gradient !== this.#components[0]) this.#applySwatch(swatch, this.#getReferenceValues());
 			this._clearCache();
-			if (!this.#isMerged) this.#owner?._changed(ChangeFlag.PAINT);
+			if (!this.#isMerged) {
+				const owner = this.#owner;
+				if (owner instanceof Color) owner._sourceChanged();
+				else this.#notifyOwner();
+			}
 		}
 		_clearCache() {
 			this._canvasStyle = null;
@@ -10466,11 +10516,15 @@ var paper = (function() {
 		}
 		_changed() {
 			this._clearCache();
-			const owner = this.#owner;
-			if (owner) {
-				if (this.#isMerged) owner[this.#key] = this;
-				else owner._changed(ChangeFlag.PAINT);
-			}
+			if (this.#isMerged) this.#owner[this.#key] = this;
+			else this.#notifyOwner();
+		}
+		#notifyOwner() {
+			const key = this.#key;
+			const isVisible = this.alpha > 0;
+			const flags = key && isVisible !== this.#isVisible ? getChangeFlags(key) : ChangeFlag.PAINT;
+			this.#isVisible = isVisible;
+			this.#owner?._changed(flags);
 		}
 		_convert(type) {
 			return type === this.#type ? this.#components.slice() : convertColor(this.#type, this.#components, type);
@@ -10500,7 +10554,7 @@ var paper = (function() {
 			return this.#type;
 		}
 		set type(type) {
-			this.#unlink();
+			this._unlink();
 			if (type !== this.#type) this.#release();
 			this.#components = this._convert(type);
 			this.#type = type;
@@ -10538,7 +10592,7 @@ var paper = (function() {
 			return this.#alpha ?? 1;
 		}
 		set alpha(alpha) {
-			this.#unlink();
+			this._unlink();
 			this.#alpha = alpha == null ? null : clamp(alpha, 0, 1);
 			this._changed();
 		}
@@ -10559,7 +10613,7 @@ var paper = (function() {
 				const isSameKind = current && !current.gradient === !swatch.gradient;
 				this.set(swatch, ...isSameKind ? this.#getReferenceValues() : []);
 			} else {
-				this.#unlink();
+				this._unlink();
 				this._changed();
 			}
 		}
@@ -10829,14 +10883,23 @@ var paper = (function() {
 		static random() {
 			return new Color(random(), random(), random());
 		}
-		static _setOwner(color, owner, key, isMerged = false, isNew = false) {
-			if (color.#owner && owner && (isNew || color.#owner !== owner)) color = color.clone();
-			if (!color.#owner !== !owner) {
-				color.#owner = owner ?? null;
-				color.#key = key ?? null;
-				color.#isMerged = isMerged;
+		static _setOwner(color, owner, key = null, isNew = false) {
+			if (color.#owner && (isNew || color.#owner !== owner)) color = color.clone();
+			if (!color.#owner && owner) {
+				color.#owner = owner;
+				color.#key = key;
+				color.#isVisible = color.alpha > 0;
 			}
 			return color;
+		}
+		_setMerged() {
+			this.#isMerged = true;
+			return this;
+		}
+		_releaseOwner() {
+			this.#owner = this.#key = null;
+			this.#isMerged = false;
+			this._clearCache();
 		}
 		add(color) {
 			return this.#operate(color, (a, b) => a + b);
@@ -10887,8 +10950,8 @@ var paper = (function() {
 						const current = this.#components[0];
 						const shared = value == null ? null : from(value);
 						if (current !== shared) {
-							current?._removeOwner(this);
-							shared?._addOwner(this);
+							current?._removeUser(this);
+							shared?._addUser(this);
 						}
 						return shared;
 					};
@@ -10899,7 +10962,7 @@ var paper = (function() {
 							return !isOwnType(this) ? this._convert(type)[index] : index && type === "gradient" ? this._fitTo().#components[index] : this.#components[index];
 						},
 						set [name](value) {
-							if (!this.#swatch?.gradient || type !== "gradient" || name === "gradient") this.#unlink();
+							if (!this.#swatch?.gradient || type !== "gradient" || name === "gradient") this._unlink();
 							if (!isOwnType(this)) {
 								this.#release();
 								this.#components = this._convert(type);
@@ -11041,7 +11104,7 @@ var paper = (function() {
 			return this.#color;
 		}
 		set color(color) {
-			if (this.#color) Color._setOwner(this.#color, null);
+			this.#color?._releaseOwner();
 			this.#color = Color._setOwner(Color.from(color), this);
 			this._changed();
 		}
@@ -11114,7 +11177,7 @@ var paper = (function() {
 		_id;
 		#stops;
 		#radial;
-		#owners = /* @__PURE__ */ new Set();
+		#users = new ColorUsers();
 		constructor(stops, radial) {
 			super();
 			this._id = getUid();
@@ -11138,13 +11201,14 @@ var paper = (function() {
 			return dictionary.add(this, () => serialize([this.#stops, this.#radial], options, true, dictionary));
 		}
 		_changed() {
-			for (const owner of this.#owners) if (!("swatch" in owner && owner.swatch?.gradient === this)) owner._changed();
+			for (const user of this.#users) if (user instanceof SwatchDefinition) user._changed();
+			else if (user.swatch?.gradient !== this) user._sourceChanged();
 		}
-		_addOwner(owner) {
-			this.#owners.add(owner);
+		_addUser(user) {
+			this.#users.add(user);
 		}
-		_removeOwner(owner) {
-			this.#owners.delete(owner);
+		_removeUser(user) {
+			this.#users.delete(user);
 		}
 		/**
 		* @return a copy of the gradient
@@ -11333,7 +11397,7 @@ var paper = (function() {
 		#rightInFront = false;
 		#bottomInFront = false;
 		#canvases = {};
-		#owners = /* @__PURE__ */ new Set();
+		#users = new ColorUsers();
 		/**
 		* Creates a pattern definition.
 		*
@@ -11383,15 +11447,15 @@ var paper = (function() {
 			if (flags & ~ChangeFlag.METADATA) {
 				this.#canvases = {};
 				this._notifyUsers(() => {
-					for (const color of this.#owners) color._changed();
+					for (const color of this.#users) color._sourceChanged();
 				});
 			}
 		}
-		_addOwner(color) {
-			this.#owners.add(color);
+		_addUser(color) {
+			this.#users.add(color);
 		}
-		_removeOwner(color) {
-			this.#owners.delete(color);
+		_removeUser(color) {
+			this.#users.delete(color);
 		}
 		/**
 		* The size of the tiles, without their {@link #spacing}. The item isn't
@@ -11669,7 +11733,7 @@ var paper = (function() {
 				size: this.#size
 			};
 		}
-		_addOwner() {}
+		_addUser() {}
 	};
 	function isSame(values1, values2) {
 		return values1.length === values2.length && values1.every((value, i) => abs$14(value - values2[i]) < 1e-6);
@@ -11807,7 +11871,7 @@ var paper = (function() {
 		}
 		#color = null;
 		#gradient = null;
-		#owners = /* @__PURE__ */ new Set();
+		#users = new ColorUsers();
 		/**
 		* Creates a swatch definition.
 		*
@@ -11831,7 +11895,7 @@ var paper = (function() {
 		_changed(flags = ChangeFlag.PAINT) {
 			super._changed(flags);
 			if (flags & ~ChangeFlag.METADATA) this._notifyUsers(() => {
-				for (const color of this.#owners) color._swatchChanged();
+				for (const color of this.#users) color._sourceChanged();
 			});
 		}
 		/**
@@ -11847,13 +11911,16 @@ var paper = (function() {
 			});
 		}
 		_unlink() {
-			for (const color of this.#owners) color.swatch = null;
+			for (const color of this.#users) {
+				color._unlink();
+				color._sourceChanged();
+			}
 		}
-		_addOwner(color) {
-			this.#owners.add(color);
+		_addUser(color) {
+			this.#users.add(color);
 		}
-		_removeOwner(color) {
-			this.#owners.delete(color);
+		_removeUser(color) {
+			this.#users.delete(color);
 		}
 		_isReferable() {
 			return true;
@@ -11866,7 +11933,7 @@ var paper = (function() {
 			return this.#color;
 		}
 		set color(color) {
-			if (this.#color) Color._setOwner(this.#color, null);
+			this.#color?._releaseOwner();
 			let value = color == null ? null : Color.from(color);
 			if (value?.swatch) {
 				value = value.clone();
@@ -11888,15 +11955,15 @@ var paper = (function() {
 		set gradient(gradient) {
 			this.#setGradient(gradient == null ? null : Gradient.from(gradient));
 			if (gradient != null && this.#color) {
-				Color._setOwner(this.#color, null);
+				this.#color._releaseOwner();
 				this.#color = null;
 			}
 			this._changed(ChangeFlag.PAINT);
 		}
 		#setGradient(gradient) {
 			if (gradient !== this.#gradient) {
-				this.#gradient?._removeOwner(this);
-				gradient?._addOwner(this);
+				this.#gradient?._removeUser(this);
+				gradient?._addUser(this);
 				this.#gradient = gradient;
 			}
 		}
@@ -12180,12 +12247,12 @@ var paper = (function() {
 				const old = this._values[key];
 				if (isColor ? old !== value : !equals(old, value)) {
 					if (isColor) {
-						if (old instanceof Color) {
-							Color._setOwner(old, null);
-							old._clearCache();
-						}
+						if (old instanceof Color) old._releaseOwner();
 						if (isSharedColor(value)) value = new Color(value);
-						if (value instanceof Color) value = Color._setOwner(value, owner, key, !!styles, true);
+						if (value instanceof Color) {
+							const color = Color._setOwner(value, owner, key, true);
+							value = styles ? color._setMerged() : color;
+						}
 					}
 					this._values[key] = value;
 					this._paint = void 0;
@@ -12197,7 +12264,7 @@ var paper = (function() {
 			const owner = this.#owner;
 			const styles = owner?._getStyles(key);
 			const value = styles ? getMergedValue(styles, key) : this._getOwn(key);
-			return value instanceof Point ? new LinkedPoint(value.x, value.y, this, key) : styles && value && colorKeys.has(key) ? Color._setOwner(value, owner, key, true) : value;
+			return value instanceof Point ? new LinkedPoint(value.x, value.y, this, key) : styles && value && colorKeys.has(key) ? Color._setOwner(value, owner, key)._setMerged() : value;
 		}
 		_getOwn(key) {
 			const defaults = this._defaults;

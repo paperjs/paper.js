@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, EPSILON, GEOMETRIC_EPSILON, Group, ItemDefinition, Matrix, Point, Rectangle, Size, createDrawState, drawItem, equals, getCanvas, getWindow, registerClasses, serialize, transformItem } from "../internal.js";
+import { ChangeFlag, ColorUsers, EPSILON, GEOMETRIC_EPSILON, Group, ItemDefinition, Matrix, Point, Rectangle, Size, createDrawState, drawItem, equals, getCanvas, getWindow, registerClasses, serialize, transformItem } from "../internal.js";
 const { abs, ceil, floor, hypot, log2, max, round } = Math;
 // The resolutions per octave of scale that the tiles are drawn at:
 const levelsPerOctave = 4;
@@ -63,7 +63,7 @@ export class PatternDefinition extends ItemDefinition {
     #bottomInFront = false;
     #canvases = {};
     // The colors that use the pattern:
-    #owners = new Set();
+    #users = new ColorUsers();
     /**
      * Creates a pattern definition.
      *
@@ -127,18 +127,18 @@ export class PatternDefinition extends ItemDefinition {
             // the items whose colors use them:
             this.#canvases = {};
             this._notifyUsers(() => {
-                for (const color of this.#owners) {
-                    color._changed();
+                for (const color of this.#users) {
+                    color._sourceChanged();
                 }
             });
         }
     }
     // Called by the pattern colors, to pass on _changed() notifications:
-    _addOwner(color) {
-        this.#owners.add(color);
+    _addUser(color) {
+        this.#users.add(color);
     }
-    _removeOwner(color) {
-        this.#owners.delete(color);
+    _removeUser(color) {
+        this.#users.delete(color);
     }
     /**
      * The size of the tiles, without their {@link #spacing}. The item isn't

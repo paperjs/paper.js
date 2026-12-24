@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 var _a;
-import { Base, ChangeFlag, EPSILON, Formatter, FreeformImage, Gradient, Item, Matrix, PatternDefinition, Point, Rectangle, SwatchDefinition, TextItem, clamp, colorTypes, convertColor, deprecate, equals, getContext, getFreeformSources, getFrozenCopy, inject, isPlainObject, isZero, parseCssColor, registerClasses, serialize } from "../internal.js";
+import { Base, ChangeFlag, EPSILON, Formatter, FreeformImage, Gradient, Item, Matrix, PatternDefinition, Point, Rectangle, SwatchDefinition, TextItem, clamp, colorTypes, convertColor, deprecate, equals, getChangeFlags, getContext, getFreeformSources, getFrozenCopy, inject, isPlainObject, isZero, parseCssColor, registerClasses, serialize } from "../internal.js";
 const { abs, max, min, random, round } = Math;
 // How far inside the radius the highlight of a radial gradient is kept:
 const highlightInset = 0.1;
@@ -220,7 +220,7 @@ function getSwatchColor(swatch, values) {
     else {
         const alpha = color.hasAlpha() ? color.alpha : null;
         if (tint == null || tint === 1) {
-            return [color.type, color.components, alpha];
+            return [color.type, color._convert(color.type), alpha];
         }
         else {
             const type = color.type === 'gray' ? 'gray' : 'rgb';
@@ -315,6 +315,8 @@ export class Color extends Base {
     // the owner's children, on which it is then set again when it changes:
     #key = null;
     #isMerged = false;
+    // Whether the color was visible when its owner last heard of it:
+    #isVisible = true;
     // The swatch that the color refers to, and its tint, see #swatch:
     #swatch = null;
     #tint = null;
@@ -327,7 +329,7 @@ export class Color extends Base {
         this.set(...args);
     }
     set(...args) {
-        this.#unlink();
+        this._unlink();
         const reference = this.#getReference(args);
         if (reference) {
             const [swatch, values] = reference;
@@ -335,12 +337,12 @@ export class Color extends Base {
                 const [tint] = values;
                 values[0] = tint == null ? null : clamp(tint, 0, 1);
             }
-            this.#apply(...getSwatchColor(swatch, values));
+            this.#applySwatch(swatch, values);
             // Colors that can't refer to the swatch only take its color:
             if (swatch._isReferable()) {
                 this.#swatch = swatch;
                 this.#tint = swatch.gradient ? null : values[0];
-                swatch._addOwner(this);
+                swatch._addUser(this);
             }
         }
         else {
@@ -354,7 +356,7 @@ export class Color extends Base {
     #release() {
         if (this.#type === 'gradient' || this.#type === 'pattern') {
             const shared = this.#components[0];
-            shared?._removeOwner(this);
+            shared?._removeUser(this);
         }
     }
     // Sets the type, the components that the type's parsers read from the
@@ -384,6 +386,20 @@ export class Color extends Base {
         this.#type = type;
         this.#components = components;
         this.#alpha = alpha;
+    }
+    // Takes the color of the swatch, with the values that #getReference() returns:
+    #applySwatch(swatch, values) {
+        const [type, components, alpha] = getSwatchColor(swatch, values);
+        if (type === 'gradient') {
+            this.#apply(type, components, alpha);
+        }
+        else {
+            // Skip the parsers, as the components are those of a color already:
+            this.#release();
+            this.#type = type;
+            this.#components = components;
+            this.#alpha = alpha;
+        }
     }
     // Returns the swatch that the values passed to #set() refer to, with the
     // tint of a solid one or the placement of a gradient one, or null:
@@ -424,8 +440,8 @@ export class Color extends Base {
                     : [];
     }
     // Stops referring to the swatch, keeping its color:
-    #unlink() {
-        this.#swatch?._removeOwner(this);
+    _unlink() {
+        this.#swatch?._removeUser(this);
         this.#swatch = null;
         this.#tint = null;
     }
@@ -471,19 +487,26 @@ export class Color extends Base {
             ? components
             : [this.#type, ...components], options, true, dictionary);
     }
-    // Called by the swatch that the color refers to when it changes, which
-    // redraws the items of the project that use it, see
-    // SwatchDefinition#_changed(). The items of patterns hear of it through
-    // the color. Colors that share its gradient already have it, and its stops:
-    _swatchChanged() {
+    // Called by the gradient, swatch or pattern that the color uses when it
+    // changes, to redraw the items with the color. Colors that share the gradient
+    // of their swatch already have it, and its stops:
+    _sourceChanged() {
         const swatch = this.#swatch;
-        if (swatch.gradient !== this.#components[0]) {
-            this.#apply(...getSwatchColor(swatch, this.#getReferenceValues()));
+        if (swatch && swatch.gradient !== this.#components[0]) {
+            this.#applySwatch(swatch, this.#getReferenceValues());
         }
         this._clearCache();
-        // Merged group colors must not write back onto their children:
+        // The children that a merged color stands for have colors of their own,
+        // which hear of the change too, and may have changed since:
         if (!this.#isMerged) {
-            this.#owner?._changed(ChangeFlag.PAINT);
+            const owner = this.#owner;
+            if (owner instanceof _a) {
+                // Points of freeform gradients can refer to swatches:
+                owner._sourceChanged();
+            }
+            else {
+                this.#notifyOwner();
+            }
         }
     }
     // Clears what is kept for drawing the color:
@@ -495,15 +518,24 @@ export class Color extends Base {
     }
     _changed() {
         this._clearCache();
-        const owner = this.#owner;
-        if (owner) {
-            if (this.#isMerged) {
-                owner[this.#key] = this;
-            }
-            else {
-                owner._changed(ChangeFlag.PAINT);
-            }
+        if (this.#isMerged) {
+            this.#owner[this.#key] = this;
         }
+        else {
+            this.#notifyOwner();
+        }
+    }
+    // Turning transparent or visible also changes what setting the color does, as
+    // the bounds of strokes and shadows. All else only changes the paint, which
+    // renderers update faster:
+    #notifyOwner() {
+        const key = this.#key;
+        const isVisible = this.alpha > 0;
+        const flags = key && isVisible !== this.#isVisible
+            ? getChangeFlags(key)
+            : ChangeFlag.PAINT;
+        this.#isVisible = isVisible;
+        this.#owner?._changed(flags);
     }
     _convert(type) {
         return type === this.#type
@@ -535,7 +567,7 @@ export class Color extends Base {
         return this.#type;
     }
     set type(type) {
-        this.#unlink();
+        this._unlink();
         if (type !== this.#type) {
             this.#release();
         }
@@ -577,7 +609,7 @@ export class Color extends Base {
         return this.#alpha ?? 1;
     }
     set alpha(alpha) {
-        this.#unlink();
+        this._unlink();
         this.#alpha = alpha == null ? null : clamp(alpha, 0, 1);
         this._changed();
     }
@@ -600,7 +632,7 @@ export class Color extends Base {
             this.set(swatch, ...(isSameKind ? this.#getReferenceValues() : []));
         }
         else {
-            this.#unlink();
+            this._unlink();
             this._changed();
         }
     }
@@ -971,18 +1003,29 @@ export class Color extends Base {
     static random() {
         return new _a(random(), random(), random());
     }
-    static _setOwner(color, owner, key, isMerged = false, isNew = false) {
-        // Clone the color if its owner changes, or if the same owner sets it
-        // anew, as another of its colors:
-        if (color.#owner && owner && (isNew || color.#owner !== owner)) {
+    // Returns the color for the owner, which is a clone if it already belongs to
+    // another one, or if the same owner sets it anew, as another of its colors:
+    static _setOwner(color, owner, key = null, isNew = false) {
+        if (color.#owner && (isNew || color.#owner !== owner)) {
             color = color.clone();
         }
-        if (!color.#owner !== !owner) {
-            color.#owner = owner ?? null;
-            color.#key = key ?? null;
-            color.#isMerged = isMerged;
+        if (!color.#owner && owner) {
+            color.#owner = owner;
+            color.#key = key;
+            color.#isVisible = color.alpha > 0;
         }
         return color;
+    }
+    // Makes the color stand for those of its owner's children, on which it is set
+    // again when it changes:
+    _setMerged() {
+        this.#isMerged = true;
+        return this;
+    }
+    _releaseOwner() {
+        this.#owner = this.#key = null;
+        this.#isMerged = false;
+        this._clearCache();
     }
     add(color) {
         return this.#operate(color, (a, b) => a + b);
@@ -1051,8 +1094,8 @@ export class Color extends Base {
                     const current = this.#components[0];
                     const shared = value == null ? null : from(value);
                     if (current !== shared) {
-                        current?._removeOwner(this);
-                        shared?._addOwner(this);
+                        current?._removeUser(this);
+                        shared?._addUser(this);
                     }
                     return shared;
                 };
@@ -1091,7 +1134,7 @@ export class Color extends Base {
                         if (!this.#swatch?.gradient ||
                             type !== 'gradient' ||
                             name === 'gradient') {
-                            this.#unlink();
+                            this._unlink();
                         }
                         // Convert to the requested type before setting the value
                         if (!isOwnType(this)) {

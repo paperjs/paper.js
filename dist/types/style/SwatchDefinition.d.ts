@@ -51,8 +51,8 @@ export declare class SwatchDefinition extends Definition {
      */
     clone(): SwatchDefinition;
     _unlink(): void;
-    _addOwner(color: Color): void;
-    _removeOwner(color: Color): void;
+    _addUser(color: Color): void;
+    _removeUser(color: Color): void;
     _isReferable(): boolean;
     /**
      * The color of a solid swatch, or `null` for a gradient swatch. Setting it

@@ -47,6 +47,7 @@ export * from "./canvas/CanvasRenderer.js";
 export * from "./dom/domElement.js";
 export * from "./dom/domEvent.js";
 export * from "./net/http.js";
+export * from "./style/ColorUsers.js";
 export * from "./style/Color.js";
 export * from "./style/GradientStop.js";
 export * from "./style/Gradient.js";

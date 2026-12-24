@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Color, Definition, Gradient, registerClasses, serialize } from "../internal.js";
+import { ChangeFlag, Color, ColorUsers, Definition, Gradient, registerClasses, serialize } from "../internal.js";
 /**
  * A swatch definition is a named color or gradient that colors refer to, see
  * {@link Color#swatch}. Changing the swatch's color or gradient changes all
@@ -40,7 +40,7 @@ export class SwatchDefinition extends Definition {
     #color = null;
     #gradient = null;
     // The colors that refer to the swatch:
-    #owners = new Set();
+    #users = new ColorUsers();
     /**
      * Creates a swatch definition.
      *
@@ -78,8 +78,8 @@ export class SwatchDefinition extends Definition {
         super._changed(flags);
         if (flags & ~ChangeFlag.METADATA) {
             this._notifyUsers(() => {
-                for (const color of this.#owners) {
-                    color._swatchChanged();
+                for (const color of this.#users) {
+                    color._sourceChanged();
                 }
             });
         }
@@ -99,16 +99,17 @@ export class SwatchDefinition extends Definition {
     // Makes the colors that refer to the swatch colors of their own, which keep
     // its color:
     _unlink() {
-        for (const color of this.#owners) {
-            color.swatch = null;
+        for (const color of this.#users) {
+            color._unlink();
+            color._sourceChanged();
         }
     }
     // Called by Color when it starts and stops referring to the swatch:
-    _addOwner(color) {
-        this.#owners.add(color);
+    _addUser(color) {
+        this.#users.add(color);
     }
-    _removeOwner(color) {
-        this.#owners.delete(color);
+    _removeUser(color) {
+        this.#users.delete(color);
     }
     // Whether colors can refer to the swatch, or take its color instead, see
     // paper/hosted:
@@ -124,9 +125,7 @@ export class SwatchDefinition extends Definition {
         return this.#color;
     }
     set color(color) {
-        if (this.#color) {
-            Color._setOwner(this.#color, null);
-        }
+        this.#color?._releaseOwner();
         let value = color == null ? null : Color.from(color);
         // Swatches hold colors of their own, not references to other swatches:
         if (value?.swatch) {
@@ -153,7 +152,7 @@ export class SwatchDefinition extends Definition {
     set gradient(gradient) {
         this.#setGradient(gradient == null ? null : Gradient.from(gradient));
         if (gradient != null && this.#color) {
-            Color._setOwner(this.#color, null);
+            this.#color._releaseOwner();
             this.#color = null;
         }
         this._changed(ChangeFlag.PAINT);
@@ -161,8 +160,8 @@ export class SwatchDefinition extends Definition {
     #setGradient(gradient) {
         if (gradient !== this.#gradient) {
             // The swatch hears of changes to its gradient's stops, as colors do:
-            this.#gradient?._removeOwner(this);
-            gradient?._addOwner(this);
+            this.#gradient?._removeUser(this);
+            gradient?._addUser(this);
             this.#gradient = gradient;
         }
     }

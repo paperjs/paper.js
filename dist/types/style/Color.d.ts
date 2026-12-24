@@ -392,8 +392,9 @@ export declare class Color extends Base {
      * @return the color itself
      */
     set(...values: (ColorLike | ColorComponent | PointLike | undefined)[]): this;
+    _unlink(): void;
     _serialize(options: JsonOptions, dictionary: JsonDictionary): any;
-    _swatchChanged(): void;
+    _sourceChanged(): void;
     _clearCache(): void;
     _changed(): void;
     _convert(type: ColorSpace): number[];
@@ -571,7 +572,9 @@ export declare class Color extends Base {
      * circle.fillColor = Color.random();
      */
     static random(): Color;
-    static _setOwner(color: Color, owner: ColorOwner | null | undefined, key?: StyleKey, isMerged?: boolean, isNew?: boolean): Color;
+    static _setOwner(color: Color, owner: ColorOwner | null | undefined, key?: StyleKey | null, isNew?: boolean): Color;
+    _setMerged(): this;
+    _releaseOwner(): void;
     /**
      * Returns the addition of the supplied value to all components of
      * the color as a new color.
