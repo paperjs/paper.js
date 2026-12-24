@@ -10,7 +10,13 @@
  * All rights reserved.
  */
 
-import { beforeAll, describe, onTestFinished, test as vitestTest } from 'vitest'
+import {
+  beforeAll,
+  describe,
+  onTestFinished,
+  test as vitestTest,
+  vi
+} from 'vitest'
 import paper, {
   AreaText,
   Color,
@@ -808,6 +814,52 @@ describe('SceneSync', () => {
     equals(!!getAtlas(), true, 'scaled with a stroke that does not scale')
   })
 
+  test('SceneSync draws the visible parts of large text only', () => {
+    const sync = attachSync()
+    sync.setMaxTextureDimension(8192)
+    const text = new PointText({
+      point: [0, 100],
+      content: 'A long line of text that is wider than the view',
+      fontSize: 100
+    })
+    const far = new PointText({ point: [0, 5000], content: 'Far away' })
+    const view = { x: 200, y: 0, width: 200, height: 200 }
+    const syncAt = (scale, x = view.x) =>
+      sync.sync(
+        paper.project,
+        scale,
+        new Rectangle({ ...view, x }),
+        new Matrix(scale, 0, 0, scale, -x * scale, 0)
+      )
+    const getTiles = ({ texCount, texInfos, atlasWidth, atlasHeight }) =>
+      Array.from({ length: texCount }, (_, i) => [
+        Math.round(texInfos[i * 12 + 2] * atlasWidth),
+        Math.round(texInfos[i * 12 + 3] * atlasHeight)
+      ])
+    const whole = syncAt(1).scene
+    equals(whole.texCount, 2, 'small text is drawn whole')
+    equals(getTiles(whole)[0][0], Math.ceil(text.strokeBounds.width + 4))
+    const large = syncAt(16).scene
+    // The view and a quarter of it on each side:
+    equals(large.texCount, 1, 'text out of view is left out')
+    equals(getTiles(large)[0][0], 300 * 16, 'width of the visible part')
+    equals(
+      large.atlasUsedWidth < 300 * 16 + 8 && large.atlasUsedHeight < 4096,
+      true,
+      'sends no more than this part'
+    )
+    equals(syncAt(16, 240).kind, 'view', 'moved within the drawn part')
+    const moved = syncAt(16, 260)
+    equals(moved.kind, 'full', 'moved out of it')
+    equals(!!moved.scene.atlasCanvas, true, 'draws another part')
+    equals(getTiles(moved.scene)[0][0], 300 * 16)
+    view.width = 400
+    equals(syncAt(16, 260).kind, 'full', 'larger view')
+    far.position = [300, 50]
+    equals(syncAt(16, 260).scene.texCount, 2, 'text moved into view')
+    equals(getTiles(syncAt(1).scene)[0], getTiles(whole)[0], 'whole again')
+  })
+
   test('SceneSync reuses the bitmaps of text that changes color', () => {
     const sync = attachSync()
     const text = new PointText({
@@ -831,6 +883,250 @@ describe('SceneSync', () => {
     redraw('stroke', () => (text.strokeColor = 'black'))
     redraw('color with a stroke', () => (text.fillColor = 'green'))
     redraw('content', () => (text.content = 'Other'))
+  })
+
+  test('SceneSync sends a large atlas in rows when only the view changes', () => {
+    const sync = attachSync()
+    sync.setMaxTextureDimension(8192)
+    const text = new PointText({
+      point: [0, 100],
+      content: 'A long line of text that is wider than the view',
+      fontSize: 140
+    })
+    const syncAt = (scale, x = 200) =>
+      sync.sync(
+        paper.project,
+        scale,
+        new Rectangle(x, 0, 200, 200),
+        new Matrix(scale, 0, 0, scale, -x * scale, 0),
+        null,
+        true
+      )
+    const getPixels = (canvas, width, height) =>
+      canvas.getContext('2d').getImageData(0, 0, width, height).data
+    const sendAll = (delta, scale, x) => {
+      const { scene } = delta.rows
+      const width = scene.atlasUsedWidth
+      const pixels = new Uint8ClampedArray(width * scene.atlasUsedHeight * 4)
+      let count = 0
+      for (; ; delta = syncAt(scale, x)) {
+        equals(delta.kind, 'rows')
+        const { canvas, y, height, isLast } = delta.rows
+        equals(width * height <= 2 * 1024 * 1024, true, 'size of the rows')
+        pixels.set(getPixels(canvas, width, height), y * width * 4)
+        count++
+        if (isLast) {
+          return { scene, pixels, count }
+        }
+      }
+    }
+    equals(syncAt(1).kind, 'full', 'the first scene is complete at once')
+    // Coarse text comes first where the present one is stretched too much:
+    equals(syncAt(16).kind, 'full')
+    const { scene, pixels, count } = sendAll(syncAt(16), 16)
+    equals(count > 5, true, 'sent over several frames')
+    equals(syncAt(16).kind, 'none', 'done')
+    sync.reset()
+    const whole = syncAt(16).scene
+    equals(whole.atlasUsedWidth, scene.atlasUsedWidth)
+    // Safari reads all of a canvas, even if only a part of it is sent:
+    equals(whole.atlasCanvas.width, whole.atlasUsedWidth)
+    equals(whole.atlasCanvas.height, whole.atlasUsedHeight)
+    equals(whole.texInfos, scene.texInfos)
+    const expected = getPixels(
+      whole.atlasCanvas,
+      whole.atlasUsedWidth,
+      whole.atlasUsedHeight
+    )
+    // Edges are smoothed slightly differently on canvases of another size:
+    const differing = expected.filter(
+      (value, i) => Math.abs(value - pixels[i]) > 8
+    )
+    equals(
+      differing.length < expected.length / 1000,
+      true,
+      'the rows make up the whole atlas'
+    )
+    // The view reaches the margin before it leaves the drawn part:
+    equals(syncAt(16, 220).kind, 'view')
+    const next = sendAll(syncAt(16, 230), 16, 230)
+    equals(next.count > 5, true, 'starts before text is missing')
+    equals(syncAt(16, 230).kind, 'none')
+    // Drops the remaining rows when the view gets ahead of them:
+    equals(syncAt(16, 270).kind, 'rows')
+    const { kind, scene: coarse } = syncAt(16, 600)
+    equals(kind, 'full', 'text is drawn at once where it is missing')
+    equals(
+      coarse.atlasUsedWidth * coarse.atlasUsedHeight <
+      1.35 ** 2 * 2 * 1024 * 1024,
+      true,
+      'but coarser, to send no more than otherwise'
+    )
+    equals(syncAt(16, 600).kind, 'rows')
+    text.fillColor = 'red'
+    const changed = syncAt(16, 600)
+    equals(changed.kind, 'full', 'a change shows at once')
+    equals(!!changed.scene.atlasCanvas, true, 'with all of the text')
+    equals(syncAt(16, 600).kind, 'none', 'and drops the remaining rows')
+  })
+
+  test('SceneSync draws large text coarser while zooming fast only', () => {
+    const sync = attachSync()
+    sync.setMaxTextureDimension(8192)
+    new PointText({
+      point: [0, 100],
+      content: 'A long line of text that is wider than the view',
+      fontSize: 100
+    })
+    const syncAt = (scale, sendRows = true) => {
+      const size = 3200 / scale
+      const [x, y] = [600 - size / 2, 60 - size / 2]
+      return sync.sync(
+        paper.project,
+        scale,
+        new Rectangle(x, y, size, size),
+        new Matrix(scale, 0, 0, scale, -x * scale, -y * scale),
+        null,
+        sendRows
+      )
+    }
+    // Returns the pixels per unit of the text that is sent, or null:
+    const getSentScale = (scale, count = 1) => {
+      let sent = null
+      for (let i = 0; i < count; i++) {
+        const { kind, rows, scene = rows?.scene } = syncAt(scale)
+        if (kind === 'full' || rows?.isLast) {
+          const { texInfos, atlasWidth } = scene
+          // From the texture's width and the matrix that maps text to it:
+          sent = texInfos[2] * atlasWidth * texInfos[4]
+        }
+      }
+      return sent && Math.round(sent * 10) / 10
+    }
+    equals(getSentScale(16), 16)
+    // Slow zooms start with sharp text before the view leaves the present one:
+    const sent = []
+    for (let scale = 16; scale > 10; scale /= 1.01) {
+      sent.push(getSentScale(scale))
+      equals(sync.isTextOutdated, false)
+    }
+    const sharp = sent.filter(scale => scale)
+    equals(sharp.length > 0 && sharp.every(scale => scale > 10), true, sharp)
+    equals(getSentScale(16, 20), 16)
+    // Fast ones wait as long as the text can be stretched:
+    equals(syncAt(24).kind, 'view')
+    equals(sync.isTextOutdated, true)
+    equals(getSentScale(24, 20), 24, 'sharp once the view rests')
+    equals(sync.isTextOutdated, false)
+    equals(syncAt(24).kind, 'none')
+    // Then they draw it coarser:
+    equals(getSentScale(8) < 8 * 0.74, true, 'coarser where it is missing')
+    equals(sync.isTextOutdated, true)
+    equals(getSentScale(8, 20), 8, 'sharp once the view rests')
+    equals(sync.isTextOutdated, false)
+    equals(getSentScale(4) < 4 * 0.74, true)
+    equals(syncAt(4, false).kind, 'full')
+    equals(sync.isTextOutdated, false, 'sharp for updates by hand')
+  })
+
+  test('SceneSync keeps text in place when it is drawn for another zoom', () => {
+    const sync = attachSync()
+    const text = new PointText({ content: 'HHH', fontSize: 40 })
+    const height = text.strokeBounds.height + 8
+    // Returns the middle of the letters from the top of the tile, in units:
+    const getMiddle = scale => {
+      const { atlasCanvas, atlasWidth, atlasHeight, texInfos } = sync.sync(
+        paper.project,
+        scale
+      ).scene
+      const [u, v, w, h] = texInfos
+      const width = Math.round(w * atlasWidth)
+      const { data } = atlasCanvas
+        .getContext('2d')
+        .getImageData(
+          Math.round(u * atlasWidth),
+          Math.round(v * atlasHeight),
+          width,
+          Math.round(h * atlasHeight)
+        )
+      let sum = 0
+      let total = 0
+      for (let i = 0; i < data.length / 4; i++) {
+        const alpha = data[i * 4 + 3]
+        sum += alpha * (Math.floor(i / width) + 0.5)
+        total += alpha
+      }
+      return sum / total * height / (h * atlasHeight)
+    }
+    const reference = getMiddle(24)
+    const shifts = Array.from({ length: 12 }, (_, i) => {
+      sync.reset()
+      const scale = 2 + i * 0.37
+      return (getMiddle(scale) - reference) * scale
+    })
+    const range = Math.max(...shifts) - Math.min(...shifts)
+    equals(range < 0.5, true, `shifts by ${range} pixels`)
+  })
+
+  test('SceneSync draws text in its present color with the text of others', () => {
+    const sync = attachSync()
+    const [text, other] = [60, 160].map(
+      y =>
+        new PointText({
+          point: [20, y],
+          content: 'Text',
+          fontSize: 40,
+          fillColor: 'red'
+        })
+    )
+    sync.sync(paper.project, 1)
+    text.fillColor = 'blue'
+    sync.sync(paper.project, 1)
+    other.content = 'Other'
+    const { atlasCanvas } = sync.sync(paper.project, 1).scene
+    const ctx = atlasCanvas.getContext('2d')
+    const drawImage = vi.spyOn(ctx, 'drawImage')
+    onTestFinished(() => drawImage.mockRestore())
+    // The atlas now holds blue text, which is no longer drawn as it is in red:
+    text.fillColor = 'red'
+    const { paints } = sync.sync(paper.project, 1).scene
+    equals(Array.from(new Float32Array(paints).slice(3, 7)), [1, 1, 0, 0])
+    other.content = 'Text'
+    equals(!!sync.sync(paper.project, 1).scene.atlasCanvas, true)
+    equals(drawImage.mock.calls.length, 0, 'text needs no canvas of its own')
+  })
+
+  test('SceneSync draws text in symbols with the styles of their placements', () => {
+    const sync = attachSync()
+    const text = new PointText({ content: 'Text', fontSize: 40 })
+    // Take the color from the symbol items:
+    text.fillColor = undefined
+    const definition = new SymbolDefinition(text)
+    const colors = ['red', 'blue']
+    colors.forEach((fillColor, i) => {
+      const item = new SymbolItem(definition, [100, 60 + i * 100])
+      item.fillColor = fillColor
+    })
+    const { scene } = sync.sync(paper.project, 1)
+    const { atlasCanvas, atlasWidth, atlasHeight, texInfos } = scene
+    equals(scene.texCount, 2)
+    colors.forEach((color, i) => {
+      const [u, v, width, height] = texInfos.slice(i * 12, i * 12 + 4)
+      const { data } = atlasCanvas
+        .getContext('2d')
+        .getImageData(
+          u * atlasWidth,
+          v * atlasHeight,
+          width * atlasWidth,
+          height * atlasHeight
+        )
+      const sums = [0, 0, 0, 0]
+      data.forEach((value, j) => (sums[j % 4] += value))
+      const [red, , blue, alpha] = sums
+      equals(alpha > 0, true, `${color} text is drawn`)
+      equals(red > 0, color === 'red', `red in ${color} text`)
+      equals(blue > 0, color === 'blue', `blue in ${color} text`)
+    })
   })
 
   test('SceneSync rasterizes sharp fill+stroke shadows as one silhouette', () => {
@@ -1229,7 +1525,8 @@ describe('SceneSync', () => {
     equals(!!rSmall && !!rHuge, true, 'both small and oversized tiles pack')
     assertInside(atlas, rSmall, 512, 'small tile')
     assertInside(atlas, rHuge, 512, 'oversized tile')
-    const smallPx = atlas.canvas
+    const smallPx = atlas
+      .draw()
       .getContext('2d')
       .getImageData(rSmall.u0 + 1, rSmall.v0 + 1, 1, 1).data
     equals(
@@ -1280,7 +1577,8 @@ describe('SceneSync', () => {
       true,
       'earlier tile keeps full resolution when tallest-first fits'
     )
-    const tinyPx = fitAtlas.canvas
+    const tinyPx = fitAtlas
+      .draw()
       .getContext('2d')
       .getImageData(rTiny.u0 + 5, rTiny.v0 + 5, 1, 1).data
     equals(
@@ -1291,7 +1589,6 @@ describe('SceneSync', () => {
 
     atlas.dispose()
     fitAtlas.dispose()
-    equals(atlas.canvas, null)
   })
 
   test('SceneSync respects hosted projects, failing rasters, and HostItem children', () => {
@@ -2049,7 +2346,58 @@ describe('SceneSync', () => {
     equals(repeated.segs.length, single.segs.length, 'segments')
   })
 
-  test('SceneSync invalidates clearing blends on pan, zooms text/patterns past 4x without pointless repacks, and caches symbol text', () => {
+  test('SceneSync never waits for sharp text without any text', () => {
+    const sync = attachSync()
+    const tile = Path.rectangle({
+      point: [0, 0],
+      size: [200, 200],
+      fillColor: 'blue'
+    })
+    Path.rectangle({
+      point: [0, 0],
+      size: [400, 400],
+      fillColor: { pattern: new PatternDefinition(tile, { size: [200, 200] }) }
+    })
+    const syncAt = scale => {
+      const view = new Rectangle(0, 0, 400 / scale, 400 / scale)
+      const matrix = new Matrix(scale, 0, 0, scale, 0, 0)
+      return sync.sync(paper.project, scale, view, matrix, null, true)
+    }
+    syncAt(1)
+    const { kind, scene } = syncAt(16)
+    equals(kind, 'full')
+    equals(scene.atlasUsedWidth * scene.atlasUsedHeight > 4e6, true)
+    equals(sync.isTextOutdated, false)
+    equals(syncAt(16).kind, 'none')
+  })
+
+  test('SceneSync draws text as small as it is shown, but not patterns', () => {
+    const sync = attachSync()
+    const tile = Path.rectangle({
+      point: [0, 0],
+      size: [10, 10],
+      fillColor: 'blue'
+    })
+    const rect = Path.rectangle({
+      point: [0, 0],
+      size: [40, 40],
+      fillColor: { pattern: new PatternDefinition(tile, { size: [10, 10] }) },
+      applyMatrix: false
+    })
+    rect.scale(4)
+    new PointText({ point: [10, 80], content: 'Small', fontSize: 64 })
+    const getWidths = scale => {
+      const { texInfos, atlasWidth } = sync.sync(paper.project, scale).scene
+      return [2, 14].map(i => Math.round(texInfos[i] * atlasWidth))
+    }
+    const [pattern, text] = getWidths(1)
+    const [smallPattern, smallText] = getWidths(0.25)
+    equals(Math.abs(smallText - text / 4) <= 1, true, 'text')
+    // Otherwise it would stay blurry when zooming in again:
+    equals(smallPattern, pattern, 'pattern')
+  })
+
+  test('SceneSync invalidates clearing blends on pan, zooms text past the 16x cap of patterns, and caches symbol text', () => {
     // 1. Clearing blend on top-level item must invalidate on pan:
     const sync1 = attachSync()
     const syncView = () =>
@@ -2101,6 +2449,12 @@ describe('SceneSync', () => {
     equals(patW8 > patW1 * 5, true, 'pattern scales past 4x cap')
     equals(txtW8 > txtW1 * 5, true, 'text scales past 4x cap')
     equals(sync2.sync(paper.project, 16).kind, 'full', 'repacks up to 16x cap')
+    const z32 = sync2.sync(paper.project, 32)
+    equals(z32.kind, 'full', 'text has no cap')
+    const txtW32 = z32.scene.texInfos[12 + 2] * z32.scene.atlasWidth
+    equals(txtW32 > txtW8 * 3.9, true, 'text stays sharp past 16x')
+    paper.project.activeLayer.lastChild.remove()
+    sync2.sync(paper.project, 16)
     equals(
       sync2.sync(paper.project, 32).kind,
       'none',
@@ -2598,6 +2952,7 @@ describe('SceneSync', () => {
     let checks = 0
     let submits = 0
     const fineDispatches = []
+    const copiedRows = []
     const flushMicrotasks = async () => {
       for (let i = 0; i < 6; i++) {
         await Promise.resolve()
@@ -2614,7 +2969,9 @@ describe('SceneSync', () => {
             checks++
           }
         },
-        copyExternalImageToTexture() {},
+        copyExternalImageToTexture(source, destination, [, height]) {
+          copiedRows.push([destination.origin?.[1] ?? 0, height])
+        },
         onSubmittedWorkDone() {
           return new Promise(resolve => {
             workDoneQueue.push(resolve)
@@ -2770,6 +3127,103 @@ describe('SceneSync', () => {
     await flushMicrotasks()
     equals(submits, 5, 'finished frame draws nothing by itself')
     equals(renderer.update(paper.project, false), true, 'refresh draws')
+
+    // Text that is drawn again for a new zoom is sent with one refresh at a
+    // time, and not by finished frames as well:
+    const finishFrames = async () => {
+      while (workDoneQueue.length) {
+        workDoneQueue.shift()()
+        await flushMicrotasks()
+      }
+    }
+    const { view } = paper
+    const requestUpdate = vi
+      .spyOn(view, 'requestUpdate')
+      .mockImplementation(() => {
+        view._requested = true
+      })
+    const refresh = () => {
+      view._requested = false
+      renderer.update(paper.project, false)
+    }
+    const zoomTo = async zoom => {
+      view.zoom = zoom
+      copiedRows.length = submits = 0
+      refresh()
+      await finishFrames()
+    }
+    for (const y of [-200, 0, 200]) {
+      new PointText({
+        point: view.center.add(-200, y),
+        content: 'A line of text',
+        fontSize: 200
+      })
+    }
+    renderer.invalidate()
+    refresh()
+    await finishFrames()
+    await zoomTo(3)
+    equals(copiedRows.length, 1, 'coarse text is sent')
+    equals(submits, 1, 'finished frame sends and draws nothing by itself')
+    copiedRows.length = submits = 0
+    equals(view._requested, true, 'the next refresh is requested')
+    while (view._needsUpdate && copiedRows.length < 100) {
+      refresh()
+      await finishFrames()
+    }
+    equals(copiedRows.length > 2, true, 'sent over several refreshes')
+    equals(submits, copiedRows.length, 'one drawing for each')
+    equals(
+      copiedRows.every(
+        ([y], i) => !i || y === copiedRows[i - 1][0] + copiedRows[i - 1][1]
+      ),
+      true,
+      'without gaps'
+    )
+
+    // Zooming on while the text is sent and then stopping draws it once more:
+    await zoomTo(4.5)
+    equals(copiedRows.length, 0, 'nothing is sent while zooming fast')
+    equals(view._needsUpdate, true, 'but once the view rests')
+    refresh()
+    await finishFrames()
+    equals(copiedRows.length, 1)
+    view.zoom = 12
+    while (view._needsUpdate && copiedRows.length < 100) {
+      refresh()
+      await finishFrames()
+    }
+    equals(
+      copiedRows.filter(([y]) => !y).length,
+      2,
+      'text is sent again for the last zoom'
+    )
+
+    // Coarse text gets sharp without any further change of the view:
+    await zoomTo(3)
+    copiedRows.length = submits = 0
+    let refreshes = 0
+    while (view._needsUpdate && refreshes++ < 100) {
+      refresh()
+      await finishFrames()
+    }
+    equals(copiedRows.filter(([y]) => !y).length, 1, 'text is sent once more')
+    equals(refreshes < 100, true, 'then the view rests')
+    equals(submits, copiedRows.length, 'waiting draws nothing')
+
+    // Views that stop updating by themselves get the rest at once:
+    await zoomTo(1)
+    await zoomTo(3)
+    equals(view._needsUpdate, true)
+    view.autoUpdate = false
+    renderer.update(paper.project, false)
+    equals(copiedRows.at(-1)[0], 0, 'all of the text is sent')
+    equals(view._needsUpdate, false)
+    await finishFrames()
+    await zoomTo(4.5)
+    equals(copiedRows.length, 1, 'updates by hand send all text at once')
+    equals(view._needsUpdate, false)
+    requestUpdate.mockRestore()
   })
 
   test('SceneSync encodes sub-pixel dot metrics, excludes non-solid draws, and caps crowded tiles without fallback', async () => {

@@ -40,7 +40,11 @@ import {
   PAINT_STROKE_SCALING
 } from '../gpu/SceneSync.ts'
 import { SelectionPipeline } from './SelectionPipeline.ts'
-import type { BufferPatch, PackedScene } from '../gpu/SceneSync.ts'
+import type {
+  AtlasRows,
+  BufferPatch,
+  PackedScene
+} from '../gpu/SceneSync.ts'
 import type { PackedSelection } from '../gpu/SelectionSync.ts'
 
 export { MAX_WORK_PER_TILE }
@@ -120,10 +124,9 @@ export class WebGpuPipeline {
   #onDeviceLost: (() => void) | null = null
   #format: 'rgba8unorm' | 'bgra8unorm' = 'rgba8unorm'
   #atlasTex: GPUTexture | null = null
+  #nextAtlasTex: GPUTexture | null = null
   #atlasView: GPUTextureView | null = null
   #atlasSamp: GPUSampler | null = null
-  #atlasW = 0
-  #atlasH = 0
   #maxBindBytes = 256 * 1024 * 1024
   #maxTexDim = 8192
 
@@ -369,6 +372,9 @@ export class WebGpuPipeline {
   uploadScene(scene: PackedScene) {
     const device = this.#device
     if (device) {
+      // Drop the atlas of a scene that this one replaces:
+      this.#nextAtlasTex?.destroy()
+      this.#nextAtlasTex = null
       this.#numDraws = max(scene.itemCount * 2, 1)
       this.#numCubics = scene.cubicCount
       this.#numInstances = scene.instanceCount
@@ -412,13 +418,11 @@ export class WebGpuPipeline {
         scene.atlasWidth > 0 &&
         scene.atlasHeight > 0
       ) {
-        if (this.#ensureAtlasTexture(scene.atlasWidth, scene.atlasHeight)) {
-          grewSceneBuf = true
-        }
+        this.#ensureAtlasTexture(scene.atlasWidth, scene.atlasHeight)
         device.queue.copyExternalImageToTexture(
           { source: scene.atlasCanvas as GPUCopyExternalImageSource },
           { texture: this.#atlasTex!, premultipliedAlpha: true },
-          [scene.atlasWidth, scene.atlasHeight]
+          [scene.atlasUsedWidth, scene.atlasUsedHeight]
         )
       }
 
@@ -729,6 +733,7 @@ export class WebGpuPipeline {
       buf?.destroy()
     }
     this.#atlasTex?.destroy()
+    this.#nextAtlasTex?.destroy()
     this.#selection?.destroy()
     this.#device?.destroy()
     this.#device = null
@@ -737,28 +742,47 @@ export class WebGpuPipeline {
     this.#itemStats = null
   }
 
-  #ensureAtlasTexture(w: number, h: number): boolean {
+  #ensureAtlasTexture(w: number, h: number) {
     const device = this.#device
     if (
       device &&
-      !(this.#atlasTex && this.#atlasW === w && this.#atlasH === h)
+      !(this.#atlasTex?.width === w && this.#atlasTex.height === h)
     ) {
-      this.#atlasTex?.destroy()
-      this.#atlasTex = device.createTexture({
-        size: [w, h],
-        format: 'rgba8unorm',
-        usage: (
-          GPUTextureUsage.TEXTURE_BINDING |
-          GPUTextureUsage.COPY_DST |
-          GPUTextureUsage.RENDER_ATTACHMENT
-        )
-      })
-      this.#atlasView = this.#atlasTex.createView()
-      this.#atlasW = w
-      this.#atlasH = h
-      return true
+      this.#setAtlasTexture(createAtlasTexture(device, w, h))
     }
-    return false
+  }
+
+  #setAtlasTexture(texture: GPUTexture) {
+    this.#atlasTex?.destroy()
+    this.#atlasTex = texture
+    this.#atlasView = texture.createView()
+    this.#bindGroupsDirty = true
+  }
+
+  /**
+   * Sends some rows of the next scene's atlas, and with the last ones the scene
+   * itself, until which the present one stays.
+   */
+  uploadAtlasRows({ canvas, y, height, scene, isLast }: AtlasRows) {
+    const device = this.#device
+    if (device) {
+      const { atlasWidth, atlasHeight, atlasUsedWidth } = scene
+      if (!y) {
+        this.#nextAtlasTex?.destroy()
+        this.#nextAtlasTex = createAtlasTexture(device, atlasWidth, atlasHeight)
+      }
+      const texture = this.#nextAtlasTex!
+      device.queue.copyExternalImageToTexture(
+        { source: canvas as GPUCopyExternalImageSource },
+        { texture, origin: [0, y], premultipliedAlpha: true },
+        [atlasUsedWidth, height]
+      )
+      if (isLast) {
+        this.#nextAtlasTex = null
+        this.#setAtlasTexture(texture)
+        this.uploadScene(scene)
+      }
+    }
   }
 
   // Allocates or grows working storage buffers from exact CPU upper bounds so
@@ -1888,4 +1912,20 @@ function getJoinTiles(
   return joinType === 1
     ? 3 * segments + ceil(halfWidth / 2)
     : segments * min(floor(3 * padding / 16) + 3, clip)
+}
+
+function createAtlasTexture(
+  device: GPUDevice,
+  width: number,
+  height: number
+): GPUTexture {
+  return device.createTexture({
+    size: [width, height],
+    format: 'rgba8unorm',
+    usage: (
+      GPUTextureUsage.TEXTURE_BINDING |
+      GPUTextureUsage.COPY_DST |
+      GPUTextureUsage.RENDER_ATTACHMENT
+    )
+  })
 }

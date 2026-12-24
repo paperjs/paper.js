@@ -34,15 +34,20 @@ import {
   hasHandles,
   isDashing,
   transformSegments,
-  withInheritedStyle
+  withInheritedStyle,
+  withInheritedStyles
 } from '../internal.ts'
 import {
   TextureAtlas,
   hasSingleColor,
-  rasterizeShadowBitmap,
-  rasterizeTextItem
+  rasterizeShadowBitmap
 } from './TextureAtlas.ts'
-import type { AtlasPackInput, RasterizedBitmap } from './TextureAtlas.ts'
+import type {
+  AtlasPackInput,
+  AtlasSource,
+  RasterizedBitmap,
+  TextSource
+} from './TextureAtlas.ts'
 import type { Item } from '../item/Item.ts'
 import type { Project } from '../item/Project.ts'
 import type { Segment } from '../path/Segment.ts'
@@ -172,9 +177,14 @@ export interface PackedScene {
   gradients: ArrayBuffer
   gradStops: Float32Array
   texInfos: Float32Array
+  hasNewAtlas: boolean
+  // All of the new atlas, unless it is sent in rows:
   atlasCanvas: HTMLCanvasElement | OffscreenCanvas | null
   atlasWidth: number
   atlasHeight: number
+  // The part that holds tiles, as sending more takes long in Safari:
+  atlasUsedWidth: number
+  atlasUsedHeight: number
   itemCount: number
   cubicCount: number
   instanceCount: number
@@ -194,6 +204,16 @@ export type SceneDelta =
   | { kind: 'view' }
   | { kind: 'full'; scene: PackedScene }
   | { kind: 'patch'; patches: BufferPatch[] }
+  | { kind: 'rows'; rows: AtlasRows }
+
+// Some rows of the atlas of the next scene, which is drawn once it has them all:
+export interface AtlasRows {
+  canvas: HTMLCanvasElement | OffscreenCanvas
+  y: number
+  height: number
+  scene: PackedScene
+  isLast: boolean
+}
 
 type TrackedColor =
   | { kind: 'gradient'; idx: number; stopStart: number; stopCount: number }
@@ -245,9 +265,11 @@ interface PendingTexEntry {
   repeat: boolean
 }
 
-interface CachedBitmap {
+// Text as drawn in the atlas, which stays the same while it can be reused:
+interface CachedText extends TextSource {
   scale: number
-  bmp: RasterizedBitmap
+  width: number
+  height: number
   // The paint of text in one color, which can be drawn in others:
   paint: TextPaint | null
   isTintable?: boolean
@@ -289,6 +311,20 @@ const PATCHABLE_FLAGS = (
 // patterns separately, where per-item writeBuffer() calls outweigh packing:
 const MAX_RESOURCE_PATCH_RATIO = 0.2
 
+// Draw only the visible parts of texts once their bitmaps have more pixels than
+// a quarter of the largest atlas together:
+const MAX_TEXT_PIXELS = 4096 * 4096
+// How far these parts reach beyond the view on each side, as a share of it:
+const TEXT_MARGIN = 0.25
+
+// How much of an atlas to send in one frame when it doesn't need to be complete
+// at once. Safari takes longer than a frame for much more:
+const MAX_ROWS_PIXELS = 2 * 1024 * 1024
+// By how much the zoom changes in one sync when new text would be outdated
+// before all of its rows are sent, and how much text is stretched meanwhile:
+const FAST_ZOOM = 1.05
+const MAX_STRETCH = 2
+
 /**
  * Tracks Paper.js scene graph invalidations and packs the project into flat
  * GPU-ready typed arrays, emitting surgical buffer patches when only
@@ -305,7 +341,7 @@ export class SceneSync {
   #atlasDirty = true
   #lastAtlasPacks: AtlasPackInput[] = []
   #lastAtlasUvs: ([number, number, number, number] | null)[] = []
-  #textCache = new WeakMap<Item, Map<string, CachedBitmap>>()
+  #textCache = new WeakMap<Item, Map<string, CachedText>>()
   #shadowCache = new WeakMap<Item, CachedShadow>()
   #lastViewScale = 1
   #viewMatrix: Matrix | null = null
@@ -314,6 +350,17 @@ export class SceneSync {
   #hasEffects = false
   #hasViewportClearing = false
   #hasUnscaledDashes = false
+  // The area in which text is drawn, if only its visible parts are:
+  #textArea: Rectangle | null = null
+  #isTextTooLarge = false
+  // The share of its scale at which text is drawn, and whether it waits to be
+  // drawn sharp until the view zooms slower:
+  #textShare = 1
+  #isTextOutdated = false
+  // The next scene while its atlas is sent, and the text area of the one shown:
+  #nextScene: PackedScene | null = null
+  #nextRow = 0
+  #shownTextArea: Rectangle | null = null
 
   setMaxTextureDimension(maxTexDim: number) {
     this.#atlas.setMaxDimension(maxTexDim)
@@ -418,7 +465,18 @@ export class SceneSync {
     this.#hasEffects = false
     this.#hasViewportClearing = false
     this.#hasUnscaledDashes = false
+    this.#textArea = null
+    this.#isTextTooLarge = false
+    this.#shownTextArea = null
+    this.#textShare = 1
+    this.#isTextOutdated = false
+    this.#nextScene = null
     this.#atlas.dispose()
+  }
+
+  // Whether to keep syncing, so that text gets sharp once the view rests:
+  get isTextOutdated(): boolean {
+    return this.#isTextOutdated
   }
 
   #collectGroupTransforms(group: Group, targets: Map<Item, number>): boolean {
@@ -554,28 +612,75 @@ export class SceneSync {
     return patches
   }
 
+  // With `sendRows`, a large atlas that only changes with the view is sent over
+  // several frames, during which the previous scene stays:
   sync(
     project: Project,
     renderScale = 1,
     viewportWorld?: Rectangle | null,
     viewMatrix?: Matrix | null,
-    preventedItems?: Set<Item> | null
+    preventedItems?: Set<Item> | null,
+    sendRows = false
   ): SceneDelta {
     // Hosts that draw their own nodes only run hosting.draw() on the overlay
     // and never ask Paper to pack or render the scene graph:
     if (project._hosting && !project._hosting.shouldDrawItems) {
       return { kind: 'none' }
     }
-    // Re-rasterize cached text/pattern/shadow bitmaps when zoom changes enough
-    // within the active scale cap (avoid pointless repacks past the cap):
-    if (
-      !this.#dirtyFull &&
-      this.#hasScaledBitmaps &&
-      !isScaleFresh(
-        min(this.#lastViewScale, this.#maxScaledBitmapCap),
-        min(renderScale, this.#maxScaledBitmapCap)
+    const isNeededNow = (
+      this.#dirtyFull ||
+      this.#atlasDirty ||
+      this.#dirtyItems.size > 0
+    )
+    const isZoomingFast = (
+      sendRows &&
+      !!viewMatrix &&
+      !!this.#viewMatrix &&
+      getFactor(getScale(viewMatrix), getScale(this.#viewMatrix)) > FAST_ZOOM
+    )
+    // Avoid pointless repacks past the limits of the scaled bitmaps. Only text
+    // has none, and is also drawn smaller than its size:
+    const [lastScale, nextScale] = [this.#lastViewScale, renderScale].map(
+      scale =>
+        this.#maxScaledBitmapCap < Infinity
+          ? clamp(scale, 1, this.#maxScaledBitmapCap)
+          : scale
+    )
+    // The view is ahead of the text by showing what isn't drawn, or by zooming:
+    const isTextMissing = (
+      sendRows && (
+        [this.#shownTextArea, this.#textArea].some(
+          area => viewportWorld && area?.contains(viewportWorld) === false
+        ) ||
+        this.#hasScaledBitmaps &&
+        getFactor(nextScale * this.#textShare, lastScale) > MAX_STRETCH
       )
-    ) {
+    )
+    if (this.#nextScene) {
+      if (sendRows && !isNeededNow && !isTextMissing) {
+        this.#viewMatrix = viewMatrix?.clone() ?? null
+        return this.#getNextRows(this.#nextScene)
+      }
+      this.#nextScene = null
+      this.#dirtyFull = true
+      this.#atlasDirty = true
+    }
+    // The view leaves the drawn parts of text by moving or by getting larger.
+    // Start before that if sending the next ones takes a while:
+    const neededArea =
+      viewportWorld && sendRows
+        ? expandView(viewportWorld, TEXT_MARGIN / 2)
+        : viewportWorld
+    const isTextAreaLeft = (
+      !!neededArea &&
+      this.#textArea?.contains(neededArea) === false
+    )
+    // Re-rasterize cached text/pattern/shadow bitmaps when zoom changes enough:
+    this.#isTextOutdated = (
+      isTextAreaLeft ||
+      this.#hasScaledBitmaps && !isScaleFresh(lastScale, nextScale)
+    )
+    if (this.#isTextOutdated && (!isZoomingFast || isTextMissing)) {
       this.#dirtyFull = true
     }
     // Effects and what clears the viewport draw differently when the view
@@ -606,26 +711,93 @@ export class SceneSync {
     }
     this.#dirtyFull = false
     this.#dirtyItems.clear()
-    this.#lastViewScale = renderScale
-    return {
-      kind: 'full',
-      scene: this.#packFull(
+    const pack = () => {
+      this.#textArea =
+        this.#isTextTooLarge && viewportWorld
+          ? getTextArea(
+              viewportWorld,
+              isTextAreaLeft || isTextMissing ? null : this.#textArea
+            )
+          : null
+      return this.#packFull(
         project,
         renderScale,
         viewportWorld ?? null,
         viewMatrix ?? null,
-        preventedItems ?? null
+        preventedItems ?? null,
+        isTextMissing && !isNeededNow
       )
+    }
+    const scene = pack() ?? pack()!
+    // Text that is drawn coarser is drawn sharp later:
+    this.#isTextOutdated = this.#textShare < 1
+    if (
+      scene.hasNewAtlas &&
+      sendRows &&
+      !isNeededNow &&
+      !isTextMissing &&
+      !this.#isRedrawnOnMove
+    ) {
+      const { usedWidth, usedHeight } = this.#atlas
+      if (usedWidth * usedHeight > MAX_ROWS_PIXELS) {
+        this.#lastViewScale = renderScale
+        this.#nextScene = scene
+        this.#nextRow = 0
+        return this.#getNextRows(scene)
+      }
+    }
+    this.#lastViewScale = renderScale * this.#textShare
+    this.#shownTextArea = this.#textArea
+    if (scene.hasNewAtlas) {
+      scene.atlasCanvas = this.#atlas.draw()
+    }
+    return { kind: 'full', scene }
+  }
+
+  // Whether moving the view changes more than where the scene is drawn:
+  get #isRedrawnOnMove(): boolean {
+    return (
+      this.#hasEffects ||
+      this.#hasViewportClearing ||
+      this.#hasUnscaledDashes
+    )
+  }
+
+  #getNextRows(scene: PackedScene): SceneDelta {
+    const { usedWidth, usedHeight } = this.#atlas
+    const y = this.#nextRow
+    const height = min(
+      max(1, floor(MAX_ROWS_PIXELS / usedWidth)),
+      usedHeight - y
+    )
+    this.#nextRow += height
+    const isLast = this.#nextRow >= usedHeight
+    if (isLast) {
+      this.#nextScene = null
+      this.#shownTextArea = this.#textArea
+    }
+    return {
+      kind: 'rows',
+      rows: {
+        canvas: this.#atlas.drawRows(y, height),
+        y,
+        height,
+        scene,
+        isLast
+      }
     }
   }
 
+  // Returns null if it finds that text needs to be drawn in parts, or no longer
+  // does, and has to start again:
   #packFull(
     project: Project,
     renderScale: number,
     viewportWorld: Rectangle | null,
     viewMatrix: Matrix | null,
-    preventedItems: Set<Item> | null
-  ): PackedScene {
+    preventedItems: Set<Item> | null,
+    sendAtOnce: boolean
+  ): PackedScene | null {
     const hadDirtyResources = this.#dirtyResourceSlots > 0
     this.#dirtyResourceSlots = 0
     this.#itemSlots.clear()
@@ -658,6 +830,9 @@ export class SceneSync {
     let paintF = new Float32Array(paintBuf)
     let paintU = new Uint32Array(paintBuf)
     let itemCount = 0
+    let textPixels = 0
+    const texts = new Map<CachedText, TextPaint | null>()
+    this.#isTextTooLarge = false
 
     const ensureSeg = (extra: number) => {
       segBuf = growTypedArray(segBuf, segLen, segLen + extra)
@@ -706,7 +881,7 @@ export class SceneSync {
     const packedPatterns = new Map<PatternDefinition, number>()
 
     const queueAtlasPack = (
-      source: CanvasImageSource,
+      source: AtlasSource,
       srcW: number,
       srcH: number,
       repeat: boolean
@@ -771,7 +946,7 @@ export class SceneSync {
           this.#maxScaledBitmapCap,
           itemScale > 0 ? maxScale / itemScale : maxScale
         )
-        const scale = clamp(renderScale * itemScale, 1, maxScale)
+        const scale = clamp(max(renderScale, 1) * itemScale, 1, maxScale)
         const tile = pattern._getTileCanvas(scale)
         if (!tile) {
           return undefined
@@ -1099,7 +1274,7 @@ export class SceneSync {
     }
 
     const pushTexturedQuad = (
-      source: CanvasImageSource,
+      source: AtlasSource,
       srcW: number,
       srcH: number,
       localRect: Rectangle,
@@ -1825,7 +2000,7 @@ export class SceneSync {
           this.#itemSlots.set(slotOwner, null)
         }
       } else if (item instanceof Raster || item instanceof TextItem) {
-        let source: CanvasImageSource | null = null
+        let source: AtlasSource | null = null
         let srcW = 0
         let srcH = 0
         let localRect: Rectangle | null = null
@@ -1906,50 +2081,66 @@ export class SceneSync {
           const bounds = item.getBounds({ internal: true, stroke: true })
           if (!isOutlined && bounds.width > 0 && bounds.height > 0) {
             this.#hasScaledBitmaps = true
-            const rect = bounds.expand(4)
+            const whole = bounds.expand(4)
             const itemScale = hypot(
               worldMatrix._values[0],
               worldMatrix._values[1]
             )
-            const maxTextScale = max(
-              1,
-              min(16, (maxTexDim - 4) / max(rect.width, rect.height, 1))
+            const maxTile = maxTexDim - 4
+            const wantedScale = renderScale * itemScale
+            textPixels += whole.width * whole.height * wantedScale ** 2
+            this.#isTextTooLarge ||= (
+              !!viewportWorld && (
+                textPixels > MAX_TEXT_PIXELS ||
+                max(whole.width, whole.height) * wantedScale > maxTile
+              )
             )
-            this.#maxScaledBitmapCap = max(
-              this.#maxScaledBitmapCap,
-              itemScale > 0 ? maxTextScale / itemScale : maxTextScale
+            this.#maxScaledBitmapCap = Infinity
+            const area = this.#textArea
+            const worldToItem = area && worldMatrix.inverted()
+            const rect = worldToItem
+              ? whole.intersect(worldToItem._transformBounds(area))
+              : whole
+            const effScale = min(
+              wantedScale,
+              max(maxTile / max(rect.width, rect.height, 1), 1)
             )
-            const effScale = clamp(renderScale * itemScale, 1, maxTextScale)
             let byPlacement = this.#textCache.get(item)
             if (!byPlacement) {
               byPlacement = new Map()
               this.#textCache.set(item, byPlacement)
             }
-            const cached = byPlacement.get(placementKey)
             const paint = getTextPaint(item)
-            let bmp: RasterizedBitmap | null = null
+            let text = byPlacement.get(placementKey)
             if (
-              cached &&
-              isScaleFresh(cached.scale, effScale) &&
-              canDrawText(cached, paint)
+              text &&
+              text.bounds.equals(rect) &&
+              isScaleFresh(text.scale, effScale) &&
+              canDrawText(text, paint)
             ) {
-              bmp = cached.bmp
-              if (cached.paint && !paint!.color.equals(cached.paint.color)) {
-                // The alpha is part of the bitmap:
+              if (text.paint && !paint!.color.equals(text.paint.color)) {
+                // The alpha is part of what is drawn:
                 tint = paint!.color.clone()
                 tint.alpha = 1
               }
             } else {
-              bmp = rasterizeTextItem(item, rect, effScale)
-              if (bmp) {
-                byPlacement.set(placementKey, { scale: effScale, bmp, paint })
+              text = {
+                item,
+                styles: symStyles.slice(),
+                bounds: rect,
+                scale: effScale,
+                width: max(1, ceil(rect.width * effScale)),
+                height: max(1, ceil(rect.height * effScale)),
+                paint
               }
+              byPlacement.set(placementKey, text)
             }
-            if (bmp) {
-              source = bmp.canvas
-              srcW = bmp.pixelW
-              srcH = bmp.pixelH
-              localRect = bmp.bounds
+            if (item._story._content && rect.width > 0 && rect.height > 0) {
+              source = text
+              srcW = text.width
+              srcH = text.height
+              localRect = rect
+              texts.set(text, paint)
             }
           }
         }
@@ -1999,6 +2190,10 @@ export class SceneSync {
       walk(layer, identity, INVALID_U32, '', false, viewportWorld)
     }
 
+    if (viewportWorld && this.#isTextTooLarge !== !!this.#textArea) {
+      return null
+    }
+
     this.#slotCount = itemCount
     const cubicCount = cubicLen / 4
     const segs = segBuf.slice(0, segLen)
@@ -2009,6 +2204,27 @@ export class SceneSync {
     const gradientCount = gradLen / 12
     const gradients = gradF.buffer.slice(0, max(gradientCount, 1) * 48)
     const gradStops = gradStopBuf.slice(0, max(gradStopLen, 8))
+
+    this.#textShare = 1
+    if (sendAtOnce && !this.#isRedrawnOnMove) {
+      // Draw text as coarse as needed to send it at once, with the gaps that
+      // the atlas leaves between tiles:
+      const packs = pendingPacks.filter(({ source }) => 'item' in source)
+      const pixels = packs.reduce(
+        (sum, { srcW, srcH }) => sum + (srcW + 3) * (srcH + 3),
+        0
+      )
+      const share = sqrt(MAX_ROWS_PIXELS / pixels)
+      if (share < 1 && !isScaleFresh(share, 1)) {
+        this.#textShare = share
+        for (const pack of packs) {
+          // Draw a copy, to keep the cached text for when it is sharp again:
+          pack.source = { ...(pack.source as TextSource) }
+          pack.srcW = max(1, ceil(pack.srcW * share))
+          pack.srcH = max(1, ceil(pack.srcH * share))
+        }
+      }
+    }
 
     // Reuse existing atlas contents and skip GPU upload whenever the sequence
     // of packed sources is identical to the previous frame:
@@ -2037,6 +2253,10 @@ export class SceneSync {
         .packAll(pendingPacks)
         .map(region => (region ? this.#atlas.normalizeRegion(region) : null))
       this.#atlasDirty = false
+      // All text is drawn again, in its present colors:
+      for (const [text, paint] of texts) {
+        text.paint = paint
+      }
     }
 
     const texCount = texEntries.length
@@ -2058,10 +2278,12 @@ export class SceneSync {
       gradients,
       gradStops,
       texInfos,
-      atlasCanvas:
-        atlasChanged && this.#atlas.dirty ? this.#atlas.canvas : null,
+      hasNewAtlas: atlasChanged && this.#atlas.dirty,
+      atlasCanvas: null,
       atlasWidth: this.#atlas.width,
       atlasHeight: this.#atlas.height,
+      atlasUsedWidth: this.#atlas.usedWidth,
+      atlasUsedHeight: this.#atlas.usedHeight,
       itemCount,
       cubicCount,
       instanceCount: instLen / INSTANCE_STRIDE,
@@ -2106,18 +2328,6 @@ function canPlaceGlyphs({ style }: TextOutline): boolean {
     !paint.stroke?.dashArray &&
     style.strokeAlignment === 'center'
   )
-}
-
-function withInheritedStyles<T>(
-  styles: readonly Style[],
-  index: number,
-  fn: () => T
-): T {
-  return index < styles.length
-    ? withInheritedStyle(styles[index], () =>
-        withInheritedStyles(styles, index + 1, fn)
-      )
-    : fn()
 }
 
 function writeGradient(
@@ -2346,7 +2556,11 @@ function patchSlotPaint(
           }
         } else {
           const [a, b] = worldMatrix._values
-          const nextScale = clamp(renderScale * hypot(a, b), 1, ref.maxScale)
+          const nextScale = clamp(
+            max(renderScale, 1) * hypot(a, b),
+            1,
+            ref.maxScale
+          )
           const uv = atlasUvs[ref.packIdx]
           const worldToLocal = uv
             ? getPatternWorldToLocal(color!, parentMatrix, ref.bounds)
@@ -2367,7 +2581,7 @@ function patchSlotPaint(
     }
     return true
   }
-  return entry.styles ? withInheritedStyles(entry.styles, 0, apply) : apply()
+  return entry.styles ? withInheritedStyles(entry.styles, apply) : apply()
 }
 
 function getShadowShape(item: Item, worldScale: number): ShadowShape {
@@ -2473,17 +2687,43 @@ function getTextPaint(item: TextItem): TextPaint | null {
     : null
 }
 
-// Returns whether the bitmap can draw text with the given paint. Letters can
+// Returns whether the cached text can be drawn with the given paint. Letters can
 // have colors of their own, such as emoji, which is only looked up once the
 // color changes, as reading pixels is slow:
-function canDrawText(cached: CachedBitmap, paint: TextPaint | null): boolean {
+function canDrawText(cached: CachedText, paint: TextPaint | null): boolean {
   return (
     !cached.paint ||
     !!paint && paint.style === cached.paint.style && (
       paint.color.equals(cached.paint.color) ||
-      (cached.isTintable ??= hasSingleColor(cached.bmp, cached.paint.color))
+      (cached.isTintable ??= hasSingleColor(
+        cached,
+        cached.width,
+        cached.height,
+        paint.color
+      ))
     )
   )
+}
+
+// Returns the area around the view in which text is drawn, which stays the same
+// until the view leaves it or gets much smaller, to keep the bitmaps:
+function getTextArea(view: Rectangle, area: Rectangle | null): Rectangle {
+  return area?.contains(view) && area.width < view.width * 2
+    ? area
+    : expandView(view, TEXT_MARGIN)
+}
+
+function expandView(view: Rectangle, margin: number): Rectangle {
+  return view.expand(view.width * margin * 2, view.height * margin * 2)
+}
+
+function getScale({ _values: [a, b] }: Matrix): number {
+  return hypot(a, b)
+}
+
+// Returns how many times larger one scale is than the other:
+function getFactor(scale1: number, scale2: number): number {
+  return max(scale1 / scale2, scale2 / scale1)
 }
 
 function isScaleFresh(cachedScale: number, targetScale: number): boolean {
