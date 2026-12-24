@@ -344,7 +344,7 @@ export class SceneSync {
                 }
             }
         }
-        return mergePatches(patches);
+        return patches;
     }
     sync(project, renderScale = 1, viewportWorld, viewMatrix, preventedItems) {
         // Hosts that draw their own nodes only run hosting.draw() on the overlay
@@ -1512,38 +1512,6 @@ function writeTexInfo(dest, off, uv, worldToLocal, repeat) {
     dest[off + 9] = d;
     dest[off + 10] = ty;
     dest[off + 11] = 0;
-}
-function mergePatches(patches) {
-    const runs = [];
-    const last = new Map();
-    for (const patch of patches) {
-        const list = last.get(patch.buf);
-        const prev = list?.at(-1);
-        if (prev && prev.offsetBytes + prev.data.byteLength === patch.offsetBytes) {
-            list.push(patch);
-        }
-        else {
-            const next = [patch];
-            runs.push(next);
-            last.set(patch.buf, next);
-        }
-    }
-    return runs.map(list => {
-        const first = list[0];
-        if (list.length === 1) {
-            return first;
-        }
-        const words = list.reduce((sum, patch) => sum + patch.data.length, 0);
-        const data = first.data instanceof Uint32Array
-            ? new Uint32Array(words)
-            : new Float32Array(words);
-        let off = 0;
-        for (const patch of list) {
-            data.set(patch.data, off);
-            off += patch.data.length;
-        }
-        return { buf: first.buf, offsetBytes: first.offsetBytes, data };
-    });
 }
 function matchesColorRef(color, ref) {
     return !ref

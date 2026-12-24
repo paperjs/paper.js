@@ -120,9 +120,11 @@ export class WebGpuRenderer {
             this.#drawOverlays(project, false);
             return false;
         }
-        if (!this.#ready ||
-            !this.#renderer.isReady ||
-            this.#framesInFlight === maxFramesInFlight) {
+        const isReady = this.#ready && this.#renderer.isReady;
+        if (!isReady || this.#framesInFlight === maxFramesInFlight) {
+            if (isReady) {
+                this.#renderer.checkIdle();
+            }
             // Keep _needsUpdate true so ready.then() or the next finished frame
             // renders the latest state once the GPU is ready:
             view._needsUpdate = true;

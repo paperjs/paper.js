@@ -292,6 +292,88 @@ fn updateBbox(drawId: u32, pmin: vec2<f32>, pmax: vec2<f32>) {
   atomicMax(&drawBbox[drawId].maxTy, maxTy);
 }
 
+// What a stroke is drawn with, and where its next segment goes:
+struct Pen {
+  halfW: f32,
+  capType: u32,
+  drawId: u32,
+  out: u32,
+  writes: bool,  // Or only counts the segments
+  arcScale: f32, // The steps per radian that keep arcs within 0.25 px
+  arcSegs: u32,  // How many more segments the bends of a curve can take
+};
+
+var<private> pen: Pen;
+
+fn addSeg(p0: vec2<f32>, p1: vec2<f32>) {
+  if pen.writes {
+    flatSegs[pen.out] = FlatSeg(p0, p1, pen.drawId, 0u);
+  }
+  pen.out++;
+}
+
+fn getTurn(t0: vec2<f32>, t1: vec2<f32>) -> f32 {
+  return acos(clamp(dot(t0, t1), -1.0, 1.0));
+}
+
+// Adds the arc of the pen from one normal to the other, moving from p0 to p1.
+// Turns from the normal towards the tangent, as atan2() is off by PI on Metal
+// for the normals of axis-aligned lines, with their negative zeros:
+fn addArc(
+  p0: vec2<f32>, p1: vec2<f32>, n0: vec2<f32>, n1: vec2<f32>,
+  tangent: vec2<f32>, turn: f32, steps: u32, isForward: bool
+) {
+  var prev = p0 + n0;
+  for (var k = 1u; k <= steps; k++) {
+    let f = f32(k) / f32(steps);
+    let ang = turn * f;
+    let next = select(mix(p0, p1, f) + n0 * cos(ang) + tangent * (pen.halfW * sin(ang)), p1 + n1, k == steps);
+    addSeg(select(next, prev, isForward), select(prev, next, isForward));
+    prev = next;
+  }
+}
+
+fn getCapSegs() -> u32 {
+  if pen.capType == 1u { return max(u32(ceil(PI_F * pen.arcScale)), 4u); }
+  return select(1u, 3u, pen.capType == 2u);
+}
+
+// Closes a stroke from its side at the normal to the other one, with the cap in
+// the direction:
+fn addCap(p: vec2<f32>, normal: vec2<f32>, dir: vec2<f32>) {
+  if pen.capType == 2u {
+    let ext = dir * pen.halfW;
+    addSeg(p + normal, p + normal + ext);
+    addSeg(p + normal + ext, p - normal + ext);
+    addSeg(p - normal + ext, p - normal);
+  } else if pen.capType == 1u {
+    addArc(p, p, normal, -normal, dir, PI_F, getCapSegs(), true);
+  } else {
+    addSeg(p + normal, p - normal);
+  }
+}
+
+// Draws both sides of a flat piece of a curve. On tight bends, a line would cut
+// off the outer one, so it is an arc there:
+fn addSides(
+  p0: vec2<f32>, p1: vec2<f32>, n0: vec2<f32>, n1: vec2<f32>,
+  t0: vec2<f32>, t1: vec2<f32>
+) {
+  let turn = getTurn(t0, t1);
+  let arcSegs = min(u32(turn * pen.arcScale), pen.arcSegs);
+  pen.arcSegs -= arcSegs;
+  if arcSegs == 0u {
+    addSeg(p0 + n0, p1 + n1);
+    addSeg(p1 - n1, p0 - n0);
+  } else if t0.x * t1.y - t0.y * t1.x < 0.0 {
+    addArc(p0, p1, n0, n1, t0, turn, arcSegs + 1u, true);
+    addSeg(p1 - n1, p0 - n0);
+  } else {
+    addSeg(p0 + n0, p1 + n1);
+    addArc(p0, p1, -n0, -n1, t0, turn, arcSegs + 1u, false);
+  }
+}
+
 // The dashes along a curve. Lengths are measured along its run, in the units
 // of getDashData() in SceneSync.ts:
 struct Dashes {
@@ -305,14 +387,9 @@ struct Dashes {
   run: f32,     // The length of the run
   startsJoined: bool, // Whether a dash runs through the start of the curve
   endsJoined: bool,   // Whether a dash runs through the end of the curve
-  halfW: f32,
-  capType: u32,
-  drawId: u32,
 };
 
 var<private> dashes: Dashes;
-var<private> dashOut: u32;
-var<private> dashWrites: bool;
 
 // Moves the length to where the curve or its run start and end, if it only
 // differs from there by rounding:
@@ -356,7 +433,7 @@ fn getDashAt(length: f32) -> vec2<f32> {
   return vec2<f32>(0.0);
 }
 
-fn setupDashes(cr: CubicRef, pt: Paint, strokeScale: f32, halfW: f32, drawId: u32) {
+fn setupDashes(cr: CubicRef, pt: Paint, strokeScale: f32) {
   let pattern = bitcast<u32>(pt.fillArea);
   let count = bitcast<u32>(pt.pathLength);
   let firstSeg = bitcast<u32>(pt.localBounds.x);
@@ -375,8 +452,7 @@ fn setupDashes(cr: CubicRef, pt: Paint, strokeScale: f32, halfW: f32, drawId: u3
   }
   dashes = Dashes(
     pattern, count, pt.localBounds.y, period, scale,
-    segs[o], segs[o + 1u], run, false, false,
-    halfW, (pt.flags >> 5u) & 3u, drawId
+    segs[o], segs[o + 1u], run, false, false
   );
   let isFirst = dashes.start <= 0.0;
   let isLast = dashes.end >= run;
@@ -391,34 +467,6 @@ fn setupDashes(cr: CubicRef, pt: Paint, strokeScale: f32, halfW: f32, drawId: u3
   let atEnd = getDashAt(dashes.end);
   dashes.startsJoined = select(atStart.x < atStart.y, joinsRuns && (joins & 1u) != 0u, isFirst);
   dashes.endsJoined = select(atEnd.x < atEnd.y, joinsRuns && (joins & 2u) != 0u, isLast);
-}
-
-fn addDashSeg(p0: vec2<f32>, p1: vec2<f32>) {
-  if dashWrites {
-    flatSegs[dashOut] = FlatSeg(p0, p1, dashes.drawId, 0u);
-  }
-  dashOut++;
-}
-
-// Closes a dash from its side at the normal to the other one, with the cap in
-// the direction:
-fn addDashCap(p: vec2<f32>, normal: vec2<f32>, dir: vec2<f32>) {
-  if dashes.capType == 2u {
-    let ext = dir * dashes.halfW;
-    addDashSeg(p + normal, p + normal + ext);
-    addDashSeg(p + normal + ext, p - normal + ext);
-    addDashSeg(p - normal + ext, p - normal);
-  } else if dashes.capType == 1u {
-    var prev = p + normal;
-    for (var k = 1u; k <= 4u; k++) {
-      let ang = f32(k) * (PI_F * 0.25);
-      let next = select(p + normal * cos(ang) + dir * (dashes.halfW * sin(ang)), p - normal, k == 4u);
-      addDashSeg(prev, next);
-      prev = next;
-    }
-  } else {
-    addDashSeg(p + normal, p - normal);
-  }
 }
 
 // Returns the part of the line that is in view, from 0 to 1, or an empty one:
@@ -446,7 +494,7 @@ fn addDashes(
   t0: vec2<f32>, t1: vec2<f32>, start: f32, end: f32
 ) {
   let size = end - start;
-  let range = getVisibleRange(p0, p1, dashes.halfW * 1.5 + 2.0);
+  let range = getVisibleRange(p0, p1, pen.halfW * 1.5 + 2.0);
   let isVisible = range.x <= range.y;
   let first = select(end, start + range.x * size, isVisible);
   let last = select(start, start + range.y * size, isVisible);
@@ -456,7 +504,7 @@ fn addDashes(
       let dash = getDash(period, i);
       if dash.x >= end { return; }
       // Dashes without length are the dots of round and square caps:
-      let isDot = dash.x == dash.y && dashes.capType != 0u && dash.x >= start;
+      let isDot = dash.x == dash.y && pen.capType != 0u && dash.x >= start;
       if (dash.y <= start || dash.x >= dash.y) && !isDot { continue; }
       if dash.x > start && dash.y < end && (dash.y < first || dash.x > last) { continue; }
 
@@ -468,19 +516,20 @@ fn addDashes(
       let b = select(mix(p0, p1, f1), p1, isEnd);
       let na = select(mix(n0, n1, f0), n0, isStart);
       let nb = select(mix(n0, n1, f1), n1, isEnd);
-      addDashSeg(a + na, b + nb);
-      addDashSeg(b - nb, a - na);
+      let ta = normalize(select(mix(t0, t1, f0), t0, isStart));
+      let tb = normalize(select(mix(t0, t1, f1), t1, isEnd));
+      addSides(a, b, na, nb, ta, tb);
       // Cap the dash where it starts and ends, and close it where it runs on
       // into the next curve or a join:
       if isStart && start <= dashes.start && dashes.startsJoined {
-        addDashSeg(a - na, a + na);
+        addSeg(a - na, a + na);
       } else if dash.x >= start || start <= dashes.start {
-        addDashCap(a, -na, -normalize(select(mix(t0, t1, f0), t0, isStart)));
+        addCap(a, -na, -ta);
       }
       if isEnd && end >= dashes.end && dashes.endsJoined {
-        addDashSeg(b + nb, b - nb);
+        addSeg(b + nb, b - nb);
       } else if dash.y <= end || end >= dashes.end {
-        addDashCap(b, nb, normalize(select(mix(t0, t1, f1), t1, isEnd)));
+        addCap(b, nb, tb);
       }
     }
     period++;
@@ -497,10 +546,8 @@ fn addDashes(
 fn addCurveDashes(
   p0: vec2<f32>, p1: vec2<f32>, p2: vec2<f32>, p3: vec2<f32>,
   q0: vec2<f32>, q1: vec2<f32>, q2: vec2<f32>, q3: vec2<f32>,
-  n: u32, base: u32, writes: bool
-) -> u32 {
-  dashOut = base;
-  dashWrites = writes;
+  n: u32
+) {
   // Place the pieces by their share of the flattened length:
   var total = 0.0;
   var q = q0;
@@ -514,14 +561,14 @@ fn addCurveDashes(
   q = q0;
   var p = p0;
   var t = evalTan(p0, p1, p2, p3, 0.0);
-  var normal = vec2<f32>(-t.y, t.x) * dashes.halfW;
+  var normal = vec2<f32>(-t.y, t.x) * pen.halfW;
   var start = dashes.start;
   for (var i = 1u; i <= n; i++) {
     let isLast = i == n;
     let time = f32(i) / f32(n);
     let nextP = select(evalCubic(p0, p1, p2, p3, time), p3, isLast);
     let nextT = evalTan(p0, p1, p2, p3, select(time, 1.0, isLast));
-    let nextNormal = vec2<f32>(-nextT.y, nextT.x) * dashes.halfW;
+    let nextNormal = vec2<f32>(-nextT.y, nextT.x) * pen.halfW;
     let nextQ = evalCubic(q0, q1, q2, q3, time);
     length += distance(q, nextQ);
     let end = select(min(dashes.start + length * factor, dashes.end), dashes.end, isLast);
@@ -532,7 +579,6 @@ fn addCurveDashes(
     q = nextQ;
     start = end;
   }
-  return dashOut - base;
 }
 
 // Flattens the item's curve, with its points placed by the matrix, which is the
@@ -563,7 +609,6 @@ fn flattenCubic(cr: CubicRef, itemIdx: u32, placed: Transform) {
   let itemScale = sqrt(max(abs(tr.row0.x * tr.row1.y - tr.row0.y * tr.row1.x), 1e-8));
   let strokeScale = select(u.viewRow1.w, u.viewRow0.w * itemScale, (pt.flags & PAINT_STROKE_SCALING) != 0u);
   let halfW = select(0.0, pt.strokeWidth * 0.5 * strokeScale, hasStroke);
-  let capType = (pt.flags >> 5u) & 3u;
   let joinType = (pt.flags >> 7u) & 3u;
   let strokeFirst = (pt.flags & PAINT_STROKE_FIRST) != 0u;
 
@@ -599,6 +644,10 @@ fn flattenCubic(cr: CubicRef, itemIdx: u32, placed: Transform) {
     n = clamp(u32(ceil(sqrt(0.75 * maxErr / 0.25))), 1u, 512u);
   }
 
+  // Without the arcs on bends of strokes that are too thin to show them:
+  let hasArcs = !isLine && halfW > 1.0;
+  let arcScale = sqrt(halfW * 0.5);
+  pen = Pen(halfW, (pt.flags >> 5u) & 3u, strokeDrawId, 0u, false, arcScale, select(0u, INVALID, hasArcs));
   let isDashed = hasStroke && (pt.flags & PAINT_DASHED) != 0u;
   let isPlain = hasStroke && !isDashed;
   let hasScaling = (pt.flags & PAINT_STROKE_SCALING) != 0u;
@@ -608,20 +657,24 @@ fn flattenCubic(cr: CubicRef, itemIdx: u32, placed: Transform) {
   let q3 = select(p3, rawP3, hasScaling);
   var dashSegs = 0u;
   if isDashed {
-    setupDashes(cr, pt, strokeScale, halfW, strokeDrawId);
-    dashSegs = addCurveDashes(p0, p1, p2, p3, q0, q1, q2, q3, n, 0u, false);
+    setupDashes(cr, pt, strokeScale);
+    addCurveDashes(p0, p1, p2, p3, q0, q1, q2, q3, n);
+    dashSegs = pen.out;
   }
 
   let hasStartCap = isPlain && (cr.info & CUBIC_START_CAP) != 0u;
   let hasEndCap = isPlain && (cr.info & CUBIC_END_CAP) != 0u;
+  let capSegs = getCapSegs() * (u32(hasStartCap) + u32(hasEndCap));
 
-  var startCapSegs = 0u;
-  if hasStartCap {
-    startCapSegs = select(select(1u, 4u, capType == 1u), 3u, capType == 2u);
-  }
-  var endCapSegs = 0u;
-  if hasEndCap {
-    endCapSegs = select(select(1u, 4u, capType == 1u), 3u, capType == 2u);
+  // A curve doesn't turn more than its control polygon:
+  var arcSegs = 0u;
+  if isPlain && hasArcs {
+    let t0 = evalTan(p0, p1, p2, p3, 0.0);
+    let t3 = evalTan(p0, p1, p2, p3, 1.0);
+    let middle = p2 - p1;
+    let size = length(middle);
+    let t1 = select(t3, middle / size, size > 1e-5);
+    arcSegs = u32((getTurn(t0, t1) + getTurn(t1, t3)) * arcScale);
   }
 
   var nextT0 = vec2<f32>(0.0);
@@ -674,9 +727,9 @@ fn flattenCubic(cr: CubicRef, itemIdx: u32, placed: Transform) {
           joinSegs = 2u;
         }
       } else if joinType == 1u {
-        // Arc steps that stay within 0.25 px of the circle, and the bridge:
-        turnAngle = acos(clamp(dot(endT, nextT0), -1.0, 1.0));
-        joinSegs = max(u32(ceil(turnAngle * sqrt(halfW * 0.5))), 1u) + 1u;
+        // The steps of the arc, and the bridge:
+        turnAngle = getTurn(endT, nextT0);
+        joinSegs = max(u32(ceil(turnAngle * arcScale)), 1u) + 1u;
       } else {
         joinSegs = 2u;
       }
@@ -690,9 +743,9 @@ fn flattenCubic(cr: CubicRef, itemIdx: u32, placed: Transform) {
   if joinSegs > 0u {
     joinSegs += 2u;
   }
-  let sideSegs = select(dashSegs, n * 2u + u32(hasStartEdge) + u32(hasEndEdge), isPlain);
+  let sideSegs = select(dashSegs, n * 2u + arcSegs + u32(hasStartEdge) + u32(hasEndEdge), isPlain);
   let fillCount = select(0u, n, hasFill);
-  let strokeCount = select(0u, sideSegs + startCapSegs + endCapSegs + joinSegs, hasStroke);
+  let strokeCount = select(0u, sideSegs + capSegs + joinSegs, hasStroke);
   let total = fillCount + strokeCount;
   if total == 0u { return; }
 
@@ -717,45 +770,19 @@ fn flattenCubic(cr: CubicRef, itemIdx: u32, placed: Transform) {
   var segMax = p0;
   var strokeMin = p0 - vec2<f32>(halfW);
   var strokeMax = p0 + vec2<f32>(halfW);
-  var out = base;
+  pen.out = base;
+  pen.writes = true;
+  pen.arcSegs = select(arcSegs, INVALID, isDashed && hasArcs);
 
   if isDashed {
-    out += addCurveDashes(p0, p1, p2, p3, q0, q1, q2, q3, n, out, true);
+    addCurveDashes(p0, p1, p2, p3, q0, q1, q2, q3, n);
   }
   if hasStartEdge {
-    flatSegs[out] = FlatSeg(p0 - prevN, p0 + prevN, strokeDrawId, 0u);
-    out++;
+    addSeg(p0 - prevN, p0 + prevN);
   }
 
-  // Start cap (closed loop from inner start p0 - prevN to outer start p0 + prevN)
   if hasStartCap {
-    if capType == 2u {
-      let ext = prevT * halfW;
-      let a = p0 - prevN;
-      let b = a - ext;
-      let c = p0 + prevN - ext;
-      let d = p0 + prevN;
-      flatSegs[out] = FlatSeg(a, b, strokeDrawId, 0u);
-      flatSegs[out + 1u] = FlatSeg(b, c, strokeDrawId, 0u);
-      flatSegs[out + 2u] = FlatSeg(c, d, strokeDrawId, 0u);
-      strokeMin = min(strokeMin, min(b, c));
-      strokeMax = max(strokeMax, max(b, c));
-      out += 3u;
-    } else if capType == 1u {
-      var cp = p0 - prevN;
-      for (var k = 1u; k <= 4u; k++) {
-        let ang = f32(k) * (PI_F * 0.25);
-        let nxt = select(p0 - prevN * cos(ang) - prevT * (halfW * sin(ang)), p0 + prevN, k == 4u);
-        flatSegs[out] = FlatSeg(cp, nxt, strokeDrawId, 0u);
-        strokeMin = min(strokeMin, nxt);
-        strokeMax = max(strokeMax, nxt);
-        cp = nxt;
-        out++;
-      }
-    } else {
-      flatSegs[out] = FlatSeg(p0 - prevN, p0 + prevN, strokeDrawId, 0u);
-      out++;
-    }
+    addCap(p0, -prevN, -prevT);
   }
 
   for (var i = 1u; i <= n; i++) {
@@ -765,16 +792,14 @@ fn flattenCubic(cr: CubicRef, itemIdx: u32, placed: Transform) {
     segMax = max(segMax, cur);
 
     if fillCount > 0u {
-      flatSegs[out] = FlatSeg(prev, cur, fillDrawId, 0u);
-      out++;
+      flatSegs[pen.out] = FlatSeg(prev, cur, fillDrawId, 0u);
+      pen.out++;
     }
     if hasStroke {
       let ct = evalTan(p0, p1, p2, p3, select(t, 1.0, i == n));
       let curN = vec2<f32>(-ct.y, ct.x) * halfW;
       if isPlain {
-        flatSegs[out] = FlatSeg(prev + prevN, cur + curN, strokeDrawId, 0u);
-        flatSegs[out + 1u] = FlatSeg(cur - curN, prev - prevN, strokeDrawId, 0u);
-        out += 2u;
+        addSides(prev, cur, prevN, curN, prevT, ct);
       }
       prevN = curN;
       prevT = ct;
@@ -782,93 +807,56 @@ fn flattenCubic(cr: CubicRef, itemIdx: u32, placed: Transform) {
     prev = cur;
   }
 
-  // End cap (from outer end p3 + prevN to inner end p3 - prevN)
   if hasEndCap {
-    if capType == 2u {
-      let ext = prevT * halfW;
-      let a = p3 + prevN;
-      let b = a + ext;
-      let c = p3 - prevN + ext;
-      let d = p3 - prevN;
-      flatSegs[out] = FlatSeg(a, b, strokeDrawId, 0u);
-      flatSegs[out + 1u] = FlatSeg(b, c, strokeDrawId, 0u);
-      flatSegs[out + 2u] = FlatSeg(c, d, strokeDrawId, 0u);
-      strokeMin = min(strokeMin, min(b, c));
-      strokeMax = max(strokeMax, max(b, c));
-      out += 3u;
-    } else if capType == 1u {
-      var cp = p3 + prevN;
-      for (var k = 1u; k <= 4u; k++) {
-        let ang = f32(k) * (PI_F * 0.25);
-        let nxt = select(p3 + prevN * cos(ang) + prevT * (halfW * sin(ang)), p3 - prevN, k == 4u);
-        flatSegs[out] = FlatSeg(cp, nxt, strokeDrawId, 0u);
-        strokeMin = min(strokeMin, nxt);
-        strokeMax = max(strokeMax, nxt);
-        cp = nxt;
-        out++;
-      }
-    } else {
-      flatSegs[out] = FlatSeg(p3 + prevN, p3 - prevN, strokeDrawId, 0u);
-      out++;
-    }
+    addCap(p3, prevN, prevT);
   }
 
   if hasEndEdge {
-    flatSegs[out] = FlatSeg(p3 + prevN, p3 - prevN, strokeDrawId, 0u);
-    out++;
+    addSeg(p3 + prevN, p3 - prevN);
   }
 
   // Join between p3 and nextSeg
   if joinSegs > 0u {
-    flatSegs[out] = FlatSeg(p3 - prevN, p3 + prevN, strokeDrawId, 0u);
-    flatSegs[out + 1u] = FlatSeg(p3 + nextN, p3 - nextN, strokeDrawId, 0u);
-    out += 2u;
+    addSeg(p3 - prevN, p3 + prevN);
+    addSeg(p3 + nextN, p3 - nextN);
     if useMiter {
       strokeMin = min(strokeMin, miterPt);
       strokeMax = max(strokeMax, miterPt);
       if turnCross < 0.0 {
-        flatSegs[out] = FlatSeg(p3 + prevN, miterPt, strokeDrawId, 0u);
-        flatSegs[out + 1u] = FlatSeg(miterPt, p3 + nextN, strokeDrawId, 0u);
-        flatSegs[out + 2u] = FlatSeg(p3 - nextN, p3 - prevN, strokeDrawId, 0u);
+        addSeg(p3 + prevN, miterPt);
+        addSeg(miterPt, p3 + nextN);
+        addSeg(p3 - nextN, p3 - prevN);
       } else {
-        flatSegs[out] = FlatSeg(p3 + prevN, p3 + nextN, strokeDrawId, 0u);
-        flatSegs[out + 1u] = FlatSeg(p3 - nextN, miterPt, strokeDrawId, 0u);
-        flatSegs[out + 2u] = FlatSeg(miterPt, p3 - prevN, strokeDrawId, 0u);
+        addSeg(p3 + prevN, p3 + nextN);
+        addSeg(p3 - nextN, miterPt);
+        addSeg(miterPt, p3 - prevN);
       }
-      out += 3u;
     } else if joinType == 1u {
-      // Round join: arc on outer bend + 1 straight bridge on inner bend. Turn
-      // from the normal towards the tangent, as atan2() is off by PI on Metal
-      // for the normals of axis-aligned lines, with their negative zeros:
+      // Round join: arc on outer bend + 1 straight bridge on inner bend:
       let isLeft = turnCross < 0.0;
       let outerN = select(-prevN, prevN, isLeft);
       let outerNextN = select(-nextN, nextN, isLeft);
-      let steps = joinSegs - 3u;
-      var cp = p3 + outerN;
-      for (var k = 1u; k <= steps; k++) {
-        let ang = turnAngle * (f32(k) / f32(steps));
-        let nxt = select(p3 + outerN * cos(ang) + prevT * (halfW * sin(ang)), p3 + outerNextN, k == steps);
-        flatSegs[out] = FlatSeg(select(nxt, cp, isLeft), select(cp, nxt, isLeft), strokeDrawId, 0u);
-        cp = nxt;
-        out++;
-      }
+      addArc(p3, p3, outerN, outerNextN, prevT, turnAngle, joinSegs - 3u, isLeft);
       let innerA = p3 - outerN;
       let innerB = p3 - outerNextN;
-      flatSegs[out] = FlatSeg(select(innerA, innerB, isLeft), select(innerB, innerA, isLeft), strokeDrawId, 0u);
-      out++;
+      addSeg(select(innerA, innerB, isLeft), select(innerB, innerA, isLeft));
     } else {
-      flatSegs[out] = FlatSeg(p3 + prevN, p3 + nextN, strokeDrawId, 0u);
-      flatSegs[out + 1u] = FlatSeg(p3 - nextN, p3 - prevN, strokeDrawId, 0u);
-      out += 2u;
+      addSeg(p3 + prevN, p3 + nextN);
+      addSeg(p3 - nextN, p3 - prevN);
     }
+  }
+
+  // Leave out the segments that the bends didn't take:
+  for (; pen.out < base + total; pen.out++) {
+    flatSegs[pen.out] = FlatSeg(vec2<f32>(0.0), vec2<f32>(0.0), INVALID, 0u);
   }
 
   if fillCount > 0u {
     updateBbox(fillDrawId, segMin, segMax);
   }
   if hasStroke {
-    // The corners of square caps on dashes reach further:
-    let pad = vec2<f32>(halfW * select(1.0, 1.5, isDashed) + 0.5);
+    // The corners of square caps reach further:
+    let pad = vec2<f32>(halfW * select(1.0, 1.5, pen.capType == 2u) + 0.5);
     updateBbox(strokeDrawId, min(segMin - pad, strokeMin - vec2<f32>(0.5)), max(segMax + pad, strokeMax + vec2<f32>(0.5)));
   }
 }

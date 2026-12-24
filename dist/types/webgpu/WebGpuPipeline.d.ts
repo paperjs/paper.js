@@ -29,6 +29,9 @@ interface CpuSceneData {
     transforms: Float32Array;
     paintF: Float32Array;
     paintU: Uint32Array;
+    gradients: Uint32Array;
+    gradStops: Float32Array;
+    texInfos: Float32Array;
     itemCount: number;
     cubicCount: number;
     instanceCount: number;
@@ -49,6 +52,7 @@ export declare class WebGpuPipeline {
     patchScene(patches: readonly BufferPatch[]): void;
     uploadSelection(selection: PackedSelection | null): void;
     render(viewMatrix: readonly number[], pixelRatio: number): boolean;
+    checkIdle(): void;
     waitIdle(): Promise<void>;
     destroy(): void;
 }

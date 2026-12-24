@@ -16,6 +16,8 @@ export { MAX_WORK_PER_TILE };
 const { abs, ceil, floor, hypot, max, min, PI, sqrt, SQRT2 } = Math;
 // The segments that close the outlines of a curve and of its join:
 const EDGE_SEGS = 4;
+// The size of the blocks in which changes to the scene are sent, as 4 KB:
+const BLOCK_WORDS = 1024;
 const SCENE_BUF_SPECS = [
     ['segs', 24],
     ['cubics', 16],
@@ -259,6 +261,9 @@ export class WebGpuPipeline {
                 transforms: scene.transforms,
                 paintF: new Float32Array(scene.paints),
                 paintU: new Uint32Array(scene.paints),
+                gradients: new Uint32Array(scene.gradients),
+                gradStops: scene.gradStops,
+                texInfos: scene.texInfos,
                 itemCount: scene.itemCount,
                 cubicCount: scene.cubicCount,
                 instanceCount: scene.instanceCount
@@ -298,20 +303,35 @@ export class WebGpuPipeline {
     patchScene(patches) {
         const device = this.#device;
         const cpu = this.#cpuScene;
-        if (device) {
+        if (device && cpu) {
+            // Send whole blocks with all their changes instead of each change by
+            // itself, as thousands of small writes slow down browsers:
+            const changed = new Map();
             for (const { buf, offsetBytes, data } of patches) {
-                const gpuBuf = this.#sceneBufs[buf].buf;
-                if (gpuBuf) {
-                    device.queue.writeBuffer(gpuBuf, offsetBytes, data);
-                    if (cpu &&
-                        (buf === 'segs' || buf === 'transforms' || buf === 'paints')) {
-                        const target = buf === 'paints' ? cpu.paintU : cpu[buf];
-                        target.set(data, offsetBytes / 4);
-                        if (buf === 'segs') {
-                            this.#itemStats = null;
-                        }
-                    }
+                let change = changed.get(buf);
+                if (!change) {
+                    const words = buf === 'paints' ? cpu.paintU : cpu[buf];
+                    const blocks = new Uint8Array(ceil(words.length / BLOCK_WORDS));
+                    change = { words, blocks };
+                    changed.set(buf, change);
                 }
+                const start = offsetBytes / 4;
+                const end = start + data.length;
+                change.words.set(data, start);
+                change.blocks.fill(1, floor(start / BLOCK_WORDS), ceil(end / BLOCK_WORDS));
+            }
+            for (const [buf, { words, blocks }] of changed) {
+                let from = blocks.indexOf(1);
+                while (from >= 0) {
+                    const next = blocks.indexOf(0, from);
+                    const to = next < 0 ? blocks.length : next;
+                    const start = from * BLOCK_WORDS;
+                    device.queue.writeBuffer(this.#sceneBufs[buf].buf, start * 4, words, start, min(to * BLOCK_WORDS, words.length) - start);
+                    from = blocks.indexOf(1, to);
+                }
+            }
+            if (changed.has('segs')) {
+                this.#itemStats = null;
             }
         }
     }
@@ -469,6 +489,11 @@ export class WebGpuPipeline {
             maxTiled: floor(this.#maxBindBytes / 16),
             maxCmds: floor(this.#maxBindBytes / 16)
         };
+    }
+    // Submits nothing, as Firefox only looks for finished frames every 100 ms
+    // otherwise:
+    checkIdle() {
+        this.#device?.queue.submit([]);
     }
     async waitIdle() {
         if (this.#device && !this.#destroyed) {
@@ -1162,7 +1187,7 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
             }
             const capType = (flags >> 5) & 3;
             const joinType = (flags >> 7) & 3;
-            const capSegs = capType === 1 ? 4 : capType === 2 ? 3 : 1;
+            const capSegs = getCapSegments(capType, halfW);
             const isDashed = hasStroke && (flags & PAINT_DASHED) !== 0;
             const hasCaps = hasStroke && !isDashed;
             const startCap = hasCaps && (info & CUBIC_START_CAP) !== 0 ? capSegs : 0;
@@ -1174,9 +1199,18 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
             const dashes = isDashed
                 ? getDashCount(seg0, itemIdx, itemScale, isLine, n, padMax)
                 : 0;
-            const dashCaps = isDashed ? 2 * (dashes + 1) * capSegs + 2 : 0;
+            const dashCaps = isDashed ? 2 * (dashes + 1) : 0;
+            const dashEdges = isDashed ? 2 : 0;
+            const arcSegs = hasStroke && !isLine ? getArcSegments(halfW) : 0;
             const cStrokeFlat = hasStroke
-                ? 2 * (n + dashes) + dashCaps + startCap + endCap + joinSegs + EDGE_SEGS
+                ? 2 * (n + dashes) +
+                    dashCaps * capSegs +
+                    dashEdges +
+                    arcSegs +
+                    startCap +
+                    endCap +
+                    joinSegs +
+                    EDGE_SEGS
                 : 0;
             flatSegs += cFillFlat + cStrokeFlat;
             const clipX0 = max(floor((cMinX - padMax - 1) / 16), 0);
@@ -1212,13 +1246,16 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
                     if (hasStroke) {
                         const scx = min(floor((vx + 6 * halfW) / 16) + 7, 7 * clipW);
                         const scy = min(floor((vy + 6 * halfW) / 16) + 7, 7 * clipH);
-                        cStrokeTiled = 2 * min(n + scx + scy, n * (clipW + clipH));
+                        cStrokeTiled = (2 * min(n + scx + scy, n * (clipW + clipH)) +
+                            3 * arcSegs);
                     }
                 }
                 if (hasStroke) {
                     // Splitting a side at dashes crosses at most 3 more tiles each time:
                     const edgePer = min(floor(3 * halfW / 16) + 3, clipW + clipH);
-                    cStrokeTiled += 6 * dashes + (dashCaps + EDGE_SEGS) * edgePer;
+                    cStrokeTiled += (6 * dashes +
+                        dashCaps * getCapTiles(capType, capSegs, halfW, clipW + clipH) +
+                        (EDGE_SEGS + dashEdges) * edgePer);
                 }
                 if (hasStroke && (startCap || endCap || joinSegs)) {
                     const p0Vis = (p0x + padMax + 1 >= 0 &&
@@ -1229,10 +1266,10 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
                         p3x - padMax - 1 <= width &&
                         p3y + padMax + 1 >= 0 &&
                         p3y - padMax - 1 <= height);
-                    const capPer = min(floor(3 * halfW / 16) + 3, clipW + clipH);
+                    const capTiles = getCapTiles(capType, capSegs, halfW, clipW + clipH);
                     const joinTiles = getJoinTiles(joinType, joinSegs, halfW, padMax, clipW + clipH);
-                    cStrokeTiled += ((p0Vis ? startCap * capPer : 0) +
-                        (p3Vis ? endCap * capPer + joinTiles : 0));
+                    cStrokeTiled += ((p0Vis && startCap ? capTiles : 0) +
+                        (p3Vis ? (endCap ? capTiles : 0) + joinTiles : 0));
                 }
                 tiledSegs += cFillTiled + cStrokeTiled;
             }
@@ -1345,11 +1382,16 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
             const joins = itemStats[so + 9];
             const capType = (flags >> 5) & 3;
             const joinType = (flags >> 7) & 3;
-            const capSegs = capType === 1 ? 4 : capType === 2 ? 3 : 1;
+            const capSegs = getCapSegments(capType, halfW);
             const joinSegs = getJoinSegments(joinType, halfW);
+            const arcSegs = curves * getArcSegments(halfW);
             const fillFlat = hasFill ? ceil(segments) : 0;
             const strokeFlat = hasStroke
-                ? ceil(2 * segments + caps * capSegs + joins * joinSegs + EDGE_SEGS * count)
+                ? ceil(2 * segments +
+                    arcSegs +
+                    caps * capSegs +
+                    joins * joinSegs +
+                    EDGE_SEGS * count)
                 : 0;
             flatSegs += fillFlat + strokeFlat;
             const clipSum = ((min(maxX + padMax + 1, width) - max(minX - padMax - 1, 0)) / 16 +
@@ -1367,14 +1409,17 @@ export function computeSceneBufferBounds(scene, viewMatrix, pixelRatio, width, h
                 addTiles(fillDrawId, minX - 1, minY - 1, maxX + 1, maxY + 1);
             }
             if (hasStroke) {
-                const capPer = min(floor(3 * halfW / 16) + 3, clipSum);
+                const edgePer = min(floor(3 * halfW / 16) + 3, clipSum);
+                const capTiles = getCapTiles(capType, capSegs, halfW, clipSum);
                 const joinTiles = getJoinTiles(joinType, joinSegs, halfW, padMax, clipSum);
                 drawFlatSegs[strokeDrawId] += strokeFlat;
                 tiledSegs += ceil(2 * (segments +
                     (polygon + 12 * halfW * curves) / 16 +
                     14 * curves +
                     3 * lines) +
-                    (caps * capSegs + EDGE_SEGS * count) * capPer +
+                    3 * arcSegs +
+                    caps * capTiles +
+                    EDGE_SEGS * count * edgePer +
                     joins * joinTiles);
                 addTiles(strokeDrawId, minX - padMax - 1, minY - padMax - 1, maxX + padMax + 1, maxY + padMax + 1);
             }
@@ -1434,6 +1479,27 @@ function getJoinSegments(joinType, halfWidth) {
         : joinType === 0
             ? 3
             : 2;
+}
+// Returns the most segments that SHADER_FLATTEN draws a cap with, where round
+// ones take the steps of a half circle:
+function getCapSegments(capType, halfWidth) {
+    return capType === 1
+        ? max(ceil(PI * sqrt(halfWidth / 2)) + 1, 4)
+        : capType === 2
+            ? 3
+            : 1;
+}
+// Returns the most segments that SHADER_FLATTEN adds to the sides of a curve to
+// round its bends. Curves turn by a full circle at most:
+function getArcSegments(halfWidth) {
+    return halfWidth > 1 ? ceil(2 * PI * sqrt(halfWidth / 2)) + 1 : 0;
+}
+// Returns the most tiles that the segments of a cap cross. The arc of round
+// ones measures 4 half widths along both axes together:
+function getCapTiles(capType, segments, halfWidth, clip) {
+    return capType === 1
+        ? 3 * segments + ceil(halfWidth / 4)
+        : segments * min(floor(3 * halfWidth / 16) + 3, clip);
 }
 // Returns the most tiles that the segments of a join cross. The arc and bridge
 // of round ones measure less than 8 half widths along both axes together:
