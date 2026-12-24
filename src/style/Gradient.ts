@@ -12,7 +12,9 @@
 
 import {
   Base,
+  ColorUsers,
   GradientStop,
+  SwatchDefinition,
   getUid,
   isPlainObject,
   registerClasses,
@@ -20,7 +22,6 @@ import {
 } from '../internal.ts'
 import type { GradientStopLike } from './GradientStop.ts'
 import type { Color } from './Color.ts'
-import type { SwatchDefinition } from './SwatchDefinition.ts'
 import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
 
 /**
@@ -89,7 +90,7 @@ export class Gradient extends Base {
   #stops!: GradientStop[]
   #radial!: boolean
   // The gradient colors and swatches that use this gradient:
-  #owners = new Set<Color | SwatchDefinition>()
+  #users = new ColorUsers<Color | SwatchDefinition>()
 
   /**
    * Creates a Gradient object from the given stops, white to black if there
@@ -138,21 +139,23 @@ export class Gradient extends Base {
     // Notify the gradient colors, so they can notify the items they belong to.
     // Colors that refer to a swatch with the gradient hear of it from the
     // swatch, see SwatchDefinition#_changed():
-    for (const owner of this.#owners) {
-      if (!('swatch' in owner && owner.swatch?.gradient === this)) {
-        owner._changed()
+    for (const user of this.#users) {
+      if (user instanceof SwatchDefinition) {
+        user._changed()
+      } else if (user.swatch?.gradient !== this) {
+        user._sourceChanged()
       }
     }
   }
 
   // Called by Color#gradient's setter and SwatchDefinition#gradient's, to pass
   // on _changed() notifications:
-  _addOwner(owner: Color | SwatchDefinition) {
-    this.#owners.add(owner)
+  _addUser(user: Color | SwatchDefinition) {
+    this.#users.add(user)
   }
 
-  _removeOwner(owner: Color | SwatchDefinition) {
-    this.#owners.delete(owner)
+  _removeUser(user: Color | SwatchDefinition) {
+    this.#users.delete(user)
   }
 
   /**

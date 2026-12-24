@@ -13,6 +13,7 @@
 import {
   ChangeFlag,
   Color,
+  ColorUsers,
   Definition,
   Gradient,
   registerClasses,
@@ -54,7 +55,7 @@ export class SwatchDefinition extends Definition {
   #color: Color | null = null
   #gradient: Gradient | null = null
   // The colors that refer to the swatch:
-  #owners = new Set<Color>()
+  #users = new ColorUsers()
 
   /**
    * Creates a swatch definition.
@@ -102,8 +103,8 @@ export class SwatchDefinition extends Definition {
     super._changed(flags)
     if (flags & ~ChangeFlag.METADATA) {
       this._notifyUsers(() => {
-        for (const color of this.#owners) {
-          color._swatchChanged()
+        for (const color of this.#users) {
+          color._sourceChanged()
         }
       })
     }
@@ -125,18 +126,19 @@ export class SwatchDefinition extends Definition {
   // Makes the colors that refer to the swatch colors of their own, which keep
   // its color:
   _unlink() {
-    for (const color of this.#owners) {
-      color.swatch = null
+    for (const color of this.#users) {
+      color._unlink()
+      color._sourceChanged()
     }
   }
 
   // Called by Color when it starts and stops referring to the swatch:
-  _addOwner(color: Color) {
-    this.#owners.add(color)
+  _addUser(color: Color) {
+    this.#users.add(color)
   }
 
-  _removeOwner(color: Color) {
-    this.#owners.delete(color)
+  _removeUser(color: Color) {
+    this.#users.delete(color)
   }
 
   // Whether colors can refer to the swatch, or take its color instead, see
@@ -155,9 +157,7 @@ export class SwatchDefinition extends Definition {
   }
 
   set color(color: ColorLike | null) {
-    if (this.#color) {
-      Color._setOwner(this.#color, null)
-    }
+    this.#color?._releaseOwner()
     let value = color == null ? null : Color.from(color)
     // Swatches hold colors of their own, not references to other swatches:
     if (value?.swatch) {
@@ -186,7 +186,7 @@ export class SwatchDefinition extends Definition {
   set gradient(gradient: GradientLike | null) {
     this.#setGradient(gradient == null ? null : Gradient.from(gradient))
     if (gradient != null && this.#color) {
-      Color._setOwner(this.#color, null)
+      this.#color._releaseOwner()
       this.#color = null
     }
     this._changed(ChangeFlag.PAINT)
@@ -195,8 +195,8 @@ export class SwatchDefinition extends Definition {
   #setGradient(gradient: Gradient | null) {
     if (gradient !== this.#gradient) {
       // The swatch hears of changes to its gradient's stops, as colors do:
-      this.#gradient?._removeOwner(this)
-      gradient?._addOwner(this)
+      this.#gradient?._removeUser(this)
+      gradient?._addUser(this)
       this.#gradient = gradient
     }
   }
