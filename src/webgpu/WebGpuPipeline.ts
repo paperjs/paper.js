@@ -50,6 +50,9 @@ const { abs, ceil, floor, hypot, max, min, PI, sqrt, SQRT2 } = Math
 // The segments that close the outlines of a curve and of its join:
 const EDGE_SEGS = 4
 
+// The size of the blocks in which changes to the scene are sent, as 4 KB:
+const BLOCK_WORDS = 1024
+
 export interface SceneBufferBounds {
   flatSegs: number
   pathTiles: number
@@ -79,6 +82,9 @@ interface CpuSceneData {
   transforms: Float32Array
   paintF: Float32Array
   paintU: Uint32Array
+  gradients: Uint32Array
+  gradStops: Float32Array
+  texInfos: Float32Array
   itemCount: number
   cubicCount: number
   instanceCount: number
@@ -373,6 +379,9 @@ export class WebGpuPipeline {
         transforms: scene.transforms,
         paintF: new Float32Array(scene.paints),
         paintU: new Uint32Array(scene.paints),
+        gradients: new Uint32Array(scene.gradients),
+        gradStops: scene.gradStops,
+        texInfos: scene.texInfos,
         itemCount: scene.itemCount,
         cubicCount: scene.cubicCount,
         instanceCount: scene.instanceCount
@@ -422,22 +431,48 @@ export class WebGpuPipeline {
   patchScene(patches: readonly BufferPatch[]) {
     const device = this.#device
     const cpu = this.#cpuScene
-    if (device) {
+    if (device && cpu) {
+      // Send whole blocks with all their changes instead of each change by
+      // itself, as thousands of small writes slow down browsers:
+      const changed = new Map<
+        BufferPatch['buf'],
+        { words: Float32Array | Uint32Array; blocks: Uint8Array }
+      >()
       for (const { buf, offsetBytes, data } of patches) {
-        const gpuBuf = this.#sceneBufs[buf].buf
-        if (gpuBuf) {
-          device.queue.writeBuffer(gpuBuf, offsetBytes, data as BufferSource)
-          if (
-            cpu &&
-            (buf === 'segs' || buf === 'transforms' || buf === 'paints')
-          ) {
-            const target = buf === 'paints' ? cpu.paintU : cpu[buf]
-            target.set(data, offsetBytes / 4)
-            if (buf === 'segs') {
-              this.#itemStats = null
-            }
-          }
+        let change = changed.get(buf)
+        if (!change) {
+          const words = buf === 'paints' ? cpu.paintU : cpu[buf]
+          const blocks = new Uint8Array(ceil(words.length / BLOCK_WORDS))
+          change = { words, blocks }
+          changed.set(buf, change)
         }
+        const start = offsetBytes / 4
+        const end = start + data.length
+        change.words.set(data, start)
+        change.blocks.fill(
+          1,
+          floor(start / BLOCK_WORDS),
+          ceil(end / BLOCK_WORDS)
+        )
+      }
+      for (const [buf, { words, blocks }] of changed) {
+        let from = blocks.indexOf(1)
+        while (from >= 0) {
+          const next = blocks.indexOf(0, from)
+          const to = next < 0 ? blocks.length : next
+          const start = from * BLOCK_WORDS
+          device.queue.writeBuffer(
+            this.#sceneBufs[buf].buf!,
+            start * 4,
+            words as BufferSource & ArrayLike<number>,
+            start,
+            min(to * BLOCK_WORDS, words.length) - start
+          )
+          from = blocks.indexOf(1, to)
+        }
+      }
+      if (changed.has('segs')) {
+        this.#itemStats = null
       }
     }
   }
@@ -646,6 +681,12 @@ export class WebGpuPipeline {
       maxTiled: floor(this.#maxBindBytes / 16),
       maxCmds: floor(this.#maxBindBytes / 16)
     }
+  }
+
+  // Submits nothing, as Firefox only looks for finished frames every 100 ms
+  // otherwise:
+  checkIdle() {
+    this.#device?.queue.submit([])
   }
 
   async waitIdle(): Promise<void> {

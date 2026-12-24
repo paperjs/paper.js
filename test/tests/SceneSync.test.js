@@ -320,11 +320,12 @@ describe('SceneSync', () => {
     outerGroup.translate([20, -10])
     const dGrp = sync.sync(paper.project, 1)
     equals(dGrp.kind, 'patch', 'nested Group translate patches transforms')
-    equals(dGrp.patches.length, 1)
-    equals(dGrp.patches[0].buf, 'transforms')
-    equals(dGrp.patches[0].data.length, 16)
+    equals(
+      dGrp.patches.map(({ buf }) => buf),
+      ['transforms', 'transforms']
+    )
     equals(dGrp.patches[0].data[2], 20)
-    equals(dGrp.patches[0].data[14], -10)
+    equals(dGrp.patches[1].data[6], -10)
 
     // 3. SymbolDefinition paint edit patches ONLY its 3 placements (incl.
     // nested symbol), with no full repack:
@@ -2191,10 +2192,13 @@ describe('SceneSync', () => {
       let deviceDestroyed = false
       let copyExternalImageCalls = 0
       const buffers = []
+      const writes = []
       const configs = []
       const device = {
         queue: {
-          writeBuffer() {},
+          writeBuffer(...args) {
+            writes.push(args)
+          },
           submit() {
             log.push('submit')
           },
@@ -2263,6 +2267,7 @@ describe('SceneSync', () => {
       return {
         gpu,
         buffers,
+        writes,
         configs,
         makeCanvas,
         getCopyExternalImageCalls: () => copyExternalImageCalls,
@@ -2357,11 +2362,6 @@ describe('SceneSync', () => {
       copiesAfterFirst,
       'uploadScene skips atlas GPU upload when atlasCanvas is null'
     )
-    renderer1.patchScene([
-      { buf: 'gradients', offsetBytes: 0, data: new Uint32Array(12) },
-      { buf: 'gradStops', offsetBytes: 0, data: new Float32Array(8) },
-      { buf: 'texInfos', offsetBytes: 16, data: new Float32Array(8) }
-    ])
     renderer1.render([1, 0, 0, 1, 0, 0], 1)
     equals(log1.length, 1, 'presents immediately in one submit')
     equals(lost1, 0)
@@ -2371,6 +2371,46 @@ describe('SceneSync', () => {
       'no MAP_READ buffer created'
     )
     await renderer1.waitIdle()
+
+    // Changes of many items are sent together, but without what lies between
+    // those far apart:
+    paper.project.clear()
+    const paths = Array.from({ length: 1000 }, (_, i) =>
+      Path.circle({ center: [i, i], radius: 40, fillColor: 'red' })
+    )
+    const patchSync = attachSync()
+    const { scene } = patchSync.sync(paper.project, 1)
+    renderer1.uploadScene(scene)
+    const sent = cloneSceneBuffers(scene)
+    const patchItems = items => {
+      for (const item of items) {
+        item.fillColor = 'green'
+        item.translate([5, 0])
+      }
+      const { patches } = patchSync.sync(paper.project, 1)
+      mock1.writes.length = 0
+      renderer1.patchScene(patches)
+      applyScenePatches(sent, patches)
+      // Each write has the current values of its part of one of the buffers:
+      for (const [, offset, words, start, length] of mock1.writes) {
+        equals(offset, start * 4, 'offset')
+        const values = String(words.slice(start, start + length))
+        equals(
+          Object.values(sent).some(
+            buffer => String(buffer.slice(start, start + length)) === values
+          ),
+          true,
+          'sends the changed values'
+        )
+      }
+      const buffers = new Set(mock1.writes.map(([buffer]) => buffer)).size
+      return { patches: patches.length, buffers, writes: mock1.writes.length }
+    }
+    const all = patchItems(paths)
+    equals(all.patches > 1000, true, 'every item changes by itself')
+    equals(all.writes, all.buffers, 'sends each buffer once')
+    const ends = patchItems([paths.at(-1), paths[0]])
+    equals(ends.writes, ends.buffers * 2, 'sends both ends by themselves')
     renderer1.destroy()
 
     // 1b. Without bgra8unorm-storage: falls back to rgba8unorm swapchain:
@@ -2555,6 +2595,7 @@ describe('SceneSync', () => {
       probeStarted = resolve
     })
     const workDoneQueue = []
+    let checks = 0
     let submits = 0
     const fineDispatches = []
     const flushMicrotasks = async () => {
@@ -2566,8 +2607,12 @@ describe('SceneSync', () => {
     const mockDevice = {
       queue: {
         writeBuffer() {},
-        submit() {
-          submits++
+        submit({ length }) {
+          if (length) {
+            submits++
+          } else {
+            checks++
+          }
         },
         copyExternalImageToTexture() {},
         onSubmittedWorkDone() {
@@ -2694,6 +2739,7 @@ describe('SceneSync', () => {
       )
     }
     equals(submits, 2, 'at most two frames are in flight')
+    equals(checks, 2, 'waiting updates make the browser look for finished ones')
     equals(paper.view._needsUpdate, true, 'view stays dirty while deferred')
 
     // Completing frame 1 submits exactly one catch-up frame:
@@ -4268,7 +4314,7 @@ describe('SceneSync', () => {
       expectPatchMatches(sync, buffers, 'linked text group move')
     })
 
-    test('merges neighboring patches for moved groups and repacks when many gradient items change separately', () => {
+    test('patches moved groups and repacks when many gradient items change separately', () => {
       const sync = attachSync()
       const pat = createPattern('teal')
       const solidGroup = new Group({ applyMatrix: false })
@@ -4307,39 +4353,18 @@ describe('SceneSync', () => {
       const init = settleSync(sync)
       const buffers = cloneSceneBuffers(init.scene)
 
-      // Moved solid group merges 20 transforms into 1 patch:
-      solidGroup.translate([6, 4])
-      const dSolid = expectPatchMatches(sync, buffers, 'merged solid group')
-      equals(dSolid.patches.length, 1, 'solid group emits 1 merged patch')
-
-      // Moved pattern group merges 20 transforms + 20 texInfos into 2 patches:
-      patGroup.translate([6, 4])
-      const dPat = expectPatchMatches(sync, buffers, 'merged pattern group')
-      equals(dPat.patches.length, 2, 'pattern group emits 2 merged patches')
-
-      // Moved gradient group of 400 items still patches and merges into 2:
-      gradGroup.translate([6, 4])
-      const dGradGrp = expectPatchMatches(
-        sync,
-        buffers,
-        'merged gradient group'
-      )
-      equals(
-        dGradGrp.patches.length,
-        2,
-        'gradient group emits 2 merged patches'
-      )
-
-      // Non-contiguous subset of gradient items patches with separate runs:
+      for (const [group, label] of [
+        [solidGroup, 'solid group'],
+        [patGroup, 'pattern group'],
+        [gradGroup, 'gradient group']
+      ]) {
+        group.translate([6, 4])
+        expectPatchMatches(sync, buffers, label)
+      }
       for (const idx of [0, 1, 2, 10, 11, 12]) {
         gradItems[idx].translate([3, 1])
       }
-      const dFew = expectPatchMatches(sync, buffers, 'few gradient items')
-      equals(
-        dFew.patches.filter(p => p.buf === 'transforms').length,
-        2,
-        'two contiguous runs of transforms'
-      )
+      expectPatchMatches(sync, buffers, 'few gradient items')
 
       // Many separately moved gradient items (> 1/5 of slots) fall back to
       // a full pack:
