@@ -29,6 +29,7 @@ import {
   convertColor,
   deprecate,
   equals,
+  getChangeFlags,
   getContext,
   getFreeformSources,
   getFrozenCopy,
@@ -364,7 +365,7 @@ function getSwatchColor(
   } else {
     const alpha = color.hasAlpha() ? color.alpha : null
     if (tint == null || tint === 1) {
-      return [color.type, color.components, alpha]
+      return [color.type, color._convert(color.type), alpha]
     } else {
       const type = color.type === 'gray' ? 'gray' : 'rgb'
       const components = color._convert(type)
@@ -468,6 +469,8 @@ export class Color extends Base {
   // the owner's children, on which it is then set again when it changes:
   #key: StyleKey | null = null
   #isMerged = false
+  // Whether the color was visible when its owner last heard of it:
+  #isVisible = true
   // The swatch that the color refers to, and its tint, see #swatch:
   #swatch: SwatchDefinition | null = null
   #tint: number | null = null
@@ -788,7 +791,7 @@ export class Color extends Base {
     ...values: (ColorLike | ColorComponent | PointLike | undefined)[]
   ): this
   set(...args: unknown[]): this {
-    this.#unlink()
+    this._unlink()
     const reference = this.#getReference(args)
     if (reference) {
       const [swatch, values] = reference
@@ -796,12 +799,12 @@ export class Color extends Base {
         const [tint] = values
         values[0] = tint == null ? null : clamp(tint, 0, 1)
       }
-      this.#apply(...getSwatchColor(swatch, values))
+      this.#applySwatch(swatch, values)
       // Colors that can't refer to the swatch only take its color:
       if (swatch._isReferable()) {
         this.#swatch = swatch
         this.#tint = swatch.gradient ? null : values[0]
-        swatch._addOwner(this)
+        swatch._addUser(this)
       }
     } else {
       this.#apply(...parseColor(args))
@@ -815,7 +818,7 @@ export class Color extends Base {
   #release() {
     if (this.#type === 'gradient' || this.#type === 'pattern') {
       const shared = this.#components[0] as Gradient | PatternDefinition
-      shared?._removeOwner(this)
+      shared?._removeUser(this)
     }
   }
 
@@ -851,6 +854,20 @@ export class Color extends Base {
     this.#type = type
     this.#components = components
     this.#alpha = alpha
+  }
+
+  // Takes the color of the swatch, with the values that #getReference() returns:
+  #applySwatch(swatch: SwatchDefinition, values: any[]) {
+    const [type, components, alpha] = getSwatchColor(swatch, values)
+    if (type === 'gradient') {
+      this.#apply(type, components, alpha)
+    } else {
+      // Skip the parsers, as the components are those of a color already:
+      this.#release()
+      this.#type = type
+      this.#components = components
+      this.#alpha = alpha
+    }
   }
 
   // Returns the swatch that the values passed to #set() refer to, with the
@@ -894,8 +911,8 @@ export class Color extends Base {
   }
 
   // Stops referring to the swatch, keeping its color:
-  #unlink() {
-    this.#swatch?._removeOwner(this)
+  _unlink() {
+    this.#swatch?._removeUser(this)
     this.#swatch = null
     this.#tint = null
   }
@@ -951,19 +968,25 @@ export class Color extends Base {
     )
   }
 
-  // Called by the swatch that the color refers to when it changes, which
-  // redraws the items of the project that use it, see
-  // SwatchDefinition#_changed(). The items of patterns hear of it through
-  // the color. Colors that share its gradient already have it, and its stops:
-  _swatchChanged() {
-    const swatch = this.#swatch!
-    if (swatch.gradient !== this.#components[0]) {
-      this.#apply(...getSwatchColor(swatch, this.#getReferenceValues()))
+  // Called by the gradient, swatch or pattern that the color uses when it
+  // changes, to redraw the items with the color. Colors that share the gradient
+  // of their swatch already have it, and its stops:
+  _sourceChanged() {
+    const swatch = this.#swatch
+    if (swatch && swatch.gradient !== this.#components[0]) {
+      this.#applySwatch(swatch, this.#getReferenceValues())
     }
     this._clearCache()
-    // Merged group colors must not write back onto their children:
+    // The children that a merged color stands for have colors of their own,
+    // which hear of the change too, and may have changed since:
     if (!this.#isMerged) {
-      this.#owner?._changed(ChangeFlag.PAINT)
+      const owner = this.#owner
+      if (owner instanceof Color) {
+        // Points of freeform gradients can refer to swatches:
+        owner._sourceChanged()
+      } else {
+        this.#notifyOwner()
+      }
     }
   }
 
@@ -977,14 +1000,25 @@ export class Color extends Base {
 
   _changed() {
     this._clearCache()
-    const owner = this.#owner
-    if (owner) {
-      if (this.#isMerged) {
-        owner[this.#key!] = this
-      } else {
-        owner._changed(ChangeFlag.PAINT)
-      }
+    if (this.#isMerged) {
+      this.#owner![this.#key!] = this
+    } else {
+      this.#notifyOwner()
     }
+  }
+
+  // Turning transparent or visible also changes what setting the color does, as
+  // the bounds of strokes and shadows. All else only changes the paint, which
+  // renderers update faster:
+  #notifyOwner() {
+    const key = this.#key
+    const isVisible = this.alpha > 0
+    const flags =
+      key && isVisible !== this.#isVisible
+        ? getChangeFlags(key)
+        : ChangeFlag.PAINT
+    this.#isVisible = isVisible
+    this.#owner?._changed(flags)
   }
 
   // Returns the components converted to the type, as numbers for color
@@ -1024,7 +1058,7 @@ export class Color extends Base {
   }
 
   set type(type: ColorSpace) {
-    this.#unlink()
+    this._unlink()
     if (type !== this.#type) {
       this.#release()
     }
@@ -1069,7 +1103,7 @@ export class Color extends Base {
   }
 
   set alpha(alpha: number | null) {
-    this.#unlink()
+    this._unlink()
     this.#alpha = alpha == null ? null : clamp(alpha, 0, 1)
     this._changed()
   }
@@ -1093,7 +1127,7 @@ export class Color extends Base {
       const isSameKind = current && !current.gradient === !swatch.gradient
       this.set(swatch, ...(isSameKind ? this.#getReferenceValues() : []))
     } else {
-      this.#unlink()
+      this._unlink()
       this._changed()
     }
   }
@@ -1532,24 +1566,36 @@ export class Color extends Base {
     return new Color(random(), random(), random())
   }
 
+  // Returns the color for the owner, which is a clone if it already belongs to
+  // another one, or if the same owner sets it anew, as another of its colors:
   static _setOwner(
     color: Color,
     owner: ColorOwner | null | undefined,
-    key?: StyleKey,
-    isMerged = false,
+    key: StyleKey | null = null,
     isNew = false
   ): Color {
-    // Clone the color if its owner changes, or if the same owner sets it
-    // anew, as another of its colors:
-    if (color.#owner && owner && (isNew || color.#owner !== owner)) {
+    if (color.#owner && (isNew || color.#owner !== owner)) {
       color = color.clone()
     }
-    if (!color.#owner !== !owner) {
-      color.#owner = owner ?? null
-      color.#key = key ?? null
-      color.#isMerged = isMerged
+    if (!color.#owner && owner) {
+      color.#owner = owner
+      color.#key = key
+      color.#isVisible = color.alpha > 0
     }
     return color
+  }
+
+  // Makes the color stand for those of its owner's children, on which it is set
+  // again when it changes:
+  _setMerged(): this {
+    this.#isMerged = true
+    return this
+  }
+
+  _releaseOwner() {
+    this.#owner = this.#key = null
+    this.#isMerged = false
+    this._clearCache()
   }
 
   /**
@@ -1784,8 +1830,8 @@ export class Color extends Base {
               | undefined
             const shared = value == null ? null : from(value)
             if (current !== shared) {
-              current?._removeOwner(this)
-              shared?._addOwner(this)
+              current?._removeUser(this)
+              shared?._addUser(this)
             }
             return shared
           }
@@ -1830,7 +1876,7 @@ export class Color extends Base {
               type !== 'gradient' ||
               name === 'gradient'
             ) {
-              this.#unlink()
+              this._unlink()
             }
             // Convert to the requested type before setting the value
             if (!isOwnType(this)) {

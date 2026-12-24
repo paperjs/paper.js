@@ -12,6 +12,7 @@
 
 import {
   ChangeFlag,
+  ColorUsers,
   EPSILON,
   GEOMETRIC_EPSILON,
   Group,
@@ -92,7 +93,7 @@ export class PatternDefinition extends ItemDefinition {
   #bottomInFront = false
   #canvases: Record<number, HTMLCanvasElement | OffscreenCanvas> = {}
   // The colors that use the pattern:
-  #owners = new Set<Color>()
+  #users = new ColorUsers()
 
   /**
    * Creates a pattern definition.
@@ -176,20 +177,20 @@ export class PatternDefinition extends ItemDefinition {
       // the items whose colors use them:
       this.#canvases = {}
       this._notifyUsers(() => {
-        for (const color of this.#owners) {
-          color._changed()
+        for (const color of this.#users) {
+          color._sourceChanged()
         }
       })
     }
   }
 
   // Called by the pattern colors, to pass on _changed() notifications:
-  _addOwner(color: Color) {
-    this.#owners.add(color)
+  _addUser(color: Color) {
+    this.#users.add(color)
   }
 
-  _removeOwner(color: Color) {
-    this.#owners.delete(color)
+  _removeUser(color: Color) {
+    this.#users.delete(color)
   }
 
   /**

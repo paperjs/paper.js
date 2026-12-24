@@ -491,8 +491,7 @@ export class Style extends Base {
           // The old value may be a native string or other color description
           // that wasn't coerced to a color object yet
           if (old instanceof Color) {
-            Color._setOwner(old, null)
-            old._clearCache()
+            old._releaseOwner()
           }
           // Colors are converted once _get() is called, except those that use
           // swatches, gradients and patterns, which tell them of changes:
@@ -500,15 +499,8 @@ export class Style extends Base {
             value = new Color(value as ColorLike)
           }
           if (value instanceof Color) {
-            value = Color._setOwner(
-              value,
-              owner,
-              key,
-              // The owner sets the color again if the style is to be applied
-              // to the children:
-              !!styles,
-              true
-            )
+            const color = Color._setOwner(value, owner, key, true)
+            value = styles ? color._setMerged() : color
           }
         }
         this._values[key] = value
@@ -530,7 +522,7 @@ export class Style extends Base {
     return value instanceof Point
       ? new LinkedPoint(value.x, value.y, this as any, key)
       : styles && value && colorKeys.has(key)
-        ? Color._setOwner(value as Color, owner, key, true)
+        ? Color._setOwner(value as Color, owner, key)._setMerged()
         : value
   }
 
@@ -1396,7 +1388,7 @@ function getValueKey(value: unknown): string | null {
   }
 }
 
-function getChangeFlags(key: StyleKey): number {
+export function getChangeFlags(key: StyleKey): number {
   return flags[key] || ChangeFlag.PAINT
 }
 

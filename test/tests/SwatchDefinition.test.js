@@ -164,6 +164,24 @@ describe('SwatchDefinition', () => {
     equals(message, `Invalid swatch color: 'gradient'.`)
   })
 
+  // Scriptographer calls this when a swatch gets removed:
+  test('_unlink() lets all colors keep the color of the swatch', () => {
+    const swatch = new SwatchDefinition({ color: red })
+    const paths = [1, 2, 3].map(() =>
+      Path.rectangle({
+        point: [0, 0],
+        size: [10, 10],
+        fillColor: new Color(swatch)
+      })
+    )
+    swatch._unlink()
+    swatch.color = blue
+    for (const { fillColor } of paths) {
+      equals(fillColor.swatch, null)
+      equals(fillColor, red)
+    }
+  })
+
   test('project.swatchDefinitions lists the swatches in use', () => {
     const project = new Project()
     const ink = new SwatchDefinition({ color: 'red' })

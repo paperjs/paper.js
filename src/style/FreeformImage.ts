@@ -134,7 +134,7 @@ export class FreeformImage extends PatternDefinition {
 
   // The color draws the image, and doesn't hear of its changes:
   // @override
-  _addOwner() {}
+  _addUser() {}
 }
 
 // Points of the same place in the image differ slightly once their item moved:
