@@ -12,6 +12,7 @@
 
 import { describe } from 'vitest'
 import paper, { Color, Group, Path, PointText } from 'paper'
+import { getCanvasFont } from '../../src/text/measure.ts'
 import { equals, test } from '../helpers.js'
 
 describe('Style', () => {
@@ -274,9 +275,9 @@ describe('Style', () => {
     )
   })
 
-  test('Style#_getCanvasFont() quotes font families', () => {
+  test('getCanvasFont() quotes font families', () => {
     function getFont(fontFamily) {
-      return new PointText({ fontFamily }).style._getCanvasFont(20)
+      return getCanvasFont(new PointText({ fontFamily }).style, 20)
     }
     // Unquoted families that aren't identifiers, such as ones that start with
     // digits, are ignored by CSS:

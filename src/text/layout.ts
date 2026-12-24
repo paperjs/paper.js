@@ -13,9 +13,10 @@
 import {
   Point,
   Rectangle,
-  baselinePositions,
   findFeature,
+  getCanvasFont,
   getFontMetrics,
+  getPixelSize,
   getTextWidth
 } from '../internal.ts'
 import type { TextItem } from './TextItem.ts'
@@ -219,6 +220,15 @@ export function measureLine(
   }
 }
 
+// The size of the letters in each baseline position, and how far they move up
+// or down, of the font size, with Illustrator's and InDesign's defaults:
+const baselinePositions = {
+  normal: { size: 1, position: 0 },
+  superscript: { size: 0.583, position: 0.333 },
+  subscript: { size: 0.583, position: 0.333 }
+}
+// The automatic line height, of the font size:
+const autoLineHeight = 1.2
 // The ascent and descent of a font without metrics, of its size:
 const fallbackAscent = 0.75
 const fallbackDescent = 0.25
@@ -227,18 +237,23 @@ const fallbackDescent = 0.25
 // the font's ascent and descent and the line height, how far it moves them
 // from the baseline, its scaling and rotation:
 export function getTextSetting(item: TextItem, style: Style): TextSetting {
-  const size = style._getFontSize()
-  const font = style._getCanvasFont(size)
+  const { view } = item
+  const { fontSize, lineHeight, letterTracking } = style
+  // The font size and fixed line heights can be given in units:
+  const size = hasUnit(fontSize)
+    ? getPixelSize(view, fontSize as string)
+    : +fontSize
   const position = style.baselinePosition
   const scale = Point.coerce(style._getOwn('letterScaling'))
   const typeface = findFeature('fontkit')?.findTypeface(style)
-  // Superscripts and subscripts are set smaller, see Style#_getCanvasFont():
+  // Superscripts and subscripts are set smaller:
   const letterSize = size * baselinePositions[position].size
+  const font = getCanvasFont(style, letterSize)
   const shaping = typeface
     ? {
         typeface,
         size: letterSize,
-        spacing: style.letterTracking / 1000 * letterSize
+        spacing: letterTracking / 1000 * letterSize
       }
     : null
   // The font's metrics, kept until the text changes, as its layout, or
@@ -246,7 +261,7 @@ export function getTextSetting(item: TextItem, style: Style): TextSetting {
   const cache = (item._fontMetrics ??= {})
   const metrics = (cache[font] ??= (
     typeface?.getMetrics(letterSize) ??
-    getFontMetrics(item.view, font) ??
+    getFontMetrics(view, font) ??
     {
       ascent: fallbackAscent * size,
       descent: fallbackDescent * size
@@ -256,11 +271,17 @@ export function getTextSetting(item: TextItem, style: Style): TextSetting {
     style,
     font,
     shaping,
-    tracking: style._getCanvasLetterSpacing(),
+    // In thousandths of an em, which canvas resolves through its font:
+    tracking: `${letterTracking / 1000}em`,
     size,
     ascent: metrics.ascent * scale.y,
     descent: metrics.descent * scale.y,
-    lineHeight: style._getLineHeight(size),
+    lineHeight:
+      lineHeight === 'auto'
+        ? autoLineHeight * size
+        : hasUnit(lineHeight)
+          ? getPixelSize(view, lineHeight as string)
+          : +lineHeight * size,
     y: (
       -style.baselineShift -
       (position === 'subscript' ? -1 : 1) *
@@ -271,6 +292,11 @@ export function getTextSetting(item: TextItem, style: Style): TextSetting {
     rotation: style.letterRotation,
     isUppercase: style.letterCase === 'uppercase'
   }
+}
+
+// Checks whether a size has a unit, as a string that isn't a number:
+function hasUnit(size: number | string): boolean {
+  return isNaN(+size)
 }
 
 // Returns the box of a line or a piece with its baseline at `x`, `y`: as high
