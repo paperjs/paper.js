@@ -165,8 +165,7 @@ export class WebGpuRenderer implements ViewRenderer {
           this.#sync.reset()
         }
         const effectiveRatio = view._pixelRatio * this.#scaleClamp
-        const scale = Math.max(
-          1,
+        const scale = (
           Math.hypot(view._matrix._values[0], view._matrix._values[1]) *
           effectiveRatio
         )
@@ -188,12 +187,24 @@ export class WebGpuRenderer implements ViewRenderer {
           scale,
           view.bounds,
           view._matrix,
-          prevented
+          prevented,
+          // Views that are updated by hand may not be again for the next rows:
+          view._autoUpdate
         )
         if (delta.kind === 'full') {
           this.#renderer.uploadScene(delta.scene)
         } else if (delta.kind === 'patch') {
           this.#renderer.patchScene(delta.patches)
+        } else if (delta.kind === 'rows') {
+          this.#renderer.uploadAtlasRows(delta.rows)
+        }
+        // Also after the last rows, as the view may have changed since the
+        // first ones, and until outdated text is drawn again:
+        if (delta.kind === 'rows' || this.#sync.isTextOutdated) {
+          view._needsUpdate = true
+          if (!view._requested) {
+            view.requestUpdate()
+          }
         }
         if (delta.kind !== 'none' || this.#needsRender) {
           this.#needsRender = false
