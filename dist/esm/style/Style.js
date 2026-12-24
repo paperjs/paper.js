@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Base, ChangeFlag, Color, LinkedPoint, Point, cloneValue, equals, getFrozenCopy, getPixelSize, getScope, inject, isPlainObject, registerClasses } from "../internal.js";
+import { Base, ChangeFlag, Color, LinkedPoint, Point, cloneValue, equals, getFrozenCopy, getScope, inject, isPlainObject, registerClasses } from "../internal.js";
 // Defaults for items without text-styles (PathItem, Shape, Raster, ...):
 export const itemStyleDefaults = {
     // Paths
@@ -73,15 +73,6 @@ export const textStyleDefaults = {
     ...groupStyleDefaults,
     fillColor: new Color() // black
 };
-// The size of the letters in each baseline position, and how far they move up
-// or down, of the font size, with Illustrator's and InDesign's defaults:
-export const baselinePositions = {
-    normal: { size: 1, position: 0 },
-    superscript: { size: 0.583, position: 0.333 },
-    subscript: { size: 0.583, position: 0.333 }
-};
-// The automatic line height, of the font size:
-const autoLineHeight = 1.2;
 const flags = {
     // Whether there is a stroke decides the stroke bounds, see hasStroke():
     strokeColor: ChangeFlag.STROKE | ChangeFlag.PAINT,
@@ -513,48 +504,6 @@ export class Style extends Base {
     get view() {
         return this.#project.view;
     }
-    // Returns the font as canvas takes it, at the font size in pixels:
-    _getCanvasFont(fontSize) {
-        const { fontStyle } = this;
-        // CSS reads unquoted families only as identifiers, which can't start with
-        // digits, so quote all but single words and the ones that are quoted
-        // already:
-        const families = this.fontFamily.split(',').map(family => {
-            family = family.trim();
-            return /^(["'].*|[a-z-]+)$/i.test(family)
-                ? family
-                : `"${family.replace(/["\\]/g, '\\$&')}"`;
-        });
-        // Superscripts and subscripts are set smaller:
-        const { size } = baselinePositions[this.baselinePosition];
-        return ((fontStyle !== 'normal' ? fontStyle + ' ' : '') +
-            (this.letterCase === 'small-caps' ? 'small-caps ' : '') +
-            `${this.fontWeight} ${fontSize * size}px ` +
-            families.join(', '));
-    }
-    // Returns the letter tracking as canvas takes it: in thousandths of an em,
-    // which canvas resolves through the font of the context:
-    _getCanvasLetterSpacing() {
-        return `${this.letterTracking / 1000}em`;
-    }
-    // Returns the font size in pixels, which it can be given in other units:
-    _getFontSize() {
-        const { fontSize } = this;
-        return hasUnit(fontSize)
-            ? getPixelSize(this.view, fontSize)
-            : +fontSize;
-    }
-    // Returns the line height in pixels: automatic ('auto', 1.2, or another
-    // factor) of the font size in pixels, or fixed, with units as the font size
-    // takes them:
-    _getLineHeight(fontSize) {
-        const { lineHeight } = this;
-        return lineHeight === 'auto'
-            ? autoLineHeight * fontSize
-            : hasUnit(lineHeight)
-                ? getPixelSize(this.view, lineHeight)
-                : +lineHeight * fontSize;
-    }
     static {
         registerClasses({ Style: this });
         // Iterate over all style properties to inject their getters and setters:
@@ -569,10 +518,6 @@ export class Style extends Base {
             });
         }
     }
-}
-// Checks whether a size has a unit, as a string that isn't a number:
-function hasUnit(size) {
-    return isNaN(+size);
 }
 // Returns whether the description of a color uses a swatch, gradient or
 // pattern, which keep the colors that use them, see Color#_changed(), or the

@@ -13,6 +13,23 @@ import { getContext, releaseCanvas } from "../internal.js";
 // Text is measured with a canvas context: the view's own, or one from the
 // canvas provider, which also works in workers with an OffscreenCanvas.
 // Without either, sizes are read as pixels, and text has no width.
+// Returns the font of the style as canvas takes it, with letters of the size in
+// pixels:
+export function getCanvasFont(style, size) {
+    const { fontStyle } = style;
+    // CSS reads unquoted families only as identifiers, which can't start with
+    // digits, so quote all but single words and the ones that are quoted already:
+    const families = style.fontFamily.split(',').map(family => {
+        family = family.trim();
+        return /^(["'].*|[a-z-]+)$/i.test(family)
+            ? family
+            : `"${family.replace(/["\\]/g, '\\$&')}"`;
+    });
+    return ((fontStyle !== 'normal' ? fontStyle + ' ' : '') +
+        (style.letterCase === 'small-caps' ? 'small-caps ' : '') +
+        `${style.fontWeight} ${size}px ` +
+        families.join(', '));
+}
 // Converts a CSS size, in any unit, to pixels:
 export function getPixelSize(view, size) {
     return measure(view, `${size} serif`, ctx => parseFloat(ctx.font), parseFloat(size));

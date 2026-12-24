@@ -160,20 +160,6 @@ export declare const textStyleDefaults: {
     shadowOffset: Point;
     selectedColor: null;
 };
-export declare const baselinePositions: {
-    normal: {
-        size: number;
-        position: number;
-    };
-    superscript: {
-        size: number;
-        position: number;
-    };
-    subscript: {
-        size: number;
-        position: number;
-    };
-};
 export declare const strokeKeys: (keyof ItemStyleProperties | keyof TextStyleProperties)[];
 export declare const itemStyleKeys: StyleKey[];
 interface StyleOwner {
@@ -331,10 +317,6 @@ export declare class Style extends Base {
      * The view that this style belongs to.
      */
     get view(): View;
-    _getCanvasFont(fontSize: number): string;
-    _getCanvasLetterSpacing(): string;
-    _getFontSize(): number;
-    _getLineHeight(fontSize: number): number;
 }
 /**
  * The style properties of all items, which Style, Item and TextRange have as

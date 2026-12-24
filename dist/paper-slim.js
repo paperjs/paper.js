@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Thu Dec 24 01:22:54 2026 +0100
+ * Date: Thu Dec 24 16:17:36 2026 +0100
  */
 var paper = (function() {
 
@@ -12014,21 +12014,6 @@ var paper = (function() {
 		...groupStyleDefaults,
 		fillColor: new Color()
 	};
-	const baselinePositions = {
-		normal: {
-			size: 1,
-			position: 0
-		},
-		superscript: {
-			size: .583,
-			position: .333
-		},
-		subscript: {
-			size: .583,
-			position: .333
-		}
-	};
-	const autoLineHeight = 1.2;
 	const flags = {
 		strokeColor: ChangeFlag.STROKE | ChangeFlag.PAINT,
 		strokeWidth: ChangeFlag.STROKE,
@@ -12328,26 +12313,6 @@ var paper = (function() {
 		get view() {
 			return this.#project.view;
 		}
-		_getCanvasFont(fontSize) {
-			const { fontStyle } = this;
-			const families = this.fontFamily.split(",").map((family) => {
-				family = family.trim();
-				return /^(["'].*|[a-z-]+)$/i.test(family) ? family : `"${family.replace(/["\\]/g, "\\$&")}"`;
-			});
-			const { size } = baselinePositions[this.baselinePosition];
-			return (fontStyle !== "normal" ? fontStyle + " " : "") + (this.letterCase === "small-caps" ? "small-caps " : "") + `${this.fontWeight} ${fontSize * size}px ` + families.join(", ");
-		}
-		_getCanvasLetterSpacing() {
-			return `${this.letterTracking / 1e3}em`;
-		}
-		_getFontSize() {
-			const { fontSize } = this;
-			return hasUnit(fontSize) ? getPixelSize(this.view, fontSize) : +fontSize;
-		}
-		_getLineHeight(fontSize) {
-			const { lineHeight } = this;
-			return lineHeight === "auto" ? autoLineHeight * fontSize : hasUnit(lineHeight) ? getPixelSize(this.view, lineHeight) : +lineHeight * fontSize;
-		}
 		static {
 			registerClasses$1({ Style: this });
 			for (const key of Style.keys) inject(this.prototype, {
@@ -12360,9 +12325,6 @@ var paper = (function() {
 			});
 		}
 	};
-	function hasUnit(size) {
-		return isNaN(+size);
-	}
 	function isSharedColor(value) {
 		const [first] = Array.isArray(value) ? value : [value];
 		return first instanceof Base$1 && !(first instanceof Color) || /^(swatch|gradient|freeform|pattern)$/.test(first) || isPlainObject(first) && !!(first.swatch || first.gradient || first.pattern || first.points || first.stops);
@@ -26399,6 +26361,14 @@ var paper = (function() {
 
 //#endregion
 //#region src/text/measure.ts
+	function getCanvasFont(style, size) {
+		const { fontStyle } = style;
+		const families = style.fontFamily.split(",").map((family) => {
+			family = family.trim();
+			return /^(["'].*|[a-z-]+)$/i.test(family) ? family : `"${family.replace(/["\\]/g, "\\$&")}"`;
+		});
+		return (fontStyle !== "normal" ? fontStyle + " " : "") + (style.letterCase === "small-caps" ? "small-caps " : "") + `${style.fontWeight} ${size}px ` + families.join(", ");
+	}
 	function getPixelSize(view, size) {
 		return measure(view, `${size} serif`, (ctx) => parseFloat(ctx.font), parseFloat(size));
 	}
@@ -26522,22 +26492,39 @@ var paper = (function() {
 			descent
 		};
 	}
+	const baselinePositions = {
+		normal: {
+			size: 1,
+			position: 0
+		},
+		superscript: {
+			size: .583,
+			position: .333
+		},
+		subscript: {
+			size: .583,
+			position: .333
+		}
+	};
+	const autoLineHeight = 1.2;
 	const fallbackAscent = .75;
 	const fallbackDescent = .25;
 	function getTextSetting(item, style) {
-		const size = style._getFontSize();
-		const font = style._getCanvasFont(size);
+		const { view } = item;
+		const { fontSize, lineHeight, letterTracking } = style;
+		const size = hasUnit(fontSize) ? getPixelSize(view, fontSize) : +fontSize;
 		const position = style.baselinePosition;
 		const scale = Point.coerce(style._getOwn("letterScaling"));
 		const typeface = findFeature("fontkit")?.findTypeface(style);
 		const letterSize = size * baselinePositions[position].size;
+		const font = getCanvasFont(style, letterSize);
 		const shaping = typeface ? {
 			typeface,
 			size: letterSize,
-			spacing: style.letterTracking / 1e3 * letterSize
+			spacing: letterTracking / 1e3 * letterSize
 		} : null;
 		const cache = item._fontMetrics ??= {};
-		const metrics = cache[font] ??= typeface?.getMetrics(letterSize) ?? getFontMetrics(item.view, font) ?? {
+		const metrics = cache[font] ??= typeface?.getMetrics(letterSize) ?? getFontMetrics(view, font) ?? {
 			ascent: fallbackAscent * size,
 			descent: fallbackDescent * size
 		};
@@ -26545,16 +26532,19 @@ var paper = (function() {
 			style,
 			font,
 			shaping,
-			tracking: style._getCanvasLetterSpacing(),
+			tracking: `${letterTracking / 1e3}em`,
 			size,
 			ascent: metrics.ascent * scale.y,
 			descent: metrics.descent * scale.y,
-			lineHeight: style._getLineHeight(size),
+			lineHeight: lineHeight === "auto" ? autoLineHeight * size : hasUnit(lineHeight) ? getPixelSize(view, lineHeight) : +lineHeight * size,
 			y: -style.baselineShift - (position === "subscript" ? -1 : 1) * size * baselinePositions[position].position,
 			scale,
 			rotation: style.letterRotation,
 			isUppercase: style.letterCase === "uppercase"
 		};
+	}
+	function hasUnit(size) {
+		return isNaN(+size);
 	}
 	function getTextBox(entry, x, y) {
 		const leading = (entry.lineHeight - entry.ascent - entry.descent) / 2;
