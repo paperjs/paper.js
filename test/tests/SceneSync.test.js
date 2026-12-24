@@ -1607,6 +1607,27 @@ describe('SceneSync', () => {
             )
         const capType = (flags >> 5) & 3
         const joinType = (flags >> 7) & 3
+        // The steps per radian that arcs take:
+        const arcScale = Math.sqrt(halfW / 2)
+        const roundSegs = Math.max(Math.ceil(Math.PI * arcScale), 4)
+        const capSegs = capType === 1 ? roundSegs : 3
+        if (hasStroke && !isLine && halfW > 1) {
+          const getTurn = (t0, t1) =>
+            Math.acos(
+              Math.max(-1, Math.min(t0[0] * t1[0] + t0[1] * t1[1], 1))
+            )
+          const t0 = evalTan(p0, p1, p2, p3, 0)
+          const t3 = evalTan(p0, p1, p2, p3, 1)
+          const size = Math.hypot(p2[0] - p1[0], p2[1] - p1[1])
+          const t1 =
+            size > 1e-5 ? [(p2[0] - p1[0]) / size, (p2[1] - p1[1]) / size] : t3
+          const arcs = Math.floor(
+            (getTurn(t0, t1) + getTurn(t1, t3)) * arcScale
+          )
+          for (let k = 0; k < arcs; k++) {
+            flatSegs.push([p0[0], p0[1], p0[0], p0[1] + 1e-3, strokeDrawId])
+          }
+        }
         let prev = p0
         const prevT = hasStroke ? evalTan(p0, p1, p2, p3, 0) : [1, 0]
         let prevN = hasStroke ? [-prevT[1] * halfW, prevT[0] * halfW] : [0, 0]
@@ -1625,7 +1646,6 @@ describe('SceneSync', () => {
               strokeDrawId
             ])
           } else {
-            const capSegs = capType === 1 ? 4 : 3
             for (let k = 0; k < capSegs; k++) {
               flatSegs.push([p0[0], p0[1], p0[0], p0[1] + 1e-3, strokeDrawId])
             }
@@ -1674,7 +1694,6 @@ describe('SceneSync', () => {
               strokeDrawId
             ])
           } else {
-            const capSegs = capType === 1 ? 4 : 3
             for (let k = 0; k < capSegs; k++) {
               flatSegs.push([p3[0], p3[1], p3[0], p3[1] + 1e-3, strokeDrawId])
             }
@@ -1935,7 +1954,25 @@ describe('SceneSync', () => {
     verifyScene('sharp round joins @ 1x', [1, 0, 0, 1, 0, 0])
     verifyScene('sharp round joins @ 20x', [20, 0, 0, 20, -2000, -2000])
 
-    // 6. Stretched, sheared and rotated items inside the view, bounded per item
+    // 6. Round caps and bends, whose arcs do the same:
+    paper.project.clear()
+    for (let i = 0; i < 8; i++) {
+      const y = 60 + i * 50
+      new Path({
+        segments: [
+          [[60, y], null, [120, 40]],
+          [[256, y], [-2, 0], [2, 0]],
+          [[450, y], [-120, 40], null]
+        ],
+        strokeColor: 'black',
+        strokeWidth: 4 + i * 10,
+        strokeCap: 'round'
+      })
+    }
+    verifyScene('round caps and bends @ 1x', [1, 0, 0, 1, 0, 0])
+    verifyScene('round caps and bends @ 20x', [20, 0, 0, 20, -4000, -2000])
+
+    // 7. Stretched, sheared and rotated items inside the view, bounded per item
     // through the largest stretch of their matrices:
     paper.project.clear()
     for (let i = 0; i < 6; i++) {
@@ -1957,7 +1994,7 @@ describe('SceneSync', () => {
       [0.4, 0.45, -0.45, 0.4, 250, 0]
     )
 
-    // 6. Placed symbols, which share the curves of their definition:
+    // 8. Placed symbols, which share the curves of their definition:
     paper.project.clear()
     const definition = new SymbolDefinition(
       Path.star({
@@ -3179,6 +3216,43 @@ describe('SceneSync', () => {
       ],
       12
     )
+
+    const thick = { strokeColor: 'black', strokeWidth: 90 }
+    for (const dashArray of [[], [70, 110]]) {
+      const kind = dashArray.length ? 'dashed' : 'solid'
+      await compare(`round caps of thick ${kind} strokes`, [
+        {
+          ...thick,
+          segments: [
+            [70, 128],
+            [186, 128]
+          ],
+          strokeCap: 'round',
+          dashArray
+        }
+      ])
+    }
+    for (const dashArray of [[], [2000, 10]]) {
+      const kind = dashArray.length ? 'dashed' : 'solid'
+      // Bent to either side, as only the outer one is round:
+      for (const [name, y, sign] of [
+        ['up', 220, -1],
+        ['down', 36, 1]
+      ]) {
+        await compare(`thick ${kind} strokes on tight bends ${name}`, [
+          {
+            ...thick,
+            strokeWidth: 60,
+            segments: [
+              [[40, y], null, [30, sign * 44]],
+              [[128, y + sign * 130], [-4, 0], [4, 0]],
+              [[216, y], [-30, sign * 44], null]
+            ],
+            dashArray
+          }
+        ])
+      }
+    }
 
     // Tiles measure 16 px, and errors on their edges fill them to the right:
     for (const strokeJoin of ['miter', 'round', 'bevel']) {
