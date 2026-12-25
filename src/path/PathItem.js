@@ -154,8 +154,12 @@ var PathItem = Item.extend(/** @lends PathItem# */{
             // The arc flags are single characters that don't need to be
             // separated from what follows, e.g. 'a1 1 0 011 1', see #1808:
             flag = '([01])',
-            arcs = new RegExp([number, number, number, flag, flag, number,
-                    number].join('[\\s,]*'), 'g');
+            // Only read whole numbers, and arcs that directly follow each
+            // other, as there are too many ways to split long runs of digits
+            // otherwise:
+            whole = number + '(?!\\d)',
+            arc = new RegExp(['^', whole, whole, whole, flag, flag, whole,
+                    whole].join('[\\s,]*'));
 
         function getCoord(index, coord) {
             var val = +coords[index];
@@ -248,7 +252,9 @@ var PathItem = Item.extend(/** @lends PathItem# */{
                 }
                 break;
             case 'a':
-                while (coords = arcs.exec(part)) {
+                part = part.slice(1);
+                while (coords = arc.exec(part)) {
+                    part = part.slice(coords[0].length);
                     this.arcTo(current = getPoint(6),
                             new Size(+coords[1], +coords[2]),
                             +coords[3], +coords[5], +coords[4]);
