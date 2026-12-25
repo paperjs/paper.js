@@ -350,6 +350,18 @@ describe('SvgImport', () => {
     equals(imported, path)
   })
 
+  test('Import SVG text with long white space quickly', () => {
+    const start = performance.now()
+    const svg = paper.project.importSvg(
+      `<svg xmlns="http://www.w3.org/2000/svg"><text>a${
+        ' '.repeat(40000)
+      }b</text></svg>`,
+      { insert: false }
+    )
+    equals(performance.now() - start < 1000, true, 'time')
+    equals(svg.firstChild.content.length, 40002)
+  })
+
   test('Import SVG path with arc flags without separators (#1808)', () => {
     const data = (
       'M-481.302-497.13l-214.207 28.674c-.106-.531-.106-.956-.212-1.38' +

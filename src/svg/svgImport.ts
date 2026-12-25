@@ -734,12 +734,15 @@ function getLineContent(text: string): {
       }
     }
   }
-  for (const { 0: space, index } of text.matchAll(/\s*\n\s*|^\s+|\s+$/g)) {
+  for (const { 0: space, index } of text.matchAll(/\s+/g)) {
     const end = index + space.length
-    take(index, true)
-    take(end, false)
-    if (index > 0 && end < text.length) {
-      content += ' '
+    const isInside = index > 0 && end < text.length
+    if (!isInside || space.includes('\n')) {
+      take(index, true)
+      take(end, false)
+      if (isInside) {
+        content += ' '
+      }
     }
   }
   take(text.length, true)

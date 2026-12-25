@@ -198,6 +198,12 @@ describe('Color', () => {
     equals(new Color([1]), new Color(1), 'Gray Color from array')
   })
 
+  test('Read long invalid hsl() colors quickly', () => {
+    const start = performance.now()
+    new Color(`hsl(${'a'.repeat(40000)}1, 20%, 40%)`)
+    equals(performance.now() - start < 300, true, 'time')
+  })
+
   test('Get gray from RGB Color', () => {
     let color = new Color(1, 0.5, 0.2)
     equals(color.gray, 0.6152)
