@@ -184,7 +184,7 @@ var Color = Base.extend(new function() {
                 if (isHSL) {
                     if (i === 0) {
                         // handle 'deg', 'turn', 'rad' 'grad':
-                        var unit = component.match(/([a-z]*)$/)[1];
+                        var unit = component.match(/(deg|turn|grad|rad|)$/)[1];
                         value *= ({
                             turn: 360,
                             rad: 180 / Math.PI,

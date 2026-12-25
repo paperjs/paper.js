@@ -208,6 +208,16 @@ describe('PathItem', () => {
     )
   })
 
+  test('PathItem#create() with invalid SVG arcs', () => {
+    // Numbers are never split to make up for missing ones:
+    equals(PathItem.create('M0 0a5 5 0 0 1 10').segments.length, 1)
+    equals(PathItem.create('M0 0a1110011').segments.length, 1)
+    // Long runs of digits are read without trying all ways to split them:
+    const start = performance.now()
+    equals(PathItem.create(`M0 0a${'2'.repeat(400)}`).segments.length, 1)
+    equals(performance.now() - start < 500, true, 'time')
+  })
+
   test('PathItem#compare()', () => {
     const empty = new Path()
     const circle = new Path.Circle({
