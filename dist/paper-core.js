@@ -1,5 +1,5 @@
 /*!
- * Paper.js v0.17.0 - The Swiss Army Knife of Vector Graphics Scripting.
+ * Paper.js v0.17.1 - The Swiss Army Knife of Vector Graphics Scripting.
  * http://paperjs.org/
  *
  * Copyright (c) 2011 - 2020, Jürg Lehni & Jonathan Puckey
@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Nov 3 20:04:01 2026 +0100
+ * Date: Fri Dec 25 22:15:09 2026 +0100
  *
  ***
  *
@@ -896,7 +896,7 @@ var PaperScope = Base.extend({
 		}
 	},
 
-	version: "0.17.0",
+	version: "0.17.1",
 
 	getProject: function() {
 		return this._project;
@@ -9881,8 +9881,9 @@ var PathItem = Item.extend({
 			number = '([+-]?(?:\\d*\\.\\d+|\\d+\\.?)(?:[eE][+-]?\\d+)?)',
 			numbers = new RegExp(number, 'g'),
 			flag = '([01])',
-			arcs = new RegExp([number, number, number, flag, flag, number,
-					number].join('[\\s,]*'), 'g');
+			whole = number + '(?!\\d)',
+			arc = new RegExp(['^', whole, whole, whole, flag, flag, whole,
+					whole].join('[\\s,]*'));
 
 		function getCoord(index, coord) {
 			var val = +coords[index];
@@ -9969,7 +9970,9 @@ var PathItem = Item.extend({
 				}
 				break;
 			case 'a':
-				while (coords = arcs.exec(part)) {
+				part = part.slice(1);
+				while (coords = arc.exec(part)) {
+					part = part.slice(coords[0].length);
 					this.arcTo(current = getPoint(6),
 							new Size(+coords[1], +coords[2]),
 							+coords[3], +coords[5], +coords[4]);
@@ -17858,7 +17861,7 @@ var Color = Base.extend(new function() {
 				var value = parseFloat(component);
 				if (isHSL) {
 					if (i === 0) {
-						var unit = component.match(/([a-z]*)$/)[1];
+						var unit = component.match(/(deg|turn|grad|rad|)$/)[1];
 						value *= ({
 							turn: 360,
 							rad: 180 / Math.PI,
