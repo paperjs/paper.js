@@ -60,7 +60,7 @@ export function parseCssColor(string) {
             const isPercent = part.endsWith('%');
             if (isHsl && i === 0) {
                 // Handle 'deg', 'turn', 'rad' and 'grad':
-                const unit = part.match(/([a-z]*)$/)[1];
+                const unit = part.match(/(deg|turn|grad|rad|)$/)[1];
                 value *= {
                     turn: 360,
                     rad: 180 / PI,

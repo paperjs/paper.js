@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Thu Dec 24 17:08:18 2026 +0100
+ * Date: Fri Dec 25 22:15:55 2026 +0100
  */
 var paper = (function() {
 
@@ -4787,7 +4787,7 @@ var paper = (function() {
 				let value = parseFloat(part);
 				const isPercent = part.endsWith("%");
 				if (isHsl && i === 0) {
-					const unit = part.match(/([a-z]*)$/)[1];
+					const unit = part.match(/(deg|turn|grad|rad|)$/)[1];
 					value *= {
 						turn: 360,
 						rad: 180 / PI$10,
@@ -6321,15 +6321,17 @@ var paper = (function() {
 		const number = "([+-]?(?:\\d*\\.\\d+|\\d+\\.?)(?:[eE][+-]?\\d+)?)";
 		const numbers = new RegExp(number, "g");
 		const flag = "([01])";
+		const whole = `${number}(?!\\d)`;
 		const arcs = new RegExp([
-			number,
-			number,
-			number,
+			"",
+			whole,
+			whole,
+			whole,
 			flag,
 			flag,
-			number,
-			number
-		].join("[\\s,]*"), "g");
+			whole,
+			whole
+		].join("[\\s,]*"), "gy");
 		const getCoordinate = (value, coordinate) => relative ? +value + current[coordinate] : +value;
 		const getPoint = (index) => new Point(getCoordinate(coordinates[index], "x"), getCoordinate(coordinates[index + 1], "y"));
 		for (const part of parts ?? []) {
@@ -6383,7 +6385,7 @@ var paper = (function() {
 					}
 					break;
 				case "a":
-					for (const match of part.matchAll(arcs)) {
+					for (const match of part.slice(1).matchAll(arcs)) {
 						const [, width, height, rotation, large, clockwise, x, y] = match;
 						builder.arcTo(current = new Point(getCoordinate(x, "x"), getCoordinate(y, "y")), new Size(+width, +height), +rotation, clockwise === "1", large === "1");
 					}
@@ -31168,11 +31170,14 @@ var paper = (function() {
 				if (isKept) content += text[i];
 			}
 		};
-		for (const { 0: space, index } of text.matchAll(/\s*\n\s*|^\s+|\s+$/g)) {
+		for (const { 0: space, index } of text.matchAll(/\s+/g)) {
 			const end = index + space.length;
-			take(index, true);
-			take(end, false);
-			if (index > 0 && end < text.length) content += " ";
+			const isInside = index > 0 && end < text.length;
+			if (!isInside || space.includes("\n")) {
+				take(index, true);
+				take(end, false);
+				if (isInside) content += " ";
+			}
 		}
 		take(text.length, true);
 		positions.push(content.length);

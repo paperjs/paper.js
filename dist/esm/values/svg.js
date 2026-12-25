@@ -39,7 +39,10 @@ export function readSvgPath(data, builder) {
     // The arc flags are single characters that don't need to be
     // separated from what follows, e.g. 'a1 1 0 011 1', see #1808:
     const flag = '([01])';
-    const arcs = new RegExp([number, number, number, flag, flag, number, number].join('[\\s,]*'), 'g');
+    // Only read whole numbers, and arcs that directly follow each other, as
+    // there are too many ways to split long runs of digits otherwise:
+    const whole = `${number}(?!\\d)`;
+    const arcs = new RegExp(['', whole, whole, whole, flag, flag, whole, whole].join('[\\s,]*'), 'gy');
     const getCoordinate = (value, coordinate) => relative ? +value + current[coordinate] : +value;
     const getPoint = (index) => new Point(getCoordinate(coordinates[index], 'x'), getCoordinate(coordinates[index + 1], 'y'));
     for (const part of parts ?? []) {
@@ -107,7 +110,7 @@ export function readSvgPath(data, builder) {
                 }
                 break;
             case 'a':
-                for (const match of part.matchAll(arcs)) {
+                for (const match of part.slice(1).matchAll(arcs)) {
                     const [, width, height, rotation, large, clockwise, x, y] = match;
                     builder.arcTo((current = new Point(getCoordinate(x, 'x'), getCoordinate(y, 'y'))), new Size(+width, +height), +rotation, clockwise === '1', large === '1');
                 }
