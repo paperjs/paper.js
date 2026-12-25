@@ -1,5 +1,5 @@
 /*!
- * Paper.js v0.17.0 - The Swiss Army Knife of Vector Graphics Scripting.
+ * Paper.js v0.17.1 - The Swiss Army Knife of Vector Graphics Scripting.
  * http://paperjs.org/
  *
  * Copyright (c) 2011 - 2020, Jürg Lehni & Jonathan Puckey
@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Tue Nov 3 20:04:01 2026 +0100
+ * Date: Fri Dec 25 22:15:09 2026 +0100
  *
  * This is an auto-generated type definition.
  */
