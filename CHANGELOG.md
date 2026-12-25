@@ -1,5 +1,36 @@
 # Change Log
 
+## `1.0.0-rc.9`
+
+### Security
+
+- Read invalid SVG arcs and `hsl()` colors, and long white space in SVG text,
+  without blocking for seconds, or much longer with more data. This matters
+  above all on servers that import SVG from others. Arcs with missing values are
+  now left out, instead of splitting a number to fill them in.
+
+### Changed
+
+- Draw the outline and all points of small selected paths again, instead of one
+  square in their middle, so that selections don't change while zooming out.
+
+### Fixed
+
+- Reading the color of a group, as in `group.fillColor`, no longer changes the
+  colors of its children when the gradient or pattern of that color changes
+  later, or its swatch is removed.
+- Colors that aren't used anymore and removed items are no longer kept in memory
+  by the gradient, swatch or pattern that they used.
+- Update `strokeBounds` and the bounds of shadows when a color turns transparent
+  or visible in place, as with `path.strokeColor.alpha = 0`.
+- Speed up the WebGPU renderer when many items change at once, above all in
+  Firefox, where recoloring 3,000 paths now runs at 60 instead of 30 frames per
+  second.
+- Stop the WebGPU renderer from pausing for up to 100 ms after a slow frame in
+  Firefox.
+- Draw round caps and tight bends of thick strokes smoothly with the WebGPU
+  renderer, instead of with visible corners.
+
 ## `1.0.0-rc.8`
 
 ### Changed
@@ -1108,6 +1139,15 @@
   changes to their children.
 - Send the events of canvases that share an `id`, as in different shadow
   roots, to their own views.
+
+## `0.17.1`
+
+### Security
+
+- Read invalid SVG arcs and `hsl()` colors without blocking for seconds, or
+  much longer with more data. This matters above all on servers that import SVG
+  from others. Arcs with missing values are now left out, instead of splitting a
+  number to fill them in.
 
 ## `0.17.0`
 
