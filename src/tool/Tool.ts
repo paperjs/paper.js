@@ -34,7 +34,7 @@ type ToolHandler = ((this: Tool, event: ToolEvent) => any) | null
 type KeyHandler = ((this: Tool, event: KeyEvent) => any) | null
 
 // The properties that the constructor and set() take:
-type ToolProps = Partial<
+export type ToolProps = Partial<
   Pick<
     Tool,
     | 'minDistance'
@@ -53,7 +53,7 @@ type ToolProps = Partial<
     | 'onDeactivate'
     | 'onDraw'
   >
->
+> & { insert?: boolean }
 
 /**
  * The Tool object refers to a script that the user can interact with by
@@ -113,10 +113,15 @@ export class Tool extends PaperScopeItem {
    *
    * @param [props] the properties to set on the tool, such as its handlers
    *     and {@link #minDistance}
+   * @option [props.insert=true] {Boolean} `false` creates the tool outside
+   *     its scope's {@link PaperScope#tools}, so that it never becomes active
+   *     and views send it no events, for tools that code drives, as
+   *     {@link ToolEffect} does
    */
   constructor(props?: ToolProps) {
-    super()
-    this.set(props)
+    super(false, props?.insert ?? true)
+    const { insert, ...rest } = props ?? {}
+    this.set(rest)
   }
 
   /**
@@ -272,11 +277,14 @@ export class Tool extends PaperScopeItem {
     )
   }
 
-  // Returns true if at least one event handler was called:
+  // Returns true if at least one event handler was called. The properties
+  // are added to the tool events as their own, where they can also stand in
+  // for those of ToolEvent, as the modifiers of ToolEffect's events do:
   _handleMouseEvent(
     type: ToolEventType,
     event: PointerEvent,
-    point: Point
+    point: Point,
+    props?: object
   ): boolean {
     // Update global reference to this scope.
     this._scope.activate()
@@ -346,9 +354,19 @@ export class Tool extends PaperScopeItem {
       return true
     }
 
+    const createToolEvent = (point?: Point) => {
+      const toolEvent = new ToolEvent(this, type, event, point)
+      return props
+        ? Object.defineProperties(
+            toolEvent,
+            Object.getOwnPropertyDescriptors(props)
+          )
+        : toolEvent
+    }
+
     const emit = () => {
       if (responds) {
-        called = this.emit(type, new ToolEvent(this, type, event)) || called
+        called = this.emit(type, createToolEvent()) || called
       }
     }
 
@@ -356,7 +374,7 @@ export class Tool extends PaperScopeItem {
       // Entering and leaving the view are no moves of their own: they are
       // reported at their point, and leave the tool's state as it is.
       if (responds) {
-        called = this.emit(type, new ToolEvent(this, type, event, point))
+        called = this.emit(type, createToolEvent(point))
       }
     } else if (isDown) {
       update()

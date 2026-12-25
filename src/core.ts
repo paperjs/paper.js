@@ -57,6 +57,7 @@ export {
   MouseEvent,
   Tool,
   ToolEvent,
+  ToolEffect,
   Tween,
   Base,
   ChangeFlag,
