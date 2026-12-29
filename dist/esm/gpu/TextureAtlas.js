@@ -9,19 +9,25 @@
  *
  * All rights reserved.
  */
-import { Matrix, Rectangle, clamp, createDrawState, getCanvas, getWindow, setShadow } from "../internal.js";
+import { Matrix, Rectangle, clamp, createDrawState, getCanvas, getWindow, setShadow, withInheritedStyles } from "../internal.js";
 const { abs, ceil, floor, max, min } = Math;
+// Browsers move upright lines of text to whole pixels, by which they would jump
+// when they are drawn again for another zoom. This is the least that stops it:
+const TEXT_TILT = 0.0005;
 /**
  * One-shot shelf-packed 2D texture atlas backed by a single canvas for WebGPU.
- * Packs Raster items, TextItem bitmaps, PatternDefinition tiles, and blurred
+ * Packs Raster items, TextItem drawings, PatternDefinition tiles, and blurred
  * drop shadows tallest-first at full resolution, downscaling proportionally
  * only when the combined tiles exceed `maxDim x maxDim`.
  */
 export class TextureAtlas {
-    canvas = null;
-    #ctx = null;
+    #canvas = null;
+    #tiles = [];
     width = 0;
     height = 0;
+    // The part that holds tiles:
+    usedWidth = 0;
+    usedHeight = 0;
     #maxDim = 4096;
     dirty = false;
     get maxDimension() {
@@ -31,8 +37,8 @@ export class TextureAtlas {
         this.#maxDim = clamp(maxTexDim, 512, 8192);
     }
     dispose() {
-        this.canvas = null;
-        this.#ctx = null;
+        this.#canvas = null;
+        this.#tiles = [];
         this.width = 0;
         this.height = 0;
         this.dirty = false;
@@ -60,6 +66,7 @@ export class TextureAtlas {
                 tiles.push({ index: i, source, srcW, srcH, w, h, repeat });
             }
         }
+        this.#tiles = [];
         if (!tiles.length) {
             this.dirty = false;
             return regions;
@@ -75,27 +82,45 @@ export class TextureAtlas {
             }
             placed = tryShelfLayout(tiles, scale, maxDim);
         }
-        const newW = min(maxDim, max(512, nextPow2(placed.usedW)));
-        const newH = min(maxDim, max(512, nextPow2(placed.usedH)));
-        if (!this.canvas || this.width !== newW || this.height !== newH) {
-            const created = createTempCanvas(newW, newH);
-            this.canvas = created.canvas;
-            this.#ctx = created.ctx;
-            this.width = newW;
-            this.height = newH;
-        }
-        else {
-            this.#ctx.clearRect(0, 0, newW, newH);
-        }
-        const ctx = this.#ctx;
-        for (let i = 0; i < tiles.length; i++) {
-            const tile = tiles[i];
-            const { x, y, w, h } = placed.positions[i];
-            drawTileWithBorder(ctx, tile.source, tile.srcW, tile.srcH, x, y, w, h, tile.repeat);
-            regions[tile.index] = { u0: x, v0: y, uSpan: w, vSpan: h };
+        this.width = min(maxDim, getAtlasSize(placed.usedW));
+        this.height = min(maxDim, getAtlasSize(placed.usedH));
+        this.usedWidth = min(this.width, placed.usedW);
+        this.usedHeight = min(this.height, placed.usedH);
+        this.#tiles = tiles.map((tile, i) => ({ ...tile, ...placed.positions[i] }));
+        for (const { index, x, y, w, h } of this.#tiles) {
+            regions[index] = { u0: x, v0: y, uSpan: w, vSpan: h };
         }
         this.dirty = true;
         return regions;
+    }
+    /** Draws all packed tiles onto one canvas. */
+    draw() {
+        return this.drawRows(0, this.usedHeight);
+    }
+    /**
+     * Draws the packed tiles in the given rows onto a canvas of that size, as
+     * Safari reads all of a canvas even if only a part of it is sent.
+     */
+    drawRows(top, height) {
+        const width = this.usedWidth;
+        if (this.#canvas?.canvas.width !== width ||
+            this.#canvas.canvas.height !== height) {
+            this.#canvas = createTempCanvas(width, height);
+        }
+        const { canvas, ctx } = this.#canvas;
+        ctx.clearRect(0, 0, width, height);
+        for (const { source, srcW, srcH, x, y, w, h, repeat } of this.#tiles) {
+            if (y - 1 < top + height && y + h + 1 > top) {
+                if ('item' in source) {
+                    // A canvas for each text would take far longer than drawing it:
+                    drawText(ctx, source, x, y - top, w, h);
+                }
+                else {
+                    drawTileWithBorder(ctx, source, srcW, srcH, x, y - top, w, h, repeat);
+                }
+            }
+        }
+        return canvas;
     }
     /**
      * Normalizes pixel-space regions into [0..1] UVs once final atlas dimensions
@@ -153,12 +178,14 @@ function drawTileWithBorder(ctx, source, sw, sh, x, y, w, h, repeat) {
     ctx.drawImage(source, lx, by, 1, 1, x - 1, y + h, 1, 1);
     ctx.drawImage(source, rx, by, 1, 1, x + w, y + h, 1, 1);
 }
-function nextPow2(n) {
-    let p = 1;
-    while (p < n) {
-        p <<= 1;
+// Returns the size of an atlas that holds the given one, doubling up to 2048,
+// and growing in smaller steps from there to save memory:
+function getAtlasSize(size) {
+    let result = 512;
+    while (result < size) {
+        result += min(result, 1024);
     }
-    return p;
+    return result;
 }
 function createTempCanvas(w, h) {
     const Offscreen = getWindow()?.OffscreenCanvas;
@@ -169,32 +196,30 @@ function createTempCanvas(w, h) {
     return { canvas, ctx };
 }
 /**
- * Renders a {@link TextItem} onto a tight canvas at `scale` via `item._draw()`
- * with `dontShadow: true` so the GPU shader applies opacity, blend mode, and
- * shadows without mutating any item properties, and `skipOutlined: true` as
- * the letters with known outlines are drawn as paths, see
- * TextItem#_getOutlines().
+ * Draws a part of a {@link TextItem} into the given tile and its 1-pixel border
+ * via `item._draw()`, with `dontShadow: true` so the GPU shader applies opacity,
+ * blend mode, and shadows without mutating any item properties, and
+ * `skipOutlined: true` as the letters with known outlines are drawn as paths,
+ * see TextItem#_getOutlines().
  */
-export function rasterizeTextItem(item, rect, scale) {
-    if (!item._story._content) {
-        return null;
-    }
-    const pixelW = max(1, ceil(rect.width * scale));
-    const pixelH = max(1, ceil(rect.height * scale));
-    const { canvas, ctx } = createTempCanvas(pixelW, pixelH);
-    const mx = new Matrix().scale(scale, scale).translate(-rect.x, -rect.y);
+function drawText(ctx, { item, styles, bounds }, x, y, w, h) {
+    const scale = w / bounds.width;
+    const scaleY = h / bounds.height;
+    const mx = new Matrix(scale, TEXT_TILT, 0, scaleY, x - bounds.x * scale, y - bounds.y * scaleY - bounds.center.x * TEXT_TILT);
     ctx.save();
+    ctx.beginPath();
+    ctx.rect(x - 1, y - 1, w + 2, h + 2);
+    ctx.clip();
     mx.applyToContext(ctx);
-    item._draw(ctx, {
+    withInheritedStyles(styles, () => item._draw(ctx, {
         state: createDrawState(item._project._updateVersion),
         matrices: [mx],
         updateMatrix: false,
         pixelRatio: scale,
         dontShadow: true,
         skipOutlined: true
-    });
+    }));
     ctx.restore();
-    return { canvas, bounds: rect, pixelW, pixelH };
 }
 /**
  * Renders an item's blurred drop shadow onto a tight canvas via `item._draw()`
@@ -248,12 +273,13 @@ export function rasterizeShadowBitmap(item, worldMatrix, blur, offsetX, offsetY,
     return { canvas, bounds: worldRect, pixelW, pixelH };
 }
 /**
- * Returns whether all that is drawn in the bitmap has the given color, leaving
+ * Returns whether all that is drawn of the text has the given color, leaving
  * out faint pixels, whose colors aren't exact.
  */
-export function hasSingleColor({ canvas, pixelW, pixelH }, color) {
-    const ctx = canvas.getContext('2d');
-    const { data } = ctx.getImageData(0, 0, pixelW, pixelH);
+export function hasSingleColor(source, width, height, color) {
+    const { ctx } = createTempCanvas(width, height);
+    drawText(ctx, source, 0, 0, width, height);
+    const { data } = ctx.getImageData(0, 0, width, height);
     const rgb = color._convert('rgb').map(value => value * 255);
     const minAlpha = color.alpha * 128;
     for (let i = 0; i < data.length; i += 4) {

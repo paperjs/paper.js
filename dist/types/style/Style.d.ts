@@ -182,6 +182,13 @@ export declare function defineStyleAccessors(ctor: {
  */
 export declare function withInheritedStyle<T>(style: Style, callback: () => T): T;
 /**
+ * Does the same as {@link withInheritedStyle()} with several nested styles, the
+ * innermost last.
+ *
+ * @private
+ */
+export declare function withInheritedStyles<T>(styles: readonly Style[], callback: () => T): T;
+/**
  * Returns whether styles read now may take unset values from a symbol item,
  * see {@link withInheritedStyle()}: any values, or only those whose changes
  * have one of the flags. What depends on these can't be kept on the items, as

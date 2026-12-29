@@ -1,5 +1,5 @@
 import { MAX_WORK_PER_TILE } from './shaders.ts';
-import type { BufferPatch, PackedScene } from '../gpu/SceneSync.ts';
+import type { AtlasRows, BufferPatch, PackedScene } from '../gpu/SceneSync.ts';
 import type { PackedSelection } from '../gpu/SelectionSync.ts';
 export { MAX_WORK_PER_TILE };
 export interface SceneBufferBounds {
@@ -55,6 +55,11 @@ export declare class WebGpuPipeline {
     checkIdle(): void;
     waitIdle(): Promise<void>;
     destroy(): void;
+    /**
+     * Sends some rows of the next scene's atlas, and with the last ones the scene
+     * itself, until which the present one stays.
+     */
+    uploadAtlasRows({ canvas, y, height, scene, isLast }: AtlasRows): void;
 }
 /**
  * Sums up the curves of each packed item in its local coordinates, for

@@ -159,6 +159,15 @@ export function withInheritedStyle(style, callback) {
     }
 }
 /**
+ * Does the same as {@link withInheritedStyle()} with several nested styles, the
+ * innermost last.
+ *
+ * @private
+ */
+export function withInheritedStyles(styles, callback) {
+    return styles.reduceRight((callback, style) => () => withInheritedStyle(style, callback), callback)();
+}
+/**
  * Returns whether styles read now may take unset values from a symbol item,
  * see {@link withInheritedStyle()}: any values, or only those whose changes
  * have one of the flags. What depends on these can't be kept on the items, as

@@ -45,9 +45,12 @@ export interface PackedScene {
     gradients: ArrayBuffer;
     gradStops: Float32Array;
     texInfos: Float32Array;
+    hasNewAtlas: boolean;
     atlasCanvas: HTMLCanvasElement | OffscreenCanvas | null;
     atlasWidth: number;
     atlasHeight: number;
+    atlasUsedWidth: number;
+    atlasUsedHeight: number;
     itemCount: number;
     cubicCount: number;
     instanceCount: number;
@@ -70,7 +73,17 @@ export type SceneDelta = {
 } | {
     kind: 'patch';
     patches: BufferPatch[];
+} | {
+    kind: 'rows';
+    rows: AtlasRows;
 };
+export interface AtlasRows {
+    canvas: HTMLCanvasElement | OffscreenCanvas;
+    y: number;
+    height: number;
+    scene: PackedScene;
+    isLast: boolean;
+}
 /**
  * Tracks Paper.js scene graph invalidations and packs the project into flat
  * GPU-ready typed arrays, emitting surgical buffer patches when only
@@ -81,5 +94,6 @@ export declare class SceneSync {
     setMaxTextureDimension(maxTexDim: number): void;
     invalidate(item?: Item, flags?: number): boolean;
     reset(): void;
-    sync(project: Project, renderScale?: number, viewportWorld?: Rectangle | null, viewMatrix?: Matrix | null, preventedItems?: Set<Item> | null): SceneDelta;
+    get isTextOutdated(): boolean;
+    sync(project: Project, renderScale?: number, viewportWorld?: Rectangle | null, viewMatrix?: Matrix | null, preventedItems?: Set<Item> | null, sendRows?: boolean): SceneDelta;
 }

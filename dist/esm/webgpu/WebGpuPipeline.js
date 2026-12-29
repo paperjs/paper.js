@@ -40,10 +40,9 @@ export class WebGpuPipeline {
     #onDeviceLost = null;
     #format = 'rgba8unorm';
     #atlasTex = null;
+    #nextAtlasTex = null;
     #atlasView = null;
     #atlasSamp = null;
-    #atlasW = 0;
-    #atlasH = 0;
     #maxBindBytes = 256 * 1024 * 1024;
     #maxTexDim = 8192;
     #width = 1;
@@ -251,6 +250,9 @@ export class WebGpuPipeline {
     uploadScene(scene) {
         const device = this.#device;
         if (device) {
+            // Drop the atlas of a scene that this one replaces:
+            this.#nextAtlasTex?.destroy();
+            this.#nextAtlasTex = null;
             this.#numDraws = max(scene.itemCount * 2, 1);
             this.#numCubics = scene.cubicCount;
             this.#numInstances = scene.instanceCount;
@@ -290,10 +292,8 @@ export class WebGpuPipeline {
             if (scene.atlasCanvas &&
                 scene.atlasWidth > 0 &&
                 scene.atlasHeight > 0) {
-                if (this.#ensureAtlasTexture(scene.atlasWidth, scene.atlasHeight)) {
-                    grewSceneBuf = true;
-                }
-                device.queue.copyExternalImageToTexture({ source: scene.atlasCanvas }, { texture: this.#atlasTex, premultipliedAlpha: true }, [scene.atlasWidth, scene.atlasHeight]);
+                this.#ensureAtlasTexture(scene.atlasWidth, scene.atlasHeight);
+                device.queue.copyExternalImageToTexture({ source: scene.atlasCanvas }, { texture: this.#atlasTex, premultipliedAlpha: true }, [scene.atlasUsedWidth, scene.atlasUsedHeight]);
             }
             if (grewSceneBuf) {
                 this.#bindGroupsDirty = true;
@@ -533,6 +533,7 @@ export class WebGpuPipeline {
             buf?.destroy();
         }
         this.#atlasTex?.destroy();
+        this.#nextAtlasTex?.destroy();
         this.#selection?.destroy();
         this.#device?.destroy();
         this.#device = null;
@@ -543,21 +544,36 @@ export class WebGpuPipeline {
     #ensureAtlasTexture(w, h) {
         const device = this.#device;
         if (device &&
-            !(this.#atlasTex && this.#atlasW === w && this.#atlasH === h)) {
-            this.#atlasTex?.destroy();
-            this.#atlasTex = device.createTexture({
-                size: [w, h],
-                format: 'rgba8unorm',
-                usage: (GPUTextureUsage.TEXTURE_BINDING |
-                    GPUTextureUsage.COPY_DST |
-                    GPUTextureUsage.RENDER_ATTACHMENT)
-            });
-            this.#atlasView = this.#atlasTex.createView();
-            this.#atlasW = w;
-            this.#atlasH = h;
-            return true;
+            !(this.#atlasTex?.width === w && this.#atlasTex.height === h)) {
+            this.#setAtlasTexture(createAtlasTexture(device, w, h));
         }
-        return false;
+    }
+    #setAtlasTexture(texture) {
+        this.#atlasTex?.destroy();
+        this.#atlasTex = texture;
+        this.#atlasView = texture.createView();
+        this.#bindGroupsDirty = true;
+    }
+    /**
+     * Sends some rows of the next scene's atlas, and with the last ones the scene
+     * itself, until which the present one stays.
+     */
+    uploadAtlasRows({ canvas, y, height, scene, isLast }) {
+        const device = this.#device;
+        if (device) {
+            const { atlasWidth, atlasHeight, atlasUsedWidth } = scene;
+            if (!y) {
+                this.#nextAtlasTex?.destroy();
+                this.#nextAtlasTex = createAtlasTexture(device, atlasWidth, atlasHeight);
+            }
+            const texture = this.#nextAtlasTex;
+            device.queue.copyExternalImageToTexture({ source: canvas }, { texture, origin: [0, y], premultipliedAlpha: true }, [atlasUsedWidth, height]);
+            if (isLast) {
+                this.#nextAtlasTex = null;
+                this.#setAtlasTexture(texture);
+                this.uploadScene(scene);
+            }
+        }
     }
     // Allocates or grows working storage buffers from exact CPU upper bounds so
     // shaders never overflow (no readback, no partial frames). If any required
@@ -1507,4 +1523,13 @@ function getJoinTiles(joinType, segments, halfWidth, padding, clip) {
     return joinType === 1
         ? 3 * segments + ceil(halfWidth / 2)
         : segments * min(floor(3 * padding / 16) + 3, clip);
+}
+function createAtlasTexture(device, width, height) {
+    return device.createTexture({
+        size: [width, height],
+        format: 'rgba8unorm',
+        usage: (GPUTextureUsage.TEXTURE_BINDING |
+            GPUTextureUsage.COPY_DST |
+            GPUTextureUsage.RENDER_ATTACHMENT)
+    });
 }

@@ -144,7 +144,7 @@ export class WebGpuRenderer {
                     this.#sync.reset();
                 }
                 const effectiveRatio = view._pixelRatio * this.#scaleClamp;
-                const scale = Math.max(1, Math.hypot(view._matrix._values[0], view._matrix._values[1]) *
+                const scale = (Math.hypot(view._matrix._values[0], view._matrix._values[1]) *
                     effectiveRatio);
                 const selectionSync = this.#selectionSync;
                 if (selectionSync.sync(project)) {
@@ -159,12 +159,25 @@ export class WebGpuRenderer {
                     this.#preventedItems = prevented;
                     this.#sync.invalidate();
                 }
-                const delta = this.#sync.sync(project, scale, view.bounds, view._matrix, prevented);
+                const delta = this.#sync.sync(project, scale, view.bounds, view._matrix, prevented, 
+                // Views that are updated by hand may not be again for the next rows:
+                view._autoUpdate);
                 if (delta.kind === 'full') {
                     this.#renderer.uploadScene(delta.scene);
                 }
                 else if (delta.kind === 'patch') {
                     this.#renderer.patchScene(delta.patches);
+                }
+                else if (delta.kind === 'rows') {
+                    this.#renderer.uploadAtlasRows(delta.rows);
+                }
+                // Also after the last rows, as the view may have changed since the
+                // first ones, and until outdated text is drawn again:
+                if (delta.kind === 'rows' || this.#sync.isTextOutdated) {
+                    view._needsUpdate = true;
+                    if (!view._requested) {
+                        view.requestUpdate();
+                    }
                 }
                 if (delta.kind !== 'none' || this.#needsRender) {
                     this.#needsRender = false;
