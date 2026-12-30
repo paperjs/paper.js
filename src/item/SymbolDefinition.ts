@@ -15,13 +15,11 @@ import {
   ItemDefinition,
   SymbolItem,
   countDrawHandlers,
-  registerClasses,
-  serialize
+  registerClasses
 } from '../internal.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { Item } from './Item.ts'
 import type { Project } from './Project.ts'
-import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
 
 /**
  * Symbols allow you to place multiple instances of an item in your project.
@@ -129,17 +127,6 @@ export class SymbolDefinition extends ItemDefinition {
     }
   }
 
-  // @override
-  _serializeDefinition(options: JsonOptions, dictionary: JsonDictionary) {
-    return dictionary.add(this, () => {
-      const json: any[] = [this.className, this._item]
-      if (this._name) {
-        json.push({ name: this._name })
-      }
-      return serialize(json, options, false, dictionary)
-    })
-  }
-
   /**
    * Places an instance of the symbol in the project.
    *
@@ -147,28 +134,6 @@ export class SymbolDefinition extends ItemDefinition {
    */
   place(position?: PointLike): SymbolItem {
     return new SymbolItem(this, position)
-  }
-
-  /**
-   * Returns a copy of the symbol, with a copy of its item and its name.
-   */
-  clone(): SymbolDefinition {
-    return new SymbolDefinition(this._item.clone(false), {
-      name: this._name
-    })
-  }
-
-  /**
-   * Checks whether the symbol's definition is equal to the supplied symbol.
-   *
-   * @param symbol the symbol definition to compare with
-   * @return {@true if they are equal}
-   */
-  equals(symbol: SymbolDefinition): boolean {
-    return (
-      symbol === this ||
-      (symbol instanceof SymbolDefinition && this._item.equals(symbol._item))
-    )
   }
 }
 
@@ -192,4 +157,17 @@ export interface SymbolDefinition {
    */
   get item(): Item
   set item(item: Item)
+
+  /**
+   * Returns a copy of the symbol, with a copy of its item and its name.
+   */
+  clone(): SymbolDefinition
+
+  /**
+   * Checks whether the symbol's definition is equal to the supplied symbol.
+   *
+   * @param symbol the symbol definition to compare with
+   * @return {@true if they are equal}
+   */
+  equals(symbol: SymbolDefinition): boolean
 }

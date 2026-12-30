@@ -10,7 +10,8 @@
  * All rights reserved.
  */
 
-import { Base, ChangeFlag, getScope, getUid } from '../internal.ts'
+import { Base, ChangeFlag, ColorUsers, getScope, getUid } from '../internal.ts'
+import type { Color } from '../style/Color.ts'
 import type { Project } from './Project.ts'
 import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
 
@@ -23,6 +24,8 @@ export class Definition extends Base {
   declare _key: string | null | undefined
   _id: number
   readonly project: Project
+  // The colors that refer to this definition, allocated on first use:
+  _users?: ColorUsers
 
   constructor() {
     super()
@@ -39,14 +42,31 @@ export class Definition extends Base {
     return Object.assign(this, props)
   }
 
-  // Called whenever the definition changes. The subclasses pass it on to the
-  // items that use them:
+  // Called whenever the definition changes. Gradients pass on their changes
+  // without flags:
   // @overridable
-  _changed(flags: number) {
+  _changed(flags: number = ChangeFlag.PAINT) {
     const { project } = this
     if (!project._isNotifyingUsers) {
       project._logChange('definition', this, flags)
     }
+    if (flags & ~ChangeFlag.METADATA && this._users) {
+      this._notifyUsers(() => {
+        for (const color of this._users!) {
+          color._sourceChanged()
+        }
+      })
+    }
+  }
+
+  // Called by colors when they start and stop referring to the definition:
+  _addUser(color: Color) {
+    this._users ??= new ColorUsers()
+    this._users.add(color)
+  }
+
+  _removeUser(color: Color) {
+    this._users?.delete(color)
   }
 
   // Tells the items that use the definition of its change, to draw them

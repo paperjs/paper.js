@@ -12,7 +12,6 @@
 
 import {
   ChangeFlag,
-  ColorUsers,
   EPSILON,
   GEOMETRIC_EPSILON,
   Group,
@@ -23,19 +22,15 @@ import {
   Size,
   createDrawState,
   drawItem,
-  equals,
   getCanvas,
   getWindow,
   registerClasses,
-  serialize,
   transformItem
 } from '../internal.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { Item } from '../item/Item.ts'
-import type { Color } from './Color.ts'
 import type { Project } from '../item/Project.ts'
-import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
 
 const { abs, ceil, floor, hypot, log2, max, round } = Math
 
@@ -92,8 +87,6 @@ export class PatternDefinition extends ItemDefinition {
   #rightInFront = false
   #bottomInFront = false
   #canvases: Record<number, HTMLCanvasElement | OffscreenCanvas> = {}
-  // The colors that use the pattern:
-  #users = new ColorUsers()
 
   /**
    * Creates a pattern definition.
@@ -135,29 +128,8 @@ export class PatternDefinition extends ItemDefinition {
     }
   }
 
-  // @override
-  _serializeDefinition(options: JsonOptions, dictionary: JsonDictionary) {
-    return dictionary.add(this, () => {
-      const json: unknown[] = [this._item]
-      // Leave out the options that are the defaults:
-      const defaults = new PatternDefinition()._getOptions()
-      const props: Record<string, unknown> = Object.fromEntries(
-        Object.entries(this._getOptions()).filter(
-          ([key, value]) =>
-            !equals(value, defaults[key as keyof typeof defaults])
-        )
-      )
-      if (this._name) {
-        props.name = this._name
-      }
-      if (Object.keys(props).length) {
-        json.push(props)
-      }
-      return serialize(json, options, false, dictionary)
-    })
-  }
-
   // Returns the options of the pattern's tiles, as its constructor takes them:
+  // @override
   _getOptions() {
     return {
       size: this.#size,
@@ -171,26 +143,11 @@ export class PatternDefinition extends ItemDefinition {
 
   // @override
   _changed(flags: number) {
-    super._changed(flags)
     if (flags & ~ChangeFlag.METADATA) {
-      // Draw the tiles again at each resolution that they're needed in, and
-      // the items whose colors use them:
+      // Draw the tiles again at each resolution that they're needed in:
       this.#canvases = {}
-      this._notifyUsers(() => {
-        for (const color of this.#users) {
-          color._sourceChanged()
-        }
-      })
     }
-  }
-
-  // Called by the pattern colors, to pass on _changed() notifications:
-  _addUser(color: Color) {
-    this.#users.add(color)
-  }
-
-  _removeUser(color: Color) {
-    this.#users.delete(color)
+    super._changed(flags)
   }
 
   /**
@@ -297,32 +254,6 @@ export class PatternDefinition extends ItemDefinition {
   set bottomInFront(bottomInFront: boolean) {
     this.#bottomInFront = bottomInFront
     this._changed(ChangeFlag.PAINT)
-  }
-
-  /**
-   * Returns a copy of the pattern, with a copy of its item and its name.
-   */
-  clone(): PatternDefinition {
-    return new PatternDefinition(this._item.clone(false), {
-      ...this._getOptions(),
-      name: this._name
-    })
-  }
-
-  /**
-   * Checks whether the pattern is equal to the supplied pattern.
-   *
-   * @param pattern the pattern to compare with
-   * @return {@true if they are equal}
-   */
-  equals(pattern: PatternDefinition): boolean {
-    return (
-      pattern === this || (
-        pattern instanceof PatternDefinition &&
-        this._item.equals(pattern._item) &&
-        equals(this._getOptions(), pattern._getOptions())
-      )
-    )
   }
 
   // Returns the cached tile canvas for the given device scale (rounded up to
@@ -521,6 +452,19 @@ export interface PatternDefinition {
    */
   get item(): Item
   set item(item: Item)
+
+  /**
+   * Returns a copy of the pattern, with a copy of its item and its name.
+   */
+  clone(): PatternDefinition
+
+  /**
+   * Checks whether the pattern is equal to the supplied pattern.
+   *
+   * @param pattern the pattern to compare with
+   * @return {@true if they are equal}
+   */
+  equals(pattern: PatternDefinition): boolean
 }
 
 // Returns the closest fraction to the value, with a denominator of up to
