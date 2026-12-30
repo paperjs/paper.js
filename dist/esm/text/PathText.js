@@ -57,52 +57,6 @@ export class PathText extends TextItem {
         }
         return bounds;
     }
-    /**
-     * The length along the path where the text starts.
-     *
-     * @default 0
-     */
-    get startOffset() {
-        return this._startOffset;
-    }
-    set startOffset(startOffset) {
-        this._setLayoutField('_startOffset', startOffset);
-    }
-    /**
-     * The length along the path where the text ends, or `null` for its end.
-     *
-     * @default null
-     */
-    get endOffset() {
-        return this._endOffset;
-    }
-    set endOffset(endOffset) {
-        this._setLayoutField('_endOffset', endOffset);
-    }
-    /**
-     * Which part of the letters sits on the path.
-     *
-     * @values 'baseline', 'ascender', 'descender', 'center'
-     * @default 'baseline'
-     */
-    get alignment() {
-        return this._alignment;
-    }
-    set alignment(alignment) {
-        this._setLayoutField('_alignment', alignment);
-    }
-    /**
-     * The space added between the letters, which keeps them apart where the
-     * path bends tightly.
-     *
-     * @default 0
-     */
-    get spacing() {
-        return this._spacing;
-    }
-    set spacing(spacing) {
-        this._setLayoutField('_spacing', spacing);
-    }
     static {
         registerClasses({ PathText: this });
         defineLayoutFields(this, fields);

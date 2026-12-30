@@ -3,8 +3,6 @@ import type { ItemProps } from '../item/props.ts';
 import type { HitResult } from '../item/HitResult.ts';
 import type { Project } from '../item/Project.ts';
 import type { PointLike } from '../basic/Point.ts';
-import type { CubicCoordinates, QuadraticCoordinates } from './PathItem.ts';
-import type { SizeLike } from '../basic/Size.ts';
 import type { Matrix } from '../basic/Matrix.ts';
 import type { Segment, SegmentLike } from './Segment.ts';
 import type { Curve } from './Curve.ts';
@@ -12,7 +10,6 @@ import type { DrawParam, SelectionTarget } from '../item/draw.ts';
 import type { Color } from '../style/Color.ts';
 import type { HitTestOptions } from '../item/HitResult.ts';
 import type { InternalTransformOptions } from '../item/Item.ts';
-import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts';
 /**
  * A compound path is a complex path that is made up of one or more
  * simple sub-paths. It can have the `nonzero` fill rule, or the `evenodd` rule
@@ -161,31 +158,7 @@ export declare class CompoundPath extends PathItem {
     _drawSelected(target: SelectionTarget, matrix: Matrix, color: Color | null): void;
     moveTo(point: PointLike | number, y?: number): this;
     moveBy(point: PointLike | number, y?: number): this;
-    closePath(tolerance?: number): this;
-    lineTo(point: PointLike | number, y?: number): this;
-    cubicCurveTo(handle1: PointLike, handle2: PointLike, to: PointLike): this;
-    cubicCurveTo(...coordinates: CubicCoordinates): this;
-    quadraticCurveTo(handle: PointLike, to: PointLike): this;
-    quadraticCurveTo(...coordinates: QuadraticCoordinates): this;
-    curveTo(through: PointLike, to: PointLike, time?: number): this;
-    arcTo(through: PointLike, to: PointLike): this;
-    arcTo(to: PointLike, clockwise?: boolean): this;
-    arcTo(to: PointLike, radius: SizeLike | number, rotation: number, clockwise: boolean, large: boolean): this;
-    arcAround(center: PointLike, angle: number): this;
-    arcTowards(point: PointLike | number, y?: number): this;
-    lineBy(point: PointLike | number, y?: number): this;
-    curveBy(through: PointLike, to: PointLike, time?: number): this;
-    cubicCurveBy(handle1: PointLike, handle2: PointLike, to: PointLike): this;
-    cubicCurveBy(...coordinates: CubicCoordinates): this;
-    quadraticCurveBy(handle: PointLike, to: PointLike): this;
-    quadraticCurveBy(...coordinates: QuadraticCoordinates): this;
-    arcBy(through: PointLike, to: PointLike): this;
-    arcBy(to: PointLike, clockwise?: boolean): this;
     interpolate(from: CompoundPath, to: CompoundPath, factor: number): void;
-    reverse(): this;
-    flatten(flatness?: number): this;
-    smooth(options?: PathSmoothOptions): this;
-    simplify(options?: PathSimplifyOptions | number): boolean;
 }
 export interface CompoundPath {
     insertChildren(index: number | undefined, items: (Item | SegmentLike[] | null)[] | SegmentLike[]): Item[] | null;

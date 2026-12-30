@@ -1072,14 +1072,6 @@ export declare class Path extends PathItem {
     arcTo(to: PointLike, radius: SizeLike | number, rotation: number, clockwise: boolean, large: boolean): this;
     arcAround(center: PointLike, angle: number): this;
     arcTowards(point: PointLike | number, y?: number): this;
-    lineBy(point: PointLike | number, y?: number): this;
-    curveBy(through: PointLike, to: PointLike, time?: number): this;
-    cubicCurveBy(handle1: PointLike, handle2: PointLike, to: PointLike): this;
-    cubicCurveBy(...coordinates: CubicCoordinates): this;
-    quadraticCurveBy(handle: PointLike, to: PointLike): this;
-    quadraticCurveBy(...coordinates: QuadraticCoordinates): this;
-    arcBy(through: PointLike, to: PointLike): this;
-    arcBy(to: PointLike, clockwise?: boolean): this;
     closePath(tolerance?: number): this;
     _getBounds(matrix: Matrix | null, options: InternalBoundsOptions): Rectangle;
     /**
@@ -1376,4 +1368,3 @@ export declare class Path extends PathItem {
      */
     getCurvatureAt(offset: number | CurveLocation): number | null;
 }
-export declare function getCommandPoints(args: (PointLike | number)[], count: number): Point[];

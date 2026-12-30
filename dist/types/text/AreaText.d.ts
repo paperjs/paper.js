@@ -67,42 +67,39 @@ export declare class AreaText extends TextItem {
     fitHeight(): this;
     _getLayout(): TextLine[];
     _layOut(): TextLine[];
+}
+export interface AreaText {
     /**
      * The number of columns that the area is divided into, from left to
      * right, which the text fills one after the other.
      *
      * @default 1
      */
-    get columns(): number;
-    set columns(columns: number);
+    columns: number;
     /**
      * The number of rows that the area is divided into, from top to bottom,
      * each with its columns.
      *
      * @default 1
      */
-    get rows(): number;
-    set rows(rows: number);
+    rows: number;
     /**
      * The space between the columns and between the rows.
      *
      * @default 18
      */
-    get gutter(): number;
-    set gutter(gutter: number);
+    gutter: number;
     /**
      * The space between the area's edges and the text.
      *
      * @default 0
      */
-    get inset(): number;
-    set inset(inset: number);
+    inset: number;
     /**
      * Where the lines sit in each column, from top to bottom.
      *
      * @values 'top', 'center', 'bottom'
      * @default 'top'
      */
-    get verticalAlign(): VerticalAlign;
-    set verticalAlign(verticalAlign: VerticalAlign);
+    verticalAlign: VerticalAlign;
 }

@@ -116,64 +116,6 @@ export class AreaText extends TextItem {
     _layOut() {
         return layOutArea(this);
     }
-    /**
-     * The number of columns that the area is divided into, from left to
-     * right, which the text fills one after the other.
-     *
-     * @default 1
-     */
-    get columns() {
-        return this._columns;
-    }
-    set columns(columns) {
-        this._setLayoutField('_columns', columns);
-    }
-    /**
-     * The number of rows that the area is divided into, from top to bottom,
-     * each with its columns.
-     *
-     * @default 1
-     */
-    get rows() {
-        return this._rows;
-    }
-    set rows(rows) {
-        this._setLayoutField('_rows', rows);
-    }
-    /**
-     * The space between the columns and between the rows.
-     *
-     * @default 18
-     */
-    get gutter() {
-        return this._gutter;
-    }
-    set gutter(gutter) {
-        this._setLayoutField('_gutter', gutter);
-    }
-    /**
-     * The space between the area's edges and the text.
-     *
-     * @default 0
-     */
-    get inset() {
-        return this._inset;
-    }
-    set inset(inset) {
-        this._setLayoutField('_inset', inset);
-    }
-    /**
-     * Where the lines sit in each column, from top to bottom.
-     *
-     * @values 'top', 'center', 'bottom'
-     * @default 'top'
-     */
-    get verticalAlign() {
-        return this._verticalAlign;
-    }
-    set verticalAlign(verticalAlign) {
-        this._setLayoutField('_verticalAlign', verticalAlign);
-    }
     static {
         registerClasses({ AreaText: this });
         defineLayoutFields(this, fields);

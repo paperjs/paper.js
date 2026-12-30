@@ -46,34 +46,32 @@ export declare class PathText extends TextItem {
     _initializeContent(project: Project): void;
     _layOut(): TextLine[];
     _getBounds(matrix: Matrix | null, options: BoundsOptions): Rectangle;
+}
+export interface PathText {
     /**
      * The length along the path where the text starts.
      *
      * @default 0
      */
-    get startOffset(): number;
-    set startOffset(startOffset: number);
+    startOffset: number;
     /**
      * The length along the path where the text ends, or `null` for its end.
      *
      * @default null
      */
-    get endOffset(): number | null;
-    set endOffset(endOffset: number | null);
+    endOffset: number | null;
     /**
      * Which part of the letters sits on the path.
      *
      * @values 'baseline', 'ascender', 'descender', 'center'
      * @default 'baseline'
      */
-    get alignment(): PathTextAlignment;
-    set alignment(alignment: PathTextAlignment);
+    alignment: PathTextAlignment;
     /**
      * The space added between the letters, which keeps them apart where the
      * path bends tightly.
      *
      * @default 0
      */
-    get spacing(): number;
-    set spacing(spacing: number);
+    spacing: number;
 }

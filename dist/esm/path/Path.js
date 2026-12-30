@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { CURVETIME_EPSILON, ChangeFlag, CompoundPath, Curve, CurveLocation, GEOMETRIC_EPSILON, HitResult, Item, ItemSelection, Matrix, PathFlattener, PathItem, Point, Rectangle, Segment, SegmentSelection, Shape, Size, StrokeProfile, StrokeProfileStop, compareCurves, createArcAround, createArcPath, createArcThrough, createArcTowards, createCirclePath, createEllipsePath, createEllipticArc, createLinePath, createRectanglePath, createRegularPolygonPath, createShape, createStarPath, drawOutlined, drawPathGeometry, equals, getCubicHandles, getCurveArea, getCurveTangent, getCurveValues, getSegmentBounds, getSegmentHandleBounds, getSegmentStrokeBounds, getStrokeMatrix, getStrokeProfileAt, hitTestPath, interpolateParts, interpolateStrokeProfiles, isPlainObject, push, registerClasses, removeNamed, setStrokeProfileRuns, simplifyPath, smoothPath, takeStrokeProfile } from "../internal.js";
+import { CURVETIME_EPSILON, ChangeFlag, CompoundPath, Curve, CurveLocation, GEOMETRIC_EPSILON, HitResult, Item, ItemSelection, Matrix, PathFlattener, PathItem, Point, Rectangle, Segment, SegmentSelection, Shape, Size, StrokeProfile, StrokeProfileStop, compareCurves, createArcAround, createArcPath, createArcThrough, createArcTowards, createCirclePath, createEllipsePath, createEllipticArc, createLinePath, createRectanglePath, createRegularPolygonPath, createShape, createStarPath, drawOutlined, drawPathGeometry, equals, getCommandPoints, getCubicHandles, getCurrentSegment, getCurveArea, getCurveTangent, getCurveValues, getSegmentBounds, getSegmentHandleBounds, getSegmentStrokeBounds, getStrokeMatrix, getStrokeProfileAt, hitTestPath, interpolateParts, interpolateStrokeProfiles, isPlainObject, push, registerClasses, removeNamed, setStrokeProfileRuns, simplifyPath, smoothPath, takeStrokeProfile } from "../internal.js";
 const { min, max } = Math;
 /**
  * The path item represents a path in a Paper.js project. Paths are created
@@ -1356,41 +1356,6 @@ export class Path extends PathItem {
         addArc(this, createArcTowards(current._point, tangent, Point.from(point, y)));
         return this;
     }
-    lineBy(point, y) {
-        const current = getCurrentSegment(this)._point;
-        this.lineTo(current.add(Point.from(point, y)));
-        return this;
-    }
-    curveBy(through, to, time) {
-        const current = getCurrentSegment(this)._point;
-        this.curveTo(current.add(through), current.add(to), time);
-        return this;
-    }
-    cubicCurveBy(...args) {
-        const current = getCurrentSegment(this)._point;
-        const [handle1, handle2, to] = getCommandPoints(args, 3);
-        this.cubicCurveTo(current.add(handle1), current.add(handle2), current.add(to));
-        return this;
-    }
-    quadraticCurveBy(...args) {
-        const current = getCurrentSegment(this)._point;
-        const [handle, to] = getCommandPoints(args, 2);
-        this.quadraticCurveTo(current.add(handle), current.add(to));
-        return this;
-    }
-    arcBy(...args) {
-        const [point, direction = true] = args;
-        const current = getCurrentSegment(this)._point;
-        const to = current.add(point);
-        // The second argument is clockwise, or a point:
-        if (typeof direction === 'boolean') {
-            this.arcTo(to, direction);
-        }
-        else {
-            this.arcTo(to, current.add(direction));
-        }
-        return this;
-    }
     closePath(tolerance) {
         this.closed = true;
         this.join(this, tolerance);
@@ -1742,29 +1707,6 @@ export class Path extends PathItem {
             _prioritize: ['applyMatrix', 'segments', 'closed']
         });
     }
-}
-// Returns the current segment, which needs a moveTo() command first:
-function getCurrentSegment(path) {
-    const segment = path._segments.at(-1);
-    if (!segment) {
-        throw new Error('Unable to draw without a moveTo() command first.');
-    }
-    return segment;
-}
-// Returns the points of a curve command, passed as points, or as their
-// coordinates as canvas takes them, e.g. cubicCurveTo(x1, y1, x2, y2, x, y):
-export function getCommandPoints(args, count) {
-    if (typeof args[0] === 'number') {
-        if (args.length !== count * 2) {
-            throw new TypeError(`Invalid coordinates: expected ${count * 2} numbers.`);
-        }
-        const points = [];
-        for (let i = 0; i < args.length; i += 2) {
-            points.push(Point.from(args[i], args[i + 1]));
-        }
-        return points;
-    }
-    return args.map(arg => Point.from(arg));
 }
 // Adds the segments of an arc that starts at the current segment, which
 // receives the handle of the first of them.

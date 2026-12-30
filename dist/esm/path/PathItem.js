@@ -318,6 +318,282 @@ export class PathItem extends Item {
         }
     }
     /**
+     * {@grouptitle Path Manipulation}
+     *
+     * Reverses the orientation of the path item. When called on
+     * {@link CompoundPath} items, each of the nested paths is reversed. On
+     * {@link Path} items, the sequence of {@link Path#segments} is reversed.
+     *
+     * @return this path itself, so calls can be chained
+     * @chainable
+     */
+    reverse() {
+        for (const path of this._getPaths()) {
+            path.reverse();
+        }
+        return this;
+    }
+    /**
+     * Flattens the curves in path items to a sequence of straight lines, by
+     * subdividing them enough times until the specified maximum error is met.
+     *
+     * @param flatness the maximum error between the flattened
+     *     lines and the original curves
+     * @return this path itself, so calls can be chained
+     * @chainable
+     *
+     * @example {@paperscript}
+     * // Flattening a circle shaped path:
+     *
+     * // Create a circle shaped path at { x: 80, y: 50 }
+     * // with a radius of 35:
+     * var path = Path.circle({
+     *     center: [80, 50],
+     *     radius: 35
+     * });
+     *
+     * // Select the path, so we can inspect its segments:
+     * path.selected = true;
+     *
+     * // Create a copy of the path and move it by 150 points:
+     * var copy = path.clone();
+     * copy.position.x += 150;
+     *
+     * // Flatten the copied path, with a maximum error of 4 points:
+     * copy.flatten(4);
+     */
+    flatten(flatness) {
+        for (const path of this._getPaths()) {
+            path.flatten(flatness);
+        }
+        return this;
+    }
+    /**
+     * Smooths the path item without changing the amount of segments in the path
+     * or moving the segments' locations, by smoothing and adjusting the angle
+     * and length of the segments' handles based on the position and distance of
+     * neighboring segments.
+     *
+     * Smoothing works both for open paths and closed paths, and can be applied
+     * to the full path, as well as a sub-range of it. If a range is defined
+     * using the `options.from` and `options.to` properties, only the curve
+     * handles inside that range are touched. If one or both limits of the range
+     * are specified in negative indices, the indices are wrapped around the end
+     * of the curve. That way, a smoothing range in a close path can even wrap
+     * around the connection between the last and the first segment.
+     *
+     * Four different smoothing methods are available:
+     *
+     * - `'continuous'` smooths the path item by adjusting its curve handles so
+     *     that the first and second derivatives of all involved curves are
+     *     continuous across their boundaries.
+     *
+     *     This method tends to result in the smoothest results, but does not
+     *     allow for further parametrization of the handles.
+     *
+     * - `'asymmetric'` is based on the same principle as `'continuous'` but
+     *     uses different factors so that the result is asymmetric. This used to
+     *     be the only method available until v0.10.0, and is currently still
+     *     the default when no method is specified, for reasons of backward
+     *     compatibility. It will eventually be removed.
+     *
+     * - `'catmull-rom'` uses the Catmull-Rom spline to smooth the segment.
+     *
+     *     The optionally passed factor controls the knot parametrization of the
+     *     algorithm:
+     *
+     *     - `0.0`: the standard, uniform Catmull-Rom spline
+     *     - `0.5`: the centripetal Catmull-Rom spline, guaranteeing no
+     *         self-intersections
+     *     - `1.0`: the chordal Catmull-Rom spline
+     *
+     * - `'geometric'` use a simple heuristic and empiric geometric method to
+     *     smooth the segment's handles. The handles were weighted, meaning that
+     *     big differences in distances between the segments will lead to
+     *     probably undesired results.
+     *
+     *     The optionally passed factor defines the tension parameter (`0...1`),
+     *     controlling the amount of smoothing as a factor by which to scale
+     *     each handle.
+     *
+     * @option [options.type='asymmetric'] {String} the type of smoothing
+     *     method: {@values 'continuous', 'asymmetric', 'catmull-rom',
+     *     'geometric'}
+     * @option options.factor {Number} the factor parameterizing the smoothing
+     *     method — default: `0.5` for `'catmull-rom'`, `0.4` for `'geometric'`
+     * @option options.from {Number|Segment|Curve} the segment or curve at which
+     *     to start smoothing, if not the full path shall be smoothed
+     *     (inclusive). This can either be a segment index, or a segment or
+     *     curve object that is part of the path. If the passed number is
+     *     negative, the index is wrapped around the end of the path.
+     * @option options.to {Number|Segment|Curve} the segment or curve to which
+     *     the handles of the path shall be processed (inclusive). This can
+     *     either be a segment index, or a segment or curve object that is part
+     *     of the path. If the passed number is negative, the index is wrapped
+     *     around the end of the path.
+     *
+     * @param options the smoothing options
+     * @see Segment#smooth([options])
+     * @return this path itself, so calls can be chained
+     * @chainable
+     *
+     * @example {@paperscript}
+     * // Smoothing a closed shape:
+     *
+     * // Create a rectangular path with its top-left point at
+     * // {x: 30, y: 25} and a size of {width: 50, height: 50}:
+     * var path = Path.rectangle({
+     *     point: [30, 25],
+     *     size: [50, 50],
+     *     strokeColor: 'black',
+     * });
+     *
+     * // Select the path, so we can see its handles:
+     * path.fullySelected = true;
+     *
+     * // Create a copy of the path and move it 100 to the right:
+     * var copy = path.clone();
+     * copy.position.x += 100;
+     *
+     * // Smooth the segments of the copy:
+     * copy.smooth({ type: 'continuous' });
+     *
+     * @example {@paperscript height=220}
+     * var path = new Path();
+     * path.strokeColor = 'black';
+     *
+     * path.add(new Point(30, 50));
+     *
+     * var y = 5;
+     * var x = 3;
+     *
+     * for (var i = 0; i < 28; i++) {
+     *     y *= -1.1;
+     *     x *= 1.1;
+     *     path.lineBy(x, y);
+     * }
+     *
+     * // Create a copy of the path and move it 100 down:
+     * var copy = path.clone();
+     * copy.position.y += 120;
+     *
+     * // Select the path, so we can see its handles:
+     * copy.fullySelected = true;
+     *
+     * // Smooth the path using centripetal Catmull-Rom splines:
+     * copy.smooth({ type: 'catmull-rom', factor: 0.5 });
+     *
+     * @example {@paperscript height=110}
+     * // Smoothing ranges of paths, using segments, curves or indices:
+     *
+     * // Create 5 rectangles, next to each other:
+     * var paths = [];
+     * for (var i = 0; i < 5; i++) {
+     *     paths.push(Path.rectangle({
+     *         point: [30 + i * 100, 30],
+     *         size: [50, 50],
+     *         fullySelected: true
+     *     }));
+     * }
+     * // Smooth a range, using segments:
+     * paths[1].smooth({
+     *     type: 'continuous',
+     *     from: paths[1].segments[0],
+     *     to: paths[1].segments[2]
+     * });
+     *
+     * // Smooth a range, using curves:
+     * paths[2].smooth({
+     *     type: 'continuous',
+     *     from: paths[2].curves[0],
+     *     to: paths[2].curves[1]
+     * });
+     *
+     * // Smooth a range, using indices:
+     * paths[3].smooth({ type: 'continuous', from: 0, to: 2 });
+     *
+     * // Smooth a range, using negative indices:
+     * paths[4].smooth({ type: 'continuous', from: -1, to: 1 });
+     */
+    smooth(options) {
+        for (const path of this._getPaths()) {
+            path.smooth(options);
+        }
+        return this;
+    }
+    /**
+     * Fits a sequence of as few curves as possible through the path's anchor
+     * points, ignoring the path item's curve-handles, with an allowed maximum
+     * error. When called on {@link CompoundPath} items, each of the nested
+     * paths is simplified. On {@link Path} items, the {@link Path#segments}
+     * array is processed and replaced by the resulting sequence of fitted
+     * curves.
+     *
+     * This method can be used to process and simplify the point data received
+     * from a mouse or touch device.
+     *
+     * With `options.from` and `options.to`, only the segments in that range
+     * are replaced. The fitted curves join the curves outside of the range
+     * tangentially where these have handles.
+     *
+     * @option [options.tolerance=2.5] {Number} the allowed maximum error when
+     *     fitting the curves through the segment points
+     * @option options.from {Number|Segment|Curve} the segment or curve at which
+     *     to start simplifying, if not the full path shall be simplified
+     *     (inclusive). This can either be a segment index, or a segment or
+     *     curve object that is part of the path. If the passed number is
+     *     negative, the index is wrapped around the end of the path.
+     * @option options.to {Number|Segment|Curve} the segment or curve up to
+     *     which to simplify (inclusive). This can either be a segment index,
+     *     or a segment or curve object that is part of the path. If the passed
+     *     number is negative, the index is wrapped around the end of the path.
+     *
+     * @param options the simplification options, or the
+     *     tolerance as a number
+     * @return {@true if the method was capable of fitting curves
+     *     through the path's segment points}
+     *
+     * @example {@paperscript height=300}
+     * // Click and drag below to draw a line. When you release the mouse,
+     * // the path is made smooth using path.simplify():
+     *
+     * var path;
+     * function onMouseDown(event) {
+     *     // If we already made a path before, deselect it:
+     *     if (path) {
+     *         path.selected = false;
+     *     }
+     *
+     *     // Create a new path and add the position of the mouse
+     *     // as its first segment. Select it, so we can see the
+     *     // segment points:
+     *     path = new Path({
+     *         segments: [event.point],
+     *         strokeColor: 'black',
+     *         selected: true
+     *     });
+     * }
+     *
+     * function onMouseDrag(event) {
+     *     // On every drag event, add a segment to the path
+     *     // at the position of the mouse:
+     *     path.add(event.point);
+     * }
+     *
+     * function onMouseUp(event) {
+     *     // When the mouse is released, simplify the path:
+     *     path.simplify();
+     *     path.selected = true;
+     * }
+     */
+    simplify(options) {
+        let result = false;
+        for (const path of this._getPaths()) {
+            result = path.simplify(options) || result;
+        }
+        return result;
+    }
+    /**
      * Compares the geometry of two paths to see if they describe the same
      * shape, detecting cases where paths start in different segments or even
      * use different amounts of curves to describe the same shape, as long as
@@ -345,6 +621,261 @@ export class PathItem extends Item {
                 matched.size === paths2.length);
         }
         return false;
+    }
+    /**
+     * Adds a straight curve to the path, from the last segment in the path
+     * to the specified point.
+     *
+     * @param point the destination point of the newly added straight
+     *     curve
+     * @return this path itself, so calls can be chained
+     * @chainable
+     */
+    lineTo(point, y) {
+        getCurrentPath(this).lineTo(point, y);
+        return this;
+    }
+    arcTo(...args) {
+        // The arguments fit one of the forms, which TypeScript can't pick:
+        getCurrentPath(this).arcTo(...args);
+        return this;
+    }
+    /**
+     * Adds an arc that sweeps the specified angle around the specified
+     * `center` point, from the position of the last segment in the path, by
+     * adding one or more segments to the path. Positive angles draw the arc in
+     * clockwise direction, negative ones in anticlockwise direction.
+     *
+     * @param center the center of the arc
+     * @param angle the angle in degrees that the arc sweeps over
+     * @return this path itself, so calls can be chained
+     * @chainable
+     *
+     * @example {@paperscript}
+     * var path = new Path();
+     * path.strokeColor = 'black';
+     * path.add(new Point(30, 75));
+     * path.lineTo(new Point(80, 75));
+     *
+     * // Draw a half circle around (105, 75) and continue on the other side:
+     * path.arcAround(new Point(105, 75), 180);
+     * path.lineTo(new Point(180, 75));
+     *
+     * // Draw a full circle around (230, 75):
+     * var circle = new Path();
+     * circle.strokeColor = 'red';
+     * circle.add(new Point(250, 75));
+     * circle.arcAround(new Point(230, 75), 360);
+     */
+    arcAround(center, angle) {
+        getCurrentPath(this).arcAround(center, angle);
+        return this;
+    }
+    /**
+     * Adds an arc from the position of the last segment in the path to the
+     * specified point, by adding one or more segments to the path. The arc
+     * continues in the direction in which the path ends, without a corner.
+     *
+     * @param to the point where the arc should end
+     * @return this path itself, so calls can be chained
+     * @chainable
+     *
+     * @example {@paperscript}
+     * var path = new Path();
+     * path.strokeColor = 'black';
+     * path.add(new Point(30, 125));
+     * path.lineTo(new Point(80, 125));
+     *
+     * // Each arc continues smoothly from where the path ends:
+     * path.arcTowards(new Point(130, 75));
+     * path.arcTowards(new Point(230, 75));
+     * path.lineTo(new Point(230, 125));
+     *
+     * @example {@paperscript height=300}
+     * // Interactive example. Click and drag in the view below:
+     * var myPath;
+     *
+     * // The mouse has to move at least 20 points before
+     * // the next mouse drag event is fired:
+     * tool.minDistance = 20;
+     *
+     * // When the user clicks, create a new path that starts
+     * // with a horizontal line ending at the mouse position:
+     * function onMouseDown(event) {
+     *     myPath = new Path();
+     *     myPath.strokeColor = 'black';
+     *     myPath.add(event.point - [20, 0], event.point);
+     * }
+     *
+     * // On each mouse drag event, continue the path smoothly
+     * // with an arc to the current position of the mouse:
+     * function onMouseDrag(event) {
+     *     myPath.arcTowards(event.point);
+     * }
+     */
+    arcTowards(to, y) {
+        getCurrentPath(this).arcTowards(to, y);
+        return this;
+    }
+    /**
+     * Adds a curve from the last segment in the path through the specified
+     * `through` point, to the specified destination point by adding one segment
+     * to the path.
+     *
+     * @param through the point through which the curve should pass
+     * @param to the destination point of the newly added curve
+     * @param time the curve-time parameter at which the
+     *     `through` point is to be located
+     * @return this path itself, so calls can be chained
+     * @chainable
+     *
+     * @example {@paperscript height=300}
+     * // Interactive example. Move your mouse around the view below:
+     *
+     * var myPath;
+     * function onMouseMove(event) {
+     *     // If we created a path before, remove it:
+     *     if (myPath) {
+     *         myPath.remove();
+     *     }
+     *
+     *     // Create a new path and add a segment point to it
+     *     // at {x: 150, y: 150):
+     *     myPath = new Path();
+     *     myPath.add(new Point(150, 150));
+     *
+     *     // Draw a curve through the position of the mouse to 'toPoint'
+     *     var toPoint = new Point(350, 150);
+     *     myPath.curveTo(event.point, toPoint);
+     *
+     *     // Select the path, so we can see its segments:
+     *     myPath.selected = true;
+     * }
+     */
+    curveTo(through, to, time) {
+        getCurrentPath(this).curveTo(through, to, time);
+        return this;
+    }
+    cubicCurveTo(...args) {
+        getCurrentPath(this).cubicCurveTo(...args);
+        return this;
+    }
+    quadraticCurveTo(...args) {
+        getCurrentPath(this).quadraticCurveTo(...args);
+        return this;
+    }
+    /**
+     * Closes the path. When closed, Paper.js connects the first and last
+     * segment of the path with an additional curve. The difference to setting
+     * {@link Path#closed} to `true` is that this will also merge the first
+     * segment with the last if they lie in the same location.
+     *
+     * @param [tolerance=0] the tolerance with which to decide if the first
+     *     and last segments are to be considered the same location
+     * @see Path#closed
+     * @return this path itself, so calls can be chained
+     * @chainable
+     */
+    closePath(tolerance) {
+        getCurrentPath(this).closePath(tolerance);
+        return this;
+    }
+    /**
+     * Adds a straight curve to the path, from the last segment in the path
+     * to the `point` vector specified relatively to it.
+     *
+     * @param point the vector describing the destination of the newly
+     *     added straight curve
+     * @return this path itself, so calls can be chained
+     * @chainable
+     *
+     * @example {@paperscript}
+     * var path = new Path();
+     * path.strokeColor = 'black';
+     *
+     * // Add a segment at {x: 25, y: 25}
+     * path.add(new Point(25, 25));
+     *
+     * // Add a segment relative to the last segment of the path.
+     * // 50 in x direction and 0 in y direction, becomes {x: 75, y: 25}
+     * path.lineBy(50, 0);
+     *
+     * // 0 in x direction and 50 in y direction, becomes {x: 75, y: 75}
+     * path.lineBy(0, 50);
+     *
+     * @example {@paperscript height=300}
+     * // Drawing a spiral using lineBy:
+     * var path = new Path();
+     * path.strokeColor = 'black';
+     *
+     * // Add the first segment at {x: 50, y: 50}
+     * path.add(view.center);
+     *
+     * // Loop 500 times:
+     * for (var i = 0; i < 500; i++) {
+     *     // Create a vector with an ever increasing length
+     *     // and an angle in increments of 45 degrees
+     *     var vector = new Point({
+     *         angle: i * 45,
+     *         length: i / 2
+     *     });
+     *     // Add the vector relatively to the last segment point:
+     *     path.lineBy(vector);
+     * }
+     *
+     * // Smooth the handles of the path:
+     * path.smooth();
+     *
+     * // Uncomment the following line and click on 'run' to see
+     * // the construction of the path:
+     * // path.selected = true;
+     */
+    lineBy(point, y) {
+        const current = getCurrentSegment(this)._point;
+        this.lineTo(current.add(Point.from(point, y)));
+        return this;
+    }
+    arcBy(...args) {
+        const [point, direction = true] = args;
+        const current = getCurrentSegment(this)._point;
+        const to = current.add(point);
+        // The second argument is clockwise, or a point:
+        if (typeof direction === 'boolean') {
+            this.arcTo(to, direction);
+        }
+        else {
+            this.arcTo(to, current.add(direction));
+        }
+        return this;
+    }
+    /**
+     * Adds a curve from the last segment in the path through the specified
+     * `through` vector, to the specified `to` vector, all specified relatively
+     * to it by these given vectors, by adding one segment to the path.
+     *
+     * @param through the vector through which the curve should pass
+     * @param to the destination vector of the newly added curve
+     * @param time the curve-time parameter at which the
+     *     `through` point is to be located
+     * @return this path itself, so calls can be chained
+     * @chainable
+     */
+    curveBy(through, to, time) {
+        const current = getCurrentSegment(this)._point;
+        this.curveTo(current.add(through), current.add(to), time);
+        return this;
+    }
+    cubicCurveBy(...args) {
+        const current = getCurrentSegment(this)._point;
+        const [handle1, handle2, to] = getCommandPoints(args, 3);
+        this.cubicCurveTo(current.add(handle1), current.add(handle2), current.add(to));
+        return this;
+    }
+    quadraticCurveBy(...args) {
+        const current = getCurrentSegment(this)._point;
+        const [handle, to] = getCommandPoints(args, 2);
+        this.quadraticCurveTo(current.add(handle), current.add(to));
+        return this;
     }
     // Returns the matrix that brings the path from _getPaths() into the
     // coordinates of this item, appended to the given one if any, or null if
@@ -794,4 +1325,35 @@ function getItemCurveValues(item, matrix) {
         getCurvesValues(path.curves, item._getChildMatrix(path, matrix), values);
     }
     return values;
+}
+// Returns the current path, which needs a moveTo() command first:
+export function getCurrentPath(item) {
+    const path = item._children ? item._children.at(-1) : item;
+    if (!path) {
+        throw new Error('Unable to draw without a moveTo() command first.');
+    }
+    return path;
+}
+// Returns the current segment, which needs a moveTo() command first:
+export function getCurrentSegment(item) {
+    const segment = getCurrentPath(item)._segments.at(-1);
+    if (!segment) {
+        throw new Error('Unable to draw without a moveTo() command first.');
+    }
+    return segment;
+}
+// Returns the points of a curve command, passed as points, or as their
+// coordinates as canvas takes them, e.g. cubicCurveTo(x1, y1, x2, y2, x, y):
+export function getCommandPoints(args, count) {
+    if (typeof args[0] === 'number') {
+        if (args.length !== count * 2) {
+            throw new TypeError(`Invalid coordinates: expected ${count * 2} numbers.`);
+        }
+        const points = [];
+        for (let i = 0; i < args.length; i += 2) {
+            points.push(Point.from(args[i], args[i + 1]));
+        }
+        return points;
+    }
+    return args.map(arg => Point.from(arg));
 }

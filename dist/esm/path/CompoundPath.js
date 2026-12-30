@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Item, Path, PathItem, Point, drawGeometry, drawOutlined, getCommandPoints, getPathArea, getPathLength, getPathValues, interpolateParts, isPlainObject, push, registerClasses } from "../internal.js";
+import { ChangeFlag, Item, Path, PathItem, Point, drawGeometry, drawOutlined, getCurrentPath, getPathArea, getPathLength, getPathValues, interpolateParts, isPlainObject, push, registerClasses } from "../internal.js";
 /**
  * A compound path is a complex path that is made up of one or more
  * simple sub-paths. It can have the `nonzero` fill rule, or the `evenodd` rule
@@ -256,95 +256,9 @@ export class CompoundPath extends PathItem {
         const vector = Point.from(point, y);
         return this.moveTo(last ? vector.add(last._point) : vector);
     }
-    closePath(tolerance) {
-        getCurrentPath(this).closePath(tolerance);
-        return this;
-    }
-    // Redirect all other drawing commands to the current path:
-    lineTo(point, y) {
-        getCurrentPath(this).lineTo(point, y);
-        return this;
-    }
-    cubicCurveTo(...args) {
-        const [handle1, handle2, to] = getCommandPoints(args, 3);
-        getCurrentPath(this).cubicCurveTo(handle1, handle2, to);
-        return this;
-    }
-    quadraticCurveTo(...args) {
-        const [handle, to] = getCommandPoints(args, 2);
-        getCurrentPath(this).quadraticCurveTo(handle, to);
-        return this;
-    }
-    curveTo(through, to, time) {
-        getCurrentPath(this).curveTo(through, to, time);
-        return this;
-    }
-    arcTo(...args) {
-        // The arguments fit one of the forms, which TypeScript can't pick:
-        getCurrentPath(this).arcTo(...args);
-        return this;
-    }
-    arcAround(center, angle) {
-        getCurrentPath(this).arcAround(center, angle);
-        return this;
-    }
-    arcTowards(point, y) {
-        getCurrentPath(this).arcTowards(point, y);
-        return this;
-    }
-    lineBy(point, y) {
-        getCurrentPath(this).lineBy(point, y);
-        return this;
-    }
-    curveBy(through, to, time) {
-        getCurrentPath(this).curveBy(through, to, time);
-        return this;
-    }
-    cubicCurveBy(...args) {
-        const [handle1, handle2, to] = getCommandPoints(args, 3);
-        getCurrentPath(this).cubicCurveBy(handle1, handle2, to);
-        return this;
-    }
-    quadraticCurveBy(...args) {
-        const [handle, to] = getCommandPoints(args, 2);
-        getCurrentPath(this).quadraticCurveBy(handle, to);
-        return this;
-    }
-    arcBy(...args) {
-        // The arguments fit one of the forms, which TypeScript can't pick:
-        getCurrentPath(this).arcBy(...args);
-        return this;
-    }
     // NOTE: Documentation is in PathItem#interpolate()
     interpolate(from, to, factor) {
         interpolateParts(from, to, factor, [this._children, from._children, to._children], () => this.addChild(new Path(Item.NO_INSERT)), start => this.removeChildren(start));
-    }
-    // Forward these methods to the child paths:
-    reverse() {
-        for (const child of this._children) {
-            child.reverse();
-        }
-        return this;
-    }
-    flatten(flatness) {
-        for (const child of this._children) {
-            child.flatten(flatness);
-        }
-        return this;
-    }
-    smooth(options) {
-        for (const child of this._children) {
-            child.smooth(options);
-        }
-        return this;
-    }
-    // NOTE: Documentation is in PathItem
-    simplify(options) {
-        let result = false;
-        for (const child of this._children) {
-            result = child.simplify(options) || result;
-        }
-        return result;
     }
     static {
         registerClasses({ CompoundPath: this });
@@ -355,12 +269,4 @@ export class CompoundPath extends PathItem {
             }
         });
     }
-}
-// Returns the current path, which needs a moveTo() command first:
-function getCurrentPath(compoundPath) {
-    const path = compoundPath._children.at(-1);
-    if (!path) {
-        throw new Error('Unable to draw without a moveTo() command first.');
-    }
-    return path;
 }

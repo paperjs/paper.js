@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Color, Group, HitResult, Item, Line, Matrix, Point, Style, TextRange, TextStory, createPathItem, drawRectangle, equals, getTextBox, getViewMatrix, itemKeys, moveItems, paragraphKeys, parseSvgPath, registerClasses, removeItems, serialize, setStyles, shouldInsert, textStyleDefaults, transformSegments } from "../internal.js";
+import { ChangeFlag, Color, Group, HitResult, Item, Line, Matrix, Point, Style, TextRange, TextStory, createPathItem, drawRectangle, equals, getTextBox, getViewMatrix, inject, itemKeys, moveItems, paragraphKeys, parseSvgPath, registerClasses, removeItems, serialize, setStyles, shouldInsert, textStyleDefaults, transformSegments } from "../internal.js";
 const { max, PI } = Math;
 // The outline of underlines and strikethroughs, scaled to their size:
 const barOutline = parseSvgPath('M0,0h1v1h-1z');
@@ -657,12 +657,6 @@ export class TextItem extends Item {
     get letters() {
         return this._story.letters;
     }
-    // Sets a field of the layout and notifies of the change, for PathText and
-    // AreaText. Not #private, as hosted shells skip the constructor:
-    _setLayoutField(key, value) {
-        this[key] = value;
-        this._changed(ChangeFlag.GEOMETRY);
-    }
     static {
         registerClasses({ TextItem: this });
         Object.assign(this.prototype, {
@@ -682,12 +676,22 @@ export class TextItem extends Item {
         });
     }
 }
-// Gives the text class the fields of its layout with their defaults, which
-// its prototype, copyContent() and serialization share:
+// Gives the text class the fields and accessors of its layout with their
+// defaults, which its prototype, copyContent() and serialization share:
 export function defineLayoutFields(ctor, fields) {
     const proto = ctor.prototype;
     for (const [name, value] of Object.entries(fields)) {
-        proto[`_${name}`] = value;
+        const field = `_${name}`;
+        proto[field] = value;
+        inject(proto, {
+            get [name]() {
+                return this[field];
+            },
+            set [name](value) {
+                this[field] = value;
+                this._changed(ChangeFlag.GEOMETRY);
+            }
+        });
     }
     proto._layoutFields = fields;
     proto._serializeFields = {

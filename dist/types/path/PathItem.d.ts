@@ -2,7 +2,7 @@ import { CompoundPath, Curve, CurveLocation, Group, Item, Path, Point } from '..
 import type { PointLike } from '../basic/Point.ts';
 import type { SizeLike } from '../basic/Size.ts';
 import type { Matrix } from '../basic/Matrix.ts';
-import type { SegmentLike } from './Segment.ts';
+import type { Segment, SegmentLike } from './Segment.ts';
 import type { BooleanOptions } from './boolean.ts';
 import type { Graph } from '../boolean/graph.ts';
 import type { FillRule, RegionValues } from '../values/region.ts';
@@ -243,7 +243,7 @@ export declare abstract class PathItem extends Item {
      * @return this path itself, so calls can be chained
      * @chainable
      */
-    abstract reverse(): this;
+    reverse(): this;
     /**
      * Flattens the curves in path items to a sequence of straight lines, by
      * subdividing them enough times until the specified maximum error is met.
@@ -273,7 +273,7 @@ export declare abstract class PathItem extends Item {
      * // Flatten the copied path, with a maximum error of 4 points:
      * copy.flatten(4);
      */
-    abstract flatten(flatness?: number): this;
+    flatten(flatness?: number): this;
     /**
      * Smooths the path item without changing the amount of segments in the path
      * or moving the segments' locations, by smoothing and adjusting the angle
@@ -421,7 +421,7 @@ export declare abstract class PathItem extends Item {
      * // Smooth a range, using negative indices:
      * paths[4].smooth({ type: 'continuous', from: -1, to: 1 });
      */
-    abstract smooth(options?: PathSmoothOptions): this;
+    smooth(options?: PathSmoothOptions): this;
     /**
      * Fits a sequence of as few curves as possible through the path's anchor
      * points, ignoring the path item's curve-handles, with an allowed maximum
@@ -487,7 +487,7 @@ export declare abstract class PathItem extends Item {
      *     path.selected = true;
      * }
      */
-    abstract simplify(options?: PathSimplifyOptions | number): boolean;
+    simplify(options?: PathSimplifyOptions | number): boolean;
     /**
      * Interpolates between the two specified path items and uses the result
      * as the geometry for this path item. The number of children and
@@ -535,7 +535,7 @@ export declare abstract class PathItem extends Item {
      * @return this path itself, so calls can be chained
      * @chainable
      */
-    abstract lineTo(point: PointLike | number, y?: number): this;
+    lineTo(point: PointLike | number, y?: number): this;
     /**
      * Adds an arc from the position of the last segment in the path, passing
      * through the specified `through` point, to the specified `to` point, by
@@ -596,7 +596,7 @@ export declare abstract class PathItem extends Item {
      *     myPath.fillColor = 'black';
      * }
      */
-    abstract arcTo(through: PointLike, to: PointLike): this;
+    arcTo(through: PointLike, to: PointLike): this;
     /**
      * Adds an arc from the position of the last segment in the path to
      * the specified point, by adding one or more segments to the path.
@@ -644,7 +644,7 @@ export declare abstract class PathItem extends Item {
      *     myPath.arcTo(event.point);
      * }
      */
-    abstract arcTo(to: PointLike, clockwise?: boolean): this;
+    arcTo(to: PointLike, clockwise?: boolean): this;
     /**
      * Adds an elliptical arc from the position of the last segment in the
      * path to the specified point, as the arc command of SVG path data
@@ -670,7 +670,7 @@ export declare abstract class PathItem extends Item {
      * // Draw an elliptical arc, rotated by 30 degrees:
      * path.arcTo(new Point(130, 75), new Size(60, 30), 30, true, false);
      */
-    abstract arcTo(to: PointLike, radius: SizeLike | number, rotation: number, clockwise: boolean, large: boolean): this;
+    arcTo(to: PointLike, radius: SizeLike | number, rotation: number, clockwise: boolean, large: boolean): this;
     /**
      * Adds an arc that sweeps the specified angle around the specified
      * `center` point, from the position of the last segment in the path, by
@@ -698,7 +698,7 @@ export declare abstract class PathItem extends Item {
      * circle.add(new Point(250, 75));
      * circle.arcAround(new Point(230, 75), 360);
      */
-    abstract arcAround(center: PointLike, angle: number): this;
+    arcAround(center: PointLike, angle: number): this;
     /**
      * Adds an arc from the position of the last segment in the path to the
      * specified point, by adding one or more segments to the path. The arc
@@ -741,7 +741,7 @@ export declare abstract class PathItem extends Item {
      *     myPath.arcTowards(event.point);
      * }
      */
-    abstract arcTowards(to: PointLike | number, y?: number): this;
+    arcTowards(to: PointLike | number, y?: number): this;
     /**
      * Adds a curve from the last segment in the path through the specified
      * `through` point, to the specified destination point by adding one segment
@@ -777,7 +777,7 @@ export declare abstract class PathItem extends Item {
      *     myPath.selected = true;
      * }
      */
-    abstract curveTo(through: PointLike, to: PointLike, time?: number): this;
+    curveTo(through: PointLike, to: PointLike, time?: number): this;
     /**
      * Adds a cubic bezier curve to the path, from the last segment to the
      * specified destination point, with the curve itself defined by two
@@ -796,8 +796,8 @@ export declare abstract class PathItem extends Item {
      * @return this path itself, so calls can be chained
      * @chainable
      */
-    abstract cubicCurveTo(handle1: PointLike, handle2: PointLike, to: PointLike): this;
-    abstract cubicCurveTo(...coordinates: CubicCoordinates): this;
+    cubicCurveTo(handle1: PointLike, handle2: PointLike, to: PointLike): this;
+    cubicCurveTo(...coordinates: CubicCoordinates): this;
     /**
      * Adds a quadratic bezier curve to the path, from the last segment to the
      * specified destination point, with the curve itself defined by the
@@ -818,8 +818,8 @@ export declare abstract class PathItem extends Item {
      * @return this path itself, so calls can be chained
      * @chainable
      */
-    abstract quadraticCurveTo(handle: PointLike, to: PointLike): this;
-    abstract quadraticCurveTo(...coordinates: QuadraticCoordinates): this;
+    quadraticCurveTo(handle: PointLike, to: PointLike): this;
+    quadraticCurveTo(...coordinates: QuadraticCoordinates): this;
     /**
      * Closes the path. When closed, Paper.js connects the first and last
      * segment of the path with an additional curve. The difference to setting
@@ -832,7 +832,7 @@ export declare abstract class PathItem extends Item {
      * @return this path itself, so calls can be chained
      * @chainable
      */
-    abstract closePath(tolerance?: number): this;
+    closePath(tolerance?: number): this;
     /**
      * {@grouptitle Relative Drawing Commands}
      *
@@ -896,7 +896,7 @@ export declare abstract class PathItem extends Item {
      * // the construction of the path:
      * // path.selected = true;
      */
-    abstract lineBy(point: PointLike | number, y?: number): this;
+    lineBy(point: PointLike | number, y?: number): this;
     /**
      * Adds an arc from the position of the last segment in the path, passing
      * through the specified `through` vector, to the specified `to` vector, all
@@ -908,7 +908,7 @@ export declare abstract class PathItem extends Item {
      * @return this path itself, so calls can be chained
      * @chainable
      */
-    abstract arcBy(through: PointLike, to: PointLike): this;
+    arcBy(through: PointLike, to: PointLike): this;
     /**
      * Adds an arc from the position of the last segment in the path to the `to`
      * vector specified relatively to it, by adding one or more segments to the
@@ -920,7 +920,7 @@ export declare abstract class PathItem extends Item {
      * @return this path itself, so calls can be chained
      * @chainable
      */
-    abstract arcBy(to: PointLike, clockwise?: boolean): this;
+    arcBy(to: PointLike, clockwise?: boolean): this;
     /**
      * Adds a curve from the last segment in the path through the specified
      * `through` vector, to the specified `to` vector, all specified relatively
@@ -933,7 +933,7 @@ export declare abstract class PathItem extends Item {
      * @return this path itself, so calls can be chained
      * @chainable
      */
-    abstract curveBy(through: PointLike, to: PointLike, time?: number): this;
+    curveBy(through: PointLike, to: PointLike, time?: number): this;
     /**
      * Adds a cubic bezier curve to the path, from the last segment to the
      * specified `to` vector, with the curve itself defined by two
@@ -950,8 +950,8 @@ export declare abstract class PathItem extends Item {
      * @return this path itself, so calls can be chained
      * @chainable
      */
-    abstract cubicCurveBy(handle1: PointLike, handle2: PointLike, to: PointLike): this;
-    abstract cubicCurveBy(...coordinates: CubicCoordinates): this;
+    cubicCurveBy(handle1: PointLike, handle2: PointLike, to: PointLike): this;
+    cubicCurveBy(...coordinates: CubicCoordinates): this;
     /**
      * Adds a quadratic bezier curve to the path, from the last segment to the
      * specified destination point, with the curve itself defined by the
@@ -971,8 +971,8 @@ export declare abstract class PathItem extends Item {
      * @return this path itself, so calls can be chained
      * @chainable
      */
-    abstract quadraticCurveBy(handle: PointLike, to: PointLike): this;
-    abstract quadraticCurveBy(...coordinates: QuadraticCoordinates): this;
+    quadraticCurveBy(handle: PointLike, to: PointLike): this;
+    quadraticCurveBy(...coordinates: QuadraticCoordinates): this;
     abstract _getPaths(): Path[];
     _getChildMatrix(path: Path, matrix?: Matrix | null): Matrix | null;
     _getPathValues(matrix: Matrix | null): PathValues[];
@@ -1263,3 +1263,6 @@ export declare function interpolateParts<T extends {
     interpolate(from: T, to: T, factor: number): void;
 }>(from: PathItem, to: PathItem, factor: number, [parts, partsFrom, partsTo]: [T[], T[] | undefined, T[] | undefined], add: () => void, remove: (start: number) => void): void;
 export declare function getPathIntersections(path1: PathItem, path2?: PathItem, include?: ((location: CurveLocation) => boolean) | null, matrix?: Matrix | null, returnFirst?: boolean): CurveLocation[];
+export declare function getCurrentPath(item: PathItem): Path;
+export declare function getCurrentSegment(item: PathItem): Segment;
+export declare function getCommandPoints(args: (PointLike | number)[], count: number): Point[];
