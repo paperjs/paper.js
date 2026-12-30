@@ -1,9 +1,11 @@
-import { Item, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Style, SwatchDefinition, SymbolDefinition, View } from '../internal.ts';
+import { Item, Layer, Matrix, PaperScopeItem, Point, ProjectDefinitions, Style, View } from '../internal.ts';
 import type { RendererPreference } from '../core/renderers.ts';
 import type { DrawParam } from './draw.ts';
 import type { PointLike } from '../basic/Point.ts';
 import type { HostDefinition, Hosting } from './hosting.ts';
+import type { PatternDefinition } from '../style/PatternDefinition.ts';
 import type { SizeLike } from '../basic/Size.ts';
+import type { SymbolDefinition } from './SymbolDefinition.ts';
 import type { PaperScope } from '../scope/PaperScope.ts';
 import type { HitResult, HitTestOptions } from './HitResult.ts';
 import type { SvgExportOptions } from '../svg/svgExport.ts';
@@ -206,22 +208,18 @@ export declare class Project extends PaperScopeItem {
      */
     get activeLayer(): Layer;
     /**
-     * The symbol definitions that the items in the project use, also inside of
-     * other symbols and of patterns. Definitions come after those that they use.
+     * The symbol, pattern and swatch definitions that the items in the project
+     * use, e.g. `project.definitions.symbols`.
+     */
+    readonly definitions: ProjectDefinitions;
+    /**
+     * @deprecated use {@link #definitions}`.symbols` instead
      */
     get symbolDefinitions(): SymbolDefinition[];
     /**
-     * The pattern definitions that the fill and stroke colors of the items in the
-     * project use, also those of ranges of text, and inside of symbols and other
-     * patterns. Definitions come after those that they use.
+     * @deprecated use {@link #definitions}`.patterns` instead
      */
     get patternDefinitions(): PatternDefinition[];
-    /**
-     * The swatch definitions that the fill and stroke colors of the items in the
-     * project refer to, also those of ranges of text and in gradients, and inside
-     * of symbols and patterns.
-     */
-    get swatchDefinitions(): SwatchDefinition[];
     /**
      * The selected items contained within the project, in the order they are
      * drawn in, with groups before their children.

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 30 12:21:51 2026 +0100
+ * Date: Wed Dec 30 13:31:41 2026 +0100
  *
  ***
  *
@@ -17563,6 +17563,59 @@ var paper = (function() {
 	}
 
 //#endregion
+//#region src/item/ProjectDefinitions.ts
+/**
+	* The definitions that the items in a project use, by their kind, see
+	* {@link Project#definitions}. Each list is collected when it is read.
+	*
+	* @example
+	* // Find a swatch by its name:
+	* var ink = project.definitions.swatches.find(function(swatch) {
+	*     return swatch.name === 'Ink';
+	* });
+	*/
+	var ProjectDefinitions = class {
+		#project;
+		/** @private */
+		constructor(project) {
+			this.#project = project;
+		}
+		/**
+		* The symbol definitions that the items in the project use, also inside of
+		* other symbols and of patterns. Definitions come after those that they use.
+		*/
+		get symbols() {
+			return this.#getDefinitions(SymbolDefinition);
+		}
+		/**
+		* The pattern definitions that the fill and stroke colors of the items in the
+		* project use, also those of ranges of text, and inside of symbols and other
+		* patterns. Definitions come after those that they use.
+		*/
+		get patterns() {
+			return this.#getDefinitions(PatternDefinition);
+		}
+		/**
+		* The swatch definitions that the fill and stroke colors of the items in the
+		* project refer to, also those of ranges of text and in gradients, and inside
+		* of symbols and patterns.
+		*/
+		get swatches() {
+			return this.#getDefinitions(SwatchDefinition);
+		}
+		#getDefinitions(ctor) {
+			const { _hosting, _children } = this.#project;
+			let definitions = _hosting?.getDefinitions(ctor.prototype.className);
+			if (!definitions) {
+				const used = /* @__PURE__ */ new Set();
+				for (const layer of _children) addDefinitions(used, layer);
+				definitions = [...used];
+			}
+			return definitions.filter((definition) => definition instanceof ctor);
+		}
+	};
+
+//#endregion
 //#region src/item/Project.ts
 /**
 	* A Project object in Paper.js is what usually is referred to as the document:
@@ -17810,36 +17863,23 @@ var paper = (function() {
 			});
 		}
 		/**
-		* The symbol definitions that the items in the project use, also inside of
-		* other symbols and of patterns. Definitions come after those that they use.
+		* The symbol, pattern and swatch definitions that the items in the project
+		* use, e.g. `project.definitions.symbols`.
+		*/
+		definitions = new ProjectDefinitions(this);
+		/**
+		* @deprecated use {@link #definitions}`.symbols` instead
 		*/
 		get symbolDefinitions() {
-			return this.#getDefinitions(SymbolDefinition);
+			deprecate("Project#symbolDefinitions is deprecated, use Project#definitions.symbols instead.");
+			return this.definitions.symbols;
 		}
 		/**
-		* The pattern definitions that the fill and stroke colors of the items in the
-		* project use, also those of ranges of text, and inside of symbols and other
-		* patterns. Definitions come after those that they use.
+		* @deprecated use {@link #definitions}`.patterns` instead
 		*/
 		get patternDefinitions() {
-			return this.#getDefinitions(PatternDefinition);
-		}
-		/**
-		* The swatch definitions that the fill and stroke colors of the items in the
-		* project refer to, also those of ranges of text and in gradients, and inside
-		* of symbols and patterns.
-		*/
-		get swatchDefinitions() {
-			return this.#getDefinitions(SwatchDefinition);
-		}
-		#getDefinitions(ctor) {
-			let definitions = this._hosting?.getDefinitions(ctor.prototype.className);
-			if (!definitions) {
-				const used = /* @__PURE__ */ new Set();
-				for (const layer of this._children) addDefinitions(used, layer);
-				definitions = [...used];
-			}
-			return definitions.filter((definition) => definition instanceof ctor);
+			deprecate("Project#patternDefinitions is deprecated, use Project#definitions.patterns instead.");
+			return this.definitions.patterns;
 		}
 		/**
 		* The selected items contained within the project, in the order they are
@@ -31591,6 +31631,7 @@ var paper = (function() {
 		Point: () => Point,
 		PointText: () => PointText,
 		Project: () => Project,
+		ProjectDefinitions: () => ProjectDefinitions,
 		Raster: () => Raster,
 		Rectangle: () => Rectangle,
 		Segment: () => Segment,

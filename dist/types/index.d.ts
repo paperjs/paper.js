@@ -27,6 +27,7 @@ declare namespace paper {
     type Matrix = core.Matrix;
     type Line = core.Line;
     type Project = core.Project;
+    type ProjectDefinitions = core.ProjectDefinitions;
     type Item = core.Item;
     type Group = core.Group;
     type Layer = core.Layer;

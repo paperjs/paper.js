@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Item, Layer, Matrix, PaperScopeItem, PatternDefinition, Point, Size, Style, SwatchDefinition, SymbolDefinition, View, addDefinitions, defineEvents, canDrawInSteps, createDrawState, drawIsolatedItems, drawItem, drawSelections, deprecate, exportJson, getFeature, getItems, hitTest, hitTestAll, hitTestChildren, importJsonInto, insertItems, insertLayers, registerClasses, releaseShelves, removeItems, serialize } from "../internal.js";
+import { ChangeFlag, Item, Layer, Matrix, PaperScopeItem, Point, ProjectDefinitions, Size, Style, View, defineEvents, canDrawInSteps, createDrawState, drawIsolatedItems, drawItem, drawSelections, deprecate, exportJson, getFeature, getItems, hitTest, hitTestAll, hitTestChildren, importJsonInto, insertItems, insertLayers, registerClasses, releaseShelves, removeItems, serialize } from "../internal.js";
 /**
  * A Project object in Paper.js is what usually is referred to as the document:
  * The top level object that holds all the items contained in the scene graph.
@@ -285,38 +285,23 @@ export class Project extends PaperScopeItem {
         return this._activeLayer ?? new Layer({ project: this, insert: true });
     }
     /**
-     * The symbol definitions that the items in the project use, also inside of
-     * other symbols and of patterns. Definitions come after those that they use.
+     * The symbol, pattern and swatch definitions that the items in the project
+     * use, e.g. `project.definitions.symbols`.
+     */
+    definitions = new ProjectDefinitions(this);
+    /**
+     * @deprecated use {@link #definitions}`.symbols` instead
      */
     get symbolDefinitions() {
-        return this.#getDefinitions(SymbolDefinition);
+        deprecate('Project#symbolDefinitions is deprecated, use Project#definitions.symbols instead.');
+        return this.definitions.symbols;
     }
     /**
-     * The pattern definitions that the fill and stroke colors of the items in the
-     * project use, also those of ranges of text, and inside of symbols and other
-     * patterns. Definitions come after those that they use.
+     * @deprecated use {@link #definitions}`.patterns` instead
      */
     get patternDefinitions() {
-        return this.#getDefinitions(PatternDefinition);
-    }
-    /**
-     * The swatch definitions that the fill and stroke colors of the items in the
-     * project refer to, also those of ranges of text and in gradients, and inside
-     * of symbols and patterns.
-     */
-    get swatchDefinitions() {
-        return this.#getDefinitions(SwatchDefinition);
-    }
-    #getDefinitions(ctor) {
-        let definitions = this._hosting?.getDefinitions(ctor.prototype.className);
-        if (!definitions) {
-            const used = new Set();
-            for (const layer of this._children) {
-                addDefinitions(used, layer);
-            }
-            definitions = [...used];
-        }
-        return definitions.filter((definition) => definition instanceof ctor);
+        deprecate('Project#patternDefinitions is deprecated, use Project#definitions.patterns instead.');
+        return this.definitions.patterns;
     }
     /**
      * The selected items contained within the project, in the order they are

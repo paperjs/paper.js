@@ -227,10 +227,10 @@ declare module '../item/Project.ts' {
          *   followed by the changes of the host's definitions. Renaming those
          *   isn't supported.
          * - Optionally `getDefinitionKeys(type)`, which returns the keys of all
-         *   the host's definitions of the type, `'SymbolDefinition'` or
-         *   `'PatternDefinition'`, for {@link #symbolDefinitions} and
-         *   {@link #patternDefinitions}. Without it, these list what the loaded
-         *   items use.
+         *   the host's definitions of the type, `'SymbolDefinition'`,
+         *   `'PatternDefinition'` or `'SwatchDefinition'`, for the lists of
+         *   {@link #definitions}. Without it, these list what the loaded items
+         *   use.
          *
          * Items that move into a project with another host load in full from
          * their own host first, and drop their keys, so they are new items

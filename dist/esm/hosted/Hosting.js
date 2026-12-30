@@ -311,7 +311,7 @@ export class DocumentHosting {
         const { definitionsByKey } = this;
         let definition = definitionsByKey[key];
         if (!definition) {
-            // Project#symbolDefinitions loads them outside of items, too. The host
+            // Project#definitions loads them outside of items, too. The host
             // gives the definitions that its items refer to:
             whileLoading(this.project, () => {
                 const json = this.host.getDefinition?.(key);

@@ -73,6 +73,7 @@ export * from "./item/SymbolItem.js";
 export * from "./item/HitResult.js";
 export * from "./item/EffectInstance.js";
 export * from "./item/Effect.js";
+export * from "./item/ProjectDefinitions.js";
 export * from "./item/Project.js";
 export * from "./item/definitions.js";
 export * from "./item/query.js";
