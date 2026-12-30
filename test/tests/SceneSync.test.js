@@ -67,8 +67,7 @@ import {
 import {
   MAX_WORK_PER_TILE,
   WebGpuPipeline,
-  computeSceneBufferBounds,
-  evaluateDotItem
+  computeSceneBufferBounds
 } from '../../src/webgpu/WebGpuPipeline.ts'
 import { SHADER_FLATTEN } from '../../src/webgpu/shaders.ts'
 import { WebGpuRenderer } from '../../src/webgpu/WebGpuRenderer.ts'
@@ -3409,65 +3408,6 @@ describe('SceneSync', () => {
       )
     }
 
-    // Evaluate dot threshold and coverage at zoom 1 vs zoom 0.02 (dpr 2):
-    const atOne = evaluateDotItem(d1.scene, 0, [1, 0, 0, 1, 0, 0], 1)
-    equals(atOne.isDot, false, '20x10 rect is not a dot at zoom 1')
-
-    // At zoom = 0.02, pixelRatio = 2 -> viewScale = 0.04:
-    // devW = (20 + 2) * 0.04 = 0.88 <= 1.0 -> dot!
-    // fillArea = 200 * 0.0016 = 0.32, strokeArea = 60 * 2 * 0.0016 = 0.192
-    // totalArea = 0.512, wFill = 200/320 = 0.625, wStroke = 120/320 = 0.375
-    const farView = [0.02, 0, 0, 0.02, 40, 40]
-    const dot0 = evaluateDotItem(d1.scene, 0, farView, 2)
-    equals(dot0.isDot, true, 'solidRect becomes a dot at zoom 0.02 dpr 2')
-    equals(Math.abs(dot0.coverage - 0.512) < 1e-4, true, 'dot coverage exact')
-    equals(Math.abs(dot0.alpha - 0.512) < 1e-4, true, 'dot alpha exact')
-    equals(
-      Math.abs(dot0.rgb[0] - 0.625) < 1e-3 &&
-      Math.abs(dot0.rgb[2] - 0.375) < 1e-3,
-      true,
-      'fill/stroke colors weighted by area share'
-    )
-
-    // Non-scaling 2px stroke at dpr 2 has 4px width > 2px -> NOT a dot:
-    const dotNS = evaluateDotItem(d1.scene, 1, farView, 2)
-    equals(
-      dotNS.isDot,
-      false,
-      'non-scaling 2px stroke stays on normal path even at far zoom'
-    )
-    // A 2x2 solid square has area 4 > 1.5 -> stays on normal path despite
-    // maxDim === 2:
-    const atTwoPx = evaluateDotItem(d1.scene, 0, [0.1, 0, 0, 0.1, 0, 0], 1)
-    equals(
-      atTwoPx.isDot,
-      false,
-      'path with device area > 1.5 stays on normal path'
-    )
-    // Non-scaling 0.25px stroke at dpr 1 (0.25px + 10*0.02 = 0.45px <= 2px):
-    // strokeArea = length(40) * scale1D(0.02) * strokeW(0.25) * dpr(1) = 0.2
-    const dotThinNS = evaluateDotItem(d1.scene, 2, farView, 1)
-    equals(dotThinNS.isDot, true, 'thin non-scaling stroke becomes a dot')
-    equals(
-      Math.abs(dotThinNS.coverage - 0.2) < 1e-4,
-      true,
-      'non-scaling stroke dot area scales length by zoom and width by dpr'
-    )
-
-    // Circle shape with opacity 0.5: area = PI*25 * 0.0016 = 0.12566
-    const dotShape = evaluateDotItem(d1.scene, 3, farView, 2)
-    equals(dotShape.isDot, true, 'Shape.circle becomes a dot')
-    equals(
-      Math.abs(dotShape.coverage - Math.PI * 25 * 0.0016) < 1e-4,
-      true,
-      'Shape.circle dot coverage exact'
-    )
-    equals(
-      Math.abs(dotShape.alpha - dotShape.coverage * 0.5) < 1e-4,
-      true,
-      'Shape.circle opacity scales dot alpha'
-    )
-
     // Patching geometry on solidRect updates its dot localBounds cleanly:
     solidRect.translate([50, 0])
     const dPatch = sync.sync(paper.project, 1, null, paper.view.matrix)
@@ -4091,6 +4031,80 @@ describe('SceneSync', () => {
     const light = await draw()
     equals(light.groups < 20, true, `light scene, ${light.groups} groups`)
     equals(light.width, 1, 'atlas freed')
+  })
+
+  vitestTest('WebGPU draws tiny shapes as sub-pixel dots', async ctx => {
+    const adapter = await globalThis.navigator?.gpu?.requestAdapter()
+    if (!adapter) {
+      ctx.skip('No WebGPU adapter available')
+      return
+    }
+    use(webGpuRenderer)
+
+    const size = 64
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = size
+    const project = new Project(canvas, { renderer: 'webgpu' })
+    onTestFinished(() => project.remove())
+    const { view } = project
+    await view._renderer.flush()
+
+    Path.rectangle({
+      point: [0, 0],
+      size: [20, 10],
+      fillColor: 'red',
+      strokeColor: 'blue',
+      strokeWidth: 2
+    })
+    Shape.circle({
+      center: [1000, 0],
+      radius: 8,
+      fillColor: 'lime'
+    })
+    view.matrix = new paper.Matrix(0.02, 0, 0, 0.02, 20, 20)
+    view.update(true)
+    equals(view.renderer, 'webgpu')
+
+    const copy = document.createElement('canvas')
+    copy.width = copy.height = size
+    const context = copy.getContext('2d')
+    context.drawImage(view.element, 0, 0, size, size)
+    const { data } = context.getImageData(0, 0, size, size)
+
+    const sumPatch = (cx, cy) => {
+      let r = 0
+      let g = 0
+      let b = 0
+      let a = 0
+      for (let y = cy - 1; y <= cy + 1; y++) {
+        for (let x = cx - 1; x <= cx + 1; x++) {
+          const i = (y * size + x) * 4
+          r += data[i]
+          g += data[i + 1]
+          b += data[i + 2]
+          a += data[i + 3]
+        }
+      }
+      return { r, g, b, a }
+    }
+
+    const rectDot = sumPatch(20, 20)
+    equals(rectDot.a > 0, true, 'tiny filled+stroked rect is drawn')
+    equals(
+      rectDot.r > rectDot.b && rectDot.b > 0 && rectDot.g === 0,
+      true,
+      'tiny rect blends red fill and blue stroke by area share'
+    )
+    const circleDot = sumPatch(40, 20)
+    equals(
+      circleDot.a > 0 &&
+      circleDot.g > 0 &&
+      circleDot.r === 0 &&
+      circleDot.b === 0,
+      true,
+      'tiny circle is drawn in green'
+    )
+    equals(sumPatch(5, 5).a, 0, 'background stays transparent')
   })
 
   describe('outlined text updates', () => {

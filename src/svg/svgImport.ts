@@ -148,60 +148,37 @@ function getValue(
     : length
 }
 
-function getLengthPair(
-  node: Element,
-  options: Options,
-  [name1, name2]: [string, string],
-  read: LengthOptions
-): [number, number] | null {
-  const value1 = getValue(node, options, name1, read)
-  const value2 = getValue(node, options, name2, read)
-  return value1 == null || value2 == null ? null : [value1, value2]
+function createPairReader<T>(
+  Ctor: new (pair: [number, number]) => T,
+  defaults: [string, string]
+) {
+  function read(
+    node: Element,
+    options: Options,
+    names?: [string, string],
+    lengthOptions?: LengthOptions & { optional?: false }
+  ): T
+  function read(
+    node: Element,
+    options: Options,
+    names: [string, string],
+    lengthOptions: LengthOptions
+  ): T | null
+  function read(
+    node: Element,
+    options: Options,
+    names: [string, string] = defaults,
+    lengthOptions: LengthOptions = {}
+  ): T | null {
+    const value1 = getValue(node, options, names[0], lengthOptions)
+    const value2 = getValue(node, options, names[1], lengthOptions)
+    return value1 == null || value2 == null ? null : new Ctor([value1, value2])
+  }
+  return read
 }
 
-function getPoint(
-  node: Element,
-  options: Options,
-  names?: [string, string],
-  read?: LengthOptions & { optional?: false }
-): Point
-function getPoint(
-  node: Element,
-  options: Options,
-  names: [string, string],
-  read: LengthOptions
-): Point | null
-function getPoint(
-  node: Element,
-  options: Options,
-  names: [string, string] = ['x', 'y'],
-  read: LengthOptions = {}
-): Point | null {
-  const pair = getLengthPair(node, options, names, read)
-  return pair && new Point(pair)
-}
-
-function getSize(
-  node: Element,
-  options: Options,
-  names?: [string, string],
-  read?: LengthOptions & { optional?: false }
-): Size
-function getSize(
-  node: Element,
-  options: Options,
-  names: [string, string],
-  read: LengthOptions
-): Size | null
-function getSize(
-  node: Element,
-  options: Options,
-  names: [string, string] = ['width', 'height'],
-  read: LengthOptions = {}
-): Size | null {
-  const pair = getLengthPair(node, options, names, read)
-  return pair && new Size(pair)
-}
+const getPoint = createPairReader(Point, ['x', 'y'])
+const getSize = createPairReader(Size, ['width', 'height'])
 
 // Converts a string attribute value to the given type:
 function convertValue(
