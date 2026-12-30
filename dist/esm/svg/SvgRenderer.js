@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Formatter, Group, Matrix, SvgDefinitions, createSvgNodes, drawSceneOverlay, exportSvgNode, getDocument, getEffectReplacement, getSvgTransform, patchSvgNode, positionOverlay, resolveCanvasElement, setSvgAttribute, svgNamespace, xlinkNamespace } from "../internal.js";
+import { ChangeFlag, CompoundPath, Formatter, Group, Matrix, SvgDefinitions, createSvgNodes, drawSceneOverlay, exportSvgNode, getDocument, getEffectReplacement, getSvgTransform, patchSvgNode, positionOverlay, resolveCanvasElement, setSvgAttribute, svgNamespace, xlinkNamespace } from "../internal.js";
 // Non-CSS blend modes in svgExport write `data-paper-blend-mode`, which SVG
 // viewers ignore and draw as `normal`.
 const blendModeWarning = ('Paper.js SVG renderer: Blend modes outside CSS mix-blend-mode draw as ' +
@@ -95,9 +95,10 @@ export class SvgRenderer {
                 this.#definitions.entriesByType.clip?.has(item))) {
             this.#markDirty(item._parent, ChangeFlag.COMPOSITE);
         }
-        // Changes inside a group with effects invalidate the group's effect output:
+        // Changes inside a group with effects invalidate the group's effect output,
+        // and those of the paths of a compound path its one element:
         for (let parent = item._parent; parent; parent = parent._parent) {
-            if (parent._effects?.length) {
+            if (parent._effects?.length || parent instanceof CompoundPath) {
                 this.#markDirty(parent, ChangeFlag.GEOMETRY);
             }
         }

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 30 23:38:33 2026 +0100
+ * Date: Thu Dec 31 00:12:32 2026 +0100
  *
  ***
  *
@@ -9593,7 +9593,7 @@ var paper = (function() {
 				if (isTracked) items.add(item);
 			} else {
 				let owner = item._clipMask && item._parent || item;
-				for (let parent = owner._parent; parent; parent = parent._parent) if (parent._effects?.length) owner = parent;
+				for (let parent = owner._parent; parent; parent = parent._parent) if (parent._effects?.length || parent instanceof CompoundPath) owner = parent;
 				const bounds = owner._drawnBounds;
 				if (bounds) this.#updateAreas.push(bounds);
 				item._drawnBounds = owner._drawnBounds = null;
