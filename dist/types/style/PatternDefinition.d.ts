@@ -2,9 +2,7 @@ import { Group, ItemDefinition, Matrix, Point, Rectangle, Size } from '../intern
 import type { PointLike } from '../basic/Point.ts';
 import type { SizeLike } from '../basic/Size.ts';
 import type { Item } from '../item/Item.ts';
-import type { Color } from './Color.ts';
 import type { Project } from '../item/Project.ts';
-import type { JsonDictionary, JsonOptions } from '../core/serialization.ts';
 /**
  * A pattern definition repeats an item as the tile of pattern colors, which
  * fill and stroke items with it, see {@link Color#pattern}: a {@link Raster}
@@ -71,7 +69,6 @@ export declare class PatternDefinition extends ItemDefinition {
         bottomInFront?: boolean;
         name?: string | null;
     });
-    _serializeDefinition(options: JsonOptions, dictionary: JsonDictionary): [string];
     _getOptions(): {
         size: Size | null;
         spacing: Size | null;
@@ -81,8 +78,6 @@ export declare class PatternDefinition extends ItemDefinition {
         bottomInFront: boolean;
     };
     _changed(flags: number): void;
-    _addUser(color: Color): void;
-    _removeUser(color: Color): void;
     /**
      * The size of the tiles, without their {@link #spacing}. The item isn't
      * clipped by its tile: parts that reach beyond it lie over the tiles around
@@ -141,17 +136,6 @@ export declare class PatternDefinition extends ItemDefinition {
      */
     get bottomInFront(): boolean;
     set bottomInFront(bottomInFront: boolean);
-    /**
-     * Returns a copy of the pattern, with a copy of its item and its name.
-     */
-    clone(): PatternDefinition;
-    /**
-     * Checks whether the pattern is equal to the supplied pattern.
-     *
-     * @param pattern the pattern to compare with
-     * @return {@true if they are equal}
-     */
-    equals(pattern: PatternDefinition): boolean;
     _getTileCanvas(scale: number): {
         canvas: HTMLCanvasElement | OffscreenCanvas;
         bounds: Rectangle;
@@ -190,4 +174,15 @@ export interface PatternDefinition {
      */
     get item(): Item;
     set item(item: Item);
+    /**
+     * Returns a copy of the pattern, with a copy of its item and its name.
+     */
+    clone(): PatternDefinition;
+    /**
+     * Checks whether the pattern is equal to the supplied pattern.
+     *
+     * @param pattern the pattern to compare with
+     * @return {@true if they are equal}
+     */
+    equals(pattern: PatternDefinition): boolean;
 }

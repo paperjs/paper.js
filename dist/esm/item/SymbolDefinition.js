@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, ItemDefinition, SymbolItem, countDrawHandlers, registerClasses, serialize } from "../internal.js";
+import { ChangeFlag, ItemDefinition, SymbolItem, countDrawHandlers, registerClasses } from "../internal.js";
 /**
  * Symbols allow you to place multiple instances of an item in your project.
  * This can save memory, since all instances of a symbol simply refer to the
@@ -63,16 +63,6 @@ export class SymbolDefinition extends ItemDefinition {
             });
         }
     }
-    // @override
-    _serializeDefinition(options, dictionary) {
-        return dictionary.add(this, () => {
-            const json = [this.className, this._item];
-            if (this._name) {
-                json.push({ name: this._name });
-            }
-            return serialize(json, options, false, dictionary);
-        });
-    }
     /**
      * Places an instance of the symbol in the project.
      *
@@ -80,23 +70,5 @@ export class SymbolDefinition extends ItemDefinition {
      */
     place(position) {
         return new SymbolItem(this, position);
-    }
-    /**
-     * Returns a copy of the symbol, with a copy of its item and its name.
-     */
-    clone() {
-        return new SymbolDefinition(this._item.clone(false), {
-            name: this._name
-        });
-    }
-    /**
-     * Checks whether the symbol's definition is equal to the supplied symbol.
-     *
-     * @param symbol the symbol definition to compare with
-     * @return {@true if they are equal}
-     */
-    equals(symbol) {
-        return (symbol === this ||
-            (symbol instanceof SymbolDefinition && this._item.equals(symbol._item)));
     }
 }

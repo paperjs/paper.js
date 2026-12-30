@@ -9,13 +9,15 @@
  *
  * All rights reserved.
  */
-import { Base, ChangeFlag, getScope, getUid } from "../internal.js";
+import { Base, ChangeFlag, ColorUsers, getScope, getUid } from "../internal.js";
 // The private base of all definitions, which items and colors share by
 // reference: their name, project and id, the key of the host's definition
 // that they load from, and the changes that they log:
 export class Definition extends Base {
     _id;
     project;
+    // The colors that refer to this definition, allocated on first use:
+    _users;
     constructor() {
         super();
         this._id = getUid();
@@ -29,14 +31,29 @@ export class Definition extends Base {
     set(props) {
         return Object.assign(this, props);
     }
-    // Called whenever the definition changes. The subclasses pass it on to the
-    // items that use them:
+    // Called whenever the definition changes. Gradients pass on their changes
+    // without flags:
     // @overridable
-    _changed(flags) {
+    _changed(flags = ChangeFlag.PAINT) {
         const { project } = this;
         if (!project._isNotifyingUsers) {
             project._logChange('definition', this, flags);
         }
+        if (flags & ~ChangeFlag.METADATA && this._users) {
+            this._notifyUsers(() => {
+                for (const color of this._users) {
+                    color._sourceChanged();
+                }
+            });
+        }
+    }
+    // Called by colors when they start and stop referring to the definition:
+    _addUser(color) {
+        this._users ??= new ColorUsers();
+        this._users.add(color);
+    }
+    _removeUser(color) {
+        this._users?.delete(color);
     }
     // Tells the items that use the definition of its change, to draw them
     // again. Their own content stays as it is, so neither they nor the

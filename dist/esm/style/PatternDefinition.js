@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, ColorUsers, EPSILON, GEOMETRIC_EPSILON, Group, ItemDefinition, Matrix, Point, Rectangle, Size, createDrawState, drawItem, equals, getCanvas, getWindow, registerClasses, serialize, transformItem } from "../internal.js";
+import { ChangeFlag, EPSILON, GEOMETRIC_EPSILON, Group, ItemDefinition, Matrix, Point, Rectangle, Size, createDrawState, drawItem, getCanvas, getWindow, registerClasses, transformItem } from "../internal.js";
 const { abs, ceil, floor, hypot, log2, max, round } = Math;
 // The resolutions per octave of scale that the tiles are drawn at:
 const levelsPerOctave = 4;
@@ -62,8 +62,6 @@ export class PatternDefinition extends ItemDefinition {
     #rightInFront = false;
     #bottomInFront = false;
     #canvases = {};
-    // The colors that use the pattern:
-    #users = new ColorUsers();
     /**
      * Creates a pattern definition.
      *
@@ -92,23 +90,8 @@ export class PatternDefinition extends ItemDefinition {
             this.set(options);
         }
     }
-    // @override
-    _serializeDefinition(options, dictionary) {
-        return dictionary.add(this, () => {
-            const json = [this._item];
-            // Leave out the options that are the defaults:
-            const defaults = new PatternDefinition()._getOptions();
-            const props = Object.fromEntries(Object.entries(this._getOptions()).filter(([key, value]) => !equals(value, defaults[key])));
-            if (this._name) {
-                props.name = this._name;
-            }
-            if (Object.keys(props).length) {
-                json.push(props);
-            }
-            return serialize(json, options, false, dictionary);
-        });
-    }
     // Returns the options of the pattern's tiles, as its constructor takes them:
+    // @override
     _getOptions() {
         return {
             size: this.#size,
@@ -121,24 +104,11 @@ export class PatternDefinition extends ItemDefinition {
     }
     // @override
     _changed(flags) {
-        super._changed(flags);
         if (flags & ~ChangeFlag.METADATA) {
-            // Draw the tiles again at each resolution that they're needed in, and
-            // the items whose colors use them:
+            // Draw the tiles again at each resolution that they're needed in:
             this.#canvases = {};
-            this._notifyUsers(() => {
-                for (const color of this.#users) {
-                    color._sourceChanged();
-                }
-            });
         }
-    }
-    // Called by the pattern colors, to pass on _changed() notifications:
-    _addUser(color) {
-        this.#users.add(color);
-    }
-    _removeUser(color) {
-        this.#users.delete(color);
+        super._changed(flags);
     }
     /**
      * The size of the tiles, without their {@link #spacing}. The item isn't
@@ -231,26 +201,6 @@ export class PatternDefinition extends ItemDefinition {
     set bottomInFront(bottomInFront) {
         this.#bottomInFront = bottomInFront;
         this._changed(ChangeFlag.PAINT);
-    }
-    /**
-     * Returns a copy of the pattern, with a copy of its item and its name.
-     */
-    clone() {
-        return new PatternDefinition(this._item.clone(false), {
-            ...this._getOptions(),
-            name: this._name
-        });
-    }
-    /**
-     * Checks whether the pattern is equal to the supplied pattern.
-     *
-     * @param pattern the pattern to compare with
-     * @return {@true if they are equal}
-     */
-    equals(pattern) {
-        return (pattern === this || (pattern instanceof PatternDefinition &&
-            this._item.equals(pattern._item) &&
-            equals(this._getOptions(), pattern._getOptions())));
     }
     // Returns the cached tile canvas for the given device scale (rounded up to
     // quarter octaves), shared by Canvas 2D and WebGPU renderers and cleared

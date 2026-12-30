@@ -1,4 +1,5 @@
 import { Definition, Item } from '../internal.ts';
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts';
 export declare class ItemDefinition extends Definition {
     _boundsCache?: Set<Item>;
     _bounds: Item['_bounds'];
@@ -8,4 +9,8 @@ export declare class ItemDefinition extends Definition {
     get item(): Item;
     set item(item: Item);
     _setItem(item: Item): void;
+    _getOptions(): Record<string, unknown>;
+    _serializeDefinition(options: JsonOptions, dictionary: JsonDictionary): [string];
+    clone(): ItemDefinition;
+    equals(definition: ItemDefinition): boolean;
 }

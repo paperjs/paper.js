@@ -43,7 +43,6 @@ export declare class SwatchDefinition extends Definition {
     });
     _serializeDefinition(options: JsonOptions, dictionary: JsonDictionary): [string];
     _getProps(): Record<string, unknown>;
-    _changed(flags?: number): void;
     /**
      * Returns a copy of the swatch, which colors don't refer to.
      *
@@ -51,8 +50,6 @@ export declare class SwatchDefinition extends Definition {
      */
     clone(): SwatchDefinition;
     _unlink(): void;
-    _addUser(color: Color): void;
-    _removeUser(color: Color): void;
     _isReferable(): boolean;
     /**
      * The color of a solid swatch, or `null` for a gradient swatch. Setting it

@@ -2,7 +2,6 @@ import { ItemDefinition, SymbolItem } from '../internal.ts';
 import type { PointLike } from '../basic/Point.ts';
 import type { Item } from './Item.ts';
 import type { Project } from './Project.ts';
-import type { JsonDictionary, JsonOptions } from '../core/serialization.ts';
 /**
  * Symbols allow you to place multiple instances of an item in your project.
  * This can save memory, since all instances of a symbol simply refer to the
@@ -63,24 +62,12 @@ export declare class SymbolDefinition extends ItemDefinition {
     });
     _setItem(item: Item): void;
     _changed(flags: number): void;
-    _serializeDefinition(options: JsonOptions, dictionary: JsonDictionary): [string];
     /**
      * Places an instance of the symbol in the project.
      *
      * @param position the point where the definition's origin is placed
      */
     place(position?: PointLike): SymbolItem;
-    /**
-     * Returns a copy of the symbol, with a copy of its item and its name.
-     */
-    clone(): SymbolDefinition;
-    /**
-     * Checks whether the symbol's definition is equal to the supplied symbol.
-     *
-     * @param symbol the symbol definition to compare with
-     * @return {@true if they are equal}
-     */
-    equals(symbol: SymbolDefinition): boolean;
 }
 export interface SymbolDefinition {
     /**
@@ -99,4 +86,15 @@ export interface SymbolDefinition {
      */
     get item(): Item;
     set item(item: Item);
+    /**
+     * Returns a copy of the symbol, with a copy of its item and its name.
+     */
+    clone(): SymbolDefinition;
+    /**
+     * Checks whether the symbol's definition is equal to the supplied symbol.
+     *
+     * @param symbol the symbol definition to compare with
+     * @return {@true if they are equal}
+     */
+    equals(symbol: SymbolDefinition): boolean;
 }

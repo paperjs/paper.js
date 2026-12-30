@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 30 13:31:41 2026 +0100
+ * Date: Wed Dec 30 14:05:41 2026 +0100
  */
 var paper = (function() {
 
@@ -11258,6 +11258,7 @@ var paper = (function() {
 	var Definition = class extends Base$1 {
 		_id;
 		project;
+		_users;
 		constructor() {
 			super();
 			this._id = getUid();
@@ -11271,9 +11272,19 @@ var paper = (function() {
 		set(props) {
 			return Object.assign(this, props);
 		}
-		_changed(flags) {
+		_changed(flags = ChangeFlag.PAINT) {
 			const { project } = this;
 			if (!project._isNotifyingUsers) project._logChange("definition", this, flags);
+			if (flags & ~ChangeFlag.METADATA && this._users) this._notifyUsers(() => {
+				for (const color of this._users) color._sourceChanged();
+			});
+		}
+		_addUser(color) {
+			this._users ??= new ColorUsers();
+			this._users.add(color);
+		}
+		_removeUser(color) {
+			this._users?.delete(color);
 		}
 		_notifyUsers(notify) {
 			const { project } = this;
@@ -11304,7 +11315,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/item/ItemDefinition.ts
-	var ItemDefinition = class extends Definition {
+	var ItemDefinition = class ItemDefinition extends Definition {
 		_item;
 		_changed(flags) {
 			if (flags & (ChangeFlag.GEOMETRY | ChangeFlag.TRANSFORM | ChangeFlag.CHILDREN)) clearBoundsCache(this);
@@ -11333,6 +11344,31 @@ var paper = (function() {
 			item._symbol = this;
 			for (const placement of getPlacements(item)) placement._definition?._placements.add(placement);
 			this._changed(ChangeFlag.GEOMETRY);
+		}
+		_getOptions() {
+			return {};
+		}
+		_serializeDefinition(options, dictionary) {
+			return dictionary.add(this, () => {
+				const json = [this._item];
+				const entries = Object.entries(this._getOptions());
+				const Ctor = this.constructor;
+				const defaults = entries.length ? new Ctor()._getOptions() : null;
+				const props = Object.fromEntries(entries.filter(([key, value]) => !equals(value, defaults[key])));
+				if (this._name) props.name = this._name;
+				if (Object.keys(props).length) json.push(props);
+				return serialize(json, options, false, dictionary);
+			});
+		}
+		clone() {
+			const Ctor = this.constructor;
+			return new Ctor(this._item.clone(false), {
+				...this._getOptions(),
+				name: this._name
+			});
+		}
+		equals(definition) {
+			return definition === this || definition instanceof ItemDefinition && definition.constructor === this.constructor && this._item.equals(definition._item) && equals(this._getOptions(), definition._getOptions());
 		}
 	};
 
@@ -11388,7 +11424,6 @@ var paper = (function() {
 		#rightInFront = false;
 		#bottomInFront = false;
 		#canvases = {};
-		#users = new ColorUsers();
 		/**
 		* Creates a pattern definition.
 		*
@@ -11413,16 +11448,6 @@ var paper = (function() {
 			if (item) this._setItem(item);
 			if (options) this.set(options);
 		}
-		_serializeDefinition(options, dictionary) {
-			return dictionary.add(this, () => {
-				const json = [this._item];
-				const defaults = new PatternDefinition()._getOptions();
-				const props = Object.fromEntries(Object.entries(this._getOptions()).filter(([key, value]) => !equals(value, defaults[key])));
-				if (this._name) props.name = this._name;
-				if (Object.keys(props).length) json.push(props);
-				return serialize(json, options, false, dictionary);
-			});
-		}
 		_getOptions() {
 			return {
 				size: this.#size,
@@ -11434,19 +11459,8 @@ var paper = (function() {
 			};
 		}
 		_changed(flags) {
+			if (flags & ~ChangeFlag.METADATA) this.#canvases = {};
 			super._changed(flags);
-			if (flags & ~ChangeFlag.METADATA) {
-				this.#canvases = {};
-				this._notifyUsers(() => {
-					for (const color of this.#users) color._sourceChanged();
-				});
-			}
-		}
-		_addUser(color) {
-			this.#users.add(color);
-		}
-		_removeUser(color) {
-			this.#users.delete(color);
 		}
 		/**
 		* The size of the tiles, without their {@link #spacing}. The item isn't
@@ -11537,24 +11551,6 @@ var paper = (function() {
 		set bottomInFront(bottomInFront) {
 			this.#bottomInFront = bottomInFront;
 			this._changed(ChangeFlag.PAINT);
-		}
-		/**
-		* Returns a copy of the pattern, with a copy of its item and its name.
-		*/
-		clone() {
-			return new PatternDefinition(this._item.clone(false), {
-				...this._getOptions(),
-				name: this._name
-			});
-		}
-		/**
-		* Checks whether the pattern is equal to the supplied pattern.
-		*
-		* @param pattern the pattern to compare with
-		* @return {@true if they are equal}
-		*/
-		equals(pattern) {
-			return pattern === this || pattern instanceof PatternDefinition && this._item.equals(pattern._item) && equals(this._getOptions(), pattern._getOptions());
 		}
 		_getTileCanvas(scale) {
 			const repeat = this._getRepeat();
@@ -11862,7 +11858,6 @@ var paper = (function() {
 		}
 		#color = null;
 		#gradient = null;
-		#users = new ColorUsers();
 		/**
 		* Creates a swatch definition.
 		*
@@ -11883,12 +11878,6 @@ var paper = (function() {
 			if (this._name) props.name = this._name;
 			return props;
 		}
-		_changed(flags = ChangeFlag.PAINT) {
-			super._changed(flags);
-			if (flags & ~ChangeFlag.METADATA) this._notifyUsers(() => {
-				for (const color of this.#users) color._sourceChanged();
-			});
-		}
 		/**
 		* Returns a copy of the swatch, which colors don't refer to.
 		*
@@ -11902,16 +11891,10 @@ var paper = (function() {
 			});
 		}
 		_unlink() {
-			for (const color of this.#users) {
+			for (const color of this._users ?? []) {
 				color._unlink();
 				color._sourceChanged();
 			}
-		}
-		_addUser(color) {
-			this.#users.add(color);
-		}
-		_removeUser(color) {
-			this.#users.delete(color);
 		}
 		_isReferable() {
 			return true;
@@ -16911,7 +16894,7 @@ var paper = (function() {
 	* internal properties such as segment lists and gradient positions don't need
 	* to be updated with every transformation.
 	*/
-	var SymbolDefinition = class SymbolDefinition extends ItemDefinition {
+	var SymbolDefinition = class extends ItemDefinition {
 		static {
 			registerClasses$1({ SymbolDefinition: this });
 		}
@@ -16941,13 +16924,6 @@ var paper = (function() {
 				});
 			}
 		}
-		_serializeDefinition(options, dictionary) {
-			return dictionary.add(this, () => {
-				const json = [this.className, this._item];
-				if (this._name) json.push({ name: this._name });
-				return serialize(json, options, false, dictionary);
-			});
-		}
 		/**
 		* Places an instance of the symbol in the project.
 		*
@@ -16955,21 +16931,6 @@ var paper = (function() {
 		*/
 		place(position) {
 			return new SymbolItem(this, position);
-		}
-		/**
-		* Returns a copy of the symbol, with a copy of its item and its name.
-		*/
-		clone() {
-			return new SymbolDefinition(this._item.clone(false), { name: this._name });
-		}
-		/**
-		* Checks whether the symbol's definition is equal to the supplied symbol.
-		*
-		* @param symbol the symbol definition to compare with
-		* @return {@true if they are equal}
-		*/
-		equals(symbol) {
-			return symbol === this || symbol instanceof SymbolDefinition && this._item.equals(symbol._item);
 		}
 	};
 

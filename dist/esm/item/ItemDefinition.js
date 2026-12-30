@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Definition, Item, SymbolItem, clearBoundsCache } from "../internal.js";
+import { ChangeFlag, Definition, Item, SymbolItem, clearBoundsCache, equals, serialize } from "../internal.js";
 // The private base of SymbolDefinition and PatternDefinition, which hold an
 // item outside of the scene graph that other items draw. The item refers back
 // to its definition through Item#_symbol, which Item#_changed() notifies:
@@ -63,5 +63,41 @@ export class ItemDefinition extends Definition {
             placement._definition?._placements.add(placement);
         }
         this._changed(ChangeFlag.GEOMETRY);
+    }
+    // Returns the subclass's options as its constructor takes them:
+    // @overridable
+    _getOptions() {
+        return {};
+    }
+    // @override
+    _serializeDefinition(options, dictionary) {
+        return dictionary.add(this, () => {
+            const json = [this._item];
+            // Leave out the options that are the defaults:
+            const entries = Object.entries(this._getOptions());
+            const Ctor = this.constructor;
+            const defaults = entries.length ? new Ctor()._getOptions() : null;
+            const props = Object.fromEntries(entries.filter(([key, value]) => !equals(value, defaults[key])));
+            if (this._name) {
+                props.name = this._name;
+            }
+            if (Object.keys(props).length) {
+                json.push(props);
+            }
+            return serialize(json, options, false, dictionary);
+        });
+    }
+    clone() {
+        const Ctor = this.constructor;
+        return new Ctor(this._item.clone(false), {
+            ...this._getOptions(),
+            name: this._name
+        });
+    }
+    equals(definition) {
+        return (definition === this || (definition instanceof ItemDefinition &&
+            definition.constructor === this.constructor &&
+            this._item.equals(definition._item) &&
+            equals(this._getOptions(), definition._getOptions())));
     }
 }
