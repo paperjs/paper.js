@@ -11,7 +11,7 @@ export type NearestCurveState = {
 /**
  * Updates `best` with the closest curve among `curves` (optionally transformed
  * by `matrix`) to `target`, skipping curves whose control-point bounds exceed
- * the best distance found so far.
+ * the distance of the nearest segment, or the best one found so far.
  *
  * @private
  */

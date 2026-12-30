@@ -13,16 +13,26 @@ import { CompoundPath, Curve, CurveLocation, EPSILON, HitResult, Matrix, Path, P
 /**
  * Updates `best` with the closest curve among `curves` (optionally transformed
  * by `matrix`) to `target`, skipping curves whose control-point bounds exceed
- * the best distance found so far.
+ * the distance of the nearest segment, or the best one found so far.
  *
  * @private
  */
 export function findNearestCurve(curves, target, matrix, best) {
     const { x, y } = target;
+    // No curve further away than the nearest segment can be the nearest one,
+    // which leaves out most of them before searching any:
+    let limit = best.distanceSq;
+    if (!matrix) {
+        for (const { _segment1 } of curves) {
+            const dx = _segment1._point._x - x;
+            const dy = _segment1._point._y - y;
+            limit = min(limit, dx * dx + dy * dy);
+        }
+    }
     for (const curve of curves) {
         const values = getCurveValues(curve._segment1, curve._segment2, matrix);
         if (getCurveControlBoundsDistanceSquared(values, x, y) >
-            best.distanceSq * (1 + 1e-12)) {
+            min(limit, best.distanceSq) * (1 + 1e-12)) {
             continue;
         }
         const time = getNearestCurveTime(values, target);
@@ -38,7 +48,7 @@ export function findNearestCurve(curves, target, matrix, best) {
         }
     }
 }
-const { max } = Math;
+const { max, min } = Math;
 /**
  * Hit-tests the path, see Item#hitTest().
  *

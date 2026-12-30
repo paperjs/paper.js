@@ -45,7 +45,8 @@ export declare function findCurveBoundsCollisions(curves1: CurveValues[], curves
  *
  * The collision detection is implemented as a sweep and prune algorithm
  * with sweep either along the x or y axis (primary axis) and immediate
- * check on secondary axis for potential pairs.
+ * check on secondary axis for potential pairs. Few bounds on one side, such as
+ * that of a line, are compared directly with all of the other.
  *
  * Each entry in the bounds arrays must be an array of length 4 with
  * x0, y0, x1, and y1 as the array elements.

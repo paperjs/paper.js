@@ -23,6 +23,7 @@ const { abs } = Math;
  * {@link Path#getLocationOf(point)},
  * {@link PathItem#getNearestLocation(point)},
  * {@link PathItem#getIntersections(path)},
+ * {@link PathItem#getFirstIntersection(line)},
  * etc.
  */
 export class CurveLocation extends Base {
@@ -225,10 +226,12 @@ export class CurveLocation extends Base {
         return this._intersection;
     }
     /**
-     * The distance from the queried point to the returned location.
+     * The distance from the queried point, or from the point of the queried line,
+     * to the returned location.
      *
      * @see Curve#getNearestLocation(point)
      * @see PathItem#getNearestLocation(point)
+     * @see PathItem#getFirstIntersection(line)
      */
     get distance() {
         return this._distance;

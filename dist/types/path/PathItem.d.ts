@@ -1,6 +1,7 @@
 import { CompoundPath, Curve, CurveLocation, Group, Item, Path, Point } from '../internal.ts';
 import type { PointLike } from '../basic/Point.ts';
 import type { SizeLike } from '../basic/Size.ts';
+import type { Line } from '../basic/Line.ts';
 import type { Matrix } from '../basic/Matrix.ts';
 import type { Segment, SegmentLike } from './Segment.ts';
 import type { BooleanOptions } from './boolean.ts';
@@ -193,6 +194,44 @@ export declare abstract class PathItem extends Item {
      * @see #getIntersections(path)
      */
     getCrossings(path: PathItem): CurveLocation[];
+    /**
+     * Returns the first intersection of the path item with a line, seen from the
+     * line's {@link Line#point}, for example to cast a ray against it. This is
+     * much faster than finding all intersections with a path along the line.
+     *
+     * Lines end at their second point, unless they're {@link Line#infinite}.
+     * These run in both directions, and the intersection nearest to their point
+     * is returned.
+     *
+     * @param line the line to find the first intersection with
+     * @return the location of the first intersection, with its
+     *     {@link CurveLocation#distance} from the line's point, or `null` if the
+     *     line doesn't intersect the path item
+     * @see #getIntersections(path)
+     *
+     * @example {@paperscript}
+     * // Casting a ray from the center to the mouse
+     * var path = Path.star({
+     *     center: view.center,
+     *     points: 7,
+     *     radius1: 20,
+     *     radius2: 40,
+     *     strokeColor: 'black'
+     * });
+     * var circle = Path.circle({ radius: 4, fillColor: 'red' });
+     *
+     * function onMouseMove(event) {
+     *     var ray = new Line({
+     *         point: view.center,
+     *         vector: (event.point - view.center).normalize(100)
+     *     });
+     *     var location = path.getFirstIntersection(ray);
+     *     if (location) {
+     *         circle.position = location.point;
+     *     }
+     * }
+     */
+    getFirstIntersection(line: Line): CurveLocation | null;
     /**
      * Returns the nearest location on the path item to the specified point.
      *

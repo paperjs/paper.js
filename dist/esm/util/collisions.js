@@ -10,6 +10,10 @@
  * All rights reserved.
  */
 import { getCurveControlBounds } from "../values/curve.js";
+const { min } = Math;
+// Up to this many bounds on one side, comparing each with all of the other side
+// is faster than sorting them all for the sweep:
+const maxDirectCount = 16;
 // @author Jan Boesenberg <jan.boesenberg@gmail.com>
 /**
  * Finds collisions between axis aligned bounding boxes of items.
@@ -66,7 +70,8 @@ export function findCurveBoundsCollisions(curves1, curves2, tolerance) {
  *
  * The collision detection is implemented as a sweep and prune algorithm
  * with sweep either along the x or y axis (primary axis) and immediate
- * check on secondary axis for potential pairs.
+ * check on secondary axis for potential pairs. Few bounds on one side, such as
+ * that of a line, are compared directly with all of the other.
  *
  * Each entry in the bounds arrays must be an array of length 4 with
  * x0, y0, x1, and y1 as the array elements.
@@ -86,6 +91,9 @@ export function findCurveBoundsCollisions(curves1, curves2, tolerance) {
  *     boundsA an array of the indexes of colliding bounds in boundsB
  */
 export function findBoundsCollisions(boundsA, boundsB, tolerance = 0, axis = 'x') {
+    if (min(boundsA.length, boundsB.length) <= maxDirectCount) {
+        return boundsA.map(bounds => findCollisions(bounds, boundsB, tolerance));
+    }
     const isSame = boundsA === boundsB;
     const allBounds = isSame ? boundsA : boundsA.concat(boundsB);
     const lengthA = boundsA.length;
@@ -158,4 +166,18 @@ export function findBoundsCollisions(boundsA, boundsB, tolerance = 0, axis = 'x'
         collisions.sort((i1, i2) => i1 - i2);
     }
     return allCollisions;
+}
+// Returns the indices of the bounds that collide with the given ones:
+function findCollisions([x0, y0, x1, y1], others, tolerance) {
+    const collisions = [];
+    for (let i = 0; i < others.length; i++) {
+        const other = others[i];
+        if (x0 - tolerance <= other[2] &&
+            y0 - tolerance <= other[3] &&
+            other[0] - tolerance <= x1 &&
+            other[1] - tolerance <= y1) {
+            collisions.push(i);
+        }
+    }
+    return collisions;
 }
