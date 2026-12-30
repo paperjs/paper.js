@@ -138,6 +138,25 @@ color.toCss(true)
 `exportJSON()`, `importJSON()`, `exportSVG()`, `importSVG()` and `toCSS()`
 still work, but log a deprecation warning once.
 
+## Definitions
+
+The lists of the definitions that a project uses are now together in
+`Project#definitions`, along with the new swatches:
+
+```js
+// 0.17
+project.symbolDefinitions
+project.patternDefinitions
+
+// 1.0
+project.definitions.symbols
+project.definitions.patterns
+project.definitions.swatches
+```
+
+`symbolDefinitions` and `patternDefinitions` still work, but log a deprecation
+warning once.
+
 ## PaperScript
 
 PaperScript is its own entry. `dist/paper-full.js` still includes it.
@@ -398,7 +417,7 @@ Text styles take their names from CSS where it has them:
 | the style `font`                                      | `fontFamily`                                           |
 | the style `windingRule`                               | `fillRule`                                             |
 | `Project#options`                                     | `paper.settings`                                       |
-| `Project#symbols`                                     | `symbolDefinitions`                                    |
+| `Project#symbols`                                     | `definitions.symbols`                                  |
 | `settings.scaleStrokes`                               | `transform(matrix, { strokes: true })`                 |
 | `Shape#shape`                                         | `type`                                                 |
 | `SymbolDefinition#definition`                         | `item`                                                 |

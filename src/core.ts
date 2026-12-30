@@ -20,6 +20,7 @@ export {
   Matrix,
   Line,
   Project,
+  ProjectDefinitions,
   Item,
   Group,
   Layer,

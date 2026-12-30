@@ -26,6 +26,7 @@ const sidebar = {
   'Basic Types': ['Point', 'Size', 'Rectangle', 'Matrix'],
   'Project & Items': [
     'Project',
+    'ProjectDefinitions',
     'Item',
     'Layer',
     'Group',

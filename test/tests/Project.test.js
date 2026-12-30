@@ -496,7 +496,7 @@ describe('Project', () => {
     equals(!!(changes[1].flags & ChangeFlag.METADATA), true)
   })
 
-  test('project.patternDefinitions', () => {
+  test('project.definitions.patterns', () => {
     const project = new Project()
     const pattern = new PatternDefinition(Path.rectangle([0, 0], [5, 5]))
     const other = new PatternDefinition(Path.circle([0, 0], 5))
@@ -518,7 +518,7 @@ describe('Project', () => {
         fillColor: { pattern: other }
       })
     )
-    const definitions = project.patternDefinitions
+    const definitions = project.definitions.patterns
     equals(definitions.length, 2)
     equals(definitions[0] === pattern, true)
     equals(definitions[1] === other, true)
@@ -550,13 +550,13 @@ describe('Project', () => {
       strokeColor: { gradient: [{ swatch: onStop }, 'blue'] }
     })
     equals(
-      project.symbolDefinitions.map(({ id }) => id),
+      project.definitions.symbols.map(({ id }) => id),
       [inner.id, outer.id]
     )
-    equals(project.patternDefinitions.length, 1)
-    equals(project.patternDefinitions[0] === pattern, true)
+    equals(project.definitions.patterns.length, 1)
+    equals(project.definitions.patterns[0] === pattern, true)
     equals(
-      project.swatchDefinitions.map(({ name }) => name),
+      project.definitions.swatches.map(({ name }) => name),
       ['pattern', 'symbol', 'text', 'point', 'stop']
     )
   })
@@ -594,16 +594,43 @@ describe('Project', () => {
     equals(project.remove(), false)
   })
 
-  test('project.symbolDefinitions', () => {
+  test('project.definitions.symbols', () => {
     const project = new Project()
     const definition = new SymbolDefinition(Path.circle([0, 0], 10))
     const other = new SymbolDefinition(Path.rectangle([0, 0], [10, 10]))
     new SymbolItem(definition)
     new Group(new SymbolItem(other), new SymbolItem(definition))
-    const definitions = project.symbolDefinitions
+    const definitions = project.definitions.symbols
     equals(definitions.length, 2)
     equals(definitions[0] === definition, true)
     equals(definitions[1] === other, true)
+  })
+
+  test('Deprecated lists of definitions warn once', () => {
+    const project = new Project()
+    const pattern = new PatternDefinition(Path.rectangle([0, 0], [5, 5]))
+    const symbol = new SymbolDefinition(
+      Path.circle({ center: [0, 0], radius: 10, fillColor: { pattern } })
+    )
+    new SymbolItem(symbol)
+    // The warnings only reach the console:
+    const { warn } = console
+    const warnings = []
+    console.warn = message => {
+      warnings.push(message)
+    }
+    try {
+      equals(project.symbolDefinitions[0] === symbol, true)
+      equals(project.symbolDefinitions.length, 1)
+      equals(project.patternDefinitions[0] === pattern, true)
+      equals(project.patternDefinitions.length, 1)
+    } finally {
+      console.warn = warn
+    }
+    equals(warnings, [
+      'Project#symbolDefinitions is deprecated, use Project#definitions.symbols instead.',
+      'Project#patternDefinitions is deprecated, use Project#definitions.patterns instead.'
+    ])
   })
 
   test('selectAll() / deselectAll()', () => {
