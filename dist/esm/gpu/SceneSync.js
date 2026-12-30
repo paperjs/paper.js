@@ -1067,7 +1067,7 @@ export class SceneSync {
                     ? getShadowPlacement(cached, shape, worldMatrix, effScale)
                     : null;
                 if (!placement) {
-                    const bmp = rasterizeShadowBitmap(item, worldMatrix, blur, offsetX, offsetY, effScale);
+                    const bmp = rasterizeShadowBitmap(item, worldMatrix, blur, offsetX, offsetY, effScale, maxTexDim);
                     cached = bmp
                         ? { scale: effScale, matrix: worldMatrix.clone(), shape, bmp }
                         : undefined;

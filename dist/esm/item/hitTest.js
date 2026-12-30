@@ -140,7 +140,7 @@ export function hitTestItem(item, point, options, parentViewMatrix) {
     // See if we should check self (own content), by filtering for type,
     // guides and selected items if that's required.
     const shouldCheckSelf = !(options.guides && !item._guide ||
-        options.selected && !item.selected ||
+        options.selected && !(item.selected || options._isSelected) ||
         options.class && !(item instanceof options.class));
     const { match } = options;
     // Set before checkPoint() reads a part of it:

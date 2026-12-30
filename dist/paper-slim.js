@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Thu Dec 24 17:47:28 2026 +0100
+ * Date: Wed Dec 30 12:21:51 2026 +0100
  */
 var paper = (function() {
 
@@ -13746,8 +13746,10 @@ var paper = (function() {
 			return this._children ?? null;
 		}
 		set children(items) {
-			this.removeChildren();
-			this.addChildren(items);
+			if (items !== this._children) {
+				this.removeChildren();
+				this.addChildren(items);
+			}
 		}
 		/**
 		* The first item contained within this item. This is a shortcut for
@@ -18698,7 +18700,7 @@ var paper = (function() {
 			const rect = getItemBounds(item, null, hitTestBoundsOptions);
 			if (localPoint.x < rect.x - padX || localPoint.x > rect.x + rect.width + padX || localPoint.y < rect.y - padY || localPoint.y > rect.y + rect.height + padY) return null;
 		}
-		const shouldCheckSelf = !(options.guides && !item._guide || options.selected && !item.selected || options.class && !(item instanceof options.class));
+		const shouldCheckSelf = !(options.guides && !item._guide || options.selected && !(item.selected || options._isSelected) || options.class && !(item instanceof options.class));
 		const { match } = options;
 		let bounds;
 		let result = null;
@@ -24450,7 +24452,10 @@ var paper = (function() {
 			return !!this._style._getPaint().stroke && this._children.some((child) => child._strokeProfile);
 		}
 		_hitTestChildren(point, options, viewMatrix) {
-			return super._hitTestChildren(point, options.class === Path ? options : Object.assign(Object.create(options), { fill: false }), viewMatrix);
+			return super._hitTestChildren(point, options.class === Path ? options : Object.assign(Object.create(options), {
+				fill: false,
+				_isSelected: this.selected
+			}), viewMatrix);
 		}
 		_draw(ctx, param, strokeMatrix) {
 			if (this._children.length) drawOutlined(this, ctx, param, strokeMatrix);

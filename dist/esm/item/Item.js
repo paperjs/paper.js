@@ -1300,8 +1300,11 @@ export class Item extends Emitter {
         return this._children ?? null;
     }
     set children(items) {
-        this.removeChildren();
-        this.addChildren(items);
+        // Removing the children would also empty the list if it is their own:
+        if (items !== this._children) {
+            this.removeChildren();
+            this.addChildren(items);
+        }
     }
     /**
      * The first item contained within this item. This is a shortcut for

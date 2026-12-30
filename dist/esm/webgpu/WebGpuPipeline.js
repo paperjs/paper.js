@@ -295,6 +295,10 @@ export class WebGpuPipeline {
                 this.#ensureAtlasTexture(scene.atlasWidth, scene.atlasHeight);
                 device.queue.copyExternalImageToTexture({ source: scene.atlasCanvas }, { texture: this.#atlasTex, premultipliedAlpha: true }, [scene.atlasUsedWidth, scene.atlasUsedHeight]);
             }
+            else if (!scene.atlasWidth) {
+                // Free the memory of an atlas that is no longer used:
+                this.#ensureAtlasTexture(1, 1);
+            }
             if (grewSceneBuf) {
                 this.#bindGroupsDirty = true;
             }
@@ -468,7 +472,7 @@ export class WebGpuPipeline {
         if (bounds.flatSegs > 0) {
             cp.setPipeline(this.#pTileSegs);
             cp.setBindGroup(0, this.#bgTileSegs);
-            dispatch1D(this.#maxFlatSegs);
+            dispatch1D(bounds.flatSegs);
         }
         cp.setPipeline(this.#pCoarse);
         cp.setBindGroup(0, this.#bgCoarse);
@@ -1506,9 +1510,10 @@ function getCapSegments(capType, halfWidth) {
             : 1;
 }
 // Returns the most segments that SHADER_FLATTEN adds to the sides of a curve to
-// round its bends. Curves turn by a full circle at most:
+// round its bends. Curves turn by a full circle at most. The shader does so from
+// a half width of 1, which it may round up to:
 function getArcSegments(halfWidth) {
-    return halfWidth > 1 ? ceil(2 * PI * sqrt(halfWidth / 2)) + 1 : 0;
+    return halfWidth > 0.99 ? ceil(2 * PI * sqrt(halfWidth / 2)) + 1 : 0;
 }
 // Returns the most tiles that the segments of a cap cross. The arc of round
 // ones measures 4 half widths along both axes together:

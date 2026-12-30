@@ -69,7 +69,7 @@ export declare class TextureAtlas {
  * and its world-space rectangle without mutating the item. The shadow is drawn
  * in black, as the shader gives it its color.
  */
-export declare function rasterizeShadowBitmap(item: Item, worldMatrix: Matrix, blur: number, offsetX: number, offsetY: number, scale: number): RasterizedBitmap | null;
+export declare function rasterizeShadowBitmap(item: Item, worldMatrix: Matrix, blur: number, offsetX: number, offsetY: number, scale: number, maxTexDim: number): RasterizedBitmap | null;
 /**
  * Returns whether all that is drawn of the text has the given color, leaving
  * out faint pixels, whose colors aren't exact.

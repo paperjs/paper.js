@@ -210,10 +210,13 @@ export class CompoundPath extends PathItem {
         return super._hitTestChildren(point, 
         // If we're not specifically asked to return paths through
         // options.class == Path, do not test children for fill, since a
-        // compound path forms one shape.
+        // compound path forms one shape. Its paths are selected with it.
         options.class === Path
             ? options
-            : Object.assign(Object.create(options), { fill: false }), viewMatrix);
+            : Object.assign(Object.create(options), {
+                fill: false,
+                _isSelected: this.selected
+            }), viewMatrix);
     }
     _draw(ctx, param, strokeMatrix) {
         if (this._children.length) {

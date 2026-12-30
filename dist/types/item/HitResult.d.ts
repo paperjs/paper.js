@@ -25,6 +25,7 @@ export type HitTestOptions = {
     bounds?: boolean;
     guides?: boolean;
     selected?: boolean;
+    _isSelected?: boolean;
     all?: HitResult[];
     _tolerancePadding?: Size;
     _viewMatrix?: Matrix | null;
