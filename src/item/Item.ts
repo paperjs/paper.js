@@ -1707,8 +1707,11 @@ export class Item extends Emitter {
   }
 
   set children(items: Item[]) {
-    this.removeChildren()
-    this.addChildren(items)
+    // Removing the children would also empty the list if it is their own:
+    if (items !== this._children) {
+      this.removeChildren()
+      this.addChildren(items)
+    }
   }
 
   /**

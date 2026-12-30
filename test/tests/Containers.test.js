@@ -58,6 +58,9 @@ describe('Containers', () => {
       equals(a.index === null && !a.isInserted(), true, 'removed state')
       owner.children = [a, b]
       equals(isOrder(a, b), true, 'children')
+      const { children } = owner
+      owner.children = children
+      equals(isOrder(a, b), true, 'its own children')
       equals(owner.clear().length, 2, 'clear()')
       equals(isOrder(), true, 'cleared')
       equals(owner.addChildren([]), null, 'nothing to add')
