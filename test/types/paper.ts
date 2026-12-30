@@ -199,7 +199,7 @@ ink.name = null
 ink.project = paper.project
 path.fillColor = { swatch: ink, tint: 0.5 }
 const swatch: SwatchDefinition | null | undefined = path.fillColor?.swatch
-console.log(swatch, inkName, paper.project.swatchDefinitions)
+console.log(swatch, inkName, paper.project.definitions.swatches)
 new Curve(path.firstSegment!, path.lastSegment!)
 // @ts-expect-error: curves of paths are created by the paths
 new Curve(path, path.firstSegment!, path.lastSegment!)

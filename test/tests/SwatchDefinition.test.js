@@ -182,7 +182,7 @@ describe('SwatchDefinition', () => {
     }
   })
 
-  test('project.swatchDefinitions lists the swatches in use', () => {
+  test('project.definitions.swatches lists the swatches in use', () => {
     const project = new Project()
     const ink = new SwatchDefinition({ color: 'red' })
     const paint = new SwatchDefinition({ color: 'blue' })
@@ -199,7 +199,7 @@ describe('SwatchDefinition', () => {
       strokeColor: { swatch: paint }
     })
     equals(
-      project.swatchDefinitions,
+      project.definitions.swatches,
       [ink, paint],
       'without the unused one'
     )

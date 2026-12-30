@@ -16,14 +16,11 @@ import {
   Layer,
   Matrix,
   PaperScopeItem,
-  PatternDefinition,
   Point,
+  ProjectDefinitions,
   Size,
   Style,
-  SwatchDefinition,
-  SymbolDefinition,
   View,
-  addDefinitions,
   defineEvents,
   canDrawInSteps,
   createDrawState,
@@ -49,7 +46,9 @@ import type { RendererPreference } from '../core/renderers.ts'
 import type { DrawParam } from './draw.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { HostDefinition, Hosting } from './hosting.ts'
+import type { PatternDefinition } from '../style/PatternDefinition.ts'
 import type { SizeLike } from '../basic/Size.ts'
+import type { SymbolDefinition } from './SymbolDefinition.ts'
 import type { PaperScope } from '../scope/PaperScope.ts'
 import type { HitResult, HitTestOptions } from './HitResult.ts'
 import type { SvgExportOptions } from '../svg/svgExport.ts'
@@ -398,45 +397,29 @@ export class Project extends PaperScopeItem {
   }
 
   /**
-   * The symbol definitions that the items in the project use, also inside of
-   * other symbols and of patterns. Definitions come after those that they use.
+   * The symbol, pattern and swatch definitions that the items in the project
+   * use, e.g. `project.definitions.symbols`.
+   */
+  readonly definitions = new ProjectDefinitions(this)
+
+  /**
+   * @deprecated use {@link #definitions}`.symbols` instead
    */
   get symbolDefinitions(): SymbolDefinition[] {
-    return this.#getDefinitions(SymbolDefinition)
+    deprecate(
+      'Project#symbolDefinitions is deprecated, use Project#definitions.symbols instead.'
+    )
+    return this.definitions.symbols
   }
 
   /**
-   * The pattern definitions that the fill and stroke colors of the items in the
-   * project use, also those of ranges of text, and inside of symbols and other
-   * patterns. Definitions come after those that they use.
+   * @deprecated use {@link #definitions}`.patterns` instead
    */
   get patternDefinitions(): PatternDefinition[] {
-    return this.#getDefinitions(PatternDefinition)
-  }
-
-  /**
-   * The swatch definitions that the fill and stroke colors of the items in the
-   * project refer to, also those of ranges of text and in gradients, and inside
-   * of symbols and patterns.
-   */
-  get swatchDefinitions(): SwatchDefinition[] {
-    return this.#getDefinitions(SwatchDefinition)
-  }
-
-  #getDefinitions<T extends HostDefinition>(
-    ctor: new (...args: any[]) => T
-  ): T[] {
-    let definitions = this._hosting?.getDefinitions(ctor.prototype.className)
-    if (!definitions) {
-      const used = new Set<HostDefinition>()
-      for (const layer of this._children) {
-        addDefinitions(used, layer)
-      }
-      definitions = [...used]
-    }
-    return definitions.filter(
-      (definition): definition is T => definition instanceof ctor
+    deprecate(
+      'Project#patternDefinitions is deprecated, use Project#definitions.patterns instead.'
     )
+    return this.definitions.patterns
   }
 
   /**

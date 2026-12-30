@@ -81,6 +81,7 @@ declare namespace paper {
   export type Matrix = core.Matrix
   export type Line = core.Line
   export type Project = core.Project
+  export type ProjectDefinitions = core.ProjectDefinitions
   export type Item = core.Item
   export type Group = core.Group
   export type Layer = core.Layer

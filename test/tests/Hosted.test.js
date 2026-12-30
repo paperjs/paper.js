@@ -2436,7 +2436,7 @@ describe('Hosted', () => {
       [['getDefinition', 'swatch/Ink']],
       'loaded once'
     )
-    equals(res.project.swatchDefinitions, [swatch])
+    equals(res.project.definitions.swatches, [swatch])
     equals(first.exportJson({ asString: false })[1].fillColor, [
       'swatch',
       ['@swatch/Ink']
@@ -2676,7 +2676,7 @@ describe('Hosted', () => {
     const inner = new SymbolDefinition(Path.circle({ radius: 5 }))
     const outer = new SymbolDefinition(new Group([new SymbolItem(inner)]))
     project.activeLayer.addChild(new SymbolItem(outer))
-    const getIds = () => project.symbolDefinitions.map(({ id }) => id)
+    const getIds = () => project.definitions.symbols.map(({ id }) => id)
     equals(getIds(), [inner.id, outer.id])
     project.takeChanges()
     equals(getIds(), [inner.id, outer.id], 'also once the changes are taken')
@@ -2788,7 +2788,7 @@ describe('Hosted', () => {
     equals(definition.name, 'Renamed')
   })
 
-  test(`symbolDefinitions and patternDefinitions list the host's`, () => {
+  test(`project.definitions lists the host's definitions`, () => {
     const res = createHostedDefinitions(),
       { project } = res
     res.host.definitions.set(
@@ -2797,7 +2797,12 @@ describe('Hosted', () => {
     )
     res.host.takeCalls()
     project.trackChanges = true
-    const symbols = project.symbolDefinitions
+    const { symbols } = project.definitions
+    equals(
+      res.host.takeCalls().map(([, key]) => key),
+      ['symbol/Star', 'symbol/Unused'],
+      'without loading the patterns or items'
+    )
     equals(symbols.length, 2)
     equals(
       symbols.map(definition => definition.key),
@@ -2806,8 +2811,8 @@ describe('Hosted', () => {
         'symbol/Unused'
       ]
     )
-    equals(project.patternDefinitions.length, 1)
-    equals(project.patternDefinitions[0].key, 'pattern/Dots')
+    equals(project.definitions.patterns.length, 1)
+    equals(project.definitions.patterns[0].key, 'pattern/Dots')
     // Without loading the items:
     equals(
       res.host.takeCalls().filter(call => call[0] !== 'getDefinition'),
@@ -2815,10 +2820,10 @@ describe('Hosted', () => {
     )
     // New definitions follow, once items use them:
     const symbol = new SymbolDefinition(Path.rectangle([0, 0], [10, 10]))
-    equals(project.symbolDefinitions.length, 2)
+    equals(project.definitions.symbols.length, 2)
     project.layers[0].addChild(symbol.place([0, 0]))
-    equals(project.symbolDefinitions.length, 3)
-    equals(project.symbolDefinitions[2] === symbol, true)
+    equals(project.definitions.symbols.length, 3)
+    equals(project.definitions.symbols[2] === symbol, true)
   })
 
   test('Items and definitions load into their project, not the active one', () => {
@@ -2830,7 +2835,7 @@ describe('Hosted', () => {
     const { definition } = star
     equals(definition.project === res.project, true, 'the definition')
     equals(definition.item.project === res.project, true, 'its item')
-    equals(res.project.patternDefinitions[0].project === res.project, true)
+    equals(res.project.definitions.patterns[0].project === res.project, true)
     equals(other.takeChanges(), [], 'nothing logged in the active one')
     equals(paper.project === other, true, 'which stays active')
   })
@@ -3141,8 +3146,8 @@ describe('Hosted', () => {
       project.trackChanges = true
       const definition = new SymbolDefinition(Path.circle([0, 0], 10))
       definition.place([50, 50])
-      equals(project.symbolDefinitions.length, 1)
-      equals(project.symbolDefinitions[0] === definition, true)
+      equals(project.definitions.symbols.length, 1)
+      equals(project.definitions.symbols[0] === definition, true)
     })
 
     test('The items of the project are the document', () => {
