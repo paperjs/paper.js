@@ -1527,6 +1527,12 @@ describe('Hosted', () => {
     equals(isReordered(), true)
     layer.reverseChildren()
     equals(isReordered(), true)
+    // Setting the layer's own list only does if its order changed:
+    const { children } = layer
+    layer.children = children
+    equals(isReordered(), false)
+    layer.children = children.reverse()
+    equals(isReordered(), true)
     // Taken once:
     layer.addChild(new Path())
     equals(isReordered(), false)

@@ -51,6 +51,24 @@ describe('Effect', () => {
     return effect
   }
 
+  test('Item#effects can be set to its own changed list', () => {
+    const path = createSquare()
+    const getTypes = () => path.effects.map(effect => effect.type)
+    path.effects = [{ type: 'offset' }, { type: 'outline' }]
+    path.effects = path.effects.reverse()
+    equals(getTypes(), ['outline', 'offset'], 'reversed')
+    equals(
+      path.effects.map(effect => effect.index),
+      [0, 1],
+      'indices'
+    )
+    const { effects } = path
+    path.effects = effects
+    equals(getTypes(), ['outline', 'offset'], 'unchanged')
+    path.effects = null
+    equals(getTypes(), [], 'removed')
+  })
+
   test('Effects in symbols keep their output for each inherited style', () => {
     const colors = []
     defineEffect({
