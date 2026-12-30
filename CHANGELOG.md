@@ -1,5 +1,47 @@
 # Change Log
 
+## `1.0.0-rc.10`
+
+### Added
+
+- Add `Project#definitions`, with the lists of the definitions that a project
+  uses: `project.definitions.symbols`, `patterns` and `swatches`.
+
+### Deprecated
+
+- Deprecate `Project#symbolDefinitions` and `Project#patternDefinitions`, use
+  `Project#definitions.symbols` and `Project#definitions.patterns` instead.
+
+### Removed
+
+- Remove `Project#swatchDefinitions`, which only the release candidates had, use
+  `Project#definitions.swatches` instead.
+
+### Fixed
+
+- Keep the effects of an item when setting `Item#effects` to its own list, for
+  example after reversing or sorting it, which removed them all.
+- Update the order of an item's children when setting `Item#children` to its
+  own reversed or sorted list, which kept their old indices and siblings.
+- Keep the children of an item when setting `Item#children` to its own list,
+  which removed them all.
+- Find the strokes of selected compound paths when hit-testing with
+  `selected: true`.
+- WebGPU: Free the memory of drawn text, images and shadows once nothing uses
+  it, and stop doing the work of the heaviest scene so far in each frame.
+- WebGPU: Limit the size at which blurred shadows are drawn, as browsers can't
+  create canvases large enough for those of very large items.
+- Keep text sharp at any zoom in the WebGPU renderer when its letters are drawn
+  by the browser. Large text and many texts turned blurry when zooming in.
+- Stop the WebGPU renderer from pausing while zooming with many texts, and use
+  less memory for them. Text that is drawn again for a new zoom level is
+  sent over several frames, and replaces the previous one once it is complete.
+  While zooming fast, text is drawn coarser until the zoom slows down.
+- Stop text from jumping by up to a pixel in the WebGPU renderer when it is
+  drawn again for a new zoom level.
+- Draw small text smoothly in the WebGPU renderer when zooming out. Its letters
+  turned jagged below about half their size.
+
 ## `1.0.0-rc.9`
 
 ### Security
