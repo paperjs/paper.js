@@ -29,6 +29,9 @@ import {
   findItemBoundsCollisions,
   findNearestCurve,
   getAppliedCopy,
+  getCurveControlBoundsDistanceSquared,
+  getCurveIntersections,
+  getCurvePoint,
   getCurveValues,
   getCurvesIntersections,
   getCurvesValues,
@@ -42,6 +45,7 @@ import {
   getRegion,
   getScope,
   getStrokeOutline,
+  isCurveBesideLine,
   isPlainObject,
   keepInherited,
   offsetPathItem,
@@ -61,6 +65,7 @@ import {
 } from '../internal.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { SizeLike } from '../basic/Size.ts'
+import type { Line } from '../basic/Line.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 import type { Segment, SegmentLike } from './Segment.ts'
 import type { BooleanOptions } from './boolean.ts'
@@ -72,7 +77,7 @@ import type { PathOffsetOptions, PathOutlineOptions } from './offset.ts'
 import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts'
 import type { ItemProps } from '../item/props.ts'
 
-const { abs, max } = Math
+const { abs, hypot, max, min } = Math
 
 export type DashOptions = {
   dashArray?: readonly number[]
@@ -365,8 +370,13 @@ export abstract class PathItem extends Item {
       const curves: CurveValues[] = []
       for (const path of this._getPaths()) {
         const matrix = this._getChildMatrix(path)
-        getCurvesValues(path.curves, matrix, curves)
         const segments = path._segments
+        for (const { _segment1, _segment2 } of path.curves) {
+          // Only curves at the height of the point can hold it or count:
+          if (matrix || isCurveAtHeight(_segment1, _segment2, point.y)) {
+            curves.push(getCurveValues(_segment1, _segment2, matrix))
+          }
+        }
         if (!path._closed && segments.length > 1) {
           curves.push(
             getCurveValues(segments.at(-1)!, segments[0], matrix, true)
@@ -437,6 +447,91 @@ export abstract class PathItem extends Item {
    */
   getCrossings(path: PathItem): CurveLocation[] {
     return this.getIntersections(path, location => location.isCrossing())
+  }
+
+  /**
+   * Returns the first intersection of the path item with a line, seen from the
+   * line's {@link Line#point}, for example to cast a ray against it. This is
+   * much faster than finding all intersections with a path along the line.
+   *
+   * Lines end at their second point, unless they're {@link Line#infinite}.
+   * These run in both directions, and the intersection nearest to their point
+   * is returned.
+   *
+   * @param line the line to find the first intersection with
+   * @return the location of the first intersection, with its
+   *     {@link CurveLocation#distance} from the line's point, or `null` if the
+   *     line doesn't intersect the path item
+   * @see #getIntersections(path)
+   *
+   * @example {@paperscript}
+   * // Casting a ray from the center to the mouse
+   * var path = Path.star({
+   *     center: view.center,
+   *     points: 7,
+   *     radius1: 20,
+   *     radius2: 40,
+   *     strokeColor: 'black'
+   * });
+   * var circle = Path.circle({ radius: 4, fillColor: 'red' });
+   *
+   * function onMouseMove(event) {
+   *     var ray = new Line({
+   *         point: view.center,
+   *         vector: (event.point - view.center).normalize(100)
+   *     });
+   *     var location = path.getFirstIntersection(ray);
+   *     if (location) {
+   *         circle.position = location.point;
+   *     }
+   * }
+   */
+  getFirstIntersection(line: Line): CurveLocation | null {
+    const { point, vector, infinite } = line
+    let from = point
+    let to = point.add(vector)
+    if (infinite) {
+      // Let the line reach beyond the path in both directions:
+      const { center, width, height } = this.bounds
+      const reach = vector.normalize(
+        point.getDistance(center) + hypot(width, height)
+      )
+      from = point.subtract(reach)
+      to = point.add(reach)
+    }
+    const { x, y } = point
+    const { x: x1, y: y1 } = from
+    const { x: x2, y: y2 } = to
+    const lineValues: CurveValues = [x1, y1, x1, y1, x2, y2, x2, y2]
+    const matrix = this._matrix._orNullIfIdentity()
+    let first: CurveLocation | null = null
+    let distance = Infinity
+    for (const path of this._getPaths()) {
+      const childMatrix = this._getChildMatrix(path, matrix)
+      for (const curve of path.curves) {
+        const { _segment1, _segment2 } = curve
+        const values = getCurveValues(_segment1, _segment2, childMatrix)
+        if (
+          !isCurveBesideLine(values, lineValues) &&
+          getCurveControlBoundsDistanceSquared(values, x, y) <=
+          distance * distance
+        ) {
+          for (const [time, , overlap] of getCurveIntersections(
+            values,
+            lineValues
+          )) {
+            const other = getCurvePoint(values, time).getDistance(point)
+            if (other < distance) {
+              distance = other
+              first = new CurveLocation(curve, time)
+              first._distance = distance
+              first._overlap = overlap
+            }
+          }
+        }
+      }
+    }
+    return first
   }
 
   /**
@@ -1938,6 +2033,21 @@ export function getPathIntersections(
     include,
     returnFirst
   )
+}
+
+// Checks whether the control points of the curve between two segments reach the
+// height, with the same calculation as in getCurveValues(), but without
+// creating the values:
+function isCurveAtHeight(
+  segment1: Segment,
+  segment2: Segment,
+  y: number
+): boolean {
+  const y0 = segment1._point._y
+  const y1 = y0 + segment1._handleOut._y
+  const y3 = segment2._point._y
+  const y2 = y3 + segment2._handleIn._y
+  return y >= min(y0, y1, y2, y3) && y <= max(y0, y1, y2, y3)
 }
 
 // Returns the values of the item's curves, in the order of PathItem#curves:

@@ -542,9 +542,15 @@ export function getNearestCurveTimeCoordinates(
     return dx * dx + dy * dy
   }
 
-  for (let i = 0; i <= count; i++) {
-    nearestDistances[i] = getDistance(i / count)
+  // The same calculation as in getDistance(), without the calls, which take
+  // longer than the calculation itself:
+  for (let i = 0; i < count; i++) {
+    const t = i / count
+    const dx = ((ax * t + bx) * t + cx) * t + x0 - px
+    const dy = ((ay * t + by) * t + cy) * t + y0 - py
+    nearestDistances[i] = dx * dx + dy * dy
   }
+  nearestDistances[count] = getDistance(1)
 
   // Refine the solution around each sample closer than its
   // neighbors until we reach the desired precision, as the nearest
@@ -902,6 +908,11 @@ export function getCurveRayWinding(
     y <= max(v[1], v[3], v[5], v[7]) &&
     x <= max(v[0], v[2], v[4], v[6]) + (tolerance || 0)
   ) {
+    // The ray crosses all of a curve that lies beyond the point, so that its
+    // ends alone tell the sum of its parts:
+    if (x < min(v[0], v[2], v[4], v[6]) - (tolerance || 0)) {
+      return (v[7] > y ? 1 : 0) - (v[1] > y ? 1 : 0)
+    }
     const roots: number[] = []
     for (const monoCurve of getMonoCurves(v)) {
       const x0 = monoCurve[0]
