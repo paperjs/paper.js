@@ -61,6 +61,8 @@ describe('Containers', () => {
       const { children } = owner
       owner.children = children
       equals(isOrder(a, b), true, 'its own children')
+      owner.children = children.reverse()
+      equals(isOrder(b, a), true, 'its own children, reversed')
       equals(owner.clear().length, 2, 'clear()')
       equals(isOrder(), true, 'cleared')
       equals(owner.addChildren([]), null, 'nothing to add')

@@ -1386,9 +1386,11 @@ export class Item extends Emitter {
   }
 
   set effects(effects: EffectInstanceProps[] | null) {
+    // Copy the list, as removing the effects empties it if it is their own:
+    const list = effects?.slice()
     this.removeEffects()
-    if (effects?.length) {
-      this.insertEffects(0, effects)
+    if (list?.length) {
+      this.insertEffects(0, list)
     }
   }
 
@@ -1707,8 +1709,13 @@ export class Item extends Emitter {
   }
 
   set children(items: Item[]) {
-    // Removing the children would also empty the list if it is their own:
-    if (items !== this._children) {
+    // Keep the item's own list, as removing the children would empty it, but
+    // scripts may have reversed or sorted it:
+    if (items && items === this._children) {
+      if (items.some((item, i) => item._index !== i)) {
+        this._reorderedChildren()
+      }
+    } else {
       this.removeChildren()
       this.addChildren(items)
     }
@@ -2900,17 +2907,20 @@ export class Item extends Emitter {
    * Reverses the order of the item's children.
    */
   reverseChildren() {
-    const children = this._children
-    if (children) {
-      children.reverse()
-      // Adjust indices
-      for (const [i, child] of children.entries()) {
-        child._index = i
-        child._changed(ChangeFlag.STRUCTURE)
-      }
-      this._changed(ChangeFlag.CHILDREN)
-      this._project._hosting?.reordered(this)
+    if (this._children) {
+      this._children.reverse()
+      this._reorderedChildren()
     }
+  }
+
+  // Adjusts the indices of the children after their order has changed:
+  _reorderedChildren() {
+    for (const [i, child] of this._children!.entries()) {
+      child._index = i
+      child._changed(ChangeFlag.STRUCTURE)
+    }
+    this._changed(ChangeFlag.CHILDREN)
+    this._project._hosting?.reordered(this)
   }
 
   /**
