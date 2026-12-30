@@ -18,6 +18,7 @@ import {
   defaultSelectedColor,
   drawSelection
 } from '../internal.ts'
+import { PackedList } from './PackedList.ts'
 import type { Point } from '../basic/Point.ts'
 import type { Rectangle } from '../basic/Rectangle.ts'
 import type { Item } from '../item/Item.ts'
@@ -299,34 +300,6 @@ class PackedSelectionTarget implements SelectionTarget {
         )
       }
     }
-  }
-}
-
-// Numbers of 32 bits in entries of the same length, some of them integers:
-class PackedList {
-  length = 0
-  floats: Float32Array<ArrayBuffer>
-  uints: Uint32Array<ArrayBuffer>
-
-  #stride: number
-
-  constructor(stride: number) {
-    this.#stride = stride
-    this.floats = new Float32Array(stride * 64)
-    this.uints = new Uint32Array(this.floats.buffer)
-  }
-
-  // Adds an entry, and returns where it starts:
-  grow(): number {
-    const start = this.length
-    this.length += this.#stride
-    if (this.length > this.floats.length) {
-      const { floats } = this
-      this.floats = new Float32Array(floats.length * 2)
-      this.floats.set(floats)
-      this.uints = new Uint32Array(this.floats.buffer)
-    }
-    return start
   }
 }
 

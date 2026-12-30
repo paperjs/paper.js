@@ -69,16 +69,6 @@ export interface SceneBufferBounds {
   tileCapped: boolean
 }
 
-export interface DotEvalResult {
-  isDot: boolean
-  cx: number
-  cy: number
-  maxDim: number
-  coverage: number
-  alpha: number
-  rgb: [number, number, number]
-}
-
 interface CpuSceneData {
   segs: Float32Array
   cubics: Uint32Array
@@ -802,61 +792,50 @@ export class WebGpuPipeline {
     const caps = this.#getBufferCaps()
     const grow = (need: number, cap: number) =>
       min(cap, max(ceil(need * 1.25), min(4096, cap)))
+    const realloc = (
+      buf: GPUBuffer | null,
+      size: number,
+      usage: GPUBufferUsageFlags = GPUBufferUsage.STORAGE
+    ) => {
+      buf?.destroy()
+      return device.createBuffer({ size, usage })
+    }
     let grew = false
 
     if (this.#numDraws > this.#allocatedDraws) {
       this.#allocatedDraws = max(this.#numDraws, 256)
-      this.#drawBboxBuf?.destroy()
-      this.#drawMetaBuf?.destroy()
-      this.#drawBboxBuf = device.createBuffer({
-        size: this.#allocatedDraws * 16,
-        usage: GPUBufferUsage.STORAGE
-      })
-      this.#drawMetaBuf = device.createBuffer({
-        size: this.#allocatedDraws * 32,
-        usage: GPUBufferUsage.STORAGE
-      })
+      this.#drawBboxBuf = realloc(this.#drawBboxBuf, this.#allocatedDraws * 16)
+      this.#drawMetaBuf = realloc(this.#drawMetaBuf, this.#allocatedDraws * 32)
       grew = true
     }
     if (!this.#flatSegsBuf || minFlat > this.#maxFlatSegs) {
       this.#maxFlatSegs = grow(minFlat, caps.maxFlat)
-      this.#flatSegsBuf?.destroy()
-      this.#flatSegsBuf = device.createBuffer({
-        size: this.#maxFlatSegs * 24,
-        usage: GPUBufferUsage.STORAGE
-      })
+      this.#flatSegsBuf = realloc(this.#flatSegsBuf, this.#maxFlatSegs * 24)
       grew = true
     }
     if (!this.#pathTileHeadBuf || minPathTiles > this.#maxPathTiles) {
+      const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
       this.#maxPathTiles = grow(minPathTiles, caps.maxPathTiles)
-      this.#pathTileHeadBuf?.destroy()
-      this.#pathTileBackdropBuf?.destroy()
-      this.#pathTileHeadBuf = device.createBuffer({
-        size: this.#maxPathTiles * 4,
-        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
-      })
-      this.#pathTileBackdropBuf = device.createBuffer({
-        size: this.#maxPathTiles * 4,
-        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
-      })
+      this.#pathTileHeadBuf = realloc(
+        this.#pathTileHeadBuf,
+        this.#maxPathTiles * 4,
+        usage
+      )
+      this.#pathTileBackdropBuf = realloc(
+        this.#pathTileBackdropBuf,
+        this.#maxPathTiles * 4,
+        usage
+      )
       grew = true
     }
     if (!this.#tiledSegsBuf || minTiled > this.#maxTiledSegs) {
       this.#maxTiledSegs = grow(minTiled, caps.maxTiled)
-      this.#tiledSegsBuf?.destroy()
-      this.#tiledSegsBuf = device.createBuffer({
-        size: this.#maxTiledSegs * 16,
-        usage: GPUBufferUsage.STORAGE
-      })
+      this.#tiledSegsBuf = realloc(this.#tiledSegsBuf, this.#maxTiledSegs * 16)
       grew = true
     }
     if (!this.#tileCmdsBuf || minCmds > this.#maxTileCmds) {
       this.#maxTileCmds = grow(minCmds, caps.maxCmds)
-      this.#tileCmdsBuf?.destroy()
-      this.#tileCmdsBuf = device.createBuffer({
-        size: this.#maxTileCmds * 16,
-        usage: GPUBufferUsage.STORAGE
-      })
+      this.#tileCmdsBuf = realloc(this.#tileCmdsBuf, this.#maxTileCmds * 16)
       grew = true
     }
     return grew
@@ -871,81 +850,84 @@ export class WebGpuPipeline {
       this.#tileCmdOffsetBuf &&
       this.#tileCmdCountBuf
     ) {
-      this.#bgClear = device.createBindGroup({
-        layout: this.#pClear.getBindGroupLayout(0),
-        entries: [
-          { binding: 0, resource: { buffer: this.#uniformBuf! } },
-          { binding: 1, resource: { buffer: this.#countersBuf! } },
-          { binding: 2, resource: { buffer: this.#drawBboxBuf } },
-          { binding: 3, resource: { buffer: this.#tileCmdCountBuf } }
-        ]
-      })
-      this.#bgFlatten = device.createBindGroup({
-        layout: this.#pFlatten.getBindGroupLayout(0),
-        entries: [
-          { binding: 0, resource: { buffer: this.#uniformBuf! } },
-          { binding: 1, resource: { buffer: sb.segs.buf! } },
-          { binding: 2, resource: { buffer: sb.cubics.buf! } },
-          { binding: 3, resource: { buffer: sb.transforms.buf! } },
-          { binding: 4, resource: { buffer: sb.paints.buf! } },
-          { binding: 5, resource: { buffer: this.#countersBuf! } },
-          { binding: 6, resource: { buffer: this.#drawBboxBuf } },
-          { binding: 7, resource: { buffer: this.#flatSegsBuf! } },
-          { binding: 8, resource: { buffer: sb.instances.buf! } }
-        ]
-      })
-      this.#bgAllocTiles = device.createBindGroup({
-        layout: this.#pAllocTiles.getBindGroupLayout(0),
-        entries: [
-          { binding: 0, resource: { buffer: this.#uniformBuf! } },
-          { binding: 1, resource: { buffer: this.#countersBuf! } },
-          { binding: 2, resource: { buffer: this.#drawBboxBuf } },
-          { binding: 3, resource: { buffer: this.#drawMetaBuf! } },
-          { binding: 4, resource: { buffer: sb.transforms.buf! } },
-          { binding: 5, resource: { buffer: sb.paints.buf! } }
-        ]
-      })
-      this.#bgTileSegs = device.createBindGroup({
-        layout: this.#pTileSegs.getBindGroupLayout(0),
-        entries: [
-          { binding: 0, resource: { buffer: this.#uniformBuf! } },
-          { binding: 1, resource: { buffer: this.#countersBuf! } },
-          { binding: 2, resource: { buffer: this.#flatSegsBuf! } },
-          { binding: 3, resource: { buffer: this.#drawMetaBuf! } },
-          { binding: 4, resource: { buffer: this.#pathTileHeadBuf! } },
-          { binding: 5, resource: { buffer: this.#pathTileBackdropBuf! } },
-          { binding: 6, resource: { buffer: this.#tiledSegsBuf! } }
-        ]
-      })
-      this.#bgCoarse = device.createBindGroup({
-        layout: this.#pCoarse.getBindGroupLayout(0),
-        entries: [
-          { binding: 0, resource: { buffer: this.#uniformBuf! } },
-          { binding: 2, resource: { buffer: this.#drawMetaBuf! } },
-          { binding: 3, resource: { buffer: this.#pathTileHeadBuf! } },
-          { binding: 4, resource: { buffer: this.#pathTileBackdropBuf! } },
-          { binding: 5, resource: { buffer: this.#tileCmdOffsetBuf } },
-          { binding: 6, resource: { buffer: this.#tileCmdsBuf! } },
-          { binding: 7, resource: { buffer: sb.paints.buf! } },
-          { binding: 8, resource: { buffer: this.#tileCmdCountBuf } }
-        ]
-      })
-      this.#bgFine = device.createBindGroup({
-        layout: this.#pFine.getBindGroupLayout(0),
-        entries: [
-          { binding: 0, resource: { buffer: this.#uniformBuf! } },
-          { binding: 1, resource: { buffer: sb.paints.buf! } },
-          { binding: 2, resource: { buffer: sb.gradients.buf! } },
-          { binding: 3, resource: { buffer: sb.gradStops.buf! } },
-          { binding: 4, resource: { buffer: this.#tileCmdOffsetBuf } },
-          { binding: 5, resource: { buffer: this.#tileCmdCountBuf } },
-          { binding: 6, resource: { buffer: this.#tileCmdsBuf! } },
-          { binding: 7, resource: { buffer: this.#tiledSegsBuf! } },
-          { binding: 8, resource: { buffer: sb.texInfos.buf! } },
+      const createGroup = (
+        pipeline: GPUComputePipeline,
+        buffers: (GPUBuffer | null)[],
+        extra: GPUBindGroupEntry[] = []
+      ) =>
+        device.createBindGroup({
+          layout: pipeline.getBindGroupLayout(0),
+          entries: [
+            ...buffers.flatMap((buffer, binding) =>
+              buffer ? [{ binding, resource: { buffer } }] : []
+            ),
+            ...extra
+          ]
+        })
+
+      this.#bgClear = createGroup(this.#pClear, [
+        this.#uniformBuf!,
+        this.#countersBuf!,
+        this.#drawBboxBuf,
+        this.#tileCmdCountBuf
+      ])
+      this.#bgFlatten = createGroup(this.#pFlatten, [
+        this.#uniformBuf!,
+        sb.segs.buf!,
+        sb.cubics.buf!,
+        sb.transforms.buf!,
+        sb.paints.buf!,
+        this.#countersBuf!,
+        this.#drawBboxBuf,
+        this.#flatSegsBuf!,
+        sb.instances.buf!
+      ])
+      this.#bgAllocTiles = createGroup(this.#pAllocTiles, [
+        this.#uniformBuf!,
+        this.#countersBuf!,
+        this.#drawBboxBuf,
+        this.#drawMetaBuf!,
+        sb.transforms.buf!,
+        sb.paints.buf!
+      ])
+      this.#bgTileSegs = createGroup(this.#pTileSegs, [
+        this.#uniformBuf!,
+        this.#countersBuf!,
+        this.#flatSegsBuf!,
+        this.#drawMetaBuf!,
+        this.#pathTileHeadBuf!,
+        this.#pathTileBackdropBuf!,
+        this.#tiledSegsBuf!
+      ])
+      this.#bgCoarse = createGroup(this.#pCoarse, [
+        this.#uniformBuf!,
+        null,
+        this.#drawMetaBuf!,
+        this.#pathTileHeadBuf!,
+        this.#pathTileBackdropBuf!,
+        this.#tileCmdOffsetBuf,
+        this.#tileCmdsBuf!,
+        sb.paints.buf!,
+        this.#tileCmdCountBuf
+      ])
+      this.#bgFine = createGroup(
+        this.#pFine,
+        [
+          this.#uniformBuf!,
+          sb.paints.buf!,
+          sb.gradients.buf!,
+          sb.gradStops.buf!,
+          this.#tileCmdOffsetBuf,
+          this.#tileCmdCountBuf,
+          this.#tileCmdsBuf!,
+          this.#tiledSegsBuf!,
+          sb.texInfos.buf!
+        ],
+        [
           { binding: 9, resource: this.#atlasView! },
           { binding: 10, resource: this.#atlasSamp! }
         ]
-      })
+      )
     }
   }
 }
@@ -1082,120 +1064,6 @@ function getStretch(a: number, b: number, c: number, d: number): number {
   const sum = a * a + b * b + c * c + d * d
   const det = a * d - b * c
   return sqrt((sum + sqrt(max(sum * sum - 4 * det * det, 0))) / 2) * 1.001
-}
-
-/**
- * Evaluates whether a packed item renders as a sub-pixel dot at the given
- * view transform and pixel ratio, returning its device-space center, coverage,
- * effective alpha, and weighted RGB color (matching WGSL `evalDot`).
- */
-export function evaluateDotItem(
-  scene: PackedScene | CpuSceneData,
-  itemIdx: number,
-  viewMatrix: readonly number[],
-  pixelRatio: number
-): DotEvalResult {
-  const { transforms } = scene
-  const paintF =
-    'paintF' in scene ? scene.paintF : new Float32Array(scene.paints)
-  const paintU =
-    'paintU' in scene ? scene.paintU : new Uint32Array(scene.paints)
-  const po = itemIdx * PAINT_STRIDE
-  const flags = paintU[po + 11]
-  if (!(flags & PAINT_AS_DOT)) {
-    return {
-      isDot: false,
-      cx: 0,
-      cy: 0,
-      maxDim: Infinity,
-      coverage: 0,
-      alpha: 0,
-      rgb: [0, 0, 0]
-    }
-  }
-  const va = viewMatrix[0] * pixelRatio
-  const vb = viewMatrix[1] * pixelRatio
-  const vc = viewMatrix[2] * pixelRatio
-  const vd = viewMatrix[3] * pixelRatio
-  const vtx = viewMatrix[4] * pixelRatio
-  const vty = viewMatrix[5] * pixelRatio
-  const viewScale = hypot(va, vb)
-
-  const to = itemIdx * 8
-  const wa = transforms[to]
-  const wc = transforms[to + 1]
-  const wtx = transforms[to + 2]
-  const wb = transforms[to + 4]
-  const wd = transforms[to + 5]
-  const wty = transforms[to + 6]
-
-  const ma = va * wa + vc * wb
-  const mc = va * wc + vc * wd
-  const mtx = va * wtx + vc * wty + vtx
-  const mb = vb * wa + vd * wb
-  const md = vb * wc + vd * wd
-  const mty = vb * wtx + vd * wty + vty
-
-  const lcx = paintF[po + 16]
-  const lcy = paintF[po + 17]
-  const lhx = paintF[po + 18]
-  const lhy = paintF[po + 19]
-  const cx = ma * lcx + mc * lcy + mtx
-  const cy = mb * lcx + md * lcy + mty
-  const devHx = abs(ma) * lhx + abs(mc) * lhy
-  const devHy = abs(mb) * lhx + abs(md) * lhy
-  const detTotal = abs(ma * md - mc * mb)
-  const strokeW = paintF[po + 8]
-  const hasFill = (flags & PAINT_HAS_FILL) !== 0
-  const hasStroke = (flags & PAINT_HAS_STROKE) !== 0 && strokeW > 0
-  const itemScale = sqrt(max(abs(wa * wd - wc * wb), 1e-8))
-  const strokeScale =
-    flags & PAINT_STROKE_SCALING ? viewScale * itemScale : pixelRatio
-  const halfW = hasStroke ? strokeW * 0.5 * strokeScale : 0
-  const maxDim = 2 * (max(devHx, devHy) + halfW)
-  const devFillArea = hasFill ? paintF[po + 14] * detTotal : 0
-  const scale1D = sqrt(detTotal)
-  const devStrokeArea = hasStroke
-    ? paintF[po + 15] * scale1D * strokeW * strokeScale
-    : 0
-  const totalArea = devFillArea + devStrokeArea
-  const isDot = maxDim <= DOT_MAX_PX && totalArea <= DOT_MAX_AREA
-  if (!isDot) {
-    return {
-      isDot: false,
-      cx,
-      cy,
-      maxDim,
-      coverage: 0,
-      alpha: 0,
-      rgb: [0, 0, 0]
-    }
-  }
-  if (totalArea <= 0) {
-    return {
-      isDot: true,
-      cx,
-      cy,
-      maxDim,
-      coverage: 0,
-      alpha: 0,
-      rgb: [0, 0, 0]
-    }
-  }
-  const wStroke = min(max(devStrokeArea / totalArea, 0), 1)
-  const wFill = 1 - wStroke
-  const fa = paintF[po + 3]
-  const sa = paintF[po + 7]
-  const combAlpha = fa * wFill + sa * wStroke
-  const coverage = min(totalArea, 1)
-  const alpha = combAlpha * paintF[po + 10] * coverage
-  const invDen = combAlpha > 1e-6 ? 1 / combAlpha : 0
-  const rgb: [number, number, number] = [
-    (paintF[po] * fa * wFill + paintF[po + 4] * sa * wStroke) * invDen,
-    (paintF[po + 1] * fa * wFill + paintF[po + 5] * sa * wStroke) * invDen,
-    (paintF[po + 2] * fa * wFill + paintF[po + 6] * sa * wStroke) * invDen
-  ]
-  return { isDot: true, cx, cy, maxDim, coverage, alpha, rgb }
 }
 
 /**

@@ -37,6 +37,7 @@ import {
   withInheritedStyle,
   withInheritedStyles
 } from '../internal.ts'
+import { PackedList } from './PackedList.ts'
 import {
   TextureAtlas,
   hasSingleColor,
@@ -816,30 +817,16 @@ export class SceneSync {
       approxItems += layer._children.length
     }
     approxItems = max(64, approxItems, this.#slotCount)
-    let segBuf = new Float32Array(max(4096, approxItems * 24))
-    let segLen = 0
-    let cubicBuf = new Uint32Array(max(4096, approxItems * 16))
-    let cubicLen = 0
-    let instF = new Float32Array(1024)
-    let instU = new Uint32Array(instF.buffer)
-    let instLen = 0
-    let trBuf = new Float32Array(max(1024, approxItems * 8))
-    let trLen = 0
-    let paintCap = max(128, approxItems)
-    let paintBuf = new ArrayBuffer(paintCap * PAINT_BYTES)
-    let paintF = new Float32Array(paintBuf)
-    let paintU = new Uint32Array(paintBuf)
+    const segs = new PackedList(1, max(4096, approxItems * 24))
+    const cubics = new PackedList(1, max(4096, approxItems * 16))
+    const insts = new PackedList(INSTANCE_STRIDE, 128)
+    const transforms = new PackedList(8, max(128, approxItems))
+    const paints = new PackedList(PAINT_STRIDE, max(128, approxItems))
     let itemCount = 0
     let textPixels = 0
     const texts = new Map<CachedText, TextPaint | null>()
     this.#isTextTooLarge = false
 
-    const ensureSeg = (extra: number) => {
-      segBuf = growTypedArray(segBuf, segLen, segLen + extra)
-    }
-    const ensureCubic = (extra: number) => {
-      cubicBuf = growTypedArray(cubicBuf, cubicLen, cubicLen + extra)
-    }
     const allocSlot = (
       a: number,
       b: number,
@@ -849,33 +836,23 @@ export class SceneSync {
       ty: number
     ): number => {
       const idx = itemCount++
-      trBuf = growTypedArray(trBuf, trLen, trLen + 8)
-      trBuf[trLen] = a
-      trBuf[trLen + 1] = c
-      trBuf[trLen + 2] = tx
-      trBuf[trLen + 3] = 0
-      trBuf[trLen + 4] = b
-      trBuf[trLen + 5] = d
-      trBuf[trLen + 6] = ty
-      trBuf[trLen + 7] = 0
-      trLen += 8
-      if (itemCount > paintCap) {
-        paintCap *= 2
-        const nextBuf = new ArrayBuffer(paintCap * PAINT_BYTES)
-        new Uint32Array(nextBuf).set(paintU)
-        paintBuf = nextBuf
-        paintF = new Float32Array(paintBuf)
-        paintU = new Uint32Array(paintBuf)
-      }
+      const off = transforms.grow()
+      const { floats } = transforms
+      floats[off] = a
+      floats[off + 1] = c
+      floats[off + 2] = tx
+      floats[off + 3] = 0
+      floats[off + 4] = b
+      floats[off + 5] = d
+      floats[off + 6] = ty
+      floats[off + 7] = 0
+      paints.grow()
       return idx
     }
 
     const gradCap = hadDirtyResources ? max(16, approxItems) : 16
-    let gradF = new Float32Array(gradCap * 12)
-    let gradU = new Uint32Array(gradF.buffer)
-    let gradLen = 0
-    let gradStopBuf = new Float32Array(gradCap * 24)
-    let gradStopLen = 0
+    const grads = new PackedList(12, gradCap)
+    const gradStops = new PackedList(8, gradCap * 3)
     const pendingPacks: AtlasPackInput[] = []
     const texEntries: PendingTexEntry[] = []
     const packedPatterns = new Map<PatternDefinition, number>()
@@ -902,29 +879,18 @@ export class SceneSync {
     ): TrackedColor | undefined => {
       const sources = getSources(item, color)
       if (sources || color?.type === 'gradient' && color.gradient) {
-        const idx = gradLen / 12
-        const grown = growTypedArray(gradF, gradLen, gradLen + 12)
-        if (grown !== gradF) {
-          gradF = grown
-          gradU = new Uint32Array(gradF.buffer)
-        }
-        const stopStart = gradStopLen / 8
+        const gradOff = grads.grow()
+        const idx = gradOff / 12
         const stopCount = sources
           ? sources.length / 8
           : color!.gradient!.stops.length
-        const stopWords = stopCount * 8
-        gradStopBuf = growTypedArray(
-          gradStopBuf,
-          gradStopLen,
-          gradStopLen + stopWords
-        )
+        const stopOff = gradStops.grow(stopCount * 8)
+        const stopStart = stopOff / 8
         writeGradient(
-          gradF, gradU, gradLen, item, color!, parentMatrix, stopStart,
-          stopCount
+          grads.floats, grads.uints, gradOff, item, color!, parentMatrix,
+          stopStart, stopCount
         )
-        writeGradientStops(gradStopBuf, gradStopLen, color!, sources)
-        gradLen += 12
-        gradStopLen += stopWords
+        writeGradientStops(gradStops.floats, stopOff, color!, sources)
         return { kind: 'gradient', idx, stopStart, stopCount }
       }
       if (color?.type === 'pattern' && color.pattern) {
@@ -988,48 +954,35 @@ export class SceneSync {
       return undefined
     }
 
+    const writePointSeg = (x: number, y: number): number => {
+      const off = segs.grow(6)
+      const { floats } = segs
+      floats[off] = x
+      floats[off + 1] = y
+      floats[off + 2] = 0
+      floats[off + 3] = 0
+      floats[off + 4] = 0
+      floats[off + 5] = 0
+      return off / 6
+    }
+
+    const pushFillCubic = (seg0: number, seg1: number, itemIdx: number) => {
+      const off = cubics.grow(4)
+      const { uints } = cubics
+      uints[off] = seg0
+      uints[off + 1] = seg1
+      uints[off + 2] = INVALID_U32
+      uints[off + 3] = (itemIdx | CUBIC_FILL_ONLY) >>> 0
+    }
+
     const pushRectQuad = (rect: Rectangle, itemIdx: number) => {
-      const segBase = segLen / 6
       const { left, top, right, bottom } = rect
-      ensureSeg(24)
-      segBuf.set(
-        [
-          left,
-          top,
-          0,
-          0,
-          0,
-          0,
-          right,
-          top,
-          0,
-          0,
-          0,
-          0,
-          right,
-          bottom,
-          0,
-          0,
-          0,
-          0,
-          left,
-          bottom,
-          0,
-          0,
-          0,
-          0
-        ],
-        segLen
-      )
-      segLen += 24
-      ensureCubic(16)
-      const meta = (itemIdx | CUBIC_FILL_ONLY) >>> 0
+      const base = writePointSeg(left, top)
+      writePointSeg(right, top)
+      writePointSeg(right, bottom)
+      writePointSeg(left, bottom)
       for (let i = 0; i < 4; i++) {
-        cubicBuf[cubicLen] = segBase + i
-        cubicBuf[cubicLen + 1] = segBase + ((i + 1) % 4)
-        cubicBuf[cubicLen + 2] = INVALID_U32
-        cubicBuf[cubicLen + 3] = meta
-        cubicLen += 4
+        pushFillCubic(base + i, base + ((i + 1) % 4), itemIdx)
       }
     }
 
@@ -1043,37 +996,10 @@ export class SceneSync {
       const inv = worldMatrix.inverted()
       if (inv) {
         const local = inv._transformBounds(rect)
-        const segBase = segLen / 6
-        ensureSeg(12)
-        segBuf.set(
-          [
-            local.left,
-            local.top,
-            0,
-            0,
-            0,
-            0,
-            local.right,
-            local.bottom,
-            0,
-            0,
-            0,
-            0
-          ],
-          segLen
-        )
-        segLen += 12
-        ensureCubic(8)
-        const meta = (itemIdx | CUBIC_FILL_ONLY) >>> 0
-        cubicBuf[cubicLen] = segBase
-        cubicBuf[cubicLen + 1] = segBase
-        cubicBuf[cubicLen + 2] = INVALID_U32
-        cubicBuf[cubicLen + 3] = meta
-        cubicBuf[cubicLen + 4] = segBase + 1
-        cubicBuf[cubicLen + 5] = segBase + 1
-        cubicBuf[cubicLen + 6] = INVALID_U32
-        cubicBuf[cubicLen + 7] = meta
-        cubicLen += 8
+        const s0 = writePointSeg(local.left, local.top)
+        const s1 = writePointSeg(local.right, local.bottom)
+        pushFillCubic(s0, s0, itemIdx)
+        pushFillCubic(s1, s1, itemIdx)
       }
     }
 
@@ -1086,16 +1012,16 @@ export class SceneSync {
       extraMetaFlags: number
     ) => {
       const curveCount = closed ? count : count - 1
-      const needsClose = !closed && hasFill
-      ensureCubic((curveCount + (needsClose ? 1 : 0)) * 4)
+      let off = cubics.grow(curveCount * 4)
+      const { uints } = cubics
       const baseMeta = (itemIdx | extraMetaFlags) >>> 0
       if (closed) {
         for (let i = 0; i < curveCount; i++) {
-          cubicBuf[cubicLen] = segBase + i
-          cubicBuf[cubicLen + 1] = segBase + (i + 1 === count ? 0 : i + 1)
-          cubicBuf[cubicLen + 2] = segBase + ((i + 2) % count)
-          cubicBuf[cubicLen + 3] = baseMeta
-          cubicLen += 4
+          uints[off] = segBase + i
+          uints[off + 1] = segBase + (i + 1 === count ? 0 : i + 1)
+          uints[off + 2] = segBase + ((i + 2) % count)
+          uints[off + 3] = baseMeta
+          off += 4
         }
       } else {
         for (let i = 0; i < curveCount; i++) {
@@ -1106,41 +1032,22 @@ export class SceneSync {
           if (i === curveCount - 1) {
             meta = (meta | CUBIC_END_CAP) >>> 0
           }
-          cubicBuf[cubicLen] = segBase + i
-          cubicBuf[cubicLen + 1] = segBase + i + 1
-          cubicBuf[cubicLen + 2] = i + 2 < count ? segBase + i + 2 : INVALID_U32
-          cubicBuf[cubicLen + 3] = meta
-          cubicLen += 4
+          uints[off] = segBase + i
+          uints[off + 1] = segBase + i + 1
+          uints[off + 2] = i + 2 < count ? segBase + i + 2 : INVALID_U32
+          uints[off + 3] = meta
+          off += 4
         }
-      }
-      if (needsClose) {
-        const lastBase = (segBase + count - 1) * 6
-        const firstBase = segBase * 6
-        const closeBase = segLen / 6
-        ensureSeg(12)
-        segBuf.set(
-          [
-            segBuf[lastBase],
-            segBuf[lastBase + 1],
-            0,
-            0,
-            0,
-            0,
-            segBuf[firstBase],
-            segBuf[firstBase + 1],
-            0,
-            0,
-            0,
-            0
-          ],
-          segLen
-        )
-        segLen += 12
-        cubicBuf[cubicLen] = closeBase
-        cubicBuf[cubicLen + 1] = closeBase + 1
-        cubicBuf[cubicLen + 2] = INVALID_U32
-        cubicBuf[cubicLen + 3] = (itemIdx | CUBIC_FILL_ONLY) >>> 0
-        cubicLen += 4
+        if (hasFill) {
+          const { floats } = segs
+          const last = (segBase + count - 1) * 6
+          const first = segBase * 6
+          const x0 = floats[last]
+          const y0 = floats[last + 1]
+          const x1 = floats[first]
+          const y1 = floats[first + 1]
+          pushFillCubic(writePointSeg(x0, y0), writePointSeg(x1, y1), itemIdx)
+        }
       }
     }
 
@@ -1153,11 +1060,9 @@ export class SceneSync {
       write: (buf: Float32Array, offset: number) => void
     ) => {
       if (count >= 2) {
-        const segBase = segLen / 6
-        ensureSeg(count * 6)
-        write(segBuf, segLen)
-        segLen += count * 6
-        emitCurveRefs(segBase, count, closed, itemIdx, hasFill, extraMetaFlags)
+        const off = segs.grow(count * 6)
+        write(segs.floats, off)
+        emitCurveRefs(off / 6, count, closed, itemIdx, hasFill, extraMetaFlags)
       }
     }
 
@@ -1212,28 +1117,24 @@ export class SceneSync {
     ) => {
       let shape = shapes.get(key)
       if (!shape) {
-        const start = cubicLen / 4
+        const start = cubics.length / 4
         pack()
-        shape = { start, end: cubicLen / 4 }
+        shape = { start, end: cubics.length / 4 }
         shapes.set(key, shape)
       }
       const [a, b, c, d, tx, ty] = matrix._values
       for (let i = shape.start; i < shape.end; i += maxInstanceCurves) {
-        const grown = growTypedArray(instF, instLen, instLen + INSTANCE_STRIDE)
-        if (grown !== instF) {
-          instF = grown
-          instU = new Uint32Array(instF.buffer)
-        }
-        instF[instLen] = a
-        instF[instLen + 1] = c
-        instF[instLen + 2] = tx
-        instF[instLen + 3] = b
-        instF[instLen + 4] = d
-        instF[instLen + 5] = ty
-        instU[instLen + 6] = i
-        instU[instLen + 7] = min(shape.end - i, maxInstanceCurves)
-        instU[instLen + 8] = itemIdx
-        instLen += INSTANCE_STRIDE
+        const off = insts.grow()
+        const { floats, uints } = insts
+        floats[off] = a
+        floats[off + 1] = c
+        floats[off + 2] = tx
+        floats[off + 3] = b
+        floats[off + 4] = d
+        floats[off + 5] = ty
+        uints[off + 6] = i
+        uints[off + 7] = min(shape.end - i, maxInstanceCurves)
+        uints[off + 8] = itemIdx
       }
     }
 
@@ -1258,6 +1159,7 @@ export class SceneSync {
     ) => {
       const idx = allocSlot(1, 0, 0, 1, 0, 0)
       const off = idx * PAINT_STRIDE
+      const { floats: paintF, uints: paintU } = paints
       paintF.fill(0, off, off + 9)
       paintF[off + 9] = 10
       paintF[off + 10] = opacity
@@ -1299,6 +1201,7 @@ export class SceneSync {
           const [a, b, c, d, tx, ty] = worldMatrix._values
           const idx = allocSlot(a, b, c, d, tx, ty)
           const off = idx * PAINT_STRIDE
+          const { floats: paintF, uints: paintU } = paints
           paintF[off] = texIdx
           paintF[off + 1] = 0
           paintF[off + 2] = 0
@@ -1381,7 +1284,7 @@ export class SceneSync {
           emitItemGeometry(item, CUBIC_ITEM_MASK, worldMatrix, true, false)
         )
       } else if (hasDashes) {
-        const segStart = segLen / 6
+        const segStart = segs.length / 6
         const paths = getDashedPaths(item)
         for (const path of paths) {
           pushSubpath(path, itemIdx, hasFill, 0)
@@ -1398,12 +1301,17 @@ export class SceneSync {
         )
         // Segments start at multiples of their size:
         const size = ceil(data.length / 6) * 6
-        ensureSeg(size)
-        segBuf.fill(0, segLen, segLen + size)
-        segBuf.set(data, segLen)
-        const dashes = { start: segLen, length: data.length, segStart }
-        segLen += size
-        writeDashes(paintF, paintU, itemIdx * PAINT_STRIDE, stroke!, dashes)
+        const start = segs.grow(size)
+        segs.floats.fill(0, start, start + size)
+        segs.floats.set(data, start)
+        const dashes = { start, length: data.length, segStart }
+        writeDashes(
+          paints.floats,
+          paints.uints,
+          itemIdx * PAINT_STRIDE,
+          stroke!,
+          dashes
+        )
         return dashes
       } else if (item instanceof Path) {
         pushPathDirect(item, itemIdx, hasFill)
@@ -1436,12 +1344,18 @@ export class SceneSync {
       }
       const [a, b, c, d, tx, ty] = worldMatrix._values
       const slot = allocSlot(a, b, c, d, tx, ty)
-      writeStylePaint(paintF, paintU, slot * PAINT_STRIDE, item._style, {
-        opacity: 1,
-        clipSlot: INVALID_U32,
-        isClip: true,
-        isStrokeClip: true
-      })
+      writeStylePaint(
+        paints.floats,
+        paints.uints,
+        slot * PAINT_STRIDE,
+        item._style,
+        {
+          opacity: 1,
+          clipSlot: INVALID_U32,
+          isClip: true,
+          isStrokeClip: true
+        }
+      )
       emitItemGeometry(item, slot, worldMatrix, true, false)
       return { slot, invert: alignment === 'outside', widthMult: 2 }
     }
@@ -1494,18 +1408,24 @@ export class SceneSync {
             b,
             shadowColor.alpha
           ]
-          writeStylePaint(paintF, paintU, idx * PAINT_STRIDE, item._style, {
-            opacity,
-            clipSlot,
-            strokeClipSlot: align.slot,
-            strokeClipInvert: align.invert,
-            blendIndex,
-            strokeWidthMult: align.widthMult,
-            overrideFillColor: hasFill ? rgba : undefined,
-            overrideStrokeColor: hasStroke ? rgba : undefined,
-            overrideHasFill: hasFill,
-            overrideHasStroke: hasStroke
-          })
+          writeStylePaint(
+            paints.floats,
+            paints.uints,
+            idx * PAINT_STRIDE,
+            item._style,
+            {
+              opacity,
+              clipSlot,
+              strokeClipSlot: align.slot,
+              strokeClipInvert: align.invert,
+              blendIndex,
+              strokeWidthMult: align.widthMult,
+              overrideFillColor: hasFill ? rgba : undefined,
+              overrideStrokeColor: hasStroke ? rgba : undefined,
+              overrideHasFill: hasFill,
+              overrideHasStroke: hasStroke
+            }
+          )
           emitItemGeometry(item, idx, shadowWorld, hasFill, hasStroke)
         }
       } else {
@@ -1643,25 +1563,31 @@ export class SceneSync {
       const itemIdx = allocSlot(a, b, c, d, tx, ty)
       const itemClip = needsItemIsolation ? INVALID_U32 : clipSlot
       const itemFullRect = clearing && !needsItemIsolation
-      writeStylePaint(paintF, paintU, itemIdx * PAINT_STRIDE, item._style, {
-        opacity: needsItemIsolation ? 1 : effOpacity,
-        clipSlot: itemClip,
-        strokeClipSlot: align.slot,
-        strokeClipInvert: align.invert,
-        isClip,
-        blendIndex: needsItemIsolation ? 0 : effBlend,
-        fillRef,
-        strokeRef,
-        strokeWidthMult: align.widthMult,
-        fullRect: itemFullRect,
-        paintAsDot
-      })
+      writeStylePaint(
+        paints.floats,
+        paints.uints,
+        itemIdx * PAINT_STRIDE,
+        item._style,
+        {
+          opacity: needsItemIsolation ? 1 : effOpacity,
+          clipSlot: itemClip,
+          strokeClipSlot: align.slot,
+          strokeClipInvert: align.invert,
+          isClip,
+          blendIndex: needsItemIsolation ? 0 : effBlend,
+          fillRef,
+          strokeRef,
+          strokeWidthMult: align.widthMult,
+          fullRect: itemFullRect,
+          paintAsDot
+        }
+      )
       if (paintAsDot) {
         const off = itemIdx * PAINT_STRIDE + 14
-        writeDotMetrics(paintF, off, item, hasFill, hasStroke)
+        writeDotMetrics(paints.floats, off, item, hasFill, hasStroke)
       }
 
-      const segStart = segLen / 6
+      const segStart = segs.length / 6
       const dashes = emitItemGeometry(
         item,
         itemIdx,
@@ -1752,13 +1678,19 @@ export class SceneSync {
       )
       const [a, b, c, d, tx, ty] = worldMatrix._values
       const itemIdx = allocSlot(a, b, c, d, tx, ty)
-      writeStylePaint(paintF, paintU, itemIdx * PAINT_STRIDE, style, {
-        opacity: 1,
-        clipSlot,
-        fillRef,
-        strokeRef,
-        overrideHasStroke: !fillOnly
-      })
+      writeStylePaint(
+        paints.floats,
+        paints.uints,
+        itemIdx * PAINT_STRIDE,
+        style,
+        {
+          opacity: 1,
+          clipSlot,
+          fillRef,
+          strokeRef,
+          overrideHasStroke: !fillOnly
+        }
+      )
       for (const { outline, matrix } of glyphs) {
         pushInstance(outline, matrix, itemIdx, () => {
           for (const path of outline) {
@@ -2196,15 +2128,24 @@ export class SceneSync {
     }
 
     this.#slotCount = itemCount
-    const cubicCount = cubicLen / 4
-    const segs = segBuf.slice(0, segLen)
-    const cubics = cubicBuf.slice(0, cubicLen)
-    const instances = instF.buffer.slice(0, instLen * 4)
-    const transforms = trBuf.slice(0, trLen)
-    const paints = paintBuf.slice(0, max(itemCount, 1) * PAINT_BYTES)
-    const gradientCount = gradLen / 12
-    const gradients = gradF.buffer.slice(0, max(gradientCount, 1) * 48)
-    const gradStops = gradStopBuf.slice(0, max(gradStopLen, 8))
+    const cubicCount = cubics.length / 4
+    const gradientCount = grads.length / 12
+    const packedSegs = segs.floats.slice(0, segs.length)
+    const packedCubics = cubics.uints.slice(0, cubics.length)
+    const packedInstances = insts.floats.buffer.slice(0, insts.length * 4)
+    const packedTransforms = transforms.floats.slice(0, transforms.length)
+    const packedPaints = paints.floats.buffer.slice(
+      0,
+      max(itemCount, 1) * PAINT_BYTES
+    )
+    const packedGradients = grads.floats.buffer.slice(
+      0,
+      max(gradientCount, 1) * 48
+    )
+    const packedGradStops = gradStops.floats.slice(
+      0,
+      max(gradStops.length, 8)
+    )
 
     this.#textShare = 1
     if (sendAtOnce && !this.#isRedrawnOnMove) {
@@ -2271,13 +2212,13 @@ export class SceneSync {
     }
 
     return {
-      segs,
-      cubics,
-      instances,
-      transforms,
-      paints,
-      gradients,
-      gradStops,
+      segs: packedSegs,
+      cubics: packedCubics,
+      instances: packedInstances,
+      transforms: packedTransforms,
+      paints: packedPaints,
+      gradients: packedGradients,
+      gradStops: packedGradStops,
       texInfos,
       hasNewAtlas: atlasChanged && this.#atlas.dirty,
       atlasCanvas: null,
@@ -2287,9 +2228,9 @@ export class SceneSync {
       atlasUsedHeight: this.#atlas.usedHeight,
       itemCount,
       cubicCount,
-      instanceCount: instLen / INSTANCE_STRIDE,
+      instanceCount: insts.length / INSTANCE_STRIDE,
       gradientCount,
-      stopCount: gradStopLen / 8,
+      stopCount: gradStops.length / 8,
       texCount
     }
   }
@@ -2729,23 +2670,6 @@ function getFactor(scale1: number, scale2: number): number {
 
 function isScaleFresh(cachedScale: number, targetScale: number): boolean {
   return cachedScale >= targetScale * 0.74 && cachedScale <= targetScale * 1.35
-}
-
-function growTypedArray<T extends Float32Array | Uint32Array>(
-  buf: T,
-  len: number,
-  need: number
-): T {
-  if (need <= buf.length) {
-    return buf
-  }
-  let cap = buf.length * 2
-  while (cap < need) {
-    cap *= 2
-  }
-  const next = new (buf.constructor as new (n: number) => T)(cap)
-  next.set(buf.subarray(0, len))
-  return next
 }
 
 function getRasterElement(
