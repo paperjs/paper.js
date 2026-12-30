@@ -228,15 +228,20 @@ class Reference {
       !symbol.isModule
     )
     // In the order of the sources, by their lines: TypeDoc's source order goes
-    // by symbols, which places some members elsewhere:
-    const children = [...(symbol.children ?? [])].sort(compareSources)
-    for (const child of children) {
+    // by symbols, which places some members elsewhere. Inherited members and
+    // undocumented overrides follow the order of the members that document
+    // them, so that their group headings stay aligned:
+    const children = (symbol.children ?? [])
+      .map(child => ({ child, origin: this.getOrigin(symbol, child) }))
+      .sort((a, b) =>
+        compareSources(a.origin?.member ?? a.child, b.origin?.member ?? b.child)
+      )
+    for (const { child, origin } of children) {
       if (isPrivate(child)) {
         continue
       }
-      const origin = this.getOrigin(symbol, child)
       const inherited = origin
-        ? (members.inherited[origin] ??= { properties: [], methods: [] })
+        ? (members.inherited[origin.name] ??= { properties: [], methods: [] })
         : null
       const isStatic = child.flags.isStatic || isNamespace
       if (child.kind === kinds.constructor) {
@@ -311,7 +316,7 @@ class Reference {
     return members
   }
 
-  // Return the name of the class that documents an inherited member, or one
+  // Return the class and member that document an inherited member, or one
   // that the member overrides without documenting it again, or null for the
   // class's own members:
   getOrigin(symbol, child) {
@@ -328,7 +333,9 @@ class Reference {
       owner = parent
     }
     // Members of classes without a page, such as Base, belong to the class:
-    return owner === symbol || !this.classes[owner.name] ? null : owner.name
+    return owner === symbol || !this.classes[owner.name]
+      ? null
+      : { name: owner.name, member }
   }
 
   isUndocumentedOverride(member) {

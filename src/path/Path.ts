@@ -47,7 +47,9 @@ import {
   drawOutlined,
   drawPathGeometry,
   equals,
+  getCommandPoints,
   getCubicHandles,
+  getCurrentSegment,
   getCurveArea,
   getCurveTangent,
   getCurveValues,
@@ -71,7 +73,6 @@ import {
 import type { InsertOptions, ItemProps } from '../item/props.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type {
-  ArcByArguments,
   ArcToArguments,
   CubicCoordinates,
   QuadraticCoordinates
@@ -2120,55 +2121,6 @@ export class Path extends PathItem {
     return this
   }
 
-  lineBy(point: PointLike | number, y?: number): this {
-    const current = getCurrentSegment(this)._point
-    this.lineTo(current.add(Point.from(point, y)))
-    return this
-  }
-
-  curveBy(through: PointLike, to: PointLike, time?: number): this {
-    const current = getCurrentSegment(this)._point
-    this.curveTo(current.add(through), current.add(to), time)
-    return this
-  }
-
-  cubicCurveBy(handle1: PointLike, handle2: PointLike, to: PointLike): this
-  cubicCurveBy(...coordinates: CubicCoordinates): this
-  cubicCurveBy(...args: (PointLike | number)[]): this {
-    const current = getCurrentSegment(this)._point
-    const [handle1, handle2, to] = getCommandPoints(args, 3)
-    this.cubicCurveTo(
-      current.add(handle1),
-      current.add(handle2),
-      current.add(to)
-    )
-    return this
-  }
-
-  quadraticCurveBy(handle: PointLike, to: PointLike): this
-  quadraticCurveBy(...coordinates: QuadraticCoordinates): this
-  quadraticCurveBy(...args: (PointLike | number)[]): this {
-    const current = getCurrentSegment(this)._point
-    const [handle, to] = getCommandPoints(args, 2)
-    this.quadraticCurveTo(current.add(handle), current.add(to))
-    return this
-  }
-
-  arcBy(through: PointLike, to: PointLike): this
-  arcBy(to: PointLike, clockwise?: boolean): this
-  arcBy(...args: ArcByArguments): this {
-    const [point, direction = true] = args
-    const current = getCurrentSegment(this)._point
-    const to = current.add(point)
-    // The second argument is clockwise, or a point:
-    if (typeof direction === 'boolean') {
-      this.arcTo(to, direction)
-    } else {
-      this.arcTo(to, current.add(direction))
-    }
-    return this
-  }
-
   closePath(tolerance?: number): this {
     this.closed = true
     this.join(this, tolerance)
@@ -2539,34 +2491,6 @@ export class Path extends PathItem {
       _prioritize: ['applyMatrix', 'segments', 'closed']
     })
   }
-}
-
-// Returns the current segment, which needs a moveTo() command first:
-function getCurrentSegment(path: Path): Segment {
-  const segment = path._segments.at(-1)
-  if (!segment) {
-    throw new Error('Unable to draw without a moveTo() command first.')
-  }
-  return segment
-}
-
-// Returns the points of a curve command, passed as points, or as their
-// coordinates as canvas takes them, e.g. cubicCurveTo(x1, y1, x2, y2, x, y):
-export function getCommandPoints(
-  args: (PointLike | number)[],
-  count: number
-): Point[] {
-  if (typeof args[0] === 'number') {
-    if (args.length !== count * 2) {
-      throw new TypeError(`Invalid coordinates: expected ${count * 2} numbers.`)
-    }
-    const points = []
-    for (let i = 0; i < args.length; i += 2) {
-      points.push(Point.from(args[i], args[i + 1] as number))
-    }
-    return points
-  }
-  return args.map(arg => Point.from(arg))
 }
 
 // Adds the segments of an arc that starts at the current segment, which

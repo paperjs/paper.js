@@ -18,7 +18,7 @@ import {
   Point,
   drawGeometry,
   drawOutlined,
-  getCommandPoints,
+  getCurrentPath,
   getPathArea,
   getPathLength,
   getPathValues,
@@ -31,13 +31,6 @@ import type { ItemProps } from '../item/props.ts'
 import type { HitResult } from '../item/HitResult.ts'
 import type { Project } from '../item/Project.ts'
 import type { PointLike } from '../basic/Point.ts'
-import type {
-  ArcByArguments,
-  ArcToArguments,
-  CubicCoordinates,
-  QuadraticCoordinates
-} from './PathItem.ts'
-import type { SizeLike } from '../basic/Size.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 import type { Segment, SegmentLike } from './Segment.ts'
 import type { Curve } from './Curve.ts'
@@ -45,7 +38,6 @@ import type { DrawParam, SelectionTarget } from '../item/draw.ts'
 import type { Color } from '../style/Color.ts'
 import type { HitTestOptions } from '../item/HitResult.ts'
 import type { InternalTransformOptions } from '../item/Item.ts'
-import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts'
 
 /**
  * A compound path is a complex path that is made up of one or more
@@ -405,98 +397,6 @@ export class CompoundPath extends PathItem {
     return this.moveTo(last ? vector.add(last._point) : vector)
   }
 
-  closePath(tolerance?: number): this {
-    getCurrentPath(this).closePath(tolerance)
-    return this
-  }
-
-  // Redirect all other drawing commands to the current path:
-
-  lineTo(point: PointLike | number, y?: number): this {
-    getCurrentPath(this).lineTo(point, y)
-    return this
-  }
-
-  cubicCurveTo(handle1: PointLike, handle2: PointLike, to: PointLike): this
-  cubicCurveTo(...coordinates: CubicCoordinates): this
-  cubicCurveTo(...args: (PointLike | number)[]): this {
-    const [handle1, handle2, to] = getCommandPoints(args, 3)
-    getCurrentPath(this).cubicCurveTo(handle1, handle2, to)
-    return this
-  }
-
-  quadraticCurveTo(handle: PointLike, to: PointLike): this
-  quadraticCurveTo(...coordinates: QuadraticCoordinates): this
-  quadraticCurveTo(...args: (PointLike | number)[]): this {
-    const [handle, to] = getCommandPoints(args, 2)
-    getCurrentPath(this).quadraticCurveTo(handle, to)
-    return this
-  }
-
-  curveTo(through: PointLike, to: PointLike, time?: number): this {
-    getCurrentPath(this).curveTo(through, to, time)
-    return this
-  }
-
-  arcTo(through: PointLike, to: PointLike): this
-  arcTo(to: PointLike, clockwise?: boolean): this
-  arcTo(
-    to: PointLike,
-    radius: SizeLike | number,
-    rotation: number,
-    clockwise: boolean,
-    large: boolean
-  ): this
-  arcTo(...args: ArcToArguments): this {
-    // The arguments fit one of the forms, which TypeScript can't pick:
-    getCurrentPath(this).arcTo(...(args as [PointLike]))
-    return this
-  }
-
-  arcAround(center: PointLike, angle: number): this {
-    getCurrentPath(this).arcAround(center, angle)
-    return this
-  }
-
-  arcTowards(point: PointLike | number, y?: number): this {
-    getCurrentPath(this).arcTowards(point, y)
-    return this
-  }
-
-  lineBy(point: PointLike | number, y?: number): this {
-    getCurrentPath(this).lineBy(point, y)
-    return this
-  }
-
-  curveBy(through: PointLike, to: PointLike, time?: number): this {
-    getCurrentPath(this).curveBy(through, to, time)
-    return this
-  }
-
-  cubicCurveBy(handle1: PointLike, handle2: PointLike, to: PointLike): this
-  cubicCurveBy(...coordinates: CubicCoordinates): this
-  cubicCurveBy(...args: (PointLike | number)[]): this {
-    const [handle1, handle2, to] = getCommandPoints(args, 3)
-    getCurrentPath(this).cubicCurveBy(handle1, handle2, to)
-    return this
-  }
-
-  quadraticCurveBy(handle: PointLike, to: PointLike): this
-  quadraticCurveBy(...coordinates: QuadraticCoordinates): this
-  quadraticCurveBy(...args: (PointLike | number)[]): this {
-    const [handle, to] = getCommandPoints(args, 2)
-    getCurrentPath(this).quadraticCurveBy(handle, to)
-    return this
-  }
-
-  arcBy(through: PointLike, to: PointLike): this
-  arcBy(to: PointLike, clockwise?: boolean): this
-  arcBy(...args: ArcByArguments): this {
-    // The arguments fit one of the forms, which TypeScript can't pick:
-    getCurrentPath(this).arcBy(...(args as [PointLike]))
-    return this
-  }
-
   // NOTE: Documentation is in PathItem#interpolate()
   interpolate(from: CompoundPath, to: CompoundPath, factor: number) {
     interpolateParts(
@@ -507,38 +407,6 @@ export class CompoundPath extends PathItem {
       () => this.addChild(new Path(Item.NO_INSERT)),
       start => this.removeChildren(start)
     )
-  }
-
-  // Forward these methods to the child paths:
-
-  reverse(): this {
-    for (const child of this._children) {
-      child.reverse()
-    }
-    return this
-  }
-
-  flatten(flatness?: number): this {
-    for (const child of this._children) {
-      child.flatten(flatness)
-    }
-    return this
-  }
-
-  smooth(options?: PathSmoothOptions): this {
-    for (const child of this._children) {
-      child.smooth(options)
-    }
-    return this
-  }
-
-  // NOTE: Documentation is in PathItem
-  simplify(options?: PathSimplifyOptions | number): boolean {
-    let result = false
-    for (const child of this._children) {
-      result = child.simplify(options) || result
-    }
-    return result
   }
 
   static {
@@ -558,13 +426,4 @@ export interface CompoundPath {
     index: number | undefined,
     items: (Item | SegmentLike[] | null)[] | SegmentLike[]
   ): Item[] | null
-}
-
-// Returns the current path, which needs a moveTo() command first:
-function getCurrentPath(compoundPath: CompoundPath): Path {
-  const path = compoundPath._children.at(-1)
-  if (!path) {
-    throw new Error('Unable to draw without a moveTo() command first.')
-  }
-  return path
 }

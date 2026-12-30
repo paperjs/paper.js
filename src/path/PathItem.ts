@@ -62,7 +62,7 @@ import {
 import type { PointLike } from '../basic/Point.ts'
 import type { SizeLike } from '../basic/Size.ts'
 import type { Matrix } from '../basic/Matrix.ts'
-import type { SegmentLike } from './Segment.ts'
+import type { Segment, SegmentLike } from './Segment.ts'
 import type { BooleanOptions } from './boolean.ts'
 import type { Graph } from '../boolean/graph.ts'
 import type { CurveValues } from '../values/curve.ts'
@@ -529,7 +529,12 @@ export abstract class PathItem extends Item {
    * @return this path itself, so calls can be chained
    * @chainable
    */
-  abstract reverse(): this
+  reverse(): this {
+    for (const path of this._getPaths()) {
+      path.reverse()
+    }
+    return this
+  }
 
   /**
    * Flattens the curves in path items to a sequence of straight lines, by
@@ -560,7 +565,12 @@ export abstract class PathItem extends Item {
    * // Flatten the copied path, with a maximum error of 4 points:
    * copy.flatten(4);
    */
-  abstract flatten(flatness?: number): this
+  flatten(flatness?: number): this {
+    for (const path of this._getPaths()) {
+      path.flatten(flatness)
+    }
+    return this
+  }
 
   /**
    * Smooths the path item without changing the amount of segments in the path
@@ -709,7 +719,12 @@ export abstract class PathItem extends Item {
    * // Smooth a range, using negative indices:
    * paths[4].smooth({ type: 'continuous', from: -1, to: 1 });
    */
-  abstract smooth(options?: PathSmoothOptions): this
+  smooth(options?: PathSmoothOptions): this {
+    for (const path of this._getPaths()) {
+      path.smooth(options)
+    }
+    return this
+  }
 
   /**
    * Fits a sequence of as few curves as possible through the path's anchor
@@ -776,7 +791,13 @@ export abstract class PathItem extends Item {
    *     path.selected = true;
    * }
    */
-  abstract simplify(options?: PathSimplifyOptions | number): boolean
+  simplify(options?: PathSimplifyOptions | number): boolean {
+    let result = false
+    for (const path of this._getPaths()) {
+      result = path.simplify(options) || result
+    }
+    return result
+  }
 
   /**
    * Interpolates between the two specified path items and uses the result
@@ -860,7 +881,10 @@ export abstract class PathItem extends Item {
    * @return this path itself, so calls can be chained
    * @chainable
    */
-  abstract lineTo(point: PointLike | number, y?: number): this
+  lineTo(point: PointLike | number, y?: number): this {
+    getCurrentPath(this).lineTo(point, y)
+    return this
+  }
 
   /**
    * Adds an arc from the position of the last segment in the path, passing
@@ -922,7 +946,7 @@ export abstract class PathItem extends Item {
    *     myPath.fillColor = 'black';
    * }
    */
-  abstract arcTo(through: PointLike, to: PointLike): this
+  arcTo(through: PointLike, to: PointLike): this
   /**
    * Adds an arc from the position of the last segment in the path to
    * the specified point, by adding one or more segments to the path.
@@ -970,7 +994,7 @@ export abstract class PathItem extends Item {
    *     myPath.arcTo(event.point);
    * }
    */
-  abstract arcTo(to: PointLike, clockwise?: boolean): this
+  arcTo(to: PointLike, clockwise?: boolean): this
   /**
    * Adds an elliptical arc from the position of the last segment in the
    * path to the specified point, as the arc command of SVG path data
@@ -996,13 +1020,18 @@ export abstract class PathItem extends Item {
    * // Draw an elliptical arc, rotated by 30 degrees:
    * path.arcTo(new Point(130, 75), new Size(60, 30), 30, true, false);
    */
-  abstract arcTo(
+  arcTo(
     to: PointLike,
     radius: SizeLike | number,
     rotation: number,
     clockwise: boolean,
     large: boolean
   ): this
+  arcTo(...args: ArcToArguments): this {
+    // The arguments fit one of the forms, which TypeScript can't pick:
+    getCurrentPath(this).arcTo(...(args as [PointLike]))
+    return this
+  }
 
   /**
    * Adds an arc that sweeps the specified angle around the specified
@@ -1031,7 +1060,10 @@ export abstract class PathItem extends Item {
    * circle.add(new Point(250, 75));
    * circle.arcAround(new Point(230, 75), 360);
    */
-  abstract arcAround(center: PointLike, angle: number): this
+  arcAround(center: PointLike, angle: number): this {
+    getCurrentPath(this).arcAround(center, angle)
+    return this
+  }
 
   /**
    * Adds an arc from the position of the last segment in the path to the
@@ -1075,7 +1107,10 @@ export abstract class PathItem extends Item {
    *     myPath.arcTowards(event.point);
    * }
    */
-  abstract arcTowards(to: PointLike | number, y?: number): this
+  arcTowards(to: PointLike | number, y?: number): this {
+    getCurrentPath(this).arcTowards(to, y)
+    return this
+  }
 
   /**
    * Adds a curve from the last segment in the path through the specified
@@ -1112,7 +1147,10 @@ export abstract class PathItem extends Item {
    *     myPath.selected = true;
    * }
    */
-  abstract curveTo(through: PointLike, to: PointLike, time?: number): this
+  curveTo(through: PointLike, to: PointLike, time?: number): this {
+    getCurrentPath(this).curveTo(through, to, time)
+    return this
+  }
 
   /**
    * Adds a cubic bezier curve to the path, from the last segment to the
@@ -1132,12 +1170,12 @@ export abstract class PathItem extends Item {
    * @return this path itself, so calls can be chained
    * @chainable
    */
-  abstract cubicCurveTo(
-    handle1: PointLike,
-    handle2: PointLike,
-    to: PointLike
-  ): this
-  abstract cubicCurveTo(...coordinates: CubicCoordinates): this
+  cubicCurveTo(handle1: PointLike, handle2: PointLike, to: PointLike): this
+  cubicCurveTo(...coordinates: CubicCoordinates): this
+  cubicCurveTo(...args: (PointLike | number)[]): this {
+    getCurrentPath(this).cubicCurveTo(...(args as CubicCoordinates))
+    return this
+  }
 
   /**
    * Adds a quadratic bezier curve to the path, from the last segment to the
@@ -1159,8 +1197,12 @@ export abstract class PathItem extends Item {
    * @return this path itself, so calls can be chained
    * @chainable
    */
-  abstract quadraticCurveTo(handle: PointLike, to: PointLike): this
-  abstract quadraticCurveTo(...coordinates: QuadraticCoordinates): this
+  quadraticCurveTo(handle: PointLike, to: PointLike): this
+  quadraticCurveTo(...coordinates: QuadraticCoordinates): this
+  quadraticCurveTo(...args: (PointLike | number)[]): this {
+    getCurrentPath(this).quadraticCurveTo(...(args as QuadraticCoordinates))
+    return this
+  }
 
   /**
    * Closes the path. When closed, Paper.js connects the first and last
@@ -1174,7 +1216,10 @@ export abstract class PathItem extends Item {
    * @return this path itself, so calls can be chained
    * @chainable
    */
-  abstract closePath(tolerance?: number): this
+  closePath(tolerance?: number): this {
+    getCurrentPath(this).closePath(tolerance)
+    return this
+  }
 
   /**
    * {@grouptitle Relative Drawing Commands}
@@ -1240,7 +1285,11 @@ export abstract class PathItem extends Item {
    * // the construction of the path:
    * // path.selected = true;
    */
-  abstract lineBy(point: PointLike | number, y?: number): this
+  lineBy(point: PointLike | number, y?: number): this {
+    const current = getCurrentSegment(this)._point
+    this.lineTo(current.add(Point.from(point, y)))
+    return this
+  }
 
   /**
    * Adds an arc from the position of the last segment in the path, passing
@@ -1253,7 +1302,7 @@ export abstract class PathItem extends Item {
    * @return this path itself, so calls can be chained
    * @chainable
    */
-  abstract arcBy(through: PointLike, to: PointLike): this
+  arcBy(through: PointLike, to: PointLike): this
   /**
    * Adds an arc from the position of the last segment in the path to the `to`
    * vector specified relatively to it, by adding one or more segments to the
@@ -1265,7 +1314,19 @@ export abstract class PathItem extends Item {
    * @return this path itself, so calls can be chained
    * @chainable
    */
-  abstract arcBy(to: PointLike, clockwise?: boolean): this
+  arcBy(to: PointLike, clockwise?: boolean): this
+  arcBy(...args: ArcByArguments): this {
+    const [point, direction = true] = args
+    const current = getCurrentSegment(this)._point
+    const to = current.add(point)
+    // The second argument is clockwise, or a point:
+    if (typeof direction === 'boolean') {
+      this.arcTo(to, direction)
+    } else {
+      this.arcTo(to, current.add(direction))
+    }
+    return this
+  }
 
   /**
    * Adds a curve from the last segment in the path through the specified
@@ -1279,7 +1340,11 @@ export abstract class PathItem extends Item {
    * @return this path itself, so calls can be chained
    * @chainable
    */
-  abstract curveBy(through: PointLike, to: PointLike, time?: number): this
+  curveBy(through: PointLike, to: PointLike, time?: number): this {
+    const current = getCurrentSegment(this)._point
+    this.curveTo(current.add(through), current.add(to), time)
+    return this
+  }
 
   /**
    * Adds a cubic bezier curve to the path, from the last segment to the
@@ -1297,12 +1362,18 @@ export abstract class PathItem extends Item {
    * @return this path itself, so calls can be chained
    * @chainable
    */
-  abstract cubicCurveBy(
-    handle1: PointLike,
-    handle2: PointLike,
-    to: PointLike
-  ): this
-  abstract cubicCurveBy(...coordinates: CubicCoordinates): this
+  cubicCurveBy(handle1: PointLike, handle2: PointLike, to: PointLike): this
+  cubicCurveBy(...coordinates: CubicCoordinates): this
+  cubicCurveBy(...args: (PointLike | number)[]): this {
+    const current = getCurrentSegment(this)._point
+    const [handle1, handle2, to] = getCommandPoints(args, 3)
+    this.cubicCurveTo(
+      current.add(handle1),
+      current.add(handle2),
+      current.add(to)
+    )
+    return this
+  }
 
   /**
    * Adds a quadratic bezier curve to the path, from the last segment to the
@@ -1323,8 +1394,14 @@ export abstract class PathItem extends Item {
    * @return this path itself, so calls can be chained
    * @chainable
    */
-  abstract quadraticCurveBy(handle: PointLike, to: PointLike): this
-  abstract quadraticCurveBy(...coordinates: QuadraticCoordinates): this
+  quadraticCurveBy(handle: PointLike, to: PointLike): this
+  quadraticCurveBy(...coordinates: QuadraticCoordinates): this
+  quadraticCurveBy(...args: (PointLike | number)[]): this {
+    const current = getCurrentSegment(this)._point
+    const [handle, to] = getCommandPoints(args, 2)
+    this.quadraticCurveTo(current.add(handle), current.add(to))
+    return this
+  }
 
   // Returns the paths of the item: the path itself, or a compound path's
   // children:
@@ -1873,4 +1950,41 @@ function getItemCurveValues(
     getCurvesValues(path.curves, item._getChildMatrix(path, matrix), values)
   }
   return values
+}
+
+// Returns the current path, which needs a moveTo() command first:
+export function getCurrentPath(item: PathItem): Path {
+  const path = item._children ? item._children.at(-1) : item
+  if (!path) {
+    throw new Error('Unable to draw without a moveTo() command first.')
+  }
+  return path as Path
+}
+
+// Returns the current segment, which needs a moveTo() command first:
+export function getCurrentSegment(item: PathItem): Segment {
+  const segment = getCurrentPath(item)._segments.at(-1)
+  if (!segment) {
+    throw new Error('Unable to draw without a moveTo() command first.')
+  }
+  return segment
+}
+
+// Returns the points of a curve command, passed as points, or as their
+// coordinates as canvas takes them, e.g. cubicCurveTo(x1, y1, x2, y2, x, y):
+export function getCommandPoints(
+  args: (PointLike | number)[],
+  count: number
+): Point[] {
+  if (typeof args[0] === 'number') {
+    if (args.length !== count * 2) {
+      throw new TypeError(`Invalid coordinates: expected ${count * 2} numbers.`)
+    }
+    const points = []
+    for (let i = 0; i < args.length; i += 2) {
+      points.push(Point.from(args[i], args[i + 1] as number))
+    }
+    return points
+  }
+  return args.map(arg => Point.from(arg))
 }
