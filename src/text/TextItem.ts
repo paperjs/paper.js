@@ -27,6 +27,7 @@ import {
   equals,
   getTextBox,
   getViewMatrix,
+  inject,
   itemKeys,
   moveItems,
   paragraphKeys,
@@ -825,13 +826,6 @@ export class TextItem extends Item {
     return this._story.letters
   }
 
-  // Sets a field of the layout and notifies of the change, for PathText and
-  // AreaText. Not #private, as hosted shells skip the constructor:
-  _setLayoutField<K extends keyof this>(key: K, value: this[K]) {
-    this[key] = value
-    this._changed(ChangeFlag.GEOMETRY)
-  }
-
   static {
     registerClasses({ TextItem: this })
     Object.assign(this.prototype, {
@@ -856,15 +850,25 @@ export class TextItem extends Item {
 // defineStyleAccessors():
 export interface TextItem extends TextStyleProperties {}
 
-// Gives the text class the fields of its layout with their defaults, which
-// its prototype, copyContent() and serialization share:
+// Gives the text class the fields and accessors of its layout with their
+// defaults, which its prototype, copyContent() and serialization share:
 export function defineLayoutFields(
   ctor: { prototype: TextItem },
   fields: Record<string, unknown>
 ) {
   const proto = ctor.prototype as Record<string, any>
   for (const [name, value] of Object.entries(fields)) {
-    proto[`_${name}`] = value
+    const field = `_${name}`
+    proto[field] = value
+    inject(proto, {
+      get [name]() {
+        return this[field]
+      },
+      set [name](value: unknown) {
+        this[field] = value
+        this._changed(ChangeFlag.GEOMETRY)
+      }
+    })
   }
   proto._layoutFields = fields
   proto._serializeFields = {
