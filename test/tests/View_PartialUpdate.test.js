@@ -317,6 +317,31 @@ describe('View Partial Updates', () => {
     group.lastChild.translate(0, -6)
   })
 
+  // Compound paths draw their paths as one:
+  for (const width of [1, 2]) {
+    let compound
+    testUpdate(
+      `moving a drawn child of a compound path, stroke profile width ${width}`,
+      true,
+      () => {
+        compound.lastChild.translate(0, 10)
+      },
+      () => {
+        compound = new CompoundPath({
+          children: [
+            Path.line([10, 80], [40, 80]),
+            Path.line([50, 80], [90, 80])
+          ],
+          strokeColor: 'black',
+          strokeWidth: 4
+        })
+        if (width !== 1) {
+          compound.firstChild.strokeProfile = [{ offset: 0, width }]
+        }
+      }
+    )
+  }
+
   testUpdate('changing a child of a compound path', true, () => {
     const compound = new CompoundPath({
       children: [

@@ -12,6 +12,7 @@
 
 import {
   ChangeFlag,
+  CompoundPath,
   Formatter,
   Group,
   Matrix,
@@ -141,9 +142,10 @@ export class SvgRenderer implements ViewRenderer {
     ) {
       this.#markDirty(item._parent, ChangeFlag.COMPOSITE)
     }
-    // Changes inside a group with effects invalidate the group's effect output:
+    // Changes inside a group with effects invalidate the group's effect output,
+    // and those of the paths of a compound path its one element:
     for (let parent = item._parent; parent; parent = parent._parent) {
-      if (parent._effects?.length) {
+      if (parent._effects?.length || parent instanceof CompoundPath) {
         this.#markDirty(parent, ChangeFlag.GEOMETRY)
       }
     }

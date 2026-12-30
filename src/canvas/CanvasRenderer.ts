@@ -11,6 +11,7 @@
  */
 
 import {
+  CompoundPath,
   Matrix,
   Point,
   Rectangle,
@@ -130,11 +131,11 @@ export class CanvasRenderer implements ViewRenderer {
         items.add(item)
       }
     } else {
-      // Clip items and the content of items with effects change all of what
-      // these draw:
+      // Clip items, the content of items with effects and the paths of compound
+      // paths change all of what these draw:
       let owner = (item._clipMask && item._parent) || item
       for (let parent = owner._parent; parent; parent = parent._parent) {
-        if (parent._effects?.length) {
+        if (parent._effects?.length || parent instanceof CompoundPath) {
           owner = parent
         }
       }
