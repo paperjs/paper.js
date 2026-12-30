@@ -15,8 +15,11 @@ import {
   Definition,
   Item,
   SymbolItem,
-  clearBoundsCache
+  clearBoundsCache,
+  equals,
+  serialize
 } from '../internal.ts'
+import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
 
 // The private base of SymbolDefinition and PatternDefinition, which hold an
 // item outside of the scene graph that other items draw. The item refers back
@@ -82,5 +85,54 @@ export class ItemDefinition extends Definition {
       placement._definition?._placements.add(placement)
     }
     this._changed(ChangeFlag.GEOMETRY)
+  }
+
+  // Returns the subclass's options as its constructor takes them:
+  // @overridable
+  _getOptions(): Record<string, unknown> {
+    return {}
+  }
+
+  // @override
+  _serializeDefinition(options: JsonOptions, dictionary: JsonDictionary) {
+    return dictionary.add(this, () => {
+      const json: unknown[] = [this._item]
+      // Leave out the options that are the defaults:
+      const entries = Object.entries(this._getOptions())
+      const Ctor = this.constructor as new () => ItemDefinition
+      const defaults = entries.length ? new Ctor()._getOptions() : null
+      const props: Record<string, unknown> = Object.fromEntries(
+        entries.filter(([key, value]) => !equals(value, defaults![key]))
+      )
+      if (this._name) {
+        props.name = this._name
+      }
+      if (Object.keys(props).length) {
+        json.push(props)
+      }
+      return serialize(json, options, false, dictionary)
+    })
+  }
+
+  clone(): ItemDefinition {
+    const Ctor = this.constructor as new (
+      item: Item,
+      options?: Record<string, unknown>
+    ) => ItemDefinition
+    return new Ctor(this._item.clone(false), {
+      ...this._getOptions(),
+      name: this._name
+    })
+  }
+
+  equals(definition: ItemDefinition): boolean {
+    return (
+      definition === this || (
+        definition instanceof ItemDefinition &&
+        definition.constructor === this.constructor &&
+        this._item.equals(definition._item) &&
+        equals(this._getOptions(), definition._getOptions())
+      )
+    )
   }
 }

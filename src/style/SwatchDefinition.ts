@@ -13,7 +13,6 @@
 import {
   ChangeFlag,
   Color,
-  ColorUsers,
   Definition,
   Gradient,
   registerClasses,
@@ -54,8 +53,6 @@ export class SwatchDefinition extends Definition {
 
   #color: Color | null = null
   #gradient: Gradient | null = null
-  // The colors that refer to the swatch:
-  #users = new ColorUsers()
 
   /**
    * Creates a swatch definition.
@@ -96,20 +93,6 @@ export class SwatchDefinition extends Definition {
     return props
   }
 
-  // Gradients pass on their changes without flags. The colors that refer to
-  // the swatch take its color again, and pass it on to their items:
-  // @override
-  _changed(flags: number = ChangeFlag.PAINT) {
-    super._changed(flags)
-    if (flags & ~ChangeFlag.METADATA) {
-      this._notifyUsers(() => {
-        for (const color of this.#users) {
-          color._sourceChanged()
-        }
-      })
-    }
-  }
-
   /**
    * Returns a copy of the swatch, which colors don't refer to.
    *
@@ -126,19 +109,10 @@ export class SwatchDefinition extends Definition {
   // Makes the colors that refer to the swatch colors of their own, which keep
   // its color:
   _unlink() {
-    for (const color of this.#users) {
+    for (const color of this._users ?? []) {
       color._unlink()
       color._sourceChanged()
     }
-  }
-
-  // Called by Color when it starts and stops referring to the swatch:
-  _addUser(color: Color) {
-    this.#users.add(color)
-  }
-
-  _removeUser(color: Color) {
-    this.#users.delete(color)
   }
 
   // Whether colors can refer to the swatch, or take its color instead, see
