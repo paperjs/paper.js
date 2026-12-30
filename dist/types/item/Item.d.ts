@@ -1537,6 +1537,7 @@ export declare class Item extends Emitter {
      * Reverses the order of the item's children.
      */
     reverseChildren(): void;
+    _reorderedChildren(): void;
     /**
      * {@grouptitle Tests}
      * Specifies whether the item has any content or not. The meaning of what

@@ -10,6 +10,7 @@
  * All rights reserved.
  */
 import { ChangeFlag, Color, Matrix, SegmentSelection, defaultSelectedColor, drawSelection } from "../internal.js";
+import { PackedList } from "./PackedList.js";
 const { ceil, clz32, hypot, max, min, round, sqrt } = Math;
 // Each curve holds its four points, its color and its size class:
 export const CURVE_STRIDE = 10;
@@ -222,30 +223,6 @@ class PackedSelectionTarget {
                 this.#packedColor = [red, green, blue, 1].reduce((packed, value, i) => (packed | (round(value * alpha * 255) << (i * 8))), 0);
             }
         }
-    }
-}
-// Numbers of 32 bits in entries of the same length, some of them integers:
-class PackedList {
-    length = 0;
-    floats;
-    uints;
-    #stride;
-    constructor(stride) {
-        this.#stride = stride;
-        this.floats = new Float32Array(stride * 64);
-        this.uints = new Uint32Array(this.floats.buffer);
-    }
-    // Adds an entry, and returns where it starts:
-    grow() {
-        const start = this.length;
-        this.length += this.#stride;
-        if (this.length > this.floats.length) {
-            const { floats } = this;
-            this.floats = new Float32Array(floats.length * 2);
-            this.floats.set(floats);
-            this.uints = new Uint32Array(this.floats.buffer);
-        }
-        return start;
     }
 }
 // Returns whether the item or a parent shows its outline, bounds or position,

@@ -34,19 +34,16 @@ function getValue(node, options, name, { optional, relative, fallback } = {}) {
             : options.rootSize[/x|^width/.test(name) ? 'width' : 'height'])
         : length;
 }
-function getLengthPair(node, options, [name1, name2], read) {
-    const value1 = getValue(node, options, name1, read);
-    const value2 = getValue(node, options, name2, read);
-    return value1 == null || value2 == null ? null : [value1, value2];
+function createPairReader(Ctor, defaults) {
+    function read(node, options, names = defaults, lengthOptions = {}) {
+        const value1 = getValue(node, options, names[0], lengthOptions);
+        const value2 = getValue(node, options, names[1], lengthOptions);
+        return value1 == null || value2 == null ? null : new Ctor([value1, value2]);
+    }
+    return read;
 }
-function getPoint(node, options, names = ['x', 'y'], read = {}) {
-    const pair = getLengthPair(node, options, names, read);
-    return pair && new Point(pair);
-}
-function getSize(node, options, names = ['width', 'height'], read = {}) {
-    const pair = getLengthPair(node, options, names, read);
-    return pair && new Size(pair);
-}
+const getPoint = createPairReader(Point, ['x', 'y']);
+const getSize = createPairReader(Size, ['width', 'height']);
 // Converts a string attribute value to the given type:
 function convertValue(value, type, lookup, options) {
     // Lookups have their own 'none', and that of dash arrays is an empty one:

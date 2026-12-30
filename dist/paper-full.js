@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Wed Dec 30 14:14:04 2026 +0100
+ * Date: Wed Dec 30 20:16:39 2026 +0100
  *
  ***
  *
@@ -13476,8 +13476,9 @@ var paper = (function() {
 			return this._effects ?? [];
 		}
 		set effects(effects) {
+			const list = effects?.slice();
 			this.removeEffects();
-			if (effects?.length) this.insertEffects(0, effects);
+			if (list?.length) this.insertEffects(0, list);
 		}
 		/**
 		* Adds an effect at the end of the item's effects.
@@ -13737,7 +13738,9 @@ var paper = (function() {
 			return this._children ?? null;
 		}
 		set children(items) {
-			if (items !== this._children) {
+			if (items && items === this._children) {
+				if (items.some((item, i) => item._index !== i)) this._reorderedChildren();
+			} else {
 				this.removeChildren();
 				this.addChildren(items);
 			}
@@ -14589,16 +14592,18 @@ var paper = (function() {
 		* Reverses the order of the item's children.
 		*/
 		reverseChildren() {
-			const children = this._children;
-			if (children) {
-				children.reverse();
-				for (const [i, child] of children.entries()) {
-					child._index = i;
-					child._changed(ChangeFlag.STRUCTURE);
-				}
-				this._changed(ChangeFlag.CHILDREN);
-				this._project._hosting?.reordered(this);
+			if (this._children) {
+				this._children.reverse();
+				this._reorderedChildren();
 			}
+		}
+		_reorderedChildren() {
+			for (const [i, child] of this._children.entries()) {
+				child._index = i;
+				child._changed(ChangeFlag.STRUCTURE);
+			}
+			this._changed(ChangeFlag.CHILDREN);
+			this._project._hosting?.reordered(this);
 		}
 		/**
 		* {@grouptitle Tests}
@@ -31227,19 +31232,16 @@ var paper = (function() {
 		const length = value == null ? optional ? null : 0 : parseLength(value);
 		return value && /%\s*$/.test(value) ? length / 100 * (relative ? 1 : options.rootSize[/x|^width/.test(name) ? "width" : "height"]) : length;
 	}
-	function getLengthPair(node, options, [name1, name2], read) {
-		const value1 = getValue(node, options, name1, read);
-		const value2 = getValue(node, options, name2, read);
-		return value1 == null || value2 == null ? null : [value1, value2];
+	function createPairReader(Ctor, defaults) {
+		function read(node, options, names = defaults, lengthOptions = {}) {
+			const value1 = getValue(node, options, names[0], lengthOptions);
+			const value2 = getValue(node, options, names[1], lengthOptions);
+			return value1 == null || value2 == null ? null : new Ctor([value1, value2]);
+		}
+		return read;
 	}
-	function getPoint(node, options, names = ["x", "y"], read = {}) {
-		const pair = getLengthPair(node, options, names, read);
-		return pair && new Point(pair);
-	}
-	function getSize(node, options, names = ["width", "height"], read = {}) {
-		const pair = getLengthPair(node, options, names, read);
-		return pair && new Size(pair);
-	}
+	const getPoint = createPairReader(Point, ["x", "y"]);
+	const getSize = createPairReader(Size, ["width", "height"]);
 	function convertValue(value, type, lookup, options) {
 		return type === "lookup" ? lookup[value] : value === "none" ? type === "array" ? [] : null : type === "number" ? parseLength(value) : type === "array" ? value.split(/[\s,]+/g).map(parseLength) : type === "color" ? getDefinition(value, options) || value : type === "order" ? /^(markers\s+)?stroke\b/.test(value) ? "stroke" : "fill" : value;
 	}
