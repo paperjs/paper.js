@@ -11,7 +11,15 @@
  */
 
 import { describe } from 'vitest'
-import paper, { CompoundPath, Curve, Path, Point, Shape, Size } from 'paper'
+import paper, {
+  CompoundPath,
+  Curve,
+  Line,
+  Path,
+  Point,
+  Shape,
+  Size
+} from 'paper'
 import { getCurveIntersections } from '../../src/values/intersections.ts'
 import { compareBoolean, equals, test } from '../helpers.js'
 
@@ -1013,5 +1021,85 @@ describe('Path Intersections', () => {
       ]
     })
     equals(path1.getIntersections(path2).length, 2)
+  })
+
+  describe('#getFirstIntersection()', () => {
+    // A square with a square hole:
+    const createFrame = () =>
+      new CompoundPath({
+        children: [
+          Path.rectangle([0, 0], [100, 100]),
+          Path.rectangle([25, 25], [50, 50])
+        ]
+      })
+
+    test('returns the location nearest to the point of the line', () => {
+      const frame = createFrame()
+      const location = frame.getFirstIntersection(
+        new Line([50, 40], [500, 40])
+      )
+      equals(location.point, new Point(75, 40))
+      equals(location.path === frame.lastChild, true, 'the hole')
+      equals(location.distance, 25)
+      // From the other side, the outline comes first:
+      equals(
+        frame.getFirstIntersection(new Line([500, 40], [50, 40])).point,
+        new Point(100, 40)
+      )
+    })
+
+    test('ends where the line ends', () => {
+      const frame = createFrame()
+      equals(frame.getFirstIntersection(new Line([50, 40], [70, 40])), null)
+      equals(frame.getFirstIntersection(new Line([150, 40], [500, 40])), null)
+    })
+
+    test('follows infinite lines in both directions', () => {
+      const line = new Line({
+        point: [500, 40],
+        vector: [1, 0],
+        infinite: true
+      })
+      const location = createFrame().getFirstIntersection(line)
+      equals(location.point, new Point(100, 40))
+      equals(location.distance, 400)
+    })
+
+    test('starts on an edge that the line runs along', () => {
+      const path = Path.rectangle([0, 0], [100, 100])
+      const location = path.getFirstIntersection(new Line([30, 0], [500, 0]))
+      equals(location.point, new Point(30, 0))
+      equals(location.hasOverlap(), true)
+    })
+
+    test('finds the same location as #getIntersections()', () => {
+      // With matrices that aren't applied, on the item and on a child:
+      const circle = Path.circle({
+        center: [50, 50],
+        radius: 40,
+        applyMatrix: false
+      })
+      circle.scale(1, 0.5)
+      const star = Path.star([50, 50], 5, 10, 30)
+      const item = new CompoundPath({
+        children: [circle, star],
+        applyMatrix: false
+      })
+      item.rotate(20)
+      for (let angle = 0; angle < 360; angle += 15) {
+        const from = new Point(45, 52)
+        const to = from.add(new Point({ angle, length: 200 }))
+        const matrixOf = ({ path }) => path.globalMatrix
+        const getDistance = location =>
+          location.point.transform(matrixOf(location)).getDistance(from)
+        const [expected] = item
+          .getIntersections(Path.line(from, to))
+          .sort((a, b) => getDistance(a) - getDistance(b))
+        const location = item.getFirstIntersection(new Line(from, to))
+        equals(location.curve === expected.curve, true, `curve at ${angle}°`)
+        equals(location.time, expected.time, `time at ${angle}°`)
+        equals(location.distance, getDistance(expected))
+      }
+    })
   })
 })

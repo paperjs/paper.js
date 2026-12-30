@@ -170,6 +170,30 @@ export function getCurveIntersections(
   return pair.intersections
 }
 
+// Checks whether all control points of the curve lie on the same side of the
+// line, further away than the tolerance of the intersections, so that the two
+// can't meet:
+export function isCurveBesideLine(v: CurveValues, line: CurveValues): boolean {
+  const x = line[0]
+  const y = line[1]
+  const nx = y - line[7]
+  const ny = line[6] - x
+  const tolerance = (
+    getEpsilon(
+      max(abs(x), abs(y), abs(line[6]), abs(line[7])),
+      GEOMETRIC_EPSILON
+    ) * (abs(nx) + abs(ny))
+  )
+  const d0 = (v[0] - x) * nx + (v[1] - y) * ny
+  const d1 = (v[2] - x) * nx + (v[3] - y) * ny
+  const d2 = (v[4] - x) * nx + (v[5] - y) * ny
+  const d3 = (v[6] - x) * nx + (v[7] - y) * ny
+  return (
+    min(d0, d1, d2, d3) > tolerance ||
+    max(d0, d1, d2, d3) < -tolerance
+  )
+}
+
 // Checks whether neighboring curves only meet in the end that they share, the
 // start or the end of the first one by its index: A line through that end has
 // the other control points of the two curves on opposite sides, further away
