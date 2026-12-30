@@ -13,6 +13,7 @@
 import { describe, onTestFinished, vi } from 'vitest'
 import paper, {
   Color,
+  CompoundPath,
   Effect,
   Group,
   Layer,
@@ -157,6 +158,30 @@ describe('SvgRenderer', () => {
     equals(check('moved') === href, true, 'moving keeps the image')
     path.fillColor.points[0].color.green = 1
     equals(check('recolored') === href, false, 'new image')
+  })
+
+  test('Compound paths follow their paths', () => {
+    const { canvas, project, view } = createSvgProject()
+    const compoundPath = new CompoundPath({
+      children: [Path.line([10, 20], [60, 20]), Path.line([10, 60], [60, 60])],
+      strokeColor: 'black',
+      strokeWidth: 4
+    })
+    const check = label => {
+      view.update()
+      equals(
+        formatSvg(canvas.nextElementSibling),
+        formatSvg(project.exportSvg({ groupStyles: false })),
+        label
+      )
+    }
+    check('at first')
+    compoundPath.lastChild.translate(0, 20)
+    check('moved')
+    compoundPath.firstChild.strokeProfile = [{ offset: 0, width: 2 }]
+    check('with a stroke profile')
+    compoundPath.lastChild.translate(0, 20)
+    check('moved with a stroke profile')
   })
 
   test('live <svg> matches project.exportSvg() across edits', () => {
