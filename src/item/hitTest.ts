@@ -200,7 +200,7 @@ export function hitTestItem(
   // guides and selected items if that's required.
   const shouldCheckSelf = !(
     options.guides && !item._guide ||
-    options.selected && !item.selected ||
+    options.selected && !(item.selected || options._isSelected) ||
     options.class && !(item instanceof options.class)
   )
   const { match } = options

@@ -1524,7 +1524,8 @@ export class SceneSync {
             blur,
             offsetX,
             offsetY,
-            effScale
+            effScale,
+            maxTexDim
           )
           cached = bmp
             ? { scale: effScale, matrix: worldMatrix.clone(), shape, bmp }

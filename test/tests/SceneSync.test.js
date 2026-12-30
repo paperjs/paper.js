@@ -60,7 +60,10 @@ import {
   SceneSync,
   isClearingBlend
 } from '../../src/gpu/SceneSync.ts'
-import { TextureAtlas } from '../../src/gpu/TextureAtlas.ts'
+import {
+  TextureAtlas,
+  rasterizeShadowBitmap
+} from '../../src/gpu/TextureAtlas.ts'
 import {
   MAX_WORK_PER_TILE,
   WebGpuPipeline,
@@ -680,6 +683,29 @@ describe('SceneSync', () => {
     equals(getFlatSegs(0.001) < 100, true, 'no finer than half a pixel')
   })
 
+  test('computeSceneBufferBounds makes room for bends that the shader rounds', () => {
+    const sync = attachSync()
+    Path.circle({
+      center: [50, 50],
+      radius: 40,
+      strokeColor: 'black',
+      strokeWidth: 2
+    })
+    const { scene } = sync.sync(paper.project, 1)
+    const [below, above] = [1 - 1e-8, 1 + 1e-8].map(
+      zoom =>
+        computeSceneBufferBounds(
+          scene,
+          new Matrix().scale(zoom)._values,
+          1,
+          100,
+          100
+        ).flatSegs
+    )
+    // The half width of both is 1 in the precision of the shader:
+    equals(below, above)
+  })
+
   test('computeSceneBufferBounds counts the shapes in each tile', () => {
     const sync = attachSync()
     // Shapes that cover the whole view, only its last tile, and one within:
@@ -1066,6 +1092,47 @@ describe('SceneSync', () => {
     })
     const range = Math.max(...shifts) - Math.min(...shifts)
     equals(range < 0.5, true, `shifts by ${range} pixels`)
+  })
+
+  test('SceneSync empties the atlas once nothing uses it', () => {
+    const sync = attachSync()
+    Path.circle({ center: [50, 50], radius: 20, fillColor: 'red' })
+    const text = new PointText({ point: [20, 60], content: 'Text' })
+    equals(sync.sync(paper.project, 1).scene.atlasWidth > 0, true)
+    text.remove()
+    const { scene } = sync.sync(paper.project, 1)
+    equals([scene.atlasWidth, scene.atlasHeight], [0, 0])
+    text.addTo(paper.project)
+    equals(!!sync.sync(paper.project, 1).scene.atlasCanvas, true, 'used again')
+  })
+
+  test('Blurred shadows of large items fit into a texture', () => {
+    const path = Path.rectangle({
+      point: [0, 0],
+      size: [1000, 500],
+      fillColor: 'red',
+      shadowColor: 'black',
+      shadowBlur: 10
+    })
+    const { canvas, bounds, pixelW, pixelH } = rasterizeShadowBitmap(
+      path,
+      new Matrix(),
+      10,
+      0,
+      0,
+      2,
+      512
+    )
+    equals([canvas.width, canvas.height], [pixelW, pixelH])
+    equals(pixelW <= 508 && pixelW > 500, true, `${pixelW} pixels wide`)
+    equals(
+      Math.abs(pixelW / pixelH - bounds.width / bounds.height) < 0.01,
+      true
+    )
+    const { data } = canvas.getContext('2d').getImageData(0, 0, pixelW, pixelH)
+    const getAlpha = (x, y) => data[(y * pixelW + x) * 4 + 3]
+    equals(getAlpha(pixelW >> 1, pixelH >> 1), 255, 'middle')
+    equals(getAlpha(0, 0), 0, 'corner')
   })
 
   test('SceneSync draws text in its present color with the text of others', () => {
@@ -3977,6 +4044,53 @@ describe('SceneSync', () => {
     Path.circle({ center: [5000, 5000], radius: 50, fillColor: 'red' })
     equals(view.update(true), true)
     equals(view.renderer, 'webgpu')
+  })
+
+  vitestTest('WebGPU frees what a heavy scene needed', async ctx => {
+    const adapter = await globalThis.navigator?.gpu?.requestAdapter()
+    if (!adapter) {
+      ctx.skip('No WebGPU adapter available')
+      return
+    }
+    use(webGpuRenderer)
+
+    const createTexture = vi.spyOn(GPUDevice.prototype, 'createTexture')
+    const dispatch = vi.spyOn(
+      GPUComputePassEncoder.prototype,
+      'dispatchWorkgroups'
+    )
+    onTestFinished(() => {
+      createTexture.mockRestore()
+      dispatch.mockRestore()
+    })
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 64
+    const project = new Project(canvas, { renderer: 'webgpu' })
+    onTestFinished(() => project.remove())
+    const { view } = project
+    await view._renderer.flush()
+    // Returns the most workgroups of a pass, and the size of the last atlas:
+    const draw = async () => {
+      dispatch.mockClear()
+      view.update(true)
+      await view._renderer.flush()
+      return {
+        groups: Math.max(...dispatch.mock.calls.map(([count]) => count)),
+        width: createTexture.mock.calls.at(-1)[0].size[0]
+      }
+    }
+    new PointText({ point: [10, 40], content: 'Text' })
+    for (let i = 0; i < 2000; i++) {
+      Path.circle({ center: [32, 32], radius: 5 + i % 20, strokeColor: 'red' })
+    }
+    const heavy = await draw()
+    equals(heavy.groups > 50, true, `heavy scene, ${heavy.groups} groups`)
+    equals(heavy.width > 1, true, 'atlas in use')
+    project.clear()
+    Path.circle({ center: [32, 32], radius: 20, fillColor: 'red' })
+    const light = await draw()
+    equals(light.groups < 20, true, `light scene, ${light.groups} groups`)
+    equals(light.width, 1, 'atlas freed')
   })
 
   describe('outlined text updates', () => {

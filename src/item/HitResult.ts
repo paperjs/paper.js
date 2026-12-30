@@ -51,8 +51,10 @@ export type HitTestOptions = {
   bounds?: boolean
   guides?: boolean
   selected?: boolean
-  // Internal: the hits that hitTestAll() collects, and the tolerance in the
-  // coordinates of the item, see hitTestItem():
+  // Internal: whether the item counts as selected, the hits that hitTestAll()
+  // collects, and the tolerance in the coordinates of the item, see
+  // hitTestItem():
+  _isSelected?: boolean
   all?: HitResult[]
   _tolerancePadding?: Size
   _viewMatrix?: Matrix | null

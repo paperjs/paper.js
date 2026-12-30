@@ -107,6 +107,8 @@ export class TextureAtlas {
     this.#tiles = []
     this.width = 0
     this.height = 0
+    this.usedWidth = 0
+    this.usedHeight = 0
     this.dirty = false
   }
 
@@ -135,9 +137,8 @@ export class TextureAtlas {
       }
     }
 
-    this.#tiles = []
     if (!tiles.length) {
-      this.dirty = false
+      this.dispose()
       return regions
     }
 
@@ -359,7 +360,8 @@ export function rasterizeShadowBitmap(
   blur: number,
   offsetX: number,
   offsetY: number,
-  scale: number
+  scale: number,
+  maxTexDim: number
 ): RasterizedBitmap | null {
   const localBounds = item.getBounds({ internal: true, stroke: true })
   if (!(localBounds.width > 0 && localBounds.height > 0)) {
@@ -373,7 +375,12 @@ export function rasterizeShadowBitmap(
     worldBounds.width + pad * 2,
     worldBounds.height + pad * 2
   )
-  const s = clamp(scale, 1, 2)
+  // Draw large shadows coarser, as the atlas would scale them down anyway, and
+  // browsers can't create canvases of any size:
+  const s = min(
+    clamp(scale, 1, 2),
+    (maxTexDim - 4) / max(worldRect.width, worldRect.height)
+  )
   const pixelW = max(1, ceil(worldRect.width * s))
   const pixelH = max(1, ceil(worldRect.height * s))
   const { canvas, ctx } = createTempCanvas(pixelW, pixelH)

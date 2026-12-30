@@ -179,6 +179,34 @@ describe('HitResult', () => {
     })
   })
 
+  test('hitting the stroke of a selected compound path', () => {
+    const compound = new CompoundPath({
+      children: [
+        Path.rectangle({ point: [20, 20], size: [60, 60] }),
+        Path.rectangle({ point: [40, 40], size: [20, 20] })
+      ],
+      strokeColor: 'red',
+      strokeWidth: 4
+    })
+    const hit = options =>
+      paper.project.hitTest([20, 50], { selected: true, ...options })
+
+    equals(hit({ stroke: true }), null, 'not selected')
+    compound.selected = true
+    testHitResult(hit({ stroke: true }), {
+      type: 'stroke',
+      item: compound.firstChild
+    })
+    equals(hit({ stroke: true, class: Path }), null, 'path not selected itself')
+    // As with paths, only segments that are selected themselves are hit:
+    const [segment] = compound.firstChild.segments
+    const hitSegment = () =>
+      paper.project.hitTest(segment.point, { selected: true, segments: true })
+    equals(hitSegment(), null, 'segment not selected')
+    segment.selected = true
+    equals(hitSegment()?.segment === segment, true, 'selected segment')
+  })
+
   test('hitting path segments', () => {
     const path = new Path([0, 0], [10, 10], [20, 0])
 
