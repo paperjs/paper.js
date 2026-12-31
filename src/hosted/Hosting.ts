@@ -525,7 +525,11 @@ export class DocumentHosting implements Hosting {
         : new (definition.constructor as new (item: Item) => ItemDefinition)(
             new Group({ insert: false })
           )
-      definition._setItem(loaded._item)
+      // Take the item over, as #_setItem() would clone that of a definition,
+      // which renames its named children:
+      const { _item: item } = loaded
+      item._symbol = null
+      definition._setItem(item)
       definition._name = loaded._name
       if (definition instanceof PatternDefinition) {
         definition.set((loaded as PatternDefinition)._getOptions())

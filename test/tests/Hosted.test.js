@@ -2389,6 +2389,28 @@ describe('Hosted', () => {
     equals(other.definition instanceof SymbolDefinition, true)
   })
 
+  test('invalidate() keeps the names in the items of definitions', () => {
+    const res = createHostedDefinitions()
+    const { definition } = res.project.layers[0].children.star
+    res.symbol.item = new Group({
+      name: 'Art',
+      children: [
+        Path.rectangle({ point: [0, 0], size: [10, 10], name: 'Mask' })
+      ]
+    })
+    res.project.invalidate({ definitions: ['symbol/Star'] })
+    equals(definition.item.name, 'Art')
+    equals(definition.item.firstChild.name, 'Mask')
+    equals(
+      definition.item.children.Mask === definition.item.firstChild,
+      true
+    )
+    res.symbol.item.fillColor = 'blue'
+    res.project.invalidate({ definitions: ['symbol/Star'] })
+    equals(definition.item.firstChild.name, 'Mask', 'reloaded again')
+    equals(definition.item.firstChild.fillColor, new Color('blue'))
+  })
+
   test('invalidate() empties definitions that the host no longer has', () => {
     const res = createHostedDefinitions(),
       { first, star } = res.project.layers[0].children
