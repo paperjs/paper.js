@@ -331,6 +331,21 @@ describe('Group', () => {
     equals(mask.strokeColor, new Color('green'))
   })
 
+  test('group.clipped with a clip mask that is not the first child', () => {
+    const [art, mask] = [10, 5].map(radius => Path.circle([0, 0], radius))
+    const group = new Group([art, mask])
+    mask.clipMask = true
+    group.clipped = true
+    equals(art.clipMask, false, 'keeps the mask')
+    equals(mask.clipMask, true)
+    group.clipped = false
+    equals(mask.clipMask, false, 'releases the mask')
+    equals(group.clipped, false)
+    group.clipped = true
+    equals(art.clipMask, true, 'the first child without a mask')
+    equals(mask.clipMask, false)
+  })
+
   test('Clipping with a group that is clipped itself (#1618)', () => {
     function createClipped(clipItem) {
       clipItem.clipMask = true
