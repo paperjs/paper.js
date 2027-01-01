@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Jan 1 21:37:20 2027 +0100
+ * Date: Fri Jan 1 21:38:18 2027 +0100
  *
  ***
  *
@@ -11371,6 +11371,7 @@ var paper = (function() {
 			this._setItem(item);
 		}
 		_setItem(item) {
+			if (this._item) checkCycle(this._item, [item]);
 			if (item._symbol) item = item.clone(false);
 			const getPlacements = (item) => {
 				const placements = item.getItems({ class: SymbolItem });
@@ -15605,13 +15606,16 @@ var paper = (function() {
 //#region src/item/container.ts
 /**
 	* Inserts the items that the owner takes as its children. Those that it
-	* doesn't take stay where they are, as does what would contain itself.
+	* doesn't take stay where they are, as does what would contain itself. Throws if
+	* a definition would contain itself through its symbol items or patterns.
 	*
 	* @private
 	*/
 	function insertItems(owner, index, items) {
 		const accepted = owner._acceptItems(items);
-		return moveItems(owner, index, (accepted.length > 1 ? [...new Set(accepted)] : accepted).filter((item) => item != null && item !== owner && !(owner instanceof Item && owner.isDescendant(item))));
+		const list = (accepted.length > 1 ? [...new Set(accepted)] : accepted).filter((item) => item != null && item !== owner && !(owner instanceof Item && owner.isDescendant(item)));
+		if (owner instanceof Item) checkCycle(owner, list);
+		return moveItems(owner, index, list);
 	}
 	/**
 	* Inserts one item as insertItems() does, where there is an owner. Projects
@@ -17034,6 +17038,7 @@ var paper = (function() {
 		}
 		set definition(definition) {
 			if (this._parent || this._symbol) {
+				checkCycle(this, [definition._item], definition);
 				this._definition?._placements.delete(this);
 				definition._placements.add(this);
 			}
@@ -18634,6 +18639,16 @@ var paper = (function() {
 			}
 		}
 		return colors;
+	}
+	function checkCycle(owner, items, placed) {
+		let root = owner;
+		while (root._parent) root = root._parent;
+		const definition = root._symbol;
+		if (definition) {
+			const used = new Set(placed ? [placed] : []);
+			for (const item of items) addDefinitions(used, item);
+			if (used.has(definition)) throw new Error("Unable to use a definition inside itself.");
+		}
 	}
 
 //#endregion

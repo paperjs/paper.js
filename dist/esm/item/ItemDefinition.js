@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Definition, Item, SymbolItem, clearBoundsCache, equals, serialize } from "../internal.js";
+import { ChangeFlag, Definition, Item, SymbolItem, checkCycle, clearBoundsCache, equals, serialize } from "../internal.js";
 // The private base of SymbolDefinition and PatternDefinition, which hold an
 // item outside of the scene graph that other items draw. The item refers back
 // to its definition through Item#_symbol, which Item#_changed() notifies:
@@ -34,6 +34,9 @@ export class ItemDefinition extends Definition {
         this._setItem(item);
     }
     _setItem(item) {
+        if (this._item) {
+            checkCycle(this._item, [item]);
+        }
         // Make sure we're not stealing another definition's item
         if (item._symbol) {
             item = item.clone(false);

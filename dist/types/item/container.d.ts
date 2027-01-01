@@ -2,7 +2,8 @@ import { Item, Project } from '../internal.ts';
 import type { InsertOptions } from './props.ts';
 /**
  * Inserts the items that the owner takes as its children. Those that it
- * doesn't take stay where they are, as does what would contain itself.
+ * doesn't take stay where they are, as does what would contain itself. Throws if
+ * a definition would contain itself through its symbol items or patterns.
  *
  * @private
  */

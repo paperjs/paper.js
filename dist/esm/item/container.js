@@ -9,10 +9,11 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Item, Layer, Project, findFeature, getScope, splice } from "../internal.js";
+import { ChangeFlag, Item, Layer, Project, checkCycle, findFeature, getScope, splice } from "../internal.js";
 /**
  * Inserts the items that the owner takes as its children. Those that it
- * doesn't take stay where they are, as does what would contain itself.
+ * doesn't take stay where they are, as does what would contain itself. Throws if
+ * a definition would contain itself through its symbol items or patterns.
  *
  * @private
  */
@@ -24,6 +25,9 @@ export function insertItems(owner, index, items) {
     const list = unique.filter((item) => (item != null &&
         item !== owner &&
         !(owner instanceof Item && owner.isDescendant(item))));
+    if (owner instanceof Item) {
+        checkCycle(owner, list);
+    }
     return moveItems(owner, index, list);
 }
 /**
