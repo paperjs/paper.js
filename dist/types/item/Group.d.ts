@@ -102,7 +102,8 @@ export declare class Group extends Item {
     /**
      * Specifies whether the group item is to be clipped. When setting to
      * `true`, the first child in the group is automatically defined as the
-     * clipping mask.
+     * clipping mask, unless another child already is. When setting to `false`,
+     * the clipping mask is released, wherever it is in the group.
      *
      * @example {@paperscript}
      * var star = Path.star({

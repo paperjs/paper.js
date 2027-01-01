@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Thu Dec 31 00:38:43 2026 +0100
+ * Date: Thu Dec 31 18:06:46 2026 +0100
  */
 var paper = (function() {
 
@@ -15702,7 +15702,8 @@ var paper = (function() {
 		/**
 		* Specifies whether the group item is to be clipped. When setting to
 		* `true`, the first child in the group is automatically defined as the
-		* clipping mask.
+		* clipping mask, unless another child already is. When setting to `false`,
+		* the clipping mask is released, wherever it is in the group.
 		*
 		* @example {@paperscript}
 		* var star = Path.star({
@@ -15733,8 +15734,8 @@ var paper = (function() {
 			return !!this._getClipItem();
 		}
 		set clipped(clipped) {
-			const child = this.firstChild;
-			if (child) child.clipMask = clipped;
+			const item = this._getClipItem() ?? this.firstChild;
+			if (item) item.clipMask = clipped;
 		}
 		/**
 		* Replaces the group with its children, which keep their place: the
