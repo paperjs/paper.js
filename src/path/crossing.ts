@@ -12,12 +12,15 @@
 
 import {
   CURVETIME_EPSILON,
+  CompoundPath,
+  Curve,
   classifyCurve,
   getCurveLength,
   getCurvePeaks,
-  getCurveTangent
+  getCurvePoint,
+  getCurveTangent,
+  getCurveValues
 } from '../internal.ts'
-import type { Curve } from './Curve.ts'
 import type { CurveLocation } from './CurveLocation.ts'
 
 // The part of a curve's length to step away from an intersection by, where
@@ -53,12 +56,13 @@ export function isCrossing(location: CurveLocation): boolean {
   //   handled accordingly further down.
   // - If t1 / t2 are at the end, step to the next curve. Open paths have
   //   no previous and next curves at their ends.
+  // - Compare them where they meet, through the matrices of their paths.
   const curve1 = location.curve!
   const curve2 = intersection.curve!
-  const c1 = t1 < tMin ? curve1.previous : curve1
-  const c2 = t1 > tMax ? curve1.next : curve1
-  const c3 = t2 < tMin ? curve2.previous : curve2
-  const c4 = t2 > tMax ? curve2.next : curve2
+  const c1 = getPlacedCurve(t1 < tMin ? curve1.previous : curve1)
+  const c2 = getPlacedCurve(t1 > tMax ? curve1.next : curve1)
+  const c3 = getPlacedCurve(t2 < tMin ? curve2.previous : curve2)
+  const c4 = getPlacedCurve(t2 > tMax ? curve2.next : curve2)
   if (!c1 || !c2 || !c3 || !c4) return false
 
   // Calculate unambiguous angles for all 4 tangents at the intersection:
@@ -101,7 +105,7 @@ export function isCrossing(location: CurveLocation): boolean {
     addOffsets(c3, true)
     addOffsets(c4, false)
   }
-  const { point } = location
+  const point = getCurvePoint(getPlacedCurve(curve1).values, t1)
   // The shared unambiguous offset is the shortest one on all curves:
   const offset = min(...offsets)
   // The offset is within all four curves, so they have points there:
@@ -126,4 +130,20 @@ export function isCrossing(location: CurveLocation): boolean {
       (isInRange(a1, a4, a3) !== isInRange(a2, a4, a3))
     : (isInRange(a3, a1, a2) !== isInRange(a4, a1, a2)) &&
       (isInRange(a3, a2, a1) !== isInRange(a4, a2, a1))
+}
+
+// Returns the curve in the coordinates of the parent of its path item, where
+// the curves of intersections meet: the curve itself, unless its path or the
+// compound path around it keeps a matrix.
+export function getPlacedCurve<T extends Curve | null>(curve: T): Curve | T {
+  const path = curve?._path
+  const parent = path?._parent
+  const item = parent instanceof CompoundPath ? parent : path
+  const matrix = (
+    path &&
+    item?._getChildMatrix(path, item._matrix)?._orNullIfIdentity()
+  )
+  return curve && matrix
+    ? new Curve(getCurveValues(curve._segment1, curve._segment2, matrix))
+    : curve
 }

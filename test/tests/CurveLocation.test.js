@@ -11,7 +11,7 @@
  */
 
 import { describe } from 'vitest'
-import { Path, Point } from 'paper'
+import { CompoundPath, Path, Point } from 'paper'
 import { equals, test } from '../helpers.js'
 
 describe('CurveLocation', () => {
@@ -68,6 +68,57 @@ describe('CurveLocation', () => {
     // Locations that aren't intersections do neither:
     const location = line.getLocationAt(10)
     equals([location.isCrossing(), location.isTouching()], [false, false])
+  })
+
+  test('#isCrossing() and #isTouching() through matrices that paths keep', () => {
+    const line = new Path([[-100, 0], [100, 0]])
+    // Turns the path by its matrix, as far as its segments are turned back:
+    const turn = (path, angle) => {
+      path.rotate(-angle, [0, 0])
+      path.applyMatrix = false
+      return path.rotate(angle, [0, 0])
+    }
+    const check = (path, crossing, touching, message) => {
+      for (const [path1, path2] of [[line, path], [path, line]]) {
+        const locations = path1.getIntersections(path2)
+        equals(
+          locations.map(location => location.isCrossing()),
+          crossing,
+          message
+        )
+        equals(
+          locations.map(location => location.isTouching()),
+          touching,
+          message
+        )
+        equals(
+          path1.getCrossings(path2).length,
+          crossing.filter(Boolean).length,
+          message
+        )
+      }
+    }
+    const createDiamond = () =>
+      Path.regularPolygon({ center: [0, 0], sides: 4, radius: 50 }).rotate(45)
+    const arch = new Path([
+      { point: [-50, 60], handleOut: [25, -80] },
+      { point: [50, 60], handleIn: [-25, -80] }
+    ])
+
+    check(turn(arch, 90), [false], [true], 'arch on the line')
+    check(turn(createDiamond(), 90), [true, true], [false, false], 'corners')
+    check(
+      new CompoundPath({ children: [turn(createDiamond(), 90)] }),
+      [true, true],
+      [false, false],
+      'child of a compound path'
+    )
+    check(
+      turn(new CompoundPath({ children: [createDiamond()] }), 90),
+      [true, true],
+      [false, false],
+      'compound path'
+    )
   })
 
   test('CurveLocation#segment follows changes of the path', () => {
