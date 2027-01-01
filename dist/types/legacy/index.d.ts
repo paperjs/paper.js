@@ -5,6 +5,9 @@
  * already. Classes of your own need to be registered first, see
  * `registerClasses()`.
  *
+ * Files of your own that hold several exported values need each of them
+ * converted on its own, as each can have definitions.
+ *
  * In these versions, `['Path', {…}]` always described a path, also where it was
  * meant as a list in {@link Item#data}, so that becomes one too.
  *
