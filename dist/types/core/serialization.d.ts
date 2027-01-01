@@ -35,7 +35,8 @@ export declare function serialize(object: any, options?: Partial<JsonOptions> | 
  * Deserializes from parsed JSON data. A simple convention is followed: Array
  * values with a string at the first position are links to deserializable
  * types through the registered classes, and the values following in the array
- * are the arguments to their constructor. Any other value is passed on
+ * are the arguments to their constructor. Lists of data that would read as such
+ * links start with `'Array'`, which is left out. Any other value is passed on
  * unmodified. The passed json data is recursively traversed and converted,
  * leaves first. References of the form `['@key']` are passed to the optional
  * `resolve(key)`, for definitions that the importer provides.

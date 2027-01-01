@@ -86,6 +86,13 @@ export function serialize(object, options, compact, dictionary) {
     }
     else if (Array.isArray(object)) {
         result = object.map(value => serialize(value, options, compact, dictionary));
+        // Mark lists that would otherwise import as types or references:
+        const name = object[0];
+        if (typeof name === 'string' && (name === 'Array' ||
+            name in classes ||
+            object.length === 1 && /^[#@]/.test(name))) {
+            result.unshift('Array');
+        }
     }
     else if (isPlainObject(object)) {
         result = {};
@@ -107,7 +114,8 @@ export function serialize(object, options, compact, dictionary) {
  * Deserializes from parsed JSON data. A simple convention is followed: Array
  * values with a string at the first position are links to deserializable
  * types through the registered classes, and the values following in the array
- * are the arguments to their constructor. Any other value is passed on
+ * are the arguments to their constructor. Lists of data that would read as such
+ * links start with `'Array'`, which is left out. Any other value is passed on
  * unmodified. The passed json data is recursively traversed and converted,
  * leaves first. References of the form `['@key']` are passed to the optional
  * `resolve(key)`, for definitions that the importer provides.
@@ -134,8 +142,8 @@ export function deserialize(json, create, resolve) {
                 }
             }
             const ctor = classes[name];
-            // Skip first type entry for arguments.
-            res = (ctor ? json.slice(1) : json).map(convert);
+            // Skip first type entry for arguments, and the mark of lists.
+            res = (ctor || name === 'Array' ? json.slice(1) : json).map(convert);
             if (ctor) {
                 // Create serialized type and pass collected arguments to
                 // constructor(). If a create method is provided, handle our own

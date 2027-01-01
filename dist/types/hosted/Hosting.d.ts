@@ -163,13 +163,16 @@ declare module '../item/Project.ts' {
          *   them when their bounds are needed, and again after the host sent
          *   their record again.
          * - `getContent(key)`, which returns the node's own content in the form
-         *   of {@link Item#importJson(json)}, without children. Linked text
-         *   gives `linked`, the keys of its story's text items in order, and
-         *   leaves out its story. Rasters give their `size` without a `source`
-         *   and `crossOrigin`, and those whose image is linked to a file give
-         *   `linked`, the file's `file://` URL, see {@link Raster#linked}. The
-         *   JSON of new and changed rasters gives it too, and their `source`
-         *   if their pixels loaded: hosts that can't link to files embed these.
+         *   of {@link Item#importJson(json)}, without children. Its `data` has
+         *   the form that `exportJson(data)` gives, where lists that look like
+         *   references or types are marked, e.g. `['Array', '@home']` for
+         *   `['@home']`. Linked text gives `linked`, the keys of its story's
+         *   text items in order, and leaves out its story. Rasters give their
+         *   `size` without a `source` and `crossOrigin`, and those whose image
+         *   is linked to a file give `linked`, the file's `file://` URL, see
+         *   {@link Raster#linked}. The JSON of new and changed rasters gives it
+         *   too, and their `source` if their pixels loaded: hosts that can't
+         *   link to files embed these.
          * - `getImage(key)`, for rasters, which returns the node's pixels as a
          *   canvas with a 2D context, of the size that `getContent()` gives.
          *   Rasters load them on first access to their pixels, and Paper.js

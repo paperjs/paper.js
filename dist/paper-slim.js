@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Jan 1 21:00:39 2027 +0100
+ * Date: Fri Jan 1 21:37:20 2027 +0100
  */
 var paper = (function() {
 
@@ -919,8 +919,11 @@ var paper = (function() {
 			result = object._serialize(options, dictionary);
 			const name = object.className;
 			if (name && !object._compactSerialize && (isRoot || !compact) && result[0] !== name) result.unshift(name);
-		} else if (Array.isArray(object)) result = object.map((value) => serialize(value, options, compact, dictionary));
-		else if (isPlainObject(object)) {
+		} else if (Array.isArray(object)) {
+			result = object.map((value) => serialize(value, options, compact, dictionary));
+			const name = object[0];
+			if (typeof name === "string" && (name === "Array" || name in classes$1 || object.length === 1 && /^[#@]/.test(name))) result.unshift("Array");
+		} else if (isPlainObject(object)) {
 			result = {};
 			for (const [key, value] of Object.entries(object)) result[key] = serialize(value, options, compact, dictionary);
 		} else if (typeof object === "number") result = formatter.number(object);
@@ -931,7 +934,8 @@ var paper = (function() {
 	* Deserializes from parsed JSON data. A simple convention is followed: Array
 	* values with a string at the first position are links to deserializable
 	* types through the registered classes, and the values following in the array
-	* are the arguments to their constructor. Any other value is passed on
+	* are the arguments to their constructor. Lists of data that would read as such
+	* links start with `'Array'`, which is left out. Any other value is passed on
 	* unmodified. The passed json data is recursively traversed and converted,
 	* leaves first. References of the form `['@key']` are passed to the optional
 	* `resolve(key)`, for definitions that the importer provides.
@@ -948,7 +952,7 @@ var paper = (function() {
 					if (resolve && name.startsWith("@")) return resolve(name.slice(1));
 				}
 				const ctor = classes$1[name];
-				res = (ctor ? json.slice(1) : json).map(convert);
+				res = (ctor || name === "Array" ? json.slice(1) : json).map(convert);
 				if (ctor) res = create ? create(ctor, res, json === root) : new ctor(...res);
 			} else if (isPlainObject(json)) {
 				res = {};
@@ -15535,9 +15539,11 @@ var paper = (function() {
 	* exported. Items are created without being inserted, except for layers,
 	* which go into the active project, unless they are inside other items.
 	*
-	* In projects whose host has definitions, see `paper/hosted`, a list that holds
-	* only one string starting with `@` refers to the definition of that key, so
-	* data such as `['@home']` can't be imported there.
+	* In JSON, lists that start with the name of a class describe an object, and
+	* `['#id']` and `['@key']` are references, the latter to definitions of the host,
+	* see `paper/hosted`. `exportJson()` marks lists of plain data that look like
+	* these with a leading `'Array'`, e.g. `['Array', '@home']` for `['@home']`, as
+	* JSON that is written by other means has to.
 	*
 	* @param json the JSON data to import
 	* @return the imported value
