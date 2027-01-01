@@ -114,6 +114,26 @@ describe('Item Cloning', () => {
     cloneAndCompare(group)
   })
 
+  test('Group#clone() keeps the names of its children', () => {
+    const group = new Group({ name: 'Group' })
+    const inner = new Group({ name: 'Inner', parent: group })
+    const createLeaf = parent =>
+      Path.circle({ center: [0, 0], radius: 10, name: 'Leaf', parent })
+    createLeaf(group)
+    createLeaf(group)
+    createLeaf(inner)
+    const getNames = ({ children }) => children.map(({ name }) => name)
+    const copy = group.clone()
+    equals(copy.name, 'Group 1')
+    for (const item of [group, copy, copy.clone(), group.clone(false)]) {
+      equals(getNames(item), ['Inner', 'Leaf', 'Leaf'])
+      equals(getNames(item.children.Inner), ['Leaf'])
+      equals(item.children.Leaf === item.children[1], true)
+    }
+    const definition = new SymbolDefinition(group).clone().clone()
+    equals(getNames(definition.item), ['Inner', 'Leaf', 'Leaf'])
+  })
+
   test('PointText#clone()', () => {
     const pointText = new PointText(new Point(50, 50))
     pointText.content = 'test'

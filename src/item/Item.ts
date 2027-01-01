@@ -1915,7 +1915,13 @@ export class Item extends Emitter {
       moveItems(
         this,
         undefined,
-        children.map(child => child.clone(false))
+        children.map(child => {
+          const copy = child.clone(false)
+          // Cloning renames it for the parent of the original, but the names
+          // aren't taken in this one:
+          copy._name = child._name
+          return copy
+        })
       )
     }
   }
