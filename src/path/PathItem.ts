@@ -1539,9 +1539,12 @@ export abstract class PathItem extends Item {
    * the result covers the areas inside any of them or this path. Each
    * path keeps its own fill rule.
    *
-   * @option [options.insert=true] {Boolean} whether the resulting item
-   *     should be inserted back into the scene graph, above all paths
-   *     involved in the operation
+   * @option [options.insert=settings.insertItems] {Boolean} whether the
+   *     resulting item should be inserted into the scene graph. It is placed
+   *     in the parent of this path, right above the topmost of the involved
+   *     paths in that parent, and below any items further up. If this path
+   *     has no parent, the result isn't inserted either. Use
+   *     {@link Item#bringToFront()} to move it to the top
    *
    * @param path the path or paths to unite with
    * @param options the boolean operation options
@@ -1560,6 +1563,16 @@ export abstract class PathItem extends Item {
    * }
    * var result = circles[0].unite(circles.slice(1));
    * result.fillColor = 'red';
+   *
+   * @example {@paperscript}
+   * // Chaining operations: As the united path isn't inserted, neither is the
+   * // final result, until we add it to the layer:
+   * var circle1 = Path.circle([40, 50], 25);
+   * var circle2 = Path.circle([70, 50], 25);
+   * var hole = Path.circle([55, 50], 10);
+   * var result = circle1.unite(circle2, { insert: false }).subtract(hole);
+   * result.fillColor = 'red';
+   * project.activeLayer.addChild(result);
    */
   unite(path?: PathItem | PathItem[], options?: BooleanOptions): PathItem {
     return traceBoolean(this, path, 'unite', options)
@@ -1571,9 +1584,12 @@ export abstract class PathItem extends Item {
    * paths, the result covers the areas inside all of them and this path.
    * Each path keeps its own fill rule.
    *
-   * @option [options.insert=true] {Boolean} whether the resulting item
-   *     should be inserted back into the scene graph, above all paths
-   *     involved in the operation
+   * @option [options.insert=settings.insertItems] {Boolean} whether the
+   *     resulting item should be inserted into the scene graph. It is placed
+   *     in the parent of this path, right above the topmost of the involved
+   *     paths in that parent, and below any items further up. If this path
+   *     has no parent, the result isn't inserted either. Use
+   *     {@link Item#bringToFront()} to move it to the top
    * @option [options.trace=true] {Boolean} whether the tracing method is
    *     used, treating all paths as areas when determining which parts
    *     of the paths are to be kept in the result, or whether the first
@@ -1600,9 +1616,12 @@ export abstract class PathItem extends Item {
    * paths, the result covers the areas inside this path and outside all
    * of them. Each path keeps its own fill rule.
    *
-   * @option [options.insert=true] {Boolean} whether the resulting item
-   *     should be inserted back into the scene graph, above all paths
-   *     involved in the operation
+   * @option [options.insert=settings.insertItems] {Boolean} whether the
+   *     resulting item should be inserted into the scene graph. It is placed
+   *     in the parent of this path, right above the topmost of the involved
+   *     paths in that parent, and below any items further up. If this path
+   *     has no parent, the result isn't inserted either. Use
+   *     {@link Item#bringToFront()} to move it to the top
    * @option [options.trace=true] {Boolean} whether the tracing method is
    *     used, treating all paths as areas when determining which parts
    *     of the paths are to be kept in the result, or whether the first
@@ -1628,9 +1647,12 @@ export abstract class PathItem extends Item {
    * an array of paths, the result covers the areas inside an odd number
    * of the paths, this one included. Each path keeps its own fill rule.
    *
-   * @option [options.insert=true] {Boolean} whether the resulting item
-   *     should be inserted back into the scene graph, above all paths
-   *     involved in the operation
+   * @option [options.insert=settings.insertItems] {Boolean} whether the
+   *     resulting item should be inserted into the scene graph. It is placed
+   *     in the parent of this path, right above the topmost of the involved
+   *     paths in that parent, and below any items further up. If this path
+   *     has no parent, the result isn't inserted either. Use
+   *     {@link Item#bringToFront()} to move it to the top
    *
    * @param path the path or paths to exclude the
    *     intersection of
@@ -1652,9 +1674,12 @@ export abstract class PathItem extends Item {
    * outside and inside the other one, as {@link #subtract(path)} and
    * {@link #intersect(path)} return them.
    *
-   * @option [options.insert=true] {Boolean} whether the resulting item
-   *     should be inserted back into the scene graph, above both paths
-   *     involved in the operation
+   * @option [options.insert=settings.insertItems] {Boolean} whether the
+   *     resulting item should be inserted into the scene graph. It is placed
+   *     in the parent of this path, right above the topmost of the involved
+   *     paths in that parent, and below any items further up. If this path
+   *     has no parent, the result isn't inserted either. Use
+   *     {@link Item#bringToFront()} to move it to the top
    * @option [options.trace=true] {Boolean} whether the tracing method is
    *     used, treating both paths as areas when determining which parts
    *     of the paths are to be kept in the result, or whether the first
@@ -1767,8 +1792,9 @@ export abstract class PathItem extends Item {
    *     {@values 'miter', 'round', 'bevel'}
    * @option [options.miterLimit=10] {Number} the limit of miter corners,
    *     see {@link Style#miterLimit}
-   * @option [options.insert=true] {Boolean} whether the resulting item
-   *     should be inserted back into the scene graph, above this path
+   * @option [options.insert=settings.insertItems] {Boolean} whether the
+   *     resulting item should be inserted into the scene graph, right above
+   *     this path
    *
    * @param distance the distance to offset the path item by
    * @param options the offset options
@@ -1811,8 +1837,9 @@ export abstract class PathItem extends Item {
    *     the dashes
    * @option [options.dashAlignment=this.dashAlignment] {String} how the
    *     dashes sit along the stroke: {@values 'exact', 'corners'}
-   * @option [options.insert=true] {Boolean} whether the resulting item
-   *     should be inserted back into the scene graph, above this path
+   * @option [options.insert=settings.insertItems] {Boolean} whether the
+   *     resulting item should be inserted into the scene graph, right above
+   *     this path
    *
    * @param options the outline options
    * @return the resulting path item
@@ -1848,9 +1875,9 @@ export abstract class PathItem extends Item {
    *     into the pattern at which the dashes start
    * @option [options.dashAlignment=this.dashAlignment] {String} how the
    *     dashes sit along the stroke: {@values 'exact', 'corners'}
-   * @option [options.insert=true] {Boolean} whether the resulting group
-   *     should be inserted back into the scene graph, above this path
-   *     item
+   * @option [options.insert=settings.insertItems] {Boolean} whether the
+   *     resulting group should be inserted into the scene graph, right above
+   *     this path item
    *
    * @param options the dash options
    * @return the dashes, as a new group of paths
