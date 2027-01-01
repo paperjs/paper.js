@@ -485,6 +485,17 @@ describe('SvgExport', () => {
     node.setAttribute('data-paper-item', JSON.stringify(stored))
     const copy = paper.project.importSvg(node, { fetchImages: false })
     equals(copy.className, 'Path', 'as drawn')
+    // Also where the source is an argument of the constructor:
+    stored.item = { $Raster: ['file:///etc/image.png'] }
+    node.setAttribute('data-paper-item', JSON.stringify(stored))
+    equals(
+      paper.project.importSvg(node, { fetchImages: false }).className,
+      'Path'
+    )
+    // Prereleases of 1.0 stored items in another form:
+    stored.item = ['Path', {}]
+    node.setAttribute('data-paper-item', JSON.stringify(stored))
+    equals(paper.project.importSvg(node).className, 'Path', 'as drawn')
     // Rasters with their image data need no fetching:
     stored.item = new Raster({
       source: 'data:image/gif;base64,R0lGODlhAQABAAAAACw='

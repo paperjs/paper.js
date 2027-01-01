@@ -1715,12 +1715,13 @@ describe('SceneSync', () => {
           calls.push(['getContent', key])
           const node = doc.getItem({ id: key })
           const json = node.exportJson({ asString: false })
-          if (json[0] !== 'CompoundPath') {
-            delete json[1].children
+          const props = json['$' + node.className]
+          if (!(node instanceof CompoundPath)) {
+            delete props.children
           }
           if (node instanceof Raster) {
-            delete json[1].source
-            delete json[1].crossOrigin
+            delete props.source
+            delete props.crossOrigin
           }
           return json
         },

@@ -175,6 +175,9 @@ describe('TextRange', () => {
     const copy = createText('')
     copy.runs = text.runs
     equals(copy.getRange(4, 9).fontSize, 8, `from another text's runs`)
+    equals(copy.getRange(4, 9).fillColor, new Color('blue'), 'with their color')
+    copy.getRange(4, 9).fillColor.red = 1
+    equals(text.getRange(4, 9).fillColor, new Color('blue'), 'not shared')
   })
 
   test('Runs set to their own text keep their styles', () => {
@@ -213,7 +216,7 @@ describe('TextRange', () => {
     equals(imported.paragraphs[1].justification, 'right', 'importJson()')
     const plain = createText('Plain')
     equals(
-      JSON.parse(plain.exportJson())[1].runs,
+      JSON.parse(plain.exportJson()).$PointText.runs,
       undefined,
       'one style throughout serializes as before'
     )
@@ -271,7 +274,7 @@ describe('TextRange', () => {
     const text = createText('One\nTwo')
     text.getRange(0, 3).fontSize = 10.12345
     text.paragraphs[1].indentStart = 4.56789
-    const json = JSON.parse(text.exportJson({ precision: 2 }))[1]
+    const json = JSON.parse(text.exportJson({ precision: 2 })).$PointText
     equals(json.runs[0].fontSize, 10.12, 'run')
     equals(json.paragraphs[1].indentStart, 4.57, 'paragraph')
   })
@@ -575,7 +578,7 @@ describe('TextRange', () => {
       return json
     })
     equals(
-      JSON.stringify(JSON.parse(text.exportJson())[1].runs),
+      JSON.stringify(JSON.parse(text.exportJson()).$PointText.runs),
       JSON.stringify(runs),
       'their content and character properties'
     )

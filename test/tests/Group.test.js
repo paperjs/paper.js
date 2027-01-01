@@ -418,14 +418,14 @@ describe('Group', () => {
     equals(group.isolated, true, 'isolated')
     equals(
       group.exportJson(),
-      '["Group",{"applyMatrix":true,"isolated":true}]',
+      '{"$Group":{"applyMatrix":true,"isolated":true}}',
       'exportJson()'
     )
     // Buffered groups read as isolated, but don't store it, so turning
     // buffered off after a round trip leaves them unisolated:
     const buffered = new Group({ buffered: true })
     const json = buffered.exportJson()
-    equals(json, '["Group",{"applyMatrix":true,"buffered":true}]', 'buffered')
+    equals(json, '{"$Group":{"applyMatrix":true,"buffered":true}}', 'buffered')
     const imported = new Group().importJson(json)
     imported.buffered = false
     equals(imported.isolated, false, 'unisolated after a round trip')

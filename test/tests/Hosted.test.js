@@ -119,38 +119,43 @@ describe('Hosted', () => {
         host.calls.push(['getContent', key])
         const node = host.getNode(key)
         let json = node.exportJson({ asString: false })
+        const type = '$' + node.className
+        const isShared = '$definitions' in json
+        if (isShared) {
+          json = json.$root
+        }
+        const props = json[type]
         // Items refer to the definitions that the host shares by key:
-        if (json[0][0] === 'dictionary') {
-          json = json[1]
+        if (isShared) {
           for (const name of ['fillColor', 'strokeColor']) {
             if (node[name]?.type === 'pattern') {
-              json[1][name][1] = host.getReference(node[name].pattern)
+              props[name][1] = host.getReference(node[name].pattern)
             }
             if (node[name]?.swatch) {
-              json[1][name][1] = host.getReference(node[name].swatch)
+              props[name][1] = host.getReference(node[name].swatch)
             }
           }
           if (node instanceof SymbolItem) {
-            json[1].definition = host.getReference(node.definition)
+            props.definition = host.getReference(node.definition)
           }
         }
         // Selection comes through the flags, and the children of
         // containers through getChildren():
-        delete json[1].selected
-        if (json[0] !== 'CompoundPath') {
-          delete json[1].children
+        delete props.selected
+        if (!(node instanceof CompoundPath)) {
+          delete props.children
         }
         // Rasters give their pixels through getImage():
         if (node instanceof Raster) {
-          delete json[1].source
-          delete json[1].crossOrigin
+          delete props.source
+          delete props.crossOrigin
         }
         // Linked text gives its story through getStory():
         if (node instanceof TextItem && node.isLinked()) {
-          json[1].linked = node.story.textItems.map(item => item.id)
-          for (const name in json[1]) {
+          props.linked = node.story.textItems.map(item => item.id)
+          for (const name in props) {
             if (host.isStoryKey(node, name)) {
-              delete json[1][name]
+              delete props[name]
             }
           }
         }
@@ -166,7 +171,7 @@ describe('Hosted', () => {
       getStory(key) {
         host.calls.push(['getStory', key])
         const node = host.getNode(key),
-          props = node.exportJson({ asString: false })[1],
+          props = Object.values(node.exportJson({ asString: false }))[0],
           story = {}
         for (const name in props) {
           if (host.isStoryKey(node, name)) {
@@ -198,27 +203,27 @@ describe('Hosted', () => {
         return JSON.parse(
           JSON.stringify(
             definition instanceof SwatchDefinition
-              ? [
-                  'SwatchDefinition',
-                  {
+              ? {
+                  $SwatchDefinition: {
                     color: definition.color.components,
                     name,
                     global: definition.global,
                     spot: definition.spot
                   }
-                ]
+                }
               : definition instanceof PatternDefinition
-                ? [
-                    'PatternDefinition',
-                    definition.item,
-                    {
-                      size: definition.size,
-                      spacing: definition.spacing,
-                      shift: definition.shift,
-                      name
-                    }
-                  ]
-                : ['SymbolDefinition', definition.item, { name }]
+                ? {
+                    $PatternDefinition: [
+                      definition.item,
+                      {
+                        size: definition.size,
+                        spacing: definition.spacing,
+                        shift: definition.shift,
+                        name
+                      }
+                    ]
+                  }
+                : { $SymbolDefinition: [definition.item, { name }] }
           )
         )
       },
@@ -231,7 +236,7 @@ describe('Hosted', () => {
 
       getReference(definition) {
         for (const [key, value] of host.definitions) {
-          if (value === definition) return [`@${key}`]
+          if (value === definition) return { $: key }
         }
       },
 
@@ -861,7 +866,7 @@ describe('Hosted', () => {
     circle.data = { profile: [1] }
     changes = project.takeChanges()
     equals(changes.length, 1)
-    equals(circle.exportJson({ asString: false })[1].data, { profile: [1] })
+    equals(circle.exportJson({ asString: false }).$Path.data, { profile: [1] })
   })
 
   test('takeChanges() only checks the data of items that have any', () => {
@@ -1227,12 +1232,12 @@ describe('Hosted', () => {
     const { raster } = res
     res.host.takeCalls()
     const json = raster.exportJson({ asString: false })
-    equals(json[1].source, undefined)
-    equals(json[1].size, [4, 2])
+    equals(json.$Raster.source, undefined)
+    equals(json.$Raster.size, [4, 2])
     equals(res.host.takeCalls(), [['getContent', raster.key]])
     raster.getPixel(0, 0)
     equals(
-      /^data:/.test(raster.exportJson({ asString: false })[1].source),
+      /^data:/.test(raster.exportJson({ asString: false }).$Raster.source),
       true
     )
   })
@@ -1282,7 +1287,7 @@ describe('Hosted', () => {
     equals(raster.key, null)
     equals(raster.getPixel(0, 0), new Color(1, 0, 0, 1))
     equals(
-      /^data:/.test(raster.exportJson({ asString: false })[1].source),
+      /^data:/.test(raster.exportJson({ asString: false }).$Raster.source),
       true
     )
   })
@@ -1296,7 +1301,7 @@ describe('Hosted', () => {
     host.getContent = key => {
       const json = getContent(key)
       if (host.links[key]) {
-        json[1].linked = host.links[key]
+        json.$Raster.linked = host.links[key]
       }
       return json
     }
@@ -1363,7 +1368,7 @@ describe('Hosted', () => {
     equals(changes.length, 1)
     equals(changes[0].item === raster, true)
     equals((changes[0].flags & ChangeFlag.METADATA) !== 0, true)
-    equals(raster.exportJson({ asString: false })[1].linked, undefined)
+    equals(raster.exportJson({ asString: false }).$Raster.linked, undefined)
   })
 
   test('invalidate() links and embeds rasters as the host does', () => {
@@ -1399,12 +1404,12 @@ describe('Hosted', () => {
   test('Linked rasters export their link, and their pixels once loaded', () => {
     const { raster } = createLinkedRaster()
     let json = raster.exportJson({ asString: false })
-    equals(json[1].linked, 'file:///images/red.png')
-    equals(json[1].source, undefined)
+    equals(json.$Raster.linked, 'file:///images/red.png')
+    equals(json.$Raster.source, undefined)
     raster.getPixel(0, 0)
     json = raster.exportJson({ asString: false })
-    equals(json[1].linked, 'file:///images/red.png')
-    equals(/^data:/.test(json[1].source), true)
+    equals(json.$Raster.linked, 'file:///images/red.png')
+    equals(/^data:/.test(json.$Raster.source), true)
     // Outside the host, the imported raster embeds by itself:
     const imported = new Project().importJson(json)
     equals(imported.linked, 'file:///images/red.png')
@@ -1625,7 +1630,7 @@ describe('Hosted', () => {
     equals(blend.steps, 5)
     equals(
       blend.exportJson(),
-      '["TestBlend",{"applyMatrix":false,"steps":5}]'
+      '{"$TestBlend":{"applyMatrix":false,"steps":5}}'
     )
     blend.addChild(Path.circle({ center: [0, 0], radius: 10 }))
     equals(blend.children.length, 1)
@@ -1723,7 +1728,7 @@ describe('Hosted', () => {
       const text =
           json === null
             ? host.getNode(key)
-            : new paper[json[0]]({
+            : new paper[Object.keys(json)[0].slice(1)]({
                 insert: false
               }).importJson(json),
         lines = text._layOut()
@@ -1937,7 +1942,7 @@ describe('Hosted', () => {
   test('Imported text leaves out the current text style', () => {
     const { project } = createHostedText()
     project.currentTextStyle = { fontSize: 77 }
-    const text = project.importJson('["PointText",{"content":"Hello"}]')
+    const text = project.importJson('{"$PointText":{"content":"Hello"}}')
     equals(text.fontSize, 12, 'JSON has the default for what it leaves out')
     const group = project.importSvg(
       '<svg xmlns="http://www.w3.org/2000/svg">' +
@@ -2245,15 +2250,14 @@ describe('Hosted', () => {
   test('Symbol items share the symbol definitions of the host', () => {
     const res = createHostedDefinitions(),
       { star, other } = res.project.layers[0].children
-    equals(res.host.getContent(star.key), [
-      'SymbolItem',
-      {
+    equals(res.host.getContent(star.key), {
+      $SymbolItem: {
         applyMatrix: false,
         matrix: [1, 0, 0, 1, 100, 100],
         name: 'star',
-        definition: ['@symbol/Star']
+        definition: { $: 'symbol/Star' }
       }
-    ])
+    })
     const { definition } = star
     equals(definition instanceof SymbolDefinition, true)
     equals(other.definition === definition, true, 'one definition')
@@ -2264,19 +2268,18 @@ describe('Hosted', () => {
   test('Shared definitions export as references to their keys', () => {
     const res = createHostedDefinitions(),
       { first, star } = res.project.layers[0].children
-    equals(first.exportJson({ asString: false })[1].fillColor, [
+    equals(first.exportJson({ asString: false }).$Path.fillColor, [
       'pattern',
-      ['@pattern/Dots']
+      { $: 'pattern/Dots' }
     ])
-    equals(star.exportJson({ asString: false }), [
-      'SymbolItem',
-      {
+    equals(star.exportJson({ asString: false }), {
+      $SymbolItem: {
         applyMatrix: false,
         matrix: [1, 0, 0, 1, 100, 100],
         name: 'star',
-        definition: ['@symbol/Star']
+        definition: { $: 'symbol/Star' }
       }
-    ])
+    })
     // The host stores the symbol item as exported, and gives it back:
     const { definition } = star,
       json = star.exportJson()
@@ -2294,7 +2297,7 @@ describe('Hosted', () => {
     )
     // Definitions that scripts create are written out whole:
     first.fillColor.pattern = first.fillColor.pattern.clone()
-    equals(first.exportJson({ asString: false })[0][0], 'dictionary')
+    equals('$definitions' in first.exportJson({ asString: false }), true)
   })
 
   test('importJson() imports references as the definitions of the host', () => {
@@ -2309,7 +2312,7 @@ describe('Hosted', () => {
     equals(symbol.definition === definition, true, 'Item#importJson()')
     // Values too, as the current style that hosts give:
     const style = project.importJson({
-      fillColor: ['pattern', ['@pattern/Dots']]
+      fillColor: ['pattern', { $: 'pattern/Dots' }]
     })
     project.currentStyle = style
     equals(project.currentStyle.fillColor.pattern === pattern, true, 'style')
@@ -2349,18 +2352,19 @@ describe('Hosted', () => {
     const res = createHostedDefinitions(),
       { first, star } = res.project.layers[0].children
     // For keys that it has no definitions of, the host gives empty ones:
-    res.host.getDefinition = key => [
-      key.startsWith('pattern/') ? 'PatternDefinition' : 'SymbolDefinition',
-      ['Group', {}]
-    ]
+    res.host.getDefinition = key => ({
+      [key.startsWith('pattern/')
+        ? '$PatternDefinition'
+        : '$SymbolDefinition']: [{ $Group: {} }]
+    })
     equals(first.fillColor.pattern.item.isEmpty(), true, 'an empty pattern')
     equals(getPixel(first, 2, 2).alpha, 0, 'drawing nothing')
     equals(star.definition.item.isEmpty(), true, 'an empty symbol')
-    equals(first.exportJson({ asString: false })[1].fillColor, [
+    equals(first.exportJson({ asString: false }).$Path.fillColor, [
       'pattern',
-      ['@pattern/Dots']
+      { $: 'pattern/Dots' }
     ])
-    equals(star.exportJson().includes('["@symbol/Star"]'), true)
+    equals(star.exportJson().includes('{"$":"symbol/Star"}'), true)
   })
 
   test('Lists like references stay data if the host has no definitions', () => {
@@ -2479,13 +2483,13 @@ describe('Hosted', () => {
       'loaded once'
     )
     equals(res.project.definitions.swatches, [swatch])
-    equals(first.exportJson({ asString: false })[1].fillColor, [
+    equals(first.exportJson({ asString: false }).$Path.fillColor, [
       'swatch',
-      ['@swatch/Ink']
+      { $: 'swatch/Ink' }
     ])
-    equals(tinted.exportJson({ asString: false })[1].fillColor, [
+    equals(tinted.exportJson({ asString: false }).$Path.fillColor, [
       'swatch',
-      ['@swatch/Ink'],
+      { $: 'swatch/Ink' },
       0.5
     ])
   })
@@ -2558,9 +2562,14 @@ describe('Hosted', () => {
       true
     )
     // New swatches are written out whole, with their flags:
-    const [[, definitions]] = path.exportJson({ asString: false })
-    equals(Object.values(definitions), [
-      ['SwatchDefinition', { color: [0, 0.50196, 0], name: 'Leaf', spot: true }]
+    equals(path.exportJson({ asString: false }).$definitions, [
+      {
+        $SwatchDefinition: {
+          color: [0, 0.50196, 0],
+          name: 'Leaf',
+          spot: true
+        }
+      }
     ])
   })
 
@@ -2779,14 +2788,16 @@ describe('Hosted', () => {
     )
     const item = symbol.place([0, 0])
     project.layers[0].addChild(item)
-    equals(item.exportJson({ asString: false })[0][0], 'dictionary')
+    equals('$definitions' in item.exportJson({ asString: false }), true)
     symbol.key = 'symbol/New'
-    equals(item.exportJson({ asString: false })[1].definition, [
-      '@symbol/New'
-    ])
+    equals(item.exportJson({ asString: false }).$SymbolItem.definition, {
+      $: 'symbol/New'
+    })
     // Items that the host gives with its key share it, without loading it:
     const { star } = project.layers[0].children
-    res.host.getContent = () => ['SymbolItem', { definition: ['@symbol/New'] }]
+    res.host.getContent = () => ({
+      $SymbolItem: { definition: { $: 'symbol/New' } }
+    })
     res.host.takeCalls()
     const columns = res.host.getColumns([res.host.getNode(star.key)])
     columns.flags[0] |= 16
@@ -2935,7 +2946,7 @@ describe('Hosted', () => {
     square.remove()
     from.host.getDefinition = key =>
       key === 'symbol/Star'
-        ? ['SymbolDefinition', json, { name: 'Star' }]
+        ? { $SymbolDefinition: [json, { name: 'Star' }] }
         : getDefinition(key)
     const { first, star } = from.project.layers[0].children,
       { pattern } = first.fillColor
@@ -3215,11 +3226,10 @@ describe('Hosted', () => {
         name: 'group',
         opacity: 0.5
       })
-      equals(project.exportContent(group, { asString: false }), [
-        'Group',
-        { name: 'group', applyMatrix: true, opacity: 0.5 }
-      ])
-      equals(project.exportContent(layer), '["Layer",{"applyMatrix":true}]')
+      equals(project.exportContent(group, { asString: false }), {
+        $Group: { name: 'group', applyMatrix: true, opacity: 0.5 }
+      })
+      equals(project.exportContent(layer), '{"$Layer":{"applyMatrix":true}}')
       const compound = new CompoundPath({
         children: [Path.circle([0, 0], 10), Path.circle([0, 0], 5)]
       })
@@ -3311,7 +3321,7 @@ describe('Hosted', () => {
       equals(changes[0].flags, ChangeFlag.METADATA)
       equals(project.takeChanges(), [])
       // The host's own content isn't a change:
-      project.importContent(path, '["Path",{"data":{"count":5}}]')
+      project.importContent(path, '{"$Path":{"data":{"count":5}}}')
       equals(path.data.count, 5)
       equals(project.takeChanges(), [])
     })
@@ -3333,14 +3343,13 @@ describe('Hosted', () => {
         [layer, group]
       )
       // Once it has a key, the content refers to it:
-      definitions['symbol/1'] = [
-        'SymbolDefinition',
-        symbol.item.exportJson({ asString: false })
-      ]
+      definitions['symbol/1'] = {
+        $SymbolDefinition: [symbol.item.exportJson({ asString: false })]
+      }
       symbol.key = 'symbol/1'
       const placed = group.firstChild
       const json = project.exportContent(placed, { asString: false })
-      equals(json[1].definition, ['@symbol/1'])
+      equals(json.$SymbolItem.definition, { $: 'symbol/1' })
       placed.definition = new SymbolDefinition(Path.circle([0, 0], 2))
       project.importContent(placed, json)
       equals(placed.definition === symbol, true)

@@ -20,6 +20,7 @@ import paper, {
   Rectangle,
   Segment
 } from 'paper'
+import { convertJson } from 'paper/legacy'
 import { equals, test } from '../helpers.js'
 
 describe('PenProfile', () => {
@@ -174,16 +175,18 @@ describe('PenProfile', () => {
   })
 
   test('JSON of 0.17 loads its stroke profile', () => {
-    const path = new Project().importJson([
-      'Path',
-      {
-        segments: [[0, 0], [100, 0], [200, 0]],
-        strokeProfile: [
-          { index: 0, width: 0.5 },
-          { index: 1.5, width: 2, aspect: 0.3, angle: 45, smooth: false }
-        ]
-      }
-    ])
+    const path = new Project().importJson(
+      convertJson([
+        'Path',
+        {
+          segments: [[0, 0], [100, 0], [200, 0]],
+          strokeProfile: [
+            { index: 0, width: 0.5 },
+            { index: 1.5, width: 2, aspect: 0.3, angle: 45, smooth: false }
+          ]
+        }
+      ])
+    )
     equals(
       path.penProfile.map(({ offset, scale, ratio, angle, smooth }) => [
         offset,
@@ -886,9 +889,9 @@ describe('PenProfile', () => {
     const path = createTaper([[0, 0], [100, 0], [300, 0]])
     path.penProfile = [{ offset: 150, scale: 2 }]
     const json = path.exportJson({ asString: false })
-    equals(json[1].penProfile, [{ index: 1.25, scale: 2 }])
+    equals(json.$Path.penProfile, [{ index: 1.25, scale: 2 }])
     path.penProfile = [{ offset: 150, ratio: 0.5, angle: 30 }]
-    equals(path.exportJson({ asString: false })[1].penProfile, [
+    equals(path.exportJson({ asString: false }).$Path.penProfile, [
       { index: 1.25, ratio: 0.5, angle: 30 }
     ])
     path.penProfile = [{ offset: 150, scale: 2 }]

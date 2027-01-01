@@ -233,17 +233,15 @@ describe('SwatchDefinition', () => {
         destination: [10, 0]
       }
     })
-    const [[, definitions], [, props]] = path.exportJson({ asString: false })
-    const [[fill], [stroke]] = [props.fillColor[1], props.strokeColor[1]]
-    equals(props.fillColor, ['swatch', [fill], 0.5])
-    equals(props.strokeColor, ['swatch', [stroke], [0, 0], [10, 0]])
-    equals(definitions[fill], [
-      'SwatchDefinition',
-      { color: [1, 0, 0], name: 'Ink' }
-    ])
-    const [className, { gradient }] = definitions[stroke]
-    equals(className, 'SwatchDefinition')
-    equals(definitions[gradient[0]][0], 'Gradient')
+    const { $definitions, $root } = path.exportJson({ asString: false })
+    const { fillColor, strokeColor } = $root.$Path
+    equals(fillColor, ['swatch', { $: 0 }, 0.5])
+    equals(strokeColor, ['swatch', { $: 2 }, [0, 0], [10, 0]])
+    equals($definitions[0], {
+      $SwatchDefinition: { color: [1, 0, 0], name: 'Ink' }
+    })
+    equals($definitions[2].$SwatchDefinition.gradient, { $: 1 })
+    equals('$Gradient' in $definitions[1], true)
     const copy = new Project().importJson(path.exportJson())
     const { swatch } = copy.fillColor
     equals(swatch instanceof SwatchDefinition, true)

@@ -76,7 +76,7 @@ export class SwatchDefinition extends Definition {
   // @override
   _serializeDefinition(options: JsonOptions, dictionary: JsonDictionary) {
     return dictionary.add(this, () =>
-      serialize([this._getProps()], options, true, dictionary)
+      serialize(this._getProps(), options, true, dictionary)
     )
   }
 

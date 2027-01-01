@@ -9,7 +9,7 @@
 
 - Rename `Path#strokeProfile` to `penProfile`, `StrokeProfileStop` to `PenStop`,
   and its `width` and `aspect` to `scale` and `ratio`, also in `paper/offset`.
-  JSON of older versions still loads.
+  JSON of older versions still loads, once converted.
 - Rename `Path#getStrokeProfileAt()` to `getPenAt()`, which also takes a
   `CurveLocation`.
 - Ease the pen only where the path runs through its stop without a corner, and

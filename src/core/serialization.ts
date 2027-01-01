@@ -25,15 +25,18 @@ export type JsonOptions = ExportJsonOptions & {
   isInDefinition?: boolean
 }
 
-// Holds the definitions that are shared by reference, e.g. symbols and
-// gradients, by their ids:
+// A reference to a shared definition: its index in the `$definitions` of the
+// JSON, or the key of a definition of the host:
+export type JsonReference = { $: number | string }
+
+// Collects the definitions that are shared by reference, e.g. symbols and
+// gradients, each after those that it uses:
 export type JsonDictionary = {
-  definitions: Record<string, unknown[]>
-  references: Record<string, [string]>
+  definitions: object[]
   add(
     item: { _id: number; className: string },
-    create: () => unknown[]
-  ): [string]
+    create: () => unknown
+  ): JsonReference
 }
 
 // The registered classes by name, for deserialization, without the members of
@@ -52,6 +55,10 @@ export function registerClasses(
   classesByName: Record<string, abstract new (...args: any[]) => any>
 ) {
   for (const [name, ctor] of Object.entries(classesByName)) {
+    // These have another meaning after the `$` in JSON:
+    if (/^($|\$|(definitions|root)$)/.test(name)) {
+      throw new Error(`Invalid class name: '${name}'.`)
+    }
     Object.defineProperty(ctor.prototype, 'className', { value: name })
     classes[name] = ctor
   }
@@ -65,7 +72,11 @@ export function getClass(
 
 /**
  * Serializes the passed object into a format that can be passed to
- * `JSON.stringify()` for JSON serialization.
+ * `JSON.stringify()` for JSON serialization. Objects of registered classes
+ * become `{ $Name: value }`, with the arguments of the constructor as a list,
+ * or its only argument if that is a plain object. In compact form, only the
+ * value is written, where the importer knows the class. Keys of plain objects
+ * that start with `$` get another one.
  */
 export function serialize(
   object: any,
@@ -75,155 +86,130 @@ export function serialize(
 ): any {
   const isRoot = !dictionary
   const formatter = options?.formatter ?? new Formatter(options?.precision)
-  let result: any
   if (!dictionary) {
     // Leave the caller's options untouched:
     options = { ...options, formatter }
-    // Create a simple dictionary object that handles all the storing and
-    // retrieving of dictionary definitions and references, e.g. for symbols
-    // and gradients. Items that want to support this need to define globally
-    // unique _id attribute.
-    dictionary = {
-      definitions: {},
-      references: {},
-      add(item, create) {
-        // See if we have reference entry with the given id already. If not,
-        // call create() to let the item create the definition, then
-        // store the reference to it and return it.
-        const id = '#' + item._id
-        let reference = this.references[id]
-        if (!reference) {
-          const definition = create()
-          const name = item.className
-          // Also automatically insert class for dictionary entries.
-          if (name && definition[0] !== name) {
-            definition.unshift(name)
-          }
-          this.definitions[id] = definition
-          reference = this.references[id] = [id]
-        }
-        return reference
-      }
-    }
+    dictionary = createDictionary()
   }
+  let result: any
   if (object?._serialize) {
     result = object._serialize(options, dictionary)
-    // If we don't serialize to compact form (meaning no type identifier), see
-    // if _serialize didn't already add the class, e.g. for classes that do not
-    // support compact form.
-    const name = object.className
-    // Enforce class names on root level, except if the class explicitly asks
-    // to be serialized in compact form (Project).
-    if (
-      name &&
-      !object._compactSerialize &&
-      (isRoot || !compact) &&
-      result[0] !== name
-    ) {
-      result.unshift(name)
+    // Classes can decide themselves if they are always compact, or never:
+    if (!(object._compactSerialize ?? (compact && !isRoot))) {
+      result = { ['$' + object.className]: result }
     }
   } else if (Array.isArray(object)) {
     result = object.map(value => serialize(value, options, compact, dictionary))
-    // Mark lists that would otherwise import as types or references:
-    const name = object[0]
-    if (
-      typeof name === 'string' && (
-        name === 'Array' ||
-        name in classes ||
-        object.length === 1 && /^[#@]/.test(name)
-      )
-    ) {
-      result.unshift('Array')
-    }
   } else if (isPlainObject(object)) {
     result = {}
     for (const [key, value] of Object.entries(object)) {
-      result[key] = serialize(value, options, compact, dictionary)
+      result[key.startsWith('$') ? '$' + key : key] = serialize(
+        value,
+        options,
+        compact,
+        dictionary
+      )
     }
   } else if (typeof object === 'number') {
     result = formatter.number(object)
   } else {
     result = object
   }
-  return isRoot && Object.keys(dictionary.definitions).length > 0
-    ? [['dictionary', dictionary.definitions], result]
+  const { definitions } = dictionary
+  return isRoot && definitions.length
+    ? { $definitions: definitions, $root: result }
     : result
 }
 
+function createDictionary(): JsonDictionary {
+  const definitions: object[] = []
+  const indices: Record<number, number> = {}
+  return {
+    definitions,
+    add({ _id: id, className }, create) {
+      // Creating a definition first adds the ones that it uses:
+      indices[id] ??= definitions.push({ ['$' + className]: create() }) - 1
+      return { $: indices[id] }
+    }
+  }
+}
+
 /**
- * Deserializes from parsed JSON data. A simple convention is followed: Array
- * values with a string at the first position are links to deserializable
- * types through the registered classes, and the values following in the array
- * are the arguments to their constructor. Lists of data that would read as such
- * links start with `'Array'`, which is left out. Any other value is passed on
- * unmodified. The passed json data is recursively traversed and converted,
- * leaves first. References of the form `['@key']` are passed to the optional
- * `resolve(key)`, for definitions that the importer provides.
+ * Deserializes from parsed JSON data, as described in {@link serialize()}: The
+ * data is recursively traversed and converted, leaves first. References to
+ * `$definitions` count within the closest ones around them, and those to keys
+ * are passed to the optional `resolve(key)`, for definitions that the importer
+ * provides.
  */
 export function deserialize(
   json: any,
   create?: (ctor: any, args: any[], isRoot: boolean) => any,
   resolve?: ((key: string) => any) | null
 ): any {
-  // The definitions of a dictionary fill a lookup table for the references:
-  const { definitions, root } = splitDictionary(json)
-  const dictionary: Record<string, any> = {}
+  const root = getJsonRoot(json)
 
-  function convert(json: any): any {
-    let res = json
+  function convert(json: any, definitions: unknown[]): any {
     if (Array.isArray(json)) {
-      // See if it's a serialized type. If so, the rest of the array are the
-      // arguments to the constructor. Either way, deserialize all elements of
-      // the array.
-      const name = json[0]
-      // First see if this is perhaps a dictionary reference, and if so return
-      // its definition instead.
-      if (json.length === 1 && typeof name === 'string') {
-        if (name.startsWith('#')) {
-          return dictionary[name]
-        }
-        if (resolve && name.startsWith('@')) {
-          return resolve(name.slice(1))
-        }
-      }
-      const ctor = classes[name]
-      // Skip first type entry for arguments, and the mark of lists.
-      res = (ctor || name === 'Array' ? json.slice(1) : json).map(convert)
-      if (ctor) {
-        // Create serialized type and pass collected arguments to
-        // constructor(). If a create method is provided, handle our own
-        // creation. This is used in importJsonInto() to pass on insert =
-        // false to all items.
-        res = create ? create(ctor, res, json === root) : new ctor(...res)
-      }
-    } else if (isPlainObject(json)) {
-      res = {}
-      for (const [key, value] of Object.entries(json)) {
-        res[key] = convert(value)
-      }
+      return json.map(value => convert(value, definitions))
     }
-    return res
+    if (!isPlainObject(json)) {
+      return json
+    }
+    const result: Record<string, any> = {}
+    for (const key of Object.keys(json)) {
+      const isMarked = key.startsWith('$')
+      if (isMarked && key[1] !== '$') {
+        return convertMarked(json, key, definitions)
+      }
+      result[isMarked ? key.slice(1) : key] = convert(json[key], definitions)
+    }
+    return result
   }
 
-  // Fill the dictionary as we go, since serialized symbols may contain
-  // references to serialized gradients:
-  if (definitions) {
-    for (const [key, value] of Object.entries(definitions)) {
-      dictionary[key] = convert(value)
+  // Converts an object with a key that isn't one of plain data:
+  function convertMarked(json: any, key: string, definitions: unknown[]): any {
+    if ('$definitions' in json) {
+      // Fill the list as we go, since definitions can refer to the ones before:
+      const converted: unknown[] = []
+      for (const definition of json.$definitions) {
+        converted.push(convert(definition, converted))
+      }
+      return convert(json.$root, converted)
     }
+    const value = json[key]
+    const isOnlyKey = Object.keys(json).length === 1
+    if (isOnlyKey && key === '$') {
+      const definition =
+        typeof value === 'number' ? definitions[value] : resolve?.(value)
+      if (!definition) {
+        throw new Error(`Unknown definition in JSON: '${value}'.`)
+      }
+      return definition
+    }
+    const ctor = classes[key.slice(1)]
+    if (!isOnlyKey || !ctor) {
+      throw new Error(`Unknown type in JSON: '${key}'.`)
+    }
+    const args = [value].flat().map(value => convert(value, definitions))
+    // If a create method is provided, handle our own creation. This is used in
+    // importJsonInto() to pass on insert = false to all items.
+    return create ? create(ctor, args, json === root) : new ctor(...args)
   }
-  return convert(root)
+
+  return convert(json, [])
 }
 
-// Splits JSON data into the definitions of its dictionary, if it starts with
-// one, and its root:
-export function splitDictionary(json: any): {
-  definitions?: Record<string, any>
-  root: any
-} {
-  return Array.isArray(json) && json[0]?.[0] === 'dictionary'
-    ? { definitions: json[0][1], root: json[1] }
-    : { root: json }
+function getJsonRoot(json: any): any {
+  return json?.$definitions ? json.$root : json
+}
+
+// Returns the properties that the JSON data holds for an object of the class,
+// or undefined if it describes something else:
+export function getJsonProps(
+  json: any,
+  className: string
+): Record<string, any> | undefined {
+  return getJsonRoot(json)?.['$' + className]
 }
 
 /**

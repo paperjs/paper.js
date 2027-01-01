@@ -49,9 +49,9 @@ export interface Hosting {
   // Returns the host's definitions of the type and the new ones of all types, or
   // null if the host doesn't list its own:
   getDefinitions(type: string): HostDefinition[] | null
-  // Whether the host has definitions. Without them, `['@key']` in JSON is data:
+  // Whether the host has definitions:
   hasDefinitions: boolean
-  // Returns the definition that JSON refers to as `['@key']`:
+  // Returns the definition that JSON refers to as `{ $: key }`:
   getDefinition(key: string): HostDefinition
   draw(
     ctx: CanvasRenderingContext2D,
