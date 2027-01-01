@@ -295,6 +295,7 @@ export declare class Style extends Base {
     _set(key: StyleKey, value: unknown): void;
     _get<K extends StyleKey>(key: K): StyleProperties[K];
     _getOwn<K extends StyleKey>(key: K): StyleProperties[K];
+    _overridesInherited(key: StyleKey): boolean;
     _getPaint(): Paint;
     _transformColors(matrix: Matrix, options?: TransformOptions): void;
     equals(style: Style | null | undefined): boolean;

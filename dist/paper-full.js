@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Jan 1 19:37:13 2027 +0100
+ * Date: Fri Jan 1 21:00:39 2027 +0100
  *
  ***
  *
@@ -11396,7 +11396,10 @@ var paper = (function() {
 				const props = Object.fromEntries(entries.filter(([key, value]) => !equals(value, defaults[key])));
 				if (this._name) props.name = this._name;
 				if (Object.keys(props).length) json.push(props);
-				return serialize(json, options, false, dictionary);
+				return serialize(json, {
+					...options,
+					isInDefinition: true
+				}, false, dictionary);
 			});
 		}
 		clone() {
@@ -12277,6 +12280,10 @@ var paper = (function() {
 			} else if (value !== null && colorKeys.has(key) && value.constructor !== Color) this._values[key] = value = new Color(value);
 			return value instanceof Color ? Color._setOwner(value, this.#owner, key) : value;
 		}
+		_overridesInherited(key) {
+			const styles = this.#owner?._getStyles(key) ?? [this];
+			return key in itemStyleDefaults && styles.every((style) => style._values[key] !== void 0);
+		}
 		_getPaint() {
 			return isInheritingStyle() ? resolvePaint(this) : this._paint ??= resolvePaint(this);
 		}
@@ -12840,7 +12847,7 @@ var paper = (function() {
 		_serialize(options, dictionary, exclude) {
 			const props = {};
 			const self = this;
-			const { content } = options;
+			const { content, isInDefinition } = options;
 			const nested = content ? {
 				...options,
 				content: false
@@ -12853,7 +12860,7 @@ var paper = (function() {
 				for (const key in fields) {
 					const isData = key === "data";
 					const value = isData ? this._data ?? {} : key === "selected" ? !!(this._selection & ItemSelection.ITEM) : source[key];
-					if (!excluded?.[key] && !equals(value, fields[key])) props[key] = serialize(value, nested, !isData, dictionary);
+					if (!excluded?.[key] && (!equals(value, fields[key]) || isInDefinition && source instanceof Style && source._overridesInherited(key))) props[key] = serialize(value, nested, !isData, dictionary);
 				}
 			};
 			serializeFields(this._serializeFields);
@@ -26480,7 +26487,7 @@ var paper = (function() {
 			const paragraphs = story._paragraphs;
 			function serializeValue(values, style, key) {
 				const value = style._get(key);
-				if (value !== void 0 && !equals(value, style._defaults[key])) values[key] = serialize(value, options, false, dictionary);
+				if (value !== void 0 && (!equals(value, style._defaults[key]) || options.isInDefinition && style._overridesInherited(key))) values[key] = serialize(value, options, false, dictionary);
 			}
 			if (runs.length > 1) {
 				props.runs = runs.map((run) => {

@@ -84,7 +84,7 @@ export class ItemDefinition extends Definition {
             if (Object.keys(props).length) {
                 json.push(props);
             }
-            return serialize(json, options, false, dictionary);
+            return serialize(json, { ...options, isInDefinition: true }, false, dictionary);
         });
     }
     clone() {
