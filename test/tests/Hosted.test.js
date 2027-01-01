@@ -2371,6 +2371,20 @@ describe('Hosted', () => {
     equals(importJson(exportJson(data)), data)
   })
 
+  test('Lists like references stay data if the host has definitions', () => {
+    const { project } = createHostedDefinitions()
+    const data = { tags: ['@home'] }
+    project.activate()
+    equals(importJson(exportJson(data)), data)
+    const { star } = project.layers[0].children
+    star.data = data
+    const json = star.exportJson()
+    star.data = {}
+    star.importJson(json)
+    equals(star.data, data)
+    equals(star.definition.name, 'Star', 'the definition of the host')
+  })
+
   test('Definitions that the host gives nothing for throw an error', () => {
     const res = createHostedDefinitions(),
       { star, other } = res.project.layers[0].children
