@@ -183,6 +183,46 @@ describe('SvgRenderer', () => {
     check('', 'after removing it')
   })
 
+  test('items inside of effects have no elements of their own', () => {
+    const effect = new Effect({
+      type: 'test-inside',
+      onApply: ({ art }) => art.scale(2)
+    })
+    onTestFinished(() => effect.remove())
+    const { canvas, project, view } = createSvgProject()
+    const check = label => {
+      view.update()
+      equals(
+        formatSvg(canvas.nextElementSibling),
+        formatSvg(project.exportSvg({ groupStyles: false })),
+        label
+      )
+    }
+    const createPath = parent =>
+      Path.rectangle({ point: [10, 10], size: [40, 30], parent })
+    const around = new Group()
+    const group = new Group({ parent: around })
+    createPath(group)
+    const path = createPath()
+    view.update()
+    around.effects = [{ type: 'test-inside' }]
+    // As when setting the focused group, this also updates all else:
+    view._invalidate()
+    check('with the effect')
+    around.addChild(path)
+    check('after moving an item into it')
+    createPath(group)
+    check('after adding an item')
+    around.effects = []
+    check('without the effect')
+    around.effects = [{ type: 'test-inside' }]
+    const other = createPath()
+    check('with the effect again')
+    around.effects = []
+    around.addChild(other)
+    check('after moving an item while removing the effect')
+  })
+
   test('Gradients that fit their item follow it', () => {
     const { canvas, project, view } = createSvgProject()
     const path = Path.rectangle({
