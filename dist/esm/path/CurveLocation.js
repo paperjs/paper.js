@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Base, CURVETIME_EPSILON, Curve, Formatter, GEOMETRIC_EPSILON, getCurvature, getCurveNormal, getCurvePoint, getCurveTangent, getWeightedCurveNormal, getWeightedCurveTangent, isCrossing, modulo, registerClasses } from "../internal.js";
+import { Base, CURVETIME_EPSILON, Curve, Formatter, GEOMETRIC_EPSILON, getCurvature, getCurveNormal, getCurvePoint, getCurveTangent, getPlacedCurve, getWeightedCurveNormal, getWeightedCurveTangent, isCrossing, modulo, registerClasses } from "../internal.js";
 const { abs } = Math;
 /**
  * CurveLocation objects describe a location on {@link Curve} objects, as
@@ -337,15 +337,19 @@ export class CurveLocation extends Base {
      */
     isTouching() {
         const intersection = this._intersection;
-        // Intersections lie on their curves, so they have tangents:
-        if (intersection && this.tangent.isCollinear(intersection.tangent)) {
-            // Only consider two straight curves as touching if their lines
-            // don't intersect.
-            const curve1 = this.curve;
-            const curve2 = intersection.curve;
-            return !(curve1.isStraight() &&
-                curve2.isStraight() &&
-                curve1.line.intersect(curve2.line));
+        if (intersection) {
+            // Compare the curves where they meet, through the matrices of their
+            // paths:
+            const curve1 = getPlacedCurve(this.curve);
+            const curve2 = getPlacedCurve(intersection.curve);
+            const tangent1 = getCurveTangent(curve1.values, this.time);
+            const tangent2 = getCurveTangent(curve2.values, intersection.time);
+            return (tangent1.isCollinear(tangent2) &&
+                // Only consider two straight curves as touching if their lines
+                // don't intersect.
+                !(curve1.isStraight() &&
+                    curve2.isStraight() &&
+                    curve1.line.intersect(curve2.line)));
         }
         return false;
     }

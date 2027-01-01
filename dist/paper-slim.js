@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Jan 1 19:23:31 2027 +0100
+ * Date: Fri Jan 1 19:31:50 2027 +0100
  */
 var paper = (function() {
 
@@ -20761,10 +20761,12 @@ var paper = (function() {
 		*/
 		isTouching() {
 			const intersection = this._intersection;
-			if (intersection && this.tangent.isCollinear(intersection.tangent)) {
-				const curve1 = this.curve;
-				const curve2 = intersection.curve;
-				return !(curve1.isStraight() && curve2.isStraight() && curve1.line.intersect(curve2.line));
+			if (intersection) {
+				const curve1 = getPlacedCurve(this.curve);
+				const curve2 = getPlacedCurve(intersection.curve);
+				const tangent1 = getCurveTangent(curve1.values, this.time);
+				const tangent2 = getCurveTangent(curve2.values, intersection.time);
+				return tangent1.isCollinear(tangent2) && !(curve1.isStraight() && curve2.isStraight() && curve1.line.intersect(curve2.line));
 			}
 			return false;
 		}
@@ -26223,10 +26225,10 @@ var paper = (function() {
 		if (t1Inside && t2Inside) return !location.isTouching();
 		const curve1 = location.curve;
 		const curve2 = intersection.curve;
-		const c1 = t1 < tMin ? curve1.previous : curve1;
-		const c2 = t1 > tMax ? curve1.next : curve1;
-		const c3 = t2 < tMin ? curve2.previous : curve2;
-		const c4 = t2 > tMax ? curve2.next : curve2;
+		const c1 = getPlacedCurve(t1 < tMin ? curve1.previous : curve1);
+		const c2 = getPlacedCurve(t1 > tMax ? curve1.next : curve1);
+		const c3 = getPlacedCurve(t2 < tMin ? curve2.previous : curve2);
+		const c4 = getPlacedCurve(t2 > tMax ? curve2.next : curve2);
 		if (!c1 || !c2 || !c3 || !c4) return false;
 		const offsets = [];
 		function addOffsets(curve, end) {
@@ -26247,7 +26249,7 @@ var paper = (function() {
 			addOffsets(c3, true);
 			addOffsets(c4, false);
 		}
-		const { point } = location;
+		const point = getCurvePoint(getPlacedCurve(curve1).values, t1);
 		const offset = min$7(...offsets);
 		const v2 = t1Inside ? getCurveTangent(c2.values, t1) : c2.getPointAt(offset).subtract(point);
 		const v1 = t1Inside ? v2.negate() : c1.getPointAt(-offset).subtract(point);
@@ -26258,6 +26260,13 @@ var paper = (function() {
 		const a3 = v3.angle;
 		const a4 = v4.angle;
 		return t1Inside ? isInRange(a1, a3, a4) !== isInRange(a2, a3, a4) && isInRange(a1, a4, a3) !== isInRange(a2, a4, a3) : isInRange(a3, a1, a2) !== isInRange(a4, a1, a2) && isInRange(a3, a2, a1) !== isInRange(a4, a2, a1);
+	}
+	function getPlacedCurve(curve) {
+		const path = curve?._path;
+		const parent = path?._parent;
+		const item = parent instanceof CompoundPath ? parent : path;
+		const matrix = path && item?._getChildMatrix(path, item._matrix)?._orNullIfIdentity();
+		return curve && matrix ? new Curve(getCurveValues(curve._segment1, curve._segment2, matrix)) : curve;
 	}
 
 //#endregion
